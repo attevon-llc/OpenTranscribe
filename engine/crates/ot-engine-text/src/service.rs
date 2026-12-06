@@ -12,11 +12,11 @@ use ot_engine_core::{Class, EngineError, FairnessKey, Readiness, ReadyState};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::backend::{
-    Backends, CodePointRange, Embedder, Embeddings, LabelScores, NerOptions, SpanNer, TextSpan,
+    Backends, CodePointRange, Embedder, Embeddings, LabelScores, NerOptions, TextSpan,
 };
 use crate::checks::{check_ner_options, checked_spans, find, internal, same_count, spans_inside};
 use crate::error::TextError;
-use crate::lane::{Lane, LaneConfig};
+use crate::lane::{AudioBacklog, Lane, LaneConfig, NoAudio};
 use crate::limits::{check_text, check_texts};
 use crate::roles::{MissingRoles, Role, RoleSelection};
 
@@ -55,10 +55,26 @@ impl TextService {
     ///
     /// [`MissingRoles`] when `text.roles` names a role these backends cannot serve.
     pub fn start(
+        backends: Backends,
+        selection: &RoleSelection,
+        cfg: LaneConfig,
+        readiness: Readiness,
+    ) -> Result<Self, MissingRoles> {
+        Self::start_with(backends, selection, cfg, readiness, Arc::new(NoAudio))
+    }
+
+    /// [`Self::start`], with backfill calls throttled while `backlog` reports audio work
+    /// ([`crate::lane`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::start`].
+    pub fn start_with(
         mut backends: Backends,
         selection: &RoleSelection,
         cfg: LaneConfig,
         readiness: Readiness,
+        backlog: Arc<dyn AudioBacklog>,
     ) -> Result<Self, MissingRoles> {
         let roles = selection.resolve(&backends.roles())?;
         if !roles.contains(&Role::Classify) {
@@ -82,7 +98,7 @@ impl TextService {
         let stop = CancellationToken::new();
         let lanes = roles
             .iter()
-            .map(|r| (*r, Lane::start(*r, cfg, &stop)))
+            .map(|r| (*r, Lane::start(*r, cfg, Arc::clone(&backlog), &stop)))
             .collect();
         Ok(Self {
             backends,
@@ -175,7 +191,7 @@ impl TextService {
         let revision = model.model().revision.clone();
         let items = lane
             .run(admit.class, admit.key, cost, move || {
-                let scores = model.classify(&texts)?;
+                let scores = model.classify(admit.class, &texts)?;
                 same_count("classify", &scores, texts.len())?;
                 Ok(scores)
             })
@@ -203,7 +219,7 @@ impl TextService {
         let revision = model.model().revision.clone();
         let items = lane
             .run(admit.class, admit.key, cost, move || {
-                let logits = model.rerank(&query, &passages)?;
+                let logits = model.rerank(admit.class, &query, &passages)?;
                 same_count("rerank", &logits, passages.len())?;
                 Ok(logits)
             })
@@ -230,7 +246,7 @@ impl TextService {
         let revision = model.model().revision.clone();
         let items = lane
             .run(admit.class, admit.key, cost, move || {
-                let out = model.embed(&texts)?;
+                let out = model.embed(admit.class, &texts)?;
                 same_count("embed", &out.vectors, texts.len())?;
                 let width = model.info().dimension;
                 if let Some(v) = out.vectors.iter().find(|v| v.len() != width) {
@@ -264,7 +280,7 @@ impl TextService {
         let revision = model.model().revision.clone();
         let items = lane
             .run(admit.class, admit.key, cost, move || {
-                let spans = model.ner(&texts, &options)?;
+                let spans = model.ner(admit.class, &texts, &options)?;
                 checked_spans("ner", &texts, spans)
             })
             .await?;
@@ -297,8 +313,7 @@ impl TextService {
         let revision = detector.revision().to_owned();
         let items = lane
             .run(admit.class, admit.key, cost, move || {
-                let ner_ref: Option<&dyn SpanNer> = ner.as_deref();
-                let spans = detector.detect(&texts, &language, ner_ref)?;
+                let spans = detector.detect(admit.class, &texts, &language, ner.as_ref())?;
                 checked_spans("pii", &texts, spans)
             })
             .await?;

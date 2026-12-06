@@ -62,6 +62,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
                     "ot-engine-audio",
                     "ot-engine-gpu",
                     "ot-engine-vad",
+                    // LN-D: the native Whisper backend drives ot-whisper's decode lane.
+                    "ot-whisper",
                 ][..],
             ),
         ),
@@ -117,6 +119,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
                     "ot-encoder",
                     "ot-spacy",
                     "ot-pii",
+                    // RF-T2: Text.Sentences on the transcript assembly's Punkt port.
+                    "ot-engine-assemble",
                 ][..],
             ),
         ),

@@ -8,14 +8,15 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ot_engine_config::TextRole;
 use ot_engine_core::{Class, EngineError, FairnessKey, Readiness, RejectReason};
 use ot_engine_text::fake::{self, FakeClassifier, Gate};
 use ot_engine_text::{
-    Admit, Backends, CodePointRange, Embedder, EmbedderInfo, Embeddings, LaneConfig, ModelInfo,
-    NerOptions, Role, RoleSelection, TextError, TextService,
+    Admit, AudioBacklog, Backends, CodePointRange, Embedder, EmbedderInfo, Embeddings, LaneConfig,
+    ModelInfo, NerOptions, Role, RoleSelection, TextError, TextService,
 };
 
 const CFG: LaneConfig = LaneConfig {
@@ -290,7 +291,7 @@ impl Embedder for WrongWidth {
     fn info(&self) -> &EmbedderInfo {
         &self.1
     }
-    fn embed(&self, texts: &[String]) -> Result<Embeddings, EngineError> {
+    fn embed(&self, _class: Class, texts: &[String]) -> Result<Embeddings, EngineError> {
         Ok(Embeddings {
             vectors: vec![vec![0.0; 3]; texts.len()],
             prompt_tokens: 0,
@@ -320,4 +321,78 @@ async fn a_backend_reply_of_the_wrong_shape_is_internal() {
         matches!(e, TextError::Engine(EngineError::Internal(_))),
         "{e:?}"
     );
+}
+
+/// Opens the gate when dropped, so a failing assertion ends the test instead of leaving a
+/// blocking-pool thread held at the gate (the runtime waits for those on shutdown).
+struct OpenOnDrop(Arc<Gate>);
+
+impl Drop for OpenOnDrop {
+    fn drop(&mut self) {
+        self.0.open();
+    }
+}
+
+/// Audio work in flight while the flag is set.
+struct Busy(AtomicBool);
+
+impl AudioBacklog for Busy {
+    fn audio_busy(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn backfill_yields_to_interactive_while_audio_work_is_queued() {
+    // Two workers; a backfill model held at a gate and a fast interactive one, on one role.
+    let gate = Gate::closed();
+    let _release = OpenOnDrop(Arc::clone(&gate));
+    let backends = Backends {
+        classifiers: vec![
+            Arc::new(FakeClassifier::gated("slow", Arc::clone(&gate))),
+            Arc::new(FakeClassifier::new("fast")),
+        ],
+        ..Backends::default()
+    };
+    let busy = Arc::new(Busy(AtomicBool::new(true)));
+    let cfg = LaneConfig { workers: 2, ..CFG };
+    let s = Arc::new(
+        TextService::start_with(
+            backends,
+            &RoleSelection::All,
+            cfg,
+            ready(),
+            Arc::clone(&busy) as Arc<dyn AudioBacklog>,
+        )
+        .unwrap(),
+    );
+    let backfill = Admit {
+        class: Class::Backfill,
+        key: FairnessKey::default(),
+    };
+    let call = |admit: Admit, model: &'static str| {
+        let s = Arc::clone(&s);
+        tokio::spawn(async move { s.classify(admit, model, vec!["a".into()]).await })
+    };
+    let first = call(backfill, "slow");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // While audio is busy a second backfill call does not take the free worker ...
+    let second = call(backfill, "slow");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(s.queue_depth(Role::Classify, Class::Backfill), 1);
+    // ... so an interactive call that arrives later runs at once.
+    let interactive = Admit {
+        class: Class::Interactive,
+        key: FairnessKey::default(),
+    };
+    let answered = tokio::time::timeout(Duration::from_secs(2), call(interactive, "fast")).await;
+    assert!(matches!(answered, Ok(Ok(Ok(_)))), "{answered:?}");
+    assert_eq!(s.queue_depth(Role::Classify, Class::Backfill), 1);
+    // Once the audio work is done the held backfill call starts.
+    busy.0.store(false, Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(s.queue_depth(Role::Classify, Class::Backfill), 0);
+    gate.open();
+    assert!(first.await.unwrap().is_ok());
+    assert!(second.await.unwrap().is_ok());
 }

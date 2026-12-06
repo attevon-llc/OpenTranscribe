@@ -102,6 +102,12 @@ impl Pipeline {
         &self.analyzer
     }
 
+    /// The spaCy pipeline, for a caller that also wants its entities (the engine's `Text.Ner`
+    /// shares this one load with `Text.DetectPii`).
+    pub fn language(&self) -> &Language {
+        &self.language
+    }
+
     /// `SpacyNlpEngine.process_text(text, "en")`.
     ///
     /// # Errors

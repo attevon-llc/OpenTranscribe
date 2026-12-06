@@ -10,11 +10,14 @@
 
 mod common;
 
-use common::{TINY, TestResult, export_tiny, tiny_batch, tiny_dir};
+use common::{TINY, TestResult, export_tiny, options, tiny_batch, tiny_dir};
 use ot_encoder::Output;
+use ot_encoder::export::{describe_encoder, export_encoder};
+use ot_encoder::manifest::WeightDtype;
 use ot_encoder::parity::row_cosines;
 use ot_encoder::reference::Stages;
 use ot_encoder::reference::bert::HostEncoder;
+use ot_encoder::runner::{Programs, footprint};
 use ot_encoder::weights::TensorSource;
 use ot_whisper::parity::compare_f32;
 use ot_whisper::st::MappedSafetensors;
@@ -147,6 +150,50 @@ fn fixtures_match_their_manifest() -> TestResult {
     }
     for name in TINY {
         assert!(seen.contains(name), "{name} is not in MANIFEST.sha256");
+    }
+    Ok(())
+}
+
+// `describe_encoder` and `runner::footprint`: what the engine leases before a model loads must
+// be what the export and the device upload then hold (two bytes per value, four for the tensors
+// the heads keep in FP32: `DeviceWeights::upload`'s rule).
+
+#[test]
+fn the_description_is_the_exported_manifest_without_tensors() -> TestResult {
+    for name in TINY {
+        let opts = options(name, WeightDtype::F16);
+        let described = describe_encoder(&tiny_dir(name), &opts)?;
+        let mut exported = export_encoder(&tiny_dir(name), &opts)?.manifest().clone();
+        assert!(
+            !exported.tensors.is_empty(),
+            "{name}: the export has tensors"
+        );
+        assert!(described.tensors.is_empty(), "{name}: no tensors described");
+        exported.tensors.clear();
+        assert_eq!(described, exported, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_footprint_counts_every_uploaded_tensor_at_its_device_width() -> TestResult {
+    for name in TINY {
+        let exported = export_encoder(&tiny_dir(name), &options(name, WeightDtype::F16))?;
+        let manifest = exported.manifest();
+        let fp = footprint(manifest)?;
+        let mut programs = Programs::new(manifest)?;
+        let keep_f32 = programs.f32_weights()?;
+        let want: u64 = manifest
+            .tensors
+            .iter()
+            .map(|(n, t)| {
+                let width = if keep_f32.contains(n) { 4 } else { 2 };
+                t.shape.iter().product::<usize>() as u64 * width
+            })
+            .sum();
+        assert_eq!(fp.weights_bytes, want, "{name}");
+        assert_eq!(fp.arena, programs.arena_sizes()?, "{name}");
+        assert!(fp.arena.bytes() > 0, "{name}");
     }
     Ok(())
 }

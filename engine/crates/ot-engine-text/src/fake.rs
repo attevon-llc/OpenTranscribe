@@ -1,10 +1,12 @@
 //! Deterministic fake backends (feature `test-fakes`): the contract, admission and role tests
-//! run on these until RF-T2 wires the real encoders, spaCy and Presidio ports. Each fake's
-//! output is a simple function of its input, so a test can state the expected reply exactly.
+//! run on these. Each fake's output is a simple function of its input, so a test can state the
+//! expected reply exactly. [`tiny`] runs the real native backends on tiny models instead.
+
+pub mod tiny;
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
-use ot_engine_core::EngineError;
+use ot_engine_core::{Class, EngineError};
 
 use crate::backend::{
     Backends, Classifier, CodePointRange, Embedder, EmbedderInfo, Embeddings, LabelScores,
@@ -82,7 +84,7 @@ impl Classifier for FakeClassifier {
         &self.model
     }
 
-    fn classify(&self, texts: &[String]) -> Result<Vec<LabelScores>, EngineError> {
+    fn classify(&self, _class: Class, texts: &[String]) -> Result<Vec<LabelScores>, EngineError> {
         if let Some(g) = &self.gate {
             g.wait();
         }
@@ -116,7 +118,12 @@ impl Reranker for FakeReranker {
         &self.0
     }
 
-    fn rerank(&self, query: &str, passages: &[String]) -> Result<Vec<f64>, EngineError> {
+    fn rerank(
+        &self,
+        _class: Class,
+        query: &str,
+        passages: &[String],
+    ) -> Result<Vec<f64>, EngineError> {
         Ok(passages
             .iter()
             .map(|p| {
@@ -170,7 +177,7 @@ impl Embedder for FakeEmbedder {
     }
 
     #[expect(clippy::cast_precision_loss, reason = "test texts are short")]
-    fn embed(&self, texts: &[String]) -> Result<Embeddings, EngineError> {
+    fn embed(&self, _class: Class, texts: &[String]) -> Result<Embeddings, EngineError> {
         if let Some(g) = &self.gate {
             g.wait();
         }
@@ -222,6 +229,7 @@ impl SpanNer for FakeNer {
 
     fn ner(
         &self,
+        _class: Class,
         texts: &[String],
         options: &NerOptions,
     ) -> Result<Vec<Vec<TextSpan>>, EngineError> {
@@ -261,9 +269,10 @@ impl PiiDetector for FakePii {
 
     fn detect(
         &self,
+        class: Class,
         texts: &[String],
         _language: &str,
-        ner: Option<&dyn SpanNer>,
+        ner: Option<&Arc<dyn SpanNer>>,
     ) -> Result<Vec<Vec<TextSpan>>, EngineError> {
         let mut out: Vec<Vec<TextSpan>> = texts
             .iter()
@@ -288,7 +297,7 @@ impl PiiDetector for FakePii {
                 flat_ner: true,
                 multi_label: false,
             };
-            for (spans, found) in out.iter_mut().zip(ner.ner(texts, &options)?) {
+            for (spans, found) in out.iter_mut().zip(ner.ner(class, texts, &options)?) {
                 spans.extend(found.into_iter().map(|s| TextSpan {
                     entity: "PERSON".into(),
                     ..s

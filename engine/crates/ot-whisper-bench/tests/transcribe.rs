@@ -117,6 +117,7 @@ fn expected_tokens(model_dir: &Path, suppress: &[u32]) -> Res<Vec<Vec<u32>>> {
         max_new_tokens: None,
         max_initial_timestamp_index: 50,
         num_hypotheses: 1,
+        detect_language: false,
     };
     let audio = pcm();
     let features = WINDOWS

@@ -67,7 +67,7 @@ impl Stage for EmbedIngest {
             items,
             request_gender,
         } = input;
-        let pcm = match audio {
+        let pcm: Arc<dyn HostPcm> = match audio {
             EmbedAudio::Samples(pcm) => pcm,
             EmbedAudio::Source {
                 source,

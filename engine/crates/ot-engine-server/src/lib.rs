@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod asr;
 pub mod card_rules;
 pub mod decode_settings;
 pub mod diar;

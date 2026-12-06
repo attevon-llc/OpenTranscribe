@@ -203,6 +203,8 @@ ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
 ot-encoder = { path = "crates/ot-encoder" }
 ot-spacy-nn = { path = "crates/ot-spacy-nn" }
 ot-spacy = { path = "crates/ot-spacy" }
+ot-pii = { path = "crates/ot-pii" }
+ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-engine-text = { path = "crates/ot-engine-text" }
 
 [workspace.lints.rust]

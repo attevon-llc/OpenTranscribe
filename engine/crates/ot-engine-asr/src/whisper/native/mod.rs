@@ -1,0 +1,518 @@
+//! The native Whisper backend (WN plan section 5.11, LN-D): `ot-whisper`'s decode lane behind
+//! [`AsrBackend`] and [`LanguageIdentifier`], decoding as v0.7.0 does (faster-whisper 1.2.1's
+//! batched pipeline on CTranslate2: beam 5, the batched VAD windows, language detection, word
+//! timestamps from the cross-attention alignment, v0.7.0's segment clean-up).
+//!
+//! **One model, every job.** [`NativeWhisper::start`] loads the model once, on one L2-C model
+//! runner thread ([`ot_engine_gpu::runner::ModelRunner::spawn_continuous`]). Every job's
+//! windows go through that runner's dynamic batcher (class priority, fairness, bounded) into
+//! one decode lane, and a window takes the rows another window frees while the rest keep
+//! decoding, so concurrent files share the weights and the lane (continuous batching).
+//! `submit` never blocks; results arrive on the job's sink in window order. A job with more
+//! windows than the batcher's queue holds waits in the [`feed`] and enters as room frees.
+//!
+//! Modules:
+//!
+//! - [`text`]: tokenizer, prompt, suppression.
+//! - [`segments`]: a decoded window to its segments on the file's timeline.
+//! - [`exec`]: the executor on the runner thread.
+//! - [`device`]: the CUDA or host lanes it drives.
+//!
+//! What v0.7.0's pipeline ignores this backend ignores too: `hallucination_silence_threshold`
+//! (the batched pipeline overwrites it with `None`, plan F12). Temperature fallback is not run,
+//! as v0.7.0 never ran it.
+
+pub mod device;
+pub mod engine;
+pub mod exec;
+mod feed;
+pub mod segments;
+pub mod text;
+
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use ot_engine_core::{AudioSeconds, JobCtx};
+use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore, Submission as BatcherSubmission};
+use ot_engine_gpu::runner::{Gate, ModelRunner, RunnerHandle, SubmitError};
+use ot_engine_gpu::{ClassCap, ModelId, SystemClock};
+use ot_whisper::lane::LaneRules;
+use ot_whisper::lid::{language_rules, language_search};
+use ot_whisper::mel::{HOP, PadMode};
+use ot_whisper::reference::search::{Arithmetic, WindowSearch};
+use ot_whisper::search::DecodeOptions;
+use ot_whisper::weights::ModelWeights;
+
+pub use device::{Budget, LaneSizes, NativeDevice};
+pub use engine::{EngineObserver, GovernorLeases};
+pub use exec::{Featurize, JobPlan, Kind, WindowAudio, Work, read_spans};
+pub use text::{Prompt, WhisperText};
+
+use feed::Feed;
+
+use crate::PcmRead;
+use crate::backend::{AsrBackend, LanguageIdentifier, PcmSource, Submission, WindowPlanner};
+use crate::descriptors::ModelDescriptor;
+use crate::error::AsrError;
+use crate::options::AsrOptions;
+use crate::types::{AsrCapabilities, Family, LanguageScore, Task, WindowSpec};
+use crate::whisper::plan::{SpeechRules, WhisperPlanner, speech_offsets};
+
+/// The file the exported model directory carries the tokenizer in.
+pub const TOKENIZER_FILE: &str = "tokenizer.json";
+
+/// How long [`NativeWhisper::start`] waits for the runner thread to load the model.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// How long a language detection may take once queued.
+const DETECT_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// Mel frames of one detection window (30 s).
+const DETECT_FRAMES: usize = 3000;
+
+/// How the backend is built.
+#[derive(Debug, Clone)]
+pub struct NativeConfig {
+    /// The exported model: `manifest.json`, `weights.safetensors` and [`TOKENIZER_FILE`].
+    pub dir: PathBuf,
+    /// Where it runs.
+    pub device: NativeDevice,
+    /// The decode lane.
+    pub sizes: LaneSizes,
+    /// The runner's dynamic batcher (`[models.<id>.batching]`).
+    pub batcher: BatcherConfig,
+    /// Metrics, tuning and the VRAM governor.
+    pub budget: Budget,
+}
+
+/// The native Whisper backend of one model (module docs).
+pub struct NativeWhisper {
+    descriptor: ModelDescriptor,
+    capabilities: AsrCapabilities,
+    text: Arc<WhisperText>,
+    rules: LaneRules,
+    arithmetic: Arithmetic,
+    width: usize,
+    handle: RunnerHandle<Work, Kind>,
+    runner: Mutex<Option<ModelRunner<Work, Kind>>>,
+    feed: Arc<Feed>,
+    next_job: AtomicU64,
+}
+
+impl std::fmt::Debug for NativeWhisper {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NativeWhisper")
+            .field("model", &self.descriptor.engine_id)
+            .finish_non_exhaustive()
+    }
+}
+
+fn missing(what: impl std::fmt::Display) -> AsrError {
+    AsrError::ModelMissing(what.to_string())
+}
+
+impl NativeWhisper {
+    /// Loads the model of `descriptor` from `config.dir` on a new runner thread and waits until
+    /// it is ready. `on_fault` is called once if the device later fails (the engine trips its
+    /// fault latch there).
+    ///
+    /// # Errors
+    ///
+    /// [`AsrError::ModelMissing`] when the files do not load or verify, the descriptor is not a
+    /// Whisper model, or the device cannot run it; [`AsrError::Backend`] when the thread cannot
+    /// start.
+    pub fn start(
+        descriptor: ModelDescriptor,
+        config: &NativeConfig,
+        on_fault: Box<dyn Fn(&str) + Send>,
+    ) -> Result<Self, AsrError> {
+        if descriptor.family != Family::Whisper {
+            return Err(missing(format!(
+                "{} is not a Whisper model",
+                descriptor.engine_id
+            )));
+        }
+        let weights = ModelWeights::open(&config.dir)
+            .map_err(|e| missing(format!("{}: {e}", config.dir.display())))?;
+        let manifest = weights.manifest().clone();
+        let text = Arc::new(WhisperText::new(
+            &config.dir.join(TOKENIZER_FILE),
+            manifest,
+        )?);
+        let arithmetic = match config.device {
+            NativeDevice::Cuda { .. } => Arithmetic::F16,
+            NativeDevice::Host => Arithmetic::F32,
+        };
+        let m = text.manifest();
+        let special = m.special_tokens().map_err(missing)?;
+        let template = DecodeOptions::faster_whisper_batched(text.suppress_tokens())
+            .window_search(special, &m.begin_suppress_tokens, arithmetic)
+            .map_err(missing)?;
+        let rules = LaneRules::of(&template.rules);
+        let lid_rules = language_rules(m, arithmetic).map_err(missing)?;
+        let lid_search = language_search(&lid_rules);
+        let capabilities = AsrCapabilities {
+            family: Family::Whisper,
+            languages: descriptor.languages.clone(),
+            translate: descriptor.supports(Task::Translate),
+            vocabulary_boost: true,
+            timestamp_grid_ms: descriptor.timestamp_grid_ms,
+            max_window_s: 30.0,
+            cpu: config.device == NativeDevice::Host,
+            cuda: config.device != NativeDevice::Host,
+        };
+        let (ready, loaded) = mpsc::sync_channel(1);
+        let feed = Arc::new(Feed::default());
+        let setup = device::Setup {
+            weights,
+            text: Arc::clone(&text),
+            rules: rules.clone(),
+            lid_rules,
+            lid_search,
+            sizes: config.sizes,
+            device: config.device,
+            ready,
+            on_fault,
+            feed: Arc::clone(&feed),
+            budget: config.budget.clone(),
+        };
+        let runner = ModelRunner::spawn_continuous(
+            ModelId::new(&descriptor.engine_id),
+            BatcherCore::new(config.batcher.clone(), ClassCap::default()),
+            Arc::new(Gate::default()),
+            Arc::new(SystemClock),
+            move |driver| device::run(driver, setup),
+        )
+        .map_err(|e| AsrError::Backend(format!("the model runner did not start: {e}")))?;
+        feed.attach(runner.handle());
+        match loaded.recv_timeout(LOAD_TIMEOUT) {
+            Ok(Ok(())) => {}
+            Ok(Err(reason)) => return Err(missing(reason)),
+            Err(_) => return Err(missing("the model did not load in time")),
+        }
+        Ok(Self {
+            descriptor,
+            capabilities,
+            text,
+            rules,
+            arithmetic,
+            width: config.sizes.width,
+            handle: runner.handle(),
+            runner: Mutex::new(Some(runner)),
+            feed,
+            next_job: AtomicU64::new(0),
+        })
+    }
+
+    /// Stops the runner: finishes what is queued and in flight, then joins it, waiting at most
+    /// `timeout`.
+    ///
+    /// # Errors
+    ///
+    /// The runner's error when it does not stop in time.
+    pub fn shutdown(&self, timeout: Duration) -> Result<(), AsrError> {
+        let runner = self
+            .runner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        match runner {
+            Some(r) => r
+                .shutdown(timeout)
+                .map_err(|e| AsrError::Backend(e.to_string())),
+            None => Ok(()),
+        }
+    }
+
+    /// The model's tokenizer and token facts.
+    #[must_use]
+    pub fn text(&self) -> &WhisperText {
+        &self.text
+    }
+
+    /// The search of a request: the batched pipeline's defaults with its beam and repetition
+    /// penalty.
+    fn search(&self, opts: &AsrOptions) -> Result<WindowSearch, AsrError> {
+        let width = usize::try_from(opts.beam).unwrap_or(usize::MAX);
+        if width > self.width {
+            return Err(AsrError::Unsupported(format!(
+                "beam {width}: the native lane is {} rows wide",
+                self.width
+            )));
+        }
+        let m = self.text.manifest();
+        let special = m
+            .special_tokens()
+            .map_err(|e| AsrError::Backend(e.to_string()))?;
+        let search = DecodeOptions {
+            beam_size: opts.beam,
+            repetition_penalty: f64::from(opts.repetition_penalty),
+            ..DecodeOptions::faster_whisper_batched(self.text.suppress_tokens())
+        }
+        .window_search(special, &m.begin_suppress_tokens, self.arithmetic)
+        .map_err(|e| AsrError::Unsupported(e.to_string()))?;
+        if LaneRules::of(&search.rules) != self.rules {
+            return Err(AsrError::Unsupported(
+                "the request's suppression rules differ from the lane's".into(),
+            ));
+        }
+        Ok(search)
+    }
+
+    /// The language a submission decodes in.
+    fn language(&self, opts: &AsrOptions) -> Result<String, AsrError> {
+        match (&opts.language, self.text.multilingual()) {
+            (Some(code), _) => {
+                if self.text.multilingual() && self.text.language_token(code).is_none() {
+                    return Err(AsrError::Unsupported(format!("language {code:?}")));
+                }
+                Ok(code.clone())
+            }
+            (None, false) => Ok("en".to_owned()),
+            (None, true) => Err(AsrError::Unsupported(
+                "no language: detect it first (LanguageIdentifier::detect)".into(),
+            )),
+        }
+    }
+
+    fn queue(&self, ctx: &JobCtx, cost: f64, kind: Kind, work: Work) -> Result<(), AsrError> {
+        let submission = BatcherSubmission {
+            class: ctx.class,
+            fairness: ctx.fairness,
+            cost: AudioSeconds(cost),
+            key: kind,
+            item: work,
+        };
+        match self.handle.submit(submission) {
+            Ok(()) => Ok(()),
+            Err(SubmitError::Busy(busy)) => Err(AsrError::Busy {
+                retry_after_ms: u64::try_from(busy.retry_after.as_millis()).unwrap_or(u64::MAX),
+            }),
+            Err(SubmitError::Closed(_)) => Err(AsrError::Backend(
+                "the native Whisper runner is stopped".into(),
+            )),
+        }
+    }
+}
+
+fn host(pcm: PcmSource<'_>) -> Result<&dyn PcmRead, AsrError> {
+    match pcm {
+        PcmSource::Host(read) => Ok(read),
+        #[expect(
+            unreachable_patterns,
+            reason = "PcmSource is non-exhaustive: the device arm arrives with DevicePcm"
+        )]
+        _ => Err(AsrError::Unsupported(
+            "only host PCM reaches the native backend".into(),
+        )),
+    }
+}
+
+impl AsrBackend for NativeWhisper {
+    fn descriptor(&self) -> &ModelDescriptor {
+        &self.descriptor
+    }
+
+    fn capabilities(&self) -> &AsrCapabilities {
+        &self.capabilities
+    }
+
+    fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
+        Box::new(WhisperPlanner::new(SpeechRules::whisper(&opts.vad)))
+    }
+
+    /// Reads every window now and queues the job (see `queue_job`).
+    fn submit(
+        &self,
+        ctx: &JobCtx,
+        pcm: PcmSource<'_>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        self.queue_job(ctx, JobAudio::Now(host(pcm)?), opts, work)
+    }
+
+    /// Keeps the spool: each window is read when the lane admits it, so the queued windows of a
+    /// long file hold only their spans.
+    fn submit_shared(
+        &self,
+        ctx: &JobCtx,
+        pcm: Arc<dyn PcmRead>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        self.queue_job(ctx, JobAudio::Shared(pcm), opts, work)
+    }
+}
+
+/// Where a job's windows are read from.
+enum JobAudio<'a> {
+    /// A borrowed reader: every window is read at submission.
+    Now(&'a dyn PcmRead),
+    /// The job's spool: each window is read when the lane admits it.
+    Shared(Arc<dyn PcmRead>),
+}
+
+impl NativeWhisper {
+    /// Queues a whole job: every window of the recording, indexed from 0 in order, in one
+    /// submission (the word timing of a window depends on the windows before it, and its times
+    /// map back through every speech chunk of the file).
+    fn queue_job(
+        &self,
+        ctx: &JobCtx,
+        audio: JobAudio<'_>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        let (read, shared): (&dyn PcmRead, Option<Arc<dyn PcmRead>>) = match &audio {
+            JobAudio::Now(read) => (*read, None),
+            JobAudio::Shared(pcm) => (&**pcm, Some(Arc::clone(pcm))),
+        };
+        opts.validate()?;
+        if ctx.cancel.is_cancelled() {
+            return Err(AsrError::Cancelled);
+        }
+        if opts.task == Task::Translate && !self.capabilities.translate {
+            return Err(AsrError::Unsupported(format!(
+                "translate: {} only transcribes",
+                self.descriptor.engine_id
+            )));
+        }
+        let Submission { windows, sink } = work;
+        if windows.is_empty() {
+            return Ok(());
+        }
+        if windows
+            .iter()
+            .enumerate()
+            .any(|(i, w)| w.index as usize != i)
+        {
+            return Err(AsrError::Unsupported(
+                "the native backend takes a job's windows in one submission, indexed from 0".into(),
+            ));
+        }
+        let language = self.language(opts)?;
+        let prompt = self.text.prompt(
+            &language,
+            opts.task,
+            opts.hotwords.as_deref(),
+            opts.initial_prompt.as_deref(),
+        )?;
+        let search = self.search(opts)?;
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a sample count is far below 2^52"
+        )]
+        let audio_len_s = read.watermark() as f64 / 16_000.0;
+        let job = Arc::new(JobPlan {
+            id: self.next_job.fetch_add(1, Ordering::Relaxed),
+            windows: speech_offsets(&windows),
+            chunks: windows
+                .iter()
+                .flat_map(|w| w.spans.iter().map(|s| [s.start, s.end]))
+                .collect(),
+            audio_len_s,
+            prompt,
+            search,
+            language: LanguageScore {
+                code: language,
+                probability: 1.0,
+            },
+            offset_ms: self.descriptor.timing_offset_ms,
+            sink,
+            cancel: ctx.cancel.clone(),
+            class: ctx.class,
+            fairness: ctx.fairness,
+            backlog: Mutex::new(VecDeque::new()),
+            source: shared.clone(),
+        });
+        let mut work = Vec::with_capacity(windows.len());
+        for w in &windows {
+            let audio = if shared.is_some() {
+                WindowAudio::Spans(w.spans.clone())
+            } else {
+                WindowAudio::Read(read_spans(read, &w.spans)?)
+            };
+            work.push(Work::Window {
+                job: Arc::clone(&job),
+                index: w.index,
+                audio,
+            });
+        }
+        if self
+            .runner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_none()
+        {
+            return Err(AsrError::Backend(
+                "the native Whisper runner is stopped".into(),
+            ));
+        }
+        self.feed.submit(&job, work);
+        Ok(())
+    }
+}
+
+impl NativeWhisper {
+    /// Like [`LanguageIdentifier::detect`], with the probability faster-whisper reports for the
+    /// language a submission is then given. With no probe (a file without speech) the model
+    /// classifies faster-whisper's one dummy frame, as v0.7.0 does.
+    ///
+    /// # Errors
+    ///
+    /// As [`LanguageIdentifier::detect`].
+    pub fn detect_language(
+        &self,
+        ctx: &JobCtx,
+        pcm: PcmSource<'_>,
+        probes: &[WindowSpec],
+    ) -> Result<LanguageScore, AsrError> {
+        if !self.text.multilingual() {
+            return Ok(LanguageScore {
+                code: "en".into(),
+                probability: 1.0,
+            });
+        }
+        let read = host(pcm)?;
+        let mut audio = Vec::new();
+        let mut frames = 0;
+        for w in probes {
+            if frames >= DETECT_FRAMES {
+                break;
+            }
+            let p = read_spans(read, &w.spans)?;
+            frames += PadMode::FeaturesZero
+                .frames(p.len())
+                .map_or(p.len() / HOP, |f| f.out_frames);
+            audio.push(p);
+        }
+        let (reply, answer) = mpsc::sync_channel(1);
+        self.queue(ctx, 30.0, Kind::Detect, Work::Detect { pcm: audio, reply })?;
+        let wait = ctx
+            .deadline
+            .saturating_duration_since(tokio::time::Instant::now())
+            .min(DETECT_TIMEOUT);
+        answer.recv_timeout(wait).map_err(|_| {
+            AsrError::Backend("the language detection did not answer in time".into())
+        })?
+    }
+}
+
+impl LanguageIdentifier for NativeWhisper {
+    /// faster-whisper's detection with `language_detection_segments = 1`: the probes together
+    /// are one segment, their features laid end to end and the first 30 s classified (a file's
+    /// windows, in order, are the probes). One list comes back, holding the language chosen.
+    fn detect(
+        &self,
+        ctx: &JobCtx,
+        pcm: PcmSource<'_>,
+        probes: &[WindowSpec],
+    ) -> Result<Vec<Vec<LanguageScore>>, AsrError> {
+        Ok(vec![vec![self.detect_language(ctx, pcm, probes)?]])
+    }
+}

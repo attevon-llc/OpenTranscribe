@@ -12,6 +12,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use ot_engine_audio::spool::PcmRead;
 use ot_engine_core::{EngineError, JobCtx, UserMessage};
 use ot_engine_diar::HostPcm;
 use ot_engine_proto::v1 as pb;
@@ -19,10 +20,16 @@ use ot_engine_proto::v1 as pb;
 /// A boxed future, so [`Ingest`] can be used as a trait object.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+/// A decoded recording, read whole (diarization takes `&[f32]`) or by range (the VAD scan and
+/// speech recognition read windows, as s16 for Whisper). Both views are the one host copy.
+pub trait JobPcm: HostPcm + PcmRead {}
+
+impl<T: HostPcm + PcmRead> JobPcm for T {}
+
 /// A decoded recording.
 pub struct Ingested {
-    /// 16 kHz mono f32 samples (a mapped `PcmSpool` in production).
-    pub pcm: Arc<dyn HostPcm>,
+    /// 16 kHz mono samples (a mapped `PcmSpool` in production).
+    pub pcm: Arc<dyn JobPcm>,
     /// Waveform peaks by resolution name, when they were asked for and computed.
     pub waveform: BTreeMap<String, pb::WaveformResolution>,
 }

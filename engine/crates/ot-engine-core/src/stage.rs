@@ -81,6 +81,15 @@ pub trait Stage: Send + Sync + 'static {
     /// Which stage this is (metrics and timings).
     fn name(&self) -> StageName;
 
+    /// Whether the pipeline adds this stage's wall time to the job's `stage_timings` under
+    /// [`name`](Self::name). A stage that runs several engine stages at once (speech
+    /// recognition beside diarization) returns `false` and records each part itself with
+    /// [`JobMeter::add_stage`](crate::job::JobMeter::add_stage); the stage metrics are kept
+    /// either way.
+    fn timed(&self) -> bool {
+        true
+    }
+
     /// Runs the stage for one job.
     fn run(
         &self,

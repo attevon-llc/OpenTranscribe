@@ -95,6 +95,18 @@ label_enum!(
         SpeakrsCommunity1 => "speakrs-community1",
         /// Native Whisper large-v3-turbo (`ot-whisper`).
         WhisperLargeV3Turbo => "whisper-large-v3-turbo",
+        /// `Text.Classify`: toxic-bert (`ot-encoder`; model set `toxicity-en`).
+        ToxicityEn => "toxicity-en",
+        /// `Text.Classify`: multilingual-toxic-xlm-roberta (model set `toxicity-multi`).
+        ToxicityMulti => "toxicity-multi",
+        /// `Text.Rerank`: ms-marco-MiniLM-L6-v2 (model set `rerank-en`).
+        RerankEn => "rerank-en",
+        /// `Text.Rerank`: bge-reranker-v2-m3 (model set `rerank-multi`).
+        RerankMulti => "rerank-multi",
+        /// `Text.EmbedText`: all-MiniLM-L6-v2 (model set `embed-minilm-l6`).
+        EmbedMinilmL6 => "embed-minilm-l6",
+        /// `Text.Ner` and `Text.DetectPii`: spaCy en_core_web_sm on `ot-spacy` (set `spacy`).
+        Spacy => "spacy",
     }
 );
 
@@ -115,6 +127,10 @@ label_enum!(
         Decode => "decode",
         /// One window's Whisper alignment matrix.
         Align => "align",
+        /// A text encoder forward pass over a batch of `Text` calls (classify, rerank, embed).
+        TextEncode => "text_encode",
+        /// spaCy's pipeline over a `Text.Ner` or `Text.DetectPii` call.
+        TextNlp => "text_nlp",
     }
 );
 

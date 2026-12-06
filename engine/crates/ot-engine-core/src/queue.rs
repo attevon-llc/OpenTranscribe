@@ -254,11 +254,19 @@ impl<T> ClassQueue<T> {
     /// Waits for the next item in pop order. Cancel-safe: an item is removed only by the poll
     /// that returns it.
     pub async fn pop(&self) -> Queued<T> {
+        self.pop_where(|_| true).await
+    }
+
+    /// Waits for the next item in pop order that `pred` accepts (an item it refuses stays
+    /// queued and keeps its place). Cancel-safe as [`Self::pop`]. `pred` is evaluated again on
+    /// every push; a caller whose predicate depends on outside state bounds the wait with a
+    /// timeout and calls again.
+    pub async fn pop_where(&self, pred: impl Fn(&Queued<T>) -> bool) -> Queued<T> {
         let notified = self.pushed.notified();
         tokio::pin!(notified);
         loop {
             notified.as_mut().enable();
-            if let Some(q) = self.try_pop_where(|_| true) {
+            if let Some(q) = self.try_pop_where(&pred) {
                 return q;
             }
             notified.as_mut().await;

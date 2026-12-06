@@ -4,14 +4,77 @@
 
 use std::sync::Arc;
 
+use ot_engine_config::EngineConfig;
 use ot_engine_core::StageName;
 use ot_engine_core::admission::DeviceCapacity;
 use ot_engine_core::job::JobMeter;
 use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, VramLabels};
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 use ot_engine_gpu::{
-    Direction, Governor, GpuMetricsSink, GpuSample, ModelEvents, ModelId, TransferSink,
+    CudaDevice, Direction, EvictingGovernor, Governor, GpuMetricsSink, GpuSample, ModelEvents,
+    ModelId, ModelRegistry, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
 };
+
+use crate::card_rules::CardRules;
+use crate::settings::need;
+
+/// The engine's card and its one VRAM governor, shared by every model on the card (speakrs and
+/// Whisper lease from the same books).
+#[derive(Clone)]
+pub struct CardLedger {
+    /// The card the process sees as ordinal 0, checked against the card rules.
+    pub device: Arc<CudaDevice>,
+    /// The governor every model leases from.
+    pub governor: Arc<EvictingGovernor>,
+    /// The one model registry over that governor: lazy models (the text encoders) load and are
+    /// evicted for each other through it (`[registry]`).
+    pub registry: ModelRegistry,
+}
+
+impl std::fmt::Debug for CardLedger {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CardLedger").finish_non_exhaustive()
+    }
+}
+
+impl CardLedger {
+    /// Opens the card and builds its governor from `[gpu]`; overruns and loads go to `metrics`.
+    ///
+    /// # Errors
+    ///
+    /// The card rules refuse the card, it cannot be opened, or a budget value is pending or
+    /// unusable.
+    pub fn open(cfg: &EngineConfig, metrics: &Arc<EngineMetrics>) -> Result<Self, String> {
+        let selected = CardRules::from_config(&cfg.gpu)
+            .map_err(|e| e.to_string())?
+            .resolve_system(0)
+            .map_err(|e| format!("the card cannot be selected: {e}"))?;
+        let device = Arc::new(
+            CudaDevice::open(&selected).map_err(|e| format!("cannot open the card: {e}"))?,
+        );
+        let budget = VramBudget {
+            vram_budget_mb: need("gpu.vram_budget_mb", &cfg.gpu.vram_budget_mb)?,
+            headroom_mb: need("gpu.headroom_mb", &cfg.gpu.headroom_mb)?,
+            reserved_external_mb: need("gpu.reserved_external_mb", &cfg.gpu.reserved_external_mb)?,
+            pcm_arena_mb: cfg.gpu.pcm_arena_mb,
+        };
+        let probe: Arc<dyn VramProbe> = device.clone();
+        let governor = EvictingGovernor::new(budget, probe)
+            .map_err(|e| format!("the VRAM budget is not usable: {e}"))?
+            .with_events(Arc::new(MetricsSink(Arc::clone(metrics))));
+        let governor = Arc::new(governor);
+        let registry = ModelRegistry::new(
+            Arc::clone(&governor),
+            Arc::new(SystemClock),
+            RegistrySettings::from_config(cfg),
+        );
+        Ok(Self {
+            device,
+            governor,
+            registry,
+        })
+    }
+}
 
 fn gauge_value(bytes: u64) -> i64 {
     i64::try_from(bytes).unwrap_or(i64::MAX)

@@ -122,6 +122,9 @@ fn range_errors_name_key_value_and_layer() {
             "[server]\nresult_chunk_bytes = 99999999999\n",
             "server.result_chunk_bytes",
         ),
+        ("[text]\nmax_batch = 0\n", "text.max_batch"),
+        ("[text]\ncpu_threads = 0\n", "text.cpu_threads"),
+        ("[text]\nembed = [\"toxicity-en\"]\n", "text.embed"),
     ] {
         let f = operator(text);
         let err = check_file(f.path()).unwrap_err();
@@ -200,6 +203,55 @@ fn batching_tables_follow_the_batcher_rules() {
     assert!(err.contains(&format!("{p}.preferred_batch_sizes")), "{err}");
     assert!(err.contains("strictly ascending"), "{err}");
     assert!(err.contains(&format!("{p}.live_open_max_batch")), "{err}");
+}
+
+#[test]
+fn the_whisper_model_selects_the_native_runtime_by_default() {
+    let loaded = check_file(operator("").path()).unwrap();
+    let w = &loaded.config.models.whisper_large_v3_turbo;
+    assert_eq!(w.backend, ot_engine_config::AsrRuntime::Native);
+    assert_eq!((w.native.lane.groups, w.native.lane.width), (8, 5));
+    assert!(
+        w.native
+            .dir
+            .ends_with("41f01f3fe87f28c78e2fbf8b568835947dd65ed9")
+    );
+}
+
+#[test]
+fn native_lane_shapes_and_runtimes_outside_the_supported_set_are_refused() {
+    for (text, key) in [
+        (
+            "[models.whisper-large-v3-turbo.native.lane]\nwidth = 9\n",
+            "models.whisper-large-v3-turbo.native.lane.width",
+        ),
+        (
+            "[models.whisper-large-v3-turbo.native.lane]\ngroups = 0\n",
+            "models.whisper-large-v3-turbo.native.lane.groups",
+        ),
+        (
+            "[models.whisper-large-v3-turbo.native]\nsteps_per_check = 0\n",
+            "models.whisper-large-v3-turbo.native.steps_per_check",
+        ),
+        (
+            "[models.whisper-large-v3-turbo.native]\ndir = \" \"\n",
+            "models.whisper-large-v3-turbo.native.dir",
+        ),
+        (
+            "[models.whisper-large-v3-turbo]\nbackend = \"scriptrs\"\n",
+            "models.whisper-large-v3-turbo.backend",
+        ),
+        (
+            "[models.parakeet-tdt-0_6b-v3]\nbackend = \"native\"\n",
+            "models.parakeet-tdt-0_6b-v3.backend",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
 }
 
 #[test]

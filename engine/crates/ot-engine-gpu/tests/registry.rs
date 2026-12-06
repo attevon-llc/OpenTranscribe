@@ -5,7 +5,7 @@ use std::any::Any;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use ot_engine_core::{EngineError, RejectReason};
+use ot_engine_core::{Class, EngineError, RejectReason};
 use ot_engine_gpu::fake::{FakeProbe, ManualClock, ModelEvent, RecordingEvents};
 use ot_engine_gpu::{
     Clock, EvictingGovernor, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry,
@@ -97,6 +97,17 @@ impl World {
 
     /// Registers `name` with `weights_mib` of weights, 100 MiB of workspace per item.
     fn model(&self, name: &'static str, residency: Residency, weights_mib: u64, load_s: u64) {
+        self.model_as(name, Class::Bulk, residency, (weights_mib, load_s));
+    }
+
+    /// As [`World::model`], serving `class`.
+    fn model_as(
+        &self,
+        name: &'static str,
+        class: Class,
+        residency: Residency,
+        (weights_mib, load_s): (u64, u64),
+    ) {
         let loader = FakeLoader {
             name,
             weights_mib,
@@ -106,11 +117,14 @@ impl World {
             log: Arc::clone(&self.log),
         };
         self.reg
-            .register(ModelSpec {
-                id: ModelId::new(name),
-                residency,
-                loader: Arc::new(loader),
-            })
+            .register_as(
+                ModelSpec {
+                    id: ModelId::new(name),
+                    residency,
+                    loader: Arc::new(loader),
+                },
+                class,
+            )
             .unwrap_or_else(|e| unreachable!("{e}"));
     }
 
@@ -367,4 +381,66 @@ fn load_wait_timeout_is_resource_exhausted_with_retry_hint() {
         }
         other => panic!("expected ResourceExhausted, got {other:?}"),
     }
+}
+
+#[test]
+fn eviction_takes_the_lowest_class_first_then_the_least_recently_used() {
+    let w = World::new(&[]).unwrap();
+    // Plan section 6: a backfill model (toxicity) goes before a bulk one, an interactive one
+    // (the search embedder) last, whatever their recency.
+    w.model_as("embed", Class::Interactive, Residency::Lazy, (3_000, 1));
+    w.model_as("bulk-old", Class::Bulk, Residency::Lazy, (3_000, 1));
+    w.model_as("toxic", Class::Backfill, Residency::Lazy, (3_000, 1));
+    w.model_as("new", Class::Interactive, Residency::Lazy, (5_000, 1));
+    w.load("bulk-old").unwrap();
+    w.clock.advance(SECOND);
+    w.load("embed").unwrap();
+    w.clock.advance(SECOND);
+    w.load("toxic").unwrap();
+    w.clock.advance(300 * SECOND);
+    // 9 000 of 10 000 MiB leased; "new" needs 5 000: two models must go, backfill then bulk.
+    w.load("new").unwrap();
+    assert_eq!(w.state("embed"), Some(ModelState::Ready));
+    assert_eq!(w.state("toxic"), Some(ModelState::Absent));
+    assert_eq!(w.state("bulk-old"), Some(ModelState::Absent));
+    let unloads: Vec<String> = w
+        .log()
+        .into_iter()
+        .filter(|l| l.starts_with("unload"))
+        .collect();
+    assert_eq!(
+        unloads,
+        ["unload toxic", "unload bulk-old"].map(String::from)
+    );
+}
+
+#[test]
+fn idle_eviction_unloads_only_idle_lazy_models_past_the_limit() {
+    let w = World::new(&[]).unwrap();
+    w.model("pinned", Residency::Pinned, 1_000, 1);
+    w.model("busy", Residency::Lazy, 1_000, 1);
+    w.model("idle", Residency::Lazy, 1_000, 1);
+    w.model("recent", Residency::Lazy, 1_000, 1);
+    w.reg.load_pinned().unwrap();
+    w.load("idle").unwrap();
+    w.load("busy").unwrap();
+    let queued = w.reg.work(&ModelId::new("busy")).unwrap();
+    w.clock.advance(500 * SECOND);
+    w.load("recent").unwrap();
+    w.clock.advance(100 * SECOND);
+    // "idle" unused for 600 s; "recent" for 100 s (inside the 120 s minimum residency too).
+    assert_eq!(w.reg.evict_idle(300 * SECOND), [ModelId::new("idle")]);
+    assert_eq!(w.state("idle"), Some(ModelState::Absent));
+    assert_eq!(w.state("busy"), Some(ModelState::Ready));
+    assert_eq!(w.state("recent"), Some(ModelState::Ready));
+    assert_eq!(w.state("pinned"), Some(ModelState::Ready));
+    // Its last item done, "busy" counts as used now.
+    drop(queued);
+    w.clock.advance(60 * SECOND);
+    assert_eq!(w.reg.evict_idle(150 * SECOND), [ModelId::new("recent")]);
+    // An idle limit below the minimum residency (120 s) is raised to it: "busy" (60 s) stays.
+    assert!(w.reg.evict_idle(SECOND).is_empty());
+    w.clock.advance(61 * SECOND);
+    assert_eq!(w.reg.evict_idle(SECOND), [ModelId::new("busy")]);
+    assert_eq!(w.state("pinned"), Some(ModelState::Ready));
 }

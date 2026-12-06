@@ -14,10 +14,11 @@ use ot_whisper::lane::{
     AlignRequest, LaneConfig, LaneDevice, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate,
     WhisperLane,
 };
-use ot_whisper::manifest::{Dims, Manifest, ManifestError};
+use ot_whisper::manifest::{Manifest, ManifestError};
 use ot_whisper::pipeline::{JobWindow, Transcriber, WindowQueue};
 use ot_whisper::reference::model::HostModel;
-use ot_whisper::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
+use ot_whisper::reference::search::{Arithmetic, WindowSearch};
+use ot_whisper::search::{DecodeError, DecodeOptions};
 
 /// The name reports give the host reference device.
 pub(crate) const HOST_DEVICE: &str = "host-fp32";
@@ -25,73 +26,45 @@ pub(crate) const HOST_DEVICE: &str = "host-fp32";
 /// The name reports give the CUDA lane device: FP16 storage, FP32 accumulation (WN-2).
 pub(crate) const CUDA_DEVICE: &str = "cuda-fp16";
 
-/// faster-whisper's batched pipeline search at beam `width` (1 is greedy): patience 1, length
-/// penalty 1, no repetition rules, `max_initial_timestamp_index` 50, one hypothesis
-/// (`ot_whisper::search::DecodeOptions::faster_whisper_batched`). `suppress` is the resolved list
-/// (faster-whisper's `get_suppressed_tokens`); `suppress_begin` is applied only with
+/// faster-whisper's batched pipeline search at beam `width` (1 is greedy), through
+/// `ot_whisper::search::DecodeOptions::faster_whisper_batched`: patience 1, length penalty 1, no
+/// repetition rules, `max_initial_timestamp_index` 50, one hypothesis. `suppress` is the resolved
+/// list (faster-whisper's `get_suppressed_tokens`); `suppress_begin` is applied only with
 /// `suppress_blank`, from the manifest. `arithmetic` is CTranslate2's: FP32 as on the CPU (the
 /// host reference), FP16 as the GPU baseline runs (the CUDA lane).
 ///
 /// # Errors
 ///
-/// The manifest's special token ids are not in Whisper's order.
+/// The manifest's special token ids are not in Whisper's order, or the options do not validate.
 pub(crate) fn batched_search(
     manifest: &Manifest,
     suppress: Vec<u32>,
     suppress_blank: bool,
     (width, max_new_tokens): (usize, Option<u32>),
     arithmetic: Arithmetic,
-) -> Result<WindowSearch, ManifestError> {
-    let rules = LogitRules {
-        special: manifest.special_tokens()?,
-        suppress,
-        suppress_begin: if suppress_blank {
-            manifest.begin_suppress_tokens.clone()
-        } else {
-            Vec::new()
-        },
-        repetition_penalty: 1.0,
-        no_repeat_ngram_size: 0,
-        timestamps: None,
-        arithmetic,
-    };
-    Ok(WindowSearch {
-        rules,
-        strategy: Strategy::Beam {
-            width,
-            patience: 1.0,
-        },
-        length_penalty: 1.0,
+) -> Result<WindowSearch, SearchError> {
+    let options = DecodeOptions {
+        beam_size: u32::try_from(width).unwrap_or(u32::MAX),
         max_new_tokens,
-        max_initial_timestamp_index: 50,
-        num_hypotheses: 1,
-    })
+        suppress_blank,
+        ..DecodeOptions::faster_whisper_batched(suppress)
+    };
+    Ok(options.window_search(
+        manifest.special_tokens()?,
+        &manifest.begin_suppress_tokens,
+        arithmetic,
+    )?)
 }
 
-/// The lane geometry of a model with `groups` groups of `width` rows.
-#[must_use]
-pub(crate) fn lane_shape(dims: &Dims, groups: usize, width: usize) -> LaneShape {
-    LaneShape {
-        groups,
-        width,
-        positions: dims.max_target_positions,
-        layers: dims.decoder_layers,
-        d_model: dims.d_model,
-        capture_heads: 0,
-        frames: dims.max_source_positions,
-        replay_rows: 0,
-        patience: 1.0,
-    }
-}
-
-/// [`lane_shape`] with the capture buffers that align every group's windows: `heads` capture
-/// heads, a replay row for each group's first row.
-#[must_use]
-pub(crate) fn aligning_shape(dims: &Dims, groups: usize, width: usize, heads: usize) -> LaneShape {
-    let mut shape = lane_shape(dims, groups, width);
-    shape.capture_heads = heads;
-    shape.replay_rows = shape.replay_rows_needed();
-    shape
+/// Why a search could not be built.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum SearchError {
+    /// The manifest's special tokens.
+    #[error(transparent)]
+    Manifest(#[from] ManifestError),
+    /// The options.
+    #[error(transparent)]
+    Decode(#[from] DecodeError),
 }
 
 /// One window's decode: its best tokens and, when it was aligned, its alignment matrix.
@@ -209,7 +182,7 @@ impl LaneRun<'_> {
         features: &[Arc<[f32]>],
         order: &[usize],
     ) -> Result<Vec<Vec<u32>>, LaneError> {
-        let shape = lane_shape(self.model.dims(), self.groups, self.width);
+        let shape = LaneShape::of_model(self.model.dims(), self.groups, self.width);
         let rules = LaneRules::of(&self.search.rules);
         let stepper = ModelStepper::new(self.model, shape.rows(), shape.positions)
             .with_memo(Arc::clone(self.memo));

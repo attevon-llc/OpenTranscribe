@@ -4,9 +4,13 @@
 //! - [`manifest`]: `engine/models/manifest.toml`, compiled in, parsed strictly.
 //! - [`pull`]: `ot-engine models pull`, the only code of the engine that touches the network. It
 //!   runs from the model-download step in a one-shot container, never in the serving container.
+//! - `export` (feature `native-whisper`): `ot-engine models export-whisper`, a pulled Whisper set
+//!   converted into the native runtime's layout.
 //! - [`provision`]: `verify` (re-hash, write `engine-provision.json`) and [`provision::evaluate`],
 //!   the cheap read the serving process does at start.
 
+#[cfg(feature = "native-whisper")]
+pub mod export;
 pub mod manifest;
 pub mod provision;
 pub mod pull;
@@ -52,6 +56,9 @@ pub enum ModelsError {
         /// Why.
         message: String,
     },
+    /// A Whisper export failed after its sources verified.
+    #[error("export: {0}")]
+    Export(String),
     /// An I/O error.
     #[error("{context}: {source}")]
     Io {

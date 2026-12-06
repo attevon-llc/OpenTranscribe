@@ -299,7 +299,13 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
 
     /// The next batch if one is due at `now`, else when one will be.
     pub fn poll(&mut self, now: Instant, live_open: bool) -> Poll<T, K> {
-        let cap = self.cap(live_open);
+        self.poll_within(now, live_open, u32::MAX)
+    }
+
+    /// [`Self::poll`] with the batch also capped at `room`, the items a continuous executor
+    /// can take now (`crate::runner::Continuous::room`).
+    pub fn poll_within(&mut self, now: Instant, live_open: bool, room: u32) -> Poll<T, K> {
+        let cap = self.cap(live_open).min(room.max(1));
         let mut ready: HashMap<K, u32> = HashMap::new();
         let mut next_deadline: Option<Instant> = None;
         for (key, arrivals) in &self.groups {
@@ -332,7 +338,17 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
 
     /// A batch of whatever is queued, ignoring the delay: used to drain at shutdown.
     pub fn flush(&mut self, now: Instant, live_open: bool) -> Option<Batch<T, K>> {
-        let cap = self.cap(live_open);
+        self.flush_within(now, live_open, u32::MAX)
+    }
+
+    /// [`Self::flush`] capped at `room` items.
+    pub fn flush_within(
+        &mut self,
+        now: Instant,
+        live_open: bool,
+        room: u32,
+    ) -> Option<Batch<T, K>> {
+        let cap = self.cap(live_open).min(room.max(1));
         let ready: HashMap<K, u32> = self
             .groups
             .iter()

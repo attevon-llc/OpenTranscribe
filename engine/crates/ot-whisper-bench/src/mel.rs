@@ -1,18 +1,14 @@
 //! `ot-whisper-bench mel`: the device log-mel of windows of a raw s16 file, checked against the f64
 //! host reference (WN plan section 5.4). It uploads the PCM as pages itself, which is what the
-//! engine's DevicePcm arena will hand the front end (L1-G2b). [`device_features`] is the same
-//! path for `transcribe --device-mel`.
+//! engine's DevicePcm arena will hand the front end (L1-G2b).
+//! `ot_whisper::mel::device::host_features` is the same path for `transcribe --device-mel`.
 
 use std::path::{Path, PathBuf};
 
-use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::kernels::mel::PcmPages;
-use ot_whisper::mel::device::{DeviceMel, MelBatch, MelWindow, features_len};
+use ot_whisper::mel::device::{DeviceMel, MelBatch, MelWindow, PAGE_SAMPLES, features_len};
 use ot_whisper::mel::{FRAMES, MelError, PadMode};
 use ot_whisper::reference::mel::log_mel;
-
-/// DevicePcm's page size: 30 s (wave 1 plan section 10.4).
-const PAGE_SAMPLES: usize = 480_000;
 
 /// What `mel` was asked to do.
 #[derive(Debug)]
@@ -122,63 +118,6 @@ pub(crate) fn run(args: &MelArgs) -> Result<(), MelBenchError> {
 }
 
 /// Raw little-endian s16 samples.
-/// Windows featurised on the device in batches of [`DEVICE_BATCH`]: each window's PCM laid end
-/// to end in pages, one [`MelWindow`] per window, faster-whisper's padding mode
-/// ([`PadMode::FeaturesZero`]). The FP16 features are read back as `f32` for the lane, whose
-/// input is host features until LN-C5 hands it device-resident windows (D16).
-///
-/// # Errors
-///
-/// A window longer than 30 s, or a device error.
-pub(crate) fn device_features(
-    runtime: &WhisperRuntime,
-    mel: &DeviceMel,
-    windows: &[Vec<i16>],
-) -> Result<Vec<Vec<f32>>, MelBenchError> {
-    let stream = runtime.stream();
-    let per_window = mel.n_mels() * FRAMES;
-    let mut out = Vec::with_capacity(windows.len());
-    for batch in windows.chunks(DEVICE_BATCH) {
-        let pcm: Vec<i16> = batch.iter().flatten().copied().collect();
-        let mut placed = Vec::with_capacity(batch.len());
-        let mut start = 0u64;
-        for w in batch {
-            placed.push(MelWindow {
-                start,
-                samples: w.len(),
-            });
-            start += w.len() as u64;
-        }
-        let pages = pcm
-            .chunks(PAGE_SAMPLES)
-            .map(|page| stream.clone_htod(page))
-            .collect::<Result<Vec<_>, _>>()?;
-        let views: Vec<_> = pages.iter().map(|p| p.as_view()).collect();
-        let input = PcmPages {
-            pages: &views,
-            page_samples: PAGE_SAMPLES,
-        };
-        let mut scratch = mel.scratch(runtime, batch.len(), pages.len())?;
-        let mut features = stream.alloc_zeros::<u16>(features_len(batch.len(), mel.n_mels()))?;
-        let batch = MelBatch {
-            pcm: &input,
-            windows: &placed,
-            mode: PadMode::FeaturesZero,
-        };
-        mel.run(runtime, batch, &mut scratch, &mut features.as_view_mut())?;
-        let bits = stream.clone_dtoh(&features)?;
-        out.extend(bits.chunks_exact(per_window).map(|w| {
-            w.iter()
-                .map(|b| half::f16::from_bits(*b).to_f32())
-                .collect::<Vec<f32>>()
-        }));
-    }
-    Ok(out)
-}
-
-/// Windows per device log-mel batch in `transcribe --device-mel`.
-pub(crate) const DEVICE_BATCH: usize = 16;
-
 fn read_pcm(path: &Path) -> Result<Vec<i16>, MelBenchError> {
     let bytes = std::fs::read(path).map_err(|source| MelBenchError::Io {
         path: path.to_owned(),

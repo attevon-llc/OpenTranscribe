@@ -87,6 +87,10 @@ class LocalAsrModel:
         licence_url: Where the licence text is.
         vram_weights_mb: Size of the weights in memory, in MB (a hint).
         engine_served: Whether the engine already serves it, which requires a manifest set.
+        native_source: The Hugging Face ``(repository, revision)`` the engine's native runtime
+            exports its weights from (``ot-engine models export-whisper``); ``None`` when the
+            native runtime does not serve the model. Its manifest set is
+            ``<engine_id>-native``.
     """
 
     id: str
@@ -114,6 +118,7 @@ class LocalAsrModel:
     vram_weights_mb: int
     is_default: bool = False
     engine_served: bool = False
+    native_source: tuple[str, str] | None = None
 
     @property
     def required_files(self) -> tuple[str, ...]:
@@ -144,8 +149,13 @@ def _whisper(
     revision: str,
     tier: Tier,
     is_default: bool = False,
+    native_source: tuple[str, str] | None = None,
 ) -> LocalAsrModel:
-    """Build a Whisper/CT2 entry; CrisperWhisper alone overrides the licence and normaliser."""
+    """Build a Whisper/CT2 entry; CrisperWhisper alone overrides the licence and normaliser.
+
+    A ``native_source`` adds the engine's ``native`` runtime, which exports its weights from that
+    Hugging Face checkpoint.
+    """
     crisper = model_id == "nyrahealth/faster_CrisperWhisper"
     return LocalAsrModel(
         id=model_id,
@@ -157,7 +167,7 @@ def _whisper(
         supports_translation=supports_translation,
         family="whisper",
         engine_id="whisper-" + ("crisperwhisper" if crisper else model_id),
-        runtimes=("ct2",),
+        runtimes=("ct2", "native") if native_source else ("ct2",),
         tier=tier,
         languages=("en",) if language_support == "english_only" else WHISPER_LANGUAGES,
         tasks=("transcribe", "translate") if supports_translation else ("transcribe",),
@@ -176,6 +186,7 @@ def _whisper(
         ),
         vram_weights_mb=approx_bytes // 1_000_000,
         is_default=is_default,
+        native_source=native_source,
     )
 
 
@@ -228,6 +239,10 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
         "default",
         True,
+        native_source=(
+            "openai/whisper-large-v3-turbo",
+            "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+        ),
     ),
     _whisper(
         "large-v3",

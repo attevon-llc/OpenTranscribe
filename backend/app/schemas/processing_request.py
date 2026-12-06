@@ -4,6 +4,7 @@ Both validate the same speaker-count and Whisper-model options; ``VALID_LOCAL_AS
 is the catalog the model check gates on.
 """
 
+import json
 from typing import Any
 from typing import Literal
 from uuid import UUID
@@ -18,6 +19,10 @@ from app.core.local_asr_catalog import LOCAL_ASR_MODEL_IDS
 
 # The catalog is the one list of local Whisper models (#1246).
 VALID_LOCAL_ASR_MODELS = LOCAL_ASR_MODEL_IDS
+
+# The browser-scraped ffmpeg metadata of a client-extracted upload is stored unchanged, so its
+# serialized size is bounded; real documents are a few KB.
+MAX_EXTRACTED_METADATA_BYTES = 32 * 1024
 
 
 class ReprocessRequest(BaseModel):
@@ -259,6 +264,14 @@ class PrepareUploadRequest(BaseModel):
             "Defaults to the legacy multipart-form upload flow."
         ),
     )
+
+    @field_validator("extracted_from_video")
+    @classmethod
+    def validate_extracted_metadata_size(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Bound the client-supplied metadata document that is stored unchanged."""
+        if v is not None and len(json.dumps(v)) > MAX_EXTRACTED_METADATA_BYTES:
+            raise ValueError(f"extracted_from_video exceeds {MAX_EXTRACTED_METADATA_BYTES} bytes")
+        return v
 
     @field_validator("min_speakers", "max_speakers", "num_speakers")
     @classmethod

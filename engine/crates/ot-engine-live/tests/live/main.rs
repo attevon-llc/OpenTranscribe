@@ -2,9 +2,15 @@
 
 #![expect(
     clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
     reason = "test helpers outside #[test] functions: a failure there is a failed test"
 )]
 
 mod auth;
 mod common;
 mod protocol;
+mod ring;
+mod sink;
+mod slots;
+mod ws;

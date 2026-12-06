@@ -1,0 +1,360 @@
+//! The `/v1/live` socket end to end on loopback (§4.4 `ws`, `slots`, `session`).
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use ot_engine_live::asr::{AsrInfo, AsrSession, AsrSessionCfg, LiveAsr};
+use ot_engine_live::auth::LiveClaims;
+use ot_engine_live::clock::SessionTime;
+use ot_engine_live::error::LiveError;
+use ot_engine_live::parts::LiveParts;
+use ot_engine_live::protocol::{
+    AudioHeader, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
+};
+use ot_engine_live::ring::PcmRing;
+use ot_engine_live::sink::EventSink;
+use ot_engine_live::slots::SlotLease;
+use serde_json::Value;
+use tokio::net::TcpStream;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
+use tokio_tungstenite::tungstenite::{Error as WsError, Message};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
+
+use crate::common::{Harness, ORIGIN, claims, serve, settings};
+
+type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+const START: &str = r#"{"type":"start","v":1,"language":"en","engine":"auto","lookahead_ms":160,"sample_rate":16000,"format":"pcm_s16le","frame_ms":40}"#;
+
+async fn connect_with(
+    h: &Harness,
+    path: &str,
+    origin: Option<&str>,
+    token: &str,
+) -> Result<Ws, StatusCode> {
+    let mut req = format!("ws://{}{path}", h.addr)
+        .into_client_request()
+        .unwrap();
+    let headers = req.headers_mut();
+    if let Some(o) = origin {
+        headers.insert("origin", HeaderValue::from_str(o).unwrap());
+    }
+    let protocols = format!("ot-live.v1, ot-live.token.{token}");
+    headers.insert(
+        "sec-websocket-protocol",
+        HeaderValue::from_str(&protocols).unwrap(),
+    );
+    match tokio_tungstenite::connect_async(req).await {
+        Ok((ws, resp)) => {
+            assert_eq!(resp.headers()["sec-websocket-protocol"], "ot-live.v1");
+            Ok(ws)
+        }
+        Err(WsError::Http(resp)) => Err(resp.status()),
+        Err(e) => panic!("connect failed: {e}"),
+    }
+}
+
+async fn connect(h: &Harness, c: &LiveClaims) -> Ws {
+    connect_with(h, "/v1/live", Some(ORIGIN), &h.key.sign(c))
+        .await
+        .unwrap()
+}
+
+/// The next server event, skipping Pings; `Err(code)` when the socket closed.
+async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
+    loop {
+        let msg = tokio::time::timeout(Duration::from_secs(5), ws.next())
+            .await
+            .expect("no frame within 5 s");
+        match msg {
+            Some(Ok(Message::Text(t))) => return Ok(serde_json::from_str(t.as_str()).unwrap()),
+            Some(Ok(Message::Close(f))) => return Err(f.map(|f| u16::from(f.code))),
+            Some(Ok(_)) => {}
+            Some(Err(_)) | None => return Err(None),
+        }
+    }
+}
+
+/// Reads until the close; returns its code and the events seen.
+async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
+    let mut seen = Vec::new();
+    loop {
+        match next(ws).await {
+            Ok(v) => seen.push(v),
+            Err(code) => return (code, seen),
+        }
+    }
+}
+
+fn audio(first: u64, payload_bytes: usize) -> Message {
+    let mut f = AudioHeader {
+        first_sample_index: first,
+        send_unix_us: 0,
+    }
+    .encode()
+    .to_vec();
+    f.extend(vec![0_u8; payload_bytes]);
+    Message::Binary(f.into())
+}
+
+async fn started(h: &Harness, c: &LiveClaims) -> Ws {
+    let mut ws = connect(h, c).await;
+    ws.send(Message::Text(START.into())).await.unwrap();
+    let ready = next(&mut ws).await.unwrap();
+    assert_eq!(ready["type"], "ready", "{ready}");
+    ws
+}
+
+#[tokio::test]
+async fn a_token_query_parameter_is_refused_before_upgrade() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let token = h.key.sign(&claims());
+    let got = connect_with(&h, &format!("/v1/live?token={token}"), Some(ORIGIN), &token).await;
+    assert_eq!(got.err(), Some(StatusCode::BAD_REQUEST));
+}
+
+#[tokio::test]
+async fn a_disallowed_or_missing_origin_is_refused_before_upgrade() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let token = h.key.sign(&claims());
+    for origin in [Some("https://evil.example"), None] {
+        let got = connect_with(&h, "/v1/live", origin, &token).await;
+        assert_eq!(got.err(), Some(StatusCode::FORBIDDEN));
+    }
+}
+
+#[tokio::test]
+async fn a_bad_or_replayed_token_closes_4003() {
+    let h = serve(2, LiveParts::default(), settings(), false).await;
+    let mut ws = connect_with(&h, "/v1/live", Some(ORIGIN), "not.a.token")
+        .await
+        .unwrap();
+    assert_eq!(close_code(&mut ws).await.0, Some(4003));
+    let c = claims();
+    let token = h.key.sign(&c);
+    let first = connect_with(&h, "/v1/live", Some(ORIGIN), &token)
+        .await
+        .unwrap();
+    let mut again = connect_with(&h, "/v1/live", Some(ORIGIN), &token)
+        .await
+        .unwrap();
+    assert_eq!(close_code(&mut again).await.0, Some(4003));
+    drop(first);
+}
+
+#[tokio::test]
+async fn no_start_in_time_closes_4408() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let mut ws = connect(&h, &claims()).await;
+    assert_eq!(close_code(&mut ws).await.0, Some(4408));
+}
+
+#[tokio::test]
+async fn an_oversized_audio_payload_closes_4413() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let mut ws = started(&h, &claims()).await;
+    ws.send(audio(0, 7_000)).await.unwrap();
+    assert_eq!(close_code(&mut ws).await.0, Some(4413));
+}
+
+#[tokio::test]
+async fn an_unknown_json_field_closes_4400() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let mut ws = started(&h, &claims()).await;
+    ws.send(Message::Text(r#"{"type":"stop","now":true}"#.into()))
+        .await
+        .unwrap();
+    assert_eq!(close_code(&mut ws).await.0, Some(4400));
+}
+
+#[tokio::test]
+async fn with_every_slot_held_a_session_gets_busy_then_1013_and_the_slot_frees_on_end() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let mut first = started(&h, &claims()).await;
+    let mut second = connect(&h, &claims()).await;
+    second.send(Message::Text(START.into())).await.unwrap();
+    let (code, events) = close_code(&mut second).await;
+    assert_eq!(code, Some(1013));
+    assert_eq!(events[0]["type"], "busy");
+    assert_eq!(events[0]["reason"], "live_slots");
+    first
+        .send(Message::Text(r#"{"type":"stop"}"#.into()))
+        .await
+        .unwrap();
+    let (code, events) = close_code(&mut first).await;
+    assert_eq!(code, Some(1000));
+    assert_eq!(events.last().unwrap()["reason"], "client_stop");
+    assert_eq!(h.svc.slots.free(LiveEngineKind::Parakeet), 1);
+}
+
+#[tokio::test]
+async fn audio_and_clock_flow_and_stop_ends_client_stop() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let c = claims();
+    let mut ws = started(&h, &c).await;
+    // No ASR part is loaded for Parakeet: the session runs diarization-only and says so.
+    assert_eq!(
+        next(&mut ws).await.unwrap()["what"],
+        "no_engine_for_language"
+    );
+    ws.send(Message::Text(r#"{"type":"clock","t0_us":1}"#.into()))
+        .await
+        .unwrap();
+    let clock = next(&mut ws).await.unwrap();
+    assert_eq!(
+        (clock["type"].as_str(), clock["t0_us"].as_u64()),
+        (Some("clock"), Some(1))
+    );
+    ws.send(audio(0, 640)).await.unwrap();
+    ws.send(audio(320, 640)).await.unwrap();
+    ws.send(Message::Text(r#"{"type":"stop"}"#.into()))
+        .await
+        .unwrap();
+    let (code, events) = close_code(&mut ws).await;
+    let ended = events.last().unwrap();
+    assert_eq!(code, Some(1000));
+    assert_eq!(ended["reason"], "client_stop");
+    assert_eq!(ended["file_uuid"], "file-1");
+    assert!((ended["duration_s"].as_f64().unwrap() - 0.04).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn audio_out_of_sequence_closes_4400_and_faster_than_real_time_closes_4429() {
+    let h = serve(2, LiveParts::default(), settings(), false).await;
+    let mut ws = started(&h, &claims()).await;
+    ws.send(audio(320, 640)).await.unwrap();
+    assert_eq!(close_code(&mut ws).await.0, Some(4400));
+    let mut ws = started(&h, &claims()).await;
+    // The ring holds 2 s; 3 s of audio sent at once is beyond real time plus the ring.
+    for k in 0..16 {
+        if ws.send(audio(k * 3_200, 6_400)).await.is_err() {
+            break;
+        }
+    }
+    assert_eq!(close_code(&mut ws).await.0, Some(4429));
+}
+
+#[tokio::test]
+async fn max_s_ends_the_session_max_duration() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let mut c = claims();
+    c.max_s = 1;
+    let mut ws = started(&h, &c).await;
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(1000));
+    assert_eq!(events.last().unwrap()["reason"], "max_duration");
+}
+
+#[tokio::test]
+async fn a_live_control_revocation_closes_4004() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let c = claims();
+    let mut ws = started(&h, &c).await;
+    let msg = format!(r#"{{"v":1,"sub":"{}"}}"#, c.sub);
+    assert_eq!(h.svc.revocations.apply(msg.as_bytes()), 1);
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(4004));
+    assert_eq!(events.last().unwrap()["reason"], "revoked");
+}
+
+#[tokio::test]
+async fn a_heartbeat_the_api_refuses_closes_4004() {
+    let mut s = settings();
+    s.heartbeat_every = Duration::from_millis(100);
+    let h = serve(1, LiveParts::default(), s, true).await;
+    let mut ws = started(&h, &claims()).await;
+    assert_eq!(close_code(&mut ws).await.0, Some(4004));
+    assert!(*h.control.beats.lock().unwrap() >= 1);
+}
+
+/// An ASR part that answers every tick with a burst of large `final`s.
+struct Flood;
+
+struct FloodSession(EventSink);
+
+impl LiveAsr for Flood {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: "flood".into(),
+            tick_ms: 40,
+            commit_policy: CommitPolicy::LocalAgreement2,
+            latency_class: LatencyClass::Medium,
+        }
+    }
+    fn open(
+        &self,
+        cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Ok(Box::new(FloodSession(cfg.sink.clone())))
+    }
+}
+
+impl AsrSession for FloodSession {
+    fn on_audio(&mut self, _ring: &PcmRing, now: SessionTime) {
+        let w = Word {
+            w: "x".repeat(16 * 1024),
+            start: 0.0,
+            end: 0.1,
+            conf: 1.0,
+        };
+        for i in 0..64 {
+            let e = ServerEvent::Final {
+                utt: i,
+                idx: 0,
+                words: vec![w.clone()],
+                speaker: None,
+                eou: false,
+            };
+            self.0.emit(e, now);
+        }
+    }
+    fn on_stop(&mut self) {}
+}
+
+#[tokio::test]
+async fn a_client_that_stops_reading_is_dropped_and_its_slot_freed() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(Flood)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = started(&h, &claims()).await;
+    // Never read again: 64 MiB of finals cannot fit in loopback socket buffers.
+    for k in 0..64 {
+        if ws.send(audio(k * 320, 640)).await.is_err() {
+            break;
+        }
+    }
+    let freed = async {
+        while h.svc.slots.free(LiveEngineKind::Parakeet) == 0 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), freed)
+        .await
+        .expect("the stalled session was not ended");
+}
+
+#[tokio::test]
+async fn a_client_that_answers_no_ping_is_dropped() {
+    let mut s = settings();
+    s.ping_every = Duration::from_millis(100);
+    let h = serve(1, LiveParts::default(), s, false).await;
+    // Read `ready`, then never again: tungstenite answers a Ping only while it reads.
+    let ws = started(&h, &claims()).await;
+    let freed = async {
+        while h.svc.slots.free(LiveEngineKind::Parakeet) == 0 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(3), freed)
+        .await
+        .expect("a client without Pongs kept its slot");
+    drop(ws);
+}

@@ -161,6 +161,8 @@ base64 = "=0.22.1"
 # https://docs.rs/jsonwebtoken/12.0.0/jsonwebtoken/ (`DecodingKey::from_ed_pem`, `Validation`).
 # redis: single-use `jti` (`SET NX EX`) and the `live_control` revocation channel,
 # https://docs.rs/redis/1.8.4/redis/ (aio `ConnectionManager`, `aio::PubSub`).
+# tokio-tungstenite: the WebSocket client of the live socket tests, the version axum 0.8.9's `ws`
+# feature already brings in, https://docs.rs/tokio-tungstenite/0.29.0.
 schemars = { version = "=1.2.3", default-features = false, features = ["derive", "std"] }
 jsonwebtoken = { version = "=12.0.0", default-features = false, features = ["use_pem", "rust_crypto"] }
 redis = { version = "=1.8.4", default-features = false, features = ["aio", "tokio-comp", "connection-manager"] }
@@ -168,6 +170,7 @@ redis = { version = "=1.8.4", default-features = false, features = ["aio", "toki
 # files in the tree), the version jsonwebtoken's `rust_crypto` backend already uses,
 # https://docs.rs/ed25519-dalek/3.0.0/ed25519_dalek/struct.SigningKey.html#method.from_bytes.
 ed25519-dalek = { version = "=3.0.0", default-features = false }
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["connect", "handshake"] }
 
 # RF-S2: spaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic
 # values. ndarray's `dot` runs matrixmultiply's BLIS-style sgemm (FMA kernel chosen at run

@@ -69,7 +69,8 @@ pub struct TextConfig {
     pub ner: Vec<String>,
     /// The spaCy set `Text.Ner` and `Text.DetectPii` run on; empty for none.
     pub spacy: String,
-    /// NLTK's `punkt_tab/english` directory `Text.Sentences` reads; empty for none.
+    /// NLTK's `punkt_tab` directory (a directory per language) `Text.Sentences` reads; empty for
+    /// none.
     pub punkt_dir: String,
     /// Where the encoders run.
     pub device: TextDevice,

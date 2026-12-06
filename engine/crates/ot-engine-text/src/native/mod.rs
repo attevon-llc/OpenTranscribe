@@ -15,7 +15,8 @@
 //! - [`spacy`]: `en_core_web_sm` on `ot-spacy` (inside `ot_pii::Pipeline`) on a bounded CPU
 //!   pool, and `Ner` over it.
 //! - [`pii`]: `DetectPii` on the Presidio port over the same load.
-//! - [`punkt`]: `Sentences` on the Punkt port of `ot-engine-assemble`.
+//! - [`punkt`]: `Sentences` on the Punkt port of `ot-engine-assemble`, with NLTK's model of each
+//!   language and the fallback for scripts punkt cannot read.
 //!
 //! [`build`] turns a deployment's model sets into [`Backends`], loading only the roles the
 //! process serves ([`RoleSelection::wants`]).
@@ -55,7 +56,7 @@ pub struct NativeSets {
     /// spaCy's package (the `[sets.spacy]` wheel, or an unpacked directory) and what `Ner`
     /// replies report, for `Ner` and `DetectPii`.
     pub spacy: Option<(PathBuf, ModelInfo)>,
-    /// NLTK's `punkt_tab/english` directory, for `Sentences`.
+    /// NLTK's `punkt_tab` directory (one directory per language), for `Sentences`.
     pub punkt: Option<PathBuf>,
     /// Threads of the CPU pool spaCy runs on.
     pub cpu_threads: usize,

@@ -163,7 +163,7 @@ impl Lane {
         });
         #[expect(
             clippy::cast_precision_loss,
-            reason = "a call is at most 64 x 2,000 code points"
+            reason = "a call is at most 64 x 1,000,000 code points, far below f64's 2^53"
         )]
         let cost = AudioSeconds(cost as f64);
         if self.queue.try_push(class, key, cost, work).is_err() {

@@ -1,0 +1,4771 @@
+{
+ "schema": "ot-sentences-golden/v1",
+ "command": "backend/venv/bin/python scripts/engine_fixtures/gen_sentence_goldens.py",
+ "oracle": {
+  "nltk": "3.10.4",
+  "punkt_tab_sha256": {
+   "czech": {
+    "abbrev_types.txt": "8eb1feb5a6a46f9bd8f6a5ae58e218428a65b459b5ebd61668d83fa80acfc329",
+    "collocations.tab": "fd58f549658c8389be32577e232187be9376c79708f66c60388a84916c8f3f3d",
+    "ortho_context.tab": "451cb1a68a03ba88ced1247e6bb48c442e87dce1c9f463104618fac509866cd4",
+    "sent_starters.txt": "42f1de18ab29f9842113b87ec020202c0c25316c97d37f968435a7c7ee3018ca"
+   },
+   "danish": {
+    "abbrev_types.txt": "4a358b26b7ba372cab3cedeb43b4e99a76ae9d01150493964141eb42a62e4a6e",
+    "collocations.tab": "b003d3b839afd47afa81d64620a1cf15b75b944212a7f3ee6a7571f041ae02ec",
+    "ortho_context.tab": "59d7ccda7b1eef6cbcddb6d2f1930c255a5d43600e66e32eff28eab8190c0727",
+    "sent_starters.txt": "f8dd41bdb1bb633574b22d38205e1c073639a0b80cb9591964bf92d84317527f"
+   },
+   "dutch": {
+    "abbrev_types.txt": "dcd4af07101692c986049ba07abcd6b7c1a2464ef4e46a932cf92d6e220388dd",
+    "collocations.tab": "9a013563bce4637595a6db9d2eeb0ab3f68685d704ae20d97ad718aa91afbe4a",
+    "ortho_context.tab": "e2077b5748564a9666e437c0a96ea9c5bed0fe3ab5c756535584785d3af20fc9",
+    "sent_starters.txt": "734454acc5952d91a1dfaca8cdfdabb715d8cdd35789c749528639d80751f45c"
+   },
+   "english": {
+    "abbrev_types.txt": "92a3e070f43d9b4c5534758ca40ad7343b04e7e29bfe0c2eb658a39445a4f779",
+    "collocations.tab": "8e2da1225e4dd2cc9dba261ee231ccb134859e21b46006e7f472c5ee269af0cf",
+    "ortho_context.tab": "4bbcca25ed3d3f06c02402abf8419b9f033b8adc06e7b482eca4e45f81a5dc4c",
+    "sent_starters.txt": "f3f8535483e1dba487241b764945168123bca3209a9645e59acd1225dc76edac"
+   },
+   "estonian": {
+    "abbrev_types.txt": "0307878fb32af1e21d8f3ba0644e39c89602f2f8aa4e4304943f7e9e0fd081b2",
+    "collocations.tab": "f1400a7ebf3c82a3d5aac886eb5bf06a1a840946cf052bb1532da7c25094797f",
+    "ortho_context.tab": "768b7e6e2ba93ff096e244af175c343b1a73463c4a1b99beebe6a9aa57ea1d78",
+    "sent_starters.txt": "7ade7bb8ca7c527aac09517a6efbdf4f749e9a9fc0e43d2856c58be847030c83"
+   },
+   "finnish": {
+    "abbrev_types.txt": "7829baabcb5d69e26232839a1f5b6bc6d12b0e59b7f0a65f6ab1c163acbeb800",
+    "collocations.tab": "4d717a1b4d1fb7108ca9c9ed2cc63f8b4813cfaf73819e96fce79495ddc48292",
+    "ortho_context.tab": "43e55a8bfa977561337a09105c570036df11346c6f91e57d8631520eefb26167",
+    "sent_starters.txt": "ab81cf3b774ef068ac98adb99fcb3b1a05caf0423bdfa302bdc285e15597567f"
+   },
+   "french": {
+    "abbrev_types.txt": "01747ecfed08830d582d8c94634b63a36da316c0a67feec2871cf03f0dd5c657",
+    "collocations.tab": "8ddf150ef5a0d22694e7c4d807f80b6d55da731ca81ea139633f560b378af990",
+    "ortho_context.tab": "7090ef4292647d4fe137159bd768a5304015d0614d59fdcfc30b2389634365ac",
+    "sent_starters.txt": "b45a1ebdae9cdf46cf2e8be016b4718bf4f825445fc783d445faf0cfb2d569f8"
+   },
+   "german": {
+    "abbrev_types.txt": "259e5d78bc9d61a12d55ba47552c4e9c5ca08364d78a4669e864fd6de86818e3",
+    "collocations.tab": "f77bd513f42e8179f5c932111c312be353d5913387d0bfe90a95c109111bca25",
+    "ortho_context.tab": "023887e78cfb919f1a00f9a96a88f42131582748cf833fd469490ee66596307c",
+    "sent_starters.txt": "fe4b63edbdd33f78ba0a755f035680a864948b145ae82fc99072440a62a77acd"
+   },
+   "greek": {
+    "abbrev_types.txt": "0d56253b7ebc83f0f2403479bcf2b8ea51ffdea89ee60e34018eb32e4750d683",
+    "collocations.tab": "0fd732534d56177c80874125ca894ae60aee7b052ee2865a405b454cfd737a6f",
+    "ortho_context.tab": "a87e4467791f974f808c0d396f6c82cd3a014d4fb4458a2287e2fcbce7084e9c",
+    "sent_starters.txt": "1a450aec85164e3fbfeb814768c9f120abd7139726af5bb5e2a577096739ca8e"
+   },
+   "italian": {
+    "abbrev_types.txt": "5d406f6bfb35e55f6bea282bf148bdcc9e4677860eb01a8e67c34b894274ac50",
+    "collocations.tab": "8167b58a049bb04de8d692ed33d72963503a061717cd37cacb33bb2d00669caf",
+    "ortho_context.tab": "462ffd48bc1c9b86efe66d04d826cd1e7a5745be871b8121759ed2920a967370",
+    "sent_starters.txt": "4dc2cdfda34d4f286e5875d6b62b148771a799a71f0d45b504da23cb61b59d51"
+   },
+   "norwegian": {
+    "abbrev_types.txt": "beced74076edabe64f45effb823012d1396db41f35fa1d8be2ac6b69bf7bc40f",
+    "collocations.tab": "9c815b01e2f7518552b53f09012644df1fa0d8c7642baff9dc5f61e85e0be422",
+    "ortho_context.tab": "57ea2aa129de6ae414cd0cbecba8b2399c4fde775a2145776a7e8f1023f3f183",
+    "sent_starters.txt": "2b49ef0f0c2e1b4e8b06aee1172e4d88ce6ad01486fe4182cff6fc443a73ddeb"
+   },
+   "polish": {
+    "abbrev_types.txt": "426ea37ca486d0dcc3653653c613d853d0bb3929037f8ee6bf6c12ddae873aa1",
+    "collocations.tab": "961653f0606d85ecb8a760cad4f69df123f010bc4b35de0253feb2d7869666b4",
+    "ortho_context.tab": "f770804067012ee5707ffc65d90523180e09bab09230a49251777be821a1a4f6",
+    "sent_starters.txt": "8564076ae22be3d549a3f097a18458ac2967d65bd28dad7cc223c53f5ce27d1b"
+   },
+   "portuguese": {
+    "abbrev_types.txt": "cd5c3cf9c4c8b766bc9edbc96444b0e2189b837b26c583aa2cce83a18e4285f5",
+    "collocations.tab": "a150d2ca3b8bd9d87cd25f2e1d2142607cdf9344efe914bd034af6017a16d841",
+    "ortho_context.tab": "2d9c143f7b322fc74738a21e0b2b04feed1668245ac93e5a8e5399e6e0d8ed8a",
+    "sent_starters.txt": "7b7f4a1586b1df8592bf294c8dd0d19aaf90740d78ce3b40a31eff2b9669d15e"
+   },
+   "russian": {
+    "abbrev_types.txt": "75191526be516a9918948fe3ad46f6c2c4dee14314359a899b8c2ebf496cb631",
+    "collocations.tab": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ortho_context.tab": "b296cba91006569d3ef79eb2cff2378bf5be5b75e9e83ea119b883d3c3ee69b6",
+    "sent_starters.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "slovene": {
+    "abbrev_types.txt": "b1d6b16d1d2b3c0c4132c1528b9843d1557f7f544044db27f4e8d2d6985faf2b",
+    "collocations.tab": "4c10daafdff496e369f3a8809bebf187abc851df630457ae93c7ca4fda350651",
+    "ortho_context.tab": "3ba826bdd7e5543af7af8e317d4652ba8b47fd812157855a6274ec1387a46b3e",
+    "sent_starters.txt": "85ae14dadef3c4c9f753491d84919abb10e09003adfe248794d4a597fabc5793"
+   },
+   "spanish": {
+    "abbrev_types.txt": "246a4b3efbad45b63eb9672b718574b535acef6d656f24dc17a46d13a38efba1",
+    "collocations.tab": "fa5ea7dbf61f2b1c12180d660a3012c9faaf4962eb12549d77af95e2a40be65d",
+    "ortho_context.tab": "1346ecfc57b26174987ffa9bd4a2558a66f46592a513da3859648790351df370",
+    "sent_starters.txt": "4d4f7380ba16380b6158e9e8ead6973c52f27e3c9c88af63f15a41c490998319"
+   },
+   "swedish": {
+    "abbrev_types.txt": "1e1a78bd5e7fd6e7eb4b15b751a23d441cda845d5fc0b631958177b2f504da00",
+    "collocations.tab": "bd2260433c94617ba7cf6102e4c1035099a72e5a2f6b60734639252e41633c04",
+    "ortho_context.tab": "d48c5705d0570993628e539ca211f05cdb5aad7adfcc6ed7b24310941bfac9f8",
+    "sent_starters.txt": "6f0f7a6773f7488a23bafc6c29e7d4554e792d89c6b7a89fbd6a83bec85ef767"
+   },
+   "turkish": {
+    "abbrev_types.txt": "de56078c5eeb3fe07e24eab67c4aaf44e2181cbe80edd976cb1622819599d6fd",
+    "collocations.tab": "061ce2981776a8f875da4f24bebd7e138f8da1d9057b43d07f580148ec106a33",
+    "ortho_context.tab": "fc214227f99d5ea3ee70d208df16b1984eab375d1946ed379061c6cf5c1718be",
+    "sent_starters.txt": "93239fb55b5d2ae6d945a84a94e118ba8a816326b17cdc11ba8111bea0c97828"
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "lang_cs",
+   "language": "cs",
+   "text": "Pan Dr. Novák přišel v 9.30 hod. na poradu. Řekl, že rozpočet činí 3,5 mil. Kč. Je to dost? Podle prof. Svobody ne! Schůzka skončila ve 12 h. Potom jsme šli na oběd... Příští týden se sejdeme znovu.",
+   "spans": [
+    [
+     0,
+     32
+    ],
+    [
+     33,
+     43
+    ],
+    [
+     44,
+     79
+    ],
+    [
+     80,
+     91
+    ],
+    [
+     92,
+     115
+    ],
+    [
+     116,
+     141
+    ],
+    [
+     142,
+     198
+    ]
+   ],
+   "sentences": [
+    "Pan Dr. Novák přišel v 9.30 hod.",
+    "na poradu.",
+    "Řekl, že rozpočet činí 3,5 mil. Kč.",
+    "Je to dost?",
+    "Podle prof. Svobody ne!",
+    "Schůzka skončila ve 12 h.",
+    "Potom jsme šli na oběd... Příští týden se sejdeme znovu."
+   ]
+  },
+  {
+   "name": "lang_da",
+   "language": "da",
+   "text": "Hr. Jensen kom kl. 9.30 til mødet. Han sagde, at budgettet er 3,5 mio. kr. Er det nok? Ifølge dr. Hansen er det ikke. Mødet sluttede ved 12-tiden. Bagefter spiste vi frokost... Vi mødes igen i næste uge.",
+   "spans": [
+    [
+     0,
+     34
+    ],
+    [
+     35,
+     86
+    ],
+    [
+     87,
+     97
+    ],
+    [
+     98,
+     117
+    ],
+    [
+     118,
+     146
+    ],
+    [
+     147,
+     176
+    ],
+    [
+     177,
+     203
+    ]
+   ],
+   "sentences": [
+    "Hr. Jensen kom kl. 9.30 til mødet.",
+    "Han sagde, at budgettet er 3,5 mio. kr. Er det nok?",
+    "Ifølge dr.",
+    "Hansen er det ikke.",
+    "Mødet sluttede ved 12-tiden.",
+    "Bagefter spiste vi frokost...",
+    "Vi mødes igen i næste uge."
+   ]
+  },
+  {
+   "name": "lang_nl",
+   "language": "nl",
+   "text": "Dhr. De Vries kwam om 9.30 uur naar de vergadering. Hij zei dat het budget 3,5 mln. euro is. Is dat genoeg? Volgens dr. Jansen niet! De vergadering eindigde om 12 uur. Daarna aten we lunch... Volgende week zien we elkaar weer.",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     5,
+     51
+    ],
+    [
+     52,
+     83
+    ],
+    [
+     84,
+     92
+    ],
+    [
+     93,
+     107
+    ],
+    [
+     108,
+     132
+    ],
+    [
+     133,
+     167
+    ],
+    [
+     168,
+     226
+    ]
+   ],
+   "sentences": [
+    "Dhr.",
+    "De Vries kwam om 9.30 uur naar de vergadering.",
+    "Hij zei dat het budget 3,5 mln.",
+    "euro is.",
+    "Is dat genoeg?",
+    "Volgens dr. Jansen niet!",
+    "De vergadering eindigde om 12 uur.",
+    "Daarna aten we lunch... Volgende week zien we elkaar weer."
+   ]
+  },
+  {
+   "name": "lang_en",
+   "language": "en",
+   "text": "Dr. Smith arrived at 9:30 a.m. for the meeting. He said the budget is $3.5 million. Is that enough? According to Prof. Jones, it is not! The meeting ended at noon. We had lunch afterwards... Next week we meet again, e.g. on Tuesday. U.S. officials agreed. \"Fine,\" she said. \"Let us go.\" Mr. A. B. Carter left.",
+   "spans": [
+    [
+     0,
+     47
+    ],
+    [
+     48,
+     83
+    ],
+    [
+     84,
+     99
+    ],
+    [
+     100,
+     136
+    ],
+    [
+     137,
+     163
+    ],
+    [
+     164,
+     220
+    ],
+    [
+     221,
+     232
+    ],
+    [
+     233,
+     255
+    ],
+    [
+     256,
+     273
+    ],
+    [
+     274,
+     286
+    ],
+    [
+     287,
+     293
+    ],
+    [
+     294,
+     309
+    ]
+   ],
+   "sentences": [
+    "Dr. Smith arrived at 9:30 a.m. for the meeting.",
+    "He said the budget is $3.5 million.",
+    "Is that enough?",
+    "According to Prof. Jones, it is not!",
+    "The meeting ended at noon.",
+    "We had lunch afterwards... Next week we meet again, e.g.",
+    "on Tuesday.",
+    "U.S. officials agreed.",
+    "\"Fine,\" she said.",
+    "\"Let us go.\"",
+    "Mr. A.",
+    "B. Carter left."
+   ]
+  },
+  {
+   "name": "lang_et",
+   "language": "et",
+   "text": "Dr. Tamm saabus kell 9.30 koosolekule. Ta ütles, et eelarve on 3,5 mln. eurot. Kas see on piisav? Prof. Kase arvates mitte! Koosolek lõppes keskpäeval. Pärast sõime lõunat... Järgmisel nädalal kohtume uuesti.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     38
+    ],
+    [
+     39,
+     71
+    ],
+    [
+     72,
+     78
+    ],
+    [
+     79,
+     97
+    ],
+    [
+     98,
+     103
+    ],
+    [
+     104,
+     123
+    ],
+    [
+     124,
+     151
+    ],
+    [
+     152,
+     174
+    ],
+    [
+     175,
+     208
+    ]
+   ],
+   "sentences": [
+    "Dr.",
+    "Tamm saabus kell 9.30 koosolekule.",
+    "Ta ütles, et eelarve on 3,5 mln.",
+    "eurot.",
+    "Kas see on piisav?",
+    "Prof.",
+    "Kase arvates mitte!",
+    "Koosolek lõppes keskpäeval.",
+    "Pärast sõime lõunat...",
+    "Järgmisel nädalal kohtume uuesti."
+   ]
+  },
+  {
+   "name": "lang_fi",
+   "language": "fi",
+   "text": "Tri Virtanen saapui kello 9.30 kokoukseen. Hän sanoi, että budjetti on 3,5 milj. euroa. Riittääkö se? Prof. Korhosen mukaan ei! Kokous päättyi keskipäivällä. Sen jälkeen söimme lounasta... Ensi viikolla tapaamme uudelleen.",
+   "spans": [
+    [
+     0,
+     42
+    ],
+    [
+     43,
+     87
+    ],
+    [
+     88,
+     101
+    ],
+    [
+     102,
+     107
+    ],
+    [
+     108,
+     127
+    ],
+    [
+     128,
+     157
+    ],
+    [
+     158,
+     222
+    ]
+   ],
+   "sentences": [
+    "Tri Virtanen saapui kello 9.30 kokoukseen.",
+    "Hän sanoi, että budjetti on 3,5 milj. euroa.",
+    "Riittääkö se?",
+    "Prof.",
+    "Korhosen mukaan ei!",
+    "Kokous päättyi keskipäivällä.",
+    "Sen jälkeen söimme lounasta... Ensi viikolla tapaamme uudelleen."
+   ]
+  },
+  {
+   "name": "lang_fr",
+   "language": "fr",
+   "text": "M. Dupont est arrivé à 9 h 30 pour la réunion. Il a dit que le budget est de 3,5 M€. Est-ce suffisant ? Selon le Dr Martin, non ! La réunion s’est terminée à midi. Nous avons déjeuné ensuite... La semaine prochaine, nous nous reverrons, p. ex. mardi. « Très bien », a-t-elle dit. « Allons-y. »",
+   "spans": [
+    [
+     0,
+     46
+    ],
+    [
+     47,
+     84
+    ],
+    [
+     85,
+     103
+    ],
+    [
+     104,
+     129
+    ],
+    [
+     130,
+     163
+    ],
+    [
+     164,
+     193
+    ],
+    [
+     194,
+     243
+    ],
+    [
+     244,
+     252
+    ],
+    [
+     253,
+     281
+    ],
+    [
+     282,
+     293
+    ]
+   ],
+   "sentences": [
+    "M. Dupont est arrivé à 9 h 30 pour la réunion.",
+    "Il a dit que le budget est de 3,5 M€.",
+    "Est-ce suffisant ?",
+    "Selon le Dr Martin, non !",
+    "La réunion s’est terminée à midi.",
+    "Nous avons déjeuné ensuite...",
+    "La semaine prochaine, nous nous reverrons, p. ex.",
+    "mardi. «",
+    "Très bien », a-t-elle dit. «",
+    "Allons-y. »"
+   ]
+  },
+  {
+   "name": "lang_de",
+   "language": "de",
+   "text": "Herr Dr. Müller kam um 9.30 Uhr zur Besprechung. Er sagte, das Budget betrage 3,5 Mio. Euro. Ist das genug? Laut Prof. Schmidt nicht! Die Sitzung endete mittags. Danach aßen wir zu Mittag... Nächste Woche treffen wir uns wieder, z. B. am Dienstag. Das ist u. a. wichtig.",
+   "spans": [
+    [
+     0,
+     48
+    ],
+    [
+     49,
+     92
+    ],
+    [
+     93,
+     107
+    ],
+    [
+     108,
+     133
+    ],
+    [
+     134,
+     161
+    ],
+    [
+     162,
+     190
+    ],
+    [
+     191,
+     231
+    ],
+    [
+     232,
+     247
+    ],
+    [
+     248,
+     270
+    ]
+   ],
+   "sentences": [
+    "Herr Dr. Müller kam um 9.30 Uhr zur Besprechung.",
+    "Er sagte, das Budget betrage 3,5 Mio. Euro.",
+    "Ist das genug?",
+    "Laut Prof. Schmidt nicht!",
+    "Die Sitzung endete mittags.",
+    "Danach aßen wir zu Mittag...",
+    "Nächste Woche treffen wir uns wieder, z.",
+    "B. am Dienstag.",
+    "Das ist u. a. wichtig."
+   ]
+  },
+  {
+   "name": "lang_el",
+   "language": "el",
+   "text": "Ο κ. Παπαδόπουλος έφτασε στις 9.30 στη σύσκεψη. Είπε ότι ο προϋπολογισμός είναι 3,5 εκ. ευρώ. Είναι αρκετό; Σύμφωνα με τον Δρ. Γεωργίου, όχι! Η σύσκεψη τελείωσε το μεσημέρι. Μετά φάγαμε... Την επόμενη εβδομάδα θα ξανασυναντηθούμε.",
+   "spans": [
+    [
+     0,
+     47
+    ],
+    [
+     48,
+     87
+    ],
+    [
+     88,
+     93
+    ],
+    [
+     94,
+     126
+    ],
+    [
+     127,
+     141
+    ],
+    [
+     142,
+     173
+    ],
+    [
+     174,
+     230
+    ]
+   ],
+   "sentences": [
+    "Ο κ. Παπαδόπουλος έφτασε στις 9.30 στη σύσκεψη.",
+    "Είπε ότι ο προϋπολογισμός είναι 3,5 εκ.",
+    "ευρώ.",
+    "Είναι αρκετό; Σύμφωνα με τον Δρ.",
+    "Γεωργίου, όχι!",
+    "Η σύσκεψη τελείωσε το μεσημέρι.",
+    "Μετά φάγαμε... Την επόμενη εβδομάδα θα ξανασυναντηθούμε."
+   ]
+  },
+  {
+   "name": "lang_it",
+   "language": "it",
+   "text": "Il sig. Rossi è arrivato alle 9.30 alla riunione. Ha detto che il budget è di 3,5 mln. di euro. È abbastanza? Secondo il dott. Bianchi, no! La riunione è finita a mezzogiorno. Poi abbiamo pranzato... La settimana prossima ci rivedremo, ad es. martedì.",
+   "spans": [
+    [
+     0,
+     49
+    ],
+    [
+     50,
+     86
+    ],
+    [
+     87,
+     95
+    ],
+    [
+     96,
+     109
+    ],
+    [
+     110,
+     126
+    ],
+    [
+     127,
+     139
+    ],
+    [
+     140,
+     175
+    ],
+    [
+     176,
+     199
+    ],
+    [
+     200,
+     242
+    ],
+    [
+     243,
+     251
+    ]
+   ],
+   "sentences": [
+    "Il sig. Rossi è arrivato alle 9.30 alla riunione.",
+    "Ha detto che il budget è di 3,5 mln.",
+    "di euro.",
+    "È abbastanza?",
+    "Secondo il dott.",
+    "Bianchi, no!",
+    "La riunione è finita a mezzogiorno.",
+    "Poi abbiamo pranzato...",
+    "La settimana prossima ci rivedremo, ad es.",
+    "martedì."
+   ]
+  },
+  {
+   "name": "lang_no",
+   "language": "no",
+   "text": "Hr. Hansen kom kl. 9.30 til møtet. Han sa at budsjettet er 3,5 mill. kroner. Er det nok? Ifølge dr. Olsen er det ikke det! Møtet sluttet ved tolvtiden. Etterpå spiste vi lunsj... Neste uke møtes vi igjen, f.eks. på tirsdag.",
+   "spans": [
+    [
+     0,
+     34
+    ],
+    [
+     35,
+     76
+    ],
+    [
+     77,
+     88
+    ],
+    [
+     89,
+     122
+    ],
+    [
+     123,
+     151
+    ],
+    [
+     152,
+     223
+    ]
+   ],
+   "sentences": [
+    "Hr. Hansen kom kl. 9.30 til møtet.",
+    "Han sa at budsjettet er 3,5 mill. kroner.",
+    "Er det nok?",
+    "Ifølge dr. Olsen er det ikke det!",
+    "Møtet sluttet ved tolvtiden.",
+    "Etterpå spiste vi lunsj... Neste uke møtes vi igjen, f.eks. på tirsdag."
+   ]
+  },
+  {
+   "name": "lang_pl",
+   "language": "pl",
+   "text": "Pan dr Kowalski przyszedł o godz. 9.30 na spotkanie. Powiedział, że budżet wynosi 3,5 mln zł. Czy to wystarczy? Według prof. Nowaka nie! Spotkanie zakończyło się w południe. Potem zjedliśmy obiad... W przyszłym tygodniu spotkamy się znowu, np. we wtorek.",
+   "spans": [
+    [
+     0,
+     52
+    ],
+    [
+     53,
+     93
+    ],
+    [
+     94,
+     111
+    ],
+    [
+     112,
+     136
+    ],
+    [
+     137,
+     173
+    ],
+    [
+     174,
+     198
+    ],
+    [
+     199,
+     254
+    ]
+   ],
+   "sentences": [
+    "Pan dr Kowalski przyszedł o godz. 9.30 na spotkanie.",
+    "Powiedział, że budżet wynosi 3,5 mln zł.",
+    "Czy to wystarczy?",
+    "Według prof. Nowaka nie!",
+    "Spotkanie zakończyło się w południe.",
+    "Potem zjedliśmy obiad...",
+    "W przyszłym tygodniu spotkamy się znowu, np. we wtorek."
+   ]
+  },
+  {
+   "name": "lang_pt",
+   "language": "pt",
+   "text": "O Sr. Silva chegou às 9h30 para a reunião. Disse que o orçamento é de 3,5 mi. de euros. É suficiente? Segundo a Dra. Costa, não! A reunião terminou ao meio-dia. Depois almoçámos... Na próxima semana voltamos a encontrar-nos, p. ex. na terça.",
+   "spans": [
+    [
+     0,
+     42
+    ],
+    [
+     43,
+     77
+    ],
+    [
+     78,
+     87
+    ],
+    [
+     88,
+     101
+    ],
+    [
+     102,
+     116
+    ],
+    [
+     117,
+     128
+    ],
+    [
+     129,
+     160
+    ],
+    [
+     161,
+     180
+    ],
+    [
+     181,
+     231
+    ],
+    [
+     232,
+     241
+    ]
+   ],
+   "sentences": [
+    "O Sr. Silva chegou às 9h30 para a reunião.",
+    "Disse que o orçamento é de 3,5 mi.",
+    "de euros.",
+    "É suficiente?",
+    "Segundo a Dra.",
+    "Costa, não!",
+    "A reunião terminou ao meio-dia.",
+    "Depois almoçámos...",
+    "Na próxima semana voltamos a encontrar-nos, p. ex.",
+    "na terça."
+   ]
+  },
+  {
+   "name": "lang_ru",
+   "language": "ru",
+   "text": "Г-н Иванов пришёл в 9.30 на совещание. Он сказал, что бюджет составляет 3,5 млн руб. Этого достаточно? По мнению проф. Петрова, нет! Совещание закончилось в полдень. Потом мы пообедали... На следующей неделе мы встретимся снова, напр. во вторник. Т. е. всё решено.",
+   "spans": [
+    [
+     0,
+     38
+    ],
+    [
+     39,
+     102
+    ],
+    [
+     103,
+     132
+    ],
+    [
+     133,
+     165
+    ],
+    [
+     166,
+     246
+    ],
+    [
+     247,
+     264
+    ]
+   ],
+   "sentences": [
+    "Г-н Иванов пришёл в 9.30 на совещание.",
+    "Он сказал, что бюджет составляет 3,5 млн руб. Этого достаточно?",
+    "По мнению проф. Петрова, нет!",
+    "Совещание закончилось в полдень.",
+    "Потом мы пообедали... На следующей неделе мы встретимся снова, напр. во вторник.",
+    "Т. е. всё решено."
+   ]
+  },
+  {
+   "name": "lang_sl",
+   "language": "sl",
+   "text": "G. Novak je prišel ob 9.30 na sestanek. Rekel je, da proračun znaša 3,5 mio. evrov. Je to dovolj? Po mnenju prof. Kovača ne! Sestanek se je končal opoldne. Nato smo kosili... Naslednji teden se spet dobimo, npr. v torek.",
+   "spans": [
+    [
+     0,
+     39
+    ],
+    [
+     40,
+     76
+    ],
+    [
+     77,
+     83
+    ],
+    [
+     84,
+     97
+    ],
+    [
+     98,
+     124
+    ],
+    [
+     125,
+     155
+    ],
+    [
+     156,
+     220
+    ]
+   ],
+   "sentences": [
+    "G. Novak je prišel ob 9.30 na sestanek.",
+    "Rekel je, da proračun znaša 3,5 mio.",
+    "evrov.",
+    "Je to dovolj?",
+    "Po mnenju prof. Kovača ne!",
+    "Sestanek se je končal opoldne.",
+    "Nato smo kosili... Naslednji teden se spet dobimo, npr. v torek."
+   ]
+  },
+  {
+   "name": "lang_es",
+   "language": "es",
+   "text": "El Sr. García llegó a las 9:30 a la reunión. Dijo que el presupuesto es de 3,5 M de euros. ¿Es suficiente? Según la Dra. López, ¡no! La reunión terminó a mediodía. Luego almorzamos... La semana próxima nos veremos otra vez, p. ej. el martes.",
+   "spans": [
+    [
+     0,
+     44
+    ],
+    [
+     45,
+     90
+    ],
+    [
+     91,
+     106
+    ],
+    [
+     107,
+     120
+    ],
+    [
+     121,
+     132
+    ],
+    [
+     133,
+     163
+    ],
+    [
+     164,
+     183
+    ],
+    [
+     184,
+     230
+    ],
+    [
+     231,
+     241
+    ]
+   ],
+   "sentences": [
+    "El Sr. García llegó a las 9:30 a la reunión.",
+    "Dijo que el presupuesto es de 3,5 M de euros.",
+    "¿Es suficiente?",
+    "Según la Dra.",
+    "López, ¡no!",
+    "La reunión terminó a mediodía.",
+    "Luego almorzamos...",
+    "La semana próxima nos veremos otra vez, p. ej.",
+    "el martes."
+   ]
+  },
+  {
+   "name": "lang_sv",
+   "language": "sv",
+   "text": "Hr. Andersson kom kl. 9.30 till mötet. Han sa att budgeten är 3,5 mkr. Är det nog? Enligt dr. Svensson är det inte det! Mötet slutade vid tolv. Efteråt åt vi lunch... Nästa vecka ses vi igen, t.ex. på tisdag.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     21
+    ],
+    [
+     22,
+     38
+    ],
+    [
+     39,
+     70
+    ],
+    [
+     71,
+     82
+    ],
+    [
+     83,
+     93
+    ],
+    [
+     94,
+     119
+    ],
+    [
+     120,
+     143
+    ],
+    [
+     144,
+     166
+    ],
+    [
+     167,
+     208
+    ]
+   ],
+   "sentences": [
+    "Hr.",
+    "Andersson kom kl.",
+    "9.30 till mötet.",
+    "Han sa att budgeten är 3,5 mkr.",
+    "Är det nog?",
+    "Enligt dr.",
+    "Svensson är det inte det!",
+    "Mötet slutade vid tolv.",
+    "Efteråt åt vi lunch...",
+    "Nästa vecka ses vi igen, t.ex. på tisdag."
+   ]
+  },
+  {
+   "name": "lang_tr",
+   "language": "tr",
+   "text": "Dr. Yılmaz saat 9.30’da toplantıya geldi. Bütçenin 3,5 milyon TL olduğunu söyledi. Bu yeterli mi? Prof. Demir’e göre hayır! Toplantı öğlen bitti. Sonra yemek yedik... Gelecek hafta tekrar görüşeceğiz, örn. salı günü.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     41
+    ],
+    [
+     42,
+     82
+    ],
+    [
+     83,
+     97
+    ],
+    [
+     98,
+     123
+    ],
+    [
+     124,
+     145
+    ],
+    [
+     146,
+     205
+    ],
+    [
+     206,
+     216
+    ]
+   ],
+   "sentences": [
+    "Dr.",
+    "Yılmaz saat 9.30’da toplantıya geldi.",
+    "Bütçenin 3,5 milyon TL olduğunu söyledi.",
+    "Bu yeterli mi?",
+    "Prof. Demir’e göre hayır!",
+    "Toplantı öğlen bitti.",
+    "Sonra yemek yedik... Gelecek hafta tekrar görüşeceğiz, örn.",
+    "salı günü."
+   ]
+  },
+  {
+   "name": "lang_cs_unlabelled",
+   "language": null,
+   "text": "Pan Dr. Novák přišel v 9.30 hod. na poradu. Řekl, že rozpočet činí 3,5 mil. Kč. Je to dost? Podle prof. Svobody ne! Schůzka skončila ve 12 h. Potom jsme šli na oběd... Příští týden se sejdeme znovu.",
+   "spans": [
+    [
+     0,
+     32
+    ],
+    [
+     33,
+     43
+    ],
+    [
+     44,
+     75
+    ],
+    [
+     76,
+     79
+    ],
+    [
+     80,
+     91
+    ],
+    [
+     92,
+     115
+    ],
+    [
+     116,
+     198
+    ]
+   ],
+   "sentences": [
+    "Pan Dr. Novák přišel v 9.30 hod.",
+    "na poradu.",
+    "Řekl, že rozpočet činí 3,5 mil.",
+    "Kč.",
+    "Je to dost?",
+    "Podle prof. Svobody ne!",
+    "Schůzka skončila ve 12 h. Potom jsme šli na oběd... Příští týden se sejdeme znovu."
+   ]
+  },
+  {
+   "name": "lang_da_unlabelled",
+   "language": null,
+   "text": "Hr. Jensen kom kl. 9.30 til mødet. Han sagde, at budgettet er 3,5 mio. kr. Er det nok? Ifølge dr. Hansen er det ikke. Mødet sluttede ved 12-tiden. Bagefter spiste vi frokost... Vi mødes igen i næste uge.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     18
+    ],
+    [
+     19,
+     34
+    ],
+    [
+     35,
+     70
+    ],
+    [
+     71,
+     74
+    ],
+    [
+     75,
+     86
+    ],
+    [
+     87,
+     117
+    ],
+    [
+     118,
+     146
+    ],
+    [
+     147,
+     203
+    ]
+   ],
+   "sentences": [
+    "Hr.",
+    "Jensen kom kl.",
+    "9.30 til mødet.",
+    "Han sagde, at budgettet er 3,5 mio.",
+    "kr.",
+    "Er det nok?",
+    "Ifølge dr. Hansen er det ikke.",
+    "Mødet sluttede ved 12-tiden.",
+    "Bagefter spiste vi frokost... Vi mødes igen i næste uge."
+   ]
+  },
+  {
+   "name": "lang_nl_unlabelled",
+   "language": null,
+   "text": "Dhr. De Vries kwam om 9.30 uur naar de vergadering. Hij zei dat het budget 3,5 mln. euro is. Is dat genoeg? Volgens dr. Jansen niet! De vergadering eindigde om 12 uur. Daarna aten we lunch... Volgende week zien we elkaar weer.",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     5,
+     51
+    ],
+    [
+     52,
+     83
+    ],
+    [
+     84,
+     92
+    ],
+    [
+     93,
+     107
+    ],
+    [
+     108,
+     132
+    ],
+    [
+     133,
+     167
+    ],
+    [
+     168,
+     226
+    ]
+   ],
+   "sentences": [
+    "Dhr.",
+    "De Vries kwam om 9.30 uur naar de vergadering.",
+    "Hij zei dat het budget 3,5 mln.",
+    "euro is.",
+    "Is dat genoeg?",
+    "Volgens dr. Jansen niet!",
+    "De vergadering eindigde om 12 uur.",
+    "Daarna aten we lunch... Volgende week zien we elkaar weer."
+   ]
+  },
+  {
+   "name": "lang_en_unlabelled",
+   "language": null,
+   "text": "Dr. Smith arrived at 9:30 a.m. for the meeting. He said the budget is $3.5 million. Is that enough? According to Prof. Jones, it is not! The meeting ended at noon. We had lunch afterwards... Next week we meet again, e.g. on Tuesday. U.S. officials agreed. \"Fine,\" she said. \"Let us go.\" Mr. A. B. Carter left.",
+   "spans": [
+    [
+     0,
+     47
+    ],
+    [
+     48,
+     83
+    ],
+    [
+     84,
+     99
+    ],
+    [
+     100,
+     136
+    ],
+    [
+     137,
+     163
+    ],
+    [
+     164,
+     220
+    ],
+    [
+     221,
+     232
+    ],
+    [
+     233,
+     255
+    ],
+    [
+     256,
+     273
+    ],
+    [
+     274,
+     286
+    ],
+    [
+     287,
+     293
+    ],
+    [
+     294,
+     309
+    ]
+   ],
+   "sentences": [
+    "Dr. Smith arrived at 9:30 a.m. for the meeting.",
+    "He said the budget is $3.5 million.",
+    "Is that enough?",
+    "According to Prof. Jones, it is not!",
+    "The meeting ended at noon.",
+    "We had lunch afterwards... Next week we meet again, e.g.",
+    "on Tuesday.",
+    "U.S. officials agreed.",
+    "\"Fine,\" she said.",
+    "\"Let us go.\"",
+    "Mr. A.",
+    "B. Carter left."
+   ]
+  },
+  {
+   "name": "lang_et_unlabelled",
+   "language": null,
+   "text": "Dr. Tamm saabus kell 9.30 koosolekule. Ta ütles, et eelarve on 3,5 mln. eurot. Kas see on piisav? Prof. Kase arvates mitte! Koosolek lõppes keskpäeval. Pärast sõime lõunat... Järgmisel nädalal kohtume uuesti.",
+   "spans": [
+    [
+     0,
+     38
+    ],
+    [
+     39,
+     71
+    ],
+    [
+     72,
+     78
+    ],
+    [
+     79,
+     97
+    ],
+    [
+     98,
+     123
+    ],
+    [
+     124,
+     151
+    ],
+    [
+     152,
+     208
+    ]
+   ],
+   "sentences": [
+    "Dr. Tamm saabus kell 9.30 koosolekule.",
+    "Ta ütles, et eelarve on 3,5 mln.",
+    "eurot.",
+    "Kas see on piisav?",
+    "Prof. Kase arvates mitte!",
+    "Koosolek lõppes keskpäeval.",
+    "Pärast sõime lõunat... Järgmisel nädalal kohtume uuesti."
+   ]
+  },
+  {
+   "name": "lang_fi_unlabelled",
+   "language": null,
+   "text": "Tri Virtanen saapui kello 9.30 kokoukseen. Hän sanoi, että budjetti on 3,5 milj. euroa. Riittääkö se? Prof. Korhosen mukaan ei! Kokous päättyi keskipäivällä. Sen jälkeen söimme lounasta... Ensi viikolla tapaamme uudelleen.",
+   "spans": [
+    [
+     0,
+     42
+    ],
+    [
+     43,
+     80
+    ],
+    [
+     81,
+     87
+    ],
+    [
+     88,
+     101
+    ],
+    [
+     102,
+     127
+    ],
+    [
+     128,
+     157
+    ],
+    [
+     158,
+     222
+    ]
+   ],
+   "sentences": [
+    "Tri Virtanen saapui kello 9.30 kokoukseen.",
+    "Hän sanoi, että budjetti on 3,5 milj.",
+    "euroa.",
+    "Riittääkö se?",
+    "Prof. Korhosen mukaan ei!",
+    "Kokous päättyi keskipäivällä.",
+    "Sen jälkeen söimme lounasta... Ensi viikolla tapaamme uudelleen."
+   ]
+  },
+  {
+   "name": "lang_fr_unlabelled",
+   "language": null,
+   "text": "M. Dupont est arrivé à 9 h 30 pour la réunion. Il a dit que le budget est de 3,5 M€. Est-ce suffisant ? Selon le Dr Martin, non ! La réunion s’est terminée à midi. Nous avons déjeuné ensuite... La semaine prochaine, nous nous reverrons, p. ex. mardi. « Très bien », a-t-elle dit. « Allons-y. »",
+   "spans": [
+    [
+     0,
+     46
+    ],
+    [
+     47,
+     84
+    ],
+    [
+     85,
+     103
+    ],
+    [
+     104,
+     129
+    ],
+    [
+     130,
+     163
+    ],
+    [
+     164,
+     243
+    ],
+    [
+     244,
+     252
+    ],
+    [
+     253,
+     281
+    ],
+    [
+     282,
+     293
+    ]
+   ],
+   "sentences": [
+    "M. Dupont est arrivé à 9 h 30 pour la réunion.",
+    "Il a dit que le budget est de 3,5 M€.",
+    "Est-ce suffisant ?",
+    "Selon le Dr Martin, non !",
+    "La réunion s’est terminée à midi.",
+    "Nous avons déjeuné ensuite... La semaine prochaine, nous nous reverrons, p. ex.",
+    "mardi. «",
+    "Très bien », a-t-elle dit. «",
+    "Allons-y. »"
+   ]
+  },
+  {
+   "name": "lang_de_unlabelled",
+   "language": null,
+   "text": "Herr Dr. Müller kam um 9.30 Uhr zur Besprechung. Er sagte, das Budget betrage 3,5 Mio. Euro. Ist das genug? Laut Prof. Schmidt nicht! Die Sitzung endete mittags. Danach aßen wir zu Mittag... Nächste Woche treffen wir uns wieder, z. B. am Dienstag. Das ist u. a. wichtig.",
+   "spans": [
+    [
+     0,
+     48
+    ],
+    [
+     49,
+     86
+    ],
+    [
+     87,
+     92
+    ],
+    [
+     93,
+     107
+    ],
+    [
+     108,
+     133
+    ],
+    [
+     134,
+     161
+    ],
+    [
+     162,
+     231
+    ],
+    [
+     232,
+     247
+    ],
+    [
+     248,
+     270
+    ]
+   ],
+   "sentences": [
+    "Herr Dr. Müller kam um 9.30 Uhr zur Besprechung.",
+    "Er sagte, das Budget betrage 3,5 Mio.",
+    "Euro.",
+    "Ist das genug?",
+    "Laut Prof. Schmidt nicht!",
+    "Die Sitzung endete mittags.",
+    "Danach aßen wir zu Mittag... Nächste Woche treffen wir uns wieder, z.",
+    "B. am Dienstag.",
+    "Das ist u. a. wichtig."
+   ]
+  },
+  {
+   "name": "lang_el_unlabelled",
+   "language": null,
+   "text": "Ο κ. Παπαδόπουλος έφτασε στις 9.30 στη σύσκεψη. Είπε ότι ο προϋπολογισμός είναι 3,5 εκ. ευρώ. Είναι αρκετό; Σύμφωνα με τον Δρ. Γεωργίου, όχι! Η σύσκεψη τελείωσε το μεσημέρι. Μετά φάγαμε... Την επόμενη εβδομάδα θα ξανασυναντηθούμε.",
+   "spans": [
+    [
+     0,
+     47
+    ],
+    [
+     48,
+     87
+    ],
+    [
+     88,
+     93
+    ],
+    [
+     94,
+     126
+    ],
+    [
+     127,
+     141
+    ],
+    [
+     142,
+     173
+    ],
+    [
+     174,
+     230
+    ]
+   ],
+   "sentences": [
+    "Ο κ. Παπαδόπουλος έφτασε στις 9.30 στη σύσκεψη.",
+    "Είπε ότι ο προϋπολογισμός είναι 3,5 εκ.",
+    "ευρώ.",
+    "Είναι αρκετό; Σύμφωνα με τον Δρ.",
+    "Γεωργίου, όχι!",
+    "Η σύσκεψη τελείωσε το μεσημέρι.",
+    "Μετά φάγαμε... Την επόμενη εβδομάδα θα ξανασυναντηθούμε."
+   ]
+  },
+  {
+   "name": "lang_it_unlabelled",
+   "language": null,
+   "text": "Il sig. Rossi è arrivato alle 9.30 alla riunione. Ha detto che il budget è di 3,5 mln. di euro. È abbastanza? Secondo il dott. Bianchi, no! La riunione è finita a mezzogiorno. Poi abbiamo pranzato... La settimana prossima ci rivedremo, ad es. martedì.",
+   "spans": [
+    [
+     0,
+     7
+    ],
+    [
+     8,
+     49
+    ],
+    [
+     50,
+     86
+    ],
+    [
+     87,
+     95
+    ],
+    [
+     96,
+     109
+    ],
+    [
+     110,
+     126
+    ],
+    [
+     127,
+     139
+    ],
+    [
+     140,
+     175
+    ],
+    [
+     176,
+     242
+    ],
+    [
+     243,
+     251
+    ]
+   ],
+   "sentences": [
+    "Il sig.",
+    "Rossi è arrivato alle 9.30 alla riunione.",
+    "Ha detto che il budget è di 3,5 mln.",
+    "di euro.",
+    "È abbastanza?",
+    "Secondo il dott.",
+    "Bianchi, no!",
+    "La riunione è finita a mezzogiorno.",
+    "Poi abbiamo pranzato... La settimana prossima ci rivedremo, ad es.",
+    "martedì."
+   ]
+  },
+  {
+   "name": "lang_no_unlabelled",
+   "language": null,
+   "text": "Hr. Hansen kom kl. 9.30 til møtet. Han sa at budsjettet er 3,5 mill. kroner. Er det nok? Ifølge dr. Olsen er det ikke det! Møtet sluttet ved tolvtiden. Etterpå spiste vi lunsj... Neste uke møtes vi igjen, f.eks. på tirsdag.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     18
+    ],
+    [
+     19,
+     34
+    ],
+    [
+     35,
+     68
+    ],
+    [
+     69,
+     76
+    ],
+    [
+     77,
+     88
+    ],
+    [
+     89,
+     122
+    ],
+    [
+     123,
+     151
+    ],
+    [
+     152,
+     211
+    ],
+    [
+     212,
+     223
+    ]
+   ],
+   "sentences": [
+    "Hr.",
+    "Hansen kom kl.",
+    "9.30 til møtet.",
+    "Han sa at budsjettet er 3,5 mill.",
+    "kroner.",
+    "Er det nok?",
+    "Ifølge dr. Olsen er det ikke det!",
+    "Møtet sluttet ved tolvtiden.",
+    "Etterpå spiste vi lunsj... Neste uke møtes vi igjen, f.eks.",
+    "på tirsdag."
+   ]
+  },
+  {
+   "name": "lang_pl_unlabelled",
+   "language": null,
+   "text": "Pan dr Kowalski przyszedł o godz. 9.30 na spotkanie. Powiedział, że budżet wynosi 3,5 mln zł. Czy to wystarczy? Według prof. Nowaka nie! Spotkanie zakończyło się w południe. Potem zjedliśmy obiad... W przyszłym tygodniu spotkamy się znowu, np. we wtorek.",
+   "spans": [
+    [
+     0,
+     33
+    ],
+    [
+     34,
+     52
+    ],
+    [
+     53,
+     93
+    ],
+    [
+     94,
+     111
+    ],
+    [
+     112,
+     136
+    ],
+    [
+     137,
+     173
+    ],
+    [
+     174,
+     243
+    ],
+    [
+     244,
+     254
+    ]
+   ],
+   "sentences": [
+    "Pan dr Kowalski przyszedł o godz.",
+    "9.30 na spotkanie.",
+    "Powiedział, że budżet wynosi 3,5 mln zł.",
+    "Czy to wystarczy?",
+    "Według prof. Nowaka nie!",
+    "Spotkanie zakończyło się w południe.",
+    "Potem zjedliśmy obiad... W przyszłym tygodniu spotkamy się znowu, np.",
+    "we wtorek."
+   ]
+  },
+  {
+   "name": "lang_pt_unlabelled",
+   "language": null,
+   "text": "O Sr. Silva chegou às 9h30 para a reunião. Disse que o orçamento é de 3,5 mi. de euros. É suficiente? Segundo a Dra. Costa, não! A reunião terminou ao meio-dia. Depois almoçámos... Na próxima semana voltamos a encontrar-nos, p. ex. na terça.",
+   "spans": [
+    [
+     0,
+     42
+    ],
+    [
+     43,
+     77
+    ],
+    [
+     78,
+     87
+    ],
+    [
+     88,
+     101
+    ],
+    [
+     102,
+     116
+    ],
+    [
+     117,
+     128
+    ],
+    [
+     129,
+     160
+    ],
+    [
+     161,
+     231
+    ],
+    [
+     232,
+     241
+    ]
+   ],
+   "sentences": [
+    "O Sr. Silva chegou às 9h30 para a reunião.",
+    "Disse que o orçamento é de 3,5 mi.",
+    "de euros.",
+    "É suficiente?",
+    "Segundo a Dra.",
+    "Costa, não!",
+    "A reunião terminou ao meio-dia.",
+    "Depois almoçámos... Na próxima semana voltamos a encontrar-nos, p. ex.",
+    "na terça."
+   ]
+  },
+  {
+   "name": "lang_ru_unlabelled",
+   "language": null,
+   "text": "Г-н Иванов пришёл в 9.30 на совещание. Он сказал, что бюджет составляет 3,5 млн руб. Этого достаточно? По мнению проф. Петрова, нет! Совещание закончилось в полдень. Потом мы пообедали... На следующей неделе мы встретимся снова, напр. во вторник. Т. е. всё решено.",
+   "spans": [
+    [
+     0,
+     38
+    ],
+    [
+     39,
+     84
+    ],
+    [
+     85,
+     102
+    ],
+    [
+     103,
+     118
+    ],
+    [
+     119,
+     132
+    ],
+    [
+     133,
+     165
+    ],
+    [
+     166,
+     234
+    ],
+    [
+     235,
+     246
+    ],
+    [
+     247,
+     264
+    ]
+   ],
+   "sentences": [
+    "Г-н Иванов пришёл в 9.30 на совещание.",
+    "Он сказал, что бюджет составляет 3,5 млн руб.",
+    "Этого достаточно?",
+    "По мнению проф.",
+    "Петрова, нет!",
+    "Совещание закончилось в полдень.",
+    "Потом мы пообедали... На следующей неделе мы встретимся снова, напр.",
+    "во вторник.",
+    "Т. е. всё решено."
+   ]
+  },
+  {
+   "name": "lang_sl_unlabelled",
+   "language": null,
+   "text": "G. Novak je prišel ob 9.30 na sestanek. Rekel je, da proračun znaša 3,5 mio. evrov. Je to dovolj? Po mnenju prof. Kovača ne! Sestanek se je končal opoldne. Nato smo kosili... Naslednji teden se spet dobimo, npr. v torek.",
+   "spans": [
+    [
+     0,
+     39
+    ],
+    [
+     40,
+     76
+    ],
+    [
+     77,
+     83
+    ],
+    [
+     84,
+     97
+    ],
+    [
+     98,
+     124
+    ],
+    [
+     125,
+     155
+    ],
+    [
+     156,
+     211
+    ],
+    [
+     212,
+     220
+    ]
+   ],
+   "sentences": [
+    "G. Novak je prišel ob 9.30 na sestanek.",
+    "Rekel je, da proračun znaša 3,5 mio.",
+    "evrov.",
+    "Je to dovolj?",
+    "Po mnenju prof. Kovača ne!",
+    "Sestanek se je končal opoldne.",
+    "Nato smo kosili... Naslednji teden se spet dobimo, npr.",
+    "v torek."
+   ]
+  },
+  {
+   "name": "lang_es_unlabelled",
+   "language": null,
+   "text": "El Sr. García llegó a las 9:30 a la reunión. Dijo que el presupuesto es de 3,5 M de euros. ¿Es suficiente? Según la Dra. López, ¡no! La reunión terminó a mediodía. Luego almorzamos... La semana próxima nos veremos otra vez, p. ej. el martes.",
+   "spans": [
+    [
+     0,
+     44
+    ],
+    [
+     45,
+     90
+    ],
+    [
+     91,
+     106
+    ],
+    [
+     107,
+     120
+    ],
+    [
+     121,
+     132
+    ],
+    [
+     133,
+     163
+    ],
+    [
+     164,
+     230
+    ],
+    [
+     231,
+     241
+    ]
+   ],
+   "sentences": [
+    "El Sr. García llegó a las 9:30 a la reunión.",
+    "Dijo que el presupuesto es de 3,5 M de euros.",
+    "¿Es suficiente?",
+    "Según la Dra.",
+    "López, ¡no!",
+    "La reunión terminó a mediodía.",
+    "Luego almorzamos... La semana próxima nos veremos otra vez, p. ej.",
+    "el martes."
+   ]
+  },
+  {
+   "name": "lang_sv_unlabelled",
+   "language": null,
+   "text": "Hr. Andersson kom kl. 9.30 till mötet. Han sa att budgeten är 3,5 mkr. Är det nog? Enligt dr. Svensson är det inte det! Mötet slutade vid tolv. Efteråt åt vi lunch... Nästa vecka ses vi igen, t.ex. på tisdag.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     21
+    ],
+    [
+     22,
+     38
+    ],
+    [
+     39,
+     70
+    ],
+    [
+     71,
+     82
+    ],
+    [
+     83,
+     119
+    ],
+    [
+     120,
+     143
+    ],
+    [
+     144,
+     197
+    ],
+    [
+     198,
+     208
+    ]
+   ],
+   "sentences": [
+    "Hr.",
+    "Andersson kom kl.",
+    "9.30 till mötet.",
+    "Han sa att budgeten är 3,5 mkr.",
+    "Är det nog?",
+    "Enligt dr. Svensson är det inte det!",
+    "Mötet slutade vid tolv.",
+    "Efteråt åt vi lunch... Nästa vecka ses vi igen, t.ex.",
+    "på tisdag."
+   ]
+  },
+  {
+   "name": "lang_tr_unlabelled",
+   "language": null,
+   "text": "Dr. Yılmaz saat 9.30’da toplantıya geldi. Bütçenin 3,5 milyon TL olduğunu söyledi. Bu yeterli mi? Prof. Demir’e göre hayır! Toplantı öğlen bitti. Sonra yemek yedik... Gelecek hafta tekrar görüşeceğiz, örn. salı günü.",
+   "spans": [
+    [
+     0,
+     41
+    ],
+    [
+     42,
+     82
+    ],
+    [
+     83,
+     97
+    ],
+    [
+     98,
+     123
+    ],
+    [
+     124,
+     145
+    ],
+    [
+     146,
+     205
+    ],
+    [
+     206,
+     216
+    ]
+   ],
+   "sentences": [
+    "Dr. Yılmaz saat 9.30’da toplantıya geldi.",
+    "Bütçenin 3,5 milyon TL olduğunu söyledi.",
+    "Bu yeterli mi?",
+    "Prof. Demir’e göre hayır!",
+    "Toplantı öğlen bitti.",
+    "Sonra yemek yedik... Gelecek hafta tekrar görüşeceğiz, örn.",
+    "salı günü."
+   ]
+  },
+  {
+   "name": "lang_cs_as_en",
+   "language": "en",
+   "text": "Pan Dr. Novák přišel v 9.30 hod. na poradu. Řekl, že rozpočet činí 3,5 mil. Kč. Je to dost? Podle prof. Svobody ne! Schůzka skončila ve 12 h. Potom jsme šli na oběd... Příští týden se sejdeme znovu.",
+   "spans": [
+    [
+     0,
+     32
+    ],
+    [
+     33,
+     43
+    ],
+    [
+     44,
+     75
+    ],
+    [
+     76,
+     79
+    ],
+    [
+     80,
+     91
+    ],
+    [
+     92,
+     115
+    ],
+    [
+     116,
+     198
+    ]
+   ],
+   "sentences": [
+    "Pan Dr. Novák přišel v 9.30 hod.",
+    "na poradu.",
+    "Řekl, že rozpočet činí 3,5 mil.",
+    "Kč.",
+    "Je to dost?",
+    "Podle prof. Svobody ne!",
+    "Schůzka skončila ve 12 h. Potom jsme šli na oběd... Příští týden se sejdeme znovu."
+   ]
+  },
+  {
+   "name": "lang_da_as_en",
+   "language": "en",
+   "text": "Hr. Jensen kom kl. 9.30 til mødet. Han sagde, at budgettet er 3,5 mio. kr. Er det nok? Ifølge dr. Hansen er det ikke. Mødet sluttede ved 12-tiden. Bagefter spiste vi frokost... Vi mødes igen i næste uge.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     18
+    ],
+    [
+     19,
+     34
+    ],
+    [
+     35,
+     70
+    ],
+    [
+     71,
+     74
+    ],
+    [
+     75,
+     86
+    ],
+    [
+     87,
+     117
+    ],
+    [
+     118,
+     146
+    ],
+    [
+     147,
+     203
+    ]
+   ],
+   "sentences": [
+    "Hr.",
+    "Jensen kom kl.",
+    "9.30 til mødet.",
+    "Han sagde, at budgettet er 3,5 mio.",
+    "kr.",
+    "Er det nok?",
+    "Ifølge dr. Hansen er det ikke.",
+    "Mødet sluttede ved 12-tiden.",
+    "Bagefter spiste vi frokost... Vi mødes igen i næste uge."
+   ]
+  },
+  {
+   "name": "lang_nl_as_en",
+   "language": "en",
+   "text": "Dhr. De Vries kwam om 9.30 uur naar de vergadering. Hij zei dat het budget 3,5 mln. euro is. Is dat genoeg? Volgens dr. Jansen niet! De vergadering eindigde om 12 uur. Daarna aten we lunch... Volgende week zien we elkaar weer.",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     5,
+     51
+    ],
+    [
+     52,
+     83
+    ],
+    [
+     84,
+     92
+    ],
+    [
+     93,
+     107
+    ],
+    [
+     108,
+     132
+    ],
+    [
+     133,
+     167
+    ],
+    [
+     168,
+     226
+    ]
+   ],
+   "sentences": [
+    "Dhr.",
+    "De Vries kwam om 9.30 uur naar de vergadering.",
+    "Hij zei dat het budget 3,5 mln.",
+    "euro is.",
+    "Is dat genoeg?",
+    "Volgens dr. Jansen niet!",
+    "De vergadering eindigde om 12 uur.",
+    "Daarna aten we lunch... Volgende week zien we elkaar weer."
+   ]
+  },
+  {
+   "name": "lang_en_as_en",
+   "language": "en",
+   "text": "Dr. Smith arrived at 9:30 a.m. for the meeting. He said the budget is $3.5 million. Is that enough? According to Prof. Jones, it is not! The meeting ended at noon. We had lunch afterwards... Next week we meet again, e.g. on Tuesday. U.S. officials agreed. \"Fine,\" she said. \"Let us go.\" Mr. A. B. Carter left.",
+   "spans": [
+    [
+     0,
+     47
+    ],
+    [
+     48,
+     83
+    ],
+    [
+     84,
+     99
+    ],
+    [
+     100,
+     136
+    ],
+    [
+     137,
+     163
+    ],
+    [
+     164,
+     220
+    ],
+    [
+     221,
+     232
+    ],
+    [
+     233,
+     255
+    ],
+    [
+     256,
+     273
+    ],
+    [
+     274,
+     286
+    ],
+    [
+     287,
+     293
+    ],
+    [
+     294,
+     309
+    ]
+   ],
+   "sentences": [
+    "Dr. Smith arrived at 9:30 a.m. for the meeting.",
+    "He said the budget is $3.5 million.",
+    "Is that enough?",
+    "According to Prof. Jones, it is not!",
+    "The meeting ended at noon.",
+    "We had lunch afterwards... Next week we meet again, e.g.",
+    "on Tuesday.",
+    "U.S. officials agreed.",
+    "\"Fine,\" she said.",
+    "\"Let us go.\"",
+    "Mr. A.",
+    "B. Carter left."
+   ]
+  },
+  {
+   "name": "lang_et_as_en",
+   "language": "en",
+   "text": "Dr. Tamm saabus kell 9.30 koosolekule. Ta ütles, et eelarve on 3,5 mln. eurot. Kas see on piisav? Prof. Kase arvates mitte! Koosolek lõppes keskpäeval. Pärast sõime lõunat... Järgmisel nädalal kohtume uuesti.",
+   "spans": [
+    [
+     0,
+     38
+    ],
+    [
+     39,
+     71
+    ],
+    [
+     72,
+     78
+    ],
+    [
+     79,
+     97
+    ],
+    [
+     98,
+     123
+    ],
+    [
+     124,
+     151
+    ],
+    [
+     152,
+     208
+    ]
+   ],
+   "sentences": [
+    "Dr. Tamm saabus kell 9.30 koosolekule.",
+    "Ta ütles, et eelarve on 3,5 mln.",
+    "eurot.",
+    "Kas see on piisav?",
+    "Prof. Kase arvates mitte!",
+    "Koosolek lõppes keskpäeval.",
+    "Pärast sõime lõunat... Järgmisel nädalal kohtume uuesti."
+   ]
+  },
+  {
+   "name": "lang_fi_as_en",
+   "language": "en",
+   "text": "Tri Virtanen saapui kello 9.30 kokoukseen. Hän sanoi, että budjetti on 3,5 milj. euroa. Riittääkö se? Prof. Korhosen mukaan ei! Kokous päättyi keskipäivällä. Sen jälkeen söimme lounasta... Ensi viikolla tapaamme uudelleen.",
+   "spans": [
+    [
+     0,
+     42
+    ],
+    [
+     43,
+     80
+    ],
+    [
+     81,
+     87
+    ],
+    [
+     88,
+     101
+    ],
+    [
+     102,
+     127
+    ],
+    [
+     128,
+     157
+    ],
+    [
+     158,
+     222
+    ]
+   ],
+   "sentences": [
+    "Tri Virtanen saapui kello 9.30 kokoukseen.",
+    "Hän sanoi, että budjetti on 3,5 milj.",
+    "euroa.",
+    "Riittääkö se?",
+    "Prof. Korhosen mukaan ei!",
+    "Kokous päättyi keskipäivällä.",
+    "Sen jälkeen söimme lounasta... Ensi viikolla tapaamme uudelleen."
+   ]
+  },
+  {
+   "name": "lang_fr_as_en",
+   "language": "en",
+   "text": "M. Dupont est arrivé à 9 h 30 pour la réunion. Il a dit que le budget est de 3,5 M€. Est-ce suffisant ? Selon le Dr Martin, non ! La réunion s’est terminée à midi. Nous avons déjeuné ensuite... La semaine prochaine, nous nous reverrons, p. ex. mardi. « Très bien », a-t-elle dit. « Allons-y. »",
+   "spans": [
+    [
+     0,
+     46
+    ],
+    [
+     47,
+     84
+    ],
+    [
+     85,
+     103
+    ],
+    [
+     104,
+     129
+    ],
+    [
+     130,
+     163
+    ],
+    [
+     164,
+     243
+    ],
+    [
+     244,
+     252
+    ],
+    [
+     253,
+     281
+    ],
+    [
+     282,
+     293
+    ]
+   ],
+   "sentences": [
+    "M. Dupont est arrivé à 9 h 30 pour la réunion.",
+    "Il a dit que le budget est de 3,5 M€.",
+    "Est-ce suffisant ?",
+    "Selon le Dr Martin, non !",
+    "La réunion s’est terminée à midi.",
+    "Nous avons déjeuné ensuite... La semaine prochaine, nous nous reverrons, p. ex.",
+    "mardi. «",
+    "Très bien », a-t-elle dit. «",
+    "Allons-y. »"
+   ]
+  },
+  {
+   "name": "lang_de_as_en",
+   "language": "en",
+   "text": "Herr Dr. Müller kam um 9.30 Uhr zur Besprechung. Er sagte, das Budget betrage 3,5 Mio. Euro. Ist das genug? Laut Prof. Schmidt nicht! Die Sitzung endete mittags. Danach aßen wir zu Mittag... Nächste Woche treffen wir uns wieder, z. B. am Dienstag. Das ist u. a. wichtig.",
+   "spans": [
+    [
+     0,
+     48
+    ],
+    [
+     49,
+     86
+    ],
+    [
+     87,
+     92
+    ],
+    [
+     93,
+     107
+    ],
+    [
+     108,
+     133
+    ],
+    [
+     134,
+     161
+    ],
+    [
+     162,
+     231
+    ],
+    [
+     232,
+     247
+    ],
+    [
+     248,
+     270
+    ]
+   ],
+   "sentences": [
+    "Herr Dr. Müller kam um 9.30 Uhr zur Besprechung.",
+    "Er sagte, das Budget betrage 3,5 Mio.",
+    "Euro.",
+    "Ist das genug?",
+    "Laut Prof. Schmidt nicht!",
+    "Die Sitzung endete mittags.",
+    "Danach aßen wir zu Mittag... Nächste Woche treffen wir uns wieder, z.",
+    "B. am Dienstag.",
+    "Das ist u. a. wichtig."
+   ]
+  },
+  {
+   "name": "lang_el_as_en",
+   "language": "en",
+   "text": "Ο κ. Παπαδόπουλος έφτασε στις 9.30 στη σύσκεψη. Είπε ότι ο προϋπολογισμός είναι 3,5 εκ. ευρώ. Είναι αρκετό; Σύμφωνα με τον Δρ. Γεωργίου, όχι! Η σύσκεψη τελείωσε το μεσημέρι. Μετά φάγαμε... Την επόμενη εβδομάδα θα ξανασυναντηθούμε.",
+   "spans": [
+    [
+     0,
+     47
+    ],
+    [
+     48,
+     87
+    ],
+    [
+     88,
+     93
+    ],
+    [
+     94,
+     126
+    ],
+    [
+     127,
+     141
+    ],
+    [
+     142,
+     173
+    ],
+    [
+     174,
+     230
+    ]
+   ],
+   "sentences": [
+    "Ο κ. Παπαδόπουλος έφτασε στις 9.30 στη σύσκεψη.",
+    "Είπε ότι ο προϋπολογισμός είναι 3,5 εκ.",
+    "ευρώ.",
+    "Είναι αρκετό; Σύμφωνα με τον Δρ.",
+    "Γεωργίου, όχι!",
+    "Η σύσκεψη τελείωσε το μεσημέρι.",
+    "Μετά φάγαμε... Την επόμενη εβδομάδα θα ξανασυναντηθούμε."
+   ]
+  },
+  {
+   "name": "lang_it_as_en",
+   "language": "en",
+   "text": "Il sig. Rossi è arrivato alle 9.30 alla riunione. Ha detto che il budget è di 3,5 mln. di euro. È abbastanza? Secondo il dott. Bianchi, no! La riunione è finita a mezzogiorno. Poi abbiamo pranzato... La settimana prossima ci rivedremo, ad es. martedì.",
+   "spans": [
+    [
+     0,
+     7
+    ],
+    [
+     8,
+     49
+    ],
+    [
+     50,
+     86
+    ],
+    [
+     87,
+     95
+    ],
+    [
+     96,
+     109
+    ],
+    [
+     110,
+     126
+    ],
+    [
+     127,
+     139
+    ],
+    [
+     140,
+     175
+    ],
+    [
+     176,
+     242
+    ],
+    [
+     243,
+     251
+    ]
+   ],
+   "sentences": [
+    "Il sig.",
+    "Rossi è arrivato alle 9.30 alla riunione.",
+    "Ha detto che il budget è di 3,5 mln.",
+    "di euro.",
+    "È abbastanza?",
+    "Secondo il dott.",
+    "Bianchi, no!",
+    "La riunione è finita a mezzogiorno.",
+    "Poi abbiamo pranzato... La settimana prossima ci rivedremo, ad es.",
+    "martedì."
+   ]
+  },
+  {
+   "name": "lang_no_as_en",
+   "language": "en",
+   "text": "Hr. Hansen kom kl. 9.30 til møtet. Han sa at budsjettet er 3,5 mill. kroner. Er det nok? Ifølge dr. Olsen er det ikke det! Møtet sluttet ved tolvtiden. Etterpå spiste vi lunsj... Neste uke møtes vi igjen, f.eks. på tirsdag.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     18
+    ],
+    [
+     19,
+     34
+    ],
+    [
+     35,
+     68
+    ],
+    [
+     69,
+     76
+    ],
+    [
+     77,
+     88
+    ],
+    [
+     89,
+     122
+    ],
+    [
+     123,
+     151
+    ],
+    [
+     152,
+     211
+    ],
+    [
+     212,
+     223
+    ]
+   ],
+   "sentences": [
+    "Hr.",
+    "Hansen kom kl.",
+    "9.30 til møtet.",
+    "Han sa at budsjettet er 3,5 mill.",
+    "kroner.",
+    "Er det nok?",
+    "Ifølge dr. Olsen er det ikke det!",
+    "Møtet sluttet ved tolvtiden.",
+    "Etterpå spiste vi lunsj... Neste uke møtes vi igjen, f.eks.",
+    "på tirsdag."
+   ]
+  },
+  {
+   "name": "lang_pl_as_en",
+   "language": "en",
+   "text": "Pan dr Kowalski przyszedł o godz. 9.30 na spotkanie. Powiedział, że budżet wynosi 3,5 mln zł. Czy to wystarczy? Według prof. Nowaka nie! Spotkanie zakończyło się w południe. Potem zjedliśmy obiad... W przyszłym tygodniu spotkamy się znowu, np. we wtorek.",
+   "spans": [
+    [
+     0,
+     33
+    ],
+    [
+     34,
+     52
+    ],
+    [
+     53,
+     93
+    ],
+    [
+     94,
+     111
+    ],
+    [
+     112,
+     136
+    ],
+    [
+     137,
+     173
+    ],
+    [
+     174,
+     243
+    ],
+    [
+     244,
+     254
+    ]
+   ],
+   "sentences": [
+    "Pan dr Kowalski przyszedł o godz.",
+    "9.30 na spotkanie.",
+    "Powiedział, że budżet wynosi 3,5 mln zł.",
+    "Czy to wystarczy?",
+    "Według prof. Nowaka nie!",
+    "Spotkanie zakończyło się w południe.",
+    "Potem zjedliśmy obiad... W przyszłym tygodniu spotkamy się znowu, np.",
+    "we wtorek."
+   ]
+  },
+  {
+   "name": "lang_pt_as_en",
+   "language": "en",
+   "text": "O Sr. Silva chegou às 9h30 para a reunião. Disse que o orçamento é de 3,5 mi. de euros. É suficiente? Segundo a Dra. Costa, não! A reunião terminou ao meio-dia. Depois almoçámos... Na próxima semana voltamos a encontrar-nos, p. ex. na terça.",
+   "spans": [
+    [
+     0,
+     42
+    ],
+    [
+     43,
+     77
+    ],
+    [
+     78,
+     87
+    ],
+    [
+     88,
+     101
+    ],
+    [
+     102,
+     116
+    ],
+    [
+     117,
+     128
+    ],
+    [
+     129,
+     160
+    ],
+    [
+     161,
+     231
+    ],
+    [
+     232,
+     241
+    ]
+   ],
+   "sentences": [
+    "O Sr. Silva chegou às 9h30 para a reunião.",
+    "Disse que o orçamento é de 3,5 mi.",
+    "de euros.",
+    "É suficiente?",
+    "Segundo a Dra.",
+    "Costa, não!",
+    "A reunião terminou ao meio-dia.",
+    "Depois almoçámos... Na próxima semana voltamos a encontrar-nos, p. ex.",
+    "na terça."
+   ]
+  },
+  {
+   "name": "lang_ru_as_en",
+   "language": "en",
+   "text": "Г-н Иванов пришёл в 9.30 на совещание. Он сказал, что бюджет составляет 3,5 млн руб. Этого достаточно? По мнению проф. Петрова, нет! Совещание закончилось в полдень. Потом мы пообедали... На следующей неделе мы встретимся снова, напр. во вторник. Т. е. всё решено.",
+   "spans": [
+    [
+     0,
+     38
+    ],
+    [
+     39,
+     84
+    ],
+    [
+     85,
+     102
+    ],
+    [
+     103,
+     118
+    ],
+    [
+     119,
+     132
+    ],
+    [
+     133,
+     165
+    ],
+    [
+     166,
+     234
+    ],
+    [
+     235,
+     246
+    ],
+    [
+     247,
+     264
+    ]
+   ],
+   "sentences": [
+    "Г-н Иванов пришёл в 9.30 на совещание.",
+    "Он сказал, что бюджет составляет 3,5 млн руб.",
+    "Этого достаточно?",
+    "По мнению проф.",
+    "Петрова, нет!",
+    "Совещание закончилось в полдень.",
+    "Потом мы пообедали... На следующей неделе мы встретимся снова, напр.",
+    "во вторник.",
+    "Т. е. всё решено."
+   ]
+  },
+  {
+   "name": "lang_sl_as_en",
+   "language": "en",
+   "text": "G. Novak je prišel ob 9.30 na sestanek. Rekel je, da proračun znaša 3,5 mio. evrov. Je to dovolj? Po mnenju prof. Kovača ne! Sestanek se je končal opoldne. Nato smo kosili... Naslednji teden se spet dobimo, npr. v torek.",
+   "spans": [
+    [
+     0,
+     39
+    ],
+    [
+     40,
+     76
+    ],
+    [
+     77,
+     83
+    ],
+    [
+     84,
+     97
+    ],
+    [
+     98,
+     124
+    ],
+    [
+     125,
+     155
+    ],
+    [
+     156,
+     211
+    ],
+    [
+     212,
+     220
+    ]
+   ],
+   "sentences": [
+    "G. Novak je prišel ob 9.30 na sestanek.",
+    "Rekel je, da proračun znaša 3,5 mio.",
+    "evrov.",
+    "Je to dovolj?",
+    "Po mnenju prof. Kovača ne!",
+    "Sestanek se je končal opoldne.",
+    "Nato smo kosili... Naslednji teden se spet dobimo, npr.",
+    "v torek."
+   ]
+  },
+  {
+   "name": "lang_es_as_en",
+   "language": "en",
+   "text": "El Sr. García llegó a las 9:30 a la reunión. Dijo que el presupuesto es de 3,5 M de euros. ¿Es suficiente? Según la Dra. López, ¡no! La reunión terminó a mediodía. Luego almorzamos... La semana próxima nos veremos otra vez, p. ej. el martes.",
+   "spans": [
+    [
+     0,
+     44
+    ],
+    [
+     45,
+     90
+    ],
+    [
+     91,
+     106
+    ],
+    [
+     107,
+     120
+    ],
+    [
+     121,
+     132
+    ],
+    [
+     133,
+     163
+    ],
+    [
+     164,
+     230
+    ],
+    [
+     231,
+     241
+    ]
+   ],
+   "sentences": [
+    "El Sr. García llegó a las 9:30 a la reunión.",
+    "Dijo que el presupuesto es de 3,5 M de euros.",
+    "¿Es suficiente?",
+    "Según la Dra.",
+    "López, ¡no!",
+    "La reunión terminó a mediodía.",
+    "Luego almorzamos... La semana próxima nos veremos otra vez, p. ej.",
+    "el martes."
+   ]
+  },
+  {
+   "name": "lang_sv_as_en",
+   "language": "en",
+   "text": "Hr. Andersson kom kl. 9.30 till mötet. Han sa att budgeten är 3,5 mkr. Är det nog? Enligt dr. Svensson är det inte det! Mötet slutade vid tolv. Efteråt åt vi lunch... Nästa vecka ses vi igen, t.ex. på tisdag.",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     21
+    ],
+    [
+     22,
+     38
+    ],
+    [
+     39,
+     70
+    ],
+    [
+     71,
+     82
+    ],
+    [
+     83,
+     119
+    ],
+    [
+     120,
+     143
+    ],
+    [
+     144,
+     197
+    ],
+    [
+     198,
+     208
+    ]
+   ],
+   "sentences": [
+    "Hr.",
+    "Andersson kom kl.",
+    "9.30 till mötet.",
+    "Han sa att budgeten är 3,5 mkr.",
+    "Är det nog?",
+    "Enligt dr. Svensson är det inte det!",
+    "Mötet slutade vid tolv.",
+    "Efteråt åt vi lunch... Nästa vecka ses vi igen, t.ex.",
+    "på tisdag."
+   ]
+  },
+  {
+   "name": "lang_tr_as_en",
+   "language": "en",
+   "text": "Dr. Yılmaz saat 9.30’da toplantıya geldi. Bütçenin 3,5 milyon TL olduğunu söyledi. Bu yeterli mi? Prof. Demir’e göre hayır! Toplantı öğlen bitti. Sonra yemek yedik... Gelecek hafta tekrar görüşeceğiz, örn. salı günü.",
+   "spans": [
+    [
+     0,
+     41
+    ],
+    [
+     42,
+     82
+    ],
+    [
+     83,
+     97
+    ],
+    [
+     98,
+     123
+    ],
+    [
+     124,
+     145
+    ],
+    [
+     146,
+     205
+    ],
+    [
+     206,
+     216
+    ]
+   ],
+   "sentences": [
+    "Dr. Yılmaz saat 9.30’da toplantıya geldi.",
+    "Bütçenin 3,5 milyon TL olduğunu söyledi.",
+    "Bu yeterli mi?",
+    "Prof. Demir’e göre hayır!",
+    "Toplantı öğlen bitti.",
+    "Sonra yemek yedik... Gelecek hafta tekrar görüşeceğiz, örn.",
+    "salı günü."
+   ]
+  },
+  {
+   "name": "script_zh",
+   "language": "zh",
+   "text": "团队在星期二发布了产品。达娜提出了一个担忧！我们同意重新审视这个问题？好的。",
+   "spans": [
+    [
+     0,
+     12
+    ],
+    [
+     12,
+     22
+    ],
+    [
+     22,
+     35
+    ],
+    [
+     35,
+     38
+    ]
+   ],
+   "sentences": [
+    "团队在星期二发布了产品。",
+    "达娜提出了一个担忧！",
+    "我们同意重新审视这个问题？",
+    "好的。"
+   ]
+  },
+  {
+   "name": "script_zh_none",
+   "language": null,
+   "text": "团队在星期二发布了产品。达娜提出了一个担忧。我们同意重新审视这个问题。",
+   "spans": [
+    [
+     0,
+     12
+    ],
+    [
+     12,
+     22
+    ],
+    [
+     22,
+     35
+    ]
+   ],
+   "sentences": [
+    "团队在星期二发布了产品。",
+    "达娜提出了一个担忧。",
+    "我们同意重新审视这个问题。"
+   ]
+  },
+  {
+   "name": "script_ja",
+   "language": "ja",
+   "text": "チームは火曜日に出荷しました。ダナが懸念を提起しました。我々は再検討に同意した。",
+   "spans": [
+    [
+     0,
+     15
+    ],
+    [
+     15,
+     28
+    ],
+    [
+     28,
+     40
+    ]
+   ],
+   "sentences": [
+    "チームは火曜日に出荷しました。",
+    "ダナが懸念を提起しました。",
+    "我々は再検討に同意した。"
+   ]
+  },
+  {
+   "name": "script_ja_spaces",
+   "language": "ja",
+   "text": "チームは出荷しました。 ダナが懸念を提起しました。\n我々は同意した。",
+   "spans": [
+    [
+     0,
+     11
+    ],
+    [
+     12,
+     25
+    ],
+    [
+     26,
+     34
+    ]
+   ],
+   "sentences": [
+    "チームは出荷しました。",
+    "ダナが懸念を提起しました。",
+    "我々は同意した。"
+   ]
+  },
+  {
+   "name": "script_ko",
+   "language": "ko",
+   "text": "팀은 화요일에 출시했습니다. 다나가 우려를 제기했습니다. 우리는 재검토하기로 했습니다.",
+   "spans": [
+    [
+     0,
+     15
+    ],
+    [
+     16,
+     31
+    ],
+    [
+     32,
+     48
+    ]
+   ],
+   "sentences": [
+    "팀은 화요일에 출시했습니다.",
+    "다나가 우려를 제기했습니다.",
+    "우리는 재검토하기로 했습니다."
+   ]
+  },
+  {
+   "name": "script_ar",
+   "language": "ar",
+   "text": "أطلق الفريق يوم الثلاثاء. أثارت دانا مخاوف. اتفقنا على إعادة النظر.",
+   "spans": [
+    [
+     0,
+     25
+    ],
+    [
+     26,
+     43
+    ],
+    [
+     44,
+     67
+    ]
+   ],
+   "sentences": [
+    "أطلق الفريق يوم الثلاثاء.",
+    "أثارت دانا مخاوف.",
+    "اتفقنا على إعادة النظر."
+   ]
+  },
+  {
+   "name": "script_hi",
+   "language": "hi",
+   "text": "टीम ने मंगलवार को शिप किया। दाना ने चिंता जताई। हम इसकी समीक्षा करने पर सहमत हुए।",
+   "spans": [
+    [
+     0,
+     27
+    ],
+    [
+     28,
+     47
+    ],
+    [
+     48,
+     81
+    ]
+   ],
+   "sentences": [
+    "टीम ने मंगलवार को शिप किया।",
+    "दाना ने चिंता जताई।",
+    "हम इसकी समीक्षा करने पर सहमत हुए।"
+   ]
+  },
+  {
+   "name": "script_hi_none",
+   "language": null,
+   "text": "टीम ने मंगलवार को शिप किया। दाना ने चिंता जताई॥ हम सहमत हुए।",
+   "spans": [
+    [
+     0,
+     27
+    ],
+    [
+     28,
+     47
+    ],
+    [
+     48,
+     60
+    ]
+   ],
+   "sentences": [
+    "टीम ने मंगलवार को शिप किया।",
+    "दाना ने चिंता जताई॥",
+    "हम सहमत हुए।"
+   ]
+  },
+  {
+   "name": "script_th",
+   "language": "th",
+   "text": "ทีมส่งมอบเมื่อวันอังคาร ดาน่าแสดงความกังวล เราตกลงที่จะทบทวนเรื่องนี้",
+   "spans": [
+    [
+     0,
+     69
+    ]
+   ],
+   "sentences": [
+    "ทีมส่งมอบเมื่อวันอังคาร ดาน่าแสดงความกังวล เราตกลงที่จะทบทวนเรื่องนี้"
+   ]
+  },
+  {
+   "name": "script_th_dot",
+   "language": "th",
+   "text": "ทีมส่งมอบแล้ว. ดาน่าแสดงความกังวล! เราตกลง?",
+   "spans": [
+    [
+     0,
+     14
+    ],
+    [
+     15,
+     34
+    ],
+    [
+     35,
+     43
+    ]
+   ],
+   "sentences": [
+    "ทีมส่งมอบแล้ว.",
+    "ดาน่าแสดงความกังวล!",
+    "เราตกลง?"
+   ]
+  },
+  {
+   "name": "script_unmapped_latin",
+   "language": "xx",
+   "text": "Dr. Smith went home. He ran. It was 3.14 miles. Next?",
+   "spans": [
+    [
+     0,
+     20
+    ],
+    [
+     21,
+     28
+    ],
+    [
+     29,
+     47
+    ],
+    [
+     48,
+     53
+    ]
+   ],
+   "sentences": [
+    "Dr. Smith went home.",
+    "He ran.",
+    "It was 3.14 miles.",
+    "Next?"
+   ]
+  },
+  {
+   "name": "script_unmapped_latin_ellipsis",
+   "language": "xx",
+   "text": "Wait… Then it ended‥ Done.",
+   "spans": [
+    [
+     0,
+     5
+    ],
+    [
+     6,
+     20
+    ],
+    [
+     21,
+     26
+    ]
+   ],
+   "sentences": [
+    "Wait…",
+    "Then it ended‥",
+    "Done."
+   ]
+  },
+  {
+   "name": "script_unknown_language",
+   "language": null,
+   "text": "Dr. Smith went home. He ran. It was 3.14 miles.",
+   "spans": [
+    [
+     0,
+     20
+    ],
+    [
+     21,
+     28
+    ],
+    [
+     29,
+     47
+    ]
+   ],
+   "sentences": [
+    "Dr. Smith went home.",
+    "He ran.",
+    "It was 3.14 miles."
+   ]
+  },
+  {
+   "name": "script_english_label_on_chinese",
+   "language": "en",
+   "text": "团队在星期二发布了产品。达娜提出了一个担忧。",
+   "spans": [
+    [
+     0,
+     22
+    ]
+   ],
+   "sentences": [
+    "团队在星期二发布了产品。达娜提出了一个担忧。"
+   ]
+  },
+  {
+   "name": "script_german_label_on_japanese",
+   "language": "de",
+   "text": "チームは出荷しました。ダナが懸念を提起しました。",
+   "spans": [
+    [
+     0,
+     24
+    ]
+   ],
+   "sentences": [
+    "チームは出荷しました。ダナが懸念を提起しました。"
+   ]
+  },
+  {
+   "name": "script_mixed_en_zh",
+   "language": "xx",
+   "text": "The team shipped. 团队发布了产品。 We agreed.",
+   "spans": [
+    [
+     0,
+     17
+    ],
+    [
+     18,
+     26
+    ],
+    [
+     27,
+     37
+    ]
+   ],
+   "sentences": [
+    "The team shipped.",
+    "团队发布了产品。",
+    "We agreed."
+   ]
+  },
+  {
+   "name": "script_regex_whitespace_kinds",
+   "language": "zh",
+   "text": "第一句。  第二句。\u001c第三句。　第四句！\n\n第五句？",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     6,
+     10
+    ],
+    [
+     11,
+     15
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     22,
+     26
+    ]
+   ],
+   "sentences": [
+    "第一句。",
+    "第二句。",
+    "第三句。",
+    "第四句！",
+    "第五句？"
+   ]
+  },
+  {
+   "name": "script_regex_latin_after_cjk",
+   "language": null,
+   "text": "Hello. World! 你好。再见. Bye?",
+   "spans": [
+    [
+     0,
+     6
+    ],
+    [
+     7,
+     13
+    ],
+    [
+     14,
+     17
+    ],
+    [
+     17,
+     20
+    ],
+    [
+     21,
+     25
+    ]
+   ],
+   "sentences": [
+    "Hello.",
+    "World!",
+    "你好。",
+    "再见.",
+    "Bye?"
+   ]
+  },
+  {
+   "name": "script_regex_only_terminators",
+   "language": null,
+   "text": "。。。 ！！",
+   "spans": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "sentences": [
+    "。",
+    "。",
+    "。",
+    "！",
+    "！"
+   ]
+  },
+  {
+   "name": "script_regex_leading_whitespace",
+   "language": null,
+   "text": "  \n 你好。 再见。  ",
+   "spans": [
+    [
+     0,
+     7
+    ],
+    [
+     8,
+     11
+    ]
+   ],
+   "sentences": [
+    "  \n 你好。",
+    "再见。"
+   ]
+  },
+  {
+   "name": "edge_empty",
+   "language": "en",
+   "text": "",
+   "spans": [],
+   "sentences": []
+  },
+  {
+   "name": "edge_blank",
+   "language": "en",
+   "text": "  \n\t ",
+   "spans": [],
+   "sentences": []
+  },
+  {
+   "name": "edge_one_word",
+   "language": "en",
+   "text": "Hello",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ],
+   "sentences": [
+    "Hello"
+   ]
+  },
+  {
+   "name": "edge_no_terminator",
+   "language": "en",
+   "text": "there is no full stop in this text at all",
+   "spans": [
+    [
+     0,
+     41
+    ]
+   ],
+   "sentences": [
+    "there is no full stop in this text at all"
+   ]
+  },
+  {
+   "name": "edge_trailing_space",
+   "language": "en",
+   "text": "One. Two.  \n",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     5,
+     9
+    ]
+   ],
+   "sentences": [
+    "One.",
+    "Two."
+   ]
+  },
+  {
+   "name": "edge_leading_space",
+   "language": "en",
+   "text": "  \n One. Two.",
+   "spans": [
+    [
+     0,
+     8
+    ],
+    [
+     9,
+     13
+    ]
+   ],
+   "sentences": [
+    "  \n One.",
+    "Two."
+   ]
+  },
+  {
+   "name": "edge_ellipsis_then_lower",
+   "language": "en",
+   "text": "Well... maybe not. Or perhaps so.",
+   "spans": [
+    [
+     0,
+     18
+    ],
+    [
+     19,
+     33
+    ]
+   ],
+   "sentences": [
+    "Well... maybe not.",
+    "Or perhaps so."
+   ]
+  },
+  {
+   "name": "edge_ellipsis_then_upper",
+   "language": "en",
+   "text": "Well... Maybe not. Or perhaps so.",
+   "spans": [
+    [
+     0,
+     18
+    ],
+    [
+     19,
+     33
+    ]
+   ],
+   "sentences": [
+    "Well... Maybe not.",
+    "Or perhaps so."
+   ]
+  },
+  {
+   "name": "edge_closing_quote",
+   "language": "en",
+   "text": "He said \"stop.\" Then he left.",
+   "spans": [
+    [
+     0,
+     15
+    ],
+    [
+     16,
+     29
+    ]
+   ],
+   "sentences": [
+    "He said \"stop.\"",
+    "Then he left."
+   ]
+  },
+  {
+   "name": "edge_parenthesis",
+   "language": "en",
+   "text": "(See above.) Next one. [Also this.] Last.",
+   "spans": [
+    [
+     0,
+     12
+    ],
+    [
+     13,
+     22
+    ],
+    [
+     23,
+     35
+    ],
+    [
+     36,
+     41
+    ]
+   ],
+   "sentences": [
+    "(See above.)",
+    "Next one.",
+    "[Also this.]",
+    "Last."
+   ]
+  },
+  {
+   "name": "edge_decimals_and_urls",
+   "language": "en",
+   "text": "See www.example.com. It costs 3.50 now. Version 2.0.1 is out.",
+   "spans": [
+    [
+     0,
+     20
+    ],
+    [
+     21,
+     39
+    ],
+    [
+     40,
+     61
+    ]
+   ],
+   "sentences": [
+    "See www.example.com.",
+    "It costs 3.50 now.",
+    "Version 2.0.1 is out."
+   ]
+  },
+  {
+   "name": "edge_initials",
+   "language": "en",
+   "text": "J. R. R. Tolkien wrote it. Then C. S. Lewis read it.",
+   "spans": [
+    [
+     0,
+     26
+    ],
+    [
+     27,
+     52
+    ]
+   ],
+   "sentences": [
+    "J. R. R. Tolkien wrote it.",
+    "Then C. S. Lewis read it."
+   ]
+  },
+  {
+   "name": "edge_multiple_spaces",
+   "language": "en",
+   "text": "One.    Two.\n\nThree.\tFour.",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     8,
+     12
+    ],
+    [
+     14,
+     20
+    ],
+    [
+     21,
+     26
+    ]
+   ],
+   "sentences": [
+    "One.",
+    "Two.",
+    "Three.",
+    "Four."
+   ]
+  },
+  {
+   "name": "edge_emoji_before_boundary",
+   "language": "en",
+   "text": "Great job 😀. Next 🚀 one. Done.",
+   "spans": [
+    [
+     0,
+     12
+    ],
+    [
+     13,
+     24
+    ],
+    [
+     25,
+     30
+    ]
+   ],
+   "sentences": [
+    "Great job 😀.",
+    "Next 🚀 one.",
+    "Done."
+   ]
+  },
+  {
+   "name": "edge_combining_marks",
+   "language": "fr",
+   "text": "Café ouvert. Très bien. Merci.",
+   "spans": [
+    [
+     0,
+     13
+    ],
+    [
+     14,
+     25
+    ],
+    [
+     26,
+     32
+    ]
+   ],
+   "sentences": [
+    "Café ouvert.",
+    "Très bien.",
+    "Merci."
+   ]
+  },
+  {
+   "name": "edge_turkish_dotted_i",
+   "language": "tr",
+   "text": "İstanbul büyük. Ilık hava. ışık yandı. İyi günler.",
+   "spans": [
+    [
+     0,
+     15
+    ],
+    [
+     16,
+     26
+    ],
+    [
+     27,
+     38
+    ],
+    [
+     39,
+     50
+    ]
+   ],
+   "sentences": [
+    "İstanbul büyük.",
+    "Ilık hava.",
+    "ışık yandı.",
+    "İyi günler."
+   ]
+  },
+  {
+   "name": "edge_greek_question",
+   "language": "el",
+   "text": "Τι κάνεις; Είμαι καλά. Εσύ;",
+   "spans": [
+    [
+     0,
+     22
+    ],
+    [
+     23,
+     27
+    ]
+   ],
+   "sentences": [
+    "Τι κάνεις; Είμαι καλά.",
+    "Εσύ;"
+   ]
+  },
+  {
+   "name": "edge_nbsp_and_unicode_space",
+   "language": "en",
+   "text": "One. Two. Three.　Four.",
+   "spans": [
+    [
+     0,
+     16
+    ],
+    [
+     17,
+     22
+    ]
+   ],
+   "sentences": [
+    "One. Two. Three.",
+    "Four."
+   ]
+  },
+  {
+   "name": "edge_newline_only_separator",
+   "language": "en",
+   "text": "One.\nTwo.\nThree.",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     5,
+     9
+    ],
+    [
+     10,
+     16
+    ]
+   ],
+   "sentences": [
+    "One.",
+    "Two.",
+    "Three."
+   ]
+  },
+  {
+   "name": "edge_long_digits",
+   "language": "en",
+   "text": "Call 555.0100. Then 5 p.m. Fine.",
+   "spans": [
+    [
+     0,
+     14
+    ],
+    [
+     15,
+     32
+    ]
+   ],
+   "sentences": [
+    "Call 555.0100.",
+    "Then 5 p.m. Fine."
+   ]
+  },
+  {
+   "name": "karpathy_window_0",
+   "language": "en",
+   "text": "Code's not even the right verb anymore, right? But I have to express my will to my agents for 16 hours a day. Manifest. How can I have not just a single session of plot code or codex or some of these agent harnesses? How can I have more of them? How can I do that appropriately? The agent part is now taken for granted. Now the claw-like entities are taken for granted. And now you can have multiple of them. And now you can have instructions to them. And now you can have optimization over the instructions. But I mean, this is why it gets to the psychosis is that this is like infinite and everything is skill issue. Hi, listeners. Welcome back to KnowPriors. Today, I'm here with Andre Karpathy, and we have a wide-ranging conversation for you about code agents, the future of engineering and AI research, how more people can contribute to research, what's happening in robotics, his prediction for how agents can reach out into the real world, and education in this next age. Welcome, Andre. Andre, thanks for doing this. Yeah, thank you for having me. So it's been a very exciting couple of months in AI. Yeah, you could say that. I remember walking into the office at some point, and you were like really locked in, and I was asking what you were up to, and you're like, I just, I have to code for 16 hours a day, or code's not even the right verb anymore, right? But I have to express my will to my agents for 16 hours a day. Manifest. Because, like, there's been a jump in capability. What's happening? Tell me about your experience. Yeah, I kind of feel like I was in this perpetual, I still am often in this state of AI psychosis, just like all the time, because there was a huge unlock in what you can achieve as a person, as an individual, right? Because you were bottlenecked by, you know, your typing speed and so on. But now with these agents, it really, I would say in December is when it really just... something flipped where I kind of went from 80-20 of like, you know, to like 20-80 of writing code by myself versus just delegating to agents. And I don't even think it's 20-80 by now. I think it's a lot more than that. I don't think I've typed like a line of code probably since December, basically, which is like an extremely large change. I was talking to, like, for example, i was talking about it too for example my parents and so on and i don't think like a normal person actually realizes that this happened or how dramatic it was like literally like if you just find a random software engineer or something like that at their at their desk and what they're doing like their default workflow of you know building software is completely different as of basically this summer uh so i'm just like in the state of psychosis of trying to figure out like what's possible uh trying to push it to the limit How can I have not just a single session of cloud code or codex or some of these agent harnesses? How can I have more of them? How can I do that appropriately? And then how can I use these claws? What are these claws? And so there's like a lot of new things. I want to be at the forefront of it, you know, and I'm very... and see that i'm not at the forefront of it and i see lots of people on twitter doing all kinds of things and they all sound like really good ideas and i need to be at the forefront or i feel extremely nervous and so i guess i'm just in the psychosis of like what's possible like because it's unexplored fundamentally",
+   "spans": [
+    [
+     0,
+     46
+    ],
+    [
+     47,
+     109
+    ],
+    [
+     110,
+     119
+    ],
+    [
+     120,
+     216
+    ],
+    [
+     217,
+     245
+    ],
+    [
+     246,
+     278
+    ],
+    [
+     279,
+     319
+    ],
+    [
+     320,
+     369
+    ],
+    [
+     370,
+     408
+    ],
+    [
+     409,
+     451
+    ],
+    [
+     452,
+     508
+    ],
+    [
+     509,
+     618
+    ],
+    [
+     619,
+     633
+    ],
+    [
+     634,
+     661
+    ],
+    [
+     662,
+     979
+    ],
+    [
+     980,
+     995
+    ],
+    [
+     996,
+     1025
+    ],
+    [
+     1026,
+     1056
+    ],
+    [
+     1057,
+     1109
+    ],
+    [
+     1110,
+     1135
+    ],
+    [
+     1136,
+     1369
+    ],
+    [
+     1370,
+     1432
+    ],
+    [
+     1433,
+     1442
+    ],
+    [
+     1443,
+     1492
+    ],
+    [
+     1493,
+     1510
+    ],
+    [
+     1511,
+     1541
+    ],
+    [
+     1542,
+     1758
+    ],
+    [
+     1759,
+     1831
+    ],
+    [
+     1832,
+     2062
+    ],
+    [
+     2063,
+     2104
+    ],
+    [
+     2105,
+     2139
+    ],
+    [
+     2140,
+     2261
+    ],
+    [
+     2262,
+     2923
+    ],
+    [
+     2924,
+     2952
+    ],
+    [
+     2953,
+     2985
+    ],
+    [
+     2986,
+     3021
+    ],
+    [
+     3022,
+     3043
+    ],
+    [
+     3044,
+     3084
+    ],
+    [
+     3085,
+     3465
+    ]
+   ],
+   "sentences": [
+    "Code's not even the right verb anymore, right?",
+    "But I have to express my will to my agents for 16 hours a day.",
+    "Manifest.",
+    "How can I have not just a single session of plot code or codex or some of these agent harnesses?",
+    "How can I have more of them?",
+    "How can I do that appropriately?",
+    "The agent part is now taken for granted.",
+    "Now the claw-like entities are taken for granted.",
+    "And now you can have multiple of them.",
+    "And now you can have instructions to them.",
+    "And now you can have optimization over the instructions.",
+    "But I mean, this is why it gets to the psychosis is that this is like infinite and everything is skill issue.",
+    "Hi, listeners.",
+    "Welcome back to KnowPriors.",
+    "Today, I'm here with Andre Karpathy, and we have a wide-ranging conversation for you about code agents, the future of engineering and AI research, how more people can contribute to research, what's happening in robotics, his prediction for how agents can reach out into the real world, and education in this next age.",
+    "Welcome, Andre.",
+    "Andre, thanks for doing this.",
+    "Yeah, thank you for having me.",
+    "So it's been a very exciting couple of months in AI.",
+    "Yeah, you could say that.",
+    "I remember walking into the office at some point, and you were like really locked in, and I was asking what you were up to, and you're like, I just, I have to code for 16 hours a day, or code's not even the right verb anymore, right?",
+    "But I have to express my will to my agents for 16 hours a day.",
+    "Manifest.",
+    "Because, like, there's been a jump in capability.",
+    "What's happening?",
+    "Tell me about your experience.",
+    "Yeah, I kind of feel like I was in this perpetual, I still am often in this state of AI psychosis, just like all the time, because there was a huge unlock in what you can achieve as a person, as an individual, right?",
+    "Because you were bottlenecked by, you know, your typing speed and so on.",
+    "But now with these agents, it really, I would say in December is when it really just... something flipped where I kind of went from 80-20 of like, you know, to like 20-80 of writing code by myself versus just delegating to agents.",
+    "And I don't even think it's 20-80 by now.",
+    "I think it's a lot more than that.",
+    "I don't think I've typed like a line of code probably since December, basically, which is like an extremely large change.",
+    "I was talking to, like, for example, i was talking about it too for example my parents and so on and i don't think like a normal person actually realizes that this happened or how dramatic it was like literally like if you just find a random software engineer or something like that at their at their desk and what they're doing like their default workflow of you know building software is completely different as of basically this summer uh so i'm just like in the state of psychosis of trying to figure out like what's possible uh trying to push it to the limit How can I have not just a single session of cloud code or codex or some of these agent harnesses?",
+    "How can I have more of them?",
+    "How can I do that appropriately?",
+    "And then how can I use these claws?",
+    "What are these claws?",
+    "And so there's like a lot of new things.",
+    "I want to be at the forefront of it, you know, and I'm very... and see that i'm not at the forefront of it and i see lots of people on twitter doing all kinds of things and they all sound like really good ideas and i need to be at the forefront or i feel extremely nervous and so i guess i'm just in the psychosis of like what's possible like because it's unexplored fundamentally"
+   ]
+  },
+  {
+   "name": "karpathy_window_1",
+   "language": "en",
+   "text": "well if you're nervous the rest of us are nervous we have a uh we have a team that we work with at conviction that their setup is everybody is like you know, none of the engineers write code by hand, and they're all microphoned, and they just, like, whisper to their agents all the time. It's the strangest work setting ever. And I thought they were crazy, and now I, like, I fully accept. I was like, oh, this was the way. Like, you're just ahead of it. What, how do you think about your own capacity now to, like, explore or to do projects? Like, what is it limited by? yeah what is it limited by uh just i think everything like so many things even if they don't work i think to a large extent you feel like it's skill issue it's not that the capability is not there it's that you just haven't found a way to string it together of what's available like i just don't i didn't give good enough instructions in the agents md file or whatever it may be i don't have a nice enough memory tool that i put in there or something like that so It all kind of feels like a skill issue when it doesn't work to some extent. You want to see how you can paralyze them, etc. And you want to be Peter Steinberg, basically. So Peter is famous. He has a funny photo where he's in front of a monitor with lots of, like, he uses codecs. So lots of codecs agents tiling the monitor. And they all take about 20 minutes if you prompt them correctly and use the high effort. And so they all take about 20 minutes. They have multiple, you know, 10 repos checked out. And so he's just going between them and giving them more. it's just like you can you can you can move in much larger macro actions it's not just like here's a line of code here's a new function it's like here's a new functionality and delegate it to agent one here's a new functionality that's not going to interfere with the other one give it agent two and then try to uh review their work as best as you can depending on how much you care about that code like what are these macro actions that i can like manipulate my software repository by and like another agent is doing some like research another agent is writing code another one is coming up with a plan for some new implementation and so everything just like happens in these like macro actions over your repository um and you're just trying to become like really good at it and develop like a muscle memory for it is extremely um yeah it's very rewarding number one because it actually works but it's also kind of like the new thing to learn so that's why hence the psychosis yeah i do feel like my instinct is like whenever I'm waiting for an agent to complete something, the obvious thing to do is, like, well, I can do more work, right? Like, if I have access to more tokens, then, like, I should just parallelize, add more tasks. And so that's very stressful because if you don't feel very bounded by your ability to spend on tokens, then, you know, you are the bottleneck in the system that has max capability.",
+   "spans": [
+    [
+     0,
+     287
+    ],
+    [
+     288,
+     325
+    ],
+    [
+     326,
+     389
+    ],
+    [
+     390,
+     423
+    ],
+    [
+     424,
+     454
+    ],
+    [
+     455,
+     542
+    ],
+    [
+     543,
+     571
+    ],
+    [
+     572,
+     1112
+    ],
+    [
+     1113,
+     1160
+    ],
+    [
+     1161,
+     1207
+    ],
+    [
+     1208,
+     1227
+    ],
+    [
+     1228,
+     1317
+    ],
+    [
+     1318,
+     1362
+    ],
+    [
+     1363,
+     1451
+    ],
+    [
+     1452,
+     1490
+    ],
+    [
+     1491,
+     1542
+    ],
+    [
+     1543,
+     1600
+    ],
+    [
+     1601,
+     2742
+    ],
+    [
+     2743,
+     2836
+    ],
+    [
+     2837,
+     3018
+    ]
+   ],
+   "sentences": [
+    "well if you're nervous the rest of us are nervous we have a uh we have a team that we work with at conviction that their setup is everybody is like you know, none of the engineers write code by hand, and they're all microphoned, and they just, like, whisper to their agents all the time.",
+    "It's the strangest work setting ever.",
+    "And I thought they were crazy, and now I, like, I fully accept.",
+    "I was like, oh, this was the way.",
+    "Like, you're just ahead of it.",
+    "What, how do you think about your own capacity now to, like, explore or to do projects?",
+    "Like, what is it limited by?",
+    "yeah what is it limited by uh just i think everything like so many things even if they don't work i think to a large extent you feel like it's skill issue it's not that the capability is not there it's that you just haven't found a way to string it together of what's available like i just don't i didn't give good enough instructions in the agents md file or whatever it may be i don't have a nice enough memory tool that i put in there or something like that so It all kind of feels like a skill issue when it doesn't work to some extent.",
+    "You want to see how you can paralyze them, etc.",
+    "And you want to be Peter Steinberg, basically.",
+    "So Peter is famous.",
+    "He has a funny photo where he's in front of a monitor with lots of, like, he uses codecs.",
+    "So lots of codecs agents tiling the monitor.",
+    "And they all take about 20 minutes if you prompt them correctly and use the high effort.",
+    "And so they all take about 20 minutes.",
+    "They have multiple, you know, 10 repos checked out.",
+    "And so he's just going between them and giving them more.",
+    "it's just like you can you can you can move in much larger macro actions it's not just like here's a line of code here's a new function it's like here's a new functionality and delegate it to agent one here's a new functionality that's not going to interfere with the other one give it agent two and then try to uh review their work as best as you can depending on how much you care about that code like what are these macro actions that i can like manipulate my software repository by and like another agent is doing some like research another agent is writing code another one is coming up with a plan for some new implementation and so everything just like happens in these like macro actions over your repository um and you're just trying to become like really good at it and develop like a muscle memory for it is extremely um yeah it's very rewarding number one because it actually works but it's also kind of like the new thing to learn so that's why hence the psychosis yeah i do feel like my instinct is like whenever I'm waiting for an agent to complete something, the obvious thing to do is, like, well, I can do more work, right?",
+    "Like, if I have access to more tokens, then, like, I should just parallelize, add more tasks.",
+    "And so that's very stressful because if you don't feel very bounded by your ability to spend on tokens, then, you know, you are the bottleneck in the system that has max capability."
+   ]
+  },
+  {
+   "name": "karpathy_window_2",
+   "language": "en",
+   "text": "Yeah, if you're not maximizing your subscription, at least. And ideally for multiple agents. Like, if you run out of the quota on Codex, you should switch to Cloud or whatnot. I don't know. Like, that's what I mean. trying to do a little bit and i feel nervous when i have subscription left over that just means i haven't maximized my token throughput so i actually kind of experienced this when i was a phd student you would feel nervous when your gpus are not running like you have gpu capability and you're not maximizing the available flops to you but now it's not my thought it's about tokens uh so what is your token throughput and what token throughput do you command i would actually argue that it's very interesting that we had you know at least 10 years where In many engineering tasks, people just didn't feel compute bound. And the entire industry feels that now. They felt resource bound. And now that you have this big capability jump, you're like, oh, actually, it's not my ability to access the compute anymore. I'm the binding constraint. Yeah, it's a skill issue, which is very empowering because you could be getting better. So that's why. That's why I think it's very addictive because there's unlocks when you get better. Where do you think it goes? Like if you just think about like, okay, you know, Andre's iterating and everybody else is for 16 hours a day, getting better at using coding agents. Like what does it look like in a year of like you've reached mastery? Yeah. What does mastery look like right at the end of the year or like two, three years, five years, ten years? Yeah. Well, I think everyone is basically interested in like going up the stack. So I would say, yeah, it's not about a single session with your agent, multiple agents, how do they collaborate and teams and so on. So everyone's trying to figure out what that looks like. And then I would say claw is also kind of an interesting direction because it really, when I say a claw, I mean this like layer that kind of takes persistence to a whole new level. Like it's something that like keeps looping. It's like, it's not something that you are interactively in the middle of. It kind of like has its own little sandbox, its own little. you know it kind of like does stuff on your behalf even if you're not looking kind of thing um and then also has like maybe more sophisticated memory systems etc that are not yet implemented in agents so open claw has a lot more sophisticated memory i would say than what you would get by default uh which is just a memory compaction when your context runs out right you think that's the piece that resonated for more users versus like perhaps like broader tool access for open claw yeah there's like i think there's at least five things there's a lot of really good ideas in here yeah good job peter i mean peter has done a really amazing job um i saw him recently uh and i talked to him about it tonight he's very humble about it but i think he innovated simultaneously in like five different ways and put it all together",
+   "spans": [
+    [
+     0,
+     59
+    ],
+    [
+     60,
+     92
+    ],
+    [
+     93,
+     175
+    ],
+    [
+     176,
+     189
+    ],
+    [
+     190,
+     215
+    ],
+    [
+     216,
+     835
+    ],
+    [
+     836,
+     875
+    ],
+    [
+     876,
+     901
+    ],
+    [
+     902,
+     1027
+    ],
+    [
+     1028,
+     1055
+    ],
+    [
+     1056,
+     1143
+    ],
+    [
+     1144,
+     1158
+    ],
+    [
+     1159,
+     1242
+    ],
+    [
+     1243,
+     1270
+    ],
+    [
+     1271,
+     1420
+    ],
+    [
+     1421,
+     1490
+    ],
+    [
+     1491,
+     1496
+    ],
+    [
+     1497,
+     1602
+    ],
+    [
+     1603,
+     1608
+    ],
+    [
+     1609,
+     1683
+    ],
+    [
+     1684,
+     1816
+    ],
+    [
+     1817,
+     1873
+    ],
+    [
+     1874,
+     2054
+    ],
+    [
+     2055,
+     2099
+    ],
+    [
+     2100,
+     2174
+    ],
+    [
+     2175,
+     2234
+    ],
+    [
+     2235,
+     3058
+    ]
+   ],
+   "sentences": [
+    "Yeah, if you're not maximizing your subscription, at least.",
+    "And ideally for multiple agents.",
+    "Like, if you run out of the quota on Codex, you should switch to Cloud or whatnot.",
+    "I don't know.",
+    "Like, that's what I mean.",
+    "trying to do a little bit and i feel nervous when i have subscription left over that just means i haven't maximized my token throughput so i actually kind of experienced this when i was a phd student you would feel nervous when your gpus are not running like you have gpu capability and you're not maximizing the available flops to you but now it's not my thought it's about tokens uh so what is your token throughput and what token throughput do you command i would actually argue that it's very interesting that we had you know at least 10 years where In many engineering tasks, people just didn't feel compute bound.",
+    "And the entire industry feels that now.",
+    "They felt resource bound.",
+    "And now that you have this big capability jump, you're like, oh, actually, it's not my ability to access the compute anymore.",
+    "I'm the binding constraint.",
+    "Yeah, it's a skill issue, which is very empowering because you could be getting better.",
+    "So that's why.",
+    "That's why I think it's very addictive because there's unlocks when you get better.",
+    "Where do you think it goes?",
+    "Like if you just think about like, okay, you know, Andre's iterating and everybody else is for 16 hours a day, getting better at using coding agents.",
+    "Like what does it look like in a year of like you've reached mastery?",
+    "Yeah.",
+    "What does mastery look like right at the end of the year or like two, three years, five years, ten years?",
+    "Yeah.",
+    "Well, I think everyone is basically interested in like going up the stack.",
+    "So I would say, yeah, it's not about a single session with your agent, multiple agents, how do they collaborate and teams and so on.",
+    "So everyone's trying to figure out what that looks like.",
+    "And then I would say claw is also kind of an interesting direction because it really, when I say a claw, I mean this like layer that kind of takes persistence to a whole new level.",
+    "Like it's something that like keeps looping.",
+    "It's like, it's not something that you are interactively in the middle of.",
+    "It kind of like has its own little sandbox, its own little.",
+    "you know it kind of like does stuff on your behalf even if you're not looking kind of thing um and then also has like maybe more sophisticated memory systems etc that are not yet implemented in agents so open claw has a lot more sophisticated memory i would say than what you would get by default uh which is just a memory compaction when your context runs out right you think that's the piece that resonated for more users versus like perhaps like broader tool access for open claw yeah there's like i think there's at least five things there's a lot of really good ideas in here yeah good job peter i mean peter has done a really amazing job um i saw him recently uh and i talked to him about it tonight he's very humble about it but i think he innovated simultaneously in like five different ways and put it all together"
+   ]
+  },
+  {
+   "name": "karpathy_window_3",
+   "language": "en",
+   "text": "um so for example like the soul md document like he actually really crafted a personality that is kind of compelling and interesting and i feel like a lot of the current agents they don't get this correctly i actually think claude has a pretty good personality it feels like a teammate uh and it's excited with you etc i would say um for example codex is a lot more dry um which is kind of interesting because in chat cpt codex is like a lot more upbeat and highly sycophantic but i would say codex the coding agent is very dry it doesn't it doesn't seem to care about what you're creating it's kind of like oh i implemented it it's like okay but do you understand what we're building it's true you know it doesn't it and the other thing i would say is for example with claude i think they dialed the psycho fantasy fairly well where when claude gives me praise i do feel like i slightly deserve it because sometimes i kind of give it like not very well-formed thoughts and i give it an idea that i don't think is fully baked and it doesn't actually react very strongly it's like oh yeah we can implement that but when it's a really good idea by my own account, it does seem to reward it a bit more. And so I kind of feel like I'm trying to like earn its praise, which is really weird. And so I do think the personality matters a lot. And I think a lot of the other tools maybe don't appreciate it as much. And I think in this aspect also, Peter really cares about this. And so that was correct. And then the memory system and then just, you know, he's just having fun with this. And then the single WhatsApp portal to all of the automation. Yeah. Is there something that you have done personally? with your claws beyond software engineering that you think is fun or interesting yeah so in january i had a claw i went through a period of claw psychosis so i built um i have a claw basically that takes care of my home and i call him dobby the elf claw and basically i used the agents to find all of the smart home subsystems of my home the local area network which i was kind of surprised that worked out of the box like i just told it that i think i have sonos at home like can you try to find it and it goes and like ip scan of all the um basically um computers on the local area network and it found the sonos thing uh the sonos uh system and it turned out that there's no",
+   "spans": [
+    [
+     0,
+     1199
+    ],
+    [
+     1200,
+     1285
+    ],
+    [
+     1286,
+     1334
+    ],
+    [
+     1335,
+     1406
+    ],
+    [
+     1407,
+     1470
+    ],
+    [
+     1471,
+     1495
+    ],
+    [
+     1496,
+     1579
+    ],
+    [
+     1580,
+     1641
+    ],
+    [
+     1642,
+     1647
+    ],
+    [
+     1648,
+     1697
+    ],
+    [
+     1698,
+     2375
+    ]
+   ],
+   "sentences": [
+    "um so for example like the soul md document like he actually really crafted a personality that is kind of compelling and interesting and i feel like a lot of the current agents they don't get this correctly i actually think claude has a pretty good personality it feels like a teammate uh and it's excited with you etc i would say um for example codex is a lot more dry um which is kind of interesting because in chat cpt codex is like a lot more upbeat and highly sycophantic but i would say codex the coding agent is very dry it doesn't it doesn't seem to care about what you're creating it's kind of like oh i implemented it it's like okay but do you understand what we're building it's true you know it doesn't it and the other thing i would say is for example with claude i think they dialed the psycho fantasy fairly well where when claude gives me praise i do feel like i slightly deserve it because sometimes i kind of give it like not very well-formed thoughts and i give it an idea that i don't think is fully baked and it doesn't actually react very strongly it's like oh yeah we can implement that but when it's a really good idea by my own account, it does seem to reward it a bit more.",
+    "And so I kind of feel like I'm trying to like earn its praise, which is really weird.",
+    "And so I do think the personality matters a lot.",
+    "And I think a lot of the other tools maybe don't appreciate it as much.",
+    "And I think in this aspect also, Peter really cares about this.",
+    "And so that was correct.",
+    "And then the memory system and then just, you know, he's just having fun with this.",
+    "And then the single WhatsApp portal to all of the automation.",
+    "Yeah.",
+    "Is there something that you have done personally?",
+    "with your claws beyond software engineering that you think is fun or interesting yeah so in january i had a claw i went through a period of claw psychosis so i built um i have a claw basically that takes care of my home and i call him dobby the elf claw and basically i used the agents to find all of the smart home subsystems of my home the local area network which i was kind of surprised that worked out of the box like i just told it that i think i have sonos at home like can you try to find it and it goes and like ip scan of all the um basically um computers on the local area network and it found the sonos thing uh the sonos uh system and it turned out that there's no"
+   ]
+  },
+  {
+   "name": "karpathy_whole",
+   "language": "en",
+   "text": "Code's not even the right verb anymore, right? But I have to express my will to my agents for 16 hours a day. Manifest. How can I have not just a single session of plot code or codex or some of these agent harnesses? How can I have more of them? How can I do that appropriately? The agent part is now taken for granted. Now the claw-like entities are taken for granted. And now you can have multiple of them. And now you can have instructions to them. And now you can have optimization over the instructions. But I mean, this is why it gets to the psychosis is that this is like infinite and everything is skill issue. Hi, listeners. Welcome back to KnowPriors. Today, I'm here with Andre Karpathy, and we have a wide-ranging conversation for you about code agents, the future of engineering and AI research, how more people can contribute to research, what's happening in robotics, his prediction for how agents can reach out into the real world, and education in this next age. Welcome, Andre. Andre, thanks for doing this. Yeah, thank you for having me. So it's been a very exciting couple of months in AI. Yeah, you could say that. I remember walking into the office at some point, and you were like really locked in, and I was asking what you were up to, and you're like, I just, I have to code for 16 hours a day, or code's not even the right verb anymore, right? But I have to express my will to my agents for 16 hours a day. Manifest. Because, like, there's been a jump in capability. What's happening? Tell me about your experience. Yeah, I kind of feel like I was in this perpetual, I still am often in this state of AI psychosis, just like all the time, because there was a huge unlock in what you can achieve as a person, as an individual, right? Because you were bottlenecked by, you know, your typing speed and so on. But now with these agents, it really, I would say in December is when it really just... something flipped where I kind of went from 80-20 of like, you know, to like 20-80 of writing code by myself versus just delegating to agents. And I don't even think it's 20-80 by now. I think it's a lot more than that. I don't think I've typed like a line of code probably since December, basically, which is like an extremely large change. I was talking to, like, for example, i was talking about it too for example my parents and so on and i don't think like a normal person actually realizes that this happened or how dramatic it was like literally like if you just find a random software engineer or something like that at their at their desk and what they're doing like their default workflow of you know building software is completely different as of basically this summer uh so i'm just like in the state of psychosis of trying to figure out like what's possible uh trying to push it to the limit How can I have not just a single session of cloud code or codex or some of these agent harnesses? How can I have more of them? How can I do that appropriately? And then how can I use these claws? What are these claws? And so there's like a lot of new things. I want to be at the forefront of it, you know, and I'm very... and see that i'm not at the forefront of it and i see lots of people on twitter doing all kinds of things and they all sound like really good ideas and i need to be at the forefront or i feel extremely nervous and so i guess i'm just in the psychosis of like what's possible like because it's unexplored fundamentally well if you're nervous the rest of us are nervous we have a uh we have a team that we work with at conviction that their setup is everybody is like you know, none of the engineers write code by hand, and they're all microphoned, and they just, like, whisper to their agents all the time. It's the strangest work setting ever. And I thought they were crazy, and now I, like, I fully accept. I was like, oh, this was the way. Like, you're just ahead of it. What, how do you think about your own capacity now to, like, explore or to do projects? Like, what is it limited by? yeah what is it limited by uh just i think everything like so many things even if they don't work i think to a large extent you feel like it's skill issue it's not that the capability is not there it's that you just haven't found a way to string it together of what's available like i just don't i didn't give good enough instructions in the agents md file or whatever it may be i don't have a nice enough memory tool that i put in there or something like that so It all kind of feels like a skill issue when it doesn't work to some extent. You want to see how you can paralyze them, etc. And you want to be Peter Steinberg, basically. So Peter is famous. He has a funny photo where he's in front of a monitor with lots of, like, he uses codecs. So lots of codecs agents tiling the monitor. And they all take about 20 minutes if you prompt them correctly and use the high effort. And so they all take about 20 minutes. They have multiple, you know, 10 repos checked out. And so he's just going between them and giving them more. it's just like you can you can you can move in much larger macro actions it's not just like here's a line of code here's a new function it's like here's a new functionality and delegate it to agent one here's a new functionality that's not going to interfere with the other one give it agent two and then try to uh review their work as best as you can depending on how much you care about that code like what are these macro actions that i can like manipulate my software repository by and like another agent is doing some like research another agent is writing code another one is coming up with a plan for some new implementation and so everything just like happens in these like macro actions over your repository um and you're just trying to become like really good at it and develop like a muscle memory for it is extremely um yeah it's very rewarding number one because it actually works but it's also kind of like the new thing to learn so that's why hence the psychosis yeah i do feel like my instinct is like whenever I'm waiting for an agent to complete something, the obvious thing to do is, like, well, I can do more work, right? Like, if I have access to more tokens, then, like, I should just parallelize, add more tasks. And so that's very stressful because if you don't feel very bounded by your ability to spend on tokens, then, you know, you are the bottleneck in the system that has max capability. Yeah, if you're not maximizing your subscription, at least. And ideally for multiple agents. Like, if you run out of the quota on Codex, you should switch to Cloud or whatnot. I don't know. Like, that's what I mean. trying to do a little bit and i feel nervous when i have subscription left over that just means i haven't maximized my token throughput so i actually kind of experienced this when i was a phd student you would feel nervous when your gpus are not running like you have gpu capability and you're not maximizing the available flops to you but now it's not my thought it's about tokens uh so what is your token throughput and what token throughput do you command i would actually argue that it's very interesting that we had you know at least 10 years where In many engineering tasks, people just didn't feel compute bound. And the entire industry feels that now. They felt resource bound. And now that you have this big capability jump, you're like, oh, actually, it's not my ability to access the compute anymore. I'm the binding constraint. Yeah, it's a skill issue, which is very empowering because you could be getting better. So that's why. That's why I think it's very addictive because there's unlocks when you get better. Where do you think it goes? Like if you just think about like, okay, you know, Andre's iterating and everybody else is for 16 hours a day, getting better at using coding agents. Like what does it look like in a year of like you've reached mastery? Yeah. What does mastery look like right at the end of the year or like two, three years, five years, ten years? Yeah. Well, I think everyone is basically interested in like going up the stack. So I would say, yeah, it's not about a single session with your agent, multiple agents, how do they collaborate and teams and so on. So everyone's trying to figure out what that looks like. And then I would say claw is also kind of an interesting direction because it really, when I say a claw, I mean this like layer that kind of takes persistence to a whole new level. Like it's something that like keeps looping. It's like, it's not something that you are interactively in the middle of. It kind of like has its own little sandbox, its own little. you know it kind of like does stuff on your behalf even if you're not looking kind of thing um and then also has like maybe more sophisticated memory systems etc that are not yet implemented in agents so open claw has a lot more sophisticated memory i would say than what you would get by default uh which is just a memory compaction when your context runs out right you think that's the piece that resonated for more users versus like perhaps like broader tool access for open claw yeah there's like i think there's at least five things there's a lot of really good ideas in here yeah good job peter i mean peter has done a really amazing job um i saw him recently uh and i talked to him about it tonight he's very humble about it but i think he innovated simultaneously in like five different ways and put it all together um so for example like the soul md document like he actually really crafted a personality that is kind of compelling and interesting and i feel like a lot of the current agents they don't get this correctly i actually think claude has a pretty good personality it feels like a teammate uh and it's excited with you etc i would say um for example codex is a lot more dry um which is kind of interesting because in chat cpt codex is like a lot more upbeat and highly sycophantic but i would say codex the coding agent is very dry it doesn't it doesn't seem to care about what you're creating it's kind of like oh i implemented it it's like okay but do you understand what we're building it's true you know it doesn't it and the other thing i would say is for example with claude i think they dialed the psycho fantasy fairly well where when claude gives me praise i do feel like i slightly deserve it because sometimes i kind of give it like not very well-formed thoughts and i give it an idea that i don't think is fully baked and it doesn't actually react very strongly it's like oh yeah we can implement that but when it's a really good idea by my own account, it does seem to reward it a bit more. And so I kind of feel like I'm trying to like earn its praise, which is really weird. And so I do think the personality matters a lot. And I think a lot of the other tools maybe don't appreciate it as much. And I think in this aspect also, Peter really cares about this. And so that was correct. And then the memory system and then just, you know, he's just having fun with this. And then the single WhatsApp portal to all of the automation. Yeah. Is there something that you have done personally? with your claws beyond software engineering that you think is fun or interesting yeah so in january i had a claw i went through a period of claw psychosis so i built um i have a claw basically that takes care of my home and i call him dobby the elf claw and basically i used the agents to find all of the smart home subsystems of my home the local area network which i was kind of surprised that worked out of the box like i just told it that i think i have sonos at home like can you try to find it and it goes and like ip scan of all the um basically um computers on the local area network and it found the sonos thing uh the sonos uh system and it turned out that there's no",
+   "spans": [
+    [
+     0,
+     46
+    ],
+    [
+     47,
+     109
+    ],
+    [
+     110,
+     119
+    ],
+    [
+     120,
+     216
+    ],
+    [
+     217,
+     245
+    ],
+    [
+     246,
+     278
+    ],
+    [
+     279,
+     319
+    ],
+    [
+     320,
+     369
+    ],
+    [
+     370,
+     408
+    ],
+    [
+     409,
+     451
+    ],
+    [
+     452,
+     508
+    ],
+    [
+     509,
+     618
+    ],
+    [
+     619,
+     633
+    ],
+    [
+     634,
+     661
+    ],
+    [
+     662,
+     979
+    ],
+    [
+     980,
+     995
+    ],
+    [
+     996,
+     1025
+    ],
+    [
+     1026,
+     1056
+    ],
+    [
+     1057,
+     1109
+    ],
+    [
+     1110,
+     1135
+    ],
+    [
+     1136,
+     1369
+    ],
+    [
+     1370,
+     1432
+    ],
+    [
+     1433,
+     1442
+    ],
+    [
+     1443,
+     1492
+    ],
+    [
+     1493,
+     1510
+    ],
+    [
+     1511,
+     1541
+    ],
+    [
+     1542,
+     1758
+    ],
+    [
+     1759,
+     1831
+    ],
+    [
+     1832,
+     2062
+    ],
+    [
+     2063,
+     2104
+    ],
+    [
+     2105,
+     2139
+    ],
+    [
+     2140,
+     2261
+    ],
+    [
+     2262,
+     2923
+    ],
+    [
+     2924,
+     2952
+    ],
+    [
+     2953,
+     2985
+    ],
+    [
+     2986,
+     3021
+    ],
+    [
+     3022,
+     3043
+    ],
+    [
+     3044,
+     3084
+    ],
+    [
+     3085,
+     3753
+    ],
+    [
+     3754,
+     3791
+    ],
+    [
+     3792,
+     3855
+    ],
+    [
+     3856,
+     3889
+    ],
+    [
+     3890,
+     3920
+    ],
+    [
+     3921,
+     4008
+    ],
+    [
+     4009,
+     4037
+    ],
+    [
+     4038,
+     4578
+    ],
+    [
+     4579,
+     4626
+    ],
+    [
+     4627,
+     4673
+    ],
+    [
+     4674,
+     4693
+    ],
+    [
+     4694,
+     4783
+    ],
+    [
+     4784,
+     4828
+    ],
+    [
+     4829,
+     4917
+    ],
+    [
+     4918,
+     4956
+    ],
+    [
+     4957,
+     5008
+    ],
+    [
+     5009,
+     5066
+    ],
+    [
+     5067,
+     6208
+    ],
+    [
+     6209,
+     6302
+    ],
+    [
+     6303,
+     6484
+    ],
+    [
+     6485,
+     6544
+    ],
+    [
+     6545,
+     6577
+    ],
+    [
+     6578,
+     6660
+    ],
+    [
+     6661,
+     6674
+    ],
+    [
+     6675,
+     6700
+    ],
+    [
+     6701,
+     7320
+    ],
+    [
+     7321,
+     7360
+    ],
+    [
+     7361,
+     7386
+    ],
+    [
+     7387,
+     7512
+    ],
+    [
+     7513,
+     7540
+    ],
+    [
+     7541,
+     7628
+    ],
+    [
+     7629,
+     7643
+    ],
+    [
+     7644,
+     7727
+    ],
+    [
+     7728,
+     7755
+    ],
+    [
+     7756,
+     7905
+    ],
+    [
+     7906,
+     7975
+    ],
+    [
+     7976,
+     7981
+    ],
+    [
+     7982,
+     8087
+    ],
+    [
+     8088,
+     8093
+    ],
+    [
+     8094,
+     8168
+    ],
+    [
+     8169,
+     8301
+    ],
+    [
+     8302,
+     8358
+    ],
+    [
+     8359,
+     8539
+    ],
+    [
+     8540,
+     8584
+    ],
+    [
+     8585,
+     8659
+    ],
+    [
+     8660,
+     8719
+    ],
+    [
+     8720,
+     10743
+    ],
+    [
+     10744,
+     10829
+    ],
+    [
+     10830,
+     10878
+    ],
+    [
+     10879,
+     10950
+    ],
+    [
+     10951,
+     11014
+    ],
+    [
+     11015,
+     11039
+    ],
+    [
+     11040,
+     11123
+    ],
+    [
+     11124,
+     11185
+    ],
+    [
+     11186,
+     11191
+    ],
+    [
+     11192,
+     11241
+    ],
+    [
+     11242,
+     11919
+    ]
+   ],
+   "sentences": [
+    "Code's not even the right verb anymore, right?",
+    "But I have to express my will to my agents for 16 hours a day.",
+    "Manifest.",
+    "How can I have not just a single session of plot code or codex or some of these agent harnesses?",
+    "How can I have more of them?",
+    "How can I do that appropriately?",
+    "The agent part is now taken for granted.",
+    "Now the claw-like entities are taken for granted.",
+    "And now you can have multiple of them.",
+    "And now you can have instructions to them.",
+    "And now you can have optimization over the instructions.",
+    "But I mean, this is why it gets to the psychosis is that this is like infinite and everything is skill issue.",
+    "Hi, listeners.",
+    "Welcome back to KnowPriors.",
+    "Today, I'm here with Andre Karpathy, and we have a wide-ranging conversation for you about code agents, the future of engineering and AI research, how more people can contribute to research, what's happening in robotics, his prediction for how agents can reach out into the real world, and education in this next age.",
+    "Welcome, Andre.",
+    "Andre, thanks for doing this.",
+    "Yeah, thank you for having me.",
+    "So it's been a very exciting couple of months in AI.",
+    "Yeah, you could say that.",
+    "I remember walking into the office at some point, and you were like really locked in, and I was asking what you were up to, and you're like, I just, I have to code for 16 hours a day, or code's not even the right verb anymore, right?",
+    "But I have to express my will to my agents for 16 hours a day.",
+    "Manifest.",
+    "Because, like, there's been a jump in capability.",
+    "What's happening?",
+    "Tell me about your experience.",
+    "Yeah, I kind of feel like I was in this perpetual, I still am often in this state of AI psychosis, just like all the time, because there was a huge unlock in what you can achieve as a person, as an individual, right?",
+    "Because you were bottlenecked by, you know, your typing speed and so on.",
+    "But now with these agents, it really, I would say in December is when it really just... something flipped where I kind of went from 80-20 of like, you know, to like 20-80 of writing code by myself versus just delegating to agents.",
+    "And I don't even think it's 20-80 by now.",
+    "I think it's a lot more than that.",
+    "I don't think I've typed like a line of code probably since December, basically, which is like an extremely large change.",
+    "I was talking to, like, for example, i was talking about it too for example my parents and so on and i don't think like a normal person actually realizes that this happened or how dramatic it was like literally like if you just find a random software engineer or something like that at their at their desk and what they're doing like their default workflow of you know building software is completely different as of basically this summer uh so i'm just like in the state of psychosis of trying to figure out like what's possible uh trying to push it to the limit How can I have not just a single session of cloud code or codex or some of these agent harnesses?",
+    "How can I have more of them?",
+    "How can I do that appropriately?",
+    "And then how can I use these claws?",
+    "What are these claws?",
+    "And so there's like a lot of new things.",
+    "I want to be at the forefront of it, you know, and I'm very... and see that i'm not at the forefront of it and i see lots of people on twitter doing all kinds of things and they all sound like really good ideas and i need to be at the forefront or i feel extremely nervous and so i guess i'm just in the psychosis of like what's possible like because it's unexplored fundamentally well if you're nervous the rest of us are nervous we have a uh we have a team that we work with at conviction that their setup is everybody is like you know, none of the engineers write code by hand, and they're all microphoned, and they just, like, whisper to their agents all the time.",
+    "It's the strangest work setting ever.",
+    "And I thought they were crazy, and now I, like, I fully accept.",
+    "I was like, oh, this was the way.",
+    "Like, you're just ahead of it.",
+    "What, how do you think about your own capacity now to, like, explore or to do projects?",
+    "Like, what is it limited by?",
+    "yeah what is it limited by uh just i think everything like so many things even if they don't work i think to a large extent you feel like it's skill issue it's not that the capability is not there it's that you just haven't found a way to string it together of what's available like i just don't i didn't give good enough instructions in the agents md file or whatever it may be i don't have a nice enough memory tool that i put in there or something like that so It all kind of feels like a skill issue when it doesn't work to some extent.",
+    "You want to see how you can paralyze them, etc.",
+    "And you want to be Peter Steinberg, basically.",
+    "So Peter is famous.",
+    "He has a funny photo where he's in front of a monitor with lots of, like, he uses codecs.",
+    "So lots of codecs agents tiling the monitor.",
+    "And they all take about 20 minutes if you prompt them correctly and use the high effort.",
+    "And so they all take about 20 minutes.",
+    "They have multiple, you know, 10 repos checked out.",
+    "And so he's just going between them and giving them more.",
+    "it's just like you can you can you can move in much larger macro actions it's not just like here's a line of code here's a new function it's like here's a new functionality and delegate it to agent one here's a new functionality that's not going to interfere with the other one give it agent two and then try to uh review their work as best as you can depending on how much you care about that code like what are these macro actions that i can like manipulate my software repository by and like another agent is doing some like research another agent is writing code another one is coming up with a plan for some new implementation and so everything just like happens in these like macro actions over your repository um and you're just trying to become like really good at it and develop like a muscle memory for it is extremely um yeah it's very rewarding number one because it actually works but it's also kind of like the new thing to learn so that's why hence the psychosis yeah i do feel like my instinct is like whenever I'm waiting for an agent to complete something, the obvious thing to do is, like, well, I can do more work, right?",
+    "Like, if I have access to more tokens, then, like, I should just parallelize, add more tasks.",
+    "And so that's very stressful because if you don't feel very bounded by your ability to spend on tokens, then, you know, you are the bottleneck in the system that has max capability.",
+    "Yeah, if you're not maximizing your subscription, at least.",
+    "And ideally for multiple agents.",
+    "Like, if you run out of the quota on Codex, you should switch to Cloud or whatnot.",
+    "I don't know.",
+    "Like, that's what I mean.",
+    "trying to do a little bit and i feel nervous when i have subscription left over that just means i haven't maximized my token throughput so i actually kind of experienced this when i was a phd student you would feel nervous when your gpus are not running like you have gpu capability and you're not maximizing the available flops to you but now it's not my thought it's about tokens uh so what is your token throughput and what token throughput do you command i would actually argue that it's very interesting that we had you know at least 10 years where In many engineering tasks, people just didn't feel compute bound.",
+    "And the entire industry feels that now.",
+    "They felt resource bound.",
+    "And now that you have this big capability jump, you're like, oh, actually, it's not my ability to access the compute anymore.",
+    "I'm the binding constraint.",
+    "Yeah, it's a skill issue, which is very empowering because you could be getting better.",
+    "So that's why.",
+    "That's why I think it's very addictive because there's unlocks when you get better.",
+    "Where do you think it goes?",
+    "Like if you just think about like, okay, you know, Andre's iterating and everybody else is for 16 hours a day, getting better at using coding agents.",
+    "Like what does it look like in a year of like you've reached mastery?",
+    "Yeah.",
+    "What does mastery look like right at the end of the year or like two, three years, five years, ten years?",
+    "Yeah.",
+    "Well, I think everyone is basically interested in like going up the stack.",
+    "So I would say, yeah, it's not about a single session with your agent, multiple agents, how do they collaborate and teams and so on.",
+    "So everyone's trying to figure out what that looks like.",
+    "And then I would say claw is also kind of an interesting direction because it really, when I say a claw, I mean this like layer that kind of takes persistence to a whole new level.",
+    "Like it's something that like keeps looping.",
+    "It's like, it's not something that you are interactively in the middle of.",
+    "It kind of like has its own little sandbox, its own little.",
+    "you know it kind of like does stuff on your behalf even if you're not looking kind of thing um and then also has like maybe more sophisticated memory systems etc that are not yet implemented in agents so open claw has a lot more sophisticated memory i would say than what you would get by default uh which is just a memory compaction when your context runs out right you think that's the piece that resonated for more users versus like perhaps like broader tool access for open claw yeah there's like i think there's at least five things there's a lot of really good ideas in here yeah good job peter i mean peter has done a really amazing job um i saw him recently uh and i talked to him about it tonight he's very humble about it but i think he innovated simultaneously in like five different ways and put it all together um so for example like the soul md document like he actually really crafted a personality that is kind of compelling and interesting and i feel like a lot of the current agents they don't get this correctly i actually think claude has a pretty good personality it feels like a teammate uh and it's excited with you etc i would say um for example codex is a lot more dry um which is kind of interesting because in chat cpt codex is like a lot more upbeat and highly sycophantic but i would say codex the coding agent is very dry it doesn't it doesn't seem to care about what you're creating it's kind of like oh i implemented it it's like okay but do you understand what we're building it's true you know it doesn't it and the other thing i would say is for example with claude i think they dialed the psycho fantasy fairly well where when claude gives me praise i do feel like i slightly deserve it because sometimes i kind of give it like not very well-formed thoughts and i give it an idea that i don't think is fully baked and it doesn't actually react very strongly it's like oh yeah we can implement that but when it's a really good idea by my own account, it does seem to reward it a bit more.",
+    "And so I kind of feel like I'm trying to like earn its praise, which is really weird.",
+    "And so I do think the personality matters a lot.",
+    "And I think a lot of the other tools maybe don't appreciate it as much.",
+    "And I think in this aspect also, Peter really cares about this.",
+    "And so that was correct.",
+    "And then the memory system and then just, you know, he's just having fun with this.",
+    "And then the single WhatsApp portal to all of the automation.",
+    "Yeah.",
+    "Is there something that you have done personally?",
+    "with your claws beyond software engineering that you think is fun or interesting yeah so in january i had a claw i went through a period of claw psychosis so i built um i have a claw basically that takes care of my home and i call him dobby the elf claw and basically i used the agents to find all of the smart home subsystems of my home the local area network which i was kind of surprised that worked out of the box like i just told it that i think i have sonos at home like can you try to find it and it goes and like ip scan of all the um basically um computers on the local area network and it found the sonos thing uh the sonos uh system and it turned out that there's no"
+   ]
+  }
+ ]
+}

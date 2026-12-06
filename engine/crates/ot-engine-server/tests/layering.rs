@@ -94,6 +94,22 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-spacy-nn", Some(&[][..])),
         // RF-S1: the CPU spaCy port. It will depend on ot-spacy-nn (RF-S2) when RF-S3 joins them.
         ("ot-spacy", Some(&[][..])),
+        // RF-T1 (full-pipeline plan section 3.3): the Text service glue. It reaches the model
+        // runtimes (ot-encoder, ot-spacy, ot-pii) when RF-T2 wires them, and the governor's
+        // leases through ot-engine-gpu; it is not CUDA-banned, the device encoders run under it.
+        (
+            "ot-engine-text",
+            Some(
+                &[
+                    "ot-engine-core",
+                    "ot-engine-config",
+                    "ot-engine-gpu",
+                    "ot-encoder",
+                    "ot-spacy",
+                    "ot-pii",
+                ][..],
+            ),
+        ),
         ("xtask", Some(&[][..])),
     ])
 }

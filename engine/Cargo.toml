@@ -32,6 +32,7 @@ members = [
   "crates/ot-encoder-bench",
   "crates/ot-spacy-nn",
   "crates/ot-spacy",
+  "crates/ot-engine-text",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -191,6 +192,7 @@ ot-nn-ptx-sm75 = { path = "crates/ot-nn-ptx-sm75" }
 ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
 ot-encoder = { path = "crates/ot-encoder" }
 ot-spacy-nn = { path = "crates/ot-spacy-nn" }
+ot-engine-text = { path = "crates/ot-engine-text" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

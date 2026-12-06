@@ -2332,6 +2332,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-engine-text"
+version = "0.8.0"
+
+[[package]]
 name = "ot-engine-vad"
 version = "0.8.0"
 dependencies = [

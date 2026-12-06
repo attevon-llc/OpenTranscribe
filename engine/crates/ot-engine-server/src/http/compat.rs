@@ -14,6 +14,7 @@
 //! Routes take the internal secret when `auth.compat_routes_require_secret` is set; `/healthz`
 //! and `/readyz` are the server's own.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -66,12 +67,8 @@ struct DiarizeBody {
     #[serde(alias = "media_path", alias = "audio_path")]
     wav_path: String,
     file_id: Option<String>,
-    /// Accepted; the gender classifier is not part of this build, so no genders are returned.
+    /// Classify each speaker's gender; answered only when a gender model is loaded.
     #[serde(default)]
-    #[expect(
-        dead_code,
-        reason = "accepted for compatibility; there is no classifier to ask"
-    )]
     gender: bool,
     device: Option<String>,
 }
@@ -101,7 +98,17 @@ struct DiarizeReply {
     centroids: Vec<Vec<f32>>,
     num_speakers: u32,
     rttm: String,
+    /// diar-native's shape: a verdict per label, present only when genders were computed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    speaker_gender: Option<BTreeMap<String, GenderOut>>,
     stage_timings: Value,
+}
+
+#[derive(Debug, Serialize)]
+struct GenderOut {
+    label: String,
+    confidence: f64,
+    windows: u32,
 }
 
 fn segs(turns: &[ot_engine_diar::types::Turn]) -> Vec<Seg> {
@@ -139,6 +146,21 @@ fn reply_of(d: &Diarization, t: &StageTimings) -> DiarizeReply {
         centroids: dense_centroid_rows(d),
         num_speakers: d.num_speakers,
         rttm: d.rttm.clone(),
+        speaker_gender: d.gender.as_ref().map(|verdicts| {
+            verdicts
+                .iter()
+                .map(|(label, g)| {
+                    (
+                        label.to_string(),
+                        GenderOut {
+                            label: g.label.clone(),
+                            confidence: g.confidence,
+                            windows: g.windows,
+                        },
+                    )
+                })
+                .collect()
+        }),
         stage_timings: timings(t),
     }
 }
@@ -302,7 +324,7 @@ async fn run_diarize(
         // The old route always returned centroids; the client decides whether to use them.
         opts: DiarOptions {
             return_centroids: true,
-            request_gender: false,
+            request_gender: body.gender,
         },
     };
     let (done, t) = state
@@ -391,6 +413,7 @@ async fn run_embed(
             id: "w".into(),
             windows: vec![span],
         }],
+        request_gender: false,
     };
     let done = state
         .embedder

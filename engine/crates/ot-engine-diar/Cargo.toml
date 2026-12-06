@@ -51,7 +51,8 @@ cuda-rtx30 = ["backend", "dep:cudakit", "speakrs/cuda-rtx30"]
 cuda = ["backend", "dep:cudakit", "speakrs/cuda"]
 # Internal: the real model code (`load`, `speakrs_backend`); every backend feature enables it.
 backend = ["dep:speakrs"]
-# Placeholder until the gender classifier lands in a follow-up lane (D9; not needed by G1).
+# Reserved for the production classifier (the `ot-encoder` wav2vec2 type, lane RF-E5). The trait
+# and the window policy in src/gender.rs always compile: they load no model.
 gender = []
 # The scripted backend of `fake`, for the tests of this crate and of the server.
 test-support = []

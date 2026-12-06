@@ -15,7 +15,7 @@ use ot_engine_core::{EngineError, JobCtx, Stage, StageError, StageName};
 use ot_engine_diar::{DiarDone, DiarJob, DiarOptions, Diarization};
 use ot_engine_proto::v1 as pb;
 
-use crate::grpc::convert::stage_timings;
+use crate::grpc::convert::{stage_timings, wire_gender};
 use crate::ingest::{self, Ingest};
 
 /// The shortest overlap region returned when the request names none (the Python default).
@@ -162,6 +162,16 @@ fn centroids(d: &Diarization) -> Vec<pb::Centroid> {
         .collect()
 }
 
+/// The verdicts of a result as the wire's `speaker_gender` map; empty unless the engine ran the
+/// model.
+pub(crate) fn speaker_gender(d: &Diarization) -> std::collections::HashMap<String, pb::Gender> {
+    d.gender
+        .iter()
+        .flatten()
+        .map(|(label, g)| (label.to_string(), wire_gender(g)))
+        .collect()
+}
+
 impl Stage for AssembleStage {
     type In = DiarDone<JobCarry>;
     type Out = pb::JobResult;
@@ -193,6 +203,7 @@ impl Stage for AssembleStage {
             overlap,
             centroids: centroids(&done.diarization),
             centroids_normalised: true,
+            speaker_gender: speaker_gender(&done.diarization),
             waveform: done.carry.waveform.into_iter().collect(),
             provenance: Some(self.provenance.clone()),
             stage_timings: Some(stage_timings(&ctx.meter.snapshot())),

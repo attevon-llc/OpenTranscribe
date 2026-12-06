@@ -597,7 +597,7 @@ class ForgetReply(_message.Message):
     def __init__(self, results_dropped: _Optional[int] = ..., journal_entries_dropped: _Optional[int] = ..., spool_files_removed: _Optional[int] = ...) -> None: ...
 
 class EmbedRequest(_message.Message):
-    __slots__ = ("source", "samples_f32le", "audio_stream_index", "items", "priority", "fairness_key", "required_features")
+    __slots__ = ("source", "samples_f32le", "audio_stream_index", "items", "priority", "fairness_key", "required_features", "request_gender")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     SAMPLES_F32LE_FIELD_NUMBER: _ClassVar[int]
     AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
@@ -605,6 +605,7 @@ class EmbedRequest(_message.Message):
     PRIORITY_FIELD_NUMBER: _ClassVar[int]
     FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_GENDER_FIELD_NUMBER: _ClassVar[int]
     source: Source
     samples_f32le: bytes
     audio_stream_index: int
@@ -612,7 +613,8 @@ class EmbedRequest(_message.Message):
     priority: Priority
     fairness_key: bytes
     required_features: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, source: _Optional[_Union[Source, _Mapping]] = ..., samples_f32le: _Optional[bytes] = ..., audio_stream_index: _Optional[int] = ..., items: _Optional[_Iterable[_Union[EmbedItem, _Mapping]]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+    request_gender: bool
+    def __init__(self, source: _Optional[_Union[Source, _Mapping]] = ..., samples_f32le: _Optional[bytes] = ..., audio_stream_index: _Optional[int] = ..., items: _Optional[_Iterable[_Union[EmbedItem, _Mapping]]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ..., request_gender: _Optional[bool] = ...) -> None: ...
 
 class EmbedItem(_message.Message):
     __slots__ = ("item_id", "windows")
@@ -631,18 +633,20 @@ class EmbedReply(_message.Message):
     def __init__(self, vectors: _Optional[_Iterable[_Union[EmbedVector, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ...) -> None: ...
 
 class EmbedVector(_message.Message):
-    __slots__ = ("item_id", "vector", "quality", "windows_used", "skipped")
+    __slots__ = ("item_id", "vector", "quality", "windows_used", "skipped", "gender")
     ITEM_ID_FIELD_NUMBER: _ClassVar[int]
     VECTOR_FIELD_NUMBER: _ClassVar[int]
     QUALITY_FIELD_NUMBER: _ClassVar[int]
     WINDOWS_USED_FIELD_NUMBER: _ClassVar[int]
     SKIPPED_FIELD_NUMBER: _ClassVar[int]
+    GENDER_FIELD_NUMBER: _ClassVar[int]
     item_id: str
     vector: _containers.RepeatedScalarFieldContainer[float]
     quality: float
     windows_used: int
     skipped: SkipReason
-    def __init__(self, item_id: _Optional[str] = ..., vector: _Optional[_Iterable[float]] = ..., quality: _Optional[float] = ..., windows_used: _Optional[int] = ..., skipped: _Optional[_Union[SkipReason, str]] = ...) -> None: ...
+    gender: Gender
+    def __init__(self, item_id: _Optional[str] = ..., vector: _Optional[_Iterable[float]] = ..., quality: _Optional[float] = ..., windows_used: _Optional[int] = ..., skipped: _Optional[_Union[SkipReason, str]] = ..., gender: _Optional[_Union[Gender, _Mapping]] = ...) -> None: ...
 
 class RedactRequest(_message.Message):
     __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "container_hint", "output", "priority", "fairness_key", "deadline_s", "required_features")

@@ -236,6 +236,7 @@ Used by:
 - utf8_iter 1.1.0 (https://github.com/hsivonen/utf8_iter)
 - utf_types 1.0.0 (https://github.com/hsivonen/utf_types)
 - zeroize 1.9.2 (https://github.com/RustCrypto/utils)
+- zeroize_derive 1.5.0 (https://github.com/RustCrypto/utils)
 
 <details><summary>Licence text</summary>
 
@@ -8126,6 +8127,7 @@ Used by:
 - anyhow 1.0.105 (https://github.com/dtolnay/anyhow)
 - async-trait 0.1.92 (https://github.com/dtolnay/async-trait)
 - aws-lc-sys 0.47.0 (https://github.com/aws/aws-lc-rs)
+- constant_time_eq 0.6.2 (https://codeberg.org/cesarb/constant_time_eq)
 - cudakit-cudarc 0.19.10 (https://github.com/praveenperera/cudarc)
 - daachorse 3.0.3 (https://github.com/daac-tools/daachorse)
 - dary_heap 0.3.9 (https://github.com/hanmertens/dary_heap)
@@ -8138,6 +8140,7 @@ Used by:
 - libc 0.2.191 (https://github.com/rust-lang/libc)
 - monostate-impl 0.1.18 (https://github.com/dtolnay/monostate)
 - monostate 0.1.18 (https://github.com/dtolnay/monostate)
+- murmur2 0.1.0 (https://github.com/jcaesar/murmur2rs)
 - paste 1.0.15 (https://github.com/dtolnay/paste)
 - pastey 0.2.3 (https://github.com/as1100k/pastey)
 - pear 0.2.9 (https://github.com/SergioBenitez/Pear)
@@ -8170,6 +8173,7 @@ Used by:
 - thiserror-impl 2.0.21 (https://github.com/dtolnay/thiserror)
 - thiserror 1.0.69 (https://github.com/dtolnay/thiserror)
 - thiserror 2.0.21 (https://github.com/dtolnay/thiserror)
+- typed-path 0.13.0 (https://github.com/chipsenkbeil/typed-path)
 - uncased 0.9.10 (https://github.com/SergioBenitez/uncased)
 - unicode-ident 1.0.27 (https://github.com/dtolnay/unicode-ident)
 - utf8parse 0.2.2 (https://github.com/alacritty/vte)
@@ -10021,6 +10025,42 @@ THE SOFTWARE.
 ## MIT License (MIT)
 
 Used by:
+- rmp-serde 1.3.1 (https://github.com/3Hren/msgpack-rust)
+- rmp 0.8.15 (https://github.com/3Hren/msgpack-rust)
+- rmpv 1.3.1 (https://github.com/3Hren/msgpack-rust)
+
+<details><summary>Licence text</summary>
+
+```text
+MIT License
+
+Copyright (c) 2017 Evgeny Safronov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+</details>
+
+## MIT License (MIT)
+
+Used by:
 - darling 0.20.11 (https://github.com/TedDriggs/darling)
 - darling_core 0.20.11 (https://github.com/TedDriggs/darling)
 - darling_macro 0.20.11 (https://github.com/TedDriggs/darling)
@@ -10370,6 +10410,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Used by:
 - fancy-regex 0.17.0 (https://github.com/fancy-regex/fancy-regex)
+- fancy-regex 0.21.0 (https://github.com/fancy-regex/fancy-regex)
 
 <details><summary>Licence text</summary>
 
@@ -10437,6 +10478,7 @@ SOFTWARE.
 
 Used by:
 - tracing-core 0.1.36 (https://github.com/tokio-rs/tracing)
+- zip 9.9.0 (https://github.com/zip-rs/zip2)
 
 <details><summary>Licence text</summary>
 

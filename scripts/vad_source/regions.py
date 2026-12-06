@@ -12,6 +12,9 @@ turns, the reference words outside every window (V-4) and the decoded audio, as 
 (``ot-speech-regions/v1``, the input of ``oracle_real_faster_whisper.py hyp --speech-regions``)
 and ``<out>/<arm>/windows/<recording>/`` in ``ot-wn-file-windows/v1`` for ``ot-whisper-bench``.
 
+``compare`` reads two ``run-baseline3.sh`` directories (an arm and A0) and writes the arm-minus-A0
+deltas that ``parity_gate.py --family whisper --key-prefix sx2.`` bounds (plan section 3.8).
+
 The segmentation tensors come from the speaker bank and are verified against its manifest first
 (a mismatch or a recording the key set lacks exits 1: nothing is recomputed). No audio is decoded;
 the Silero control arms run faster-whisper's CPU Silero over the PCM a window dump already holds.
@@ -31,7 +34,7 @@ if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
 from speaker_bank import store
 from speaker_bank.errors import BankError
 
-from vad_source import build, inputs, packing, study
+from vad_source import build, compare, inputs, packing, study
 
 EXIT_BANK = 1
 REGIONS_SCHEMA = packing.wn_module('wn_regions').SCHEMA
@@ -124,6 +127,15 @@ def cmd_windows(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    arm = compare.read_run(args.run, args.side, args.refs)
+    base = compare.read_run(args.base, args.side, args.refs)
+    doc = compare.compare(arm, base, args.run.name, args.base.name)
+    _write(args.out, doc)
+    print(args.out)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -146,6 +158,14 @@ def build_parser() -> argparse.ArgumentParser:
     wi.add_argument('--arms', required=True, help='comma list, e.g. A0,A1/fw (see study output)')
     wi.add_argument('--out', type=Path, required=True, help='directory of arm directories')
     wi.set_defaults(func=cmd_windows)
+
+    co = sub.add_parser('compare', help='an arm run minus the A0 run, for the sx2.* gate rows')
+    co.add_argument('--run', type=Path, required=True, help='run-baseline3.sh directory of the arm')
+    co.add_argument('--base', type=Path, required=True, help='the A0 run directory, same leg')
+    co.add_argument('--refs', type=Path, required=True, help='ot-parity-ref/v1 tree')
+    co.add_argument('--side', choices=('fw', 'native'), default='native')
+    co.add_argument('--out', type=Path, required=True, help='ot-parity-score/v1 file to write')
+    co.set_defaults(func=cmd_compare)
     return ap
 
 

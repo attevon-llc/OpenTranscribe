@@ -53,6 +53,9 @@ class AsrCounts:
     cp_length: int
     wser_errors: int
     wser_scored: int
+    insertions: int
+    deletions: int
+    substitutions: int
     start_deltas: list[float] = field(default_factory=list)
     end_deltas: list[float] = field(default_factory=list)
     region: tuple[float, float] = (0.0, 0.0)
@@ -67,11 +70,12 @@ def _tokens(
     return ref_tokens, hyp_tokens, region
 
 
-def _wer_errors(ref: list[Token], hyp: list[Token]) -> int:
+def _wer_edits(ref: list[Token], hyp: list[Token]) -> tuple[int, int, int]:
+    """``(insertions, deletions, substitutions)`` of the optimal word alignment (meeteval)."""
     from meeteval.wer import siso_word_error_rate
 
     result = siso_word_error_rate(' '.join(t.text for t in ref), ' '.join(t.text for t in hyp))
-    return int(result.errors)
+    return int(result.insertions), int(result.deletions), int(result.substitutions)
 
 
 def _speaker_words(tokens: list[Token]) -> list[dict[str, Any]]:
@@ -109,11 +113,12 @@ def count_recording(ref: Reference, hyp: Hypothesis) -> AsrCounts:
     pairs = align_words(ref_tokens, hyp_tokens)
     starts, ends = timing_deltas(ref_tokens, hyp_tokens, pairs)
     cp_errors, cp_length = _cp_counts(ref_tokens, hyp_tokens)
+    insertions, deletions, substitutions = _wer_edits(ref_tokens, hyp_tokens)
     wser_errors, wser_scored = _wser_counts(ref_tokens, hyp_tokens, pairs)
     return AsrCounts(
         ref_words=len(ref_tokens),
         hyp_words=len(hyp_tokens),
-        wer_errors=_wer_errors(ref_tokens, hyp_tokens),
+        wer_errors=insertions + deletions + substitutions,
         matched=len(pairs),
         cp_errors=cp_errors,
         cp_length=cp_length,
@@ -122,6 +127,9 @@ def count_recording(ref: Reference, hyp: Hypothesis) -> AsrCounts:
         start_deltas=starts,
         end_deltas=ends,
         region=region,
+        insertions=insertions,
+        deletions=deletions,
+        substitutions=substitutions,
     )
 
 
@@ -182,6 +190,10 @@ def summarize(
         ),
         'word_match_rate': report.metric(_rate(matched, ref_words), ref_words),
     }
+    # The WER split by kind, each over the reference words, so the three add up to ``wer``.
+    for kind in ('insertion', 'deletion', 'substitution'):
+        edits = sum(getattr(c, f'{kind}s') for c in counts)
+        out[f'{kind}_rate'] = report.metric(_rate(edits, ref_words), ref_words)
     out.update(_timing('start', [abs(d) for d in starts], start_cov, with_within=True))
     out.update(_timing('end', [abs(d) for d in ends], end_cov, with_within=False))
     # Matched words that carry a timing on both sides; the light tier's "every word timed" row.

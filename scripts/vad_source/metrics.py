@@ -2,7 +2,9 @@
 
 * detection: speech the windows miss and non-speech they cover, against the union of the reference
   turns (seconds);
-* V-4: reference words whose midpoint lies outside every window (missed speech).
+* V-4: reference words whose midpoint lies outside every window (missed speech);
+* V-3: hypothesis words whose midpoint lies more than ``margin_s`` from any reference word (the
+  hallucination proxy).
 
 Intervals are half-open ``[start, end)``; inputs need not be sorted or disjoint.
 """
@@ -14,6 +16,7 @@ from collections.abc import Iterable, Sequence
 import numpy as np
 
 Interval = tuple[float, float]
+HALLUCINATION_MARGIN_S = 1.0
 
 
 def merge(intervals: Iterable[Interval]) -> list[Interval]:
@@ -78,3 +81,25 @@ def _inside(points: np.ndarray, merged: Sequence[Interval]) -> np.ndarray:
 def missed_words(midpoints: Sequence[float], windows: Iterable[Interval]) -> int:
     """Words whose midpoint is outside every window (V-4)."""
     return int((~_inside(np.asarray(midpoints, dtype=np.float64), merge(windows))).sum())
+
+
+def words_far_from(
+    midpoints: Sequence[float],
+    reference_words: Iterable[Interval],
+    margin_s: float = HALLUCINATION_MARGIN_S,
+) -> int:
+    """Words whose midpoint is more than ``margin_s`` from every reference word interval (V-3)."""
+    points = np.asarray(midpoints, dtype=np.float64)
+    merged = merge(reference_words)
+    if not merged:
+        return len(points)
+    starts = np.array([a for a, _ in merged])
+    ends = np.array([b for _, b in merged])
+    after = np.searchsorted(starts, points, side='right')  # first interval starting after the point
+    before = after - 1
+    gap_before = np.where(before >= 0, points - ends[np.maximum(before, 0)], np.inf)
+    gap_after = np.where(
+        after < len(starts), starts[np.minimum(after, len(starts) - 1)] - points, np.inf
+    )
+    nearest = np.maximum(np.minimum(gap_before, gap_after), 0.0)
+    return int((nearest > margin_s).sum())

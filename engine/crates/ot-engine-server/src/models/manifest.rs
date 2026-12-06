@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::acceptance::Acceptance;
 use super::{ModelsError, hex};
 
 /// The manifest compiled into the binary.
@@ -53,6 +54,10 @@ pub struct ModelSet {
     pub license: String,
     /// Whether the repository needs an access token.
     pub gated: bool,
+    /// The licence the operator must accept before the set is pulled or loaded (D15). A set
+    /// with this table is optional: `models list` leaves it out until it is asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acceptance: Option<Acceptance>,
     /// Every file of the set.
     pub files: Vec<ModelFile>,
     /// Files made from the pulled ones at provisioning, where the runtime cannot read what
@@ -172,6 +177,9 @@ impl Manifest {
                 return bad(format!("set `{name}` lists no files"));
             }
             validate_converted(name, set)?;
+            if let Some(acceptance) = &set.acceptance {
+                acceptance.validate(name, set)?;
+            }
             let mut seen = std::collections::BTreeSet::new();
             for file in &set.files {
                 if !safe_path(&file.name) {
@@ -238,6 +246,9 @@ impl ModelSet {
             if let Some(url) = &f.url {
                 h.update(format!("url\t{url}\n"));
             }
+        }
+        if let Some(a) = &self.acceptance {
+            h.update(format!("acceptance\t{}\t{}\n", a.licence_id, a.file));
         }
         for c in &self.converted {
             h.update(format!(

@@ -6,6 +6,7 @@
 mod client;
 mod config_cli;
 mod engine_cli;
+mod licence_cli;
 mod models_cli;
 
 use std::process::ExitCode;

@@ -152,6 +152,9 @@ speakrs = { version = "=0.8.1", default-features = false }
 # Docs: https://docs.rs/scriptrs/0.5.1/scriptrs/struct.SchedulerConfig.html
 scriptrs = { version = "=0.5.1", default-features = false }
 base64 = "=0.22.1"
+# L4-I: the UTC timestamp of a licence acceptance. https://docs.rs/chrono/0.4.45/chrono/struct.DateTime.html
+# (`to_rfc3339_opts`); the `now` feature is `Utc::now()` without the time-zone database.
+chrono = { version = "=0.4.45", default-features = false, features = ["now"] }
 
 # RF-S2: spaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic
 # values. ndarray's `dot` runs matrixmultiply's BLIS-style sgemm (FMA kernel chosen at run

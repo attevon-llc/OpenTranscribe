@@ -1544,6 +1544,7 @@ Used by:
 ## Apache License 2.0 (Apache-2.0)
 
 Used by:
+- candle-core 0.11.1 (https://github.com/huggingface/candle)
 - crc-fast 1.10.0 (https://github.com/awesomized/crc-fast-rust)
 - esaxx-rs 0.1.10 (https://github.com/Narsil/esaxx-rs)
 - rustls-platform-verifier 0.7.1 (https://github.com/rustls/rustls-platform-verifier)
@@ -5944,6 +5945,7 @@ Used by:
 - rustls-native-certs 0.8.5 (https://github.com/rustls/rustls-native-certs)
 - rustls 0.23.48 (https://github.com/rustls/rustls)
 - scopeguard 1.2.0 (https://github.com/bluss/scopeguard)
+- scriptrs 0.5.1 (https://github.com/avencera/scriptrs)
 - signal-hook-registry 1.4.8 (https://github.com/vorner/signal-hook)
 - smallvec 1.16.6 (https://github.com/smallvec/smallvec)
 - socket2 0.6.5 (https://github.com/rust-lang/socket2)
@@ -6615,6 +6617,7 @@ limitations under the License.
 Used by:
 - rand_core 0.10.1 (https://github.com/rust-random/rand_core)
 - rand_core 0.9.5 (https://github.com/rust-random/rand)
+- rand_distr 0.5.1 (https://github.com/rust-random/rand_distr)
 
 <details><summary>Licence text</summary>
 
@@ -7834,6 +7837,7 @@ limitations under the License.
 
 Used by:
 - bytemuck 1.25.2 (https://github.com/Lokathor/bytemuck)
+- bytemuck_derive 1.12.1 (https://github.com/Lokathor/bytemuck)
 
 <details><summary>Licence text</summary>
 
@@ -8155,6 +8159,7 @@ Used by:
 - rustversion 1.0.23 (https://github.com/dtolnay/rustversion)
 - ryu 1.0.23 (https://github.com/dtolnay/ryu)
 - semver 1.0.28 (https://github.com/dtolnay/semver)
+- seq-macro 0.3.6 (https://github.com/dtolnay/seq-macro)
 - serde 1.0.229 (https://github.com/serde-rs/serde)
 - serde_core 1.0.229 (https://github.com/serde-rs/serde)
 - serde_derive 1.0.229 (https://github.com/serde-rs/serde)
@@ -10169,6 +10174,40 @@ DEALINGS IN THE SOFTWARE.
 ## MIT License (MIT)
 
 Used by:
+- realfft 3.5.1 (https://github.com/HEnquist/realfft)
+
+<details><summary>Licence text</summary>
+
+```text
+MIT License
+
+Copyright (c) 2020 Henrik Enquist and RealFFT contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+</details>
+
+## MIT License (MIT)
+
+Used by:
 - compact_str 0.9.1 (https://github.com/ParkMyCar/compact_str)
 
 <details><summary>Licence text</summary>
@@ -10237,6 +10276,47 @@ SOFTWARE.
 ## MIT License (MIT)
 
 Used by:
+- gemm-c32 0.19.0 (https://github.com/sarah-ek/gemm/)
+- gemm-c64 0.19.0 (https://github.com/sarah-ek/gemm/)
+- gemm-common 0.19.0 (https://github.com/sarah-ek/gemm/)
+- gemm-f16 0.19.0 (https://github.com/sarah-ek/gemm/)
+- gemm-f32 0.19.0 (https://github.com/sarah-ek/gemm/)
+- gemm-f64 0.19.0 (https://github.com/sarah-ek/gemm/)
+- gemm 0.19.0 (https://github.com/sarah-ek/gemm/)
+- pulp 0.22.3 (https://github.com/sarah-quinones/pulp/)
+
+<details><summary>Licence text</summary>
+
+```text
+MIT License
+
+Copyright (c) 2021 sarah
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+</details>
+
+## MIT License (MIT)
+
+Used by:
 - matchit 0.8.4 (https://github.com/ibraheemdev/matchit)
 
 <details><summary>Licence text</summary>
@@ -10271,7 +10351,110 @@ SOFTWARE.
 ## MIT License (MIT)
 
 Used by:
+- dyn-stack 0.13.2 (https://codeberg.org/sarah-quinones/dyn-stack)
+- reborrow 0.5.5 (https://github.com/sarah-ek/reborrow/)
+
+<details><summary>Licence text</summary>
+
+```text
+MIT License
+
+Copyright (c) 2022 sarah
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+</details>
+
+## MIT License (MIT)
+
+Used by:
+- float8 0.7.0 (https://github.com/EricLBuehler/float8)
+
+<details><summary>Licence text</summary>
+
+```text
+MIT License
+
+Copyright (c) 2024 Eric Buehler
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
+
+## MIT License (MIT)
+
+Used by:
+- dyn-stack-macros 0.1.3 (https://github.com/kitegi/dynstack/)
+
+<details><summary>Licence text</summary>
+
+```text
+MIT License
+
+Copyright (c) 2025 sarah quiñones el kazdadi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+</details>
+
+## MIT License (MIT)
+
+Used by:
 - libm 0.2.16 (https://github.com/rust-lang/compiler-builtins)
+- pulp-wasm-simd-flag 0.1.1 (https://github.com/sarah-quinones/pulp/)
 
 <details><summary>Licence text</summary>
 
@@ -10575,6 +10758,39 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+```
+
+</details>
+
+## MIT License (MIT)
+
+Used by:
+- raw-cpuid 11.6.0 (https://github.com/gz/rust-cpuid)
+
+<details><summary>Licence text</summary>
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2015 Gerd Zellweger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ```
 
 </details>

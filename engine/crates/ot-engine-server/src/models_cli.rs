@@ -1,7 +1,7 @@
-//! `ot-engine models pull | verify | lock | status | list` (plan D2, section 8.4).
+//! `ot-engine models pull | convert | verify | lock | status | list` (plan D2, section 8.4).
 //!
 //! `pull` is the only subcommand that opens a network connection; it runs from the model-download
-//! step in a one-shot container. The others read files. Exit codes: 0 done, 1 the work failed (a
+//! step in a one-shot container. The others read and write files. Exit codes: 0 done, 1 the work failed (a
 //! download, a mismatch, a state that is not `verified`), 2 bad input (a manifest that does not
 //! parse, an unknown set).
 
@@ -11,6 +11,7 @@ use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
 use ot_engine_server::models::ModelsError;
+use ot_engine_server::models::convert;
 use ot_engine_server::models::manifest::Manifest;
 use ot_engine_server::models::provision::{self, State};
 use ot_engine_server::models::pull::{self, DEFAULT_ENDPOINT, PullOptions};
@@ -23,6 +24,9 @@ const DEFAULT_ROOT: &str = "/models/engine";
 pub(crate) enum ModelsCommand {
     /// Download a set at its pinned revision into the models directory.
     Pull(SetArgs),
+    /// Make the files a set derives from its pulled ones (a pickle to safetensors), only as the
+    /// manifest's pinned bytes.
+    Convert(SetArgs),
     /// Re-hash a set against the manifest and write the provisioning marker.
     Verify(SetArgs),
     /// Take size and sha256 of a pulled set from disk into the manifest text.
@@ -105,6 +109,7 @@ fn fail(err: &ModelsError) -> ExitCode {
 pub(crate) fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
     let result = match command {
         ModelsCommand::Pull(a) => pull_set(a, out),
+        ModelsCommand::Convert(a) => convert_set(a, out),
         ModelsCommand::Verify(a) => verify_set(a, out),
         ModelsCommand::Lock(a) => lock_set(a, out),
         ModelsCommand::Status(a) => return status(a, out),
@@ -155,6 +160,23 @@ fn pull_set(args: &SetArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
             "the manifest does not lock this set yet: nothing was checked. Run `models lock` \
              and commit the manifest before `verify` can pass."
         );
+    }
+    Ok(())
+}
+
+fn convert_set(args: &SetArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    let manifest = load(args)?;
+    let done = convert::convert_set(&args.models_dir, &manifest, &args.set)?;
+    if done.is_empty() {
+        let _ = writeln!(out, "set `{}` has nothing to convert", args.set);
+    }
+    for c in done {
+        let how = if c.already {
+            "already converted"
+        } else {
+            "converted"
+        };
+        let _ = writeln!(out, "{}: {how}, the pinned bytes", c.name);
     }
     Ok(())
 }

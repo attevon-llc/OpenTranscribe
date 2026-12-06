@@ -87,16 +87,16 @@ the one such set: `pytorch_model.bin` becomes `model.safetensors`.
 
 ```bash
 ./opentr.sh engine models pull --set gliner-pii
-backend/venv/bin/python -I scripts/model_parity/convert_engine_set.py \
-    --set gliner-pii --root "${MODEL_CACHE_DIR:-./models}/engine"
+./opentr.sh engine models convert --set gliner-pii
 ./opentr.sh engine models verify --set gliner-pii
 ```
 
-The conversion re-hashes the pickle against its pin before loading it (and then only with
-`torch.load(weights_only=True)`, which refuses anything but tensors), and moves the output into
-place only when it hashes to the pinned `model.safetensors`. Until it ran, `verify` and
-`models status` report the set as failed and name this command. Any Python with `torch` and
-`safetensors` works, e.g. the backend image or `backend/venv`.
+`scripts/download-models.sh` runs all three for you. `models convert` runs in the engine image,
+with no Python or torch. It re-hashes the pickle against its pin before opening it, reads it with
+[candle's pickle reader](https://docs.rs/candle-core/0.11.1/candle_core/pickle/index.html) (which
+treats the file as data and never executes anything in it), writes `model.safetensors.partial`, and
+moves it into place only when it hashes to the pinned `model.safetensors`. Until it ran, `verify`
+and `models status` report the set as failed and name this command.
 
 ## Configuration and the pending values
 

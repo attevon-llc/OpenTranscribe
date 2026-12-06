@@ -89,6 +89,13 @@ tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 
+# RF-PROV: `ot-engine models convert` reads a PyTorch pickle checkpoint (GLiNER-PII ships only
+# pytorch_model.bin) with candle's pickle reader, which interprets the opcodes as data and never
+# runs them (it is Rust, not CPython: a `GLOBAL` is a pair of strings, a `REDUCE` an inert node).
+# Docs: https://docs.rs/candle-core/0.11.1/candle_core/pickle/index.html ;
+# https://docs.rs/candle-core/0.11.1/candle_core/pickle/fn.read_all.html ; default features off,
+# so no CUDA, Metal or MKL.
+candle-core = { version = "=0.11.1", default-features = false }
 # LN-C1: Whisper weight export and loading, and the FP32 host reference's exact-erf GELU.
 # Docs: https://docs.rs/safetensors/0.8.0/safetensors/ ; https://docs.rs/memmap2/0.9.12/memmap2/struct.Mmap.html ;
 # https://docs.rs/libm/0.2.16/libm/fn.erf.html

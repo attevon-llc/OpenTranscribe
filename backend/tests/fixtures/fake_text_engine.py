@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from collections.abc import Iterator
 from dataclasses import dataclass
 from dataclasses import field
 
@@ -63,6 +64,19 @@ def benign_scores(model_id: str, text: str) -> dict[str, float]:
     return dict.fromkeys(labels, 0.01)
 
 
+class _FakeStream:
+    """The events of one ``Jobs.Submit`` (``SubmitStream``'s iteration and ``cancel``)."""
+
+    def __init__(self, events: list[pb.JobEvent]) -> None:
+        self._events = events
+
+    def __iter__(self) -> Iterator[pb.JobEvent]:
+        return iter(self._events)
+
+    def cancel(self) -> None:
+        """Nothing is open."""
+
+
 @dataclass
 class FakeTextEngine:
     """The ``EngineClient`` surface ``engine_client.text`` uses, scripted.
@@ -73,12 +87,25 @@ class FakeTextEngine:
         features: What ``Admin.Capacity`` advertises.
         models: ``loaded_models``.
         unreachable: Capacity fails as an engine that is down does.
+        failures: A typed engine error per rpc name (``detect_pii``, ``classify``, ``rerank``,
+            ``submit``) the call raises instead of answering, as an engine that refuses does.
         pii_requests / classify_requests: Every call, with its deadline.
+        rerank_requests / job_requests: The same for ``Rerank`` and ``Jobs.Submit``.
     """
 
     analyzer: Callable[[str], list[Row]] = scripted_pii
     classifier: Callable[[str, str], dict[str, float]] = benign_scores
-    features: set[str] = field(default_factory=lambda: {"text.pii", "text.classify"})
+    features: set[str] = field(
+        default_factory=lambda: {
+            "text.pii",
+            "text.classify",
+            "text.rerank",
+            "text.embed",
+            "jobs.asr",
+            "jobs.diarize",
+            "jobs.assembly",
+        }
+    )
     models: set[str] = field(
         default_factory=lambda: {
             redaction_defaults.REDACTION_TOXICITY_MODEL_EN,
@@ -86,8 +113,15 @@ class FakeTextEngine:
         }
     )
     unreachable: bool = False
+    failures: dict[str, errors.EngineError] = field(default_factory=dict)
     pii_requests: list[tuple[pb.DetectPiiRequest, float]] = field(default_factory=list)
     classify_requests: list[tuple[pb.ClassifyRequest, float]] = field(default_factory=list)
+    rerank_requests: list[tuple[pb.RerankRequest, float]] = field(default_factory=list)
+    job_requests: list[tuple[pb.JobRequest, float]] = field(default_factory=list)
+
+    def _maybe_fail(self, rpc: str) -> None:
+        if rpc in self.failures:
+            raise self.failures[rpc]
 
     def capacity(self) -> frozenset[str]:
         if self.unreachable:
@@ -100,6 +134,7 @@ class FakeTextEngine:
 
     def detect_pii(self, request: pb.DetectPiiRequest, *, timeout_s: float) -> pb.DetectPiiResponse:
         self.pii_requests.append((request, timeout_s))
+        self._maybe_fail("detect_pii")
         try:
             items = [self.analyzer(text) for text in request.texts]
         except Exception as exc:  # the engine answers INTERNAL for a failed analysis
@@ -119,6 +154,7 @@ class FakeTextEngine:
 
     def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
         self.classify_requests.append((request, timeout_s))
+        self._maybe_fail("classify")
         try:
             items = [self.classifier(request.model_id, text) for text in request.texts]
         except Exception as exc:
@@ -126,6 +162,24 @@ class FakeTextEngine:
         return pb.ClassifyResponse(
             model_revision="fake", items=[pb.LabelScores(scores=s) for s in items]
         )
+
+    def rerank(self, request: pb.RerankRequest, *, timeout_s: float) -> pb.RerankResponse:
+        self.rerank_requests.append((request, timeout_s))
+        self._maybe_fail("rerank")
+        return pb.RerankResponse(model_revision="fake", logits=[0.5] * len(request.passages))
+
+    def submit(self, request: pb.JobRequest, *, timeout_s: float) -> _FakeStream:
+        self.job_requests.append((request, timeout_s))
+        self._maybe_fail("submit")
+        result = pb.JobResult(
+            language="en",
+            audio_duration_s=3.0,
+            segments=[pb.Segment(text="the quick brown fox", start_s=0.1, end_s=2.0)],
+        )
+        return _FakeStream([pb.JobEvent(result=result)])
+
+    def cancel(self, job_id: str) -> bool:
+        return False
 
     @property
     def pii_texts(self) -> list[str]:

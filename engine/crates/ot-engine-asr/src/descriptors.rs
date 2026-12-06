@@ -154,6 +154,16 @@ impl ModelDescriptor {
     pub fn supports(&self, task: Task) -> bool {
         self.tasks.contains(&task)
     }
+
+    /// Whether the model transcribes `code`: an explicit list answers by membership, and a set
+    /// the catalog names (`whisper-99`) is every language the family has.
+    #[must_use]
+    pub fn speaks(&self, code: &str) -> bool {
+        match &self.languages {
+            LanguageSet::Codes(codes) => codes.iter().any(|c| c == code),
+            LanguageSet::Named(_) => true,
+        }
+    }
 }
 
 #[derive(Deserialize)]

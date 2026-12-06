@@ -1,21 +1,109 @@
-//! One job's speech recognition: VAD and window planning, language detection when the request
-//! names no language, then every window submitted to the shared backend and the results read
-//! back in window order. CPU work and the backend's blocking calls run on the blocking pool; the
-//! model runs on its runner thread, shared by every job, and reads each window from the job's
-//! spool when its lane admits it.
+//! One job's speech recognition: VAD and window planning, then the family that transcribes it
+//! (`family`), then every window submitted to that model's backend and the results read back in
+//! window order. CPU work and the backend's blocking calls run on the blocking pool; each model
+//! runs on its own runner thread, shared by every job, and reads each window from the job's spool
+//! when its lane admits it.
+//!
+//! Whisper is always loaded and identifies languages; Parakeet models are loaded when the
+//! configuration and the card allow. A job that could run on Parakeet is first checked for its
+//! language (the first speech, then probes spread over the recording) so that a language
+//! Parakeet lacks reaches Whisper instead.
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use ot_engine_asr::{
-    AsrBackend, AsrOptions, LanguageIdentifier, ModelDescriptor, PcmRead, PcmSource, Segment,
-    Submission, WindowSpec, window_channel,
+    AsrBackend, AsrOptions, LanguageIdentifier, LanguageScore, ModelDescriptor, PcmRead, PcmSource,
+    Segment, Submission, WindowSpec, window_channel,
 };
 use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
+use ot_engine_vad::VadFrames;
 
+use super::family::{self, Choice, First, Probe, Target, Want};
+use super::route::{self, Ask};
 use super::vad::VadPool;
 use crate::ingest::JobPcm;
+
+/// `[lid]`: how sure the language identification must be, and how many probes spread over the
+/// recording check a route to Parakeet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LidSettings {
+    /// A language is taken as identified when its probability is at least this.
+    pub min_confidence: f32,
+    /// Probes spread over the recording that can overturn a route to Parakeet; 0 for none.
+    pub verify_probes: u32,
+}
+
+impl Default for LidSettings {
+    fn default() -> Self {
+        Self {
+            min_confidence: 0.5,
+            verify_probes: 3,
+        }
+    }
+}
+
+/// What named the model that transcribed a job in `Provenance`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Served {
+    /// `Provenance.asr_provider`.
+    pub provider: String,
+    /// `Provenance.asr_model`: the model id and its revision.
+    pub model: String,
+}
+
+/// A loaded Parakeet model.
+pub struct ParakeetModel {
+    backend: Arc<dyn AsrBackend>,
+    served: Served,
+}
+
+impl std::fmt::Debug for ParakeetModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParakeetModel")
+            .field("served", &self.served)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ParakeetModel {
+    /// The model's engine id.
+    #[must_use]
+    pub fn engine_id(&self) -> &str {
+        &self.backend.descriptor().engine_id
+    }
+
+    /// A loaded model and the provenance it is reported under.
+    #[must_use]
+    pub fn new(backend: Arc<dyn AsrBackend>, served: Served) -> Self {
+        Self { backend, served }
+    }
+}
+
+/// One job's inputs to a model: its context, its audio and the options it decodes with.
+struct Run {
+    ctx: JobCtx,
+    pcm: Arc<dyn JobPcm>,
+    opts: AsrOptions,
+}
+
+/// How a job was routed, with what is needed to report it.
+struct Verdict {
+    reason: String,
+    /// The language Whisper identified, when the route needed it.
+    lid: Option<LanguageScore>,
+    /// The language the request named.
+    named: Option<String>,
+}
+
+/// A request, read and routed as far as the request alone allows.
+#[derive(Debug)]
+pub struct Accepted {
+    opts: AsrOptions,
+    want: Want,
+    first: First,
+}
 
 /// What recognition produced.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,13 +112,21 @@ pub struct Transcript {
     pub language: String,
     /// Every window's segments, in order.
     pub segments: Vec<pb::Segment>,
+    /// Why this model ran: `Provenance.asr_routing_reason`.
+    pub reason: String,
+    /// What the transcript is reported under when a Parakeet model made it; `None` for the
+    /// Whisper model the recogniser was installed with.
+    pub served: Option<Served>,
 }
 
-/// The loaded model, its language identification and the VAD it windows by.
+/// The Whisper model, its language identification, the Parakeet models and the VAD the windows
+/// are planned from.
 pub struct Recogniser {
     backend: Arc<dyn AsrBackend>,
     lid: Arc<dyn LanguageIdentifier>,
     vad: Arc<VadPool>,
+    parakeet: Vec<ParakeetModel>,
+    settings: LidSettings,
 }
 
 impl std::fmt::Debug for Recogniser {
@@ -66,59 +162,109 @@ fn segment(s: &Segment) -> pb::Segment {
 }
 
 impl Recogniser {
-    /// A recogniser over a loaded backend.
+    /// A recogniser over a loaded Whisper backend, which also identifies languages.
     #[must_use]
     pub fn new(
         backend: Arc<dyn AsrBackend>,
         lid: Arc<dyn LanguageIdentifier>,
         vad: Arc<VadPool>,
     ) -> Self {
-        Self { backend, lid, vad }
+        Self {
+            backend,
+            lid,
+            vad,
+            parakeet: Vec::new(),
+            settings: LidSettings::default(),
+        }
     }
 
-    /// The model it runs.
+    /// Adds Parakeet models, the default first, and the language-ID settings that route to them.
+    #[must_use]
+    pub fn with_parakeet(mut self, models: Vec<ParakeetModel>, settings: LidSettings) -> Self {
+        self.parakeet = models;
+        self.settings = settings;
+        self
+    }
+
+    /// The Whisper model.
     #[must_use]
     pub fn descriptor(&self) -> &ModelDescriptor {
         self.backend.descriptor()
+    }
+
+    /// The Parakeet models loaded, the default first.
+    pub fn parakeet_descriptors(&self) -> impl Iterator<Item = &ModelDescriptor> {
+        self.parakeet.iter().map(|m| m.backend.descriptor())
+    }
+
+    /// Reads a request and settles what the request alone settles.
+    ///
+    /// # Errors
+    ///
+    /// `INVALID_ARGUMENT` for options this engine does not serve or a request for a model or a
+    /// task it cannot give; `FAILED_PRECONDITION` for a model it does not serve when the request
+    /// forbids another.
+    pub fn accept(&self, req: &pb::AsrOptions) -> Result<Accepted, EngineError> {
+        let Ask { opts, want } = route::ask(req)?;
+        let parakeet: Vec<&ModelDescriptor> = self.parakeet_descriptors().collect();
+        let first = family::first(&want, self.descriptor(), &parakeet)?;
+        Ok(Accepted { opts, want, first })
     }
 
     /// Recognises a finished recording. Records the `vad` and `asr` stage times on the job.
     ///
     /// # Errors
     ///
-    /// The backend's refusal of the options (`INVALID_ARGUMENT`), a full queue
-    /// (`RESOURCE_EXHAUSTED`), cancellation, or a failure of the VAD or the model.
+    /// The backend's refusal of the options (`INVALID_ARGUMENT`), a language Parakeet lacks when
+    /// the request forbids another model, a full queue (`RESOURCE_EXHAUSTED`), cancellation, or
+    /// a failure of the VAD or a model.
     pub async fn run(
         &self,
         ctx: &JobCtx,
         pcm: Arc<dyn JobPcm>,
-        opts: AsrOptions,
+        job: Accepted,
     ) -> Result<Transcript, EngineError> {
+        let Accepted { opts, want, first } = job;
         let started = Instant::now();
-        let windows = self.plan(ctx, &pcm, &opts).await?;
+        let (frames, windows) = self.plan(ctx, &pcm, &opts).await?;
         ctx.meter
             .add_stage(StageName::Vad, started.elapsed().as_secs_f64());
         let started = Instant::now();
-        let language = match &opts.language {
-            Some(code) => code.clone(),
-            None => self.detect(ctx, &pcm, &windows).await?,
+        let (choice, lid) = self.settle(ctx, &pcm, &windows, first).await?;
+        let verdict = Verdict {
+            reason: choice.reason,
+            lid,
+            named: want.language,
         };
-        let opts = AsrOptions {
-            language: Some(language.clone()),
-            ..opts
+        let opts = match (choice.target, choice.redetect) {
+            (Target::Whisper, true) => AsrOptions {
+                language: None,
+                ..opts
+            },
+            _ => opts,
         };
-        let segments = self.decode(ctx, pcm, opts, windows).await?;
+        let run = Run {
+            ctx: ctx.clone(),
+            pcm,
+            opts,
+        };
+        let transcript = match choice.target {
+            Target::Whisper => self.whisper(run, windows, verdict).await?,
+            Target::Parakeet(index) => self.parakeet(run, &frames, index, verdict).await?,
+        };
         ctx.meter
             .add_stage(StageName::Asr, started.elapsed().as_secs_f64());
-        Ok(Transcript { language, segments })
+        Ok(transcript)
     }
 
+    /// Scans the recording once and cuts the Whisper windows from it; the frames stay for the
+    /// Parakeet planner.
     async fn plan(
         &self,
         ctx: &JobCtx,
         pcm: &Arc<dyn JobPcm>,
         opts: &AsrOptions,
-    ) -> Result<Vec<WindowSpec>, EngineError> {
+    ) -> Result<(Arc<VadFrames>, Vec<WindowSpec>), EngineError> {
         let (vad, pcm, cancel) = (Arc::clone(&self.vad), Arc::clone(pcm), ctx.cancel.clone());
         let mut planner = self.backend.planner(opts);
         blocking(move || {
@@ -126,42 +272,176 @@ impl Recogniser {
             let len = pcm.watermark();
             let mut windows = planner.push(&frames, len);
             windows.extend(planner.finish(len));
-            Ok(windows)
+            Ok((Arc::new(frames), windows))
         })
         .await
     }
 
-    async fn detect(
+    /// The route, with the language identified when the request left that open.
+    async fn settle(
         &self,
         ctx: &JobCtx,
         pcm: &Arc<dyn JobPcm>,
         windows: &[WindowSpec],
-    ) -> Result<String, EngineError> {
-        let (lid, ctx, pcm, probes) = (
-            Arc::clone(&self.lid),
-            ctx.clone(),
-            Arc::clone(pcm),
-            windows.to_vec(),
-        );
+        first: First,
+    ) -> Result<(Choice, Option<LanguageScore>), EngineError> {
+        let probe = match first {
+            First::Done(choice) => return Ok((choice, None)),
+            First::Probe(probe) => probe,
+        };
+        if windows.is_empty() {
+            // No speech to identify; whatever transcribes it finds none.
+            let choice = Choice {
+                target: Target::Whisper,
+                reason: family::LID_LOW_CONFIDENCE.to_owned(),
+                redetect: false,
+            };
+            return Ok((choice, None));
+        }
+        let lid = self.identify(ctx, pcm, windows.to_vec()).await?;
+        let model = self.parakeet_model(&probe);
+        let min = self.settings.min_confidence;
+        let mut choice = family::after_probe(&probe, &lid, model.backend.descriptor(), min)?;
+        if matches!(choice.target, Target::Parakeet(_))
+            && self
+                .recheck(ctx, pcm, windows, model.backend.descriptor())
+                .await?
+        {
+            choice = Choice {
+                target: Target::Whisper,
+                reason: family::LID_RECHECK.to_owned(),
+                redetect: true,
+            };
+        }
+        Ok((choice, Some(lid)))
+    }
+
+    fn parakeet_model(&self, probe: &Probe) -> &ParakeetModel {
+        // `first` only names an index of the models it was given.
+        &self.parakeet[probe.parakeet()]
+    }
+
+    /// Whether probes spread over the recording say the language is not the model's.
+    async fn recheck(
+        &self,
+        ctx: &JobCtx,
+        pcm: &Arc<dyn JobPcm>,
+        windows: &[WindowSpec],
+        model: &ModelDescriptor,
+    ) -> Result<bool, EngineError> {
+        let n = usize::try_from(self.settings.verify_probes).unwrap_or(0);
+        if n == 0 || windows.len() <= n {
+            return Ok(false);
+        }
+        let mut found = Vec::with_capacity(n);
+        for i in 1..=n {
+            let at = windows.len() * i / (n + 1);
+            found.push(self.identify(ctx, pcm, windows[at..].to_vec()).await?);
+        }
+        Ok(family::contradicts(
+            model,
+            &found,
+            self.settings.min_confidence,
+        ))
+    }
+
+    /// Whisper's identification of the language of `probes`, laid end to end.
+    async fn identify(
+        &self,
+        ctx: &JobCtx,
+        pcm: &Arc<dyn JobPcm>,
+        probes: Vec<WindowSpec>,
+    ) -> Result<LanguageScore, EngineError> {
+        let (lid, ctx, pcm) = (Arc::clone(&self.lid), ctx.clone(), Arc::clone(pcm));
         let found = blocking(move || {
             lid.detect(&ctx, PcmSource::Host(&*pcm), &probes)
                 .map_err(EngineError::from)
         })
         .await?;
         found
-            .first()
-            .and_then(|scores| scores.first())
-            .map(|s| s.code.clone())
+            .into_iter()
+            .next()
+            .and_then(|scores| scores.into_iter().next())
             .ok_or_else(|| EngineError::Internal("language detection answered nothing".into()))
+    }
+
+    async fn whisper(
+        &self,
+        run: Run,
+        windows: Vec<WindowSpec>,
+        verdict: Verdict,
+    ) -> Result<Transcript, EngineError> {
+        let Verdict { reason, lid, .. } = verdict;
+        let language = match (&run.opts.language, lid) {
+            (Some(code), _) => code.clone(),
+            (None, Some(found)) => found.code,
+            (None, None) => {
+                self.identify(&run.ctx, &run.pcm, windows.clone())
+                    .await?
+                    .code
+            }
+        };
+        let run = Run {
+            opts: AsrOptions {
+                language: Some(language.clone()),
+                ..run.opts
+            },
+            ..run
+        };
+        let segments = self.decode(run, &self.backend, windows).await?;
+        Ok(Transcript {
+            language,
+            segments,
+            reason,
+            served: None,
+        })
+    }
+
+    async fn parakeet(
+        &self,
+        run: Run,
+        frames: &Arc<VadFrames>,
+        index: usize,
+        verdict: Verdict,
+    ) -> Result<Transcript, EngineError> {
+        let Verdict { reason, lid, named } = verdict;
+        let model = &self.parakeet[index];
+        // The language the request named, else the one identified.
+        let language = named
+            .or_else(|| lid.map(|found| found.code))
+            .ok_or_else(|| EngineError::Internal("Parakeet ran with no language".into()))?;
+        let run = Run {
+            opts: AsrOptions {
+                language: Some(language.clone()),
+                ..run.opts
+            },
+            ..run
+        };
+        let (planner_frames, planner_pcm) = (Arc::clone(frames), Arc::clone(&run.pcm));
+        let mut planner = model.backend.planner(&run.opts);
+        let windows = blocking(move || {
+            let len = planner_pcm.watermark();
+            let mut windows = planner.push(&planner_frames, len);
+            windows.extend(planner.finish(len));
+            Ok(windows)
+        })
+        .await?;
+        let segments = self.decode(run, &model.backend, windows).await?;
+        Ok(Transcript {
+            language,
+            segments,
+            reason,
+            served: Some(model.served.clone()),
+        })
     }
 
     async fn decode(
         &self,
-        ctx: &JobCtx,
-        pcm: Arc<dyn JobPcm>,
-        opts: AsrOptions,
+        run: Run,
+        backend: &Arc<dyn AsrBackend>,
         windows: Vec<WindowSpec>,
     ) -> Result<Vec<pb::Segment>, EngineError> {
+        let Run { ctx, pcm, opts } = run;
         let n = windows.len();
         if n == 0 {
             return Ok(Vec::new());
@@ -170,7 +450,7 @@ impl Recogniser {
         // spool goes to the backend, which reads each window as its lane admits it (a backend
         // without that reads them in the call, hence the blocking pool).
         let (sink, mut stream) = window_channel(n);
-        let (backend, job) = (Arc::clone(&self.backend), ctx.clone());
+        let (backend, job) = (Arc::clone(backend), ctx.clone());
         let spool: Arc<dyn PcmRead> = pcm;
         blocking(move || {
             backend
@@ -202,3 +482,6 @@ impl Recogniser {
         Ok(segments)
     }
 }
+
+#[cfg(test)]
+mod tests;

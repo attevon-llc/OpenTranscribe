@@ -8,13 +8,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use ot_engine_asr::{AsrOptions, ModelDescriptor};
 use ot_engine_core::{EngineError, JobCtx, Stage, StageError, StageName};
 use ot_engine_diar::DiarOptions;
 use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
-use crate::asr::route;
+use crate::asr::{Accepted, Recogniser};
 use crate::ingest::{self, Ingest, JobPcm};
 
 /// The shortest overlap region returned when the request names none (the Python default).
@@ -39,28 +38,12 @@ impl std::fmt::Debug for DiarAsk {
     }
 }
 
-/// What recognition was asked for, routed to the model this engine serves.
-pub struct AsrAsk {
-    /// The decode options.
-    pub opts: AsrOptions,
-    /// `Provenance.asr_routing_reason`.
-    pub reason: String,
-}
-
-impl std::fmt::Debug for AsrAsk {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AsrAsk")
-            .field("reason", &self.reason)
-            .finish_non_exhaustive()
-    }
-}
-
 /// A decoded recording and the work the request asks of it.
 pub struct Planned {
     /// The recording.
     pub pcm: Arc<dyn JobPcm>,
     /// Recognition, or `None` for a diarization-only job.
-    pub asr: Option<AsrAsk>,
+    pub asr: Option<Accepted>,
     /// Diarization, when enabled.
     pub diar: Option<DiarAsk>,
     /// Waveform peaks from ingest.
@@ -88,7 +71,7 @@ fn unsupported(what: &str, feature: &str) -> EngineError {
 /// The first stage: checks the request against what is loaded, then fetches and decodes.
 pub struct RequestStage {
     ingest: Option<Arc<dyn Ingest>>,
-    recogniser: Option<ModelDescriptor>,
+    recogniser: Option<Arc<Recogniser>>,
     diarizer: bool,
 }
 
@@ -106,16 +89,13 @@ impl RequestStage {
     pub fn new(parts: &JobParts) -> Self {
         Self {
             ingest: parts.ingest.clone(),
-            recogniser: parts
-                .asr
-                .as_ref()
-                .map(|a| a.recogniser.descriptor().clone()),
+            recogniser: parts.asr.as_ref().map(|a| Arc::clone(&a.recogniser)),
             diarizer: parts.diar.is_some(),
         }
     }
 
     /// The recognition a request asks for, or `None` for a diarization-only job.
-    fn asr(&self, req: &pb::JobRequest) -> Result<Option<AsrAsk>, EngineError> {
+    fn asr(&self, req: &pb::JobRequest) -> Result<Option<Accepted>, EngineError> {
         let asr = req.asr.clone().unwrap_or_default();
         match asr.family() {
             pb::AsrFamily::Unspecified => Err(ingest::invalid("asr.family is unspecified")),
@@ -138,15 +118,11 @@ impl RequestStage {
                 Ok(None)
             }
             _ => {
-                let served = self
+                let recogniser = self
                     .recogniser
                     .as_ref()
                     .ok_or_else(|| unsupported("speech recognition", "jobs.asr"))?;
-                let routed = route(&asr, served)?;
-                Ok(Some(AsrAsk {
-                    opts: routed.opts,
-                    reason: routed.reason,
-                }))
+                Ok(Some(recogniser.accept(&asr)?))
             }
         }
     }

@@ -2,12 +2,17 @@
 //! configuration, loaded once on its runner thread and shared by every job, the Silero VAD its
 //! windows are planned from, and the [`Recogniser`] the job pipeline runs.
 //!
-//! [`register`] loads it from `[models.whisper-large-v3-turbo]` and `[vad]`; [`install`] adds a
-//! loaded recogniser to the job pipeline's parts (tests pass one built on the host lane). A model
-//! that cannot load leaves the engine without `jobs.asr`, and `/healthz` says why; with
-//! `residency = "pinned"` it also leaves the engine not ready.
+//! [`register`] loads it from `[models.whisper-large-v3-turbo]` and `[vad]`, and the Parakeet
+//! models of `[models.parakeet-*]` beside it when the card and the files allow; [`install`] adds a
+//! loaded recogniser to the job pipeline's parts (tests pass one built on the host lane). A
+//! Whisper model that cannot load leaves the engine without `jobs.asr`, and `/healthz` says why;
+//! with `residency = "pinned"` it also leaves the engine not ready. A Parakeet model that cannot
+//! load only leaves that model out (`parakeet_state` in `/healthz`), and the engine routes every
+//! job to Whisper.
 
+mod family;
 mod load;
+mod load_parakeet;
 mod recognise;
 mod route;
 mod vad;
@@ -17,8 +22,7 @@ use std::sync::Arc;
 use ot_engine_config::{EngineConfig, Residency};
 
 pub use load::load_from_config;
-pub use recognise::{Recogniser, Transcript};
-pub use route::{Routed, route};
+pub use recognise::{Accepted, LidSettings, ParakeetModel, Recogniser, Served, Transcript};
 pub use vad::{SileroFile, VadPool, VadSource};
 
 use crate::diar::PipelineSizes;
@@ -87,6 +91,49 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
     });
 }
 
+/// Adds the Parakeet models of the configuration to a recogniser, and says in `/healthz` which.
+fn with_parakeet(
+    recogniser: Recogniser,
+    cfg: &EngineConfig,
+    components: &mut Components,
+) -> Recogniser {
+    let loaded = match &components.card {
+        Some(card) => load_parakeet::load(cfg, card),
+        None => load_parakeet::Loaded {
+            models: Vec::new(),
+            skipped: vec![
+                "Parakeet runs on the CUDA card; this engine runs Whisper on the host".into(),
+            ],
+        },
+    };
+    for reason in &loaded.skipped {
+        tracing::warn!(%reason, "a Parakeet model is not served");
+    }
+    let state = if loaded.models.is_empty() {
+        "unavailable"
+    } else {
+        "ready"
+    };
+    components
+        .health
+        .insert("parakeet_state".into(), serde_json::json!(state));
+    if !loaded.skipped.is_empty() {
+        components
+            .health
+            .insert("parakeet_reason".into(), serde_json::json!(loaded.skipped));
+    }
+    components
+        .loaded_models
+        .extend(loaded.models.iter().map(|m| m.engine_id().to_owned()));
+    recogniser.with_parakeet(
+        loaded.models,
+        LidSettings {
+            min_confidence: cfg.lid.min_confidence,
+            verify_probes: cfg.lid.verify_probes,
+        },
+    )
+}
+
 fn count(key: &str, v: u32) -> Result<usize, String> {
     usize::try_from(v).map_err(|_| format!("{key} = {v} does not fit in memory"))
 }
@@ -131,6 +178,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
             if components.card.is_none() {
                 components.card = card;
             }
+            let recogniser = with_parakeet(recogniser, cfg, components);
             let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_none() {
                 Some(Arc::new(AudioIngest::from_config(
                     cfg,

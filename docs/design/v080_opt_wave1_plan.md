@@ -202,6 +202,10 @@ engine/
                         launchers, references, kernel parity, `ot-nn-bench`  (RF-K0; full-pipeline
                         plan docs/design/v080_rust_full_pipeline_plan.md section 3.3)
     ot-nn-ptx-sm75 / -sm80   generated nn kernel artifact crates             (RF-K0)
+    ot-encoder          native encoder runtime (BERT family first): export, weights, FP32
+                        host reference, heads, backend trait; no engine crate
+                        (docs/design/v080_rust_full_pipeline_plan.md §3.3)      (RF-E1; RF-E2..E6)
+    ot-encoder-bench    its export, reference and (RF-E2) stage/sweep binary       (RF-E1)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)
@@ -228,6 +232,9 @@ engine/
   `ot-whisper-bench` depends on `ot-whisper`.
 - `ot-nn` depends on `ot-whisper` (the reused Whisper kernel areas, the parity metric and the
   reference primitives) and its own kernel artifact crates `ot-nn-ptx-sm75|sm80` only.
+- `ot-encoder` depends on `ot-whisper` only (its `st` mapping, `parity` metrics and
+  `reference::ops`; plan RF-E1), and on `ot-nn` once RF-E2 moves it onto the device; `ot-encoder-bench` depends on
+  `ot-encoder`.
 
 **Cargo features of `ot-engine-server`** (forwarded to the member crates):
 

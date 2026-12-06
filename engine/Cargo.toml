@@ -28,6 +28,8 @@ members = [
   "crates/ot-nn",
   "crates/ot-nn-ptx-sm75",
   "crates/ot-nn-ptx-sm80",
+  "crates/ot-encoder",
+  "crates/ot-encoder-bench",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -41,7 +43,7 @@ rust-version = "1.96"
 # D18: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-*,
 # ot-whisper-ptx-* and ot-nn-ptx-* crates, which
 # say Apache-2.0 in their own manifest; so do ot-whisper and ot-whisper-bench (DN-2, provisional)
-# and ot-nn (FD-6).
+# and ot-nn, ot-encoder and ot-encoder-bench (FD-6).
 license = "AGPL-3.0-or-later"
 publish = false
 repository = "https://github.com/attevon-llc/OpenTranscribe"
@@ -163,6 +165,7 @@ ot-whisper-ptx-sm75 = { path = "crates/ot-whisper-ptx-sm75" }
 ot-whisper-ptx-sm80 = { path = "crates/ot-whisper-ptx-sm80" }
 ot-nn-ptx-sm75 = { path = "crates/ot-nn-ptx-sm75" }
 ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
+ot-encoder = { path = "crates/ot-encoder" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
@@ -206,6 +209,10 @@ opt-level = 3
 # Likewise ot-nn's references in its kernel-leg cases and numerics tests (the grouped
 # convolution's reference alone is about 1 GMAC).
 [profile.dev.package.ot-nn]
+opt-level = 3
+
+# The same for ot-encoder: its CPU tests run toxic-bert (12 layers, 768 wide) on the host reference.
+[profile.dev.package.ot-encoder]
 opt-level = 3
 
 [profile.release]

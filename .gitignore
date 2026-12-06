@@ -235,6 +235,8 @@ test_videos/
 !engine/crates/ot-whisper/tests/fixtures/**/*.bin
 # Likewise the nn kernels' PyTorch references (scripts/encoder_oracle/kernel_refs.py).
 !engine/crates/ot-nn/tests/fixtures/**/*.safetensors
+# The same for the encoder runtime's seeded tiny models (RF-E1, scripts/encoder_oracle/tiny_bert.py).
+!engine/crates/ot-encoder/tests/fixtures/**/*.safetensors
 *.gguf
 
 # Media upload testing

@@ -1,17 +1,17 @@
-//! A Hugging Face Whisper snapshot: its three JSON files and its safetensors weights.
+//! A Hugging Face Whisper snapshot: its three JSON files (the weights are read by
+//! [`super::snapshot::HfWeights`]).
 //!
 //! Field references: `WhisperConfig` and `GenerationConfig` in the `transformers` 5.10.4 docs
-//! (<https://huggingface.co/docs/transformers/v5.10.4/en/model_doc/whisper>), and the
-//! `model.safetensors.index.json` weight map the Hub writes for sharded checkpoints.
+//! (<https://huggingface.co/docs/transformers/v5.10.4/en/model_doc/whisper>).
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Deserialize;
 
 use super::ExportError;
+use super::snapshot::read_json;
 use crate::manifest::{Dims, TokenIds};
-use crate::st::MappedSafetensors;
 
 /// `config.json`, the fields the runtime needs.
 #[derive(Debug, Deserialize)]
@@ -160,94 +160,4 @@ pub(super) fn token_ids(dir: &Path, generation: &HfGeneration) -> Result<TokenId
         transcribe: task("transcribe", "<|transcribe|>")?,
         translate: task("translate", "<|translate|>")?,
     })
-}
-
-/// The snapshot's weights: one file, or the shards of `model.safetensors.index.json`.
-pub(super) struct HfWeights {
-    files: Vec<MappedSafetensors>,
-    owner: HashMap<String, usize>,
-    prefix: &'static str,
-}
-
-#[derive(Debug, Deserialize)]
-struct WeightIndex {
-    weight_map: BTreeMap<String, String>,
-}
-
-impl HfWeights {
-    pub(super) fn open(dir: &Path) -> Result<Self, ExportError> {
-        let index_path = dir.join("model.safetensors.index.json");
-        let (paths, owner_names): (Vec<PathBuf>, Vec<(String, String)>) = if index_path.is_file() {
-            let index: WeightIndex = read_json(&index_path)?;
-            let mut shards: Vec<String> = index.weight_map.values().cloned().collect();
-            shards.sort();
-            shards.dedup();
-            (
-                shards.iter().map(|s| dir.join(s)).collect(),
-                index.weight_map.into_iter().collect(),
-            )
-        } else {
-            (vec![dir.join("model.safetensors")], Vec::new())
-        };
-        let files = paths
-            .iter()
-            .map(|p| MappedSafetensors::open(p))
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut owner = HashMap::new();
-        if owner_names.is_empty() {
-            for name in files[0].tensors()?.names() {
-                owner.insert(name.to_string(), 0);
-            }
-        } else {
-            for (name, shard) in owner_names {
-                let at = paths.iter().position(|p| p.ends_with(&shard)).unwrap_or(0);
-                owner.insert(name, at);
-            }
-        }
-        let prefix = if owner.contains_key("model.encoder.conv1.weight") {
-            "model."
-        } else {
-            ""
-        };
-        Ok(Self {
-            files,
-            owner,
-            prefix,
-        })
-    }
-
-    /// A tensor by its name under `model.` (or the bare name in a `WhisperModel` checkpoint).
-    pub(super) fn f32(&self, name: &str) -> Result<(Vec<usize>, Vec<f32>), ExportError> {
-        let full = format!("{}{name}", self.prefix);
-        let file = self
-            .owner
-            .get(&full)
-            .and_then(|i| self.files.get(*i))
-            .ok_or_else(|| ExportError::Invalid(format!("checkpoint has no tensor `{full}`")))?;
-        Ok(file.f32(&full)?)
-    }
-}
-
-pub(super) fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, ExportError> {
-    let text = std::fs::read_to_string(path).map_err(|source| ExportError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    serde_json::from_str(&text).map_err(|source| ExportError::Json {
-        path: path.to_path_buf(),
-        source,
-    })
-}
-
-/// `(repository, revision)` from a Hub cache path `.../models--org--name/snapshots/<revision>`.
-#[must_use]
-pub fn snapshot_source(dir: &Path) -> Option<(String, String)> {
-    let revision = dir.file_name()?.to_str()?.to_string();
-    let snapshots = dir.parent()?;
-    if snapshots.file_name()? != "snapshots" {
-        return None;
-    }
-    let repo_dir = snapshots.parent()?.file_name()?.to_str()?;
-    let repository = repo_dir.strip_prefix("models--")?.replacen("--", "/", 1);
-    Some((repository, revision))
 }

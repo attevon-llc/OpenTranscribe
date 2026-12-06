@@ -1,0 +1,135 @@
+//! What a model computes on top of the encoder, as data in the manifest.
+//!
+//! Three shapes cover every BERT-family model of the app (plan section 3.1, rows 7, 8, 12-14):
+//!
+//! - a **sequence classifier** (toxicity): the first token through a dense layer and an
+//!   activation (`BertPooler`'s tanh, `XLMRobertaClassificationHead`'s tanh, or DistilBERT's
+//!   `pre_classifier` ReLU), a linear layer to the labels, and the activation the
+//!   `text-classification` pipeline applies (`transformers/pipelines/text_classification.py`
+//!   lines 184-189);
+//! - a **cross-encoder** (reranker): the same classifier with one label and the activation
+//!   `CrossEncoder.get_default_activation_fn` resolves (`cross_encoder/model.py` 406-427),
+//!   which for `ms-marco-MiniLM-L-6-v2` is `Identity`, the raw logit;
+//! - a **sentence embedding** (search): sentence-transformers' `Pooling`, then any `Dense`
+//!   layers, then `Normalize` when the model lists it (`modules.json`).
+
+use serde::{Deserialize, Serialize};
+
+/// The activation after a classifier's linear layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Activation {
+    /// Per label, `1 / (1 + e^-x)`: multi-label models and one-label pipelines.
+    Sigmoid,
+    /// Over the labels of a row: single-label models.
+    Softmax,
+    /// The raw logit: regression models and cross-encoders configured with `Identity`.
+    Identity,
+}
+
+/// The nonlinearity between the pooling dense layer and the classifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PoolerActivation {
+    /// BERT's pooler and the RoBERTa/XLM-R classification head.
+    Tanh,
+    /// DistilBERT's `pre_classifier` (`DistilBertForSequenceClassification.forward`).
+    Relu,
+}
+
+/// sentence-transformers pooling modes this runtime runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pooling {
+    /// Mean over the valid tokens (`_forward_padded`, mode `mean`).
+    Mean,
+    /// The first valid token (mode `cls`).
+    Cls,
+    /// Element-wise maximum over the valid tokens (mode `max`).
+    Max,
+}
+
+/// The activation of a sentence-transformers `Dense` layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DenseActivation {
+    /// `torch.nn.Tanh` (the module's default; distiluse uses it).
+    Tanh,
+    /// `torch.nn.Identity`.
+    Identity,
+}
+
+/// One sentence-transformers `Dense` layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DenseLayer {
+    /// Input width.
+    pub in_features: usize,
+    /// Output width.
+    pub out_features: usize,
+    /// Whether the layer has a bias.
+    pub bias: bool,
+    /// The activation after it.
+    pub activation: DenseActivation,
+}
+
+/// The head of an exported model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Head {
+    /// A sequence classifier or cross-encoder: one score per label and row.
+    Classify {
+        /// The nonlinearity after the pooling dense layer.
+        pooler: PoolerActivation,
+        /// Label names in logit order (`id2label`).
+        labels: Vec<String>,
+        /// The activation applied to the logits.
+        activation: Activation,
+    },
+    /// A sentence-transformers embedding: one vector per row.
+    Embed {
+        /// The pooling mode.
+        pooling: Pooling,
+        /// `Dense` layers after pooling, in order.
+        dense: Vec<DenseLayer>,
+        /// Whether `Normalize` follows (L2, epsilon 1e-12 as `F.normalize`).
+        normalize: bool,
+    },
+}
+
+impl Head {
+    /// The width of one row of output: labels or embedding dimensions.
+    #[must_use]
+    pub fn output_width(&self, hidden_size: usize) -> usize {
+        match self {
+            Self::Classify { labels, .. } => labels.len(),
+            Self::Embed { dense, .. } => dense.last().map_or(hidden_size, |l| l.out_features),
+        }
+    }
+
+    /// Checks label count and that the dense layers chain from the model width.
+    ///
+    /// # Errors
+    ///
+    /// A message naming the first inconsistency.
+    pub fn validate(&self, hidden_size: usize) -> Result<(), String> {
+        match self {
+            Self::Classify { labels, .. } if labels.is_empty() => {
+                Err("a classifier with no labels".into())
+            }
+            Self::Classify { .. } => Ok(()),
+            Self::Embed { dense, .. } => {
+                let mut width = hidden_size;
+                for (k, layer) in dense.iter().enumerate() {
+                    if layer.in_features != width || layer.out_features == 0 {
+                        return Err(format!(
+                            "dense layer {k} maps {} -> {}, but its input is {width} wide",
+                            layer.in_features, layer.out_features
+                        ));
+                    }
+                    width = layer.out_features;
+                }
+                Ok(())
+            }
+        }
+    }
+}

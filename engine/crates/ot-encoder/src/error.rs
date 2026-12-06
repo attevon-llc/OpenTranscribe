@@ -1,0 +1,37 @@
+//! The error of a forward pass.
+
+use thiserror::Error;
+
+use crate::weights::WeightsError;
+
+/// A batch the model cannot take, or weights it cannot read.
+#[derive(Debug, Error)]
+pub enum EncoderError {
+    /// A batch whose buffers disagree with its row count or sequence length.
+    #[error("batch shape: {0}")]
+    Shape(String),
+    /// A token id outside the vocabulary.
+    #[error("row {row}: token {id} is outside the vocabulary of {vocab}")]
+    Token {
+        /// The row.
+        row: usize,
+        /// The id.
+        id: u32,
+        /// The vocabulary size.
+        vocab: usize,
+    },
+    /// A token type id outside the type table, or types given to a family without them.
+    #[error("token types: {0}")]
+    TokenType(String),
+    /// A row longer than the model takes.
+    #[error("row of {len} tokens exceeds the model's {max}")]
+    TooLong {
+        /// The row's length.
+        len: usize,
+        /// The manifest's `max_seq_length`.
+        max: usize,
+    },
+    /// Weights that cannot be read.
+    #[error(transparent)]
+    Weights(#[from] WeightsError),
+}

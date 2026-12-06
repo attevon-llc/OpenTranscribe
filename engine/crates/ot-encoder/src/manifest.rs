@@ -1,0 +1,120 @@
+//! The model manifest, `ot-encoder-manifest/v1`.
+//!
+//! Everything about a model that the runtime reads is data in this file, written once by
+//! [`crate::export`] beside the weights: the family, the dimensions, the head, the longest row,
+//! where the weights came from, and a sha256 per tensor. Nothing is keyed on a model name, so a
+//! new BERT-family checkpoint is one more manifest, not one more code path. The provenance and
+//! tensor entry types are `ot-whisper`'s (one definition for both runtimes).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+pub use ot_whisper::manifest::{Source, TensorEntry, WeightDtype};
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::config::{Dims, Family};
+use crate::head::Head;
+
+/// The format string every manifest carries.
+pub const MANIFEST_FORMAT: &str = "ot-encoder-manifest/v1";
+/// File name of the manifest in an exported model directory.
+pub const MANIFEST_FILE: &str = "manifest.json";
+/// File name of the weights in an exported model directory.
+pub const WEIGHTS_FILE: &str = "weights.safetensors";
+
+/// A manifest that cannot be read or does not describe a model this runtime runs.
+#[derive(Debug, Error)]
+pub enum ManifestError {
+    /// The file could not be read.
+    #[error("{path}: {source}")]
+    Io {
+        /// The file.
+        path: String,
+        /// The cause.
+        source: std::io::Error,
+    },
+    /// The file is not a manifest.
+    #[error("{path}: {source}")]
+    Json {
+        /// The file.
+        path: String,
+        /// The cause.
+        source: serde_json::Error,
+    },
+    /// The manifest is readable but inconsistent.
+    #[error("invalid manifest: {0}")]
+    Invalid(String),
+}
+
+/// An exported model's manifest.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Manifest {
+    /// Always [`MANIFEST_FORMAT`].
+    pub format: String,
+    /// The encoder family.
+    pub family: Family,
+    /// Dimensions.
+    pub dims: Dims,
+    /// What the model computes on top of the encoder.
+    pub head: Head,
+    /// The longest row the model takes, in tokens (the position table's limit, or
+    /// sentence-transformers' `max_seq_length` when it is smaller). Truncation to it is the
+    /// tokenizer's job (`ot-engine-text`); the runtime refuses longer rows.
+    pub max_seq_length: usize,
+    /// Provenance.
+    pub source: Source,
+    /// Storage type of every tensor.
+    pub dtype: WeightDtype,
+    /// Tensor name to shape and hash, for every tensor of [`WEIGHTS_FILE`].
+    pub tensors: BTreeMap<String, TensorEntry>,
+}
+
+impl Manifest {
+    /// Reads and validates `dir/manifest.json`.
+    ///
+    /// # Errors
+    ///
+    /// [`ManifestError`] when the file is unreadable, not a manifest, or inconsistent.
+    pub fn load(dir: &Path) -> Result<Self, ManifestError> {
+        let path = dir.join(MANIFEST_FILE);
+        let text = std::fs::read_to_string(&path).map_err(|source| ManifestError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
+        let manifest: Self = serde_json::from_str(&text).map_err(|source| ManifestError::Json {
+            path: path.display().to_string(),
+            source,
+        })?;
+        manifest.validate()?;
+        Ok(manifest)
+    }
+
+    /// Checks the format string, the dimensions, the head and the row limit.
+    ///
+    /// # Errors
+    ///
+    /// [`ManifestError::Invalid`] on the first inconsistency.
+    pub fn validate(&self) -> Result<(), ManifestError> {
+        if self.format != MANIFEST_FORMAT {
+            return Err(ManifestError::Invalid(format!(
+                "format is `{}`, expected `{MANIFEST_FORMAT}`",
+                self.format
+            )));
+        }
+        self.dims
+            .validate(self.family)
+            .map_err(ManifestError::Invalid)?;
+        self.head
+            .validate(self.dims.hidden_size)
+            .map_err(ManifestError::Invalid)?;
+        if self.max_seq_length == 0 || self.max_seq_length > self.dims.max_tokens(self.family) {
+            return Err(ManifestError::Invalid(format!(
+                "max_seq_length {} is outside 1..={}",
+                self.max_seq_length,
+                self.dims.max_tokens(self.family)
+            )));
+        }
+        Ok(())
+    }
+}

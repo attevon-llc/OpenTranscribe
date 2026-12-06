@@ -6,7 +6,7 @@ use cudakit::cudarc::driver::CudaView;
 use super::DeviceError;
 use super::weights::DeviceWeights;
 use crate::kernels::WhisperRuntime;
-use crate::kernels::enc::{EncoderGlue, Gelu, Norm};
+use crate::kernels::enc::{EncoderGlue, Gelu, LN_EPS, Norm};
 use crate::manifest::Dims;
 use crate::weights::ModelWeights;
 
@@ -91,5 +91,6 @@ pub fn norm<'a>(pair: &'a (CudaView<'a, u16>, CudaView<'a, u16>)) -> Norm<'a> {
     Norm {
         w: &pair.0,
         b: &pair.1,
+        eps: LN_EPS,
     }
 }

@@ -5,9 +5,13 @@
 //! and the safetensors weights (one file or an index of shards), applies the layout of
 //! [`crate::layout`], rounds to the requested type (`half::f16::from_f32`, round to nearest
 //! even), and writes `weights.safetensors` and `manifest.json` with a sha256 per tensor.
+//!
+//! [`snapshot`] holds the parts every snapshot exporter of the workspace shares (`ot-encoder`
+//! exports through them too).
 
 mod convert;
 mod hf;
+pub mod snapshot;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -17,11 +21,11 @@ use safetensors::{Dtype, View};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-pub use hf::snapshot_source;
+pub use snapshot::{SnapshotError, provenance, snapshot_source};
 
 use crate::manifest::{
-    MANIFEST_FILE, MANIFEST_FORMAT, Manifest, ManifestError, MelSpec, Source, TensorEntry,
-    WEIGHTS_FILE, WeightDtype,
+    MANIFEST_FILE, MANIFEST_FORMAT, Manifest, ManifestError, MelSpec, TensorEntry, WEIGHTS_FILE,
+    WeightDtype,
 };
 use crate::st::StError;
 
@@ -61,6 +65,19 @@ pub enum ExportError {
     Manifest(#[from] ManifestError),
 }
 
+impl From<SnapshotError> for ExportError {
+    fn from(e: SnapshotError) -> Self {
+        match e {
+            SnapshotError::Io { path, source } => Self::Io { path, source },
+            SnapshotError::Json { path, source } => Self::Json { path, source },
+            SnapshotError::File(source) => Self::Weights(source),
+            SnapshotError::MissingTensor(_) | SnapshotError::Provenance(_) => {
+                Self::Invalid(e.to_string())
+            }
+        }
+    }
+}
+
 /// What [`export_whisper`] needs besides the snapshot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportOptions {
@@ -85,16 +102,17 @@ pub fn export_whisper(
     out_dir: &Path,
     options: &ExportOptions,
 ) -> Result<Manifest, ExportError> {
-    let config: hf::HfConfig = hf::read_json(&model_dir.join("config.json"))?;
-    let generation: hf::HfGeneration = hf::read_json(&model_dir.join("generation_config.json"))?;
+    let config: hf::HfConfig = snapshot::read_json(&model_dir.join("config.json"))?;
+    let generation: hf::HfGeneration =
+        snapshot::read_json(&model_dir.join("generation_config.json"))?;
     let dims = config.dims()?;
     if generation.alignment_heads.is_empty() {
         return Err(ExportError::Invalid(
             "generation_config.json lists no alignment_heads".into(),
         ));
     }
-    let source = source(model_dir, options)?;
-    let weights = hf::HfWeights::open(model_dir)?;
+    let source = provenance(model_dir, options)?;
+    let weights = snapshot::HfWeights::open(model_dir, &["model.", ""], "encoder.conv1.weight")?;
     let tensors = convert::convert(&dims, &weights)?;
 
     let mut stored = Vec::with_capacity(tensors.len());
@@ -153,26 +171,6 @@ pub fn export_whisper(
         source,
     })?;
     Ok(manifest)
-}
-
-fn source(model_dir: &Path, options: &ExportOptions) -> Result<Source, ExportError> {
-    let inferred = snapshot_source(model_dir);
-    let pick = |given: &Option<String>, from_path: Option<String>, what: &str| {
-        given.clone().or(from_path).ok_or_else(|| {
-            ExportError::Invalid(format!(
-                "{what} is not in the path (not a Hub cache snapshot); pass it explicitly"
-            ))
-        })
-    };
-    Ok(Source {
-        repository: pick(
-            &options.repository,
-            inferred.as_ref().map(|s| s.0.clone()),
-            "repository",
-        )?,
-        revision: pick(&options.revision, inferred.map(|s| s.1), "revision")?,
-        license: options.license.clone(),
-    })
 }
 
 /// Lower-case hex of a digest.

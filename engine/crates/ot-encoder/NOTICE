@@ -1,0 +1,20 @@
+ot-encoder ports model semantics from the projects below. No source file is copied; the
+behaviour of the cited functions is reimplemented and tested against recorded runs of the
+originals (tests/fixtures, scripts/encoder_oracle/).
+
+Hugging Face transformers 5.10.4 (https://github.com/huggingface/transformers, tag v5.10.4)
+  src/transformers/models/bert/modeling_bert.py
+  src/transformers/models/xlm_roberta/modeling_xlm_roberta.py
+  src/transformers/models/distilbert/modeling_distilbert.py
+  src/transformers/pipelines/text_classification.py
+  Copyright 2018- The Hugging Face team. Licensed under the Apache License, Version 2.0.
+
+sentence-transformers 5.7.0 (https://github.com/huggingface/sentence-transformers, tag v5.7.0)
+  sentence_transformers/sentence_transformer/modules/pooling.py, normalize.py
+  sentence_transformers/base/modules/dense.py
+  sentence_transformers/cross_encoder/model.py
+  Copyright 2019 Nils Reimers and the sentence-transformers contributors. Licensed under the
+  Apache License, Version 2.0.
+
+You may obtain a copy of the Apache License, Version 2.0, at
+http://www.apache.org/licenses/LICENSE-2.0

@@ -50,7 +50,8 @@ pub fn layer_norm(x: &[f32], d: usize, weight: &[f32], bias: &[f32]) -> Vec<f32>
 }
 
 /// `nn.LayerNorm` over the last dimension `d` with epsilon `eps`: biased variance, statistics in
-/// `f64`. Other encoders reuse it with their config's `layer_norm_eps` (1e-12 for BERT).
+/// `f64`. Other encoders reuse it with their config's `layer_norm_eps`: `ot-encoder` at BERT's 1e-12 and
+/// DeBERTa's 1e-7.
 #[must_use]
 pub fn layer_norm_eps(x: &[f32], d: usize, weight: &[f32], bias: &[f32], eps: f64) -> Vec<f32> {
     let mut out = Vec::with_capacity(x.len());

@@ -7,11 +7,12 @@
 //! the job's [`FileTimeline`] turns them into segments in that order (the word timing carries
 //! state from window to window), which then go to the job's sink.
 
-use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ot_engine_core::{Class, FairnessKey};
 use ot_engine_gpu::batcher::Batch;
 use ot_engine_gpu::runner::Continuous;
 use ot_whisper::align::AlignMatrix;
@@ -22,6 +23,7 @@ use ot_whisper::pipeline::{Delivered, Reorder};
 use ot_whisper::reference::search::{WindowResult as LaneResult, WindowSearch};
 use tokio_util::sync::CancellationToken;
 
+use super::feed::Feed;
 use super::segments::{DecodedWindow, FileTimeline};
 use super::text::{Prompt, WhisperText};
 use crate::backend::{WindowFailure, WindowOutcome, WindowSink};
@@ -61,6 +63,12 @@ pub struct JobPlan {
     pub sink: WindowSink,
     /// The job's cancellation.
     pub cancel: CancellationToken,
+    /// Admission class of the job.
+    pub class: Class,
+    /// Round-robin key of the job's owner.
+    pub fairness: FairnessKey,
+    /// Windows not yet in the batcher, in index order (the feed moves them in).
+    pub backlog: Mutex<VecDeque<Work>>,
 }
 
 impl JobPlan {
@@ -90,17 +98,6 @@ pub enum Work {
     },
 }
 
-impl Work {
-    /// The job of a window, `None` for a detection.
-    #[must_use]
-    pub fn job_id(&self) -> Option<u64> {
-        match self {
-            Self::Window { job, .. } => Some(job.id),
-            Self::Detect { .. } => None,
-        }
-    }
-}
-
 /// Log-mel features of windows of s16 audio: `[n_mels][3000]` each, faster-whisper's padding.
 pub trait Featurize {
     /// Mel bins.
@@ -123,6 +120,9 @@ pub struct Tag {
     h2d_bytes: u64,
 }
 
+/// Told once when the device fails.
+pub type OnFault = Box<dyn Fn(&str) + Send>;
+
 /// The decode lane (windows tagged with their job) and the detection lane.
 pub type Lanes<D, L> = (WhisperLane<D, Tag>, WhisperLane<L, ()>);
 
@@ -138,6 +138,7 @@ pub struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
     in_flight: BTreeMap<(u64, u32), Arc<JobPlan>>,
     broken: Option<String>,
     on_fault: Box<dyn Fn(&str) + Send>,
+    feed: Arc<Feed>,
 }
 
 /// The longest a detection may take, in lane advances.
@@ -145,13 +146,14 @@ const MAX_DETECT_ADVANCES: usize = 64;
 
 impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     /// An executor over a decode lane and a detection lane. `on_fault` is told once when the
-    /// device fails; every later window then fails at once.
+    /// device fails; every later window then fails at once. `feed` is pumped after every batch
+    /// taken from the batcher.
     pub fn new(
         (lane, lid): Lanes<D, L>,
         lid_search: WindowSearch,
         features: F,
         text: Arc<WhisperText>,
-        on_fault: Box<dyn Fn(&str) + Send>,
+        (on_fault, feed): (OnFault, Arc<Feed>),
     ) -> Self {
         Self {
             lane,
@@ -164,6 +166,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             in_flight: BTreeMap::new(),
             broken: None,
             on_fault,
+            feed,
         }
     }
 
@@ -457,6 +460,8 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
     }
 
     fn admit(&mut self, batch: Batch<Work, Kind>) {
+        // Taking the batch freed room in the batcher's queue: waiting windows may enter now.
+        self.feed.pump();
         match batch.key {
             Kind::Transcribe => {
                 self.admit_windows(

@@ -8,7 +8,8 @@
 //! windows go through that runner's dynamic batcher (class priority, fairness, bounded) into
 //! one decode lane, and a window takes the rows another window frees while the rest keep
 //! decoding, so concurrent files share the weights and the lane (continuous batching).
-//! `submit` never blocks; results arrive on the job's sink in window order.
+//! `submit` never blocks; results arrive on the job's sink in window order. A job with more
+//! windows than the batcher's queue holds waits in the [`feed`] and enters as room frees.
 //!
 //! Modules:
 //!
@@ -23,9 +24,11 @@
 
 pub mod device;
 pub mod exec;
+mod feed;
 pub mod segments;
 pub mod text;
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -46,6 +49,8 @@ use ot_whisper::weights::ModelWeights;
 pub use device::{LaneSizes, NativeDevice};
 pub use exec::{Featurize, JobPlan, Kind, Work};
 pub use text::{Prompt, WhisperText};
+
+use feed::Feed;
 
 use crate::PcmRead;
 use crate::backend::{AsrBackend, LanguageIdentifier, PcmSource, Submission, WindowPlanner};
@@ -90,6 +95,7 @@ pub struct NativeWhisper {
     width: usize,
     handle: RunnerHandle<Work, Kind>,
     runner: Mutex<Option<ModelRunner<Work, Kind>>>,
+    feed: Arc<Feed>,
     next_job: AtomicU64,
 }
 
@@ -156,6 +162,7 @@ impl NativeWhisper {
             cuda: config.device != NativeDevice::Host,
         };
         let (ready, loaded) = mpsc::sync_channel(1);
+        let feed = Arc::new(Feed::default());
         let setup = device::Setup {
             weights,
             text: Arc::clone(&text),
@@ -166,6 +173,7 @@ impl NativeWhisper {
             device: config.device,
             ready,
             on_fault,
+            feed: Arc::clone(&feed),
         };
         let runner = ModelRunner::spawn_continuous(
             ModelId::new(&descriptor.engine_id),
@@ -175,6 +183,7 @@ impl NativeWhisper {
             move |driver| device::run(driver, setup),
         )
         .map_err(|e| AsrError::Backend(format!("the model runner did not start: {e}")))?;
+        feed.attach(runner.handle());
         match loaded.recv_timeout(LOAD_TIMEOUT) {
             Ok(Ok(())) => {}
             Ok(Err(reason)) => return Err(missing(reason)),
@@ -189,6 +198,7 @@ impl NativeWhisper {
             width: config.sizes.width,
             handle: runner.handle(),
             runner: Mutex::new(Some(runner)),
+            feed,
             next_job: AtomicU64::new(0),
         })
     }
@@ -386,19 +396,29 @@ impl AsrBackend for NativeWhisper {
             offset_ms: self.descriptor.timing_offset_ms,
             sink,
             cancel: ctx.cancel.clone(),
+            class: ctx.class,
+            fairness: ctx.fairness,
+            backlog: Mutex::new(VecDeque::new()),
         });
+        let mut work = Vec::with_capacity(windows.len());
         for w in &windows {
-            let duration = job.windows.get(w.index as usize).map_or(0.0, |d| d.1);
-            let work = Work::Window {
+            work.push(Work::Window {
                 job: Arc::clone(&job),
                 index: w.index,
                 pcm: window_pcm(read, w)?,
-            };
-            if let Err(e) = self.queue(ctx, duration, Kind::Transcribe, work) {
-                drop(self.handle.cancel_where(|w| w.job_id() == Some(job.id)));
-                return Err(e);
-            }
+            });
         }
+        if self
+            .runner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_none()
+        {
+            return Err(AsrError::Backend(
+                "the native Whisper runner is stopped".into(),
+            ));
+        }
+        self.feed.submit(&job, work);
         Ok(())
     }
 }

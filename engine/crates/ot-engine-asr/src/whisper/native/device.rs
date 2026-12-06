@@ -27,6 +27,7 @@ use ot_whisper::reference::search::WindowSearch;
 use ot_whisper::weights::ModelWeights;
 
 use super::exec::{Exec, Featurize, Kind, Lanes, Work};
+use super::feed::Feed;
 use super::text::WhisperText;
 use crate::error::AsrError;
 
@@ -65,6 +66,7 @@ pub(crate) struct Setup {
     pub device: NativeDevice,
     pub ready: SyncSender<Result<(), String>>,
     pub on_fault: Box<dyn Fn(&str) + Send>,
+    pub feed: Arc<Feed>,
 }
 
 struct CudaFeatures<'r> {
@@ -164,7 +166,7 @@ fn drive<D: LaneDevice, L: LaneDevice, F: Featurize>(
                 setup.lid_search,
                 features,
                 setup.text,
-                setup.on_fault,
+                (setup.on_fault, setup.feed),
             );
             // The constructor may have given up waiting; the runner then serves nobody.
             let _ = setup.ready.send(Ok(()));

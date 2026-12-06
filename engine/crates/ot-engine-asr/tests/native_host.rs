@@ -52,6 +52,11 @@ fn model() -> Res<tempfile::TempDir> {
 }
 
 fn backend(dir: &Path) -> Res<NativeWhisper> {
+    backend_queue(dir, 256)
+}
+
+/// The backend with a batcher queue of `max_queue_size` windows per class.
+fn backend_queue(dir: &Path, max_queue_size: usize) -> Res<NativeWhisper> {
     let descriptor = Descriptors::embedded()?
         .by_engine_id("whisper-large-v3-turbo")?
         .clone();
@@ -67,7 +72,7 @@ fn backend(dir: &Path) -> Res<NativeWhisper> {
             preferred_batch_sizes: Vec::new(),
             max_batch: 8,
             max_queue_delay: Duration::ZERO,
-            max_queue_size: 256,
+            max_queue_size,
             live_open_max_batch: 1,
             backfill_min_share: 0.0,
         },
@@ -173,6 +178,23 @@ fn two_jobs_at_once_share_one_model_and_equal_their_solo_runs() -> Res {
             assert_eq!(w.language.as_ref().map(|l| l.code.as_str()), Some("en"));
         }
     }
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}
+
+#[test]
+fn a_job_with_more_windows_than_the_queue_holds_completes() -> Res {
+    let dir = model()?;
+    let whisper = backend_queue(dir.path(), 1)?;
+    let (pcm, chunks) = audio()?;
+    let all = windows(&chunks, 1);
+    assert!(all.len() > 1, "{all:?}");
+    let reference = backend(dir.path())?;
+    let want = run(&reference, &pcm, all.clone())?;
+    reference.shutdown(Duration::from_secs(30))?;
+    let got = run(&whisper, &pcm, all)?;
+    let segs = |r: &[WindowResult]| r.iter().map(|w| w.segments.clone()).collect::<Vec<_>>();
+    assert_eq!(segs(&got), segs(&want));
     whisper.shutdown(Duration::from_secs(30))?;
     Ok(())
 }

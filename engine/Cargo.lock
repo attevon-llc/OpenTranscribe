@@ -2147,6 +2147,7 @@ dependencies = [
  "tokenizers",
  "tokio",
  "tokio-util",
+ "tracing",
  "uuid",
 ]
 

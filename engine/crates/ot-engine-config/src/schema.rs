@@ -317,6 +317,9 @@ pub struct NativeWhisperConfig {
     pub dir: String,
     /// Where the model runs.
     pub device: NativeDevice,
+    /// The models volume the tuned GEMM algorithms persist under (`<volume>/engine/tune/`);
+    /// empty takes cuBLASLt's first heuristic at every start and stores nothing.
+    pub tune_volume: String,
     /// Decode steps launched as captured CUDA graphs.
     pub graphs: bool,
     /// Decode steps between two host checks of the lane.

@@ -14,7 +14,7 @@ mod vad;
 
 use std::sync::Arc;
 
-use ot_engine_config::{EngineConfig, Residency, Resolvable};
+use ot_engine_config::{EngineConfig, Residency};
 
 pub use load::load_from_config;
 pub use recognise::{Recogniser, Transcript};
@@ -26,6 +26,7 @@ use crate::ingest::Ingest;
 use crate::ingest::audio::AudioIngest;
 use crate::jobs::AsrPart;
 use crate::routes::{Components, RouteCtx, RouteError};
+use crate::settings::need;
 
 /// The one recogniser model of this lane.
 pub const ENGINE_ID: &str = "whisper-large-v3-turbo";
@@ -77,15 +78,6 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
     });
 }
 
-fn need<T: Copy>(key: &str, value: &Resolvable<T>) -> Result<T, String> {
-    match value {
-        Resolvable::Value(v) => Ok(*v),
-        Resolvable::Pending(row) => Err(format!(
-            "{key} is still pending the measurement row {row}; fill it in the profile"
-        )),
-    }
-}
-
 fn count(key: &str, v: u32) -> Result<usize, String> {
     usize::try_from(v).map_err(|_| format!("{key} = {v} does not fit in memory"))
 }
@@ -123,10 +115,13 @@ pub fn sizes(cfg: &EngineConfig) -> Result<PipelineSizes, String> {
 /// The real ingest cannot be built (its scratch directory cannot be created).
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     let cfg = &ctx.settings.config;
-    let loaded =
-        load_from_config(ctx).and_then(|(recogniser, model)| Ok((recogniser, model, sizes(cfg)?)));
+    let loaded = load_from_config(ctx, components.card.clone())
+        .and_then(|(recogniser, model, card)| Ok((recogniser, model, card, sizes(cfg)?)));
     match loaded {
-        Ok((recogniser, model, sizes)) => {
+        Ok((recogniser, model, card, sizes)) => {
+            if components.card.is_none() {
+                components.card = card;
+            }
             let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_none() {
                 Some(Arc::new(AudioIngest::from_config(
                     cfg,

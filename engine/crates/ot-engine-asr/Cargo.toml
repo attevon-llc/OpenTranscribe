@@ -28,6 +28,9 @@ ot-engine-gpu = { workspace = true, optional = true }
 ot-whisper = { workspace = true, optional = true }
 tokenizers = { workspace = true, optional = true }
 cudakit = { workspace = true, optional = true }
+# The native backend's operator warnings (a lane shrunk by the VRAM governor, a tune file that
+# could not be written).
+tracing = { workspace = true, optional = true }
 # The fakes build their job contexts with a nil id (feature `test-fakes`).
 uuid = { workspace = true, optional = true }
 
@@ -37,7 +40,8 @@ uuid = { workspace = true, optional = true }
 ot-engine-asr = { path = ".", features = ["test-fakes", "native"] }
 # tests/native_host.rs exports the synthetic Whisper and sets the runner's batcher.
 ot-whisper.workspace = true
-ot-engine-gpu.workspace = true
+# tests/native_leases.rs: the governor over a fake card.
+ot-engine-gpu = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
 # The per-file example (examples/asr_file.rs): its CLI, WAV input, the Silero VAD and the
@@ -65,5 +69,5 @@ ct2-cuda = []
 test-fakes = ["dep:uuid"]
 # Whisper on ot-whisper's decode lane (WN, LN-D). Builds without a GPU or toolkit; the CUDA
 # kernels are embedded by `native-kernels`.
-native = ["dep:ot-engine-gpu", "dep:ot-whisper", "dep:tokenizers", "dep:cudakit"]
+native = ["dep:ot-engine-gpu", "dep:ot-whisper", "dep:tokenizers", "dep:cudakit", "dep:tracing"]
 native-kernels = ["native", "ot-whisper/kernels"]

@@ -38,34 +38,23 @@ mod real {
     use std::time::{Duration, SystemTime};
 
     use ot_engine_config::{
-        EngineConfig, MathMode, Residency as CfgResidency, Resolvable, SpeakrsConfig, SpeakrsMode,
+        EngineConfig, MathMode, Residency as CfgResidency, SpeakrsConfig, SpeakrsMode,
         WindowRule as CfgRule,
     };
-    use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels};
+    use ot_engine_core::metrics::{ModelLabel, ModelLabels};
     use ot_engine_diar::embed::WindowRule;
     use ot_engine_diar::load::{self, LoadSpec, Math, Mode};
     use ot_engine_diar::{Runner, RunnerConfig};
-    use ot_engine_gpu::{
-        CudaDevice, EvictingGovernor, Governor, ModelId, Residency, VramBudget, VramProbe,
-    };
+    use ot_engine_gpu::{Governor, ModelId, Residency, VramProbe};
 
     use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
-    use crate::card_rules::CardRules;
-    use crate::gpu_glue::MetricsSink;
+    use crate::gpu_glue::CardLedger;
     use crate::ingest::Ingest;
     use crate::ingest::audio::AudioIngest;
     use crate::routes::RouteCtx;
+    use crate::settings::need;
 
     const MIB: u64 = 1024 * 1024;
-
-    fn need<T: Copy>(key: &str, value: &Resolvable<T>) -> Result<T, String> {
-        match value {
-            Resolvable::Value(v) => Ok(*v),
-            Resolvable::Pending(row) => Err(format!(
-                "{key} is still pending the measurement row {row}; fill it in the profile"
-            )),
-        }
-    }
 
     const fn mode(m: SpeakrsMode) -> Mode {
         match m {
@@ -91,31 +80,6 @@ mod real {
 
     fn count(key: &str, v: u32) -> Result<usize, String> {
         usize::try_from(v).map_err(|_| format!("{key} = {v} does not fit in memory"))
-    }
-
-    /// The card and its governor, for a CUDA mode; overruns and loads go to `metrics`.
-    fn ledger(
-        cfg: &EngineConfig,
-        metrics: &Arc<EngineMetrics>,
-    ) -> Result<(Arc<CudaDevice>, Arc<EvictingGovernor>), String> {
-        let selected = CardRules::from_config(&cfg.gpu)
-            .map_err(|e| e.to_string())?
-            .resolve_system(0)
-            .map_err(|e| format!("the card cannot be selected: {e}"))?;
-        let device = Arc::new(
-            CudaDevice::open(&selected).map_err(|e| format!("cannot open the card: {e}"))?,
-        );
-        let budget = VramBudget {
-            vram_budget_mb: need("gpu.vram_budget_mb", &cfg.gpu.vram_budget_mb)?,
-            headroom_mb: need("gpu.headroom_mb", &cfg.gpu.headroom_mb)?,
-            reserved_external_mb: need("gpu.reserved_external_mb", &cfg.gpu.reserved_external_mb)?,
-            pcm_arena_mb: cfg.gpu.pcm_arena_mb,
-        };
-        let probe: Arc<dyn VramProbe> = device.clone();
-        let ledger = EvictingGovernor::new(budget, probe)
-            .map_err(|e| format!("the VRAM budget is not usable: {e}"))?
-            .with_events(Arc::new(MetricsSink(Arc::clone(metrics))));
-        Ok((device, Arc::new(ledger)))
     }
 
     fn spec(m: &SpeakrsConfig) -> Result<LoadSpec, String> {
@@ -212,12 +176,13 @@ mod real {
         let device_ledger = if matches!(m.mode, SpeakrsMode::Cpu) {
             None
         } else {
-            Some(ledger(cfg, ctx.metrics)?)
+            Some(CardLedger::open(cfg, ctx.metrics)?)
         };
-        let governor: Option<&dyn Governor> =
-            device_ledger.as_ref().map(|(_, l)| &**l as &dyn Governor);
+        let governor: Option<&dyn Governor> = device_ledger
+            .as_ref()
+            .map(|c| &*c.governor as &dyn Governor);
         let probe: Option<&dyn VramProbe> =
-            device_ledger.as_ref().map(|(d, _)| &**d as &dyn VramProbe);
+            device_ledger.as_ref().map(|c| &*c.device as &dyn VramProbe);
         let ingest: Arc<dyn Ingest> =
             Arc::new(AudioIngest::from_config(cfg, Arc::clone(ctx.metrics))?);
         let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;
@@ -242,6 +207,7 @@ mod real {
         )
         .map_err(|e| e.to_string())?;
         Ok(Wiring {
+            card: device_ledger,
             runner: runner.handle(),
             owner: Some(runner),
             ingest: Some(ingest),

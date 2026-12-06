@@ -11,21 +11,29 @@
 //! [`Driver`] runs the executor inside it. One model per runner, one runner per model: every
 //! job's windows share these weights and this lane.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
 use ot_engine_gpu::runner::Driver;
+use ot_engine_gpu::{Governor, ModelId, Residency};
+use ot_whisper::cuda::DeviceError;
+use ot_whisper::cuda::footprint::LaneFootprint;
+use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
 use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
 use ot_whisper::mel::PadMode;
 use ot_whisper::mel::device::{DeviceMel, host_features};
+use ot_whisper::observe::{ModelObserver, NoObserver};
 use ot_whisper::reference::mel::log_mel;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::WindowSearch;
+use ot_whisper::residency::{LaneLeaseError, LeasedLane, Leases, lease_lane, weights_bytes};
 use ot_whisper::weights::ModelWeights;
 
+use super::engine::{GovernorLeases, Unbudgeted};
 use super::exec::{Exec, Featurize, Kind, Lanes, Work};
 use super::feed::Feed;
 use super::text::WhisperText;
@@ -67,6 +75,39 @@ pub(crate) struct Setup {
     pub ready: SyncSender<Result<(), String>>,
     pub on_fault: Box<dyn Fn(&str) + Send>,
     pub feed: Arc<Feed>,
+    pub budget: Budget,
+}
+
+/// Where the model reports and what memory it may take.
+#[derive(Clone)]
+pub struct Budget {
+    /// Receives the model's copies and executions (the engine's metrics).
+    pub observer: Arc<dyn ModelObserver>,
+    /// The models volume its tuned GEMM algorithms persist under (`<volume>/engine/tune/`);
+    /// `None` takes cuBLASLt's first heuristic and stores nothing.
+    pub tune: Option<PathBuf>,
+    /// The engine's VRAM governor, the model's id in it and its residency; `None` leases
+    /// nothing (the host lane, or an engine without a card budget).
+    pub governor: Option<(Arc<dyn Governor>, ModelId, Residency)>,
+}
+
+impl std::fmt::Debug for Budget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Budget")
+            .field("tune", &self.tune)
+            .field("governed", &self.governor.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Default for Budget {
+    fn default() -> Self {
+        Self {
+            observer: Arc::new(NoObserver),
+            tune: None,
+            governor: None,
+        }
+    }
 }
 
 struct CudaFeatures<'r> {
@@ -179,6 +220,51 @@ fn drive<D: LaneDevice, L: LaneDevice, F: Featurize>(
 }
 
 fn run_cuda(driver: Driver<Work, Kind>, setup: Setup, graphs: bool) {
+    match setup.budget.governor.clone() {
+        Some((governor, model, residency)) => {
+            let weights_bytes = weights_bytes(&setup.weights.manifest().dims);
+            // Leased before the upload; dropped (given back) when the runner stops.
+            let _weights = match governor.lease_weights(&model, weights_bytes, residency) {
+                Ok(lease) => lease,
+                Err(e) => {
+                    let _ = setup
+                        .ready
+                        .send(Err(format!("the weights' VRAM lease was refused: {e}")));
+                    return;
+                }
+            };
+            let leases = GovernorLeases { governor, model };
+            run_cuda_in(driver, setup, graphs, &leases);
+        }
+        None => run_cuda_in(driver, setup, graphs, &Unbudgeted),
+    }
+}
+
+/// A lane of `shape` built in memory leased from `leases`; a refusal or an allocation that runs
+/// out of memory retries once at half the groups (`ot_whisper::residency::lease_lane`).
+fn leased<'m, 'r, L: Leases>(
+    leases: &L,
+    model: &'m DeviceModel<'r>,
+    (shape, rules, launch): (LaneShape, &LaneRules, StepLaunch),
+    heads: Option<&[[usize; 2]]>,
+) -> Result<LeasedLane<CudaLane<'m, 'r>, L::Lease>, String> {
+    let dims = model.dims();
+    lease_lane(
+        leases,
+        shape,
+        |s| LaneFootprint::of(&dims, s, false),
+        |s| {
+            let lane = CudaLane::new(model, s, rules, launch)?;
+            Ok(match heads {
+                Some(h) => lane.with_alignment(h)?,
+                None => lane,
+            })
+        },
+    )
+    .map_err(|e: LaneLeaseError<DeviceError>| e.to_string())
+}
+
+fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool, leases: &L) {
     let fail = |ready: &SyncSender<Result<(), String>>, what: &str, e: &dyn std::fmt::Display| {
         let _ = ready.send(Err(format!("{what}: {e}")));
     };
@@ -186,7 +272,14 @@ fn run_cuda(driver: Driver<Work, Kind>, setup: Setup, graphs: bool) {
         Ok(r) => r,
         Err(e) => return fail(&setup.ready, "the CUDA runtime did not open", &e),
     };
-    let model = match DeviceModel::new(&runtime, &setup.weights) {
+    let options = ModelOptions {
+        observer: Arc::clone(&setup.budget.observer),
+        tune: setup.budget.tune.clone().map(|models| TuneOptions {
+            models,
+            tuning: None,
+        }),
+    };
+    let model = match DeviceModel::with_options(&runtime, &setup.weights, options) {
         Ok(m) => m,
         Err(e) => return fail(&setup.ready, "the weights did not load", &e),
     };
@@ -202,13 +295,25 @@ fn run_cuda(driver: Driver<Work, Kind>, setup: Setup, graphs: bool) {
     };
     let (shape, lid_shape) = shapes(&setup);
     let heads = setup.weights.manifest().alignment_heads.clone();
-    let decode =
-        CudaLane::new(&model, shape, &setup.rules, launch).and_then(|l| l.with_alignment(&heads));
-    let detect = CudaLane::new(&model, lid_shape, &setup.lid_rules, launch);
-    let built = match (decode, detect) {
-        (Ok(d), Ok(l)) => lanes(&setup, d, l),
-        (Err(e), _) | (_, Err(e)) => Err(format!("the decode lanes did not build: {e}")),
+    let decode = leased(leases, &model, (shape, &setup.rules, launch), Some(&heads));
+    let detect = leased(leases, &model, (lid_shape, &setup.lid_rules, launch), None);
+    let (decode, detect) = match (decode, detect) {
+        (Ok(d), Ok(l)) => (d, l),
+        (Err(e), _) | (_, Err(e)) => {
+            return fail(&setup.ready, "the decode lanes did not build", &e);
+        }
     };
+    if decode.shape.groups != shape.groups {
+        tracing::warn!(
+            wanted = shape.groups,
+            built = decode.shape.groups,
+            "the Whisper lane was refused its memory and runs with fewer groups"
+        );
+    }
+    // The leases live in this frame, as long as the lanes that use them.
+    let (decode_lane, _decode_leases) = (decode.lane, decode.leases);
+    let (detect_lane, _detect_leases) = (detect.lane, detect.leases);
+    let built = lanes(&setup, decode_lane, detect_lane);
     drive(
         driver,
         setup,
@@ -218,6 +323,9 @@ fn run_cuda(driver: Driver<Work, Kind>, setup: Setup, graphs: bool) {
             mel,
         },
     );
+    if let Err(e) = model.save_tuning() {
+        tracing::warn!(error = %e, "the tuned GEMM algorithms were not saved; the next start plans them again");
+    }
 }
 
 fn run_host(driver: Driver<Work, Kind>, setup: Setup) {

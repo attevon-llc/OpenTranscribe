@@ -80,6 +80,8 @@ pub struct Wiring {
     pub embed: EmbedLimits,
     /// Pipeline capacities.
     pub sizes: PipelineSizes,
+    /// The card and governor speakrs leased from, shared with the models loaded after it.
+    pub card: Option<crate::gpu_glue::CardLedger>,
 }
 
 /// What the three entry points share.
@@ -111,7 +113,11 @@ pub fn install(
         window_rule,
         embed,
         sizes,
+        card,
     } = wiring;
+    if components.card.is_none() {
+        components.card = card;
+    }
     let info = Arc::new(info);
     let provenance = health::provenance(&info, window_rule, &ctx.settings.config);
     let core = Arc::new(Core {

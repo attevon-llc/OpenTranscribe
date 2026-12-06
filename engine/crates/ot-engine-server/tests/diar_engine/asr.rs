@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use ot_engine_asr::Descriptors;
 use ot_engine_asr::whisper::native::{
-    LaneSizes, NativeConfig, NativeDevice, NativeWhisper, TOKENIZER_FILE,
+    Budget, LaneSizes, NativeConfig, NativeDevice, NativeWhisper, TOKENIZER_FILE,
 };
 use ot_engine_gpu::batcher::BatcherConfig;
 use ot_engine_proto::v1 as pb;
@@ -89,6 +89,7 @@ fn recogniser(dir: &Path) -> Arc<Recogniser> {
             live_open_max_batch: 1,
             backfill_min_share: 0.0,
         },
+        budget: Budget::default(),
     };
     let whisper =
         Arc::new(NativeWhisper::start(descriptor, &config, Box::new(|_| {})).expect("load"));

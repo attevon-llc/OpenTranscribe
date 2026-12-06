@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use ot_engine_asr::testing::{FakePcm, job_ctx};
 use ot_engine_asr::whisper::native::{
-    LaneSizes, NativeConfig, NativeDevice, NativeWhisper, TOKENIZER_FILE,
+    Budget, LaneSizes, NativeConfig, NativeDevice, NativeWhisper, TOKENIZER_FILE,
 };
 use ot_engine_asr::whisper::plan::{SpeechRules, speech_chunks};
 use ot_engine_asr::{
@@ -76,6 +76,7 @@ fn backend_queue(dir: &Path, max_queue_size: usize) -> Res<NativeWhisper> {
             live_open_max_batch: 1,
             backfill_min_share: 0.0,
         },
+        budget: Budget::default(),
     };
     Ok(NativeWhisper::start(descriptor, &config, Box::new(|_| {}))?)
 }

@@ -173,6 +173,7 @@ pub async fn start(opts: Options) -> DiarEngine {
                     max_windows_per_request: 16,
                 },
                 sizes,
+                card: None,
             },
         )
     };

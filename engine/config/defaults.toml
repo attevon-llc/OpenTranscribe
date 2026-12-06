@@ -179,6 +179,9 @@ dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2f
 # "cuda" (the engine's card) or "cpu" (the FP32 host reference: exact and many times slower
 # than real time, for checks on a machine without a card).
 device = "cuda"
+# The models volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per
+# card, cuBLASLt version and weights); "" takes cuBLASLt's first heuristic at every start.
+tune_volume = "/models"
 # Decode steps launched as captured CUDA graphs (one per span of groups).
 graphs = true
 # Decode steps between two host checks of the lane (where finished windows leave and new ones

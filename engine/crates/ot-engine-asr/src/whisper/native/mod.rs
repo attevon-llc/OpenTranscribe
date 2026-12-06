@@ -23,6 +23,7 @@
 //! as v0.7.0 never ran it.
 
 pub mod device;
+pub mod engine;
 pub mod exec;
 mod feed;
 pub mod segments;
@@ -46,7 +47,8 @@ use ot_whisper::reference::search::{Arithmetic, WindowSearch};
 use ot_whisper::search::DecodeOptions;
 use ot_whisper::weights::ModelWeights;
 
-pub use device::{LaneSizes, NativeDevice};
+pub use device::{Budget, LaneSizes, NativeDevice};
+pub use engine::{EngineObserver, GovernorLeases};
 pub use exec::{Featurize, JobPlan, Kind, Work};
 pub use text::{Prompt, WhisperText};
 
@@ -83,6 +85,8 @@ pub struct NativeConfig {
     pub sizes: LaneSizes,
     /// The runner's dynamic batcher (`[models.<id>.batching]`).
     pub batcher: BatcherConfig,
+    /// Metrics, tuning and the VRAM governor.
+    pub budget: Budget,
 }
 
 /// The native Whisper backend of one model (module docs).
@@ -174,6 +178,7 @@ impl NativeWhisper {
             ready,
             on_fault,
             feed: Arc::clone(&feed),
+            budget: config.budget.clone(),
         };
         let runner = ModelRunner::spawn_continuous(
             ModelId::new(&descriptor.engine_id),

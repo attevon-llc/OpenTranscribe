@@ -1,4 +1,4 @@
-"""An in-process fake engine (``Jobs`` and ``Admin``) served over a real gRPC channel."""
+"""An in-process fake engine (``Jobs``, ``Admin``, ``Embed``, ``Text``) over a real gRPC channel."""
 
 from __future__ import annotations
 
@@ -28,10 +28,14 @@ FEATURES = [
 
 
 class FakeEngine(
-    engine_pb2_grpc.JobsServicer, engine_pb2_grpc.AdminServicer, engine_pb2_grpc.EmbedServicer
+    engine_pb2_grpc.JobsServicer,
+    engine_pb2_grpc.AdminServicer,
+    engine_pb2_grpc.EmbedServicer,
+    engine_pb2_grpc.TextServicer,
 ):
-    """Scriptable: ``script(request, context)`` yields the events of a Submit, and
-    ``embed_script(request, context)`` returns the reply of an ``Embed``."""
+    """Scriptable: ``script(request, context)`` yields the events of a Submit,
+    ``embed_script(request, context)`` returns the reply of an ``Embed``, and
+    ``pii_script`` / ``classify_script`` the replies of ``Text.DetectPii`` / ``Text.Classify``."""
 
     def __init__(self, script: Callable[..., Iterator[pb.JobEvent]] | None = None, major: int = 1):
         self.script = script or (lambda request, context: iter(()))
@@ -47,13 +51,30 @@ class FakeEngine(
         self.embed_requests: list[pb.EmbedRequest] = []
         self.embed_metadata: list[dict[str, str]] = []
         self.features = list(FEATURES)
+        self.loaded_models: list[str] = []
+        self.pii_script: Callable[..., pb.PiiReply] = lambda request, context: pb.PiiReply(
+            items=[pb.TextSpans() for _ in request.texts]
+        )
+        self.classify_script: Callable[..., pb.ClassifyReply] = lambda request, context: (
+            pb.ClassifyReply(items=[pb.LabelScores() for _ in request.texts])
+        )
+        self.text_requests: list[pb.PiiRequest | pb.ClassifyRequest] = []
 
     def Capacity(self, request, context):  # noqa: N802 - generated servicer name
         self.capacity_calls += 1
         return pb.CapacityReply(
             contract_version=pb.ContractVersion(major=self.major, minor=0),
             features=self.features,
+            loaded_models=self.loaded_models,
         )
+
+    def DetectPii(self, request, context):  # noqa: N802 - generated servicer name
+        self.text_requests.append(request)
+        return self.pii_script(request, context)
+
+    def Classify(self, request, context):  # noqa: N802 - generated servicer name
+        self.text_requests.append(request)
+        return self.classify_script(request, context)
 
     def Embed(self, request, context):  # noqa: N802 - generated servicer name
         self.embed_requests.append(request)
@@ -82,6 +103,7 @@ def serve(engine: FakeEngine) -> tuple[grpc.Server, str]:
     engine_pb2_grpc.add_JobsServicer_to_server(engine, server)
     engine_pb2_grpc.add_AdminServicer_to_server(engine, server)
     engine_pb2_grpc.add_EmbedServicer_to_server(engine, server)
+    engine_pb2_grpc.add_TextServicer_to_server(engine, server)
     port = server.add_insecure_port("127.0.0.1:0")
     server.start()
     return server, f"127.0.0.1:{port}"

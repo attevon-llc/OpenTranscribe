@@ -93,29 +93,29 @@ entry_points = ["wmel_frames", "wmel_power_mel_log", "wmel_range"]
 [[area]]
 project = "nn"
 name = "nembed"
-state = "source-only"
+state = "built"
 entry_points = ["nembed_ln"]
 
 [[area]]
 project = "nn"
 name = "nattn"
-state = "source-only"
+state = "built"
 entry_points = ["nattn_flash_lens_h64", "nattn_flash_lens_h32"]
 
 [[area]]
 project = "nn"
 name = "nconv"
-state = "source-only"
+state = "built"
 entry_points = ["nconv_im2col1d", "nconv_groupnorm_time", "nconv_grouped"]
 
 [[area]]
 project = "nn"
 name = "npool"
-state = "source-only"
+state = "built"
 entry_points = ["npool_mean", "npool_cls_tanh", "npool_l2norm"]
 
 [[area]]
 project = "nn"
 name = "nhead"
-state = "source-only"
+state = "built"
 entry_points = ["nhead_sigmoid", "nhead_softmax"]

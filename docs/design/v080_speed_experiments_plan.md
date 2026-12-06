@@ -1138,6 +1138,8 @@ Each leg runs `bank.py verify` before and after, commits only manifest lines
 | XD-8 | Minimum speech for a vendor-turn voiceprint | 10 s until row E-9 sets it |
 | XD-9 | Adopt a better centroid pooling if the offline rows show one? | Report only in v0.8.0; parity first |
 
+**Owner answer (2026-12-06): all nine approved as recommended above.** XD-7 needs the owner to create the Recall.ai account when that step is reached.
+
 None blocks the CPU steps marked "may start now".
 
 ---

@@ -13,6 +13,7 @@ use ot_spacy::lexeme::Vocab;
 use ot_spacy::{Document, Language};
 
 use crate::context::{NlpArtifacts, Token};
+use crate::gliner::GlinerRecognizer;
 use crate::ner::NerEntity;
 use crate::{Analyzer, Error, RecognizerResult};
 
@@ -114,14 +115,19 @@ impl Pipeline {
         ))
     }
 
-    /// `AnalyzerEngine.analyze(text, language="en")` of the app's analyzer.
+    /// `AnalyzerEngine.analyze(text, language="en")` of the app's analyzer, with GLiNER when
+    /// `gliner` is given ([`Analyzer::analyze_with`]).
     ///
     /// # Errors
     ///
-    /// [`Pipeline::nlp`]'s and [`Analyzer::analyze`]'s errors.
-    pub fn analyze(&self, text: &str) -> Result<Vec<RecognizerResult>, Error> {
+    /// [`Pipeline::nlp`]'s and [`Analyzer::analyze_with`]'s errors.
+    pub fn analyze(
+        &self,
+        text: &str,
+        gliner: Option<&GlinerRecognizer>,
+    ) -> Result<Vec<RecognizerResult>, Error> {
         let nlp = self.nlp(text)?;
-        self.analyzer.analyze(text, &nlp)
+        self.analyzer.analyze_with(text, &nlp, gliner)
     }
 }
 

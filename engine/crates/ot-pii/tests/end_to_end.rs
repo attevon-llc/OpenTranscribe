@@ -19,10 +19,12 @@
 mod common;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
+use common::fake_gliner::FakeGliner;
 use common::{Chunk, Tally, TestResult, fixtures, load, rows, third_party_sets};
-use ot_pii::{NlpArtifacts, Pipeline};
+use ot_pii::{GlinerConfig, GlinerRecognizer, NlpArtifacts, Pipeline};
 
 fn package() -> PathBuf {
     std::env::var_os("OT_SPACY_PACKAGE").map_or_else(
@@ -68,7 +70,7 @@ fn spacy_difference(chunk: &Chunk, nlp: &NlpArtifacts) -> Option<String> {
     (nlp.keywords() != chunk.keywords.as_slice()).then(|| "keywords differ".to_owned())
 }
 
-fn check(pipeline: &Pipeline, chunks: &[Chunk]) -> Tally {
+fn check(pipeline: &Pipeline, chunks: &[Chunk], gliner: Option<&GlinerRecognizer>) -> Tally {
     let mut t = Tally::default();
     for chunk in chunks {
         t.chunks += 1;
@@ -76,7 +78,9 @@ fn check(pipeline: &Pipeline, chunks: &[Chunk]) -> Tally {
         t.chars += chunk.text.chars().count();
         let started = Instant::now();
         let outcome = pipeline.nlp(&chunk.text).and_then(|nlp| {
-            let got = pipeline.analyzer().analyze(&chunk.text, &nlp)?;
+            let got = pipeline
+                .analyzer()
+                .analyze_with(&chunk.text, &nlp, gliner)?;
             Ok((nlp, got))
         });
         t.elapsed += started.elapsed();
@@ -99,8 +103,12 @@ fn in_house_sets_match_presidio_with_ot_spacy() -> TestResult {
     let pipeline = Pipeline::load(&package())?;
     for name in ["pii300", "adv"] {
         let chunks = load(&fixtures().join(format!("golden_{name}.json")))?;
-        check(&pipeline, &chunks).assert_parity(name);
+        check(&pipeline, &chunks, None).assert_parity(name);
     }
+    let chunks = load(&fixtures().join("golden_gliner.json"))?;
+    let fake = Arc::new(FakeGliner::default());
+    let gliner = GlinerRecognizer::new(GlinerConfig::app(), Box::new(fake))?;
+    check(&pipeline, &chunks, Some(&gliner)).assert_parity("gliner");
     Ok(())
 }
 
@@ -109,7 +117,7 @@ fn in_house_sets_match_presidio_with_ot_spacy() -> TestResult {
 fn third_party_sets_match_presidio_with_ot_spacy() -> TestResult {
     let pipeline = Pipeline::load(&package())?;
     for (name, chunks) in third_party_sets()? {
-        check(&pipeline, &chunks).assert_parity(&name);
+        check(&pipeline, &chunks, None).assert_parity(&name);
     }
     Ok(())
 }

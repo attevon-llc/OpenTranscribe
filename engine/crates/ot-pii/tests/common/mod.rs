@@ -1,11 +1,13 @@
-//! Shared helpers of the parity tests: the oracle's chunk format, the comparison and the data
-//! paths.
+//! Shared helpers of the parity tests: the oracle's chunk format, the comparison, the data
+//! paths and the fake GLiNER model.
+
+pub mod fake_gliner;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use ot_pii::{Analyzer, NerEntity, NlpArtifacts, RecognizerResult, Token};
+use ot_pii::{Analyzer, GlinerRecognizer, NerEntity, NlpArtifacts, RecognizerResult, Token};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -24,6 +26,9 @@ pub struct Chunk {
     pub keywords: Vec<String>,
     /// `[label, start_char, end_char]` of `doc.ents`.
     pub ents: Vec<(String, usize, usize)>,
+    /// Every label the fake GLiNER was asked for (the `gliner` set only).
+    #[serde(default)]
+    pub labels: Vec<String>,
     pub results: Vec<Row>,
 }
 
@@ -130,7 +135,11 @@ impl Tally {
 }
 
 /// The analyzer over the recorded spaCy output of every chunk.
-pub fn check_recorded(analyzer: &Analyzer, chunks: &[Chunk]) -> Tally {
+pub fn check_recorded(
+    analyzer: &Analyzer,
+    chunks: &[Chunk],
+    gliner: Option<&GlinerRecognizer>,
+) -> Tally {
     let mut t = Tally::default();
     for chunk in chunks {
         t.chunks += 1;
@@ -142,7 +151,7 @@ pub fn check_recorded(analyzer: &Analyzer, chunks: &[Chunk]) -> Tally {
         }
         t.chars += chunk.text.chars().count();
         let started = Instant::now();
-        let outcome = analyzer.analyze(&chunk.text, &nlp);
+        let outcome = analyzer.analyze_with(&chunk.text, &nlp, gliner);
         t.elapsed += started.elapsed();
         match outcome {
             Ok(got) => t.compare(chunk, rows(got)),

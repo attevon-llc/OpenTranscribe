@@ -359,8 +359,8 @@ impl Recognizers {
     }
 
     /// The context enhancer over every result, each with its own recognizer's words: the
-    /// pattern recognizer at that index, or none (spaCy's results; `SpacyRecognizer` has no
-    /// context words).
+    /// pattern recognizer at that index, or none (spaCy's and GLiNER's results, whose
+    /// recognizers have no context words).
     pub(crate) fn enhance(
         &self,
         nlp: &NlpArtifacts,

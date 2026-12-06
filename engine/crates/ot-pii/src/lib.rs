@@ -14,6 +14,8 @@
 //!   checks over its own metadata.
 //! - `ner`: `SpacyRecognizer` and the entity mapping of `SpacyNlpEngine` (PERSON, LOCATION,
 //!   ORGANIZATION, NRP at 0.85).
+//! - [`gliner`]: the optional `GLiNERRecognizer` around a [`SpanModel`] (the model is lane
+//!   RF-E4's), with Presidio's chunker (`chunker`).
 //! - [`context`]: the lemma context enhancer and [`NlpArtifacts`].
 //! - `dedup`: `EntityRecognizer.remove_duplicates`, also public as [`remove_duplicates`].
 //! - [`Pipeline`]: `ot-spacy`'s `en_core_web_sm` and the [`Analyzer`] together, which is what
@@ -29,9 +31,11 @@
 
 #![forbid(unsafe_code)]
 
+mod chunker;
 pub mod context;
 mod dedup;
 mod email;
+pub mod gliner;
 mod ner;
 mod offsets;
 mod phone;
@@ -46,6 +50,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub use context::{NlpArtifacts, Token};
+pub use gliner::{GlinerConfig, GlinerRecognizer, SpanModel, SpanOptions, SpanPrediction};
 pub use ner::NerEntity;
 pub use pipeline::{MAX_CHARS, Pipeline, chunks, lemma_is_stop_or_punct};
 
@@ -94,6 +99,9 @@ pub enum Error {
     /// spaCy (`ot-spacy`) failed on the text.
     #[error("spaCy: {0}")]
     Spacy(#[from] ot_spacy::Error),
+    /// The span model failed.
+    #[error("span model: {0}")]
+    Model(String),
     /// Presidio raises an exception out of `analyze()` for this input; so does the port.
     #[error("Presidio raises {exception} here: {detail}")]
     Python {
@@ -171,7 +179,7 @@ impl Analyzer {
     }
 
     /// `AnalyzerEngine.analyze(text, language="en", nlp_artifacts=nlp)` of the app's analyzer
-    /// (`use_gliner=False`): the results after context enhancement, the score threshold and duplicate
+    /// without GLiNER: the results after context enhancement, the score threshold and duplicate
     /// removal, in Presidio's order, for the entity types in [`Analyzer::entities`].
     ///
     /// # Errors
@@ -179,12 +187,30 @@ impl Analyzer {
     /// [`Error::Python`] where Presidio raises for this text, [`Error::Match`] if a pattern
     /// exhausts its backtracking budget.
     pub fn analyze(&self, text: &str, nlp: &NlpArtifacts) -> Result<Vec<RecognizerResult>, Error> {
+        self.analyze_with(text, nlp, None)
+    }
+
+    /// [`Analyzer::analyze`] with `GLiNERRecognizer` registered last, as the app's analyzer is
+    /// built with `use_gliner=True`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Analyzer::analyze`], and the span model's error.
+    pub fn analyze_with(
+        &self,
+        text: &str,
+        nlp: &NlpArtifacts,
+        gliner: Option<&GlinerRecognizer>,
+    ) -> Result<Vec<RecognizerResult>, Error> {
         let offsets = Offsets::new(text);
-        let requested = &self.registry.supported;
+        let mut requested = self.registry.supported.clone();
+        if let Some(g) = gliner {
+            requested.extend(g.config().entities());
+        }
         let ner = || {
             self.registry
                 .ner
-                .analyze(nlp.entities(), requested)
+                .analyze(nlp.entities(), &requested)
                 .into_iter()
                 .map(|r| (None, r))
         };
@@ -202,6 +228,9 @@ impl Analyzer {
         }
         if self.registry.ner_at >= self.recognizers.list.len() {
             raw.extend(ner());
+        }
+        if let Some(g) = gliner {
+            raw.extend(g.analyze(text, &requested)?.into_iter().map(|r| (None, r)));
         }
         let threshold = self.recognizers.default_score_threshold;
         let kept = self

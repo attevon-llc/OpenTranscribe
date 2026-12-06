@@ -23,7 +23,9 @@ Presidio 2.2.366 (https://github.com/microsoft/presidio, presidio-analyzer)
   predefined_recognizers/generic/{credit_card,email,iban,ip,phone}_recognizer.py,
   predefined_recognizers/country_specific/us/{us_bank,us_ssn}_recognizer.py,
   nlp_engine/{spacy_nlp_engine,ner_model_configuration}.py,
-  predefined_recognizers/nlp_engine_recognizers/spacy_recognizer.py
+  predefined_recognizers/nlp_engine_recognizers/spacy_recognizer.py,
+  predefined_recognizers/ner/gliner_recognizer.py (around the model, not the model),
+  chunkers/{base_chunker,character_based_text_chunker}.py
 
   MIT License
 

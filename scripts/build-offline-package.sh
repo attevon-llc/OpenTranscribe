@@ -141,6 +141,7 @@ extract_docker_images() {
         "davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-frontend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-docs:${OT_IMAGE_TAG:-latest}"
+        "davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}"
     )
 
     # Combine all images
@@ -191,6 +192,9 @@ setup_directories() {
     # same reasoning as every other model group here, just mounted at /models rather
     # than under a ~/.cache/* subdirectory.
     mkdir -p "${PACKAGE_DIR}/models/diar-native"
+    # The engine's verified model sets (`ot-engine models pull/verify`, scripts/download-models.sh
+    # download_engine_models). Copied in download_models() from the build machine's cache.
+    mkdir -p "${PACKAGE_DIR}/models/engine"
     # Breached-password list (SHA-1 hashes, built from Have I Been Pwned). The backend reads
     # it from models/password-blocklist/; absent is fine (the check is skipped).
     mkdir -p "${PACKAGE_DIR}/models/password-blocklist"
@@ -304,6 +308,21 @@ download_models() {
         print_warning "unset, HUGGINGFACE_TOKEN may lack access, or this backend image predates it"
     fi
 
+    # Engine models. Produced by `./opentranscribe.sh download-models` / scripts/download-models.sh
+    # (download_engine_models: pull, export, verify), not by the container above, so they come
+    # from the build machine's own cache. engine-provision.json is what `verify` writes; without
+    # it the air-gapped engine never becomes ready and there is no fallback to another pipeline.
+    local engine_cache="${MODEL_CACHE_DIR:-./models}/engine"
+    if [ -s "${engine_cache}/engine-provision.json" ]; then
+        cp -r "${engine_cache}"/. "${PACKAGE_DIR}/models/engine/"
+        print_info "  Copied verified engine models from ${engine_cache}"
+    else
+        print_warning "No verified engine models at ${engine_cache} (engine-provision.json missing)."
+        print_warning "This package will NOT be able to process media: an air-gapped engine without"
+        print_warning "verified models never becomes ready. Run scripts/download-models.sh on this"
+        print_warning "machine first, then rebuild the package."
+    fi
+
     # Breached-password list. Optional (set INCLUDE_PASSWORD_BLOCKLIST=false to skip): it
     # needs a few hours of API calls, and an air-gapped host cannot fetch it for itself.
     if [ "${INCLUDE_PASSWORD_BLOCKLIST:-true}" = "true" ]; then
@@ -358,21 +377,12 @@ copy_configuration() {
     print_info "Copying docker-compose.gpu-scale.yml (multi-GPU scaling)..."
     cp docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/docker-compose.gpu-scale.yml"
 
-    # Copy docker-compose.diar-native.yml so an air-gapped install can run the native
-    # diarization sidecar entirely from what shipped in the package -- it has no network
-    # to fetch this overlay later. opentr-offline.sh loads it only once weights are
-    # present under models/diar-native/ (populated above by download_models()).
-    print_info "Copying docker-compose.diar-native.yml (native diarization sidecar)..."
-    cp docker-compose.diar-native.yml "${PACKAGE_DIR}/config/docker-compose.diar-native.yml"
-    # The GPU half is a separate file so the base overlay stays loadable on a CPU-only
-    # host (#660). Both must ship: with only the first, an air-gapped GPU install gets a
-    # CPU-bound sidecar that produces identical output, so the mistake never surfaces.
-    # Copied unconditionally like every other overlay above — it is non-optional in
-    # release-manifest.txt, and an `[ -f ]` guard here reads as hand-built chain
-    # selection to test_compose_bringup_delegation, which is a real distinction worth
-    # keeping sharp: this function COPIES files into a package, it never selects a chain.
-    print_info "Copying docker-compose.diar-native-gpu.yml (sidecar GPU reservation)..."
-    cp docker-compose.diar-native-gpu.yml "${PACKAGE_DIR}/config/docker-compose.diar-native-gpu.yml"
+    # The engine's GPU reservation. docker-compose.yml already runs ot-engine in every stack;
+    # opentr-offline.sh loads this file next to the GPU overlay on a host with nvidia-smi.
+    # Copied unconditionally like every other overlay: this function COPIES files into a
+    # package, it never selects a chain (test_compose_bringup_delegation).
+    print_info "Copying docker-compose.engine-gpu.yml (engine GPU reservation)..."
+    cp docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/docker-compose.engine-gpu.yml"
 
     # Sync infrastructure image versions from docker-compose.yml to docker-compose.offline.yml
     print_info "Syncing infrastructure image versions to docker-compose.offline.yml..."
@@ -403,7 +413,7 @@ copy_configuration() {
     # image `davidamacey/opentranscribe-backend:v0.5.0` and then every service definition in
     # its own docker-compose.offline.yml still asks for `:latest`, which was never loaded, and
     # `pull_policy: never` means compose has nowhere left to get it from.
-    for repo in opentranscribe-backend opentranscribe-frontend opentranscribe-docs; do
+    for repo in opentranscribe-backend opentranscribe-frontend opentranscribe-docs opentranscribe-engine; do
         sed -i "s|davidamacey/${repo}:latest|davidamacey/${repo}:${OT_IMAGE_TAG:-latest}|g" "$temp_compose"
     done
 

@@ -68,7 +68,7 @@ if ! declare -F ot_drain_gpu_workers >/dev/null 2>&1; then
         read -r -a chain <<< "$1"
         COMPOSE_PROFILES="*" docker compose "${chain[@]}" stop -t "$OT_STOP_GRACE_GPU" \
             celery-worker celery-worker-gpu-transcribe celery-worker-gpu-diarize \
-            celery-worker-gpu-scaled celery-redaction celery-cpu-worker diar-native \
+            celery-worker-gpu-scaled celery-redaction celery-cpu-worker \
             2>/dev/null || true
     }
 fi
@@ -272,7 +272,8 @@ fix_model_cache_permissions() {
     # that exist, so creating this one is what lets the repair reach it.
     mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" \
         "$MODEL_CACHE_DIR/sentence-transformers" \
-        "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
+        "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/password-blocklist" \
+        "$MODEL_CACHE_DIR/engine" 2>/dev/null
 
     # Check ownership of parent AND all subdirectories — a subdirectory can be
     # root-owned even when the parent is correctly owned by UID 1000 (e.g. dockerd
@@ -327,8 +328,8 @@ detect_nvidia_runtime() {
     # hundred invocations, which is how it survives review.
     #
     # That inversion is not hypothetical: it is exactly what happened in opentr.sh
-    # (`set -uo pipefail`), where it dropped docker-compose.gpu.yml AND
-    # docker-compose.diar-native-gpu.yml and ran an entire dev stack on CPU, and in
+    # (`set -uo pipefail`), where it dropped the GPU overlays and ran an entire
+    # dev stack on CPU, and in
     # setup-opentranscribe.sh (`set -uo pipefail` + `set -e`), where the wrong answer
     # is written into the user's .env and never re-detected. Both now capture
     # `docker info` into a variable and substring-match; see
@@ -387,9 +388,8 @@ fi
 #      found published under the GPU image's tag.
 #   2. onnxruntime-gpu has ZERO aarch64 wheels at the pinned version, so the
 #      GPU execution provider cannot be installed on arm64 at all.
-#   3. diar-native publishes no CUDA arm64 build (only *-cpu-arm64 and
-#      *-provision-arm64), so the sidecar binary the full image COPYs in does
-#      not exist for this architecture.
+#   3. the engine publishes no CUDA arm64 build, so the engine image the stack
+#      runs beside it cannot use the GPU on this architecture.
 #
 # ⚠️ "No arm64 manifest at all, so the pull fails loudly" is NOT the current
 # state and must not be assumed to be — `docker manifest inspect
@@ -412,7 +412,7 @@ fi
 # protects you from the degraded published leg above if you go looking for one.
 #
 # MUST be called as a plain statement, never through `$(...)` — same subshell
-# hazard documented on pin_diar_native_image_for_blackwell: the `export` below
+# hazard that applies to every pin function: the `export` below
 # has to survive into the later `compose_files=$(get_compose_files)` call.
 arm64_deployment_preflight() {
     [ "$(host_architecture)" = "arm64" ] || return 0
@@ -439,7 +439,7 @@ arm64_deployment_preflight() {
     echo -e "${YELLOW}     • no aarch64 CUDA torch wheel exists at the pinned version, and the${NC}" >&2
     echo -e "${YELLOW}       nvidia-*-cu12 dependencies are gated platform_machine == \"x86_64\"${NC}" >&2
     echo -e "${YELLOW}     • onnxruntime-gpu publishes no aarch64 wheels at all${NC}" >&2
-    echo -e "${YELLOW}     • diar-native publishes no CUDA arm64 build of its sidecar binary${NC}" >&2
+    echo -e "${YELLOW}     • the engine publishes no CUDA arm64 build${NC}" >&2
     echo -e "${YELLOW}   Cloud ASR providers still work; local GPU transcription does not.${NC}" >&2
     echo -e "${YELLOW}   To override (only useful if you built a full arm64 image yourself):${NC}" >&2
     echo -e "${YELLOW}     OPENTRANSCRIBE_FORCE_FULL_ON_ARM64=true ./opentranscribe.sh start${NC}" >&2
@@ -449,8 +449,7 @@ arm64_deployment_preflight() {
 # Is a working NVIDIA GPU path actually on offer for this deployment? The runtime
 # being present is only one of FOUR reasons the answer can be no, and every caller
 # that re-derives a subset of them drifts the moment a fifth is added — which is
-# exactly how the diar-native-gpu gate came to reproduce two of three conditions
-# and miss lite (#680). One function, one answer:
+# exactly how a GPU gate once reproduced two of three conditions and missed lite (#680). One function, one answer:
 #
 #   1. no nvidia container runtime at all;
 #   2. the operator opted out at install time (FORCE_CPU_MODE);
@@ -483,128 +482,33 @@ force_cpu_mode_requested() {
     [ "$persisted" = "true" ]
 }
 
+# ===== engine secret =====
+
+# The engine's internal secret is a FILE (the compose secret ot_engine_internal_secret):
+# 32 random bytes as hex, mode 0600, created only when missing, never printed, never an env
+# value. `docker compose up` fails when the file is absent, so every function below that runs
+# `up` calls this first. Same body as scripts/lib/engine-overlay.sh's engine_ensure_secret,
+# which a standalone install does not have.
+ensure_engine_secret() {
+    local file="${OT_ENGINE_SECRET_FILE:-./secrets/ot_engine_internal_secret}"
+    [ -s "$file" ] && return 0
+    mkdir -p "$(dirname "$file")"
+    ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "$file" )
+    chmod 600 "$file"
+}
+
+# The engine never becomes ready without verified models (`ot-engine models verify` writes
+# engine-provision.json), and there is no fallback, so say so before `up` rather than after.
+warn_engine_models_missing() {
+    local cache_dir
+    cache_dir=$(read_env_value MODEL_CACHE_DIR)
+    if [ ! -s "${cache_dir:-./models}/engine/engine-provision.json" ]; then
+        echo -e "${YELLOW}⚠️  Engine models are not provisioned (${cache_dir:-./models}/engine/engine-provision.json missing).${NC}"
+        echo -e "${YELLOW}   The engine stays not-ready until you run: ./opentranscribe.sh download-models${NC}"
+    fi
+}
+
 # ===== deployment pins =====
-
-# Pin DIAR_NATIVE_IMAGE to the Blackwell tag when this deployment will load
-# docker-compose.blackwell.yml, so docker-compose.diar-native.yml's own
-# `${DIAR_NATIVE_IMAGE:-...}` interpolation resolves to it instead of falling through to
-# the plain `${OT_IMAGE_TAG:-latest}` tag — the exact `celery-worker -> :blackwell` /
-# `diar-native -> :latest` mismatch docker-compose.blackwell.yml's own comment documents.
-# A retag inside that compose file cannot fix it: get_compose_files() always appends
-# docker-compose.blackwell.yml BEFORE docker-compose.diar-native.yml, and compose's
-# last-file-wins merge means diar-native.yml's `image:` key always overrides whatever the
-# earlier file set, regardless of what that file's `image:` line says.
-#
-# MUST be called as a plain statement, never through `$(...)`: every call site below
-# resolves the compose chain with `compose_files=$(get_compose_files)`, which forks a
-# subshell for the whole command substitution — an `export` from inside get_compose_files
-# itself (or any wrapper invoked the same way) would vanish the instant that subshell
-# exits, before the `docker compose` command that actually needs it ever runs. Calling
-# this separately, first, keeps the export in THIS shell.
-#
-# But an in-process `export` is not enough on its own, for a second reason: the
-# `compose-files` arm's own DOCUMENTED usage is
-# `docker compose $(./opentranscribe.sh compose-files 2>/dev/null) up` — the whole
-# script runs as a SEPARATE PROCESS there, so any export made inside it dies with that
-# process the instant `compose-files` finishes printing, before the caller's `docker
-# compose up` ever starts. `docker compose` re-reads `.env` off disk on every invocation
-# regardless of shell/process, so persisting the pin there (once, non-destructively) is
-# what makes it visible to that usage too — the in-process export below still matters for
-# every OTHER call site here, which builds `$compose_files` and runs `docker compose` in
-# the SAME process.
-pin_diar_native_image_for_blackwell() {
-    # nvidia_gpu_offer_available(), not a re-derived runtime+FORCE_CPU pair: this
-    # function WRITES a pin into .env, so getting it wrong is sticky. On a lite
-    # deployment (including every arm64 host, which now defaults to lite) it would
-    # otherwise persist DIAR_NATIVE_IMAGE=<blackwell CUDA image> for a stack whose
-    # GPU overlay was never loaded.
-    nvidia_gpu_offer_available || return 0
-    is_blackwell_gpu || return 0
-    [ -f docker-compose.blackwell.yml ] || return 0
-
-    # An operator's own .env pin (or a private-registry mirror) always wins. Reading it
-    # through read_env_value — not a bare `${DIAR_NATIVE_IMAGE:-...}` shell-env
-    # expansion — is what lets it win: a value an operator (or an earlier run of this
-    # same function, see the persistence below) put in .env is invisible to a bare shell
-    # expansion unless something already exported it into this process.
-    local existing
-    existing=$(read_env_value DIAR_NATIVE_IMAGE)
-    if [ -n "$existing" ]; then
-        export DIAR_NATIVE_IMAGE="$existing"
-        return 0
-    fi
-
-    local tag pinned
-    tag=$(read_env_value OT_BLACKWELL_IMAGE_TAG)
-    pinned="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend:${tag:-blackwell}"
-    export DIAR_NATIVE_IMAGE="$pinned"
-
-    # Persist so a later, separate `docker compose` invocation (including the
-    # compose-files subshell usage above, and `download-models diar-native` via
-    # resolve_diar_native_downloader_image's own DIAR_NATIVE_IMAGE read) resolves the
-    # same image without needing this function to have run first in that process. Only
-    # writes when the key is truly absent — re-checked with a raw grep rather than
-    # read_env_value's parsed form, so a key present-but-empty (an operator's deliberate
-    # "do not pin" choice) is never clobbered.
-    if [ -f .env ] && ! grep -qE '^[[:space:]]*(export[[:space:]]+)?DIAR_NATIVE_IMAGE=' .env 2>/dev/null; then
-        printf '\nDIAR_NATIVE_IMAGE=%s\n' "$pinned" >> .env
-    fi
-}
-
-# Pin DIAR_NATIVE_IMAGE to the lite backend image for a lite deployment, so
-# docker-compose.diar-native.yml's own `${DIAR_NATIVE_IMAGE:-...}` interpolation
-# resolves to the CPU-only lite image instead of falling through to the FULL/CUDA
-# image's `${OT_IMAGE_TAG:-latest}` default (issue #896). Without this, a lite
-# deployment — including every arm64 host, which arm64_deployment_preflight
-# defaults to lite — pulled the full CUDA image for the diarization sidecar: a
-# large, pointless download on amd64, and an outright failure on arm64 (the
-# published CUDA repository has no arm64 leg for diar-native's binary; see
-# scripts/CLAUDE.md's `cuda-arm64` reservation note).
-#
-# Mirrors opentr.sh's (dev-only) one-liner:
-#   [ -n "${LITE_FLAG:-}" ] && export DIAR_NATIVE_IMAGE="${DIAR_NATIVE_IMAGE:-${BACKEND_LITE_IMAGE:-davidamacey/opentranscribe-backend-lite:latest}}"
-# and follows the SAME calling contract as pin_diar_native_image_for_blackwell:
-# MUST be called as a plain statement, before `compose_files=$(get_compose_files)`,
-# never through `$(...)` — an export made inside a command-substitution subshell
-# dies with that subshell before the `docker compose` command that needs it runs.
-#
-# ⚠️ Deliberately NEVER persisted to .env, unlike pin_diar_native_image_for_blackwell
-# above. Blackwell's pin is safe to persist because `:blackwell` is a fixed,
-# non-versioned tag that `update --version`/`--rollback` never rewrite. A
-# `OT_IMAGE_TAG`-derived value is not safe the same way: the `update)` case arm
-# only ever rewrites `OT_IMAGE_TAG` itself, so a resolved `...-lite:vX.Y.Z` string
-# written here once would silently stop tracking every later `update --version` —
-# defeating issue #895's whole point for exactly the one service that needed the
-# same fix. Re-deriving it on every call (below) instead of persisting means the
-# in-script call sites (start/stop/restart/status/update/rollback) always resolve
-# the CURRENT `OT_IMAGE_TAG`; only the documented piped `compose-files` one-liner
-# usage (a separate `docker compose` process that cannot see an in-process export)
-# does not carry this pin — the same limitation `resolve_diar_native_downloader_image()`
-# already has no way around either.
-pin_diar_native_image_for_lite() {
-    [ "$(effective_deployment_mode)" = "lite" ] || return 0
-
-    # An operator's own DIAR_NATIVE_IMAGE pin always wins.
-    local existing
-    existing=$(read_env_value DIAR_NATIVE_IMAGE)
-    if [ -n "$existing" ]; then
-        export DIAR_NATIVE_IMAGE="$existing"
-        return 0
-    fi
-
-    # BACKEND_LITE_IMAGE (the operator's own lite tag) next, ahead of the
-    # hardcoded davidamacey default — same precedence opentr.sh's dev script uses.
-    local lite_image
-    lite_image=$(read_env_value BACKEND_LITE_IMAGE)
-    if [ -n "$lite_image" ]; then
-        export DIAR_NATIVE_IMAGE="$lite_image"
-        return 0
-    fi
-
-    local tag
-    tag=$(read_env_value OT_IMAGE_TAG)
-    export DIAR_NATIVE_IMAGE="davidamacey/opentranscribe-backend-lite:${tag:-latest}"
-}
 
 # Whether this deployment should run GPU split — celery-worker-gpu-transcribe /
 # celery-worker-gpu-diarize on separate host GPUs (issue #708).
@@ -622,7 +526,7 @@ pin_diar_native_image_for_lite() {
 # actually on offer here", covering the nvidia runtime, FORCE_CPU_MODE, lite mode and
 # arm64 — since a GPU-reservation overlay cannot load on a deployment that decided not
 # to use its GPU at all, and enumerating a subset of those reasons here is how the
-# diar-native-gpu gate drifted (#680).
+# GPU-reservation gate drifted (#680).
 gpu_split_active() {
     [ -f docker-compose.gpu-split.yml ] || return 1
     local split_enabled
@@ -632,11 +536,11 @@ gpu_split_active() {
     return 0
 }
 
-# Companion to pin_diar_native_image_for_blackwell, same calling contract: MUST be
+# Same calling contract as every pin here: MUST be
 # called as a plain statement, before `compose_files=$(get_compose_files)`, never
 # through `$(...)`. An `export COMPOSE_PROFILES=...` made inside a function invoked via
 # command substitution dies with that subshell before the `docker compose` command that
-# needs it ever runs — the identical reasoning documented on that function above.
+# needs it ever runs — the same subshell reasoning applies to every pin.
 #
 # docker-compose.yml gates celery-worker-gpu-transcribe / celery-worker-gpu-diarize
 # behind `profiles: [gpu-split]`, so appending docker-compose.gpu-split.yml to the `-f`
@@ -665,78 +569,20 @@ pin_frontend_bind_host() {
 }
 
 # Single entry point for the calls every case arm below needs before it resolves
-# the compose chain and calls `docker compose` — the arm64 preflight, then the two
-# DIAR_NATIVE_IMAGE pins, the GPU-split and frontend-bind exports. Issue #896's remaining
-# gap: `arm64_deployment_preflight` used to be called explicitly only by the `start)`
-# arm, plus once more inside `get_compose_files()` itself. That second call does not
-# count for every OTHER arm: `get_compose_files()` is always invoked as
-# `compose_files=$(get_compose_files)`, a command substitution, and the preflight's
-# `export DEPLOYMENT_MODE=lite` dies with that subshell the instant it exits — before
-# the `docker compose` invocation that needs it, and before
-# `pin_diar_native_image_for_lite` (which reads `effective_deployment_mode()`) ever
-# sees it. So `stop`/`restart`/`status`/`compose-files`/`logs`/`update`/`update-full`/
-# `clean`/`shell`/`health` all resolved DIAR_NATIVE_IMAGE against whatever
-# DEPLOYMENT_MODE happened to already be on disk — silently skipping the lite pin on
-# an arm64 host that had not already run `start` to persist it.
+# the compose chain and calls `docker compose` — the arm64 preflight, then the GPU-split
+# and frontend-bind exports. `get_compose_files()` is always invoked as
+# `compose_files=$(get_compose_files)`, a command substitution, so the preflight's
+# `export DEPLOYMENT_MODE=lite` made inside it dies with that subshell before the
+# `docker compose` invocation that needs it (issue #896). arm64_deployment_preflight
+# MUST run first: it is the one call that can change DEPLOYMENT_MODE.
 #
-# Order is load-bearing: arm64_deployment_preflight MUST run FIRST, because it is the
-# one call that can change DEPLOYMENT_MODE, and pin_diar_native_image_for_lite's
-# answer depends on effective_deployment_mode() having already seen that change. The
-# Blackwell/gpu-split pins do not depend on the arm64 preflight, but keeping a single
-# fixed order here means every call site behaves identically rather than each one
-# choosing its own — which is exactly how the missing-preflight gap this closes came
-# to exist in the first place (11 of 12 call sites had it right for the two DIAR_NATIVE
-# pins and the gpu-split pin, and wrong for arm64 alone).
-#
-# MUST be called as a plain statement, never through `$(...)` — same subshell hazard
-# as every function it wraps: an export made inside a command-substitution subshell
-# dies with that subshell before the `docker compose` invocation in the SAME calling
-# shell ever runs.
+# MUST be called as a plain statement, never through `$(...)` — an export made inside a
+# command-substitution subshell dies with that subshell before the `docker compose`
+# invocation in the SAME calling shell ever runs.
 apply_deployment_pins() {
     arm64_deployment_preflight
-    pin_diar_native_image_for_blackwell
-    pin_diar_native_image_for_lite
     pin_gpu_split_profile
     pin_frontend_bind_host
-}
-
-# ===== compose file selection (incl. diar-native) =====
-
-# Resolve where the diar-native ONNX/PLDA export lives (or will land), from .env alone.
-#
-# This is the shipped, standalone script, so — unlike opentr.sh's dev-only same-named
-# helper — there is no machine-local legacy path to fall back to: just the explicit
-# override, then the standard MODEL_CACHE_DIR-relative location every installer and
-# `download-models diar-native` agree on.
-resolve_diar_native_models_dir() {
-    local dir
-    dir=$(read_env_value DIAR_NATIVE_MODELS_DIR)
-    if [ -z "$dir" ]; then
-        local cache_dir
-        cache_dir=$(read_env_value MODEL_CACHE_DIR)
-        dir="${cache_dir:-./models}/diar-native"
-    fi
-    echo "$dir"
-}
-
-# Whether $1 (a models directory) carries a provisioning marker worth trusting.
-#
-# This cannot be the same check diar-server itself makes — that lives in a Rust binary
-# inside the backend image, and this runs before we even know the new image is pullable.
-# It approximates: present, non-empty and (where python3 exists) valid JSON. That is
-# strictly weaker than the binary's own validation, which also checks the recorded
-# exporter/model-set version — so this can call a marker "present" that `provision-models`
-# would still choose to re-export. It only needs to answer one question: has this
-# directory EVER been provisioned, or is native diarization certain to silently become
-# PyAnnote the moment this upgrade lands.
-diar_native_marker_present() {
-    local marker="$1/diar-provision.json"
-    [ -s "$marker" ] || return 1
-    if command -v python3 >/dev/null 2>&1; then
-        python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$marker" >/dev/null 2>&1
-        return $?
-    fi
-    return 0
 }
 
     # Lite (CPU-only) overlay. Before issue #680 this branch did not exist at all:
@@ -767,13 +613,9 @@ compose_overlay_lite() {
     # a lite deployment (the lite image carries no CUDA runtime at all, so a GPU
     # reservation on it reserves a device nothing in the container can use).
     #
-    # `gpu_overlay_selected` records the ANSWER, not the inputs. The diar-native-gpu
-    # gate further down used to recompute it from `$docker_runtime` +
-    # force_cpu_mode_requested, which silently stopped tracking this block the moment a
-    # third reason to skip the GPU (lite) was added — the sidecar would have reserved a
-    # CUDA device, and flipped DIAR_MODE to `cuda`, inside a CPU-only image. That is
-    # exactly the invariant #660 states: the sidecar can never claim a device the rest
-    # of the stack decided not to use.
+    # The engine's GPU reservation (docker-compose.engine-gpu.yml) loads with the GPU
+    # overlay and nowhere else, so the engine can never claim a device the rest of the
+    # stack decided not to use (#660); lite and --cpu installs run the engine CPU-only.
 compose_overlay_gpu() {
     set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local deployment_mode="$1"
@@ -797,6 +639,10 @@ compose_overlay_gpu() {
     elif [ -f docker-compose.gpu.yml ]; then
         printf ' -f %s' docker-compose.gpu.yml
         echo -e "${BLUE}GPU acceleration enabled (NVIDIA Container Toolkit detected)${NC}" >&2
+    fi
+    if [ -f docker-compose.engine-gpu.yml ]; then
+        printf ' -f %s' docker-compose.engine-gpu.yml
+        echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default 1)${NC}" >&2
     fi
     return 0
 }
@@ -849,124 +695,6 @@ compose_overlay_backup() {
         echo -e "${BLUE}💾 Scheduled-backup overlay enabled (BACKUP_OVERLAY_ENABLED=true)${NC}" >&2
         echo -e "${BLUE}   Destination: ${BACKUP_HOST_PATH:-./backups} → /backups${NC}" >&2
         echo -e "${YELLOW}   Note: this also sets path.repo on OpenSearch — the opensearch container will be recreated.${NC}" >&2
-    fi
-    return 0
-}
-
-    # Add the native diarization sidecar when its weights have been exported, OR when
-    # they can still be — i.e. a HUGGINGFACE_TOKEN is on file for the backend's own
-    # startup provisioning (backend/app/transcription/native_provision.py) to use.
-    #
-    # engine.diarizer_backend defaults to `native`, but before issue #639 no self-hosted
-    # deployment could ever run the sidecar: the overlay was not in release-manifest.txt,
-    # so it never reached disk, and this script had no reference to it at all. Every
-    # install therefore served every file from the in-process PyAnnote fallback while
-    # the config, the docs and the admin UI all said `native`.
-    #
-    # Weights-present was the ONLY signal until issue #654's fix: `download-models
-    # diar-native` was advertised but did not exist, so this arm could never actually
-    # fire from a fresh install. Now that the backend provisions its own weights on
-    # startup (given a token), gating on the weights already existing would need TWO
-    # `update`/`start` cycles to converge on a fresh install — one for the backend to
-    # provision, a second for this script to notice. A configured HUGGINGFACE_TOKEN is
-    # what lets that provisioning step succeed, so it stands in for "weights exist" until
-    # they do. With neither signal, nothing can produce the weights and loading the
-    # overlay would just crash-loop the sidecar (empty bind-mount source).
-    #
-    # read_env_value does NOT expand `${VAR}` references inside a value — a
-    # HUGGINGFACE_TOKEN written as `HUGGINGFACE_TOKEN=${SOME_OTHER_VAR}` reads back
-    # literally and passes this non-empty check without being a usable token. That is
-    # the same limitation every other read_env_value call in this file already lives
-    # with; not new here.
-compose_overlay_diar_native() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
-    local gpu_overlay_selected="$1"
-    local diar_models_dir=""
-    diar_models_dir=$(resolve_diar_native_models_dir)
-
-    local diar_weights_present="0"
-    if [ -d "$diar_models_dir" ] && [ -n "$(ls "$diar_models_dir" 2>/dev/null)" ]; then
-        diar_weights_present="1"
-    fi
-    local diar_hf_token=""
-    diar_hf_token=$(read_env_value HUGGINGFACE_TOKEN)
-
-    # This gate used to ignore ENGINE_DIARIZER_BACKEND entirely, so
-    # docker-compose.diar-native.yml's own documented rollback ("set
-    # ENGINE_DIARIZER_BACKEND=pyannote and stop this service") was defeated the moment the
-    # operator next ran `start`/`update`: weights-or-token was still true, so the overlay
-    # reloaded regardless of the variable — even though preflight_upgrade_env below reads
-    # this exact same variable for the exact same feature. Same read here, same default.
-    # backend/app/transcription/config.py:357-366 resolves this value with
-    # .strip().lower() and fail-safes anything unrecognised to "native" — a
-    # case-sensitive compare here read 'Native'/'NATIVE' as "not native" and silently
-    # skipped the sidecar the backend was about to use anyway. Normalise the same way.
-    local diar_backend=""
-    diar_backend=$(read_env_value ENGINE_DIARIZER_BACKEND | tr '[:upper:]' '[:lower:]')
-
-    # Lite is NOT excluded. It was, on the premise that native_provision.py skipped
-    # provisioning under DEPLOYMENT_MODE=lite because the lite image shipped no Python
-    # exporter toolchain — so /models could never fill itself in and the overlay would
-    # crash-loop diar-server against an empty --models-dir (`diar-server serve` with an
-    # empty DIAR_MODELS_DIR exits 8; that is still true, and is what the weights/token
-    # gate below protects against).
-    #
-    # The premise removed the feature it was protecting. The ONNX/PLDA graphs are
-    # non-redistributable derivatives of gated weights, so a deployment that cannot export
-    # cannot obtain them at all — excluding lite guaranteed it had no local voiceprint
-    # path, on the one local model job a cloud-ASR deployment still has. `diar-server`
-    # carries the export itself (its Python scripts are compiled into the binary, which
-    # Dockerfile.lite already copies in); only the packages those scripts import were
-    # missing, and requirements-lite.txt now installs them. Lite provisions itself on
-    # first boot like any other deployment, so it goes through the same gate: weights
-    # present, or a token configured to produce them.
-    if [ "${diar_backend:-native}" = "native" ] \
-       && { [ "$diar_weights_present" = "1" ] || [ -n "$diar_hf_token" ]; }; then
-        if [ -f docker-compose.diar-native.yml ]; then
-            printf ' -f %s' docker-compose.diar-native.yml
-            if [ "$diar_weights_present" = "1" ]; then
-                echo -e "${BLUE}🎙️  Native diarization sidecar enabled (weights present)${NC}" >&2
-                echo -e "${BLUE}   Weights: ${diar_models_dir} → /models${NC}" >&2
-            else
-                echo -e "${BLUE}🎙️  Native diarization sidecar enabled (HUGGINGFACE_TOKEN set — backend will provision weights on startup)${NC}" >&2
-                echo -e "${BLUE}   Weights will land at: ${diar_models_dir} → /models${NC}" >&2
-            fi
-            # The overlay above is CPU-safe by construction (no device reservation,
-            # DIAR_MODE defaults to cpu) so it can load on a GPU-less or FORCE_CPU_MODE
-            # host. The reservation and the `cuda` override are in a second file, added
-            # only when a GPU overlay was ACTUALLY selected above — gated on that block's
-            # recorded answer ($gpu_overlay_selected), not on re-deriving it from
-            # $docker_runtime, so the sidecar can never claim a device the rest of the
-            # stack decided not to use (#660). Re-deriving is how this drifted: it
-            # reproduced two of the three skip conditions and missed lite (#680), which
-            # would have put a CUDA reservation and DIAR_MODE=cuda on the CPU-only image.
-            if [ "$gpu_overlay_selected" = true ] \
-               && [ -f docker-compose.diar-native-gpu.yml ]; then
-                printf ' -f %s' docker-compose.diar-native-gpu.yml
-                echo -e "${BLUE}   Holds ~2.2 GB of GPU memory on device ${DIAR_NATIVE_GPU:-${GPU_DEVICE_ID:-0}} while up.${NC}" >&2
-            else
-                # "identical output" was RETRACTED upstream (#679), and the replacement
-                # claim of bit-identity did not survive measurement either: 2026-09-04,
-                # two real sidecars, CPU-vs-CUDA max delta 4.11e-04 (cosine 0.999999816),
-                # with CUDA differing from ITSELF by 2.86e-04 run to run. Embeddings are
-                # EQUIVALENT for speaker matching, which is what makes CPU routing safe
-                # for the embedding path — but
-                # diarization segment boundaries can differ by up to one segmentation frame
-                # (0.016875 s) when a posterior lands on the binarisation threshold. Below
-                # anything a transcript renders, but it must never be stated as identical:
-                # an operator reading that would be entitled to diff two runs and expect a
-                # match. Kept in parity with opentr.sh's wording.
-                echo -e "${BLUE}   Running on CPU — slower; embeddings identical, diarization${NC}" >&2
-                echo -e "${BLUE}   boundaries may differ by up to 0.016875s (#679).${NC}" >&2
-            fi
-        else
-            # Loud, unlike the GPU overlays' silent `[ -f ]` fallthrough: the operator
-            # exported these weights (or configured a token to) on purpose, and quietly
-            # serving PyAnnote instead is the exact defect #639 is about.
-            echo -e "${YELLOW}⚠️  Native diarization is configured but docker-compose.diar-native.yml is missing.${NC}" >&2
-            echo -e "${YELLOW}   Diarization will fall back to the in-process PyAnnote engine.${NC}" >&2
-            echo -e "${YELLOW}   Run './opentranscribe.sh update-full' to fetch it.${NC}" >&2
-        fi
     fi
     return 0
 }
@@ -1031,15 +759,11 @@ get_compose_files() {
     deployment_mode=$(effective_deployment_mode)
     compose_files="$compose_files$(compose_overlay_lite "$deployment_mode")"
 
-    local gpu_overlay gpu_overlay_selected=false
-    gpu_overlay=$(compose_overlay_gpu "$deployment_mode")
-    compose_files="$compose_files$gpu_overlay"
-    if [ -n "$gpu_overlay" ]; then gpu_overlay_selected=true; fi
+    compose_files="$compose_files$(compose_overlay_gpu "$deployment_mode")"
 
     compose_files="$compose_files$(compose_overlay_db_roles)"
     compose_files="$compose_files$(compose_overlay_nginx)"
     compose_files="$compose_files$(compose_overlay_backup)"
-    compose_files="$compose_files$(compose_overlay_diar_native "$gpu_overlay_selected")"
     compose_files="$compose_files$(compose_overlay_gpu_split)"
     # #628: last, so its refusals win over every overlay above
     compose_files="$compose_files$(compose_overlay_demo "$compose_files")"
@@ -1048,88 +772,6 @@ get_compose_files() {
     compose_files="$compose_files${OPENTRANSCRIBE_EXTRA_COMPOSE_FILES:+ $OPENTRANSCRIBE_EXTRA_COMPOSE_FILES}"
 
     echo "$compose_files"
-}
-
-# issue #656 (remaining item): a diarization surface for `status`, shown only when
-# docker-compose.diar-native.yml is actually in the resolved compose chain — the same test
-# `get_compose_files` above already decided the answer to, so we only need to look at its
-# output rather than re-deriving anything.
-#
-# ⚠️ This answers "can the sidecar serve RIGHT NOW", nothing else. It deliberately does NOT
-# derive "which engine served a given file" — that is `media_file.diarization_provider`
-# (issue #706), and deriving it from the *configured* value (rather than what actually ran)
-# is the exact bug #706 closed. Don't reintroduce it here.
-#
-# ⚠️ /healthz reports two different device lists: `devices` (what is actually LOADED) and
-# `supported_devices` (build-time capability, i.e. "could be loaded"). Only `devices` belongs
-# in an operator-facing status line — conflating the two caused a live outage on this branch.
-print_diar_native_status() {
-    local compose_files="$1"
-    local -a compose_chain
-    read -r -a compose_chain <<< "$compose_files"
-
-    case "$compose_files" in
-        *docker-compose.diar-native.yml*) ;;
-        *) return 0 ;;
-    esac
-
-    echo ""
-    echo -e "${BLUE}Diarization:${NC}"
-
-    local configured
-    configured=$(read_env_value ENGINE_DIARIZER_BACKEND | tr '[:upper:]' '[:lower:]')
-    echo "  configured  ${configured:-native}            (ENGINE_DIARIZER_BACKEND / engine.diarizer_backend)"
-
-    # `|| true`: the probe exits non-zero on a down sidecar or a 503, and under `set -e` a failing
-    # command substitution in an assignment ends the script; the output is what is reported.
-    local health_json ready_code
-    health_json=$(docker compose "${compose_chain[@]}" exec -T diar-native \
-        python3 -I /app/scripts/http_probe.py --print-body http://localhost:8701/healthz 2>/dev/null || true)
-    ready_code=$(docker compose "${compose_chain[@]}" exec -T diar-native \
-        python3 -I /app/scripts/http_probe.py --print-status http://localhost:8701/readyz 2>/dev/null || true)
-
-    if [ -z "$health_json" ]; then
-        echo -e "  sidecar     ${RED}unreachable${NC}         (/healthz did not respond — container down or not yet started)"
-    else
-        local models_state models_reason devices
-        models_state=$(printf '%s' "$health_json" | python3 -c \
-            'import json,sys; print(json.load(sys.stdin).get("models_state",""))' 2>/dev/null)
-        models_reason=$(printf '%s' "$health_json" | python3 -c \
-            'import json,sys; print(json.load(sys.stdin).get("models_reason") or "")' 2>/dev/null)
-        # NOT supported_devices — that is build-time capability, not what is loaded.
-        devices=$(printf '%s' "$health_json" | python3 -c \
-            'import json,sys; d=json.load(sys.stdin).get("devices"); print(",".join(d) if isinstance(d, list) else (d or ""))' 2>/dev/null)
-
-        if [ "$ready_code" = "200" ]; then
-            echo -e "  sidecar     ${GREEN}ready${NC}               (/healthz 200, /readyz 200${devices:+, devices=$devices})"
-        else
-            echo -e "  sidecar     ${YELLOW}not ready${NC}           (/healthz 200, /readyz ${ready_code:-no response})"
-            if [ -n "$models_state" ]; then
-                echo "              models_state=${models_state}${models_reason:+ — $models_reason}"
-            fi
-        fi
-    fi
-
-    local max_inflight
-    max_inflight=$(read_env_value DIAR_NATIVE_MAX_INFLIGHT)
-    max_inflight="${max_inflight:-2}"
-    echo "  admission   ${max_inflight} permits       DIAR_NATIVE_MAX_INFLIGHT"
-
-    # Same predicate as backend/tests/unit/test_env_example_gpu_scale_derivation.py — one
-    # rule, two consumers. Do not write a second copy of this comparison.
-    local gpu_scale_workers effective_workers
-    gpu_scale_workers=$(read_env_value GPU_SCALE_WORKERS)
-    effective_workers="${gpu_scale_workers:-$max_inflight}"
-    if echo "$effective_workers" | grep -qE '^[0-9]+$' && echo "$max_inflight" | grep -qE '^[0-9]+$' \
-       && [ "$effective_workers" -gt "$max_inflight" ]; then
-        echo -e "  workers     ${effective_workers}                 ${YELLOW}⚠️  GPU_SCALE_WORKERS exceeds the sidecar's permits${NC}"
-    else
-        echo "  workers     ${effective_workers}                 GPU_SCALE_WORKERS (effective, after derivation)"
-    fi
-
-    local timeout_s
-    timeout_s=$(read_env_value DIAR_NATIVE_TIMEOUT_S)
-    echo "  timeout     ${timeout_s:-1800}s ceiling    DIAR_NATIVE_TIMEOUT_S"
 }
 
 # ===== upgrade (backup advice, pull/down, phased restart) =====
@@ -1171,62 +813,6 @@ preflight_check_secrets() {
     esac
 }
 
-preflight_check_diar_native() {
-    local diar_backend="$1"
-    # issue #670: engine.diarizer_backend's coded (and DB-configured) default is `native`,
-    # and backend/app/transcription/native_provision.py deliberately never aborts startup
-    # over a failed export — a degraded diarizer is a supported configuration, not a crash
-    # (that is what makes it safe to run on every boot). So nothing else ever tells the
-    # operator that an upgrade just silently traded the native engine for the in-process
-    # PyAnnote fallback; this is the one place left to say so, before the current stack is
-    # torn down and the outcome is already decided. Same DB-blindness as get_compose_files:
-    # this script cannot see the SystemSettings value, only the ENGINE_DIARIZER_BACKEND
-    # .env fallback read below.
-    #
-    # The HARD refusal below prints an actionable remedy ("run download-models diar-native,
-    # or set HUGGINGFACE_TOKEN"), and since #654 restored the export toolchain to
-    # requirements-lite.txt that remedy now works on lite too — lite provisions itself on
-    # first boot exactly like a full install. (This comment previously said the opposite,
-    # citing native_provision.py's EXIT_NO_EXPORTER_ENV remedy; that remedy has since been
-    # updated and the claim is dead.)
-    #
-    # Lite is nonetheless kept on warn-don't-block, now for a different and narrower reason:
-    # an UPGRADE is the wrong moment to start hard-refusing a deployment shape that has been
-    # running fine, and lite's requirements-lite.txt ships pyannote.audio (CPU) so the
-    # in-process engine remains a working fallback while the operator sorts out a token.
-    # The hard refusal stays everywhere else — same case issue #670 was written for.
-    #
-    # effective_deployment_mode(), not a raw read_env_value: a bare .env read is invisible to
-    # arm64_deployment_preflight's in-process DEPLOYMENT_MODE=lite export, so an arm64 host
-    # upgrading BEFORE ever running `start` (the one arm that always called the preflight)
-    # would hit the hard "native, unprovisioned, no token" refusal above instead of this
-    # warn-don't-block lite path — issue #896's remaining gap, this function's half of it.
-    # Already lowercases internally, so the separate `tr` this used to need is gone too.
-    local deployment_mode
-    deployment_mode=$(effective_deployment_mode)
-    # Same case-fold as get_compose_files' identical gate above: the backend resolves
-    # this value case-insensitively (config.py:357-366) and fail-safes unknowns to
-    # "native", so a case-sensitive compare here ('Native', 'NATIVE') would silently
-    # skip the #670 preflight guard for a backend that is about to run native anyway.
-    if [ "${diar_backend:-native}" = "native" ]; then
-        local diar_dir diar_token
-        diar_dir=$(resolve_diar_native_models_dir)
-        diar_token=$(read_env_value HUGGINGFACE_TOKEN)
-        if ! diar_native_marker_present "$diar_dir" && [ -z "$diar_token" ]; then
-            if [ "$deployment_mode" = "lite" ]; then
-                echo -e "${YELLOW}⚠️  engine.diarizer_backend resolves to native, but this is a lite deployment${NC}"
-                echo -e "${YELLOW}   (DEPLOYMENT_MODE=lite): $diar_dir has never been provisioned and no${NC}"
-                echo -e "${YELLOW}   HUGGINGFACE_TOKEN is set to provision it. Since #654, lite ships the same export${NC}"
-                echo -e "${YELLOW}   toolchain as a full install, so this is NOT a lite limitation — set${NC}"
-                echo -e "${YELLOW}   HUGGINGFACE_TOKEN and it will export on next startup, same as a full install.${NC}"
-                echo -e "${YELLOW}   Diarization will use the in-process PyAnnote engine until then; not blocking the upgrade.${NC}"
-            else
-                PREFLIGHT_PROBLEMS+=("engine.diarizer_backend resolves to native, but $diar_dir has never been provisioned and no HUGGINGFACE_TOKEN is set to provision it on next startup — run './opentranscribe.sh download-models diar-native' first, or set HUGGINGFACE_TOKEN in .env")
-            fi
-        fi
-    fi
-}
-
 preflight_fix_scratch_permissions() {
     # Issue #661 E2: production installs have NEVER had a pipeline_scratch chown.
     # `fix_pipeline_scratch_permissions` (scripts/common.sh) is opentr.sh-only; this curl-style
@@ -1259,19 +845,6 @@ preflight_fix_scratch_permissions() {
 }
 
 preflight_print_notices() {
-    local diar_backend="$1"
-    # A sidecar container created before this consolidation keeps its OLD mount set until it
-    # is RECREATED, not merely restarted (diarizer_native.py documents the identical failure
-    # in reverse for the original transcription-temp mount). A sidecar left on the old mounts
-    # degrades to PyAnnote SILENTLY, so tell the operator here rather than let them discover
-    # it via a slow-and-unexplained diarization.
-    if [ "${diar_backend:-native}" = "native" ]; then
-        echo -e "${YELLOW}ℹ️  This release consolidates the pipeline scratch volumes onto one${NC}"
-        echo -e "${YELLOW}   ('pipeline_scratch'). If you run the diar-native sidecar, RECREATE it${NC}"
-        echo -e "${YELLOW}   (not just restart) after this upgrade:${NC}"
-        echo "     docker compose ... up -d --force-recreate diar-native"
-    fi
-
     # issue #709: stale .env VALUES (key present, value rotted) — warn only, never blocking
     # and never rewritten. Printed here, before teardown, alongside the other preflight
     # findings above.
@@ -1312,18 +885,13 @@ preflight_upgrade_env() {
     case "$env_name" in
         development|dev|testing|test|local) return 0 ;;
     esac
-    local diar_backend
-    diar_backend=$(read_env_value ENGINE_DIARIZER_BACKEND | tr '[:upper:]' '[:lower:]')
-
     preflight_check_secrets
 
     declare -F ot_require_service_credentials >/dev/null && { ot_require_service_credentials .env || return 1; }
 
-    preflight_check_diar_native "$diar_backend"
-
     preflight_fix_scratch_permissions
 
-    preflight_print_notices "$diar_backend"
+    preflight_print_notices
 
     [ ${#PREFLIGHT_PROBLEMS[@]} -eq 0 ] && return 0
 
@@ -1445,7 +1013,7 @@ compose_down_for_upgrade() {
 
     # Count what THIS compose project still owns, via the same -f chain `down` just used. Two
     # earlier ways to find "the project" were both wrong: a `name=^opentranscribe-` filter misses
-    # `diar-native` (the one service with no container_name), and reading the project label off the
+    # a service with no container_name, and reading the project label off the
     # first `opentranscribe-*` container picked up an unrelated `opentranscribe-homepage` site (its
     # own project) and reported "Teardown failed and 1 container(s) remain" on every upgrade, which
     # failed all three v0.6.0 upgrade rehearsal hops. `compose ps -a` is scoped to the project and
@@ -1493,6 +1061,7 @@ perform_phased_restart() {
     read -r -a compose_chain <<< "$compose_files"
     local backend_port waited max_wait state failure
 
+    ensure_engine_secret
     backend_port=$(read_env_value BACKEND_PORT)
     backend_port="${backend_port:-5174}"
 
@@ -1558,197 +1127,6 @@ perform_phased_restart() {
     return 0
 }
 
-# ===== model download =====
-
-# The image whose diar-server binary should perform the export. Same reasoning as
-# scripts/download-models.sh's resolve_downloader_image(): the export MUST come from
-# the version this deployment actually runs, because the diar-native sidecar is that
-# SAME image with its CMD replaced — an export made by a different backend build than
-# the one the sidecar will run from is not something either of them is contracted to
-# tolerate.
-resolve_diar_native_downloader_image() {
-    # A Blackwell pin (from .env, or written there by pin_diar_native_image_for_blackwell
-    # via the `download_models_diar_native` call below) must win here too — otherwise
-    # `start` runs the sidecar at `:blackwell` while this export runs at the plain
-    # release tag, violating the "export and serve agree" contract documented above.
-    local pinned
-    pinned=$(read_env_value DIAR_NATIVE_IMAGE)
-    if [ -n "$pinned" ]; then
-        echo "$pinned"
-        return 0
-    fi
-    local tag
-    tag=$(read_env_value OT_IMAGE_TAG)
-    # DEPLOYMENT_MODE=lite must produce the export from the LITE image, mirroring
-    # opentr.sh's `[ -n "${LITE_FLAG:-}" ] && export DIAR_NATIVE_IMAGE=...backend-lite...`.
-    # Without this branch, `download-models diar-native` on a lite install pulled the
-    # 15.2 GB full image to produce a 484 MB export — breaking this function's own header
-    # contract that the export must come from the image the deployment actually runs.
-    #
-    # effective_deployment_mode(), not a raw read_env_value: a bare .env read cannot see
-    # arm64_deployment_preflight's in-process DEPLOYMENT_MODE=lite export (issue #896's
-    # remaining gap), so an arm64 host that had never run `start` first resolved this
-    # export from the FULL/CUDA repository — the exact 15.2 GB-for-484 MB mistake this
-    # branch exists to prevent, just reached from a different starting .env state.
-    # download_models_diar_native() below calls arm64_deployment_preflight itself before
-    # reaching this function, so the export is already in-process by the time this reads it.
-    local deployment_mode
-    deployment_mode=$(effective_deployment_mode)
-    if [ "$deployment_mode" = "lite" ]; then
-        echo "${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend-lite:${tag:-latest}"
-        return 0
-    fi
-    echo "${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend:${tag:-latest}"
-}
-
-# `download-models diar-native`: produce the ONNX/PLDA export `diar-server` needs,
-# without running the full model downloader. This is the command five files already
-# advertised (.env.example, this script's own get_compose_files comment, two test
-# files, and native_provision.py's docstring) before it existed anywhere — issue #654.
-#
-# Calls the Rust binary directly (`diar-server provision-models`) rather than routing
-# through download-models.py: that script's `diar-native` DOWNLOAD_GROUPS entry exists
-# for the FULL-downloader / offline-packaging callers that already invoke it in one
-# container per run, and duplicating this one export inside that flow would mean two
-# independent places decide the export's flags. One-shot container construction mirrors
-# scripts/download-models.sh's docker run (lines ~354-371): HUGGINGFACE_TOKEN in the
-# environment (never the command line — visible to any `ps` on the host), the
-# HuggingFace cache mounted so a re-run does not re-fetch the underlying weights, and
-# the pinned deployment image via resolve_diar_native_downloader_image() above.
-diar_native_print_token_help() {
-    echo -e "${RED}❌ HUGGINGFACE_TOKEN not set in .env.${NC}"
-    echo ""
-    echo "   1. Create a token (Read access): https://huggingface.co/settings/tokens"
-    echo "   2. Signed in as that account, accept the terms at:"
-    echo "      https://huggingface.co/pyannote/speaker-diarization-community-1"
-    echo "   3. Add it to .env:  HUGGINGFACE_TOKEN=your_token_here"
-    echo ""
-    echo "   Then re-run: ./opentranscribe.sh download-models diar-native"
-}
-
-# Stable exit codes from crates/diar-core/src/provision/mod.rs::exit — branched on
-# rather than parsed out of diar-server's own message text, which it also prints
-# above this. 0/2/3/4/5/6/7/9 are the whole contract; anything else is unexpected.
-diar_native_print_failure_remedy() {
-    local rc="$1" models_dir="$2"
-    echo ""
-    echo -e "${RED}❌ diar-native provisioning failed (exit ${rc}).${NC}"
-    case "$rc" in
-        5)
-            echo -e "${YELLOW}   Token denied. The gate is per-account and auto-approved — a valid${NC}"
-            echo -e "${YELLOW}   token whose account never accepted the terms fails identically.${NC}"
-            echo -e "${YELLOW}   Confirm at: https://huggingface.co/pyannote/speaker-diarization-community-1${NC}"
-            ;;
-        7)
-            echo -e "${YELLOW}   ${models_dir} is not writable by the container. Run:${NC}"
-            echo -e "${YELLOW}     ./scripts/fix-model-permissions.sh${NC}"
-            ;;
-        6)
-            echo -e "${YELLOW}   This image has no Python exporter environment. That should not happen${NC}"
-            echo -e "${YELLOW}   on a published backend image — please report it.${NC}"
-            ;;
-        3)
-            echo -e "${YELLOW}   The export completed but failed its own smoke test — see the output above.${NC}"
-            ;;
-        4)
-            echo -e "${YELLOW}   The export itself failed — see the output above.${NC}"
-            ;;
-        9)
-            echo -e "${YELLOW}   Device unavailable. This step runs on CPU and needs no GPU; please report this.${NC}"
-            ;;
-        *)
-            echo -e "${YELLOW}   See diar-server's own output above for detail.${NC}"
-            ;;
-    esac
-}
-
-download_models_diar_native() {
-    check_environment
-    # arm64_deployment_preflight, as a plain statement (never `$(...)`, same subshell hazard
-    # documented throughout this file) — issue #896's remaining gap: without this, an arm64
-    # host running `download-models diar-native` before ever running `start` resolved
-    # resolve_diar_native_downloader_image()'s effective_deployment_mode() against whatever
-    # DEPLOYMENT_MODE was already on disk (typically unset), pulling the FULL/CUDA image for
-    # a host that image cannot even run on. Only the preflight is needed here, not the full
-    # apply_deployment_pins — this function reads DIAR_NATIVE_IMAGE back via read_env_value
-    # (a PERSISTED pin, by design, for the reasons documented on
-    # pin_diar_native_image_for_blackwell below), so pin_diar_native_image_for_lite's
-    # in-process-only export would be invisible to it and would only add confusion, not
-    # fix anything.
-    arm64_deployment_preflight
-    # Same Blackwell-tag pin `start`/`restart`/`status` apply, before resolving the
-    # downloader image below — without this call here, a Blackwell host's `start` used
-    # `:blackwell` while `download-models diar-native` used the plain release tag (#4 in
-    # the audit that found this).
-    pin_diar_native_image_for_blackwell
-
-    local token
-    token=$(read_env_value HUGGINGFACE_TOKEN)
-    if [ -z "$token" ]; then
-        diar_native_print_token_help
-        exit 1
-    fi
-
-    local models_dir
-    models_dir=$(resolve_diar_native_models_dir)
-    local cache_dir
-    cache_dir=$(read_env_value MODEL_CACHE_DIR)
-    cache_dir="${cache_dir:-./models}"
-
-    # Created (empty, if this is the first run) and chowned to the container's user
-    # BEFORE the container writes into either mount — a bare `mkdir -p` from whatever
-    # user invoked this script would leave both root-owned, and appuser cannot write
-    # a root-owned bind-mount source. Safe to create empty here specifically: this
-    # function always has a token in hand by this point, and it is about to populate
-    # the directory in the same breath — not a code path that could leave an empty
-    # diar-native dir sitting for `start` to auto-load against and crash-loop.
-    mkdir -p "$models_dir" "$cache_dir/huggingface"
-    # `|| true`: this script runs under `set -e`, and fix_model_cache_permissions
-    # returns 1 (after printing its own warning) when it could not fix ownership —
-    # e.g. no docker and no chown permission. A bare call here aborted the WHOLE
-    # command right there, before `docker run provision-models` itself ever ran, which
-    # is exactly the scenario that produces the documented exit-7 NOT_WRITABLE remedy
-    # below. Let the fix attempt fail non-fatally and continue: either the directory was
-    # writable anyway (fix reported false-negative, e.g. `stat` unavailable), or it
-    # genuinely is not and `docker run` below fails with exit 7, whose remedy is what an
-    # operator actually needs to see.
-    fix_model_cache_permissions || true
-
-    local image
-    image=$(resolve_diar_native_downloader_image)
-    echo -e "${BLUE}🎙️  Provisioning diar-native models via ${image}${NC}"
-    echo -e "${BLUE}   (diar-server provision-models — several hundred MB, a couple of minutes)${NC}"
-    echo ""
-
-    # Captured via `|| rc=$?`, not `if docker run ...; then ... fi; rc=$?` — under this
-    # script's `set -e`, a bare `if CMD; then ...; fi` with no `else` leaves $? reset to
-    # the `if` statement's own (zero) status once control falls past the `fi`, so a later
-    # `rc=$?` always read 0 regardless of what docker run actually exited with. That made
-    # every case arm below (5 token-denied, 7 not-writable, 6 no-exporter, etc.) dead code.
-    local rc=0
-    docker run --rm \
-        -e HUGGINGFACE_TOKEN="$token" \
-        -v "$(realpath "$models_dir"):/models" \
-        -v "$(realpath "$cache_dir/huggingface"):/home/appuser/.cache/huggingface" \
-        "$image" \
-        diar-server provision-models \
-            --models-dir /models \
-            --set fast \
-            --mode cpu \
-            --smoke-clip /usr/local/share/diar-native/smoke.wav \
-            --json || rc=$?
-
-    if [ "$rc" -eq 0 ]; then
-        echo ""
-        echo -e "${GREEN}✅ diar-native models provisioned at ${models_dir}${NC}"
-        echo "   Run './opentranscribe.sh restart' (or 'start') to pick up the native sidecar."
-        return 0
-    fi
-
-    diar_native_print_failure_remedy "$rc" "$models_dir"
-    exit 1
-}
-
 # ===== access info =====
 
 show_access_info() {
@@ -1809,8 +1187,8 @@ function show_help {
     echo "  status        Show container status"
     echo "  compose-files Print the resolved 'docker compose -f ...' chain"
     echo "  download-models [group]"
-    echo "                Fetch model assets not bundled in the images. 'diar-native'"
-    echo "                provisions the native diarizer's weights; 'password-blocklist' installs the"
+    echo "                Fetch model assets not bundled in the images (engine models included)."
+    echo "                'password-blocklist' installs the"
     echo "                breached-password list (a few hours, needs internet); omit for the models."
     echo "  logs [svc]    View logs (all or specific service)"
     echo "  update        Pull latest Docker images and restart (run 'backup' first)"
@@ -1829,7 +1207,6 @@ function show_help {
     echo "  ./opentranscribe.sh start"
     echo "  ./opentranscribe.sh logs backend"
     echo "  ./opentranscribe.sh compose-files    # which overlays did it pick?"
-    echo "  ./opentranscribe.sh download-models diar-native  # provision native diarizer weights"
     echo "  ./opentranscribe.sh download-models password-blocklist  # breached-password list"
     echo "  ./opentranscribe.sh update           # Update containers only"
     echo "  ./opentranscribe.sh update-full      # Update everything"
@@ -1842,8 +1219,8 @@ function show_help {
 cmd_start() {
     check_environment
     declare -F ot_require_service_credentials >/dev/null && { ot_require_service_credentials .env || exit 1; }
-    # `|| true`: same set -e / exit-7-remedy hazard as download_models_diar_native's
-    # call above — a failed fix here must not abort this command before the actual
+    # `|| true`: same set -e / exit-7-remedy hazard: a failing
+    # fix call — a failed fix here must not abort this command before the actual
     # `docker compose` step runs and reports its own, more specific error.
     fix_model_cache_permissions || true
     # Same first-run fix as opentr.sh's start_app()/reset_and_init() (issue #614):
@@ -1872,6 +1249,8 @@ cmd_start() {
     apply_deployment_pins
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<< "$compose_files"
+    ensure_engine_secret
+    warn_engine_models_missing
     docker compose "${compose_chain[@]}" up -d
     echo -e "${GREEN}✅ OpenTranscribe started!${NC}"
     show_access_info
@@ -1890,8 +1269,8 @@ cmd_stop() {
 
 cmd_restart() {
     check_environment
-    # `|| true`: same set -e / exit-7-remedy hazard as download_models_diar_native's
-    # call above — a failed fix here must not abort this command before the actual
+    # `|| true`: same set -e / exit-7-remedy hazard: a failing
+    # fix call — a failed fix here must not abort this command before the actual
     # `docker compose` step runs and reports its own, more specific error.
     fix_model_cache_permissions || true
     echo -e "${YELLOW}🔄 Restarting OpenTranscribe...${NC}"
@@ -1900,6 +1279,7 @@ cmd_restart() {
     read -r -a compose_chain <<< "$compose_files"
     ot_drain_gpu_workers "$compose_files"
     docker compose "${compose_chain[@]}" down
+    ensure_engine_secret
     docker compose "${compose_chain[@]}" up -d
     echo -e "${GREEN}✅ OpenTranscribe restarted!${NC}"
     show_access_info
@@ -1912,7 +1292,6 @@ cmd_status() {
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<< "$compose_files"
     docker compose "${compose_chain[@]}" ps
-    print_diar_native_status "$compose_files"
 }
 
 cmd_compose_files() {
@@ -1951,9 +1330,6 @@ cmd_download_models() {
             dl_cache_dir=$(read_env_value MODEL_CACHE_DIR)
             bash scripts/download-models.sh "${dl_cache_dir:-./models}"
             ;;
-        diar-native)
-            download_models_diar_native
-            ;;
         password-blocklist)
             if [ ! -f scripts/download-password-blocklist.sh ]; then
                 echo -e "${RED}❌ scripts/download-password-blocklist.sh not found.${NC}"
@@ -1965,7 +1341,7 @@ cmd_download_models() {
             ;;
         *)
             echo -e "${RED}❌ Unknown model group: '${model_group}'${NC}"
-            echo "   Known groups: diar-native, password-blocklist"
+            echo "   Known groups: password-blocklist"
             echo "   Omit the group to download the full model set."
             exit 1
             ;;
@@ -2135,8 +1511,8 @@ run_upgrade_sequence() {
 
 cmd_update() {
     check_environment
-    # `|| true`: same set -e / exit-7-remedy hazard as download_models_diar_native's
-    # call above — a failed fix here must not abort this command before the actual
+    # `|| true`: same set -e / exit-7-remedy hazard: a failing
+    # fix call — a failed fix here must not abort this command before the actual
     # `docker compose` step runs and reports its own, more specific error.
     fix_model_cache_permissions || true
 
@@ -2446,8 +1822,8 @@ cmd_update_full() {
 
     echo ""
     echo -e "${BLUE}🐳 Updating Docker images...${NC}"
-    # `|| true`: same set -e / exit-7-remedy hazard as download_models_diar_native's
-    # call above — a failed fix here must not abort this command before the actual
+    # `|| true`: same set -e / exit-7-remedy hazard: a failing
+    # fix call — a failed fix here must not abort this command before the actual
     # `docker compose` step runs and reports its own, more specific error.
     fix_model_cache_permissions || true
     apply_deployment_pins
@@ -2504,10 +1880,9 @@ cmd_shell() {
 cmd_backup_restore() {
     check_environment
     require_db_helpers
-    # No apply_deployment_pins here, deliberately: this arm never starts or pulls the
-    # diar-native sidecar — backup_database/restore_database only `docker compose exec`
-    # into containers that are already running — so DIAR_NATIVE_IMAGE is not read by
-    # anything this arm does. This is the ONE case arm below `case "${1:-help}" in` that
+    # No apply_deployment_pins here, deliberately: this arm never starts or pulls
+    # anything — backup_database/restore_database only `docker compose exec`
+    # into containers that are already running, so no pin is read by it. This is the ONE case arm below `case "${1:-help}" in` that
     # resolves `compose_files=$(get_compose_files)` without a preceding
     # apply_deployment_pins call, and it is exempt for that reason, not an oversight —
     # backend/tests/unit/test_opentranscribe_arm64_pin_ordering.py asserts this arm is

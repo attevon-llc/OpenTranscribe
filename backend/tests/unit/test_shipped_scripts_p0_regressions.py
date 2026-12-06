@@ -1,4 +1,4 @@
-"""Pins for five defects found by an adversarial audit of the SHIPPED self-hosted scripts
+"""Pins for three defects found by an adversarial audit of the SHIPPED self-hosted scripts
 (`opentranscribe.sh`, `scripts/common.sh`) — several regressions introduced by the diar-native
 branch. Fast, hermetic: no Docker, no network, no live stack, matching
 `test_install_upgrade_scripts.py`'s convention.
@@ -14,21 +14,13 @@ Each test corresponds to one audit finding:
    `opensearch-ml` from the mkdir list, and a parent-only ownership check), which meant an
    install created before the diar-native branch never got a writable `diar-native` bind-mount
    source and silently fell back to PyAnnote.
-2. `ENGINE_DIARIZER_BACKEND` is compared case-sensitively in `opentranscribe.sh`, while the
-   backend (`backend/app/transcription/config.py`) resolves it with `.strip().lower()`. A
-   value like `Native`/`NATIVE` therefore silently skipped both the native sidecar and the
-   issue #670 upgrade preflight guard, even though the backend runs native for that value.
-3. `scripts/common.sh`'s `read_env_value` anchored on `^KEY=` and missed two spellings
+2. `scripts/common.sh`'s `read_env_value` anchored on `^KEY=` and missed two spellings
    `docker compose` itself honours in a `.env` file: leading whitespace before the key, and an
    `export KEY=` prefix. A value spelled either way reached the container correctly while every
    `read_env_value` caller here read back empty.
-4. The Blackwell `DIAR_NATIVE_IMAGE` pin ignored an operator's own `.env` value (shell-env-only
-   `${DIAR_NATIVE_IMAGE:-...}` expansion) and `download-models diar-native` never applied it at
-   all, so `start` and `download-models diar-native` could resolve to two different images.
-5. `fix_model_cache_permissions` returning 1 (a real, non-fatal "could not chown" outcome, with
+3. `fix_model_cache_permissions` returning 1 (a real, non-fatal "could not chown" outcome, with
    its own warning already printed) aborted `opentranscribe.sh` outright under `set -e`, before
-   the more specific exit-7 NOT_WRITABLE remedy in `download_models_diar_native` ever had a
-   chance to print.
+   a later, more specific error ever had a chance to print.
 """
 
 from __future__ import annotations
@@ -148,66 +140,7 @@ def test_fix_model_cache_permissions_checks_every_subdirectory_not_just_the_pare
 
 
 # --------------------------------------------------------------------------- #
-# 2. ENGINE_DIARIZER_BACKEND must be compared case-insensitively, matching the backend
-# --------------------------------------------------------------------------- #
-
-
-def _get_compose_files_source() -> str:
-    # The sidecar gate moved out of get_compose_files into its own overlay step.
-    return _extract_function(MANAGER, "compose_overlay_diar_native")
-
-
-def _preflight_upgrade_env_source() -> str:
-    return _extract_function(MANAGER, "preflight_upgrade_env")
-
-
-@pytest.mark.parametrize("raw_value", ["native", "Native", "NATIVE", "  native  "])
-def test_get_compose_files_sidecar_gate_is_case_insensitive(tmp_path: Path, raw_value: str):
-    """The sidecar-loading gate (compose_overlay_diar_native, called by get_compose_files) must treat 'Native'/'NATIVE' the same
-    as 'native' — backend/app/transcription/config.py:357-366 resolves the value with
-    .strip().lower() and defaults anything unrecognised TO native, so a case-sensitive
-    comparison here silently skips the sidecar for a backend that is about to run it anyway.
-    """
-    fn_source = _get_compose_files_source()
-    read_line = next(
-        line for line in fn_source.splitlines() if "diar_backend=$(read_env_value" in line
-    )
-    assert "tr '[:upper:]' '[:lower:]'" in read_line, (
-        "the sidecar gate's ENGINE_DIARIZER_BACKEND read must lowercase the value at read "
-        f"time (raw_value={raw_value!r} would otherwise fail the 'native' compare below): "
-        f"{read_line!r}"
-    )
-
-
-def test_preflight_upgrade_env_diar_gate_is_case_insensitive():
-    """Same case-fold requirement for the #670 upgrade preflight guard: an operator who wrote
-    ENGINE_DIARIZER_BACKEND=Native must still get the hard-refusal-when-unprovisioned check,
-    not have it silently skipped because 'Native' != 'native'.
-    """
-    fn_source = _preflight_upgrade_env_source()
-    read_line = next(
-        line for line in fn_source.splitlines() if "diar_backend=$(read_env_value" in line
-    )
-    assert "tr '[:upper:]' '[:lower:]'" in read_line, (
-        f"preflight_upgrade_env's ENGINE_DIARIZER_BACKEND read is not case-folded: {read_line!r}"
-    )
-
-
-def test_case_insensitive_gate_control_fires_on_a_case_sensitive_compare():
-    """Must-fire control: a bare `[ "$v" = "native" ]` against 'Native' is false — proving the
-    case-fold above is load-bearing, not a no-op.
-    """
-    out = _run_shell('v="Native"; [ "$v" = "native" ] && echo MATCH || echo NOMATCH')
-    assert out == "NOMATCH", "fixture is wrong: case-sensitive compare must reject 'Native'"
-
-    out_folded = _run_shell(
-        'v=$(echo "Native" | tr \'[:upper:]\' \'[:lower:]\'); [ "$v" = "native" ] && echo MATCH || echo NOMATCH'
-    )
-    assert out_folded == "MATCH"
-
-
-# --------------------------------------------------------------------------- #
-# 3. read_env_value must honour leading whitespace and `export KEY=`, like docker compose does
+# 2. read_env_value must honour leading whitespace and `export KEY=`, like docker compose does
 # --------------------------------------------------------------------------- #
 
 
@@ -263,69 +196,14 @@ grep -E "^ENGINE_DIARIZER_BACKEND=" {env_file} | head -1 | cut -d= -f2-
 
 
 # --------------------------------------------------------------------------- #
-# 4. Blackwell DIAR_NATIVE_IMAGE pin: honour an operator's .env value; download-models agrees
-# --------------------------------------------------------------------------- #
-
-
-def test_pin_honours_an_operators_own_env_value():
-    fn = _extract_function(MANAGER, "pin_diar_native_image_for_blackwell")
-    assert "read_env_value DIAR_NATIVE_IMAGE" in fn, (
-        "pin_diar_native_image_for_blackwell must read an operator's own DIAR_NATIVE_IMAGE "
-        "pin via read_env_value (a bare ${DIAR_NATIVE_IMAGE:-...} shell-env expansion cannot "
-        "see a value that only lives in .env, silently discarding a private-registry pin)"
-    )
-
-
-def test_download_models_diar_native_applies_the_same_blackwell_pin():
-    fn = _extract_function(MANAGER, "download_models_diar_native")
-    assert "pin_diar_native_image_for_blackwell" in fn, (
-        "download_models_diar_native must call pin_diar_native_image_for_blackwell before "
-        "resolving its image, or `start` (sidecar at :blackwell) and `download-models "
-        "diar-native` (export at the plain release tag) can silently disagree on a Blackwell host"
-    )
-
-
-def test_resolve_diar_native_downloader_image_prefers_the_pin():
-    fn = _extract_function(MANAGER, "resolve_diar_native_downloader_image")
-    assert "read_env_value DIAR_NATIVE_IMAGE" in fn, (
-        "resolve_diar_native_downloader_image must honour a DIAR_NATIVE_IMAGE pin (from "
-        ".env, however it got there) rather than unconditionally deriving from OT_IMAGE_TAG"
-    )
-
-
-def test_pin_persists_to_env_for_the_documented_subshell_usage(tmp_path: Path):
-    """The documented `compose-files` usage is `docker compose $(./opentranscribe.sh
-    compose-files) up` — a SEPARATE process runs that `up`, so an `export` made inside the
-    completed `compose-files` subprocess cannot reach it. The pin must instead persist into
-    .env, which `docker compose` re-reads from disk on every invocation regardless of process.
-    """
-    fn = _extract_function(MANAGER, "pin_diar_native_image_for_blackwell")
-    assert ">> .env" in fn or ">>.env" in fn, (
-        "pin_diar_native_image_for_blackwell must persist the computed pin into .env, not "
-        "only export it in-process, or the compose-files $(...) usage never sees it"
-    )
-    # And it must not clobber a value that's already present.
-    assert "grep" in fn and "DIAR_NATIVE_IMAGE=" in fn
-
-
-def test_env_persistence_control_a_bare_export_is_invisible_to_a_subshell_caller():
-    """Must-fire control demonstrating the mechanism: an export inside a command-substitution
-    subshell never reaches the invoking shell.
-    """
-    out = _run_shell('out=$(export FOO=bar); echo "${FOO:-UNSET}"')
-    assert out == "UNSET", "fixture is wrong: this must demonstrate the export not propagating"
-
-
-# --------------------------------------------------------------------------- #
-# 5. fix_model_cache_permissions returning 1 must not abort before the exit-7 remedy prints
+# 3. fix_model_cache_permissions returning 1 must not abort a command
 # --------------------------------------------------------------------------- #
 
 
 def test_fix_model_cache_permissions_failure_does_not_abort_under_set_e():
     """Every call site must tolerate a failed permission fix (fix_model_cache_permissions
     already prints its own warning and returns 1) and continue — under `set -e`, a bare call
-    aborts the whole command before a later, more specific error (e.g. exit-7 NOT_WRITABLE in
-    download_models_diar_native) ever gets a chance to run.
+    aborts the whole command before a later, more specific error ever gets a chance to run.
     """
     text = MANAGER.read_text()
     call_lines = [
@@ -337,8 +215,8 @@ def test_fix_model_cache_permissions_failure_does_not_abort_under_set_e():
         + "\n".join(call_lines)
     )
     guarded_calls = re.findall(r"^\s*fix_model_cache_permissions \|\| true\s*$", text, re.M)
-    assert len(guarded_calls) >= 5, (
-        f"expected at least 5 guarded fix_model_cache_permissions call sites, found "
+    assert len(guarded_calls) >= 4, (
+        f"expected at least 4 guarded fix_model_cache_permissions call sites, found "
         f"{len(guarded_calls)}"
     )
 

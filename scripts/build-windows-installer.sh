@@ -158,15 +158,6 @@ extract_docker_images() {
 
     print_info "Source: docker-compose.yml (single source of truth)"
 
-    # DECISION (issue #655): the diar-native sidecar image is intentionally NOT
-    # extracted or packaged here. docker-compose.diar-native.yml is never copied
-    # into the installer package (see the "Copying docker-compose configuration"
-    # step below) and there is no overlay hook in run_opentranscribe.bat either.
-    # Windows installs are PyAnnote-diarization-only by design -- see
-    # windows-installer/INSTALL-WINDOWS.md's HuggingFace token step. If native
-    # diarization on Windows is ever built, it needs both a `docker save` of the
-    # diar-native image here AND an overlay hook in run_opentranscribe.bat.
-
     # Get infrastructure images from main docker-compose.yml
     mapfile -t INFRASTRUCTURE_IMAGES < <(extract_infrastructure_images)
 
@@ -188,6 +179,7 @@ extract_docker_images() {
         "davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-frontend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-docs:${OT_IMAGE_TAG:-latest}"
+        "davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}"
     )
 
     # Combine all images
@@ -233,6 +225,8 @@ setup_directories() {
     # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
     # reads it. Created here so dockerd never makes it root-owned on first start.
     mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
+    # The engine's verified model sets; copied in download_models() from the build machine.
+    mkdir -p "${PACKAGE_DIR}/models/engine"
     mkdir -p "${PACKAGE_DIR}/config"
     mkdir -p "${PACKAGE_DIR}/database"
     mkdir -p "${PACKAGE_DIR}/scripts"
@@ -335,6 +329,18 @@ download_models() {
         print_warning "Model manifest not found"
     fi
 
+    # Engine models come from the build machine's own cache (scripts/download-models.sh
+    # download_engine_models: pull, export, verify), not from the container above.
+    local engine_cache="${MODEL_CACHE_DIR:-./models}/engine"
+    if [ -s "${engine_cache}/engine-provision.json" ]; then
+        cp -r "${engine_cache}"/. "${PACKAGE_DIR}/models/engine/"
+        print_info "  Copied verified engine models from ${engine_cache}"
+    else
+        print_warning "No verified engine models at ${engine_cache} (engine-provision.json missing)."
+        print_warning "This installer will NOT be able to process media: an offline engine without"
+        print_warning "verified models never becomes ready. Run scripts/download-models.sh first."
+    fi
+
     # Clean up temp directory
     print_info "Cleaning up temporary files..."
     rm -rf "${temp_model_cache}"
@@ -359,6 +365,10 @@ copy_configuration() {
     # Copy gpu-scale.yml for multi-GPU Windows systems
     print_info "Copying docker-compose.gpu-scale.yml (multi-GPU scaling)..."
     cp docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/docker-compose.gpu-scale.yml"
+
+    # The engine's GPU reservation; run_opentranscribe.bat adds it on an NVIDIA host.
+    print_info "Copying docker-compose.engine-gpu.yml (engine GPU reservation)..."
+    cp docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/docker-compose.engine-gpu.yml"
 
     # Ship .env with placeholders intact - secrets are generated ON THE USER'S
     # MACHINE at first run (generate-secrets.ps1, invoked by run_opentranscribe.bat).

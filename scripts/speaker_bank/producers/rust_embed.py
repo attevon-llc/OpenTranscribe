@@ -9,7 +9,8 @@ speaker (``space.py compare``, row S-4).
 
 Segmentation (part of the key): ``reference-rttm`` (the stored reference turns, clean spans) or
 ``system:<chunk key_id>`` (that key's exclusive RTTM, mapped to participants as the system
-``speaker`` kinds are). A new segmentation is a new key.
+``speaker`` kinds are). A new segmentation is a new key. ``vendor-sim:<recipe slug>`` (a simulated
+vendor timeline, SX-4) is the subclass in ``vendor_embed.py``.
 
 This runs where the app and a live engine are: inside the backend container of a stack whose engine
 serves the audio. ``Embed`` reads a stored object, so the coordinator first puts each recording at
@@ -62,6 +63,32 @@ def _app_select(
     return select_windows(segments)
 
 
+def pack_speaker_product(
+    results: Sequence[Any], make_row: Callable[[Any, int], dict[str, Any]]
+) -> Product:
+    """The ``speaker`` product of the engine's results: ok vectors, their quality and windows used.
+
+    ``make_row(result, index)`` is the bank row of the result that becomes vector ``index``.
+    """
+    vectors: list[np.ndarray] = []
+    quality: list[float] = []
+    used: list[int] = []
+    rows: list[dict[str, Any]] = []
+    for result in results:
+        if result.status != 'ok' or result.vector is None:
+            continue
+        rows.append(make_row(result, len(vectors)))
+        vectors.append(np.asarray(result.vector, dtype=np.float32))
+        quality.append(float(result.quality if result.quality is not None else 1.0))
+        used.append(int(result.windows_used))
+    tensors = {
+        'vectors': np.stack(vectors) if vectors else np.zeros((0, _DIM), np.float32),
+        'quality': np.asarray(quality, dtype=np.float32),
+        'windows_used': np.asarray(used, dtype=np.uint16),
+    }
+    return Product(tensors, rows)
+
+
 class _Item:
     """The two fields of the app's ``EmbedItem`` the producer needs, so tests need no app."""
 
@@ -94,6 +121,9 @@ class RustEmbedProducer:
         self.key_template = key_template
         self._embed = embed or _app_embed
         self._select = select or _app_select
+        self._check_segmentation(segmentation)
+
+    def _check_segmentation(self, segmentation: str) -> None:
         if segmentation != 'reference-rttm' and not segmentation.startswith('system:'):
             raise BankError(
                 f'segmentation must be reference-rttm or system:<key_id>: {segmentation!r}'
@@ -151,15 +181,8 @@ class RustEmbedProducer:
         turns = rttm_turns(rttm.read_bytes())
         return [(spk, a, b) for a, b, spk in turns], map_speakers(turns, labels)
 
-    def produce(
-        self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
-    ) -> dict[str, Product]:
-        if 'speaker' not in kinds:
-            return {}
-        segments, info = self._segments(recording, labels)
-        windows = self._select(segments)
-        order = sorted(windows)
-        items = [_Item(label, windows[label]) for label in order]
+    def embed_checked(self, recording: Recording, items: Sequence[Any]) -> Sequence[Any]:
+        """The engine's results for ``items``; a reply from another model stores nothing."""
         key = self.key_template.format(
             dataset=recording.dataset, recording_id=recording.recording_id
         )
@@ -169,28 +192,26 @@ class RustEmbedProducer:
                 f'{recording.key}: the engine embedded with {fingerprint.model_revision!r}, '
                 f'this key is {self.model_revision!r}: nothing is stored'
             )
-        vectors: list[np.ndarray] = []
-        quality: list[float] = []
-        used: list[int] = []
-        rows: list[dict[str, Any]] = []
-        for result in results:
-            if result.status != 'ok' or result.vector is None:
-                continue
+        return results
+
+    def produce(
+        self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
+    ) -> dict[str, Product]:
+        if 'speaker' not in kinds:
+            return {}
+        segments, info = self._segments(recording, labels)
+        windows = self._select(segments)
+        order = sorted(windows)
+        items = [_Item(label, windows[label]) for label in order]
+        results = self.embed_checked(recording, items)
+
+        def row(result: Any, index: int) -> dict[str, Any]:
             facts = info.get(result.ref, {})
-            rows.append(
-                {
-                    'row': len(vectors), 'sys_speaker': None if self.segmentation == 'reference-rttm' else result.ref,
-                    'participant_id': facts.get('participant_id'), 'ref_speaker': facts.get('ref_speaker'),
-                    'speech_s': facts.get('speech_s'), 'map_overlap_s': facts.get('overlap_s'),
-                    'map_purity': facts.get('purity'), 'flags': [],
-                }
-            )  # fmt: skip
-            vectors.append(np.asarray(result.vector, dtype=np.float32))
-            quality.append(float(result.quality if result.quality is not None else 1.0))
-            used.append(int(result.windows_used))
-        tensors = {
-            'vectors': np.stack(vectors) if vectors else np.zeros((0, _DIM), np.float32),
-            'quality': np.asarray(quality, dtype=np.float32),
-            'windows_used': np.asarray(used, dtype=np.uint16),
-        }
-        return {'speaker': Product(tensors, rows)}
+            return {
+                'row': index, 'sys_speaker': None if self.segmentation == 'reference-rttm' else result.ref,
+                'participant_id': facts.get('participant_id'), 'ref_speaker': facts.get('ref_speaker'),
+                'speech_s': facts.get('speech_s'), 'map_overlap_s': facts.get('overlap_s'),
+                'map_purity': facts.get('purity'), 'flags': [],
+            }  # fmt: skip
+
+        return {'speaker': pack_speaker_product(results, row)}

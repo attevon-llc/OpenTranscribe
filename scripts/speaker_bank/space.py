@@ -37,6 +37,7 @@ from parity.report import metric, percentile, score_document
 from speaker_bank import catalog as catalog_mod
 from speaker_bank import store
 from speaker_bank.catalog import Recording
+from speaker_bank.cli import add_bank_options
 from speaker_bank.errors import BankError
 from speaker_bank.paths import MissingKeyData, Speaker, VoicePath, check_same_space, load_path
 
@@ -303,10 +304,7 @@ def _cmd_decisions(args: argparse.Namespace, layout: store.Layout, recs: list[Re
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument('--root', type=Path)
-    ap.add_argument('--manifest', type=Path, default=store.DEFAULT_MANIFEST)
-    ap.add_argument('--keys', type=Path, default=store.DEFAULT_KEYS)
-    ap.add_argument('--sets', type=Path, default=catalog_mod.DEFAULT_SETS)
+    add_bank_options(ap)
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     def common(p: argparse.ArgumentParser, purity: float) -> None:

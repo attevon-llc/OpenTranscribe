@@ -1,6 +1,6 @@
 {
   "schema": "ot-parity-thresholds/v1",
-  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline. Keys starting bank. are the speaker-bank rows (RC-1): bank.b3.* are family diar, scored from the stored v0.7.0 native hypotheses, gated with --family diar --key-prefix bank.b3.; cluster.b3.* are family cluster (scripts/score_cluster_parity.py), gated with --family cluster. Keys starting mp. are the per-model Rust-versus-Python-oracle rows (family model), gated per target by scripts/model_parity/run-model-parity.sh with parity_gate.py --family model --key-prefix mp.<target>.; their tolerances equal the ones in scripts/model_parity/compare_targets.py (a unit test holds the two equal). Keys starting sx1. are the voiceprint gender head rows G-1 to G-8 (family model), gated with parity_gate.py --family model --key-prefix sx1. on the scores gender_head/head.py evaluate writes; a row whose metric is not in the scores yet is an input error, never a pass. Keys starting sx2. are the VAD-source rows V-1 to V-6 (family whisper), gated with parity_gate.py --family whisper --key-prefix sx2. on the arm-minus-A0 deltas scripts/vad_source/regions.py compare writes from two run-baseline3.sh directories of the same leg; V-9 applies the same rows to the pooled AMI and ICSI sets.",
+  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline. Keys starting bank. are the speaker-bank rows (RC-1): bank.b3.* are family diar, scored from the stored v0.7.0 native hypotheses, gated with --family diar --key-prefix bank.b3.; cluster.b3.* are family cluster (scripts/score_cluster_parity.py), gated with --family cluster. Keys starting mp. are the per-model Rust-versus-Python-oracle rows (family model), gated per target by scripts/model_parity/run-model-parity.sh with parity_gate.py --family model --key-prefix mp.<target>.; their tolerances equal the ones in scripts/model_parity/compare_targets.py (a unit test holds the two equal). Keys starting sx1. are the voiceprint gender head rows G-1 to G-8 (family model), gated with parity_gate.py --family model --key-prefix sx1. on the scores gender_head/head.py evaluate writes; a row whose metric is not in the scores yet is an input error, never a pass. Keys starting sx2. are the VAD-source rows V-1 to V-6 (family whisper), gated with parity_gate.py --family whisper --key-prefix sx2. on the arm-minus-A0 deltas scripts/vad_source/regions.py compare writes from two run-baseline3.sh directories of the same leg; V-9 applies the same rows to the pooled AMI and ICSI sets. Keys starting sx4. are the vendor-turn rows E-1 to E-6 and E-9 (families voiceprint and diar), gated with parity_gate.py --family voiceprint --key-prefix sx4.e4. (and the like) on the scores scripts/vendor_sim/score.py writes.",
   "metrics": {
     "whisper.wer": {
       "metric": "wer", "family": "whisper", "direction": "lower_is_better",
@@ -582,6 +582,56 @@
       "metric": "max_abs_delta_cosine", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 0.03,
       "why": "Plan v080_speed_experiments_plan.md 4.5 row S-6: the own-profile cosine of a participant moves by at most 0.03 across every X, Y"
+    },
+    "sx4.e1.min_cosine": {
+      "metric": "e1.pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.95,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-1: vendor-turn voiceprint (clean timeline) against the full diarization's centroid of the same participant (vendor_sim/score.py match --baseline), participants of at least 10 s and one voice; 0.95 stands in for the S-3 and S-4 bars until those are set"
+    },
+    "sx4.e1.p1_cosine": {
+      "metric": "e1.pair_p1_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.95,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-1: the first percentile of the same cosines"
+    },
+    "sx4.e2.baseline_minus_vendor": {
+      "metric": "e2.baseline_minus_vendor", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-2: matching on held-out meetings with vendor-turn vectors answers right at least as often as the same query with full-diarization centroids (shift up to 0.5 s, late_off up to 1 s, coarse:2, active_only); gate one recipe per run"
+    },
+    "sx4.e3.errors": {
+      "metric": "e3.errors", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-3: the gender head on vendor-turn vectors equals the sex label for every participant with 10 s or more; pending the trained head (vendor_sim/score.py match --gender-head)"
+    },
+    "sx4.e4.tpr": {
+      "metric": "e4.best.tpr", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.95,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-4: share of shared-device participants flagged by the best statistic, its threshold chosen on the other recordings (leave-one-recording-out); provisional until the first run on xs8"
+    },
+    "sx4.e4.fpr": {
+      "metric": "e4.best.fpr", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0.05,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-4: share of single-voice participants flagged by the same rule; participants with fewer than four probes cannot be told and are reported apart (e4.cannot_tell_single)"
+    },
+    "sx4.e5.der_delta": {
+      "metric": "e5.der_delta", "family": "diar", "direction": "lower_is_better",
+      "bound": 0.02,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-5: DER inside a flagged participant's region after the fallback (vendor turns elsewhere, our turns in the region) minus our full diarization's DER on the same region, pyannote collar 0.25; 2 pp"
+    },
+    "sx4.e6.word.wser_delta": {
+      "metric": "inventory_wser_minus_pipeline", "family": "diar", "direction": "lower_is_better",
+      "bound": 0.005,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-6, word-timed: WSER of the reference words assigned to our turns minus our own pipeline's WSER, both on the reference words the pipeline matched (vendor_sim/score.py transcript --mode word --pipeline-hyp); the all-words WSER is reported beside it because a platform transcript also holds the back-channels our ASR omits"
+    },
+    "sx4.e6.cue.wser_delta": {
+      "metric": "inventory_wser_minus_pipeline", "family": "diar", "direction": "lower_is_better",
+      "bound": 0.02,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-6, cue-level: the same with each cue given to its dominant speaker or split at our turn boundaries; target within 2 pp, reported"
+    },
+    "sx4.e9.min_speech_s": {
+      "metric": "e9.min_speech_s", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 10.0,
+      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-9: the smallest seconds of speech whose top-1 matching accuracy is no lower than at 40 s (vendor_sim/score.py curve), against the provisional 10 s a stored vendor-turn voiceprint needs; read on xs8, wider sets are reported"
     },
     "cluster.b3.bcubed_precision": {
       "metric": "bcubed_precision", "family": "cluster", "direction": "higher_is_better",

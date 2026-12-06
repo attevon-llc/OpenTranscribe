@@ -63,6 +63,14 @@ leg). `rust-embed` (`producers/rust_embed.py`) embeds each speaker through the e
 app's windows; it runs in the backend container beside a live engine, with each recording stored as an
 object (`--embed-bucket`, `--embed-key-template`). Results: `docs/benchmark-results/v080/sx3/`.
 
+## Vendor speaker turns (SX-4)
+
+`scripts/vendor_sim/` simulates a meeting vendor's speaker timeline from reference turns (labels only)
+and scores it (`timeline.py`, `score.py`; plan section 5). `rust-embed --segmentation vendor-sim:<slug>
+--vendor-items-dir <tree>` (`producers/vendor_embed.py`) embeds the voiceprint and probe items that
+`timeline.py items` planned; the rows carry `item_kind` and the true voice count `n_members`. Results:
+`docs/benchmark-results/v080/sx4/`.
+
 ## Traps
 
 - **safetensors bytes are not reproducible**: the header's metadata map is a hash map in both

@@ -1,0 +1,74 @@
+{
+  "aggregate": {
+    "e9.min_speech_s": {
+      "n": 620,
+      "value": 10.0
+    },
+    "e9.t10.high_band": {
+      "n": 620,
+      "value": 0.980645
+    },
+    "e9.t10.own_cosine": {
+      "n": 620,
+      "value": 0.880955
+    },
+    "e9.t10.top1": {
+      "n": 620,
+      "value": 1.0
+    },
+    "e9.t2.high_band": {
+      "n": 620,
+      "value": 0.782258
+    },
+    "e9.t2.own_cosine": {
+      "n": 620,
+      "value": 0.791982
+    },
+    "e9.t2.top1": {
+      "n": 620,
+      "value": 0.993548
+    },
+    "e9.t20.high_band": {
+      "n": 620,
+      "value": 0.996774
+    },
+    "e9.t20.own_cosine": {
+      "n": 620,
+      "value": 0.905957
+    },
+    "e9.t20.top1": {
+      "n": 620,
+      "value": 1.0
+    },
+    "e9.t40.high_band": {
+      "n": 620,
+      "value": 1.0
+    },
+    "e9.t40.own_cosine": {
+      "n": 620,
+      "value": 0.923444
+    },
+    "e9.t40.top1": {
+      "n": 620,
+      "value": 1.0
+    },
+    "e9.t5.high_band": {
+      "n": 620,
+      "value": 0.890323
+    },
+    "e9.t5.own_cosine": {
+      "n": 620,
+      "value": 0.842532
+    },
+    "e9.t5.top1": {
+      "n": 620,
+      "value": 0.998387
+    }
+  },
+  "kind": "voiceprint",
+  "n_recordings": 0,
+  "recordings": {},
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "sx4-e9"
+}

@@ -181,7 +181,12 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument(
         '--segmentation',
         default='reference-rttm',
-        help='rust-embed: reference-rttm or system:<chunk key_id>',
+        help='rust-embed: reference-rttm, system:<chunk key_id> or vendor-sim:<recipe slug>',
+    )
+    exp.add_argument(
+        '--vendor-items-dir',
+        type=Path,
+        help='rust-embed vendor-sim: the vendor_sim/timeline.py items tree (<slug>/<recording>.items.json)',
     )
     exp.add_argument(
         '--embed-models-dir', type=Path, help='rust-embed: the engine wespeaker*.safetensors'

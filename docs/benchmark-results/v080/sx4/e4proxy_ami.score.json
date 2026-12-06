@@ -1,0 +1,70 @@
+{
+  "aggregate": {
+    "e4proxy.best.fpr": {
+      "n": 673,
+      "value": 0.05052
+    },
+    "e4proxy.best.tpr": {
+      "n": 1023,
+      "value": 0.797654
+    },
+    "e4proxy.cannot_tell_single": {
+      "n": 682,
+      "value": 0.013196
+    },
+    "e4proxy.gap.auc": {
+      "n": 1696,
+      "value": 0.941105
+    },
+    "e4proxy.gap.fpr": {
+      "n": 673,
+      "value": 0.047548
+    },
+    "e4proxy.gap.tpr": {
+      "n": 1023,
+      "value": 0.692082
+    },
+    "e4proxy.min_pair.auc": {
+      "n": 1696,
+      "value": 0.96232
+    },
+    "e4proxy.min_pair.fpr": {
+      "n": 673,
+      "value": 0.049034
+    },
+    "e4proxy.min_pair.tpr": {
+      "n": 1023,
+      "value": 0.778104
+    },
+    "e4proxy.quality.auc": {
+      "n": 1696,
+      "value": null
+    },
+    "e4proxy.quality.fpr": {
+      "n": 673,
+      "value": null
+    },
+    "e4proxy.quality.tpr": {
+      "n": 1023,
+      "value": null
+    },
+    "e4proxy.spread.auc": {
+      "n": 1696,
+      "value": 0.958828
+    },
+    "e4proxy.spread.fpr": {
+      "n": 673,
+      "value": 0.047548
+    },
+    "e4proxy.spread.tpr": {
+      "n": 1023,
+      "value": 0.796676
+    }
+  },
+  "kind": "voiceprint",
+  "n_recordings": 0,
+  "recordings": {},
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "sx4-e4-proxy"
+}

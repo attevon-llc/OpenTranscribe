@@ -1,0 +1,22 @@
+{
+  "aggregate": {
+    "e5.der_delta": {
+      "n": 5415,
+      "value": -0.098336
+    },
+    "e5.full_der": {
+      "n": 5415,
+      "value": 0.278453
+    },
+    "e5.hybrid_der": {
+      "n": 5415,
+      "value": 0.180117
+    }
+  },
+  "kind": "diar",
+  "n_recordings": 0,
+  "recordings": {},
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "sx4-e5"
+}

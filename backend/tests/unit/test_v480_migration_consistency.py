@@ -10,8 +10,6 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from sqlalchemy import CheckConstraint
 from sqlalchemy import Table
 from sqlalchemy import inspect
@@ -26,6 +24,9 @@ from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
+from tests.unit.test_v479_migration_consistency import _apply
+from tests.unit.test_v479_migration_consistency import _flat
+from tests.unit.test_v479_migration_consistency import _rejects
 
 pytestmark = pytest.mark.unit
 
@@ -45,40 +46,32 @@ INSERT INTO media_file DEFAULT VALUES;
 """
 
 
-def _apply(conn, fn) -> None:
-    with Operations.context(MigrationContext.configure(conn)):
-        fn()
-
-
-def _flat(sql: str) -> str:
-    return sql.replace(" ", "").replace("\n", "")
-
-
 def test_revision_chain_has_one_head():
     assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
-def test_the_models_declare_what_the_revision_creates():
-    module = load_revision_module(REVISION)
-    sql = module.UPGRADE_SQL
+@pytest.mark.parametrize("cls", _TABLES, ids=lambda c: c.__tablename__)
+def test_the_revision_creates_everything_the_model_declares(cls):
+    sql = load_revision_module(REVISION).UPGRADE_SQL
+    table = cast(Table, cls.__table__)
     flat = _flat(sql)
-    for cls in _TABLES:
-        table = cast(Table, cls.__table__)
-        assert f"CREATETABLEIFNOTEXISTS{table.name}" in flat
-        for index in table.indexes:
-            assert f"INDEXIFNOTEXISTS{index.name}" in flat, index.name
-        for constraint in table.constraints:
-            if constraint.name:
-                assert constraint.name in sql, constraint.name
-        for column in table.columns:
-            assert column.name in sql, f"{table.name}.{column.name}"
+    wanted: list[tuple[str, str]] = [
+        (f"CREATETABLEIFNOTEXISTS{table.name}", flat),
+        *((f"INDEXIFNOTEXISTS{index.name}", flat) for index in table.indexes),
+        *((str(c.name), sql) for c in table.constraints if c.name),
+        *((column.name, sql) for column in table.columns),
+    ]
+    assert [name for name, text_ in wanted if name not in text_] == []
+
+
+def test_the_value_check_has_the_models_body():
+    constraint = next(
+        c for c in cast(Table, model.LiveSession.__table__).constraints
+        if c.name == "ck_live_session_values"
+    )  # fmt: skip
+    assert isinstance(constraint, CheckConstraint)
+    assert _flat(str(constraint.sqltext)) in _flat(load_revision_module(REVISION).UPGRADE_SQL)
     assert "live" in cast(Table, MediaFile.__table__).columns
-    for name in ("ck_live_session_values",):
-        constraint = next(
-            c for c in cast(Table, model.LiveSession.__table__).constraints if c.name == name
-        )
-        assert isinstance(constraint, CheckConstraint)
-        assert _flat(str(constraint.sqltext)) in flat, name
 
 
 def test_the_revision_builds_no_media_file_index_itself():
@@ -140,11 +133,6 @@ def _session(conn, **values) -> None:
         ),
         params,
     )
-
-
-def _rejects(conn, fn, *args, **kwargs) -> None:
-    with pytest.raises(IntegrityError), conn.begin_nested():
-        fn(conn, *args, **kwargs)
 
 
 def test_the_checks_the_cascades_and_the_repeatable_downgrade():

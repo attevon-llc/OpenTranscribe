@@ -1,6 +1,7 @@
 //! Contract v1 of `ot-engine`: the prost messages and tonic services generated from
 //! `engine/proto/ot_engine/v1/engine.proto`, plus the contract version and the feature names
-//! this contract defines.
+//! this contract defines; and KServe's Open Inference Protocol v2 (`inference`), generated from
+//! the vendored `engine/proto/kserve/grpc_predict_v2.proto`.
 //!
 //! The proto is the specification (its header holds the versioning rules and the error model).
 //! This crate has no logic; `ot-engine-server` is the only crate that depends on it.
@@ -22,6 +23,25 @@ pub mod v1 {
                   (prost-build derives `Eq` for messages of `Copy` scalars only) in generated code"
     )]
     include!(concat!(env!("OUT_DIR"), "/ot_engine.v1.rs"));
+}
+
+/// Generated code for KServe's Open Inference Protocol v2 (package `inference`):
+/// <https://github.com/kserve/kserve/blob/master/docs/predict-api/v2/required_api.md>.
+pub mod inference {
+    #![expect(
+        clippy::allow_attributes,
+        clippy::allow_attributes_without_reason,
+        clippy::derive_partial_eq_without_eq,
+        clippy::enum_variant_names,
+        clippy::missing_errors_doc,
+        clippy::too_many_lines,
+        missing_docs,
+        unused_qualifications,
+        reason = "the same generated-code shapes as `v1`; the vendored standard leaves its empty \
+                  request messages and nested tensor messages undocumented and names every \
+                  `InferParameter` choice `*_param`, and it is not ours to edit"
+    )]
+    include!(concat!(env!("OUT_DIR"), "/inference.rs"));
 }
 
 /// The contract version this build speaks, `(major, minor)`. Clients refuse another major.

@@ -89,6 +89,7 @@ pub fn install(
     tracing::info!(roles = ?service.features(), "serving text roles");
     components.features.extend(service.features());
     components.loaded_models.extend(service.loaded_models());
+    components.oip.extend(crate::oip::embed::models(&service));
     components.grpc = std::mem::take(&mut components.grpc).add_service(crate::grpc::text::service(
         Arc::clone(&service),
         ctx.settings.max_message_bytes,

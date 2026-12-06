@@ -17,6 +17,7 @@ pub mod ingest;
 pub mod jobs;
 pub mod logging;
 pub mod models;
+pub mod oip;
 pub mod parakeet;
 pub mod routes;
 pub mod secret;

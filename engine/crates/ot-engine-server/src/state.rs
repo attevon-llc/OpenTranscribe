@@ -104,4 +104,6 @@ pub struct Shared {
     pub health: serde_json::Map<String, serde_json::Value>,
     /// Why a registration left the engine not ready, if one did.
     pub not_ready: Option<String>,
+    /// The models served over the Open Inference Protocol v2.
+    pub oip: crate::oip::Repository,
 }

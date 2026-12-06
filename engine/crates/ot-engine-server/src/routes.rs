@@ -59,6 +59,8 @@ pub struct Components {
     /// The diarizer's and recogniser's parts of the job pipeline, which `serve::bind` builds
     /// after every registration ([`crate::jobs::install`]).
     pub jobs: crate::jobs::JobParts,
+    /// Models served over the Open Inference Protocol v2 (`crate::oip`), REST and gRPC.
+    pub oip: Vec<Arc<dyn crate::oip::Model>>,
     /// The card and its VRAM governor, opened by the first registration that needs them and
     /// shared by every model after it.
     pub card: Option<crate::gpu_glue::CardLedger>,

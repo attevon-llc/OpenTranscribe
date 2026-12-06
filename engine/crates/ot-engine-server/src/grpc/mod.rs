@@ -1,5 +1,6 @@
-//! The gRPC server: contract v1's `Jobs` and `Admin`, `grpc.health.v1`, and the services other
-//! lanes register in `routes.rs`, behind the internal secret.
+//! The gRPC server: contract v1's `Jobs` and `Admin`, `grpc.health.v1`, the Open Inference
+//! Protocol's `inference.GRPCInferenceService` (`crate::oip::grpc`), and the services other lanes
+//! register in `routes.rs`, behind the internal secret.
 //!
 //! Every bound comes from tonic's own builder (tonic 0.14 `transport::Server`): a per-call
 //! timeout (it covers the handler up to the response headers, so a long Submit stream is not
@@ -20,6 +21,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ot_engine_proto::inference;
 use ot_engine_proto::v1 as pb;
 use tokio::net::TcpListener;
 use tonic::service::{InterceptorLayer, Routes};
@@ -84,6 +86,11 @@ pub async fn serve(
     let jobs = pb::jobs_server::JobsServer::new(jobs::JobsService::new(Arc::clone(&parts.shared)))
         .max_decoding_message_size(n)
         .max_encoding_message_size(n);
+    let oip = inference::grpc_inference_service_server::GrpcInferenceServiceServer::new(
+        crate::oip::grpc::OipService::new(Arc::clone(&parts.shared)),
+    )
+    .max_decoding_message_size(n)
+    .max_encoding_message_size(n);
     let admin = pb::admin_server::AdminServer::new(admin::AdminService::new(parts.shared))
         .max_decoding_message_size(n)
         .max_encoding_message_size(n);
@@ -91,7 +98,8 @@ pub async fn serve(
         .extra
         .add_service(parts.health)
         .add_service(jobs)
-        .add_service(admin);
+        .add_service(admin)
+        .add_service(oip);
     let incoming = TcpIncoming::from(listener).with_keepalive(Some(TCP_KEEPALIVE));
     let mut server = Server::builder()
         .timeout(CALL_TIMEOUT)

@@ -7,6 +7,8 @@
 //! - `/startupz` is 200 once startup has finished: the engine is ready, draining, or not ready
 //!   for a reason a restart does not fix (its models are not provisioned); 503 while it starts.
 //! - `/metrics` is the Prometheus text format.
+//! - `/v2`, `/v2/health/live` and `/v2/health/ready` are the Open Inference Protocol's server
+//!   metadata and health (`crate::oip::rest`), on the same rules.
 //!
 //! They map onto the three Kubernetes probes: `startupProbe` on `/startupz` (holds the other two
 //! off while models load), `livenessProbe` on `/healthz` (restart only a process that no longer
@@ -15,7 +17,7 @@
 //! pod is not restarted in a loop that cannot fix it; readiness keeps traffic away and
 //! `/healthz` says why.
 //!
-//! Those four are open (no content worth protecting, internal network only). Registered routes
+//! Those are open (no content worth protecting, internal network only). Registered routes
 //! take the internal secret when `auth.compat_routes_require_secret` is true (§21 V10).
 //! Every request to those three has a timeout (tower-http `TimeoutLayer`, answering 408; a
 //! registered route sets its own) and the router a
@@ -116,22 +118,26 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
     Json(body)
 }
 
-async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
+/// Why the engine should not be sent work now, or `None` when it is ready: the one rule behind
+/// `/readyz`, the Open Inference Protocol's server and model ready, and `grpc.health.v1`.
+#[must_use]
+pub fn not_ready_reason(s: &Shared) -> Option<String> {
     let state = s.readiness.state();
     if state == ReadyState::Ready {
-        return match degraded(&s.metrics) {
-            Some(why) => (StatusCode::SERVICE_UNAVAILABLE, why),
-            None => (StatusCode::OK, state_name(&state).to_owned()),
-        };
+        return degraded(&s.metrics);
     }
     let reason = match (&state, &s.not_ready) {
         (ReadyState::Faulted(r), _) | (_, Some(r)) => format!(": {r}"),
         _ => String::new(),
     };
-    (
-        StatusCode::SERVICE_UNAVAILABLE,
-        format!("{}{reason}", state_name(&state)),
-    )
+    Some(format!("{}{reason}", state_name(&state)))
+}
+
+async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
+    match not_ready_reason(&s) {
+        Some(why) => (StatusCode::SERVICE_UNAVAILABLE, why),
+        None => (StatusCode::OK, state_name(&ReadyState::Ready).to_owned()),
+    }
 }
 
 /// Startup has finished unless the engine is still `Starting` with nothing holding it there.
@@ -199,7 +205,8 @@ pub fn router(shared: Arc<Shared>, extra: Router, secret: Secret, protect_extra:
         .route("/readyz", get(readyz))
         .route("/startupz", get(startupz))
         .route("/metrics", get(metrics))
-        .with_state(shared)
+        .with_state(Arc::clone(&shared))
+        .merge(crate::oip::rest::open_router(shared))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             REQUEST_TIMEOUT,

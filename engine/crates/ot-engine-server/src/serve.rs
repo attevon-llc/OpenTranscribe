@@ -141,6 +141,7 @@ pub async fn bind(
         health,
         not_ready,
         jobs: _,
+        oip,
         card: _,
     } = components;
     let mut served = vec!["admin.capacity", "jobs.forget"];
@@ -176,10 +177,14 @@ pub async fn bind(
         loaded_models,
         health,
         not_ready,
+        oip: crate::oip::Repository::new(oip),
     });
     let http_router = http::router(
         Arc::clone(&shared),
-        http_routes,
+        http_routes.merge(crate::oip::rest::model_router(
+            Arc::clone(&shared),
+            settings.max_message_bytes,
+        )),
         secret.clone(),
         settings.compat_routes_require_secret,
     );

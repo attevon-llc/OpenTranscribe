@@ -17,6 +17,7 @@ members = [
   "crates/ot-engine-vad",
   "crates/ot-engine-asr",
   "crates/ot-engine-assemble",
+  "crates/ot-engine-align",
   "crates/ot-engine-server",
   "crates/ot-whisper",
   "crates/ot-whisper-bench",

@@ -68,6 +68,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             ),
         ),
         ("ot-engine-assemble", Some(&[][..])),
+        // RF-AL: word timing by CTC forced alignment runs its wav2vec2 model on ot-encoder.
+        ("ot-engine-align", Some(&["ot-encoder"][..])),
         ("ot-engine-server", None),
         // WN-10: the native Whisper runtime stands alone so it can be measured and handed
         // upstream without the engine.

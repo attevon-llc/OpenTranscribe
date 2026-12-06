@@ -191,6 +191,9 @@ engine/
     ot-engine-asr       ASR traits, types, options, model descriptors,
                         calibration, word validation; the backends           (W2 L2-0; L2-A, L2-B, L2-K)
     ot-engine-assemble  post-processing port                                 (W2 L2-D)
+    ot-engine-align     word timing by wav2vec2 CTC forced alignment: chunks, targets,
+                        the torchaudio Viterbi port, the aligner over ot-encoder
+                        (docs/design/v080_alignment_flag_plan.md)            (RF-AL)
     ot-engine-server    binary `ot-engine`: tonic services, axum routes,
                         auth, health, CLI                                    (L1-C; L1-E, L1-K add)
     ot-ptx-sm75 / -sm80 / -sm120   generated kernel artifact crates          (L1-G)
@@ -243,6 +246,7 @@ engine/
   `ot-engine-gpu` (leases, and the model runner and batcher the native Whisper backend runs on),
   and, behind its `native` feature, on `ot-whisper` (the engine adapter, LN-D).
   `ot-engine-assemble` depends on no internal crate (Wave 2 plan §2.2).
+  `ot-engine-align` depends on `ot-encoder` only (the CTC model's host and CUDA paths; RF-AL).
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
 - `ot-whisper` depends on no internal crate except its own kernel artifact crates
   `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).

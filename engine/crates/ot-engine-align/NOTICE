@@ -1,0 +1,12 @@
+ot-engine-align ports alignment semantics from the projects below. No source file is copied; the
+behaviour of the cited functions is reimplemented and tested against recorded runs of the
+originals (tests/fixtures, scripts/align_oracle/).
+
+WhisperX v3.8.6 (https://github.com/m-bain/whisperX, tag v3.8.6)
+  whisperx/alignment.py: align() (character cleaning, the wildcard column, frame-to-seconds)
+  Copyright (c) 2024, Max Bain. Licensed under the BSD 2-Clause License.
+
+torchaudio 2.11.0 (https://github.com/pytorch/audio, tag v2.11.0)
+  src/libtorchaudio/forced_align/cpu/compute.cpp: forced_align
+  src/torchaudio/functional/_alignment.py: merge_tokens
+  Copyright (c) 2017 Facebook Inc. (Soumith Chintala). Licensed under the BSD 2-Clause License.

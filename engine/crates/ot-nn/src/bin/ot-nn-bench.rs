@@ -51,6 +51,8 @@ enum AreaArg {
     Nembed,
     Nattn,
     Nconv,
+    Npool,
+    Nhead,
 }
 
 impl From<AreaArg> for Area {
@@ -60,6 +62,8 @@ impl From<AreaArg> for Area {
             AreaArg::Nembed => Self::Embed,
             AreaArg::Nattn => Self::Attn,
             AreaArg::Nconv => Self::Conv,
+            AreaArg::Npool => Self::Pool,
+            AreaArg::Nhead => Self::Head,
         }
     }
 }

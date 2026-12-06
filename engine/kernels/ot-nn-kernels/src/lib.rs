@@ -31,3 +31,7 @@ pub mod nattn;
 pub mod nconv;
 #[cfg(feature = "nembed")]
 pub mod nembed;
+#[cfg(feature = "nhead")]
+pub mod nhead;
+#[cfg(feature = "npool")]
+pub mod npool;

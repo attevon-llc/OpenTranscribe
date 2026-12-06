@@ -10,6 +10,8 @@
 pub mod attn;
 pub mod conv;
 pub mod embed;
+pub mod head;
+pub mod pool;
 pub mod shared;
 
 use std::path::Path;
@@ -57,11 +59,22 @@ pub enum Area {
     Attn,
     /// `nconv`.
     Conv,
+    /// `npool`.
+    Pool,
+    /// `nhead`.
+    Head,
 }
 
 impl Area {
     /// Every group, in leg order.
-    pub const ALL: [Self; 4] = [Self::Shared, Self::Embed, Self::Attn, Self::Conv];
+    pub const ALL: [Self; 6] = [
+        Self::Shared,
+        Self::Embed,
+        Self::Attn,
+        Self::Conv,
+        Self::Pool,
+        Self::Head,
+    ];
 }
 
 /// Every case of `areas`, in order.
@@ -81,6 +94,8 @@ pub fn run_areas(
             Area::Embed => embed::rows(runtime, &tolerances.nn)?,
             Area::Attn => attn::rows(runtime, &tolerances.nn)?,
             Area::Conv => conv::rows(runtime, &tolerances.nn)?,
+            Area::Pool => pool::rows(runtime, &tolerances.nn)?,
+            Area::Head => head::rows(runtime, &tolerances.nn)?,
         });
     }
     Ok(rows)

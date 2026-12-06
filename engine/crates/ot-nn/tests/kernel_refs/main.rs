@@ -14,9 +14,11 @@ mod fixtures;
 mod attn;
 mod conv;
 mod embed;
+mod head;
+mod pool;
 
 use half::f16;
-use ot_whisper::parity::{Agreement, Scale, ToleranceFile, compare_f16};
+use ot_whisper::parity::{Agreement, Scale, ToleranceFile, compare_f16, compare_f32};
 
 /// The committed tolerance file.
 fn tolerances() -> ToleranceFile {
@@ -45,5 +47,11 @@ fn assert_inside(kernel: &str, case: &str, agreement: &Agreement) {
 /// The FP16 reference against PyTorch's FP32 output rounded to FP16, each element scaled.
 fn check_f16(kernel: &str, case: &str, reference: &[f32], torch: &[f32], scale: Scale<'_>) {
     let agreement = compare_f16(&halves(reference), &halves(torch), scale).unwrap();
+    assert_inside(kernel, case, &agreement);
+}
+
+/// The FP32 reference against PyTorch's FP32 output.
+fn check_f32(kernel: &str, case: &str, reference: &[f32], torch: &[f32]) {
+    let agreement = compare_f32(reference, torch).unwrap();
     assert_inside(kernel, case, &agreement);
 }

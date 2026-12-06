@@ -112,10 +112,10 @@ entry_points = ["nconv_im2col1d", "nconv_groupnorm_time", "nconv_grouped"]
 project = "nn"
 name = "npool"
 state = "source-only"
-entry_points = []
+entry_points = ["npool_mean", "npool_cls_tanh", "npool_l2norm"]
 
 [[area]]
 project = "nn"
 name = "nhead"
 state = "source-only"
-entry_points = []
+entry_points = ["nhead_sigmoid", "nhead_softmax"]

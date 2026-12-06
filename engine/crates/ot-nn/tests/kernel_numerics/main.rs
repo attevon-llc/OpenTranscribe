@@ -12,9 +12,10 @@
 
 mod attn;
 mod conv;
+mod pool;
 
 use half::f16;
-use ot_whisper::parity::{Agreement, Scale, Tolerance, ToleranceFile, compare_f16};
+use ot_whisper::parity::{Agreement, Scale, Tolerance, ToleranceFile, compare_f16, compare_f32};
 
 /// How far past its tightest-crossed limit a planted defect must land.
 const MARGIN: f64 = 2.0;
@@ -32,6 +33,11 @@ fn tolerance(kernel: &str) -> Tolerance {
 fn compare_halves(got: &[f32], want: &[f32], scale: Scale<'_>) -> Agreement {
     let halves = |v: &[f32]| v.iter().map(|x| f16::from_f32(*x)).collect::<Vec<_>>();
     compare_f16(&halves(got), &halves(want), scale).unwrap()
+}
+
+/// FP32 comparison.
+fn compare_fp32(got: &[f32], want: &[f32]) -> Agreement {
+    compare_f32(got, want).unwrap()
 }
 
 /// The largest measured-to-limit ratio over the limits `kernel` sets: below 1 passes.

@@ -119,7 +119,8 @@ enum Entry {
 enum Mapping {
     /// Unset, empty after trimming, or `all`: ordinals pass through.
     PassThrough,
-    /// `none` or `void`: no device at all.
+    /// `none` or `void`: no device at all (`void` only for `CUDA_VISIBLE_DEVICES`; see
+    /// [`parse_nvidia`]).
     NoDevices,
     List(Vec<Entry>),
 }
@@ -140,6 +141,19 @@ fn parse(value: Option<&str>) -> Mapping {
                 })
                 .collect(),
         ),
+    }
+}
+
+/// `NVIDIA_VISIBLE_DEVICES` as the container toolkit means it. `void` is the toolkit's "act as
+/// plain runc": with CDI injection (docker `--gpus`, compose `devices`) the device request has
+/// already put the card in the container and the variable is set to `void` so the runtime does
+/// not inject it twice. It says nothing about what CUDA sees, which never reads this variable
+/// (NVIDIA Container Toolkit docs, "Specialized Configurations with Docker",
+/// `NVIDIA_VISIBLE_DEVICES`). Every other value parses as [`parse`] does.
+fn parse_nvidia(value: Option<&str>) -> Mapping {
+    match value.map(str::trim) {
+        Some("void") => Mapping::PassThrough,
+        other => parse(other),
     }
 }
 
@@ -260,7 +274,7 @@ impl DeviceSelection {
     /// environment itself names the forbidden card.
     fn expected(&self, env: &VisibleDevices) -> Result<Vec<CardRef>, GpuError> {
         let cuda = parse(env.cuda.as_deref());
-        let nvidia = parse(env.nvidia.as_deref());
+        let nvidia = parse_nvidia(env.nvidia.as_deref());
         let remapped = !matches!(
             (&cuda, &nvidia),
             (Mapping::PassThrough, Mapping::PassThrough)

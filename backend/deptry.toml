@@ -44,6 +44,7 @@ DEP002 = [
   "google-auth",  # via google-api-core
   "googleapis-common-protos",  # via google-api-core
   "protobuf",  # via google-api-core, opensearch-protobufs
+  "transformers",  # transitive pin of sentence-transformers, whisperx and pyannote (hub 1.x pair, issue #1002); nothing in app/ imports it since RF-R3
   "pyannote.audio",  # git-pinned fork loaded by the diarization engine; lazy imports under `pyannote`
   "pyannote-metrics",  # via pyannote.audio
   "pyannote-pipeline",  # via pyannote.audio

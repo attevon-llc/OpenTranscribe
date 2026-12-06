@@ -199,7 +199,8 @@ fn assert_transcript(r: &pb::JobResult) {
     }
     assert!(r.segments.iter().any(|s| !s.words.is_empty()));
     let p = r.provenance.as_ref().expect("provenance");
-    assert_eq!(p.asr_provider, "ot-engine/whisper-native");
+    // `ot-engine/<runtime>`, the runtime as the catalog names it (wave-2 plan, "Provenance").
+    assert_eq!(p.asr_provider, "ot-engine/native");
     assert_eq!(p.asr_model, "whisper-large-v3-turbo@fixture");
     let t = r.stage_timings.as_ref().expect("timings");
     for stage in ["decode", "vad", "asr"] {

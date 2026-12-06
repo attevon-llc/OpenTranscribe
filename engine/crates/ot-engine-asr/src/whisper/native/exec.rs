@@ -17,6 +17,7 @@ use ot_engine_core::{Class, FairnessKey};
 use ot_engine_gpu::batcher::Batch;
 use ot_engine_gpu::runner::Continuous;
 use ot_whisper::align::AlignMatrix;
+use ot_whisper::input::WindowSource;
 use ot_whisper::lane::{AlignRequest, LaneDevice, LaneError, LaneWindow, OpenGate, WhisperLane};
 use ot_whisper::lid::{language_code, probability};
 use ot_whisper::mel::{FRAMES, PadMode};
@@ -151,6 +152,21 @@ pub trait Featurize {
     ///
     /// The front end or the device failed.
     fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError>;
+
+    /// The lane ran dry: a moment to persist what the run learnt (the tune file).
+    fn idle(&self) {}
+
+    /// The window of `spans` of `job`'s spool as device PCM, with the bytes uploaded for it
+    /// (pages it is the first to need), or `None` to featurise it on the host: a front end
+    /// without device input, or pages that cannot be placed now.
+    fn device_window(
+        &self,
+        job: &Arc<JobPlan>,
+        spans: &[Range<u64>],
+    ) -> Option<(WindowSource, u64)> {
+        let _ = (job, spans);
+        None
+    }
 }
 
 /// What travels with a window through the lane.
@@ -266,9 +282,18 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             } else if job.cancel.is_cancelled() {
                 self.fail(&job, index, LaneError::Fit("the job was cancelled".into()));
             } else {
-                match window_audio(&job, audio) {
-                    Ok(pcm) => take.push((job, index, pcm, queued)),
-                    Err(e) => self.fail(&job, index, e),
+                let device = match &audio {
+                    WindowAudio::Spans(spans) => self.features.device_window(&job, spans),
+                    WindowAudio::Read(_) => None,
+                };
+                match device {
+                    Some((input, uploaded)) => {
+                        self.admit_one((job, index), input, uploaded, queued)
+                    }
+                    None => match window_audio(&job, audio) {
+                        Ok(pcm) => take.push((job, index, pcm, queued)),
+                        Err(e) => self.fail(&job, index, e),
+                    },
                 }
             }
         }
@@ -282,7 +307,9 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 for ((job, index, _, queued), (feats, audio)) in
                     take.into_iter().zip(features.into_iter().zip(&pcm))
                 {
-                    self.admit_one((job, index), feats, audio.len(), queued);
+                    let h2d = (audio.len() * 2 + feats.len() * 2) as u64;
+                    let input = Arc::<[f32]>::from(feats).into();
+                    self.admit_one((job, index), input, h2d, queued);
                 }
             }
             Err(e) => {
@@ -302,14 +329,13 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     fn admit_one(
         &mut self,
         (job, index): (Arc<JobPlan>, u32),
-        features: Vec<f32>,
-        samples: usize,
+        input: WindowSource,
+        h2d_bytes: u64,
         queued: Duration,
     ) {
         let duration = job.windows.get(index as usize).map_or(0.0, |w| w.1);
-        let h2d_bytes = (samples * 2 + features.len() * 2) as u64;
         let window = LaneWindow {
-            input: Arc::<[f32]>::from(features).into(),
+            input,
             prompt: job.prompt.tokens.clone(),
             search: job.search.clone(),
             align: Some(AlignRequest {
@@ -566,7 +592,11 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
                     self.push(done.tag, index, done.result, done.alignment);
                 }
                 self.deliver();
-                !self.lane.is_idle()
+                let busy = !self.lane.is_idle();
+                if !busy {
+                    self.features.idle();
+                }
+                busy
             }
             Err(e) => {
                 self.device_failed(&e);

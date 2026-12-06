@@ -16,7 +16,9 @@ const USAGE: &str = "usage: cargo xtask <task>\n\n\
 tasks:\n  licences [--check]   write (or verify) THIRD_PARTY_LICENSES.md with cargo-about\n  \
 upstream check [--offline] [--local] [--online] [--engine-dir <dir>]\n                       \
 verify upstream/pins.toml; --local proves the patched clones, --online replays the patches\n                       \
-onto a fresh checkout of each upstream tag";
+onto a fresh checkout of each upstream tag\n  \
+upstream vendor --registry-src <dir> --out <dir> [--engine-dir <dir>]\n                       \
+write <out>/<crate>: the crates.io package of each patched crate plus its ledger patches";
 
 /// A parsed command line.
 #[derive(Debug, PartialEq, Eq)]
@@ -27,6 +29,11 @@ enum Task {
     },
     UpstreamCheck {
         modes: upstream::Modes,
+        engine: Option<PathBuf>,
+    },
+    UpstreamVendor {
+        registry_src: PathBuf,
+        out: PathBuf,
         engine: Option<PathBuf>,
     },
     Kernels(kernels::Command),
@@ -44,6 +51,7 @@ fn parse(args: &[String]) -> Result<Task, String> {
         ["licences"] => Ok(Task::Licences { check: false }),
         ["licences", "--check"] => Ok(Task::Licences { check: true }),
         ["upstream", "check", rest @ ..] => parse_upstream(rest),
+        ["upstream", "vendor", rest @ ..] => parse_vendor(rest),
         ["kernels", rest @ ..] => kernels::parse(rest)
             .map(Task::Kernels)
             .map_err(|message| format!("{message}\n{USAGE}\n{}", kernels::USAGE)),
@@ -71,6 +79,33 @@ fn parse_upstream(flags: &[&str]) -> Result<Task, String> {
         }
     }
     Ok(Task::UpstreamCheck { modes, engine })
+}
+
+fn parse_vendor(flags: &[&str]) -> Result<Task, String> {
+    let (mut registry_src, mut out, mut engine) = (None, None, None);
+    let mut rest = flags.iter();
+    while let Some(flag) = rest.next() {
+        let slot = match *flag {
+            "--registry-src" => &mut registry_src,
+            "--out" => &mut out,
+            "--engine-dir" => &mut engine,
+            other => return Err(format!("unknown flag {other}\n{USAGE}")),
+        };
+        match rest.next() {
+            Some(dir) => *slot = Some(PathBuf::from(dir)),
+            None => return Err(format!("{flag} needs a directory\n{USAGE}")),
+        }
+    }
+    match (registry_src, out) {
+        (Some(registry_src), Some(out)) => Ok(Task::UpstreamVendor {
+            registry_src,
+            out,
+            engine,
+        }),
+        _ => Err(format!(
+            "upstream vendor needs --registry-src and --out\n{USAGE}"
+        )),
+    }
 }
 
 /// The engine workspace root: the parent of this crate's manifest directory.
@@ -109,6 +144,25 @@ fn main() -> ExitCode {
                 }
                 Err(error) => {
                     eprintln!("xtask upstream: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Task::UpstreamVendor {
+            registry_src,
+            out,
+            engine,
+        } => {
+            let root = engine.unwrap_or_else(workspace_root);
+            match upstream::vendor(&root, &registry_src, &out) {
+                Ok(crates) => {
+                    for name in crates {
+                        println!("{name}\t{}", out.join(&name).display());
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("xtask upstream vendor: {error}");
                     ExitCode::FAILURE
                 }
             }

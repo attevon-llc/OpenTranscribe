@@ -138,11 +138,34 @@ pub(crate) fn serve(args: &ServeArgs) -> ExitCode {
     })
 }
 
+/// [`settings`] without reporting a failure: the first, card-less try of [`cheap_then_card`].
+fn settings_quiet(args: &ConfigArgs, card: Card) -> Result<(Loaded, Settings), ()> {
+    let loaded = load_config(args, card).map_err(drop)?;
+    let settings = Settings::from_loaded(&loaded).map_err(drop)?;
+    Ok((loaded, settings))
+}
+
+/// The healthcheck's configuration (it needs only the listener). It runs every 15 s, so it
+/// resolves the configuration without touching the driver first; only when that does not
+/// validate does it resolve it again against the opened card, as `serve` did. A value that holds
+/// only under the card's profile (an environment override such as
+/// `OT_ENGINE__GPU__RESERVED_EXTERNAL_MB`, over budget for the `cpu` profile's zero) made every
+/// healthcheck fail on a serving engine.
+fn cheap_then_card<T, E>(
+    cheap: impl FnOnce() -> Result<T, ()>,
+    with_card: impl FnOnce() -> Result<T, E>,
+) -> Result<T, E> {
+    cheap().or_else(|()| with_card())
+}
+
 /// `healthcheck`: 0 when the engine answers 200, 1 otherwise.
 pub(crate) fn healthcheck(args: &HealthcheckArgs) -> ExitCode {
     let addr = match args.addr {
         Some(a) => a,
-        None => match settings(&args.config, false, Card::NotRead) {
+        None => match cheap_then_card(
+            || settings_quiet(&args.config, Card::NotRead),
+            || settings(&args.config, false, Card::Opened),
+        ) {
             Ok((_, s)) => healthcheck::loopback(s.http_bind),
             Err(code) => return code,
         },
@@ -187,5 +210,30 @@ pub(crate) fn selftest(args: &SelftestArgs) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::cheap_then_card;
+
+    #[test]
+    fn the_card_is_read_only_when_the_cheap_resolution_fails() {
+        let read = Cell::new(0);
+        let card = || {
+            read.set(read.get() + 1);
+            Ok::<_, u8>("card")
+        };
+        assert_eq!(cheap_then_card(|| Ok("cheap"), card), Ok("cheap"));
+        assert_eq!(
+            read.get(),
+            0,
+            "a valid card-less configuration never reads the card"
+        );
+        assert_eq!(cheap_then_card(|| Err(()), card), Ok("card"));
+        assert_eq!(read.get(), 1);
+        assert_eq!(cheap_then_card(|| Err(()), || Err::<&str, u8>(2)), Err(2));
     }
 }

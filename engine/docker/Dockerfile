@@ -7,14 +7,16 @@
 #   docker build -f engine/docker/Dockerfile --build-arg ENGINE_FEATURES=cpu .   # CPU-only
 #
 # The default features build the driver-only CUDA backend (speakrs `cuda-rtx30`, exact sm_86
-# cubins) beside the CPU one: no CUDA toolkit, cuDNN or cuBLAS is installed in any stage, the
-# GPU comes from the NVIDIA container runtime at run time. The portable `cuda` flavour and
+# cubins) beside the CPU one: no CUDA toolkit or cuDNN is installed in any stage, only the one
+# cuBLASLt library cudakit opens (stage 1b); the driver comes from the NVIDIA container runtime
+# at run time. The portable `cuda` flavour and
 # the CTranslate2 flavour are later lanes (plan section 3.4).
 #
-# Patched upstream crates (owner decision 2026-12-05: local clones, no published fork) arrive as
-# named build contexts, `--build-context scriptrs-src=/mnt/nvm/repos/scriptrs`, which
-# scripts/engine-image-build.sh sets up (or compose `build.additional_contexts`). With none given,
-# every crate comes from crates.io.
+# Patched upstream crates (owner decision 2026-12-05: no published fork) are built from the
+# crates.io package plus the patch files committed under engine/upstream/patches/, applied in the
+# build stage below, so a plain `docker build` (and compose's build) needs no host path. A named
+# build context, `--build-context scriptrs-src=<clone>`, replaces that for a crate whose patch is
+# being developed (scripts/engine-image-build.sh with ENGINE_PATCH_SCRIPTRS=<clone>).
 #
 # Every FROM (except `scratch`) is pinned by digest; the rust tag must equal engine/rust-toolchain.toml
 # (backend/tests/unit/test_engine_gates_wired.py checks both). To bump a base, resolve the tag
@@ -32,6 +34,30 @@ RUN apt-get update \
 RUN ot-ffmpeg build
 
 # -----------------------------------------------------------------------------
+# Stage 1b: cuBLASLt. Native Whisper and the encoders (gender, text) plan their GEMMs with
+# cuBLASLt, which cudakit opens at run time (libcublasLt.so.12 or .13 through the ldconfig
+# cache); speakrs and scriptrs do not need it. The image installs no CUDA toolkit, so the one
+# library comes from NVIDIA's own redistributable wheel (pypi.org/project/nvidia-cublas, the
+# CUDA 13 build the host toolkit's parity runs used, 13.10.0.20), pinned by sha256. It needs
+# nothing beyond glibc (readelf NEEDED: librt, libpthread, libdl, libm, libc). Licence: NVIDIA
+# CUDA EULA, which lists cuBLAS among the redistributable runtime files; its text travels with it.
+# -----------------------------------------------------------------------------
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS cublas
+ARG CUBLAS_WHEEL_URL=https://files.pythonhosted.org/packages/b4/12/16628161ed8c109c8c73b38167df50cbc630a8a6e6548e2534d461526c3c/nvidia_cublas-13.10.0.20-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl
+ARG CUBLAS_WHEEL_SHA256=dcc6d63884c53d07e267ce7e6feac17b2538cebaafec5db865736c3e28e4dc84
+# A failed download or checksum inside a pipe must fail the build (hadolint DL4006).
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL --retry 3 -o /tmp/cublas.whl "${CUBLAS_WHEEL_URL}" \
+    && echo "${CUBLAS_WHEEL_SHA256}  /tmp/cublas.whl" | sha256sum -c - \
+    && mkdir -p /opt/cublas/lib /opt/cublas/share/doc \
+    && unzip -q -j -d /opt/cublas/lib /tmp/cublas.whl 'nvidia/cu13/lib/libcublasLt.so.13' \
+    && unzip -q -j -d /opt/cublas/share/doc /tmp/cublas.whl '*/licenses/License.txt' \
+    && rm /tmp/cublas.whl
+
+# -----------------------------------------------------------------------------
 # Stage 2: build the binary.
 # -----------------------------------------------------------------------------
 # One empty default stage per patchable crate. A build context named like a stage replaces it
@@ -42,6 +68,13 @@ FROM scratch AS speakrs-src
 
 FROM rust:1.97.1-slim-trixie@sha256:8e8cf8f7fd54a2d23d5a743b3a03f56e26b6c774276c33fa0595111704ebb15c AS build
 ARG ENGINE_FEATURES=cuda-rtx30,cpu
+# Parallel rustc jobs of the engine build; empty = cargo's default (every core). A shared host
+# caps it (`ENGINE_BUILD_JOBS=8 ./opentr.sh start dev --with-engine`).
+ARG ENGINE_BUILD_JOBS=""
+# git: `cargo xtask upstream vendor` applies the committed upstream patches with `git apply`.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY engine/ engine/
 WORKDIR /src/engine
@@ -49,23 +82,46 @@ WORKDIR /src/engine
 # an image layer. The target dir is a cache mount too, so the binary is copied out in the same
 # RUN. rust-toolchain.toml is honoured, so the compiler is the pinned one.
 #
-# A patched crate is read through a read-only bind mount of its build context (not COPY: the
-# clone's own target/ and .git would be copied into a layer) and handed to Cargo with a
-# command-line [patch], so engine/Cargo.toml never names a host path. A path patch changes the
-# lock file's source for that crate, so --locked is dropped exactly when a crate is patched.
+# Patched upstream crates (engine/upstream/pins.toml): `cargo fetch --locked` takes every crate at
+# the version and checksum Cargo.lock pins, then `cargo xtask upstream vendor` copies each patched
+# crate's crates.io package to /work/patched/<crate> and applies the ledger's patch files in order,
+# each checked against its sha256 first. No host path and no clone is involved. A named build
+# context of the same crate (a local clone, while a patch is being developed) replaces the vendored
+# copy. Either reaches Cargo as a command-line [patch], so engine/Cargo.toml never names a path.
+#
+# A path patch drops that crate's registry source from Cargo.lock, so a patched build runs
+# --offline instead of --locked (nothing can be fetched or re-resolved), and afterwards every lock
+# entry other than the patched crates' must be what was committed, or the build fails.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/engine/target \
     --mount=type=bind,from=scriptrs-src,target=/patched/scriptrs \
     --mount=type=bind,from=speakrs-src,target=/patched/speakrs \
-    set -eu; locked="--locked"; set --; \
+    set -eu; \
+    cargo fetch --locked; \
+    cargo run --locked --offline -q -p xtask -- upstream vendor \
+      --registry-src /usr/local/cargo/registry/src --out /work/patched; \
+    cp Cargo.lock /work/Cargo.lock.committed; \
+    set --; patched=""; \
     for crate in scriptrs speakrs; do \
-      if [ -f "/patched/${crate}/Cargo.toml" ]; then \
-        set -- "$@" --config "patch.crates-io.${crate}.path=\"/patched/${crate}\""; locked=""; \
-      fi; \
+      if [ -f "/patched/${crate}/Cargo.toml" ]; then src="/patched/${crate}"; \
+      elif [ -f "/work/patched/${crate}/Cargo.toml" ]; then src="/work/patched/${crate}"; \
+      else continue; fi; \
+      set -- "$@" --config "patch.crates-io.${crate}.path=\"${src}\""; patched="${patched} ${crate}"; \
     done; \
-    cargo build --release ${locked} "$@" -p ot-engine-server --features "${ENGINE_FEATURES}" \
-    && install -D target/release/ot-engine /out/ot-engine
+    if [ -z "${patched}" ]; then mode="--locked"; else mode="--offline"; fi; \
+    cargo build --release "${mode}" ${ENGINE_BUILD_JOBS:+--jobs "${ENGINE_BUILD_JOBS}"} "$@" \
+      -p ot-engine-server --features "${ENGINE_FEATURES}"; \
+    others() { awk -v drop="${patched} " 'BEGIN { RS = ""; ORS = "\n\n" } \
+      { split($0, line, "\n"); name = line[2]; sub(/^name = "/, "", name); sub(/"$/, "", name); \
+        if (index(drop, " " name " ") == 0) print }' "$1"; }; \
+    others /work/Cargo.lock.committed > /work/lock.committed; \
+    others Cargo.lock > /work/lock.built; \
+    if ! cmp -s /work/lock.committed /work/lock.built; then \
+      echo "the patched crates moved other Cargo.lock entries:" >&2; \
+      diff /work/lock.committed /work/lock.built >&2 || true; exit 1; \
+    fi; \
+    install -D target/release/ot-engine /out/ot-engine
 
 # -----------------------------------------------------------------------------
 # Stage 3: runtime. No shell tools beyond what the base ships; the engine is its own
@@ -86,6 +142,11 @@ COPY --from=ffmpeg /opt/ffmpeg/bin /opt/ffmpeg/bin
 COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/share/doc/ffmpeg /opt/ffmpeg/share/doc/ffmpeg
 RUN ot-ffmpeg register && ot-ffmpeg verify
+COPY --from=cublas /opt/cublas /opt/cublas
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN echo /opt/cublas/lib > /etc/ld.so.conf.d/ot-cublas.conf \
+    && ldconfig \
+    && ldconfig -p | grep -q 'libcublasLt.so.13 '
 
 # 1000:999, the same non-root identity as the backend image, so a shared volume is writable by
 # both (root CLAUDE.md, "Model Caching").
@@ -99,7 +160,8 @@ COPY --from=build /out/ot-engine /usr/local/bin/ot-engine
 # cannot write it (docker-compose.engine.yml).
 RUN install -d -o 1000 -g 999 -m 0700 /var/lib/ot-engine/spool
 
-# Which local branch and commit each patched crate was built from ("" = all from crates.io).
+# Which local clone, branch and commit replaced a crate's committed patches ("" = every patched
+# crate from crates.io plus engine/upstream/patches, as engine/upstream/pins.toml lists them).
 ARG ENGINE_PATCHED_CRATES=""
 LABEL org.opentranscribe.engine.patched-crates="${ENGINE_PATCHED_CRATES}"
 

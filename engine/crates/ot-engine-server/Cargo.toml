@@ -51,12 +51,15 @@ tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt", "json", "env-filter", "std", "ansi"] }
 uuid = { workspace = true, features = ["v4"] }
 
-# Backend features of the image (plan section 2.1), forwarded to the crates that own them.
+# Backend features of the image (plan section 2.1), forwarded to the crates that own them. A CUDA
+# image embeds the kernels of every model it serves on the card: `ot-engine-diar/kernels` for the
+# gender classifier (ot-nn), `native-whisper` for Whisper (ot-whisper); `cargo xtask kernels
+# check` fails when one is missing.
 [features]
 default = []
 cpu = ["ot-engine-diar/cpu", "gender"]
-cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "gender"]
-cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "gender"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "gender", "ot-engine-diar/kernels"]
+cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "gender", "ot-engine-diar/kernels"]
 # Wave 2 (plan section 2.2). The VAD has no feature: it is native and in every image. Parakeet comes
 # with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
 parakeet = ["ot-engine-asr/parakeet"]

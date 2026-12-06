@@ -38,6 +38,7 @@ from app.utils.task_utils import update_task_status
 from .audio_processor import extract_audio_from_video
 from .audio_processor import get_audio_file_extension
 from .audio_processor import prepare_audio_for_transcription
+from .engine_routing import engine_decodes_media
 from .metadata_extractor import extract_media_metadata
 from .metadata_extractor import extract_media_metadata_from_url
 from .metadata_extractor import probe_audio_streams
@@ -232,10 +233,12 @@ def _run_preprocess(
         file_ext = get_audio_file_extension(content_type, file_name)
         is_video = content_type.startswith("video/")
 
-        # The engine decodes the original itself (it reads the object by key), so a run it
-        # serves skips the ffmpeg WAV, its staging and the waveform task: preprocess-lite.
-        # Metadata extraction and the playback rendition are not the engine's and stay.
-        decode_here = engine_route is None
+        # An engine that decodes the original itself (it reads the object by key) needs no
+        # ffmpeg WAV and no staging: preprocess-lite. One without that capability reads only the
+        # 16 kHz WAV staged on the shared volume, so preprocess still makes it. Metadata
+        # extraction and the playback rendition are not the engine's and stay; the waveform task
+        # never runs for the engine, which returns the peaks with the result.
+        decode_here = engine_route is None or not engine_decodes_media()
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_audio_path = os.path.join(temp_dir, "audio.wav")
 
@@ -281,9 +284,10 @@ def _run_preprocess(
                 # preprocessed 16 kHz WAV we've just staged — ~10x less I/O.
                 # Only runs for files that don't already have waveform_data
                 # (skips reprocess runs).
-                _dispatch_waveform_if_missing(
-                    file_id, file_uuid, task_id, local_wav_path=local_wav_path
-                )
+                if engine_route is None:
+                    _dispatch_waveform_if_missing(
+                        file_id, file_uuid, task_id, local_wav_path=local_wav_path
+                    )
 
         with session_scope() as db:
             update_task_status(db, task_id, "in_progress", progress=0.20)

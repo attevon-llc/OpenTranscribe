@@ -147,7 +147,8 @@ speakrs = { version = "=0.8.1", default-features = false }
 # L2-A: Parakeet TDT on scriptrs' native CUDA kernels. `online` (Hub downloads) stays off for the
 # same reason; the weights are pinned in models/manifest.toml and pulled by `ot-engine models`.
 # `ModelBundle::with_cache_budget` is the U1 patch (engine/upstream), so the feature that uses it
-# builds against the patched clone only (engine/README.md, "Patched upstream crates").
+# builds only against the patched source (`cargo xtask upstream vendor`; engine/README.md,
+# "Patched upstream crates").
 # Docs: https://docs.rs/scriptrs/0.5.1/scriptrs/struct.SchedulerConfig.html
 scriptrs = { version = "=0.5.1", default-features = false }
 base64 = "=0.22.1"

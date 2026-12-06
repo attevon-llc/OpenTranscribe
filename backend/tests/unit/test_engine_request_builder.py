@@ -167,3 +167,15 @@ def test_an_external_transcript_is_carried_with_its_words():
     assert [w.word for w in words] == ["hello", "world"]
     assert [round(w.probability, 1) for w in words] == [0.9, 0.8]
     assert "jobs.external_transcript" in req.required_features
+
+
+def test_a_staged_scratch_wav_is_the_source_instead_of_the_object():
+    """An engine that cannot decode the original reads the 16 kHz WAV preprocess staged on the
+    shared scratch volume; without one the object is named by bucket and key."""
+    staged = "/scratch/opentranscribe/engine/task-1.wav"
+    req = rb.build_job_request(_inputs(scratch_path=staged), secret="s", engine_features=FEATURES)
+    assert req.source.WhichOneof("location") == "scratch_path"
+    assert req.source.scratch_path == staged
+    plain = rb.build_job_request(_inputs(), secret="s", engine_features=FEATURES)
+    assert plain.source.WhichOneof("location") == "s3"
+    assert plain.source.s3.key == "user_7/file_9.mp3"

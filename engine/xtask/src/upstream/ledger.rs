@@ -91,7 +91,11 @@ impl Layout {
 }
 
 /// Hex sha256 of a file.
-fn sha256_hex(path: &Path) -> Result<String, std::io::Error> {
+///
+/// # Errors
+///
+/// The file cannot be read.
+pub(super) fn sha256_hex(path: &Path) -> Result<String, std::io::Error> {
     let bytes = std::fs::read(path)?;
     Ok(Sha256::digest(&bytes)
         .iter()
@@ -100,7 +104,8 @@ fn sha256_hex(path: &Path) -> Result<String, std::io::Error> {
 }
 
 /// The `.patch` files directly inside `dir` (a `draft/` subdirectory is not looked into).
-fn patch_files(dir: &Path) -> Vec<String> {
+#[must_use]
+pub(super) fn patch_files(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()

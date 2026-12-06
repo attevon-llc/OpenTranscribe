@@ -1,22 +1,23 @@
 #!/bin/bash
-# Build the engine image (engine/docker/Dockerfile), with patched upstream crates taken from
-# local clones as named build contexts (owner decision 2026-12-05: local repos, no published fork).
+# Build the engine image (engine/docker/Dockerfile). Patched upstream crates are built from the
+# crates.io package plus the patch files committed under engine/upstream/patches/ (applied inside
+# the build by `cargo xtask upstream vendor`), so by default no host path is involved.
 #
 #     scripts/engine-image-build.sh [--tag <image:tag>] [--dry-run] [-- <extra buildx args>]
 #
-# One variable per patched crate names its clone:
+# While a patch is being developed, a local clone can replace a crate's committed patches:
 #
-#     ENGINE_PATCH_SCRIPTRS   default /mnt/nvm/repos/scriptrs
-#     ENGINE_PATCH_SPEAKRS    default /mnt/nvm/repos/speakrs
+#     ENGINE_PATCH_SCRIPTRS=/mnt/nvm/repos/scriptrs scripts/engine-image-build.sh
+#     ENGINE_PATCH_SPEAKRS=/mnt/nvm/repos/speakrs  scripts/engine-image-build.sh
 #
-# A crate whose variable is set to the EMPTY string, or whose default clone does not exist, is not
-# patched: the image then builds it from crates.io. A variable pointing at something that is not a
-# git clone is an error. Each used clone becomes `--build-context <crate>-src=<path>`; the branch
-# and commit (with `-dirty` for uncommitted changes) go into the image label
-# org.opentranscribe.engine.patched-crates. Other variables: ENGINE_FEATURES (cargo features).
+# A variable that is set and non-empty must name a git clone (anything else is an error); it
+# becomes `--build-context <crate>-src=<path>`, and the branch and commit (with `-dirty` for
+# uncommitted changes) go into the image label org.opentranscribe.engine.patched-crates. Unset
+# or empty: the committed patches (label empty). Other variables: ENGINE_FEATURES (cargo
+# features), ENGINE_BUILD_JOBS (rustc jobs; empty = every core).
 #
-# CI cannot see local clones, so it never uses this script (.github/workflows/engine.yml).
-# --dry-run prints the docker command and runs nothing. Docs: engine/README.md.
+# --dry-run prints the docker command and runs nothing. Docs: engine/README.md, "Patched upstream
+# crates".
 set -euo pipefail
 
 usage() {
@@ -52,10 +53,8 @@ cmd=(docker buildx build -f engine/docker/Dockerfile --tag "$tag" --load)
 patched=()
 for crate in scriptrs speakrs; do
     var="ENGINE_PATCH_${crate^^}"
-    # `${!var+x}` tells "set to empty" (opt out) from "unset" (use the default clone).
-    if [[ -n "${!var+x}" ]]; then path="${!var}"; else path="/mnt/nvm/repos/${crate}"; fi
+    path="${!var:-}"
     [[ -n "$path" ]] || continue
-    if [[ -z "${!var+x}" && ! -d "$path" ]]; then continue; fi
     git -C "$path" rev-parse --git-dir >/dev/null 2>&1 ||
         {
             echo "engine-image-build: $path ($var) is not a git clone" >&2; exit 1
@@ -74,6 +73,7 @@ if ((${#patched[@]})); then
     cmd+=(--build-arg "ENGINE_PATCHED_CRATES=${joined}")
 fi
 [[ -z "${ENGINE_FEATURES:-}" ]] || cmd+=(--build-arg "ENGINE_FEATURES=${ENGINE_FEATURES}")
+[[ -z "${ENGINE_BUILD_JOBS:-}" ]] || cmd+=(--build-arg "ENGINE_BUILD_JOBS=${ENGINE_BUILD_JOBS}")
 cmd+=("${extra[@]}" .)
 
 if ((dry_run)); then

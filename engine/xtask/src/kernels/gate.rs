@@ -16,6 +16,8 @@ pub(crate) struct Dep {
     pub default: bool,
     /// Whether only a feature activates it.
     pub optional: bool,
+    /// Whether it is a dev-dependency, which never reaches an image.
+    pub dev: bool,
 }
 
 /// The feature table and dependencies of one workspace package.
@@ -89,6 +91,50 @@ pub(crate) fn enabled(
         }
     }
     on
+}
+
+/// Why a CUDA image built with `image` (a `(package, feature)` root) cannot launch the kernels
+/// `host` embeds under `prefix`: it turns on one of `launched_by` but not `host/prefix`, so the
+/// model it serves faults at load ("PTX tier ... is not compiled in"). `None` when it is
+/// consistent. Dev-dependencies are left out: they never reach an image.
+pub(crate) fn missing_image_kernels(
+    packages: &BTreeMap<String, Package>,
+    host: &str,
+    prefix: &str,
+    launched_by: &[(&str, &str)],
+    image: (&str, &str),
+) -> Option<String> {
+    let shipped: BTreeMap<String, Package> = packages
+        .iter()
+        .map(|(name, package)| {
+            let deps = package
+                .deps
+                .iter()
+                .filter(|dep| !dep.dev)
+                .cloned()
+                .collect();
+            let features = package.features.clone();
+            (name.clone(), Package { features, deps })
+        })
+        .collect();
+    let on = enabled(&shipped, &[(image.0.to_owned(), image.1.to_owned())]);
+    let has = |pkg: &str, feature: &str| on.contains(&(pkg.to_owned(), feature.to_owned()));
+    let users: Vec<String> = launched_by
+        .iter()
+        .filter(|(pkg, feature)| has(pkg, feature))
+        .map(|(pkg, feature)| format!("{pkg}/{feature}"))
+        .collect();
+    if users.is_empty() || has(host, prefix) {
+        return None;
+    }
+    Some(format!(
+        "the `{}` image ({}) turns on {}, which launches {host}'s kernels, but not {host}/{prefix}; \
+         forward the kernel feature from `{}` so the image embeds them",
+        image.1,
+        image.0,
+        users.join(", "),
+        image.1
+    ))
 }
 
 /// Whether `feature` is one of the kernel features `prefix` names: `kernels`, `kernels-sm75`, ...
@@ -209,7 +255,9 @@ pub(crate) fn entry_differences(
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{Dep, Package, default_kernel_features, kernel_functions, ptx_entries};
+    use super::{
+        Dep, Package, default_kernel_features, kernel_functions, missing_image_kernels, ptx_entries,
+    };
 
     fn features(list: &[(&str, &[&str])]) -> BTreeMap<String, Vec<String>> {
         list.iter()
@@ -229,6 +277,7 @@ mod tests {
             features: features.iter().map(|f| (*f).to_owned()).collect(),
             default: true,
             optional,
+            dev: false,
         }
     }
 
@@ -299,6 +348,63 @@ mod tests {
                 .any(|f| f.starts_with("the image's feature list")),
             "{found:?}"
         );
+    }
+
+    /// A server whose `cuda` image builds a model crate's `gender`, which launches `nn`'s kernels.
+    fn model_workspace(cuda: &[&str], dev_kernels: bool) -> BTreeMap<String, Package> {
+        let mut server_deps = vec![dep("model", &[], false)];
+        if dev_kernels {
+            let mut dev = dep("model", &["kernels"], false);
+            dev.dev = true;
+            server_deps.push(dev);
+        }
+        BTreeMap::from([
+            (
+                "nn".to_owned(),
+                Package {
+                    features: features(&[("kernels", &[])]),
+                    deps: Vec::new(),
+                },
+            ),
+            (
+                "model".to_owned(),
+                Package {
+                    features: features(&[("gender", &[]), ("kernels", &["gender", "nn/kernels"])]),
+                    deps: vec![dep("nn", &[], false)],
+                },
+            ),
+            (
+                "server".to_owned(),
+                Package {
+                    features: features(&[("cuda", cuda)]),
+                    deps: server_deps,
+                },
+            ),
+        ])
+    }
+
+    #[test]
+    fn a_cuda_image_that_serves_a_model_without_its_kernels_is_found() {
+        let launched = [("model", "gender")];
+        let missing = |cuda: &[&str], dev: bool| {
+            missing_image_kernels(
+                &model_workspace(cuda, dev),
+                "nn",
+                "kernels",
+                &launched,
+                ("server", "cuda"),
+            )
+        };
+        let found = missing(&["model/gender"], false);
+        assert!(
+            found.as_deref().is_some_and(|f| f.contains("model/gender")),
+            "{found:?}"
+        );
+        // A dev-dependency that turns the kernels on for tests does not put them in the image.
+        assert!(missing(&["model/gender"], true).is_some());
+        assert_eq!(missing(&["model/kernels"], false), None);
+        // An image that does not serve the model needs none of its kernels.
+        assert_eq!(missing(&[], false), None);
     }
 
     #[test]

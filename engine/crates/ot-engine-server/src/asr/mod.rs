@@ -30,8 +30,9 @@ use crate::settings::need;
 
 /// The one recogniser model of this lane.
 pub const ENGINE_ID: &str = "whisper-large-v3-turbo";
-/// `Provenance.asr_provider`.
-pub const PROVIDER: &str = "ot-engine/whisper-native";
+/// `Provenance.asr_provider`: `ot-engine/<runtime>`, the runtime as the model catalog names it
+/// (`native`; wave-2 plan, "Provenance"), which the app and the benchmark check.
+pub const PROVIDER: &str = "ot-engine/native";
 
 /// A loaded recogniser and what the job pipeline needs with it.
 pub struct AsrWiring {

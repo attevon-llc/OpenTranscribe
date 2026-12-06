@@ -18,7 +18,9 @@ vram_budget_mb = { pending = "L0-G item 3a" }
 headroom_mb = { pending = "L0-G item 3a" }
 # What another process (the Python GPU worker in Waves 1-2) holds on this card.
 reserved_external_mb = { pending = "L0-G item 3a" }
-# DevicePcm arena; 0 until the lane that adds it merges.
+# DevicePcm arena, MB of 30 s s16 pages on the card (960,000 B each): native Whisper reads a
+# job's windows from them and uploads no features. 0 = no arena, every window is featurised on
+# the host. A window whose pages do not fit is featurised on the host too.
 pcm_arena_mb = 0
 # Cubin tier: sm75, sm80, sm86, sm89, sm120 or none.
 kernel_tier = "sm86"
@@ -287,8 +289,9 @@ max_in_flight = 4
 
 [vad]
 # faster-whisper 1.2.1's Silero v6 model (faster_whisper/assets/silero_vad_v6.onnx), checked by
-# sha256 when it loads.
-model = "/models/engine/vad/silero_vad_v6.onnx"
+# sha256 when it loads: <models root>/vad/<revision>/, where `ot-engine models pull --set vad`
+# puts the set pinned in engine/models/manifest.toml.
+model = "/models/engine/vad/65882eee9f5cdbeeb2d877f1131d48cf241b327d/silero_vad_v6.onnx"
 
 [text]
 # The Text capabilities this process serves (full-pipeline plan section 10.1). ["all"] serves

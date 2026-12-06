@@ -55,12 +55,22 @@ class EngineJobInputs:
     #: Words from a cloud or BYO provider (``external`` with a transcript); ``None`` = none.
     external_segments: Sequence[Mapping[str, Any]] | None = None
     external_language: str = ""
+    #: The 16 kHz WAV preprocess staged on the shared scratch volume for an engine that does not
+    #: decode the original itself; empty = the engine reads the object by ``bucket``/``key``.
+    scratch_path: str = ""
 
 
 def fairness_key(secret: str, owner_uuid: str) -> bytes:
     """HMAC-SHA256 of the owner's uuid under the deployment secret, truncated to 16 bytes."""
     digest = hmac.new(secret.encode(), owner_uuid.encode(), hashlib.sha256).digest()
     return digest[:FAIRNESS_KEY_BYTES]
+
+
+def _source(inputs: EngineJobInputs) -> pb.Source:
+    """The staged scratch WAV when there is one, else the object by bucket and key."""
+    if inputs.scratch_path:
+        return pb.Source(scratch_path=inputs.scratch_path)
+    return pb.Source(s3=pb.S3Object(bucket=inputs.bucket, key=inputs.key))
 
 
 def build_job_request(
@@ -80,7 +90,7 @@ def build_job_request(
     request = pb.JobRequest(
         job_id=inputs.job_id,
         file_ref=inputs.file_ref,
-        source=pb.Source(s3=pb.S3Object(bucket=inputs.bucket, key=inputs.key)),
+        source=_source(inputs),
         priority=inputs.priority,
         fairness_key=fairness_key(secret, inputs.owner_uuid),
         return_waveform=inputs.return_waveform,

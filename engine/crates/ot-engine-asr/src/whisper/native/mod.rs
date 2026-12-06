@@ -23,6 +23,7 @@
 //! as v0.7.0 never ran it.
 
 pub mod device;
+pub mod devpcm;
 pub mod engine;
 pub mod exec;
 mod feed;

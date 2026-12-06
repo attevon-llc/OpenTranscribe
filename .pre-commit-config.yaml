@@ -518,7 +518,7 @@ repos:
         entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_eslint_ratchet.py'
         language: system
         pass_filenames: false
-        files: ^(frontend/(src/|eslint\.config\.js$|package\.json$)|scripts/guards/.*)
+        files: ^(frontend/(src/|scripts/|eslint\.config\.js$|package\.json$)|scripts/guards/.*)
         stages: [pre-push]
         verbose: true
       # typescript-eslint's no-unused-vars crashes on svelte-eslint-parser nodes (still true on

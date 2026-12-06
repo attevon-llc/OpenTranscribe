@@ -188,6 +188,14 @@ def merge_speakers(
 # --- Helper functions for merge_speakers ---
 
 
+def _remove_source_voiceprint(source_uuid: str) -> None:
+    """Delete a merged-away speaker's voiceprint; say so when it stays (the sweep reconciles it)."""
+    from app.services.opensearch_service import remove_speaker_embedding
+
+    if not remove_speaker_embedding(source_uuid):
+        logger.warning(f"Merged speaker {source_uuid} voiceprint was not removed from OpenSearch")
+
+
 def _merge_speaker_embeddings(source_speaker_uuid: str, target: dict[str, Any]) -> None:
     """Merge and average speaker embeddings in OpenSearch.
 
@@ -208,7 +216,6 @@ def _merge_speaker_embeddings(source_speaker_uuid: str, target: dict[str, Any]) 
         from app.services.opensearch_service import add_speaker_embedding
         from app.services.opensearch_service import get_speaker_document
         from app.services.opensearch_service import get_speaker_embedding
-        from app.services.opensearch_service import remove_speaker_embedding
 
         source_uuid = str(source_speaker_uuid)
         # The target is read from the index the average is written to, together with the
@@ -219,7 +226,7 @@ def _merge_speaker_embeddings(source_speaker_uuid: str, target: dict[str, Any]) 
             # A replay of a merge lost after its average landed (issue #1159): the stamp
             # was written with the average, so the source is consumed, not averaged again.
             logger.info(f"Speaker {source_uuid} is already averaged into {target['uuid']}")
-            remove_speaker_embedding(source_uuid)
+            _remove_source_voiceprint(source_uuid)
             return
 
         source_embedding = get_speaker_embedding(source_uuid)
@@ -249,7 +256,7 @@ def _merge_speaker_embeddings(source_speaker_uuid: str, target: dict[str, Any]) 
             )
             logger.info(f"Updated target speaker {target['id']} with averaged embedding")
             # Consume the source at once; the stamp above covers a loss before this delete.
-            remove_speaker_embedding(source_uuid)
+            _remove_source_voiceprint(source_uuid)
         else:
             logger.warning("Could not retrieve embeddings for speaker merge")
     except Exception as e:

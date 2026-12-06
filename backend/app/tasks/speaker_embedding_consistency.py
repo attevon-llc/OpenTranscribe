@@ -19,6 +19,7 @@ import contextlib
 import json
 import logging
 import time
+from collections.abc import Iterable
 from typing import Any
 from uuid import uuid4
 
@@ -385,6 +386,26 @@ def _nothing_to_dispatch(total_missing: int, deferred: int) -> dict[str, Any]:
     return {"status": "no_repairable", "missing": total_missing}
 
 
+def _remove_voiceprints(speaker_uuids: Iterable[str]) -> int:
+    """Delete each voiceprint; return how many were really removed.
+
+    A ``False`` (the cluster could not delete) is logged and not counted, so the run's
+    ``cleaned`` figure never claims a voiceprint that is still indexed.
+    """
+    from app.services.opensearch_service import remove_speaker_embedding
+
+    removed = 0
+    for speaker_uuid in speaker_uuids:
+        try:
+            if remove_speaker_embedding(speaker_uuid):
+                removed += 1
+            else:
+                logger.warning("Stale speaker %s was not removed from OpenSearch", speaker_uuid)
+        except CLUSTER_UNAVAILABLE_ERRORS as e:
+            logger.warning("Failed to remove stale speaker %s: %s", speaker_uuid, e, exc_info=True)
+    return removed
+
+
 def _select_voiceprints_to_remove(
     os_all: set[str], pg_with_segments: set[str], all_pg: set[str]
 ) -> tuple[set[str], set[str]]:
@@ -501,7 +522,6 @@ def _check_and_dispatch(r: Any, run_id: str, manual: bool, user_id: int) -> dict
 
         from app.services.embedding_mode_service import EmbeddingModeService
         from app.services.opensearch_service import get_opensearch_client
-        from app.services.opensearch_service import remove_speaker_embedding
 
         client = get_opensearch_client()
         current_mode = EmbeddingModeService.get_current_mode()
@@ -539,12 +559,7 @@ def _check_and_dispatch(r: Any, run_id: str, manual: bool, user_id: int) -> dict
 
         cleaned = 0
         if cleanup_uuids:
-            for uuid in cleanup_uuids:
-                try:
-                    remove_speaker_embedding(uuid)
-                    cleaned += 1
-                except CLUSTER_UNAVAILABLE_ERRORS as e:
-                    logger.warning("Failed to remove stale speaker %s: %s", uuid, e, exc_info=True)
+            cleaned = _remove_voiceprints(cleanup_uuids)
 
             logger.info(
                 "Cleaned %d stale/orphan speaker embeddings from OS (%d no-segment, %d orphan)",

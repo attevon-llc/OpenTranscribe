@@ -11,6 +11,11 @@
 # be taken), `verify` fails closed. The coordinator runs `./opentr.sh engine models lock --set
 # diar` once after a pull and commits the result (`chore(engine): lock the speakrs model hashes`).
 #
+# A file of a Hub set may name its own `repository` and `revision` (a 40-hex commit): it is
+# fetched from that repository instead of the set's, and must be pinned by size and sha256. This
+# is for a file the model's own repository does not publish but its base model does (a
+# fine-tune's tokenizer.json), so it is downloaded as upstream publishes it rather than converted.
+#
 # Two kinds of set. A Hub set (the default) is fetched from the Hugging Face Hub and its
 # `revision` must be a 40-hex commit, because a branch or tag can move. A `source = "url"` set
 # names each file's own https `url` (an upstream release asset or a raw file at a commit) and its
@@ -195,8 +200,13 @@ sha256 = "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
 # reads; FD-4 decides whether the set then points at the project's mirror of the converted files
 # or provisioning converts on the user's machine, with the same pinned sha256 either way.
 
-# Text.Classify, toxicity EN. No tokenizer.json upstream: provisioning writes it from vocab.txt
-# (scripts/model_parity/convert_for_mirror.py).
+# Text.Classify, toxicity EN. unitary/toxic-bert publishes no tokenizer.json (only BERT's slow
+# vocab.txt, `name_or_path = bert-base-uncased` in its tokenizer_config.json), so the set takes
+# the one its base model publishes: google-bert/bert-base-uncased's tokenizer.json at its pinned
+# commit (FD-4: download what upstream publishes, nothing converted). A3 checked it against the
+# tokenizer transformers 5.10.4 builds from toxic-bert's own vocab.txt (the project mirror's
+# convert_for_mirror.py output): same vocabulary, normalizer, pre-tokenizer and post-processor,
+# and identical ids, offsets and type ids on 409 texts in 12 scripts, singles and pairs.
 [sets.toxicity-en]
 repository = "unitary/toxic-bert"
 revision = "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94"
@@ -230,8 +240,19 @@ name = "vocab.txt"
 size = 231508
 sha256 = "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
 
-# Text.Classify, toxicity multilingual. Provisioning converts pytorch_model.bin to
-# model.safetensors (weights_only load) and writes tokenizer.json.
+[[sets.toxicity-en.files]]
+name = "tokenizer.json"
+repository = "google-bert/bert-base-uncased"
+revision = "86b5e0934494bd15c9632b12f734a8a67f723594"
+size = 466062
+sha256 = "ce64fce797c24f68df90b40a3f74f579b336a493db14bd583fd520ea0d8c9a98"
+
+# Text.Classify, toxicity multilingual. Upstream publishes the weights only as a pickle and no
+# tokenizer.json. The tokenizer.json is the one its base model publishes
+# (FacebookAI/xlm-roberta-base at its pinned commit; the same sentencepiece.bpe.model, checked by
+# A3 like toxicity-en's: identical ids, offsets and type ids on the same 409 texts against the
+# mirror's converted file). The weights are converted on the operator's machine
+# (`ot-engine models convert --set toxicity-multi`, as gliner-pii below).
 [sets.toxicity-multi]
 repository = "unitary/multilingual-toxic-xlm-roberta"
 revision = "4ad6f5c104d9ce813a1a2f33cac0c5b579ef6ee5"
@@ -264,6 +285,24 @@ sha256 = "7638f5bbbe86ef6d604ef28ad3647dc690d6d117c81c0d63e885416be8da1150"
 name = "tokenizer_config.json"
 size = 211
 sha256 = "f71a483dc0accdb0231a00309f41dd81680c11e036df774121479bd6891d38b0"
+
+[[sets.toxicity-multi.files]]
+name = "tokenizer.json"
+repository = "FacebookAI/xlm-roberta-base"
+revision = "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089"
+size = 9096718
+sha256 = "a898ea75433890f6610f4e470b8ebeb0c21dce5c8dd61f892eb09eb5919d2e2c"
+
+# The pickle as safetensors, written on the operator's machine by `ot-engine models convert`. The
+# pin is the project mirror's bytes (`convert_for_mirror.py convert toxicity-multi`: torch 2.11.0,
+# safetensors 0.8.0), which the Rust conversion reproduces byte for byte on the real 1.1 GB pickle
+# (A3, as RF-PROV did for gliner-pii).
+[[sets.toxicity-multi.converted]]
+name = "model.safetensors"
+from = ["pytorch_model.bin"]
+kind = "pickle-to-safetensors"
+size = 1112206140
+sha256 = "e729a6c6235147d3f2f533c7f51a595d4b7206368c9c874da700bd48858f64a2"
 
 # Text.Ner and DetectPii's use_ner (GLiNER-PII). Provisioning converts pytorch_model.bin to
 # model.safetensors.
@@ -505,3 +544,558 @@ sha256 = "ad48c4903e9bec8ad0004959d85ab9a92ad520294f0298c7822e45dcfd0dec42"
 name = "vocab.txt"
 size = 9384
 sha256 = "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
+
+# NLTK's Punkt sentence models (punkt_tab: parameter tables, no pickle), which Text.Sentences
+# reads (`text.punkt_dir`). NLTK publishes them only as packages/tokenizers/punkt_tab.zip in
+# nltk/nltk_data; the zip at this commit is byte for byte the one `nltk.download("punkt_tab")`
+# installs (index.xml at the same commit: sha256_checksum e57f6418...). The zip is pinned, and so
+# is every file the splitter reads, written out of it by `ot-engine models convert --set
+# punkt-tab` (`zip-member`: copied as stored, nothing converted). The zip carries no licence
+# file; its README credits the models to Jan Strunk and Tibor Kiss (Kiss and Strunk 2006) and
+# the contributors it lists; the backend already downloads the same zip through NLTK.
+[sets.punkt-tab]
+source = "url"
+repository = "nltk/nltk_data"
+revision = "550b6625bcef1f2abff2ff770a5a0d272c9c6b2a"
+# Under the models root: punkt-tab/<revision>/punkt_tab/<language>/.
+dir = "punkt-tab"
+license = "LicenseRef-NLTK-data"
+gated = false
+
+[[sets.punkt-tab.files]]
+name = "punkt_tab.zip"
+url = "https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/tokenizers/punkt_tab.zip"
+size = 4319076
+sha256 = "e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/czech/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 462
+sha256 = "8eb1feb5a6a46f9bd8f6a5ae58e218428a65b459b5ebd61668d83fa80acfc329"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/czech/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1390
+sha256 = "fd58f549658c8389be32577e232187be9376c79708f66c60388a84916c8f3f3d"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/czech/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 684150
+sha256 = "451cb1a68a03ba88ced1247e6bb48c442e87dce1c9f463104618fac509866cd4"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/czech/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 352
+sha256 = "42f1de18ab29f9842113b87ec020202c0c25316c97d37f968435a7c7ee3018ca"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/danish/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1130
+sha256 = "4a358b26b7ba372cab3cedeb43b4e99a76ae9d01150493964141eb42a62e4a6e"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/danish/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1693
+sha256 = "b003d3b839afd47afa81d64620a1cf15b75b944212a7f3ee6a7571f041ae02ec"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/danish/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 743835
+sha256 = "59d7ccda7b1eef6cbcddb6d2f1930c255a5d43600e66e32eff28eab8190c0727"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/danish/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 415
+sha256 = "f8dd41bdb1bb633574b22d38205e1c073639a0b80cb9591964bf92d84317527f"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/dutch/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 434
+sha256 = "dcd4af07101692c986049ba07abcd6b7c1a2464ef4e46a932cf92d6e220388dd"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/dutch/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 623
+sha256 = "9a013563bce4637595a6db9d2eeb0ab3f68685d704ae20d97ad718aa91afbe4a"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/dutch/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 428403
+sha256 = "e2077b5748564a9666e437c0a96ea9c5bed0fe3ab5c756535584785d3af20fc9"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/dutch/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 310
+sha256 = "734454acc5952d91a1dfaca8cdfdabb715d8cdd35789c749528639d80751f45c"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/english/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 619
+sha256 = "92a3e070f43d9b4c5534758ca40ad7343b04e7e29bfe0c2eb658a39445a4f779"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/english/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 594
+sha256 = "8e2da1225e4dd2cc9dba261ee231ccb134859e21b46006e7f472c5ee269af0cf"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/english/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 236303
+sha256 = "4bbcca25ed3d3f06c02402abf8419b9f033b8adc06e7b482eca4e45f81a5dc4c"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/english/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 241
+sha256 = "f3f8535483e1dba487241b764945168123bca3209a9645e59acd1225dc76edac"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/estonian/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 224
+sha256 = "0307878fb32af1e21d8f3ba0644e39c89602f2f8aa4e4304943f7e9e0fd081b2"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/estonian/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1825
+sha256 = "f1400a7ebf3c82a3d5aac886eb5bf06a1a840946cf052bb1532da7c25094797f"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/estonian/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 936992
+sha256 = "768b7e6e2ba93ff096e244af175c343b1a73463c4a1b99beebe6a9aa57ea1d78"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/estonian/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 679
+sha256 = "7ade7bb8ca7c527aac09517a6efbdf4f749e9a9fc0e43d2856c58be847030c83"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/finnish/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 484
+sha256 = "7829baabcb5d69e26232839a1f5b6bc6d12b0e59b7f0a65f6ab1c163acbeb800"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/finnish/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 3046
+sha256 = "4d717a1b4d1fb7108ca9c9ed2cc63f8b4813cfaf73819e96fce79495ddc48292"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/finnish/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1189717
+sha256 = "43e55a8bfa977561337a09105c570036df11346c6f91e57d8631520eefb26167"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/finnish/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 810
+sha256 = "ab81cf3b774ef068ac98adb99fcb3b1a05caf0423bdfa302bdc285e15597567f"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/french/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 245
+sha256 = "01747ecfed08830d582d8c94634b63a36da316c0a67feec2871cf03f0dd5c657"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/french/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 334
+sha256 = "8ddf150ef5a0d22694e7c4d807f80b6d55da731ca81ea139633f560b378af990"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/french/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 334275
+sha256 = "7090ef4292647d4fe137159bd768a5304015d0614d59fdcfc30b2389634365ac"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/french/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 233
+sha256 = "b45a1ebdae9cdf46cf2e8be016b4718bf4f825445fc783d445faf0cfb2d569f8"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/german/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 246
+sha256 = "259e5d78bc9d61a12d55ba47552c4e9c5ca08364d78a4669e864fd6de86818e3"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/german/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 527
+sha256 = "f77bd513f42e8179f5c932111c312be353d5913387d0bfe90a95c109111bca25"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/german/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 943500
+sha256 = "023887e78cfb919f1a00f9a96a88f42131582748cf833fd469490ee66596307c"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/german/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 762
+sha256 = "fe4b63edbdd33f78ba0a755f035680a864948b145ae82fc99072440a62a77acd"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/greek/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 570
+sha256 = "0d56253b7ebc83f0f2403479bcf2b8ea51ffdea89ee60e34018eb32e4750d683"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/greek/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 118
+sha256 = "0fd732534d56177c80874125ca894ae60aee7b052ee2865a405b454cfd737a6f"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/greek/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 632838
+sha256 = "a87e4467791f974f808c0d396f6c82cd3a014d4fb4458a2287e2fcbce7084e9c"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/greek/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 567
+sha256 = "1a450aec85164e3fbfeb814768c9f120abd7139726af5bb5e2a577096739ca8e"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/italian/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 534
+sha256 = "5d406f6bfb35e55f6bea282bf148bdcc9e4677860eb01a8e67c34b894274ac50"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/italian/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 53
+sha256 = "8167b58a049bb04de8d692ed33d72963503a061717cd37cacb33bb2d00669caf"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/italian/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 369822
+sha256 = "462ffd48bc1c9b86efe66d04d826cd1e7a5745be871b8121759ed2920a967370"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/italian/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 208
+sha256 = "4dc2cdfda34d4f286e5875d6b62b148771a799a71f0d45b504da23cb61b59d51"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/malayalam/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 4714
+sha256 = "1ea2cd01629c8cbeac0799d39383e10c4d6948734c255d37e3ceda550ba62464"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/malayalam/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 3422
+sha256 = "71bc38e42133f288c660a338169d8858944135282ad4166a2c5d23cc8a06ed73"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/malayalam/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 118161
+sha256 = "5289e43f46ef3679f4ebbed95ef1fad5b64dd7aa8957042adb2b661cc6ae4425"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/malayalam/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 106
+sha256 = "918c902aa9d0b72700410258274ae335da51148fee7fc27095ab4114b23a245c"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/norwegian/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 496
+sha256 = "beced74076edabe64f45effb823012d1396db41f35fa1d8be2ac6b69bf7bc40f"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/norwegian/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 869
+sha256 = "9c815b01e2f7518552b53f09012644df1fa0d8c7642baff9dc5f61e85e0be422"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/norwegian/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 734070
+sha256 = "57ea2aa129de6ae414cd0cbecba8b2399c4fde775a2145776a7e8f1023f3f183"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/norwegian/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 378
+sha256 = "2b49ef0f0c2e1b4e8b06aee1172e4d88ce6ad01486fe4182cff6fc443a73ddeb"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/polish/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 973
+sha256 = "426ea37ca486d0dcc3653653c613d853d0bb3929037f8ee6bf6c12ddae873aa1"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/polish/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1101
+sha256 = "961653f0606d85ecb8a760cad4f69df123f010bc4b35de0253feb2d7869666b4"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/polish/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1066577
+sha256 = "f770804067012ee5707ffc65d90523180e09bab09230a49251777be821a1a4f6"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/polish/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 518
+sha256 = "8564076ae22be3d549a3f097a18458ac2967d65bd28dad7cc223c53f5ce27d1b"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/portuguese/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 301
+sha256 = "cd5c3cf9c4c8b766bc9edbc96444b0e2189b837b26c583aa2cce83a18e4285f5"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/portuguese/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 64
+sha256 = "a150d2ca3b8bd9d87cd25f2e1d2142607cdf9344efe914bd034af6017a16d841"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/portuguese/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 363124
+sha256 = "2d9c143f7b322fc74738a21e0b2b04feed1668245ac93e5a8e5399e6e0d8ed8a"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/portuguese/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 209
+sha256 = "7b7f4a1586b1df8592bf294c8dd0d19aaf90740d78ce3b40a31eff2b9669d15e"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/russian/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 15363
+sha256 = "75191526be516a9918948fe3ad46f6c2c4dee14314359a899b8c2ebf496cb631"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/russian/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 0
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/russian/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 10
+sha256 = "b296cba91006569d3ef79eb2cff2378bf5be5b75e9e83ea119b883d3c3ee69b6"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/russian/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 0
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/slovene/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 280
+sha256 = "b1d6b16d1d2b3c0c4132c1528b9843d1557f7f544044db27f4e8d2d6985faf2b"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/slovene/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 1131
+sha256 = "4c10daafdff496e369f3a8809bebf187abc851df630457ae93c7ca4fda350651"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/slovene/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 445129
+sha256 = "3ba826bdd7e5543af7af8e317d4652ba8b47fd812157855a6274ec1387a46b3e"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/slovene/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 358
+sha256 = "85ae14dadef3c4c9f753491d84919abb10e09003adfe248794d4a597fabc5793"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/spanish/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 234
+sha256 = "246a4b3efbad45b63eb9672b718574b535acef6d656f24dc17a46d13a38efba1"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/spanish/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 74
+sha256 = "fa5ea7dbf61f2b1c12180d660a3012c9faaf4962eb12549d77af95e2a40be65d"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/spanish/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 337707
+sha256 = "1346ecfc57b26174987ffa9bd4a2558a66f46592a513da3859648790351df370"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/spanish/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 289
+sha256 = "4d4f7380ba16380b6158e9e8ead6973c52f27e3c9c88af63f15a41c490998319"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/swedish/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 208
+sha256 = "1e1a78bd5e7fd6e7eb4b15b751a23d441cda845d5fc0b631958177b2f504da00"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/swedish/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 136
+sha256 = "bd2260433c94617ba7cf6102e4c1035099a72e5a2f6b60734639252e41633c04"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/swedish/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 616904
+sha256 = "d48c5705d0570993628e539ca211f05cdb5aad7adfcc6ed7b24310941bfac9f8"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/swedish/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 295
+sha256 = "6f0f7a6773f7488a23bafc6c29e7d4554e792d89c6b7a89fbd6a83bec85ef767"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/turkish/abbrev_types.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 424
+sha256 = "de56078c5eeb3fe07e24eab67c4aaf44e2181cbe80edd976cb1622819599d6fd"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/turkish/collocations.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 273
+sha256 = "061ce2981776a8f875da4f24bebd7e138f8da1d9057b43d07f580148ec106a33"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/turkish/ortho_context.tab"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 642682
+sha256 = "fc214227f99d5ea3ee70d208df16b1984eab375d1946ed379061c6cf5c1718be"
+
+[[sets.punkt-tab.converted]]
+name = "punkt_tab/turkish/sent_starters.txt"
+from = ["punkt_tab.zip"]
+kind = "zip-member"
+size = 613
+sha256 = "93239fb55b5d2ae6d945a84a94e118ba8a816326b17cdc11ba8111bea0c97828"

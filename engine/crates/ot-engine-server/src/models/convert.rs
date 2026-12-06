@@ -20,18 +20,24 @@
 //! imported, called or evaluated, so a pickle cannot run code; the pin on the source is what
 //! also bounds what it can ask for.
 //!
+//! A `zip-member` file is the member of the same path inside the one pinned zip it is made from
+//! (the Punkt models, which NLTK publishes only as `punkt_tab.zip`), read with the `zip` crate
+//! (<https://docs.rs/zip/9.9.0/zip/read/struct.ZipArchive.html>) and copied out unchanged; its
+//! own size and sha256 are pinned like any other converted file's.
+//!
 //! The output is `safetensors::serialize_to_file` with the `format = pt` metadata PyTorch's
 //! `safetensors.torch.save_file` writes, over the same crate's header layout (tensors ordered by
 //! dtype, then name), so the bytes equal what `convert_for_mirror.pickle_to_safetensors` wrote
 //! for the project mirror (format spec: <https://github.com/huggingface/safetensors#format>).
 
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::Path;
 
 use candle_core::pickle;
 
 use super::ModelsError;
-use super::manifest::{ConvertedFile, Manifest, ModelSet, PICKLE_TO_SAFETENSORS};
+use super::manifest::{ConvertedFile, Manifest, ModelSet, PICKLE_TO_SAFETENSORS, ZIP_MEMBER};
 use super::provision::{file_digest, file_matches};
 
 /// What a conversion did for one output.
@@ -74,6 +80,10 @@ pub fn convert_set(
             continue;
         }
         let partial = dir.join(format!("{}.partial", entry.name));
+        if let Some(parent) = partial.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| ModelsError::io(format!("creating {}", parent.display()), e))?;
+        }
         let _ = std::fs::remove_file(&partial);
         if let Err(e) = write_pinned(&dir, entry, &partial) {
             let _ = std::fs::remove_file(&partial);
@@ -136,9 +146,10 @@ fn check_sources(
 fn write_pinned(dir: &Path, entry: &ConvertedFile, partial: &Path) -> Result<(), ModelsError> {
     match (entry.kind.as_str(), entry.from.as_slice()) {
         (PICKLE_TO_SAFETENSORS, [source]) => pickle_to_safetensors(&dir.join(source), partial)?,
-        (PICKLE_TO_SAFETENSORS, _) => {
+        (ZIP_MEMBER, [source]) => zip_member(&dir.join(source), entry, partial)?,
+        (kind @ (PICKLE_TO_SAFETENSORS | ZIP_MEMBER), _) => {
             return Err(failed(format!(
-                "{}: `{PICKLE_TO_SAFETENSORS}` converts exactly one file",
+                "{}: `{kind}` converts exactly one file",
                 entry.name
             )));
         }
@@ -158,6 +169,40 @@ fn write_pinned(dir: &Path, entry: &ConvertedFile, partial: &Path) -> Result<(),
             entry.name, entry.size, entry.sha256
         )));
     }
+    Ok(())
+}
+
+/// The member `entry.name` of the zip `source`, written to `target` as stored, reading at most one
+/// byte more than the pin so a member larger than it is never written out whole.
+///
+/// # Errors
+///
+/// [`ModelsError::Convert`] when the zip cannot be read or has no such member; an I/O error.
+fn zip_member(source: &Path, entry: &ConvertedFile, target: &Path) -> Result<(), ModelsError> {
+    let file = std::fs::File::open(source)
+        .map_err(|e| ModelsError::io(format!("opening {}", source.display()), e))?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|e| failed(format!("reading {}: {e}", source.display())))?;
+    let member = archive.by_name(&entry.name).map_err(|e| {
+        failed(format!(
+            "{}: no member `{}`: {e}",
+            source.display(),
+            entry.name
+        ))
+    })?;
+    if !member.is_file() {
+        return Err(failed(format!(
+            "{}: `{}` is not a file",
+            source.display(),
+            entry.name
+        )));
+    }
+    let mut out = std::fs::File::create(target)
+        .map_err(|e| ModelsError::io(format!("creating {}", target.display()), e))?;
+    std::io::copy(&mut member.take(entry.size.saturating_add(1)), &mut out)
+        .map_err(|e| ModelsError::io(format!("writing {}", target.display()), e))?;
+    out.sync_all()
+        .map_err(|e| ModelsError::io(format!("flushing {}", target.display()), e))?;
     Ok(())
 }
 

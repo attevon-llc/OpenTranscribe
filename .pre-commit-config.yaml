@@ -450,6 +450,15 @@ repos:
         additional_dependencies: ['ruff==0.17.5']
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
+      # pydocstyle (ruff `D`, Google convention) counted per file and rule; same pin and scope as
+      # the ratchet above. Held at the baseline so every new docstring-less public item fails.
+      - id: guard-docstrings
+        name: docstring (pydocstyle D) ratchet (baselined, ignores noqa)
+        entry: python scripts/guards/check_docstring_ratchet.py
+        language: python
+        additional_dependencies: ['ruff==0.17.5']
+        pass_filenames: false
+        files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
       # Runs vulture itself and refuses any version but the one pinned in
       # backend/requirements-dev.txt; language: python gives it its own env with that pin.
       - id: guard-vulture

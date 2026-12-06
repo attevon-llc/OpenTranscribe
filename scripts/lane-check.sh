@@ -41,6 +41,7 @@ HOOK_GUARDS=(
     "api-boundary=guard-api-boundary"
     "raw-env=guard-raw-env"
     "ruff-ratchet=guard-ruff-ratchet"
+    "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"
     "audit-tests=audit-tests"
 )

@@ -34,9 +34,6 @@ SNAPSHOT = {
     "request_gender": True,
     "enable_overlap_detection": True,
     "overlap_min_duration": 0.3,
-    "min_speakers": 2,
-    "max_speakers": 6,
-    "num_speakers": None,
     "boundary_acoustic_recheck_enabled": True,
     "boundary_acoustic_cosine_margin": 0.07,
     "boundary_acoustic_max_word_dur": 0.9,
@@ -82,12 +79,17 @@ def test_every_snapshot_option_lands_in_its_field():
     diar = req.diarization
     assert diar.enabled and diar.return_centroids and diar.request_gender and diar.detect_overlap
     assert diar.overlap_min_duration_s == pytest.approx(0.3)
-    assert (diar.min_speakers, diar.max_speakers) == (2, 6) and not diar.HasField("num_speakers")
     assert req.assembly.mode == pb.ASSEMBLY_MODE_RAW
     boundary = req.assembly.boundary
     assert boundary.acoustic_recheck_enabled is True
     assert boundary.acoustic_cosine_margin == pytest.approx(0.07)
     assert boundary.acoustic_max_word_dur_s == pytest.approx(0.9)
+
+
+def test_the_diarization_request_has_no_speaker_count_field():
+    """Diarization detects any number of speakers itself; nothing on the wire can cap or fix it."""
+    names = {f.name for f in pb.DiarizationOptions.DESCRIPTOR.fields}
+    assert names.isdisjoint({"min_speakers", "max_speakers", "num_speakers"})
 
 
 def test_auto_language_is_empty_and_translation_is_the_translate_task():

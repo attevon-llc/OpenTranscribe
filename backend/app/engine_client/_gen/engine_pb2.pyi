@@ -246,24 +246,18 @@ class Vad(_message.Message):
     def __init__(self, enabled: _Optional[bool] = ..., onset: _Optional[float] = ..., offset: _Optional[float] = ..., min_silence_ms: _Optional[int] = ..., min_speech_ms: _Optional[int] = ..., speech_pad_ms: _Optional[int] = ...) -> None: ...
 
 class DiarizationOptions(_message.Message):
-    __slots__ = ("enabled", "return_centroids", "request_gender", "min_speakers", "max_speakers", "num_speakers", "detect_overlap", "overlap_min_duration_s")
+    __slots__ = ("enabled", "return_centroids", "request_gender", "detect_overlap", "overlap_min_duration_s")
     ENABLED_FIELD_NUMBER: _ClassVar[int]
     RETURN_CENTROIDS_FIELD_NUMBER: _ClassVar[int]
     REQUEST_GENDER_FIELD_NUMBER: _ClassVar[int]
-    MIN_SPEAKERS_FIELD_NUMBER: _ClassVar[int]
-    MAX_SPEAKERS_FIELD_NUMBER: _ClassVar[int]
-    NUM_SPEAKERS_FIELD_NUMBER: _ClassVar[int]
     DETECT_OVERLAP_FIELD_NUMBER: _ClassVar[int]
     OVERLAP_MIN_DURATION_S_FIELD_NUMBER: _ClassVar[int]
     enabled: bool
     return_centroids: bool
     request_gender: bool
-    min_speakers: int
-    max_speakers: int
-    num_speakers: int
     detect_overlap: bool
     overlap_min_duration_s: float
-    def __init__(self, enabled: _Optional[bool] = ..., return_centroids: _Optional[bool] = ..., request_gender: _Optional[bool] = ..., min_speakers: _Optional[int] = ..., max_speakers: _Optional[int] = ..., num_speakers: _Optional[int] = ..., detect_overlap: _Optional[bool] = ..., overlap_min_duration_s: _Optional[float] = ...) -> None: ...
+    def __init__(self, enabled: _Optional[bool] = ..., return_centroids: _Optional[bool] = ..., request_gender: _Optional[bool] = ..., detect_overlap: _Optional[bool] = ..., overlap_min_duration_s: _Optional[float] = ...) -> None: ...
 
 class ExternalTranscript(_message.Message):
     __slots__ = ("language", "segments")

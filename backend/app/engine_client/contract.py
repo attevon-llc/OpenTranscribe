@@ -102,9 +102,6 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         (
             "enabled",
             "return_centroids",
-            "min_speakers",
-            "max_speakers",
-            "num_speakers",
             "detect_overlap",
             "overlap_min_duration_s",
         ),

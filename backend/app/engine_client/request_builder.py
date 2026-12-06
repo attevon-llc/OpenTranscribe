@@ -162,9 +162,6 @@ def _diarization(snap: Mapping[str, Any]) -> pb.DiarizationOptions:
         request_gender=bool(snap.get("request_gender", False)),
         detect_overlap=bool(snap.get("enable_overlap_detection", False)),
     )
-    for field in ("min_speakers", "max_speakers", "num_speakers"):
-        if snap.get(field) is not None:
-            setattr(diar, field, int(snap[field]))
     if snap.get("overlap_min_duration") is not None:
         diar.overlap_min_duration_s = float(snap["overlap_min_duration"])
     return diar

@@ -1,0 +1,41 @@
+{
+  "duration": 2.0,
+  "language": "en",
+  "segments": [
+    {
+      "end": 1.0,
+      "id": 0,
+      "seek": 0,
+      "speaker": "SPEAKER_00",
+      "start": 0.0,
+      "text": " hi there"
+    },
+    {
+      "end": 2.0,
+      "id": 1,
+      "seek": 100,
+      "speaker": "SPEAKER_01",
+      "start": 1.0,
+      "text": " you"
+    }
+  ],
+  "task": "transcribe",
+  "text": "hi there you",
+  "words": [
+    {
+      "end": 0.4,
+      "start": 0.0,
+      "word": "hi"
+    },
+    {
+      "end": 0.9,
+      "start": 0.5,
+      "word": "there"
+    },
+    {
+      "end": 1.8,
+      "start": 1.2,
+      "word": "you"
+    }
+  ]
+}

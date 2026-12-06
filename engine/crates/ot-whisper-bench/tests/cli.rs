@@ -227,6 +227,37 @@ fn determinism_reports_every_run_of_the_lane_on_the_host() -> Result<(), Box<dyn
 }
 
 #[test]
+fn determinism_names_the_input_its_device_needs() -> Result<(), std::io::Error> {
+    // The host leg reads an oracle, the CUDA leg a window dump: each refuses the other's input
+    // before it opens a model or a card.
+    let host = run(&["determinism", "--model", "m", "--report", "r.json"])?;
+    assert_eq!(host.status.code(), Some(1));
+    assert!(
+        text(&host.stderr).contains("--oracle"),
+        "{}",
+        text(&host.stderr)
+    );
+    let cuda = run(&[
+        "determinism",
+        "--device",
+        "cuda",
+        "--model",
+        "m",
+        "--oracle",
+        "o",
+        "--report",
+        "r.json",
+    ])?;
+    assert_eq!(cuda.status.code(), Some(1));
+    let stderr = text(&cuda.stderr);
+    assert!(
+        stderr.contains("--windows") && stderr.contains("--recording"),
+        "{stderr}"
+    );
+    Ok(())
+}
+
+#[test]
 fn kernels_needs_its_selection_and_a_report() -> Result<(), std::io::Error> {
     assert_eq!(
         run(&["kernels", "--report", "r.json"])?.status.code(),

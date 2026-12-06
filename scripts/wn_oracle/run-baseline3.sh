@@ -16,6 +16,9 @@
 #                        <main checkout>/.claude/tmp/wn-models)
 #   --fw-models-dir DIR  CTranslate2 models (default $WN_FW_MODELS_DIR, else
 #                        <main checkout>/.claude/tmp/wn-fw-models)
+#   --windows-from DIR   decode the speech regions in DIR/regions.json (ot-speech-regions/v1, written
+#                        by scripts/vad_source/regions.py windows) instead of Silero's: both
+#                        engines then decode those windows (SX-2). Without it, Silero VAD as before
 #   --refs DIR           ot-parity-ref/v1 trees (default <main checkout>/benchmark/parity_refs)
 #   --native-device D    cuda (default: ot-whisper's CUDA lane, FP16, step graphs) or host (the
 #                        FP32 reference: hours per file, use --limit-windows)
@@ -38,7 +41,7 @@ source "$here/leg-common.sh"
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 gpu="" model="turbo" beam=5 out="" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}"
-refs="" device="cuda" limit="" step_timeout=60
+refs="" device="cuda" limit="" step_timeout=60 windows_from=""
 while (($#)); do
     case "$1" in
         --gpu)
@@ -61,6 +64,9 @@ while (($#)); do
             ;;
         --refs)
             refs="${2:-}"; shift 2
+            ;;
+        --windows-from)
+            windows_from="${2:-}"; shift 2
             ;;
         --native-device)
             device="${2:-}"; shift 2
@@ -90,6 +96,13 @@ leg_check_gpu "$gpu"
 [[ "$device" == cuda || "$device" == host ]] || leg_die "--native-device must be cuda or host"
 [[ -z "$limit" || "$limit" =~ ^[1-9][0-9]*$ ]] || leg_die "--limit-windows must be a positive number"
 [[ "$step_timeout" =~ ^[0-9]+$ ]] || leg_die "--step-timeout-min must be a whole number"
+
+regions_args=()
+if [[ -n "$windows_from" ]]; then
+    ((LEG_DRY_RUN == 1)) || [[ -f "$windows_from/regions.json" ]] ||
+        leg_die "--windows-from '$windows_from' has no regions.json (see scripts/vad_source/regions.py windows)"
+    regions_args=(--speech-regions "$windows_from/regions.json")
+fi
 
 main_checkout="$(leg_main_checkout)" || leg_die "cannot resolve the main checkout (git rev-parse --git-common-dir)"
 if [[ -z "$out" ]]; then
@@ -131,7 +144,7 @@ while IFS=$'\t' read -r files root list; do
     recording_ids="${recording_ids:+$recording_ids,}$list"
     leg_step "$step_timeout" "$here/oracle_real_faster_whisper.py" hyp --files "$corpus/$files" \
         --audio-root "$(audio_root "$root")" --recordings "$list" --model "$fw_dir/$model" \
-        --beam "$beam" --out "$out/fw"
+        --beam "$beam" "${regions_args[@]}" --out "$out/fw"
 done <<<"$plan"
 
 limit_args=()

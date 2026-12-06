@@ -1,0 +1,262 @@
+{
+  "aggregate": {
+    "ami_test.audio_errors": {
+      "n": 63,
+      "value": 4
+    },
+    "ami_test.audio_recall_F": {
+      "n": 31,
+      "value": 0.870968
+    },
+    "ami_test.audio_recall_M": {
+      "n": 32,
+      "value": 1.0
+    },
+    "ami_test.common_pairs": {
+      "n": 63,
+      "value": 63
+    },
+    "ami_test.errors_minus_audio": {
+      "n": 63,
+      "value": -4
+    },
+    "ami_test.head_abstained": {
+      "n": 63,
+      "value": 0
+    },
+    "ami_test.head_brier": {
+      "n": 63,
+      "value": 0.027678
+    },
+    "ami_test.head_ece": {
+      "n": 63,
+      "value": 0.135584
+    },
+    "ami_test.head_errors": {
+      "n": 63,
+      "value": 0
+    },
+    "ami_test.head_errors_common": {
+      "n": 63,
+      "value": 0
+    },
+    "ami_test.head_recall_F": {
+      "n": 31,
+      "value": 1.0
+    },
+    "ami_test.head_recall_M": {
+      "n": 32,
+      "value": 1.0
+    },
+    "ami_test.pairs": {
+      "n": 63,
+      "value": 63
+    },
+    "ami_test.recall_gap_worst": {
+      "n": 63,
+      "value": 0.0
+    },
+    "g6.worse_buckets_without_abstain": {
+      "n": 4,
+      "value": 1
+    },
+    "icsi.audio_errors": {
+      "n": 53,
+      "value": 1
+    },
+    "icsi.audio_recall_F": {
+      "n": 13,
+      "value": 0.923077
+    },
+    "icsi.audio_recall_M": {
+      "n": 40,
+      "value": 1.0
+    },
+    "icsi.common_pairs": {
+      "n": 53,
+      "value": 53
+    },
+    "icsi.errors_minus_audio": {
+      "n": 53,
+      "value": 1
+    },
+    "icsi.head_abstained": {
+      "n": 483,
+      "value": 0
+    },
+    "icsi.head_brier": {
+      "n": 483,
+      "value": 0.071723
+    },
+    "icsi.head_ece": {
+      "n": 483,
+      "value": 0.181432
+    },
+    "icsi.head_errors": {
+      "n": 483,
+      "value": 19
+    },
+    "icsi.head_errors_common": {
+      "n": 53,
+      "value": 2
+    },
+    "icsi.head_recall_F": {
+      "n": 108,
+      "value": 1.0
+    },
+    "icsi.head_recall_M": {
+      "n": 375,
+      "value": 0.949333
+    },
+    "icsi.pairs": {
+      "n": 483,
+      "value": 483
+    },
+    "icsi.recall_gap_worst": {
+      "n": 53,
+      "value": 0.05
+    },
+    "pooled.audio_ece": {
+      "n": 116,
+      "value": 0.020619
+    },
+    "pooled.ece_minus_audio": {
+      "n": 116,
+      "value": 0.1314
+    },
+    "pooled.head_ece": {
+      "n": 546,
+      "value": 0.176142
+    },
+    "pooled.head_ece_common": {
+      "n": 116,
+      "value": 0.152019
+    },
+    "turn_vote.agree_with_speaker_vote": {
+      "n": 546,
+      "value": 540
+    }
+  },
+  "detail": {
+    "assumed_same_space": [],
+    "buckets": {
+      "abstain_below_s_suggested": 10.0,
+      "audio": [
+        {
+          "accuracy": 0.0,
+          "hi_s": 2.0,
+          "lo_s": 1.0,
+          "n": 2
+        },
+        {
+          "accuracy": 0.8181818181818182,
+          "hi_s": 5.0,
+          "lo_s": 2.0,
+          "n": 33
+        },
+        {
+          "accuracy": 0.9743589743589743,
+          "hi_s": 10.0,
+          "lo_s": 5.0,
+          "n": 78
+        },
+        {
+          "accuracy": 0.9419354838709677,
+          "hi_s": null,
+          "lo_s": 10.0,
+          "n": 465
+        }
+      ],
+      "head": [
+        {
+          "accuracy": 0.8964006259780908,
+          "hi_s": 2.0,
+          "lo_s": 1.0,
+          "n": 3195
+        },
+        {
+          "accuracy": 0.907717340771734,
+          "hi_s": 5.0,
+          "lo_s": 2.0,
+          "n": 4302
+        },
+        {
+          "accuracy": 0.9351604278074866,
+          "hi_s": 10.0,
+          "lo_s": 5.0,
+          "n": 1496
+        },
+        {
+          "accuracy": 0.9927953890489913,
+          "hi_s": null,
+          "lo_s": 10.0,
+          "n": 694
+        }
+      ]
+    },
+    "pending": [
+      "G-2 on rust-speakrs centroids: BK-2 and its extension",
+      "G-7: criterion bench (lane sx1-b)",
+      "G-8: clustering with RC-1 score_cluster_parity.py"
+    ]
+  },
+  "kind": "model",
+  "n_recordings": 0,
+  "regions": {},
+  "reliability": {
+    "pooled_head": [
+      {
+        "accuracy": 0.7272727272727273,
+        "confidence": 0.539843394842784,
+        "n": 55
+      },
+      {
+        "accuracy": 0.9454545454545454,
+        "confidence": 0.6248920575032025,
+        "n": 55
+      },
+      {
+        "accuracy": 1.0,
+        "confidence": 0.6878778738016789,
+        "n": 55
+      },
+      {
+        "accuracy": 1.0,
+        "confidence": 0.7339890926814633,
+        "n": 55
+      },
+      {
+        "accuracy": 0.9818181818181818,
+        "confidence": 0.7874875144548231,
+        "n": 55
+      },
+      {
+        "accuracy": 1.0,
+        "confidence": 0.8355348206358792,
+        "n": 55
+      },
+      {
+        "accuracy": 1.0,
+        "confidence": 0.8691894785548142,
+        "n": 54
+      },
+      {
+        "accuracy": 1.0,
+        "confidence": 0.9105600134866054,
+        "n": 54
+      },
+      {
+        "accuracy": 1.0,
+        "confidence": 0.9415094214140967,
+        "n": 54
+      },
+      {
+        "accuracy": 1.0,
+        "confidence": 0.9694301857173145,
+        "n": 54
+      }
+    ]
+  },
+  "schema": "ot-parity-score/v1",
+  "system": "sx1-gender-head"
+}

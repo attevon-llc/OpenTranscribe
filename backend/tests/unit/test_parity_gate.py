@@ -249,11 +249,16 @@ def test_diar_gate_rebases_only_the_diar_baselines(gate_inputs):
     thresholds = json.loads(_THRESHOLDS_FILE.read_text())
     rebased = gate_inputs.rebase_thresholds(thresholds, "/x/smoke.json")
     diar = {k: r for k, r in rebased["metrics"].items() if r["family"] == "diar"}
+    baselined = {k: r for k, r in diar.items() if "baseline" in thresholds["metrics"][k]}
+    # Absolute-bound diar rules (the vendor-turn rows) have no baseline to rebase.
+    bounded = {k: r for k, r in diar.items() if k not in baselined}
     others = {k: r for k, r in rebased["metrics"].items() if r["family"] != "diar"}
-    assert {r["baseline"] for r in diar.values()} == {
+    assert {r["baseline"] for r in baselined.values()} == {
         "/x/smoke.json#der_collar_0.25",
         "/x/smoke.json#jer",
     }
+    assert bounded == {k: thresholds["metrics"][k] for k in bounded}
+    assert bounded
     assert others == {k: thresholds["metrics"][k] for k in others}
     assert others
 

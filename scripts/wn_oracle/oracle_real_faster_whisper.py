@@ -27,7 +27,13 @@ Three steps; ``dump`` is CPU, the others are GPU legs (CUDA_VISIBLE_DEVICES, nev
     # 3. whole-file hypotheses (`ot-parity-hyp/v1`), timing, tokens and window dumps, through
     #    BatchedInferencePipeline
     CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/wn_oracle/oracle_real_faster_whisper.py hyp \\
-        --files FILES.json --audio-root D [--recordings ID,ID] --model MODEL_DIR --beam 1,5 --out OUT
+        --files FILES.json --audio-root D [--recordings ID,ID] [--speech-regions REGIONS.json] \\
+        --model MODEL_DIR --beam 1,5 --out OUT
+
+``--speech-regions`` (``wn_regions.py``, ``ot-speech-regions/v1``) replaces the VAD stage with
+given speech chunks and keeps everything after it (packing to 30 s, word times), so the windows are
+the supplied detector's and nothing else changes; it is not ``clip_timestamps``, which would make
+each region its own window.
 
 ``windows`` calls ``BatchedInferencePipeline.generate_segment_batched``, the pipeline's own batch
 decode (temperature 0, no fallback), on features computed exactly as the pipeline does.
@@ -46,8 +52,10 @@ import argparse
 import json
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
+import wn_regions
 from wn_common import (
     dump_json,
     ensure_cuda12_runtime,
@@ -194,18 +202,27 @@ def words_from_segments(segments) -> list[dict]:
 
 
 def dump_file_windows(
-    model, entry: dict, path: Path, vad: dict | None, a: argparse.Namespace
+    model,
+    entry: dict,
+    path: Path,
+    vad: dict | None,
+    a: argparse.Namespace,
+    regions: dict | None = None,
 ) -> list:
     """Write ``OUT/windows/<recording>/`` for one file; returns its ``windows.json`` entries
-    (``offset``, ``duration`` and source sample ``ranges`` of each window)."""
+    (``offset``, ``duration`` and source sample ``ranges`` of each window). ``regions`` (a
+    ``wn_regions`` document) replaces the VAD."""
     from faster_whisper.tokenizer import Tokenizer
     from faster_whisper.transcribe import get_suppressed_tokens
 
     tokenizer = Tokenizer(
         model.hf_tokenizer, model.model.is_multilingual, task='transcribe', language=a.language
     )
-    windowed = decode_and_window(path, dict(vad) if vad else None)
     recording = entry_recording(entry)
+    chunks = wn_regions.chunks_of(regions, recording)['chunks'] if regions else None
+    windowed = decode_and_window(
+        path, dict(vad) if vad else None, speech=chunks, options=(regions or {}).get('vad')
+    )
     target = a.out / 'windows' / recording
     target.mkdir(parents=True, exist_ok=True)
     pcm_s16(windowed['audio']).tofile(target / 'audio.s16')
@@ -248,8 +265,11 @@ def cmd_hyp(a: argparse.Namespace) -> None:
     model = WhisperModel(a.model, device=a.device, compute_type=a.compute_type)
     pipe = BatchedInferencePipeline(model)
     vad = json.loads(a.manifest.read_text())['vad'] if a.manifest else None
+    regions = wn_regions.load(a.speech_regions) if a.speech_regions else None
     metas = {
-        entry_recording(e): dump_file_windows(model, e, a.audio_root / e['filename'], vad, a)
+        entry_recording(e): dump_file_windows(
+            model, e, a.audio_root / e['filename'], vad, a, regions
+        )
         for e in files
     }
     for beam in (int(b) for b in a.beam.split(',')):
@@ -262,15 +282,20 @@ def cmd_hyp(a: argparse.Namespace) -> None:
                 path = a.audio_root / entry['filename']
                 recording = entry_recording(entry)
                 t0 = time.perf_counter()
-                segments, info = pipe.transcribe(
-                    str(path), language=a.language, batch_size=BATCH, beam_size=beam, word_timestamps=True,
-                    without_timestamps=True, hotwords=hot, **({'vad_parameters': dict(vad)} if vad else {}),
-                )  # fmt: skip
-                segments = list(segments)
+                with (
+                    wn_regions.replaces_vad(wn_regions.chunks_of(regions, recording))
+                    if regions
+                    else nullcontext()
+                ):
+                    segments, info = pipe.transcribe(
+                        str(path), language=a.language, batch_size=BATCH, beam_size=beam, word_timestamps=True,
+                        without_timestamps=True, hotwords=hot, **({'vad_parameters': dict(vad)} if vad else {}),
+                    )  # fmt: skip
+                    segments = list(segments)
                 words = words_from_segments(segments)
                 wall = time.perf_counter() - t0
                 tokens[recording] = tokens_by_window(
-                    [(s.start, s.tokens) for s in segments], metas[recording]
+                    [(s.seek, s.tokens) for s in segments], metas[recording]
                 )
                 target = a.out / system
                 target.mkdir(parents=True, exist_ok=True)
@@ -333,6 +358,11 @@ def main() -> None:
     h.add_argument('--audio-root', type=Path, required=True)
     h.add_argument('--manifest', type=Path, help='wn_oracle_windows.json, for its VAD options')
     h.add_argument('--recordings', help='comma list of recording ids (default: every file)')
+    h.add_argument(
+        '--speech-regions',
+        type=Path,
+        help='ot-speech-regions/v1 (wn_regions.py): decode these chunks instead of Silero VAD',
+    )
     common(h)
     h.set_defaults(func=cmd_hyp)
     a = ap.parse_args()

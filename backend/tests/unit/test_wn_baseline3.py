@@ -137,6 +137,33 @@ def test_the_dry_run_plans_both_engines_on_the_same_windows_then_scores_and_tabl
     assert all("CUDA_VISIBLE_DEVICES" not in s for s in steps)
 
 
+def test_windows_from_hands_the_regions_to_the_faster_whisper_leg_only(tmp_path: Path) -> None:
+    done = _run("--dry-run", "--gpu", "1", "--windows-from", str(tmp_path / "A1-fw"))
+    assert done.returncode == 0, done.stderr
+    steps = [line[2:] for line in done.stdout.splitlines() if line.startswith("+ ")]
+    fw = [s for s in steps if "oracle_real_faster_whisper.py hyp " in s]
+    assert len(fw) == 2 and all(f"--speech-regions {tmp_path}/A1-fw/regions.json " in s for s in fw)
+    # ot-whisper decodes the windows the faster-whisper leg dumped, so it needs no flag of its own.
+    native = [s for s in steps if " transcribe " in s]
+    assert len(native) == 1 and "--speech-regions" not in native[0]
+    plain = _run("--dry-run", "--gpu", "1").stdout
+    assert "--speech-regions" not in plain
+
+
+def test_windows_from_a_directory_without_regions_is_refused_before_any_step(
+    tmp_path: Path,
+) -> None:
+    done = _run("--gpu", "1", "--windows-from", str(tmp_path))
+    assert done.returncode == 2, done.stdout
+    assert "regions.json" in done.stderr
+    assert "+ " not in done.stdout
+
+
+def test_the_oracle_passes_regions_through_not_through_clip_timestamps() -> None:
+    source = (_DIR / "oracle_real_faster_whisper.py").read_text()
+    assert "replaces_vad" in source and "clip_timestamps=" not in source.split("def cmd_hyp")[1]
+
+
 def _side(run: Path, side: str, words: dict[str, list[str]], tokens: dict[str, list[list[int]]],
           walls: dict[str, float]) -> None:  # fmt: skip
     """One engine's hypothesis run under ``run/side`` in the layout both engines write."""

@@ -360,6 +360,31 @@ def test_wer_counts_substitution_and_insertion_after_normalising() -> None:
     assert (lib.errors, lib.length) == (2, 6)
 
 
+def test_edit_counts_split_the_wer_into_insertions_deletions_and_substitutions() -> None:
+    """ref "a b c d e f" vs hyp "a x c e f g h": b->x is 1 substitution, d is 1 deletion, g and h
+    are 2 insertions; 4 errors over 6 reference words, and the three rates sum to the WER."""
+    ref = [_w(t, 0.5 * i, 0.5 * i + 0.3, "A") for i, t in enumerate("abcdef")]
+    hyp = [
+        {"w": t, "start": 0.5 * i, "end": 0.5 * i + 0.3, "speaker": "S0"}
+        for i, t in enumerate("axcefgh")
+    ]
+    m = _metrics(ref, hyp)
+    assert m["insertion_rate"]["value"] == pytest.approx(2 / 6)
+    assert m["deletion_rate"]["value"] == pytest.approx(1 / 6)
+    assert m["substitution_rate"]["value"] == pytest.approx(1 / 6)
+    assert m["insertion_rate"]["n"] == 6
+    parts = sum(m[k]["value"] for k in ("insertion_rate", "deletion_rate", "substitution_rate"))
+    assert parts == pytest.approx(m["wer"]["value"])
+
+
+def test_edit_counts_pool_by_reference_words_not_by_averaging_rates() -> None:
+    ref1, ref2 = _base_ref(), _base_ref(5)
+    hyp1 = _hyp_from(ref1) + [{**_hyp_from(ref1)[0], "w": "extra", "start": 9.0, "end": 9.3}]
+    agg = asr_metrics.summarize([_count(ref1, hyp1), _count(ref2, _hyp_from(ref2))])
+    assert agg["insertion_rate"]["value"] == pytest.approx(1 / 15)
+    assert agg["deletion_rate"]["value"] == 0.0
+
+
 def test_speaker_swap_raises_wser_not_wer() -> None:
     """Swap the speaker label on words 0, 1, 5 and 6 (4 of 10); words and times are unchanged.
 

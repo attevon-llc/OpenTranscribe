@@ -163,7 +163,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run each requested cell over the key set's recordings and write the results."""
     args = build_parser().parse_args(argv)
-    os.environ['CUDA_VISIBLE_DEVICES'] = ''  # CPU only; torch is imported lazily, after this
+    # CPU only; torch is imported lazily, after this.
+    os.environ['CUDA_VISIBLE_DEVICES'] = ''
     try:
         specs = [cluster_cells.parse_cell(c) for c in (args.cell or ['pyannote', 'rust'])]
         if len({s.label for s in specs}) != len(specs):

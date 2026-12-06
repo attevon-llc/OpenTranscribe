@@ -35,6 +35,18 @@ def build_producer(name: str, args: argparse.Namespace, layout: Layout) -> Produ
         )
         if not (args.embed_bucket and args.embed_revision):
             raise BankError('rust-embed needs --embed-bucket and --embed-revision')
+        if args.segmentation.startswith('vendor-sim:'):
+            from speaker_bank.producers.vendor_embed import build
+
+            return build(
+                layout,
+                segmentation=args.segmentation,
+                items_dir=args.vendor_items_dir,
+                models_dir=models,
+                model_revision=args.embed_revision,
+                bucket=args.embed_bucket,
+                key_template=args.embed_key_template,
+            )
         return RustEmbedProducer(
             layout,
             segmentation=args.segmentation,

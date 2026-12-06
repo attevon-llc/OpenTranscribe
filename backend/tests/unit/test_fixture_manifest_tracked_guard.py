@@ -51,6 +51,30 @@ _IGNORED_DATA = {
         "hashes of large benchmark video fixtures kept off git; "
         "v080_opt_wave0_baseline_and_gates_plan.md section 8.5"
     ),
+    "docs/benchmark-corpus/speaker_bank.sha256": (
+        "pins the speaker bank under the main checkout's git-ignored benchmark/speaker_bank/ "
+        "(scripts/speaker_bank/CLAUDE.md); committed empty until the first bank run fills it"
+    ),
+    "engine/crates/ot-encoder/tests/fixtures/real/MANIFEST.sha256": (
+        "pins the real-model encoder oracle outputs that reference_real.rs reads from "
+        "OT_ENCODER_REAL_DIR (.claude/work/model-parity/encoder-real), outside git by design"
+    ),
+    "engine/crates/ot-spacy/tests/fixtures/s1_oracle.sha256": (
+        "pins the RF-S1 spaCy oracle dumps in .claude/work/model-parity/spacy/, outside git "
+        "(the manifest's own header says so)"
+    ),
+    "engine/crates/ot-spacy/tests/fixtures/tok_e21.sha256": (
+        "pins Earnings-21 tokenizer windows (CC BY-SA 4.0 third-party text, never committed) in "
+        "the git-ignored benchmark/model_parity/spacy/"
+    ),
+    "engine/crates/ot-spacy-nn/tests/fixtures/e21-final.sha256": (
+        "pins every Earnings-21 turn under the git-ignored benchmark/model_parity/spacy-nn/e21 "
+        "(third-party text; tests/nn/main.rs)"
+    ),
+    "engine/crates/ot-spacy-nn/tests/fixtures/e21-goldens.sha256": (
+        "pins the Earnings-21 goldens under the git-ignored benchmark/model_parity/spacy-nn/goldens "
+        "or OT_SPACY_E21_GOLDENS (third-party text; tests/nn/main.rs)"
+    ),
 }
 
 

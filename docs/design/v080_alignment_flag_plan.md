@@ -19,8 +19,8 @@ except the default (section 8.3), which the measurement decides and the report s
 | A3 | No maintained crate does CTC forced alignment in a form we can use (survey §3); the Viterbi is a small, tested Rust implementation in a new CPU crate `ot-engine-align`, checked against `torchaudio.functional.forced_align` 2.11.0 on committed fixtures. | §3, §6 |
 | A4 | First model set: **English only**, `facebook/wav2vec2-base-960h` @ `22aad52d435eb6dbaf354bdad9b0da84ce7d6156` (Apache-2.0, safetensors from the publisher; the same fairseq checkpoint as torchaudio's `WAV2VEC2_ASR_BASE_960H`, WhisperX's English default). Other languages are follow-ups (§4.2). | §4 |
 | A5 | The model runs on `ot-encoder`'s existing wav2vec2 paths (FP32 host reference, FP16 CUDA path, both already proven on the gender model) with a new **CTC head** (`lm_head`, a per-frame linear layer). No new kernels. | §5 |
-| A6 | Setting: DB-backed `SystemSettings` key `engine.forced_alignment_languages` (CSV of ISO 639-1 codes, default empty = off), admin Engine panel, 12 locales; it travels in the frozen config snapshot to `AsrOptions.align_languages` (proto field 14, feature `asr.align`). The engine aligns when the transcript's language is listed **and** it serves a verified alignment set for it; otherwise Whisper's times stand, and `Provenance.word_timing` says which ran. | §7 |
-| A7 | Measurement: baseline-3 through the engine (`scripts/wn_oracle/run-baseline3-engine.sh`) on GPU 1, alignment off vs on, scored by `scripts/parity/asr_metrics.py` (word-start median/p90 abs error, % within 20/50/100/200 ms), plus the `align` stage seconds and peak VRAM. Results in `docs/benchmark-results/v080/rf-al-alignment.md`. | §8 |
+| A6 | Setting: DB-backed `SystemSettings` key `engine.forced_alignment_languages` (CSV of ISO 639-1 codes, default empty = off), admin Engine panel, 12 locales; it travels in the frozen config snapshot to `AsrOptions.align_languages` (proto field 14, feature `jobs.align`). The engine aligns when the transcript's language is listed **and** it serves a verified alignment set for it; otherwise Whisper's times stand, and `Provenance.word_timing` says which ran. | §7 |
+| A7 | Measurement: baseline-3 through the engine (`scripts/wn_oracle/run-baseline3-engine.sh`) on GPU 1, alignment off vs on, scored by `scripts/parity/asr_metrics.py` (word-start median/p90 abs error, % within 20/50/100/200 ms), plus the `align` stage seconds and peak VRAM. Results in `docs/benchmark-results/v080/rf-al/README.md`. | §8 |
 
 ## 1. Read first (with intent)
 
@@ -140,7 +140,9 @@ WhisperX's English default is torchaudio's `WAV2VEC2_ASR_BASE_960H`, a `.pth` to
 converted from fairseq's `wav2vec_small_960h.pt`; `facebook/wav2vec2-base-960h` is the same
 checkpoint published by its authors as safetensors, so it is downloaded as the upstream document
 and nothing is converted on disk (owner rule: models pinned by sha256, downloaded as published).
-`NOTICE` gains its attribution line.
+The model is downloaded by the operator's deployment and never redistributed, like the gender set,
+so its licence is recorded in the manifest, not `NOTICE`; the ported code's sources are in
+`engine/crates/ot-engine-align/NOTICE`.
 
 ### 4.2 Follow-ups (not in this lane)
 
@@ -182,7 +184,7 @@ is a manifest set plus a config line once the encoder runs its architecture.
   `[models.align]` (`max_chunk_seconds`, `[models.align.dirs] en = "<dir>"`) when the set is
   verified (`provision::serve_status`, as `diar/gender.rs`); device = the CUDA card when the ASR
   model runs on CUDA (ordinal 0), else the host reference. `/healthz`: `align_languages`.
-  Feature `asr.align` advertised when at least one language is served.
+  Feature `jobs.align` advertised when at least one language is served.
 - **Pipeline**: `WorkStage` (`jobs/work.rs`) runs alignment after recognition when
   `opts.align_languages` contains `transcript.language` and that language is served, on the
   blocking pool (`spawn_blocking`, bounded per job), timed as stage `align`
@@ -206,7 +208,8 @@ is a manifest set plus a config line once the encoder runs its architecture.
 - `transcription/engine/config.py`: `forced_alignment_languages: tuple[str, ...] = ()` read in
   `from_db_with_env_fallback`, carried by `to_snapshot`/`from_snapshot`.
 - `engine_client/request_builder.py`: `asr.align_languages = snapshot["forced_alignment_languages"]`;
-  `contract.py` `FIELD_FEATURES`: `AsrOptions.align_languages → "asr.align"`.
+  `contract.py` `FIELD_FEATURES`: `AsrOptions.align_languages → "jobs.align"`. An engine that
+  does not advertise `jobs.align` gets no field (the job keeps Whisper's times instead of failing).
 - Frontend `EngineSettings.svelte`: a "Word timing" block with one checkbox per supported
   language, the hint that Whisper's own timing stays when unchecked; i18n keys in all 12 locales;
   light/dark parity; regenerate `openapi.d.ts`.
@@ -255,7 +258,7 @@ Otherwise the flag ships OFF and the report says by how much it missed.
   provenance names it, a fallback chunk keeps DTW times, validation holds (host reference on the
   tiny CTC fixture, no GPU).
 - Backend: settings resolve/update/normalise/422, snapshot round trip, request builder sets the
-  field and `required_features` gets `asr.align`, contract table covers the new field; frontend
+  field and `required_features` gets `jobs.align`, contract table covers the new field; frontend
   vitest for the block.
 
 ## 10. Sequencing and commits (one concern each)
@@ -263,7 +266,7 @@ Otherwise the flag ships OFF and the report says by how much it missed.
 1. `docs(design)`: this plan.
 2. `feat(encoder)`: the CTC head (export, host, device) + tiny fixture + oracle mode.
 3. `feat(engine)`: `ot-engine-align` (text, ctc, chunk, aligner) + torchaudio fixtures.
-4. `feat(engine)`: model set `align-en` in the manifest, NOTICE.
+4. `feat(engine)`: model set `align-en` in the manifest.
 5. `feat(proto)`: `align_languages`, `word_timing`, generated stubs.
 6. `feat(engine)`: server wiring (config, load, stage, provenance, feature, health).
 7. `feat(backend)`: setting, snapshot, request field, contract.

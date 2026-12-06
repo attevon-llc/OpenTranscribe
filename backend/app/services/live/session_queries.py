@@ -36,12 +36,14 @@ def _parse_uuid(value: str | uuid_pkg.UUID) -> uuid_pkg.UUID | None:
 
 
 def lock_user_for_session_creation(db: Session, user_id: int) -> None:
-    """Serialise one user's session creation (``FOR UPDATE`` on the user row, by primary key).
+    """Serialise one user's session creation (``FOR NO KEY UPDATE`` on the user row).
 
     The per-user cap is count-then-insert; without this two concurrent requests both see the
-    count below the cap. The lock is held until the caller's transaction ends.
+    count below the cap. The lock is held until the caller's transaction ends. ``key_share``
+    asks for ``NO KEY UPDATE``, which conflicts with itself but not with the ``FOR KEY SHARE``
+    every insert referencing the user takes, so the user's uploads are not held up.
     """
-    db.execute(select(User.id).where(User.id == user_id).with_for_update())
+    db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
 
 
 def count_unfinished_sessions(db: Session, user_id: int) -> int:

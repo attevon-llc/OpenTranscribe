@@ -119,12 +119,13 @@ what it appears to. A green one from the wrong schema is worse.
     **Why the ceiling is 0** (it was 7 until 2026-10-30): the seven were 4 skips in
     `test_fusion_strategy_switch.py` and 3 in `test_rag_eval_harness.py`, tests that asserted on
     whatever corpus the target deployment held. On a fresh isolated stack it was really 13, because
-    the 4 hybrid completeness tests also skipped (nothing set `OPENSEARCH_TEST_MODEL_ID`). All three
+    the 4 hybrid completeness tests also skipped (nothing set an ML Commons model id). All three
     now own their data: the fusion test seeds a throwaway index, the rag-eval test injects a
-    QMSum-format fixture (`fixtures/qmsum_corpus.py`) and `purge_injected`s it, and the gate's
-    `integration-env` block resolves the stack's embedding model and verifies it is DEPLOYED with 384
-    dimensions. A skip in this phase therefore means a precondition broke (missing overlay, no
-    model), and the phase reports NOT MEASURED; never raise the ceiling to make room.
+    QMSum-format fixture (`fixtures/qmsum_corpus.py`) and `purge_injected`s it, and the four hybrid
+    modules embed their corpus and queries with the app's own provider (the engine) through
+    `fixtures/search_embedder.py`, failing with the reason when the engine does not answer. A skip
+    in this phase therefore means a precondition broke (missing overlay), and the phase reports NOT
+    MEASURED; never raise the ceiling to make room.
 - Registered (pyproject): `slow`, `unit`, `pki`, `e2e`, `integration`, `gpu`, `models`,
   `ddl_exclusive`, `multi_gpu`, `export_capability`, `opt_in_gate`. `addopts` =
   `-n auto --dist loadgroup --tb=short -q --strict-markers --durations=25 --timeout=300 -m 'not integration and not gpu'`;

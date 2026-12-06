@@ -17,13 +17,14 @@ as a whole:
   file that really contain the word;
 * the **digest (summary) plane never surfaces** as a transcript hit or in a count.
 
-Hybrid tests additionally need a deployed text-embedding model. Export its id as
-``OPENSEARCH_TEST_MODEL_ID``; they skip otherwise. #1079: hybrid used to drop every
+Hybrid tests additionally need the engine's embeddings (the app embeds the corpus and the query
+with the provider it uses in production, ``tests/fixtures/search_embedder.py``); they FAIL with the
+reason when the engine does not answer, never skip. #1079: hybrid used to drop every
 keyword-matching file outside the fused rank window, so 43 of 165 files were reachable.
 
 Point it at a throwaway cluster, never the shared dev one::
 
-    OPENSEARCH_PORT=55691 [OPENSEARCH_TEST_MODEL_ID=<id>] pytest \\
+    OPENSEARCH_PORT=55691 pytest \\
         tests/integration/test_search_completeness_opensearch.py -m integration -o addopts= -p no:xdist
 """
 
@@ -41,12 +42,13 @@ import pytest
 
 from app.services.search.space_routing import resolve
 from tests.fixtures.chunks_plane import point_chunks_plane
-from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
+from tests.fixtures.search_embedder import embed_in_place
+from tests.fixtures.search_embedder import probe_app_embedder
+from tests.fixtures.search_embedder import require_embedder
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
-_MODEL_ID = os.environ.get("OPENSEARCH_TEST_MODEL_ID", "")
 
 pytestmark = [
     pytest.mark.integration,
@@ -57,16 +59,12 @@ pytestmark = [
         "export OPENSEARCH_PORT — see the module docstring.",
     ),
 ]
-_needs_model = pytest.mark.skipif(
-    not _MODEL_ID, reason="Hybrid needs a deployed embedding model: set OPENSEARCH_TEST_MODEL_ID."
-)
 
 USER_ID = 1078
 ORG_ID = 78
 PAGE_SIZE = 20
 N_FILES = 200
 CHUNKS_PER_FILE = 6
-PIPELINE = f"test-completeness-ingest-{uuid.uuid4().hex[:8]}"
 
 TOPICS = {
     "finance": [
@@ -199,16 +197,25 @@ def _file_docs(f: int, rng: random.Random) -> list[tuple[str, dict[str, Any]]]:
 def _bulk(client, index: str, docs: list[tuple[str, dict[str, Any]]]) -> None:
     actions: list[dict[str, Any]] = []
     for doc_id, doc in docs:
-        action: dict[str, Any] = {"_index": index, "_id": doc_id}
-        if _MODEL_ID:
-            action["pipeline"] = PIPELINE
-        actions += [{"index": action}, doc]
+        actions += [{"index": {"_index": index, "_id": doc_id}}, doc]
     resp = client.bulk(body=actions, refresh=True, request_timeout=600)
     assert not resp.get("errors"), "bulk seed reported errors"
 
 
 @pytest.fixture(scope="module")
-def corpus():
+def embedder():
+    """The app's embedder, or why it cannot embed: keyword tests need neither."""
+    return probe_app_embedder()
+
+
+@pytest.fixture
+def hybrid_ready(embedder):
+    """The embedder for a hybrid test; fails with the reason rather than skipping."""
+    return require_embedder(embedder)
+
+
+@pytest.fixture(scope="module")
+def corpus(embedder):
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import index_admin
 
@@ -216,22 +223,9 @@ def corpus():
     assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
     name = f"test_completeness_{uuid.uuid4().hex[:12]}"
     try:
-        if _MODEL_ID:
-            client.ingest.put_pipeline(
-                id=PIPELINE,
-                body={
-                    "processors": [
-                        {
-                            "text_embedding": {
-                                "model_id": _MODEL_ID,
-                                "field_map": {"embedding_text": "embedding"},
-                            }
-                        }
-                    ]
-                },
-                request_timeout=TEST_INDEX_REQUEST_TIMEOUT_S,
-            )
-        create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
+        provider = embedder[0]
+        dimension = provider.spec.dimension if provider is not None else 384
+        create_test_index(client, name, index_admin._get_index_body_with_dimension(dimension))
         rng = random.Random(1078)  # noqa: S311 — deterministic test corpus, not crypto
         docs = [d for f in range(N_FILES) for d in _file_docs(f, rng)]
         marker_base = {
@@ -258,9 +252,11 @@ def corpus():
             )
             for n, t in enumerate(MARKER_CHUNKS)
         ]
+        if provider is not None:
+            embed_in_place(provider, [doc for _, doc in docs])
         _bulk(client, name, docs)
-        # Settle to one segment before measuring. Measured on the otfresh stack with a model id
-        # set (vectors indexed): the `organization_id` page-equality cases failed in ~1 run in 3
+        # Settle to one segment before measuring. Measured on the otfresh stack with vectors
+        # indexed: the `organization_id` page-equality cases failed in ~1 run in 3
         # with chunk scores differing in the 4th decimal between a split execution and its
         # single-request reference, on a corpus that had not changed; 8 consecutive runs passed
         # once the index was merged to one segment first. Cause assumed to be background
@@ -270,20 +266,16 @@ def corpus():
         yield client, name, rng
     finally:
         delete_test_index(client, name)
-        if _MODEL_ID:
-            client.ingest.delete_pipeline(id=PIPELINE, ignore=[404])
 
 
 @pytest.fixture
-def wired(corpus, monkeypatch):
+def wired(corpus, embedder, monkeypatch):
     from app.core.config import settings
     from app.services.search import filters
-    from app.services.search import hybrid_search_service as hss
 
     client, name, rng = corpus
     point_chunks_plane(monkeypatch, name, client=client)
-    monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", bool(_MODEL_ID))
-    monkeypatch.setattr(hss.HybridSearchService, "_get_neural_model_id", lambda self: _MODEL_ID)
+    monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", embedder[0] is not None)
     # The collection filter resolves membership in Postgres (`_collection_filter_clause`);
     # this corpus has no rows there, so give it the synthetic files' membership instead
     # (the same `f % 3 + 1` each document's `collection_ids` records). Without this the
@@ -516,12 +508,11 @@ def test_the_digest_plane_never_surfaces(wired):
     assert [s for s in snippets if "summary" in s] == []
 
 
-@_needs_model
 @pytest.mark.parametrize(
     ("query", "deep"),
     [("launch", True), ("rocket launch", True), ("budget", False), ("Joe Rogan", False)],
 )
-def test_hybrid_reaches_every_keyword_matching_file(wired, query, deep):
+def test_hybrid_reaches_every_keyword_matching_file(wired, hybrid_ready, query, deep):
     from app.services.search.search_infra import ensure_fusion_pipeline
 
     client, index, _ = wired

@@ -16,8 +16,8 @@ really changed:
 
 The module OWNS its data (a gate test may not depend on the deployment's corpus): it
 creates a throwaway chunks index with the production mapping, seeds a deterministic
-corpus of ``_N_DOCS`` chunks for one synthetic user through an ingest pipeline that
-embeds them with the stack's own deployed model, points ``settings.OPENSEARCH_CHUNKS_INDEX``
+corpus of ``_N_DOCS`` chunks for one synthetic user, embeds them with the provider the app uses
+in production (the engine's embeddings, ``tests/fixtures/search_embedder.py``), points ``settings.OPENSEARCH_CHUNKS_INDEX``
 at it for the module, and deletes both afterwards. Searches then only read that index and
 create *search pipelines* (query-time cluster metadata), and ``indexing.total`` of the
 throwaway index is asserted unchanged across the measurement.
@@ -43,13 +43,14 @@ from app.services.search.fusion import NORMALIZATION
 from app.services.search.fusion import RRF
 from app.services.search.fusion import FusionConfig
 from app.services.search.fusion import search_pipeline_id
-from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.index_admin import _get_index_body_with_dimension
 from app.services.search.pipelines import ensure_search_pipeline_exists
 from tests.fixtures.chunks_plane import point_chunks_plane
-from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
+from tests.fixtures.search_embedder import embed_in_place
+from tests.fixtures.search_embedder import probe_app_embedder
+from tests.fixtures.search_embedder import require_embedder
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -128,17 +129,6 @@ def _seed_docs() -> list[tuple[str, dict[str, Any]]]:
     return docs
 
 
-def _resolve_model_id() -> str:
-    """The stack's deployed embedding model: the gate's export, else the app's own answer."""
-    model_id = (
-        os.environ.get("OPENSEARCH_TEST_MODEL_ID") or HybridSearchService()._get_neural_model_id()
-    )
-    # `assert`, not skip: the chat-path arm is only a fusion arm when the neural leg exists,
-    # so a stack with no model is a broken stack for this test, not a thin corpus.
-    assert model_id, "no deployed embedding model on this stack; the chat path cannot fuse"
-    return model_id
-
-
 #: Two lexically different legs, so the fusion step has something to do. BM25 on
 #: both legs deliberately: the processor fuses ranked lists and does not care what
 #: produced them, and a neural leg would make this test's subject depend on a
@@ -189,41 +179,25 @@ def client() -> Any:
     assert os_client is not None, (
         "SKIP_OPENSEARCH said a cluster was reachable, but no client was built"
     )
-    model_id = _resolve_model_id()
+    # Required, not skipped: the chat-path arm is only a fusion arm when the semantic leg exists,
+    # so a stack whose engine does not embed is a broken stack for this test, not a thin corpus.
+    provider = require_embedder(probe_app_embedder())
     index = f"test_fusion_{uuid.uuid4().hex[:12]}"
-    pipeline = f"test-fusion-ingest-{uuid.uuid4().hex[:8]}"
     try:
-        os_client.ingest.put_pipeline(
-            id=pipeline,
-            body={
-                "processors": [
-                    {
-                        "text_embedding": {
-                            "model_id": model_id,
-                            "field_map": {"embedding_text": "embedding"},
-                        }
-                    }
-                ]
-            },
-            request_timeout=TEST_INDEX_REQUEST_TIMEOUT_S,
-        )
-        try:
-            create_test_index(os_client, index, _get_index_body_with_dimension(384))
-            actions: list[dict[str, Any]] = []
-            for doc_id, doc in _seed_docs():
-                actions += [{"index": {"_index": index, "_id": doc_id, "pipeline": pipeline}}, doc]
-            resp = os_client.bulk(body=actions, refresh=True, request_timeout=600)
-            assert not resp.get("errors"), "bulk seed reported errors"
-            with pytest.MonkeyPatch.context() as mp:
-                point_chunks_plane(mp, index, client=os_client)
-                mp.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
-                mp.setattr(HybridSearchService, "_check_neural_search_available", lambda self: True)
-                mp.setattr(HybridSearchService, "_get_neural_model_id", lambda self: model_id)
-                yield os_client
-        finally:
-            delete_test_index(os_client, index)
+        create_test_index(os_client, index, _get_index_body_with_dimension(provider.spec.dimension))
+        seeded = _seed_docs()
+        embed_in_place(provider, [doc for _, doc in seeded])
+        actions: list[dict[str, Any]] = []
+        for doc_id, doc in seeded:
+            actions += [{"index": {"_index": index, "_id": doc_id}}, doc]
+        resp = os_client.bulk(body=actions, refresh=True, request_timeout=600)
+        assert not resp.get("errors"), "bulk seed reported errors"
+        with pytest.MonkeyPatch.context() as mp:
+            point_chunks_plane(mp, index, client=os_client)
+            mp.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
+            yield os_client
     finally:
-        os_client.ingest.delete_pipeline(id=pipeline, ignore=[404])
+        delete_test_index(os_client, index)
 
 
 @pytest.fixture(scope="module")

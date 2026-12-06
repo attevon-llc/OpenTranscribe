@@ -11,3 +11,13 @@ vram_budget_mb = { pending = "L0-G item 3a" }
 headroom_mb = { pending = "L0-G item 3a" }
 # L0-G item 3a: the Python GPU worker shares this card in Waves 1-2.
 reserved_external_mb = { pending = "L0-G item 3a" }
+
+# LN-D: the native Whisper lane on sm_86, the geometry the baseline-3 runs measured (8 groups of
+# 5 rows, a check every 8 steps, step graphs). LN-H tunes these.
+[models.whisper-large-v3-turbo.native]
+graphs = true
+steps_per_check = 8
+
+[models.whisper-large-v3-turbo.native.lane]
+groups = 8
+width = 5

@@ -32,6 +32,18 @@ pub struct EngineConfig {
     pub registry: RegistryConfig,
     /// Per-model placement and batching.
     pub models: ModelsConfig,
+    /// The voice activity model every ASR job is windowed with.
+    pub vad: VadConfig,
+}
+
+/// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, feature `vad-ort`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VadConfig {
+    /// faster-whisper 1.2.1's `silero_vad_v6.onnx`, checked by sha256 when it loads.
+    pub model: String,
+    /// The ONNX Runtime library; empty uses `ORT_DYLIB_PATH`, then `libonnxruntime.so`.
+    pub ort_library: String,
 }
 
 /// The model registry (wave-2 plan section 3.2, rules 3 and 6).
@@ -223,7 +235,7 @@ pub struct ModelsConfig {
     pub speakrs_community1: SpeakrsConfig,
     /// Whisper large-v3-turbo (the default Whisper model).
     #[serde(rename = "whisper-large-v3-turbo")]
-    pub whisper_large_v3_turbo: AsrModelConfig,
+    pub whisper_large_v3_turbo: WhisperModelConfig,
     /// Parakeet TDT 0.6B v3 (the default Parakeet model).
     #[serde(rename = "parakeet-tdt-0_6b-v3")]
     pub parakeet_tdt_0_6b_v3: AsrModelConfig,
@@ -278,6 +290,49 @@ pub struct AsrModelConfig {
     pub vram: VramLease,
     /// The model's dynamic batcher.
     pub batching: BatchingConfig,
+}
+
+/// A Whisper model table: what every ASR model has, and the native runtime's own sub-table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WhisperModelConfig {
+    /// Pinned or lazy.
+    pub residency: Residency,
+    /// The runtime that serves it: `native` (track WN) or `ct2` (the CTranslate2 bridge,
+    /// which this engine does not build).
+    pub backend: AsrRuntime,
+    /// VRAM this model holds.
+    pub vram: VramLease,
+    /// The model's dynamic batcher (the windows of every job queue here).
+    pub batching: BatchingConfig,
+    /// The native runtime (`backend = "native"`).
+    pub native: NativeWhisperConfig,
+}
+
+/// The native Whisper runtime of a model (WN plan section 5.11): where its exported weights
+/// are and the decode lane's geometry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeWhisperConfig {
+    /// The exported model (`ot-engine models export-whisper`): `manifest.json`,
+    /// `weights.safetensors` and `tokenizer.json`.
+    pub dir: String,
+    /// Decode steps launched as captured CUDA graphs.
+    pub graphs: bool,
+    /// Decode steps between two host checks of the lane.
+    pub steps_per_check: u32,
+    /// The decode lane.
+    pub lane: NativeLaneConfig,
+}
+
+/// The decode lane: `groups` windows decode at once, each on `width` rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeLaneConfig {
+    /// Windows in the lane at once.
+    pub groups: u32,
+    /// Rows per window: the widest beam a request may ask for.
+    pub width: u32,
 }
 
 /// A per-model dynamic batcher, with Triton's semantics (`docs/user_guide/batcher.md`).

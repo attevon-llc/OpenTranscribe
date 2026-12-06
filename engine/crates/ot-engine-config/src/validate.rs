@@ -3,7 +3,7 @@
 use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
-use crate::schema::{BatchingConfig, EngineConfig, Residency};
+use crate::schema::{AsrRuntime, BatchingConfig, EngineConfig, Residency};
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -141,11 +141,60 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     );
     model_ranges(k, c);
     registry(k, c);
-    for (id, m) in [
-        ("whisper-large-v3-turbo", &c.models.whisper_large_v3_turbo),
-        ("parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3),
+    for (id, b) in [
+        (
+            "whisper-large-v3-turbo",
+            &c.models.whisper_large_v3_turbo.batching,
+        ),
+        (
+            "parakeet-tdt-0_6b-v3",
+            &c.models.parakeet_tdt_0_6b_v3.batching,
+        ),
     ] {
-        batching(k, &format!("models.{id}.batching"), &m.batching);
+        batching(k, &format!("models.{id}.batching"), b);
+    }
+    runtimes(k, c);
+}
+
+/// Each model names a runtime of its family, and the native lane is a shape the device search
+/// supports (beams up to 8, `ot_whisper::search::MAX_BEAM_SIZE`).
+fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
+    let w = &c.models.whisper_large_v3_turbo;
+    let p = "models.whisper-large-v3-turbo";
+    if w.backend == AsrRuntime::Scriptrs {
+        k.fail(
+            &format!("{p}.backend"),
+            "scriptrs",
+            "a Whisper model runs on \"native\" or \"ct2\"",
+        );
+    }
+    let n = &w.native;
+    k.range(
+        &format!("{p}.native.steps_per_check"),
+        n.steps_per_check.into(),
+        1,
+        64,
+    );
+    k.range(
+        &format!("{p}.native.lane.groups"),
+        n.lane.groups.into(),
+        1,
+        64,
+    );
+    k.range(&format!("{p}.native.lane.width"), n.lane.width.into(), 1, 8);
+    if n.dir.trim().is_empty() {
+        k.fail(
+            &format!("{p}.native.dir"),
+            "",
+            "must name the exported model directory",
+        );
+    }
+    if c.models.parakeet_tdt_0_6b_v3.backend != AsrRuntime::Scriptrs {
+        k.fail(
+            "models.parakeet-tdt-0_6b-v3.backend",
+            format!("{:?}", c.models.parakeet_tdt_0_6b_v3.backend).to_lowercase(),
+            "Parakeet runs on \"scriptrs\"",
+        );
     }
 }
 

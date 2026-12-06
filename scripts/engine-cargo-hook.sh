@@ -1,10 +1,10 @@
 #!/bin/bash
-# Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny.
+# Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear.
 #
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
 # so a hook, CI and a human run the same command. Each arm is one gate of ~/.claude/rules/rust.md:
 #
-#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|kernels|all
+#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|kernels|all
 #
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same for the
@@ -13,6 +13,9 @@
 #   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same two
 #           crates with `kernels` on
 #   deny    cargo deny check (licences, bans, sources, advisories)
+#   shear   cargo shear --locked --deny-warnings (dependencies no source line uses, or that belong
+#           in [dev-dependencies]; deliberate exceptions are `[package.metadata.cargo-shear]
+#           ignored` entries, each with a comment saying why)
 #   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
 #
 # The `kernels` feature is off by default (`cargo xtask kernels check` fails if a default build
@@ -34,7 +37,7 @@ usage() {
 
 case "${1:-}" in
   -h | --help | help) usage; exit 0 ;;
-  fmt | clippy | test | doc | deny | kernels | all) gate="$1" ;;
+  fmt | clippy | test | doc | deny | shear | kernels | all) gate="$1" ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -71,6 +74,14 @@ run_deny() {
   cargo deny check
 }
 
+run_shear() {
+  command -v cargo-shear >/dev/null || {
+    echo "cargo-shear is not installed: cargo install cargo-shear --locked" >&2
+    exit 1
+  }
+  cargo shear --locked --deny-warnings
+}
+
 run_kernels() { cargo xtask kernels check; }
 
 case "$gate" in
@@ -79,6 +90,7 @@ case "$gate" in
   test) run_test ;;
   doc) run_doc ;;
   deny) run_deny ;;
+  shear) run_shear ;;
   kernels) run_kernels ;;
-  all) run_fmt; run_clippy; run_test; run_doc; run_deny; run_kernels ;;
+  all) run_fmt; run_clippy; run_test; run_doc; run_deny; run_shear; run_kernels ;;
 esac

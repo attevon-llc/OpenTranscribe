@@ -1,28 +1,29 @@
 #!/bin/bash
-# Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny.
+# Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny,
+# shear.
 #
 # The pre-commit hooks `engine-spikes-*` call this, one gate per hook, so a failure names its
 # gate. Run it by hand the same way:
 #
-#     scripts/engine-spikes-gate.sh fmt|clippy|test|doc|deny|all
+#     scripts/engine-spikes-gate.sh fmt|clippy|test|doc|deny|shear|all
 #
 # Each gate is the one in ~/.claude/rules/rust.md: `cargo fmt --check`, `cargo clippy
 # --all-targets -D warnings`, `cargo test --locked`, `cargo doc` with warnings (broken links)
-# denied, `cargo deny check`. `clippy` and `test` also build every GPU feature set listed in
-# GPU_FEATURE_SETS: the driver-only CUDA builds need no toolkit, so they compile on any host.
-# No GPU is touched by any gate.
+# denied, `cargo deny check`, `cargo shear --locked` (a dependency no source line uses). `clippy`
+# and `test` also build every GPU feature set listed in GPU_FEATURE_SETS: the driver-only CUDA
+# builds need no toolkit, so they compile on any host. No GPU is touched by any gate.
 #
 # The target dir defaults to <repo>/.claude/tmp/cargo-target/engine-spikes; export
 # CARGO_TARGET_DIR to put a lane's build elsewhere.
 set -euo pipefail
 
 usage() {
-  sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
   -h | --help | help) usage; exit 0 ;;
-  fmt | clippy | test | doc | deny | all) gate="$1" ;;
+  fmt | clippy | test | doc | deny | shear | all) gate="$1" ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -72,11 +73,20 @@ run_deny() {
   cargo deny check
 }
 
+run_shear() {
+  command -v cargo-shear >/dev/null || {
+    echo "cargo-shear is not installed: cargo install cargo-shear --locked" >&2
+    exit 1
+  }
+  cargo shear --locked --deny-warnings
+}
+
 case "$gate" in
   fmt) run_fmt ;;
   clippy) run_clippy ;;
   test) run_test ;;
   doc) run_doc ;;
   deny) run_deny ;;
-  all) run_fmt; run_clippy; run_test; run_doc; run_deny ;;
+  shear) run_shear ;;
+  all) run_fmt; run_clippy; run_test; run_doc; run_deny; run_shear ;;
 esac

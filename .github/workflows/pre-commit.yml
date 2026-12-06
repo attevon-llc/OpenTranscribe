@@ -53,7 +53,7 @@ env:
   # The engine Rust gates run in engine.yml (one runner, with cargo-deny installed), so both legs
   # skip them here instead of running each twice. backend/tests/unit/test_engine_gates_wired.py
   # fails if this list and the engine hooks or engine.yml disagree.
-  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-kernels
+  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels
   FRONTEND_ONLY_HOOKS: frontend-check,i18n-parity,frontend-build,guard-style-literals,guard-eslint-ratchet,guard-svelte-unused,guard-nuia,guard-unused-css,guard-knip,eslint-typed,guard-stylelint-staged,guard-stylelint
 
 jobs:
@@ -99,16 +99,18 @@ jobs:
 
       # The spike workspace hooks (engine-spikes-*, whisper-native-*) run cargo. rustup does not
       # install the toolchain a rust-toolchain.toml names on its own (rustup book, "Overrides"),
-      # so install it, and cargo-deny, which is not on the runner image: without them the
-      # fmt/clippy/test/doc/deny hooks fail on any PR touching tools/engine-spikes/. (The
-      # engine/ gates run in engine.yml, not here.)
+      # so install it, and cargo-deny and cargo-shear, which are not on the runner image: without
+      # them the deny and shear hooks fail on any PR touching tools/engine-spikes/. Both stages
+      # need them: the shear hooks run at the commit stage, the deny hooks at both. (The engine/
+      # gates run in engine.yml, not here.)
       - name: Install the spike workspace's Rust toolchain
         working-directory: tools/engine-spikes
         run: rustup toolchain install && rustc --version
 
-      - name: Install cargo-deny
-        if: matrix.stage == 'pre-push'
+      - name: Install cargo-deny and cargo-shear
         uses: ./.github/actions/setup-cargo-tools
+        with:
+          shear: 'true'
 
       # Hook environments (ruff, mypy, node, ...) are rebuilt from scratch on a miss; keyed on
       # the config hash, per the actions/cache docs. The key carries the stage so the two

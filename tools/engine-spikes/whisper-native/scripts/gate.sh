@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rust gates of the native Whisper spike crate, as the pre-commit hooks run them.
 #
-# Usage: tools/engine-spikes/whisper-native/scripts/gate.sh fmt|clippy|test|doc|deny|all
+# Usage: tools/engine-spikes/whisper-native/scripts/gate.sh fmt|clippy|test|doc|deny|shear|all
 #
 # Builds into $CARGO_TARGET_DIR, defaulting to <main checkout>/.claude/tmp/cargo-target/
 # whisper-native-<checkout key> (outside the tracked tree; git's common dir resolves the main
@@ -29,12 +29,13 @@ run() {
         test) cargo test --locked --all-features ;;
         doc) RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features ;;
         deny) cargo deny --locked check ;;
+        shear) cargo shear --locked --deny-warnings ;;
         *) usage; return 2 ;;
     esac
 }
 
 case "${1:-}" in
     -h | --help) usage ;;
-    all) for g in fmt clippy test doc deny; do run "$g"; done ;;
+    all) for g in fmt clippy test doc deny shear; do run "$g"; done ;;
     *) run "${1:-}" ;;
 esac

@@ -1,7 +1,7 @@
 name: Engine
 
-# The Rust gates of the engine workspace (engine/): fmt, clippy, test, doc, deny, kernels, plus the
-# licence inventory check and the layering test (it runs inside `test`:
+# The Rust gates of the engine workspace (engine/): fmt, clippy, test, doc, deny, shear, kernels,
+# plus the licence inventory check and the layering test (it runs inside `test`:
 # engine/crates/ot-engine-server/tests/layering.rs).
 #
 # This workflow is the ONLY CI runner of the engine-* pre-commit hooks: pre-commit.yml skips them
@@ -38,6 +38,7 @@ env:
   # Pinned: `cargo install --locked` of these exact versions, cached below.
   CARGO_DENY_VERSION: 0.20.2
   CARGO_ABOUT_VERSION: 0.9.3
+  CARGO_SHEAR_VERSION: 1.14.1
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -70,11 +71,13 @@ jobs:
           restore-keys: |
             engine-${{ runner.os }}-
 
-      - name: Install cargo-deny and cargo-about
+      - name: Install cargo-deny, cargo-about and cargo-shear
         uses: ./.github/actions/setup-cargo-tools
         with:
           deny-version: ${{ env.CARGO_DENY_VERSION }}
           about-version: ${{ env.CARGO_ABOUT_VERSION }}
+          shear: 'true'
+          shear-version: ${{ env.CARGO_SHEAR_VERSION }}
 
       - name: fmt
         run: scripts/engine-cargo-hook.sh fmt
@@ -90,6 +93,10 @@ jobs:
 
       - name: deny
         run: scripts/engine-cargo-hook.sh deny
+
+      # A dependency no source line uses, or one only tests use (cargo-shear 1.14.1).
+      - name: shear
+        run: scripts/engine-cargo-hook.sh shear
 
       # Committed PTX and cubins match their manifests, sources and pins; the embed module is
       # current; kernel features stay off while an area is source-only. Reads files only.

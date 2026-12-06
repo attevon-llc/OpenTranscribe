@@ -2098,7 +2098,10 @@ version = "0.8.0"
 name = "ot-spacy-nn"
 version = "0.8.0"
 dependencies = [
+ "base64 0.22.1",
+ "ndarray",
  "rmpv",
+ "serde",
  "serde_json",
  "sha2 0.11.3",
  "thiserror 2.0.21",

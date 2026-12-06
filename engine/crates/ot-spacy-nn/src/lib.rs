@@ -14,7 +14,10 @@
 
 use std::path::PathBuf;
 
+pub mod hash;
+pub mod layers;
 pub mod thinc_bytes;
+pub mod tok2vec;
 
 /// Everything that can go wrong reading a model package or running it.
 #[derive(Debug, thiserror::Error)]
@@ -44,3 +47,74 @@ pub enum Error {
 
 /// The crate's result type.
 pub type Result<T> = std::result::Result<T, Error>;
+
+/// One token's attributes, as `Doc.to_array` gives them to thinc's `FeatureExtractor`: the
+/// 64-bit `StringStore` hashes of NORM, PREFIX, SUFFIX and SHAPE, and the SPACY and IS_SPACE
+/// flags (0 or 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TokenFeatures {
+    /// `hash64` of the token's NORM string.
+    pub norm: u64,
+    /// `hash64` of the PREFIX string (first character).
+    pub prefix: u64,
+    /// `hash64` of the SUFFIX string (last three characters).
+    pub suffix: u64,
+    /// `hash64` of the SHAPE string.
+    pub shape: u64,
+    /// The token is followed by a space (`Token.whitespace_` is not empty).
+    pub spacy: bool,
+    /// The token is whitespace (`Token.is_space`).
+    pub is_space: bool,
+}
+
+/// The attribute columns a `MultiHashEmbed` may read, by spaCy attribute name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attr {
+    /// `NORM`.
+    Norm,
+    /// `PREFIX`.
+    Prefix,
+    /// `SUFFIX`.
+    Suffix,
+    /// `SHAPE`.
+    Shape,
+    /// `SPACY`.
+    Spacy,
+    /// `IS_SPACE`.
+    IsSpace,
+}
+
+impl Attr {
+    /// The column for a spaCy attribute name, as `extract_features` stores it.
+    ///
+    /// # Errors
+    /// [`Error::Structure`] for an attribute this crate does not supply.
+    pub fn from_name(name: &str) -> Result<Self> {
+        Ok(match name {
+            "NORM" => Self::Norm,
+            "PREFIX" => Self::Prefix,
+            "SUFFIX" => Self::Suffix,
+            "SHAPE" => Self::Shape,
+            "SPACY" => Self::Spacy,
+            "IS_SPACE" => Self::IsSpace,
+            other => {
+                return Err(Error::Structure(format!(
+                    "extract_features reads {other}, which is not supplied"
+                )));
+            }
+        })
+    }
+
+    /// The value `Doc.to_array` gives this column for a token.
+    #[must_use]
+    pub fn of(self, token: &TokenFeatures) -> u64 {
+        match self {
+            Self::Norm => token.norm,
+            Self::Prefix => token.prefix,
+            Self::Suffix => token.suffix,
+            Self::Shape => token.shape,
+            Self::Spacy => u64::from(token.spacy),
+            Self::IsSpace => u64::from(token.is_space),
+        }
+    }
+}

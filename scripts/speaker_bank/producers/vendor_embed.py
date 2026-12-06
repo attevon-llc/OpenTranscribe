@@ -15,17 +15,20 @@ import json
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 from parity.schema import VENDOR_ITEMS_SCHEMA
 
 from speaker_bank.catalog import Recording
 from speaker_bank.errors import BankError
 from speaker_bank.producers.base import Product
-from speaker_bank.producers.rust_embed import EmbedFn, RustEmbedProducer, _Item
+from speaker_bank.producers.rust_embed import (
+    EmbedFn,
+    RustEmbedProducer,
+    _Item,
+    pack_speaker_product,
+)
 from speaker_bank.store import Layout, sha256_bytes
 
 PREFIX = 'vendor-sim:'
-_DIM = 256
 
 
 class VendorSimEmbedProducer(RustEmbedProducer):
@@ -68,33 +71,19 @@ class VendorSimEmbedProducer(RustEmbedProducer):
         plan, digest = self._plan(recording)
         by_id = {item['item_id']: item for item in plan['items']}
         items = [_Item(i['item_id'], [(a, b) for a, b in i['windows']]) for i in plan['items']]
-        vectors: list[np.ndarray] = []
-        quality: list[float] = []
-        used: list[int] = []
-        rows: list[dict[str, Any]] = []
-        for result in self.embed_checked(recording, items):
-            if result.status != 'ok' or result.vector is None:
-                continue
+
+        def row(result: Any, index: int) -> dict[str, Any]:
             item = by_id[result.ref]
             who = plan['participants'][item['participant']]
-            rows.append(
-                {
-                    'row': len(vectors), 'sys_speaker': None, 'participant_id': who['participant_id'],
-                    'ref_speaker': None, 'item_id': item['item_id'], 'item_kind': item['kind'],
-                    'n_members': who['n_members'],
-                    'speech_s': round(sum(b - a for a, b in item['windows']), 3),
-                    'items_sha256': digest, 'flags': [],
-                }
-            )  # fmt: skip
-            vectors.append(np.asarray(result.vector, dtype=np.float32))
-            quality.append(float(result.quality if result.quality is not None else 1.0))
-            used.append(int(result.windows_used))
-        tensors = {
-            'vectors': np.stack(vectors) if vectors else np.zeros((0, _DIM), np.float32),
-            'quality': np.asarray(quality, dtype=np.float32),
-            'windows_used': np.asarray(used, dtype=np.uint16),
-        }
-        return {'speaker': Product(tensors, rows)}
+            return {
+                'row': index, 'sys_speaker': None, 'participant_id': who['participant_id'],
+                'ref_speaker': None, 'item_id': item['item_id'], 'item_kind': item['kind'],
+                'n_members': who['n_members'],
+                'speech_s': round(sum(b - a for a, b in item['windows']), 3),
+                'items_sha256': digest, 'flags': [],
+            }  # fmt: skip
+
+        return {'speaker': pack_speaker_product(self.embed_checked(recording, items), row)}
 
 
 def build(

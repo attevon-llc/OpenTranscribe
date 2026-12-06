@@ -9,7 +9,8 @@ in Python packages, and exact parity needs that data as Python sees it, so this 
 * ``presidio.json``: every ported recognizer as the app's analyzer instantiates it
   (``pii_presidio._build_analyzer(use_gliner=False)``): patterns, scores, context words, regex
   flags, the phone regions and leniency, the context enhancer's parameters and the IBAN
-  country formats. ot-pii carries these as code; its tests assert the two agree.
+  country formats; ``SpacyRecognizer`` with its NER label mapping (``ner``); the entities the
+  analyzer supports (what it asks every recognizer for) and the app's ``_ENTITY_MAP`` keys. ot-pii carries these as code; its tests assert the two agree.
 * ``phone_metadata.json``: the libphonenumber metadata of ``phonenumbers`` 9.0.43 for every
   region and non-geographic calling code, the fields ``parse``, ``is_valid_number`` and the
   matcher's VALID leniency read.
@@ -266,6 +267,8 @@ def presidio_config() -> dict[str, Any]:
     order = []
     for rec in analyzer.registry.get_recognizers(language='en', all_fields=True):
         order.append(rec.name)
+        if rec.score_thresholds:
+            raise SystemExit(f'{rec.name} sets score_thresholds; ot-pii applies the engine default')
         if rec.name not in PORTED:
             continue
         entry: dict[str, Any] = {
@@ -286,6 +289,9 @@ def presidio_config() -> dict[str, Any]:
         'provenance': _provenance(),
         'registry_order': order,
         'recognizers': recognizers,
+        'ner': spacy_ner(analyzer),
+        'supported_entities': sorted(analyzer.get_supported_entities(language='en')),
+        'app_entities': sorted(pii_presidio._ENTITY_MAP),
         'enhancer': {
             'context_similarity_factor': enhancer.context_similarity_factor,
             'min_score_with_context_similarity': enhancer.min_score_with_context_similarity,
@@ -295,6 +301,29 @@ def presidio_config() -> dict[str, Any]:
         },
         'default_score_threshold': analyzer.default_score_threshold,
         'iban_regex_per_country': dict(sorted(iban_patterns.regex_per_country.items())),
+    }
+
+
+def spacy_ner(analyzer: Any) -> dict[str, Any]:
+    """``SpacyRecognizer`` and the ``NerModelConfiguration`` its ``SpacyNlpEngine`` applies.
+
+    The app passes no ``ner_model_configuration``, so these are Presidio's defaults; recorded
+    rather than assumed, so a Presidio bump that changes them shows up as a data diff.
+    """
+    from presidio_analyzer.predefined_recognizers import SpacyRecognizer
+
+    (rec,) = [r for r in analyzer.registry.recognizers if isinstance(r, SpacyRecognizer)]
+    conf = analyzer.nlp_engine.ner_model_configuration
+    return {
+        'name': rec.name,
+        'supported_entities': sorted(rec.supported_entities),
+        'context': list(rec.context or []),
+        'score_thresholds': dict(rec.score_thresholds),
+        'default_score': conf.default_score,
+        'labels_to_ignore': sorted(conf.labels_to_ignore),
+        'mapping': [[k, v] for k, v in conf.model_to_presidio_entity_mapping.items()],
+        'low_score_entity_names': sorted(conf.low_score_entity_names),
+        'low_confidence_score_multiplier': conf.low_confidence_score_multiplier,
     }
 
 

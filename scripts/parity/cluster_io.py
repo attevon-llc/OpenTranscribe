@@ -18,7 +18,7 @@ is refused rather than scored on the intersection.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -143,6 +143,25 @@ def load_cluster_hypothesis(path: Path) -> ClusterHyp:
         raise SchemaError(f'{path}: {exc}') from exc
     except SchemaError as exc:
         raise SchemaError(f'{path}: {exc}') from exc
+
+
+def hypothesis_document(
+    system: str,
+    key_id: str | None,
+    assignments: Iterable[tuple[str, int, Any]],
+    system_meta: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build an ``ot-parity-cluster-hyp/v1`` document from ``(recording_id, row, cluster)``."""
+    return {
+        'schema': CLUSTER_HYP_SCHEMA,
+        'system': system,
+        'key_id': key_id,
+        'system_meta': system_meta or {},
+        'assignments': [
+            {'recording_id': rid, 'row': int(row), 'cluster': str(cluster)}
+            for rid, row, cluster in sorted(assignments, key=lambda a: (a[0], a[1]))
+        ],
+    }
 
 
 def pair(rows: Sequence[LabelRow], hyp: ClusterHyp) -> Paired:

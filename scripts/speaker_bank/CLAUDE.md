@@ -88,6 +88,17 @@ the run (`cluster_cells._ahc_primitives`); `rust` runs `diar_bank cluster --arti
 - Reproduction check: the default `pyannote` cell must agree 100% with the key's stored `hard_clusters`
   (it does on ES2004a, 1823 of 1823 slots); if it does not, the PLDA directory or the fork differs.
 
+## Clustering the speaker and turn vectors by the app's rules (rows X-1a, X-2, X-4)
+
+`recluster.py --key <speaker or turn key_id> --rule complete|nearest-centroid [--precision fp16]` writes an
+`ot-parity-cluster-hyp/v1` file for `scripts/score_cluster_parity.py --labels <key dir> --hyp <file>`.
+`app_clustering.py` restates the two rules because the app modules cannot be imported on the host:
+`complete` is v0.7.0's `compute_similarity_groups` (a unit test holds it equal to the real function on
+the CPU branch), `--precision fp16` emulates the GPU branch (an **assumption**: half-precision inputs,
+float32 accumulation, half output), `nearest-centroid` is the upload-time `find_or_create_cluster`
+rule in recording order, without the cross-gender bar or verified-member weights (the bank has neither).
+The fp16 report gives pairs that cross the threshold and items that change cluster against float32.
+
 ## Engine producer (Rust)
 
 `engine/crates/ot-engine-diar/src/bank.rs` is the safetensors container, JSONL rows and key id in

@@ -190,7 +190,7 @@ const SHUTDOWN: Duration = Duration::from_secs(30);
 
 impl Drop for SpanModel {
     /// Stops the runner after it ran what is queued and waits for its thread (at most
-    /// [`SHUTDOWN`]), so the thread never outlives its owner holding the card's model: a
+    /// 30 s), so the thread never outlives its owner holding the card's model: a
     /// detached thread still freeing CUDA memory while the process exits crashed the GPU parity
     /// leg (SIGSEGV at exit).
     fn drop(&mut self) {

@@ -2583,6 +2583,7 @@
   "fileDetail.shortcuts.action.speedUp": "Riproduzione più veloce",
   "fileDetail.shortcuts.action.speedDown": "Riproduzione più lenta",
   "fileDetail.shortcuts.action.loop": "Ripetizione attivata o disattivata",
+  "fileDetail.focus.toggle": "Modalità focus",
   "fileDetail.noTranscript": "Nessuna trascrizione disponibile per questo file.",
   "fileDetail.fileNotFound": "Impossibile caricare i dati del file oppure non esistono.",
   "fileDetail.dataRefreshFailed": "Aggiornamento dei dati non riuscito. Ricarica la pagina.",

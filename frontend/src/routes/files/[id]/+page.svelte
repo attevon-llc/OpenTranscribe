@@ -57,6 +57,8 @@
   import TranscriptExportDialogs from '$components/fileDetail/TranscriptExportDialogs.svelte';
   import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';
   import ShortcutsButton from '$components/fileDetail/ShortcutsButton.svelte';
+  import FocusModeButton from '$components/fileDetail/FocusModeButton.svelte';
+  import { focusMode } from '$lib/fileDetail/focusMode';
   import RedactionControls from '$components/fileDetail/RedactionControls.svelte';
   import RedactionPendingPanel from '$components/fileDetail/RedactionPendingPanel.svelte';
   import SpeakerProfileConfirmModal from '$components/fileDetail/SpeakerProfileConfirmModal.svelte';
@@ -398,11 +400,6 @@
     }
   }
 
-  // The editor mutated a speaker in place; reassign so `speakerNamesChanged` recomputes.
-  function handleSpeakerNameChanged() {
-    speakerList = [...speakerList];
-  }
-
   // A deleted speaker (segment reassignment left it empty) needs the same full refresh as a
   // merge, or the editor, merge panel and analytics drift apart.
   async function handleSpeakerDeleted(event: CustomEvent<{ speakerUuid?: string }>) {
@@ -630,13 +627,14 @@
       />
     </div>
 
-    <div class="main-content-grid">
+    <div class="main-content-grid" class:focus-mode={$focusMode}>
       <!-- Left column: video player, actions, speaker editing, tags/collections/analytics,
            file details (issue #748 — reordered around speaker editing). -->
       <section class="video-column">
         <div class="video-header">
           <div class="video-title">
             <h4>{file?.content_type?.startsWith('audio/') ? $t('common.audio') : $t('common.video')}</h4>
+            <FocusModeButton />
             <ShortcutsButton />
           </div>
           <!-- Action Buttons - right aligned above video -->
@@ -700,7 +698,7 @@
               {speakerList}
               {speakerNamesChanged}
               {savingSpeakers}
-              on:speakerNameChanged={handleSpeakerNameChanged}
+              on:speakerNameChanged={() => (speakerList = [...speakerList] /* edited in place: recompute speakerNamesChanged */)}
               on:speakerUpdate={handleSpeakerUpdate}
               on:speakersMerged={speakers.refreshAfterMerge}
               on:saveSpeakerNames={speakers.saveAllSpeakerNames}
@@ -1065,6 +1063,41 @@
     .comments-block {
       order: 6;
     }
+  }
+
+  /* Focus mode (plan F-h): the panels and comments go, the player with its timeline (60%) and
+     the transcript (40%) fill the viewport. */
+  .main-content-grid.focus-mode {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    block-size: calc(100dvh - var(--content-top) - var(--space-8) * 2 - 6rem);
+  }
+
+  .focus-mode .video-column,
+  .focus-mode .transcript-column {
+    display: contents;
+  }
+
+  .focus-mode .actions-block,
+  .focus-mode .panels-block,
+  .focus-mode .comments-block {
+    display: none;
+  }
+
+  .focus-mode .player-block {
+    flex: 6 1 0;
+    min-block-size: 0;
+  }
+
+  .focus-mode .player-block :global(video) {
+    max-block-size: 100%;
+    object-fit: contain;
+  }
+
+  .focus-mode .transcript-block {
+    flex: 4 1 0;
+    min-block-size: 0;
   }
 
   @media (max-width: 768px) {

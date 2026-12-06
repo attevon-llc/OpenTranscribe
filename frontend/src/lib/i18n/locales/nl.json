@@ -2538,6 +2538,7 @@
   "fileDetail.shortcuts.action.speedUp": "Sneller afspelen",
   "fileDetail.shortcuts.action.speedDown": "Langzamer afspelen",
   "fileDetail.shortcuts.action.loop": "Herhalen aan of uit",
+  "fileDetail.focus.toggle": "Focusmodus",
   "fileDetail.noTranscript": "Geen transcript beschikbaar voor dit bestand.",
   "fileDetail.fileNotFound": "Bestandsgegevens konden niet worden geladen of bestaan niet.",
   "fileDetail.dataRefreshFailed": "Gegevens vernieuwen mislukt. Herlaad de pagina.",

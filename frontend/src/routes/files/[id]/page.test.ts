@@ -479,3 +479,14 @@ describe('files/[id]/+page — narrow-screen layout (plan F-f)', () => {
     );
   });
 });
+
+describe('files/[id]/+page — focus mode (plan F-h)', () => {
+  it('lays out the player at 60% and the transcript at 40% and hides the panels', async () => {
+    const source = (await import('./+page.svelte?raw')).default as string;
+    const rule = (selector: string) =>
+      new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(source)?.[1] ?? '';
+    expect(rule('.focus-mode .player-block')).toMatch(/flex:\s*6 1 0/);
+    expect(rule('.focus-mode .transcript-block')).toMatch(/flex:\s*4 1 0/);
+    expect(rule('.focus-mode .comments-block')).toMatch(/display:\s*none/);
+  });
+});

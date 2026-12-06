@@ -2538,6 +2538,7 @@
   "fileDetail.shortcuts.action.speedUp": "Faster playback",
   "fileDetail.shortcuts.action.speedDown": "Slower playback",
   "fileDetail.shortcuts.action.loop": "Loop on or off",
+  "fileDetail.focus.toggle": "Focus mode",
   "fileDetail.noTranscript": "No transcript available for this file.",
   "fileDetail.fileNotFound": "File data could not be loaded or does not exist.",
   "fileDetail.dataRefreshFailed": "Data refresh failed. Please reload the page.",

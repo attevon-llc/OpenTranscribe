@@ -516,6 +516,7 @@
   "fileDetail.shortcuts.action.speedUp": "Schneller abspielen",
   "fileDetail.shortcuts.action.speedDown": "Langsamer abspielen",
   "fileDetail.shortcuts.action.loop": "Wiederholung ein oder aus",
+  "fileDetail.focus.toggle": "Fokusmodus",
   "fileDetail.invalidFileId": "Ungültige Datei-ID",
   "fileDetail.invalidSegmentData": "Ungültige Segmentdaten",
   "fileDetail.loading": "Dateidetails werden geladen...",

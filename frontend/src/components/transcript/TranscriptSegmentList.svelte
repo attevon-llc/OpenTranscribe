@@ -29,6 +29,8 @@
   // set it is read-only rather than editable (page.test.ts pins this default-deny
   // shape for the sibling FileActionButtons component).
   export let editable: boolean = false;
+  /** Grow into the height the parent gives (focus mode) instead of the 600px cap. */
+  export let fill: boolean = false;
   // A held file's segments are frozen (legal-hold plan, Lane D): Edit stays visible, disabled,
   // pointing at the note above the transcript that says why.
   const frozen = fileFrozen();
@@ -315,7 +317,7 @@
   }
 </script>
 
-<div class="transcript-display-container">
+<div class="transcript-display-container" class:fill>
   <!-- Reading progress bar at top -->
   {#if totalSegments > 0}
     <div class="reading-progress-bar">
@@ -572,6 +574,19 @@
     max-height: 600px;
     overflow: hidden auto;
     position: relative;
+  }
+
+  .transcript-display-container.fill {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .fill .transcript-display {
+    flex: 1;
+    max-height: none;
+    min-block-size: 0;
   }
 
   .transcript-segment {

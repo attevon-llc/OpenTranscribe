@@ -83,7 +83,7 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(EDITABLE) !== null;
 }
 
-/** A bare, unrepeated key press that is not typing: the shared guard of the two handlers below. */
+/** A bare, unrepeated key press that is not typing: the shared guard of the handlers below. */
 function isBareShortcut(event: Event, key: string, allowShift = false): event is KeyboardEvent {
   if (!(event instanceof KeyboardEvent) || event.defaultPrevented || event.repeat) return false;
   if (event.key.toLowerCase() !== key) return false;
@@ -111,13 +111,26 @@ export function attachLoopHotkey(
   return () => target.removeEventListener('keydown', onKeyDown);
 }
 
-/** Call *open* on a bare `?` keydown on the document while *enabled()* is true. */
-export function attachShortcutsHotkey(open: () => void, enabled: () => boolean): () => void {
+/**
+ * Call *run* on a bare *key* keydown on the document while *enabled()* is true (*key* is the
+ * lowercase `KeyboardEvent.key`). Returns the cleanup function.
+ */
+export function attachDocumentKey(
+  key: string,
+  run: () => void,
+  enabled: () => boolean,
+  allowShift = false
+): () => void {
   const onKeyDown = (event: Event) => {
-    if (!isBareShortcut(event, SHORTCUTS_KEY, true) || !enabled()) return;
+    if (!isBareShortcut(event, key, allowShift) || !enabled()) return;
     event.preventDefault();
-    open();
+    run();
   };
   document.addEventListener('keydown', onKeyDown);
   return () => document.removeEventListener('keydown', onKeyDown);
+}
+
+/** Call *open* on a bare `?` keydown on the document while *enabled()* is true. */
+export function attachShortcutsHotkey(open: () => void, enabled: () => boolean): () => void {
+  return attachDocumentKey(SHORTCUTS_KEY, open, enabled, true);
 }

@@ -2628,6 +2628,7 @@
   "fileDetail.shortcuts.action.speedUp": "Быстрее",
   "fileDetail.shortcuts.action.speedDown": "Медленнее",
   "fileDetail.shortcuts.action.loop": "Повтор включён или выключен",
+  "fileDetail.focus.toggle": "Режим фокуса",
   "fileDetail.noTranscript": "Для этого файла нет расшифровки.",
   "fileDetail.fileNotFound": "Не удалось загрузить данные файла, либо файла не существует.",
   "fileDetail.dataRefreshFailed": "Не удалось обновить данные. Перезагрузите страницу.",

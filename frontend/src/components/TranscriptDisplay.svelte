@@ -38,6 +38,8 @@
   export let speakerList: Speaker[] = [];
   export let currentTime: number = 0;
   export let diarizationDisabled: boolean = false;
+  /** Fill the height the parent gives (focus mode) instead of the list's own 600px cap. */
+  export let fill: boolean = false;
 
   // Pagination props
   export let totalSegments: number = 0;
@@ -184,7 +186,7 @@
   }
 </script>
 
-<section class="transcript-column">
+<section class="transcript-column" class:fill>
   {#if initialSearchQuery.trim() && file?.uuid}
     <!-- "Show all matches in this file" (#1076 SQ-P): every match, paged by cursor; keyed so a
          new file or query is a new list. -->
@@ -238,6 +240,7 @@
     <TranscriptSegmentList
       bind:this={segmentListComponent}
       {file}
+      {fill}
       {groupedTranscriptSegments}
       {speakerList}
       {diarizationDisabled}
@@ -275,6 +278,13 @@
     flex: 1;
     min-width: 0;
     position: relative; /* Enable positioning for external indicator */
+  }
+
+  .transcript-column.fill {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
   }
 
   .transcript-header {

@@ -2718,6 +2718,7 @@
   "fileDetail.shortcuts.action.speedUp": "تشغيل أسرع",
   "fileDetail.shortcuts.action.speedDown": "تشغيل أبطأ",
   "fileDetail.shortcuts.action.loop": "تشغيل التكرار أو إيقافه",
+  "fileDetail.focus.toggle": "وضع التركيز",
   "fileDetail.noTranscript": "لا يتوفر نص مفرغ لهذا الملف.",
   "fileDetail.fileNotFound": "تعذّر تحميل بيانات الملف أو أنها غير موجودة.",
   "fileDetail.dataRefreshFailed": "فشل تحديث البيانات. يرجى إعادة تحميل الصفحة.",

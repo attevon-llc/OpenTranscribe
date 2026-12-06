@@ -7,4 +7,5 @@
 pub mod embeddings;
 pub mod errors;
 pub mod formats;
+pub mod models;
 pub mod transcriptions;

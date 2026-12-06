@@ -143,6 +143,7 @@ pub async fn bind(
         not_ready,
         jobs: _,
         transcription_models,
+        embedding_models,
         oip,
         card: _,
     } = components;
@@ -181,8 +182,10 @@ pub async fn bind(
         not_ready,
         oip: crate::oip::Repository::new(oip),
     });
+    let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
     let http_router = standard_routes(&shared, &settings, http_routes, transcription_models)
         .await
+        .map(|r| r.merge(http::openai::models::router(listed(openai_models))))
         .map_err(ServeError::Register)?;
     let http_router = http::router(
         Arc::clone(&shared),
@@ -199,6 +202,14 @@ pub async fn bind(
         grpc_extra,
         secret,
     })
+}
+
+/// The models of `GET /v1/models`, served since now.
+fn listed(ids: Vec<String>) -> http::openai::models::Listed {
+    let created = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    http::openai::models::Listed { ids, created }
 }
 
 /// The registered routes plus the standard-API routes that need the shared state: the Open

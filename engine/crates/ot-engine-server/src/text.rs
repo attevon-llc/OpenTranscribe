@@ -90,6 +90,9 @@ pub fn install(
     components.features.extend(service.features());
     components.loaded_models.extend(service.loaded_models());
     components.oip.extend(crate::oip::embed::models(&service));
+    components
+        .embedding_models
+        .extend(service.embedders().iter().map(|e| e.model().id.clone()));
     components.grpc = std::mem::take(&mut components.grpc).add_service(crate::grpc::text::service(
         Arc::clone(&service),
         ctx.settings.max_message_bytes,

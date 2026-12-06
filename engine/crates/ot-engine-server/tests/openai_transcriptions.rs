@@ -394,3 +394,48 @@ async fn missing_secret_is_401() {
     assert_eq!(status, 401);
     assert!(f.seen.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn models_lists_what_the_openai_routes_serve() {
+    let mut s = settings();
+    s.config.text.roles = vec![ot_engine_config::TextRole::Embed];
+    let backends = ot_engine_text::Backends {
+        embedders: vec![Arc::new(ot_engine_text::fake::FakeEmbedder::new(
+            "org/embed",
+        ))],
+        ..ot_engine_text::Backends::default()
+    };
+    let e = start_registering(s, move |ctx, c| {
+        c.transcription_models.push(MODEL.into());
+        ot_engine_server::text::install(ctx, c, backends)
+    })
+    .await;
+    let auth = format!("Bearer {SECRET}");
+    let (status, list) = common::http_get(e.http, "/v1/models", Some(&auth)).await;
+    assert_eq!(status, 200, "{list}");
+    let list: Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(list["object"], "list");
+    let ids: Vec<&str> = list["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, [MODEL, "org/embed"]);
+    for m in list["data"].as_array().unwrap() {
+        assert_eq!(m["object"], "model");
+        assert_eq!(m["owned_by"], "ot-engine");
+        assert!(m["created"].as_u64().unwrap() > 1_700_000_000, "{m}");
+    }
+    let (status, one) = common::http_get(e.http, "/v1/models/org/embed", Some(&auth)).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        serde_json::from_str::<Value>(&one).unwrap()["id"],
+        "org/embed"
+    );
+    let (status, missing) = common::http_get(e.http, "/v1/models/gpt-4o", Some(&auth)).await;
+    assert_eq!(status, 404);
+    let missing: Value = serde_json::from_str(&missing).unwrap();
+    assert_eq!(missing["error"]["code"], "model_not_found");
+    assert_eq!(common::http_get(e.http, "/v1/models", None).await.0, 401);
+}

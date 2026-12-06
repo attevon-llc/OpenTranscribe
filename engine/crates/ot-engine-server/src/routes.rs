@@ -62,6 +62,8 @@ pub struct Components {
     /// The speech recognition models `POST /v1/audio/transcriptions` serves; the first is the
     /// default (`whisper-1`).
     pub transcription_models: Vec<String>,
+    /// The embedders `POST /v1/embeddings` serves, by model id.
+    pub embedding_models: Vec<String>,
     /// Models served over the Open Inference Protocol v2 (`crate::oip`), REST and gRPC.
     pub oip: Vec<Arc<dyn crate::oip::Model>>,
     /// The card and its VRAM governor, opened by the first registration that needs them and

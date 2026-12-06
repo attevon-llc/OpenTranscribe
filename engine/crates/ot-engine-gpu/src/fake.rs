@@ -9,7 +9,7 @@ use crate::card::{CudaCard, CudaIdentity, NvmlCard, PciAddress};
 use crate::clock::Clock;
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::{NvmlDeviceInfo, NvmlReading, NvmlSource};
-use crate::{GpuError, MemoryProbe, ModelEvents, ModelId, VramProbe};
+use crate::{FailureReason, GpuError, MemoryProbe, ModelEvents, ModelId, VramProbe};
 
 /// A [`VramProbe`] whose free memory the test sets.
 #[derive(Debug)]
@@ -353,6 +353,8 @@ pub enum ModelEvent {
     Overrun(String),
     /// `model_loaded(model, loaded)`.
     Loaded(String, bool),
+    /// `load_failed(model, reason)`.
+    LoadFailed(String, FailureReason),
 }
 
 /// [`ModelEvents`] that keeps every call, in order.
@@ -383,6 +385,10 @@ impl ModelEvents for RecordingEvents {
 
     fn model_loaded(&self, model: &ModelId, loaded: bool) {
         self.push(ModelEvent::Loaded(model.as_str().to_owned(), loaded));
+    }
+
+    fn load_failed(&self, model: &ModelId, reason: FailureReason) {
+        self.push(ModelEvent::LoadFailed(model.as_str().to_owned(), reason));
     }
 }
 

@@ -107,6 +107,20 @@ label_enum!(
         EmbedMinilmL6 => "embed-minilm-l6",
         /// `Text.Ner` and `Text.DetectPii`: spaCy en_core_web_sm on `ot-spacy` (set `spacy`).
         Spacy => "spacy",
+        /// `Text.Ner` and `Text.DetectPii`'s `use_ner`: GLiNER-PII (model set `gliner-pii`).
+        GlinerPii => "gliner-pii",
+    }
+);
+
+label_enum!(
+    /// Why a model's load did not succeed (`ot_engine_model_load_failures_total{reason}`).
+    LoadFailureLabel {
+        /// The device allocator ran out, and evicting idle models did not make room.
+        OutOfMemory => "out_of_memory",
+        /// The VRAM budget could not make room within `admission.load_wait_s`.
+        InsufficientMemory => "insufficient_memory",
+        /// Missing files, a bad revision, a driver error.
+        LoadFailed => "load_failed",
     }
 );
 
@@ -324,6 +338,10 @@ label_set!(ModelOutcomeLabels {
     outcome: ModelOutcome
 });
 label_set!(ModelLabels { model: ModelLabel });
+label_set!(ModelFailureLabels {
+    model: ModelLabel,
+    reason: LoadFailureLabel
+});
 label_set!(VramLabels { kind: VramKind });
 
 /// Labels of `ot_engine_config_info` (the one string-labelled metric; see module docs).
@@ -436,6 +454,8 @@ pub struct EngineMetrics {
     pub model_request: Family<ModelOutcomeLabels, Counter>,
     /// `ot_engine_model_loaded{model}`.
     pub model_loaded: Family<ModelLabels, Gauge>,
+    /// `ot_engine_model_load_failures_total{model,reason}`: loads that did not succeed.
+    pub model_load_failures: Family<ModelFailureLabels, Counter>,
     /// `ot_engine_vram_bytes{kind}`.
     pub vram_bytes: Family<VramLabels, Gauge>,
     /// `ot_engine_vram_lease_error_bytes{model}`.
@@ -492,6 +512,7 @@ impl EngineMetrics {
             model_pending: Family::default(),
             model_request: Family::default(),
             model_loaded: Family::default(),
+            model_load_failures: Family::default(),
             vram_bytes: Family::default(),
             vram_lease_error_bytes: Family::default(),
             vram_overrun: Family::default(),
@@ -660,6 +681,11 @@ impl EngineMetrics {
             "1 when the model is loaded and ready",
             self.model_loaded.clone(),
         );
+        r.register(
+            "model_load_failures",
+            "Model loads that did not succeed, by reason",
+            self.model_load_failures.clone(),
+        );
     }
 
     fn register_gpu(&self, r: &mut Registry) {
@@ -730,6 +756,12 @@ impl EngineMetrics {
         for &model in ModelLabel::ALL {
             drop(self.model_loaded.get_or_create(&ModelLabels { model }));
             drop(self.vram_overrun.get_or_create(&ModelLabels { model }));
+            for &reason in LoadFailureLabel::ALL {
+                drop(
+                    self.model_load_failures
+                        .get_or_create(&ModelFailureLabels { model, reason }),
+                );
+            }
             for &outcome in ModelOutcome::ALL {
                 drop(
                     self.model_request

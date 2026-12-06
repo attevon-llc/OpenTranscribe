@@ -1,147 +1,15 @@
 //! The model registry's load / evict policy on fake loaders, a fake probe and a manual clock
 //! (wave-2 plan section 5.4; policy in section 3.2).
 
-use std::any::Any;
-use std::sync::{Arc, Mutex, PoisonError};
+mod common;
+
+use std::sync::Arc;
 use std::time::Duration;
 
+use common::{MIB, SECOND, World};
 use ot_engine_core::{Class, EngineError, RejectReason};
-use ot_engine_gpu::fake::{FakeProbe, ManualClock, ModelEvent, RecordingEvents};
-use ot_engine_gpu::{
-    Clock, EvictingGovernor, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry,
-    ModelSpec, ModelState, RegistryError, RegistrySettings, Residency, RunError, UnitError,
-    VramBudget, VramError,
-};
-
-const MIB: u64 = 1024 * 1024;
-const GIB: u64 = 1024 * MIB;
-const SECOND: Duration = Duration::from_secs(1);
-
-struct FakeModel;
-impl LoadedModel for FakeModel {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
-
-/// Loads in `load_time` of the manual clock and logs every load and unload.
-struct FakeLoader {
-    name: &'static str,
-    weights_mib: u64,
-    workspace_mib_per_item: u64,
-    load_time: Duration,
-    clock: Arc<ManualClock>,
-    log: Arc<Mutex<Vec<String>>>,
-}
-
-impl ModelLoader for FakeLoader {
-    fn weights_bytes(&self) -> u64 {
-        self.weights_mib * MIB
-    }
-    fn workspace_bytes(&self, class: u32) -> u64 {
-        self.workspace_mib_per_item * u64::from(class) * MIB
-    }
-    fn load(&self, _weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
-        self.clock.advance(self.load_time);
-        self.log
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(format!("load {}", self.name));
-        Ok(Arc::new(FakeModel))
-    }
-    fn unload(&self, _model: Arc<dyn LoadedModel>) {
-        self.log
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(format!("unload {}", self.name));
-    }
-}
-
-/// A 10 000 MiB budget, a 120 s minimum residency, a 30 s load wait.
-struct World {
-    clock: Arc<ManualClock>,
-    log: Arc<Mutex<Vec<String>>>,
-    events: Arc<RecordingEvents>,
-    gov: Arc<EvictingGovernor>,
-    reg: ModelRegistry,
-}
-
-impl World {
-    fn new(load_order: &[&str]) -> Result<Self, VramError> {
-        let clock = Arc::new(ManualClock::default());
-        let events = Arc::new(RecordingEvents::default());
-        let budget = VramBudget {
-            vram_budget_mb: 10_000,
-            headroom_mb: 0,
-            reserved_external_mb: 0,
-            pcm_arena_mb: 0,
-        };
-        let gov = Arc::new(
-            EvictingGovernor::new(budget, Arc::new(FakeProbe::new(64 * GIB, 64 * GIB)))?
-                .with_events(Arc::clone(&events) as _),
-        );
-        let settings = RegistrySettings {
-            min_residency: 120 * SECOND,
-            load_wait: 30 * SECOND,
-            load_order: load_order.iter().map(|m| ModelId::new(m)).collect(),
-        };
-        let reg = ModelRegistry::new(Arc::clone(&gov), Arc::clone(&clock) as _, settings);
-        Ok(Self {
-            clock,
-            log: Arc::default(),
-            events,
-            gov,
-            reg,
-        })
-    }
-
-    /// Registers `name` with `weights_mib` of weights, 100 MiB of workspace per item.
-    fn model(&self, name: &'static str, residency: Residency, weights_mib: u64, load_s: u64) {
-        self.model_as(name, Class::Bulk, residency, (weights_mib, load_s));
-    }
-
-    /// As [`World::model`], serving `class`.
-    fn model_as(
-        &self,
-        name: &'static str,
-        class: Class,
-        residency: Residency,
-        (weights_mib, load_s): (u64, u64),
-    ) {
-        let loader = FakeLoader {
-            name,
-            weights_mib,
-            workspace_mib_per_item: 100,
-            load_time: Duration::from_secs(load_s),
-            clock: Arc::clone(&self.clock),
-            log: Arc::clone(&self.log),
-        };
-        self.reg
-            .register_as(
-                ModelSpec {
-                    id: ModelId::new(name),
-                    residency,
-                    loader: Arc::new(loader),
-                },
-                class,
-            )
-            .unwrap_or_else(|e| unreachable!("{e}"));
-    }
-
-    fn load(&self, name: &str) -> Result<(), RegistryError> {
-        self.reg
-            .acquire(&ModelId::new(name), self.clock.now())
-            .map(drop)
-    }
-
-    fn state(&self, name: &str) -> Option<ModelState> {
-        self.reg.state(&ModelId::new(name))
-    }
-
-    fn log(&self) -> Vec<String> {
-        self.log.lock().map(|l| l.clone()).unwrap_or_default()
-    }
-}
+use ot_engine_gpu::fake::ModelEvent;
+use ot_engine_gpu::{Clock, ModelId, ModelState, RegistryError, Residency, RunError, UnitError};
 
 #[test]
 fn evict_never_targets_model_with_work_in_flight() {

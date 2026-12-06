@@ -154,3 +154,20 @@ fn pressure_separates_eviction_from_shrinking() {
     assert_eq!(gov.pressure(4_200 * MIB), Pressure::Evict);
     assert_eq!(gov.pressure(4_201 * MIB), Pressure::Shrink);
 }
+
+/// A shared arena (the text encoders' activations) counts against the budget like any lease,
+/// but no eviction can give it back, so it is never counted as evictable: a request it leaves
+/// no room for is a shrink, not an eviction that frees nothing.
+#[test]
+fn a_fixed_lease_counts_against_the_budget_but_is_never_evictable() {
+    let gov = governor().unwrap();
+    let arena = gov
+        .lease_fixed(&ModelId::new("encoder-arena"), 6_000 * MIB)
+        .unwrap();
+    assert_eq!(gov.available_bytes(), 2_200 * MIB);
+    assert_eq!(gov.pressure(2_000 * MIB), Pressure::None);
+    assert_eq!(gov.pressure(2_201 * MIB), Pressure::Shrink);
+    assert_eq!(gov.snapshot().leased_workspace_bytes, 6_000 * MIB);
+    drop(arena);
+    assert_eq!(gov.available_bytes(), 8_200 * MIB);
+}

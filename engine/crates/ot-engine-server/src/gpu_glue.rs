@@ -9,10 +9,12 @@ use ot_engine_core::StageName;
 use ot_engine_core::admission::DeviceCapacity;
 use ot_engine_core::job::JobMeter;
 use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, VramLabels};
+use ot_engine_core::metrics::{LoadFailureLabel, ModelFailureLabels};
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 use ot_engine_gpu::{
-    CudaDevice, Direction, EvictingGovernor, Governor, GpuMetricsSink, GpuSample, ModelEvents,
-    ModelId, ModelRegistry, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
+    CudaDevice, Direction, EvictingGovernor, FailureReason, Governor, GpuMetricsSink, GpuSample,
+    ModelEvents, ModelId, ModelRegistry, RegistrySettings, SystemClock, TransferSink, VramBudget,
+    VramProbe,
 };
 
 use crate::card_rules::CardRules;
@@ -130,6 +132,20 @@ impl ModelEvents for MetricsSink {
                 .set(i64::from(loaded));
         }
     }
+
+    fn load_failed(&self, model: &ModelId, reason: FailureReason) {
+        let reason = match reason {
+            FailureReason::OutOfMemory => LoadFailureLabel::OutOfMemory,
+            FailureReason::InsufficientMemory => LoadFailureLabel::InsufficientMemory,
+            _ => LoadFailureLabel::LoadFailed,
+        };
+        if let Some(ModelLabels { model }) = model_label(model) {
+            self.0
+                .model_load_failures
+                .get_or_create(&ModelFailureLabels { model, reason })
+                .inc();
+        }
+    }
 }
 
 /// Pinned copies of one call site (a job, a kind, a stage) into the transfer meter.
@@ -238,6 +254,26 @@ mod tests {
         assert!(text.contains("ot_engine_h2d_bytes_total{kind=\"pcm\"} 4096"));
         assert!(text.contains(
             "ot_engine_pcie_copies_total{direction=\"h2d\",stage=\"diarization\",memory=\"pinned\"} 1"
+        ));
+    }
+
+    #[test]
+    fn a_failed_load_counts_by_model_and_reason() {
+        let metrics = Arc::new(EngineMetrics::default());
+        let sink = MetricsSink(Arc::clone(&metrics));
+        let embed = ModelId::new("embed-minilm-l6");
+        sink.load_failed(&embed, FailureReason::OutOfMemory);
+        sink.load_failed(&embed, FailureReason::OutOfMemory);
+        sink.load_failed(&ModelId::new("gliner-pii"), FailureReason::LoadFailed);
+        let text = metrics.render().unwrap();
+        assert!(text.contains(
+            "ot_engine_model_load_failures_total{model=\"embed-minilm-l6\",reason=\"out_of_memory\"} 2"
+        ), "{text}");
+        assert!(text.contains(
+            "ot_engine_model_load_failures_total{model=\"gliner-pii\",reason=\"load_failed\"} 1"
+        ));
+        assert!(text.contains(
+            "ot_engine_model_load_failures_total{model=\"embed-minilm-l6\",reason=\"insufficient_memory\"} 0"
         ));
     }
 

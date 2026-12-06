@@ -582,6 +582,21 @@ def _open_settings_auth_tab(page, tab_name: str = "LDAP/AD"):
     page.wait_for_timeout(1000)
 
 
+def _click_and_expect_ok(page, button_selector: str, method: str, path: str) -> None:
+    """Click, then assert the API call it makes really succeeded.
+
+    ``wait_for_load_state("networkidle")`` returns at once on a page that already loaded,
+    so the old "no error toast" check ran before the request answered and could not fail:
+    LDAP was later reported disabled with no sign of why. This waits for the reply.
+    """
+    with page.expect_response(
+        lambda r: r.request.method == method and r.url.split("?", 1)[0].endswith(path)
+    ) as info:
+        page.locator(button_selector).click()
+    response = info.value
+    assert response.ok, f"{method} {path} answered {response.status}: {response.text()[:300]}"
+
+
 @pytest.fixture
 def admin_page(browser_context, base_url: str):
     """Log in as the local super_admin and return the page."""
@@ -683,12 +698,12 @@ class TestLDAPConfiguration:
         page.fill("#ldap_admin_users", LDAP_ADMIN_USER)
 
         # Save
-        page.locator(".auth-settings button:has-text('Save Configuration')").click()
-        # Settle on the save request instead of a fixed 2 s; the check below is the
-        # ABSENCE of an error toast, which no locator can auto-wait for (issue #431).
-        page.wait_for_load_state("networkidle")
-
-        # Verify save succeeded - look for success toast or no error
+        _click_and_expect_ok(
+            page,
+            ".auth-settings button:has-text('Save Configuration')",
+            "PUT",
+            "/admin/auth-config/ldap",
+        )
         error_visible = page.locator(".toast-error, .error").count() > 0
         assert not error_visible, "Error appeared after saving LDAP config"
 
@@ -697,10 +712,12 @@ class TestLDAPConfiguration:
         page = admin_page
         _open_settings_auth_tab(page, "LDAP/AD")
 
-        page.locator(".auth-settings button:has-text('Test Connection')").click()
-        # The test-connection round trip is a backend call; settle on it rather than
-        # sleeping 5 s (issue #431). The toast assertions below also wait for themselves.
-        page.wait_for_load_state("networkidle")
+        _click_and_expect_ok(
+            page,
+            ".auth-settings button:has-text('Test Connection')",
+            "POST",
+            "/admin/auth-config/ldap/test",
+        )
 
         # The panel reports the result as a toast carrying the backend's message, so a refused
         # TLS handshake (wrong CA, name mismatch, plaintext) shows the failure text instead.
@@ -861,11 +878,12 @@ class TestOIDCConfiguration:
             audience_checkbox.uncheck()
 
         # Save
-        page.locator(".auth-settings button:has-text('Save Configuration')").click()
-        # Settle on the save request instead of a fixed 2 s; the check below is the
-        # ABSENCE of an error toast, which no locator can auto-wait for (issue #431).
-        page.wait_for_load_state("networkidle")
-
+        _click_and_expect_ok(
+            page,
+            ".auth-settings button:has-text('Save Configuration')",
+            "PUT",
+            "/admin/auth-config/oidc",
+        )
         error_visible = page.locator(".toast-error, .error").count() > 0
         assert not error_visible, "Error appeared after saving Keycloak config"
 

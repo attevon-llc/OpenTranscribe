@@ -67,6 +67,27 @@ is `MISSING` or is `NOT PINNED`. Every consumer (scorers, Rust tests, legs) runs
 - Karpathy is acceptance-only (`acceptance_only: true` in its labels): never a tuning input.
 - No pickle anywhere: `test_speaker_bank_keys.py` fails on any `pickle`, `allow_pickle=True` or `torch.load` in this package.
 
+## Swapping the clustering under stored embeddings (rows W-3, W-4, W-5)
+
+`swap.py --emb <chunk key_id> --cell pyannote --cell rust --cell pyannote:root-height ...` runs each
+cell over every recording of a `chunk` key set (`verify` first, CPU only, never recomputes an
+embedding) and reports each cell's cluster count, the agreement of every pair of cells' `hard_clusters`
+on active slots after optimal label mapping (`agreement.py`), AHC training rows whose label differs, and
+with `--refs` each cell's DER and JER. A cell is `engine[:rule[:dtype]]`: `pyannote` is the fork's own
+`VBxClustering` with community-1's PLDA and parameters; `rule` is the flat cut (`scipy` or speakrs'
+`root-height`) and `dtype` the centroid-linkage width (`f64` scipy, `f32` the kodama restatement in
+`centroid_ahc.py`), both swapped in by replacing the fork's `linkage` and `fcluster` module names for
+the run (`cluster_cells._ahc_primitives`); `rust` runs `diar_bank cluster --artifacts <bank file> --out
+<file>` (lane RC-3 builds it) and reads `hard_clusters` back. Traps:
+
+- A different AHC numbering gives a different dendrogram child order, and VBx and the reconstruction
+  break ties by index, so a cell can score a DER a few 1e-4 away from another with an **identical
+  partition**. Read the agreement and the differing-row counts first, DER second.
+- The flat-cut and float-width cells restate kodama in numpy; they agree with scipy in `f64` (tested), so a
+  difference is the width or the rule. They are not the Rust binary: the `rust` cell is the proof.
+- Reproduction check: the default `pyannote` cell must agree 100% with the key's stored `hard_clusters`
+  (it does on ES2004a, 1823 of 1823 slots); if it does not, the PLDA directory or the fork differs.
+
 ## Engine producer (Rust)
 
 `engine/crates/ot-engine-diar/src/bank.rs` is the safetensors container, JSONL rows and key id in

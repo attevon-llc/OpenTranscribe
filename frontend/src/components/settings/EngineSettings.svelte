@@ -5,7 +5,8 @@
   import Spinner from '$components/ui/Spinner.svelte';
   import axiosInstance from '$lib/axios';
   import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { t, locale } from '$stores/locale';
+  import { formatLanguageNames } from '$lib/utils/formatting';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { getPipelineView } from '$lib/api/pipeline';
   import { PIPELINE_ISSUE_KEYS } from '$lib/settings/pipelineKeys';
@@ -28,11 +29,18 @@
     boundary_acoustic_recheck_enabled: EngineSettingValue<boolean>;
     boundary_acoustic_cosine_margin: EngineSettingValue<number>;
     boundary_acoustic_max_word_dur: EngineSettingValue<number>;
+    /** Languages whose word times the engine re-times by forced alignment (absent on older servers). */
+    forced_alignment_languages?: EngineSettingValue<string[]>;
+    /** The languages with an alignment model: the ones the setting accepts. Not a setting. */
+    forced_alignment_supported_languages?: string[];
     /** Read-only probe result; not a setting, so it has no source badge or reset. */
     diarizer_sidecar_status?: SidecarStatus;
   }
 
-  type EngineSettingKey = Exclude<keyof EngineSettingsResponse, 'diarizer_sidecar_status'>;
+  type EngineSettingKey = Exclude<
+    keyof EngineSettingsResponse,
+    'diarizer_sidecar_status' | 'forced_alignment_supported_languages'
+  >;
 
   const dispatch = createEventDispatcher<{ change: { hasChanges: boolean } }>();
 
@@ -50,6 +58,18 @@
   let draftAcousticRecheck = false;
   let draftAcousticCosineMargin = 0.05;
   let draftAcousticMaxWordDur = 1.0;
+  let draftAlignLanguages: string[] = [];
+
+  /** Order-free comparison of two language lists. */
+  function sameLanguages(a: string[], b: string[]): boolean {
+    return [...a].sort().join(',') === [...b].sort().join(',');
+  }
+
+  function toggleAlignLanguage(code: string, on: boolean) {
+    draftAlignLanguages = on
+      ? [...new Set([...draftAlignLanguages, code])]
+      : draftAlignLanguages.filter((c) => c !== code);
+  }
 
   // Lite has no local speaker detection engine to choose. The plan says so; asked once here
   // and never fatal, because the panel works without it.
@@ -80,6 +100,7 @@
       draftAcousticRecheck = settings.boundary_acoustic_recheck_enabled.value;
       draftAcousticCosineMargin = settings.boundary_acoustic_cosine_margin.value;
       draftAcousticMaxWordDur = settings.boundary_acoustic_max_word_dur.value;
+      draftAlignLanguages = [...(settings.forced_alignment_languages?.value ?? [])];
     } catch (err: unknown) {
       toastStore.error(getErrorMessage(err, $t('settings.engineSettings.loadFailed')), 5000);
     } finally {
@@ -99,6 +120,7 @@
       boundary_acoustic_recheck_enabled: boolean;
       boundary_acoustic_cosine_margin: number;
       boundary_acoustic_max_word_dur: number;
+      forced_alignment_languages: string[];
     }> = {};
 
     if (draftDiarizerBackend !== settings.diarizer_backend.value) {
@@ -118,6 +140,11 @@
     }
     if (Number(draftAcousticMaxWordDur) !== settings.boundary_acoustic_max_word_dur.value) {
       payload.boundary_acoustic_max_word_dur = Number(draftAcousticMaxWordDur);
+    }
+
+    const savedAlign = settings.forced_alignment_languages?.value ?? [];
+    if (settings.forced_alignment_languages && !sameLanguages(draftAlignLanguages, savedAlign)) {
+      payload.forced_alignment_languages = [...draftAlignLanguages].sort();
     }
 
     if (Object.keys(payload).length === 0) {
@@ -160,7 +187,8 @@
     draftBoundarySmoothing !== settings.boundary_smoothing_enabled.value ||
     draftAcousticRecheck !== settings.boundary_acoustic_recheck_enabled.value ||
     Number(draftAcousticCosineMargin) !== settings.boundary_acoustic_cosine_margin.value ||
-    Number(draftAcousticMaxWordDur) !== settings.boundary_acoustic_max_word_dur.value
+    Number(draftAcousticMaxWordDur) !== settings.boundary_acoustic_max_word_dur.value ||
+    !sameLanguages(draftAlignLanguages, settings.forced_alignment_languages?.value ?? [])
   );
 
   $: dispatch('change', { hasChanges: isDirty });
@@ -293,6 +321,35 @@
           </ExpandableSection>
         </svelte:fragment>
       </EngineSettingRow>
+
+      {#if settings.forced_alignment_languages && !isLite}
+        <h3 class="section-title boundary-heading">{$t('settings.engineSettings.wordTimingHeading')}</h3>
+
+        <EngineSettingRow
+          label={$t('settings.engineSettings.forcedAlignment')}
+          source={settings.forced_alignment_languages.source}
+          resetting={resetInProgress === 'forced_alignment_languages'}
+          disabled={saving}
+          on:click={() => resetKey('forced_alignment_languages')}
+        >
+          {#each settings.forced_alignment_supported_languages ?? [] as code (code)}
+            <div class="toggle-label">
+              <Toggle
+                id={`forced-alignment-${code}`}
+                checked={draftAlignLanguages.includes(code)}
+                onchange={(v) => toggleAlignLanguage(code, v)}
+                disabled={saving || resetInProgress !== null}
+              />
+              <label class="toggle-text help-text" for={`forced-alignment-${code}`}>
+                {formatLanguageNames([code], $locale)}
+              </label>
+            </div>
+          {/each}
+          <p class="field-hint scope-note" data-testid="forced-alignment-help">
+            {$t('settings.engineSettings.forcedAlignmentHelp')}
+          </p>
+        </EngineSettingRow>
+      {/if}
 
       <!-- Save button -->
       <div class="form-actions">

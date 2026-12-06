@@ -16847,6 +16847,12 @@ export interface components {
              */
             diarizer_sidecar_status: "reachable" | "unreachable" | "unknown";
             engine_families: components["schemas"]["EngineSettingValue"];
+            forced_alignment_languages: components["schemas"]["EngineSettingValue"];
+            /**
+             * Forced Alignment Supported Languages
+             * @description Languages with a pinned alignment model, the ones the setting accepts.
+             */
+            forced_alignment_supported_languages: string[];
             pipeline_backend: components["schemas"]["EngineSettingValue"];
             transcriber_backend: components["schemas"]["EngineSettingValue"];
         };
@@ -26097,6 +26103,8 @@ export interface components {
             diarizer_require_sidecar?: boolean | null;
             /** Engine Families */
             engine_families?: string[] | string | null;
+            /** Forced Alignment Languages */
+            forced_alignment_languages?: string[] | string | null;
             /** Pipeline Backend */
             pipeline_backend?: ("python" | "engine") | null;
             /** Transcriber Backend */

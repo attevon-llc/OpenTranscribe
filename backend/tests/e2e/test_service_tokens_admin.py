@@ -91,7 +91,8 @@ def test_service_token_lifecycle(admin_home: Page, backend_url: str, account_nam
 
     token_row = page.get_by_test_id("service-token-row").filter(has_text="e2e-token")
     token_row.get_by_role("button", name="Revoke").click()
-    page.get_by_role("dialog").get_by_role("button", name="Revoke").click()
+    # The settings modal is a dialog too and holds the row's own Revoke button.
+    page.get_by_test_id("confirm-dialog-confirm").click()
     expect(token_row.get_by_text("Revoked")).to_be_visible(timeout=15000)
 
     assert _bearer(backend_url, f"/api/files/{uuid.uuid4()}", token) == 401

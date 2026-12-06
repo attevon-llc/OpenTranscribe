@@ -8,6 +8,7 @@
 //! state from window to window), which then go to the job's sink.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::ops::Range;
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -20,6 +21,7 @@ use ot_whisper::lane::{AlignRequest, LaneDevice, LaneError, LaneWindow, OpenGate
 use ot_whisper::lid::{language_code, probability};
 use ot_whisper::mel::{FRAMES, PadMode};
 use ot_whisper::pipeline::{Delivered, Reorder};
+use ot_whisper::reference::model::ModelError;
 use ot_whisper::reference::search::{WindowResult as LaneResult, WindowSearch};
 use tokio_util::sync::CancellationToken;
 
@@ -30,6 +32,7 @@ use crate::backend::{WindowFailure, WindowOutcome, WindowSink};
 use crate::calibration::finish_segments;
 use crate::error::AsrError;
 use crate::types::{LanguageScore, WindowResult, WindowStats};
+use crate::{PcmError, PcmRead};
 
 /// The batch key: transcription windows and language detections never share a batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -41,7 +44,6 @@ pub enum Kind {
 }
 
 /// What a job's windows share.
-#[derive(Debug)]
 pub struct JobPlan {
     /// Unique per submission.
     pub id: u64,
@@ -69,6 +71,20 @@ pub struct JobPlan {
     pub fairness: FairnessKey,
     /// Windows not yet in the batcher, in index order (the feed moves them in).
     pub backlog: Mutex<VecDeque<Work>>,
+    /// The job's spool, when its windows are read as they are admitted
+    /// ([`WindowAudio::Spans`]).
+    pub source: Option<Arc<dyn PcmRead>>,
+}
+
+impl std::fmt::Debug for JobPlan {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JobPlan")
+            .field("id", &self.id)
+            .field("windows", &self.windows.len())
+            .field("language", &self.language)
+            .field("streamed", &self.source.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl JobPlan {
@@ -86,8 +102,8 @@ pub enum Work {
         job: Arc<JobPlan>,
         /// Its index in the job.
         index: u32,
-        /// Its audio, s16 at 16 kHz, its spans laid end to end.
-        pcm: Vec<i16>,
+        /// Its audio.
+        audio: WindowAudio,
     },
     /// A language detection over the first 30 s of a file's speech.
     Detect {
@@ -96,6 +112,33 @@ pub enum Work {
         /// Where the answer goes.
         reply: SyncSender<Result<LanguageScore, AsrError>>,
     },
+}
+
+/// A window's audio: read at submission, or read from the job's spool when the lane admits it,
+/// so a queued window holds only its spans and a long file never sits in host memory whole.
+#[derive(Debug)]
+pub enum WindowAudio {
+    /// s16 at 16 kHz, its spans laid end to end.
+    Read(Vec<i16>),
+    /// `[start, end)` sample spans of [`JobPlan::source`].
+    Spans(Vec<Range<u64>>),
+}
+
+/// The audio of `spans`, laid end to end, as s16.
+///
+/// # Errors
+///
+/// The read's error.
+pub fn read_spans(pcm: &dyn PcmRead, spans: &[Range<u64>]) -> Result<Vec<i16>, PcmError> {
+    let total: u64 = spans.iter().map(|s| s.end.saturating_sub(s.start)).sum();
+    let mut out = vec![0; usize::try_from(total).unwrap_or(usize::MAX)];
+    let mut at = 0;
+    for span in spans {
+        let n = usize::try_from(span.end.saturating_sub(span.start)).unwrap_or(0);
+        pcm.read_s16(span.clone(), &mut out[at..at + n])?;
+        at += n;
+    }
+    Ok(out)
 }
 
 /// Log-mel features of windows of s16 audio: `[n_mels][3000]` each, faster-whisper's padding.
@@ -206,7 +249,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     fn admit_windows(&mut self, items: Vec<(Work, Duration)>) {
         let mut take = Vec::new();
         for (work, queued) in items {
-            let Work::Window { job, index, pcm } = work else {
+            let Work::Window { job, index, audio } = work else {
                 continue;
             };
             if let Some(reason) = self.broken.clone() {
@@ -214,7 +257,10 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             } else if job.cancel.is_cancelled() {
                 self.fail(&job, index, LaneError::Fit("the job was cancelled".into()));
             } else {
-                take.push((job, index, pcm, queued));
+                match window_audio(&job, audio) {
+                    Ok(pcm) => take.push((job, index, pcm, queued)),
+                    Err(e) => self.fail(&job, index, e),
+                }
             }
         }
         if take.is_empty() {
@@ -450,6 +496,22 @@ pub fn detection_features(windows: &[Vec<f32>], frames: &[usize], n_mels: usize)
         }
     }
     out
+}
+
+/// A window's samples: as submitted, or read now from the job's spool.
+fn window_audio(job: &JobPlan, audio: WindowAudio) -> Result<Vec<i16>, LaneError> {
+    let unreadable =
+        |e: &dyn std::fmt::Display| LaneError::Model(ModelError::Shape(format!("PCM window: {e}")));
+    match audio {
+        WindowAudio::Read(pcm) => Ok(pcm),
+        WindowAudio::Spans(spans) => {
+            let source = job
+                .source
+                .as_ref()
+                .ok_or_else(|| unreadable(&"the job has no spool to read its window from"))?;
+            read_spans(&**source, &spans).map_err(|e| unreadable(&e))
+        }
+    }
 }
 
 impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec<D, L, F> {

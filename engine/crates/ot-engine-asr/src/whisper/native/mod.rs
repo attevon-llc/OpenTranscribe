@@ -49,7 +49,7 @@ use ot_whisper::weights::ModelWeights;
 
 pub use device::{Budget, LaneSizes, NativeDevice};
 pub use engine::{EngineObserver, GovernorLeases};
-pub use exec::{Featurize, JobPlan, Kind, Work};
+pub use exec::{Featurize, JobPlan, Kind, WindowAudio, Work, read_spans};
 pub use text::{Prompt, WhisperText};
 
 use feed::Feed;
@@ -299,18 +299,6 @@ impl NativeWhisper {
     }
 }
 
-/// The audio of `spans`, laid end to end, as s16.
-fn window_pcm(pcm: &dyn PcmRead, w: &WindowSpec) -> Result<Vec<i16>, AsrError> {
-    let mut out = vec![0; usize::try_from(w.samples()).unwrap_or(usize::MAX)];
-    let mut at = 0;
-    for span in &w.spans {
-        let n = usize::try_from(span.end.saturating_sub(span.start)).unwrap_or(0);
-        pcm.read_s16(span.clone(), &mut out[at..at + n])?;
-        at += n;
-    }
-    Ok(out)
-}
-
 fn host(pcm: PcmSource<'_>) -> Result<&dyn PcmRead, AsrError> {
     match pcm {
         PcmSource::Host(read) => Ok(read),
@@ -337,9 +325,7 @@ impl AsrBackend for NativeWhisper {
         Box::new(WhisperPlanner::new(SpeechRules::whisper(&opts.vad)))
     }
 
-    /// Queues a whole job: every window of the recording, indexed from 0 in order, in one
-    /// submission (the word timing of a window depends on the windows before it, and its times
-    /// map back through every speech chunk of the file).
+    /// Reads every window now and queues the job (see `queue_job`).
     fn submit(
         &self,
         ctx: &JobCtx,
@@ -347,6 +333,45 @@ impl AsrBackend for NativeWhisper {
         opts: &AsrOptions,
         work: Submission,
     ) -> Result<(), AsrError> {
+        self.queue_job(ctx, JobAudio::Now(host(pcm)?), opts, work)
+    }
+
+    /// Keeps the spool: each window is read when the lane admits it, so the queued windows of a
+    /// long file hold only their spans.
+    fn submit_shared(
+        &self,
+        ctx: &JobCtx,
+        pcm: Arc<dyn PcmRead>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        self.queue_job(ctx, JobAudio::Shared(pcm), opts, work)
+    }
+}
+
+/// Where a job's windows are read from.
+enum JobAudio<'a> {
+    /// A borrowed reader: every window is read at submission.
+    Now(&'a dyn PcmRead),
+    /// The job's spool: each window is read when the lane admits it.
+    Shared(Arc<dyn PcmRead>),
+}
+
+impl NativeWhisper {
+    /// Queues a whole job: every window of the recording, indexed from 0 in order, in one
+    /// submission (the word timing of a window depends on the windows before it, and its times
+    /// map back through every speech chunk of the file).
+    fn queue_job(
+        &self,
+        ctx: &JobCtx,
+        audio: JobAudio<'_>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        let (read, shared): (&dyn PcmRead, Option<Arc<dyn PcmRead>>) = match &audio {
+            JobAudio::Now(read) => (*read, None),
+            JobAudio::Shared(pcm) => (&**pcm, Some(Arc::clone(pcm))),
+        };
         opts.validate()?;
         if ctx.cancel.is_cancelled() {
             return Err(AsrError::Cancelled);
@@ -370,7 +395,6 @@ impl AsrBackend for NativeWhisper {
                 "the native backend takes a job's windows in one submission, indexed from 0".into(),
             ));
         }
-        let read = host(pcm)?;
         let language = self.language(opts)?;
         let prompt = self.text.prompt(
             &language,
@@ -404,13 +428,19 @@ impl AsrBackend for NativeWhisper {
             class: ctx.class,
             fairness: ctx.fairness,
             backlog: Mutex::new(VecDeque::new()),
+            source: shared.clone(),
         });
         let mut work = Vec::with_capacity(windows.len());
         for w in &windows {
+            let audio = if shared.is_some() {
+                WindowAudio::Spans(w.spans.clone())
+            } else {
+                WindowAudio::Read(read_spans(read, &w.spans)?)
+            };
             work.push(Work::Window {
                 job: Arc::clone(&job),
                 index: w.index,
-                pcm: window_pcm(read, w)?,
+                audio,
             });
         }
         if self
@@ -455,7 +485,7 @@ impl NativeWhisper {
             if frames >= DETECT_FRAMES {
                 break;
             }
-            let p = window_pcm(read, w)?;
+            let p = read_spans(read, &w.spans)?;
             frames += PadMode::FeaturesZero
                 .frames(p.len())
                 .map_or(p.len() / HOP, |f| f.out_frames);

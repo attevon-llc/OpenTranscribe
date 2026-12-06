@@ -1,14 +1,15 @@
 //! One job's speech recognition: VAD and window planning, language detection when the request
 //! names no language, then every window submitted to the shared backend and the results read
 //! back in window order. CPU work and the backend's blocking calls run on the blocking pool; the
-//! model itself runs on its runner thread, shared by every job.
+//! model runs on its runner thread, shared by every job, and reads each window from the job's
+//! spool when its lane admits it.
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use ot_engine_asr::{
-    AsrBackend, AsrOptions, LanguageIdentifier, ModelDescriptor, PcmSource, Segment, Submission,
-    WindowSpec, window_channel,
+    AsrBackend, AsrOptions, LanguageIdentifier, ModelDescriptor, PcmRead, PcmSource, Segment,
+    Submission, WindowSpec, window_channel,
 };
 use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
@@ -159,17 +160,15 @@ impl Recogniser {
         if n == 0 {
             return Ok(Vec::new());
         }
-        // Room for every window: the runner thread never waits on this job's reader.
+        // Room for every window: the runner thread never waits on this job's reader. The
+        // spool goes to the backend, which reads each window as its lane admits it (a backend
+        // without that reads them in the call, hence the blocking pool).
         let (sink, mut stream) = window_channel(n);
         let (backend, job) = (Arc::clone(&self.backend), ctx.clone());
+        let spool: Arc<dyn PcmRead> = pcm;
         blocking(move || {
             backend
-                .submit(
-                    &job,
-                    PcmSource::Host(&*pcm),
-                    &opts,
-                    Submission { windows, sink },
-                )
+                .submit_shared(&job, spool, &opts, Submission { windows, sink })
                 .map_err(EngineError::from)
         })
         .await?;

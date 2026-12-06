@@ -13,6 +13,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use ot_engine_asr::testing::{FakePcm, job_ctx};
@@ -21,8 +22,8 @@ use ot_engine_asr::whisper::native::{
 };
 use ot_engine_asr::whisper::plan::{SpeechRules, speech_chunks};
 use ot_engine_asr::{
-    AsrBackend, AsrError, AsrOptions, Descriptors, LanguageIdentifier, PcmSource, Submission, Task,
-    WindowResult, WindowSpec, window_channel,
+    AsrBackend, AsrError, AsrOptions, Descriptors, LanguageIdentifier, PcmError, PcmRead,
+    PcmSource, Submission, Task, WindowResult, WindowSpec, window_channel,
 };
 use ot_engine_gpu::batcher::BatcherConfig;
 use ot_whisper::export::{ExportOptions, export_whisper};
@@ -196,6 +197,76 @@ fn a_job_with_more_windows_than_the_queue_holds_completes() -> Res {
     let got = run(&whisper, &pcm, all)?;
     let segs = |r: &[WindowResult]| r.iter().map(|w| w.segments.clone()).collect::<Vec<_>>();
     assert_eq!(segs(&got), segs(&want));
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}
+
+/// A spool that counts the reads made on the thread that created it and on any other.
+struct Counting {
+    inner: Arc<FakePcm>,
+    owner: std::thread::ThreadId,
+    here: AtomicUsize,
+    elsewhere: AtomicUsize,
+}
+
+impl PcmRead for Counting {
+    fn watermark(&self) -> u64 {
+        self.inner.watermark()
+    }
+
+    fn is_complete(&self) -> bool {
+        self.inner.is_complete()
+    }
+
+    fn read_f32(&self, range: std::ops::Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
+        self.inner.read_f32(range, out)
+    }
+
+    fn read_s16(&self, range: std::ops::Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
+        let counter = if std::thread::current().id() == self.owner {
+            &self.here
+        } else {
+            &self.elsewhere
+        };
+        counter.fetch_add(1, Ordering::SeqCst);
+        self.inner.read_s16(range, out)
+    }
+}
+
+#[test]
+fn a_shared_spool_is_read_window_by_window_on_the_runner_not_at_submission() -> Res {
+    let dir = model()?;
+    let whisper = backend(dir.path())?;
+    let (pcm, chunks) = audio()?;
+    let all = windows(&chunks, 1);
+    let want = run(&whisper, &pcm, all.clone())?;
+    let spool = Arc::new(Counting {
+        inner: Arc::clone(&pcm),
+        owner: std::thread::current().id(),
+        here: AtomicUsize::new(0),
+        elsewhere: AtomicUsize::new(0),
+    });
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let n = all.len();
+    let (sink, mut stream) = window_channel(n);
+    let shared: Arc<dyn PcmRead> = spool.clone();
+    whisper.submit_shared(&ctx, shared, &options(), Submission { windows: all, sink })?;
+    assert_eq!(
+        spool.here.load(Ordering::SeqCst),
+        0,
+        "nothing read at submission"
+    );
+    let mut got = Vec::new();
+    while let Some(outcome) = stream.blocking_recv() {
+        got.push(outcome?);
+    }
+    let segs = |r: &[WindowResult]| r.iter().map(|w| w.segments.clone()).collect::<Vec<_>>();
+    assert_eq!(segs(&got), segs(&want));
+    assert_eq!(
+        spool.elsewhere.load(Ordering::SeqCst),
+        n,
+        "one read per span on the runner"
+    );
     whisper.shutdown(Duration::from_secs(30))?;
     Ok(())
 }

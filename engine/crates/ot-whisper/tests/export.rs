@@ -5,9 +5,12 @@
 
 use std::path::{Path, PathBuf};
 
+use ot_whisper::cuda::weights::fp16_bits;
 use ot_whisper::export::{ExportOptions, export_whisper, hex, snapshot_source};
+use ot_whisper::layout;
 use ot_whisper::manifest::{MANIFEST_FILE, Manifest, WEIGHTS_FILE, WeightDtype};
 use ot_whisper::st::MappedSafetensors;
+use ot_whisper::weights::ModelWeights;
 use sha2::{Digest, Sha256};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -178,4 +181,27 @@ fn the_source_is_read_from_a_hub_cache_path() {
         Some(("openai/whisper-large-v3-turbo".into(), "41f01f3".into()))
     );
     assert_eq!(snapshot_source(Path::new("/tmp/model")), None);
+}
+
+/// The device copy (`ot_whisper::cuda::weights`): an FP32 export rounded on upload gives the bits
+/// of an FP16 export, tensor by tensor, so the oracle-mode export and the serving export run the
+/// same device arithmetic. The bits are computed before any upload, so this needs no GPU.
+#[test]
+fn an_fp32_export_uploads_the_bits_of_an_fp16_export() -> TestResult {
+    let (d32, _) = export(WeightDtype::F32)?;
+    let (d16, _) = export(WeightDtype::F16)?;
+    let (w32, w16) = (
+        ModelWeights::open(d32.path())?,
+        ModelWeights::open(d16.path())?,
+    );
+    let mut values = 0;
+    for (name, shape) in layout::tensor_shapes(&w32.manifest().dims) {
+        let (a, b) = (fp16_bits(&w32, &name)?, fp16_bits(&w16, &name)?);
+        assert_eq!(a.len(), shape.iter().product::<usize>(), "{name}");
+        assert!(a == b, "{name}: the FP32 export rounds to other bits");
+        values += a.len();
+    }
+    assert!(values > 1_000_000, "{values} values compared");
+    assert!(fp16_bits(&w32, "dec.99.qkv.w").is_err());
+    Ok(())
 }

@@ -30,8 +30,8 @@ async def _initialize_neural_search() -> None:
     ``app.tasks.search_maintenance_task.neural_search_bootstrap_task`` runs every 10 minutes
     from Celery beat. This is no longer the only attempt: a cold or slow OpenSearch boot that
     outlasts this one shot self-heals on the next beat tick instead of losing neural search
-    permanently. All the actual bootstrap logic (managed-mode adoption, ML settings,
-    local-model scan, download, deploy, pipeline) lives in that module now — see
+    permanently. All the actual bootstrap logic (adopting the registered ML Commons model,
+    ML settings, deploy, pipeline) lives in that module now — see
     ``backend/app/services/search/CLAUDE.md``.
 
     Elected via ``run_once_per_boot`` so N replicas booting together don't all race the same

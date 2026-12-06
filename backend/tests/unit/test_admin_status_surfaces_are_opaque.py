@@ -200,8 +200,8 @@ def test_neural_search_status_never_leaks_ml_service_detail(monkeypatch, caplog)
     OpenSearch/ML-Commons collaborator that endpoint touches just to keep it
     from crashing without a live cluster.
 
-    ``_managed_embedding_mode`` and ``get_ml_model_service`` are left real
-    (cheap, no I/O of their own) so the natural local-mode branch is taken.
+    ``get_ml_model_service`` is left real (cheap, no I/O of its own) so the
+    natural ML Commons adoption branch is taken.
     """
     from app.services.search import neural_bootstrap
 
@@ -210,10 +210,10 @@ def test_neural_search_status_never_leaks_ml_service_detail(monkeypatch, caplog)
     monkeypatch.setattr(neural_bootstrap, "neural_search_ready", lambda: False)
     monkeypatch.setattr(neural_bootstrap, "_text_only_chunk_files_count", lambda: 0)
 
-    def _raise_local_mode(*_args, **_kwargs):
+    def _raise_adopt(*_args, **_kwargs):
         raise RuntimeError(ML_SENTINEL)
 
-    monkeypatch.setattr(neural_bootstrap, "_bootstrap_local_mode", _raise_local_mode)
+    monkeypatch.setattr(neural_bootstrap, "_adopt_registered_model", _raise_adopt)
 
     with caplog.at_level(logging.ERROR):
         tick_result = neural_bootstrap.run_bootstrap_tick()

@@ -91,17 +91,20 @@ def test_injectable_ceilings_do_not_wait_for_the_real_timeout():
 
 
 # ---------------------------------------------------------------------------
-# 2. THE headline test: recovery on the next tick
+# 2. THE headline test: recovery on the next tick (the registered model is adopted)
 # ---------------------------------------------------------------------------
 
 
 class _EventuallyReadyMLService:
-    """Simulates a model whose registration task keeps running after our first poll gives
-    up, then completes before the second bootstrap tick."""
+    """A registered model whose deploy fails on the first tick and succeeds on the second.
+
+    Stands for a cluster whose model finished registering (or whose node came back) between
+    two beat ticks: the first attempt cannot deploy it, the next one can.
+    """
 
     def __init__(self) -> None:
         self.calls = 0
-        self.active_model_id: str | None = None
+        self.active_model_id: str | None = "model-123"
         self._deployed = False
 
     # --- probe surface -----------------------------------------------------
@@ -112,23 +115,15 @@ class _EventuallyReadyMLService:
     def configure_ml_settings(self) -> bool:
         return True
 
-    def get_available_local_models(self) -> list[dict[str, object]]:
-        return [{"short_name": "all-MiniLM-L6-v2"}]
+    def get_model_status(self, _model_id: str, **_kw: object) -> dict[str, object]:
+        return {"state": "DEPLOYED" if self._deployed else "REGISTERED", "deployed": self._deployed}
 
-    def get_local_model_path(self, _model_name: str):
-        return "/ml-models/all-MiniLM-L6-v2"
-
-    def can_register_offline(self, _model_name: str) -> bool:
-        return True
-
-    def ensure_model_deployed(self, _model_name: str) -> str | None:
+    def _deploy_registered(self, _model_name: str, model_id: str) -> str | None:
         self.calls += 1
         if self.calls == 1:
-            # Tick 1: registration "timed out" from our side.
-            return None
-        # Tick 2: the model is now findable and deployed.
+            return None  # Tick 1: the deploy did not come up.
         self._deployed = True
-        return "model-123"
+        return model_id
 
     def set_active_model_id(self, model_id: str) -> None:
         self.active_model_id = model_id
@@ -178,11 +173,9 @@ def test_a_timed_out_registration_is_recovered_on_the_next_tick(
         tick_2 = nb.run_bootstrap_tick()
         assert tick_2["state"] == "ok"
         assert eventually_ready_service.calls == 2
-        # ensure_neural_ingest_pipeline() is called with no model_id in the local-mode
-        # path (it resolves the model internally, same as the pre-#625 code) — what
-        # matters here is that the pipeline step was reached AT ALL on tick 2, which it
-        # never was on tick 1.
-        assert len(pipeline_calls) == 1
+        # What matters is that the pipeline step was reached AT ALL on tick 2, with the
+        # adopted model, which it never was on tick 1.
+        assert pipeline_calls == ["model-123"]
 
 
 # ---------------------------------------------------------------------------
@@ -198,7 +191,7 @@ def test_a_healthy_deployment_pays_only_the_probe():
         result = nb.ensure_neural_search_bootstrap()
 
     assert result.state == "ok"
-    get_ml.return_value.ensure_model_deployed.assert_not_called()
+    get_ml.return_value._deploy_registered.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -304,16 +297,17 @@ def test_a_redis_outage_fails_open():
 # ---------------------------------------------------------------------------
 
 
-def test_managed_mode_short_circuits(monkeypatch):
+def test_managed_mode_adopts_a_deployed_model_without_touching_the_cluster(monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "OPENSEARCH_EMBEDDING_MODE", "managed")
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_MODEL_ID", "abc123")
     ml_service = SimpleNamespace(
         get_active_model_id=MagicMock(return_value=None),
+        get_model_status=MagicMock(return_value={"state": "DEPLOYED", "deployed": True}),
         set_active_model_id=MagicMock(),
         configure_ml_settings=MagicMock(),
-        ensure_model_deployed=MagicMock(),
+        _deploy_registered=MagicMock(),
     )
 
     with (
@@ -332,7 +326,7 @@ def test_managed_mode_short_circuits(monkeypatch):
     assert result.state == "ok"
     ml_service.set_active_model_id.assert_called_once_with("abc123")
     ml_service.configure_ml_settings.assert_not_called()
-    ml_service.ensure_model_deployed.assert_not_called()
+    ml_service._deploy_registered.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

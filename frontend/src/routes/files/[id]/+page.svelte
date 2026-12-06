@@ -656,165 +656,175 @@
           />
         </div>
 
-        <FilePlayer
-          bind:this={filePlayer}
-          bind:currentTime
-          {file}
-          {videoUrl}
-          {streamContentType}
-          {playbackMode}
-          errorMessage={videoErrorMessage}
-          {showOriginal}
-          schedule={scheduleTimeout}
-          {initialSeekTime}
-          on:retry={handleVideoRetry}
-          on:initialSeekDone={() => (initialSeekTime = null)}
-        />
+        <div class="player-block">
+          <FilePlayer
+            bind:this={filePlayer}
+            bind:currentTime
+            {file}
+            {videoUrl}
+            {streamContentType}
+            {playbackMode}
+            errorMessage={videoErrorMessage}
+            {showOriginal}
+            schedule={scheduleTimeout}
+            {initialSeekTime}
+            on:retry={handleVideoRetry}
+            on:initialSeekDone={() => (initialSeekTime = null)}
+          />
+        </div>
 
         {#if file && file.transcript_segments && file.transcript_segments.length > 0}
-          <TranscriptActionsBar
-            {file}
-            {diarizationDisabled}
-            {isEditingSpeakers}
-            {isDownloading}
-            {currentDownload}
-            {isVideoFile}
-            {canEmbedSubtitles}
-            {documentBusy}
-            on:exportTranscript={handleExportTranscript}
-            on:toggleSpeakerEditor={() => (isEditingSpeakers = !isEditingSpeakers)}
-            on:download={handleDownloadFromBar}
-          />
+          <div class="actions-block">
+            <TranscriptActionsBar
+              {file}
+              {diarizationDisabled}
+              {isEditingSpeakers}
+              {isDownloading}
+              {currentDownload}
+              {isVideoFile}
+              {canEmbedSubtitles}
+              {documentBusy}
+              on:exportTranscript={handleExportTranscript}
+              on:toggleSpeakerEditor={() => (isEditingSpeakers = !isEditingSpeakers)}
+              on:download={handleDownloadFromBar}
+            />
+          </div>
         {/if}
 
-        <!-- Issue #748 §5.5: the speaker editor REPLACES Tags/Collections/File-details
-             while open (you don't edit tags while you're editing speakers) — Analytics
-             stays visible, since it is the speaker context being labelled against (J7). -->
-        {#if isEditingSpeakers && !diarizationDisabled}
-          <SpeakerEditorPanel
+        <div class="panels-block">
+          <!-- Issue #748 §5.5: the speaker editor REPLACES Tags/Collections/File-details
+               while open (you don't edit tags while you're editing speakers) — Analytics
+               stays visible, since it is the speaker context being labelled against (J7). -->
+          {#if isEditingSpeakers && !diarizationDisabled}
+            <SpeakerEditorPanel
+              {file}
+              {speakerList}
+              {speakerNamesChanged}
+              {savingSpeakers}
+              on:speakerNameChanged={handleSpeakerNameChanged}
+              on:speakerUpdate={handleSpeakerUpdate}
+              on:speakersMerged={speakers.refreshAfterMerge}
+              on:saveSpeakerNames={speakers.saveAllSpeakerNames}
+              on:segmentClick={handleSegmentClick}
+              on:loadUpTo={handleLoadUpTo}
+            />
+          {:else}
+            <TagsSection
+              {file} {canEdit}
+              bind:isTagsExpanded
+              {aiTagSuggestions}
+              on:tagsUpdated={handleTagsUpdated}
+            />
+
+            <CollectionsSection
+              bind:collections
+              fileId={file?.uuid}
+              bind:isExpanded={isCollectionsExpanded}
+              {aiCollectionSuggestions}
+              on:collectionsUpdated={handleCollectionsUpdated}
+            />
+          {/if}
+
+          <AnalyticsSection
             {file}
+            bind:isAnalyticsExpanded
             {speakerList}
-            {speakerNamesChanged}
-            {savingSpeakers}
-            on:speakerNameChanged={handleSpeakerNameChanged}
-            on:speakerUpdate={handleSpeakerUpdate}
-            on:speakersMerged={speakers.refreshAfterMerge}
-            on:saveSpeakerNames={speakers.saveAllSpeakerNames}
-            on:segmentClick={handleSegmentClick}
-            on:loadUpTo={handleLoadUpTo}
-          />
-        {:else}
-          <TagsSection
-            {file} {canEdit}
-            bind:isTagsExpanded
-            {aiTagSuggestions}
-            on:tagsUpdated={handleTagsUpdated}
+            transcriptStore={$transcriptStore}
+            {diarizationDisabled}
           />
 
-          <CollectionsSection
-            bind:collections
-            fileId={file?.uuid}
-            bind:isExpanded={isCollectionsExpanded}
-            {aiCollectionSuggestions}
-            on:collectionsUpdated={handleCollectionsUpdated}
-          />
-        {/if}
-
-        <AnalyticsSection
-          {file}
-          bind:isAnalyticsExpanded
-          {speakerList}
-          transcriptStore={$transcriptStore}
-          {diarizationDisabled}
-        />
-
-        {#if !isEditingSpeakers}
-          <AudioTracksNotice
-            streams={file?.audio_streams}
-            chosen={file?.audio_stream_index}
-            detectedLanguage={file?.language}
-            mismatch={file?.audio_language_mismatch === true}
-            trackLanguage={file?.audio_track_language}
-            canReprocess={canEdit && file?.hold?.held !== true}
-            on:chooseTrack={() => reprocessModal.open(['transcription'])}
-          />
-          <MetadataDisplay
-            {file}
-            bind:showMetadata
-          />
-          <ProcessingSection steps={file?.processing_steps ?? []} />
-        {/if}
+          {#if !isEditingSpeakers}
+            <AudioTracksNotice
+              streams={file?.audio_streams}
+              chosen={file?.audio_stream_index}
+              detectedLanguage={file?.language}
+              mismatch={file?.audio_language_mismatch === true}
+              trackLanguage={file?.audio_track_language}
+              canReprocess={canEdit && file?.hold?.held !== true}
+              on:chooseTrack={() => reprocessModal.open(['transcription'])}
+            />
+            <MetadataDisplay
+              {file}
+              bind:showMetadata
+            />
+            <ProcessingSection steps={file?.processing_steps ?? []} />
+          {/if}
+        </div>
       </section>
 
       <!-- Right column: Transcript, then comments (issue #748 — comments moved here from
            the left column, below everything else in the transcript column). -->
       <section class="transcript-column">
-        {#if redactionPending}
-          <RedactionPendingPanel />
-        {:else if file && file.transcript_segments}
-          <TranscriptDisplay
-          bind:file
-          {currentTime}
-          {savingTranscript}
-          {editingSegmentId}
-          bind:editingSegmentText
-          {speakerList}
-          {diarizationDisabled}
-          {totalSegments}
-          {hasMoreSegments}
-          {loadingMoreSegments}
-          initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
-          on:seekTo={handleSeekTo}
-          on:segmentClick={handleSegmentClick}
-          on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
-          on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}
-          on:cancelEditSegment={segmentEditor.cancel}
-          on:speakerUpdate={handleSpeakerUpdate}
-          on:speakerCreated={loadSpeakers}
-          on:speakerDeleted={handleSpeakerDeleted}
-          on:analyticsRefreshNeeded={() => {
-            // Fired after a committed segment-speaker change: the cues' names moved too.
-            void handleAnalyticsRefreshNeeded();
-            refreshCaptionTrack('segment speaker change');
-          }}
-          on:loadMore={loadMoreSegments}
-        />
-          <!-- Content-redaction controls: kept BELOW the transcript so the video and -->
-          <!-- transcript columns stay top-aligned. -->
-          <RedactionControls
-            {showRedactionToggle}
-            {canViewOriginal}
-            {redactionEnabled}
-            {redactionStatus}
-            {showOriginal}
-            {redactionToggleBusy}
-            on:rescan={triggerRedaction}
-            on:toggleOriginal={toggleShowOriginal}
+        <div class="transcript-block">
+          {#if redactionPending}
+            <RedactionPendingPanel />
+          {:else if file && file.transcript_segments}
+            <TranscriptDisplay
+            bind:file
+            {currentTime}
+            {savingTranscript}
+            {editingSegmentId}
+            bind:editingSegmentText
+            {speakerList}
+            {diarizationDisabled}
+            {totalSegments}
+            {hasMoreSegments}
+            {loadingMoreSegments}
+            initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
+            on:seekTo={handleSeekTo}
+            on:segmentClick={handleSegmentClick}
+            on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
+            on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}
+            on:cancelEditSegment={segmentEditor.cancel}
+            on:speakerUpdate={handleSpeakerUpdate}
+            on:speakerCreated={loadSpeakers}
+            on:speakerDeleted={handleSpeakerDeleted}
+            on:analyticsRefreshNeeded={() => {
+              // Fired after a committed segment-speaker change: the cues' names moved too.
+              void handleAnalyticsRefreshNeeded();
+              refreshCaptionTrack('segment speaker change');
+            }}
+            on:loadMore={loadMoreSegments}
           />
-        {:else}
-          <div class="no-transcript">
-            {#if file?.status === 'processing' || file?.status === 'pending'}
-              <div class="processing-placeholder">
-                <Spinner size="large" />
-                <p>{$t('fileDetail.generatingTranscript')}</p>
-                <small>{$t('fileDetail.generatingTranscriptHint')}</small>
-              </div>
-            {:else}
-              <p>{$t('fileDetail.noTranscript')}</p>
-            {/if}
-          </div>
-        {/if}
+            <!-- Content-redaction controls: kept BELOW the transcript so the video and -->
+            <!-- transcript columns stay top-aligned. -->
+            <RedactionControls
+              {showRedactionToggle}
+              {canViewOriginal}
+              {redactionEnabled}
+              {redactionStatus}
+              {showOriginal}
+              {redactionToggleBusy}
+              on:rescan={triggerRedaction}
+              on:toggleOriginal={toggleShowOriginal}
+            />
+          {:else}
+            <div class="no-transcript">
+              {#if file?.status === 'processing' || file?.status === 'pending'}
+                <div class="processing-placeholder">
+                  <Spinner size="large" />
+                  <p>{$t('fileDetail.generatingTranscript')}</p>
+                  <small>{$t('fileDetail.generatingTranscriptHint')}</small>
+                </div>
+              {:else}
+                <p>{$t('fileDetail.noTranscript')}</p>
+              {/if}
+            </div>
+          {/if}
+        </div>
 
         <!-- Outside the branches on purpose: comments are the viewer's own annotations, not
              transcript text, so a transcript withheld for redaction must not take the form
              with it. One instance also keeps the list across a branch change. -->
-        <CommentSection
-          fileId={file?.uuid ? String(file.uuid) : ''}
-          {currentTime}
-          duration={file?.duration ?? null}
-          on:seekTo={handleSeekTo}
-          on:commentsChanged={(e) => (commentCount = e.detail.count)}
-        />
+        <div class="comments-block">
+          <CommentSection
+            fileId={file?.uuid ? String(file.uuid) : ''}
+            {currentTime}
+            duration={file?.duration ?? null}
+            on:seekTo={handleSeekTo}
+            on:commentsChanged={(e) => (commentCount = e.detail.count)}
+          />
+        </div>
       </section>
     </div>
 
@@ -986,10 +996,69 @@
   }
 
 
+  .panels-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .transcript-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  /* Narrow screens (plan F-f): player, timeline, transcript, then the panels. The two
+     columns dissolve so their blocks reorder as siblings. A flex column rather than grid
+     areas, because a sticky grid item is confined to its own grid area: only a flex item
+     sticks for the whole length of the page. */
   @media (max-width: 1024px) {
     .main-content-grid {
-      grid-template-columns: 1fr;
+      display: flex;
+      flex-direction: column;
       gap: var(--space-6);
+    }
+
+    .video-column,
+    .transcript-column {
+      display: contents;
+    }
+
+    .video-header {
+      order: 1;
+    }
+
+    .player-block {
+      order: 2;
+      position: sticky;
+      inset-block-start: var(--content-top);
+      z-index: var(--z-sticky);
+      max-block-size: 40vh;
+      padding-block: var(--space-1);
+      background: var(--bg-color);
+    }
+
+    /* The media element gives way, so the player plus the waveform stay inside 40vh. */
+    .player-block :global(video) {
+      max-block-size: calc(40vh - 5.5rem);
+      object-fit: contain;
+    }
+
+    .actions-block {
+      order: 3;
+    }
+
+    .transcript-block {
+      order: 4;
+    }
+
+    .panels-block {
+      order: 5;
+    }
+
+    .comments-block {
+      order: 6;
     }
   }
 

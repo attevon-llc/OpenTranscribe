@@ -4,16 +4,26 @@
 //! - `/healthz` is 200 in every state while the process serves (the diar-native guarantee
 //!   [A §5.1]); its JSON is the version oracle [MP §3.9].
 //! - `/readyz` is 200 only in `Ready`, 503 otherwise.
+//! - `/startupz` is 200 once startup has finished: the engine is ready, draining, or not ready
+//!   for a reason a restart does not fix (its models are not provisioned); 503 while it starts.
 //! - `/metrics` is the Prometheus text format.
 //!
-//! Those three are open (no content worth protecting, internal network only). Registered routes
+//! They map onto the three Kubernetes probes: `startupProbe` on `/startupz` (holds the other two
+//! off while models load), `livenessProbe` on `/healthz` (restart only a process that no longer
+//! serves), `readinessProbe` on `/readyz` (send traffic only to a ready engine). A not-ready
+//! engine whose models are missing has finished starting, so the startup probe passes and the
+//! pod is not restarted in a loop that cannot fix it; readiness keeps traffic away and
+//! `/healthz` says why.
+//!
+//! Those four are open (no content worth protecting, internal network only). Registered routes
 //! take the internal secret when `auth.compat_routes_require_secret` is true (§21 V10).
 //! Every request to those three has a timeout (tower-http `TimeoutLayer`, answering 408; a
 //! registered route sets its own) and the router a
 //! concurrency limit (tower `ConcurrencyLimitLayer`); axum's default 2 MiB body limit applies
 //! unless a registered route sets its own.
 //!
-//! Docs: <https://docs.rs/axum/0.8.9/axum/serve/struct.Serve.html#method.with_graceful_shutdown>,
+//! Docs: <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/>,
+//! <https://docs.rs/axum/0.8.9/axum/serve/struct.Serve.html#method.with_graceful_shutdown>,
 //! <https://docs.rs/axum/0.8.9/axum/middleware/fn.from_fn_with_state.html>,
 //! <https://docs.rs/tower-http/0.7.1/tower_http/timeout/struct.TimeoutLayer.html>.
 
@@ -94,6 +104,23 @@ async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
     )
 }
 
+/// Startup has finished unless the engine is still `Starting` with nothing holding it there.
+fn started(state: &ReadyState, held_not_ready: bool) -> bool {
+    *state != ReadyState::Starting || held_not_ready
+}
+
+async fn startupz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
+    let state = s.readiness.state();
+    if started(&state, s.not_ready.is_some()) {
+        (StatusCode::OK, "started".to_owned())
+    } else {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            state_name(&state).to_owned(),
+        )
+    }
+}
+
 /// Why a serving engine should not be sent work, if it should not: decoder children that
 /// ignored SIGTERM still hold their slots (`ot_engine_decode_unreaped_children`, L1-D), so
 /// capacity shrinks until the process is restarted.
@@ -140,6 +167,7 @@ pub fn router(shared: Arc<Shared>, extra: Router, secret: Secret, protect_extra:
     Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
+        .route("/startupz", get(startupz))
         .route("/metrics", get(metrics))
         .with_state(shared)
         .layer(TimeoutLayer::with_status_code(
@@ -163,4 +191,23 @@ pub async fn serve(
     axum::serve(listener, router)
         .with_graceful_shutdown(stop)
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use ot_engine_core::ReadyState;
+
+    use super::started;
+
+    #[test]
+    fn startup_finishes_when_the_engine_leaves_starting_or_is_held_there() {
+        assert!(!started(&ReadyState::Starting, false), "still loading");
+        assert!(
+            started(&ReadyState::Starting, true),
+            "models missing: started, not ready"
+        );
+        assert!(started(&ReadyState::Ready, false));
+        assert!(started(&ReadyState::Draining, false));
+        assert!(started(&ReadyState::Faulted("x".into()), false));
+    }
 }

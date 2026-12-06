@@ -69,6 +69,11 @@ WER 0.0487, 91.1% of word starts within 100 ms, 45 s for 66.5 min of audio (87.9
 same three files are the timing rows (v0.7.0 vs Rust) and the diarization rows (DER through the app).
 B1 sweeps, B2 and B4 are dropped from M0.
 
+**Video rows use real videos, never generated ones (owner, 2026-12-05).** S13 and every demux/decode
+row read real MP4s already in the main checkout's `benchmark/test_audio/`: a short one
+(`seed_t1_309s_846798e2_…mp4`, 5 min) and a long one (`seed_t2_2588s_541b4bda_…mp4`, 43 min). The
+synthetic 4.7 h/2.2 h fixture build (`build_video_fixtures.sh`) is dropped and its output deleted.
+
 B7 (#713 multi-GPU rows) is **deferred**: GPU 2 is OpenProcessor's.
 
 Every timing row records `uptime`, `/proc/loadavg`, the `overlap.owner` contents, and `nvidia-smi` at its start and end. A row whose 1-minute load exceeded 8 is re-run.

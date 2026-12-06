@@ -21,6 +21,12 @@ pub trait RowStepper {
     /// [`LaneError::Model`] for features of the wrong shape.
     fn encode(&mut self, features: &[f32]) -> Result<Self::Window, LaneError>;
 
+    /// Mel bins the encoder takes, for windows of PCM the lane featurises itself; `None` from a
+    /// stepper that reads no audio.
+    fn mel_bins(&self) -> Option<usize> {
+        None
+    }
+
     /// The logits after `token` at position `pos = hist.len() - 1` of lane row `row`, whose
     /// positions `j < pos` are held by rows `hist[j]` (`hist[pos] == row`). Stores the row's
     /// keys and values at `(row, pos)`, the slot `wdec_kv_write` writes.
@@ -127,6 +133,10 @@ impl<'m> ModelStepper<'m> {
 
 impl RowStepper for ModelStepper<'_> {
     type Window = Arc<CrossKv>;
+
+    fn mel_bins(&self) -> Option<usize> {
+        Some(self.model.dims().num_mel_bins)
+    }
 
     fn encode(&mut self, features: &[f32]) -> Result<Self::Window, LaneError> {
         let model = self.model;

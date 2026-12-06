@@ -7,10 +7,9 @@
 //! differ there never share a lane, as items with different compatibility keys never share a
 //! batch in the engine's batcher (wave-2 plan, L2-C `BatcherCore<T, K>`).
 
-use std::sync::Arc;
-
 use super::LaneError;
 use super::state::{LaneShape, ctl};
+use crate::input::WindowSource;
 use crate::reference::search::{
     Arithmetic, BeamParams, Choice, LogitRules, Mode, RowRule, SampleKey, WindowPlan, WindowSearch,
 };
@@ -19,8 +18,8 @@ use crate::vocab::SpecialTokens;
 /// A window to decode in a lane.
 #[derive(Debug, Clone)]
 pub struct LaneWindow<T> {
-    /// Log-mel features `[num_mel_bins][frames]`, mel-major.
-    pub features: Arc<[f32]>,
+    /// What the window is decoded from: host features, or PCM already on the device (D16).
+    pub input: WindowSource,
     /// Prompt token ids, from `<|startofprev|>` or `<|startoftranscript|>` to the last task token.
     pub prompt: Vec<u32>,
     /// The search.

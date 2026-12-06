@@ -160,6 +160,10 @@ struct TranscribeCli {
     /// Log-mel on the device (the `wmel` kernels) instead of the f64 host reference; cuda only
     #[arg(long)]
     device_mel: bool,
+    /// Read every window from the recording's PCM uploaded once to the device: log-mel and
+    /// encoder input stay there, and no feature crosses PCIe (D16); cuda only
+    #[arg(long)]
+    device_pcm: bool,
     /// Output directory: `<system>/<recording>.json`, `timing.<system>.json`,
     /// `tokens.<system>.json`
     #[arg(long)]
@@ -182,6 +186,7 @@ impl TranscribeCli {
                 LaneDevice::Host => transcribe::Device::Host,
             },
             device_mel: self.device_mel,
+            device_pcm: self.device_pcm,
             out: self.out,
         }
     }

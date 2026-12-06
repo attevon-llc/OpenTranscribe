@@ -1,5 +1,6 @@
 //! The GPU host layer of the engine: the VRAM governor, NVML identity and sampling, and pinned
-//! staging (L1-G2 part a, docs/design/v080_opt_wave1_plan.md section 10); the model registry,
+//! staging (L1-G2 part a, docs/design/v080_opt_wave1_plan.md section 10) and the DevicePcm arena
+//! (part b, [`pcm`]); the model registry,
 //! per-model dynamic batchers and model runner threads (L2-C, wave-2 plan section 5).
 //!
 //! Every call into NVML or the CUDA driver sits behind a trait ([`VramProbe`],
@@ -26,6 +27,7 @@ pub mod device;
 mod error;
 pub mod governor;
 pub mod nvml;
+pub mod pcm;
 pub mod registry;
 pub mod runner;
 #[cfg(feature = "kernels-sm75")]
@@ -54,6 +56,7 @@ pub use governor::{
     VramSnapshot,
 };
 pub use nvml::{GpuIdentity, GpuMetricsSink, GpuSample, NvmlLib, NvmlSampler, NvmlSource};
+pub use pcm::{ConsumerId, DevicePcm, PcmArena, PcmView};
 pub use registry::{
     LoadError, LoadedModel, ModelHandle, ModelLoader, ModelRegistry, ModelSpec, ModelState,
     RegistryError, RegistrySettings, RunError, UnitError, WorkGuard,

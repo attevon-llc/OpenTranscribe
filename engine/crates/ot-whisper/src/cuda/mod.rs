@@ -5,6 +5,7 @@
 //! - [`model`]: [`model::DeviceModel`], the weights, the product plans and the kernels the
 //!   encoder and the decoder share.
 //! - [`gemm`]: the linear layers as cuBLASLt `MatmulPlan`s through one `MatmulCache`.
+//! - [`input`]: the device front end: device PCM gathered per window and its log-mel (D16).
 //! - [`encoder`]: the encoder pass over a batch of windows and the cross K/V slots it fills.
 //! - [`state`]: the lane's device state of plan section 5.0 and the copies of a check.
 //! - [`decoder`]: one decode step over a span of groups, decoder then search.
@@ -18,6 +19,11 @@ pub mod align;
 pub mod decoder;
 pub mod encoder;
 pub mod gemm;
+#[expect(
+    unsafe_code,
+    reason = "device s16 PCM bytes viewed as samples; its SAFETY note states the alignment"
+)]
+pub mod input;
 #[expect(
     unsafe_code,
     reason = "the step graphs' capture; its SAFETY note states the buffer contract"

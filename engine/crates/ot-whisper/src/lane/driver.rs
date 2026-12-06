@@ -18,6 +18,7 @@ use super::replay::{Replay, check_align, replay_of};
 use super::state::{LaneShape, flag, gstate};
 use crate::align::AlignMatrix;
 use crate::encoder::BATCH_CLASSES;
+use crate::input::WindowSource;
 use crate::reference::align::AlignItem;
 use crate::reference::search::{WindowResult, plan_window};
 
@@ -287,7 +288,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                 }
             };
             let batch = &self.waiting[..enc.windows];
-            let features: Vec<&[f32]> = batch.iter().map(|w| &*w.window.features).collect();
+            let inputs: Vec<&WindowSource> = batch.iter().map(|w| &w.window.input).collect();
             let slots: Vec<usize> = batch.iter().map(|w| w.slot).collect();
             let mut enc = enc;
             while enc.next < enc.segments {
@@ -300,7 +301,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                     self.encoding = Some(enc);
                     return Ok(false);
                 }
-                self.device.encode_segment(&features, &slots, enc.next)?;
+                self.device.encode_segment(&inputs, &slots, enc.next)?;
                 enc.next += 1;
                 out.encodes += 1;
             }

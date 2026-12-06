@@ -2422,6 +2422,7 @@ dependencies = [
  "libz-sys",
  "memmap2",
  "ot-engine-core",
+ "ot-engine-gpu",
  "ot-whisper-ptx-sm75",
  "ot-whisper-ptx-sm80",
  "proptest",
@@ -2432,6 +2433,7 @@ dependencies = [
  "strsim",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
  "toml 1.2.3+spec-1.1.0",
  "uuid",
 ]

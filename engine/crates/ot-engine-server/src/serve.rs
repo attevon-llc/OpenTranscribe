@@ -32,6 +32,7 @@ use tokio_util::task::TaskTracker;
 use tonic_health::ServingStatus;
 use tonic_health::server::HealthReporter;
 
+use crate::card::CardLedger;
 use crate::routes::{Components, RouteCtx, RouteError};
 use crate::secret::Secret;
 use crate::settings::Settings;
@@ -122,6 +123,7 @@ pub async fn bind(
         Arc::clone(&metrics),
     );
     let mut components = Components::default();
+    let card = CardLedger::new(&settings.config, &metrics);
     register(
         &RouteCtx {
             settings: &settings,
@@ -129,6 +131,7 @@ pub async fn bind(
             admission: &admission,
             readiness: &readiness,
             transfer: TransferMeter::new(Arc::clone(&metrics)),
+            card: &card,
         },
         &mut components,
     )

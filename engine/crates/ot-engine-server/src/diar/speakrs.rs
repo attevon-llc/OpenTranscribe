@@ -45,13 +45,9 @@ mod real {
     use ot_engine_diar::embed::WindowRule;
     use ot_engine_diar::load::{self, LoadSpec, Math, Mode};
     use ot_engine_diar::{Runner, RunnerConfig};
-    use ot_engine_gpu::{
-        CudaDevice, EvictingGovernor, Governor, ModelId, Residency, VramBudget, VramProbe,
-    };
+    use ot_engine_gpu::{Governor, ModelId, Residency, VramProbe};
 
     use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
-    use crate::card_rules::CardRules;
-    use crate::gpu_glue::MetricsSink;
     use crate::ingest::Ingest;
     use crate::ingest::audio::AudioIngest;
     use crate::routes::RouteCtx;
@@ -91,31 +87,6 @@ mod real {
 
     fn count(key: &str, v: u32) -> Result<usize, String> {
         usize::try_from(v).map_err(|_| format!("{key} = {v} does not fit in memory"))
-    }
-
-    /// The card and its governor, for a CUDA mode; overruns and loads go to `metrics`.
-    fn ledger(
-        cfg: &EngineConfig,
-        metrics: &Arc<EngineMetrics>,
-    ) -> Result<(Arc<CudaDevice>, Arc<EvictingGovernor>), String> {
-        let selected = CardRules::from_config(&cfg.gpu)
-            .map_err(|e| e.to_string())?
-            .resolve_system(0)
-            .map_err(|e| format!("the card cannot be selected: {e}"))?;
-        let device = Arc::new(
-            CudaDevice::open(&selected).map_err(|e| format!("cannot open the card: {e}"))?,
-        );
-        let budget = VramBudget {
-            vram_budget_mb: need("gpu.vram_budget_mb", &cfg.gpu.vram_budget_mb)?,
-            headroom_mb: need("gpu.headroom_mb", &cfg.gpu.headroom_mb)?,
-            reserved_external_mb: need("gpu.reserved_external_mb", &cfg.gpu.reserved_external_mb)?,
-            pcm_arena_mb: cfg.gpu.pcm_arena_mb,
-        };
-        let probe: Arc<dyn VramProbe> = device.clone();
-        let ledger = EvictingGovernor::new(budget, probe)
-            .map_err(|e| format!("the VRAM budget is not usable: {e}"))?
-            .with_events(Arc::new(MetricsSink(Arc::clone(metrics))));
-        Ok((device, Arc::new(ledger)))
     }
 
     fn spec(m: &SpeakrsConfig) -> Result<LoadSpec, String> {
@@ -209,15 +180,14 @@ mod real {
             &m.embed.window_rule,
         )?);
 
-        let device_ledger = if matches!(m.mode, SpeakrsMode::Cpu) {
+        // The process's one card and governor, shared with every other model on it.
+        let card = if matches!(m.mode, SpeakrsMode::Cpu) {
             None
         } else {
-            Some(ledger(cfg, ctx.metrics)?)
+            Some(ctx.card.get()?)
         };
-        let governor: Option<&dyn Governor> =
-            device_ledger.as_ref().map(|(_, l)| &**l as &dyn Governor);
-        let probe: Option<&dyn VramProbe> =
-            device_ledger.as_ref().map(|(d, _)| &**d as &dyn VramProbe);
+        let governor: Option<&dyn Governor> = card.map(|c| &*c.governor as &dyn Governor);
+        let probe: Option<&dyn VramProbe> = card.map(|c| &*c.device as &dyn VramProbe);
         let ingest: Arc<dyn Ingest> =
             Arc::new(AudioIngest::from_config(cfg, Arc::clone(ctx.metrics))?);
         let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;

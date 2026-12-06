@@ -187,6 +187,49 @@ impl TensorSource for Exported {
     }
 }
 
+/// The manifest [`export_encoder`] would write for the BERT-family snapshot in `model_dir`, with
+/// no tensors: family, dimensions, head and row limit, from the JSON files alone. A caller that
+/// must know a model's size before it loads it (the engine's VRAM leases, its tokenizer's
+/// `max_length`) reads this instead of converting the weights.
+///
+/// # Errors
+///
+/// [`ExportError`] naming the file that failed; [`ExportError::Unsupported`] for wav2vec2, whose
+/// dimensions come from its weights.
+pub fn describe_encoder(
+    model_dir: &Path,
+    options: &ExportOptions,
+) -> Result<Manifest, ExportError> {
+    let (identity, max_seq_length, _) = describe_text(model_dir)?;
+    Ok(finish(
+        identity,
+        max_seq_length,
+        provenance(model_dir, options)?,
+        options,
+        Vec::new(),
+    )?
+    .manifest)
+}
+
+/// A BERT-family snapshot's identity, row limit and `Dense` module folders, from its JSON files.
+fn describe_text(model_dir: &Path) -> Result<(Identity, usize, Vec<PathBuf>), ExportError> {
+    let config: hf::HfConfig = read_json(&model_dir.join("config.json"))?;
+    let family = config.family()?;
+    if family.is_audio() {
+        return Err(ExportError::Unsupported(
+            "wav2vec2 is described by its weights; export it".into(),
+        ));
+    }
+    let dims = config.dims(family)?;
+    let (head, dense_dirs) = match hf::sentence_transformers_head(model_dir)? {
+        Some(st) => (st.head, st.dense_dirs),
+        None => (config.classifier(family)?, Vec::new()),
+    };
+    let limit = dims.max_tokens(family);
+    let max_seq_length = hf::st_max_seq_length(model_dir)?.map_or(limit, |m| m.min(limit));
+    Ok(((family, dims, head, None), max_seq_length, dense_dirs))
+}
+
 /// Exports the snapshot in `model_dir` and returns the model in memory.
 ///
 /// # Errors
@@ -210,21 +253,12 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
             w.tensors,
         );
     }
-    let config: hf::HfConfig = read_json(&model_dir.join("config.json"))?;
-    let family = config.family()?;
-    let dims = config.dims(family)?;
-    let st = hf::sentence_transformers_head(model_dir)?;
-    let (head, dense_dirs) = match st {
-        Some(st) => (st.head, st.dense_dirs),
-        None => (config.classifier(family)?, Vec::new()),
-    };
-    let limit = dims.max_tokens(family);
-    let max_seq_length = hf::st_max_seq_length(model_dir)?.map_or(limit, |m| m.min(limit));
+    let ((family, dims, head, audio), max_seq_length, dense_dirs) = describe_text(model_dir)?;
     let source = provenance(model_dir, options)?;
     let weights = hf::open_weights(model_dir, family)?;
     let converted = convert::convert(family, &dims, &head, &weights, &dense_dirs)?;
     finish(
-        (family, dims, head, None),
+        (family, dims, head, audio),
         max_seq_length,
         source,
         options,

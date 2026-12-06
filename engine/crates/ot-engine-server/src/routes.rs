@@ -13,6 +13,7 @@ use ot_engine_core::transfer::TransferMeter;
 use ot_engine_core::{Admission, Readiness};
 use ot_engine_proto::v1 as pb;
 
+use crate::card::CardLedger;
 use crate::settings::Settings;
 
 /// A registration that failed (a model that did not load, a bad value).
@@ -30,6 +31,8 @@ pub struct RouteCtx<'a> {
     pub readiness: &'a Readiness,
     /// The transfer meter for every copy site.
     pub transfer: TransferMeter,
+    /// The card and its one VRAM governor and model registry, opened on first use.
+    pub card: &'a CardLedger,
 }
 
 /// What the registrations contribute.

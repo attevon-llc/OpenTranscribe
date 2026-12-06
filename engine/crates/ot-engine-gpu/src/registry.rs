@@ -10,6 +10,12 @@
 //!   workspaces first (least recently used), then the weights of a `Lazy` model with no queued
 //!   or running work that has been idle for `registry.min_residency_s`. Never a model with work
 //!   in flight, never a `Pinned` model.
+//! - **Eviction order by class** (full-pipeline plan section 6): each model has the admission
+//!   class it serves ([`ModelRegistry::register_as`]); weights of a lower class go first
+//!   (backfill, then bulk, interactive, live), the least recently used first within a class.
+//!   A model registered without one is `bulk`.
+//! - **Idle eviction** ([`ModelRegistry::evict_idle`]): a lazy model unused for longer than the
+//!   caller's idle limit gives its memory back without waiting for another load to need it.
 //! - **A load waits instead of thrashing.** A model to evict that is still inside its minimum
 //!   residency is evicted only once the waiting request has waited more than twice the
 //!   measured load time of the model it needs. Past `admission.load_wait_s` the answer is
@@ -38,7 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use ot_engine_config::{EngineConfig, Residency as CfgResidency};
-use ot_engine_core::{EngineError, RejectReason};
+use ot_engine_core::{Class, EngineError, RejectReason};
 
 use crate::clock::Clock;
 use crate::governor::{EvictingGovernor, Governor, Lease, ModelId, Pressure, Residency};
@@ -255,6 +261,7 @@ pub enum RunError<E: fmt::Display> {
 struct Entry {
     loader: Arc<dyn ModelLoader>,
     residency: Residency,
+    class: Class,
     order: Option<usize>,
     state: ModelState,
     weights: Option<Lease>,
@@ -359,12 +366,22 @@ impl ModelRegistry {
         }))
     }
 
-    /// Register a model; it starts [`ModelState::Absent`].
+    /// Register a model serving the `bulk` class; it starts [`ModelState::Absent`].
     ///
     /// # Errors
     ///
     /// [`RegistryError::Duplicate`] when the id is already registered.
     pub fn register(&self, spec: ModelSpec) -> Result<(), RegistryError> {
+        self.register_as(spec, Class::Bulk)
+    }
+
+    /// Register a model serving `class`, which orders its eviction against the other lazy
+    /// models (module docs); it starts [`ModelState::Absent`].
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Duplicate`] when the id is already registered.
+    pub fn register_as(&self, spec: ModelSpec, class: Class) -> Result<(), RegistryError> {
         let order = self
             .0
             .settings
@@ -381,6 +398,7 @@ impl ModelRegistry {
             Entry {
                 loader: spec.loader,
                 residency: spec.residency,
+                class,
                 order,
                 state: ModelState::Absent,
                 weights: None,
@@ -503,6 +521,28 @@ impl ModelRegistry {
                 })
             }
         }
+    }
+
+    /// Unload every lazy model with no queued or running work that has not been used for
+    /// `idle` (and is past `registry.min_residency_s`); returns the ids unloaded, in eviction
+    /// order. Blocking: the adapters free their memory on the calling thread.
+    pub fn evict_idle(&self, idle: Duration) -> Vec<ModelId> {
+        let shared = &self.0;
+        let now = shared.clock.now();
+        let limit = idle.max(shared.settings.min_residency);
+        let mut entries = shared.lock();
+        let ids = policy::idle_lazy_in_order(&entries, None)
+            .into_iter()
+            .filter(|id| {
+                entries
+                    .get(id)
+                    .is_some_and(|e| now.saturating_duration_since(e.last_used) >= limit)
+            })
+            .collect::<Vec<_>>();
+        for id in &ids {
+            policy::unload(shared, &mut entries, id);
+        }
+        ids
     }
 
     /// Run one unit of `class` items on a ready model with a workspace leased for it, applying

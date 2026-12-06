@@ -1,0 +1,73 @@
+{
+  "version": "parity-2026-12-04",
+  "name": "Paper run, ICSI subset (4 meetings)",
+  "gate_tier": "P",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 3.65,
+  "files": [
+    {
+      "uuid": "dc7f0a37-5f4f-50c0-819f-54e369cb3a4e",
+      "recording_id": "Bdb001",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bdb001.interaction.wav",
+      "duration_s": 3021.936,
+      "size_mb": 92,
+      "sha256": "74ded35b52877dd300effd32ed25d8c390fe9eecfaf451c080271778751842d9",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bdb001.rttm",
+      "reference_txt": "icsi/references/Bdb001.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "a408ef14-c0f5-5722-97ec-d78ac069e806",
+      "recording_id": "Bmr003",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bmr003.interaction.wav",
+      "duration_s": 4624.589,
+      "size_mb": 141,
+      "sha256": "2fc5a21b22361b0b18e7319316d18ecf368ee3af591408f34697170736866131",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bmr003.rttm",
+      "reference_txt": "icsi/references/Bmr003.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "b4374877-f68a-53d6-b65b-0c6ab2cf0219",
+      "recording_id": "Bmr023",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bmr023.interaction.wav",
+      "duration_s": 3209.421,
+      "size_mb": 98,
+      "sha256": "2d358ae50d14047f0b8c579b0116830a35a80f85a0bcebc2672e27dc964f41e4",
+      "n_speakers": 7,
+      "reference_rttm": "icsi/references/Bmr023.rttm",
+      "reference_txt": "icsi/references/Bmr023.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "052704bd-0ef4-59ed-a35a-7f2c6e796290",
+      "recording_id": "Bro011",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bro011.interaction.wav",
+      "duration_s": 2268.237,
+      "size_mb": 69,
+      "sha256": "601ec71c6b2bdec9f30cfbc3287659ae712a1edae74e90546df2b42ca782d147",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bro011.rttm",
+      "reference_txt": "icsi/references/Bro011.txt",
+      "tier": 1
+    }
+  ],
+  "rule": "sorted by recording_id, every other one starting at index 0",
+  "licence": "CC BY 4.0",
+  "citation": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); full references in /mnt/nas/datasets/speech/README.md."
+}

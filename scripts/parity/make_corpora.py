@@ -38,6 +38,13 @@ DEFAULT_KARPATHY = Path(
 DEFAULT_OUT = REPO / 'docs' / 'benchmark-corpus'
 _NAMESPACE = uuid.UUID('7a1f5c84-0c3e-4b1d-9a55-6f0b2e9d3a10')
 ICSI_RULE = 'sorted by meeting_id, every 9th starting at index 0 (first 8)'
+TONIGHT_RULE = 'sorted by recording_id, every other one starting at index 0'
+#: Timing set of the one-night paper run (docs/design/v080_research_benchmark_plan.md section 11.0.4).
+TIMING_T3_RULE = (
+    'session a of the two shortest AMI scenario series (IS1009, ES2004) plus the shortest '
+    'recording of paper_tonight_icsi4'
+)
+TIMING_T3_IDS = ('IS1009a', 'ES2004a', 'Bro011')
 _LADDER_RE = re.compile(r'^(?P<h>[\d.]+)h_(?P<s>\d+)s\.wav$')
 
 LICENCE = 'CC BY 4.0'
@@ -85,6 +92,8 @@ def _meeting_corpus(rows: list[dict[str, str]]) -> dict[str, dict]:
     ami_test = [e for e in entries if e['dataset'] == 'ami' and e['split'] == 'test']
     icsi = [e for e in entries if e['dataset'] == 'icsi']
     meta = {'licence': LICENCE, 'citation': CITATION}
+    icsi4 = icsi[0::9][:8][0::2]
+    by_id = {e['recording_id']: e for e in ami_test + icsi}
     return {
         'parity_ami_test16.json': _manifest(
             'AMI test split (16 meetings), Tier S gate set', 'S', ami_test, **meta
@@ -94,6 +103,23 @@ def _meeting_corpus(rows: list[dict[str, str]]) -> dict[str, dict]:
         ),
         'parity_full.json': _manifest(
             'AMI + ICSI full, Tier F (G0 and G3 only)', 'F', entries, **meta
+        ),
+        'paper_tonight_ami8.json': _manifest(
+            'Paper run, AMI test subset (8 meetings)',
+            'P',
+            ami_test[0::2],
+            rule=TONIGHT_RULE,
+            **meta,
+        ),
+        'paper_tonight_icsi4.json': _manifest(
+            'Paper run, ICSI subset (4 meetings)', 'P', icsi4, rule=TONIGHT_RULE, **meta
+        ),
+        'paper_timing_t3.json': _manifest(
+            'Paper run, timing set T3 (3 recordings)',
+            'P',
+            [by_id[i] for i in TIMING_T3_IDS],
+            rule=TIMING_T3_RULE,
+            **meta,
         ),
     }
 

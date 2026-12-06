@@ -18,6 +18,7 @@ pub mod calibration;
 pub mod descriptors;
 pub mod error;
 pub mod options;
+pub mod parakeet;
 #[cfg(feature = "test-fakes")]
 pub mod testing;
 pub mod types;

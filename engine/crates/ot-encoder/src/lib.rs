@@ -35,6 +35,7 @@ pub mod batch;
 pub mod config;
 pub mod error;
 pub mod export;
+pub mod graph;
 pub mod head;
 pub mod heads;
 pub mod layout;

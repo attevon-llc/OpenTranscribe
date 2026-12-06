@@ -269,7 +269,7 @@
     padding: 0;
     background: none;
     border: none;
-    color: var(--primary-color);
+    color: var(--primary-on-surface);
     font-size: var(--font-size-xs);
     cursor: pointer;
   }

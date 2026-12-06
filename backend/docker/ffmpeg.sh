@@ -5,7 +5,9 @@
 # Why from source: Debian's ffmpeg carries CVEs Debian will not fix, and its dependency chain
 # (libxml2, libbluray, librsvg, ...) carries more. This builds the signed upstream release with
 # only the external libraries the application uses; every native decoder, demuxer, encoder,
-# muxer, filter and protocol stays enabled because users upload arbitrary media.
+# muxer, filter and protocol stays enabled because users upload arbitrary media. The REQUIRED_*
+# lists name what the code uses (backend/tests/unit/test_ffmpeg_required_components.py keeps
+# them complete) and `verify` fails the image build if the binary lacks one.
 #
 # Source verification: FFMPEG_SHA256 below is checked on every build. It was taken once from a
 # tarball whose detached signature (ffmpeg-<v>.tar.xz.asc) verified with the FFmpeg release
@@ -60,12 +62,34 @@ RUNTIME_PACKAGES=(
     libx264-164 libmp3lame0 libdav1d7 libwebp7 libwebpmux3 libssl3t64 zlib1g libbz2-1.0 liblzma5
 )
 
-# Encoders the application asks for by name. `verify` fails the image build if one is missing:
-# libwebp is the only WebP encoder FFmpeg has and thumbnails are WebP by default
-# (app/services/thumbnail.py); the first source build left it out and every thumbnail failed
-# while the build and the scans passed. tests/unit/test_ffmpeg_required_encoders.py keeps this
-# list in step with the encoders the code names.
-REQUIRED_ENCODERS=(libwebp mjpeg png libx264 aac libmp3lame pcm_s16le)
+# Encoders the application asks for by name (where each comes from: the guard test). libwebp is
+# the only WebP encoder FFmpeg has and thumbnails are WebP by default; the first source build left
+# it out and every thumbnail failed while the build and the scans passed.
+REQUIRED_ENCODERS=(
+    pcm_s16le pcm_f32le aac libmp3lame
+    libx264
+    libwebp mjpeg png
+    mov_text srt
+)
+# Muxers: the formats the code writes with -f, the containers its output names imply
+# (.wav, .mp3, .m4a, .mp4, .mkv, the "original" audio download), HLS for playback, and one muxer
+# per upload extension, because a stitched multipart recording keeps its parts' extension.
+REQUIRED_MUXERS=(
+    s16le f32le wav mp3 ipod mp4 mov matroska webm hls webp mjpeg
+    3gp 3g2 f4v ogg oga ogv opus spx avi mp2 adts flac aiff asf mpegts mpeg vob ac3 eac3 flv amr
+)
+# Filters the code names, plus the ones the ffmpeg CLI and libavfilter insert by themselves
+# (fftools/ffmpeg_filter.c: trim/atrim for -t, crop, transpose/hflip/vflip/rotate for a display
+# matrix, format/aformat/scale for output formats, null/anull, apad; libavfilter/formats.c:
+# scale, aresample and premultiply_dynamic as conversion filters). buffer/abuffer and their sinks
+# are always built.
+REQUIRED_FILTERS=(
+    fps blackframe metadata thumbnail scale
+    null anull format aformat aresample trim atrim crop transpose hflip vflip rotate apad
+    premultiply_dynamic
+)
+# Protocols: local files, pipes, and the MinIO presigned URLs the backend hands ffmpeg/ffprobe.
+REQUIRED_PROTOCOLS=(file pipe http https tcp tls)
 
 usage() {
     cat <<EOF
@@ -80,8 +104,10 @@ Commands:
   build             download FFmpeg ${FFMPEG_VERSION}, verify its sha256, build, install to ${FFMPEG_PREFIX}
   register          add ${FFMPEG_PREFIX}/lib to the loader cache and put ffmpeg/ffprobe on PATH
   verify            fail unless the installed tree is ${FFMPEG_VERSION}, every NEEDED library
-                    resolves, every REQUIRED_ENCODERS entry is built in, no distro ffmpeg/libav* package is installed, and every PyAV in
-                    the image links this tree rather than a bundled copy
+                    resolves, every REQUIRED_* encoder, muxer, filter and protocol is built in,
+                    no distro ffmpeg/libav* package is installed, and every PyAV in the image
+                    links this tree rather than a bundled copy
+  required <kind>   print a REQUIRED_* list: encoders, muxers, filters, protocols
   check-signature   (host-side, needs gpg) download the release, verify its detached signature
                     against the pinned signing-key fingerprint, compare the sha256 with the pin
   version           print the pinned version
@@ -156,6 +182,37 @@ verify_pyav() {
     echo "ffmpeg.sh: ${ours} of ${exts} PyAV extension modules link ${FFMPEG_PREFIX}"
 }
 
+# Prints the component names `ffmpeg -<kind>` lists: the second column of the rows below the
+# "--" separator (encoders, muxers, filters), or the indented rows (protocols).
+built_components() {
+    local listing
+    listing="$(ffmpeg -hide_banner "-$1")"
+    if [[ "$1" == protocols ]]; then
+        awk '/^  [a-z]/ {print $1}' <<<"$listing" | sort -u
+    else
+        awk 'seen {print $2} /^ *-+$/ {seen = 1}' <<<"$listing" | sort -u
+    fi
+}
+
+# Fails unless every name on stdin is in the built set of `ffmpeg -<kind>`.
+require_built() {
+    local kind="$1" built name
+    built="$(built_components "$kind")"
+    while IFS= read -r name; do
+        grep -qxF "$name" <<<"$built" || die "required ${kind%s} ${name} is not built in"
+    done
+}
+
+cmd_required() {
+    case "${1:-}" in
+        encoders) printf '%s\n' "${REQUIRED_ENCODERS[@]}" ;;
+        muxers) printf '%s\n' "${REQUIRED_MUXERS[@]}" ;;
+        filters) printf '%s\n' "${REQUIRED_FILTERS[@]}" ;;
+        protocols) printf '%s\n' "${REQUIRED_PROTOCOLS[@]}" ;;
+        *) die "required: unknown kind '${1:-}'" ;;
+    esac
+}
+
 cmd_verify() {
     local first missing distro
     # Captured whole and cut in the shell: `| head -n 1` under pipefail can SIGPIPE ffmpeg.
@@ -166,11 +223,10 @@ cmd_verify() {
     missing="$(unresolved_libs "${FFMPEG_PREFIX}"/bin/* "${FFMPEG_PREFIX}"/lib/*.so.*)"
     [[ -z "$missing" ]] || die "unresolved libraries:"$'\n'"${missing}"
 
-    local encoders enc
-    encoders="$(ffmpeg -hide_banner -encoders)"
-    for enc in "${REQUIRED_ENCODERS[@]}"; do
-        [[ "$encoders" == *" ${enc} "* ]] || die "required encoder ${enc} is not built in"
-    done
+    printf '%s\n' "${REQUIRED_ENCODERS[@]}" | require_built encoders
+    printf '%s\n' "${REQUIRED_MUXERS[@]}" | require_built muxers
+    printf '%s\n' "${REQUIRED_FILTERS[@]}" | require_built filters
+    printf '%s\n' "${REQUIRED_PROTOCOLS[@]}" | require_built protocols
 
     distro="$(dpkg-query -W -f '${Package}\n' 2>/dev/null | awk '/^(ffmpeg|libav(codec|format|filter|device|util)[0-9]+|libsw(scale|resample)[0-9]+|libpostproc[0-9]+)$/')"
     [[ -z "$distro" ]] || die "distro FFmpeg packages are installed:"$'\n'"${distro}"
@@ -212,6 +268,7 @@ main() {
         build) cmd_build ;;
         register) cmd_register ;;
         verify) cmd_verify ;;
+        required) cmd_required "${2:-}" ;;
         check-signature) cmd_check_signature ;;
         version) echo "$FFMPEG_VERSION" ;;
         -h | --help) usage ;;

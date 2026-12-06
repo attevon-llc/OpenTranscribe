@@ -1,0 +1,33 @@
+[package]
+name = "ot-encoder"
+description = "Native encoder runtime for the text and audio models (BERT, RoBERTa/XLM-R, DistilBERT first): weight export and loading, the FP32 host reference, heads, and the backend trait the CPU and CUDA paths implement."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# FD-6 (docs/design/v080_rust_full_pipeline_plan.md section 10, approved 2026-12-05): Apache-2.0,
+# like ot-whisper, so it can go upstream with the kernels. NOTICE credits the Apache-2.0 code
+# whose semantics are ported here.
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+half.workspace = true
+# Reused, not copied (plan section 3.3): the mapped safetensors reader (`st`), the manifest's
+# provenance and tensor types, the operation references (`reference::ops`) and the parity
+# metrics. Its `kernels` features stay off.
+ot-whisper.workspace = true
+# Docs: https://docs.rs/safetensors/0.8.0/safetensors/ (SafeTensors::deserialize, serialize_to_file, View)
+safetensors.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# Python writes the shortest round-trip repr; parse it back to the same bits.
+serde_json = { workspace = true, features = ["float_roundtrip"] }

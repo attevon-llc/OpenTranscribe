@@ -362,7 +362,7 @@ _ORACLES = sorted(p.name for p in _DIR.glob("oracle_*.py") if p.name not in _HEL
 
 
 def test_every_oracle_prints_help_in_isolated_mode_without_loading_a_model() -> None:
-    assert len(_ORACLES) == 6
+    assert len(_ORACLES) == 7
     for name in _ORACLES:
         result = subprocess.run(
             [sys.executable, "-I", str(_DIR / name), "--help"],
@@ -566,7 +566,7 @@ def test_the_score_file_is_what_parity_gate_reads() -> None:
 
 def test_every_target_names_an_existing_oracle_and_a_known_tier() -> None:
     targets = compare_targets.TARGETS
-    assert len(targets) == 16
+    assert len(targets) == 17
     assert [t for t, v in targets.items() if not (_DIR / v["oracle"]).exists()] == []
     assert {v["tier"] for v in targets.values()} == {"A", "B"}
     assert {t for t, v in targets.items() if v["tier"] == "B"} == {"toxicity-multi"}
@@ -579,10 +579,10 @@ def test_the_runner_prints_help_lists_targets_and_dry_runs() -> None:
         )
 
     assert "--side" in run("--help").stdout
-    assert len(run("--list").stdout.splitlines()) == 16
+    assert len(run("--list").stdout.splitlines()) == 17
     dry = run("--dry-run", "--all", "--gpu", "1", "--no-lock")
     assert dry.returncode == 0, dry.stderr
-    assert dry.stdout.count("== ") == 16 and "oracle_toxicity.py --model toxicity-en" in dry.stdout
+    assert dry.stdout.count("== ") == 17 and "oracle_toxicity.py --model toxicity-en" in dry.stdout
     assert "CUDA_VISIBLE_DEVICES= " in dry.stdout and "nice -n 19" in dry.stdout
 
 
@@ -658,7 +658,7 @@ def _empty_metrics(kind: str, params: dict) -> set[str]:
 
 def test_every_gated_metric_of_every_target_has_a_rule_and_no_rule_is_orphaned() -> None:
     rules = _mp_rules()
-    assert len(rules) == 43
+    assert len(rules) == 47
     for target, spec in compare_targets.TARGETS.items():
         produced: set[str] = set()
         for kind, _view, params in spec["comparisons"]:
@@ -681,7 +681,7 @@ def test_the_rule_bounds_equal_the_tolerances_the_comparisons_use() -> None:
                         metric,
                     )
                     checked += 1
-    assert checked == 2 + 2 + 7 + 1 + 3  # scores, order, embed, gender, the three span targets
+    assert checked == 3 + 2 + 7 + 1 + 3  # scores, order, embed, gender, the three span targets
 
 
 def test_the_gate_accepts_the_model_family_and_selects_by_target_prefix(tmp_path: Path) -> None:
@@ -917,3 +917,25 @@ def test_the_inventory_names_the_conversion_steps_each_snapshot_needs(
     assert (
         convert_for_mirror.inventory_rows([{**entry, "revision": "1" * 40}])[0]["snapshot"] is False
     )
+
+
+def _vad_dir(path: Path, probs: list[float], regions: list[list[int]]) -> Path:
+    path.mkdir()
+    doc = {"files": {"a": {"probs": probs, "regions": regions}}}
+    (path / "outputs.json").write_text(json.dumps(doc))
+    return path
+
+
+def test_the_silero_target_fails_on_a_probability_or_a_region_that_moves(tmp_path: Path) -> None:
+    oracle = _vad_dir(tmp_path / "o", [0.1, 0.9, 0.2], [[512, 1024]])
+    same = _vad_dir(tmp_path / "same", [0.1, 0.9 + 5e-5, 0.2], [[512, 1024]])
+    assert all(r["ok"] for r in compare_targets.run("silero-vad", oracle, same))
+
+    drifted = _vad_dir(tmp_path / "drift", [0.1, 0.9 + 2e-3, 0.2], [[512, 1024]])
+    assert not compare_targets.run("silero-vad", oracle, drifted)[0]["ok"]
+    flipped = _vad_dir(tmp_path / "flip", [0.1, 0.4, 0.2], [[512, 1024]])
+    assert (
+        compare_targets.run("silero-vad", oracle, flipped)[0]["metrics"]["flag_disagreements"] == 1
+    )
+    moved = _vad_dir(tmp_path / "moved", [0.1, 0.9, 0.2], [[512, 1056]])
+    assert not compare_targets.run("silero-vad", oracle, moved)[1]["ok"]

@@ -52,12 +52,11 @@ uuid = { workspace = true, features = ["v4"] }
 # Backend features of the image (plan section 2.1), forwarded to the crates that own them.
 [features]
 default = []
-cpu = ["ot-engine-diar/cpu", "vad-ort"]
-cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "vad-ort", "parakeet"]
-cuda = ["ot-engine-diar/cuda", "vad-ort", "parakeet"]
-# Wave 2 (plan section 2.2). The VAD is on in every image, the lite one included; Parakeet comes
+cpu = ["ot-engine-diar/cpu"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet"]
+cuda = ["ot-engine-diar/cuda", "parakeet"]
+# Wave 2 (plan section 2.2). The VAD has no feature: it is native and in every image. Parakeet comes
 # with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
-vad-ort = ["ot-engine-vad/vad-ort"]
 parakeet = ["ot-engine-asr/parakeet"]
 ct2 = ["ot-engine-asr/ct2"]
 ct2-cuda = ["ot-engine-asr/ct2-cuda"]

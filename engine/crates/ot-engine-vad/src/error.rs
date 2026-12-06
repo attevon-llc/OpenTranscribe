@@ -21,7 +21,7 @@ pub enum VadError {
         /// What is wrong with it.
         reason: String,
     },
-    /// The inference runtime failed (loading it, building the session, or a run).
+    /// The model produced something unusable (a non-finite probability, a matrix shape mismatch).
     #[error("VAD runtime: {0}")]
     Runtime(String),
 }

@@ -10,6 +10,8 @@
 #   --baseline-commit C  recorded as code_commit of the v0.7.0 producers (default a213e319d)
 #   --sidecar-url URL    running v0.7.0 diar-native sidecar (v070-native)
 #   --native-models-dir D  that sidecar's /models export; its *.onnx are hashed into the key
+#   --shared-dir D       host directory the sidecar mounts as /scratch/opentranscribe/diar (v070-native
+#                        posts WAV paths there; the sidecar must see the same files)
 #   --models-dir D       speakrs model directory (rust-speakrs)
 #   --rust-features F    cargo feature of ot-engine-diar for rust-speakrs: cuda-rtx30 (default) | cuda | cpu
 #   --dry-run            print the commands and run none
@@ -29,7 +31,7 @@ source "$here/../wn_oracle/leg-common.sh"
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-gpu="" set_name="small" producers="reference" image="" commit="a213e319d" sidecar="" native_models=""
+gpu="" set_name="small" producers="reference" image="" commit="a213e319d" sidecar="" native_models="" shared_dir=""
 models_dir="" rust_features="cuda-rtx30" step_timeout=240
 while (( $# )); do
     case "$1" in
@@ -40,6 +42,7 @@ while (( $# )); do
         --baseline-commit) commit="${2:-}"; shift 2 ;;
         --sidecar-url) sidecar="${2:-}"; shift 2 ;;
         --native-models-dir) native_models="${2:-}"; shift 2 ;;
+        --shared-dir) shared_dir="${2:-}"; shift 2 ;;
         --models-dir) models_dir="${2:-}"; shift 2 ;;
         --rust-features) rust_features="${2:-}"; shift 2 ;;
         --dry-run) LEG_DRY_RUN=1; shift ;;
@@ -54,7 +57,8 @@ IFS=, read -r -a plist <<<"$producers"
 for p in "${plist[@]}"; do
     case "$p" in
         reference | rust-speakrs) ;;
-        v070-pyannote | v070-native) [[ -n "$image" ]] || leg_die "$p needs --v070-image" ;;
+        v070-pyannote) [[ -n "$image" ]] || leg_die "$p needs --v070-image" ;;
+        v070-native) [[ -n "$image" && -n "$shared_dir" ]] || leg_die "$p needs --v070-image and --shared-dir" ;;
         *) leg_die "unknown producer '$p'" ;;
     esac
 done
@@ -93,6 +97,7 @@ for p in "${plist[@]}"; do
                 -v "$OT_SPEAKER_BANK_ROOT:/bank/root" -v /mnt/nas/datasets/speech:/mnt/nas/datasets/speech:ro \
                 -v "$main/benchmark/diarization-boundary:$main/benchmark/diarization-boundary:ro" \
                 ${native_models:+-v "$native_models:/bank/native-models:ro"} \
+                ${shared_dir:+-v "$shared_dir:/scratch/opentranscribe/diar"} \
                 "$image" python /bank/scripts/speaker_bank/bank.py \
                 --manifest /bank/docs/benchmark-corpus/speaker_bank.sha256 \
                 --keys /bank/docs/benchmark-corpus/speaker_bank_keys.json \

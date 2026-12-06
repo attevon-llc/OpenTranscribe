@@ -12,12 +12,14 @@ import {
   getCachedUrlInfo,
   getMediaStreamUrl,
   openPlaybackSession,
+  PlaybackBusyError,
   type PlaybackDelivery,
   type PlaybackMode,
   type PlaybackSessionReason,
   type CachedUrlInfo,
 } from '$lib/api/mediaUrl';
 import { cannotPlay } from '$lib/player/capabilities';
+import type { TransportState } from '$lib/player/transport';
 
 export interface MediaStreamTarget {
   url: string;
@@ -31,6 +33,14 @@ export interface MediaStreamTarget {
   /** `hls`: `url` is a playlist the player attaches hls.js to, with no `<source>`. */
   delivery: PlaybackDelivery;
 }
+
+/** No stream yet: the page's value before `setup` resolves, and after a file that cannot be shown. */
+export const EMPTY_STREAM: MediaStreamTarget = {
+  url: '',
+  contentType: '',
+  playbackMode: null,
+  delivery: 'progressive',
+};
 
 /**
  * @param onRefresh Receives each refreshed URL (the page assigns it to the player).
@@ -94,4 +104,50 @@ export function createMediaStream(onRefresh: (url: string) => void) {
   }
 
   return { open, reopen, stop };
+}
+
+export interface MediaStreamSink {
+  /** A refreshed URL for the stream the player already shows. */
+  refreshed: (url: string) => void;
+  /** The stream to play, as one value: the player picks <audio>/<video> and <source>/hls.js from it. */
+  apply: (stream: MediaStreamTarget) => void;
+  transport: (state: TransportState) => void;
+  /** The media cannot be shown at all: nothing to play and no session to open. */
+  failed: () => void;
+}
+
+/**
+ * `createMediaStream` plus what the page does with each outcome: a stream is applied, a full
+ * server (`PlaybackBusyError`) is `busy` with a retry, a failed re-open is `unavailable`.
+ */
+export function createMediaStreamController(sink: MediaStreamSink) {
+  const stream = createMediaStream(sink.refreshed);
+
+  return {
+    /** Resolve the file's stream (first load, retry or reprocess). */
+    async setup(fileId: string, keepCached = false): Promise<void> {
+      sink.transport('ready');
+      try {
+        sink.apply(await stream.open(fileId, keepCached));
+      } catch (error) {
+        if (error instanceof PlaybackBusyError) {
+          sink.transport('busy');
+          return;
+        }
+        console.error('Failed to get video URL:', error);
+        sink.failed();
+      }
+    },
+    /** The player asked for a new session (an expired token, a stream that would not decode). */
+    async reopen(fileId: string, reason: PlaybackSessionReason): Promise<void> {
+      sink.transport('preparing');
+      try {
+        sink.apply(await stream.reopen(fileId, reason));
+      } catch (error) {
+        console.error('Failed to reopen the playback session:', error);
+        sink.transport(error instanceof PlaybackBusyError ? 'busy' : 'unavailable');
+      }
+    },
+    stop: stream.stop,
+  };
 }

@@ -6,12 +6,13 @@ const mocks = vi.hoisted(() => ({
   createUrlRefresher: vi.fn(),
   clearMediaUrlCache: vi.fn(),
   openPlaybackSession: vi.fn(),
+  PlaybackBusyError: class PlaybackBusyError extends Error {},
 }));
 vi.mock('$lib/api/mediaUrl', () => mocks);
 const capabilities = vi.hoisted(() => ({ cannotPlay: vi.fn() }));
 vi.mock('$lib/player/capabilities', () => capabilities);
 
-import { createMediaStream } from './mediaStream';
+import { createMediaStream, createMediaStreamController } from './mediaStream';
 
 const stopFns: Array<ReturnType<typeof vi.fn>> = [];
 
@@ -208,5 +209,91 @@ describe('reopen', () => {
     await expect(stream.reopen('f1', 'expired')).rejects.toThrow('busy');
     expect(stopFns[0]).toHaveBeenCalledTimes(1);
     expect(mocks.createUrlRefresher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createMediaStreamController', () => {
+  function sinkAndController() {
+    const sink = {
+      refreshed: vi.fn(),
+      apply: vi.fn(),
+      transport: vi.fn(),
+      failed: vi.fn(),
+    };
+    return { sink, controller: createMediaStreamController(sink) };
+  }
+
+  beforeEach(() => {
+    mocks.getCachedUrlInfo.mockReturnValue({
+      contentType: 'video/mp4',
+      playback: 'original',
+      delivery: 'progressive',
+      mime: null,
+      expiresAt: Date.now() + 600_000,
+    });
+  });
+
+  it('applies the resolved stream and starts from ready', async () => {
+    const { sink, controller } = sinkAndController();
+
+    await controller.setup('f1');
+
+    expect(sink.transport).toHaveBeenCalledWith('ready');
+    expect(sink.apply).toHaveBeenCalledWith({
+      url: 'https://s3/x',
+      contentType: 'video/mp4',
+      playbackMode: 'original',
+      delivery: 'progressive',
+    });
+    expect(sink.failed).not.toHaveBeenCalled();
+  });
+
+  it('shows busy, and not an unavailable file, when a session has no free slot', async () => {
+    const { sink, controller } = sinkAndController();
+    mocks.getMediaStreamUrl.mockRejectedValueOnce(new mocks.PlaybackBusyError());
+
+    await controller.setup('f1');
+
+    expect(sink.transport).toHaveBeenLastCalledWith('busy');
+    expect(sink.apply).not.toHaveBeenCalled();
+    expect(sink.failed).not.toHaveBeenCalled();
+  });
+
+  it('reports a file that cannot be shown at all', async () => {
+    const { sink, controller } = sinkAndController();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.getMediaStreamUrl.mockRejectedValueOnce(new Error('404'));
+
+    await controller.setup('f1');
+
+    expect(sink.failed).toHaveBeenCalledTimes(1);
+    expect(sink.apply).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('re-opens with the reason: preparing first, then the new stream', async () => {
+    const { sink, controller } = sinkAndController();
+    mocks.openPlaybackSession.mockResolvedValueOnce('/hls/n/main.m3u8');
+
+    await controller.reopen('f1', 'expired');
+
+    expect(mocks.openPlaybackSession).toHaveBeenCalledWith('f1', 'expired');
+    expect(sink.transport).toHaveBeenCalledWith('preparing');
+    expect(sink.apply).toHaveBeenCalledWith(expect.objectContaining({ url: '/hls/n/main.m3u8' }));
+  });
+
+  it('a failed re-open is busy for a full server and unavailable otherwise', async () => {
+    const { sink, controller } = sinkAndController();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    mocks.openPlaybackSession.mockRejectedValueOnce(new mocks.PlaybackBusyError());
+    await controller.reopen('f1', 'media_error');
+    expect(sink.transport).toHaveBeenLastCalledWith('busy');
+
+    mocks.openPlaybackSession.mockRejectedValueOnce(new Error('404'));
+    await controller.reopen('f1', 'media_error');
+    expect(sink.transport).toHaveBeenLastCalledWith('unavailable');
+    expect(sink.apply).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });

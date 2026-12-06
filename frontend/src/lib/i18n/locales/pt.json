@@ -5993,6 +5993,8 @@
   "asrRouting.notice.lid_unsupported_language": "O idioma deste arquivo não é compatível com o Parakeet, então o Whisper o transcreveu.",
   "asrRouting.notice.lid_low_confidence": "Não foi possível identificar o idioma com segurança, então o Whisper transcreveu.",
   "asrRouting.notice.lid_recheck": "Uma verificação posterior do áudio encontrou outro idioma, então o arquivo passou para o Whisper.",
+  "asrRouting.notice.auto_language_not_supported": "O idioma definido não é compatível com o Parakeet, então o Whisper transcreveu este arquivo.",
+  "asrRouting.notice.auto_task_translate": "A tradução para o inglês exige o Whisper, então o Whisper transcreveu este arquivo.",
   "firstRunWizard.stepTerms": "Termos e responsabilidades",
   "firstRunWizard.termsIntro": "Você está prestes a assumir a responsabilidade por esta instalação como operador. Leia o reconhecimento abaixo e aceite-o para continuar.",
   "firstRunWizard.termsNoSkip": "Esta etapa não pode ser ignorada. Você pode fechar esta janela e voltar depois; a configuração só é registrada como concluída quando você a termina. A opção Ignorar está disponível nas etapas seguintes.",

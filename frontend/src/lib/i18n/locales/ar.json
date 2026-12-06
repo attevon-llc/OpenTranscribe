@@ -6254,6 +6254,8 @@
   "asrRouting.notice.lid_unsupported_language": "لغة هذا الملف غير مدعومة في Parakeet، لذلك فرّغه Whisper.",
   "asrRouting.notice.lid_low_confidence": "تعذّر تحديد اللغة بثقة، لذلك فرّغه Whisper.",
   "asrRouting.notice.lid_recheck": "وجد فحص لاحق للصوت لغة مختلفة، لذلك انتقل الملف إلى Whisper.",
+  "asrRouting.notice.auto_language_not_supported": "اللغة التي حددتها غير مدعومة في Parakeet، لذلك فرّغ Whisper هذا الملف.",
+  "asrRouting.notice.auto_task_translate": "الترجمة إلى الإنجليزية تتطلب Whisper، لذلك فرّغ Whisper هذا الملف.",
   "firstRunWizard.stepTerms": "الشروط والمسؤوليات",
   "firstRunWizard.termsIntro": "أنت على وشك تحمّل المسؤولية عن هذا النشر بصفتك المشغّل. اقرأ الإقرار أدناه ثم وافق عليه للمتابعة.",
   "firstRunWizard.termsNoSkip": "لا يمكن تخطي هذه الخطوة. يمكنك إغلاق هذا الحوار والعودة لاحقًا؛ ولا يُسجَّل الإعداد على أنه مكتمل إلا عند إنهائه. يتوفر خيار التخطي في الخطوات اللاحقة.",

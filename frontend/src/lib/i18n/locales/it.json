@@ -5993,6 +5993,8 @@
   "asrRouting.notice.lid_unsupported_language": "La lingua di questo file non è supportata da Parakeet, quindi l'ha trascritto Whisper.",
   "asrRouting.notice.lid_low_confidence": "Non è stato possibile identificare la lingua con sicurezza, quindi ha trascritto Whisper.",
   "asrRouting.notice.lid_recheck": "Un controllo successivo dell'audio ha rilevato un'altra lingua, quindi il file è passato a Whisper.",
+  "asrRouting.notice.auto_language_not_supported": "La lingua impostata non è supportata da Parakeet, quindi Whisper ha trascritto questo file.",
+  "asrRouting.notice.auto_task_translate": "La traduzione in inglese richiede Whisper, quindi Whisper ha trascritto questo file.",
   "firstRunWizard.stepTerms": "Termini e responsabilità",
   "firstRunWizard.termsIntro": "Stai per assumerti la responsabilità di questa installazione come operatore. Leggi il riconoscimento qui sotto e accettalo per continuare.",
   "firstRunWizard.termsNoSkip": "Questo passaggio non può essere saltato. Puoi chiudere questa finestra e tornare più tardi; la configurazione viene registrata come completata solo quando la termini. L'opzione Salta è disponibile nei passaggi successivi.",

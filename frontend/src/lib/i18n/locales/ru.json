@@ -6073,6 +6073,8 @@
   "asrRouting.notice.lid_unsupported_language": "Язык этого файла не поддерживается Parakeet, поэтому его расшифровал Whisper.",
   "asrRouting.notice.lid_low_confidence": "Не удалось уверенно определить язык, поэтому расшифровал Whisper.",
   "asrRouting.notice.lid_recheck": "Более поздняя проверка аудио обнаружила другой язык, поэтому файл перешёл в Whisper.",
+  "asrRouting.notice.auto_language_not_supported": "Указанный вами язык не поддерживается Parakeet, поэтому этот файл расшифровал Whisper.",
+  "asrRouting.notice.auto_task_translate": "Перевод на английский требует Whisper, поэтому этот файл расшифровал Whisper.",
   "firstRunWizard.stepTerms": "Условия и ответственность",
   "firstRunWizard.termsIntro": "Вы принимаете на себя ответственность за это развёртывание как его оператор. Прочитайте приведённое ниже подтверждение и примите его, чтобы продолжить.",
   "firstRunWizard.termsNoSkip": "Этот шаг нельзя пропустить. Вы можете закрыть это окно и вернуться позже; настройка считается завершённой, только когда вы пройдёте этот шаг. Кнопка пропуска доступна на следующих шагах.",

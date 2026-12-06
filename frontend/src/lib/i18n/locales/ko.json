@@ -5819,6 +5819,8 @@
   "asrRouting.notice.lid_unsupported_language": "이 파일의 언어는 Parakeet이 지원하지 않아 Whisper가 받아썼습니다.",
   "asrRouting.notice.lid_low_confidence": "언어를 확실하게 식별하지 못해 Whisper가 받아썼습니다.",
   "asrRouting.notice.lid_recheck": "나중에 오디오를 다시 확인했더니 다른 언어가 감지되어 파일이 Whisper로 옮겨졌습니다.",
+  "asrRouting.notice.auto_language_not_supported": "지정한 언어는 Parakeet이 지원하지 않아 Whisper가 이 파일을 받아썼습니다.",
+  "asrRouting.notice.auto_task_translate": "영어 번역에는 Whisper가 필요하여 Whisper가 이 파일을 받아썼습니다.",
   "firstRunWizard.stepTerms": "약관 및 책임",
   "firstRunWizard.termsIntro": "운영자로서 이 배포에 대한 책임을 지려 하고 있습니다. 아래 확인 사항을 읽고 동의한 뒤 계속하세요.",
   "firstRunWizard.termsNoSkip": "이 단계는 건너뛸 수 없습니다. 이 대화상자를 닫고 나중에 돌아올 수 있으며, 설정은 끝까지 마쳐야 완료로 기록됩니다. '건너뛰기'는 이후 단계에서 사용할 수 있습니다.",

@@ -5819,6 +5819,8 @@
   "asrRouting.notice.lid_unsupported_language": "このファイルの言語はParakeetが対応していないため、Whisperが文字起こししました。",
   "asrRouting.notice.lid_low_confidence": "言語を確実に判定できなかったため、Whisperが文字起こししました。",
   "asrRouting.notice.lid_recheck": "後の音声チェックで別の言語が検出されたため、ファイルはWhisperに切り替わりました。",
+  "asrRouting.notice.auto_language_not_supported": "指定された言語はParakeetが対応していないため、Whisperがこのファイルを文字起こししました。",
+  "asrRouting.notice.auto_task_translate": "英語への翻訳にはWhisperが必要なため、Whisperがこのファイルを文字起こししました。",
   "firstRunWizard.stepTerms": "規約と責任",
   "firstRunWizard.termsIntro": "運用者として、このデプロイメントに対する責任を負おうとしています。以下の確認事項を読み、同意して続行してください。",
   "firstRunWizard.termsNoSkip": "このステップはスキップできません。このダイアログを閉じて後で戻ることはできますが、セットアップは最後まで完了した時点で初めて完了として記録されます。「スキップ」は後続のステップで利用できます。",

@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const mockInstance = vi.hoisted(() => ({ get: vi.fn() }));
+const mockInstance = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import {
@@ -17,6 +17,8 @@ import {
   clearMediaUrlCache,
   getMediaStreamUrlsBatch,
   createUrlRefresher,
+  openPlaybackSession,
+  PlaybackBusyError,
 } from './mediaUrl';
 
 beforeEach(() => {
@@ -207,5 +209,128 @@ describe('createUrlRefresher', () => {
     expect(onRefresh).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalledWith('Failed to refresh video URL:', expect.any(Error));
     consoleError.mockRestore();
+  });
+});
+
+describe('delivery and mime', () => {
+  it('caches how the URL is delivered and the type the client checks (progressive by default)', async () => {
+    mockInstance.get.mockResolvedValueOnce({
+      data: {
+        url: 'https://s3/a',
+        expires_in: 3600,
+        content_type: 'video/mp4',
+        playback: 'original',
+        mime: 'video/mp4; codecs="hvc1.1.6.L120.B0, mp4a.40.2"',
+      },
+    });
+    await getMediaStreamUrl('file-1', 'video');
+    expect(getCachedUrlInfo('file-1', 'video')).toMatchObject({
+      delivery: 'progressive',
+      mime: 'video/mp4; codecs="hvc1.1.6.L120.B0, mp4a.40.2"',
+      playback: 'original',
+    });
+  });
+
+  it('keeps an HLS delivery the server chose', async () => {
+    mockInstance.get.mockResolvedValueOnce({
+      data: {
+        url: 'https://api/files/f/hls/tok/main.m3u8',
+        expires_in: 3600,
+        content_type: 'video/mp4',
+        playback: 'transcoded',
+        delivery: 'hls',
+      },
+    });
+    await getMediaStreamUrl('file-1', 'video');
+    expect(getCachedUrlInfo('file-1', 'video')).toMatchObject({
+      delivery: 'hls',
+      playback: 'transcoded',
+      mime: null,
+    });
+  });
+});
+
+describe('openPlaybackSession', () => {
+  it('posts the reason and replaces the cached video URL with the HLS session', async () => {
+    mockInstance.get.mockResolvedValueOnce({
+      data: { url: 'https://s3/orig', expires_in: 3600, content_type: 'video/mp4' },
+    });
+    await getMediaStreamUrl('file-1', 'video');
+    mockInstance.post.mockResolvedValueOnce({
+      data: {
+        url: '/api/files/file-1/hls/tok/main.m3u8',
+        playback: 'transcoded',
+        delivery: 'hls',
+        expires_in: 1800,
+      },
+    });
+
+    const url = await openPlaybackSession('file-1', 'client_codec');
+
+    expect(mockInstance.post).toHaveBeenCalledWith('/files/file-1/playback-session', {
+      reason: 'client_codec',
+    });
+    expect(url).toBe('/api/files/file-1/hls/tok/main.m3u8');
+    expect(getCachedUrlInfo('file-1', 'video')).toMatchObject({
+      url: '/api/files/file-1/hls/tok/main.m3u8',
+      delivery: 'hls',
+      playback: 'transcoded',
+    });
+    // Served from the cache: no second stream-url fetch.
+    expect(await getMediaStreamUrl('file-1', 'video')).toBe('/api/files/file-1/hls/tok/main.m3u8');
+    expect(mockInstance.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns a 503 into PlaybackBusyError and leaves the cache alone', async () => {
+    mockInstance.post.mockRejectedValueOnce({
+      response: { status: 503, data: { detail: { code: 'playback_busy' } } },
+    });
+    await expect(openPlaybackSession('file-1', 'media_error')).rejects.toBeInstanceOf(
+      PlaybackBusyError
+    );
+    expect(getCachedUrlInfo('file-1', 'video')).toBeNull();
+  });
+
+  it('passes any other failure through unchanged', async () => {
+    const failure = { response: { status: 404 } };
+    mockInstance.post.mockRejectedValueOnce(failure);
+    await expect(openPlaybackSession('file-1', 'expired')).rejects.toBe(failure);
+  });
+});
+
+describe('createUrlRefresher for an HLS session', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('re-opens the session instead of asking stream-url again', async () => {
+    mockInstance.post.mockResolvedValue({
+      data: {
+        url: '/hls/one/main.m3u8',
+        playback: 'transcoded',
+        delivery: 'hls',
+        expires_in: 3600,
+      },
+    });
+    await openPlaybackSession('file-1', 'client_codec');
+    mockInstance.post.mockClear();
+    mockInstance.post.mockResolvedValue({
+      data: {
+        url: '/hls/two/main.m3u8',
+        playback: 'transcoded',
+        delivery: 'hls',
+        expires_in: 3600,
+      },
+    });
+    const onRefresh = vi.fn();
+
+    const refresher = createUrlRefresher('file-1', onRefresh, 40);
+    await vi.advanceTimersByTimeAsync(10000);
+
+    expect(mockInstance.post).toHaveBeenCalledWith('/files/file-1/playback-session', {
+      reason: 'expired',
+    });
+    expect(mockInstance.get).not.toHaveBeenCalled();
+    expect(onRefresh).toHaveBeenCalledWith('/hls/two/main.m3u8');
+    refresher.stop();
   });
 });

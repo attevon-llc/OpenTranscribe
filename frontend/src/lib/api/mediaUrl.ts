@@ -14,31 +14,59 @@
 import axiosInstance from '$lib/axios';
 
 /**
- * What a media stream URL serves: the original, a playable copy of an audio original
- * no browser decodes ('converted'), or the audio track of a video no browser shows
- * ('audio_only'). Null for thumbnails.
+ * What a media stream URL serves: the original, an H.264/AAC transcode of a video no browser
+ * decodes ('transcoded'), a playable copy of an audio original no browser decodes ('converted'),
+ * the audio track of a video ('audio_only'), or the original because the transcoder is not
+ * reachable ('unavailable': the player says so and offers the download). Null for thumbnails.
  */
-export type PlaybackMode = 'original' | 'converted' | 'audio_only';
+export type PlaybackMode = 'original' | 'transcoded' | 'converted' | 'audio_only' | 'unavailable';
+
+/** `progressive` is a presigned object URL; `hls` is a playback session's playlist URL. */
+export type PlaybackDelivery = 'progressive' | 'hls';
+
+/** Why a playback session is being opened (the `reason` of `POST /files/{id}/playback-session`). */
+export type PlaybackSessionReason = 'server_route' | 'client_codec' | 'media_error' | 'expired';
 
 interface StreamUrlResponse {
   url: string;
   expires_in: number;
   content_type: string;
   playback?: PlaybackMode | null;
+  /** Absent on a server that predates playback sessions: progressive. */
+  delivery?: PlaybackDelivery;
+  /** RFC 6381 type of the stored original (`video/mp4; codecs="..."`), for the client check. */
+  mime?: string | null;
   is_public: boolean;
+}
+
+interface PlaybackSessionResponse {
+  url: string;
+  playback: PlaybackMode;
+  delivery: 'hls';
+  expires_in: number;
+}
+
+/** The server has no free transcode slot (`503`, code `playback_busy`). */
+export class PlaybackBusyError extends Error {
+  constructor() {
+    super('playback_busy');
+    this.name = 'PlaybackBusyError';
+  }
 }
 
 export type MediaType = 'video' | 'thumbnail' | 'audio';
 
-interface CachedUrl {
+export interface CachedUrlInfo {
   url: string;
   expiresAt: number;
   contentType: string;
   playback: PlaybackMode | null;
+  delivery: PlaybackDelivery;
+  mime: string | null;
 }
 
 // In-memory cache for presigned URLs with expiration tracking
-const urlCache = new Map<string, CachedUrl>();
+const urlCache = new Map<string, CachedUrlInfo>();
 
 // Safety buffer: refresh URLs 30 seconds before expiration
 const EXPIRY_BUFFER_MS = 30000;
@@ -81,7 +109,7 @@ export async function getMediaStreamUrl(
     params: { media_type: mediaType },
   });
 
-  const { url, expires_in, content_type, playback } = response.data;
+  const { url, expires_in, content_type, playback, delivery, mime } = response.data;
 
   // Cache with expiration timestamp
   urlCache.set(cacheKey, {
@@ -89,16 +117,54 @@ export async function getMediaStreamUrl(
     expiresAt: now + expires_in * 1000,
     contentType: content_type,
     playback: playback ?? null,
+    delivery: delivery ?? 'progressive',
+    mime: mime ?? null,
   });
 
   return url;
 }
 
 /**
+ * Open an HLS playback session for a file and make it the cached video URL.
+ *
+ * The browser asks for one when its own check says the original cannot play (`client_codec`),
+ * when a direct source fails to decode (`media_error`), and when a session's token has expired
+ * (`expired`). The server decides the route again from its stored profile.
+ *
+ * @throws PlaybackBusyError when the server has no free transcode slot.
+ */
+export async function openPlaybackSession(
+  fileId: string,
+  reason: PlaybackSessionReason
+): Promise<string> {
+  let data: PlaybackSessionResponse;
+  try {
+    ({ data } = await axiosInstance.post<PlaybackSessionResponse>(
+      `/files/${fileId}/playback-session`,
+      { reason }
+    ));
+  } catch (error) {
+    if ((error as { response?: { status?: number } }).response?.status === 503) {
+      throw new PlaybackBusyError();
+    }
+    throw error;
+  }
+  urlCache.set(getCacheKey(fileId, 'video'), {
+    url: data.url,
+    expiresAt: Date.now() + data.expires_in * 1000,
+    contentType: '',
+    playback: data.playback,
+    delivery: data.delivery,
+    mime: null,
+  });
+  return data.url;
+}
+
+/**
  * Get cached URL info including content type.
  * Returns null if not cached or expired.
  */
-export function getCachedUrlInfo(fileId: string, mediaType: MediaType): CachedUrl | null {
+export function getCachedUrlInfo(fileId: string, mediaType: MediaType): CachedUrlInfo | null {
   const cacheKey = getCacheKey(fileId, mediaType);
   const cached = urlCache.get(cacheKey);
   const now = Date.now();
@@ -205,9 +271,12 @@ export function createUrlRefresher(
 
   const refresh = async () => {
     try {
-      // Clear cache to force refresh
+      // An HLS session is refreshed by opening a new one: its token carries the expiry.
+      const isHls = urlCache.get(getCacheKey(fileId, 'video'))?.delivery === 'hls';
       clearMediaUrlCache(fileId);
-      const newUrl = await getMediaStreamUrl(fileId, 'video');
+      const newUrl = isHls
+        ? await openPlaybackSession(fileId, 'expired')
+        : await getMediaStreamUrl(fileId, 'video');
       onRefresh(newUrl);
 
       // Get the new expiration from cache

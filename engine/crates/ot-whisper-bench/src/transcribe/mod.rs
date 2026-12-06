@@ -31,16 +31,14 @@ use std::time::Instant;
 use ot_whisper::cuda::{CudaLane, DeviceError, DeviceModel, StepLaunch};
 use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
-use ot_whisper::lane::{LaneDevice, LaneRules};
+use ot_whisper::lane::{LaneDevice, LaneRules, LaneShape};
 use ot_whisper::mel::device::DeviceMel;
 use ot_whisper::parity::Hypothesis;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::Arithmetic;
 use ot_whisper::weights::ModelWeights;
 
-use crate::lane_run::{
-    CUDA_DEVICE, Decoded, HOST_DEVICE, Windows, aligning_shape, batched_search, decode,
-};
+use crate::lane_run::{CUDA_DEVICE, Decoded, HOST_DEVICE, Windows, batched_search, decode};
 pub use output::{FileTiming, write_side_files};
 
 /// The device the lane runs on.
@@ -155,7 +153,7 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
     let weights = ModelWeights::open(&args.model).map_err(|e| input(&args.model, e))?;
     let dims = weights.manifest().dims;
     let heads = weights.manifest().alignment_heads.clone();
-    let shape = aligning_shape(&dims, args.groups, args.beam, heads.len());
+    let shape = LaneShape::of_model(&dims, args.groups, args.beam).aligning(heads.len());
     match args.device {
         Device::Host if args.device_mel => Err(TranscribeError::Usage(
             "--device-mel needs --device cuda: the log-mel kernels run on the GPU",

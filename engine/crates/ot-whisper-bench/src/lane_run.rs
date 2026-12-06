@@ -13,7 +13,7 @@ use ot_whisper::lane::{
     AlignRequest, LaneConfig, LaneDevice, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate,
     WhisperLane,
 };
-use ot_whisper::manifest::{Dims, Manifest, ManifestError};
+use ot_whisper::manifest::{Manifest, ManifestError};
 use ot_whisper::pipeline::{JobWindow, Transcriber, WindowQueue};
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::{Arithmetic, WindowSearch};
@@ -64,32 +64,6 @@ pub enum SearchError {
     /// The options.
     #[error(transparent)]
     Decode(#[from] DecodeError),
-}
-
-/// The lane geometry of a model with `groups` groups of `width` rows.
-#[must_use]
-pub fn lane_shape(dims: &Dims, groups: usize, width: usize) -> LaneShape {
-    LaneShape {
-        groups,
-        width,
-        positions: dims.max_target_positions,
-        layers: dims.decoder_layers,
-        d_model: dims.d_model,
-        capture_heads: 0,
-        frames: dims.max_source_positions,
-        replay_rows: 0,
-        patience: 1.0,
-    }
-}
-
-/// [`lane_shape`] with the capture buffers that align every group's windows: `heads` capture
-/// heads, a replay row for each group's first row.
-#[must_use]
-pub fn aligning_shape(dims: &Dims, groups: usize, width: usize, heads: usize) -> LaneShape {
-    let mut shape = lane_shape(dims, groups, width);
-    shape.capture_heads = heads;
-    shape.replay_rows = shape.replay_rows_needed();
-    shape
 }
 
 /// One window's decode: its best tokens and, when it was aligned, its alignment matrix.
@@ -207,7 +181,7 @@ impl LaneRun<'_> {
         features: &[Arc<[f32]>],
         order: &[usize],
     ) -> Result<Vec<Vec<u32>>, LaneError> {
-        let shape = lane_shape(self.model.dims(), self.groups, self.width);
+        let shape = LaneShape::of_model(self.model.dims(), self.groups, self.width);
         let rules = LaneRules::of(&self.search.rules);
         let stepper = ModelStepper::new(self.model, shape.rows(), shape.positions)
             .with_memo(Arc::clone(self.memo));

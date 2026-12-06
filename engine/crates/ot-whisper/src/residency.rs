@@ -23,6 +23,7 @@ use crate::cuda::footprint::LaneFootprint;
 use crate::lane::state::LaneShape;
 use crate::layout::tensor_shapes;
 use crate::manifest::Dims;
+use crate::mel::device::{DeviceMel, PAGE_SAMPLES, features_len};
 
 /// What a lease pays for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -212,6 +213,38 @@ pub fn weights_bytes(dims: &Dims) -> u64 {
         .iter()
         .map(|(_, shape)| shape.iter().product::<usize>() as u64 * 2)
         .sum()
+}
+
+/// Device bytes one batch of `mel_batch` host windows takes in the device log-mel
+/// (`mel::device::host_features`): its scratch, the PCM pages it uploads and the features it
+/// writes.
+#[must_use]
+pub fn mel_bytes(n_mels: usize, mel_batch: usize) -> u64 {
+    let windows = mel_batch.max(1);
+    DeviceMel::scratch_bytes(windows, n_mels)
+        + (windows * PAGE_SAMPLES * 2) as u64
+        + (features_len(windows, n_mels) * 2) as u64
+}
+
+/// Device bytes a served model keeps while it is resident: its weights, the decode lane (with
+/// the device front end when `device_input`), the detection lane (host input) and a device
+/// log-mel batch of `mel_batch` windows. The registry leases this much before the model loads,
+/// so eviction makes room for all of it, not only the weights (plan
+/// `v080_whisper_loader_and_batch_invariance` section 6.4).
+///
+/// # Errors
+///
+/// [`DeviceError::Shape`] for a lane size that overflows.
+pub fn resident_bytes(
+    dims: &Dims,
+    (decode, detect): (&LaneShape, &LaneShape),
+    device_input: bool,
+    mel_batch: usize,
+) -> Result<u64, DeviceError> {
+    Ok(weights_bytes(dims)
+        + LaneFootprint::of(dims, decode, device_input)?.total()
+        + LaneFootprint::of(dims, detect, false)?.total()
+        + mel_bytes(dims.num_mel_bins, mel_batch))
 }
 
 /// The stages of a load, in order (WN plan section 5.10).

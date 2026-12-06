@@ -1,7 +1,8 @@
-//! The executor on the model runner thread: windows of every job share one decode lane, admitted
-//! as rows free up and stepped between the runner's polls (`ot_engine_gpu::runner::Continuous`),
-//! so files decode together on one loaded model (continuous batching across jobs). Language
-//! detections run on a small lane of their own, because a lane shares its suppression rules.
+//! The executor on the model's device thread (`resident`): windows of every job share one decode
+//! lane, admitted as rows free up and stepped between the runner's polls
+//! (`ot_engine_gpu::runner::Continuous`), so files decode together on one loaded model
+//! (continuous batching across jobs). Language detections run on a small lane of their own,
+//! because a lane shares its suppression rules.
 //!
 //! Results leave the lane in any order; [`Reorder`] puts each job's back in window order, and
 //! the job's [`FileTimeline`] turns them into segments in that order (the word timing carries
@@ -14,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ot_engine_core::{Class, FairnessKey};
+use ot_engine_gpu::WorkGuard;
 use ot_engine_gpu::batcher::Batch;
 use ot_engine_gpu::runner::Continuous;
 use ot_whisper::align::AlignMatrix;
@@ -27,6 +29,7 @@ use ot_whisper::reference::search::{WindowResult as LaneResult, WindowSearch};
 use tokio_util::sync::CancellationToken;
 
 use super::feed::Feed;
+use super::resident::Resident;
 use super::segments::{DecodedWindow, FileTimeline};
 use super::text::{Prompt, WhisperText};
 use crate::backend::{WindowFailure, WindowOutcome, WindowSink};
@@ -75,6 +78,10 @@ pub struct JobPlan {
     /// The job's spool, when its windows are read as they are admitted
     /// ([`WindowAudio::Spans`]).
     pub source: Option<Arc<dyn PcmRead>>,
+    /// Counts the job as work of the model in the card's registry for as long as any of its
+    /// windows is queued or in flight, so the model is not evicted under it; `None` outside the
+    /// registry.
+    pub work: Option<WorkGuard>,
 }
 
 impl std::fmt::Debug for JobPlan {
@@ -112,6 +119,9 @@ pub enum Work {
         pcm: Vec<Vec<i16>>,
         /// Where the answer goes.
         reply: SyncSender<Result<LanguageScore, AsrError>>,
+        /// Counts the detection as work of the model in the card's registry (as
+        /// [`JobPlan::work`]).
+        work: Option<WorkGuard>,
     },
 }
 
@@ -179,8 +189,9 @@ pub struct Tag {
     h2d_bytes: u64,
 }
 
-/// Told once when the device fails.
-pub type OnFault = Box<dyn Fn(&str) + Send>;
+/// Told once when the device fails (the engine trips its fault latch there); shared by the
+/// device thread, its link and the executor.
+pub type OnFault = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The decode lane (windows tagged with their job) and the detection lane.
 pub type Lanes<D, L> = (WhisperLane<D, Tag>, WhisperLane<L, ()>);
@@ -196,7 +207,7 @@ pub struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
     timelines: HashMap<u64, FileTimeline>,
     in_flight: BTreeMap<(u64, u32), Arc<JobPlan>>,
     broken: Option<String>,
-    on_fault: Box<dyn Fn(&str) + Send>,
+    on_fault: OnFault,
     feed: Arc<Feed>,
 }
 
@@ -533,6 +544,28 @@ pub fn detection_features(windows: &[Vec<f32>], frames: &[usize], n_mels: usize)
     out
 }
 
+/// Fails every item of `batch` without a device: each window's job gets `error` for that window,
+/// each detection its caller.
+pub(crate) fn reject(batch: Batch<Work, Kind>, error: &dyn Fn() -> AsrError) {
+    for item in batch.items {
+        match item.item {
+            Work::Window { job, index, .. } => {
+                if !job.cancel.is_cancelled() {
+                    // The receiver is gone when the job ended; the failure has no reader then.
+                    let _ = job.sink.blocking_send(Err(WindowFailure {
+                        index,
+                        error: error(),
+                    }));
+                }
+            }
+            Work::Detect { reply, .. } => {
+                // The caller may have given up waiting; the answer then has no reader.
+                let _ = reply.send(Err(error()));
+            }
+        }
+    }
+}
+
 /// A window's samples: as submitted, or read now from the job's spool.
 fn window_audio(job: &JobPlan, audio: WindowAudio) -> Result<Vec<i16>, LaneError> {
     let unreadable =
@@ -572,7 +605,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
             }
             Kind::Detect => {
                 for item in batch.items {
-                    if let Work::Detect { pcm, reply } = item.item {
+                    if let Work::Detect { pcm, reply, .. } = item.item {
                         // The caller may have given up waiting; the answer then has no reader.
                         let _ = reply.send(self.detect(&pcm));
                     }
@@ -603,5 +636,11 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
                 false
             }
         }
+    }
+}
+
+impl<D: LaneDevice, L: LaneDevice, F: Featurize> Resident for Exec<D, L, F> {
+    fn busy(&self) -> bool {
+        self.broken.is_none() && !self.lane.is_idle()
     }
 }

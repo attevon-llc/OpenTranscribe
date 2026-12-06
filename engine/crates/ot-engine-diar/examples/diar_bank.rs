@@ -30,6 +30,7 @@ use ot_engine_diar::bank::{
     rows_jsonl, sha256_hex, validate_rows, write_new,
 };
 use ot_engine_diar::load::{LoadSpec, Math, Mode, load, required_files};
+use ot_engine_diar::speakrs_backend::SpeakrsBackend;
 use ot_engine_gpu::{ModelId, Residency};
 use serde_json::{Value, json};
 
@@ -266,6 +267,74 @@ fn chunk_file(
     Ok((BankFile { tensors, metadata }, labels))
 }
 
+/// Diarizes one recording and writes its file set under `set_dir`, unless it is already there.
+fn export_recording(
+    backend: &mut SpeakrsBackend,
+    rec: &Recording,
+    (set_dir, key_id): (&Path, &str),
+    step_s: f64,
+) -> Result<(), BoxError> {
+    let path = |suffix: &str| {
+        set_dir
+            .join(&rec.dataset)
+            .join(format!("{}.{suffix}", rec.id))
+    };
+    let names = ["safetensors", "rows.jsonl", "rttm", "full.rttm", "hyp.json"];
+    let present = names.iter().filter(|s| path(s).is_file()).count();
+    if present == names.len() {
+        eprintln!("{} {}: already there", rec.dataset, rec.id);
+        return Ok(());
+    }
+    if present != 0 {
+        return Err(format!(
+            "{} {}: a partial file set exists; never overwritten",
+            rec.dataset, rec.id
+        )
+        .into());
+    }
+    let audio = read_wav(&rec.audio)?;
+    eprintln!(
+        "{} {}: diarizing {:.0} s",
+        rec.dataset,
+        rec.id,
+        audio.len() as f64 / SAMPLE_RATE as f64
+    );
+    let result = backend.diarize_full(&audio)?;
+    let metadata = [
+        ("schema", ROWS_SCHEMA),
+        ("key_id", key_id),
+        ("recording_id", &rec.id),
+        ("recording_sha256", &rec.sha256),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    let (file, labels) = chunk_file(&result, step_s, metadata)?;
+    let rows: Vec<Value> = labels
+        .iter()
+        .enumerate()
+        .map(|(i, label)| {
+            json!({
+                "row": i, "kind": "chunk", "key_id": key_id, "dataset": rec.dataset, "split": rec.split,
+                "recording_id": rec.id, "recording_sha256": rec.sha256, "sys_speaker": label,
+                "participant_id": null, "ref_speaker": null,
+            })
+        })
+        .collect();
+    validate_rows(&rows, &file, "centroids", false)?;
+    let (excl, full) = (turns(&result.exclusive_segments), turns(&result.segments));
+    // The tensor file goes last: its presence is what "already computed" means to the next run.
+    write_new(&path("rows.jsonl"), &rows_jsonl(&rows)?)?;
+    write_new(&path("rttm"), rttm(&rec.id, &excl).as_bytes())?;
+    write_new(&path("full.rttm"), rttm(&rec.id, &full).as_bytes())?;
+    write_new(
+        &path("hyp.json"),
+        &hyp(rec, audio.len() as f64 / SAMPLE_RATE as f64, &excl)?,
+    )?;
+    write_new(&path("safetensors"), &file.to_bytes()?)?;
+    Ok(())
+}
+
 fn export(args: &Command) -> Result<(), BoxError> {
     let Command::Export {
         models_dir,
@@ -323,64 +392,7 @@ fn export(args: &Command) -> Result<(), BoxError> {
         )?;
     }
     for rec in &recordings {
-        let path = |suffix: &str| {
-            set_dir
-                .join(&rec.dataset)
-                .join(format!("{}.{suffix}", rec.id))
-        };
-        let names = ["safetensors", "rows.jsonl", "rttm", "full.rttm", "hyp.json"];
-        let present = names.iter().filter(|s| path(s).is_file()).count();
-        if present == names.len() {
-            eprintln!("{} {}: already there", rec.dataset, rec.id);
-            continue;
-        }
-        if present != 0 {
-            return Err(format!(
-                "{} {}: a partial file set exists; never overwritten",
-                rec.dataset, rec.id
-            )
-            .into());
-        }
-        let audio = read_wav(&rec.audio)?;
-        eprintln!(
-            "{} {}: diarizing {:.0} s",
-            rec.dataset,
-            rec.id,
-            audio.len() as f64 / SAMPLE_RATE as f64
-        );
-        let result = backend.diarize_full(&audio)?;
-        let metadata = [
-            ("schema", ROWS_SCHEMA),
-            ("key_id", &key_id),
-            ("recording_id", &rec.id),
-            ("recording_sha256", &rec.sha256),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_owned(), v.to_owned()))
-        .collect();
-        let (file, labels) = chunk_file(&result, step_s, metadata)?;
-        let rows: Vec<Value> = labels
-            .iter()
-            .enumerate()
-            .map(|(i, label)| {
-                json!({
-                    "row": i, "kind": "chunk", "key_id": key_id, "dataset": rec.dataset, "split": rec.split,
-                    "recording_id": rec.id, "recording_sha256": rec.sha256, "sys_speaker": label,
-                    "participant_id": null, "ref_speaker": null,
-                })
-            })
-            .collect();
-        validate_rows(&rows, &file, "centroids", false)?;
-        let (excl, full) = (turns(&result.exclusive_segments), turns(&result.segments));
-        // The tensor file goes last: its presence is what "already computed" means to the next run.
-        write_new(&path("rows.jsonl"), &rows_jsonl(&rows)?)?;
-        write_new(&path("rttm"), rttm(&rec.id, &excl).as_bytes())?;
-        write_new(&path("full.rttm"), rttm(&rec.id, &full).as_bytes())?;
-        write_new(
-            &path("hyp.json"),
-            &hyp(rec, audio.len() as f64 / SAMPLE_RATE as f64, &excl)?,
-        )?;
-        write_new(&path("safetensors"), &file.to_bytes()?)?;
+        export_recording(&mut backend, rec, (&set_dir, &key_id), step_s)?;
     }
     eprintln!("key set {key_id}; pin it with bank.py verify --write-manifest");
     Ok(())

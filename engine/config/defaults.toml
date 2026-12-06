@@ -176,10 +176,13 @@ dir = "/models/engine/gender/ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee"
 max_clip_seconds = 20.0
 
 [models.whisper-large-v3-turbo]
-# "lazy" until S7 shows both families fit pinned beside the Python worker's reservation. The
-# native backend loads at start either way (loading on first use and eviction are LN-C5's): a
-# "pinned" model that cannot load leaves the engine not ready; a "lazy" one leaves it ready
-# without speech recognition, and /healthz says why.
+# "lazy" until S7 shows both families fit pinned beside the Python worker's reservation. On CUDA
+# the native backend is a model of the card's registry like every other: "pinned" loads at start
+# and a model that cannot load leaves the engine not ready; "lazy" verifies its files at start,
+# loads on its first window and may be evicted once idle, when another model needs the room or
+# after text.idle_evict_s (the idle reaper evicts every idle lazy model). A lazy model whose files
+# do not verify leaves the engine ready without speech recognition, and /healthz says why. On the
+# CPU (native.device = "cpu") it loads at start either way.
 residency = "lazy"
 # "native" (the engine's own Whisper runtime, track WN) or "ct2" (the CTranslate2 bridge, which
 # this engine does not build: such a model is not served).

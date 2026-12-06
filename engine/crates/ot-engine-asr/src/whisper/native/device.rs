@@ -1,4 +1,4 @@
-//! The executor built on the model runner thread, on the device the model runs on.
+//! The executor built on the device thread, on the device the model runs on.
 //!
 //! - [`NativeDevice::Cuda`]: `ot_whisper`'s CUDA lane on ordinal 0 of the visible cards (FP16
 //!   storage, FP32 accumulation, CTranslate2's FP16 search arithmetic, as the GPU baseline
@@ -6,20 +6,17 @@
 //! - [`NativeDevice::Host`]: the FP32 host reference lane and the f64 host log-mel. Exact and
 //!   slow; for tests and checks without a GPU.
 //!
-//! Everything here lives on the runner thread: the CUDA runtime, the model's device weights and
-//! both lanes borrow one another, so they are built in this stack frame and the runner's
-//! [`Driver`] runs the executor inside it. One model per runner, one runner per model: every
-//! job's windows share these weights and this lane.
+//! Everything here lives on the device thread (`resident`): the CUDA runtime, the
+//! model's device weights and both lanes borrow one another, so they are built in one stack frame
+//! (`WhisperDevice`) and the device thread serves the executor inside it. One model per device
+//! thread: every job's windows share these weights and this lane.
 
 use std::cell::RefCell;
 use std::ops::Range;
 use std::path::PathBuf;
-use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Weak};
 
 use ot_engine_gpu::pcm::PcmArena;
-use ot_engine_gpu::runner::Driver;
-use ot_engine_gpu::{Governor, ModelId, Residency};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::cuda::footprint::LaneFootprint;
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
@@ -29,18 +26,21 @@ use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
 use ot_whisper::mel::PadMode;
-use ot_whisper::mel::device::{DeviceMel, host_features};
+use ot_whisper::mel::device::{DeviceMel, HOST_FEATURES_BATCH, host_features};
 use ot_whisper::observe::{ModelObserver, NoObserver};
 use ot_whisper::reference::mel::log_mel;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::WindowSearch;
-use ot_whisper::residency::{LaneLeaseError, LeasedLane, Leases, lease_lane, weights_bytes};
+use ot_whisper::residency::{
+    LaneLeaseError, LeasedLane, Leases, lease_lane, mel_bytes, weights_bytes,
+};
 use ot_whisper::weights::ModelWeights;
 
 use super::devpcm::{JobPages, Unplaced, pages_of};
-use super::engine::{GovernorLeases, Unbudgeted};
-use super::exec::{Exec, Featurize, JobPlan, Kind, Lanes, Work};
+use super::engine::{CoveredLeases, Unbudgeted};
+use super::exec::{Exec, Featurize, JobPlan, Lanes, OnFault};
 use super::feed::Feed;
+use super::resident::{Device, Exit, Resident};
 use super::text::WhisperText;
 use crate::error::AsrError;
 
@@ -68,7 +68,7 @@ pub struct LaneSizes {
     pub steps_per_check: usize,
 }
 
-/// What the runner thread builds the executor from.
+/// What the device thread builds the executor from, at every load.
 pub(crate) struct Setup {
     pub weights: ModelWeights,
     pub text: Arc<WhisperText>,
@@ -77,13 +77,12 @@ pub(crate) struct Setup {
     pub lid_search: WindowSearch,
     pub sizes: LaneSizes,
     pub device: NativeDevice,
-    pub ready: SyncSender<Result<(), String>>,
-    pub on_fault: Box<dyn Fn(&str) + Send>,
+    pub on_fault: OnFault,
     pub feed: Arc<Feed>,
     pub budget: Budget,
 }
 
-/// Where the model reports and what memory it may take.
+/// Where the model reports, where it persists its tuning, and its DevicePcm arena.
 #[derive(Clone)]
 pub struct Budget {
     /// Receives the model's copies and executions (the engine's metrics).
@@ -91,9 +90,6 @@ pub struct Budget {
     /// The models volume its tuned GEMM algorithms persist under (`<volume>/engine/tune/`);
     /// `None` takes cuBLASLt's first heuristic and stores nothing.
     pub tune: Option<PathBuf>,
-    /// The engine's VRAM governor, the model's id in it and its residency; `None` leases
-    /// nothing (the host lane, or an engine without a card budget).
-    pub governor: Option<(Arc<dyn Governor>, ModelId, Residency)>,
     /// The DevicePcm arena (`gpu.pcm_arena_mb`): with one, the CUDA lane reads a job's spool
     /// windows from PCM pages on the device and uploads no features; `None` featurises every
     /// window on the host.
@@ -104,7 +100,6 @@ impl std::fmt::Debug for Budget {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Budget")
             .field("tune", &self.tune)
-            .field("governed", &self.governor.is_some())
             .field("device_pcm", &self.pcm_arena.is_some())
             .finish_non_exhaustive()
     }
@@ -115,7 +110,6 @@ impl Default for Budget {
         Self {
             observer: Arc::new(NoObserver),
             tune: None,
-            governor: None,
             pcm_arena: None,
         }
     }
@@ -232,13 +226,44 @@ impl Featurize for HostFeatures {
     }
 }
 
-/// Builds the executor on this thread and drives it until the runner stops. A failure before
-/// the executor exists is sent on `ready` and the runner closes.
-pub(crate) fn run(driver: Driver<Work, Kind>, setup: Setup) {
-    match setup.device {
-        NativeDevice::Cuda { graphs } => run_cuda(driver, setup, graphs),
-        NativeDevice::Host => run_host(driver, setup),
+/// The frame builder of the device thread ([`super::resident`]): the CUDA lane or the host
+/// reference, built from one [`Setup`] as often as the model is loaded.
+pub(crate) struct WhisperDevice {
+    setup: Setup,
+}
+
+impl WhisperDevice {
+    pub(crate) fn new(setup: Setup) -> Self {
+        Self { setup }
     }
+}
+
+impl Device for WhisperDevice {
+    fn with_resident(
+        &mut self,
+        budget: Option<u64>,
+        serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
+    ) -> Result<Exit, String> {
+        match self.setup.device {
+            NativeDevice::Cuda { graphs } => cuda(&self.setup, graphs, budget, serve),
+            NativeDevice::Host => host(&self.setup, serve),
+        }
+    }
+}
+
+/// Device bytes the model keeps while it is resident, which the card's registry leases before it
+/// loads: `ot_whisper::residency::resident_bytes` of this setup's lanes.
+pub(crate) fn resident_bytes(setup: &Setup) -> Result<u64, String> {
+    let (decode, detect) = shapes(setup);
+    let device_input =
+        setup.budget.pcm_arena.is_some() && matches!(setup.device, NativeDevice::Cuda { .. });
+    ot_whisper::residency::resident_bytes(
+        &setup.weights.manifest().dims,
+        (&decode, &detect),
+        device_input,
+        HOST_FEATURES_BATCH,
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn shapes(setup: &Setup) -> (LaneShape, LaneShape) {
@@ -276,49 +301,38 @@ fn lanes<D: LaneDevice, L: LaneDevice>(
     Ok((lane, lid))
 }
 
-fn drive<D: LaneDevice, L: LaneDevice, F: Featurize>(
-    driver: Driver<Work, Kind>,
-    setup: Setup,
-    built: Result<Lanes<D, L>, String>,
+/// The executor over built lanes.
+fn exec<D: LaneDevice, L: LaneDevice, F: Featurize>(
+    setup: &Setup,
+    lanes: Lanes<D, L>,
     features: F,
-) {
-    match built {
-        Ok(lanes) => {
-            let mut exec = Exec::new(
-                lanes,
-                setup.lid_search,
-                features,
-                setup.text,
-                (setup.on_fault, setup.feed),
-            );
-            // The constructor may have given up waiting; the runner then serves nobody.
-            let _ = setup.ready.send(Ok(()));
-            driver.drive(&mut exec);
-        }
-        Err(e) => {
-            let _ = setup.ready.send(Err(e));
-        }
-    }
+) -> Exec<D, L, F> {
+    Exec::new(
+        lanes,
+        setup.lid_search.clone(),
+        features,
+        Arc::clone(&setup.text),
+        (Arc::clone(&setup.on_fault), Arc::clone(&setup.feed)),
+    )
 }
 
-fn run_cuda(driver: Driver<Work, Kind>, setup: Setup, graphs: bool) {
-    match setup.budget.governor.clone() {
-        Some((governor, model, residency)) => {
-            let weights_bytes = weights_bytes(&setup.weights.manifest().dims);
-            // Leased before the upload; dropped (given back) when the runner stops.
-            let _weights = match governor.lease_weights(&model, weights_bytes, residency) {
-                Ok(lease) => lease,
-                Err(e) => {
-                    let _ = setup
-                        .ready
-                        .send(Err(format!("the weights' VRAM lease was refused: {e}")));
-                    return;
-                }
-            };
-            let leases = GovernorLeases { governor, model };
-            run_cuda_in(driver, setup, graphs, &leases);
+/// The CUDA frame. With a `budget` (the registry's lease of the whole resident model) the
+/// lanes are built in what the weights and the log-mel batch leave of it ([`CoveredLeases`]);
+/// without one (`NativeResidence::Fixed`) nothing is counted.
+fn cuda(
+    setup: &Setup,
+    graphs: bool,
+    budget: Option<u64>,
+    serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
+) -> Result<Exit, String> {
+    match budget {
+        Some(bytes) => {
+            let dims = &setup.weights.manifest().dims;
+            let fixed = weights_bytes(dims) + mel_bytes(dims.num_mel_bins, HOST_FEATURES_BATCH);
+            let leases = CoveredLeases::new(bytes.saturating_sub(fixed));
+            cuda_in(setup, graphs, &leases, serve)
         }
-        None => run_cuda_in(driver, setup, graphs, &Unbudgeted),
+        None => cuda_in(setup, graphs, &Unbudgeted, serve),
     }
 }
 
@@ -349,33 +363,29 @@ fn leased<'m, 'r, L: Leases>(
     .map_err(|e: LaneLeaseError<DeviceError>| e.to_string())
 }
 
-fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool, leases: &L) {
-    let fail = |ready: &SyncSender<Result<(), String>>, what: &str, e: &dyn std::fmt::Display| {
-        let _ = ready.send(Err(format!("{what}: {e}")));
-    };
-    let runtime = match WhisperRuntime::open(0, cudakit::Options::default()) {
-        Ok(r) => r,
-        Err(e) => return fail(&setup.ready, "the CUDA runtime did not open", &e),
-    };
+fn cuda_in<L: Leases>(
+    setup: &Setup,
+    graphs: bool,
+    leases: &L,
+    serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
+) -> Result<Exit, String> {
+    let runtime = WhisperRuntime::open(0, cudakit::Options::default())
+        .map_err(|e| format!("the CUDA runtime did not open: {e}"))?;
     let options = ModelOptions {
         observer: Arc::clone(&setup.budget.observer),
         tune: tune_options(setup.budget.tune.clone()),
     };
-    let model = match DeviceModel::with_options(&runtime, &setup.weights, options) {
-        Ok(m) => m,
-        Err(e) => return fail(&setup.ready, "the weights did not load", &e),
-    };
+    let model = DeviceModel::with_options(&runtime, &setup.weights, options)
+        .map_err(|e| format!("the weights did not load: {e}"))?;
     let n_mels = setup.weights.manifest().dims.num_mel_bins;
-    let mel = match DeviceMel::new(&runtime, n_mels) {
-        Ok(m) => m,
-        Err(e) => return fail(&setup.ready, "the device log-mel did not load", &e),
-    };
+    let mel = DeviceMel::new(&runtime, n_mels)
+        .map_err(|e| format!("the device log-mel did not load: {e}"))?;
     let launch = if graphs {
         StepLaunch::Graphs
     } else {
         StepLaunch::Eager
     };
-    let (shape, lid_shape) = shapes(&setup);
+    let (shape, lid_shape) = shapes(setup);
     let heads = setup.weights.manifest().alignment_heads.clone();
     let arena = setup.budget.pcm_arena.clone();
     let device_input = arena.is_some();
@@ -384,20 +394,16 @@ fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool
         &model,
         (shape, &setup.rules, launch),
         (Some(&heads), device_input),
-    );
+    )
+    .map_err(|e| format!("the decode lanes did not build: {e}"))?;
     // Language detection reads its probe windows from the host: a few windows per file.
     let detect = leased(
         leases,
         &model,
         (lid_shape, &setup.lid_rules, launch),
         (None, false),
-    );
-    let (decode, detect) = match (decode, detect) {
-        (Ok(d), Ok(l)) => (d, l),
-        (Err(e), _) | (_, Err(e)) => {
-            return fail(&setup.ready, "the decode lanes did not build", &e);
-        }
-    };
+    )
+    .map_err(|e| format!("the decode lanes did not build: {e}"))?;
     if decode.shape.groups != shape.groups {
         tracing::warn!(
             wanted = shape.groups,
@@ -408,34 +414,26 @@ fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool
     // The leases live in this frame, as long as the lanes that use them.
     let (decode_lane, _decode_leases) = (decode.lane, decode.leases);
     let (detect_lane, _detect_leases) = (detect.lane, detect.leases);
-    let built = lanes(&setup, decode_lane, detect_lane);
-    drive(
-        driver,
-        setup,
-        built,
-        CudaFeatures {
-            runtime: &runtime,
-            model: &model,
-            mel,
-            pcm: arena.map(|a| (a, RefCell::default())),
-        },
-    );
+    let lanes = lanes(setup, decode_lane, detect_lane)?;
+    let features = CudaFeatures {
+        runtime: &runtime,
+        model: &model,
+        mel,
+        pcm: arena.map(|a| (a, RefCell::default())),
+    };
+    let mut exec = exec(setup, lanes, features);
+    let exit = serve(&mut exec);
+    drop(exec);
     if let Err(e) = model.save_tuning() {
         tracing::warn!(error = %e, "the tuned GEMM algorithms were not saved; the next start plans them again");
     }
+    Ok(exit)
 }
 
-fn run_host(driver: Driver<Work, Kind>, setup: Setup) {
-    let model = match HostModel::new(&setup.weights) {
-        Ok(m) => m,
-        Err(e) => {
-            let _ = setup
-                .ready
-                .send(Err(format!("the host model did not load: {e}")));
-            return;
-        }
-    };
-    let (shape, lid_shape) = shapes(&setup);
+fn host(setup: &Setup, serve: &mut dyn FnMut(&mut dyn Resident) -> Exit) -> Result<Exit, String> {
+    let model =
+        HostModel::new(&setup.weights).map_err(|e| format!("the host model did not load: {e}"))?;
+    let (shape, lid_shape) = shapes(setup);
     let heads = setup.weights.manifest().alignment_heads.clone();
     let n_mels = setup.weights.manifest().dims.num_mel_bins;
     let decode = HostLane::new(
@@ -449,8 +447,9 @@ fn run_host(driver: Driver<Work, Kind>, setup: Setup) {
         lid_shape,
         setup.lid_rules.clone(),
     );
-    let built = lanes(&setup, decode, detect);
-    drive(driver, setup, built, HostFeatures { n_mels });
+    let lanes = lanes(setup, decode, detect)?;
+    let mut exec = exec(setup, lanes, HostFeatures { n_mels });
+    Ok(serve(&mut exec))
 }
 
 #[cfg(test)]

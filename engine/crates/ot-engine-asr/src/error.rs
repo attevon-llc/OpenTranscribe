@@ -56,6 +56,27 @@ impl From<AsrError> for EngineError {
     }
 }
 
+/// What a registry refusal means to a window: a wait past `admission.load_wait_s` is
+/// [`AsrError::Busy`] with the registry's retry hint, a load that failed is
+/// [`AsrError::ModelMissing`], memory that ran out is [`AsrError::Oom`].
+#[cfg(any(feature = "native", feature = "parakeet-backend"))]
+impl From<ot_engine_gpu::RegistryError> for AsrError {
+    fn from(e: ot_engine_gpu::RegistryError) -> Self {
+        use ot_engine_gpu::RegistryError;
+        match e {
+            RegistryError::ResourceExhausted { retry_after, .. }
+            | RegistryError::Wait { retry_after, .. } => Self::Busy {
+                retry_after_ms: u64::try_from(retry_after.as_millis()).unwrap_or(u64::MAX),
+            },
+            RegistryError::UnitOutOfMemory { .. } | RegistryError::Shrink { .. } => {
+                Self::Oom(e.to_string())
+            }
+            RegistryError::Load { error, .. } => Self::ModelMissing(error.to_string()),
+            other => Self::Backend(other.to_string()),
+        }
+    }
+}
+
 /// A broken word rule (Wave 2 plan section 4.3; [MP §3.7]: every engine has word timestamps).
 /// Indexes are positions in the segment list and in the segment's words.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]

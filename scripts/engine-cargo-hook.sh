@@ -7,11 +7,11 @@
 #     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|ratchet|kernels|all
 #
 #   fmt     cargo fmt --all -- --check
-#   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same for the
-#           two crates the `kernels` feature touches, with that feature on
-#   test    cargo test --workspace --locked, then those two crates with `kernels` on
-#   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same two
-#           crates with `kernels` on
+#   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same on every
+#           feature leg below
+#   test    cargo test --workspace --locked, then two crates with `kernels` on
+#   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same on
+#           every feature leg below
 #   deny    cargo deny check (licences, bans, sources, advisories)
 #   shear   cargo shear --locked --deny-warnings (dependencies no source line uses, or that belong
 #           in [dev-dependencies]; deliberate exceptions are `[package.metadata.cargo-shear]
@@ -19,13 +19,26 @@
 #   ratchet scripts/guards/check_rust_lint_ratchet.py: rustc lints with findings left may not grow
 #   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
 #
-# The `kernels` feature is off by default (`cargo xtask kernels check` fails if a default build
-# turns it on while an area is source-only), so the default runs never compile TopK, the embedded
-# artifacts or `ot-engine client topk-bench`. The second leg of clippy, test and doc does, for
-# just `ot-engine-gpu` and `ot-engine-server`: the only crates with feature-gated code, so every
-# other crate is reused from the default leg (same target dir, same flags) and nothing builds
-# twice. The GPU-only tests (`topk_gpu`, `real_device`) stay env-gated or `#[ignore]`d and pass
-# or skip without a card.
+# Features are off by default, so the default leg never compiles the code they gate: the embedded
+# CUDA kernels (`kernels`), the native Whisper backend's CUDA lane, the speakrs backends
+# (`cpu`, `cuda-rtx30`, `cuda`). Every image ships one of those sets, so clippy and doc also run
+# once per FEATURE_LEGS entry, over the whole workspace: crates the leg's features do not touch
+# keep their default-leg artifacts (same target dir, same flags) and nothing builds twice, and a
+# crate gaining a feature-gated target is covered without editing this list. The GPU-only tests
+# (`topk_gpu`, `real_device`, `native_registry_gpu`) stay env-gated or `#[ignore]`d and pass or
+# skip without a card.
+#
+# The legs are the sets the images build (engine/docker/Dockerfile ENGINE_FEATURES, expanded
+# through ot-engine-server/Cargo.toml's `cuda-rtx30`, `cuda` and `cpu`) with `kernels` added where
+# an image carries CUDA, minus `parakeet`: scriptrs needs the U1 patch (`cargo xtask upstream
+# vendor`), which a gate run does not apply. Update a leg when those feature lists change.
+#
+#   cuda-rtx30,cpu   the default image
+#   cuda             the portable CUDA image
+#   cpu              the CPU-only image: speakrs on the CPU, no native Whisper
+#
+# Only the `kernels` code is also run by `test` (two crates, on a host with no card); the image
+# legs are compiled and linted, since running speakrs needs models.
 #
 # Runs from engine/. CARGO_TARGET_DIR defaults to <repo>/.claude/tmp/cargo-target/hooks (never
 # into the tree); a lane exports its own. Incremental builds are off (engine/.cargo/config.toml) so the
@@ -50,15 +63,35 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/.claude/tmp/cargo-target/hooks}"
 cd "$REPO_ROOT/engine"
 
-# Packages that own `kernels` code, and the one flag that turns it on for both.
+# The feature legs (header): cargo arguments after the subcommand, one string per leg.
+FEATURE_LEGS=(
+    "--workspace --features ot-engine-server/kernels,ot-engine-server/cpu,ot-engine-diar/cuda-rtx30"
+    "--workspace --features ot-engine-server/kernels,ot-engine-diar/cuda"
+    "-p ot-engine-server --features cpu"
+)
+
+# Packages that own `kernels` code, and the one flag that turns it on for both: the test leg.
 KERNEL_PKGS=(-p ot-engine-gpu -p ot-engine-server)
 KERNEL_FEATURES=(--features ot-engine-server/kernels)
 
+# Runs `cargo <args...>` once per feature leg; the leg's arguments go before `--`-style tails.
+each_leg() {
+    local leg
+    local -a args
+    for leg in "${FEATURE_LEGS[@]}"; do
+        read -ra args <<<"$leg"
+        echo "== feature leg: $leg" >&2
+        "$@" "${args[@]}"
+    done
+}
+
 run_fmt() { cargo fmt --all -- --check; }
+
+clippy_leg() { cargo clippy "$@" --all-targets --locked -- -D warnings; }
 
 run_clippy() {
     cargo clippy --workspace --all-targets --locked -- -D warnings
-    cargo clippy "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --all-targets --locked -- -D warnings
+    each_leg clippy_leg
 }
 
 run_test() {
@@ -66,9 +99,11 @@ run_test() {
     cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
 }
 
+doc_leg() { RUSTDOCFLAGS="-D warnings" cargo doc "$@" --no-deps --locked; }
+
 run_doc() {
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-    RUSTDOCFLAGS="-D warnings" cargo doc "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --no-deps --locked
+    each_leg doc_leg
 }
 
 run_deny() {

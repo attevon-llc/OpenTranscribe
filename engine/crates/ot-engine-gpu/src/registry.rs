@@ -523,6 +523,37 @@ impl ModelRegistry {
         }
     }
 
+    /// [`Self::acquire`], asked again after each [`RegistryError::Wait`] once its hint has passed
+    /// (at most `poll_cap`, so a long hint is rechecked sooner), until the model is ready or any
+    /// other answer comes: [`RegistryError::ResourceExhausted`] once the request has waited
+    /// `admission.load_wait_s`, which bounds the loop. Blocking, like every load: call it on a
+    /// model runner thread or the blocking pool. `waiting_since` is on the registry's clock
+    /// ([`Self::now`]).
+    ///
+    /// # Errors
+    ///
+    /// Every error of [`Self::acquire`] except `Wait`.
+    pub fn acquire_waiting(
+        &self,
+        id: &ModelId,
+        waiting_since: Instant,
+        poll_cap: Duration,
+    ) -> Result<ModelHandle, RegistryError> {
+        loop {
+            match self.acquire(id, waiting_since) {
+                Err(RegistryError::Wait { retry_after, .. }) => {
+                    std::thread::sleep(retry_after.min(poll_cap));
+                }
+                answer => return answer,
+            }
+        }
+    }
+
+    /// Now, on the registry's clock: the time a caller measures a `waiting_since` from.
+    pub fn now(&self) -> Instant {
+        self.0.clock.now()
+    }
+
     /// Unload every lazy model with no queued or running work that has not been used for
     /// `idle` (and is past `registry.min_residency_s`); returns the ids unloaded, in eviction
     /// order. Blocking: the adapters free their memory on the calling thread.

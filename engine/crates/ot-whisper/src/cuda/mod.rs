@@ -6,6 +6,7 @@
 //!   encoder and the decoder share.
 //! - [`gemm`]: the linear layers as cuBLASLt `MatmulPlan`s through one `MatmulCache`.
 //! - [`input`]: the device front end: device PCM gathered per window and its log-mel (D16).
+//! - [`footprint`]: the device bytes of a lane by part, what it leases before it allocates.
 //! - [`encoder`]: the encoder pass over a batch of windows and the cross K/V slots it fills.
 //! - [`state`]: the lane's device state of plan section 5.0 and the copies of a check.
 //! - [`decoder`]: one decode step over a span of groups, decoder then search.
@@ -18,6 +19,7 @@
 pub mod align;
 pub mod decoder;
 pub mod encoder;
+pub mod footprint;
 pub mod gemm;
 #[expect(
     unsafe_code,
@@ -56,6 +58,21 @@ pub enum DeviceError {
     /// An input or a model does not fit what the device code was built for.
     #[error("{0}")]
     Shape(String),
+}
+
+impl DeviceError {
+    /// Whether the driver ran out of device memory (`CUDA_ERROR_OUT_OF_MEMORY`), the one
+    /// failure a smaller lane can avoid.
+    #[must_use]
+    pub fn is_out_of_memory(&self) -> bool {
+        use cudakit::cudarc::driver::DriverError;
+        use cudakit::cudarc::driver::sys::CUresult;
+        let oom = |e: &DriverError| e.0 == CUresult::CUDA_ERROR_OUT_OF_MEMORY;
+        match self {
+            Self::Driver(e) | Self::Cuda(cudakit::Error::Driver(e)) => oom(e),
+            _ => false,
+        }
+    }
 }
 
 impl From<DeviceError> for LaneError {

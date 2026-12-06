@@ -79,6 +79,7 @@ pub mod observe;
 pub mod parity;
 pub mod pipeline;
 pub mod reference;
+pub mod residency;
 pub mod search;
 pub mod st;
 pub mod step;

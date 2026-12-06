@@ -52,6 +52,13 @@ impl DeviceInput {
         })
     }
 
+    /// Device bytes [`Self::new`] allocates for `max_batch` windows of `n_mels` bins: the gather
+    /// slots and the log-mel scratch (`MelScratch`).
+    #[must_use]
+    pub fn bytes(max_batch: usize, n_mels: usize) -> u64 {
+        DeviceMel::scratch_bytes(max_batch, n_mels) + (max_batch * WINDOW_SAMPLES * 2) as u64
+    }
+
     /// The features of `windows` into `out` (`[windows][n_mels][3000]` FP16 bits), queued on
     /// the model's stream.
     ///

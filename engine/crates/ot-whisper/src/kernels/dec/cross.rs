@@ -89,6 +89,16 @@ impl CrossScratch {
         })
     }
 
+    /// Device bytes [`Self::new`] allocates, for the VRAM lease.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::DimensionOverflow`] for a size that overflows.
+    pub fn bytes(rows: usize, heads: usize, frames: usize) -> Result<u64, Error> {
+        let lens = Self::lens(rows, heads, frames, frames.div_ceil(CHUNK))?;
+        Ok(lens.iter().map(|n| *n as u64 * 4).sum())
+    }
+
     fn lens(rows: usize, heads: usize, frames: usize, chunks: usize) -> Result<[usize; 3], Error> {
         Ok([
             element_count("wdec scores", &[rows, heads, frames])?,

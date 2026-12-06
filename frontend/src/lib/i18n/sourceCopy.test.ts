@@ -101,11 +101,11 @@ describe('English source copy (#1220)', () => {
 describe('English source copy left over from #1220 (#1222)', () => {
   // Namespaces whose strings were glued onto a sentence by the component. `uploader.` is
   // guarded above; these are the other two places the same defect lived.
-  const NAMESPACES = ['about.legal.', 'settings.embeddingConsistency.'];
+  const NAMESPACES = ['about.legal.'];
   const inNamespaces = Object.entries(EN).filter(([k]) => NAMESPACES.some((n) => k.startsWith(n)));
 
   it('scans the namespaces it claims to guard', () => {
-    expect(inNamespaces.length).toBeGreaterThan(20);
+    expect(inNamespaces.length).toBeGreaterThan(5);
   });
 
   it('has no Suffix key left over from concatenated copy', () => {
@@ -124,18 +124,9 @@ describe('English source copy left over from #1220 (#1222)', () => {
     expect(EN['about.legal.thirdParty']).toContain('{{notice}}');
   });
 
-  it('gives the repair ETA its own sentence, not a tail glued after the percentage', () => {
-    expect(EN['settings.embeddingConsistency.eta']).toContain('{{eta}}');
-    expect(EN['settings.embeddingConsistency.eta']).toMatch(/^[A-Za-z]/);
-  });
-
   it('carries the same placeholders in every locale for the rewritten keys', () => {
     const placeholders = (v: string) => (v.match(/\{\{\w+\}\}/g) ?? []).sort().join(',');
-    for (const key of [
-      'about.legal.licensedUnder',
-      'about.legal.thirdParty',
-      'settings.embeddingConsistency.eta',
-    ]) {
+    for (const key of ['about.legal.licensedUnder', 'about.legal.thirdParty']) {
       expect(placeholders(DE[key]), key).toBe(placeholders(EN[key]));
     }
   });

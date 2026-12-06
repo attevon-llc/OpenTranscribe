@@ -262,6 +262,8 @@ pub struct ModelsConfig {
     /// The speakrs diarization and embedding models.
     #[serde(rename = "speakrs-community1")]
     pub speakrs_community1: SpeakrsConfig,
+    /// The speaker gender classifier (model set `gender`), run where speakrs runs.
+    pub gender: GenderModelConfig,
     /// Whisper large-v3-turbo (the default Whisper model).
     #[serde(rename = "whisper-large-v3-turbo")]
     pub whisper_large_v3_turbo: AsrModelConfig,
@@ -406,6 +408,17 @@ pub struct SpeakrsConfig {
     pub diar: DiarBatching,
     /// Embedding batching.
     pub embed: EmbedBatching,
+}
+
+/// The speaker gender classifier (`models.gender`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GenderModelConfig {
+    /// Directory of the model set: `<models root>/gender/<revision>`. Gender is served only once
+    /// `ot-engine models verify --set gender` has verified the set there.
+    pub dir: String,
+    /// Longest clip of one speaker window the model sees, seconds (2 to 20).
+    pub max_clip_seconds: f64,
 }
 
 /// VRAM a pinned model holds; summed by the budget check.

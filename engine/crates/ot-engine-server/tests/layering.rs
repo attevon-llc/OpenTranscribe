@@ -39,7 +39,15 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ),
         (
             "ot-engine-diar",
-            Some(&["ot-engine-core", "ot-engine-audio", "ot-engine-gpu"][..]),
+            // RF-E5 / int-f1: the gender model (`gender` feature) runs on ot-encoder's wav2vec2.
+            Some(
+                &[
+                    "ot-engine-core",
+                    "ot-engine-audio",
+                    "ot-engine-gpu",
+                    "ot-encoder",
+                ][..],
+            ),
         ),
         // Wave 2 (plan section 2.2): the VAD scan, the ASR traits and backends, post-processing.
         (

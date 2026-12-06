@@ -15,6 +15,8 @@ pub mod error;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
 pub mod gender;
+#[cfg(feature = "gender")]
+pub mod gender_model;
 pub mod h2d;
 #[cfg(feature = "backend")]
 pub mod load;

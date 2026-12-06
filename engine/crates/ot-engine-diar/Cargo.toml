@@ -27,6 +27,9 @@ tracing.workspace = true
 # the result mapping only, which is what the tests of everything above it use.
 speakrs = { workspace = true, optional = true }
 cudakit = { workspace = true, optional = true }
+# The gender model (src/gender_model.rs): the wav2vec2 classifier, its FP32 host reference and
+# its CUDA path on the nn kernels (RF-E5). Optional, behind `gender`.
+ot-encoder = { workspace = true, optional = true }
 futures-util = { workspace = true, features = ["alloc"] }
 
 [dev-dependencies]
@@ -36,6 +39,8 @@ clap.workspace = true
 hound.workspace = true
 ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 proptest.workspace = true
+# The gender model tests read the tiny wav2vec2 oracle's inputs.json (src/gender_model_tests.rs).
+serde.workspace = true
 tempfile.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
@@ -44,6 +49,10 @@ tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 name = "diar_bank"
 required-features = ["backend"]
 
+[[example]]
+name = "gender_b3"
+required-features = ["gender"]
+
 # The backend features of the server (plan section 2.1) each select speakrs' matching backend.
 [features]
 cpu = ["backend", "speakrs/cpu"]
@@ -51,8 +60,10 @@ cuda-rtx30 = ["backend", "dep:cudakit", "speakrs/cuda-rtx30"]
 cuda = ["backend", "dep:cudakit", "speakrs/cuda"]
 # Internal: the real model code (`load`, `speakrs_backend`); every backend feature enables it.
 backend = ["dep:speakrs"]
-# Reserved for the production classifier (the `ot-encoder` wav2vec2 type, lane RF-E5). The trait
+# The production gender classifier over `ot-encoder`'s wav2vec2 (src/gender_model.rs). The trait
 # and the window policy in src/gender.rs always compile: they load no model.
-gender = []
+gender = ["dep:ot-encoder"]
+# The nn kernel artifacts the CUDA gender path launches, embedded per tier (ot-encoder's).
+kernels = ["gender", "ot-encoder/kernels"]
 # The scripted backend of `fake`, for the tests of this crate and of the server.
 test-support = []

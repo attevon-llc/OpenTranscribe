@@ -314,23 +314,26 @@ pub fn file_matches(path: &Path, expected_size: u64, expected_sha: &str) -> bool
 
 /// The model set the engine's `models.speakrs-community1.dir` points at.
 pub const SERVED_SET: &str = "diar";
+/// The model set the engine's `models.gender.dir` points at.
+pub const GENDER_SET: &str = "gender";
 
-/// The state the serving process reports at start for the configured models directory.
+/// The state the serving process reports at start for the directory configured under `key`
+/// for model set `set_name`.
 ///
-/// `dir` must be `<models root>/<set dir>/<revision>` of the embedded manifest's [`SERVED_SET`],
-/// so a configuration that points anywhere else, or at another revision than the one pinned,
-/// reads `failed` with the reason, instead of loading files nobody verified. The cheap check
+/// `dir` must be `<models root>/<set dir>/<revision>` of the embedded manifest's set, so a
+/// configuration that points anywhere else, or at another revision than the one pinned, reads
+/// `failed` with the reason, instead of loading files nobody verified. The cheap check
 /// [`evaluate`] does then runs against the models root above it.
 #[must_use]
-pub fn serve_status(dir: &Path) -> Status {
+pub fn serve_status(set_name: &str, key: &str, dir: &Path) -> Status {
     let manifest = match Manifest::embedded() {
         Ok(m) => m,
         Err(e) => return status(State::Failed, e.to_string()),
     };
-    let Ok(set) = manifest.set(SERVED_SET) else {
+    let Ok(set) = manifest.set(set_name) else {
         return status(
             State::Failed,
-            format!("the manifest has no set `{SERVED_SET}`"),
+            format!("the manifest has no set `{set_name}`"),
         );
     };
     let tail = Path::new(&set.dir).join(&set.revision);
@@ -340,12 +343,12 @@ pub fn serve_status(dir: &Path) -> Status {
         .filter(|_| dir.ends_with(&tail))
         .map(Path::to_path_buf);
     match root {
-        Some(root) => evaluate(&root, &manifest, SERVED_SET),
+        Some(root) => evaluate(&root, &manifest, set_name),
         None => status(
             State::Failed,
             format!(
-                "models.speakrs-community1.dir is {} but the manifest pins <models root>/{}; \
-                 set the directory `ot-engine models pull --set {SERVED_SET}` fills",
+                "{key} is {} but the manifest pins <models root>/{}; \
+                 set the directory `ot-engine models pull --set {set_name}` fills",
                 dir.display(),
                 tail.display()
             ),

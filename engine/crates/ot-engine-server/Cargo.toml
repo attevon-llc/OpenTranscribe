@@ -53,9 +53,9 @@ uuid = { workspace = true, features = ["v4"] }
 # Backend features of the image (plan section 2.1), forwarded to the crates that own them.
 [features]
 default = []
-cpu = ["ot-engine-diar/cpu", "vad-ort"]
-cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "vad-ort", "parakeet"]
-cuda = ["ot-engine-diar/cuda", "vad-ort", "parakeet"]
+cpu = ["ot-engine-diar/cpu", "vad-ort", "gender"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "vad-ort", "parakeet", "gender"]
+cuda = ["ot-engine-diar/cuda", "vad-ort", "parakeet", "gender"]
 # Wave 2 (plan section 2.2). The VAD is on in every image, the lite one included; Parakeet comes
 # with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
 vad-ort = ["ot-engine-vad/vad-ort"]
@@ -64,7 +64,7 @@ ct2 = ["ot-engine-asr/ct2"]
 ct2-cuda = ["ot-engine-asr/ct2-cuda"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench` (plan section 9).
-kernels = ["ot-engine-gpu/kernels"]
+kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels"]
 gender = ["ot-engine-diar/gender"]
 
 [dev-dependencies]
@@ -75,7 +75,7 @@ tempfile.workspace = true
 # The fake driver and NVML of the card-rule tests (src/card_rules.rs).
 ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 # The scripted backend of the diarization tests.
-ot-engine-diar = { path = "../ot-engine-diar", features = ["test-support"] }
+ot-engine-diar = { path = "../ot-engine-diar", features = ["test-support", "gender"] }
 # The fake text backends of the Text service tests (tests/text_server.rs).
 ot-engine-text = { path = "../ot-engine-text", features = ["test-fakes"] }
 tonic = { workspace = true, features = ["channel"] }

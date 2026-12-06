@@ -233,8 +233,8 @@ engine/
   `ot-engine-gpu` also depends on `ot-engine-config` (Wave 2 L2-C: the governor, registry and
   batchers read their `[registry]` and `[models.*]` tables through it; `tests/layering.rs`
   holds the edge).
-  `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`) and `ot-engine-gpu` (for
-  the ledger).
+  `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`), `ot-engine-gpu` (for
+  the ledger) and, behind its `gender` feature, `ot-encoder` (the wav2vec2 gender model).
 - `ot-engine-vad` depends on `ot-engine-core` and `ot-engine-audio` (for `PcmRead`).
   `ot-engine-asr` depends on those two, on `ot-engine-vad` (its planners read `VadFrames`) and on
   `ot-engine-gpu` (leases). `ot-engine-assemble` depends on no internal crate (Wave 2 plan §2.2).

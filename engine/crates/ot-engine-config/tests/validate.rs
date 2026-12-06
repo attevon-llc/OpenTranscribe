@@ -221,3 +221,14 @@ fn text_roles_name_each_role_once_and_all_alone() {
     let err = check_file(zero.path()).unwrap_err().to_string();
     assert!(err.contains("text.workers"), "{err}");
 }
+
+#[test]
+fn a_gender_clip_cap_outside_two_to_twenty_seconds_is_rejected() {
+    for bad in ["1.5", "20.5"] {
+        let f = operator(&format!("[models.gender]\nmax_clip_seconds = {bad}\n"));
+        let err = check_file(f.path()).unwrap_err().to_string();
+        assert!(err.contains("models.gender.max_clip_seconds"), "{err}");
+    }
+    let f = operator("[models.gender]\nmax_clip_seconds = 2.0\n");
+    assert!(check_file(f.path()).is_ok());
+}

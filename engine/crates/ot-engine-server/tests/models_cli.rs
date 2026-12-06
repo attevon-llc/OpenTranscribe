@@ -141,6 +141,11 @@ fn the_default_models_directory_is_where_pull_puts_the_set() {
         PathBuf::from(&loaded.config.models.speakrs_community1.dir),
         want
     );
+    let gender = m.set("gender").unwrap();
+    assert_eq!(
+        PathBuf::from(&loaded.config.models.gender.dir),
+        gender.path_under(Path::new("/models/engine"))
+    );
 }
 
 #[test]

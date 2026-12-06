@@ -4,9 +4,12 @@
 //!
 //! [`install`] takes a running [`RunnerHandle`] (a real speakrs runner in production, the
 //! scripted backend in tests) and adds everything to the registration [`Components`].
-//! Loading speakrs from the configuration is in [`speakrs`].
+//! Loading speakrs from the configuration is in [`speakrs`], the gender model (feature
+//! `gender`) in `gender`.
 
 mod embedder;
+#[cfg(feature = "gender")]
+pub mod gender;
 mod health;
 mod pipelines;
 pub mod speakrs;
@@ -186,9 +189,11 @@ pub fn install(
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     // Models are only loaded from a set `ot-engine models verify` has hashed against the
     // manifest; anything else is reported with the command that fixes it (plan D2).
-    let provisioned = provision::serve_status(Path::new(
-        &ctx.settings.config.models.speakrs_community1.dir,
-    ));
+    let provisioned = provision::serve_status(
+        provision::SERVED_SET,
+        "models.speakrs-community1.dir",
+        Path::new(&ctx.settings.config.models.speakrs_community1.dir),
+    );
     if provisioned.state != State::Verified {
         tracing::error!(state = provisioned.state.as_str(), reason = %provisioned.reason, "the models are not provisioned");
         let mut fields = health::unverified_fields(&provisioned.reason, &ctx.settings.config);

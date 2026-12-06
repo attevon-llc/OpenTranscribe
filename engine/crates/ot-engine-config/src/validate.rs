@@ -221,6 +221,14 @@ fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
 }
 
 fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
+    let g = c.models.gender.max_clip_seconds;
+    if !(2.0..=20.0).contains(&g) {
+        k.fail(
+            "models.gender.max_clip_seconds",
+            g,
+            "must be between 2 (the Python setting's floor) and 20 (the model's limit)",
+        );
+    }
     let m = &c.models.speakrs_community1;
     let p = "models.speakrs-community1";
     k.resolved_range(

@@ -156,6 +156,17 @@ fn device(e: impl std::fmt::Display) -> EncoderError {
 }
 
 impl DeviceWav2vec2 {
+    /// Opens visible device `ordinal` (`CUDA_VISIBLE_DEVICES` decides which host card) and
+    /// loads `src` on it, as [`Self::new`].
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Device`] when the device cannot be opened, then [`Self::new`]'s.
+    pub fn open(ordinal: usize, src: &dyn TensorSource) -> Result<Self, EncoderError> {
+        let runtime = NnRuntime::open(ordinal, cudakit::Options::default()).map_err(device)?;
+        Self::new(runtime, src)
+    }
+
     /// Uploads `src` as FP16 to `runtime`'s device, loads the kernels, prepares cuBLASLt and
     /// allocates the scratch of the manifest's longest clip.
     ///

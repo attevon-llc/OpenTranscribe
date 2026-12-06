@@ -233,6 +233,11 @@ mod real {
             models_dir: spec.dir.display().to_string(),
             verified_at: SystemTime::now(),
         };
+        // Before the runner starts, so a gender model that cannot load leaves nothing running.
+        #[cfg(feature = "gender")]
+        let gender = crate::diar::gender::load_from_config(cfg)?;
+        #[cfg(not(feature = "gender"))]
+        let gender = None;
         let runner = Runner::spawn(
             backend,
             runner_cfg,
@@ -249,11 +254,7 @@ mod real {
             window_rule,
             embed,
             sizes,
-            // The production classifier is the `GenderClassifier` implementation lane RF-E5
-            // builds on `ot-encoder` (family `wav2vec2`); until it is constructed here, a
-            // request for gender is answered without genders and `/healthz` reports
-            // `models_gender: false`.
-            gender: None,
+            gender,
         })
     }
 

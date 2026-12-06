@@ -62,13 +62,14 @@ describe('Voice review section of the inbox', () => {
     render(InboxTab, { props });
     const rows = await screen.findAllByTestId('voice-review-item');
     expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('81%');
-    expect(rows[0].textContent).toContain('Grace');
-    expect(rows[0].querySelector('[data-action="accept"]')).not.toBeNull();
-    expect(rows[1].querySelector('[data-action="accept"]')).toBeNull();
-    expect(rows[1].querySelector('[data-action="reembed"]')).toBeNull();
-    expect(rows[1].querySelector('[data-action="keep"]')).not.toBeNull();
-    expect(rows[1].textContent).toContain('too little clear speech');
+    const [first, second] = rows as [HTMLElement, HTMLElement];
+    expect(first.textContent).toContain('81%');
+    expect(first.textContent).toContain('Grace');
+    expect(first.querySelector('[data-action="accept"]')).not.toBeNull();
+    expect(second.querySelector('[data-action="accept"]')).toBeNull();
+    expect(second.querySelector('[data-action="reembed"]')).toBeNull();
+    expect(second.querySelector('[data-action="keep"]')).not.toBeNull();
+    expect(second.textContent).toContain('too little clear speech');
   });
 
   it('answering removes the row; a 409 shows the fixed message as a toast and keeps it', async () => {
@@ -82,12 +83,15 @@ describe('Voice review section of the inbox', () => {
         response: { status: 409, data: { detail: 'That profile was refused earlier.' } },
       });
     render(InboxTab, { props });
-    let rows = await screen.findAllByTestId('voice-review-item');
-    await fireEvent.click(rows[0].querySelector('[data-action="keep"]') as HTMLElement);
+    const [row1] = (await screen.findAllByTestId('voice-review-item')) as [
+      HTMLElement,
+      HTMLElement,
+    ];
+    await fireEvent.click(row1.querySelector('[data-action="keep"]') as HTMLElement);
     await waitFor(() => expect(api.resolveSpeakerReview).toHaveBeenCalledWith('r1', 'keep'));
     await waitFor(() => expect(screen.getAllByTestId('voice-review-item')).toHaveLength(1));
-    rows = screen.getAllByTestId('voice-review-item');
-    await fireEvent.click(rows[0].querySelector('[data-action="accept"]') as HTMLElement);
+    const [row2] = screen.getAllByTestId('voice-review-item') as [HTMLElement];
+    await fireEvent.click(row2.querySelector('[data-action="accept"]') as HTMLElement);
     await waitFor(() =>
       expect(toastStore.error).toHaveBeenCalledWith('That profile was refused earlier.')
     );

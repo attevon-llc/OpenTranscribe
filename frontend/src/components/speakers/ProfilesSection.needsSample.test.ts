@@ -27,6 +27,7 @@ describe('needs_sample chip', () => {
     });
     const chips = screen.getAllByText('Add a recording to re-enable voice matching');
     expect(chips).toHaveLength(1);
-    expect(chips[0].closest('.profile-card')?.textContent).toContain('a');
+    const [chip] = chips as [HTMLElement];
+    expect(chip.closest('.profile-card')?.textContent).toContain('a');
   });
 });

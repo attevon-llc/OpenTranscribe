@@ -1738,6 +1738,8 @@
   "speaker.newSpeakerSlotHint": "将创建在 {{label}} 位置。",
   "speaker.placeholderNameRejected": "类似 SPEAKER_01 的名称保留给自动说话人分离标签。请输入真实姓名。",
   "speaker.unconfirmedSuggestion": "未确认的建议",
+  "live.identity.unconfirmed": "未确认",
+  "live.speaker.identifying": "识别中…",
   "speaker.acceptSuggestionTitle": "将此建议采用为说话人姓名",
   "metadata.fileDetails": "文件详情",
   "metadata.fileId": "文件 ID",

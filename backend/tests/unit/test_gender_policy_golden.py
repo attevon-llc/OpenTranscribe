@@ -11,21 +11,16 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
-from typing import TYPE_CHECKING
 from typing import Any
-from typing import cast
 
 import numpy as np
 import pytest
 
+from app.models.speaker import Speaker
 from app.services import audio_segment_utils
+from app.services.speaker_attribute_service import SpeakerAttributeService
 from app.tasks import speaker_attribute_inference as inference
 from app.tasks import speaker_attribute_task as task
-
-if TYPE_CHECKING:
-    from app.models.speaker import Speaker
-    from app.services.speaker_attribute_service import SpeakerAttributeService
 
 pytestmark = pytest.mark.unit
 
@@ -42,10 +37,11 @@ SAMPLE_RATE = 16000
 SPEAKER_ID = 1
 
 
-class _ScriptedService:
-    """The service's ``_run_inference`` over scripted softmax outputs, argmax as in Python."""
+class _ScriptedService(SpeakerAttributeService):
+    """The service with ``_run_inference`` over scripted softmax outputs, argmax as in Python."""
 
     def __init__(self, probs: list[list[float]]) -> None:
+        super().__init__(force_cpu=True)
         self._probs = list(probs)
 
     def _run_inference(self, audio_np: np.ndarray) -> tuple[str, float]:
@@ -78,16 +74,9 @@ def python_verdict(case: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> dic
     monkeypatch.setattr(inference, "extract_audio_segment_np", fetch)
     items = [(SPEAKER_ID, {"start": s, "end": e}) for s, e in python_windows(case)]
     service = _ScriptedService(case["window_probs"])
-    probs, counts = inference._run_gender_inference_parallel(
-        "src", items, cast("SpeakerAttributeService", service)
-    )
-    speaker = SimpleNamespace(
-        id=SPEAKER_ID,
-        predicted_gender=None,
-        attribute_confidence=None,
-        attributes_predicted_at=None,
-    )
-    task._store_gender_results(cast("list[Speaker]", [speaker]), probs, counts)
+    probs, counts = inference._run_gender_inference_parallel("src", items, service)
+    speaker = Speaker(id=SPEAKER_ID)
+    task._store_gender_results([speaker], probs, counts)
     if speaker.predicted_gender is None:
         return None
     clips = counts[SPEAKER_ID]

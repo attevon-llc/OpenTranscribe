@@ -46,3 +46,8 @@ tokio = { workspace = true, features = ["sync", "rt", "time", "macros", "rt-mult
 kernels = ["ot-encoder/kernels"]
 # Deterministic fake backends (src/fake.rs) for the contract, admission and role tests.
 test-fakes = ["ot-engine-gpu/test-support"]
+
+# The GPU leg: one model set through the Text service on the card (examples/text_leg.rs).
+[[example]]
+name = "text_leg"
+required-features = ["kernels", "test-fakes"]

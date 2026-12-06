@@ -118,7 +118,14 @@ impl EmbedService {
                 }
             })
             .collect();
-        Ok((EmbedIn { audio, items }, covered))
+        Ok((
+            EmbedIn {
+                audio,
+                items,
+                request_gender: false,
+            },
+            covered,
+        ))
     }
 }
 

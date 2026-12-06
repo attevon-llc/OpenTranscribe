@@ -249,6 +249,11 @@ mod real {
             window_rule,
             embed,
             sizes,
+            // The production classifier is the `GenderClassifier` implementation lane RF-E5
+            // builds on `ot-encoder` (family `wav2vec2`); until it is constructed here, a
+            // request for gender is answered without genders and `/healthz` reports
+            // `models_gender: false`.
+            gender: None,
         })
     }
 

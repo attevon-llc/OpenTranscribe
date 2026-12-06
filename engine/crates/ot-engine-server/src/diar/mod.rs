@@ -17,7 +17,7 @@ use std::sync::Arc;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{Admission, Readiness};
 use ot_engine_diar::embed::WindowRule;
-use ot_engine_diar::{Runner, RunnerHandle};
+use ot_engine_diar::{Runner, RunnerHandle, SpeakerGender};
 use ot_engine_proto::v1 as pb;
 
 pub use embedder::{EmbedAudio, EmbedIn, EmbedSetup, Embedder};
@@ -35,6 +35,8 @@ pub const MODEL_ID: &str = "speakrs-community1";
 pub const PROVIDER: &str = "ot-engine/speakrs";
 /// The features the diarization wiring serves.
 pub const FEATURES: [&str; 3] = ["jobs.diarize", "embed.windows", "embed.quality"];
+/// The features served only while a gender model is loaded.
+pub const GENDER_FEATURES: [&str; 1] = ["jobs.gender"];
 
 /// Bounds of `Embed`, from `[models.speakrs-community1.embed]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +81,9 @@ pub struct Wiring {
     pub embed: EmbedLimits,
     /// Pipeline capacities.
     pub sizes: PipelineSizes,
+    /// The gender model under the window policy, when one is loaded. `None` serves every request
+    /// without genders and advertises neither `jobs.gender` nor `embed.gender`.
+    pub gender: Option<SpeakerGender>,
 }
 
 /// What the three entry points share.
@@ -110,6 +115,7 @@ pub fn install(
         window_rule,
         embed,
         sizes,
+        gender,
     } = wiring;
     let info = Arc::new(info);
     let provenance = health::provenance(&info, window_rule, &ctx.settings.config);
@@ -130,6 +136,7 @@ pub fn install(
             rule: window_rule,
             limits: embed,
             sizes,
+            gender: gender.clone(),
         },
     ));
     let diarizer = Arc::new(Diarizer::new(
@@ -137,17 +144,27 @@ pub fn install(
         &runner,
         ingest.clone(),
         sizes,
+        gender.clone(),
     ));
 
     components.features.extend(FEATURES);
+    if gender.is_some() {
+        components.features.extend(GENDER_FEATURES);
+    }
     if ingest.as_ref().is_some_and(|i| i.serves_waveform()) {
         components.features.push("result.waveform");
     }
-    components.job_pipeline = Some(pipelines::job_pipeline(&core, &runner, ingest, sizes));
+    components.job_pipeline = Some(pipelines::job_pipeline(
+        &core,
+        &runner,
+        ingest,
+        sizes,
+        gender.clone(),
+    ));
     components.loaded_models.push(MODEL_ID.to_owned());
     components
         .health
-        .extend(info.health_fields(&ctx.settings.config));
+        .extend(info.health_fields(&ctx.settings.config, gender.is_some()));
     components.grpc = std::mem::take(&mut components.grpc).add_service(
         crate::grpc::embed::service(Arc::clone(&embedder), ctx.settings.max_message_bytes),
     );

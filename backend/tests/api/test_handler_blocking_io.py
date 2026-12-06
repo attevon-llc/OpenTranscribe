@@ -327,7 +327,7 @@ BLOCKING_HELPERS = [
     # Blocking OpenSearch (model-id write + ingest-pipeline PUT). Moved from app.main into
     # neural_bootstrap.py by issue #625; still reached only via run_in_threadpool, now inside
     # ensure_neural_search_bootstrap.
-    (neural_bootstrap, "_adopt_managed_embedding_model"),
+    (neural_bootstrap, "_adopt_registered_model"),
     # Builds a lazily-connecting async pool and schedules a task; nothing to await.
     (websockets, "setup_redis"),
     # In-memory bookkeeping only, mirroring ConnectionManager.disconnect.

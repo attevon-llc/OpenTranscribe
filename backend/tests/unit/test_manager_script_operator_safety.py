@@ -274,7 +274,6 @@ def test_model_cache_perms_are_dirs_755_files_644_and_do_not_abort(tmp_path):
         "torch",
         "nltk_data",
         "sentence-transformers",
-        "opensearch-ml",
         "diar-native",
         "password-blocklist",
     ):

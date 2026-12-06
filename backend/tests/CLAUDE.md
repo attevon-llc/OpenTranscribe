@@ -75,8 +75,8 @@ what it appears to. A green one from the wrong schema is worse.
     card**. The gate DETECTS that topology and selects these back in when it is up, so this
     hides no coverage on a host that can run them — which matters, because root `CLAUDE.md` is
     explicit that GPU 2 is usable and that treating this host as single-GPU is a documented cost.
-    6 tests, all in `test_gpu_scale_smoke_live` / `test_diar_native_cross_card_placement_live` /
-    `test_diar_native_multigpu_provider_live`.
+    Its tests live in `test_gpu_scale_smoke_live`. (The engine's own live check,
+    `test_engine_live.py`, is `integration`/`gpu` only: the engine is in every stack.)
   - **`opt_in_gate`** — expensive or deployment-scoped, behind its own `RUN_*` variable
     (`RUN_EXPORT_CAPABILITY_TEST`, `RUN_INDEX_AUDIT`). The env gate inside the test is still the
     authority on whether the work happens; the marker only stops an opt-in-by-design test from

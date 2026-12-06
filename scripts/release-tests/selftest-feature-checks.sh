@@ -128,14 +128,6 @@ fc_request() {
             [[ "$BREAK" == "pp-gender" ]] && attrs='{"state": "done", "at": 3000.0, "started_at": 2000.0}'
             [[ "$BREAK" == "pp-running" ]] && search='{"state": "started", "at": 9.0, "started_at": 8.0}'
             resp="{\"file_id\": \"$FILE\", \"run_at\": 7.0, \"tasks\": {\"search_indexing\": $search, \"speaker_attributes\": $attrs}}" ;;
-        "GET /system/stats")
-            if [[ "$BREAK" == "stats" ]]; then
-                resp='{"system": {"version": "x"}}'
-            elif [[ "$BREAK" == "cap-bad" ]]; then
-                resp='{"system": {"chat_reranker_threads": {"threads": 0, "source": "auto", "setting": "auto"}}}'
-            else
-                resp='{"system": {"chat_reranker_threads": {"threads": 4, "source": "auto", "setting": "auto"}}}'
-            fi ;;
         "GET /org-admin/"*)
             code=404; [[ "$BREAK" == "org" ]] && code=200 ;;
         "POST /asr-settings/test")
@@ -166,10 +158,6 @@ fc_fetch_url() {
         printf 'PK\003\004 body' > "$1"
     fi
     FC_CODE=200
-}
-
-fc_container_env() {
-    if [[ "$BREAK" == "cap-env-mismatch" ]]; then echo 6; else echo auto; fi
 }
 
 fc_container_logs() {
@@ -342,9 +330,6 @@ expect_fires embed-text-only fc_check_neural_index
 expect_fires embed-partial fc_check_neural_index
 expect_fires embed-no-chunks fc_check_neural_index
 
-expect_clean fc_check_system_stats
-expect_fires stats fc_check_system_stats
-
 expect_clean fc_check_org_endpoints_404
 expect_fires org fc_check_org_endpoints_404
 
@@ -360,9 +345,6 @@ expect_fires os-docs-survive fc_check_audited_purge
 expect_fires decoy-wiped fc_check_audited_purge
 expect_fires residual-short fc_check_audited_purge
 expect_fires seed-fail fc_check_audited_purge
-
-expect_fires cap-env-mismatch fc_check_system_stats
-expect_fires cap-bad fc_check_system_stats
 
 export TEST_USE_GPU=true
 expect_clean fc_check_gpu_pipeline

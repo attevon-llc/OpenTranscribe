@@ -40,9 +40,8 @@ DNS_REACHABLE: dict[str, str] = {
     "celery-cpu-worker": (
         "extract_speaker_embeddings routes to CeleryQueues.CPU, served by "
         "celery-cpu-worker (`-Q cpu,utility,cpu-transcribe`). It reaches the "
-        "sidecar via diarizer_native.py's coded default "
-        "(http://diar-native:8701) plus `env_file: .env` — no overlay "
-        "environment patch is needed or present. Under --lite this is the "
+        "engine through docker-compose.yml's DIAR_NATIVE_URL=http://ot-engine:8710 "
+        "and the internal secret, like every worker. Under --lite this is the "
         "ONLY speaker-embedding-capable worker (issue #660); the gpu queue "
         "has zero consumers there (both GPU workers are replicas: 0)."
     ),
@@ -121,14 +120,6 @@ def test_the_embedding_path_needs_no_shared_volume_on_the_lite_worker():
     in the request body (native_embedding_client.py). Do NOT mount diar-native-tmp
     or transcription-temp onto celery-cpu-worker under lite — that would imply lite
     diarizes, which asr/factory.py's cloud-ASR-only guard guarantees it does not."""
-    overlay_doc = _load_compose(REPO_ROOT / "docker-compose.diar-native.yml")
-    cpu_worker_spec = (overlay_doc.get("services") or {}).get("celery-cpu-worker")
-    assert cpu_worker_spec is None, (
-        "docker-compose.diar-native.yml now patches celery-cpu-worker directly — "
-        "if that patch adds a shared volume mount, remove it: /embed_window needs "
-        "no shared path, and mounting one would incorrectly imply lite diarizes"
-    )
-
     base_doc = _load_compose(REPO_ROOT / "docker-compose.yml")
     lite_doc = _load_compose(REPO_ROOT / "docker-compose.lite.yml")
     lite_cpu_worker = (lite_doc.get("services") or {}).get("celery-cpu-worker") or {}

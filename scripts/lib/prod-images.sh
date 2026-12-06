@@ -23,7 +23,7 @@ build_prod_images() {
   # reaped with its own `wait <pid>` so a failure in any one cannot be masked by the others.
   local logdir pids=()
   logdir="$(mktemp -d -t ot-prodbuild.XXXXXX)"
-  echo "🧱 Building backend, frontend and docs images concurrently (tag: ${tag})..."
+  echo "🧱 Building backend, frontend, engine and docs images concurrently (tag: ${tag})..."
 
   docker build \
     --build-arg "APP_VERSION=${APP_VERSION}" \
@@ -49,6 +49,12 @@ build_prod_images() {
     pids+=("$!")
   fi
 
+  # The engine is in every stack (v0.8.0), so a local prod build builds it too. The script owns
+  # the patched-crate contexts and the ENGINE_FEATURES / ENGINE_BUILD_JOBS build args.
+  scripts/engine-image-build.sh --tag "davidamacey/opentranscribe-engine:${tag}" \
+    >"$logdir/engine.log" 2>&1 &
+  pids+=("$!")
+
   # The docs build context is docs-site/, so pass the repo-root VERSION in explicitly --
   # docusaurus.config.ts cannot read ../VERSION from inside the container.
   docker build --build-arg DOCS_BASE_URL=/docs/ \
@@ -61,7 +67,7 @@ build_prod_images() {
   local failed=0 name i=0
   local names=(backend frontend)
   [ -n "$lite_flag" ] && names+=(backend-lite)
-  names+=(docs)
+  names+=(engine docs)
   for name in "${names[@]}"; do
     if wait "${pids[$i]}"; then
       echo "✅ ${name} image built"

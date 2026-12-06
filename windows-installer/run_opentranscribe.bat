@@ -197,18 +197,31 @@ echo.
 
 REM Set environment variables for offline mode
 REM
-REM NOTE (issue #655): this is a FIXED two-file compose chain by design. There is
-REM deliberately no docker-compose.diar-native.yml overlay hook here -- the native
-REM diar-native sidecar image is never packaged by build-windows-installer.sh, so
-REM adding the overlay would just fail to pull it offline. Windows installs are
-REM PyAnnote-diarization-only; see INSTALL-WINDOWS.md's HuggingFace token step and
-REM README-WINDOWS.md's model-cache section for the operator-facing explanation.
+REM The engine (ot-engine) is a service of docker-compose.yml and is the only processing
+REM path. On an NVIDIA host its GPU reservation (docker-compose.engine-gpu.yml) joins the
+REM chain; the offline overlay stays LAST so its settings win.
 set "COMPOSE_FILE_BASE=%INSTALL_DIR%config\docker-compose.yml"
 set "COMPOSE_FILE_OFFLINE=%INSTALL_DIR%config\docker-compose.offline.yml"
+set "COMPOSE_FILE_ENGINE_GPU=%INSTALL_DIR%config\docker-compose.engine-gpu.yml"
+set "ENGINE_GPU_ARG="
+if "%GPU_AVAILABLE%"=="true" if exist "%COMPOSE_FILE_ENGINE_GPU%" set "ENGINE_GPU_ARG=-f "%COMPOSE_FILE_ENGINE_GPU%""
+REM A Windows workstation has its card at index 0; the overlay defaults to card 1.
+if not defined ENGINE_GPU_DEVICE_ID set "ENGINE_GPU_DEVICE_ID=0"
 set "MODEL_CACHE_DIR=%INSTALL_DIR%models"
 
+REM The engine's internal secret is a FILE (compose secret ot_engine_internal_secret), and
+REM `docker compose up` fails when it is missing. Created once: 32 random bytes as hex, no BOM,
+REM no trailing newline, readable only by the current user (icacls drops inherited access).
+set "OT_ENGINE_SECRET_FILE=%INSTALL_DIR%secrets\ot_engine_internal_secret"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$f = '%OT_ENGINE_SECRET_FILE%'; if (-not (Test-Path -LiteralPath $f) -or (Get-Item -LiteralPath $f).Length -eq 0) { New-Item -ItemType Directory -Force -Path (Split-Path $f) | Out-Null; $b = New-Object byte[] 32; $r = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose(); $h = -join ($b | ForEach-Object { $_.ToString('x2') }); [System.IO.File]::WriteAllText($f, $h, (New-Object System.Text.UTF8Encoding($false))); icacls $f /inheritance:r /grant:r ($env:USERNAME + ':F') | Out-Null }"
+if not exist "%OT_ENGINE_SECRET_FILE%" (
+    echo ERROR: Could not create the engine secret file %OT_ENGINE_SECRET_FILE%
+    pause
+    exit /b 1
+)
+
 echo Starting services with offline configuration...
-docker compose -f "%COMPOSE_FILE_BASE%" -f "%COMPOSE_FILE_OFFLINE%" up -d
+docker compose -f "%COMPOSE_FILE_BASE%" %ENGINE_GPU_ARG% -f "%COMPOSE_FILE_OFFLINE%" up -d
 
 if %errorlevel% neq 0 (
     echo.
@@ -235,7 +248,7 @@ timeout /t 15 >nul
 REM Check service health
 echo.
 echo Checking service health...
-docker compose -f "%COMPOSE_FILE_BASE%" -f "%COMPOSE_FILE_OFFLINE%" ps
+docker compose -f "%COMPOSE_FILE_BASE%" %ENGINE_GPU_ARG% -f "%COMPOSE_FILE_OFFLINE%" ps
 
 echo.
 echo ========================================

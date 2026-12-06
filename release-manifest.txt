@@ -55,29 +55,12 @@ docker-compose.gpu-split.yml	optional
 docker-compose.blackwell.yml	optional
 docker-compose.nginx.yml
 docker-compose.backup.yml	optional
-# The native (Rust/ONNX) diarization sidecar. `engine.diarizer_backend` defaults to
-# `native`, so without this overlay a deployment silently serves every file from the
-# in-process PyAnnote fallback instead (issue #639). The diar-server binary already
-# ships inside the backend image; the ONNX/PLDA weights are exported locally from the
-# operator's own gated HuggingFace access, exactly as the PyAnnote weights are.
-#
-# NOT `optional` any more (issue #670). An optional entry that 404s during `update-full`
-# is reported as a yellow "(optional, not in this release)" line and the upgrade
-# continues — which, for the overlay that carries the DEFAULT diarization engine, means
-# a transient network blip silently downgrades an install to the fallback with no error
-# anywhere. Required is the honest description: the engine is not optional, only the
-# fallback is.
-#
-# Selection is no longer gated on the weights already existing. The backend exports them
-# from its FastAPI lifespan (app/transcription/native_provision.py), so gating on them
-# beforehand cost a fresh install two starts to converge; the gate is now "engine is
-# native AND (weights present OR a HuggingFace token is configured)" — the token being
-# what makes the export possible.
-docker-compose.diar-native.yml
-# The GPU reservation for that sidecar, split into its own file so the overlay above is
-# safe to load on a CPU-only or --lite host with no nvidia runtime. Loaded alongside
-# docker-compose.gpu.yml; it also flips DIAR_MODE from the CPU-safe default to `cuda`.
-docker-compose.diar-native-gpu.yml
+# The engine's GPU reservation. The engine itself (`ot-engine`) is a service of
+# docker-compose.yml and runs in every stack; this file adds the device reservation and is
+# loaded by opentranscribe.sh next to docker-compose.gpu.yml / docker-compose.blackwell.yml,
+# never on a lite or --cpu install. Required, not optional: the engine is the only
+# processing path, and a 404 during `update-full` would leave a GPU host on the CPU profile.
+docker-compose.engine-gpu.yml
 # Opt-in RAM-backed override for the `pipeline_scratch` cross-worker WAV handoff volume
 # (issue #661 E5; see backend/app/utils/scratch_volume.py). `optional` — this is a
 # performance knob for RAM-rich hosts, never required, and the base compose file already
@@ -122,7 +105,6 @@ scripts/model_download/embeddings.py
 scripts/model_download/groups.py
 scripts/model_download/manifest.py
 scripts/model_download/nltk.py
-scripts/model_download/opensearch.py
 scripts/model_download/pyannote.py
 scripts/model_download/redaction.py
 scripts/model_download/torch_compat.py

@@ -15,7 +15,6 @@ def get_cache_info():
     torch_home = str(Path.home() / '.cache' / 'torch')
     nltk_home = os.environ.get('NLTK_DATA') or str(Path.home() / '.cache' / 'nltk_data')
     sent_home = str(Path.home() / '.cache' / 'sentence-transformers')
-    opensearch_ml_home = str(Path.home() / '.cache' / 'opensearch-ml')
     # Not under ~/.cache like the others -- /models (DIAR_MODELS_DIR) is the same
     # top-level mount point the backend and the diar-native sidecar both read from.
     diar_native_home = os.environ.get('DIAR_MODELS_DIR', '/models')
@@ -25,7 +24,6 @@ def get_cache_info():
         'torch': Path(torch_home),
         'nltk_data': Path(nltk_home),
         'sentence_transformers': Path(sent_home),
-        'opensearch_ml': Path(opensearch_ml_home),
         'diar_native': Path(diar_native_home),
     }
 

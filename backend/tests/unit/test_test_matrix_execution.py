@@ -30,7 +30,7 @@ DOC = REPO_ROOT / "docs-site" / "docs" / "developer-guide" / "full-test-matrix.m
 # things in the two, which is exactly why each leg has to declare which one it follows.
 SMOKE_CONTRACT_SCRIPTS = {
     "scripts/gpu-scale-smoke.sh",
-    "scripts/diar-native-smoke.sh",
+    "scripts/engine-smoke.sh",
     "scripts/lite-smoke.sh",
 }
 

@@ -69,8 +69,8 @@ so nothing here re-implements a competing global timeout.
 name. Keycloak and Authentik declare no `container_name` in their compose files (the compose
 project namespaces them automatically), so neither needs a `_SERVICES` entry — only ports and the
 aux-file record. `--with-mock-llm` / `--with-mock-asr` / `--with-llm-test` / `--with-embeddings` / `--with-pki` /
-`--with-diar-native` / `--with-engine` are isolated the same way (`FRESH_{MOCK_LLM,MOCK_ASR,LLM_TEST,PKI}_PORT_VARS`,
-`FRESH_{MOCK_LLM,MOCK_ASR,DIAR_NATIVE,LLM_TEST}_SERVICES`); `--with-watch` / `--with-backup` are the
+`--with-engine-sweep` are isolated the same way (`FRESH_{MOCK_LLM,MOCK_ASR,LLM_TEST,PKI}_PORT_VARS`,
+`FRESH_{MOCK_LLM,MOCK_ASR,LLM_TEST}_SERVICES`); the engine itself is in every stack, so a `--fresh` stack gets its own `ot-engine` container, spool volume, secret file, models directory and image tag under `.fresh/<name>/engine/`; `--with-watch` / `--with-backup` are the
 exemptions (below).
 
 - **`LDAP_TEST_PORT` / `LDAP_TEST_UI_PORT`, never `LDAP_PORT`.** `LDAP_PORT` is the *application's*

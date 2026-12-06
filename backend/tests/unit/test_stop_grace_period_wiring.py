@@ -43,6 +43,7 @@ is the migration bridge for containers created before the key existed.
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +52,6 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_YML = REPO_ROOT / "docker-compose.yml"
-DIAR_NATIVE_YML = REPO_ROOT / "docker-compose.diar-native.yml"
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 COMMON_SH = REPO_ROOT / "scripts" / "common.sh"
 
@@ -59,9 +59,9 @@ COMMON_SH = REPO_ROOT / "scripts" / "common.sh"
 #: celery-worker (GPU transcription+diarization), celery-cpu-worker (`count: all` GPU
 #: reservation), celery-redaction (no CUDA since v0.8.0 RF-R1, kept on the same grace so an
 #: in-flight engine call ends), and the three
-#: gpu-split/gpu-scale profile-gated workers. diar-native is EXCLUDED on purpose: it
-#: carries its own deliberately SHORTER, non-configurable grace period — see
-#: `test_diar_native_has_its_own_short_grace_period` below.
+#: gpu-split/gpu-scale profile-gated workers. ot-engine is EXCLUDED on purpose: its grace is
+#: a fixed value tied to its own drain window — see
+#: `test_the_engine_grace_is_fixed_and_outlasts_its_drain` below.
 CUDA_HOLDING_SERVICES = frozenset(
     {
         "celery-worker",
@@ -178,22 +178,19 @@ def test_lite_mode_scales_the_grace_period_to_zero_containers():
 
 
 @pytest.mark.unit
-def test_diar_native_has_its_own_short_grace_period():
-    """diar-native is deliberately NOT on OT_STOP_GRACE_GPU: it already carries a
-    documented upstream teardown crash under `restart: unless-stopped`, and a long grace
-    period only lengthens a crash this repo cannot fix. 20s is a fixed value, not tunable
-    by the same knob as the six CUDA-holding celery services."""
-    doc = yaml.safe_load(DIAR_NATIVE_YML.read_text(encoding="utf-8"))
-    diar_native = doc["services"]["diar-native"]
-    assert diar_native.get("stop_grace_period") == "20s", (
-        f"diar-native's stop_grace_period is {diar_native.get('stop_grace_period')!r}, "
-        "expected the fixed '20s' -- see the comment beside restart: unless-stopped for why "
-        "it must not be tied to OT_STOP_GRACE_GPU"
+def test_the_engine_grace_is_fixed_and_outlasts_its_drain():
+    """ot-engine is NOT on OT_STOP_GRACE_GPU: its grace must exceed its own
+    `shutdown.drain_s` so in-flight jobs end before Docker sends SIGKILL (which must never
+    reach a CUDA process), and lowering the shared knob must not cut under that."""
+    doc = yaml.safe_load(COMPOSE_YML.read_text(encoding="utf-8"))
+    engine = doc["services"]["ot-engine"]
+    grace = str(engine.get("stop_grace_period"))
+    assert re.fullmatch(r"\d+s", grace), f"ot-engine's grace must be a fixed literal, got {grace!r}"
+    defaults = tomllib.loads(
+        (REPO_ROOT / "engine" / "config" / "defaults.toml").read_text(encoding="utf-8")
     )
-    assert "unless-stopped" in str(diar_native.get("restart", "")), (
-        "diar-native's restart policy changed -- re-check whether the fixed, shorter grace "
-        "period comment is still accurate"
-    )
+    assert int(grace[:-1]) > defaults["shutdown"]["drain_s"]
+    assert "unless-stopped" in str(engine.get("restart", ""))
 
 
 # -----------------------------------------------------------------------------------

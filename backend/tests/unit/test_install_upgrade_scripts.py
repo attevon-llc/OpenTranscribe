@@ -240,9 +240,7 @@ def test_every_model_category_is_announced():
         "download_pyannote_models": "pyannote",
         "download_nltk_data": "nltk",
         "download_sentence_transformers": "sentence-transformers",
-        "download_chat_reranker": "reranker",
         "download_speaker_attribute_models": "wav2vec2",
-        "download_opensearch_neural_models": "opensearch",
         "download_redaction_models": "redaction",
     }
     missing = [fn for fn in functions if fn in keywords and keywords[fn] not in announced]

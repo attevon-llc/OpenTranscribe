@@ -17,7 +17,7 @@ matrix on a branch before opening a PR; run `release.sh` when you are actually c
 
 Every leg here wraps an existing script. This doc does not introduce new test logic — it
 sequences `scripts/validate-deployments.sh`, `scripts/run-integration-tests.sh`,
-`scripts/run-auth-e2e.sh`, `scripts/diar-native-smoke.sh`,
+`scripts/run-auth-e2e.sh`, `scripts/engine-smoke.sh`,
 `scripts/release-tests/{test-fresh-install,test-upgrade}.sh`, and `scripts/release.sh` itself.
 `scripts/test-matrix.sh` is a thin dispatcher over exactly this table — see
 ["Anti-staleness"](#anti-staleness) below.
@@ -62,10 +62,10 @@ follows (the fifth field of `test-matrix.sh`'s `LEGS` table, shown by `--list`):
 
 - `standard` — the contract above. Used by everything except the three smoke scripts.
 - `smoke` — `0` pass, `1` check failed, **`4` NOT MEASURED**. Used by `gpu-scale-smoke.sh`,
-  `diar-native-smoke.sh` and `lite-smoke.sh`, whose own headers document it.
+  `engine-smoke.sh` and `lite-smoke.sh`, whose own headers document it.
 
 So exit `4` means "operator abort" in one and "not measured" in the other. Declaring it per leg
-is what lets the dispatcher report a smoke script's honest *"there is no running diar-native
+is what lets the dispatcher report a smoke script's honest *"there is no running ot-engine
 container"* as a `SKIP` with that reason, instead of misreading it as an abort.
 `backend/tests/unit/test_test_matrix_execution.py` fails if a leg's contract stops matching the
 script it wraps, if a leg names a path that does not exist, or if the placeholder ever returns.
@@ -85,7 +85,7 @@ login) and asserts on outcome, not just that a command exited 0.
 |---|---|---|---|
 | Dev — baseline | Stage 2A | Real: upload, e2e, chat vs mock + real vLLM, all 3 auth IdPs | Leg 4 (real vLLM) is **not reproducible on a 12 GB GPU** — the default model does not fit at any documented setting ([#608](https://github.com/attevon-llc/OpenTranscribe/issues/608)); see Cycle 2A below for the numbers and the (unverified) `--enforce-eager` escape hatch |
 | Dev — GPU scaling | Stage 2B | Real: N-worker topology, concurrent uploads, OOM check | [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609): the Flower leg only proves the worker answered a `?refresh=1` broadcast, not that N workers are registered in the plain `/api/workers` snapshot — that endpoint is a one-shot cache taken at Flower's own process startup and is never refreshed on a timer, so an unrefreshed read can omit a healthy worker forever |
-| Dev — diarization | Stage 2C | Real: diar-native default path. PyAnnote fallback coverage is **partial** — see gaps | `diar-native-smoke.sh` exits `4` (NOT MEASURED) when no sidecar container is found. `test-matrix.sh` now exits its own `EXIT_NOT_MEASURED` (5) rather than 0 whenever any leg reported NOT MEASURED, and `run-integration-tests.sh` treats it as a non-fatal skip **only when the sidecar was not expected** (`diar_native_sidecar_expected()`: engine.diarizer_backend resolves to native AND weights-or-token are configured) — when it WAS expected, NOT MEASURED is filed as a FAILURE, not a skip (issue #669). Of the four suites this leg leans on: `test_native_embedding_equivalence.py`'s core sidecar-vs-PyAnnote equivalence claim is now asserted against a **frozen, committed reference vector** (`tests/fixtures/embeddings/pyannote_v4_reference_vectors.json`) and needs no `pyannote.audio` import, so it survives PyAnnote's absence — one PyAnnote-requiring re-validation test remains inside it and is separately named. The `karpathy_10m.*` PyAnnote fixture trio is still live (PyAnnote is not being removed on this branch) with a corrected, per-trio-verified regeneration procedure. `test_diarizer_lifecycle.py` is untouched by this pass and remains PyAnnote-pinned. `test_diarization_perf_gates.py` measures **PyAnnote timings on one reference GPU only** — it does not gate diar-native's own performance at all, and its docstring now says so explicitly rather than implying native coverage; no native perf gate exists yet (issue #669) |
+| Dev — engine | Stage 2C | Real: the engine (`ot-engine`, in every stack) is ready, every model set is verified, it has never restarted, and on a GPU profile its process holds device memory (`engine-smoke.sh`) | `engine-smoke.sh` exits `4` (NOT MEASURED) when no engine container is found or a GPU profile cannot be confirmed without `nvidia-smi`. `test-matrix.sh` exits its own `EXIT_NOT_MEASURED` (5) rather than 0 whenever any leg reported NOT MEASURED. `run-integration-tests.sh` runs the same script in its GPU phase and files ANY non-zero exit as a FAILURE: the engine is never optional, so there is no "not expected here" skip. This is readiness and placement, not output quality: the diarization regression and perf suites (`test_diarization_regression.py`, `test_diarization_perf_gates.py`) are separate, and the perf gate measures one reference GPU only |
 | Dev — lite/CPU | Stage 2D | **Topology-only** — proves no GPU worker/memory, uploads nothing | The pipeline itself (ASR/search/chat) is NOT exercised here — see the lite-mode rehearsal row below |
 | Prod — model downloader, cold cache | Stage 3, Scenario D (`test-cold-model-download.sh`, criteria `cold-cache-*`) | Real: every `download-models.py` group, each in its own container, from an empty cache, CPU-only (no `--gpus`, `torch.cuda.is_available()` asserted False), in the image under test with the release checkout's script mounted; weights checked on disk independently of exit codes; nltk run on a `cp -al` copy must fail naming pathsec or leave a loadable corpus. A passing run becomes Scenario A's model cache. v0.6.0's image fails it (`pyannote(rc=1)`) | **Does not prove**: the downloader on a GPU (the v0.6.0 failure was identical on GPU 1, so CPU is the deterministic leg; `--gpus` code paths such as float16 are not exercised); `download-models.sh` itself (its mounts are unit-tested equal, its GPU detection and token prompt are not run); the whole script in ONE process (each group is its own `--only` run); a network-restricted host; the lite image (no lite install runs `download-models.py`). Needs `HUGGINGFACE_TOKEN`, else not-measured |
 | Prod — fresh install | Stage 3 | Real: full install against a built image, model cache seeded from Scenario D's cold download when it passed (else the warm shared cache; `model-cache-source.txt` says which) | The installer's own `download_ai_models` is still skipped (`OPENTRANSCRIBE_UNATTENDED=1`); Scenario D is what runs the downloader |
@@ -93,7 +93,7 @@ login) and asserts on outcome, not just that a command exited 0.
 | Prod — backup/restore/rollback | Stage 3 (`test-upgrade.sh` phases 06b, 12–17, [#598](https://github.com/attevon-llc/OpenTranscribe/issues/598)) — this leg now runs to completion across all 18 phases; two harness bugs that used to silently truncate it mid-run before ever reaching here are fixed ([#617](https://github.com/attevon-llc/OpenTranscribe/issues/617), [#618](https://github.com/attevon-llc/OpenTranscribe/issues/618)) | Real: `opentranscribe.sh backup`/`restore` (issue #613 — the shipped production command; the rehearsal staged `opentr.sh` for this until #613, which was itself an invalid bare-`docker-compose` invocation outside a repo clone) and `update --rollback`, damage injected via the real API, restore asserted by content digest (not row count) | `backup --encrypt` (unattended gpg needs a passphrase file the CLI doesn't support); the in-app scheduled-backup system (`backup_service.py`) has real unit/API coverage but no end-to-end restore proof — see [#604](https://github.com/attevon-llc/OpenTranscribe/issues/604) for its one known remaining defect (gnupg missing from the backend image); MinIO/OpenSearch restore is not touched by the DB restore path; phases 15/17's before/after digest comparisons can still race an async DB write settling after the harness's synchronization point — for the `speaker` table, gender-attribute writes are closed by waiting on `attributes_predicted_at IS NOT NULL` (#617's fix), and LLM speaker-suggestion writes are closed by waiting on no pending/in-progress `speaker_identification` Task row plus 3 consecutive stable digest polls (#620 item 5, a best-effort settle for any other writer, not a guarantee); `media_file` content and `system_settings.embedding_normalization_done` are closed the same best-effort way — `dbs_wait_for_media_file_settled`/`dbs_wait_for_system_settings_settled` wait for each table's content digest to stop moving before phase 06b's before-snapshot and the shipped-vs-wrapper backup diff, rather than tracking every individual writer by name ([#619](https://github.com/attevon-llc/OpenTranscribe/issues/619)) |
 | Prod — lite-mode pipeline | Stage 3 (`test-lite-mode.sh`) | Real: full upload→ASR→search→chat against mocked cloud ASR + mocked LLM, no GPU/vendor key needed | Mock's per-request `?scenario=` override isn't reachable from `GladiaProvider` — the negative-path check restarts the mock container instead of driving it per-request |
 | Prod — public-demo overlay on the lite images | Stage 3 (`test-lite-mode.sh`, phase 07d, criterion `lite-demo-overlay`) | Real: `docker-compose.demo.yml` started on the lite stack's own images (no rebuild, no pull); frontend and backend healthy, `/api/health` 200 via the frontend, a write refused with `demo_read_only` | Reads no seeded demo data and does not run the reset script; the static nginx-upstream test still covers every other mode |
-| Prod — v0.6.0 feature checks | Stage 3, all three scenarios (`lib/feature-checks.sh`; fresh-install phase 07, upgrade phase 11b, lite phase 07b) | Real, through the API and the stack's own Postgres: alembic head and the five v449 speaker columns; privacy policy GET/PUT/effective; hide-not-delete of a voice-made name; an audited voiceprint purge, including (on the REAL OpenSearch, through `lib/os-probe.py`) removal of an unstamped speaker document from every index while an out-of-scope decoy stays and a residual that names all ten measures at 0; a privacy-switch relabel that makes a voice-made name leave and re-enter the real chunk index through the actual resync worker, with the app's own drift scan seeing a stale index and clean after each relabel; a GPU pipeline check (CUDA allocation in the worker, torchcodec/torchaudio import, the app audio loader never importing torchcodec, a completed file with segments, speakers and a diarization engine, no torchcodec line in the worker log); txt/json/csv/srt/vtt/md/docx/pdf exports as real files; notification post-processing stages; the reranker stats row, whose `setting` must equal the backend container's `CHAT_RERANKER_TORCH_THREADS` and whose cap must be a positive integer; organization routes 404 on community; the AWS-bucket failure message; the newest completed video's stored thumbnail is a non-empty image in the configured format (the rehearsal media includes a video, so a build whose FFmpeg lacks libwebp fails); every chunk of the newest completed file carries an embedding in the real chunk index (a stack whose neural search never came up fails; a configuration that disables it is an explicit SKIP). Upgrade only: the `privacy.identity_source_backfill` record, pre-existing speakers keeping their `display_name`, row counts of media_file/transcript_segment/speaker/task before and after (all populated before, none lost), the backfill's `stamped` equal to the table, and v448 resolving duplicate and superseded active task rows seeded before the upgrade, with the unique index present and a duplicate refused | **Does not prove**: the voice-made name is *seeded by SQL* (a real voiceprint match is not driven), so the hide/restore and purge checks prove the read policy and the purge, not the matcher; the audit-store readback is SKIPPED where `AUDIT_LOG_TO_OPENSEARCH` is off (the purge status's own audit reference is still asserted); the Gender "skipped when attributes pre-exist" branch is SKIPPED when detection itself wrote the attributes; the `skipped`/`done` outcome of the other stages is not checked beyond "terminal and not failed"; the pre-upgrade speaker names are compared only when the FROM schema has `display_name` and the corpus has speakers; the purge is irreversible and runs before the rollback tail (the rollback restores the pre-upgrade backup over it); lite skips the mutating, GPU and populated-upgrade checks; only the instance voiceprint switch is flipped (user and organization switches are covered by unit/API tests, not here); the purge is checked on documents the check seeds itself; the reranker cap is compared, not timed, and reranker score parity is in `tests/integration/test_reranker_real_model_parity.py`, not here; the GPU check asserts a pipeline ran, not transcript quality; the v448 index build is exercised on a few rows, so its lock time on a large `task` table is unmeasured; the GPU leg is the fresh-install and upgrade scenarios themselves (`TEST_USE_GPU`, default GPU 1), and `--cpu` records an explicit SKIP, never a silent one. Self-test: `selftest-feature-checks.sh` (an in-memory backend model with one defect injected at a time; no stack needed) |
+| Prod — v0.6.0 feature checks | Stage 3, all three scenarios (`lib/feature-checks.sh`; fresh-install phase 07, upgrade phase 11b, lite phase 07b) | Real, through the API and the stack's own Postgres: alembic head and the five v449 speaker columns; privacy policy GET/PUT/effective; hide-not-delete of a voice-made name; an audited voiceprint purge, including (on the REAL OpenSearch, through `lib/os-probe.py`) removal of an unstamped speaker document from every index while an out-of-scope decoy stays and a residual that names all ten measures at 0; a privacy-switch relabel that makes a voice-made name leave and re-enter the real chunk index through the actual resync worker, with the app's own drift scan seeing a stale index and clean after each relabel; a GPU pipeline check (CUDA allocation in the worker, torchcodec/torchaudio import, the app audio loader never importing torchcodec, a completed file with segments, speakers and a diarization engine, no torchcodec line in the worker log); txt/json/csv/srt/vtt/md/docx/pdf exports as real files; notification post-processing stages; organization routes 404 on community; the AWS-bucket failure message; the newest completed video's stored thumbnail is a non-empty image in the configured format (the rehearsal media includes a video, so a build whose FFmpeg lacks libwebp fails); every chunk of the newest completed file carries an embedding in the real chunk index (a stack whose neural search never came up fails; a configuration that disables it is an explicit SKIP). Upgrade only: the `privacy.identity_source_backfill` record, pre-existing speakers keeping their `display_name`, row counts of media_file/transcript_segment/speaker/task before and after (all populated before, none lost), the backfill's `stamped` equal to the table, and v448 resolving duplicate and superseded active task rows seeded before the upgrade, with the unique index present and a duplicate refused | **Does not prove**: the voice-made name is *seeded by SQL* (a real voiceprint match is not driven), so the hide/restore and purge checks prove the read policy and the purge, not the matcher; the audit-store readback is SKIPPED where `AUDIT_LOG_TO_OPENSEARCH` is off (the purge status's own audit reference is still asserted); the Gender "skipped when attributes pre-exist" branch is SKIPPED when detection itself wrote the attributes; the `skipped`/`done` outcome of the other stages is not checked beyond "terminal and not failed"; the pre-upgrade speaker names are compared only when the FROM schema has `display_name` and the corpus has speakers; the purge is irreversible and runs before the rollback tail (the rollback restores the pre-upgrade backup over it); lite skips the mutating, GPU and populated-upgrade checks; only the instance voiceprint switch is flipped (user and organization switches are covered by unit/API tests, not here); the purge is checked on documents the check seeds itself; reranker behaviour on the real engine is `tests/integration/test_reranker_engine_live.py`, not here; the GPU check asserts a pipeline ran, not transcript quality; the v448 index build is exercised on a few rows, so its lock time on a large `task` table is unmeasured; the GPU leg is the fresh-install and upgrade scenarios themselves (`TEST_USE_GPU`, default GPU 1), and `--cpu` records an explicit SKIP, never a silent one. Self-test: `selftest-feature-checks.sh` (an in-memory backend model with one defect injected at a time; no stack needed) |
 | Dev gate — privacy planes, reranker and model downloader on real services | `run-integration-tests.sh`, `-m integration` phase: `tests/integration/test_privacy_real_opensearch.py`, `tests/integration/test_reranker_real_model_parity.py`; `tests/unit/test_local_model_downloader.py` (unit phase) | Real OpenSearch on throwaway uuid-named indices (real chunk mapping; v3, v4, alias and legacy backup): drift detection and the resync selection, purge deleting by Postgres id from every index including UNSTAMPED documents, organization purge reaching stamped orphans but not another organization, residual counting an alias and its index once, an unreachable store reading as unmeasured. Real CPU cross-encoder: scores and order through the capped scoring pool equal bare `predict`, the process torch default is untouched, and no pool exists when nothing is reranked. Downloader on huggingface-hub 1.17 against an in-process mock hub: a resumed download sends `Range: bytes=<size on disk>-` (and a fresh one sends none) | **Does not prove**: the real `search_index_maintenance` or re-index pipeline writes the label (the re-index dispatch is a recorder here; the rehearsal's `fc_check_label_index_resync` covers the live path); org/user switch layers on a real index; `benchmark_rag` itself (it needs a seeded corpus, a settled index and an LLM) or reranker latency; a real hub download over the network; the integration phase skips these when no OpenSearch answers, so a stack-down run proves nothing |
 | Prod — PKI/mTLS | Stage 3 | Real: client-cert auth, cert-less request rejected at the TLS layer | Prod+nginx only by design — no dev-mode variant exists (Vite can't terminate mTLS) |
 | Prod — lite/gpu-scale as deployment modes | — | Compose-validated only (Stage 1.6) | No separate prod runtime pass — deliberate scope decision, since prod images behave identically to dev images for these flags and Stage 2 already proves the runtime behavior |
@@ -217,8 +217,7 @@ vLLM first — both want VRAM.
 
 `./opentr.sh start dev --gpu-scale --gpu-scale-default-worker 0|1` sets `GPU_SCALE_DEFAULT_WORKER`
 **after** `.env` is sourced, so it wins where a pre-exported value would be silently overwritten
-(`.env` is shared with the live stack and must not be edited). Use `0` for the cross-card
-diar-native tests so the default `celery-worker` does not consume the `gpu` queue. Only `0` or `1`
+(`.env` is shared with the live stack and must not be edited). Use `0` when the engine runs on another card so the default `celery-worker` does not consume the `gpu` queue. Only `0` or `1`
 are accepted and it requires `--gpu-scale`; misuse exits 2.
 
 Run via `scripts/gpu-scale-smoke.sh`. `docker-compose.gpu-scale.yml` runs exactly ONE celery
@@ -234,79 +233,47 @@ still importing torch/whisperx when Flower booted is absent from it forever; see
 `celery-worker-gpu-scaled` logs during the run, and batch wall-clock is less than N times a
 single-file baseline.
 
-#### diar-native routing under gpu-scale / gpu-split — hardware-gated
+#### Engine placement under gpu-scale / gpu-split — hardware-gated
 
-These two rows cannot be cleared by `docker compose config` or by "a job completed": the
-PyAnnote fallback is silent by design, so an unreachable sidecar still yields correct
-transcripts ([#655](https://github.com/attevon-llc/OpenTranscribe/issues/655),
-[#711](https://github.com/attevon-llc/OpenTranscribe/issues/711)). Static wiring is enforced by
-`backend/tests/unit/test_diar_native_overlay_wiring.py`; the live proof is
-`backend/tests/integration/test_diar_native_multigpu_provider_live.py`, which is
-`integration`/`gpu`-marked and therefore **never runs in CI** — it must be run by hand on
-multi-GPU hardware:
+The engine is one container shared by every worker topology, so there is no per-topology
+sidecar routing to prove any more. What a static check cannot clear is **which card the engine
+holds**: `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1; never GPU 0) is applied by
+`docker-compose.engine-gpu.yml`, and the live proof is
+`backend/tests/integration/test_engine_live.py`, `integration`/`gpu`-marked and therefore **never
+run in CI**. It takes ground truth by process, not by the `device_ids:` reservation: the engine's
+`docker top` pids against `nvidia-smi --query-compute-apps=pid,gpu_uuid`, mapped to nvidia-smi
+indices, and fails if the engine holds memory on GPU 0 or on a card other than the configured one.
+On the cpu profile it asserts the container carries no device reservation instead.
 
-```bash
-cd backend && POSTGRES_PORT=<offset+5176> BACKEND_PORT=<offset+5174> \
-  venv/bin/python -m pytest tests/integration/test_diar_native_multigpu_provider_live.py \
-  --override-ini="addopts=" -m "integration or gpu" -v
-```
-
-⚠️ Bring up **exactly one** diarizing topology per run. With `celery-worker-gpu-scaled` and
-`celery-worker-gpu-diarize` both up, the broker picks the worker and the result is
-unattributable; the probe skips as NOT MEASURED rather than passing.
-
-| Row | Evidence |
-|---|---|
-| `--gpu-scale` reaches diar-native | `celery-worker-gpu-scaled`: `native diarization done in 2.8s`, `diarization_provider == "native"`, 0 fallback lines |
-| `--with-gpu-split` reaches diar-native | `celery-worker-gpu-diarize`: `native diarization done in 3.3s`, 0 fallback lines; `celery-worker-gpu-transcribe` diarized nothing, i.e. it forwarded |
-
-**Cross-card placement.** `GPU_SCALE_DEVICE_ID` defaults to `2` while the sidecar defaults to
-`DIAR_NATIVE_GPU:-${GPU_DEVICE_ID:-0}`, so the shipped defaults describe a **cross-card**
-arrangement, and it must be verified on two different physical cards, not on one.
-
-`opentr.sh` has a `--diar-native-gpu N` flag for this (applied *after* `--gpu-device`, so the two
-can differ; `--gpu-device` alone pins every `GPU_DEVICE_VARS` entry, including `DIAR_NATIVE_GPU`,
-to the same value). Use the flags, not exports: `opentr.sh` sources `.env` after your environment,
-so an exported `GPU_SCALE_DEVICE_ID` is overridden, and it prints a warning for each exported
-device id that lost.
+`--gpu-device N` moves `ENGINE_GPU_DEVICE_ID` with the other device ids. Use the flags, not
+exports: `opentr.sh` sources `.env` after your environment, so an exported device id is
+overridden, and it prints a warning for each one that lost.
 
 ```bash
-./opentr.sh start dev --fresh xcard --gpu-scale --port-offset 300 \
-  --gpu-device <worker-gpu> --diar-native-gpu <sidecar-gpu>
+./opentr.sh start dev --fresh xcard --gpu-scale --port-offset 300 --gpu-device <gpu>
 
 cd backend && POSTGRES_PORT=<offset+5176> BACKEND_PORT=<offset+5174> \
-  venv/bin/python -m pytest tests/integration/test_diar_native_cross_card_placement_live.py \
+  venv/bin/python -m pytest tests/integration/test_engine_live.py \
   --override-ini="addopts=" -m "integration or gpu" -v
 ```
-
-Take ground truth by process, not by the `device_ids:` reservation alone: cross-reference
-`docker top` of the sidecar and of the worker against
-`nvidia-smi --query-compute-apps=pid,gpu_uuid` and `nvidia-smi --query-gpu=index,uuid`, and confirm
-the two processes hold CUDA contexts on different cards. Then check the job logs show
-`native diarization done` and no `falling back to pyannote` lines.
-
-Cross-card placement works and was not measurably slower than same-card: the loopback hop between
-two containers on the compose bridge costs nothing next to GPU compute. That is one measurement
-under light load, not a throughput claim under contention. The live probe is
-`test_diar_native_cross_card_placement_live.py` (integration/gpu-marked, so never run in CI); the
-unmarked companion guard is `test_opentr_diar_native_gpu_override.py`.
 
 The default worker (`celery-worker`, scaled up via `GPU_SCALE_DEFAULT_WORKER=1`) is also
 diarize-capable; when it is up beside `celery-worker-gpu-scaled` the broker picks the worker and
 the result is unattributable. Stop it with `docker stop` (not a signal) before measuring.
 
-### Cycle 2C — diarization providers (~20 min, can fold into 2A if VRAM allows)
+### Cycle 2C — engine readiness (~5 min, can fold into 2A)
 
-diar-native loads by **default** — `--no-diar-native` is what suppresses it — so Cycle 2A already
-exercises it; this is not a separate opt-in overlay. Add:
+The engine is a service of every stack, so Cycle 2A already exercises it; this leg asks the
+questions a completed job does not answer. Run:
 
 ```
-./scripts/diar-native-smoke.sh
+./scripts/engine-smoke.sh
 ```
 
-Pass: the diar-native container holds non-zero device memory and shows no restart loop. Then run
-one transcription with `--no-diar-native` to prove the PyAnnote fallback still works. Pass:
-completes, speakers assigned.
+Pass: the container has never restarted, `ot-engine healthcheck --ready` exits 0, every set
+`ot-engine models list` names reports `verified`, and on a GPU profile the engine's process
+holds non-zero device memory. There is no PyAnnote fallback to rehearse: v0.8.0 has no Python
+diarization path, so an engine that is down fails the transcription instead of degrading it.
 
 ### Cycle 2D — lite / CPU-only (~20 min)
 

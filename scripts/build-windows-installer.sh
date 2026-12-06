@@ -158,15 +158,6 @@ extract_docker_images() {
 
     print_info "Source: docker-compose.yml (single source of truth)"
 
-    # DECISION (issue #655): the diar-native sidecar image is intentionally NOT
-    # extracted or packaged here. docker-compose.diar-native.yml is never copied
-    # into the installer package (see the "Copying docker-compose configuration"
-    # step below) and there is no overlay hook in run_opentranscribe.bat either.
-    # Windows installs are PyAnnote-diarization-only by design -- see
-    # windows-installer/INSTALL-WINDOWS.md's HuggingFace token step. If native
-    # diarization on Windows is ever built, it needs both a `docker save` of the
-    # diar-native image here AND an overlay hook in run_opentranscribe.bat.
-
     # Get infrastructure images from main docker-compose.yml
     mapfile -t INFRASTRUCTURE_IMAGES < <(extract_infrastructure_images)
 
@@ -188,6 +179,7 @@ extract_docker_images() {
         "davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-frontend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-docs:${OT_IMAGE_TAG:-latest}"
+        "davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}"
     )
 
     # Combine all images
@@ -230,10 +222,11 @@ setup_directories() {
     mkdir -p "${PACKAGE_DIR}/models/torch"
     mkdir -p "${PACKAGE_DIR}/models/nltk_data"
     mkdir -p "${PACKAGE_DIR}/models/sentence-transformers"
-    mkdir -p "${PACKAGE_DIR}/models/opensearch-ml"
     # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
     # reads it. Created here so dockerd never makes it root-owned on first start.
     mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
+    # The engine's verified model sets; copied in download_models() from the build machine.
+    mkdir -p "${PACKAGE_DIR}/models/engine"
     mkdir -p "${PACKAGE_DIR}/config"
     mkdir -p "${PACKAGE_DIR}/database"
     mkdir -p "${PACKAGE_DIR}/scripts"
@@ -243,7 +236,7 @@ setup_directories() {
 
 # pull_and_save_images() is provided by offline-common.sh
 
-# select_whisper_model_for_offline(), select_opensearch_models_for_offline(),
+# select_whisper_model_for_offline(),
 # select_gpu_device_for_build(), pull_and_save_images() are provided by offline-common.sh
 
 download_models() {
@@ -268,7 +261,6 @@ download_models() {
     mkdir -p "${temp_model_cache}/torch"
     mkdir -p "${temp_model_cache}/nltk_data"
     mkdir -p "${temp_model_cache}/sentence-transformers"
-    mkdir -p "${temp_model_cache}/opensearch-ml"
 
     # Run backend container with model download script
     print_info "Running model download in Docker container..."
@@ -291,13 +283,10 @@ download_models() {
         -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
         -e USE_GPU="${USE_GPU:-true}" \
         -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \
-        -e OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-}" \
-        -e DOWNLOAD_ALL_OPENSEARCH_MODELS="${DOWNLOAD_ALL_OPENSEARCH_MODELS:-false}" \
         -v "${temp_model_cache}/huggingface:/home/appuser/.cache/huggingface" \
         -v "${temp_model_cache}/torch:/home/appuser/.cache/torch" \
         -v "${temp_model_cache}/nltk_data:/home/appuser/.cache/nltk_data" \
         -v "${temp_model_cache}/sentence-transformers:/home/appuser/.cache/sentence-transformers" \
-        -v "${temp_model_cache}/opensearch-ml:/home/appuser/.cache/opensearch-ml" \
         -v "$(pwd)/scripts/download-models.py:/app/download-models.py" \
         -v "$(pwd)/scripts/model_download:/app/model_download" \
         davidamacey/opentranscribe-backend:latest \
@@ -333,18 +322,23 @@ download_models() {
         print_warning "No sentence-transformers models found to copy"
     fi
 
-    if [ -d "${temp_model_cache}/opensearch-ml" ] && [ "$(ls -A ${temp_model_cache}/opensearch-ml 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/opensearch-ml"/* "${PACKAGE_DIR}/models/opensearch-ml/"
-        print_info "  Copied OpenSearch neural models"
-    else
-        print_warning "No OpenSearch neural models found to copy"
-    fi
-
     # Check if model manifest was created
     if [ -f "${temp_model_cache}/huggingface/model_manifest.json" ]; then
         cp "${temp_model_cache}/huggingface/model_manifest.json" "${PACKAGE_DIR}/models/"
     else
         print_warning "Model manifest not found"
+    fi
+
+    # Engine models come from the build machine's own cache (scripts/download-models.sh
+    # download_engine_models: pull, export, verify), not from the container above.
+    local engine_cache="${MODEL_CACHE_DIR:-./models}/engine"
+    if [ -s "${engine_cache}/engine-provision.json" ]; then
+        cp -r "${engine_cache}"/. "${PACKAGE_DIR}/models/engine/"
+        print_info "  Copied verified engine models from ${engine_cache}"
+    else
+        print_warning "No verified engine models at ${engine_cache} (engine-provision.json missing)."
+        print_warning "This installer will NOT be able to process media: an offline engine without"
+        print_warning "verified models never becomes ready. Run scripts/download-models.sh first."
     fi
 
     # Clean up temp directory
@@ -371,6 +365,10 @@ copy_configuration() {
     # Copy gpu-scale.yml for multi-GPU Windows systems
     print_info "Copying docker-compose.gpu-scale.yml (multi-GPU scaling)..."
     cp docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/docker-compose.gpu-scale.yml"
+
+    # The engine's GPU reservation; run_opentranscribe.bat adds it on an NVIDIA host.
+    print_info "Copying docker-compose.engine-gpu.yml (engine GPU reservation)..."
+    cp docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/docker-compose.engine-gpu.yml"
 
     # Ship .env with placeholders intact - secrets are generated ON THE USER'S
     # MACHINE at first run (generate-secrets.ps1, invoked by run_opentranscribe.bat).
@@ -522,7 +520,6 @@ main() {
     extract_docker_images
     setup_directories
     select_whisper_model_for_offline
-    select_opensearch_models_for_offline
     select_gpu_device_for_build
     pull_and_save_images
     download_models

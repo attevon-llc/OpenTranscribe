@@ -59,7 +59,7 @@ ot_drain_gpu_workers() {
   # shellcheck disable=SC2086
   COMPOSE_PROFILES="*" docker compose $chain stop -t "$OT_STOP_GRACE_GPU" \
     celery-worker celery-worker-gpu-transcribe celery-worker-gpu-diarize \
-    celery-worker-gpu-scaled celery-redaction celery-cpu-worker diar-native \
+    celery-worker-gpu-scaled celery-redaction celery-cpu-worker \
     2>/dev/null || true
 }
 
@@ -303,7 +303,7 @@ fix_model_cache_permissions() {
   # fresh-install rehearsal left a root:root empty models/diar-native and the sidecar
   # silently served nothing. The ownership loop below only repairs directories that
   # exist, so creating it is what lets the repair reach it.
-  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers" "$MODEL_CACHE_DIR/opensearch-ml" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
+  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
 
   # Check ownership of parent AND all subdirectories (subdirs may be root-owned
   # even if the parent is correctly owned by UID 1000)
@@ -508,142 +508,19 @@ resolve_backend_image() {
   echo "${DOCKERHUB_USERNAME:-davidamacey}/${repo}:${tag:-latest}"
 }
 
-# Ensure OpenSearch neural models are downloaded for offline capability.
-# v0.8.0 (FD-7): the engine embeds search text, so this libtorch artifact is fetched only for an
-# operator who chose the legacy ML Commons model (SEARCH_EMBEDDING_PROVIDER=opensearch).
-ensure_opensearch_models() {
-  local embedding_provider="${SEARCH_EMBEDDING_PROVIDER:-}"
-  if [ -z "$embedding_provider" ] && [ -f .env ]; then
-    embedding_provider=$(read_env_value SEARCH_EMBEDDING_PROVIDER .env)
-  fi
-  if [ "${embedding_provider:-remote}" != "opensearch" ]; then
-    echo "ℹ️  Search embeddings come from the engine; skipping the OpenSearch neural model download"
-    return 0
-  fi
-  # Read MODEL_CACHE_DIR from .env if it exists
-  local MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-}"
-  if [ -z "$MODEL_CACHE_DIR" ] && [ -f .env ]; then
-    MODEL_CACHE_DIR=$(read_env_value MODEL_CACHE_DIR .env)
-  fi
-
-  # Use default if not set
-  MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-./models}"
-
-  # Check if OpenSearch neural models directory exists and has content
-  local opensearch_models_dir="$MODEL_CACHE_DIR/opensearch-ml"
-
-  # Check if default model exists (all-MiniLM-L6-v2)
-  if [ -d "$opensearch_models_dir/all-MiniLM-L6-v2" ] && [ -n "$(ls -A "$opensearch_models_dir/all-MiniLM-L6-v2" 2>/dev/null)" ]; then
-    echo "✅ OpenSearch neural models found"
-    return 0
-  fi
-
-  # Models not found - try to download them
-  echo "📥 OpenSearch neural models not found - attempting download..."
-  echo "   (Default model: all-MiniLM-L6-v2, ~80MB)"
-
-  # Check if download-models.py exists
-  if [ ! -f "./scripts/download-models.py" ]; then
-    echo "⚠️  Warning: download-models.py not found - models will download on first use"
-    return 1
-  fi
-
-  # Check if Docker is available
-  if ! command -v docker &> /dev/null; then
-    echo "⚠️  Warning: Docker not found - models will download on first use"
-    return 1
-  fi
-
-  # The downloader image must be the version this deployment runs (same rule as
-  # download-models.sh's resolve_downloader_image), not whatever :latest is today.
-  local downloader_image
-  downloader_image=$(resolve_backend_image)
-
-  # Check if backend Docker image exists (pull if not)
-  if ! docker image inspect "$downloader_image" > /dev/null 2>&1; then
-    echo "   Backend Docker image not found locally - pulling $downloader_image from Docker Hub..."
-    if ! docker pull "$downloader_image" > /dev/null 2>&1; then
-      echo "⚠️  Warning: Could not pull $downloader_image - models will download on first use"
-      return 1
-    fi
-  fi
-
-  echo "📥 Downloading OpenSearch neural model (all-MiniLM-L6-v2)..."
-
-  # Get Hugging Face token from .env if available
-  local HF_TOKEN=""
-  if [ -f .env ]; then
-    HF_TOKEN=$(read_env_value HUGGINGFACE_TOKEN .env)
-  fi
-
-  # Detect GPU
-  local use_gpu="false"
-  local gpu_args=""
-  if command -v nvidia-smi &> /dev/null && nvidia-smi &> /dev/null; then
-    use_gpu="true"
-    if [ -n "${GPU_DEVICE_ID:-}" ]; then
-      gpu_args="--gpus device=${GPU_DEVICE_ID}"
-    else
-      gpu_args="--gpus all"
-    fi
-  fi
-
-  # Create opensearch-ml directory if needed
-  mkdir -p "$opensearch_models_dir"
-
-  # `--only opensearch`: this container mounts only opensearch-ml, so every other group
-  # the downloader runs would be fetched into a throwaway filesystem and discarded.
-  # When using --gpus device=X, Docker isolates that GPU as device 0 in the container
-  # Do NOT set CUDA_VISIBLE_DEVICES - PyTorch will automatically use the only available GPU
-  # The output is captured, not piped through `grep || true`: that pipeline's status was
-  # grep's, so a crashed downloader looked identical to a quiet one.
-  local dl_output
-  local dl_status=0
-  # shellcheck disable=SC2086
-  dl_output=$(docker run --rm \
-      $gpu_args \
-      -e HUGGINGFACE_TOKEN="${HF_TOKEN}" \
-      -e USE_GPU="${use_gpu}" \
-      -e OPENSEARCH_MODELS="all-MiniLM-L6-v2" \
-      -v "$(realpath "$opensearch_models_dir"):/home/appuser/.cache/opensearch-ml" \
-      -v "./scripts/download-models.py:/app/download-models.py:ro" \
-      -v "./scripts/model_download:/app/model_download:ro" \
-      "$downloader_image" \
-      python /app/download-models.py --only opensearch 2>&1) || dl_status=$?
-  printf '%s\n' "$dl_output" | grep -E "(Downloading|Downloaded|ERROR|WARNING|Success)" || true
-  if [ "$dl_status" -ne 0 ]; then
-    echo "⚠️  Warning: the OpenSearch model downloader exited with status ${dl_status}"
-    printf '%s\n' "$dl_output" | tail -n 5 | sed 's/^/   | /'
-  fi
-
-  # Check if model was actually downloaded
-  if [ -d "$opensearch_models_dir/all-MiniLM-L6-v2" ] && [ -n "$(ls -A "$opensearch_models_dir/all-MiniLM-L6-v2" 2>/dev/null)" ]; then
-    echo "✅ OpenSearch neural model downloaded and cached"
-    return 0
-  else
-    echo ""
-    echo "⚠️  OpenSearch model download was unsuccessful"
-    echo "   Don't worry - models will auto-download during backend startup"
-    echo "   This is normal and search will work correctly"
-    echo ""
-    return 1
-  fi
-}
-
 # Ensure the NLTK corpora are on disk BEFORE anything needs them (issue #491).
 #
-# The sibling `ensure_opensearch_models` above mounts only `opensearch-ml`, so
-# anything the downloader fetched outside that directory — including every NLTK
-# corpus — was written into the one-shot container and discarded with it. Nothing
-# else prefetched them either, so they were fetched at RUNTIME, on first use, from
-# inside the transcription and topic pipelines. On an airgapped or firewalled
+# A one-shot container mounts one cache directory, so anything the downloader fetches
+# outside it — including every NLTK corpus — is written into the container and discarded
+# with it. Nothing else prefetched them, so they were fetched at RUNTIME, on first use,
+# from inside the transcription and topic pipelines. On an airgapped or firewalled
 # deployment those calls do not fail fast: `nltk.download` swallows its own
 # network errors, so the caller hangs on a socket timeout or quietly finds the
 # corpus still missing one line later.
 #
-# Same shape as its sibling deliberately: probe, one-shot container, verify. It
-# needs no GPU and no Hugging Face token (the corpora come from NLTK's own CDN),
-# which is why the `--only nltk` selector exists on the downloader.
+# Probe, one-shot container, verify. It needs no GPU and no Hugging Face token (the
+# corpora come from NLTK's own CDN), which is why the `--only nltk` selector exists on
+# the downloader.
 ensure_nltk_corpora() {
   # Read MODEL_CACHE_DIR from .env if it exists
   local MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-}"

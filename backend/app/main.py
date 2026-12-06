@@ -76,7 +76,7 @@ from app.startup.warmups import _log_tenancy_mode_at_startup
 from app.startup.warmups import _provision_native_diarizer
 from app.startup.warmups import _register_chat_usage_hook
 from app.startup.warmups import _start_redaction_probe
-from app.startup.warmups import _start_reranker_warmup
+from app.startup.warmups import _start_reranker_probe
 from app.utils.encryption import STORED_VALUE_UNREADABLE_CODE
 from app.utils.encryption import SecretDecryptionError
 
@@ -247,7 +247,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
         logger.warning(f"Migration state cleanup failed (non-fatal): {e}", exc_info=True)
 
     _start_redaction_probe()
-    _start_reranker_warmup()
+    _start_reranker_probe()
 
     logger.info("Setting up MinIO and task recovery...")
     minio_task = asyncio.create_task(run_in_threadpool(_setup_minio))

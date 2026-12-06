@@ -180,10 +180,9 @@ def test_every_predicate_the_shell_calls_exists() -> None:
     assert called, "found no predicate calls to check"
     # The multi-line calls the single-line regex used to miss must now be seen.
     assert {"head", "display-names", "purge-status", "post-processing"} <= called
-    # Every predicate added for the rehearsal gaps (privacy on real OpenSearch, reranker cap, GPU
+    # Every predicate added for the rehearsal gaps (privacy on real OpenSearch, GPU
     # pipeline, populated upgrade) is called through one of the multi-line shapes as well.
     assert {
-        "reranker-cap",
         "os-labels",
         "drift-scan",
         "os-seed",
@@ -242,12 +241,6 @@ FILE_SHOWN = {
 FILE_HIDDEN = {"speakers": [{"uuid": "s1", "display_name": None, "identity": None}]}
 
 
-def _rerank(threads: int | None, source: str, setting: str) -> str:
-    row = {"threads": threads, "source": source, "setting": setting}
-    return _j({"system": {"chat_reranker_threads": row}})
-
-
-_RERANK_AUTO = _rerank(4, "auto", "auto")
 _ZERO_RESIDUAL = {k: 0 for k in fc.PURGE_RESIDUAL_KEYS}
 _PRE_COUNTS = "media_file=2\ntranscript_segment=5\nspeaker=3\ntask=4\n"
 _V448_OK = (
@@ -524,16 +517,6 @@ CASES: list[tuple[str, tuple[str, ...], int]] = [
     ("pp-settled", (_j(_with(GOOD_PP, tasks={"a": {"state": "queued", "at": 1}})),), 1),
     ("policy-still-enabled", (_j({"detail": {"code": "policy_still_enabled"}}),), 0),
     ("policy-still-enabled", (_j({"detail": "nope"}),), 1),
-    ("reranker-cap", (_j({"system": {}}), "auto"), 1),  # row absent
-    ("reranker-cap", (_RERANK_AUTO, "auto"), 0),
-    ("reranker-cap", (_RERANK_AUTO, ""), 0),  # unset env is the default, auto
-    ("reranker-cap", (_RERANK_AUTO, "6"), 1),  # the process disagrees with the container env
-    ("reranker-cap", (_rerank(6, "configured", "6"), "6"), 0),
-    ("reranker-cap", (_rerank(4, "configured", "6"), "6"), 1),  # setting 6 applied as 4
-    ("reranker-cap", (_rerank(0, "auto", "auto"), "auto"), 1),  # a zero cap is no cap
-    ("reranker-cap", (_rerank(64, "auto", "auto"), "auto"), 1),  # above the auto ceiling
-    ("reranker-cap", (_rerank(None, "torch_env", "auto"), "auto"), 0),
-    ("reranker-cap", (_rerank(8, "torch_env", "auto"), "auto"), 1),
     ("os-labels", (_j({"labels": ["N"], "indexed": True}), "N", "present"), 0),
     ("os-labels", (_j({"labels": ["x"], "indexed": True}), "N", "present"), 1),
     ("os-labels", (_j({"labels": ["x"], "indexed": True}), "N", "absent"), 0),
@@ -683,10 +666,11 @@ def test_cli_maps_verdicts_to_exit_codes_and_survives_malformed_input() -> None:
             check=False,
         )
 
-    assert run("reranker-cap", "auto", stdin=_RERANK_AUTO).returncode == 0
-    assert run("reranker-cap", "6", stdin=_RERANK_AUTO).returncode == 1
-    assert run("reranker-cap", stdin="{}").returncode == 1
-    assert run("reranker-cap", stdin="not json").returncode == 1  # not a traceback, not a skip
+    labelled = _j({"labels": ["N"], "indexed": True})
+    assert run("os-labels", "N", "present", stdin=labelled).returncode == 0
+    assert run("os-labels", "N", "absent", stdin=labelled).returncode == 1
+    assert run("os-labels", "N", "present", stdin="{}").returncode == 1
+    assert run("os-labels", "N", "present", stdin="not json").returncode == 1  # no traceback
     assert (
         run("audit-search", stdin=_j({"error": "requires AUDIT_LOG_TO_OPENSEARCH=true"})).returncode
         == 2

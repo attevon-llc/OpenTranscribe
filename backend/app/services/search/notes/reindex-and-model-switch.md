@@ -246,10 +246,17 @@ pipeline never gets created, and every file indexed during that window is writte
 
 **The fix is one idempotent function, two callers**, not two implementations:
 `services/search/neural_bootstrap.py`'s `ensure_neural_search_bootstrap` owns the whole
-sequence (managed-mode adoption, ML settings, local-model scan, download,
-`ensure_model_deployed`, `set_active_model_id`, `ensure_neural_ingest_pipeline`) that used to
-be inlined in `_initialize_neural_search`. It is a **sequencer**, not a state machine —
-`ensure_model_deployed` and `ensure_neural_ingest_pipeline` are already fully
+sequence that used to be inlined in `_initialize_neural_search`. Since v0.8.0 (FD-7) that is
+**adoption**, not provisioning: `_adopt_registered_model` takes the model the cluster already has
+(`OPENSEARCH_NEURAL_MODEL_ID` or the active id), deploys it if it is registered but not
+deployed (`_deploy_registered`), then `set_active_model_id` and `ensure_neural_ingest_pipeline`.
+It never downloads or registers a model: a cluster with none reports `degraded` with the fixed
+`NO_REGISTERED_MODEL_DETAIL` sentence. The `SEARCH_EMBEDDING_PROVIDER=opensearch` opt-in and the
+upgrade fallback stay because the engine's parity switch compares against the model an upgraded
+install already has and keeps it as the query-time fallback; the admin
+`POST /search/models/neural/{name}/register` is the one explicit registration (against OpenSearch's
+own registry). It is a **sequencer**, not a state machine —
+`_deploy_registered` and `ensure_neural_ingest_pipeline` are already fully
 idempotent/resumable, so this module reimplements none of that.
 
 - **Caller 1: the startup fast path.** `app/startup/warmups.py::_initialize_neural_search` sleeps
@@ -265,7 +272,7 @@ idempotent/resumable, so this module reimplements none of that.
 
 ⚠️ **Two callers means a race, and the race is DESTRUCTIVE, not just wasteful (issue #625
 follow-up).** `find_model_by_name` matches a model the instant ML Commons creates its meta
-document — state `REGISTERING`, long before there is anything to deploy. `ensure_model_deployed`
+document — state `REGISTERING`, long before there is anything to deploy. The old ensure-deployed flow
 used to see "matched, `deployed` is False" and call `deploy_model` unconditionally. A deploy
 issued into a `REGISTERING` model does not merely fail: OpenSearch's own deploy-failure cleanup
 runs `ModelHelper.deleteFileCache(modelId)`, which **recursively deletes**
@@ -280,7 +287,7 @@ wait for. `run_bootstrap_tick`'s 600s backoff after one failure happened to matc
 rehearsal's assertion would fail.
 
 The fix is a state guard, not a lock alone: `ml_model_deployment._DEPLOYABLE_STATES` /
-`_IN_FLIGHT_STATES` plus `_await_deployable_state()` make `ensure_model_deployed` wait out
+`_IN_FLIGHT_STATES` plus `_await_deployable_state()` make `_deploy_registered` wait out
 `REGISTERING`/`DEPLOYING` rather than deploying into it, so the destructive path is closed even
 if two callers still overlap. **Defense in depth, not a substitute**: `_initialize_neural_search`
 also takes `search_maintenance_task.NEURAL_BOOTSTRAP_LOCK_KEY` — the SAME lock the beat task

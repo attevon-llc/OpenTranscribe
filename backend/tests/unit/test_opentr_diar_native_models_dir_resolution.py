@@ -150,10 +150,3 @@ def test_a_directory_holding_only_the_provision_lock_is_not_an_export(tmp_path: 
     (legacy / "segmentation-3.0.onnx").write_bytes(b"onnx")
 
     assert _resolve(tmp_path, env={"HOME": str(tmp_path)}) == str(legacy)
-
-
-def test_the_sidecar_auto_load_gate_uses_the_same_presence_test():
-    text = OPENTR.read_text(encoding="utf-8")
-    gate = text[text.index('if [ "${ENGINE_DIARIZER_BACKEND:-native}" = "native" ]; then') :][:400]
-
-    assert 'diar_native_models_present "$DIAR_NATIVE_MODELS_DIR"' in gate

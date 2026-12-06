@@ -84,7 +84,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
   request pieces it binds are sibling modules (its module docstring lists them). Query syntax (phrases, `-x`, `OR`, `speaker:` ...): `notes/query-syntax.md`. Synonyms and `content_<lang>` fields: `notes/synonyms-and-language-fields.md`. Relevance-arm knobs (`relevance_arms.py`, `file_rerank.py`; boosts, recency, file score; default off): `notes/relevance-arms.md`. Files total, over-fetch cap, `pagination_depth`, speed arms and the in-file PIT cursor list (#1076 SQ-P): `notes/speed-and-limits.md`.
 - `snippet_redaction.py` — read-time masking of the snippets on a search page. See
   "Snippets are masked, and the tags make that non-obvious" below.
-- `ml_model_service.py` — `OpenSearchMLModelService` (client, settings, status/listing) composed from three mixins over `ml_model_host.py`: `ml_model_registration.py` (register, local artifacts), `ml_model_deployment.py` (deploy, verify, ensure-deployed), `ml_ingest_pipelines.py` (ingest pipeline, active model). The client is owned only by `ml_model_service` (`__init__`/`_ensure_client`): mixins must never import `get_opensearch_client`, or tests patching it stop taking effect. `model_downloader.py`,
+- `ml_model_service.py` — `OpenSearchMLModelService` (client, settings, status/listing) composed from three mixins over `ml_model_host.py`: `ml_model_registration.py` (register by name, the admin action only), `ml_model_deployment.py` (deploy, verify), `ml_ingest_pipelines.py` (ingest pipeline, active model). The client is owned only by `ml_model_service` (`__init__`/`_ensure_client`): mixins must never import `get_opensearch_client`, or tests patching it stop taking effect.
   `settings_service.py` (DB-backed model + dimension), `tenant_scope.py`.
 - `embedding_provenance.py` — which model produced the vectors, and the one-query
   mixed-index survey. `model_switch.py` — the whole model switch, shared by both
@@ -100,12 +100,12 @@ The chunk plane in this package carries no voiceprint and is not gated.
   deletes/counts/rewrites via `all_alias()`; `mget` a concrete index. `test_chunks_index_read_write_discipline.py`; `../embeddings/CLAUDE.md`. A tenant changes space by a **tenant move** (rebuild engine, no freeze, v477 slot rule): `notes/tenant-move.md`.
 - Neural search on by default (`OPENSEARCH_NEURAL_SEARCH_ENABLED=true`); default model
   `all-MiniLM-L6-v2` (384d, 80 MB). Tiers in `core/embedding_models.py:OPENSEARCH_EMBEDDING_MODELS`
-  (fast 384d / balanced 768d / best, English + multilingual). Offline pre-fetch:
-  `DOWNLOAD_ALL_OPENSEARCH_MODELS=true bash scripts/download-models.sh models`.
-- Startup (`app/startup/warmups.py`, `_initialize_neural_search`) sleeps 15 s, configures ML Commons cluster settings, scans
-  the read-only `/ml-models/` mount, downloads the default model if internet is reachable, then
-  `ensure_model_deployed` registers via `file://` and **falls back to remote HF** if that fails.
-  Active model id persists as SystemSettings `search.opensearch_model_id`.
+  (fast 384d / balanced 768d / best, English + multilingual). Nothing downloads these any more
+  (v0.8.0, FD-7): the engine embeds, and the ML Commons model is only ever ADOPTED.
+- Startup (`app/startup/warmups.py`) runs `neural_bootstrap.ensure_neural_search_bootstrap`: with the
+  engine provider the parity check; with `SEARCH_EMBEDDING_PROVIDER=opensearch` it only ADOPTS the
+  ML Commons model the cluster already has, never downloads or registers one (FD-7; detail in
+  `notes/reindex-and-model-switch.md`). Active model id: SystemSettings `search.opensearch_model_id`.
 - Every query must AND in `tenant_scope.org_filter_clauses(organization_id)` — personal scope is
   `must_not exists organization_id`, so org docs can never leak into personal results.
   That includes the legacy whole-document `transcripts` index (#1027): `index_transcript` takes

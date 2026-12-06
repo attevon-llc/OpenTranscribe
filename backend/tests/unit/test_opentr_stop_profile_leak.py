@@ -64,16 +64,17 @@ def test_both_chains_include_the_gpu_split_overlay() -> None:
         )
 
 
-def test_both_chains_include_the_diar_native_overlay() -> None:
+def test_neither_chain_names_a_deleted_overlay() -> None:
+    """The engine is a base service, so both chains reach it; a `-f` naming a deleted file
+    would make the whole `down` fail (its stderr is discarded) and leave every container up."""
     body = _stop_all_containers_body()
     dev_chain, prod_chain = _dev_and_prod_down_lines(body)
+    root = Path(__file__).resolve().parents[3]
     for label, chain in (("dev", dev_chain), ("prod", prod_chain)):
-        assert "-f docker-compose.diar-native.yml" in chain, (
-            f"the {label} chain in stop_all_containers() does not include "
-            "docker-compose.diar-native.yml -- the diar-native sidecar is reachable "
-            "only by the straggler loop, not by this chain's own `down` (issue #782 "
-            "finding N5)"
-        )
+        named = re.findall(r"-f\s+([\w.-]+\.yml)", chain)
+        assert "docker-compose.yml" in named, (label, chain)
+        missing = [name for name in named if not (root / name).is_file()]
+        assert missing == [], (label, missing)
 
 
 def test_both_down_calls_carry_compose_profiles_wildcard() -> None:

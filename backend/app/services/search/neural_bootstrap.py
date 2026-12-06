@@ -21,10 +21,11 @@ with NO chunks, not files with text-only chunks.
   ``backend/app/services/search/CLAUDE.md``'s "The bootstrap self-heals" section for why this
   is a beat task and not, say, a longer startup ceiling.
 
-This module owns the whole sequence that used to be inlined in ``_initialize_neural_search``
-(managed-mode adoption, ML settings, local-model scan, download, ``ensure_model_deployed``,
-``set_active_model_id``, ``ensure_neural_ingest_pipeline``). It is a SEQUENCER, not a state
-machine — ``ensure_model_deployed`` and ``ensure_neural_ingest_pipeline`` are already fully
+This module owns the sequence that used to be inlined in ``_initialize_neural_search``. Since
+v0.8.0 (FD-7) the engine embeds search text by default and this module never downloads or
+registers an ML Commons model: it adopts the one the cluster already has
+(:func:`_adopt_registered_model`). It is a SEQUENCER, not a state machine —
+``_deploy_registered`` and ``ensure_neural_ingest_pipeline`` are already fully
 idempotent/resumable, so this module does not reimplement any of that.
 """
 
@@ -128,33 +129,60 @@ def neural_search_ready() -> bool:
     return bool(ml_service.get_active_model_id()) and is_neural_pipeline_available()
 
 
-def _adopt_managed_embedding_model(ml_service: Any) -> BootstrapResult:
-    """Use an embedding model the OpenSearch domain already hosts (issue #284 A1.13).
+#: Written to the bootstrap status (and so to ``GET /search/models/neural/status``) when no model
+#: id can be found. Fixed on purpose: nothing about the cluster is interpolated into it (#914).
+NO_REGISTERED_MODEL_DETAIL = (
+    "SEARCH_EMBEDDING_PROVIDER=opensearch adopts an ML Commons model the cluster already has, "
+    "and this cluster has none. This release never downloads or registers one. Set "
+    "SEARCH_EMBEDDING_PROVIDER=remote to embed with the engine, or set "
+    "OPENSEARCH_NEURAL_MODEL_ID to a model already registered in the domain (managed mode)."
+)
 
-    Moved here verbatim from ``app/main.py::_adopt_managed_embedding_model`` — see that
-    docstring's original rationale, preserved below.
 
-    The default "local" path mutates ML Commons cluster settings and registers a model from
-    a ``file://`` or public ``https://`` URL. Amazon OpenSearch Service exposes neither knob,
-    so on a managed domain that path fails at the first cluster-settings PUT and neural
-    search never comes up. In "managed" mode the operator has already registered the model
-    (typically a remote-model connector), and all we do is adopt its id and wire the ingest
-    pipeline.
+def _adopt_registered_model(ml_service: Any) -> BootstrapResult:
+    """Adopt the ML Commons model the cluster already has, for both embedding modes (FD-7).
+
+    This is the upgrade fallback and the explicit ``SEARCH_EMBEDDING_PROVIDER=opensearch`` opt-in:
+    an install upgraded from a release that registered a model keeps answering from it until the
+    engine's parity check accepts. Nothing here downloads an artifact or registers a model from
+    a ``file://`` or ``https://`` URL; a cluster with no model is ``degraded`` and says so. (The
+    admin ``POST /search/models/neural/{name}/register`` stays: an operator's explicit request to
+    OpenSearch's own registry.)
+
+    The id is ``OPENSEARCH_NEURAL_MODEL_ID`` or the stored active id. A model that is registered
+    but not deployed is deployed (and verified to embed) by ``_deploy_registered``, which waits
+    out an in-flight registration instead of deploying into it. On a self-hosted cluster that
+    deploy first applies the persistent ML Commons memory thresholds (#495), which a managed
+    domain does not let us set.
     """
     from app.services.search.pipelines import ensure_neural_ingest_pipeline
 
     model_id = settings.OPENSEARCH_NEURAL_MODEL_ID.strip() or ml_service.get_active_model_id()
     if not model_id:
-        detail = (
-            "OPENSEARCH_EMBEDDING_MODE=managed but no model id is configured. Set "
-            "OPENSEARCH_NEURAL_MODEL_ID to a model already registered in the domain, or set "
-            "OPENSEARCH_NEURAL_SEARCH_ENABLED=false to run keyword-only search."
+        logger.warning(NO_REGISTERED_MODEL_DETAIL)
+        return BootstrapResult(
+            state="degraded",
+            stage="register_deploy",
+            detail=NO_REGISTERED_MODEL_DETAIL,
+            model_id=None,
         )
-        logger.warning(detail)
-        return BootstrapResult(state="degraded", stage="ml_settings", detail=detail, model_id=None)
+
+    if not ml_service.get_model_status(model_id, raise_on_error=True).get("deployed"):
+        if not _managed_embedding_mode() and not ml_service.configure_ml_settings():
+            detail = "Could not configure ML Commons settings"
+            logger.warning(detail)
+            return BootstrapResult(
+                state="degraded", stage="ml_settings", detail=detail, model_id=None
+            )
+        if not ml_service._deploy_registered(settings.OPENSEARCH_NEURAL_MODEL, model_id):
+            detail = f"Could not deploy the registered model {model_id}"
+            logger.warning(detail)
+            return BootstrapResult(
+                state="degraded", stage="register_deploy", detail=detail, model_id=model_id
+            )
 
     ml_service.set_active_model_id(model_id)
-    logger.info(f"Neural search using domain-managed model: {model_id}")
+    logger.info(f"Neural search adopted the registered model: {model_id}")
 
     if ensure_neural_ingest_pipeline(model_id):
         logger.info("Neural ingest pipeline configured successfully")
@@ -163,85 +191,6 @@ def _adopt_managed_embedding_model(ml_service: Any) -> BootstrapResult:
     detail = "Could not configure neural ingest pipeline"
     logger.warning(detail)
     return BootstrapResult(state="degraded", stage="pipeline", detail=detail, model_id=model_id)
-
-
-def _bootstrap_local_mode(ml_service: Any) -> BootstrapResult:
-    """The non-managed path: cluster settings, local/downloaded model, deploy, pipeline."""
-    from app.services.search.pipelines import ensure_neural_ingest_pipeline
-
-    if not ml_service.configure_ml_settings():
-        detail = "Could not configure ML Commons settings"
-        logger.warning(detail)
-        return BootstrapResult(state="degraded", stage="ml_settings", detail=detail, model_id=None)
-
-    # Check for available local models (offline deployment support)
-    default_model = settings.OPENSEARCH_NEURAL_MODEL
-    local_models = ml_service.get_available_local_models()
-    if local_models:
-        model_names = [m["short_name"] for m in local_models]
-        logger.info(f"Found {len(local_models)} local models for offline use: {model_names}")
-    # Keyed on the DEFAULT model being registrable, not on any cache existing: a cache from
-    # before #638 holds the zip without its config.json, which counted as "found locally" and
-    # skipped the downloader, the one place that fetches the missing config. Every fresh
-    # OpenSearch on such a cache then failed offline registration and stayed keyword-only.
-    if not ml_service.can_register_offline(default_model):
-        logger.warning(
-            f"Default model {default_model} is not cached with its config.json - "
-            "attempting automatic download"
-        )
-
-        from app.services.search.model_downloader import check_internet_connectivity
-        from app.services.search.model_downloader import ensure_model_downloaded
-
-        if check_internet_connectivity():
-            logger.info(f"Internet available - downloading default model: {default_model}")
-            model_path = ensure_model_downloaded(default_model)
-
-            if model_path:
-                logger.info(f"Model downloaded successfully: {model_path}")
-                local_models = ml_service.get_available_local_models()
-                if local_models:
-                    logger.info("Models now available for offline use")
-            else:
-                logger.warning("Model download failed - will use remote registration")
-        else:
-            logger.warning("No internet connection - cannot download models")
-            logger.warning("Will use remote registration (requires OpenSearch to download)")
-
-    active_model_id = ml_service.get_active_model_id()
-
-    if active_model_id:
-        logger.info(f"Neural search already has active model: {active_model_id}")
-    else:
-        logger.info(f"No active model, attempting to setup default: {default_model}")
-
-        local_path = ml_service.get_local_model_path(default_model)
-        if local_path:
-            logger.info(f"Default model available locally: {local_path}")
-        else:
-            logger.info("Default model not found locally, will download from remote")
-
-        model_id = ml_service.ensure_model_deployed(default_model)
-        if model_id:
-            ml_service.set_active_model_id(model_id)
-            active_model_id = model_id
-            logger.info(f"Default neural model deployed: {default_model} -> {model_id}")
-        else:
-            detail = f"Could not deploy default model {default_model}"
-            logger.warning(detail)
-            return BootstrapResult(
-                state="degraded", stage="register_deploy", detail=detail, model_id=None
-            )
-
-    if ensure_neural_ingest_pipeline():
-        logger.info("Neural ingest pipeline configured successfully")
-        return BootstrapResult(state="ok", stage=None, detail=None, model_id=active_model_id)
-
-    detail = "Could not configure neural ingest pipeline"
-    logger.warning(detail)
-    return BootstrapResult(
-        state="degraded", stage="pipeline", detail=detail, model_id=active_model_id
-    )
 
 
 def ensure_neural_search_bootstrap(*, force: bool = False) -> BootstrapResult:
@@ -276,10 +225,7 @@ def ensure_neural_search_bootstrap(*, force: bool = False) -> BootstrapResult:
 
         ml_service = get_ml_model_service()
 
-        if _managed_embedding_mode():
-            return _adopt_managed_embedding_model(ml_service)
-
-        return _bootstrap_local_mode(ml_service)
+        return _adopt_registered_model(ml_service)
 
     except Exception as e:
         # detail flows through Redis (_LAST_ERROR_KEY) into bootstrap_status()

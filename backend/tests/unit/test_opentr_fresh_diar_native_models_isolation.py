@@ -197,8 +197,8 @@ OVERLAYS = (BASE, OVERRIDE, DIAR, "docker-compose.gpu.yml", "docker-compose.nas.
 #: `detect_and_configure_hardware`). `compose` logs the ARGV and the ENV that would be
 #: interpolated into the compose files, then exits 0 -- no real containers, no real daemon.
 #: Every other subcommand (`image inspect`, `run`, `volume ls`, `pull`) reaches the fall-through
-#: `exit 0`: `ensure_opensearch_models`/`ensure_nltk_corpora` treat that as "nothing downloaded"
-#: and degrade with a warning, which is fine -- this test is about DIAR_NATIVE_MODELS_DIR, not
+#: `exit 0`: `ensure_nltk_corpora` treats that as "nothing downloaded"
+#: and degrades with a warning, which is fine -- this test is about DIAR_NATIVE_MODELS_DIR, not
 #: about actually provisioning models.
 DOCKER_STUB = r"""#!/bin/bash
 printf 'ARGV: %s\n' "$*" >> "$OT_DOCKER_LOG"
@@ -247,6 +247,11 @@ def _make_checkout(
     shutil.copy2(OPENTR, checkout / "opentr.sh")
     (checkout / "opentr.sh").chmod(0o755)
     shutil.copy2(COMMON, checkout / "scripts" / "common.sh")
+    # The other libraries opentr.sh sources (the engine's among them), read-only.
+    for entry in COMMON.parent.iterdir():
+        link = checkout / "scripts" / entry.name
+        if entry.name != "common.sh" and not link.exists():
+            link.symlink_to(entry)
     if live_models:
         # The STANDARD path, not the workstation-specific legacy fallback -- populating this
         # is what makes the "populated export already exists" branch of

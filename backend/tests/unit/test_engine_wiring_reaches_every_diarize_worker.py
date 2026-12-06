@@ -1,27 +1,14 @@
-"""Every celery worker that can serve the diarization queues must be wired to
-the diar-native sidecar overlay, or explicitly exempt (issue #655).
+"""Every celery worker that can serve the diarization queues must reach the engine, or be
+explicitly exempt (issue #655, carried to the v0.8.0 engine).
 
-``docker-compose.diar-native.yml`` patches specific services with
-``DIAR_NATIVE_URL``/``DIAR_NATIVE_SHARED_DIR`` (the ``diar/`` namespace of the
-``pipeline_scratch`` volume as of issue #661 E2 — previously a dedicated
-``diar-native-tmp`` handoff volume). That list is a hand-maintained dispatch in a YAML
-overlay, and
-issue #655 found it silently missing three of the four workers that can run a
-GPU diarization task: under ``--gpu-scale`` the only patched worker
-(``celery-worker``) is scaled to 0 by default, so all GPU work actually runs
-on the unpatched ``celery-worker-gpu-scaled``; under ``--gpu-split`` the
-diarizing service is ``celery-worker-gpu-diarize`` (the overlay's own comment
-named a service, ``celery-worker-diarize``, that does not exist in any compose
-file). Because ``diarizer_native.py`` degrades to in-process PyAnnote on a
-failed handoff with only a warning log line, none of this raised an error —
-PyAnnote silently became the de-facto engine on those workers.
-
-Nothing enumerated the services that can run the diarizing queues against the
-services the overlay actually patches. This does, in the same shape as
-``test_opentr_fresh_aux_isolation.py``.
-
-Static, over the compose YAML: starting every GPU topology to find out is not
-a test anyone would run.
+``docker-compose.yml`` gives each worker that hands the engine a WAV ``DIAR_NATIVE_URL``
+(``http://ot-engine:8710``) and ``DIAR_NATIVE_SHARED_DIR`` (the ``diar/`` namespace of the
+``pipeline_scratch`` volume). That list is hand-maintained per service, and issue #655 found the
+sidecar overlay that used to carry it silently missing three of the four workers that can run a
+GPU diarization task: under ``--gpu-scale`` the default worker is scaled to 0 and the work runs
+on ``celery-worker-gpu-scaled``; under ``--gpu-split`` it is ``celery-worker-gpu-diarize``. The
+workers are derived from the queues their commands consume, so a new diarize-capable worker
+fails here until it is wired.
 """
 
 from __future__ import annotations
@@ -33,13 +20,14 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DIAR_NATIVE_OVERLAY = REPO_ROOT / "docker-compose.diar-native.yml"
+BASE = REPO_ROOT / "docker-compose.yml"
+ENGINE_URL = "DIAR_NATIVE_URL=http://ot-engine:8710"
 
 #: Compose files whose services are scanned for a celery worker command that
 #: consumes a GPU/diarization queue. Overlays that only patch an *existing*
 #: service's image/build (e.g. docker-compose.blackwell.yml) do not introduce
 #: a new service name and are deliberately not in this list — see EXEMPT below
-#: for why blackwell specifically needs no sidecar entry of its own.
+#: for why blackwell specifically needs no entry of its own.
 SCANNED_COMPOSE_FILES = [
     "docker-compose.yml",
     "docker-compose.gpu-scale.yml",
@@ -54,15 +42,14 @@ DIARIZE_CAPABLE_QUEUES = {"gpu", "gpu-transcribe", "gpu-diarize"}
 
 QUEUE_FLAG_RE = re.compile(r"-Q\s+(\S+)")
 
-#: Services deliberately NOT wired to the diar-native overlay, each with the
+#: Services deliberately NOT wired to the engine, each with the
 #: reason. An entry here is a decision, not a backlog item.
 EXEMPT: dict[str, str] = {
     "celery-worker-blackwell": (
         "docker-compose.blackwell.yml does not define a new service named "
         "celery-worker-blackwell — it overrides celery-worker's image/build "
-        "in place, so celery-worker's own diar-native patch already covers it. "
-        "opentr.sh separately propagates DIAR_NATIVE_IMAGE so the sidecar "
-        "matches the blackwell tag instead of :latest."
+        "in place, so celery-worker's own engine wiring in docker-compose.yml "
+        "already covers it."
     ),
 }
 
@@ -96,25 +83,21 @@ def _diarize_capable_services() -> set[str]:
     return services
 
 
-def _sidecar_patched_services() -> set[str]:
-    """Services docker-compose.diar-native.yml actually patches with the
-    DIAR_NATIVE_URL handoff (excluding the diar-native service itself)."""
-    assert DIAR_NATIVE_OVERLAY.is_file(), f"overlay not found: {DIAR_NATIVE_OVERLAY}"
-    doc = _load_compose(DIAR_NATIVE_OVERLAY)
-    patched = set()
+def _engine_wired_services() -> set[str]:
+    """Services of docker-compose.yml that reach the engine AND share its handoff directory."""
+    doc = _load_compose(BASE)
+    wired = set()
     for name, spec in (doc.get("services") or {}).items():
-        if name == "diar-native":
-            continue
         env = spec.get("environment") or []
         env_text = "\n".join(env) if isinstance(env, list) else str(env)
-        if "DIAR_NATIVE_URL" in env_text:
-            patched.add(name)
-    return patched
+        if ENGINE_URL in env_text and "DIAR_NATIVE_SHARED_DIR=" in env_text:
+            wired.add(name)
+    return wired
 
 
 def test_every_diarize_capable_worker_is_wired_or_exempt():
     diarize_capable = _diarize_capable_services()
-    patched = _sidecar_patched_services()
+    patched = _engine_wired_services()
 
     assert diarize_capable, (
         "no diarize-capable celery worker was found at all — the queue-name "
@@ -125,10 +108,9 @@ def test_every_diarize_capable_worker_is_wired_or_exempt():
     unwired = diarize_capable - patched - set(EXEMPT)
     assert not unwired, (
         f"these celery workers can run a diarize-capable queue "
-        f"({sorted(unwired)}) but docker-compose.diar-native.yml does not "
-        f"patch them with DIAR_NATIVE_URL and they are not in EXEMPT — a "
-        f"native-configured stack would silently fall back to in-process "
-        f"PyAnnote on them (issue #655)"
+        f"({sorted(unwired)}) but docker-compose.yml does not give them the "
+        f"engine URL and the shared handoff directory, and they are not in EXEMPT "
+        f"(issue #655)"
     )
 
 

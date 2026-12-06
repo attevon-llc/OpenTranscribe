@@ -19,7 +19,6 @@
   import { t, locale } from '$stores/locale';
   import { diarEngineLabel } from '$lib/i18n/backendLabels';
   import Spinner from '$components/ui/Spinner.svelte';
-  import InfoTip from '$components/settings/transcription/InfoTip.svelte';
   import Badge from '$components/ui/Badge.svelte';
   import { badgeVariantForStatus } from '$lib/fileStatus/statusVariant';
   import EmptyState from '$components/ui/EmptyState.svelte';
@@ -45,21 +44,6 @@
 
   // Clamp index in case GPU count decreased (e.g. on a live stats update)
   $: if (currentGpuIndex >= gpuCount) currentGpuIndex = 0;
-
-  // Read-only: the cap is a deployment setting latched once per process (issue #1270).
-  $: rerankerThreads = stats.system?.chat_reranker_threads as
-    | { threads: number | null; source: string }
-    | undefined;
-  $: rerankerThreadsLabel = !rerankerThreads
-    ? ''
-    : rerankerThreads.threads === null
-      ? $t('settings.statistics.rerankerThreadsTorchEnv')
-      : $t(
-          rerankerThreads.source === 'configured'
-            ? 'settings.statistics.rerankerThreadsSet'
-            : 'settings.statistics.rerankerThreadsAuto',
-          { count: rerankerThreads.threads }
-        );
 
   function refreshStats() {
     dispatch('refresh');
@@ -257,17 +241,6 @@
               <div class="model-item">
                 <span class="model-label">{$t('settings.statistics.llmModel')}:</span>
                 <span class="model-value">{stats.models.llm.name}</span>
-              </div>
-            {/if}
-            {#if rerankerThreads}
-              <div class="model-item" data-testid="reranker-threads">
-                <span class="model-label">
-                  {$t('settings.statistics.rerankerThreads')}:
-                  <InfoTip inline label={$t('settings.statistics.rerankerThreads')}>
-                    {$t('settings.statistics.rerankerThreadsHelp')}
-                  </InfoTip>
-                </span>
-                <span class="model-value">{rerankerThreadsLabel}</span>
               </div>
             {/if}
           </div>

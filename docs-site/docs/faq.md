@@ -138,7 +138,7 @@ Accuracy depends on:
 
 ### How does speaker diarization work?
 
-You choose who detects speakers, separately from who transcribes: your own server (the diar-native engine, or the in-process PyAnnote engine, chosen by an administrator), the cloud transcription provider when it returns speakers, or the pyannote.ai cloud service. On your server the engine:
+You choose who detects speakers, separately from who transcribes: your own server (the Rust engine), the cloud transcription provider when it returns speakers, or the pyannote.ai cloud service. On your server the engine:
 1. **Detects voice activity** - Finds when people are speaking
 2. **Extracts voice features** - Creates voice fingerprints
 3. **Clusters speakers** - Groups similar voices

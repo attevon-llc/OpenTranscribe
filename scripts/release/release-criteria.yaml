@@ -336,8 +336,7 @@ stages:
         description: >-
           An independent check of what that run left on disk: each group's weights
           exist and are non-empty (HF hub snapshots, nltk corpora with no
-          multiply-linked file, sentence-transformers, opensearch-ml model plus
-          config.json, the diar-native .onnx export). Exit codes alone are not
+          multiply-linked file, sentence-transformers, the diar-native .onnx export). Exit codes alone are not
           enough: the downloader treats 'partial' (redaction) and 'skipped'
           (diar-native) as success.
         severity: blocking

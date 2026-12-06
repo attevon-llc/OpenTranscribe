@@ -359,13 +359,13 @@ def execute(
 
     reranker = None
     if config.stage == "rerank":
-        from app.services.chat.reranker import get_reranker
         from app.services.chat.reranker import rerank as rerank_fn
+        from app.services.chat.reranker_probe import probe_reranker
 
-        if get_reranker() is None:
+        if not probe_reranker():
             raise RuntimeError(
-                "stage='rerank' needs the cross-encoder weights in the model cache; "
-                "refusing to report a rerank measurement that did not rerank."
+                "stage='rerank' needs an engine that serves text.rerank with the English "
+                "model; refusing to report a rerank measurement that did not rerank."
             )
         reranker = rerank_fn
 

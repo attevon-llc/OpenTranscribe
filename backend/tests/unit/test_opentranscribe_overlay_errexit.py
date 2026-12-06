@@ -19,7 +19,6 @@ _STEPS = [
     "compose_overlay_db_roles",
     "compose_overlay_nginx",
     "compose_overlay_backup",
-    "compose_overlay_diar_native",
     "compose_overlay_gpu_split",
     "compose_overlay_demo",
 ]
@@ -39,7 +38,6 @@ def _run(failing_read_env: bool, cwd: Path) -> subprocess.CompletedProcess[str]:
             "force_cpu_mode_requested() { return 1; }",
             "nginx_overlay_ready() { return 1; }",
             "gpu_split_active() { return 1; }",
-            "resolve_diar_native_models_dir() { echo /nonexistent; }",
             *(extract_function(MANAGER, n) for n in _STEPS),
             'out="$(compose_overlay_db_roles)"',
             'echo "REACHED:$out"',

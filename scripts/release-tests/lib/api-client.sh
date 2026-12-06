@@ -253,8 +253,8 @@ for k in sorted(interesting):
 # each of the two current callers makes that call.
 #
 # Deliberately does NOT prove GPU residency — that is
-# scripts/diar-native-smoke.sh's job (device-memory residency via
-# nvidia-smi), and it proves the opposite half of this question: the sidecar
+# scripts/engine-smoke.sh's job (device-memory residency via
+# nvidia-smi), and it proves the opposite half of this question: the engine
 # process is alive and pinned to the right GPU, not that any job was routed
 # to it. Callers that want both should run both.
 ac_diar_engine_verdict() {
@@ -643,63 +643,85 @@ print(value if value is not None else "")
 ' "$json" "$key"
 }
 
-# ── OpenSearch ML (neural search) readiness ──────────────────────────────────────────────
+# ── Engine readiness (models verified and loaded) ────────────────────────────────────────
 #
-# ML_DEPLOY_TIMEOUT_S: how long to wait for the neural-search model to reach DEPLOYED.
+# The app registers no OpenSearch ML Commons model since v0.8.0: search embeddings, diarization
+# and redaction all come from `ot-engine`. What must be true before a scenario uploads media is
+# that the engine reports READY (`ot-engine healthcheck --ready` exits 0 = /readyz 200 = models
+# verified and loaded) and that every model set it lists is `verified`.
 #
-# ⚠️ 600, and the three scenarios used to disagree: 600 / 600 / **180**.
-#
-# The 180 was defended in a comment in a DIFFERENT file — test-fresh-install.sh's own budget
-# note read "Unlike test-upgrade.sh (180s poll, warmer stack)". MEASURED 2026-09-07: that
-# premise is false. The shared rehearsal cache's `opensearch-ml` directory is EMPTY (4 KB),
-# and test-upgrade.sh's own `mc_seed_cache` call explicitly skips `opensearch-ml` as
-# "container-specific" — so the upgrade stack registers the model over the network from cold,
-# exactly like the other two. There is no warmer stack; there was a number nobody re-derived.
-#
-# The number that IS derived: `ml_model_registration._REGISTRATION_MAX_WAIT` is 300 s, and
-# test-fresh-install.sh recorded that even 300 was not always enough on this host under
-# concurrent build/scan load. 600 gives headroom for that variance and costs nothing on a
-# healthy run — the poll exits on the first successful probe.
-#
-# Registration + deployment runs as an ASYNC background task after backend startup, which is
-# why this polls at all rather than checking once.
-ML_DEPLOY_TIMEOUT_S="${ML_DEPLOY_TIMEOUT_S:-600}"
-ML_DEPLOY_POLL_S="${ML_DEPLOY_POLL_S:-10}"
+# ENGINE_READY_TIMEOUT_S is the sum of two named parts, not a bare number:
+#   ENGINE_SERVING_BUDGET_S  75 = the compose healthcheck's own window for "the process is
+#       serving": start_period 30 s + retries 3 x interval 15 s (docker-compose.yml, ot-engine).
+#       Past it compose already calls the container unhealthy.
+#   ENGINE_LOAD_BUDGET_S    225 = model load after the process serves (cold CUDA kernel cache
+#       build on a GPU stack). NOT yet measured on this host: it is set to 3x the serving window
+#       as a ceiling and must be replaced by the first wave's measured load time + headroom.
+# The poll exits on the first ready probe, so a healthy run pays none of the headroom.
+ENGINE_SERVING_BUDGET_S="${ENGINE_SERVING_BUDGET_S:-75}"
+ENGINE_LOAD_BUDGET_S="${ENGINE_LOAD_BUDGET_S:-225}"
+ENGINE_READY_TIMEOUT_S="${ENGINE_READY_TIMEOUT_S:-$(( ENGINE_SERVING_BUDGET_S + ENGINE_LOAD_BUDGET_S ))}"
+ENGINE_READY_POLL_S="${ENGINE_READY_POLL_S:-5}"
 
-# ac_wait_for_ml_model_deployed [TIMEOUT_S] [OPENSEARCH_CONTAINER]
+# ac_engine_container
+# The running ot-engine container of this rehearsal's compose project ("" if none), found by
+# compose labels like every other service container here (the engine has no fixed name).
+ac_engine_container() {
+    local project="${COMPOSE_PROJECT_NAME:-${TEST_PROJECT_NAME:-opentranscribe}}" names=""
+    names=$(docker ps --format '{{.Names}}' \
+        --filter "label=com.docker.compose.project=${project}" \
+        --filter 'label=com.docker.compose.service=ot-engine' 2>/dev/null) || names=""
+    printf '%s' "${names%%$'\n'*}"
+}
+
+# ac_wait_for_engine_ready [TIMEOUT_S]
 #
-# Poll OpenSearch for at least one model in state DEPLOYED. Echoes the count found (0 on
-# timeout) so the caller can hand it straight to `as_assert_ge ... 1` — the shape all three
-# scenarios already used, kept deliberately: this helper reports, the CALLER asserts, so a
-# scenario's REPORT.md still names the assertion in its own words.
+# Poll until the engine is ready, then require every set in `ot-engine models list` to report
+# `verified` from `ot-engine models status --set <s>`. Echoes the number of verified sets (0 on
+# failure) so the caller can hand it to `as_assert_ge ... 1`: this helper reports, the CALLER
+# asserts, so a scenario's REPORT.md names the assertion in its own words.
 #
-# Returns 0 when deployed, 1 on timeout. Never fatal: neural search failing to come up is a
-# finding the scenario must RECORD, not a reason to truncate the phases after it (issues
+# Returns 0 when ready and every set verified, 1 otherwise. Never fatal: an engine that does not
+# come up is a finding to RECORD, not a reason to truncate the phases after it (issues
 # #617/#618 — a bare non-zero under `set -e` kills every remaining phase silently).
-ac_wait_for_ml_model_deployed() {
-    local timeout="${1:-$ML_DEPLOY_TIMEOUT_S}"
-    local container="${2:-${TEST_OPENSEARCH_CONTAINER:-opentranscribe-opensearch}}"
+ac_wait_for_engine_ready() {
+    local timeout="${1:-$ENGINE_READY_TIMEOUT_S}"
     local deadline=$(( $(date +%s) + timeout ))
-    local deployed=0
+    local container="" ready=0
 
-    ac_log "waiting up to ${timeout}s for an OpenSearch ML model to reach DEPLOYED"
-    while (( $(date +%s) < deadline )); do
-        deployed=$(docker exec "$container" curl -s \
-            'http://localhost:9200/_plugins/_ml/models/_search' \
-            -H 'Content-Type: application/json' \
-            -d '{"query":{"term":{"model_state":"DEPLOYED"}},"size":1}' \
-            2>/dev/null \
-            | python3 -c 'import sys,json; print(json.load(sys.stdin).get("hits",{}).get("total",{}).get("value",0))' \
-            2>/dev/null || echo 0)
-        if [[ "$deployed" =~ ^[0-9]+$ ]] && (( deployed >= 1 )); then
-            ac_log "OpenSearch ML model DEPLOYED (neural search active)"
-            printf '%s' "$deployed"
-            return 0
+    ac_log "waiting up to ${timeout}s for ot-engine to report ready"
+    while :; do
+        container="$(ac_engine_container)"
+        if [[ -n "$container" ]] \
+            && docker exec "$container" ot-engine healthcheck --ready >/dev/null 2>&1; then
+            ready=1
+            break
         fi
-        sleep "$ML_DEPLOY_POLL_S"
+        (( $(date +%s) < deadline )) || break
+        sleep "$ENGINE_READY_POLL_S"
     done
 
-    ac_warn "no OpenSearch ML model reached DEPLOYED within ${timeout}s — hybrid search would fall back to BM25"
-    printf '0'
-    return 1
+    if (( ready == 0 )); then
+        ac_warn "ot-engine not ready within ${timeout}s (container: ${container:-none}) — no model set can be served"
+        printf '0'
+        return 1
+    fi
+
+    local sets set_name verified=0 bad=""
+    sets=$(docker exec "$container" ot-engine models list 2>/dev/null) || sets=""
+    for set_name in $sets; do
+        if [[ "$(docker exec "$container" ot-engine models status --set "$set_name" 2>/dev/null)" == *verified* ]]; then
+            verified=$(( verified + 1 ))
+        else
+            bad="$bad $set_name"
+        fi
+    done
+    if [[ -n "$bad" || "$verified" -eq 0 ]]; then
+        ac_warn "ot-engine is ready but model sets are not verified:${bad:- (none listed)}"
+        printf '0'
+        return 1
+    fi
+
+    ac_log "ot-engine ready; ${verified} model set(s) verified"
+    printf '%s' "$verified"
 }

@@ -5,21 +5,17 @@ only on `start`, not on `restart`/`update`/`update-full`/`status`/`clean`/`shell
 `get_compose_files()` calls `arm64_deployment_preflight` internally, but ALWAYS from
 inside a `compose_files=$(get_compose_files)` command substitution — a subshell. Its
 `export DEPLOYMENT_MODE=lite` dies with that subshell the instant it exits, before the
-`docker compose` invocation that needs it (and before `pin_diar_native_image_for_lite`,
-which reads `effective_deployment_mode()`) ever sees it. Only the `start)` arm additionally
-called `arm64_deployment_preflight` as a plain statement BEFORE the pins, so it alone
-worked; every other arm resolved DIAR_NATIVE_IMAGE against whatever DEPLOYMENT_MODE
-happened to already be on disk.
+`docker compose` invocation that needs it (which interpolates ${DEPLOYMENT_MODE} and
+${BACKEND_LITE_IMAGE} itself) ever sees it. Only the `start)` arm additionally called
+`arm64_deployment_preflight` as a plain statement, so it alone worked.
 
-The fix extracts a single `apply_deployment_pins()` wrapper (arm64 preflight, then the two
-DIAR_NATIVE_IMAGE pins, then the gpu-split profile pin) and replaces all 12 duplicated
-three/four-line pin blocks with one call each. This file is the ordering half of that fix;
-`test_opentranscribe_lite_diar_native_image.py` covers `resolve_diar_native_downloader_image`
-and `preflight_upgrade_env`'s parallel `effective_deployment_mode()` fix.
+The fix is a single `apply_deployment_pins()` wrapper (arm64 preflight, then the gpu-split
+profile pin and the frontend bind host) called once by every arm. This file pins that the
+preflight's export reaches `docker compose` on every arm and that the wrapper runs it first.
 
 Runs the REAL shipped `opentranscribe.sh` through `subprocess`, with `docker`/`nvidia-smi`/
 `uname` stubbed on `PATH` — same convention as `test_compose_file_selection.py`. The `docker`
-stub logs the `DIAR_NATIVE_IMAGE` env var it saw on every `docker compose ...` invocation, so a
+stub logs the `DEPLOYMENT_MODE` env var it saw on every `docker compose ...` invocation, so a
 test can observe what the real command would have received in its own environment, without a
 live daemon.
 """
@@ -40,9 +36,6 @@ pytestmark = pytest.mark.skipif(
     not MANAGER.exists() or not COMMON.exists(),
     reason="opentranscribe.sh or scripts/common.sh not present in this checkout",
 )
-
-CUDA_REPO = "davidamacey/opentranscribe-backend:"
-LITE_REPO = "davidamacey/opentranscribe-backend-lite:"
 
 
 def _extract_function(script: Path, name: str) -> str:
@@ -72,7 +65,7 @@ def _make_arm64_install(
     network, and a deterministic host architecture.
 
     Returns (install_dir, docker_invocations_log_file). The log records every
-    `docker ...` invocation's DIAR_NATIVE_IMAGE and full argv, one line per call — so a
+    `docker ...` invocation's DEPLOYMENT_MODE and full argv, one line per call — so a
     test can see exactly what environment the real `docker compose` command would have
     run in, without needing a working daemon.
     """
@@ -106,7 +99,7 @@ def _make_arm64_install(
     docker_script = (
         "#!/bin/bash\n"
         'if [ "$1" = "info" ]; then echo " Runtimes: runc"; exit 0; fi\n'
-        f'echo "DIAR_NATIVE_IMAGE=${{DIAR_NATIVE_IMAGE:-<unset>}} ARGV=$*" >> "{docker_log}"\n'
+        f'echo "DEPLOYMENT_MODE=${{DEPLOYMENT_MODE:-<unset>}} ARGV=$*" >> "{docker_log}"\n'
         "exit 0\n"
     )
     docker_bin = bin_dir / "docker"
@@ -156,18 +149,16 @@ def _run_cmd(
     return proc, docker_calls
 
 
-def _diar_native_image_for_compose_calls(docker_calls: str) -> str:
-    """The DIAR_NATIVE_IMAGE seen by the first `docker compose ...` invocation.
+def _deployment_mode_for_compose_calls(docker_calls: str) -> str:
+    """The DEPLOYMENT_MODE seen by the first `docker compose ...` invocation.
 
     Deliberately skips any `docker run ...` invocation (e.g. fix_model_cache_permissions'
     permission-fix container, which some arms run BEFORE apply_deployment_pins) — only a
-    `docker compose` call is what the real script's overlay/pin selection is about, and an
-    unfiltered "first logged line" read would be poisoned by an earlier, unrelated `docker
-    run` call that necessarily sees DIAR_NATIVE_IMAGE unset.
+    `docker compose` call is what the real script's overlay/pin selection is about.
     """
     for line in docker_calls.splitlines():
-        if line.startswith("DIAR_NATIVE_IMAGE=") and " ARGV=compose " in line:
-            rest = line[len("DIAR_NATIVE_IMAGE=") :]
+        if line.startswith("DEPLOYMENT_MODE=") and " ARGV=compose " in line:
+            rest = line[len("DEPLOYMENT_MODE=") :]
             return rest.split(" ARGV=", 1)[0]
     raise AssertionError(
         f"no `docker compose ...` invocation was logged; full log:\n{docker_calls!r}"
@@ -179,53 +170,45 @@ def _diar_native_image_for_compose_calls(docker_calls: str) -> str:
 # --------------------------------------------------------------------------- #
 
 
-def test_restart_on_arm64_addresses_the_lite_diar_native_image(tmp_path: Path):
+def test_restart_on_arm64_hands_docker_compose_the_lite_deployment_mode(tmp_path: Path):
     proc, docker_calls = _run_cmd(tmp_path, ["restart"], machine="aarch64")
     assert proc.returncode == 0, f"restart exited {proc.returncode}\nstderr:\n{proc.stderr}"
-    image = _diar_native_image_for_compose_calls(docker_calls)
-    assert image == f"{LITE_REPO}v0.5.0", (
-        f"expected `restart` on an arm64 host to resolve the lite DIAR_NATIVE_IMAGE, got "
-        f"{image!r}. Before the fix, `restart` never called arm64_deployment_preflight as a "
-        "plain statement, so on an arm64 host that had not already run `start` the sidecar's "
-        f"image pin fell through to whatever DEPLOYMENT_MODE was already on disk "
-        f"(DEPLOYMENT_MODE=full here).\nstderr:\n{proc.stderr}"
+    mode = _deployment_mode_for_compose_calls(docker_calls)
+    assert mode == "lite", (
+        f"expected `restart` on an arm64 host to export DEPLOYMENT_MODE=lite to docker compose, "
+        f"got {mode!r} (DEPLOYMENT_MODE=full is on disk here, so a missing plain-statement "
+        f"preflight leaves it unset).\nstderr:\n{proc.stderr}"
     )
-    assert not image.startswith(CUDA_REPO), f"arm64 resolved the CUDA repo: {image!r}"
 
 
-def test_status_on_arm64_addresses_the_lite_diar_native_image(tmp_path: Path):
+def test_status_on_arm64_hands_docker_compose_the_lite_deployment_mode(tmp_path: Path):
     proc, docker_calls = _run_cmd(tmp_path, ["status"], machine="aarch64")
     assert proc.returncode == 0, f"status exited {proc.returncode}\nstderr:\n{proc.stderr}"
-    image = _diar_native_image_for_compose_calls(docker_calls)
-    assert image == f"{LITE_REPO}v0.5.0", (
-        f"expected `status` on an arm64 host to resolve the lite DIAR_NATIVE_IMAGE, got "
-        f"{image!r}.\nstderr:\n{proc.stderr}"
-    )
+    mode = _deployment_mode_for_compose_calls(docker_calls)
+    assert mode == "lite", f"`status` on arm64 must export DEPLOYMENT_MODE=lite, got {mode!r}"
 
 
-def test_start_on_arm64_still_addresses_the_lite_image_control(tmp_path: Path):
-    """Positive control: `start` already called arm64_deployment_preflight explicitly
-    before this fix, so it must stay green both before and after — this is the one arm
-    the bug never affected.
+def test_start_on_arm64_still_hands_docker_compose_the_lite_deployment_mode_control(
+    tmp_path: Path,
+):
+    """Positive control: `start` always called arm64_deployment_preflight explicitly, so it
+    stays green with or without the wrapper — it is the one arm the bug never affected.
     """
     proc, docker_calls = _run_cmd(tmp_path, ["start"], machine="aarch64")
     assert proc.returncode == 0, f"start exited {proc.returncode}\nstderr:\n{proc.stderr}"
-    image = _diar_native_image_for_compose_calls(docker_calls)
-    assert image == f"{LITE_REPO}v0.5.0", (
-        f"`start` on arm64 must resolve the lite image (it always did): got {image!r}"
-    )
+    mode = _deployment_mode_for_compose_calls(docker_calls)
+    assert mode == "lite", f"`start` on arm64 must export DEPLOYMENT_MODE=lite: got {mode!r}"
 
 
-def test_amd64_full_deployment_never_gets_the_lite_pin_control(tmp_path: Path):
+def test_amd64_full_deployment_never_gets_the_lite_export_control(tmp_path: Path):
     """Must-stay-clean: an amd64 host with DEPLOYMENT_MODE=full must never get the lite
     pin, on any arm — before or after this fix.
     """
     proc, docker_calls = _run_cmd(tmp_path, ["restart"], machine="x86_64")
     assert proc.returncode == 0, f"restart exited {proc.returncode}\nstderr:\n{proc.stderr}"
-    image = _diar_native_image_for_compose_calls(docker_calls)
-    assert image == "<unset>", (
-        f"an amd64 full deployment must not resolve any DIAR_NATIVE_IMAGE pin from this "
-        f"path, got {image!r}"
+    mode = _deployment_mode_for_compose_calls(docker_calls)
+    assert mode == "<unset>", (
+        f"an amd64 full deployment must not export DEPLOYMENT_MODE from this path, got {mode!r}"
     )
 
 
@@ -315,16 +298,13 @@ def test_apply_deployment_pins_runs_the_arm64_preflight_first():
     fn = _extract_function(MANAGER, "apply_deployment_pins")
     order = [
         "arm64_deployment_preflight",
-        "pin_diar_native_image_for_blackwell",
-        "pin_diar_native_image_for_lite",
         "pin_gpu_split_profile",
     ]
     indices = [fn.index(call) for call in order]
     assert indices == sorted(indices), (
         f"apply_deployment_pins must call {order} in that exact order — arm64 preflight "
-        "first, since it is the only one that can change DEPLOYMENT_MODE and "
-        f"pin_diar_native_image_for_lite's answer depends on having already seen that "
-        f"change. Found body:\n{fn}"
+        "first, since it is the only one that can change DEPLOYMENT_MODE and every "
+        f"later decision reads it. Found body:\n{fn}"
     )
 
 

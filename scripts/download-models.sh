@@ -9,30 +9,13 @@
 #
 # Environment Variables:
 #   WHISPER_MODEL              - Whisper model to download (default: large-v3-turbo)
-#   OPENSEARCH_MODELS          - Comma-separated list of OpenSearch neural models
-#                                Example: "all-MiniLM-L6-v2,all-mpnet-base-v2"
-#   DOWNLOAD_ALL_OPENSEARCH_MODELS - Set to "true" to download all 6 neural models
-#
-# Available OpenSearch Neural Models (for semantic search):
-#   Fast tier (384 dimensions):
-#     - all-MiniLM-L6-v2                      (default, English, 80MB)
-#     - paraphrase-multilingual-MiniLM-L12-v2 (Multilingual 50+, 420MB)
-#   Balanced tier (768 dimensions):
-#     - all-mpnet-base-v2                     (English, 420MB)
-#     - multi-qa-MiniLM-L6-cos-v1 (Retrieval-tuned English, 80MB)
-#   Best quality tier:
-#     - all-distilroberta-v1                  (English, 768d, 290MB)
-#     - distiluse-base-multilingual-cased-v1  (Multilingual 15, 512d, 480MB)
 #
 # Examples:
-#   # Download default models only
+#   # Download the models
 #   ./scripts/download-models.sh
 #
-#   # Download specific OpenSearch models for multilingual support
-#   OPENSEARCH_MODELS="all-MiniLM-L6-v2,paraphrase-multilingual-MiniLM-L12-v2" ./scripts/download-models.sh
-#
-#   # Download all models (for complete offline support)
-#   DOWNLOAD_ALL_OPENSEARCH_MODELS=true ./scripts/download-models.sh
+# Search embeddings come from the engine (SEARCH_EMBEDDING_PROVIDER=remote); no OpenSearch
+# neural model is downloaded.
 
 # Colors for output
 RED='\033[0;31m'
@@ -273,7 +256,7 @@ download_engine_models() {
     [ "$mode" = "false" ] && return 0
     if ! docker image inspect "$image" >/dev/null 2>&1; then
         [ "$mode" = "true" ] || return 0
-        print_error "OT_ENGINE_MODELS=true but the engine image $image is not built (./opentr.sh build --with-engine)"
+        print_error "OT_ENGINE_MODELS=true but the engine image $image is not built (./opentr.sh build)"
         return 1
     fi
     mkdir -p "$MODEL_CACHE_DIR/engine/tune" "$MODEL_CACHE_DIR/engine/cuda-cache"
@@ -305,14 +288,12 @@ download_models_docker() {
     # this script's own failure path, which treats anything under 10GB as a
     # partial download.
     print_info "This will download the model set below (several GB; the exact"
-    print_info "total depends on WHISPER_MODEL and DOWNLOAD_ALL_OPENSEARCH_MODELS):"
+    print_info "total depends on WHISPER_MODEL):"
     print_info "  • WhisperX transcription models          (largest single item)"
     print_info "  • PyAnnote speaker diarization models    (gated — see below)"
     print_info "  • wav2vec2 gender classifier"
     print_info "  • NLTK tokenizers"
     print_info "  • Sentence-transformers embeddings"
-    print_info "  • Chat reranker (cross-encoder, RAG chat)"
-    print_info "  • OpenSearch neural search models"
     print_info "  • Content-redaction models (PII / toxicity)"
     print_info "  • Native diarizer (diar-server) ONNX/PLDA export"
     echo ""
@@ -324,7 +305,6 @@ download_models_docker() {
     mkdir -p "$MODEL_CACHE_DIR/torch"
     mkdir -p "$MODEL_CACHE_DIR/nltk_data"
     mkdir -p "$MODEL_CACHE_DIR/sentence-transformers"
-    mkdir -p "$MODEL_CACHE_DIR/opensearch-ml"
     # diar-native's export lands at the top level, not under huggingface/torch like the
     # PyAnnote weights it is exported FROM — it is mounted at /models (DIAR_MODELS_DIR),
     # the same convention the backend and the diar-native sidecar both read.
@@ -387,14 +367,11 @@ download_models_docker() {
         -e USE_GPU="${use_gpu}" \
         -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \
         -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
-        -e DOWNLOAD_ALL_OPENSEARCH_MODELS="${DOWNLOAD_ALL_OPENSEARCH_MODELS:-false}" \
-        -e OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-}" \
         -e DOWNLOAD_REDACTION_MODELS="${DOWNLOAD_REDACTION_MODELS:-true}" \
         -v "$(realpath "$MODEL_CACHE_DIR/huggingface"):/home/appuser/.cache/huggingface" \
         -v "$(realpath "$MODEL_CACHE_DIR/torch"):/home/appuser/.cache/torch" \
         -v "$(realpath "$MODEL_CACHE_DIR/nltk_data"):/home/appuser/.cache/nltk_data" \
         -v "$(realpath "$MODEL_CACHE_DIR/sentence-transformers"):/home/appuser/.cache/sentence-transformers" \
-        -v "$(realpath "$MODEL_CACHE_DIR/opensearch-ml"):/home/appuser/.cache/opensearch-ml" \
         -v "$(realpath "$MODEL_CACHE_DIR/diar-native"):/models" \
         -v "$SCRIPT_DIR/download-models.py:/app/download-models.py:ro" \
         -v "$SCRIPT_DIR/model_download:/app/model_download:ro" \
@@ -510,14 +487,12 @@ show_summary() {
     local torch_size
     local nltk_size
     local st_size
-    local opensearch_size
     local diar_native_size
     total_size=$(get_dir_size "$MODEL_CACHE_DIR")
     hf_size=$(get_dir_size "$MODEL_CACHE_DIR/huggingface")
     torch_size=$(get_dir_size "$MODEL_CACHE_DIR/torch")
     nltk_size=$(get_dir_size "$MODEL_CACHE_DIR/nltk_data")
     st_size=$(get_dir_size "$MODEL_CACHE_DIR/sentence-transformers")
-    opensearch_size=$(get_dir_size "$MODEL_CACHE_DIR/opensearch-ml")
     diar_native_size=$(get_dir_size "$MODEL_CACHE_DIR/diar-native")
 
     echo -e "${GREEN}✅ Model cache ready!${NC}"
@@ -528,7 +503,6 @@ show_summary() {
     echo "  • Torch models: $torch_size"
     echo "  • NLTK data: $nltk_size"
     echo "  • Sentence-transformers: $st_size"
-    echo "  • OpenSearch neural models: $opensearch_size"
     echo "  • Native diarizer (diar-server) export: $diar_native_size"
     echo ""
     print_info "Models are cached and will be available immediately when Docker starts"

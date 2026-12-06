@@ -220,7 +220,7 @@ def search_index_selfheal_task() -> list[str]:
 
 
 #: Lock key for the neural-search bootstrap self-heal (issue #625). The recovery arm can
-#: block up to ~420s inside ``ensure_model_deployed``, so the lock timeout must exceed that
+#: block up to ~420s inside ``_deploy_registered``, so the lock timeout must exceed that
 #: worst case by a wide margin — see NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS's docstring in
 #: constants.py.
 NEURAL_BOOTSTRAP_LOCK_KEY = "neural_search_bootstrap"

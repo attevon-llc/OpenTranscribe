@@ -387,49 +387,68 @@ def test_cache_key_changes_with_the_text_field_preset():
 # ---------------------------------------------------------------------------
 
 
-def test_rerank_reorders_by_cross_encoder_score():
+def _engine_rerank(monkeypatch, answer):
+    """Stand in for the engine's ``Text.Rerank``; ``answer(passages)`` gives the logits or raises."""
+    from app.engine_client.text import RerankResult
+    from app.services.chat import reranker
+
+    def fake(model_id, query, passages, *, priority, timeout_s):
+        return RerankResult("r", answer(passages))
+
+    monkeypatch.setattr(reranker.engine_text, "rerank", fake)
+
+
+def test_rerank_reorders_by_the_engine_logits(monkeypatch):
     from app.services.chat import reranker
 
     hits = [_hit("a", 0), _hit("a", 1), _hit("a", 2)]
-    model = MagicMock()
-    model.predict.return_value = [0.1, 0.9, 0.5]
+    _engine_rerank(monkeypatch, lambda passages: [0.1, 0.9, 0.5])
 
-    with patch.object(reranker, "get_reranker", return_value=model):
-        reordered = reranker.rerank("q", hits, max_pairs=10)
+    reordered = reranker.rerank("q", hits, max_pairs=10)
 
     assert [h.chunk_index for h in reordered] == [1, 2, 0]
     assert reordered[0].score == pytest.approx(0.9)
 
 
-def test_rerank_is_a_noop_without_the_model():
-    """A missing model cache disables reranking, it does not break chat."""
+def test_rerank_is_a_noop_when_the_engine_does_not_serve_it(monkeypatch):
+    """An engine without the role disables reranking, it does not break chat."""
+    from app.engine_client.text import TextUnavailableError
     from app.services.chat import reranker
 
+    def unavailable(passages):
+        raise TextUnavailableError("the engine does not serve text.rerank", status="X")
+
     hits = [_hit("a", 0), _hit("a", 1)]
-    with patch.object(reranker, "get_reranker", return_value=None):
-        assert reranker.rerank("q", hits) == hits
+    _engine_rerank(monkeypatch, unavailable)
+    assert reranker.rerank("q", hits) is hits
 
 
-def test_rerank_survives_model_failure():
+def test_rerank_survives_an_engine_failure(monkeypatch):
+    from app.engine_client.errors import EngineError
     from app.services.chat import reranker
 
+    def boom(passages):
+        raise EngineError("boom", status="INTERNAL")
+
     hits = [_hit("a", 0), _hit("a", 1)]
-    model = MagicMock()
-    model.predict.side_effect = RuntimeError("boom")
-    with patch.object(reranker, "get_reranker", return_value=model):
-        assert reranker.rerank("q", hits) == hits
+    _engine_rerank(monkeypatch, boom)
+    assert reranker.rerank("q", hits) is hits
 
 
-def test_rerank_leaves_the_tail_beyond_max_pairs_in_place():
+def test_rerank_leaves_the_tail_beyond_max_pairs_in_place(monkeypatch):
     from app.services.chat import reranker
 
     hits = [_hit("a", i) for i in range(5)]
-    model = MagicMock()
-    model.predict.return_value = [0.1, 0.2]  # only the first 2 scored
+    sent: list[int] = []
 
-    with patch.object(reranker, "get_reranker", return_value=model):
-        reordered = reranker.rerank("q", hits, max_pairs=2)
+    def answer(passages):
+        sent.append(len(passages))
+        return [0.1, 0.2]
 
+    _engine_rerank(monkeypatch, answer)
+    reordered = reranker.rerank("q", hits, max_pairs=2)
+
+    assert sent == [2], "only the head may be scored"
     assert len(reordered) == 5
     assert [h.chunk_index for h in reordered[2:]] == [2, 3, 4]
 

@@ -1,6 +1,6 @@
 # CUDA variant of the TEI sidecar -- ADDITIVE, load only next to docker-compose.embeddings.yml.
 # `./opentr.sh start dev --with-embeddings=<slot>:gpu` appends the file of each GPU slot. Same split as
-# docker-compose.diar-native-gpu.yml and for the same reason (#660): compose has no `if`, so a
+# docker-compose.engine-gpu.yml and for the same reason (#660): compose has no `if`, so a
 # device reservation inside docker-compose.embeddings.yml would be demanded of CPU-only hosts too.
 #
 # Image `86-*` is built for compute capability 8.6 (RTX 3080 Ti, RTX A6000). The image pin is the

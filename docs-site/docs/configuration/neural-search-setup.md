@@ -358,24 +358,23 @@ administration endpoints (under `/api/search`) are in
 
 ## Offline & Airgapped Setup
 
-OpenSearch registers the embedding model from an artifact mounted into the container, so an air-gapped host needs the model files before it disconnects.
+Search embeddings come from the engine (`SEARCH_EMBEDDING_PROVIDER=remote`, the default), which loads its pinned models from the model cache. The installer and `scripts/download-models.sh` no longer download an OpenSearch neural model, and OpenSearch has no `/ml-models` mount or `file://` model registration.
 
-1. On an internet-connected machine, run the model downloader from a repository checkout. It writes the OpenSearch model artifacts to `models/opensearch-ml/` (mounted at `/ml-models` in the OpenSearch container) along with the other models:
+1. On an internet-connected machine, run the model downloader from a repository checkout:
 
    ```bash
    export HUGGINGFACE_TOKEN=hf_your_token_here
-   DOWNLOAD_ALL_OPENSEARCH_MODELS=true ./scripts/download-models.sh ./models
-   # or pick models: OPENSEARCH_MODELS="all-MiniLM-L6-v2,all-mpnet-base-v2" ./scripts/download-models.sh ./models
+   ./scripts/download-models.sh ./models
    ```
 
 2. Copy the whole `models/` directory to the offline machine (or use `scripts/build-offline-package.sh`, which does this for you) and set `MODEL_CACHE_DIR` to it.
 
-3. Start OpenTranscribe. The model is registered from `/ml-models` with no network access.
+3. Start OpenTranscribe. No network access is needed.
 
 See [Offline Installation](../installation/offline-installation.md) for the complete air-gapped procedure.
 
-:::note[Model sync]
-To add a model later, download it on a connected machine (step 1), copy the new files into `models/opensearch-ml/` on the offline machine, then register it and move to it as described in Step 3.
+:::note[Upgraded installs and `SEARCH_EMBEDDING_PROVIDER=opensearch`]
+An install upgraded from an earlier release keeps the ML Commons model its cluster already has, and serves queries from it until the engine's parity check accepts. Choosing `SEARCH_EMBEDDING_PROVIDER=opensearch` adopts a model the cluster already has (or the one named by `OPENSEARCH_NEURAL_MODEL_ID` in managed mode). It never downloads or registers one: on a cluster with no model, neural search reports `degraded` and tells you to use the engine. An operator can still register a model from OpenSearch's own pretrained registry with the admin Register action.
 :::
 
 ## Advanced Configuration

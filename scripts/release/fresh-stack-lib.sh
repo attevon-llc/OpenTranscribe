@@ -92,8 +92,7 @@ fresh_stack_teardown() {
 # fresh_stack_seed_models <name>
 # A --fresh stack gets an ISOLATED, initially empty diar-native model dir
 # (.fresh/<name>/diar-native-models) and expects its backend to provision it from the network
-# AFTER startup. But the diar-native sidecar exits 8 on an empty dir and `up --wait` fails
-# first, so the stack never comes up (release.sh test exit 3). Seed the isolated dir from the
+# AFTER startup, a cold export inside backend startup. Seed the isolated dir from the
 # existing export (read-only copy; the live export is never mounted or written) so every run
 # starts with the same, complete model set. Source: RELEASE_TEST_DIAR_MODELS_SRC, else
 # DIAR_NATIVE_MODELS_DIR, else <resolved MODEL_CACHE_DIR>/diar-native (the MAIN checkout's cache

@@ -1,9 +1,8 @@
-"""`download-models.py --only opensearch` must not require a Hugging Face token.
+"""`download-models.py --only <group>` asks for a Hugging Face token only for groups that need one.
 
-The OpenSearch neural models come from artifacts.opensearch.org, not Hugging Face, and
-`ensure_opensearch_models` (scripts/common.sh) runs exactly that selector. With the group
-missing from GROUPS_WITHOUT_HF_TOKEN the downloader exited 1 on any install without a
-token, before fetching anything.
+NLTK corpora come from NLTK's own CDN, so the airgap prefetch of that group must work on an
+install with no token. A Hugging Face group (pyannote) still refuses to run without one. The
+OpenSearch neural-model group is gone (v0.8.0, FD-7): the engine embeds search text.
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ def _load():
     return module
 
 
-@pytest.mark.parametrize(("group", "needs_token"), [("opensearch", False), ("pyannote", True)])
+@pytest.mark.parametrize(("group", "needs_token"), [("nltk", False), ("pyannote", True)])
 def test_token_requirement_per_group(monkeypatch, tmp_path, group, needs_token):
     mod = _load()
     calls: list[str] = []
@@ -71,3 +70,9 @@ def test_token_requirement_per_group(monkeypatch, tmp_path, group, needs_token):
         assert calls == [group], (
             f"--only {group} was refused for a missing HF token (exit {exit_code})"
         )
+
+
+def test_there_is_no_opensearch_download_group():
+    mod = _load()
+    assert "opensearch" not in mod.DOWNLOAD_GROUPS
+    assert "opensearch" not in mod.GROUPS_WITHOUT_HF_TOKEN

@@ -1,7 +1,8 @@
-"""E2E: the Legal settings tab with its document reader, and the reranker-threads row (#1282).
+"""E2E: the Legal settings tab with its document reader (#1282).
 
-Two items of the by-hand browser pass that no e2e covered. Both are read-only: the reader only
-GETs a document (it never acknowledges one) and the statistics tab only reads.
+An item of the by-hand browser pass that no e2e covered. Read-only: the reader only GETs a
+document (it never acknowledges one). The reranker-threads row this file also drove is gone
+since v0.8.0: the reranker runs in the engine, so there is no torch thread cap to show.
 
 Organization collections, the audit log and legal holds are NOT here: they are managed-edition
 surfaces (see ``test_org_privacy_panel.py``), which a community stack cannot render.
@@ -10,7 +11,6 @@ surfaces (see ``test_org_privacy_panel.py``), which a community stack cannot ren
 from __future__ import annotations
 
 import pytest
-import requests
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from privacy_ui import PAGE_READY_MS
@@ -40,26 +40,3 @@ def test_legal_tab_lists_documents_and_the_reader_opens_and_closes(
     expect(fingerprint).to_have_count(0)
     # Escape closed only the reader: Settings is still open behind it.
     expect(page.locator(".settings-modal")).to_be_visible()
-
-
-def test_reranker_threads_row_matches_the_server(
-    authenticated_page: Page, backend_url: str, admin_token: str
-) -> None:
-    response = requests.get(
-        f"{backend_url}/api/system/stats",
-        headers={"Authorization": f"Bearer {admin_token}"},
-        timeout=60,
-    )
-    assert response.status_code == 200, response.text[:200]
-    reranker = response.json()["system"]["chat_reranker_threads"]
-    assert reranker, "the server reports no reranker thread cap"
-
-    page = authenticated_page
-    open_settings_section(page, "System Statistics")
-    row = page.locator('[data-testid="reranker-threads"]')
-    expect(row).to_be_visible(timeout=PAGE_READY_MS)
-    expect(row).to_contain_text("Reranker threads")
-    if reranker["threads"] is None:
-        expect(row).to_contain_text("OMP_NUM_THREADS")
-    else:
-        expect(row).to_contain_text(str(reranker["threads"]))

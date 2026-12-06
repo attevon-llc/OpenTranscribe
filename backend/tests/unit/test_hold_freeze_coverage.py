@@ -789,7 +789,6 @@ CLI_EXEMPT: dict[str, str] = {
         for name in (
             "assert_inert",
             "benchmark_redaction",
-            "benchmark_reranker_threads",
             "build_password_blocklist",
             "diarization_diag",
             "fetch_backup",

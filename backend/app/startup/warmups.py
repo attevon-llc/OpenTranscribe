@@ -1,6 +1,6 @@
 """Startup hooks the API lifespan runs inline or as background tasks.
 
-Neural-search bootstrap fast path, usage-hook registration, PII / reranker warm-ups,
+Neural-search bootstrap fast path, usage-hook registration, PII warm-up, the reranker probe,
 native diarizer provisioning, the database role check and the boot-time status log lines. Split out of
 ``app/main.py``; the lifespan imports each name and invokes it.
 """
@@ -30,8 +30,8 @@ async def _initialize_neural_search() -> None:
     ``app.tasks.search_maintenance_task.neural_search_bootstrap_task`` runs every 10 minutes
     from Celery beat. This is no longer the only attempt: a cold or slow OpenSearch boot that
     outlasts this one shot self-heals on the next beat tick instead of losing neural search
-    permanently. All the actual bootstrap logic (managed-mode adoption, ML settings,
-    local-model scan, download, deploy, pipeline) lives in that module now — see
+    permanently. All the actual bootstrap logic (adopting the registered ML Commons model,
+    ML settings, deploy, pipeline) lives in that module now — see
     ``backend/app/services/search/CLAUDE.md``.
 
     Elected via ``run_once_per_boot`` so N replicas booting together don't all race the same
@@ -120,19 +120,18 @@ def _start_redaction_probe() -> None:
         logger.warning(f"Redaction detector probe could not start (non-fatal): {e}", exc_info=True)
 
 
-def _start_reranker_warmup() -> None:
-    """Load the chat reranker on a daemon thread (issue #1269).
+def _start_reranker_probe() -> None:
+    """Ask the engine, on a daemon thread, whether it serves the chat reranker (RF-R2).
 
-    The first chat in a fresh API process paid a ~10-15 s cold load of the CPU
-    cross-encoder. The settings gate and the load both run on the thread, so the
-    lifespan pays only ``Thread.start()``. Never a startup dependency.
+    The model runs in the engine; an ERROR at startup names a reranker the engine cannot
+    serve while reranking is on. The lifespan pays only ``Thread.start()``.
     """
     try:
-        from app.services.chat.reranker_warmup import start_reranker_warmup
+        from app.services.chat.reranker_probe import start_reranker_probe
 
-        start_reranker_warmup()
-    except Exception as e:  # an optimisation never blocks startup
-        logger.warning(f"Chat reranker warm-up could not start (non-fatal): {e}", exc_info=True)
+        start_reranker_probe()
+    except Exception as e:  # an operator signal never blocks startup
+        logger.warning(f"Chat reranker probe could not start (non-fatal): {e}", exc_info=True)
 
 
 def _provision_native_diarizer() -> None:

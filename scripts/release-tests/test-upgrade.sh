@@ -589,8 +589,8 @@ ensure_secrets_file() {
 ensure_clean_test_state() {
     # Refuse if any live opentranscribe-* container is currently running.
     #
-    # `diar-native` is the only project service with no `container_name`, so compose gives
-    # it its DEFAULT name (`<project>-diar-native-<n>`) instead — which matches this
+    # `ot-engine` is the only project service with no `container_name`, so compose gives
+    # it its DEFAULT name (`<project>-ot-engine-<n>`) instead — which matches this
     # `^opentranscribe-` regex only when the compose project is actually named
     # `opentranscribe` (true for this rehearsal, which pins COMPOSE_PROJECT_NAME=opentranscribe
     # below, but not for a real install whose directory is named something else). Also catch
@@ -599,7 +599,7 @@ ensure_clean_test_state() {
     running=$(gr_colliding_container_names "" || true)
     running_diar=$(docker ps --format '{{.Names}}' \
         --filter 'label=com.docker.compose.project=opentranscribe' \
-        --filter 'label=com.docker.compose.service=diar-native' || true)
+        --filter 'label=com.docker.compose.service=ot-engine' || true)
     if [[ -n "$running" || -n "$running_diar" ]]; then
         gr_die "live opentranscribe-* containers are running:
 $running
@@ -612,7 +612,7 @@ Stop them with: ./opentr.sh stop  (preserves all data)"
     stopped=$(gr_colliding_container_names "-a" || true)
     stopped_diar=$(docker ps -a --format '{{.Names}}' \
         --filter 'label=com.docker.compose.project=opentranscribe' \
-        --filter 'label=com.docker.compose.service=diar-native' || true)
+        --filter 'label=com.docker.compose.service=ot-engine' || true)
     stopped="$(printf '%s\n%s' "$stopped" "$stopped_diar" | sed '/^$/d' | sort -u)"
     if [[ -n "$stopped" ]]; then
         gr_log "removing stopped opentranscribe-* containers from previous runs"
@@ -650,11 +650,16 @@ phase_01_build_local_images() {
     # :latest locally would affect the live production deployment on this host
     # if its containers ever restart.
     if docker image inspect "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1 \
-       && docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
+       && docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1 \
+       && docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
         gr_ok "local ${LOCAL_IMAGE_TAG} images already built"
         return
     fi
     gr_log "building local ${LOCAL_IMAGE_TAG} images"
+    # The engine is a service of every stack; docker-compose.prod.yml names
+    # davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}.
+    "$REPO_ROOT/scripts/engine-image-build.sh" \
+        --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
     docker build -t "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
         -f "$REPO_ROOT/backend/Dockerfile.prod" "$REPO_ROOT/backend"
     docker build -t "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
@@ -784,8 +789,8 @@ phase_03_prepare_v033_compose() {
     local model_cache="$shared_cache"
     mkdir -p "$model_cache/huggingface" "$model_cache/torch" \
              "$model_cache/nltk_data" "$model_cache/sentence-transformers" \
-             "$model_cache/opensearch-ml" "$model_cache/pyannote" \
-             "$model_cache/diar-native"
+             "$model_cache/pyannote" \
+             "$model_cache/diar-native" "$model_cache/engine"
 
     local live_cache="/mnt/nvm/repos/transcribe-app/models"
 
@@ -807,9 +812,9 @@ phase_03_prepare_v033_compose() {
             # backend startup) rather than depending on that export
             # succeeding every run. ac_diar_engine_verdict in phase 11 is
             # what actually proves diarization worked, seeded or not.
-            # Skip opensearch-ml (container-specific) and onnx (newer releases only).
+            # Skip onnx (newer releases only).
             mc_seed_cache "$live_cache" "$model_cache" \
-                huggingface torch nltk_data sentence-transformers pyannote diar-native
+                huggingface torch nltk_data sentence-transformers pyannote diar-native engine
             touch "$model_cache/.seeded-from-live"
             gr_ok "shared model cache seeded from live cache"
         else
@@ -830,7 +835,7 @@ phase_03_prepare_v033_compose() {
         # for `diar-native` alone, so the next subdir added would have repeated the story.
         # See mc_topup_from_live in lib/model-cache.sh.
         mc_topup_from_live "$live_cache" "$model_cache" \
-            huggingface torch nltk_data sentence-transformers pyannote diar-native
+            huggingface torch nltk_data sentence-transformers pyannote diar-native engine
     fi
 
     # Gate: whichever branch ran above, the pathsec invariant must hold before
@@ -1730,20 +1735,15 @@ phase_10_assert_and_report() {
         as_record SKIP "API route diff" "openapi.json not served (hardened: ENABLE_API_DOCS unset) — set it to exercise the route diff"
     fi
 
-    # Neural search / OpenSearch ML model check. This is the same strict
-    # assertion Scenario A uses — it confirms the ML model is actually
-    # DEPLOYED post-upgrade, not that hybrid search silently fell back to
-    # BM25. The v0.3.x heap-too-small regression we fixed must not be able
-    # to ship undetected via the upgrade path.
+    # Neural search readiness: the same strict assertion Scenario A uses. It confirms the engine
+    # that produces the search embeddings is ready post-upgrade, not that hybrid search silently
+    # fell back to BM25.
     #
-    # Registration + deployment is an ASYNC background task after backend startup, so this
-    # polls. The budget (ML_DEPLOY_TIMEOUT_S, lib/api-client.sh) used to be 180 here against
-    # 600 in both sibling scenarios, justified by a "warmer stack" claim that MEASUREMENT
-    # refutes — the shared cache's opensearch-ml tree is empty and mc_seed_cache skips it, so
-    # this stack registers from cold like the others. See the constant's own header.
-    local ml_deployed=0
-    ml_deployed=$(ac_wait_for_ml_model_deployed) || true
-    as_assert_ge "OpenSearch ML model deployed post-upgrade (neural search active)" "$ml_deployed" 1
+    # The engine loads its models after the process serves, so this polls. The budget
+    # (ENGINE_READY_TIMEOUT_S, lib/api-client.sh) is one number for all three scenarios.
+    local engine_sets_verified=0
+    engine_sets_verified=$(ac_wait_for_engine_ready) || true
+    as_assert_ge "ot-engine ready post-upgrade, model sets verified (neural search active)" "$engine_sets_verified" 1
 
     # Hybrid search smoke — confirm the seeded transcript is still queryable
     # via the semantic path after the migration + reindex. After a v0.3.x →
@@ -1837,39 +1837,30 @@ phase_11_new_data_post_upgrade() {
     as_assert_ge "NEW transcript has segments" "$seg_count" 1
     ac_upload_test_video 1800 "upgraded stack"  # fc_check_thumbnail judges the TO image's FFmpeg on it
 
-    # Which engine actually diarized this file? "completed" above proves
-    # nothing — the fallback to in-process PyAnnote is SILENT BY DESIGN, so an
-    # upgrade whose diarizer is dead can still pass every assertion above
-    # (issue #670: "test-upgrade.sh seeds diar-native and fails if
-    # diarization is dead"). This check is deliberately only on the UPGRADED
-    # (TO) side: phase 05's seed upload runs against the FROM release, which
-    # may predate diar-native entirely and would never log either the native
-    # or the fallback line — asserting there would fail on correct behaviour
-    # from an old release. The current codebase always ships diar-native
-    # support, so there is no equivalent excuse here.
+    # Which engine actually diarized this file? "completed" above proves nothing on its own, so
+    # the per-file verdict below reads the file's diarization_provider (issue #670). This check
+    # is deliberately only on the UPGRADED (TO) side: phase 05's seed upload runs against the
+    # FROM release, which predates the engine. The engine's model readiness is asserted before
+    # this point (ac_wait_for_engine_ready).
     #
-    # Two independent, non-redundant signals — see diar-native-smoke.sh's and
-    # ac_diar_engine_verdict's own headers for why neither is sufficient
-    # alone. GPU residency is only meaningful when this run actually asked
-    # for a GPU deployment (TEST_USE_GPU=false legitimately runs diar-native
-    # on CPU, holding zero device memory).
+    # Engine readiness is asserted before the upload (ac_wait_for_engine_ready); this adds
+    # the independent half: no restarts, and on a GPU deployment the engine process holds
+    # device memory. Aimed at THIS scenario's own compose project (GR_SCENARIO_PROJECT),
+    # never the developer's dev stack. Wrapped in `if`, never called bare: it exits
+    # non-zero on FAIL (1) and NOT MEASURED (4) and this script runs under
+    # `set -euo pipefail` (issues #617/#618).
     if [[ "$TEST_USE_GPU" == "true" ]]; then
-        # Wrapped in `if`, never called bare: diar-native-smoke.sh exits
-        # non-zero on both FAIL (1) and NOT MEASURED (4), and this script
-        # runs under `set -euo pipefail` — an unwrapped non-fatal-by-design
-        # helper call here would silently truncate every phase after it
-        # (issues #617/#618; see scripts/CLAUDE.md's "bare helper call"
-        # gotcha).
-        local diar_smoke_rc=0 diar_smoke_out=""
-        if diar_smoke_out=$("$REPO_ROOT/scripts/diar-native-smoke.sh" --json 2>&1); then
-            diar_smoke_rc=0
+        local engine_smoke_rc=0 engine_smoke_out=""
+        if engine_smoke_out=$("$REPO_ROOT/scripts/engine-smoke.sh" --json \
+                --project "$GR_SCENARIO_PROJECT" 2>&1); then
+            engine_smoke_rc=0
         else
-            diar_smoke_rc=$?
+            engine_smoke_rc=$?
         fi
-        case "$diar_smoke_rc" in
-            0) as_record PASS "diar-native sidecar GPU residency on upgraded stack (diar-native-smoke.sh)" ;;
-            4) as_record SKIP "diar-native sidecar GPU residency on upgraded stack" "NOT MEASURED: $diar_smoke_out" ;;
-            *) as_record FAIL "diar-native sidecar GPU residency on upgraded stack" "$diar_smoke_out" ;;
+        case "$engine_smoke_rc" in
+            0) as_record PASS "engine ready, verified and GPU-resident on upgraded stack (engine-smoke.sh)" ;;
+            4) as_record SKIP "engine GPU residency" "NOT MEASURED: $engine_smoke_out" ;;
+            *) as_record FAIL "engine ready, verified and GPU-resident" "$engine_smoke_out" ;;
         esac
     fi
 
@@ -2526,14 +2517,13 @@ phase_16_rollback_and_assert() {
         "$(docker ps --format '{{.Names}}' --filter 'name=^opentranscribe-')" \
         "$(docker ps --format '{{.Names}}' \
             --filter 'label=com.docker.compose.project=opentranscribe' \
-            --filter 'label=com.docker.compose.service=diar-native')" \
+            --filter 'label=com.docker.compose.service=ot-engine')" \
         | sed '/^$/d' | sort -u)
-    # `diar-native` has no `container_name`, so its default compose name
-    # (`opentranscribe-diar-native-<n>`, since this rehearsal pins
+    # `ot-engine` has no `container_name`, so its default compose name
+    # (`opentranscribe-ot-engine-<n>`, since this rehearsal pins
     # COMPOSE_PROJECT_NAME=opentranscribe) already matches the name filter above in THIS
     # rehearsal — the extra project-label filter is defense-in-depth against that pin ever
-    # changing, since diar-native runs `davidamacey/opentranscribe-backend` (the shared
-    # image) and is exactly the kind of app-versioned container this loop must not miss.
+    # changing, since the engine runs `davidamacey/opentranscribe-engine` and is exactly the kind of app-versioned container this loop must not miss.
 
     # #619's own root cause, guarded against here: with ZERO app containers running,
     # `mismatched` is trivially empty and the assertion below PASSES having checked
@@ -2885,7 +2875,7 @@ echo
 
 phase 00 phase_00_preflight
 phase 01 phase_01_build_local_images
-phase 01b phase_01b_build_docs_image; gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs
+phase 01b phase_01b_build_docs_image; gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs engine
 phase 02 phase_02_verify_from_version
 phase 03 phase_03_prepare_v033_compose
 phase 04 phase_04_start_from_stack

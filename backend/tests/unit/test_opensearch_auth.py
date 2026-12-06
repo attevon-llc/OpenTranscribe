@@ -201,45 +201,53 @@ def test_managed_mode_adopts_the_configured_model_without_touching_the_cluster(
 ):
     """A managed domain exposes neither the ML Commons cluster settings nor URL-based
     model registration, so neither may be attempted."""
-    from app.services.search.neural_bootstrap import _adopt_managed_embedding_model
+    from app.services.search.neural_bootstrap import _adopt_registered_model
 
     monkeypatch.setattr(settings, "OPENSEARCH_EMBEDDING_MODE", "managed")
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_MODEL_ID", "abc123")
     ml_service = MagicMock()
+    ml_service.get_model_status.return_value = {"state": "DEPLOYED", "deployed": True}
 
     with patch(
         "app.services.search.pipelines.ensure_neural_ingest_pipeline", return_value=True
     ) as ensure_pipeline:
-        _adopt_managed_embedding_model(ml_service)
+        _adopt_registered_model(ml_service)
 
     ml_service.set_active_model_id.assert_called_once_with("abc123")
     ml_service.configure_ml_settings.assert_not_called()
-    ml_service.ensure_model_deployed.assert_not_called()
-    ensure_pipeline.assert_called_once()
+    ml_service._deploy_registered.assert_not_called()
+    ensure_pipeline.assert_called_once_with("abc123")
 
 
 def test_managed_mode_without_a_model_id_falls_back_to_the_active_one(monkeypatch):
-    from app.services.search.neural_bootstrap import _adopt_managed_embedding_model
+    from app.services.search.neural_bootstrap import _adopt_registered_model
 
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_MODEL_ID", "")
     ml_service = MagicMock()
     ml_service.get_active_model_id.return_value = "already-registered"
+    ml_service.get_model_status.return_value = {"state": "DEPLOYED", "deployed": True}
 
     with patch("app.services.search.pipelines.ensure_neural_ingest_pipeline", return_value=True):
-        _adopt_managed_embedding_model(ml_service)
+        _adopt_registered_model(ml_service)
 
     ml_service.set_active_model_id.assert_called_once_with("already-registered")
 
 
-def test_managed_mode_with_no_model_at_all_is_a_logged_no_op(monkeypatch):
-    from app.services.search.neural_bootstrap import _adopt_managed_embedding_model
+def test_no_model_at_all_is_degraded_and_changes_nothing(monkeypatch):
+    from app.services.search.neural_bootstrap import NO_REGISTERED_MODEL_DETAIL
+    from app.services.search.neural_bootstrap import _adopt_registered_model
 
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_MODEL_ID", "")
     ml_service = MagicMock()
     ml_service.get_active_model_id.return_value = None
 
     with patch("app.services.search.pipelines.ensure_neural_ingest_pipeline") as ensure_pipeline:
-        _adopt_managed_embedding_model(ml_service)
+        result = _adopt_registered_model(ml_service)
 
+    assert (result.state, result.stage, result.detail) == (
+        "degraded",
+        "register_deploy",
+        NO_REGISTERED_MODEL_DETAIL,
+    )
     ml_service.set_active_model_id.assert_not_called()
     ensure_pipeline.assert_not_called()

@@ -246,28 +246,24 @@ def test_flowers_healthcheck_targets_its_own_port_and_url_prefix():
     )
 
 
-def test_bench_compose_loads_the_diar_native_sidecar_overlays():
-    """``BENCH_COMPOSE`` without them benches the PyAnnote fallback, not the v0.7.0 default.
-
-    They must come after the bench overlay, the order every other opentr.sh stack uses.
-    """
+def test_bench_compose_loads_the_engine_gpu_file_after_the_bench_overlay():
+    """``ot-engine`` is in docker-compose.yml; the bench adds only its GPU reservation, last."""
     assert re.search(r"^    bench_stack_env$", _bench_block(_opentr_source()), re.MULTILINE)
     match = re.search(r'^\s*BENCH_COMPOSE="([^"]+)"', _BENCH_STACK_LIB.read_text(), re.MULTILINE)
     assert match, "BENCH_COMPOSE is no longer assigned a literal in scripts/lib/bench-stack.sh"
     files = re.findall(r"-f (\S+)", match.group(1))
-    native = ["docker-compose.diar-native.yml", "docker-compose.diar-native-gpu.yml"]
-    for overlay in native:
-        assert overlay in files, f"BENCH_COMPOSE lacks {overlay}"
-    assert files.index(native[0]) > files.index("docker-compose.bench.yml")
-    assert files.index(native[1]) > files.index(native[0])
+    assert "docker-compose.engine-gpu.yml" in files
+    assert files.index("docker-compose.engine-gpu.yml") > files.index("docker-compose.bench.yml")
+    assert "docker-compose.engine.yml" not in files
+    assert not [f for f in files if "diar-native" in f]
 
 
-def test_bench_exports_the_sidecar_image_and_cards():
+def test_bench_exports_the_engine_card_and_secret_and_no_sidecar_vars():
     block = _BENCH_STACK_LIB.read_text()
+    assert re.search(r"^\s*export ENGINE_GPU_DEVICE_ID=", block, re.MULTILINE)
+    assert re.search(r"^\s*engine_ensure_secret ", block, re.MULTILINE)
     for var in ("DIAR_NATIVE_IMAGE", "DIAR_NATIVE_GPU"):
-        assert re.search(rf"^\s*export {var}=", block, re.MULTILINE), (
-            f"bench block never exports {var}"
-        )
+        assert var not in block, f"bench block still exports the retired sidecar var {var}"
     # The models dir is exported by the shared resolver, not re-implemented here.
     assert re.search(r"^\s*resolve_diar_native_models_dir$", block, re.MULTILINE)
     # The redaction worker reserves no card since v0.8.0 (its models run in the engine).

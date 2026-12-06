@@ -141,6 +141,7 @@ extract_docker_images() {
         "davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-frontend:${OT_IMAGE_TAG:-latest}"
         "davidamacey/opentranscribe-docs:${OT_IMAGE_TAG:-latest}"
+        "davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}"
     )
 
     # Combine all images
@@ -183,7 +184,6 @@ setup_directories() {
     mkdir -p "${PACKAGE_DIR}/models/torch"
     mkdir -p "${PACKAGE_DIR}/models/nltk_data"
     mkdir -p "${PACKAGE_DIR}/models/sentence-transformers"
-    mkdir -p "${PACKAGE_DIR}/models/opensearch-ml"
     # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
     # reads it. Created here so dockerd never makes it root-owned on first start.
     mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
@@ -192,6 +192,9 @@ setup_directories() {
     # same reasoning as every other model group here, just mounted at /models rather
     # than under a ~/.cache/* subdirectory.
     mkdir -p "${PACKAGE_DIR}/models/diar-native"
+    # The engine's verified model sets (`ot-engine models pull/verify`, scripts/download-models.sh
+    # download_engine_models). Copied in download_models() from the build machine's cache.
+    mkdir -p "${PACKAGE_DIR}/models/engine"
     # Breached-password list (SHA-1 hashes, built from Have I Been Pwned). The backend reads
     # it from models/password-blocklist/; absent is fine (the check is skipped).
     mkdir -p "${PACKAGE_DIR}/models/password-blocklist"
@@ -208,7 +211,7 @@ setup_directories() {
 # AI MODELS
 #######################
 
-# select_whisper_model_for_offline(), select_opensearch_models_for_offline(),
+# select_whisper_model_for_offline(),
 # select_gpu_device_for_build() are provided by offline-common.sh
 
 download_models() {
@@ -224,13 +227,6 @@ download_models() {
 
     print_info "Starting model download container..."
     print_info "Downloading Whisper model: ${WHISPER_MODEL}"
-    if [ -n "$OPENSEARCH_MODELS" ]; then
-        print_info "Downloading OpenSearch models: ${OPENSEARCH_MODELS}"
-    elif [ "$DOWNLOAD_ALL_OPENSEARCH_MODELS" = "true" ]; then
-        print_info "Downloading OpenSearch models: ALL (6 models)"
-    else
-        print_info "Downloading OpenSearch models: default (all-MiniLM-L6-v2)"
-    fi
     print_info "This will download approximately 5-40GB depending on model selection"
     print_warning "This may take 10-60 minutes depending on your internet speed..."
 
@@ -240,7 +236,6 @@ download_models() {
     mkdir -p "${temp_model_cache}/torch"
     mkdir -p "${temp_model_cache}/nltk_data"
     mkdir -p "${temp_model_cache}/sentence-transformers"
-    mkdir -p "${temp_model_cache}/opensearch-ml"
     mkdir -p "${temp_model_cache}/diar-native"
 
     # Run backend container with model download script
@@ -265,13 +260,10 @@ download_models() {
         -e DIARIZATION_MODEL="${DIARIZATION_MODEL:-pyannote/speaker-diarization-community-1}" \
         -e USE_GPU="${USE_GPU:-true}" \
         -e COMPUTE_TYPE="${COMPUTE_TYPE:-float16}" \
-        -e OPENSEARCH_MODELS="${OPENSEARCH_MODELS:-}" \
-        -e DOWNLOAD_ALL_OPENSEARCH_MODELS="${DOWNLOAD_ALL_OPENSEARCH_MODELS:-false}" \
         -v "${temp_model_cache}/huggingface:/home/appuser/.cache/huggingface" \
         -v "${temp_model_cache}/torch:/home/appuser/.cache/torch" \
         -v "${temp_model_cache}/nltk_data:/home/appuser/.cache/nltk_data" \
         -v "${temp_model_cache}/sentence-transformers:/home/appuser/.cache/sentence-transformers" \
-        -v "${temp_model_cache}/opensearch-ml:/home/appuser/.cache/opensearch-ml" \
         -v "${temp_model_cache}/diar-native:/models" \
         -v "$(pwd)/scripts/download-models.py:/app/download-models.py" \
         -v "$(pwd)/scripts/model_download:/app/model_download" \
@@ -308,19 +300,27 @@ download_models() {
         print_warning "No sentence-transformers models found to copy"
     fi
 
-    if [ -d "${temp_model_cache}/opensearch-ml" ] && [ "$(ls -A ${temp_model_cache}/opensearch-ml 2>/dev/null)" ]; then
-        cp -r "${temp_model_cache}/opensearch-ml"/* "${PACKAGE_DIR}/models/opensearch-ml/"
-        print_info "  Copied OpenSearch neural search models"
-    else
-        print_warning "No OpenSearch neural models found to copy"
-    fi
-
     if [ -d "${temp_model_cache}/diar-native" ] && [ "$(ls -A ${temp_model_cache}/diar-native 2>/dev/null)" ]; then
         cp -r "${temp_model_cache}/diar-native"/* "${PACKAGE_DIR}/models/diar-native/"
         print_info "  Copied native diarizer (diar-server) export"
     else
         print_warning "No native diarizer export found to copy — DIAR_NATIVE_MODEL_SET may be"
         print_warning "unset, HUGGINGFACE_TOKEN may lack access, or this backend image predates it"
+    fi
+
+    # Engine models. Produced by `./opentranscribe.sh download-models` / scripts/download-models.sh
+    # (download_engine_models: pull, export, verify), not by the container above, so they come
+    # from the build machine's own cache. engine-provision.json is what `verify` writes; without
+    # it the air-gapped engine never becomes ready and there is no fallback to another pipeline.
+    local engine_cache="${MODEL_CACHE_DIR:-./models}/engine"
+    if [ -s "${engine_cache}/engine-provision.json" ]; then
+        cp -r "${engine_cache}"/. "${PACKAGE_DIR}/models/engine/"
+        print_info "  Copied verified engine models from ${engine_cache}"
+    else
+        print_warning "No verified engine models at ${engine_cache} (engine-provision.json missing)."
+        print_warning "This package will NOT be able to process media: an air-gapped engine without"
+        print_warning "verified models never becomes ready. Run scripts/download-models.sh on this"
+        print_warning "machine first, then rebuild the package."
     fi
 
     # Breached-password list. Optional (set INCLUDE_PASSWORD_BLOCKLIST=false to skip): it
@@ -377,21 +377,12 @@ copy_configuration() {
     print_info "Copying docker-compose.gpu-scale.yml (multi-GPU scaling)..."
     cp docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/docker-compose.gpu-scale.yml"
 
-    # Copy docker-compose.diar-native.yml so an air-gapped install can run the native
-    # diarization sidecar entirely from what shipped in the package -- it has no network
-    # to fetch this overlay later. opentr-offline.sh loads it only once weights are
-    # present under models/diar-native/ (populated above by download_models()).
-    print_info "Copying docker-compose.diar-native.yml (native diarization sidecar)..."
-    cp docker-compose.diar-native.yml "${PACKAGE_DIR}/config/docker-compose.diar-native.yml"
-    # The GPU half is a separate file so the base overlay stays loadable on a CPU-only
-    # host (#660). Both must ship: with only the first, an air-gapped GPU install gets a
-    # CPU-bound sidecar that produces identical output, so the mistake never surfaces.
-    # Copied unconditionally like every other overlay above — it is non-optional in
-    # release-manifest.txt, and an `[ -f ]` guard here reads as hand-built chain
-    # selection to test_compose_bringup_delegation, which is a real distinction worth
-    # keeping sharp: this function COPIES files into a package, it never selects a chain.
-    print_info "Copying docker-compose.diar-native-gpu.yml (sidecar GPU reservation)..."
-    cp docker-compose.diar-native-gpu.yml "${PACKAGE_DIR}/config/docker-compose.diar-native-gpu.yml"
+    # The engine's GPU reservation. docker-compose.yml already runs ot-engine in every stack;
+    # opentr-offline.sh loads this file next to the GPU overlay on a host with nvidia-smi.
+    # Copied unconditionally like every other overlay: this function COPIES files into a
+    # package, it never selects a chain (test_compose_bringup_delegation).
+    print_info "Copying docker-compose.engine-gpu.yml (engine GPU reservation)..."
+    cp docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/docker-compose.engine-gpu.yml"
 
     # Sync infrastructure image versions from docker-compose.yml to docker-compose.offline.yml
     print_info "Syncing infrastructure image versions to docker-compose.offline.yml..."
@@ -422,7 +413,7 @@ copy_configuration() {
     # image `davidamacey/opentranscribe-backend:v0.5.0` and then every service definition in
     # its own docker-compose.offline.yml still asks for `:latest`, which was never loaded, and
     # `pull_policy: never` means compose has nowhere left to get it from.
-    for repo in opentranscribe-backend opentranscribe-frontend opentranscribe-docs; do
+    for repo in opentranscribe-backend opentranscribe-frontend opentranscribe-docs opentranscribe-engine; do
         sed -i "s|davidamacey/${repo}:latest|davidamacey/${repo}:${OT_IMAGE_TAG:-latest}|g" "$temp_compose"
     done
 
@@ -620,7 +611,6 @@ main() {
     extract_docker_images
     setup_directories
     select_whisper_model_for_offline
-    select_opensearch_models_for_offline
     select_gpu_device_for_build
     pull_and_save_images
     download_models

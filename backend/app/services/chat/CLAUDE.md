@@ -28,9 +28,8 @@ Each stage is its own module so the two security-critical ones (`redactor.py`,
 | `aggregation.py` | Counted answers, pure half: shapes, subject extraction, filters |
 | `aggregation_service.py` + siblings | Counted answers, I/O half. `aggregation_service` = `answer_aggregation` (dispatch, date scope); `aggregation_queries` = scoped I/O primitives and the **tenant/quarantine chokepoints** `_accessible_scoped_files` (Postgres) / `_unavailable_among` (OpenSearch shapes); `aggregation_speakers` = facet + talk-time stats; `recurrence_service` = recurrence I/O twin of pure `recurrence.py` (masks per file, fails closed) |
 | `mapreduce/` | `tree_summarize` over the digest plane; two reducers, one no-LLM. A **package**, not a single module (split from a 1242-line `mapreduce.py` — see its own `__init__.py` docstring for the seam table); every pre-split name is still re-exported from `app.services.chat.mapreduce` |
-| `reranker.py` | Lazy CPU cross-encoder singleton; `None` when the model cache is absent |
-| `reranker_warmup.py` | Loads that singleton on a daemon thread at API startup (#1269) — see below |
-| `reranker_threads.py` | Runs `predict` on a small pool whose threads latch the deployment's torch thread cap (#1270) — see below |
+| `reranker.py` | Scores the head of the pool through the engine's `Text.Rerank` (RF-R2); keeps retrieval order and warns when the engine cannot |
+| `reranker_probe.py` | Asks the engine at API startup whether it serves the reranker; ERROR when not — see below |
 | `query_rewriter.py` | Follow-up → standalone query; every failure returns the original |
 | `retrieval_cache.py` | Redis exact-query cache, keyed by user+org+query+scope+settings-rev |
 | `redactor.py` + siblings | **Re-masks retrieved chunks before the LLM** (the *egress* control). `redactor` = the masking half (`mask_chunks`, `mask_digests`, `_gather`, `_mask_inline`, `_egress_style`); `redactor_chunk_plans` / `redactor_digest_plans` = phase A, the Postgres gather that returns plain-data plans (the strictest-wins `_effective_cfg_for_owner` lives in the former) |
@@ -46,9 +45,9 @@ Each stage is its own module so the two security-critical ones (`redactor.py`,
 | `trace.py` | **The query-trace vocabulary** (GH #514): 16 stages, 6 outcomes, a scrubbed detail allowlist, and a no-op-by-default `emit()` |
 | `trace_stream.py` | Bridges trace events from worker threads onto the turn's event loop |
 
-## The reranker: warmed at startup (#1269), scored on a capped thread pool (#1270)
+## The reranker runs in the engine (RF-R2)
 
-The first chat in a fresh API process used to pay a 9.9-12.3 s cold load inside retrieval; `reranker_warmup.py` loads it on a daemon thread at startup, and `reranker_threads.py` pins torch's thread cap on the pool that runs `predict`. Measurements, failure modes and what not to change: `backend/app/services/chat/notes/reranker.md`.
+No model is loaded in the API process: `reranker.py` sends the pairs to `Text.Rerank`, 64 passages per call, each passage and the query cut to 2,000 code points here (the engine refuses longer text instead of truncating). The v0.7.0 warm-up (#1269) and torch thread cap (#1270) are gone with the in-process model; `reranker_probe.py` is the startup signal. Rules and what not to change: `backend/app/services/chat/notes/reranker.md`.
 ## The query trace (GH #514)
 
 `trace.py` is the trace vocabulary (16 stages, 6 outcomes, a scrubbed detail allowlist, no-op-by-default `emit()`); `trace_stream.py` bridges worker-thread events onto the turn's event loop. Contract and the scrubbing rules: `backend/app/services/chat/notes/query-trace.md`.
@@ -60,7 +59,7 @@ phased, and the phase boundaries are a correctness constraint rather than tidine
 ```
 1  rewrite + route                     LLM round trip        NO session
 2  counted tier (answer_aggregation)   Postgres ↔ OpenSearch short sessions, opened inside
-3  retrieve_context                    OpenSearch/rerank     NO session
+3  retrieve_context                    OpenSearch/engine     NO session
 4  mask_chunks / mask_digests          Postgres + engine PII short sessions, opened inside
    scope_digest_hits / build_file_summaries   Postgres       one short session each
 5  build_overview + diagnostics        pure                  NO session

@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod backend;
+pub mod bank;
 pub mod embed;
 pub mod error;
 #[cfg(any(test, feature = "test-support"))]

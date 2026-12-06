@@ -273,7 +273,7 @@ fn head_tensors(
                 out.push((dst.to_string(), shape, values));
             }
         }
-        Head::MeanClassify { .. } => return Err(audio_family()),
+        Head::MeanClassify { .. } | Head::Ctc { .. } => return Err(audio_family()),
         Head::Tokens => {}
         Head::Span { .. } => out.extend(super::gliner::tensors(w)?),
         Head::Embed { dense, .. } => {

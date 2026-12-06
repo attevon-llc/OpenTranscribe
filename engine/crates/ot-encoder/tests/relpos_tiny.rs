@@ -77,6 +77,7 @@ fn check_model(name: &str) -> TestResult {
             check(name, "hidden", &values, &want)?;
         }
         Output::Scores { .. } => return Err(format!("{name}: a classifier").into()),
+        Output::Frames { .. } => return Err(format!("{name}: a CTC head").into()),
     }
     Ok(())
 }

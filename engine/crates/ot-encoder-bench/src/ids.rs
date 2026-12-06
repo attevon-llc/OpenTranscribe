@@ -62,5 +62,10 @@ pub(crate) fn output_json(output: &Output, rows: usize) -> Value {
             "dim": dim,
             "embeddings": split(values),
         }),
+        Output::Frames { vocab, logits } => json!({
+            "kind": "frames",
+            "vocab": vocab,
+            "frames": logits.len() / (*vocab).max(1),
+        }),
     }
 }

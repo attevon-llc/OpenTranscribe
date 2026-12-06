@@ -30,8 +30,8 @@ use crate::layout;
 use crate::manifest::Manifest;
 use crate::program::{Buf, Gemm, HostTail, Op, Readback, Region};
 
-/// The wav2vec2 head is not a token program: `families::wav2vec2::DeviceWav2vec2` runs it.
-const MEAN_CLASSIFY: &str = "the wav2vec2 head (families::wav2vec2 runs it, not a token program)";
+/// The wav2vec2 heads are not token programs: `families::wav2vec2::DeviceWav2vec2` runs them.
+const AUDIO_HEAD: &str = "a wav2vec2 head (families::wav2vec2 runs it, not a token program)";
 
 /// Why the head of `manifest` cannot run on the device, if it cannot.
 ///
@@ -56,7 +56,7 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
             "{pooling:?} pooling on the device (no kernel; no app model uses it)"
         )),
         Head::Embed { .. } | Head::Tokens | Head::Span { .. } => Ok(()),
-        Head::MeanClassify { .. } => Err(MEAN_CLASSIFY.into()),
+        Head::MeanClassify { .. } | Head::Ctc { .. } => Err(AUDIO_HEAD.into()),
     }
 }
 
@@ -84,7 +84,7 @@ pub fn ops(manifest: &Manifest, key: PassKey, ops: &mut Vec<Op>) -> Result<Readb
             x: Region::new(Buf::X, key.tokens() * d),
             d,
         },
-        Head::MeanClassify { .. } => return Err(MEAN_CLASSIFY.into()),
+        Head::MeanClassify { .. } | Head::Ctc { .. } => return Err(AUDIO_HEAD.into()),
     })
 }
 

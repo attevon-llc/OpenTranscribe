@@ -579,6 +579,11 @@ fn slice(output: &Output, (start, n): (usize, usize), tokens: (usize, usize)) ->
             dim: *dim,
             values: part(values, *dim, tokens),
         },
+        // Per position like hidden states; no text model has a CTC head (`Manifest::validate`).
+        Output::Frames { vocab, logits } => Output::Frames {
+            vocab: *vocab,
+            logits: part(logits, *vocab, tokens),
+        },
     }
 }
 

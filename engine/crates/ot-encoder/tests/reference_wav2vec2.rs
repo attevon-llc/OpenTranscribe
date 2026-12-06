@@ -1,10 +1,13 @@
 //! The wav2vec2 FP32 host reference against `transformers` 5.10.4 FP32 on real audio
 //! (`scripts/encoder_oracle/wav2vec2_refs.py`), stage by stage.
 //!
-//! - A seeded tiny `Wav2Vec2ForSequenceClassification` (`tests/fixtures/tiny-wav2vec2`), exported
-//!   by the real exporter at FP32, on two slices of the repository's in-house
+//! - A seeded tiny `Wav2Vec2ForSequenceClassification` and a seeded tiny `Wav2Vec2ForCTC`
+//!   (`tests/fixtures/tiny-wav2vec2`, `w2v-cls` and `w2v-ctc`), exported by the real exporter at
+//!   FP32, on two slices of the repository's in-house
 //!   `backend/tests/fixtures/media/sample_short.wav` (read here, not copied into the fixture).
-//! - The pinned gender model on three 5 s baseline-3 clips, outside git and ignored by default:
+//! - The pinned gender model, and the English alignment set's CTC model
+//!   (`facebook/wav2vec2-base-960h`, `OT_ENCODER_W2V_CTC_DIR`, `wav2vec2_refs.py real-ctc`), on
+//!   three 5 s baseline-3 clips, outside git and ignored by default:
 //!
 //! ```text
 //! OT_ENCODER_W2V_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \
@@ -16,6 +19,7 @@ use std::path::{Path, PathBuf};
 use ot_encoder::Output;
 use ot_encoder::audio::AudioBatch;
 use ot_encoder::export::{ExportOptions, export_encoder};
+use ot_encoder::head::Head;
 use ot_encoder::layout::w2v;
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::reference::Stages;
@@ -39,6 +43,29 @@ const REL_L2: f64 = 1e-5;
 const STAGE_REL_L2: f64 = 2e-5;
 /// Per-clip probability, plan section 3.1 row 6.
 const PROB_ABS: f64 = 2e-3;
+
+/// The bounds of one comparison: every stage, and the final logits (relative L2).
+#[derive(Debug, Clone, Copy)]
+struct Bounds {
+    stage: f64,
+    logits: f64,
+}
+
+/// The classifiers' bounds.
+const CLASSIFIER: Bounds = Bounds {
+    stage: STAGE_REL_L2,
+    logits: REL_L2,
+};
+
+/// `facebook/wav2vec2-base-960h` (RF-AL): measured 2026-12-06 on the three clips, every stage up
+/// to `layer10` within 2.7e-6, then `layer11` at 6.2e-5 to 8.3e-5 (max_abs 3.4e-4: its output is
+/// small beside the error PyTorch's summation order leaves) and the frame logits at 2.6e-5 to
+/// 3.4e-5 (max_abs 4.0e-3 on logits of tens); the bounds are those times two-and-a-half. The
+/// aligner reads `log_softmax` of these logits, where 4e-3 does not move a path.
+const CTC_REAL: Bounds = Bounds {
+    stage: 2e-4,
+    logits: 8e-5,
+};
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -71,9 +98,25 @@ fn check(what: &str, ours: &[f32], want: &[f32], bound: f64) -> TestResult {
 }
 
 /// Every recorded stage, then the logits and probabilities, against the oracle.
-fn compare(stages: &Stages, output: &Output, oracle: &MappedSafetensors) -> TestResult {
+fn compare(
+    stages: &Stages,
+    output: &Output,
+    oracle: &MappedSafetensors,
+    bounds: Bounds,
+) -> TestResult {
     for (stage, ours) in stages {
-        check(stage, ours, &oracle.f32(stage)?.1, STAGE_REL_L2)?;
+        check(stage, ours, &oracle.f32(stage)?.1, bounds.stage)?;
+    }
+    if let Output::Frames { logits, .. } = output {
+        // A CTC head: every clip's `[frames, vocab]` logits, concatenated in clip order.
+        let mut want = Vec::new();
+        for row in 0.. {
+            match oracle.f32(&format!("c{row}.logits")) {
+                Ok((_, v)) => want.extend(v),
+                Err(_) => break,
+            }
+        }
+        return check("frame logits", logits, &want, bounds.logits);
     }
     let Output::Scores { logits, scores, .. } = output else {
         return Err("not a classifier".into());
@@ -85,7 +128,7 @@ fn compare(stages: &Stages, output: &Output, oracle: &MappedSafetensors) -> Test
             &format!("c{row}.logits"),
             &logits[span.clone()],
             &oracle.f32(&format!("c{row}.logits"))?.1,
-            REL_L2,
+            bounds.logits,
         )?;
         let want = oracle.f32(&format!("c{row}.scores"))?.1;
         let agreement = compare_f32(&scores[span], &want)?;
@@ -167,7 +210,54 @@ fn tiny_wav2vec2_matches_transformers_at_every_stage() -> TestResult {
     let output = host.run_with_stages(&AudioBatch::new(&refs), Some(&mut stages))?;
     // input, 3 convolutions, proj, enc_in, 2 layers, pooled: 9 per clip
     assert_eq!(stages.len(), 2 * 9, "{:?}", stages.keys());
-    compare(&stages, &output, &oracle)
+    compare(&stages, &output, &oracle, CLASSIFIER)
+}
+
+#[test]
+fn tiny_wav2vec2_ctc_matches_transformers_at_every_stage() -> TestResult {
+    let model = tiny_dir().join("w2v-ctc");
+    let exported = export_encoder(&model, &tiny_options())?;
+    let Head::Ctc { vocab, blank } = &exported.manifest().head else {
+        return Err(format!("exported head {:?}", exported.manifest().head).into());
+    };
+    assert_eq!(
+        (vocab.join(" "), *blank),
+        ("<pad> | A E H L O '".to_string(), 0)
+    );
+    let host = HostWav2vec2::new(&exported)?;
+    let inputs: TinyInputs =
+        serde_json::from_str(&std::fs::read_to_string(model.join("oracle/inputs.json"))?)?;
+    let wav = crate_dir().join("../../..").join(&inputs.wav);
+    let clips = inputs
+        .clips
+        .iter()
+        .map(|c| read_wav(&wav, c.start, c.samples))
+        .collect::<TestResult<Vec<_>>>()?;
+    let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let oracle = MappedSafetensors::open(&model.join("oracle/activations.safetensors"))?;
+    let mut stages = Stages::new();
+    let output = host.run_with_stages(&AudioBatch::new(&refs), Some(&mut stages))?;
+    // input, 3 convolutions, proj, enc_in, 2 layers, logits: 9 per clip
+    assert_eq!(stages.len(), 2 * 9, "{:?}", stages.keys());
+    let Output::Frames {
+        vocab: width,
+        logits,
+    } = &output
+    else {
+        return Err("a CTC model must return frame logits".into());
+    };
+    let frames: usize = clips
+        .iter()
+        .map(|c| {
+            exported
+                .manifest()
+                .audio
+                .as_ref()
+                .map_or(0, |a| a.frames(c.len()))
+        })
+        .sum();
+    assert_eq!((*width, logits.len()), (8, frames * 8));
+    compare(&stages, &output, &oracle, CLASSIFIER)
 }
 
 #[test]
@@ -221,7 +311,7 @@ fn gender_model_matches_the_speaker_attribute_service() -> TestResult {
     let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
     let mut stages = Stages::new();
     let output = host.run_with_stages(&AudioBatch::new(&refs), Some(&mut stages))?;
-    compare(&stages, &output, &oracle)?;
+    compare(&stages, &output, &oracle, CLASSIFIER)?;
     // Identical label per clip.
     let Output::Scores { scores, .. } = &output else {
         return Err("not a classifier".into());
@@ -235,4 +325,35 @@ fn gender_model_matches_the_speaker_attribute_service() -> TestResult {
         );
     }
     Ok(())
+}
+
+#[test]
+#[ignore = "needs OT_ENCODER_W2V_CTC_DIR and the align-en set (scripts/encoder_oracle/wav2vec2_refs.py real-ctc)"]
+fn ctc_model_matches_transformers() -> TestResult {
+    let dir = PathBuf::from(
+        std::env::var_os("OT_ENCODER_W2V_CTC_DIR")
+            .ok_or("set OT_ENCODER_W2V_CTC_DIR to the wav2vec2_refs.py real-ctc output")?,
+    );
+    check_manifest(
+        &dir,
+        &crate_dir().join("tests/fixtures/real-wav2vec2/align-en.sha256"),
+    )?;
+    let inputs: RealInputs =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
+    let options = ExportOptions {
+        dtype: WeightDtype::F32,
+        // The set as `ot-engine models pull --set align-en` lays it out, not a Hub cache.
+        repository: Some("facebook/wav2vec2-base-960h".into()),
+        revision: Some("22aad52d435eb6dbaf354bdad9b0da84ce7d6156".into()),
+        license: "Apache-2.0".into(),
+    };
+    let host = HostWav2vec2::new(&export_encoder(&inputs.snapshot, &options)?)?;
+    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let clips = (0..inputs.clips.len())
+        .map(|i| Ok(oracle.f32(&format!("c{i}.samples"))?.1))
+        .collect::<TestResult<Vec<_>>>()?;
+    let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let mut stages = Stages::new();
+    let output = host.run_with_stages(&AudioBatch::new(&refs), Some(&mut stages))?;
+    compare(&stages, &output, &oracle, CTC_REAL)
 }

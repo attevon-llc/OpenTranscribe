@@ -2083,6 +2083,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-nn"
+version = "0.8.0"
+dependencies = [
+ "cudakit",
+ "ot-nn-ptx-sm75",
+ "ot-nn-ptx-sm80",
+ "ot-whisper",
+]
+
+[[package]]
+name = "ot-nn-ptx-sm75"
+version = "0.8.0"
+
+[[package]]
+name = "ot-nn-ptx-sm80"
+version = "0.8.0"
+
+[[package]]
 name = "ot-ptx-sm120"
 version = "0.8.0"
 

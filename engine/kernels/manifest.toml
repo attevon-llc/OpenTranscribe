@@ -86,3 +86,36 @@ project = "whisper"
 name = "wmel"
 state = "built"
 entry_points = ["wmel_frames", "wmel_power_mel_log", "wmel_range"]
+
+# The shared encoder kernels (project `nn`, docs/design/v080_rust_full_pipeline_plan.md section
+# 3.2). Entry points are listed by the commit that adds each kernel.
+
+[[area]]
+project = "nn"
+name = "nembed"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "nn"
+name = "nattn"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "nn"
+name = "nconv"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "nn"
+name = "npool"
+state = "source-only"
+entry_points = []
+
+[[area]]
+project = "nn"
+name = "nhead"
+state = "source-only"
+entry_points = []

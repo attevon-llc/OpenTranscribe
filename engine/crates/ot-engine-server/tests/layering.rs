@@ -67,6 +67,14 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-ptx-sm120", Some(&[][..])),
         ("ot-whisper-ptx-sm75", Some(&[][..])),
         ("ot-whisper-ptx-sm80", Some(&[][..])),
+        // The shared encoder kernels (full-pipeline plan section 3.3): the Whisper runtime for
+        // the reused areas, the parity metric and the references, and its own artifact crates.
+        (
+            "ot-nn",
+            Some(&["ot-whisper", "ot-nn-ptx-sm75", "ot-nn-ptx-sm80"][..]),
+        ),
+        ("ot-nn-ptx-sm75", Some(&[][..])),
+        ("ot-nn-ptx-sm80", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }

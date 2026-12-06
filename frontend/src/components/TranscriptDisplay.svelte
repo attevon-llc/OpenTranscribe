@@ -72,6 +72,7 @@
   let searchQuery = '';
 
   let segmentListComponent: TranscriptSegmentList;
+  let following = true;
 
   // Word timings (plan F-a/F-b) load once per file view, and again when the reader flips between
   // the masked and the original transcript. A segment edited later simply stops matching its words.
@@ -267,6 +268,23 @@
         <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
       </svg>
     </button>
+    <!-- WCAG 2.2.2: a visible way to stop and restart the auto-scroll for people who cannot
+         scroll the region themselves. -->
+    <button
+      type="button"
+      class="header-icon-button"
+      aria-pressed={following}
+      title={$t('transcriptView.followPlayback')}
+      aria-label={$t('transcriptView.followPlayback')}
+      on:click={() => (following ? segmentListComponent?.pauseFollow() : segmentListComponent?.resumeFollow())}
+      disabled={!file?.transcript_segments?.length}
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 4v12"></path>
+        <path d="m7 11 5 5 5-5"></path>
+        <path d="M5 20h14"></path>
+      </svg>
+    </button>
     <button
       type="button"
       class="header-icon-button"
@@ -292,6 +310,8 @@
       bind:this={segmentListComponent}
       {file}
       {fill}
+      {currentTime}
+      bind:following
       {media}
       {wordTimings}
       highlightWords={$highlightWords}

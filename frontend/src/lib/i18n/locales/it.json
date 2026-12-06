@@ -2585,6 +2585,8 @@
   "fileDetail.shortcuts.action.loop": "Ripetizione attivata o disattivata",
   "fileDetail.focus.toggle": "Modalità focus",
   "transcriptView.highlightWords": "Evidenzia le parole",
+  "transcriptView.followPlayback": "Segui la riproduzione",
+  "transcriptView.resumeFollow": "Riprendi lo scorrimento automatico",
   "fileDetail.noTranscript": "Nessuna trascrizione disponibile per questo file.",
   "fileDetail.fileNotFound": "Impossibile caricare i dati del file oppure non esistono.",
   "fileDetail.dataRefreshFailed": "Aggiornamento dei dati non riuscito. Ricarica la pagina.",

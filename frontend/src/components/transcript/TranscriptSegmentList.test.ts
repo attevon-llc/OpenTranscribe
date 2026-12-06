@@ -233,11 +233,15 @@ describe('TranscriptSegmentList', () => {
     // (regression, issue #755)" block, which fails against the pre-fix code and passes here.
   });
 
-  it('attaches no scroll listener to the scroll container', () => {
+  it('attaches no scroll handler of its own: only the follow controller listens, passively', async () => {
+    // The O(n) scroll handler this guards against is gone. The follow controller keeps one
+    // passive listener that does nothing unless the reader's own wheel, touch or key came first.
     const spy = vi.spyOn(Element.prototype, 'addEventListener');
     render(TranscriptSegmentList, { props });
+    await tick();
     const scrollListeners = spy.mock.calls.filter(([type]) => type === 'scroll');
-    expect(scrollListeners).toHaveLength(0);
+    expect(scrollListeners).toHaveLength(1);
+    expect(scrollListeners[0]?.[2]).toMatchObject({ passive: true });
     spy.mockRestore();
   });
 

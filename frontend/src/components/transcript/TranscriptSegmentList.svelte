@@ -17,6 +17,7 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { demoMode } from '$stores/demo';
+  import { createFollowScroll, type FollowScroll } from '$lib/transcriptCore/followScroll';
   import { createWordHighlighter, type WordHighlighter } from '$lib/transcriptCore/wordHighlight';
   import { wordIndexAtPoint } from '$lib/transcriptCore/wordPick';
   import type { WordTimings } from '$lib/fileDetail/segmentWords';
@@ -101,6 +102,11 @@
   export let wordTimings: WordTimings | null = null;
   /** The "Highlight words" toggle. */
   export let highlightWords: boolean = true;
+
+  /** The playhead. The list scrolls to the active row when it changes, while `following`. */
+  export let currentTime: number = 0;
+  /** Whether the list is following playback; bind it to drive the header toggle. */
+  export let following: boolean = true;
 
   // Pagination props
   export let totalSegments: number = 0;
@@ -241,7 +247,46 @@
     });
   }
 
+  // Follow playback (plan 2.5): the active row sits one third down the list, a wheel, touch, key
+  // or scrollbar drag detaches, and the resume pill (or a click on a row) attaches again.
+  let follow: FollowScroll | null = null;
+  let stopFollowState: (() => void) | null = null;
+  let lastFollowed: HTMLElement | null = null;
+
+  const activeSegmentElement = () =>
+    transcriptDisplayElement?.querySelector<HTMLElement>('.active-segment') ?? null;
+
+  $: if (transcriptDisplayElement && !follow) {
+    follow = createFollowScroll({
+      container: transcriptDisplayElement,
+      mode: 'playback',
+      getTarget: activeSegmentElement,
+    });
+    stopFollowState = follow.state.subscribe((state) => (following = state.following));
+  }
+
+  // The playhead moved: follow only when the active row changed, and never while the reader is
+  // searching (the search scrolls) or editing a row.
+  $: if (follow && !searchQuery.trim() && editingSegmentId === null) followPlayback(currentTime);
+
+  function followPlayback(_time: number) {
+    const row = activeSegmentElement();
+    if (!row || row === lastFollowed) return;
+    lastFollowed = row;
+    follow?.follow(row);
+  }
+
+  export function resumeFollow(): void {
+    follow?.resume();
+  }
+
+  export function pauseFollow(): void {
+    follow?.pause();
+  }
+
   onDestroy(() => {
+    follow?.destroy();
+    stopFollowState?.();
     wordSync?.destroy();
     highlighter?.destroy();
     if (infiniteScrollObserver) {
@@ -324,7 +369,11 @@
   export function scrollToCurrentSegment(uuid: string): void {
     const segmentElement = document.querySelector(`[data-segment-id="${uuid}"]`);
     if (!segmentElement) return;
-    segmentElement.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    follow?.resume();
+    // Between two segments there is no active row to go to, so the nearest one is shown.
+    if (!activeSegmentElement()) {
+      segmentElement.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    }
     segmentElement.classList.add('highlight-flash');
     setTimeout(() => segmentElement.classList.remove('highlight-flash'), 1500);
   }
@@ -346,6 +395,8 @@
         ? { startTime: segment.start_time }
         : { startTime: wordStart, exact: true }
     );
+    // The seek has already moved the active row (synchronously); go there and keep following.
+    follow?.resume();
   }
 
   function editSegment(segment: TranscriptSegment) {
@@ -555,6 +606,12 @@
   {/if}
   </div>
 
+  {#if !following}
+    <button type="button" class="resume-follow" on:click={resumeFollow}>
+      {$t('transcriptView.resumeFollow')}
+    </button>
+  {/if}
+
   <!-- Segments loaded info -->
   {#if totalSegments > 0 && loadedSegments < totalSegments}
     <div class="segments-loaded-info">
@@ -635,6 +692,29 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     background: var(--surface-color);
+  }
+
+  /* The pill sits over the bottom edge of the list, where live view puts "Jump to live". */
+  .resume-follow {
+    position: absolute;
+    inset-block-end: var(--space-3);
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: fit-content;
+    padding: var(--space-1-5) var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--surface-color);
+    box-shadow: var(--shadow-md);
+    color: var(--primary-on-surface);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    z-index: var(--z-sticky);
+  }
+
+  .resume-follow:hover {
+    background: var(--surface-secondary);
   }
 
   .transcript-display {

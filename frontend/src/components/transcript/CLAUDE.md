@@ -65,6 +65,13 @@ viewing/editing/export UI and dispatch intent back up.
   (`transcriptCore/wordPick`); segment click and Enter keep the 0.5 s lead-in. The "Highlight words" toggle
   is `$lib/fileDetail/transcriptPrefs`. The transcript header buttons share `.header-icon-button`.
 
+- **Follow playback** (plan F-c): the list drives `transcriptCore/followScroll` in `playback` mode. When
+  `currentTime` moves into a new `.active-segment` row the row is scrolled to one third of the list;
+  never while a search query or an open editor is active. A wheel, touch, key or scrollbar drag detaches
+  and the **Resume auto-scroll** pill (bottom of the list) re-attaches, as does a click on a row or the
+  header's "Jump to current" button (`scrollToCurrentSegment` now calls `resume()`). The header's follow
+  toggle (`aria-pressed`) is the WCAG 2.2.2 pause control for people who cannot scroll the region.
+
 ## Conventions / patterns
 
 - Import via `$components`, i18n via `$t` from `$stores/locale`; speaker labels through

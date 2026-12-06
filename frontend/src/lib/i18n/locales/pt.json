@@ -2556,6 +2556,8 @@
   "fileDetail.shortcuts.action.loop": "Repetição ativada ou desativada",
   "fileDetail.focus.toggle": "Modo de foco",
   "transcriptView.highlightWords": "Destacar palavras",
+  "transcriptView.followPlayback": "Acompanhar a reprodução",
+  "transcriptView.resumeFollow": "Retomar a rolagem automática",
   "fileDetail.noTranscript": "Nenhuma transcrição disponível para este arquivo.",
   "fileDetail.fileNotFound": "Os dados do arquivo não puderam ser carregados ou não existem.",
   "fileDetail.dataRefreshFailed": "Falha ao atualizar dados. Por favor, recarregue a página.",

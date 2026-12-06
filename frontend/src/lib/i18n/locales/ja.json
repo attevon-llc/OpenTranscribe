@@ -2466,6 +2466,8 @@
   "fileDetail.shortcuts.action.loop": "ループのオンとオフ",
   "fileDetail.focus.toggle": "集中モード",
   "transcriptView.highlightWords": "単語をハイライト",
+  "transcriptView.followPlayback": "再生に追従",
+  "transcriptView.resumeFollow": "自動スクロールを再開",
   "fileDetail.noTranscript": "このファイルには文字起こしがありません。",
   "fileDetail.fileNotFound": "ファイルデータを読み込めないか、存在しません。",
   "fileDetail.dataRefreshFailed": "データの更新に失敗しました。ページを再読み込みしてください。",

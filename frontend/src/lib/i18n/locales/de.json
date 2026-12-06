@@ -518,6 +518,8 @@
   "fileDetail.shortcuts.action.loop": "Wiederholung ein oder aus",
   "fileDetail.focus.toggle": "Fokusmodus",
   "transcriptView.highlightWords": "Wörter hervorheben",
+  "transcriptView.followPlayback": "Der Wiedergabe folgen",
+  "transcriptView.resumeFollow": "Automatisches Scrollen fortsetzen",
   "fileDetail.invalidFileId": "Ungültige Datei-ID",
   "fileDetail.invalidSegmentData": "Ungültige Segmentdaten",
   "fileDetail.loading": "Dateidetails werden geladen...",

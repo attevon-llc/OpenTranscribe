@@ -2720,6 +2720,8 @@
   "fileDetail.shortcuts.action.loop": "تشغيل التكرار أو إيقافه",
   "fileDetail.focus.toggle": "وضع التركيز",
   "transcriptView.highlightWords": "تمييز الكلمات",
+  "transcriptView.followPlayback": "متابعة التشغيل",
+  "transcriptView.resumeFollow": "استئناف التمرير التلقائي",
   "fileDetail.noTranscript": "لا يتوفر نص مفرغ لهذا الملف.",
   "fileDetail.fileNotFound": "تعذّر تحميل بيانات الملف أو أنها غير موجودة.",
   "fileDetail.dataRefreshFailed": "فشل تحديث البيانات. يرجى إعادة تحميل الصفحة.",

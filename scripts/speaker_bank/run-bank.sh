@@ -31,6 +31,7 @@ source "$here/../wn_oracle/leg-common.sh"
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
+args=("$@") # the lock re-exec below needs them after the loop shifts them away
 gpu="" set_name="small" producers="reference" image="" commit="a213e319d" sidecar="" native_models="" shared_dir=""
 models_dir="" rust_features="cuda-rtx30" step_timeout=240
 while (( $# )); do
@@ -75,7 +76,7 @@ if [[ -z "${OT_BANK_LOCKED:-}" && "$LEG_DRY_RUN" == 0 ]]; then
     echo "$line" >>"$coord/overlap.owner"
     # shellcheck disable=SC2064
     trap "grep -vxF '$line' '$coord/overlap.owner' >'$coord/overlap.owner.$$' || true; mv '$coord/overlap.owner.$$' '$coord/overlap.owner'" EXIT
-    OT_BANK_LOCKED=1 flock -s "$coord/heavy.lock" nice -n 19 "${BASH_SOURCE[0]}" "$@"
+    OT_BANK_LOCKED=1 flock -s "$coord/heavy.lock" nice -n 19 "${BASH_SOURCE[0]}" "${args[@]}"
     exit $?
 fi
 

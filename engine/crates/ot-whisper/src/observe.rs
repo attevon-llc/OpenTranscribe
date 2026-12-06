@@ -3,7 +3,7 @@
 //!
 //! This crate depends on no engine crate (WN-10), so it reports through [`ModelObserver`]; the
 //! engine binds it per model to `ot-engine-core`'s metrics, the same families every model of the
-//! engine reports to (Triton's per-model statistics, [MP] metrics table):
+//! engine reports to (Triton's per-model statistics; the master plan's metrics table):
 //!
 //! | Report | Metric |
 //! |---|---|

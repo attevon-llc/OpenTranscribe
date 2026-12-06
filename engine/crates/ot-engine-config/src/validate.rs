@@ -4,7 +4,7 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, EngineConfig, ParakeetModelConfig, Residency, TextRole,
+    AsrRuntime, BatchingConfig, EngineConfig, LidConfig, ParakeetModelConfig, Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -153,11 +153,29 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
             "parakeet-tdt-0_6b-v3",
             &c.models.parakeet_tdt_0_6b_v3.batching,
         ),
+        (
+            "parakeet-tdt-0_6b-v2",
+            &c.models.parakeet_tdt_0_6b_v2.batching,
+        ),
     ] {
         batching(k, &format!("models.{id}.batching"), b);
     }
     runtimes(k, c);
-    parakeet(k, &c.models.parakeet_tdt_0_6b_v3);
+    parakeet(k, "parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3);
+    parakeet(k, "parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2);
+    lid(k, &c.lid);
+}
+
+/// `lid.min_confidence` is a probability and the probe count is small.
+fn lid(k: &mut Checker<'_>, l: &LidConfig) {
+    if !(l.min_confidence > 0.0 && l.min_confidence <= 1.0) {
+        k.fail(
+            "lid.min_confidence",
+            l.min_confidence,
+            "must be a probability above 0 and at most 1",
+        );
+    }
+    k.range("lid.verify_probes", l.verify_probes.into(), 0, 8);
 }
 
 /// Each model names a runtime of its family, and the native lane is a shape the device search
@@ -193,19 +211,24 @@ fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
             "must name the exported model directory",
         );
     }
-    if c.models.parakeet_tdt_0_6b_v3.backend != AsrRuntime::Scriptrs {
-        k.fail(
-            "models.parakeet-tdt-0_6b-v3.backend",
-            format!("{:?}", c.models.parakeet_tdt_0_6b_v3.backend).to_lowercase(),
-            "Parakeet runs on \"scriptrs\"",
-        );
+    for (id, m) in [
+        ("parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3),
+        ("parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2),
+    ] {
+        if m.backend != AsrRuntime::Scriptrs {
+            k.fail(
+                &format!("models.{id}.backend"),
+                format!("{:?}", m.backend).to_lowercase(),
+                "Parakeet runs on \"scriptrs\"",
+            );
+        }
     }
 }
 
 /// scriptrs refuses `decoder_rows < max_batch` and `min_batch > max_batch` at its first request;
 /// here they fail at load. The slice bounds keep a slice's host `f32` and the cut window sane.
-fn parakeet(k: &mut Checker<'_>, m: &ParakeetModelConfig) {
-    let p = "models.parakeet-tdt-0_6b-v3";
+fn parakeet(k: &mut Checker<'_>, id: &str, m: &ParakeetModelConfig) {
+    let p = &format!("models.{id}");
     let s = &m.scriptrs;
     for (key, v) in [
         ("decoder_rows", s.decoder_rows),

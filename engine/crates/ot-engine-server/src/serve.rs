@@ -32,6 +32,7 @@ use tokio_util::task::TaskTracker;
 use tonic_health::ServingStatus;
 use tonic_health::server::HealthReporter;
 
+use crate::http::openai::transcriptions::Facade;
 use crate::routes::{Components, RouteCtx, RouteError};
 use crate::secret::Secret;
 use crate::settings::Settings;
@@ -141,6 +142,7 @@ pub async fn bind(
         health,
         not_ready,
         jobs: _,
+        transcription_models,
         oip,
         card: _,
     } = components;
@@ -179,12 +181,12 @@ pub async fn bind(
         not_ready,
         oip: crate::oip::Repository::new(oip),
     });
+    let http_router = standard_routes(&shared, &settings, http_routes, transcription_models)
+        .await
+        .map_err(ServeError::Register)?;
     let http_router = http::router(
         Arc::clone(&shared),
-        http_routes.merge(crate::oip::rest::model_router(
-            Arc::clone(&shared),
-            settings.max_message_bytes,
-        )),
+        http_router,
         secret.clone(),
         settings.compat_routes_require_secret,
     );
@@ -197,6 +199,30 @@ pub async fn bind(
         grpc_extra,
         secret,
     })
+}
+
+/// The registered routes plus the standard-API routes that need the shared state: the Open
+/// Inference Protocol's model endpoints and the OpenAI transcription facade (whose upload
+/// directory is created here).
+async fn standard_routes(
+    shared: &Arc<Shared>,
+    settings: &Settings,
+    registered: axum::Router,
+    transcription_models: Vec<String>,
+) -> Result<axum::Router, RouteError> {
+    let facade = Facade {
+        shared: Arc::clone(shared),
+        upload_dir: settings.config.openai.upload_dir.clone().into(),
+        max_upload_bytes: settings.config.openai.max_upload_bytes,
+        models: transcription_models,
+    };
+    facade.prepare().await?;
+    Ok(registered
+        .merge(crate::oip::rest::model_router(
+            Arc::clone(shared),
+            settings.max_message_bytes,
+        ))
+        .merge(http::openai::transcriptions::router(facade)))
 }
 
 /// How often the degraded check is re-read; readiness itself is mirrored on every change.

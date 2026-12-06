@@ -94,8 +94,8 @@ pub fn install(
         Arc::clone(&service),
         ctx.settings.max_message_bytes,
     ));
-    components.http =
-        std::mem::take(&mut components.http).merge(crate::http::openai::router(service));
+    components.http = std::mem::take(&mut components.http)
+        .merge(crate::http::openai::embeddings::router(service));
     Ok(())
 }
 

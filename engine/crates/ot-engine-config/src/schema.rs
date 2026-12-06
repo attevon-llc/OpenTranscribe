@@ -38,6 +38,18 @@ pub struct EngineConfig {
     pub text: TextConfig,
     /// The CPU the engine may take from the machine it shares.
     pub cpu: CpuConfig,
+    /// The OpenAI-compatible transcription facade.
+    pub openai: OpenAiConfig,
+}
+
+/// `POST /v1/audio/transcriptions` (the OpenAI-compatible facade).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenAiConfig {
+    /// Where an uploaded file is spooled while its job runs.
+    pub upload_dir: String,
+    /// Largest file accepted, bytes.
+    pub max_upload_bytes: u64,
 }
 
 /// The CPU budget: how much of the machine the engine's own threads take and at which

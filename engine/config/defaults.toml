@@ -370,3 +370,13 @@ cores_share = 0.5
 nice = 10
 # One backfill call per Text role at a time, whether or not audio work is in flight.
 backfill_max_running = 1
+
+[openai]
+# Where POST /v1/audio/transcriptions spools an uploaded file while its job runs: created 0600,
+# streamed to disk as it arrives (never held in memory), removed when the request ends. The engine
+# reads it as it reads scratch.root, so it must be writable by the engine and not under
+# scratch.root (which compose mounts read-only). The default is inside the engine_spool volume.
+upload_dir = "/var/lib/ot-engine/spool/uploads"
+# Largest file the facade accepts, bytes (1 GiB); a larger one is refused with 413 while it
+# streams in. OpenAI's own limit is 25 MB; recordings sent to a self-hosted engine run longer.
+max_upload_bytes = 1073741824

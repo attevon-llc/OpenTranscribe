@@ -29,13 +29,15 @@ use std::time::Duration;
 use axum::Router;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse, Json, Response};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Json;
 use axum::routing::{get, post};
-use ot_engine_core::{EngineError, FairnessKey};
+use ot_engine_core::FairnessKey;
 use ot_engine_text::{Admit, MAX_TEXTS, Revised, Role, TextError, TextService};
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+use super::errors::Failure;
 use tower_http::timeout::TimeoutLayer;
 
 /// Longest a request may take, queue wait included (the gRPC call timeout's value).
@@ -83,92 +85,6 @@ struct EmbeddingsBody {
 enum Input {
     One(String),
     Many(Vec<String>),
-}
-
-/// A failed request in OpenAI's error shape.
-struct Failure {
-    status: StatusCode,
-    kind: &'static str,
-    code: &'static str,
-    message: String,
-    retry_after: Option<Duration>,
-}
-
-impl Failure {
-    fn bad(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::BAD_REQUEST,
-            kind: "invalid_request_error",
-            code: "invalid_request",
-            message: message.into(),
-            retry_after: None,
-        }
-    }
-}
-
-impl From<TextError> for Failure {
-    fn from(e: TextError) -> Self {
-        let message = e.to_string();
-        let (status, kind, code, retry_after) = match &e {
-            TextError::Engine(EngineError::ResourceExhausted { retry_after, .. }) => (
-                StatusCode::TOO_MANY_REQUESTS,
-                "rate_limit_error",
-                "queue_full",
-                Some(*retry_after),
-            ),
-            TextError::Engine(EngineError::Unavailable(_)) => (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "server_error",
-                "unavailable",
-                Some(Duration::from_secs(1)),
-            ),
-            TextError::Engine(EngineError::InvalidArgument(_)) => (
-                StatusCode::BAD_REQUEST,
-                "invalid_request_error",
-                "invalid_request",
-                None,
-            ),
-            TextError::ModelNotServed { .. } | TextError::RoleNotServed(_) => (
-                StatusCode::NOT_FOUND,
-                "invalid_request_error",
-                "model_not_found",
-                None,
-            ),
-            TextError::Engine(_) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "server_error",
-                "internal",
-                None,
-            ),
-        };
-        Self {
-            status,
-            kind,
-            code,
-            message,
-            retry_after,
-        }
-    }
-}
-
-impl IntoResponse for Failure {
-    fn into_response(self) -> Response {
-        let body = json!({"error": {
-            "message": self.message,
-            "type": self.kind,
-            "param": Value::Null,
-            "code": self.code,
-        }});
-        let mut resp = (self.status, Json(body)).into_response();
-        if let Some(after) = self.retry_after {
-            // Retry-After is whole seconds (RFC 9110 section 10.2.3); round up, at least 1.
-            let secs = after.as_secs() + u64::from(after.subsec_nanos() > 0);
-            if let Ok(v) = HeaderValue::from_str(&secs.max(1).to_string()) {
-                resp.headers_mut().insert(header::RETRY_AFTER, v);
-            }
-        }
-        resp
-    }
 }
 
 async fn embeddings(

@@ -147,6 +147,19 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     text(k, c);
     cpu(k, c);
     roles(k, c);
+    k.range(
+        "openai.max_upload_bytes",
+        c.openai.max_upload_bytes,
+        1,
+        1 << 36,
+    );
+    if !c.openai.upload_dir.starts_with('/') {
+        k.fail(
+            "openai.upload_dir",
+            &c.openai.upload_dir,
+            "must be an absolute path",
+        );
+    }
     for (id, b) in [
         (
             "whisper-large-v3-turbo",

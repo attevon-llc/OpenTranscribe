@@ -139,6 +139,11 @@ fn range_errors_name_key_value_and_layer() {
             "cpu.server.backfill_max_running",
         ),
         ("[server]\nroles = []\n", "server.roles"),
+        (
+            "[openai]\nmax_upload_bytes = 0\n",
+            "openai.max_upload_bytes",
+        ),
+        ("[openai]\nupload_dir = \"uploads\"\n", "openai.upload_dir"),
         ("[server]\nroles = [\"all\", \"asr\"]\n", "server.roles"),
         ("[server]\nroles = [\"asr\", \"asr\"]\n", "server.roles"),
     ] {

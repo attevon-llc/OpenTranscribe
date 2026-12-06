@@ -1,6 +1,6 @@
 [package]
 name = "ot-spacy"
-description = "spaCy en_core_web_sm 3.8.0 on the CPU in Rust: the package reader, string hashing, lexeme attributes and the tokenizer, exactly as Python spaCy 3.8 produces them."
+description = "spaCy en_core_web_sm 3.8.0 on the CPU in Rust: the package reader, string hashing, lexeme attributes, the tokenizer, the attribute ruler, the rule lemmatizer and the whole pipeline with ot-spacy-nn, exactly as Python spaCy 3.8 produces them."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,6 +18,7 @@ fancy-regex.workspace = true
 # Not used directly: selects the zlib backend of the flate2 that zip's deflate reader uses.
 flate2.workspace = true
 murmur2.workspace = true
+ot-spacy-nn.workspace = true
 rmp-serde.workspace = true
 serde.workspace = true
 serde_json.workspace = true

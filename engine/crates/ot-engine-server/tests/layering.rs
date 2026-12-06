@@ -92,8 +92,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-nn-ptx-sm80", Some(&[][..])),
         // RF-S2: spaCy's thinc layers, tagger and transition systems, CPU only.
         ("ot-spacy-nn", Some(&[][..])),
-        // RF-S1: the CPU spaCy port. It will depend on ot-spacy-nn (RF-S2) when RF-S3 joins them.
-        ("ot-spacy", Some(&[][..])),
+        // RF-S1 / RF-S3: the CPU spaCy port (package, tokenizer, attribute ruler, lemmatizer,
+        // the whole pipeline) on the model components of ot-spacy-nn. Both stay CUDA-banned.
+        ("ot-spacy", Some(&["ot-spacy-nn"][..])),
         ("xtask", Some(&[][..])),
     ])
 }

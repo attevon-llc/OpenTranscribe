@@ -10,11 +10,10 @@
 mod common;
 
 use std::io::Write as _;
-use std::path::PathBuf;
 
 use common::{
-    TestResult, compare_compact, compare_full, data_dir, fixtures, read_jsonl, tokenizer,
-    tokenizer_package, verify_manifest,
+    TestResult, compare_compact, compare_full, data_dir, fixtures, full_package_dir, read_jsonl,
+    tokenizer, tokenizer_package, verify_manifest,
 };
 use ot_spacy::strings::{hash_string, string_id};
 use ot_spacy::{Error, Package};
@@ -226,18 +225,6 @@ fn earnings21_and_baseline3_tokens_match_python() -> TestResult {
             .join("\n")
     );
     Ok(())
-}
-
-fn full_package_dir() -> PathBuf {
-    std::env::var_os("OT_SPACY_PACKAGE").map_or_else(
-        || {
-            PathBuf::from(
-                "/mnt/nvm/repos/transcribe-app/backend/venv/lib/python3.12/site-packages/\
-                 en_core_web_sm/en_core_web_sm-3.8.0",
-            )
-        },
-        PathBuf::from,
-    )
 }
 
 /// The whole installed package: every file read and decoded, bytes equal to the oracle's

@@ -2389,6 +2389,7 @@ dependencies = [
  "fancy-regex 0.21.0",
  "flate2",
  "murmur2",
+ "ot-spacy-nn",
  "rmp-serde",
  "serde",
  "serde_json",

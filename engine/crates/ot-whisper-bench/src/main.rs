@@ -12,6 +12,7 @@ mod gpu;
 mod kernels;
 mod lane_run;
 mod mel;
+mod products;
 mod transcribe;
 
 use std::path::PathBuf;
@@ -99,6 +100,24 @@ enum Command {
         #[arg(long, default_value_t = 8)]
         steps_per_check: usize,
         /// Where to write determinism.json
+        #[arg(long)]
+        report: PathBuf,
+    },
+    /// What batch invariance costs per product: every Whisper product at the rows a lane presents
+    /// it with, the key's one algorithm against the best algorithm for that row count (GPU: set
+    /// CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
+    Products {
+        /// Exported model directory (export-whisper output)
+        #[arg(long)]
+        model: PathBuf,
+        /// Models volume of the persisted algorithms; the products are tuned by timing and the
+        /// file written there
+        #[arg(long)]
+        tune_dir: Option<PathBuf>,
+        /// Candidates the per-row-count best is searched among
+        #[arg(long, default_value_t = 16)]
+        candidates: usize,
+        /// Where to write products.json
         #[arg(long)]
         report: PathBuf,
     },
@@ -236,6 +255,8 @@ enum BenchError {
     Transcribe(#[from] transcribe::TranscribeError),
     #[error(transparent)]
     Kernels(#[from] kernels::KernelsError),
+    #[error(transparent)]
+    Products(#[from] products::ProductsError),
     #[error("{0} kernel cases are outside their tolerance; see the report")]
     KernelsFailed(usize),
 }
@@ -281,8 +302,8 @@ fn run(cli: Cli) -> Result<(), BenchError> {
             limit,
             steps_per_check,
             report,
-        } => {
-            let args = determinism::Args {
+        } => run_determinism(
+            &determinism::Args {
                 model,
                 oracle,
                 groups,
@@ -290,23 +311,27 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 max_new_tokens,
                 limit,
                 steps_per_check,
-            };
-            let doc = determinism::run(&args)?;
-            write_json(&report, &doc)?;
-            let worst = doc.rows.iter().map(|r| r.share).fold(1.0, f64::min);
-            println!(
-                "{} runs over {} windows on {}; lowest identical share {worst:.4} -> {}",
-                doc.rows.len(),
-                doc.windows,
-                doc.device,
-                report.display()
-            );
-        }
+            },
+            &report,
+        )?,
         Command::Kernels {
             all: _,
             tolerances,
             report,
         } => run_kernels(&tolerances, &report)?,
+        Command::Products {
+            model,
+            tune_dir,
+            candidates,
+            report,
+        } => run_products(
+            &products::Args {
+                model,
+                tune_dir,
+                candidates,
+            },
+            &report,
+        )?,
         Command::Transcribe(cli) => {
             let args = cli.into_args();
             let system = transcribe::run(&args)?;
@@ -329,6 +354,35 @@ fn run(cli: Cli) -> Result<(), BenchError> {
             out,
         })?,
     }
+    Ok(())
+}
+
+/// The determinism leg: writes the report and prints the lowest identical share.
+fn run_determinism(args: &determinism::Args, report: &std::path::Path) -> Result<(), BenchError> {
+    let doc = determinism::run(args)?;
+    write_json(report, &doc)?;
+    let worst = doc.rows.iter().map(|r| r.share).fold(1.0, f64::min);
+    println!(
+        "{} runs over {} windows on {}; lowest identical share {worst:.4} -> {}",
+        doc.rows.len(),
+        doc.windows,
+        doc.device,
+        report.display()
+    );
+    Ok(())
+}
+
+/// The cost leg: prints each pass's ratio and writes the per-product table.
+fn run_products(args: &products::Args, report: &std::path::Path) -> Result<(), BenchError> {
+    let doc = products::run(args)?;
+    write_json(report, &doc)?;
+    for t in &doc.totals {
+        println!(
+            "{} at {}: {:.3} ms invariant, {:.3} ms per-row best, ratio {:.4}",
+            t.pass, t.scenario, t.invariant_ms, t.best_ms, t.ratio
+        );
+    }
+    println!("{} products -> {}", doc.rows.len(), report.display());
     Ok(())
 }
 

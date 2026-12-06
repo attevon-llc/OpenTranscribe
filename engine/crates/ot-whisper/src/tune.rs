@@ -2,7 +2,10 @@
 //!
 //! A cuBLASLt algorithm fixes a product's summation order and so its output bits; timing picks
 //! one per process, and a near-tie can flip between processes, so run-to-run token identity
-//! needs the chosen algorithm stored and reused. cuBLASLt documents `cublasLtMatmulAlgo_t` as
+//! needs the chosen algorithm stored and reused. An entry is named by a string: a whole product
+//! spec for a model whose products may differ with the row count
+//! ([`crate::cuda::tune::TunedPlans`], the encoders), a [`crate::cuda::invariant::ProductKey`]
+//! for one that must not ([`crate::cuda::invariant::InvariantPlans`], Whisper). cuBLASLt documents `cublasLtMatmulAlgo_t` as
 //! plain data valid **for the library version that produced it**, so a tune file is keyed on the
 //! device, the cuBLASLt version and the model, and a file whose key differs is never reused:
 //!
@@ -15,11 +18,14 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use cudakit::{Matmul, MatmulAlgo};
+use cudakit::MatmulAlgo;
 use serde::{Deserialize, Serialize};
 
 /// The `schema` of a tune file.
-pub const SCHEMA: &str = "ot-whisper-tune/v1";
+///
+/// v2 names an entry by a string. A v1 file, whose entries are whole product specs, is ignored
+/// and replaced on the next save: its algorithms were chosen per row count.
+pub const SCHEMA: &str = "ot-whisper-tune/v2";
 
 /// What a tune file is valid for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,7 +67,7 @@ impl TuneKey {
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Entry {
-    spec: Matmul,
+    key: String,
     algo: MatmulAlgo,
 }
 
@@ -110,14 +116,9 @@ pub enum Origin {
 pub struct TuneTable {
     key: TuneKey,
     path: PathBuf,
-    entries: BTreeMap<String, (Matmul, MatmulAlgo)>,
+    entries: BTreeMap<String, MatmulAlgo>,
     dirty: bool,
     origin: Origin,
-}
-
-/// A stable map key for a product (cudakit's `Matmul` is `Hash` but not `Ord`).
-fn spec_key(spec: &Matmul) -> String {
-    format!("{spec:?}")
 }
 
 impl TuneTable {
@@ -145,8 +146,8 @@ impl TuneTable {
                     Origin::Stale(format!("tuned for {:?}", file.key))
                 }
                 Ok(file) => {
-                    for Entry { spec, algo } in file.entries {
-                        table.entries.insert(spec_key(&spec), (spec, algo));
+                    for Entry { key, algo } in file.entries {
+                        table.entries.insert(key, algo);
                     }
                     Origin::Loaded(table.entries.len())
                 }
@@ -167,17 +168,16 @@ impl TuneTable {
         &self.key
     }
 
-    /// The stored algorithm of `spec`.
+    /// The stored algorithm of the product named `key`.
     #[must_use]
-    pub fn get(&self, spec: &Matmul) -> Option<MatmulAlgo> {
-        self.entries.get(&spec_key(spec)).map(|(_, a)| *a)
+    pub fn get(&self, key: &str) -> Option<MatmulAlgo> {
+        self.entries.get(key).copied()
     }
 
-    /// Records the algorithm chosen for `spec`.
-    pub fn record(&mut self, spec: Matmul, algo: MatmulAlgo) {
-        let key = spec_key(&spec);
-        if self.entries.get(&key).map(|(_, a)| *a) != Some(algo) {
-            self.entries.insert(key, (spec, algo));
+    /// Records the algorithm chosen for the product named `key`.
+    pub fn record(&mut self, key: String, algo: MatmulAlgo) {
+        if self.entries.get(&key) != Some(&algo) {
+            self.entries.insert(key, algo);
             self.dirty = true;
         }
     }
@@ -216,9 +216,9 @@ impl TuneTable {
             key: self.key.clone(),
             entries: self
                 .entries
-                .values()
-                .map(|(spec, algo)| Entry {
-                    spec: *spec,
+                .iter()
+                .map(|(key, algo)| Entry {
+                    key: key.clone(),
                     algo: *algo,
                 })
                 .collect(),

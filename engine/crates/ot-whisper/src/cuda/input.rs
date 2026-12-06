@@ -40,7 +40,7 @@ impl DeviceInput {
     pub fn new(model: &DeviceModel<'_>, max_batch: usize) -> Result<Self, DeviceError> {
         let runtime = model.runtime();
         let max_batch = max_batch.max(1);
-        let mel = DeviceMel::new(runtime, model.dims().num_mel_bins).map_err(mel_error)?;
+        let mel = model.device_mel().map_err(mel_error)?;
         let scratch = mel
             .scratch(runtime, max_batch, max_batch)
             .map_err(mel_error)?;

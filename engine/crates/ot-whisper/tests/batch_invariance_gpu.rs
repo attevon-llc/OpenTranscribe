@@ -43,6 +43,7 @@ use ot_whisper::cuda::encoder::{CrossSlots, DeviceEncoder};
 use ot_whisper::cuda::gemm::Layer;
 use ot_whisper::cuda::input::DeviceInput;
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions, norm};
+use ot_whisper::cuda::rows::Site;
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
 use ot_whisper::input::{DevicePages, PcmSource, PcmWindow, WindowSource};
 use ot_whisper::kernels::WhisperRuntime;
@@ -50,7 +51,7 @@ use ot_whisper::kernels::attn::EncoderAttention;
 use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane};
 use ot_whisper::layout::{self, part};
 use ot_whisper::lid::{language_prompt, language_rules, language_search};
-use ot_whisper::mel::device::{DeviceMel, host_features};
+use ot_whisper::mel::device::host_features;
 use ot_whisper::reference::attn::EncAttention;
 use ot_whisper::reference::search::{Arithmetic, WindowResult, WindowSearch};
 use ot_whisper::weights::ModelWeights;
@@ -114,7 +115,7 @@ fn download(model: &DeviceModel<'_>, buffer: &CudaSlice<u16>) -> ProbeResult<Vec
 fn probe_linear(
     report: &mut Report,
     model: &DeviceModel<'_>,
-    label: &str,
+    (site, label): (Site, &str),
     layer: (&CudaView<'_, u16>, &CudaView<'_, u16>),
     unit: usize,
     multiples: &[usize],
@@ -128,7 +129,12 @@ fn probe_linear(
     let run = |rows: usize, from: usize| -> ProbeResult<Vec<u16>> {
         let mut y = stream.alloc_zeros::<u16>(rows * n)?;
         let x = x.slice(from * k..(from + rows) * k);
-        model.linear(rows, &x, Layer { w, b: Some(b) }, &mut y.as_view_mut())?;
+        model.linear(
+            (site, rows),
+            &x,
+            Layer { w, b: Some(b) },
+            &mut y.as_view_mut(),
+        )?;
         download(model, &y)
     };
     let alone: Vec<Vec<u16>> = (0..most)
@@ -185,7 +191,7 @@ fn probe_products(tuned: bool) -> ProbeResult {
     probe_linear(
         &mut report,
         &model,
-        "Encoder conv1",
+        (Site::Encoder, "Encoder conv1"),
         (&conv1.0, &conv1.1),
         frames,
         batches,
@@ -194,7 +200,7 @@ fn probe_products(tuned: bool) -> ProbeResult {
     probe_linear(
         &mut report,
         &model,
-        "Encoder conv2",
+        (Site::Encoder, "Encoder conv2"),
         (&conv2.0, &conv2.1),
         positions,
         batches,
@@ -205,7 +211,7 @@ fn probe_products(tuned: bool) -> ProbeResult {
         probe_linear(
             &mut report,
             &model,
-            &format!("Encoder {name}"),
+            (Site::Encoder, &format!("Encoder {name}")),
             (&lw, &lb),
             positions,
             batches,
@@ -216,7 +222,7 @@ fn probe_products(tuned: bool) -> ProbeResult {
     probe_linear(
         &mut report,
         &model,
-        "Encoder xkv",
+        (Site::Encoder, "Encoder xkv"),
         (&xkv.0, &xkv.1),
         positions,
         batches,
@@ -228,7 +234,7 @@ fn probe_products(tuned: bool) -> ProbeResult {
         probe_linear(
             &mut report,
             &model,
-            &format!("Decoder {name}"),
+            (Site::Decoder, &format!("Decoder {name}")),
             (&lw, &lb),
             1,
             &rows,
@@ -511,7 +517,7 @@ fn the_device_log_mel_is_batch_invariant() -> ProbeResult {
         front.features(&model, &refs, &mut out.as_view_mut())?;
         Ok(stream.clone_dtoh(&out)?)
     };
-    let mel = DeviceMel::new(&runtime, n_mels)?;
+    let mel = model.device_mel()?;
     let host = |picked: &[usize]| -> ProbeResult<Vec<u16>> {
         let pcm: Vec<Vec<i16>> = picked
             .iter()

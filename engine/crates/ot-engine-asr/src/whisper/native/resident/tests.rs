@@ -75,6 +75,7 @@ struct FakeDevice {
 impl Device for FakeDevice {
     fn with_resident(
         &mut self,
+        _budget: Option<u64>,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String> {
         push(&self.log, "build");
@@ -116,7 +117,7 @@ fn commands_run_in_order_and_stop_drops_the_frame() {
     };
     let (link, thread) = DeviceLink::spawn(device, on_fault).unwrap();
     assert_eq!(link.step(WAIT), Err(LinkError::NotResident));
-    assert_eq!(link.load(WAIT).unwrap(), 3);
+    assert_eq!(link.load(None, WAIT).unwrap(), 3);
     let admitted = link.admit(empty(), WAIT).unwrap();
     assert_eq!(
         admitted,
@@ -150,7 +151,7 @@ fn a_stalled_thread_times_out_and_trips_the_fault_latch() {
         script: Script::Stall(Duration::from_millis(400)),
     };
     let (link, thread) = DeviceLink::spawn(device, on_fault).unwrap();
-    link.load(WAIT).unwrap();
+    link.load(None, WAIT).unwrap();
     let short = Duration::from_millis(50);
     assert_eq!(link.step(short), Err(LinkError::Timeout(short)));
     assert_eq!(count.load(Ordering::SeqCst), 1);
@@ -168,7 +169,7 @@ fn a_panic_breaks_the_residency_and_every_later_command() {
         script: Script::Panic,
     };
     let (link, thread) = DeviceLink::spawn(device, on_fault).unwrap();
-    link.load(WAIT).unwrap();
+    link.load(None, WAIT).unwrap();
     assert!(matches!(link.step(WAIT), Err(LinkError::Broken(_))));
     assert_eq!(
         count.load(Ordering::SeqCst),
@@ -195,9 +196,29 @@ fn a_thread_that_does_not_stop_in_time_is_reported() {
         script: Script::Stall(Duration::from_millis(400)),
     };
     let (link, thread) = DeviceLink::spawn(device, on_fault).unwrap();
-    link.load(WAIT).unwrap();
+    link.load(None, WAIT).unwrap();
     let _ = link.step(Duration::from_millis(10));
     link.stop();
     let bound = Duration::from_millis(20);
     assert_eq!(thread.join(bound), Err(LinkError::Timeout(bound)));
+}
+
+#[test]
+fn unload_drops_the_frame_before_it_answers_and_a_load_builds_it_again() {
+    let log = Log::default();
+    let (count, on_fault) = faults();
+    let device = FakeDevice {
+        log: Arc::clone(&log),
+        script: Script::Normal,
+    };
+    let (link, thread) = DeviceLink::spawn(device, on_fault).unwrap();
+    link.load(Some(1 << 30), WAIT).unwrap();
+    link.unload(WAIT).unwrap();
+    assert_eq!(lines(&log), ["build", "drop"]);
+    assert_eq!(link.step(WAIT), Err(LinkError::NotResident));
+    link.load(Some(1 << 30), WAIT).unwrap();
+    link.stop();
+    thread.join(WAIT).unwrap();
+    assert_eq!(lines(&log), ["build", "drop", "build", "drop"]);
+    assert_eq!(count.load(Ordering::SeqCst), 0);
 }

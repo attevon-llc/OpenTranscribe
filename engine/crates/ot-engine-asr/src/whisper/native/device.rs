@@ -17,7 +17,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
 use ot_engine_gpu::pcm::PcmArena;
-use ot_engine_gpu::{Governor, ModelId, Residency};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::cuda::footprint::LaneFootprint;
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
@@ -27,16 +26,18 @@ use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
 use ot_whisper::mel::PadMode;
-use ot_whisper::mel::device::{DeviceMel, host_features};
+use ot_whisper::mel::device::{DeviceMel, HOST_FEATURES_BATCH, host_features};
 use ot_whisper::observe::{ModelObserver, NoObserver};
 use ot_whisper::reference::mel::log_mel;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::WindowSearch;
-use ot_whisper::residency::{LaneLeaseError, LeasedLane, Leases, lease_lane, weights_bytes};
+use ot_whisper::residency::{
+    LaneLeaseError, LeasedLane, Leases, lease_lane, mel_bytes, weights_bytes,
+};
 use ot_whisper::weights::ModelWeights;
 
 use super::devpcm::{JobPages, Unplaced, pages_of};
-use super::engine::{GovernorLeases, Unbudgeted};
+use super::engine::{CoveredLeases, Unbudgeted};
 use super::exec::{Exec, Featurize, JobPlan, Lanes, OnFault};
 use super::feed::Feed;
 use super::resident::{Device, Exit, Resident};
@@ -81,7 +82,7 @@ pub(crate) struct Setup {
     pub budget: Budget,
 }
 
-/// Where the model reports and what memory it may take.
+/// Where the model reports, where it persists its tuning, and its DevicePcm arena.
 #[derive(Clone)]
 pub struct Budget {
     /// Receives the model's copies and executions (the engine's metrics).
@@ -89,9 +90,6 @@ pub struct Budget {
     /// The models volume its tuned GEMM algorithms persist under (`<volume>/engine/tune/`);
     /// `None` takes cuBLASLt's first heuristic and stores nothing.
     pub tune: Option<PathBuf>,
-    /// The engine's VRAM governor, the model's id in it and its residency; `None` leases
-    /// nothing (the host lane, or an engine without a card budget).
-    pub governor: Option<(Arc<dyn Governor>, ModelId, Residency)>,
     /// The DevicePcm arena (`gpu.pcm_arena_mb`): with one, the CUDA lane reads a job's spool
     /// windows from PCM pages on the device and uploads no features; `None` featurises every
     /// window on the host.
@@ -102,7 +100,6 @@ impl std::fmt::Debug for Budget {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Budget")
             .field("tune", &self.tune)
-            .field("governed", &self.governor.is_some())
             .field("device_pcm", &self.pcm_arena.is_some())
             .finish_non_exhaustive()
     }
@@ -113,7 +110,6 @@ impl Default for Budget {
         Self {
             observer: Arc::new(NoObserver),
             tune: None,
-            governor: None,
             pcm_arena: None,
         }
     }
@@ -245,13 +241,29 @@ impl WhisperDevice {
 impl Device for WhisperDevice {
     fn with_resident(
         &mut self,
+        budget: Option<u64>,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String> {
         match self.setup.device {
-            NativeDevice::Cuda { graphs } => cuda(&self.setup, graphs, serve),
+            NativeDevice::Cuda { graphs } => cuda(&self.setup, graphs, budget, serve),
             NativeDevice::Host => host(&self.setup, serve),
         }
     }
+}
+
+/// Device bytes the model keeps while it is resident, which the card's registry leases before it
+/// loads: `ot_whisper::residency::resident_bytes` of this setup's lanes.
+pub(crate) fn resident_bytes(setup: &Setup) -> Result<u64, String> {
+    let (decode, detect) = shapes(setup);
+    let device_input =
+        setup.budget.pcm_arena.is_some() && matches!(setup.device, NativeDevice::Cuda { .. });
+    ot_whisper::residency::resident_bytes(
+        &setup.weights.manifest().dims,
+        (&decode, &detect),
+        device_input,
+        HOST_FEATURES_BATCH,
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn shapes(setup: &Setup) -> (LaneShape, LaneShape) {
@@ -304,19 +316,20 @@ fn exec<D: LaneDevice, L: LaneDevice, F: Featurize>(
     )
 }
 
+/// The CUDA frame. With a `budget` (the registry's lease of the whole resident model) the
+/// lanes are built in what the weights and the log-mel batch leave of it ([`CoveredLeases`]);
+/// without one (`NativeResidence::Fixed`) nothing is counted.
 fn cuda(
     setup: &Setup,
     graphs: bool,
+    budget: Option<u64>,
     serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
 ) -> Result<Exit, String> {
-    match setup.budget.governor.clone() {
-        Some((governor, model, residency)) => {
-            let weights_bytes = weights_bytes(&setup.weights.manifest().dims);
-            // Leased before the upload; given back when the frame is dropped.
-            let _weights = governor
-                .lease_weights(&model, weights_bytes, residency)
-                .map_err(|e| format!("the weights' VRAM lease was refused: {e}"))?;
-            let leases = GovernorLeases { governor, model };
+    match budget {
+        Some(bytes) => {
+            let dims = &setup.weights.manifest().dims;
+            let fixed = weights_bytes(dims) + mel_bytes(dims.num_mel_bins, HOST_FEATURES_BATCH);
+            let leases = CoveredLeases::new(bytes.saturating_sub(fixed));
             cuda_in(setup, graphs, &leases, serve)
         }
         None => cuda_in(setup, graphs, &Unbudgeted, serve),

@@ -25,10 +25,10 @@ pub(super) fn refuse(command: Command, why: &str) {
 pub(super) fn run(mut device: impl Device, rx: &Receiver<Command>, on_fault: &OnFault) {
     while let Ok(command) = rx.recv() {
         match command {
-            Command::Load { reply } => {
+            Command::Load { budget, reply } => {
                 let mut pending = Some(reply);
                 let served = catch_unwind(AssertUnwindSafe(|| {
-                    device.with_resident(&mut |exec| {
+                    device.with_resident(budget, &mut |exec| {
                         if let Some(r) = pending.take() {
                             let _ = r.send(Ok(exec.room()));
                         }
@@ -75,7 +75,7 @@ fn serve(rx: &Receiver<Command>, exec: &mut dyn Resident, on_fault: &OnFault) ->
     let mut broken: Option<String> = None;
     while let Ok(command) = rx.recv() {
         match command {
-            Command::Load { reply } => {
+            Command::Load { reply, .. } => {
                 let _ = reply.send(Ok(exec.room()));
             }
             Command::Admit { batch, reply } => {

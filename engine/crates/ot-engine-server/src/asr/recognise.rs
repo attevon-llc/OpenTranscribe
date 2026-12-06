@@ -1,7 +1,7 @@
 //! One job's speech recognition: VAD and window planning, language detection when the request
 //! names no language, then every window submitted to the shared backend and the results read
 //! back in window order. CPU work and the backend's blocking calls run on the blocking pool; the
-//! model runs on its runner thread, shared by every job, and reads each window from the job's
+//! model runs on its own threads, shared by every job, and reads each window from the job's
 //! spool when its lane admits it.
 
 use std::sync::Arc;

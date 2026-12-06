@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ot_engine_core::{Class, FairnessKey};
+use ot_engine_gpu::WorkGuard;
 use ot_engine_gpu::batcher::Batch;
 use ot_engine_gpu::runner::Continuous;
 use ot_whisper::align::AlignMatrix;
@@ -77,6 +78,10 @@ pub struct JobPlan {
     /// The job's spool, when its windows are read as they are admitted
     /// ([`WindowAudio::Spans`]).
     pub source: Option<Arc<dyn PcmRead>>,
+    /// Counts the job as work of the model in the card's registry for as long as any of its
+    /// windows is queued or in flight, so the model is not evicted under it; `None` outside the
+    /// registry.
+    pub work: Option<WorkGuard>,
 }
 
 impl std::fmt::Debug for JobPlan {
@@ -114,6 +119,9 @@ pub enum Work {
         pcm: Vec<Vec<i16>>,
         /// Where the answer goes.
         reply: SyncSender<Result<LanguageScore, AsrError>>,
+        /// Counts the detection as work of the model in the card's registry (as
+        /// [`JobPlan::work`]).
+        work: Option<WorkGuard>,
     },
 }
 
@@ -597,7 +605,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
             }
             Kind::Detect => {
                 for item in batch.items {
-                    if let Work::Detect { pcm, reply } = item.item {
+                    if let Work::Detect { pcm, reply, .. } = item.item {
                         // The caller may have given up waiting; the answer then has no reader.
                         let _ = reply.send(self.detect(&pcm));
                     }

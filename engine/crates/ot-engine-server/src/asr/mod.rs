@@ -1,6 +1,6 @@
 //! Speech recognition in the engine server (LN-D): the native Whisper model of the
-//! configuration, loaded once on its runner thread and shared by every job, the Silero VAD its
-//! windows are planned from, and the [`Recogniser`] the job pipeline runs.
+//! configuration, one copy on the card (placed by the card's model registry) shared by every job,
+//! the Silero VAD its windows are planned from, and the [`Recogniser`] the job pipeline runs.
 //!
 //! [`register`] loads it from `[models.whisper-large-v3-turbo]` and `[vad]`; [`install`] adds a
 //! loaded recogniser to the job pipeline's parts (tests pass one built on the host lane). A model

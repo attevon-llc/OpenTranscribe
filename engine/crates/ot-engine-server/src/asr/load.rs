@@ -3,8 +3,10 @@
 //! `backend = "native"` runs the model on `ot-whisper` (`device = "cuda"`: the card the process
 //! sees as ordinal 0, host card 0 refused by the card rules as for speakrs; `"cpu"`: the FP32
 //! host reference). `backend = "ct2"` is not served: the CTranslate2 bridge is not built into
-//! this engine. The model's VRAM lease under the governor and loading on first use are LN-C5's
-//! (WN plan section 5.10); here the model loads at start.
+//! this engine. On CUDA the model is a model of the card's registry, like every other one
+//! (plan `v080_whisper_loader_and_batch_invariance` section 6.2): `residency = "pinned"` loads it
+//! at start, `"lazy"` on its first window, and the registry may evict it once idle. On the CPU it
+//! loads at start and stays.
 
 #[cfg(not(feature = "native-whisper"))]
 pub use none::load_from_config;
@@ -42,14 +44,15 @@ mod real {
 
     use ot_engine_asr::Descriptors;
     use ot_engine_asr::whisper::native::{
-        Budget, EngineObserver, LaneSizes, NativeConfig, NativeDevice, NativeWhisper,
+        Budget, EngineObserver, LaneSizes, NativeConfig, NativeDevice, NativeResidence,
+        NativeWhisper,
     };
     use ot_engine_config::{AsrRuntime, EngineConfig, NativeDevice as CfgDevice};
+    use ot_engine_core::Class;
     use ot_engine_core::metrics::ModelLabel;
     use ot_engine_gpu::batcher::BatcherConfig;
     use ot_engine_gpu::pcm::PcmArena;
     use ot_engine_gpu::registry::residency;
-    use ot_engine_gpu::{Governor, ModelId};
 
     use super::super::{ENGINE_ID, Recogniser, SileroFile, VadPool};
     use crate::gpu_glue::CardLedger;
@@ -131,11 +134,17 @@ mod real {
                 Arc::clone(ctx.metrics),
             )),
             tune: (!m.native.tune_volume.is_empty()).then(|| PathBuf::from(&m.native.tune_volume)),
-            governor: card.as_ref().map(|c| {
-                let governor: Arc<dyn Governor> = c.governor.clone();
-                (governor, ModelId::new(ENGINE_ID), residency(m.residency))
-            }),
             pcm_arena: pcm_arena(cfg.gpu.pcm_arena_mb, device),
+        };
+        // Whisper serves the interactive and bulk paths: evicted after the backfill and bulk
+        // models (the registry's eviction order by class).
+        let residence = match &card {
+            Some(c) => NativeResidence::Registry {
+                registry: c.registry.clone(),
+                residency: residency(m.residency),
+                class: Class::Interactive,
+            },
+            None => NativeResidence::Fixed,
         };
         let latch = ctx.readiness.fault_latch();
         let whisper = NativeWhisper::start(
@@ -146,6 +155,7 @@ mod real {
                 sizes,
                 batcher,
                 budget,
+                residence,
             },
             Arc::new(move |reason| {
                 latch.trip(format!("native Whisper: {reason}"));

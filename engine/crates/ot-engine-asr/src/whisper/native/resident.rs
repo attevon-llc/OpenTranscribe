@@ -48,6 +48,11 @@ pub(crate) const LOAD_TIMEOUT: Duration = Duration::from_secs(600);
 pub(crate) const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 /// The longest an `admit` (featurisation, encoder, a language detection) may take.
 pub(crate) const ADMIT_TIMEOUT: Duration = Duration::from_secs(120);
+/// The longest an unload (save the tune file, drop the frame) may take; the registry's lock is
+/// held meanwhile.
+pub(crate) const UNLOAD_TIMEOUT: Duration = Duration::from_secs(60);
+/// How often a batch waiting for the registry to make room asks again, at most.
+pub(crate) const LOAD_POLL: Duration = Duration::from_millis(250);
 
 /// Commands the thread may hold at once. Callers wait for each answer, so only a caller that
 /// timed out can leave one behind; a full queue is a broken thread.
@@ -55,8 +60,10 @@ const COMMAND_QUEUE: usize = 8;
 
 /// What the device thread runs. Each carries its own one-slot reply channel.
 pub(crate) enum Command {
-    /// Build the frame; the answer is the decode lane's room.
+    /// Build the frame inside `budget` bytes (`None`: unbudgeted); the answer is the decode
+    /// lane's room.
     Load {
+        budget: Option<u64>,
         reply: SyncSender<Result<u32, LoadError>>,
     },
     /// Admit a batch into the lanes.
@@ -112,14 +119,15 @@ pub(crate) enum Exit {
 
 /// What builds the frame on the device thread.
 pub(crate) trait Device: Send + 'static {
-    /// Builds the frame, runs `serve` inside it, and drops the frame before returning what
-    /// `serve` returned.
+    /// Builds the frame inside `budget` bytes (`None`: unbudgeted), runs `serve` inside it, and
+    /// drops the frame before returning what `serve` returned.
     ///
     /// # Errors
     ///
     /// Why the frame did not build; nothing it allocated stays allocated.
     fn with_resident(
         &mut self,
+        budget: Option<u64>,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String>;
 }
@@ -187,14 +195,15 @@ impl DeviceLink {
         ))
     }
 
-    /// Builds the frame and returns the decode lane's room.
+    /// Builds the frame inside `budget` bytes (`None`: unbudgeted) and returns the decode lane's
+    /// room.
     ///
     /// # Errors
     ///
     /// The build failed (nothing stays allocated), or the thread did not answer in `timeout`;
     /// a build that answers late is then dropped at once.
-    pub(crate) fn load(&self, timeout: Duration) -> Result<u32, LoadError> {
-        match self.call(|reply| Command::Load { reply }, timeout) {
+    pub(crate) fn load(&self, budget: Option<u64>, timeout: Duration) -> Result<u32, LoadError> {
+        match self.call(|reply| Command::Load { budget, reply }, timeout) {
             Ok(answer) => answer,
             Err(e) => {
                 if matches!(e, LinkError::Timeout(_)) {
@@ -226,6 +235,15 @@ impl DeviceLink {
     /// [`LinkError`].
     pub(crate) fn step(&self, timeout: Duration) -> Result<Reply, LinkError> {
         self.call(|reply| Command::Step { reply }, timeout)?
+    }
+
+    /// Drops the frame (after saving the tune file) and returns once it is gone.
+    ///
+    /// # Errors
+    ///
+    /// [`LinkError`]: the frame may still be held.
+    pub(crate) fn unload(&self, timeout: Duration) -> Result<(), LinkError> {
+        self.call(|reply| Command::Unload { reply }, timeout)
     }
 
     /// Asks the thread to drop its frame and end, after the commands already queued; never

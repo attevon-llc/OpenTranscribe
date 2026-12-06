@@ -29,7 +29,7 @@ use ot_whisper::lane::state::LaneShape;
 use ot_whisper::manifest::Dims;
 use ot_whisper::residency::{
     Build, LaneLeaseError, LeasePart, Leases, LoadFailed, LoadStage, LoadSteps, Refused,
-    lease_lane, load, weights_bytes,
+    lease_lane, load, mel_bytes, resident_bytes, weights_bytes,
 };
 
 /// A test result; errors cross the request threads.
@@ -499,5 +499,26 @@ fn a_pinned_whisper_is_never_evicted_even_when_used_least_recently() -> R {
     assert_eq!(crowd_out(&c, [WHISPER, DIAR])?, ModelState::Ready);
     assert_eq!(c.reg.state(&whisper), Some(ModelState::Ready));
     assert_eq!(c.reg.state(&diar), Some(ModelState::Absent));
+    Ok(())
+}
+
+#[test]
+fn a_resident_model_leases_its_weights_both_lanes_and_a_log_mel_batch() -> R {
+    let d = turbo();
+    let (decode, detect) = (shape(8), LaneShape::of_model(&d, 1, 1));
+    let host = resident_bytes(&d, (&decode, &detect), false, 16)?;
+    let lanes = LaneFootprint::of(&d, &decode, false)?.total()
+        + LaneFootprint::of(&d, &detect, false)?.total();
+    assert_eq!(host, weights_bytes(&d) + lanes + mel_bytes(128, 16));
+    // One log-mel batch: 16 pages of 30 s s16 PCM and 16 windows of FP16 features at least.
+    assert!(mel_bytes(128, 16) > 16 * (480_000 * 2 + 128 * 3000 * 2));
+    assert!(mel_bytes(128, 16) > mel_bytes(128, 1));
+    // The device front end of the decode lane is resident too.
+    let device = resident_bytes(&d, (&decode, &detect), true, 16)?;
+    assert_eq!(
+        device - host,
+        footprint(&decode)?.total() - LaneFootprint::of(&d, &decode, false)?.total()
+    );
+    assert!(device > host);
     Ok(())
 }

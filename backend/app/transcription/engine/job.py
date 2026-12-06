@@ -1,10 +1,7 @@
-"""Job dataclasses: spec, result, and inter-stage handoff types.
+"""Job dataclasses: spec, result, and the engine-result handoff.
 
-JobSpec → run_preprocess() → PreprocessResult
-PreprocessResult → run_gpu_stage() → RawInferenceResult        (single-GPU)
-PreprocessResult → run_transcribe_only() → RawTranscriptResult (multi-GPU Stage 2a)
-RawTranscriptResult → run_diarize_only() → RawInferenceResult  (multi-GPU Stage 2b)
-RawInferenceResult → run_cpu_finalize() → JobResult
+JobSpec → Engine.process() → JobResult                          (CPU Whisper task)
+ot-engine JobResult → RawInferenceResult → run_cpu_finalize() → JobResult (engine path)
 """
 
 from __future__ import annotations
@@ -66,65 +63,8 @@ class JobResult:
 
 
 @dataclass
-class PreprocessResult:
-    """Stage 1 → Stage 2 handoff. Serializable through Redis.
-
-    Size: ~1 KB per file (no audio bytes — paths + metadata only).
-    """
-
-    task_id: str
-    file_id: int
-    user_id: int
-    local_wav_path: str  # shared-volume WAV path; Stage 2 mmap-loads
-    minio_temp_object: str  # fallback when local volume unavailable
-    audio_duration_s: float
-    audio_sample_rate: int  # always 16000 after preprocess
-    audio_channels: int  # always 1 after preprocess
-    audio_size_bytes: int
-    vad_regions: list[tuple[float, float]] | None  # [(start_s, end_s), ...] if precompute_vad
-    config_snapshot: dict  # frozen EngineConfig fields for Stage 2 + 3
-    stage1_timings: dict[str, float] = field(default_factory=dict)
-
-    def serialize(self) -> dict:
-        return {
-            "task_id": self.task_id,
-            "file_id": self.file_id,
-            "user_id": self.user_id,
-            "local_wav_path": self.local_wav_path,
-            "minio_temp_object": self.minio_temp_object,
-            "audio_duration_s": self.audio_duration_s,
-            "audio_sample_rate": self.audio_sample_rate,
-            "audio_channels": self.audio_channels,
-            "audio_size_bytes": self.audio_size_bytes,
-            "vad_regions": self.vad_regions,
-            "config_snapshot": self.config_snapshot,
-            "stage1_timings": self.stage1_timings,
-        }
-
-    @classmethod
-    def deserialize(cls, payload: dict) -> PreprocessResult:
-        vad = payload.get("vad_regions")
-        if vad is not None:
-            vad = [tuple(r) for r in vad]
-        return cls(
-            task_id=payload["task_id"],
-            file_id=payload["file_id"],
-            user_id=payload["user_id"],
-            local_wav_path=payload["local_wav_path"],
-            minio_temp_object=payload.get("minio_temp_object", ""),
-            audio_duration_s=payload["audio_duration_s"],
-            audio_sample_rate=payload.get("audio_sample_rate", 16000),
-            audio_channels=payload.get("audio_channels", 1),
-            audio_size_bytes=payload.get("audio_size_bytes", 0),
-            vad_regions=vad,
-            config_snapshot=payload.get("config_snapshot", {}),
-            stage1_timings=payload.get("stage1_timings", {}),
-        )
-
-
-@dataclass
 class RawInferenceResult:
-    """Serializable handoff from GPU stage to CPU stage.
+    """Serializable handoff from the engine job to the CPU finalize stage.
 
     All fields are JSON-safe (numpy arrays converted to lists at boundary).
     Size budget: 0.6–2.5 MB for a 4.7 h file — under Celery/Redis limits.
@@ -135,7 +75,7 @@ class RawInferenceResult:
     audio_duration_s: float
     language: str
     raw_segments: list[dict]  # Whisper segments before dedup/speaker-assignment
-    diarize_records: list[dict]  # DiarizeResult.to_records()
+    diarize_records: list[dict]  # {"start", "end", "speaker"} per turn
     overlap_info: dict
     native_speaker_embeddings: dict[str, list[float]] | None  # numpy → list at boundary
     config_snapshot: dict
@@ -146,10 +86,6 @@ class RawInferenceResult:
     # The engine that ACTUALLY served diarization (issue #706) — see JobResult's fields.
     diarization_provider: str | None = None
     diarization_model: str | None = None
-    # gpu-split only: words the diarize worker's acoustic re-check relabelled, as
-    # ``boundary_resolver.word_key(start, end) -> speaker``. The CPU finalize stage re-applies
-    # them after its own speaker assignment (issue #1205). None = nothing to apply.
-    word_speaker_overrides: dict[str, str] | None = None
 
     def serialize(self) -> dict:
         emb = None
@@ -172,7 +108,6 @@ class RawInferenceResult:
             "stage_timings": self.stage_timings,
             "diarization_provider": self.diarization_provider,
             "diarization_model": self.diarization_model,
-            "word_speaker_overrides": self.word_speaker_overrides,
         }
 
     @classmethod
@@ -191,53 +126,8 @@ class RawInferenceResult:
             stage_timings=payload.get("stage_timings", {}),
             diarization_provider=payload.get("diarization_provider"),
             diarization_model=payload.get("diarization_model"),
-            word_speaker_overrides=payload.get("word_speaker_overrides"),
         )
 
     @staticmethod
     def _json_size(payload: dict) -> int:
         return len(json.dumps(payload))
-
-
-@dataclass
-class RawTranscriptResult:
-    """Stage 2a (gpu-transcribe) → Stage 2b (gpu-diarize) handoff.
-
-    Carries the raw Whisper output so the diarize worker can reload the audio
-    and run PyAnnote without re-running transcription.  All fields are
-    JSON-safe (no numpy arrays at boundary).
-    """
-
-    task_id: str | None
-    audio_path: str  # empty string when shared-volume WAV was used
-    audio_duration_s: float
-    language: str
-    raw_segments: list[dict]  # from transcriber.transcribe()["segments"]
-    local_wav_path: str  # diarizer reloads audio from this path
-    config_snapshot: dict
-    stage_timings: dict[str, float]
-
-    def serialize(self) -> dict:
-        return {
-            "task_id": self.task_id,
-            "audio_path": self.audio_path,
-            "audio_duration_s": self.audio_duration_s,
-            "language": self.language,
-            "raw_segments": self.raw_segments,
-            "local_wav_path": self.local_wav_path,
-            "config_snapshot": self.config_snapshot,
-            "stage_timings": self.stage_timings,
-        }
-
-    @classmethod
-    def deserialize(cls, d: dict) -> RawTranscriptResult:
-        return cls(
-            task_id=d.get("task_id"),
-            audio_path=d.get("audio_path", ""),
-            audio_duration_s=d["audio_duration_s"],
-            language=d["language"],
-            raw_segments=d["raw_segments"],
-            local_wav_path=d["local_wav_path"],
-            config_snapshot=d.get("config_snapshot", {}),
-            stage_timings=d.get("stage_timings", {}),
-        )

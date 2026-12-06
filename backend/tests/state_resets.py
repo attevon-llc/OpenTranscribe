@@ -7,12 +7,6 @@ only tests call. Each function restores exactly the state its former ``app`` hel
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from app.transcription.host_memory_admission import SlotGate
-    from app.transcription.vram_budget import VramBudget
-
 
 def reset_resolvers() -> None:
     """Restore the community tenant-limit resolvers."""
@@ -36,8 +30,8 @@ def reset_tenancy_mode_cache() -> None:
 
 
 def reset_readiness_cache() -> None:
-    """Clear the diarization sidecar ``sidecar_ready()`` TTL cache and status cache."""
-    from app.transcription import diar_sidecar_status as ds
+    """Clear the engine health probes' TTL caches (``engine_client.health``)."""
+    from app.engine_client import health as ds
 
     with ds._ready_cache_lock:
         ds._ready_cache.clear()
@@ -71,31 +65,6 @@ def reset_chat_leg_executor() -> None:
         legs._executor = None
 
 
-def reset_cuda_health() -> None:
-    """Clear the poisoned-context flag and the recent-error window."""
-    from app.transcription import cuda_health
-
-    cuda_health._POISONED.clear()
-    with cuda_health._recent_lock:
-        cuda_health._recent_errors.clear()
-
-
-def reset_host_memory_gate() -> None:
-    """Drop the host-memory admission gate singleton."""
-    from app.transcription import host_memory_admission as ham
-
-    with ham._lock:
-        ham._gate = None
-
-
-def reset_vram_budget() -> None:
-    """Drop the VRAM budget singleton and its configured flag."""
-    from app.transcription import vram_budget
-
-    with vram_budget._config_lock:
-        vram_budget._budget, vram_budget._configured = None, False
-
-
 def clear_discovery_caches() -> None:
     """Drop cached OIDC discovery metadata and JWKS."""
     from app.auth.oidc import discovery
@@ -111,27 +80,6 @@ def clear_bucket_owner_cache() -> None:
 
     with aws_provider._owner_cache_lock:
         aws_provider._owner_cache.clear()
-
-
-def current_vram_budget() -> VramBudget | None:
-    """The configured VRAM budget, without configuring one."""
-    from app.transcription import vram_budget
-
-    return vram_budget._budget
-
-
-def current_host_memory_gate() -> SlotGate | None:
-    """The host-memory admission gate, without creating one."""
-    from app.transcription import host_memory_admission as ham
-
-    return ham._gate
-
-
-def cuda_context_poisoned() -> bool:
-    """Whether this process has been marked as holding a poisoned CUDA context."""
-    from app.transcription import cuda_health
-
-    return cuda_health._POISONED.is_set()
 
 
 def current_cancellation_task_id() -> str | None:

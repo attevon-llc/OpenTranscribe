@@ -1,7 +1,7 @@
 """The ``user_id or 1`` fallback misdirected admin-migration events (issue #908, finding B).
 
-``embedding_migration_v4.py``, ``speaker_attribute_migration_task.py`` and
-``combined_speaker_analysis_task.py`` each had 2-3 ``send_ws_event(user_id or 1, ...)``
+The v4 embedding migration, ``speaker_attribute_migration_task.py`` and the combined analysis
+task (the first and last since removed) each had 2-3 ``send_ws_event(user_id or 1, ...)``
 call sites. Account id 1 need not be an admin — a user-management cleanup or a
 fresh install can leave it unoccupied, reassigned, or held by an ordinary user —
 so a deployment-wide migration dispatched with no requesting admin (``user_id is
@@ -10,8 +10,8 @@ None``) silently misdirected its progress/completion events, including a
 id.
 
 ``opensearch_integrity_task.py::_notify`` already had the correct fix (gate on
-``user_id is None``, log instead of guessing a recipient); each of the three
-modules above now share ``migration_admin_notify.notify_migration_admin``, which copies
+``user_id is None``, log instead of guessing a recipient); each of the
+migration tasks now shared ``migration_admin_notify.notify_migration_admin``, which copies
 that pattern. This file pins it: ``None`` logs and sends nothing, a real id is used
 VERBATIM (never coerced to ``1``), and — the specific regression this closes —
 id ``1`` is not special-cased into skipping the send.

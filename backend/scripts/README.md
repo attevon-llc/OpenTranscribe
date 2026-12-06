@@ -59,7 +59,6 @@ Normally unnecessary: backend startup creates the bucket and indexes.
 |--------|---------|
 | `benchmark_queries.py` | Database query timing benchmark, JSON output (`--user-id`, `--output`). |
 | `compare_benchmarks.py` | Compares two `benchmark_queries.py` JSON files. |
-| `benchmark_migration.py` | Throughput of the v3 to v4 speaker-embedding migration (does not write to OpenSearch). |
 
 ## Diarization-boundary tooling (issue #193)
 

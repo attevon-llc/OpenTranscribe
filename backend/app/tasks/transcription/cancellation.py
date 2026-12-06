@@ -113,11 +113,11 @@ def finish_cancelled(
 ) -> dict:
     """Terminal handler for a ``TranscriptionCancelledError`` reaching the task layer (#823).
 
-    THE single implementation, shared by all three tasks that can reach a cooperative
-    checkpoint — ``transcribe_gpu_task`` (``core.py``), ``diarize_gpu_task``
-    (``diarize_task.py``) and ``transcribe_cpu_task`` (``cpu_task.py``) — for the same reason
-    ``requeue_after_abort`` is: three copies of a "do NOT travel the failure path, do NOT
-    requeue" rule is three chances for one of them to drift.
+    THE single implementation, shared by every task that can reach a cooperative checkpoint —
+    ``transcribe_gpu_task`` (``core.py``), ``engine_job`` (``engine_task.py``) and
+    ``transcribe_cpu_task`` (``cpu_task.py``) — for the same reason ``requeue_after_abort``
+    is: a copy per task of a "do NOT travel the failure path, do NOT requeue" rule is one
+    more chance for one of them to drift.
 
     Three things it must not do, each of which was a live wrong answer:
 

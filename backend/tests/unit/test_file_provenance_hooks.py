@@ -96,7 +96,6 @@ def voiceprint_seams(monkeypatch, scope_of):
         "app.services.permission_service.PermissionService.get_accessible_profile_ids_for_file",
         lambda *a, **k: [],
     )
-    monkeypatch.setattr("app.utils.hardware_detection.detect_hardware", MagicMock())
 
 
 @pytest.fixture

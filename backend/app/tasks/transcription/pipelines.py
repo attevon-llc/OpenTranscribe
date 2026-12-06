@@ -1,26 +1,19 @@
-"""Local (on-box) transcription pipelines and their configuration.
+"""Per-job transcription settings shared by the engine job and the CPU task, and the finalize.
 
-Covers the monolithic WhisperX pipeline, the Engine split-stage fast
-path, and the transcribe-only stage used by the multi-GPU split.
+``_build_stage_overrides`` / ``_build_engine_config`` freeze an engine job's configuration;
+``finalize_raw_inference`` turns the engine's result into the shape the save path reads.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from app.core.config import settings
-from app.core.enums import TranscriptionStage
-from app.core.env import env_str
 from app.db.session_utils import session_scope
 from app.services.privacy.gates import job_privacy_overrides
-from app.transcription.config import LIGHTWEIGHT_MODELS
-from app.utils.task_utils import update_task_status
 
 from .context import TranscriptionContext
 from .context import plan_of
-from .notifications import send_progress_notification
 from .user_settings import _get_user_language_settings
 from .user_settings import _get_user_transcription_settings
 from .user_settings import load_vocabulary_terms
@@ -28,35 +21,16 @@ from .user_settings import resolve_speaker_range
 
 if TYPE_CHECKING:
     from app.transcription import EngineConfig
-    from app.transcription.engine.job import PreprocessResult
     from app.transcription.engine.job import RawInferenceResult
 
 logger = logging.getLogger(__name__)
 
 
-# Deprecation warning for legacy TRANSCRIPTION_ENGINE env var
-_engine = env_str("TRANSCRIPTION_ENGINE")
-if _engine and _engine.lower() != "native":
-    logger.warning(
-        f"TRANSCRIPTION_ENGINE={_engine} is deprecated and ignored. "
-        "The unified pipeline is now used for all transcription."
-    )
-
-# Deprecation warning for legacy ENABLE_ALIGNMENT env var
-_align = env_str("ENABLE_ALIGNMENT")
-if _align:
-    logger.warning(
-        "ENABLE_ALIGNMENT is deprecated and ignored. "
-        "Word-level timestamps are now provided natively by faster-whisper "
-        "for all 100+ languages without a separate alignment model."
-    )
-
-
 def _build_engine_config(overrides: dict) -> EngineConfig:
     """Engine config for one job: DB settings > env, with the job's overrides applied.
 
-    Shared by the single-GPU fast path and the gpu-split transcribe stage so both honour the
-    admin Engine panel.
+    The engine job's frozen snapshot (``engine_task._job_inputs``), so it honours the admin
+    Engine panel.
     """
     from app.transcription import EngineConfig
     from app.transcription import TranscriptionConfig as _TranscriptionConfig
@@ -107,123 +81,10 @@ def _load_file_vocabulary(ctx: TranscriptionContext) -> tuple[str, ...] | None:
     return cleaned or None
 
 
-def _run_transcription_pipeline(
-    ctx: TranscriptionContext,
-    audio_file_path: str,
-    min_speakers: int | None,
-    max_speakers: int | None,
-    num_speakers: int | None,
-    source_language: str | None = None,
-    translate_to_english: bool | None = None,
-    enable_diarization: bool = False,
-    whisper_model: str | None = None,
-) -> dict:
-    """Run the unified transcription pipeline.
-
-    ``enable_diarization`` is the plan's ``execution == "inline_local"``: the local engine
-    detects speakers here only when the plan says so; a post stage does it otherwise.
-    """
-    from app.transcription import TranscriptionConfig
-    from app.transcription import TranscriptionPipeline
-
-    source_language, translate_to_english = _resolve_language_settings(
-        ctx, source_language, translate_to_english
-    )
-
-    logger.info(
-        f"Language settings for file {ctx.file_id}: "
-        f"source_language={source_language}, translate_to_english={translate_to_english}"
-    )
-
-    # Get user's transcription tuning settings from DB
-    with session_scope() as db:
-        user_settings = _get_user_transcription_settings(db, ctx.user_id)
-    speaker_range = resolve_speaker_range(user_settings, min_speakers, max_speakers, num_speakers)
-
-    # Build overrides dict — local model is admin-controlled via WHISPER_MODEL env var
-    overrides: dict = dict(
-        source_language=source_language,
-        translate_to_english=translate_to_english,
-        min_speakers=speaker_range.min_speakers,
-        max_speakers=speaker_range.max_speakers,
-        num_speakers=speaker_range.num_speakers,
-        vad_threshold=user_settings["vad_threshold"],
-        vad_min_silence_ms=user_settings["vad_min_silence_ms"],
-        vad_min_speech_ms=user_settings["vad_min_speech_ms"],
-        vad_speech_pad_ms=user_settings["vad_speech_pad_ms"],
-        hallucination_silence_threshold=user_settings["hallucination_silence_threshold"],
-        repetition_penalty=user_settings["repetition_penalty"],
-        enable_diarization=enable_diarization,
-        vocabulary=_load_file_vocabulary(ctx),
-        # What the privacy policy forbids for this file's owner and organization (fresh read,
-        # restrictions only): no centroids leave the diarizer, no gender is requested.
-        **job_privacy_overrides(ctx.file_id),
-    )
-
-    # Apply per-task model override if provided.
-    # Lightweight models (base, tiny) are routed to CPU by dispatch.py and never
-    # reach this GPU code path. Only the admin-pinned model is valid here.
-    if whisper_model:
-        if whisper_model in LIGHTWEIGHT_MODELS:
-            logger.warning(
-                "Lightweight model '%s' reached GPU task — should have been routed "
-                "to CPU. Using admin-pinned model instead.",
-                whisper_model,
-            )
-        elif whisper_model == TranscriptionConfig._pinned_model_name:
-            # Explicitly requesting the admin model — no-op, already in use
-            pass
-        else:
-            logger.warning(
-                "Model override '%s' rejected — only the admin-pinned model ('%s') "
-                "or lightweight models (routed to CPU) are supported.",
-                whisper_model,
-                TranscriptionConfig._pinned_model_name,
-            )
-
-    config = TranscriptionConfig.from_environment(**overrides)
-
-    with session_scope() as db:
-        update_task_status(db, ctx.task_id, "in_progress", progress=0.4)
-
-    send_progress_notification(
-        ctx.user_id,
-        ctx.file_id,
-        0.4,
-        "Running AI transcription",
-        stage=TranscriptionStage.TRANSCRIBE,
-    )
-
-    def progress_callback(
-        progress: float,
-        message: str,
-        stage: TranscriptionStage = TranscriptionStage.TRANSCRIBE,
-    ) -> None:
-        with session_scope() as db:
-            update_task_status(db, ctx.task_id, "in_progress", progress=progress)
-        send_progress_notification(ctx.user_id, ctx.file_id, progress, message, stage=stage)
-
-    pipeline = TranscriptionPipeline(config)
-    raw_result = pipeline.process(
-        audio_file_path, progress_callback=progress_callback, task_id=ctx.task_id
-    )
-    # Annotate the raw WhisperX result with provider/model metadata so that
-    # _process_and_save_critical can persist it to media_file.asr_provider /
-    # media_file.asr_model.  Without this the local pipeline leaves those columns NULL.
-    if isinstance(raw_result, dict):
-        raw_result.setdefault("asr_provider", "local")
-        raw_result.setdefault(
-            "asr_model",
-            config.model_name if hasattr(config, "model_name") else settings.WHISPER_MODEL,
-        )
-    return raw_result
-
-
 def _build_stage_overrides(ctx: TranscriptionContext, preprocess_context: dict) -> dict:
     """Per-task EngineConfig overrides: language, speaker range, VAD, privacy limits.
 
-    Shared by the single-GPU fast path and the split transcribe-only stage so both build the
-    same overrides from the same user settings.
+    The engine job reads them from its snapshot (``engine_task._job_inputs``).
     """
     min_speakers = preprocess_context.get("min_speakers")
     max_speakers = preprocess_context.get("max_speakers")
@@ -260,129 +121,19 @@ def _build_stage_overrides(ctx: TranscriptionContext, preprocess_context: dict) 
     )
 
 
-def _begin_transcribe_stage(
-    ctx: TranscriptionContext, local_wav_path: str, engine_config: EngineConfig
-) -> tuple[PreprocessResult, Callable[..., None]]:
-    """Build the shared-volume ``PreprocessResult``, announce 40%, return it with a progress hook."""
-    from app.transcription.engine.job import PreprocessResult
-
-    pre = PreprocessResult(
-        task_id=ctx.task_id,
-        file_id=ctx.file_id,
-        user_id=ctx.user_id,
-        local_wav_path=local_wav_path,
-        minio_temp_object="",
-        audio_duration_s=0.0,
-        audio_sample_rate=16000,
-        audio_channels=1,
-        audio_size_bytes=0,
-        vad_regions=None,
-        config_snapshot=engine_config.to_snapshot(),
-    )
-
-    with session_scope() as db:
-        update_task_status(db, ctx.task_id, "in_progress", progress=0.40)
-
-    send_progress_notification(
-        ctx.user_id,
-        ctx.file_id,
-        0.40,
-        "Running AI transcription",
-        stage=TranscriptionStage.TRANSCRIBE,
-    )
-
-    def _progress(
-        progress: float,
-        message: str,
-        stage: TranscriptionStage = TranscriptionStage.TRANSCRIBE,
-    ) -> None:
-        with session_scope() as db:
-            update_task_status(db, ctx.task_id, "in_progress", progress=progress)
-        send_progress_notification(ctx.user_id, ctx.file_id, progress, message, stage=stage)
-
-    return pre, _progress
-
-
-def _run_engine_pipeline(
-    ctx: TranscriptionContext,
-    local_wav_path: str,
-    preprocess_context: dict,
-) -> dict:
-    """Engine split-stage fast path: skips MinIO download via shared-volume WAV.
-
-    Uses Engine.run_gpu_stage() + Engine.run_cpu_finalize() so that transcription
-    and diarization run in the GPU stage while speaker assignment runs in the CPU
-    finalize stage — identical output shape to _run_transcription_pipeline().
-
-    Args:
-        ctx: Transcription task context (task_id, file_id, user_id, …).
-        local_wav_path: Path to the pre-decoded WAV on the shared volume written
-            by the preprocess task.  Caller must verify the file exists.
-        preprocess_context: Raw dict forwarded from the preprocess task, used to
-            extract per-task overrides (speakers, language, model, …).
-
-    Returns:
-        dict compatible with _process_and_save_critical() — same shape as
-        _run_transcription_pipeline() with ``asr_provider`` and ``asr_model`` set.
-    """
-    from app.transcription import Engine
-
-    overrides = _build_stage_overrides(ctx, preprocess_context)
-    whisper_model = preprocess_context.get("whisper_model")
-
-    logger.info(
-        "Engine fast path: file=%d lang=%s translate=%s wav=%s",
-        ctx.file_id,
-        overrides["source_language"],
-        overrides["translate_to_english"],
-        local_wav_path,
-    )
-
-    # Honour admin-pinned model (same validation as _run_transcription_pipeline)
-    from app.transcription import TranscriptionConfig as _TranscriptionConfig
-
-    if whisper_model:
-        if whisper_model in LIGHTWEIGHT_MODELS:
-            logger.warning(
-                "Lightweight model '%s' reached engine fast path — should have been "
-                "routed to CPU. Using admin-pinned model instead.",
-                whisper_model,
-            )
-        elif whisper_model != _TranscriptionConfig._pinned_model_name:
-            logger.warning(
-                "Model override '%s' rejected in engine fast path — only the "
-                "admin-pinned model ('%s') is supported.",
-                whisper_model,
-                _TranscriptionConfig._pinned_model_name,
-            )
-
-    engine_config = _build_engine_config(overrides)
-    config = engine_config.transcription_config
-
-    engine = Engine(engine_config)
-
-    pre, _progress = _begin_transcribe_stage(ctx, local_wav_path, engine_config)
-
-    raw = engine.run_gpu_stage(pre, progress_callback=_progress)
-    return finalize_raw_inference(raw, ctx.file_id, default_asr_model=config.model_name)
-
-
 def finalize_raw_inference(
     raw: RawInferenceResult, file_id: int, *, default_asr_model: str | None
 ) -> dict:
     """The CPU finalize of an inference result, in the shape ``_process_and_save_critical`` reads.
 
-    The ONE implementation for both producers of a ``RawInferenceResult``: this process's GPU
-    stage (``_run_engine_pipeline``) and the engine's result (``engine_save``). Both run
-    ``Engine.run_cpu_finalize`` (dedup, speaker assignment) and neither reads audio from disk.
+    ``engine_save`` runs it on the engine's result: ``Engine.run_cpu_finalize`` (dedup, speaker
+    assignment), with no audio read from disk.
     """
     from app.transcription import Engine
     from app.transcription.engine.config import EngineConfig
 
     job_result = Engine(EngineConfig.from_snapshot(raw.config_snapshot)).run_cpu_finalize(raw)
 
-    # The CPU-only tail is logged apart from the GPU stage it follows: that is what the engine
-    # path moves off the GPU slot.
     logger.info(
         "TIMING: engine stages for file %s: %s",
         file_id,
@@ -393,52 +144,3 @@ def finalize_raw_inference(
     raw_dict.setdefault("asr_provider", "local")
     raw_dict.setdefault("asr_model", default_asr_model)
     return raw_dict
-
-
-def _run_transcribe_only_stage(
-    ctx: TranscriptionContext,
-    local_wav_path: str,
-    preprocess_context: dict,
-) -> dict:
-    """Engine Phase 4: Stage 2a — transcription only, no diarization.
-
-    Builds the same EngineConfig / PreprocessResult as _run_engine_pipeline()
-    but calls Engine.run_transcribe_only() instead of run_gpu_stage().
-    Returns a serialized RawTranscriptResult for forwarding to diarize_gpu_task.
-
-    Args:
-        ctx: Transcription task context.
-        local_wav_path: Shared-volume WAV path written by the preprocess task.
-        preprocess_context: Raw dict from the preprocess task.
-
-    Returns:
-        Serialized RawTranscriptResult dict for diarize_gpu_task.
-    """
-    from app.transcription import Engine
-    from app.transcription import TranscriptionConfig as _TranscriptionConfig
-
-    overrides = _build_stage_overrides(ctx, preprocess_context)
-    whisper_model = preprocess_context.get("whisper_model")
-
-    if (
-        whisper_model
-        and whisper_model not in LIGHTWEIGHT_MODELS
-        and whisper_model != _TranscriptionConfig._pinned_model_name
-    ):
-        logger.warning(
-            "Model override '%s' rejected in transcribe-only stage — using admin model '%s'.",
-            whisper_model,
-            _TranscriptionConfig._pinned_model_name,
-        )
-
-    # DB-backed engine settings (boundary re-check, margins, ...) with env fallback, exactly
-    # as the single-GPU fast path builds them. from_environment() reads env only, so the
-    # admin values never reached the split pipeline and its snapshot carried the env ones to
-    # the diarize worker (issue #1205).
-    engine_config = _build_engine_config(overrides)
-    engine = Engine(engine_config)
-
-    pre, _progress = _begin_transcribe_stage(ctx, local_wav_path, engine_config)
-
-    transcript = engine.run_transcribe_only(pre, progress_callback=_progress)
-    return transcript.serialize()

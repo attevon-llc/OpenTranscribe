@@ -169,27 +169,9 @@ def test_absent_utilization_and_temperature_do_not_drop_the_gpu():
     assert stats["memory_percent"] == "8.3%"
 
 
-def test_unified_memory_falls_back_to_torch_when_nvidia_smi_reports_na(monkeypatch):
-    """The DGX Spark path: memory comes from ``torch.cuda.mem_get_info`` instead."""
-    stdout = "NVIDIA GB10, [N/A], [N/A], [N/A], 12, 44\n"
-    monkeypatch.setattr(
-        gpu_stats_module, "_query_gpu_memory_torch", lambda _d: (2.0 * 1024**3, 8.0 * 1024**3)
-    )
-
-    stats = _query_single_gpu(0, _fake_subprocess(stdout))
-
-    assert stats is not None
-    assert stats["memory_source"] == "torch.cuda.mem_get_info"
-    assert stats["memory_total"] == format_bytes(8.0 * 1024**3)
-    assert stats["memory_free"] == format_bytes(2.0 * 1024**3)
-    assert stats["memory_used"] == format_bytes(6.0 * 1024**3)
-    assert stats["memory_percent"] == "75.0%"
-
-
-def test_unified_memory_without_torch_reports_available_with_a_note(monkeypatch):
+def test_unified_memory_reports_available_with_a_note():
     """Still ``available: True`` — the GPU exists, only its memory is unknowable."""
     stdout = "NVIDIA GB10, [N/A], [N/A], [N/A], 12, 44\n"
-    monkeypatch.setattr(gpu_stats_module, "_query_gpu_memory_torch", lambda _d: None)
 
     stats = _query_single_gpu(0, _fake_subprocess(stdout))
 

@@ -79,62 +79,16 @@ def test_get_engine_settings_exposes_all_keys(client, super_admin_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     data = resp.json()
     expected = {
-        "transcriber_backend",
-        "diarizer_backend",
-        "diarizer_require_sidecar",
         "boundary_smoothing_enabled",
         "boundary_acoustic_recheck_enabled",
         "boundary_acoustic_cosine_margin",
         "boundary_acoustic_max_word_dur",
-        "pipeline_backend",
         "engine_families",
-        "diarizer_sidecar_status",
     }
     assert set(data) == expected
-    for field, entry in data.items():
-        if field == "diarizer_sidecar_status":
-            continue
+    for entry in data.values():
         assert "value" in entry
         assert entry["source"] in ("db", "env", "default")
-
-
-@pytest.mark.parametrize(
-    ("probe", "expected"),
-    [
-        (lambda: True, "reachable"),
-        (lambda: False, "unreachable"),
-    ],
-)
-def test_get_reports_sidecar_status_from_the_readiness_probe(
-    client, super_admin_token_headers, monkeypatch, probe, expected
-):
-    """The chip reflects sidecar_ready(): serving => reachable, not serving => unreachable."""
-    monkeypatch.setattr("app.transcription.diar_sidecar_status.sidecar_ready", probe)
-    resp = client.get(_BASE, headers=super_admin_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json()["diarizer_sidecar_status"] == expected
-
-
-def test_get_reports_unknown_when_the_probe_errors_without_echoing_it(
-    client, super_admin_token_headers, monkeypatch
-):
-    """A probe that raises degrades to 'unknown' and its text never reaches the response."""
-
-    def boom() -> bool:
-        raise OSError("secret-internal-host:5171 refused")
-
-    monkeypatch.setattr("app.transcription.diar_sidecar_status.sidecar_ready", boom)
-    resp = client.get(_BASE, headers=super_admin_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json()["diarizer_sidecar_status"] == "unknown"
-    assert "secret-internal-host" not in resp.text
-
-
-def test_get_string_setting_default(client, super_admin_token_headers):
-    """String-valued keys coerce as plain strings (not bool/float)."""
-    data = client.get(_BASE, headers=super_admin_token_headers).json()
-    assert isinstance(data["transcriber_backend"]["value"], str)
-    assert isinstance(data["diarizer_backend"]["value"], str)
 
 
 def test_get_float_settings_are_floats(client, super_admin_token_headers):
@@ -183,27 +137,6 @@ def test_set_acoustic_recheck_bool_persists(client, super_admin_token_headers, d
     assert get_setting(db_session, "engine.boundary_acoustic_recheck_enabled") == "true"
 
 
-def test_set_diarizer_require_sidecar_bool_persists(client, super_admin_token_headers, db_session):
-    """Issue #656 Step 6: the fail-hard policy switch is DB-backed, admin-UI-editable, no
-    restart needed — same round-trip shape as the other boolean toggles in this file."""
-    resp = client.post(
-        f"{_BASE}/update",
-        json={"diarizer_require_sidecar": True},
-        headers=super_admin_token_headers,
-    )
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json()["diarizer_require_sidecar"]["value"] is True
-    assert get_setting(db_session, "engine.diarizer_require_sidecar") == "true"
-
-
-def test_diarizer_require_sidecar_defaults_to_false(client, super_admin_token_headers):
-    resp = client.get(_BASE, headers=super_admin_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    entry = resp.json()["diarizer_require_sidecar"]
-    assert entry["value"] is False
-    assert entry["source"] == "default"
-
-
 def test_cosine_margin_above_max_is_422(client, super_admin_token_headers):
     """cosine_margin Field is ge=0.0 le=1.0 → 422 above the ceiling."""
     resp = client.post(
@@ -242,39 +175,40 @@ def test_max_word_dur_below_min_is_422(client, super_admin_token_headers):
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
-def test_set_string_backend_persists(client, super_admin_token_headers, db_session):
+def test_engine_families_default_to_every_family(client, super_admin_token_headers):
+    entry = client.get(_BASE, headers=super_admin_token_headers).json()["engine_families"]
+    assert entry["value"] == ["external", "parakeet", "whisper"]
+    assert entry["source"] == "default"
+
+
+def test_engine_families_round_trip_through_the_db(client, super_admin_token_headers, db_session):
     resp = client.post(
         f"{_BASE}/update",
-        json={"diarizer_backend": "pyannote"},
+        json={"engine_families": ["Whisper", "parakeet"]},
         headers=super_admin_token_headers,
     )
     assert resp.status_code == status.HTTP_200_OK
-    entry = resp.json()["diarizer_backend"]
-    assert entry["value"] == "pyannote"
-    assert entry["source"] == "db"
+    assert resp.json()["engine_families"] == {"value": ["parakeet", "whisper"], "source": "db"}
+    assert get_setting(db_session, "engine.engine_families") == "parakeet,whisper"
 
 
-def test_unwired_transcriber_backend_is_422(client, super_admin_token_headers):
-    """The engine only ever runs faster_whisper until #366, so another value is refused."""
+def test_an_unknown_engine_family_is_422(client, super_admin_token_headers):
     resp = client.post(
         f"{_BASE}/update",
-        json={"transcriber_backend": "whisperx"},
+        json={"engine_families": ["whisper", "sphinx"]},
         headers=super_admin_token_headers,
     )
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-    assert "#366" in resp.json()["detail"]
+    assert "sphinx" in resp.json()["detail"]
 
 
-def test_unknown_transcriber_backend_is_422(client, super_admin_token_headers):
-    """E5: transcriber_backend had NO validation at all — any string returned 200
-    and persisted, unlike diarizer_backend six lines away in the same handler."""
-    resp = client.post(
-        f"{_BASE}/update",
-        json={"transcriber_backend": "anything"},
-        headers=super_admin_token_headers,
-    )
-    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-    assert "transcriber_backend" in resp.json()["detail"]
+@pytest.mark.parametrize("removed", ["transcriber_backend", "diarizer_backend", "pipeline_backend"])
+def test_the_removed_backend_switches_are_not_settings(client, super_admin_token_headers, removed):
+    """The engine is the only local runtime; there is no backend to switch (RF-X)."""
+    data = client.get(_BASE, headers=super_admin_token_headers).json()
+    assert removed not in data
+    resp = client.delete(f"{_BASE}/{removed}", headers=super_admin_token_headers)
+    assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
 
 # ---------------------------------------------------------------------------

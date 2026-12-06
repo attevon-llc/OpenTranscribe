@@ -414,7 +414,7 @@ def test_a_voice_match_suggestion_skips_a_name_and_a_speaker_the_user_ruled_out(
         db_session, [by_pair.id], against_speaker_ids=[group["a"].id], profile_id=None
     )
     db_session.commit()
-    svc = SpeakerMatchingService(db_session, None)
+    svc = SpeakerMatchingService(db_session)
     a = group["a"]
     monkeypatch.setattr(
         svc,

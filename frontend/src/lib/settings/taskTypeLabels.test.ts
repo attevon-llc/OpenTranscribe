@@ -37,7 +37,7 @@ describe('task type labels', () => {
     const types = backendTaskTypes();
     expect(types.has('speaker_attribute_detection')).toBe(true);
     expect(types.has('search_indexing')).toBe(true);
-    expect(types.size).toBeGreaterThanOrEqual(15);
+    expect(types.size).toBeGreaterThanOrEqual(14);
   });
 
   it('labels every task type the backend writes with an existing key', () => {

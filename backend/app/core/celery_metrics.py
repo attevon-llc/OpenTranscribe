@@ -26,7 +26,7 @@ SAME round trip. This is *not* an "active tasks" count:
 - included: every task still sitting in a worker's prefetch buffer, PLUS any
   task declared ``acks_late=True`` that is currently RUNNING (the whole
   transcription pipeline: ``tasks/transcription/postprocess.py``,
-  ``diarize_task.py``, ``tasks/recovery.py``, ``tasks/speaker_clustering.py``)
+  ``engine_task.py``, ``tasks/recovery.py``, ``tasks/speaker_clustering.py``)
 - excluded: a RUNNING task with the default ``acks_late=False`` — celery acks
   those the instant the worker pool accepts them, so they never appear here
 

@@ -212,7 +212,7 @@ class TestSpeakerMatchingOrgGate:
         from app.services.speaker_matching_service import SpeakerMatchingService
 
         calls = self._patch_matching(monkeypatch)
-        svc = SpeakerMatchingService(world.db, embedding_service=None)
+        svc = SpeakerMatchingService(world.db)
         svc.process_speaker_embeddings_native(
             media_file_id=int(world.org_file.id),
             user_id=int(world.user.id),
@@ -231,7 +231,7 @@ class TestSpeakerMatchingOrgGate:
         from app.services.speaker_matching_service import SpeakerMatchingService
 
         calls = self._patch_matching(monkeypatch)
-        svc = SpeakerMatchingService(world.db, embedding_service=None)
+        svc = SpeakerMatchingService(world.db)
         svc.process_speaker_embeddings_native(
             media_file_id=int(world.personal_file.id),
             user_id=int(world.user.id),
@@ -263,7 +263,7 @@ class TestSpeakerMatchingOrgGate:
             lambda self, sid: ([0.1] * 256, "fake-uuid"),
         )
 
-        svc = SpeakerMatchingService(world.db, embedding_service=None)
+        svc = SpeakerMatchingService(world.db)
         svc._propagate_profile_assignment(
             int(world.org_speaker.id), int(world.org_profile.id), int(world.user.id)
         )

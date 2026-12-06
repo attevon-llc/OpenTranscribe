@@ -1,7 +1,8 @@
 """
-API endpoints for speaker embedding migration (v3 to v4).
+API endpoints for speaker embedding migration status (v3 to v4).
 
-Includes safeguards against concurrent migrations and progress tracking.
+Status, progress, stop, finalize and mode. Extraction itself is not started here: the v5
+voiceprint upgrade re-embeds through ``ot-engine`` (``/admin/voiceprint-upgrade``).
 """
 
 import logging
@@ -24,15 +25,12 @@ from app.db.base import get_db
 from app.models.user import User
 from app.services.embedding_mode_service import EmbeddingModeService
 from app.services.migration_file_queries import completed_file_count
-from app.services.migration_file_queries import completed_file_id_uuid_rows
 from app.services.migration_file_queries import completed_file_ids
-from app.services.migration_lock_service import LockState
 from app.services.migration_lock_service import migration_lock
 from app.services.migration_progress_service import MigrationStatus
 from app.services.migration_progress_service import migration_progress
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.privacy.migration_scope import summarize_migration_scopes
-from app.services.privacy.redact_view import VOICEPRINTS_DISABLED_CODE
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -146,17 +144,6 @@ def get_migration_status(
                     status["stalled"] = True
                     status["stalled_info"] = ground_truth
 
-        # Include consistency status (Redis reads only — near zero cost)
-        try:
-            from app.tasks.speaker_embedding_consistency import get_embedding_consistency_status
-
-            status["consistency_status"] = get_embedding_consistency_status()
-        except Exception:
-            # Optional Redis-backed enrichment of an otherwise complete status
-            # payload — a missing sub-field must not fail the whole endpoint.
-            logger.exception("Could not read embedding consistency status")
-            status["consistency_status"] = None
-
         return status
 
     except (HTTPException, DomainError):
@@ -198,107 +185,6 @@ def get_migration_progress(
         raise
     except Exception as e:
         logger.error("Error getting migration progress: %s", e, exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail="An internal error occurred. Please try again.",
-        ) from e
-
-
-@router.post("/start")
-def start_migration(
-    user_id: int | None = None,
-    force: bool = False,
-    current_user: User = Depends(get_current_active_superuser),
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
-    """Start the speaker embedding migration from v3 to v4.
-
-    This is an async operation - it dispatches Celery tasks and returns immediately.
-    Use the /status or /progress endpoints to monitor progress.
-
-    Args:
-        user_id: Optional user ID to migrate (None for all users)
-        force: If True, clear existing v4 embeddings and re-extract all from
-            scratch. Use after code changes that improve extraction quality.
-
-    Returns:
-        - status: "started", "skipped", or "error"
-        - task_id: Celery task ID (if started)
-        - message: Human-readable status message
-        - progress: Current progress info (if migration already running)
-        - policy_skipped: counts of files and scopes the run will skip because their
-          voiceprint switch is off (only when there are any)
-
-    Raises:
-        HTTPException 409: ``{"code": "voiceprints_disabled", "locked_by": <layer>}`` when
-            every recording is in a scope whose voiceprints are switched off.
-    """
-    from app.tasks.embedding_migration_v4 import migrate_speaker_embeddings_v4_task
-
-    # An unreadable lock is not a released one: refuse rather than risk a second migration.
-    if migration_lock.state() is LockState.UNKNOWN:
-        raise HTTPException(
-            status_code=503,
-            detail="Cannot tell whether a migration is already running. Try again shortly.",
-        )
-
-    # Check if THIS migration type is already running
-    if migration_progress.is_running():
-        progress = migration_progress.get_status()
-        return {
-            "status": "already_running",
-            "message": "Embedding migration is already in progress",
-            "progress": progress,
-        }
-
-    # Check if already in v4 mode (skip unless force re-extract)
-    current_mode = EmbeddingModeService.detect_mode()
-    if current_mode == "v4" and not force:
-        return {
-            "status": "skipped",
-            "message": "Already using v4 embeddings, no migration needed",
-        }
-
-    # Privacy policy (#1280, plan D5/D8): a scope with voiceprints off is skipped, never written.
-    # When EVERY scope is off nothing could be migrated, and the reason is a 409 rather than
-    # an empty success; otherwise the run goes ahead and the response names what it will skip.
-    summary = summarize_migration_scopes(db, user_id)
-    if summary.all_skipped:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": VOICEPRINTS_DISABLED_CODE,
-                "locked_by": summary.locked_by[0] if summary.locked_by else "instance",
-            },
-        )
-
-    try:
-        # Dispatch the migration task — lock is ref-counted, multiple migrations can coexist
-        task = migrate_speaker_embeddings_v4_task.delay(
-            user_id=user_id,
-            force=force,
-        )
-
-        action = "Force re-migration" if force else "Migration"
-        logger.info(f"{action} task started: {task.id}")
-
-        response: dict = {
-            "status": "started",
-            "task_id": task.id,
-            "message": f"{action} task dispatched. Check /status or /progress for updates.",
-            "force": force,
-        }
-        if summary.any_skipped:
-            response["policy_skipped"] = summary.to_dict()
-        return response
-
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        logger.error("Error starting migration: %s", e, exc_info=True)
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred. Please try again.",
@@ -476,86 +362,6 @@ def clear_progress(
         raise
     except Exception as e:
         logger.error("Error clearing progress: %s", e, exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail="An internal error occurred. Please try again.",
-        ) from e
-
-
-@router.post("/retry-failed")
-def retry_failed_files(
-    current_user: User = Depends(get_current_active_superuser),
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
-    """
-    Retry migration for files that were not successfully migrated.
-
-    Computes truly-missing files from DB + OpenSearch ground truth
-    (does not rely on stale Redis failed_files list).
-    """
-    from app.tasks.embedding_migration_v4 import extract_v4_embeddings_batch_task
-    from app.tasks.embedding_migration_v4_scope import _get_already_migrated_file_ids
-
-    batch_size = 25
-
-    # Guard: reject if already running
-    if migration_progress.is_running():
-        return {
-            "status": "error",
-            "message": "A migration is already in progress",
-        }
-
-    try:
-        from app.tasks.embedding_migration_v4_scope import _count_embeddable_speakers_per_file
-
-        # Compute truly-missing files from ground truth (project only id + uuid)
-        completed_rows = completed_file_id_uuid_rows(db)
-        already_migrated = _get_already_migrated_file_ids()
-
-        # Only retry files that have embeddable speakers (>= 0.5s segments)
-        embeddable_counts = _count_embeddable_speakers_per_file([f.id for f in completed_rows])
-
-        missing_rows = [
-            f
-            for f in completed_rows
-            if f.id not in already_migrated and embeddable_counts.get(f.id, 0) > 0
-        ]
-        if not missing_rows:
-            return {
-                "status": "skipped",
-                "message": "No files need retry — all completed files have been migrated",
-            }
-
-        total_retry = len(missing_rows)
-        file_uuids = [str(f.uuid) for f in missing_rows]
-
-        migration_progress.start_migration(total_files=total_retry)
-
-        # Dispatch batch tasks
-        batches = [file_uuids[i : i + batch_size] for i in range(0, len(file_uuids), batch_size)]
-        for batch_idx, batch in enumerate(batches):
-            extract_v4_embeddings_batch_task.delay(
-                file_uuids=batch,
-                batch_index=batch_idx,
-                total_batches=len(batches),
-                total_files=total_retry,
-            )
-
-        logger.info(f"Retry: dispatched {len(batches)} batches for {total_retry} files")
-
-        return {
-            "status": "started",
-            "message": f"Retrying {total_retry} files in {len(batches)} batches",
-            "total_files": total_retry,
-        }
-
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        logger.error("Error retrying failed files: %s", e, exc_info=True)
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred. Please try again.",

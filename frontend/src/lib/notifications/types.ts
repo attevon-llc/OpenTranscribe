@@ -43,8 +43,6 @@ export const NOTIFICATION_TYPES = [
   'attribute_migration_complete',
   'data_integrity_progress',
   'data_integrity_complete',
-  'embedding_consistency_progress',
-  'embedding_consistency_complete',
   'voiceprint_upgrade_progress',
   'voiceprint_upgrade_paused',
   'voiceprint_upgrade_complete',

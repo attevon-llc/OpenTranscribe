@@ -186,16 +186,10 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
     # are gone. The CSV export is an href (UPGRADE_EXPORT_URLS), which this scanner cannot see.
     "/api/admin/voiceprint-upgrade/export.csv": _VOICEPRINT_UPGRADE_REASON,
-    # --- v3/v4 embedding migration + consistency: SPA panels deleted ahead of LE-E ---
-    "/api/admin/embedding-consistency/counts": _V3_V4_EMBEDDING_REASON,
-    "/api/admin/embedding-consistency/repair": _V3_V4_EMBEDDING_REASON,
-    "/api/admin/embedding-consistency/status": _V3_V4_EMBEDDING_REASON,
-    "/api/admin/embedding-consistency/stop": _V3_V4_EMBEDDING_REASON,
+    # --- v3/v4 embedding migration: SPA panels deleted ahead of LE-E ---
     "/api/embeddings/migration/finalize": _V3_V4_EMBEDDING_REASON,
     "/api/embeddings/migration/force-complete": _V3_V4_EMBEDDING_REASON,
     "/api/embeddings/migration/progress": _V3_V4_EMBEDDING_REASON,
-    "/api/embeddings/migration/retry-failed": _V3_V4_EMBEDDING_REASON,
-    "/api/embeddings/migration/start": _V3_V4_EMBEDDING_REASON,
     "/api/embeddings/migration/status": _V3_V4_EMBEDDING_REASON,
     "/api/embeddings/migration/stop": _V3_V4_EMBEDDING_REASON,
     # --- versioned chunk-index rebuild (#1232 Lane A): backend lands first ---
@@ -215,7 +209,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/users/me/support-access/{grant_uuid}/deny": _SUPPORT_ACCESS_REASON,
     # --- admin maintenance / migration / repair triggers ---
     "/api/admin/engine-settings/metrics": _MAINTENANCE_OPS_REASON,
-    "/api/admin/gpu-profiles": _MAINTENANCE_OPS_REASON,
     "/api/admin/imohash-recompute/start": _MAINTENANCE_OPS_REASON,
     "/api/admin/imohash-recompute/status": _MAINTENANCE_OPS_REASON,
     "/api/admin/media-duration-backfill": _MAINTENANCE_OPS_REASON,
@@ -225,10 +218,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/admin/timing-summary/recent": _MAINTENANCE_OPS_REASON,
     "/api/embeddings/migration/mode": _MAINTENANCE_OPS_REASON,
     "/api/speaker-attributes/migration/progress": _MAINTENANCE_OPS_REASON,
-    "/api/speakers/combined-migration/start": _MAINTENANCE_OPS_REASON,
-    "/api/speakers/combined-migration/progress": _MAINTENANCE_OPS_REASON,
-    "/api/speakers/combined-migration/status": _MAINTENANCE_OPS_REASON,
-    "/api/speakers/combined-migration/stop": _MAINTENANCE_OPS_REASON,
     "/api/speakers/cleanup-orphaned-embeddings": _MAINTENANCE_OPS_REASON,
     "/api/speakers/debug/cross-media-data": _MAINTENANCE_OPS_REASON,
     "/api/speakers/debug/cross-media-by-name": _MAINTENANCE_OPS_REASON,

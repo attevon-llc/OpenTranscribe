@@ -41,6 +41,8 @@ from app.utils.error_classification import transient_retry_delay
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 CONFIG = TaskRecoveryConfig(STALENESS_THRESHOLD=300)
 
 PERMANENT_RAW_ERRORS = [

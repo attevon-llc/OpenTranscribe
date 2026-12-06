@@ -1,55 +1,21 @@
-"""
-Unified batch processing pipeline for speaker analysis migrations.
+"""File preparation for the speaker-attribute migration.
 
-Shared infrastructure for embedding migration (v3->v4), speaker attribute
-migration, and combined migration. Provides:
+Provides the session-detached data classes and the DB + presigned-URL step that
+``tasks/speaker_attribute_migration_task`` runs before it hands a file to the engine:
 - SpeakerSnapshot / PreparedFile data classes
 - File preparation (DB query + presigned URL generation)
-- Segment collection with merge + top-N selection
-- I/O-pipelined GPU processing (all extractions submitted upfront)
 
-Architecture:
-    ┌──────────────────────────────────────────────┐
-    │  I/O Pool (16 ffmpeg threads)                │
-    │  ALL segments for ALL files submitted UPFRONT │
-    └────────────────────┬─────────────────────────┘
-                         │ np.ndarray futures
-                         ▼
-    ┌──────────────────────────────────────────────┐
-    │  Sequential GPU processing                   │
-    │  One runner instance per batch task           │
-    │  Data already extracted before GPU needs it   │
-    └──────────────────────────────────────────────┘
-
-Why sequential works well:
-  - The I/O pool submits ALL ffmpeg extractions upfront (all files, all
-    segments) so audio data is already in memory before the GPU asks for it.
-  - GPU inference per segment is fast (~10-50ms); the bottleneck is I/O.
-  - A single model copy uses minimal VRAM (~400MB-1.5GB), leaving room
-    for residual transcription models.
-  - Celery handles multi-GPU parallelism: each GPU worker container picks
-    up its own batch task, so N GPUs process N batches simultaneously.
+No model runs here: embeddings and attributes come from ``ot-engine``.
 """
 
 import datetime
 import logging
-import time
-from collections.abc import Callable
-from concurrent.futures import Future
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
 from app.core.config import settings
-from app.core.constants import SPEAKER_SEGMENT_MIN_DURATION
-from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.db.session_utils import session_scope
-from app.services.audio_segment_utils import extract_audio_segment_np
-from app.services.audio_segment_utils import merge_adjacent_segments
-from app.services.audio_segment_utils import select_top_segments
-from app.services.speaker_analysis_models import MultiModelRunner
-from app.services.speaker_analysis_models import SegmentResult
 
 logger = logging.getLogger(__name__)
 
@@ -64,23 +30,9 @@ class PermanentFileError(Exception):
     caller must route it to ``increment_processed(success=False)``/
     ``failed_files``, not silently count it as done. Before this, both cases
     returned ``None`` and were indistinguishable, so a permanently-missing
-    file was retried forever by ``/retry-failed`` and its 512-d voiceprint
-    was silently orphaned by the eventual alias swap.
+    file was retried forever and its 512-d voiceprint was silently orphaned by the
+    eventual alias swap.
     """
-
-
-# I/O thread pool size — enough to keep ffmpeg extractions overlapping
-DEFAULT_IO_WORKERS = 16
-
-DEFAULT_MIN_DURATION = SPEAKER_SEGMENT_MIN_DURATION
-
-# Audio sample rate that ffmpeg resamples to — used for the minimum sample count check
-AUDIO_SAMPLE_RATE = 16000
-# Minimum extracted audio length in samples — must match SPEAKER_SHORT_SEGMENT_MIN_DURATION
-# so segments selected by the pipeline are never silently dropped here
-MIN_AUDIO_SAMPLES = int(SPEAKER_SHORT_SEGMENT_MIN_DURATION * AUDIO_SAMPLE_RATE)
-DEFAULT_MAX_SEGMENTS = 5
-FILE_SLOW_THRESHOLD_SECONDS = 120
 
 
 @dataclass
@@ -223,14 +175,9 @@ def prepare_file(
 
     # Generate presigned URL — ffmpeg will seek directly into MinIO.
     #
-    # Issue #657, defect 6: this used to be a flat 2h regardless of the
-    # deployment's actual signing-credential lifetime, while ALL 25 files in
-    # a batch are presigned upfront (submit_segment_fetches, below) and
-    # processed sequentially — a slow batch can outlive its own last file's
-    # URL. clamp_presigned_expiry() uses the deployment's real ceiling
-    # (PRESIGNED_URL_MAX_SECONDS, 6h default) instead of a value picked with
-    # no relation to it, which does not fix a batch slower than the ceiling
-    # but at minimum stops leaving 4 of those 6 hours unused for free.
+    # Issue #657, defect 6: the lifetime is the deployment's real signing-credential
+    # ceiling (PRESIGNED_URL_MAX_SECONDS, 6h default), not a flat 2h picked with no
+    # relation to it.
     from app.services.storage_backend import max_presigned_seconds
 
     audio_source = minio_client.presigned_get_object(
@@ -251,196 +198,3 @@ def prepare_file(
         organization_id=organization_id,
         storage_path=str(storage_path),
     )
-
-
-def collect_work_items(
-    prepared: PreparedFile,
-    min_duration: float = DEFAULT_MIN_DURATION,
-    max_segments: int = DEFAULT_MAX_SEGMENTS,
-) -> list[tuple[SpeakerSnapshot, dict[str, float]]]:
-    """Collect eligible speaking sections for analysis.
-
-    Adjacent segments (gap <= 0.5s) are merged into continuous speaking
-    sections, then the top N longest (above min_duration) are selected.
-    """
-    items: list[tuple[SpeakerSnapshot, dict[str, float]]] = []
-    for speaker in prepared.speakers:
-        segs = prepared.speaker_segments.get(speaker.id, [])
-        if not segs:
-            continue
-        merged = merge_adjacent_segments(segs)
-        selected = select_top_segments(merged, min_duration=min_duration, max_segments=max_segments)
-        for seg in selected:
-            items.append((speaker, seg))
-    return items
-
-
-def submit_segment_fetches(
-    prepared: PreparedFile,
-    pool: ThreadPoolExecutor,
-    min_duration: float = DEFAULT_MIN_DURATION,
-    max_segments: int = DEFAULT_MAX_SEGMENTS,
-) -> list[tuple[SpeakerSnapshot, dict, Future]]:
-    """Submit ffmpeg segment extraction jobs to a shared I/O thread pool.
-
-    Returns futures immediately — does NOT block.
-    """
-    work_items = collect_work_items(prepared, min_duration, max_segments)
-    futures = []
-    for speaker, seg in work_items:
-        duration = seg["end"] - seg["start"]
-        fut = pool.submit(
-            extract_audio_segment_np,
-            prepared.audio_source,
-            seg["start"],
-            duration,
-            audio_stream_index=prepared.audio_stream_index,
-        )
-        futures.append((speaker, seg, fut))
-    return futures
-
-
-def _process_file_segments(
-    runner: MultiModelRunner,
-    seg_futures: list[tuple[Any, dict, Future]],
-) -> dict[str, list[SegmentResult]]:
-    """Process all segment futures for one file, feeding audio to models.
-
-    Returns results grouped by model name.
-    Raises RuntimeError if ALL extractions fail (transient error).
-    """
-    results_by_model: dict[str, list[SegmentResult]] = {}
-    extraction_failures = 0
-    total_futures = len(seg_futures)
-
-    for speaker, _seg, fut in seg_futures:
-        try:
-            audio_np = fut.result(timeout=30)
-        except Exception as e:
-            logger.warning("Segment future failed for speaker %s: %s", speaker.id, e, exc_info=True)
-            extraction_failures += 1
-            continue
-
-        if audio_np is None or len(audio_np) < MIN_AUDIO_SAMPLES:
-            extraction_failures += 1
-            continue
-
-        # Feed same audio to all models back-to-back
-        segment_results = runner.process_segment(audio_np, 16000, speaker.id)
-        for sr in segment_results:
-            if sr.model_name not in results_by_model:
-                results_by_model[sr.model_name] = []
-            results_by_model[sr.model_name].append(sr)
-
-    if total_futures > 0 and extraction_failures == total_futures:
-        raise RuntimeError(f"All {total_futures} segment extractions failed")
-
-    return results_by_model
-
-
-# ---------------------------------------------------------------------------
-# Main pipeline entry point
-# ---------------------------------------------------------------------------
-
-
-def process_batch_pipelined(
-    prepared_files: list[tuple[str, PreparedFile]],
-    runner: MultiModelRunner,
-    result_writer: Callable[[PreparedFile, dict[str, list[SegmentResult]]], int],
-    is_running_check: Callable[[], bool],
-    on_file_success: Callable[[str], None],
-    on_file_failure: Callable[[str, Exception | None], None],
-    min_duration: float = DEFAULT_MIN_DURATION,
-    io_workers: int = DEFAULT_IO_WORKERS,
-) -> tuple[int, int]:
-    """Process files with I/O pipelining: all ffmpeg extractions upfront.
-
-    How it works:
-    1. Submit ALL segment extractions to the I/O thread pool (16 ffmpeg
-       workers). This starts immediately for ALL files in the batch.
-    2. Process files sequentially on GPU — by the time the GPU reaches
-       each file, its audio data is already extracted and waiting.
-    3. Write results (OpenSearch/PostgreSQL) after each file completes.
-
-    Multi-GPU scaling is handled by Celery: each GPU worker container
-    picks up its own batch task independently, so N GPUs = N parallel
-    batch tasks, each with its own model instance.
-
-    Args:
-        prepared_files: List of (file_uuid, PreparedFile) tuples.
-        runner: Warm-cached MultiModelRunner with loaded model(s).
-        result_writer: Callback to write results; receives (prepared,
-            results_by_model). Returns count of items written.
-        is_running_check: Returns False to abort processing.
-        on_file_success: Called with file_uuid after successful processing.
-        on_file_failure: Called with (file_uuid, exception) on failure.
-        min_duration: Minimum segment duration in seconds.
-        io_workers: Number of I/O thread pool workers for ffmpeg.
-
-    Returns:
-        (success_count, failure_count) tuple.
-    """
-    if not prepared_files:
-        return 0, 0
-
-    success = 0
-    failed = 0
-
-    with ThreadPoolExecutor(
-        max_workers=io_workers,
-        thread_name_prefix="pipeline-ffmpeg",
-    ) as io_pool:
-        # Submit ALL segment fetches upfront — FIFO ordering ensures
-        # early files' segments complete first, keeping GPU fed
-        file_work: list[tuple[str, PreparedFile, list]] = []
-        for fuuid, prepared in prepared_files:
-            seg_futures = submit_segment_fetches(prepared, io_pool, min_duration)
-            file_work.append((fuuid, prepared, seg_futures))
-
-        # Process files sequentially — GPU processes one file while
-        # I/O threads continue extracting segments for upcoming files
-        for fuuid, prepared, seg_futures in file_work:
-            if not is_running_check():
-                logger.warning("Migration stopped, aborting batch")
-                break
-
-            file_start = time.time()
-            try:
-                results_by_model = _process_file_segments(runner, seg_futures)
-                count = result_writer(prepared, results_by_model)
-                elapsed = time.time() - file_start
-
-                if elapsed > FILE_SLOW_THRESHOLD_SECONDS:
-                    logger.warning("%s… took %.1fs (slow)", fuuid[:12], elapsed)
-
-                success += 1
-                on_file_success(fuuid)
-
-                if count:
-                    logger.info("%s… %d items processed", fuuid[:12], count)
-
-            except Exception as e:
-                logger.exception("%s… failed: %s", fuuid[:12], e)
-                failed += 1
-                on_file_failure(fuuid, e)
-
-    return success, failed
-
-
-def cleanup_gpu_memory() -> None:
-    """Release cached CUDA/MPS memory so follow-on tasks don't OOM.
-
-    Call this at the end of GPU batch tasks to free intermediate tensors.
-    Does NOT unload warm-cached models — only frees PyTorch allocator caches.
-    """
-    import gc
-
-    gc.collect()
-    try:
-        import torch
-
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-            torch.cuda.synchronize()
-    except (ImportError, RuntimeError) as e:
-        logger.debug("CUDA cleanup skipped: %s", e, exc_info=True)

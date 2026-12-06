@@ -41,8 +41,6 @@ describe('frameKind', () => {
       'attribute_migration_complete',
       'data_integrity_progress',
       'data_integrity_complete',
-      'embedding_consistency_progress',
-      'embedding_consistency_complete',
       'voiceprint_upgrade_progress',
       'voiceprint_upgrade_paused',
       'voiceprint_upgrade_complete',
@@ -94,8 +92,8 @@ describe('progressFields: grouping key and status', () => {
     expect(p.status).toBe('processing');
     expect(progressFields('reindex_stopped', {}, echo).status).toBe('completed');
     expect(progressFields('migration_finalized', {}, echo).progressId).toBe('admin_migration');
-    expect(progressFields('embedding_consistency_complete', {}, echo)).toMatchObject({
-      progressId: 'admin_embedding_consistency',
+    expect(progressFields('data_integrity_complete', {}, echo)).toMatchObject({
+      progressId: 'admin_data_integrity',
       status: 'completed',
     });
   });
@@ -141,16 +139,6 @@ describe('progressFields: step text', () => {
     expect(
       progressFields('data_integrity_complete', { processed_files: 6 }, echo).currentStep
     ).toBe('notifications.progress.checkedComplete:{"count":6}');
-  });
-
-  it('synthesises embedding-consistency text from the repaired count', () => {
-    expect(
-      progressFields('embedding_consistency_progress', { processed_files: 1, total_files: 3 }, echo)
-        .currentStep
-    ).toBe('notifications.progress.repairingProgress:{"count":1,"total":3}');
-    expect(
-      progressFields('embedding_consistency_complete', { repaired: 2 }, echo).currentStep
-    ).toBe('notifications.progress.repairedComplete:{"count":2}');
   });
 
   it('files the three voiceprint upgrade frames on one aggregate card', () => {

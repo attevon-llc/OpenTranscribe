@@ -3,8 +3,9 @@
 For a cloud or BYO transcript (``asr.family = external``, no transcript: engine feature
 ``jobs.diarize``). The engine reads the ORIGINAL file by object key and decodes it once; the
 Python side keeps the words, merges the returned turns into them with ``assign_speakers`` and
-owns every database write. Selected by ``DiarizationProviderFactory`` when ``external`` is in
-``engine.engine_families``; otherwise ``LocalDiarizationProvider`` runs as before.
+owns every database write. The only detector for this server's speakers:
+``DiarizationProviderFactory`` refuses the run when ``external`` is switched off in
+``engine.engine_families``.
 """
 
 from __future__ import annotations

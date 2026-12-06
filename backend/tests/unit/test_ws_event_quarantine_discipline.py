@@ -70,10 +70,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         "support-access lifecycle notification to named users (request, decision, revocation); "
         "carries a grant uuid, never a MediaFile identity",
     ),
-    "api/endpoints/combined_speaker_migration.py::stop_combined_migration": (
-        1,
-        "admin migration control-plane event (stopped/running), no MediaFile identity",
-    ),
     "tasks/local_model_download.py::notify": (
         1,
         "super_admin model-download progress for the initiating admin (#1246); carries a "
@@ -148,10 +144,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         "to the admin who requested the run, same shape as the "
         "already-exempt opensearch_integrity_task.py::_notify",
     ),
-    "tasks/embedding_consistency_repair.py::_check_repair_completion": (
-        1,
-        "admin consistency-repair corpus-wide status, no single MediaFile identity",
-    ),
     "tasks/embedding_migration_v4_finalize.py::finalize_v4_migration_task": (
         2,
         "admin migration finalization status, no single MediaFile identity",
@@ -180,14 +172,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
     "tasks/speaker_clustering.py::_send_clustering_error": (
         1,
         "corpus-wide re-clustering error for the calling user, no single MediaFile identity",
-    ),
-    "tasks/speaker_embedding_consistency.py::_check_and_dispatch": (
-        2,
-        "admin consistency-check corpus-wide progress/status, no single MediaFile identity",
-    ),
-    "tasks/speaker_embedding_consistency.py::stop_consistency_repair": (
-        1,
-        "admin consistency-repair control-plane event, no MediaFile identity",
     ),
     "tasks/speaker_merge_task.py::process_speaker_merge_background": (
         1,

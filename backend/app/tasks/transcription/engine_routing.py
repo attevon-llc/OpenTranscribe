@@ -1,10 +1,9 @@
-"""Which chain a file takes: the Python GPU task, or the engine (docs plan section 8.3).
+"""Which engine family a local GPU run uses (docs plan section 8.3).
 
-Decided once at dispatch, next to the pipeline plan, and carried in the stage context as
-``engine_route`` so no stage re-reads a setting mid-run. Only local GPU transcription is a
-candidate: a lightweight CPU model and every cloud provider keep their own links. (A cloud or
-BYO transcript still uses the engine for its speakers, through the diarization provider
-factory, when the ``external`` family is enabled.)
+The engine is the only local GPU runtime. The route is decided once at dispatch, next to the
+pipeline plan, and carried in the stage context as ``engine_route`` so no stage re-reads a
+setting mid-run. A lightweight CPU model and every cloud provider keep their own links; a cloud
+or BYO transcript uses the engine for its speakers through the diarization provider factory.
 """
 
 from __future__ import annotations
@@ -65,7 +64,7 @@ class EngineRoute:
 
     @classmethod
     def from_context(cls, data: dict[str, Any] | None) -> EngineRoute | None:
-        """The route in a stage context, or ``None`` for a Python run."""
+        """The route in a stage context, or ``None`` for a CPU or cloud run."""
         return cls(**data) if data else None
 
 
@@ -85,27 +84,24 @@ def _family_for(db: Session, user_id: int, whisper_model: str | None) -> str:
 def resolve_engine_route(
     db: Session, plan: PipelinePlan, *, whisper_model: str | None, user_id: int
 ) -> EngineRoute | None:
-    """The engine route for a file, ``None`` for the Python path.
+    """The engine route for a local GPU run; ``None`` for a CPU model or a cloud provider.
 
     Raises:
-        DispatchBlockedError: 409 ``asr_family_unavailable``, Parakeet (a named model or the
-            user's family) while Parakeet is not enabled. The Python path cannot run it, and it is never silently run on
-            Whisper.
+        DispatchBlockedError: 409 ``asr_family_unavailable``, the file's family is switched off
+            (``engine.engine_families``) or this deployment runs no engine. Nothing else can
+            run it, and it is never silently run on another family.
     """
     if plan.transcription.engine != "local_gpu":
         return None
     family = _family_for(db, user_id, whisper_model)
-    enabled = enabled_families(db)
-    if family not in enabled:
-        if family == "parakeet":
-            raise DispatchBlockedError(
-                detail={
-                    "code": ASR_FAMILY_UNAVAILABLE,
-                    "family": family,
-                    "message": "This transcription model needs the engine, which is not "
-                    "enabled for it on this deployment. Choose another model.",
-                },
-                status_code=409,
-            )
-        return None
+    if family not in enabled_families(db):
+        raise DispatchBlockedError(
+            detail={
+                "code": ASR_FAMILY_UNAVAILABLE,
+                "family": family,
+                "message": "This transcription model needs the engine, which is not "
+                "enabled for it on this deployment. Choose another model.",
+            },
+            status_code=409,
+        )
     return EngineRoute(family=family, explicit_model=bool(whisper_model))

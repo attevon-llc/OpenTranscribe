@@ -153,7 +153,7 @@ def test_categorize_errors_boundary_vs_interior():
 
 def test_der_identity_zero():
     pytest.importorskip("pyannote.metrics")
-    from app.utils.diarization_metrics import der
+    from scripts.der_metric import der
 
     turns = [(0.0, 5.0, "A"), (5.0, 10.0, "B")]
     res = der(turns, turns, collar=0.0)

@@ -1,6 +1,6 @@
 """The full default model download must work on a CPU-only host (issue #1003).
 
-Baking models in a ``docker build`` stage (no GPU) failed three ways, all reproduced
+Baking models in a ``docker build`` stage (no GPU) failed two ways, both reproduced
 against the unmodified downloader inside the real backend image:
 
 1. The pinned pyannote fork's ``_gpu_empty_cache()`` calls ``torch.mps.empty_cache()``
@@ -8,28 +8,20 @@ against the unmodified downloader inside the real backend image:
    execute emptyCache() without MPS backend`` and aborts the diarization step.
 2. ``USE_GPU`` defaults to ``true``, so the WhisperX step asked for ``cuda``/``float16``
    on a host that has neither.
-3. ``DIAR_MODELS_DIR`` (``/models``) sits at the filesystem root and the image never
-   created it, so the non-root ``appuser`` could not provision diar-native models.
 """
 
 from __future__ import annotations
 
 import inspect
-import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from app.transcription.native_provision import DEFAULT_MODELS_DIR
 from tests.unit._downloader_package import package_module
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOWNLOADER_PY = REPO_ROOT / "scripts" / "download-models.py"
-DOCKERFILES = [
-    REPO_ROOT / "backend" / "Dockerfile.prod",
-    REPO_ROOT / "backend" / "Dockerfile.lite",
-]
 
 pytestmark = pytest.mark.skipif(
     not DOWNLOADER_PY.exists(), reason="scripts/download-models.py not present in this checkout"
@@ -177,22 +169,3 @@ def test_whisperx_group_reports_a_fixed_sentence_for_a_failed_download(
 
     assert result == {"whisperx": {"status": "failed", "error": "disk_full"}}
     assert "/secret/path" not in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("dockerfile", DOCKERFILES, ids=lambda p: p.name)
-def test_image_creates_diar_models_dir_owned_by_appuser(dockerfile):
-    """``DIAR_MODELS_DIR``'s default must exist in the image and be writable by appuser."""
-    text = dockerfile.read_text()
-    runs = re.split(r"^RUN ", text, flags=re.MULTILINE)
-    user_run = next((r for r in runs if "useradd" in r), None)
-    assert user_run is not None, f"{dockerfile.name}: no RUN step creates appuser"
-    # The RUN step ends at the first line without a trailing continuation.
-    step = re.split(r"(?<!\\)\n", user_run, maxsplit=1)[0]
-
-    models = re.escape(DEFAULT_MODELS_DIR)
-    assert re.search(rf"mkdir -p [^&]*{models}(\s|$)", step), (
-        f"{dockerfile.name} does not create {DEFAULT_MODELS_DIR} (DIAR_MODELS_DIR's default)"
-    )
-    assert re.search(rf"chown (-R )?appuser:appuser [^&]*{models}(\s|$)", step), (
-        f"{dockerfile.name} creates {DEFAULT_MODELS_DIR} but does not chown it to appuser"
-    )

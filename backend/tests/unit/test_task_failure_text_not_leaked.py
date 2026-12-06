@@ -177,7 +177,6 @@ def clustering_infra(monkeypatch):
     # tested on its own in test_maintenance_guards_during_upgrade.py.
     monkeypatch.setattr(speaker_clustering, "upgrade_in_progress", lambda _db: False)
     monkeypatch.setattr("app.utils.task_lock.task_lock_manager.acquire_lock", _lock)
-    monkeypatch.setattr("app.tasks.migration_pipeline.cleanup_gpu_memory", lambda: None)
 
 
 class _Tracker:

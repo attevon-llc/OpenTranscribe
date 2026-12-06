@@ -178,6 +178,7 @@ def run_cached(
     out = args.out or oracle_dir(oracle if model_id is None else model_id, key)
     if (out / 'MANIFEST.sha256').exists() and not args.force:
         print(f'cache hit: {out}')
+        print(f'ORACLE_DIR={out}')
         return out
     started = time.perf_counter()
     outputs, tensors, extra = compute()
@@ -205,6 +206,7 @@ def run_cached(
     )
     write_manifest(out)
     print(f'wrote {out} in {elapsed:.1f}s')
+    print(f'ORACLE_DIR={out}')
     return out
 
 

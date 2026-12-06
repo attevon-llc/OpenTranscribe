@@ -20,6 +20,8 @@ if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
 import build_sets
+import compare
+import compare_targets
 import e21
 import fetch_models
 import oracle_common
@@ -436,3 +438,176 @@ def test_fetch_plan_reads_pickles_only_where_safetensors_are_missing() -> None:
         "tokenizer_config.json",
     ]
     assert fetch_models.snapshot_plan(models["gender"])["revision"] == models["gender"]["revision"]
+
+
+# --- the comparison kinds ----------------------------------------------------------------------
+
+_RUN = _DIR / "run-model-parity.sh"
+
+
+def test_scores_pass_inside_tolerance_and_list_a_tie_at_a_threshold() -> None:
+    oracle = {"a": {"toxic": 0.4999}, "b": {"toxic": 0.10}}
+    rust = {"a": {"toxic": 0.5009}, "b": {"toxic": 0.1004}}
+    result = compare.compare_scores(oracle, rust, abs_tol=2e-3, thresholds=(0.5, 0.7), tie_tol=2e-3)
+    assert result["ok"] and result["failure_count"] == 0
+    assert result["tie_count"] == 1 and "a/toxic@0.5" in result["ties"][0]
+    assert result["metrics"]["max_abs_delta"] == pytest.approx(1e-3)
+
+
+def test_a_score_beyond_tolerance_or_a_flag_flip_away_from_a_threshold_fails() -> None:
+    result = compare.compare_scores(
+        {"a": {"toxic": 0.20}},
+        {"a": {"toxic": 0.80}},
+        abs_tol=2e-3,
+        thresholds=(0.5,),
+        tie_tol=2e-3,
+    )
+    assert not result["ok"]
+    assert result["metrics"]["flag_disagreements"] == 1
+
+
+def test_scores_report_a_missing_item_and_a_blank_on_one_side() -> None:
+    result = compare.compare_scores(
+        {"a": {"toxic": 0.1}, "b": None, "c": {"toxic": 0.1}},
+        {"a": {"toxic": 0.1}, "b": {"toxic": 0.1}},
+        abs_tol=1e-3,
+        thresholds=(0.5,),
+        tie_tol=1e-3,
+    )
+    assert not result["ok"] and result["failure_count"] == 2
+
+
+def test_an_order_swap_beyond_the_gap_fails_and_one_inside_it_is_listed() -> None:
+    oracle = {"q": {"p1": 3.0, "p2": 2.0, "p3": 1.995}}
+    swapped_far = {"q": {"p1": 2.0, "p2": 3.0, "p3": 1.995}}
+    far = compare.compare_order(oracle, swapped_far, abs_tol=2.0, gap_tol=2e-2)
+    assert not far["ok"] and far["metrics"]["order_violations"] >= 1
+    swapped_near = {"q": {"p1": 3.0, "p2": 1.994, "p3": 1.995}}
+    near = compare.compare_order(oracle, swapped_near, abs_tol=2e-2, gap_tol=2e-2)
+    assert near["ok"] and near["tie_count"] == 1
+
+
+def test_an_order_with_equal_rust_scores_does_not_hide_a_large_oracle_gap() -> None:
+    result = compare.compare_order(
+        {"q": {"a": 2.0, "b": 0.0}}, {"q": {"a": 1.0, "b": 1.0}}, abs_tol=5.0, gap_tol=0.1
+    )
+    assert not result["ok"]
+
+
+def test_cosine_requires_the_minimum_and_identical_neighbours() -> None:
+    np = pytest.importorskip("numpy")
+    rng = np.random.default_rng(1)
+    corpus = rng.standard_normal((30, 16)).astype("float32")
+    queries = rng.standard_normal((4, 16)).astype("float32")
+    oracle = {"queries": queries, "chunks": corpus}
+    same = compare.compare_cosine(
+        oracle, dict(oracle), min_cosine=0.9999, neighbours=("queries", "chunks", 5)
+    )
+    assert same["ok"] and same["metrics"]["min_cosine"] == pytest.approx(1.0)
+    noisy = {
+        "queries": queries,
+        "chunks": corpus + rng.standard_normal(corpus.shape).astype("float32"),
+    }
+    assert not compare.compare_cosine(
+        oracle, noisy, min_cosine=0.9999, neighbours=("queries", "chunks", 5)
+    )["ok"]
+
+
+def test_spans_must_match_as_a_set_and_a_near_threshold_span_is_a_tie() -> None:
+    oracle = {"c": [["EMAIL", 0, 5, 0.9, "R"], ["NAME", 6, 9, 0.4004, "G"]]}
+    rust = {"c": [["EMAIL", 0, 5, 0.9, "R"]]}
+    tie = compare.compare_spans(oracle, rust, threshold=0.4, score_tol=2e-3, tie_tol=2e-3)
+    assert tie["ok"] and tie["tie_count"] == 1
+    shifted = {"c": [["EMAIL", 0, 6, 0.9, "R"], ["NAME", 6, 9, 0.4004, "G"]]}
+    bad = compare.compare_spans(oracle, shifted, threshold=0.4, score_tol=2e-3, tie_tol=2e-3)
+    assert not bad["ok"]
+    assert bad["metrics"]["missing_spans"] == 1 and bad["metrics"]["extra_spans"] == 1
+
+
+def test_span_scores_must_agree_within_tolerance() -> None:
+    result = compare.compare_spans(
+        {"c": [["IP", 0, 4, 0.5, "R"]]},
+        {"c": [["IP", 0, 4, 0.51, "R"]]},
+        threshold=0.0,
+        score_tol=1e-9,
+        tie_tol=0.0,
+    )
+    assert not result["ok"]
+
+
+def test_a_gender_label_flip_fails_and_probabilities_are_compared_per_clip() -> None:
+    oracle = {"s": {"label": "female", "clips": [[0.9, 0.1], [0.8, 0.2]]}}
+    same = compare.compare_labels(
+        oracle, {"s": {"label": "female", "clips": [[0.9005, 0.0995], [0.8, 0.2]]}}, prob_tol=2e-3
+    )
+    assert same["ok"]
+    flipped = compare.compare_labels(
+        oracle, {"s": {"label": "male", "clips": [[0.9, 0.1], [0.8, 0.2]]}}, prob_tol=2e-3
+    )
+    assert not flipped["ok"] and flipped["metrics"]["label_mismatches"] == 1
+
+
+def test_exact_names_the_first_difference() -> None:
+    a = {"x": [{"label": "PERSON", "start": 1}]}
+    b = {"x": [{"label": "ORG", "start": 1}]}
+    result = compare.compare_exact(a, b)
+    assert not result["ok"] and result["failures"] == ["$.x[0].label: 'PERSON' vs 'ORG'"]
+    assert compare.compare_exact(a, a)["ok"]
+
+
+def test_the_score_file_is_what_parity_gate_reads() -> None:
+    result = compare.compare_exact({"a": 1}, {"a": 1})
+    scores = compare.score_file("t", [result])
+    assert scores["schema"] == "ot-parity-score/v1"
+    assert scores["aggregate"]["metrics"]["equal"] == {"value": 1.0}
+
+
+def test_every_target_names_an_existing_oracle_and_a_known_tier() -> None:
+    targets = compare_targets.TARGETS
+    assert len(targets) == 16
+    assert [t for t, v in targets.items() if not (_DIR / v["oracle"]).exists()] == []
+    assert {v["tier"] for v in targets.values()} == {"A", "B"}
+    assert {t for t, v in targets.items() if v["tier"] == "B"} == {"toxicity-multi"}
+
+
+def test_the_runner_prints_help_lists_targets_and_dry_runs() -> None:
+    def run(*argv: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(_RUN), *argv], capture_output=True, text=True, check=False, timeout=60
+        )
+
+    assert "--side" in run("--help").stdout
+    assert len(run("--list").stdout.splitlines()) == 16
+    dry = run("--dry-run", "--all", "--gpu", "1", "--no-lock")
+    assert dry.returncode == 0, dry.stderr
+    assert dry.stdout.count("== ") == 16 and "oracle_toxicity.py --model toxicity-en" in dry.stdout
+    assert "CUDA_VISIBLE_DEVICES= " in dry.stdout and "nice -n 19" in dry.stdout
+
+
+def test_the_runner_refuses_gpu_zero_and_unknown_targets() -> None:
+    def run(*argv: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(_RUN), *argv], capture_output=True, text=True, check=False, timeout=60
+        )
+
+    refused = run("--dry-run", "--all", "--gpu", "0", "--no-lock")
+    assert refused.returncode == 2 and "never GPU 0" in refused.stderr
+    assert run("--dry-run", "--model", "nope", "--no-lock").returncode == 2
+    assert run("--dry-run", "--no-lock").returncode == 2
+
+
+def test_neighbours_can_differ_while_every_row_still_meets_the_cosine_bar() -> None:
+    np = pytest.importorskip("numpy")
+
+    def unit(angle: float) -> list[float]:
+        return [float(np.cos(angle)), float(np.sin(angle))]
+
+    queries = np.array([[1.0, 0.0]], dtype="float32")
+    oracle = {"queries": queries, "chunks": np.array([unit(0.4500), unit(0.4505)], dtype="float32")}
+    # Each row rotated by 0.001 rad (cosine 0.9999995) is enough to swap the two chunks' order.
+    rust = {"queries": queries, "chunks": np.array([unit(0.4515), unit(0.4505)], dtype="float32")}
+    result = compare.compare_cosine(
+        oracle, rust, min_cosine=0.9999, neighbours=("queries", "chunks", 1)
+    )
+    assert result["metrics"]["rows_below_cosine"] == 0
+    assert result["metrics"]["neighbour_mismatches"] == 1 and not result["ok"]

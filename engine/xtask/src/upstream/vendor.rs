@@ -7,6 +7,12 @@
 //! checked against its `pins.toml` sha256 before it is applied, and a patch file the ledger does
 //! not list stops the run, so the image carries exactly what the ledger records. `git apply`
 //! (the Pro Git book, "git apply"; it works outside a repository) applies them in ledger order.
+//!
+//! A crate that lives in a subdirectory of its repository (`package_dir`, such as
+//! `crates/cudakit`) has patches whose paths start there, and that may also change files outside
+//! the crate. Its package is therefore laid out at that path in a scratch tree, the patches are
+//! applied with `git apply --include=<package_dir>/*` (git's own filter, "git apply" manual page:
+//! `--include=<path-pattern>`), and the crate directory is moved to `<out>/<crate>`.
 
 use std::path::{Path, PathBuf};
 
@@ -57,13 +63,46 @@ fn vendor_crate(
             dest.display()
         ));
     }
-    copy_tree(&package, &dest).map_err(|e| format!("copying {}: {e}", package.display()))?;
+    if entry.package_dir.is_empty() {
+        return patched_copy(&package, &dest, &dest, None, &patches);
+    }
+    let tree = out.join(format!(".{}-tree", entry.name));
+    if tree.exists() {
+        return Err(format!(
+            "{} already exists; remove it first",
+            tree.display()
+        ));
+    }
+    let crate_dir = tree.join(&entry.package_dir);
+    let include = format!("--include={}/*", entry.package_dir);
+    let made = patched_copy(&package, &tree, &crate_dir, Some(&include), &patches).and_then(|()| {
+        std::fs::rename(&crate_dir, &dest)
+            .map_err(|e| format!("moving {} to {}: {e}", crate_dir.display(), dest.display()))
+    });
+    // The scratch tree holds nothing once the crate is moved out, or a failed attempt.
+    drop(std::fs::remove_dir_all(&tree));
+    made
+}
+
+/// Copies `package` to `crate_dir` inside `tree` (the same directory for a crate at its
+/// repository's root) and applies `patches` there with `include` as the path filter.
+fn patched_copy(
+    package: &Path,
+    tree: &Path,
+    crate_dir: &Path,
+    include: Option<&str>,
+    patches: &[PathBuf],
+) -> Result<(), String> {
+    copy_tree(package, crate_dir).map_err(|e| format!("copying {}: {e}", package.display()))?;
     // A ceiling at the parent keeps git from treating an enclosing repository as the target.
-    let ceiling = dest.parent().unwrap_or(&dest).to_path_buf();
+    let ceiling = tree.parent().unwrap_or(tree).to_path_buf();
     let envs = [("GIT_CEILING_DIRECTORIES", ceiling.as_path())];
-    for patch in &patches {
+    for patch in patches {
         let file = patch.to_string_lossy();
-        git(&dest, &["apply", "--", &file], &envs, None).map_err(|e| e.to_string())?;
+        let mut args = vec!["apply"];
+        args.extend(include);
+        args.extend(["--", &file]);
+        git(tree, &args, &envs, None).map_err(|e| e.to_string())?;
     }
     Ok(())
 }

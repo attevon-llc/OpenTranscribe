@@ -6082,6 +6082,8 @@
   "settings.transcriptionDefaults.save": "保存默认值",
   "settings.transcriptionDefaults.saved": "已保存部署默认值",
   "settings.transcriptionDefaults.saveFailed": "无法保存默认值",
+  "settings.transcriptionDefaults.verbatimFillers": "保留语气填充词(逐字)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "默认关闭:Parakeet 转录会省略“嗯”“呃”等声音。需要保留每个声音时(例如法律或研究用转录)可开启。适用于此后转录的文件。",
   "settings.transcriptionDefaults.loadFailed": "无法加载默认值",
   "settings.mediaSources.privateHosts.title": "私有媒体主机",
   "settings.mediaSources.privateHosts.desc": "位于私有网络中的媒体服务器（例如 http://10.0.0.5:8080）默认会被拒绝，以免被用来探测您的网络。请每行列出一个您信任的主机。只有超级管理员可以更改此项。",

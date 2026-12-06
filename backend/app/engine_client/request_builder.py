@@ -58,6 +58,8 @@ class EngineJobInputs:
     #: The 16 kHz WAV preprocess staged on the shared scratch volume for an engine that does not
     #: decode the original itself; empty = the engine reads the object by ``bucket``/``key``.
     scratch_path: str = ""
+    #: Keep Parakeet's hesitation sounds in the result (``transcription.verbatim_fillers``).
+    verbatim_fillers: bool = False
 
 
 def fairness_key(secret: str, owner_uuid: str) -> bytes:

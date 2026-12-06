@@ -366,7 +366,7 @@ cache from D's output instead of the warm shared cache, so A transcribes on weig
 downloader fetched. When D fails, A falls back to the shared cache and still measures the install
 on its own. `WHISPER_MODEL` and `OPENSEARCH_MODELS` default to the same values in both, which is
 what makes the hand-over complete. Lite (C) is not seeded from D: no lite install runs
-`download-models.py` (its diar-native export comes from the lite image's own `diar-server`).
+`download-models.py` (the engine's model sets come from `ot-engine models pull`).
 Evidence lands in `TEST_ROOT` (`groups.tsv`, `artifacts.tsv`, `hardlink.tsv`, `groups/<group>.log`,
 `REPORT.md`); read it through `scripts/release-tests/lib/cold-model-download.py outcome`.
 
@@ -449,7 +449,7 @@ An upgrade is not only a database check. The scenario asserts:
 | Data integrity | Row counts, MinIO ETags, per-file transcript prefixes, speakers |
 | **Running version** | `/api/version` equals the version under test, and is not `"unknown"` |
 | **API routes** | No `METHOD /path` present before the upgrade is missing after — route existence only, not field, parameter or type compatibility (that is `backend/openapi.json`, diffed per-PR in CI) |
-| Search | The OpenSearch ML model is `DEPLOYED`, not a silent BM25 fallback |
+| Search | The engine is ready with every model set `verified` before any upload, so embeddings are not silently skipped (a BM25-only fallback) |
 | **New work** | A file uploaded **after** the upgrade transcribes, produces segments, and becomes searchable |
 
 The running-version assertion is what turns "a container started" into "the new
@@ -590,7 +590,7 @@ release never publishes it and it never carries `:vX.Y.Z` or `:latest`.
 
 `vX.Y.Z-cuda-arm64` is **reserved in the grammar but not built**: there is no aarch64 CUDA
 torch wheel at the pinned version, `onnxruntime-gpu` publishes no aarch64 wheels at all, and
-diar-native ships no CUDA arm64 build of its sidecar. So the full image is **amd64-only**, and
+the engine ships no CUDA arm64 build. So the full image is **amd64-only**, and
 `opentranscribe.sh` defaults an arm64 host to the lite image with an explanation.
 
 `publish` first proves it is pushing the validated bytes: every declared leg must be in

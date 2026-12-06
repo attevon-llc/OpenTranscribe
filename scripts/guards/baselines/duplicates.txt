@@ -64,8 +64,6 @@ backend/tests/integration/test_cleanup_test_data_isolated.py	1	pre-existing dupl
 backend/tests/integration/test_cleanup_test_users_isolated_db.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_dbs_wait_for_speaker_attributes.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_dbs_wait_for_table_settled.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/integration/test_diar_native_cross_card_placement_live.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/integration/test_diar_native_multigpu_provider_live.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_diarization_regression.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_diarizer_lifecycle.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_digest_plane_opensearch.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

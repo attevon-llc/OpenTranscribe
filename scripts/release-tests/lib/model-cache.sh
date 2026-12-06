@@ -87,7 +87,11 @@ mc_is_pathsec_subdir() {
 # mc_assert_no_hardlinks/mc_break_hardlinks print, specifically claim "nltk
 # pathsec refuses" — folding a corruption concern in there would make those
 # messages lie about a directory that never refuses anything.
-MC_NO_HARDLINK_SUBDIRS=("diar-native")
+#
+# engine (v0.8.0): `ot-engine` writes under `${MODEL_CACHE_DIR}/engine` in place (the
+# `models verify` marker engine-provision.json, the speakrs tune file, the CUDA kernel cache),
+# so it has the same rewrite-reaches-the-source hazard and gets a real copy too.
+MC_NO_HARDLINK_SUBDIRS=("diar-native" "engine")
 
 mc_is_no_hardlink_subdir() {
     local candidate="$1" sub
@@ -238,7 +242,7 @@ mc_seed_cache() {
     local subs=("$@")
 
     if [[ ${#subs[@]} -eq 0 ]]; then
-        subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native)
+        subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native engine)
     fi
 
     local sub
@@ -287,7 +291,7 @@ mc_topup_from_live() {
     local live_root="$1" shared_root="$2"
     shift 2
     local subs=("$@")
-    (( ${#subs[@]} )) || subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native)
+    (( ${#subs[@]} )) || subs=(huggingface torch nltk_data sentence-transformers pyannote diar-native engine)
 
     [[ -d "$live_root" ]] || {
         gr_warn "model cache: no live cache at $live_root — cannot top up the shared cache"

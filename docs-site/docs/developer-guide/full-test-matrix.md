@@ -17,7 +17,7 @@ matrix on a branch before opening a PR; run `release.sh` when you are actually c
 
 Every leg here wraps an existing script. This doc does not introduce new test logic — it
 sequences `scripts/validate-deployments.sh`, `scripts/run-integration-tests.sh`,
-`scripts/run-auth-e2e.sh`, `scripts/diar-native-smoke.sh`,
+`scripts/run-auth-e2e.sh`, `scripts/engine-smoke.sh`,
 `scripts/release-tests/{test-fresh-install,test-upgrade}.sh`, and `scripts/release.sh` itself.
 `scripts/test-matrix.sh` is a thin dispatcher over exactly this table — see
 ["Anti-staleness"](#anti-staleness) below.
@@ -62,10 +62,10 @@ follows (the fifth field of `test-matrix.sh`'s `LEGS` table, shown by `--list`):
 
 - `standard` — the contract above. Used by everything except the three smoke scripts.
 - `smoke` — `0` pass, `1` check failed, **`4` NOT MEASURED**. Used by `gpu-scale-smoke.sh`,
-  `diar-native-smoke.sh` and `lite-smoke.sh`, whose own headers document it.
+  `engine-smoke.sh` and `lite-smoke.sh`, whose own headers document it.
 
 So exit `4` means "operator abort" in one and "not measured" in the other. Declaring it per leg
-is what lets the dispatcher report a smoke script's honest *"there is no running diar-native
+is what lets the dispatcher report a smoke script's honest *"there is no running ot-engine
 container"* as a `SKIP` with that reason, instead of misreading it as an abort.
 `backend/tests/unit/test_test_matrix_execution.py` fails if a leg's contract stops matching the
 script it wraps, if a leg names a path that does not exist, or if the placeholder ever returns.
@@ -85,7 +85,7 @@ login) and asserts on outcome, not just that a command exited 0.
 |---|---|---|---|
 | Dev — baseline | Stage 2A | Real: upload, e2e, chat vs mock + real vLLM, all 3 auth IdPs | Leg 4 (real vLLM) is **not reproducible on a 12 GB GPU** — the default model does not fit at any documented setting ([#608](https://github.com/attevon-llc/OpenTranscribe/issues/608)); see Cycle 2A below for the numbers and the (unverified) `--enforce-eager` escape hatch |
 | Dev — GPU scaling | Stage 2B | Real: N-worker topology, concurrent uploads, OOM check | [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609): the Flower leg only proves the worker answered a `?refresh=1` broadcast, not that N workers are registered in the plain `/api/workers` snapshot — that endpoint is a one-shot cache taken at Flower's own process startup and is never refreshed on a timer, so an unrefreshed read can omit a healthy worker forever |
-| Dev — diarization | Stage 2C | Real: diar-native default path. PyAnnote fallback coverage is **partial** — see gaps | `diar-native-smoke.sh` exits `4` (NOT MEASURED) when no sidecar container is found. `test-matrix.sh` now exits its own `EXIT_NOT_MEASURED` (5) rather than 0 whenever any leg reported NOT MEASURED, and `run-integration-tests.sh` treats it as a non-fatal skip **only when the sidecar was not expected** (`diar_native_sidecar_expected()`: engine.diarizer_backend resolves to native AND weights-or-token are configured) — when it WAS expected, NOT MEASURED is filed as a FAILURE, not a skip (issue #669). Of the four suites this leg leans on: `test_native_embedding_equivalence.py`'s core sidecar-vs-PyAnnote equivalence claim is now asserted against a **frozen, committed reference vector** (`tests/fixtures/embeddings/pyannote_v4_reference_vectors.json`) and needs no `pyannote.audio` import, so it survives PyAnnote's absence — one PyAnnote-requiring re-validation test remains inside it and is separately named. The `karpathy_10m.*` PyAnnote fixture trio is still live (PyAnnote is not being removed on this branch) with a corrected, per-trio-verified regeneration procedure. `test_diarizer_lifecycle.py` is untouched by this pass and remains PyAnnote-pinned. `test_diarization_perf_gates.py` measures **PyAnnote timings on one reference GPU only** — it does not gate diar-native's own performance at all, and its docstring now says so explicitly rather than implying native coverage; no native perf gate exists yet (issue #669) |
+| Dev — engine | Stage 2C | Real: the engine (`ot-engine`, in every stack) is ready, every model set is verified, it has never restarted, and on a GPU profile its process holds device memory (`engine-smoke.sh`) | `engine-smoke.sh` exits `4` (NOT MEASURED) when no engine container is found or a GPU profile cannot be confirmed without `nvidia-smi`. `test-matrix.sh` exits its own `EXIT_NOT_MEASURED` (5) rather than 0 whenever any leg reported NOT MEASURED. `run-integration-tests.sh` runs the same script in its GPU phase and files ANY non-zero exit as a FAILURE: the engine is never optional, so there is no "not expected here" skip. This is readiness and placement, not output quality: the diarization regression and perf suites (`test_diarization_regression.py`, `test_diarization_perf_gates.py`) are separate, and the perf gate measures one reference GPU only |
 | Dev — lite/CPU | Stage 2D | **Topology-only** — proves no GPU worker/memory, uploads nothing | The pipeline itself (ASR/search/chat) is NOT exercised here — see the lite-mode rehearsal row below |
 | Prod — model downloader, cold cache | Stage 3, Scenario D (`test-cold-model-download.sh`, criteria `cold-cache-*`) | Real: every `download-models.py` group, each in its own container, from an empty cache, CPU-only (no `--gpus`, `torch.cuda.is_available()` asserted False), in the image under test with the release checkout's script mounted; weights checked on disk independently of exit codes; nltk run on a `cp -al` copy must fail naming pathsec or leave a loadable corpus. A passing run becomes Scenario A's model cache. v0.6.0's image fails it (`pyannote(rc=1)`) | **Does not prove**: the downloader on a GPU (the v0.6.0 failure was identical on GPU 1, so CPU is the deterministic leg; `--gpus` code paths such as float16 are not exercised); `download-models.sh` itself (its mounts are unit-tested equal, its GPU detection and token prompt are not run); the whole script in ONE process (each group is its own `--only` run); a network-restricted host; the lite image (no lite install runs `download-models.py`). Needs `HUGGINGFACE_TOKEN`, else not-measured |
 | Prod — fresh install | Stage 3 | Real: full install against a built image, model cache seeded from Scenario D's cold download when it passed (else the warm shared cache; `model-cache-source.txt` says which) | The installer's own `download_ai_models` is still skipped (`OPENTRANSCRIBE_UNATTENDED=1`); Scenario D is what runs the downloader |
@@ -217,8 +217,7 @@ vLLM first — both want VRAM.
 
 `./opentr.sh start dev --gpu-scale --gpu-scale-default-worker 0|1` sets `GPU_SCALE_DEFAULT_WORKER`
 **after** `.env` is sourced, so it wins where a pre-exported value would be silently overwritten
-(`.env` is shared with the live stack and must not be edited). Use `0` for the cross-card
-diar-native tests so the default `celery-worker` does not consume the `gpu` queue. Only `0` or `1`
+(`.env` is shared with the live stack and must not be edited). Use `0` when the engine runs on another card so the default `celery-worker` does not consume the `gpu` queue. Only `0` or `1`
 are accepted and it requires `--gpu-scale`; misuse exits 2.
 
 Run via `scripts/gpu-scale-smoke.sh`. `docker-compose.gpu-scale.yml` runs exactly ONE celery
@@ -234,79 +233,47 @@ still importing torch/whisperx when Flower booted is absent from it forever; see
 `celery-worker-gpu-scaled` logs during the run, and batch wall-clock is less than N times a
 single-file baseline.
 
-#### diar-native routing under gpu-scale / gpu-split — hardware-gated
+#### Engine placement under gpu-scale / gpu-split — hardware-gated
 
-These two rows cannot be cleared by `docker compose config` or by "a job completed": the
-PyAnnote fallback is silent by design, so an unreachable sidecar still yields correct
-transcripts ([#655](https://github.com/attevon-llc/OpenTranscribe/issues/655),
-[#711](https://github.com/attevon-llc/OpenTranscribe/issues/711)). Static wiring is enforced by
-`backend/tests/unit/test_diar_native_overlay_wiring.py`; the live proof is
-`backend/tests/integration/test_diar_native_multigpu_provider_live.py`, which is
-`integration`/`gpu`-marked and therefore **never runs in CI** — it must be run by hand on
-multi-GPU hardware:
+The engine is one container shared by every worker topology, so there is no per-topology
+sidecar routing to prove any more. What a static check cannot clear is **which card the engine
+holds**: `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1; never GPU 0) is applied by
+`docker-compose.engine-gpu.yml`, and the live proof is
+`backend/tests/integration/test_engine_live.py`, `integration`/`gpu`-marked and therefore **never
+run in CI**. It takes ground truth by process, not by the `device_ids:` reservation: the engine's
+`docker top` pids against `nvidia-smi --query-compute-apps=pid,gpu_uuid`, mapped to nvidia-smi
+indices, and fails if the engine holds memory on GPU 0 or on a card other than the configured one.
+On the cpu profile it asserts the container carries no device reservation instead.
 
-```bash
-cd backend && POSTGRES_PORT=<offset+5176> BACKEND_PORT=<offset+5174> \
-  venv/bin/python -m pytest tests/integration/test_diar_native_multigpu_provider_live.py \
-  --override-ini="addopts=" -m "integration or gpu" -v
-```
-
-⚠️ Bring up **exactly one** diarizing topology per run. With `celery-worker-gpu-scaled` and
-`celery-worker-gpu-diarize` both up, the broker picks the worker and the result is
-unattributable; the probe skips as NOT MEASURED rather than passing.
-
-| Row | Evidence |
-|---|---|
-| `--gpu-scale` reaches diar-native | `celery-worker-gpu-scaled`: `native diarization done in 2.8s`, `diarization_provider == "native"`, 0 fallback lines |
-| `--with-gpu-split` reaches diar-native | `celery-worker-gpu-diarize`: `native diarization done in 3.3s`, 0 fallback lines; `celery-worker-gpu-transcribe` diarized nothing, i.e. it forwarded |
-
-**Cross-card placement.** `GPU_SCALE_DEVICE_ID` defaults to `2` while the sidecar defaults to
-`DIAR_NATIVE_GPU:-${GPU_DEVICE_ID:-0}`, so the shipped defaults describe a **cross-card**
-arrangement, and it must be verified on two different physical cards, not on one.
-
-`opentr.sh` has a `--diar-native-gpu N` flag for this (applied *after* `--gpu-device`, so the two
-can differ; `--gpu-device` alone pins every `GPU_DEVICE_VARS` entry, including `DIAR_NATIVE_GPU`,
-to the same value). Use the flags, not exports: `opentr.sh` sources `.env` after your environment,
-so an exported `GPU_SCALE_DEVICE_ID` is overridden, and it prints a warning for each exported
-device id that lost.
+`--gpu-device N` moves `ENGINE_GPU_DEVICE_ID` with the other device ids. Use the flags, not
+exports: `opentr.sh` sources `.env` after your environment, so an exported device id is
+overridden, and it prints a warning for each one that lost.
 
 ```bash
-./opentr.sh start dev --fresh xcard --gpu-scale --port-offset 300 \
-  --gpu-device <worker-gpu> --diar-native-gpu <sidecar-gpu>
+./opentr.sh start dev --fresh xcard --gpu-scale --port-offset 300 --gpu-device <gpu>
 
 cd backend && POSTGRES_PORT=<offset+5176> BACKEND_PORT=<offset+5174> \
-  venv/bin/python -m pytest tests/integration/test_diar_native_cross_card_placement_live.py \
+  venv/bin/python -m pytest tests/integration/test_engine_live.py \
   --override-ini="addopts=" -m "integration or gpu" -v
 ```
-
-Take ground truth by process, not by the `device_ids:` reservation alone: cross-reference
-`docker top` of the sidecar and of the worker against
-`nvidia-smi --query-compute-apps=pid,gpu_uuid` and `nvidia-smi --query-gpu=index,uuid`, and confirm
-the two processes hold CUDA contexts on different cards. Then check the job logs show
-`native diarization done` and no `falling back to pyannote` lines.
-
-Cross-card placement works and was not measurably slower than same-card: the loopback hop between
-two containers on the compose bridge costs nothing next to GPU compute. That is one measurement
-under light load, not a throughput claim under contention. The live probe is
-`test_diar_native_cross_card_placement_live.py` (integration/gpu-marked, so never run in CI); the
-unmarked companion guard is `test_opentr_diar_native_gpu_override.py`.
 
 The default worker (`celery-worker`, scaled up via `GPU_SCALE_DEFAULT_WORKER=1`) is also
 diarize-capable; when it is up beside `celery-worker-gpu-scaled` the broker picks the worker and
 the result is unattributable. Stop it with `docker stop` (not a signal) before measuring.
 
-### Cycle 2C — diarization providers (~20 min, can fold into 2A if VRAM allows)
+### Cycle 2C — engine readiness (~5 min, can fold into 2A)
 
-diar-native loads by **default** — `--no-diar-native` is what suppresses it — so Cycle 2A already
-exercises it; this is not a separate opt-in overlay. Add:
+The engine is a service of every stack, so Cycle 2A already exercises it; this leg asks the
+questions a completed job does not answer. Run:
 
 ```
-./scripts/diar-native-smoke.sh
+./scripts/engine-smoke.sh
 ```
 
-Pass: the diar-native container holds non-zero device memory and shows no restart loop. Then run
-one transcription with `--no-diar-native` to prove the PyAnnote fallback still works. Pass:
-completes, speakers assigned.
+Pass: the container has never restarted, `ot-engine healthcheck --ready` exits 0, every set
+`ot-engine models list` names reports `verified`, and on a GPU profile the engine's process
+holds non-zero device memory. There is no PyAnnote fallback to rehearse: v0.8.0 has no Python
+diarization path, so an engine that is down fails the transcription instead of degrading it.
 
 ### Cycle 2D — lite / CPU-only (~20 min)
 

@@ -224,17 +224,6 @@ FIPS_MODE_SUITES=(tests/pki_auth tests/test_mfa_security.py
                   tests/test_fedramp_controls.py tests/test_fips_140_3.py
                   tests/test_auth_config_service.py tests/test_admin_security.py)
 
-# --- diar-native "sidecar expected" predicate --------------------------------
-#
-# diar_native_sidecar_expected() used to be defined here. It moved to
-# scripts/lib/diar-native-expected.sh when run-dev-tests.sh needed the same question (to
-# decide whether --with-diar-native belongs in its auto-started overlay set) — see that
-# file's header. Sourced rather than copied, for the reason this block already gave: a
-# second copy of "is native diarization configured?" is how this repo's env-var drift
-# usually starts.
-# shellcheck source=lib/diar-native-expected.sh
-source "$SCRIPT_DIR/lib/diar-native-expected.sh"
-
 FAILED_PHASES=()
 SKIPPED_PHASES=()   # phases that exited 4 = NOT MEASURED (verified nothing, but did not fail)
 # Every phase is timed (LOOP_SPEED_PLAN M1): a UTC start stamp under the banner and a
@@ -635,7 +624,7 @@ else
     # -m integration is one of only two selections (with -m gpu below) that the CUDA
     # device guard (issue #719, tests/conftest.py's pytest_configure) leaves un-blinded:
     # two files under tests/integration/ carry BOTH `integration` and `gpu` markers
-    # (test_diar_native_smoke_live.py, test_gpu_scale_smoke_live.py), so this phase
+    # (test_gpu_scale_smoke_live.py and its siblings), so this phase
     # legitimately needs real device visibility and must stay in that set.
     # The ceiling is a required argument for EVERY phase, including this one, whose number
     # used to be the dispatcher's silent fallback. An implicit ceiling is invisible at the
@@ -826,41 +815,19 @@ if $RUN_GPU; then
     echo -e "${YELLOW}      phase above (container-only). Run them with:${NC}"
     echo -e "${YELLOW}        ./scripts/run-diarization-gpu-tests.sh${NC}"
 
-    # The diar-native sidecar is a separate container running a Rust binary, so no
-    # pytest module can inspect it — its execution provider is only observable from
-    # outside, via device-memory residency (issue #520). Exits 4 when the sidecar is
-    # not running.
-    #
-    # issue #669: this used to go through run_phase like every other phase, which maps
-    # exit 4 to NOT MEASURED unconditionally — so this, the pre-merge gate, was green on
-    # a stack whose diarizer never ran, on EVERY machine, including ones where the
-    # sidecar was fully configured and simply not started. That is too strict to fix by
-    # making exit 4 fatal everywhere (a frontend dev's laptop with no sidecar configured
-    # would fail a gate it has no way to satisfy) and too lax to leave as a silent skip
-    # (a machine where native diarization IS configured deserves a real gate). So: fail
-    # only when diar_native_sidecar_expected() says the sidecar should be running on
-    # THIS deployment; otherwise report it — loudly, by name, same as every other NOT
-    # MEASURED phase — but do not fail the gate over it.
-    diar_native_rc=0
-    bash "$PROJECT_ROOT/scripts/diar-native-smoke.sh" || diar_native_rc=$?
-    echo -e "${BLUE}--- diar-native CUDA execution provider ---${NC}"
-    if (( diar_native_rc == 0 )); then
-        echo -e "${GREEN}✓ diar-native CUDA execution provider passed${NC}\n"
-    elif (( diar_native_rc == 4 )); then
-        if diar_native_sidecar_expected; then
-            echo -e "${RED}✗ diar-native CUDA execution provider NOT MEASURED, but engine.diarizer_backend"
-            echo -e "  resolves to native and an export or HUGGINGFACE_TOKEN is configured — this"
-            echo -e "  deployment was expected to be running the sidecar. Treating as a FAILURE.${NC}\n"
-            FAILED_PHASES+=("diar-native CUDA execution provider (expected, NOT MEASURED)")
-        else
-            echo -e "${YELLOW}⊘ diar-native CUDA execution provider NOT MEASURED — sidecar not expected on"
-            echo -e "  this deployment (backend is not native, or no export/HUGGINGFACE_TOKEN is"
-            echo -e "  configured to produce one)${NC}\n"
-            SKIPPED_PHASES+=("diar-native CUDA execution provider (not expected on this deployment)")
-        fi
+    # The engine is a separate container running a Rust binary, so no pytest module can inspect
+    # it: readiness, verified model sets and (on a GPU profile) device-memory residency are only
+    # observable from outside. The engine is part of EVERY stack (v0.8.0), so unlike the old
+    # optional sidecar there is no "not expected here": exit 4 (no engine container, or a GPU
+    # profile nvidia-smi cannot confirm) is a FAILURE of this pre-merge gate, never a skip.
+    engine_smoke_rc=0
+    bash "$PROJECT_ROOT/scripts/engine-smoke.sh" || engine_smoke_rc=$?
+    echo -e "${BLUE}--- engine readiness and residency ---${NC}"
+    if (( engine_smoke_rc == 0 )); then
+        echo -e "${GREEN}✓ engine readiness and residency passed${NC}\n"
     else
-        echo -e "${RED}✗ diar-native CUDA execution provider FAILED${NC}\n"
-        FAILED_PHASES+=("diar-native CUDA execution provider")
+        echo -e "${RED}✗ engine readiness and residency FAILED (engine-smoke.sh exit ${engine_smoke_rc})${NC}\n"
+        FAILED_PHASES+=("engine readiness and residency")
     fi
 else
     echo -e "${YELLOW}Skipping GPU-marked tests (--skip-gpu).${NC}"

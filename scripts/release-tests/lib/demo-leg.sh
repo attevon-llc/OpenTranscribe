@@ -21,16 +21,16 @@ DEMO_REFUSAL_CODE="demo_read_only"
 
 # demo_leg_chain_args -> the lite chain plus the demo overlay, one arg per line.
 # The front end owns the selection: ./opentranscribe.sh selects lite from DEPLOYMENT_MODE and the
-# demo overlay from DEMO_MODE=true in .env (compose_overlay_lite / compose_overlay_demo). The diar-native
-# sidecar (auto-selected only with models or a token) and the two mocks come in through its
-# OPENTRANSCRIBE_EXTRA_COMPOSE_FILES test seam. The demo overlay therefore lands before the mocks
+# demo overlay from DEMO_MODE=true in .env (compose_overlay_lite / compose_overlay_demo). The two mocks
+# come in through its OPENTRANSCRIBE_EXTRA_COMPOSE_FILES test seam (the engine is a service of
+# docker-compose.yml, so it needs no overlay). The demo overlay therefore lands before the mocks
 # rather than last; `docker compose config` resolves byte-identically in either order.
 # Runs in the install dir, with .env already holding DEMO_MODE=true / DEPLOYMENT_MODE=lite
 # (demo_leg_set_env_key): read_env_value takes the FIRST match, so appending after the template's
 # own `DEMO_MODE=false` line would be ignored and the demo overlay would silently drop out.
 demo_leg_chain_args() {
     local ov extra=""
-    for ov in diar-native mock-asr mock-llm; do extra="$extra$(printf ' -f %s' "docker-compose.$ov.yml")"; done
+    for ov in mock-asr mock-llm; do extra="$extra$(printf ' -f %s' "docker-compose.$ov.yml")"; done
     DEPLOYMENT_MODE=lite OPENTRANSCRIBE_EXTRA_COMPOSE_FILES="${extra# }" \
         ./opentranscribe.sh compose-files | tail -1 | tr ' ' '\n' | sed '/^$/d'
 }
@@ -44,10 +44,10 @@ demo_leg_set_env_key() {
     fi
 }
 
-# demo_leg_chain_ok CHAIN_ARGS... -> 0 when lite, demo and the three seam overlays are all in it
+# demo_leg_chain_ok CHAIN_ARGS... -> 0 when lite, demo and the two seam overlays are all in it
 demo_leg_chain_ok() {
     local want chain=" $* "
-    for want in lite demo diar-native mock-asr mock-llm; do
+    for want in lite demo mock-asr mock-llm; do
         [[ "$chain" == *" docker-compose.$want.yml "* ]] || return 1
     done
 }

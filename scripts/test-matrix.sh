@@ -6,7 +6,7 @@
 # THIS SCRIPT OWNS NO TEST LOGIC OF ITS OWN. Every leg wraps an existing script
 # (scripts/run-backend-tests.sh, scripts/validate-deployments.sh,
 # scripts/run-integration-tests.sh, scripts/run-auth-e2e.sh,
-# scripts/diar-native-smoke.sh, scripts/lite-smoke.sh, scripts/gpu-scale-smoke.sh,
+# scripts/engine-smoke.sh, scripts/lite-smoke.sh, scripts/gpu-scale-smoke.sh,
 # scripts/release-tests/*, scripts/release.sh). If a leg needs new behaviour, the
 # behaviour belongs in the wrapped script, not here.
 #
@@ -89,7 +89,7 @@ STAGE_ARG=""
 # two conventions and conflating them would misreport results:
 #   standard  0 pass · non-zero fail · 3 blocked · 4 operator abort · 5 NOT MEASURED
 #                                                 (release.sh / this script's own)
-#   smoke     0 pass · 1 fail · 4 NOT MEASURED  (gpu-scale/diar-native/lite-smoke)
+#   smoke     0 pass · 1 fail · 4 NOT MEASURED  (gpu-scale/engine/lite-smoke)
 #
 # ⚠️ NOT MEASURED is **5** under `standard` and **4** under `smoke`, deliberately. 4 is
 # already "operator abort" in the standard contract, so a standard leg that verified nothing
@@ -134,7 +134,7 @@ LEGS=(
     "2a-overlays|pre|Pre-release — overlay-gated tests (watch, mock-asr) + --search-quality|scripts/run-dev-tests.sh --overlay-only --search-quality|standard"
     "2a-auth|pre|Pre-release — auth e2e (LDAP, Keycloak, Authentik)|scripts/run-auth-e2e.sh --cleanup --skip-pki|standard"
     "2b|2|Cycle 2B — GPU scaling|scripts/gpu-scale-smoke.sh|smoke"
-    "2c|2|Cycle 2C — diarization providers|scripts/diar-native-smoke.sh|smoke"
+    "2c|2|Cycle 2C — engine readiness|scripts/engine-smoke.sh|smoke"
     "2d|2|Cycle 2D — lite/cpu-only topology|scripts/lite-smoke.sh|smoke"
     # Leg 3 runs Scenario A (fresh install), B (upgrade) AND C (lite) — 65-rehearse.sh:141-163.
     # There used to be a separate "3-lite" leg invoking test-lite-mode.sh --yes as well, so

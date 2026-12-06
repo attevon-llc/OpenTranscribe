@@ -36,7 +36,7 @@
 #
 # That change was not cosmetic: the full/CUDA image publishes an **amd64-only** manifest
 # (no aarch64 CUDA torch wheel, no aarch64 onnxruntime-gpu wheel, no CUDA arm64
-# diar-native sidecar), so `arm64_deployment_preflight()` defaults an arm64 host to
+# engine image), so `arm64_deployment_preflight()` defaults an arm64 host to
 # DEPLOYMENT_MODE=lite. Lite is the ONLY published deployment for that architecture.
 #
 # This scenario nonetheless still hand-builds its `docker compose -f ...` chain, which
@@ -48,17 +48,14 @@
 # `DEPLOYMENT_MODE=lite FORCE_CPU_MODE=true ./opentranscribe.sh start` is now POSSIBLE
 # and is the right follow-up — see the exemption entry in that same test module.
 #
-# Since issue #660, this chain also hand-builds -f docker-compose.diar-native.yml: lite's
-# speaker embeddings come from the diar-native CPU-EP sidecar's /embed_window, not an
-# in-process PyAnnote model. Its weights come from DIAR_NATIVE_MODELS_DIR, pre-seeded
-# here from the shared model cache — since issue #654, `requirements-lite.txt` DOES ship
-# the export toolchain (pyannote.audio, onnx, onnxscript, onnxslim, onnxconverter-common),
-# so a lite deployment can provision its own weights on first boot exactly like the full
-# image; this rehearsal pre-seeds them anyway so the run is deterministic rather than
-# depending on network access to HuggingFace mid-rehearsal. The sidecar is pinned to the
-# SAME locally-built lite image as the other lite workers (DIAR_NATIVE_IMAGE in phase_03).
-# This does NOT make lite shippable; it is still reachable only from here and from
-# opentr.sh.
+# Since v0.8.0 the Rust engine (`ot-engine`, a service of docker-compose.yml) serves
+# diarization, speaker embeddings, search embeddings and redaction in every stack. Lite runs it
+# with the cpu profile (no docker-compose.engine-gpu.yml, so no GPU reservation); its weights
+# come from `${MODEL_CACHE_DIR}/engine`, pre-seeded here from the shared model cache so the run
+# is deterministic rather than depending on network access mid-rehearsal. The engine image is
+# built locally from the code under test (scripts/engine-image-build.sh) and tagged
+# davidamacey/opentranscribe-engine:$LOCAL_IMAGE_TAG, which docker-compose.prod.yml names.
+# This does NOT make lite shippable; it is still reachable only from here and from opentr.sh.
 #
 # Idempotent: phases are tracked under $TEST_ROOT/.phase/<phase>.done so
 # re-running picks up where it left off. Pass --force to clear them.
@@ -274,11 +271,20 @@ phase_01_build_lite_images() {
             -f "$REPO_ROOT/frontend/Dockerfile.prod" \
             "$REPO_ROOT/frontend"
     fi
+    if docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
+        gr_ok "engine image already present"
+    else
+        gr_log "building the engine image (the CPU profile runs from the same image as GPU)"
+        "$REPO_ROOT/scripts/engine-image-build.sh" \
+            --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
+    fi
     docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" \
         --format 'backend-lite digest: {{.Id}}' | tee "$TEST_ROOT/image-digests.txt"
     docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" \
         --format 'frontend digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
-    gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend-lite frontend
+    docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" \
+        --format 'engine digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
+    gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend-lite frontend engine
 }
 
 phase_02_run_one_liner() {
@@ -312,7 +318,7 @@ phase_03_pin_and_layer_overlays() {
     # Frontend and the workers not overridden by docker-compose.lite.yml still
     # come from docker-compose.prod.yml, so pin those too.
     cp_pin_image_tag "$target/docker-compose.prod.yml" frontend "$LOCAL_IMAGE_TAG"
-    for svc in celery-worker celery-beat flower; do
+    for svc in celery-worker celery-beat flower ot-engine; do
         cp_pin_image_tag "$target/docker-compose.prod.yml" "$svc" "$LOCAL_IMAGE_TAG" 2>/dev/null || true
     done
 
@@ -322,17 +328,6 @@ phase_03_pin_and_layer_overlays() {
     cp "$REPO_ROOT/docker-compose.lite.yml" "$target/docker-compose.lite.yml"
     cp "$REPO_ROOT/docker-compose.mock-asr.yml" "$target/docker-compose.mock-asr.yml"
     cp "$REPO_ROOT/docker-compose.mock-llm.yml" "$target/docker-compose.mock-llm.yml"
-    # Native diarization sidecar (issue #660): lite's speaker embeddings come from
-    # its CPU-EP /embed_window, not from an in-process PyAnnote model. Note the lite
-    # image DOES still ship pyannote.audio — #660 briefly removed it and then restored
-    # it, because lite must be able to EXPORT the sidecar's ONNX/PLDA graphs itself
-    # (see requirements-lite.txt's RESTORED block). Routing, not absence, is what makes
-    # this the sidecar path. Copied in the
-    # same way as the lite/mock overlays above — this is one of the two places
-    # (here and opentr.sh) allowed to reference docker-compose.diar-native.yml
-    # under lite; see the header comment and the exemption in
-    # test_compose_file_selection.py / test_compose_bringup_delegation.py.
-    cp "$REPO_ROOT/docker-compose.diar-native.yml" "$target/docker-compose.diar-native.yml"
     mkdir -p "$target/scripts" "$target/backend/tests/fixtures/media"
     cp "$REPO_ROOT/scripts/mock-asr-server.py" "$target/scripts/mock-asr-server.py"
     cp "$REPO_ROOT/scripts/mock-llm-server.py" "$target/scripts/mock-llm-server.py"
@@ -342,15 +337,9 @@ phase_03_pin_and_layer_overlays() {
     # Pin the locally-built lite image explicitly (docker-compose.lite.yml
     # defaults to :latest via BACKEND_LITE_IMAGE, which is never what a
     # release rehearsal should trust).
-    # Pin the sidecar to the SAME locally-built lite image (issue #660 B4) — the
-    # overlay's own default is the FULL backend image, and resolving
-    # docker-compose.yml + prod + lite + diar-native without this override
-    # produces the mismatched pair B4 describes (lite workers on one image, the
-    # sidecar on another).
     {
         echo ""
         echo "BACKEND_LITE_IMAGE=davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}"
-        echo "DIAR_NATIVE_IMAGE=davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}"
         echo "PULL_POLICY=never"
     } >> "$target/.env"
 
@@ -366,20 +355,14 @@ phase_03_pin_and_layer_overlays() {
     fi
     gr_ok "GLADIA_API_BASE_URL is set by docker-compose.mock-asr.yml; no .env write needed"
 
-    # Model cache: lite mode still runs the embedding worker + OpenSearch ML
-    # model locally (search/chat retrieval), so seed those trees only —
+    # Model cache: lite mode still runs the engine locally (search embeddings, diarization),
+    # so seed those trees only —
     # never nltk_data via a raw hardlink (see mc_seed_cache/mc_assert_no_hardlinks
     # in lib/model-cache.sh; hardlinked nltk corpus files fail nltk>=3.10's
     # pathsec check and silently break every downstream job that touches it).
-    # diar-native (issue #660): the CPU-EP sidecar's own export, ~484 MB of
-    # ONNX/PLDA weights. Since issue #654, `requirements-lite.txt` ships the export
-    # toolchain (pyannote.audio, onnx, onnxscript, onnxslim, onnxconverter-common), so a
-    # lite deployment CAN provision its own weights on first boot -- this rehearsal
-    # pre-seeds them anyway via DIAR_NATIVE_MODELS_DIR (exactly as documented in
-    # .env.example) so the run is deterministic rather than depending on network access
-    # to HuggingFace mid-rehearsal. Seeded from the shared cache below if present;
-    # otherwise the sidecar will exit 8 against an empty --models-dir and phase_06b will
-    # report it, not silently pass.
+    # engine (v0.8.0): the pinned model sets under ${MODEL_CACHE_DIR}/engine. Seeded from the
+    # shared cache below if present; otherwise the engine never becomes ready and
+    # ac_wait_for_engine_ready / phase_06b report it rather than silently passing.
     local model_cache_dir
     model_cache_dir=$(awk -F= '/^MODEL_CACHE_DIR=/{print $2; exit}' "$target/.env")
     [[ -z "$model_cache_dir" || "$model_cache_dir" == "./models" ]] && model_cache_dir="$target/models"
@@ -388,18 +371,15 @@ phase_03_pin_and_layer_overlays() {
     # its `docker compose up` instead of going through `opentranscribe.sh start` (which pre-creates
     # and chowns them), so any missing one was created ROOT-owned by dockerd and the CPU worker's
     # speaker-attribute task died with PermissionError on ~/.cache/huggingface (v0.6.0 rehearsal).
-    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,password-blocklist,sentence-transformers,diar-native}
+    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,password-blocklist,sentence-transformers,diar-native,engine}
 
     local shared_cache="$OT_SHARED_MODEL_CACHE"
     if [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
-        # Repair the SHARED cache first — see the same call in test-fresh-install.sh. Without
-        # it, `diar-native` was absent from the shared cache and this scenario's sidecar
-        # exported ~484 MB of ONNX/PLDA weights at first boot, which is precisely the network
-        # dependency the pre-seed below exists to remove.
+        # Repair the SHARED cache first — see the same call in test-fresh-install.sh.
         mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
-            sentence-transformers diar-native
-        gr_log "seeding embedding/diar-native model cache from shared cache …"
-        mc_seed_cache "$shared_cache" "$model_cache_dir" sentence-transformers diar-native
+            sentence-transformers engine
+        gr_log "seeding embedding/engine model cache from shared cache …"
+        mc_seed_cache "$shared_cache" "$model_cache_dir" sentence-transformers engine
         gr_ok "model cache seeded from $shared_cache"
     else
         gr_warn "shared model cache not found at $shared_cache — first start will download the embedding model"
@@ -432,11 +412,15 @@ phase_04_start_stack() {
     # get_compose_files()). Scenarios A and B were converted; this one cannot be until
     # lite becomes a real shipped mode. Do not "fix" it by copying their pattern — you
     # would be asking opentranscribe.sh for a chain it has no way to produce.
-    gr_log "docker compose up -d (base + prod + lite + mock-asr + mock-llm, CPU-only)"
+    # `up` fails when the engine's internal secret file is missing; opentranscribe.sh creates it
+    # for the shipped commands, so this hand-built bring-up must too (same helper opentr.sh uses).
+    # shellcheck source=../lib/engine-overlay.sh
+    source "$REPO_ROOT/scripts/lib/engine-overlay.sh"
+    engine_ensure_secret "$target/secrets/ot_engine_internal_secret"
+    gr_log "docker compose up -d (base + prod + lite + mock-asr + mock-llm, CPU-only, engine on the cpu profile)"
     docker compose -p "$TEST_PROJECT_NAME" \
         -f docker-compose.yml -f docker-compose.prod.yml \
         -f docker-compose.lite.yml \
-        -f docker-compose.diar-native.yml \
         -f docker-compose.mock-asr.yml -f docker-compose.mock-llm.yml \
         up -d
     popd >/dev/null
@@ -480,95 +464,46 @@ phase_06_topology_check() {
     echo "no GPU worker container: confirmed" | tee -a "$report"
 }
 
-phase_06b_sidecar_check() {
-    # Issue #660: prove lite's speaker embeddings actually come from the CPU-EP
-    # sidecar running the LITE image, rather than a full-image sidecar or an
-    # in-process PyAnnote model. ⚠️ pyannote.audio IS present in the lite image by
-    # design (requirements-lite.txt's RESTORED block) — so this must be proven by
-    # ROUTING (sidecar image tag, /healthz devices, the worker's log line), never by
-    # asserting the package is absent. Asserting absence is what previously made this
-    # phase hard-fail a correct image.
+phase_06b_engine_check() {
+    # v0.8.0: prove lite's diarization and embeddings come from the engine running on the CPU
+    # profile with no GPU reservation, by ROUTING (container image, profile, device requests),
+    # never by asserting a package is absent.
     local report="$TEST_ROOT/topology.txt"
 
-    local sidecar_name
-    sidecar_name="$(overlay_container_name diar-native)"
-    [[ -n "$sidecar_name" ]] || gr_die "no diar-native sidecar container found in project $(compose_project_name) — --with-diar-native overlay did not start it"
+    local engine_name
+    engine_name="$(overlay_container_name ot-engine)"
+    [[ -n "$engine_name" ]] || gr_die "no ot-engine container found in project $(compose_project_name) — the engine is part of every stack and did not start"
 
-    local sidecar_image
-    sidecar_image=$(docker inspect "$sidecar_name" --format '{{.Config.Image}}' 2>/dev/null || echo "")
-    [[ "$sidecar_image" == *-lite* ]] || gr_die "diar-native sidecar image '$sidecar_image' does not contain '-lite' — B4's mismatched image pair (issue #660)"
-    echo "diar-native sidecar image: $sidecar_image" | tee -a "$report"
+    local engine_image
+    engine_image=$(docker inspect "$engine_name" --format '{{.Config.Image}}' 2>/dev/null || echo "")
+    [[ "$engine_image" == *"opentranscribe-engine:${LOCAL_IMAGE_TAG}" ]] \
+        || gr_die "engine image '$engine_image' is not the locally built opentranscribe-engine:${LOCAL_IMAGE_TAG}"
+    echo "engine image: $engine_image" | tee -a "$report"
 
-    # ⚠️ POLL, never a single shot. The sidecar binds its port only after it has reserved
-    # BFCArena memory and initialised every ONNX session, which is tens of seconds on a cold
-    # start — so a one-shot probe races the thing it is checking and kills the run before the
-    # service it is asking about exists.
-    #
-    # Measured 2026-09-09: this phase died with "diar-native /healthz did not respond" while
-    # the container went on to log `diar-server listening bind=0.0.0.0:8701` and report
-    # `Up (healthy)` seconds later. The check was right about the moment and wrong about the
-    # deployment — exactly the shape `backend/tests/CLAUDE.md` records for fixed budgets
-    # calibrated on a warm machine.
-    #
-    # `gr_die` on expiry is still correct: a sidecar that never answers is a real lite-mode
-    # failure, and this phase exists to prove the CPU-EP routing.
-    local healthz="" _hz_deadline
-    _hz_deadline=$(( $(date +%s) + LM_DIAR_NATIVE_HEALTHZ_TIMEOUT_S ))
-    while (( $(date +%s) < _hz_deadline )); do
-        healthz=$(docker exec "$sidecar_name" python3 -I /app/scripts/http_probe.py --print-body http://localhost:8701/healthz 2>/dev/null || echo "")
-        [[ -n "$healthz" ]] && break
-        sleep "$LM_DIAR_NATIVE_POLL_S"
-    done
-    [[ -n "$healthz" ]] || gr_die "diar-native /healthz did not respond within ${LM_DIAR_NATIVE_HEALTHZ_TIMEOUT_S}s"
-    # Assert the LOADED `devices`, never `supported_devices` — the latter is a build-time
-    # capability list a CUDA-only sidecar also reports, which cannot distinguish a lite
-    # CPU sidecar from a full CUDA one (the exact failure this check exists to catch;
-    # see native_embedding_client.py's devices-vs-supported_devices note).
-    [ "$(echo "$healthz" | grep -c '"devices":\["cpu"\]')" -gt 0 ] \
-        || gr_die "diar-native /healthz does not report cpu as a LOADED device: $healthz"
-    echo "diar-native /healthz reports cpu loaded: confirmed" | tee -a "$report"
+    local profile
+    profile=$(docker exec "$engine_name" printenv OT_ENGINE__GPU__PROFILE 2>/dev/null || echo "__unreadable__")
+    [[ "$profile" == "cpu" ]] \
+        || gr_die "engine GPU profile is '$profile', not 'cpu' — lite must never run the engine on a GPU"
+    echo "engine GPU profile is cpu: confirmed" | tee -a "$report"
+
+    local device_requests
+    device_requests=$(docker inspect "$engine_name" --format '{{json .HostConfig.DeviceRequests}}' 2>/dev/null || echo "__unreadable__")
+    [[ "$device_requests" == "null" || "$device_requests" == "[]" ]] \
+        || gr_die "engine container carries a device reservation ($device_requests) in a lite-mode rehearsal"
+    echo "engine has no GPU device reservation: confirmed" | tee -a "$report"
+
+    # Readiness is ac_wait_for_engine_ready's job (phase 07 asserts it before any upload); here
+    # only that the process serves, bounded by the compose healthcheck's own window.
+    docker exec "$engine_name" ot-engine healthcheck >/dev/null 2>&1 \
+        || gr_die "ot-engine healthcheck failed in $engine_name"
+    echo "ot-engine healthcheck: confirmed" | tee -a "$report"
 
     local cpu_worker_name
     cpu_worker_name=$(overlay_container_name celery-cpu-worker)
-    if [[ -n "$cpu_worker_name" ]]; then
-        # `grep -c ... -gt 0`, never `| grep -q`. This script runs under `set -o pipefail`, and
-        # `grep -q` exits at its FIRST match — so `docker logs` is killed by SIGPIPE mid-stream
-        # and the pipeline reports failure precisely when the message WAS found. Measured on
-        # this host: `docker logs opentranscribe-celery-cpu-worker` is 3.9 MB, 60x the 64 KB
-        # pipe buffer, so the producer is always still writing when grep leaves. Written the
-        # old way this check could never once report success — it warned "has not yet logged
-        # the sidecar-served message" whether or not the sidecar was serving embeddings, which
-        # is the failure direction that hides a real regression behind familiar noise.
-        # `grep -c` consumes the whole stream, so there is no early exit to race.
-        if [ "$(docker logs "$cpu_worker_name" 2>&1 \
-                  | grep -c "Speaker embeddings served by the diar-native sidecar")" -gt 0 ]; then
-            echo "celery-cpu-worker logged the sidecar-served message: confirmed" | tee -a "$report"
-        else
-            gr_warn "celery-cpu-worker has not yet logged the sidecar-served message — expected once a speaker-embedding extraction has run (phase_07 triggers one)"
-        fi
-    else
-        gr_warn "celery-cpu-worker container not found by name filter — cannot check its log"
-    fi
+    [[ -n "$cpu_worker_name" ]] || gr_die "celery-cpu-worker container not found — cannot check that lite is CPU-only"
 
-    # ⚠️ This block used to `gr_die` when `import pyannote.audio` SUCCEEDED, on the premise
-    # that #660 Step 7 had shrunk it out of the lite image. That premise is dead: #660
-    # briefly removed torchaudio/pyannote.audio/the ONNX export toolchain and then
-    # **RESTORED** them, and `backend/requirements-lite.txt` says so at the pin
-    # (`pyannote.audio==4.0.7`) with the reason — lite serves embeddings from the
-    # diar-native sidecar, but the sidecar cannot start from nothing: its ONNX/PLDA graphs
-    # are non-redistributable derivatives of gated weights and must be EXPORTED on the
-    # machine that will serve them, by scripts `diar-server` carries but whose Python
-    # imports it cannot.
-    #
-    # So the old assertion inverted the invariant: it hard-failed the whole lite rehearsal
-    # on the image being CORRECT, with a message blaming "the shrink regressed". Measured
-    # 2026-09-06 against a freshly built v0.5.0-cpu-arm64 lite image — pyannote.audio
-    # imports, exactly as requirements-lite.txt intends.
-    #
-    # What lite ACTUALLY has to satisfy is two things, so assert those instead:
-    #   1. it is CPU-only (that is what "lite" means — issue #680's capability invariant), and
-    #   2. it can self-provision the sidecar's models (that was #660's real headline, and the
-    #      one missing import — onnxruntime — is what made it undeliverable last time).
+    # What lite has to satisfy: it is CPU-only (that is what "lite" means — issue #680's
+    # capability invariant). Diarization and embeddings are the engine's, checked above.
     local torch_cuda
     torch_cuda=$(docker exec "$cpu_worker_name" python3 -c \
         'import torch; print(torch.version.cuda or "")' 2>/dev/null) || torch_cuda="__unreadable__"
@@ -578,21 +513,6 @@ phase_06b_sidecar_check() {
     [[ -z "$torch_cuda" ]] \
         || gr_die "lite image reports torch.version.cuda='$torch_cuda' — a CUDA build is published under the lite (cpu) repo (issue #680)"
     echo "lite torch is CPU-only (torch.version.cuda empty): confirmed" | tee -a "$report"
-
-    # Derived from the binary, never trimmed by eye — requirements-lite.txt's own warning:
-    # the previous hand-written list named 4 of the 11 imports and missed `onnxruntime`,
-    # which is the one that mattered.
-    local missing_export_deps
-    missing_export_deps=$(docker exec "$cpu_worker_name" python3 -c '
-import importlib.util as u
-mods = ["pyannote.audio", "torchaudio", "onnx", "onnxruntime", "onnxscript", "onnxslim", "onnxconverter_common"]
-print(",".join(m for m in mods if u.find_spec(m) is None))' 2>/dev/null) || missing_export_deps="__unreadable__"
-    if [[ "$missing_export_deps" == "__unreadable__" ]]; then
-        gr_die "could not probe the ONNX export toolchain in celery-cpu-worker — COULD NOT CHECK, not a pass"
-    fi
-    [[ -z "$missing_export_deps" ]] \
-        || gr_die "lite image cannot self-provision the diar-native models — missing: ${missing_export_deps} (see requirements-lite.txt's RESTORED block; #660)"
-    echo "lite carries the full ONNX export toolchain (can self-provision): confirmed" | tee -a "$report"
 }
 
 #: How long to wait for a recreated mock-asr to report healthy. Its healthcheck is
@@ -601,17 +521,6 @@ print(",".join(m for m in mods if u.find_spec(m) is None))' 2>/dev/null) || miss
 #: than as a confusing assertion failure three steps later.
 LM_MOCK_ASR_HEALTHY_TIMEOUT_S="${LM_MOCK_ASR_HEALTHY_TIMEOUT_S:-30}"
 LM_MOCK_ASR_POLL_S="${LM_MOCK_ASR_POLL_S:-1}"
-
-# How long phase 06b waits for the diar-native sidecar to answer /healthz.
-#
-# 120s because the sidecar binds its port only after reserving BFCArena memory and
-# initialising every ONNX session — tens of seconds cold, and this scenario always starts it
-# cold. A ceiling, not a delay: the loop returns on the first response.
-#
-# Consumed inside phase_06b_sidecar_check, which is dispatched at the bottom of this file,
-# long after this assignment runs — the same ordering LM_MOCK_ASR_* above relies on.
-LM_DIAR_NATIVE_HEALTHZ_TIMEOUT_S="${LM_DIAR_NATIVE_HEALTHZ_TIMEOUT_S:-120}"
-LM_DIAR_NATIVE_POLL_S="${LM_DIAR_NATIVE_POLL_S:-3}"
 
 # Wait for the mock-asr container to report healthy after a --force-recreate.
 #
@@ -661,13 +570,13 @@ phase_07_pipeline_assertions() {
     fi
 
     ac_login "$TEST_ADMIN_EMAIL" "$TEST_ADMIN_PASSWORD"
-    # Model DEPLOYED before any upload: a file indexed mid-registration keeps text-only chunks by
-    # design (#625/#626, operator re-embed), and fc_check_neural_index judges this run's files.
-    # Polled (a cold volume takes 30s+; a one-shot check failed a real v0.5.0 run mid-registration);
-    # the opensearch-ml cache is never seeded here, so this cold-downloads. Budget: ML_DEPLOY_TIMEOUT_S.
-    local ml_deployed=0
-    ml_deployed=$(ac_wait_for_ml_model_deployed) || true
-    as_assert_ge "OpenSearch ML model deployed (neural search active)" "$ml_deployed" 1
+    # Engine READY before any upload: it produces the embeddings, and a file indexed before it
+    # serves keeps text-only chunks by design (#625/#626, operator re-embed), which
+    # fc_check_neural_index would then judge. Lite runs the engine on the cpu profile. Budget:
+    # ENGINE_READY_TIMEOUT_S (lib/api-client.sh).
+    local engine_sets_verified=0
+    engine_sets_verified=$(ac_wait_for_engine_ready) || true
+    as_assert_ge "ot-engine ready, model sets verified (neural search active)" "$engine_sets_verified" 1
 
     local fe_code
     fe_code=$(curl -o /dev/null -s -w '%{http_code}' "http://localhost:${TEST_FRONTEND_PORT}/")
@@ -732,14 +641,14 @@ print(len(labels))
             as_assert_eq "exactly 2 speakers" "2" "$speaker_labels"
 
             # Issue #660: the speaker rows this lite pipeline just produced must carry
-            # 256-dim (v4) vectors — proof the CPU-EP sidecar, not an absent in-process
+            # 256-dim (v4) vectors — proof the engine, not an absent in-process
             # PyAnnote model, actually served the embedding.
             #
             # POLLED, for the same reason the search assertion below polls: speaker
             # indexing is a FOLLOW-ON task, not part of reaching status=completed.
             # Asserting immediately raced it — every miss (index absent, doc absent,
             # embedding not yet written) collapses through the `|| echo 0` fallbacks to
-            # the same "0", which is indistinguishable from "the sidecar served nothing".
+            # the same "0", which is indistinguishable from "the engine served nothing".
             # That is the failure this assertion exists to detect, so a race here does not
             # merely flake: it reports the #660 regression it is guarding against.
             # Measured 2026-09-13: passed on two runs, failed on the third with actual=0,
@@ -760,7 +669,7 @@ print(len(labels))
                 [[ "$embedding_dim" == "256" ]] && break
                 sleep 3
             done
-            as_assert_eq "speaker embedding is 256-dim (v4, via the diar-native sidecar)" "256" "$embedding_dim"
+            as_assert_eq "speaker embedding is 256-dim (v4, via the engine)" "256" "$embedding_dim"
         else
             as_record FAIL "transcription for file $file_uuid"
         fi
@@ -861,7 +770,6 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
     MOCK_ASR_SCENARIO=error docker compose -p "$TEST_PROJECT_NAME" \
         -f docker-compose.yml -f docker-compose.prod.yml \
         -f docker-compose.lite.yml \
-        -f docker-compose.diar-native.yml \
         -f docker-compose.mock-asr.yml -f docker-compose.mock-llm.yml \
         up -d --force-recreate --no-deps mock-asr
     popd >/dev/null
@@ -909,7 +817,6 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
     MOCK_ASR_SCENARIO=ok docker compose -p "$TEST_PROJECT_NAME" \
         -f docker-compose.yml -f docker-compose.prod.yml \
         -f docker-compose.lite.yml \
-        -f docker-compose.diar-native.yml \
         -f docker-compose.mock-asr.yml -f docker-compose.mock-llm.yml \
         up -d --force-recreate --no-deps mock-asr
     popd >/dev/null
@@ -976,7 +883,7 @@ phase 03 phase_03_pin_and_layer_overlays
 phase 04 phase_04_start_stack
 phase 05 phase_05_wait_for_health
 phase 06 phase_06_topology_check
-phase 06b phase_06b_sidecar_check
+phase 06b phase_06b_engine_check
 phase 07 phase_07_pipeline_assertions
 phase 07b phase_07b_feature_checks
 phase 07d demo_leg_phase

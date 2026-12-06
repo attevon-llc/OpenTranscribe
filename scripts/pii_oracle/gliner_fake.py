@@ -29,6 +29,10 @@ from unittest import mock
 
 SEPARATORS = (' ', '\n', '  ')
 GROUP = 12
+# Three capitalized words in a row give two overlapping ``name`` spans that neither contains:
+# only GLiNER's chunk merge (more than half of the shorter overlaps) drops one of them, so the
+# set fails if that step is skipped.
+TRIPLES = ('Jo Alexandria Li', 'Bo Montgomery Ty', 'Al Kensington Ox', 'Ed Wolverhampton Yu')
 
 
 def _runs(text: str, member: Any) -> list[tuple[int, int]]:
@@ -99,12 +103,15 @@ class FakeGliner:
 
 def texts(sentences: list[dict[str, str]]) -> list[dict[str, str]]:
     """In-house texts long enough for the 250-character chunker: PII-300 sentences in groups of
-    twelve, joined by a space, a newline or two spaces in turn."""
+    twelve, joined by a space, a newline or two spaces in turn, with a sentence naming one of
+    ``TRIPLES`` after the sixth."""
     out = []
     for g in range(0, len(sentences), GROUP):
-        sep = SEPARATORS[(g // GROUP) % len(SEPARATORS)]
-        group = sentences[g : g + GROUP]
-        out.append({'id': f'gliner-{g // GROUP}', 'text': sep.join(s['text'] for s in group)})
+        n = g // GROUP
+        sep = SEPARATORS[n % len(SEPARATORS)]
+        group = [s['text'] for s in sentences[g : g + GROUP]]
+        group.insert(6, f'{TRIPLES[n % len(TRIPLES)]} called again.')
+        out.append({'id': f'gliner-{n}', 'text': sep.join(group)})
     return out
 
 

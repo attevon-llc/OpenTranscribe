@@ -61,6 +61,12 @@ sha2.workspace = true
 name = "asr_file"
 required-features = ["test-fakes"]
 
+# The real-card leg of the native backend's lazy load and eviction (plan v080 whisper loader,
+# leg A-2): it needs the embedded CUDA kernels, so the default builds leave it out.
+[[test]]
+name = "native_registry_gpu"
+required-features = ["native-kernels"]
+
 # Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
 [features]
 # Everything of the Parakeet path except scriptrs: the slice rotation, the runner and the

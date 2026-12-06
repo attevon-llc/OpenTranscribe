@@ -45,7 +45,20 @@ t4_stack_independent_phases() {
         '
 
     run_phase "Mutation ratchet (last run vs baselines)" \
+        env OT_MUTATION_OUT_DIR="${OT_MUTATION_OUT_DIR:-$(mutation_evidence_dir "$PROJECT_ROOT")}" \
         "$SCRIPT_DIR/run-mutation-tests.sh" --check-baseline
+}
+
+#: The main checkout's .mutation/, where the operator's 30-90 minute runs leave their evidence.
+#: run-mutation-tests.sh defaults to the CURRENT checkout's .mutation/, which in a linked worktree
+#: is empty, so a gate run from one checked 0 of 10 modules. Reading the main checkout's
+#: evidence is sound: each .meta binds its log to the source and test hashes, and a log that does
+#: not match this tree is NOT MEASURED, never a pass.
+mutation_evidence_dir() {
+    local common
+    common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
+        || { echo "$1/.mutation"; return 0; }
+    echo "$(dirname "$common")/.mutation"
 }
 
 # D4: record each pytest phase's argv beside its junit XML so the fix-loop replay helper can replay

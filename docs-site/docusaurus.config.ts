@@ -100,6 +100,7 @@ const movedPages: Array<[string, string]> = [
   ['operations/upgrading-to-0-6-0', 'operations/upgrading-to-0-6-x'],
   ['operations/upgrading-to-0-6-1', 'operations/upgrading-to-0-6-x'],
   ['developer-guide/rag-prior-art-and-packages', 'developer-guide/rag-design-and-validation'],
+  ['installation/huggingface-setup', 'installation/docker-compose'],
 ];
 
 const config: Config = {

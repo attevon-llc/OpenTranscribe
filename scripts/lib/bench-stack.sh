@@ -13,7 +13,6 @@ bench_stack_env() {
   # docker-compose.bench.yml provides its own build/image definitions without source mounts.
   # shellcheck disable=SC2034  # read by the bench arm of opentr.sh, which sources this file
   BENCH_COMPOSE="-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.bench.yml -f docker-compose.engine-gpu.yml"
-  resolve_diar_native_models_dir
   export GPU_DEVICE_ID="${GPU_DEVICE_ID:-1}"
   export ENGINE_GPU_DEVICE_ID="${ENGINE_GPU_DEVICE_ID:-$GPU_DEVICE_ID}"
   engine_check_gpu "$ENGINE_GPU_DEVICE_ID"

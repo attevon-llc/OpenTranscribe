@@ -132,7 +132,7 @@ if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
 fi
 # Same targets as the workers in docker-compose.yml.
 mcd=$OT_GC_MODEL_CACHE_DIR
-for sub in huggingface torch nltk_data sentence-transformers; do
+for sub in huggingface nltk_data; do
     [[ -d "$mcd/$sub" ]] && _gc_mount "$mcd/$sub" "/home/appuser/.cache/$sub"
 done
 if [[ -S /var/run/docker.sock ]]; then

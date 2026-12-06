@@ -26,8 +26,8 @@ Before running the installer, ensure you have:
 2. **Internet connection** for downloading images and models
 3. Enough RAM and disk for your variant; see [Hardware Requirements](../installation/hardware-requirements.md)
 
-:::info[HuggingFace token]
-Speaker detection on this server needs a **free HuggingFace token** and one accepted model agreement; the installer asks for it. Cloud-detected speakers do not need it. Without it transcription still works. See [HuggingFace Setup](../installation/huggingface-setup.md).
+:::info[No HuggingFace account needed]
+Every model the engine uses, including the speaker detection models, is ungated, so there is no token to create and no agreement to accept. The installer downloads and verifies them for you (`scripts/download-models.sh`).
 :::
 
 ## Installation Steps
@@ -42,9 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/s
 
 The installer will ask for:
 
-1. **HuggingFace Token** ("Do you have a HuggingFace token to enter now?"; answer `n` to add it later). Required for speaker detection on this server, optional otherwise. See [HuggingFace Setup](../installation/huggingface-setup.md).
-
-2. **Whisper Model Size** (default: `large-v3-turbo` — auto-detected based on hardware)
+1. **Whisper Model Size** (default: `large-v3-turbo` — auto-detected based on hardware)
    - `large-v3-turbo` - much faster than `large-v3`, excellent accuracy (default, NVIDIA GPU recommended)
    - `large-v3` - Best accuracy; use it rather than the turbo model if you need translation to English
    - `medium` - Good balance (the installer's pick for NVIDIA GPUs with 4-8GB VRAM)

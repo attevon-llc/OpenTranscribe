@@ -23,7 +23,6 @@ const sidebars: SidebarsConfig = {
         'installation/small-business-lan',
         'installation/hardware-requirements',
         'installation/gpu-setup',
-        'installation/huggingface-setup',
         'installation/offline-installation',
         'installation/troubleshooting',
       ],

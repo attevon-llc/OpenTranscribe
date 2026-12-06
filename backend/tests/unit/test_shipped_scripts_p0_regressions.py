@@ -98,20 +98,20 @@ def test_fix_model_cache_permissions_dir_lists_match():
         f"({sorted(common_dirs)}) — opentranscribe.sh's ALWAYS wins (last definition), so "
         "a directory missing here is missing for every real install."
     )
-    assert "diar-native" in local_dirs, (
-        "diar-native must be created unconditionally — dockerd creates it root-owned "
-        "otherwise, and the backend (appuser) cannot write a root-owned bind-mount source"
+    assert "engine" in local_dirs, (
+        "engine must be created unconditionally — dockerd creates it root-owned "
+        "otherwise, and the engine (appuser) cannot write a root-owned bind-mount source"
     )
 
 
 def test_dir_list_parity_control_fires_on_a_synthetic_divergence(tmp_path: Path):
-    """Must-fire control: a copy of opentranscribe.sh missing diar-native from its mkdir list
+    """Must-fire control: a copy of opentranscribe.sh missing engine from its mkdir list
     (the exact regression this audit found) must be caught by the comparison above.
     """
     text = MANAGER.read_text()
     fn = _extract_function(MANAGER, "fix_model_cache_permissions")
-    assert '"$MODEL_CACHE_DIR/diar-native"' in fn or "diar-native" in fn
-    regressed_fn = re.sub(r'"\$MODEL_CACHE_DIR/diar-native"\s*', "", fn)
+    assert '"$MODEL_CACHE_DIR/engine"' in fn
+    regressed_fn = re.sub(r'"\$MODEL_CACHE_DIR/engine"\s*', "", fn)
     regressed_text = text.replace(fn, regressed_fn)
     broken = tmp_path / "opentranscribe.sh"
     broken.write_text(regressed_text)
@@ -126,7 +126,7 @@ def test_dir_list_parity_control_fires_on_a_synthetic_divergence(tmp_path: Path)
 
 
 def test_fix_model_cache_permissions_checks_every_subdirectory_not_just_the_parent():
-    """A parent-only ownership check misses a root-owned SUBdirectory (e.g. diar-native,
+    """A parent-only ownership check misses a root-owned SUBdirectory (e.g. engine,
     created root-owned by dockerd before this fix existed) even when the parent itself is
     correctly owned by UID 1000. Both scripts' versions must loop over subdirectories.
     """

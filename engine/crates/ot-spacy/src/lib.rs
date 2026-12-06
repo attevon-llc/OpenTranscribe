@@ -18,6 +18,7 @@
 //! - [`oracle`]: the token-table format the Python oracle writes.
 //! - [`matcher`], [`attribute_ruler`] and [`morphology`]: the attribute ruler (RF-S3), with the
 //!   token-pattern subset it uses and spaCy's normalized morphological analyses.
+//! - [`lemmatizer`]: the English rule lemmatizer.
 //!
 //! Parity is proven against `scripts/spacy_oracle/dump_tokens.py` in `tests/parity.rs`: the
 //! committed in-house TOK-ADV goldens, and opt-in tests over Earnings-21 and baseline-3 data kept
@@ -29,6 +30,7 @@ pub mod annotation;
 pub mod attribute_ruler;
 pub mod attrs;
 pub mod config;
+pub mod lemmatizer;
 pub mod lexeme;
 pub mod matcher;
 pub mod morphology;

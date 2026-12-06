@@ -173,6 +173,9 @@ def clustering_infra(monkeypatch):
         yield True
 
     monkeypatch.setattr(speaker_clustering, "session_scope", _fake_scope)
+    # The fake session has no `execute`; the stand-down predicate it would serve is
+    # tested on its own in test_maintenance_guards_during_upgrade.py.
+    monkeypatch.setattr(speaker_clustering, "upgrade_in_progress", lambda _db: False)
     monkeypatch.setattr("app.utils.task_lock.task_lock_manager.acquire_lock", _lock)
     monkeypatch.setattr("app.tasks.migration_pipeline.cleanup_gpu_memory", lambda: None)
 

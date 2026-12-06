@@ -37,7 +37,7 @@ vu_wait_complete() {
     local sql="SELECT state || coalesce(':' || pause_reason, '') FROM voiceprint_upgrade_run ORDER BY id DESC LIMIT 1"
     timeout "$VU_WAIT_S" bash -c '
         while :; do
-            s="$(docker exec "$1" psql -U postgres -d opentranscribe -tA -c "$3" 2>/dev/null | tr -d "[:space:]")"
+            s="$(docker exec "$1" psql -U postgres -d opentranscribe -tA -c "$3" 2>/dev/null | tr -d "[:space:]")" || s=""
             case "$s" in
                 complete) echo "$s"; exit 0 ;;
                 paused*|stopped|failed) echo "$s"; exit 3 ;;

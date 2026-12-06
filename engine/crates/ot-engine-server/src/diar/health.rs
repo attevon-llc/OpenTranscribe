@@ -13,9 +13,9 @@ use super::PROVIDER;
 
 /// The speakrs crate version the engine is built against; a test checks it against the pin in
 /// `engine/Cargo.toml`.
-pub const SPEAKRS_VERSION: &str = "0.8.1";
+pub(super) const SPEAKRS_VERSION: &str = "0.8.1";
 /// The cudakit crate version the engine is built against (pinned the same way).
-pub const CUDAKIT_VERSION: &str = "0.3.0";
+pub(super) const CUDAKIT_VERSION: &str = "0.3.0";
 
 /// The loaded models, as `/healthz` and provenance describe them.
 #[derive(Debug, Clone)]
@@ -75,7 +75,7 @@ impl ModelInfo {
 /// The fields of a `/healthz` whose models are not ready: the state and the reason, so the
 /// client's readiness probe says why.
 #[must_use]
-pub fn unverified_fields(reason: &str, cfg: &EngineConfig) -> Map<String, Value> {
+pub(super) fn unverified_fields(reason: &str, cfg: &EngineConfig) -> Map<String, Value> {
     let mut fields = common_fields(cfg);
     fields.extend([
         ("devices".into(), json!([])),
@@ -117,7 +117,7 @@ const fn tier(t: KernelTier) -> &'static str {
 
 /// The spelling of a window rule in the config and in provenance.
 #[must_use]
-pub const fn rule_name(rule: WindowRule) -> &'static str {
+pub(super) const fn rule_name(rule: WindowRule) -> &'static str {
     match rule {
         WindowRule::TileTo10s => "tile_to_10s",
         WindowRule::NativeLength => "native_length",
@@ -126,7 +126,7 @@ pub const fn rule_name(rule: WindowRule) -> &'static str {
 
 /// What produced a result.
 #[must_use]
-pub fn provenance(info: &ModelInfo, rule: WindowRule, cfg: &EngineConfig) -> pb::Provenance {
+pub(super) fn provenance(info: &ModelInfo, rule: WindowRule, cfg: &EngineConfig) -> pb::Provenance {
     pb::Provenance {
         diarization_provider: PROVIDER.to_owned(),
         diarization_model: info.caps.model_revision.clone(),

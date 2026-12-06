@@ -13,12 +13,12 @@ use ot_engine_assemble::{Granularity, PunktTokenizer, Segment, SmoothingConfig, 
 use serde::Deserialize;
 
 /// The directory of the goldens, from the crate's manifest directory.
-pub fn golden_dir() -> PathBuf {
+pub(crate) fn golden_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../backend/tests/fixtures/engine_assembly")
 }
 
 /// The repository root.
-pub fn repo_root() -> PathBuf {
+pub(crate) fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
@@ -96,7 +96,7 @@ struct OutFile {
 }
 
 /// One case: its input and the Python output of every stage.
-pub struct Case {
+pub(crate) struct Case {
     pub name: String,
     pub raw: Vec<Segment>,
     pub turns: Vec<Turn>,
@@ -135,7 +135,7 @@ fn segment_of(s: RawSegment) -> Segment {
 }
 
 /// Names of every case in the golden directory, sorted.
-pub fn case_names() -> Vec<String> {
+pub(crate) fn case_names() -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(golden_dir())
         .expect("the golden directory exists")
         .filter_map(|e| {
@@ -156,7 +156,7 @@ pub fn case_names() -> Vec<String> {
 }
 
 /// Loads one case.
-pub fn load(name: &str) -> Case {
+pub(crate) fn load(name: &str) -> Case {
     let input: InFile = read(&golden_dir().join(format!("{name}.in.json")));
     let out: OutFile = read(&golden_dir().join(format!("{name}.out.json")));
     let (raw, turns) = match input.source {
@@ -190,7 +190,7 @@ pub fn load(name: &str) -> Case {
 
 impl Case {
     /// The Python output of a stage, as library types; `None` when the case omits the stage.
-    pub fn stage(&self, stage: &str) -> Option<Vec<Segment>> {
+    pub(crate) fn stage(&self, stage: &str) -> Option<Vec<Segment>> {
         self.stages.get(stage).map(|segments| {
             segments
                 .iter()
@@ -224,7 +224,7 @@ fn same_f64(a: f64, b: f64) -> bool {
 /// The first difference between `got` and `want`, or `None` when they are equal. Words are
 /// compared on text, times, probability and speaker, and on the margin when `margins` is set
 /// (the margin is transient: only the assignment stage is expected to carry it).
-pub fn first_difference(got: &[Segment], want: &[Segment], margins: bool) -> Option<String> {
+pub(crate) fn first_difference(got: &[Segment], want: &[Segment], margins: bool) -> Option<String> {
     if got.len() != want.len() {
         return Some(format!(
             "segment count: got {}, want {}",
@@ -299,7 +299,7 @@ fn word_difference(g: &Word, w: &Word, margins: bool) -> Option<String> {
 }
 
 /// Panics with the case, stage and first difference when `got` differs from the golden.
-pub fn assert_stage(case: &Case, stage: &str, got: &[Segment], margins: bool) {
+pub(crate) fn assert_stage(case: &Case, stage: &str, got: &[Segment], margins: bool) {
     let want = case
         .stage(stage)
         .unwrap_or_else(|| panic!("{}: no stage {stage}", case.name));
@@ -310,7 +310,7 @@ pub fn assert_stage(case: &Case, stage: &str, got: &[Segment], margins: bool) {
 
 /// The NLTK `punkt_tab` English model: `OT_PUNKT_PARAMS_DIR`, else `tokenizers/punkt_tab/english`
 /// under an `NLTK_DATA` entry or `~/nltk_data`, the places NLTK looks. Fails loudly when absent.
-pub fn punkt() -> PunktTokenizer {
+pub(crate) fn punkt() -> PunktTokenizer {
     let model = |root: PathBuf| root.join("tokenizers/punkt_tab/english");
     let mut candidates: Vec<PathBuf> = std::env::var_os("OT_PUNKT_PARAMS_DIR")
         .map(PathBuf::from)

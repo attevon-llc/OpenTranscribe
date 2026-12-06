@@ -45,7 +45,7 @@ pub struct AlignRequest {
 
 /// The logit rules every group of a lane shares: [`LogitRules`] without the per-window
 /// repetition penalty and timestamp mode.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaneRules {
     /// Special token ids.
     pub special: SpecialTokens,

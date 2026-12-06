@@ -18,20 +18,20 @@
 //! `build` and `build-cubins` need the builder image; `embeds` and `check` run anywhere.
 
 mod check;
-pub mod embeds;
-pub mod gate;
-pub mod manifest;
-pub mod projects;
+pub(crate) mod embeds;
+pub(crate) mod gate;
+pub(crate) mod manifest;
+pub(crate) mod projects;
 mod scope;
 
 use std::path::{Path, PathBuf};
 
-pub use check::check;
+pub(crate) use check::check;
 
 use projects::KernelProject;
 
 /// Usage of the `kernels` task.
-pub const USAGE: &str = "  kernels build [--project P] [--root DIR] [AREA...]\n\
+pub(crate) const USAGE: &str = "  kernels build [--project P] [--root DIR] [AREA...]\n\
   \x20     build PTX and cubins in the pinned builder image, then embeds and check\n\
   kernels build-cubins [--project P] [--root DIR] [AREA...]\n\
   \x20     rebuild cubins from the committed PTX (pinned ptxas only)\n\
@@ -41,7 +41,7 @@ pub const USAGE: &str = "  kernels build [--project P] [--root DIR] [AREA...]\n\
 
 /// What can go wrong in a kernels task.
 #[derive(Debug, thiserror::Error)]
-pub enum KernelsError {
+pub(crate) enum KernelsError {
     /// A file could not be read or written.
     #[error("cannot access {path}: {source}")]
     Io {
@@ -67,7 +67,7 @@ pub enum KernelsError {
 
 /// A parsed `kernels` command.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Command {
+pub(crate) struct Command {
     /// What to do.
     pub action: Action,
     /// Only this project (default: every project).
@@ -78,7 +78,7 @@ pub struct Command {
 
 /// The `kernels` subcommands.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Action {
+pub(crate) enum Action {
     /// PTX and cubins for these areas (all when empty).
     Build(Vec<String>),
     /// Cubins from committed PTX for these areas (all when empty).
@@ -97,7 +97,7 @@ pub enum Action {
 /// # Errors
 ///
 /// A message naming the argument that is not understood.
-pub fn parse(args: &[&str]) -> Result<Command, String> {
+pub(crate) fn parse(args: &[&str]) -> Result<Command, String> {
     let (action, rest) = match args.split_first() {
         Some((&"build", rest)) => ("build", rest),
         Some((&"build-cubins", rest)) => ("build-cubins", rest),
@@ -140,7 +140,7 @@ pub fn parse(args: &[&str]) -> Result<Command, String> {
 /// # Errors
 ///
 /// Any [`KernelsError`] of the action.
-pub fn run(command: &Command, default_root: &Path) -> Result<(), KernelsError> {
+pub(crate) fn run(command: &Command, default_root: &Path) -> Result<(), KernelsError> {
     let root = command.root.as_deref().unwrap_or(default_root);
     let selected: Vec<&KernelProject> =
         match &command.project {

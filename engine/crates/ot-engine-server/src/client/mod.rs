@@ -14,7 +14,7 @@ use clap::Subcommand;
 
 /// `ot-engine client <command>`.
 #[derive(Debug, Subcommand)]
-pub enum ClientCommand {
+pub(crate) enum ClientCommand {
     /// Print `Admin.Capacity`.
     Capacity(diar::Connection),
     /// Diarize a recording through a diarization-only job and time it.
@@ -27,7 +27,7 @@ pub enum ClientCommand {
 }
 
 /// Runs a client command; prints its JSON, or the error on stderr.
-pub fn run(cmd: &ClientCommand) -> ExitCode {
+pub(crate) fn run(cmd: &ClientCommand) -> ExitCode {
     #[cfg(feature = "kernels")]
     if let ClientCommand::TopkBench(args) = cmd {
         return topk::run(args);

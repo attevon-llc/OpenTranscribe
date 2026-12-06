@@ -20,7 +20,7 @@ use super::{Core, EmbedLimits, PipelineSizes, health};
 use crate::ingest::{self, Ingest};
 
 /// Longest an `Embed` request may take, from admission to its reply.
-pub const EMBED_DEADLINE: Duration = Duration::from_secs(300);
+pub(super) const EMBED_DEADLINE: Duration = Duration::from_secs(300);
 /// Least audio an embed request is charged, so a request of empty windows still costs something.
 const MIN_CHARGE_S: f64 = 0.1;
 

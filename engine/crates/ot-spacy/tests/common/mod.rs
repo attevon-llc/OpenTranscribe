@@ -8,22 +8,22 @@ use ot_spacy::{Attr, Doc, Package, Tokenizer};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-pub type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(crate) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-pub fn fixtures() -> PathBuf {
+pub(crate) fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
 /// The committed copy of the package files the tokenizer reads (MIT, see its LICENSE).
-pub fn tokenizer_package() -> Result<Package, ot_spacy::Error> {
+pub(crate) fn tokenizer_package() -> Result<Package, ot_spacy::Error> {
     Package::open(&fixtures().join("en_core_web_sm-3.8.0-tokenizer"))
 }
 
-pub fn tokenizer() -> Result<Tokenizer, ot_spacy::Error> {
+pub(crate) fn tokenizer() -> Result<Tokenizer, ot_spacy::Error> {
     Tokenizer::from_package(&tokenizer_package()?)
 }
 
-pub fn read_jsonl(path: &Path) -> Result<Vec<serde_json::Value>, Box<dyn std::error::Error>> {
+pub(crate) fn read_jsonl(path: &Path) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
     let text = std::fs::read_to_string(path)?;
     let mut out = Vec::new();
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
@@ -33,7 +33,7 @@ pub fn read_jsonl(path: &Path) -> Result<Vec<serde_json::Value>, Box<dyn std::er
 }
 
 /// `sha256(doc.to_array(attr).astype("<u8").tobytes()).hexdigest()[:8]`, as dump_tokens.py.
-pub fn digest(doc: &Doc, attr: Attr) -> String {
+pub(crate) fn digest(doc: &Doc, attr: Attr) -> String {
     let mut hasher = Sha256::new();
     for value in doc.to_array(attr) {
         hasher.update(value.to_le_bytes());
@@ -43,7 +43,7 @@ pub fn digest(doc: &Doc, attr: Attr) -> String {
 }
 
 /// `[idx, len, spacy]` per token, as the compact goldens store them.
-pub fn bounds(doc: &Doc) -> Vec<[u64; 3]> {
+pub(crate) fn bounds(doc: &Doc) -> Vec<[u64; 3]> {
     doc.tokens
         .iter()
         .map(|t| {
@@ -57,13 +57,16 @@ pub fn bounds(doc: &Doc) -> Vec<[u64; 3]> {
 }
 
 /// A data directory outside git: `env` if set, else the absolute `default`.
-pub fn data_dir(env: &str, default: &str) -> PathBuf {
+pub(crate) fn data_dir(env: &str, default: &str) -> PathBuf {
     std::env::var_os(env).map_or_else(|| PathBuf::from(default), PathBuf::from)
 }
 
 /// Check every `<sha256>  <name>` line of a committed manifest against `dir/<name>`; `#` lines
 /// are comments. A missing file or a different digest is an error, never a skip.
-pub fn verify_manifest(dir: &Path, manifest: &Path) -> Result<usize, Box<dyn std::error::Error>> {
+pub(crate) fn verify_manifest(
+    dir: &Path,
+    manifest: &Path,
+) -> Result<usize, Box<dyn std::error::Error>> {
     let mut checked = 0;
     for line in std::fs::read_to_string(manifest)?.lines() {
         if line.trim().is_empty() || line.starts_with('#') {
@@ -90,13 +93,13 @@ pub fn verify_manifest(dir: &Path, manifest: &Path) -> Result<usize, Box<dyn std
 
 /// Mismatches of a compact golden (`dump_tokens.py dump --compact`): counts by kind
 /// (`BOUNDS` or an attribute name) and the first examples.
-pub struct CompactReport {
+pub(crate) struct CompactReport {
     pub strings: usize,
     pub failures: BTreeMap<String, usize>,
     pub examples: Vec<String>,
 }
 
-pub fn compare_compact(
+pub(crate) fn compare_compact(
     tokenizer: &Tokenizer,
     inputs: &Path,
     golden: &Path,
@@ -147,7 +150,7 @@ pub fn compare_compact(
 
 /// A full oracle dump (`dump_tokens.py dump`): documents, tokens, and the documents that differ
 /// in any column.
-pub fn compare_full(
+pub(crate) fn compare_full(
     tokenizer: &Tokenizer,
     path: &Path,
 ) -> Result<(usize, usize, Vec<String>), Box<dyn std::error::Error>> {

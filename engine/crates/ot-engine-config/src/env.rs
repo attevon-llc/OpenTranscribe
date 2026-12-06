@@ -50,7 +50,7 @@ impl EnvSource for MapEnv {
 
 /// The name shown to an operator for a key path.
 #[must_use]
-pub fn variable_name(keys: &[&str]) -> String {
+pub(crate) fn variable_name(keys: &[&str]) -> String {
     format!("{PREFIX}{}", keys.join("__").to_uppercase())
 }
 
@@ -59,7 +59,7 @@ pub fn variable_name(keys: &[&str]) -> String {
 /// Values parse the way figment parses them (numbers, booleans, arrays, else a string). A
 /// variable that addresses `models` is an issue, never silently ignored: model ids contain
 /// characters a variable name cannot hold, so model tables live in the operator file.
-pub fn dict_from_env(env: &dyn EnvSource) -> Result<Dict, Vec<Issue>> {
+pub(crate) fn dict_from_env(env: &dyn EnvSource) -> Result<Dict, Vec<Issue>> {
     let mut vars: Vec<_> = env
         .vars()
         .into_iter()

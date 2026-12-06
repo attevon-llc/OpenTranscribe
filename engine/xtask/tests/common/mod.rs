@@ -45,7 +45,7 @@ cp "$2" "$4"
 "#;
 
 /// A PTX module for `arch` (such as `sm_75`) exporting `entries`.
-pub fn ptx(arch: &str, entries: &[&str]) -> String {
+pub(crate) fn ptx(arch: &str, entries: &[&str]) -> String {
     let mut text =
         format!("//\n// fixture\n//\n\n.version 8.0\n.target {arch}\n.address_size 64\n");
     for entry in entries {
@@ -57,7 +57,7 @@ pub fn ptx(arch: &str, entries: &[&str]) -> String {
 }
 
 /// A `#[kernel] pub fn` per entry.
-pub fn kernel_source(entries: &[&str]) -> String {
+pub(crate) fn kernel_source(entries: &[&str]) -> String {
     let mut text = String::from("use cuda_device::kernel;\n");
     for entry in entries {
         text.push_str(&format!("\n#[kernel]\npub fn {entry}() {{}}\n"));
@@ -66,7 +66,7 @@ pub fn kernel_source(entries: &[&str]) -> String {
 }
 
 /// A temporary engine root with the stand-in tools.
-pub struct Fixture {
+pub(crate) struct Fixture {
     dir: tempfile::TempDir,
     /// The PTX file name cuda-oxide gives the project's kernel crate.
     ptx_name: &'static str,
@@ -74,7 +74,7 @@ pub struct Fixture {
 
 impl Fixture {
     /// An empty root whose kernel crate's PTX is called `ptx_name`.
-    pub fn new(ptx_name: &'static str) -> Self {
+    pub(crate) fn new(ptx_name: &'static str) -> Self {
         let fixture = Self {
             dir: tempfile::tempdir().unwrap(),
             ptx_name,
@@ -84,21 +84,21 @@ impl Fixture {
         fixture
     }
 
-    pub fn root(&self) -> &Path {
+    pub(crate) fn root(&self) -> &Path {
         self.dir.path()
     }
 
-    pub fn path(&self, relative: &str) -> PathBuf {
+    pub(crate) fn path(&self, relative: &str) -> PathBuf {
         self.root().join(relative)
     }
 
-    pub fn write(&self, relative: &str, text: &str) {
+    pub(crate) fn write(&self, relative: &str, text: &str) {
         let path = self.path(relative);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
 
-    pub fn read(&self, relative: &str) -> String {
+    pub(crate) fn read(&self, relative: &str) -> String {
         std::fs::read_to_string(self.path(relative)).unwrap()
     }
 
@@ -109,12 +109,12 @@ impl Fixture {
     }
 
     /// The module the stand-in cuda-oxide writes for `area` on `arch` (such as `sm_75`).
-    pub fn canned(&self, area: &str, arch: &str, entries: &[&str]) {
+    pub(crate) fn canned(&self, area: &str, arch: &str, entries: &[&str]) {
         self.write(&format!("canned/{area}.{arch}.ptx"), &ptx(arch, entries));
     }
 
     /// Runs `cargo xtask <args> --root <fixture>` with the stand-in tools first on PATH.
-    pub fn xtask(&self, args: &[&str]) -> Output {
+    pub(crate) fn xtask(&self, args: &[&str]) -> Output {
         let path = format!(
             "{}:{}",
             self.path("bin").display(),
@@ -136,6 +136,6 @@ impl Fixture {
     }
 }
 
-pub fn stderr(out: &Output) -> String {
+pub(crate) fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }

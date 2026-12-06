@@ -27,7 +27,7 @@ use serde_json::json;
 
 /// Arguments of `client topk-bench`; the defaults are the S10 grid.
 #[derive(Debug, Args)]
-pub struct TopkBenchArgs {
+pub(crate) struct TopkBenchArgs {
     /// Query rows per call.
     #[arg(long = "q", value_delimiter = ',', default_values_t = [1_usize, 8, 32])]
     qs: Vec<usize>,
@@ -122,7 +122,7 @@ fn topk_bench(args: &TopkBenchArgs) -> Result<String, String> {
 }
 
 /// Runs `client topk-bench`; prints errors and returns the exit code.
-pub fn run(args: &TopkBenchArgs) -> ExitCode {
+pub(super) fn run(args: &TopkBenchArgs) -> ExitCode {
     let result = topk_bench(args).and_then(|json| match &args.out {
         Some(path) => {
             std::fs::write(path, json + "\n").map_err(|e| format!("{}: {e}", path.display()))

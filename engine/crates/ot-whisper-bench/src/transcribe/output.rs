@@ -18,7 +18,7 @@ use super::Args;
 
 /// One recording's wall time.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FileTiming {
+pub(crate) struct FileTiming {
     /// Recording id.
     pub recording_id: String,
     /// Audio seconds.
@@ -107,7 +107,7 @@ fn write_json(path: &Path, value: &impl Serialize) -> Result<(), ParityError> {
 /// # Errors
 ///
 /// An existing file that is not one of these documents, or a write that fails.
-pub fn write_side_files(
+pub(crate) fn write_side_files(
     out: &Path,
     system: &str,
     timings: &[FileTiming],

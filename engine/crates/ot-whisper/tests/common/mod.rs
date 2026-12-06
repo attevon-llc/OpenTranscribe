@@ -12,15 +12,15 @@ use ot_whisper::weights::ModelWeights;
 use serde::Deserialize;
 
 /// A test that may fail with any error.
-pub type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+pub(crate) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 /// The synthetic fixtures directory.
-pub fn fixtures() -> PathBuf {
+pub(crate) fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/synth")
 }
 
 /// The exported model and its host reference.
-pub struct Loaded {
+pub(crate) struct Loaded {
     /// The FP32 host reference.
     pub model: HostModel,
     /// The loaded weights and manifest.
@@ -33,7 +33,7 @@ pub struct Loaded {
 /// # Errors
 ///
 /// Why it could not be loaded.
-pub fn loaded() -> Result<&'static Loaded, String> {
+pub(crate) fn loaded() -> Result<&'static Loaded, String> {
     static LOADED: OnceLock<Result<Loaded, String>> = OnceLock::new();
     let load = || -> TestResult<Loaded> {
         let dir = tempfile::tempdir()?;
@@ -63,7 +63,7 @@ pub fn loaded() -> Result<&'static Loaded, String> {
 /// # Errors
 ///
 /// A missing or malformed fixture.
-pub fn features(input: usize) -> TestResult<Vec<f32>> {
+pub(crate) fn features(input: usize) -> TestResult<Vec<f32>> {
     let inputs = MappedSafetensors::open(&fixtures().join("transformers/inputs.safetensors"))?;
     let (shape, all) = inputs.f32("features")?;
     let per = shape[1] * shape[2];
@@ -72,14 +72,14 @@ pub fn features(input: usize) -> TestResult<Vec<f32>> {
 
 /// `greedy.json`: the oracle's prompts and greedy tokens per input.
 #[derive(Deserialize)]
-pub struct Greedy {
+pub(crate) struct Greedy {
     /// One per input.
     pub sequences: Vec<Sequence>,
 }
 
 /// One input's prompt and greedy tokens.
 #[derive(Deserialize)]
-pub struct Sequence {
+pub(crate) struct Sequence {
     /// The input index.
     pub input: usize,
     /// Prompt token ids.
@@ -93,7 +93,7 @@ pub struct Sequence {
 /// # Errors
 ///
 /// A missing or malformed fixture.
-pub fn greedy_oracle() -> TestResult<Greedy> {
+pub(crate) fn greedy_oracle() -> TestResult<Greedy> {
     let text = std::fs::read_to_string(fixtures().join("transformers/greedy.json"))?;
     Ok(serde_json::from_str(&text)?)
 }
@@ -103,7 +103,7 @@ pub fn greedy_oracle() -> TestResult<Greedy> {
 /// # Errors
 ///
 /// A manifest whose special tokens are out of order.
-pub fn logit_rules(weights: &ModelWeights) -> TestResult<LogitRules> {
+pub(crate) fn logit_rules(weights: &ModelWeights) -> TestResult<LogitRules> {
     let manifest = weights.manifest();
     Ok(LogitRules {
         special: manifest.special_tokens()?,

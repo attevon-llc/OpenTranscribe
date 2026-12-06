@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// One dependency declaration of a workspace package, as `cargo metadata` reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Dep {
+pub(crate) struct Dep {
     /// The package it names.
     pub package: String,
     /// The name it is known by in features (`rename` or the package name).
@@ -20,7 +20,7 @@ pub struct Dep {
 
 /// The feature table and dependencies of one workspace package.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Package {
+pub(crate) struct Package {
     /// `[features]`.
     pub features: BTreeMap<String, Vec<String>>,
     /// Every dependency, of every kind (a dev-dependency turns features on for `cargo test`).
@@ -29,7 +29,7 @@ pub struct Package {
 
 /// Every `(package, feature)` turned on when `roots` are built, following feature entries
 /// (`f`, `dep:d`, `d/f`, `d?/f`) and dependency declarations across workspace packages.
-pub fn enabled(
+pub(crate) fn enabled(
     packages: &BTreeMap<String, Package>,
     roots: &[(String, String)],
 ) -> BTreeSet<(String, String)> {
@@ -92,7 +92,7 @@ pub fn enabled(
 }
 
 /// Whether `feature` is one of the kernel features `prefix` names: `kernels`, `kernels-sm75`, ...
-pub fn is_kernel_feature(feature: &str, prefix: &str) -> bool {
+pub(crate) fn is_kernel_feature(feature: &str, prefix: &str) -> bool {
     feature == prefix
         || feature
             .strip_prefix(prefix)
@@ -101,7 +101,7 @@ pub fn is_kernel_feature(feature: &str, prefix: &str) -> bool {
 
 /// Kernel features of `host` that a default build of any workspace package, or the image's
 /// feature list, turns on. Each entry names who turns it on.
-pub fn default_kernel_features(
+pub(crate) fn default_kernel_features(
     packages: &BTreeMap<String, Package>,
     host: &str,
     prefix: &str,
@@ -136,7 +136,7 @@ pub fn default_kernel_features(
 }
 
 /// The features in the default of `ARG <arg>=a,b` in a Dockerfile, if it declares one.
-pub fn dockerfile_arg_features(dockerfile: &str, arg: &str) -> Option<Vec<String>> {
+pub(crate) fn dockerfile_arg_features(dockerfile: &str, arg: &str) -> Option<Vec<String>> {
     let prefix = format!("ARG {arg}=");
     dockerfile.lines().find_map(|line| {
         line.trim().strip_prefix(&prefix).map(|list| {
@@ -151,7 +151,7 @@ pub fn dockerfile_arg_features(dockerfile: &str, arg: &str) -> Option<Vec<String
 }
 
 /// Names of the `#[kernel]` functions in a cuda-oxide source file.
-pub fn kernel_functions(source: &str) -> BTreeSet<String> {
+pub(crate) fn kernel_functions(source: &str) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     let mut pending = false;
     for line in source.lines().map(str::trim) {
@@ -173,7 +173,7 @@ pub fn kernel_functions(source: &str) -> BTreeSet<String> {
 }
 
 /// Names of the `.entry` directives of a PTX module, ignoring `//` comments.
-pub fn ptx_entries(ptx: &str) -> BTreeSet<String> {
+pub(crate) fn ptx_entries(ptx: &str) -> BTreeSet<String> {
     ptx.lines()
         .map(|line| line.split_once("//").map_or(line, |(code, _)| code))
         .filter_map(|line| {
@@ -190,7 +190,7 @@ pub fn ptx_entries(ptx: &str) -> BTreeSet<String> {
 }
 
 /// What differs between the entry points a list promises and the ones a module has.
-pub fn entry_differences(
+pub(crate) fn entry_differences(
     what: &str,
     promised: &[String],
     actual: &BTreeSet<String>,

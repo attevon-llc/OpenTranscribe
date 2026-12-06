@@ -22,7 +22,7 @@ use crate::reference::align::AlignItem;
 use crate::reference::search::{WindowResult, plan_window};
 
 /// How a lane runs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaneConfig {
     /// Steps in one graph between checks (plan default 8, from the engine config).
     pub steps_per_check: usize,

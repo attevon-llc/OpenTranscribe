@@ -15,11 +15,11 @@ use toml_edit::{DocumentMut, Item, value};
 use super::KernelsError;
 
 /// The manifest, relative to the root.
-pub const PATH: &str = "kernels/manifest.toml";
+pub(crate) const PATH: &str = "kernels/manifest.toml";
 
 /// Whether an area's artifacts exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum State {
+pub(crate) enum State {
     /// Device source only: nothing embedded, the host features must stay off.
     SourceOnly,
     /// PTX, cubins and the tier crates are committed and checked.
@@ -38,7 +38,7 @@ impl State {
 
 /// One `[[area]]` table.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AreaEntry {
+pub(crate) struct AreaEntry {
     /// The kernel project's name.
     pub project: String,
     /// The area's name (its module and feature in the kernel crate).
@@ -51,7 +51,7 @@ pub struct AreaEntry {
 
 /// Every area of every project.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Manifest {
+pub(crate) struct Manifest {
     /// The areas in file order.
     pub areas: Vec<AreaEntry>,
 }
@@ -63,7 +63,7 @@ impl Manifest {
     ///
     /// [`KernelsError::Io`] when the file cannot be read, [`KernelsError::Manifest`] when a
     /// table or field is missing or malformed.
-    pub fn read(root: &Path) -> Result<Self, KernelsError> {
+    pub(crate) fn read(root: &Path) -> Result<Self, KernelsError> {
         Self::parse(&super::read(&root.join(PATH))?)
     }
 
@@ -72,7 +72,7 @@ impl Manifest {
     /// # Errors
     ///
     /// [`KernelsError::Manifest`] naming the area and field that are missing or malformed.
-    pub fn parse(text: &str) -> Result<Self, KernelsError> {
+    pub(crate) fn parse(text: &str) -> Result<Self, KernelsError> {
         let doc: DocumentMut = text
             .parse()
             .map_err(|error| KernelsError::Manifest(format!("{PATH}: {error}")))?;
@@ -117,7 +117,10 @@ impl Manifest {
     }
 
     /// The areas of `project`, in file order.
-    pub fn areas_of<'a>(&'a self, project: &'a str) -> impl Iterator<Item = &'a AreaEntry> + 'a {
+    pub(crate) fn areas_of<'a>(
+        &'a self,
+        project: &'a str,
+    ) -> impl Iterator<Item = &'a AreaEntry> + 'a {
         self.areas
             .iter()
             .filter(move |area| area.project == project)
@@ -130,7 +133,7 @@ impl Manifest {
 ///
 /// [`KernelsError::Io`] or [`KernelsError::Manifest`] when the file cannot be read, parsed or
 /// written, or names none of `areas`.
-pub fn mark_built(root: &Path, project: &str, areas: &[&str]) -> Result<(), KernelsError> {
+pub(crate) fn mark_built(root: &Path, project: &str, areas: &[&str]) -> Result<(), KernelsError> {
     let path = root.join(PATH);
     let mut doc: DocumentMut = super::read(&path)?
         .parse()

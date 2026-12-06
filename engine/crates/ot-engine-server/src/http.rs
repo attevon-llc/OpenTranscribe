@@ -104,14 +104,7 @@ pub fn degraded(metrics: &EngineMetrics) -> Option<String> {
 
 async fn metrics(State(s): State<Arc<Shared>>) -> Response {
     match s.metrics.render() {
-        Ok(text) => (
-            [(
-                header::CONTENT_TYPE,
-                ot_engine_core::metrics::EngineMetrics::CONTENT_TYPE,
-            )],
-            text,
-        )
-            .into_response(),
+        Ok(text) => ([(header::CONTENT_TYPE, EngineMetrics::CONTENT_TYPE)], text).into_response(),
         Err(e) => {
             tracing::error!(error = %e, "rendering metrics failed");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()

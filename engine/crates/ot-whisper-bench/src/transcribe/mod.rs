@@ -19,9 +19,9 @@
 //! `<out>/<system>/<recording>.json` (the hypotheses), `<out>/timing.<system>.json` and
 //! `<out>/tokens.<system>.json` (each window's tokens, for a token comparison with the oracle's).
 
-pub mod dump;
+pub(crate) mod dump;
 mod output;
-pub mod words;
+pub(crate) mod words;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -41,11 +41,11 @@ use ot_whisper::weights::ModelWeights;
 use crate::lane_run::{
     CUDA_DEVICE, Decoded, HOST_DEVICE, Windows, aligning_shape, batched_search, decode,
 };
-pub use output::{FileTiming, write_side_files};
+pub(crate) use output::{FileTiming, write_side_files};
 
 /// The device the lane runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Device {
+pub(crate) enum Device {
     /// The CUDA lane device on ordinal 0 of `CUDA_VISIBLE_DEVICES` (never GPU 0).
     Cuda,
     /// The FP32 host reference: exact, and hours per recording on a real model.
@@ -54,7 +54,7 @@ pub enum Device {
 
 /// What `transcribe` was asked to do.
 #[derive(Debug, Clone)]
-pub struct Args {
+pub(crate) struct Args {
     /// Exported model directory.
     pub model: PathBuf,
     /// The oracle's `windows/` directory: one dump directory per recording.
@@ -81,7 +81,7 @@ pub struct Args {
 
 /// A failed `transcribe`.
 #[derive(Debug, thiserror::Error)]
-pub enum TranscribeError {
+pub(crate) enum TranscribeError {
     /// No GPU runtime was opened.
     #[error(transparent)]
     Gpu(#[from] crate::gpu::GpuError),
@@ -117,7 +117,7 @@ fn input(path: &Path, e: impl std::fmt::Display) -> TranscribeError {
 
 /// The system label of a run: engine, version, model directory name, beam and device.
 #[must_use]
-pub fn system_name(model: &Path, beam: usize, device: &str) -> String {
+pub(crate) fn system_name(model: &Path, beam: usize, device: &str) -> String {
     let name = model
         .file_name()
         .map_or_else(|| "model".to_owned(), |n| n.to_string_lossy().into_owned());
@@ -151,7 +151,7 @@ fn recordings(windows: &Path, wanted: &[String]) -> Result<Vec<String>, Transcri
 /// # Errors
 ///
 /// [`TranscribeError`]: no GPU, an unreadable input, a device or a window failure.
-pub fn run(args: &Args) -> Result<String, TranscribeError> {
+pub(crate) fn run(args: &Args) -> Result<String, TranscribeError> {
     let weights = ModelWeights::open(&args.model).map_err(|e| input(&args.model, e))?;
     let dims = weights.manifest().dims;
     let heads = weights.manifest().alignment_heads.clone();

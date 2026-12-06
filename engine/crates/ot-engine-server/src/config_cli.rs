@@ -18,7 +18,7 @@ const EXIT_PENDING: u8 = 3;
 
 /// The `config` subcommands.
 #[derive(Debug, Subcommand)]
-pub enum ConfigCommand {
+pub(crate) enum ConfigCommand {
     /// Validate a file as a layer over the built-in defaults (a profile file or an operator
     /// file). Exit 0 if valid, 2 if not; values waiting for a measurement row are reported.
     Check(CheckArgs),
@@ -28,7 +28,7 @@ pub enum ConfigCommand {
 
 /// Arguments of `config check`.
 #[derive(Debug, Args)]
-pub struct CheckArgs {
+pub(crate) struct CheckArgs {
     /// The TOML file to check.
     file: PathBuf,
     /// Exit 3 when any value is still pending a measurement row.
@@ -38,7 +38,7 @@ pub struct CheckArgs {
 
 /// Arguments of `config print`.
 #[derive(Debug, Args)]
-pub struct PrintArgs {
+pub(crate) struct PrintArgs {
     /// Print the merged, validated configuration.
     #[arg(long, required = true)]
     effective: bool,
@@ -54,7 +54,7 @@ pub struct PrintArgs {
 }
 
 /// Run a `config` subcommand, writing to the given streams.
-pub fn run(command: &ConfigCommand, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
+pub(crate) fn run(command: &ConfigCommand, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
     match command {
         ConfigCommand::Check(args) => check(args, out, err),
         ConfigCommand::Print(args) => print(args, out, err),

@@ -170,7 +170,7 @@ fn misuse(mode: &str) -> std::io::Result<()> {
                 sin_addr: libc::in_addr { s_addr: 0 },
                 sin_zero: [0; 8],
             };
-            let size = u32::try_from(std::mem::size_of::<libc::sockaddr_in>()).unwrap_or(0);
+            let size = u32::try_from(size_of::<libc::sockaddr_in>()).unwrap_or(0);
             // SAFETY: sendto with a valid buffer and a valid sockaddr_in; the filter decides first.
             unsafe {
                 libc::sendto(

@@ -17,7 +17,7 @@ fn bytes() -> &'static [u8] {
 }
 
 /// The parameters of `case`.
-pub fn case(name: &str) -> Value {
+pub(crate) fn case(name: &str) -> Value {
     static META: OnceLock<Value> = OnceLock::new();
     let meta = META.get_or_init(|| {
         serde_json::from_str(&std::fs::read_to_string(dir().join("refs.json")).unwrap()).unwrap()
@@ -26,7 +26,7 @@ pub fn case(name: &str) -> Value {
 }
 
 /// A `usize` parameter.
-pub fn int(case: &Value, key: &str) -> usize {
+pub(crate) fn int(case: &Value, key: &str) -> usize {
     usize::try_from(
         case[key]
             .as_u64()
@@ -36,7 +36,7 @@ pub fn int(case: &Value, key: &str) -> usize {
 }
 
 /// The `lens` parameter.
-pub fn lens(case: &Value) -> Vec<u32> {
+pub(crate) fn lens(case: &Value) -> Vec<u32> {
     case["lens"]
         .as_array()
         .unwrap()
@@ -58,7 +58,7 @@ fn raw(name: &str, dtype: Dtype) -> Vec<[u8; 4]> {
 }
 
 /// An F32 tensor, flattened.
-pub fn f32s(name: &str) -> Vec<f32> {
+pub(crate) fn f32s(name: &str) -> Vec<f32> {
     raw(name, Dtype::F32)
         .into_iter()
         .map(f32::from_le_bytes)
@@ -66,7 +66,7 @@ pub fn f32s(name: &str) -> Vec<f32> {
 }
 
 /// An I32 tensor, flattened.
-pub fn i32s(name: &str) -> Vec<i32> {
+pub(crate) fn i32s(name: &str) -> Vec<i32> {
     raw(name, Dtype::I32)
         .into_iter()
         .map(i32::from_le_bytes)
@@ -74,7 +74,7 @@ pub fn i32s(name: &str) -> Vec<i32> {
 }
 
 /// Whether the fixture has a tensor `name`.
-pub fn has(name: &str) -> bool {
+pub(crate) fn has(name: &str) -> bool {
     SafeTensors::deserialize(bytes())
         .unwrap()
         .tensor(name)

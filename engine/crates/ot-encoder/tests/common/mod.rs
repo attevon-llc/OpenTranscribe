@@ -8,10 +8,10 @@ use ot_encoder::manifest::WeightDtype;
 use serde::Deserialize;
 
 /// A test that may fail with any error.
-pub type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+pub(crate) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 /// The seven tiny models.
-pub const TINY: [&str; 7] = [
+pub(crate) const TINY: [&str; 7] = [
     "bert-cls",
     "bert-ce",
     "bert-st",
@@ -22,14 +22,14 @@ pub const TINY: [&str; 7] = [
 ];
 
 /// The snapshot directory of one tiny model.
-pub fn tiny_dir(name: &str) -> PathBuf {
+pub(crate) fn tiny_dir(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/tiny")
         .join(name)
 }
 
 /// Export options for a fixture, which is not a Hub cache path.
-pub fn options(name: &str, dtype: WeightDtype) -> ExportOptions {
+pub(crate) fn options(name: &str, dtype: WeightDtype) -> ExportOptions {
     ExportOptions {
         dtype,
         repository: Some(format!("ot-encoder-fixtures/{name}")),
@@ -39,7 +39,7 @@ pub fn options(name: &str, dtype: WeightDtype) -> ExportOptions {
 }
 
 /// One tiny model exported in memory at FP32.
-pub fn export_tiny(name: &str) -> TestResult<Exported> {
+pub(crate) fn export_tiny(name: &str) -> TestResult<Exported> {
     Ok(export_encoder(
         &tiny_dir(name),
         &options(name, WeightDtype::F32),
@@ -55,7 +55,7 @@ struct Inputs {
 }
 
 /// The batch a tiny model's oracle ran.
-pub fn tiny_batch(name: &str) -> TestResult<TokenBatch> {
+pub(crate) fn tiny_batch(name: &str) -> TestResult<TokenBatch> {
     let path = tiny_dir(name).join("oracle/inputs.json");
     let inputs: Inputs = serde_json::from_str(&std::fs::read_to_string(path)?)?;
     let seq = inputs.ids.first().map_or(0, Vec::len);

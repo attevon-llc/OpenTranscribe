@@ -11,3 +11,36 @@
 //! It depends on no engine crate and on no CUDA crate (`tests/layering.rs` in
 //! `ot-engine-server`): the models are small and sequential, so they run on the CPU (plan
 //! section 3.1).
+
+use std::path::PathBuf;
+
+pub mod thinc_bytes;
+
+/// Everything that can go wrong reading a model package or running it.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// A package file could not be read.
+    #[error("{path}: {source}")]
+    Io {
+        /// The file.
+        path: PathBuf,
+        /// The underlying error.
+        source: std::io::Error,
+    },
+    /// A thinc model file is not the msgpack layout `thinc.Model.to_bytes` writes.
+    #[error("thinc model bytes: {0}")]
+    ModelBytes(String),
+    /// The model tree is not the architecture this crate ports (only `en_core_web_sm` 3.8.0's
+    /// `Tok2Vec.v2`, `Tagger.v2` and `TransitionBasedParser.v2` shapes are supported).
+    #[error("model structure: {0}")]
+    Structure(String),
+    /// A component's `cfg` or `moves` file could not be read.
+    #[error("component config: {0}")]
+    Config(String),
+    /// A document's input does not fit the model.
+    #[error("input: {0}")]
+    Input(String),
+}
+
+/// The crate's result type.
+pub type Result<T> = std::result::Result<T, Error>;

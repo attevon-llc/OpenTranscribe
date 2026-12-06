@@ -14,3 +14,13 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+rmpv.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+
+[[test]]
+name = "nn"
+path = "tests/nn/main.rs"

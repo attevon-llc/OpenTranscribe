@@ -3,8 +3,10 @@
 //! Field references: `BertConfig`, `XLMRobertaConfig` / `RobertaConfig` and `DistilBertConfig`
 //! in the `transformers` 5.10.4 docs
 //! (<https://huggingface.co/docs/transformers/v5.10.4/en/model_doc/bert#transformers.BertConfig>).
-//! The three families share one block (post-LN self-attention and MLP); they differ only in the
-//! embedding layer and the classifier head, so one host reference and one device path run them.
+//! The three text families share one block (post-LN self-attention and MLP); they differ only in
+//! the embedding layer and the classifier head, so one host reference and one device path run
+//! them. wav2vec2 (`Wav2Vec2Config`) runs the same post-LN block after an audio front end
+//! ([`crate::audio::AudioDims`]) instead of an embedding layer.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +21,9 @@ pub enum Family {
     Roberta,
     /// DistilBERT: word + position embeddings, no token types, layer norm epsilon fixed at 1e-12.
     Distilbert,
+    /// wav2vec2 with the post-LN encoder (`do_stable_layer_norm = false`): PCM in, no
+    /// vocabulary, no position table (positions come from a convolution).
+    Wav2vec2,
 }
 
 impl Family {
@@ -29,6 +34,7 @@ impl Family {
             "bert" => Some(Self::Bert),
             "roberta" | "xlm-roberta" => Some(Self::Roberta),
             "distilbert" => Some(Self::Distilbert),
+            "wav2vec2" => Some(Self::Wav2vec2),
             _ => None,
         }
     }
@@ -36,7 +42,13 @@ impl Family {
     /// Whether the embedding layer adds a token type embedding (DistilBERT has none).
     #[must_use]
     pub fn has_token_types(self) -> bool {
-        self != Self::Distilbert
+        matches!(self, Self::Bert | Self::Roberta)
+    }
+
+    /// Whether the model takes PCM rather than token ids.
+    #[must_use]
+    pub fn is_audio(self) -> bool {
+        self == Self::Wav2vec2
     }
 }
 
@@ -71,7 +83,8 @@ impl Dims {
     }
 
     /// The longest row the position table allows: every row for BERT and DistilBERT, two fewer
-    /// for RoBERTa, whose first position is `pad_token_id + 1`.
+    /// for RoBERTa, whose first position is `pad_token_id + 1`; no limit for wav2vec2, whose
+    /// limit is the manifest's `max_seq_length` in samples.
     #[must_use]
     pub fn max_tokens(&self, family: Family) -> usize {
         match family {
@@ -79,6 +92,7 @@ impl Dims {
                 .max_position_embeddings
                 .saturating_sub(self.pad_token_id as usize + 1),
             Family::Bert | Family::Distilbert => self.max_position_embeddings,
+            Family::Wav2vec2 => usize::MAX,
         }
     }
 
@@ -93,8 +107,6 @@ impl Dims {
             self.num_layers,
             self.num_heads,
             self.intermediate_size,
-            self.vocab_size,
-            self.max_position_embeddings,
         ];
         if positive.contains(&0) {
             return Err("a dimension is zero".into());
@@ -102,16 +114,29 @@ impl Dims {
         if !self.hidden_size.is_multiple_of(self.num_heads) {
             return Err("hidden_size is not a multiple of the head count".into());
         }
-        if family.has_token_types() != (self.type_vocab_size > 0) {
-            return Err(format!(
-                "type_vocab_size {} does not fit family {family:?}",
-                self.type_vocab_size
-            ));
-        }
         if !(self.layer_norm_eps > 0.0 && self.layer_norm_eps < 1e-2) {
             return Err(format!(
                 "layer_norm_eps {} is implausible",
                 self.layer_norm_eps
+            ));
+        }
+        if family.is_audio() {
+            return match (
+                self.vocab_size,
+                self.max_position_embeddings,
+                self.type_vocab_size,
+            ) {
+                (0, 0, 0) => Ok(()),
+                _ => Err("an audio model has no vocabulary, position or type table".into()),
+            };
+        }
+        if self.vocab_size == 0 || self.max_position_embeddings == 0 {
+            return Err("a dimension is zero".into());
+        }
+        if family.has_token_types() != (self.type_vocab_size > 0) {
+            return Err(format!(
+                "type_vocab_size {} does not fit family {family:?}",
+                self.type_vocab_size
             ));
         }
         if (self.pad_token_id as usize) >= self.vocab_size {
@@ -132,7 +157,7 @@ impl Dims {
 #[must_use]
 pub fn position_ids(family: Family, ids: &[u32], pad: u32) -> Vec<usize> {
     match family {
-        Family::Bert | Family::Distilbert => (0..ids.len()).collect(),
+        Family::Bert | Family::Distilbert | Family::Wav2vec2 => (0..ids.len()).collect(),
         Family::Roberta => {
             let pad = pad as usize;
             let mut seen = 0usize;

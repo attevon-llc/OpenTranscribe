@@ -1,0 +1,7 @@
+{
+  "model_id": "fake/embed",
+  "model_sha": "rev-fake/embed",
+  "model_dtype": "float32",
+  "max_input_length": 128,
+  "max_client_batch_size": 64
+}

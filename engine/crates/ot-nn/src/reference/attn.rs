@@ -32,6 +32,19 @@ impl LenAttention {
 /// `f32(dot · scale)` with the dot in `f64`, the softmax and `P · V` in `f64`.
 #[must_use]
 pub fn masked(qkv: &[f32], lens: &[u32], shape: LenAttention) -> Vec<f32> {
+    masked_with_bias(qkv, lens, shape, |_, _, _| 0.0)
+}
+
+/// [`masked`] with `bias(head, query, key)` added to each scaled score before the softmax:
+/// scores are `f32(dot · scale + bias)` (`modeling_mpnet.py`, `MPNetSelfAttention`: the scaled
+/// scores plus the position bias, then the mask).
+#[must_use]
+pub fn masked_with_bias(
+    qkv: &[f32],
+    lens: &[u32],
+    shape: LenAttention,
+    bias: impl Fn(usize, usize, usize) -> f64,
+) -> Vec<f32> {
     let LenAttention {
         batch,
         seq,
@@ -54,7 +67,7 @@ pub fn masked(qkv: &[f32], lens: &[u32], shape: LenAttention) -> Vec<f32> {
                 let q = &row(g, i)[cols.clone()];
                 for (j, s) in scores.iter_mut().enumerate() {
                     let k = &row(g, j)[d..2 * d][cols.clone()];
-                    *s = (dot(q, k) * f64::from(scale)) as f32;
+                    *s = (dot(q, k) * f64::from(scale) + bias(head, i, j)) as f32;
                 }
                 softmax_inplace(&mut scores);
                 acc.fill(0.0);

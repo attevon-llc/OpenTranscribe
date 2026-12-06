@@ -2,12 +2,14 @@
 //!
 //! - [`classify`]: sequence classification and the cross-encoder logit.
 //! - [`pool`]: sentence-transformers pooling, `Dense` and `Normalize`.
+//! - [`device`]: the same heads as device operations, and the host tail they leave.
 //!
 //! They take the encoder's last hidden state `[rows][seq][d]` and the batch's lengths, so every
 //! backend that produces a hidden state on the host can reuse them; the device path runs its own
 //! kernels (`npool_*`, `nhead_*`) and is judged against these.
 
 pub mod classify;
+pub mod device;
 pub mod pool;
 
 use crate::backend::Output;
@@ -44,7 +46,7 @@ impl HeadWeights {
     pub fn new(src: &dyn TensorSource, head: &Head) -> Result<Self, WeightsError> {
         let get = |name: &str| src.tensor_f32(name);
         Ok(match head {
-            Head::Classify { .. } => Self::Classify {
+            Head::Classify { .. } | Head::MeanClassify { .. } => Self::Classify {
                 pool: (get(layout::HEAD_POOL_W)?, get(layout::HEAD_POOL_B)?),
                 cls: (get(layout::HEAD_CLS_W)?, get(layout::HEAD_CLS_B)?),
             },

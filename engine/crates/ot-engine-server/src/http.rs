@@ -1,5 +1,5 @@
 //! The HTTP server: `/healthz`, `/readyz`, `/metrics`, and the routes other lanes register
-//! (the diar-native compatible routes of L1-E).
+//! (the diar-native compatible routes of L1-E, the OpenAI-compatible embeddings of RF-T1).
 //!
 //! - `/healthz` is 200 in every state while the process serves (the diar-native guarantee
 //!   [A §5.1]); its JSON is the version oracle [MP §3.9].
@@ -34,6 +34,7 @@ use tower::limit::ConcurrencyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
 
 pub mod compat;
+pub mod openai;
 
 use crate::secret::{AUTHORIZATION, Secret};
 use crate::state::Shared;

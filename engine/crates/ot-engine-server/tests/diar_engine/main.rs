@@ -8,5 +8,6 @@ mod client;
 mod common;
 mod compat;
 mod embed;
+mod gender_model;
 mod harness;
 mod job;

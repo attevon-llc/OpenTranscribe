@@ -73,6 +73,7 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_NO_AUDIO_TRACK: _ClassVar[ErrorReason]
     ERROR_REASON_DURATION_LIMIT: _ClassVar[ErrorReason]
     ERROR_REASON_GPU_FAULT: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_NOT_SERVED: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -129,6 +130,7 @@ ERROR_REASON_MEDIA_UNREADABLE: ErrorReason
 ERROR_REASON_NO_AUDIO_TRACK: ErrorReason
 ERROR_REASON_DURATION_LIMIT: ErrorReason
 ERROR_REASON_GPU_FAULT: ErrorReason
+ERROR_REASON_MODEL_NOT_SERVED: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason
@@ -597,7 +599,7 @@ class ForgetReply(_message.Message):
     def __init__(self, results_dropped: _Optional[int] = ..., journal_entries_dropped: _Optional[int] = ..., spool_files_removed: _Optional[int] = ...) -> None: ...
 
 class EmbedRequest(_message.Message):
-    __slots__ = ("source", "samples_f32le", "audio_stream_index", "items", "priority", "fairness_key", "required_features")
+    __slots__ = ("source", "samples_f32le", "audio_stream_index", "items", "priority", "fairness_key", "required_features", "request_gender")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     SAMPLES_F32LE_FIELD_NUMBER: _ClassVar[int]
     AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
@@ -605,6 +607,7 @@ class EmbedRequest(_message.Message):
     PRIORITY_FIELD_NUMBER: _ClassVar[int]
     FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_GENDER_FIELD_NUMBER: _ClassVar[int]
     source: Source
     samples_f32le: bytes
     audio_stream_index: int
@@ -612,7 +615,8 @@ class EmbedRequest(_message.Message):
     priority: Priority
     fairness_key: bytes
     required_features: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, source: _Optional[_Union[Source, _Mapping]] = ..., samples_f32le: _Optional[bytes] = ..., audio_stream_index: _Optional[int] = ..., items: _Optional[_Iterable[_Union[EmbedItem, _Mapping]]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+    request_gender: bool
+    def __init__(self, source: _Optional[_Union[Source, _Mapping]] = ..., samples_f32le: _Optional[bytes] = ..., audio_stream_index: _Optional[int] = ..., items: _Optional[_Iterable[_Union[EmbedItem, _Mapping]]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ..., request_gender: _Optional[bool] = ...) -> None: ...
 
 class EmbedItem(_message.Message):
     __slots__ = ("item_id", "windows")
@@ -631,18 +635,20 @@ class EmbedReply(_message.Message):
     def __init__(self, vectors: _Optional[_Iterable[_Union[EmbedVector, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ...) -> None: ...
 
 class EmbedVector(_message.Message):
-    __slots__ = ("item_id", "vector", "quality", "windows_used", "skipped")
+    __slots__ = ("item_id", "vector", "quality", "windows_used", "skipped", "gender")
     ITEM_ID_FIELD_NUMBER: _ClassVar[int]
     VECTOR_FIELD_NUMBER: _ClassVar[int]
     QUALITY_FIELD_NUMBER: _ClassVar[int]
     WINDOWS_USED_FIELD_NUMBER: _ClassVar[int]
     SKIPPED_FIELD_NUMBER: _ClassVar[int]
+    GENDER_FIELD_NUMBER: _ClassVar[int]
     item_id: str
     vector: _containers.RepeatedScalarFieldContainer[float]
     quality: float
     windows_used: int
     skipped: SkipReason
-    def __init__(self, item_id: _Optional[str] = ..., vector: _Optional[_Iterable[float]] = ..., quality: _Optional[float] = ..., windows_used: _Optional[int] = ..., skipped: _Optional[_Union[SkipReason, str]] = ...) -> None: ...
+    gender: Gender
+    def __init__(self, item_id: _Optional[str] = ..., vector: _Optional[_Iterable[float]] = ..., quality: _Optional[float] = ..., windows_used: _Optional[int] = ..., skipped: _Optional[_Union[SkipReason, str]] = ..., gender: _Optional[_Union[Gender, _Mapping]] = ...) -> None: ...
 
 class RedactRequest(_message.Message):
     __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "container_hint", "output", "priority", "fairness_key", "deadline_s", "required_features")
@@ -738,3 +744,204 @@ class CapacityReply(_message.Message):
     loaded_models: _containers.RepeatedScalarFieldContainer[str]
     live_slots_free: int
     def __init__(self, contract_version: _Optional[_Union[ContractVersion, _Mapping]] = ..., features: _Optional[_Iterable[str]] = ..., engine_id: _Optional[str] = ..., engine_version: _Optional[str] = ..., gpu: _Optional[_Union[Gpu, _Mapping]] = ..., config_sha256: _Optional[str] = ..., free_audio_seconds: _Optional[float] = ..., queue_depth: _Optional[_Mapping[str, int]] = ..., loaded_models: _Optional[_Iterable[str]] = ..., live_slots_free: _Optional[int] = ...) -> None: ...
+
+class ClassifyRequest(_message.Message):
+    __slots__ = ("model_id", "texts", "priority", "fairness_key", "required_features")
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXTS_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    model_id: str
+    texts: _containers.RepeatedScalarFieldContainer[str]
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, model_id: _Optional[str] = ..., texts: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ClassifyReply(_message.Message):
+    __slots__ = ("model_revision", "items")
+    MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
+    model_revision: str
+    items: _containers.RepeatedCompositeFieldContainer[LabelScores]
+    def __init__(self, model_revision: _Optional[str] = ..., items: _Optional[_Iterable[_Union[LabelScores, _Mapping]]] = ...) -> None: ...
+
+class LabelScores(_message.Message):
+    __slots__ = ("scores",)
+    class ScoresEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: float
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[float] = ...) -> None: ...
+    SCORES_FIELD_NUMBER: _ClassVar[int]
+    scores: _containers.ScalarMap[str, float]
+    def __init__(self, scores: _Optional[_Mapping[str, float]] = ...) -> None: ...
+
+class RerankRequest(_message.Message):
+    __slots__ = ("model_id", "query", "passages", "priority", "fairness_key", "required_features")
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    PASSAGES_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    model_id: str
+    query: str
+    passages: _containers.RepeatedScalarFieldContainer[str]
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, model_id: _Optional[str] = ..., query: _Optional[str] = ..., passages: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class RerankReply(_message.Message):
+    __slots__ = ("model_revision", "logits")
+    MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    LOGITS_FIELD_NUMBER: _ClassVar[int]
+    model_revision: str
+    logits: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, model_revision: _Optional[str] = ..., logits: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class EmbedTextRequest(_message.Message):
+    __slots__ = ("model_id", "texts", "priority", "fairness_key", "required_features")
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXTS_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    model_id: str
+    texts: _containers.RepeatedScalarFieldContainer[str]
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, model_id: _Optional[str] = ..., texts: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class EmbedTextReply(_message.Message):
+    __slots__ = ("model_revision", "vectors", "prompt_tokens")
+    MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    VECTORS_FIELD_NUMBER: _ClassVar[int]
+    PROMPT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    model_revision: str
+    vectors: _containers.RepeatedCompositeFieldContainer[TextVector]
+    prompt_tokens: int
+    def __init__(self, model_revision: _Optional[str] = ..., vectors: _Optional[_Iterable[_Union[TextVector, _Mapping]]] = ..., prompt_tokens: _Optional[int] = ...) -> None: ...
+
+class TextVector(_message.Message):
+    __slots__ = ("values",)
+    VALUES_FIELD_NUMBER: _ClassVar[int]
+    values: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, values: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class NerRequest(_message.Message):
+    __slots__ = ("model_id", "texts", "labels", "threshold", "flat_ner", "multi_label", "priority", "fairness_key", "required_features")
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXTS_FIELD_NUMBER: _ClassVar[int]
+    LABELS_FIELD_NUMBER: _ClassVar[int]
+    THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    FLAT_NER_FIELD_NUMBER: _ClassVar[int]
+    MULTI_LABEL_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    model_id: str
+    texts: _containers.RepeatedScalarFieldContainer[str]
+    labels: _containers.RepeatedScalarFieldContainer[str]
+    threshold: float
+    flat_ner: bool
+    multi_label: bool
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, model_id: _Optional[str] = ..., texts: _Optional[_Iterable[str]] = ..., labels: _Optional[_Iterable[str]] = ..., threshold: _Optional[float] = ..., flat_ner: _Optional[bool] = ..., multi_label: _Optional[bool] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class NerReply(_message.Message):
+    __slots__ = ("model_revision", "items")
+    MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
+    model_revision: str
+    items: _containers.RepeatedCompositeFieldContainer[TextSpans]
+    def __init__(self, model_revision: _Optional[str] = ..., items: _Optional[_Iterable[_Union[TextSpans, _Mapping]]] = ...) -> None: ...
+
+class PiiRequest(_message.Message):
+    __slots__ = ("texts", "language", "use_ner", "ner_model_id", "priority", "fairness_key", "required_features")
+    TEXTS_FIELD_NUMBER: _ClassVar[int]
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    USE_NER_FIELD_NUMBER: _ClassVar[int]
+    NER_MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    texts: _containers.RepeatedScalarFieldContainer[str]
+    language: str
+    use_ner: bool
+    ner_model_id: str
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, texts: _Optional[_Iterable[str]] = ..., language: _Optional[str] = ..., use_ner: _Optional[bool] = ..., ner_model_id: _Optional[str] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class PiiReply(_message.Message):
+    __slots__ = ("pii_revision", "items")
+    PII_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
+    pii_revision: str
+    items: _containers.RepeatedCompositeFieldContainer[TextSpans]
+    def __init__(self, pii_revision: _Optional[str] = ..., items: _Optional[_Iterable[_Union[TextSpans, _Mapping]]] = ...) -> None: ...
+
+class TextSpans(_message.Message):
+    __slots__ = ("spans",)
+    SPANS_FIELD_NUMBER: _ClassVar[int]
+    spans: _containers.RepeatedCompositeFieldContainer[TextSpan]
+    def __init__(self, spans: _Optional[_Iterable[_Union[TextSpan, _Mapping]]] = ...) -> None: ...
+
+class TextSpan(_message.Message):
+    __slots__ = ("start", "end", "entity", "score", "recognizer")
+    START_FIELD_NUMBER: _ClassVar[int]
+    END_FIELD_NUMBER: _ClassVar[int]
+    ENTITY_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    RECOGNIZER_FIELD_NUMBER: _ClassVar[int]
+    start: int
+    end: int
+    entity: str
+    score: float
+    recognizer: str
+    def __init__(self, start: _Optional[int] = ..., end: _Optional[int] = ..., entity: _Optional[str] = ..., score: _Optional[float] = ..., recognizer: _Optional[str] = ...) -> None: ...
+
+class SentencesRequest(_message.Message):
+    __slots__ = ("texts", "language", "priority", "fairness_key", "required_features")
+    TEXTS_FIELD_NUMBER: _ClassVar[int]
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    texts: _containers.RepeatedScalarFieldContainer[str]
+    language: str
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, texts: _Optional[_Iterable[str]] = ..., language: _Optional[str] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class SentencesReply(_message.Message):
+    __slots__ = ("splitter_revision", "items")
+    SPLITTER_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
+    splitter_revision: str
+    items: _containers.RepeatedCompositeFieldContainer[TextSentences]
+    def __init__(self, splitter_revision: _Optional[str] = ..., items: _Optional[_Iterable[_Union[TextSentences, _Mapping]]] = ...) -> None: ...
+
+class TextSentences(_message.Message):
+    __slots__ = ("sentences",)
+    SENTENCES_FIELD_NUMBER: _ClassVar[int]
+    sentences: _containers.RepeatedCompositeFieldContainer[CodePointRange]
+    def __init__(self, sentences: _Optional[_Iterable[_Union[CodePointRange, _Mapping]]] = ...) -> None: ...
+
+class CodePointRange(_message.Message):
+    __slots__ = ("start", "end")
+    START_FIELD_NUMBER: _ClassVar[int]
+    END_FIELD_NUMBER: _ClassVar[int]
+    start: int
+    end: int
+    def __init__(self, start: _Optional[int] = ..., end: _Optional[int] = ...) -> None: ...

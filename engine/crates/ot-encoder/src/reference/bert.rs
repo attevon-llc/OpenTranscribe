@@ -9,6 +9,7 @@
 
 use crate::backend::{EncoderBackend, Output};
 use crate::batch::TokenBatch;
+use crate::config::Dims;
 use crate::config::position_ids;
 use crate::error::EncoderError;
 use crate::heads::{self, HeadWeights};
@@ -21,15 +22,51 @@ use crate::weights::{TensorSource, WeightsError};
 /// A weight matrix and its bias.
 pub(crate) type Linear = (Vec<f32>, Vec<f32>);
 
-/// One block's weights.
+/// One post-LN block's weights (BERT's and wav2vec2's layers are the same block).
 #[derive(Debug, Clone)]
-struct Layer {
+pub(crate) struct Layer {
     qkv: Linear,
     out: Linear,
     attn_ln: Linear,
     fc1: Linear,
     fc2: Linear,
     mlp_ln: Linear,
+}
+
+impl Layer {
+    /// Layer `i`'s tensors from `src`.
+    pub(crate) fn read(src: &dyn TensorSource, i: usize) -> Result<Self, WeightsError> {
+        let p = |w: &str, b: &str| -> Result<Linear, WeightsError> {
+            Ok((
+                src.tensor_f32(&layout::layer(i, w))?,
+                src.tensor_f32(&layout::layer(i, b))?,
+            ))
+        };
+        Ok(Self {
+            qkv: p(part::QKV_W, part::QKV_B)?,
+            out: p(part::OUT_W, part::OUT_B)?,
+            attn_ln: p(part::ATTN_LN_W, part::ATTN_LN_B)?,
+            fc1: p(part::FC1_W, part::FC1_B)?,
+            fc2: p(part::FC2_W, part::FC2_B)?,
+            mlp_ln: p(part::MLP_LN_W, part::MLP_LN_B)?,
+        })
+    }
+}
+
+/// One post-LN block over one row `[seq][d]` with `len` valid keys, in place: fused QKV, masked
+/// self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)` (`BertLayer`,
+/// `Wav2Vec2EncoderLayer`).
+pub(crate) fn post_ln_block(layer: &Layer, x: &mut [f32], seq: usize, len: usize, dims: &Dims) {
+    let (d, eps) = (dims.hidden_size, dims.layer_norm_eps);
+    let qkv = linear(x, d, &layer.qkv.0, Some(&layer.qkv.1));
+    let attended = self_attention(&qkv, seq, len, d, dims.num_heads);
+    let mut h = linear(&attended, d, &layer.out.0, Some(&layer.out.1));
+    add_layer_norm(&mut h, x, d, (&layer.attn_ln.0, &layer.attn_ln.1), eps);
+    let mut f = linear(&h, d, &layer.fc1.0, Some(&layer.fc1.1));
+    f.iter_mut().for_each(|v| *v = gelu_erf(*v));
+    let mut out = linear(&f, dims.intermediate_size, &layer.fc2.0, Some(&layer.fc2.1));
+    add_layer_norm(&mut out, &h, d, (&layer.mlp_ln.0, &layer.mlp_ln.1), eps);
+    x.copy_from_slice(&out);
 }
 
 /// The whole model in `f32` host memory.
@@ -54,18 +91,13 @@ impl HostEncoder {
         let get = |name: &str| src.tensor_f32(name);
         let pair = |w: &str, b: &str| -> Result<Linear, WeightsError> { Ok((get(w)?, get(b)?)) };
         let manifest = src.manifest().clone();
+        if manifest.family.is_audio() {
+            return Err(WeightsError::Mismatch(
+                "an audio model runs on reference::wav2vec2".into(),
+            ));
+        }
         let layers = (0..manifest.dims.num_layers)
-            .map(|i| {
-                let p = |w: &str, b: &str| pair(&layout::layer(i, w), &layout::layer(i, b));
-                Ok(Layer {
-                    qkv: p(part::QKV_W, part::QKV_B)?,
-                    out: p(part::OUT_W, part::OUT_B)?,
-                    attn_ln: p(part::ATTN_LN_W, part::ATTN_LN_B)?,
-                    fc1: p(part::FC1_W, part::FC1_B)?,
-                    fc2: p(part::FC2_W, part::FC2_B)?,
-                    mlp_ln: p(part::MLP_LN_W, part::MLP_LN_B)?,
-                })
-            })
+            .map(|i| Layer::read(src, i))
             .collect::<Result<_, WeightsError>>()?;
         Ok(Self {
             word: get(layout::EMB_WORD)?,
@@ -143,17 +175,7 @@ impl HostEncoder {
 
     /// One post-LN block over one row `[seq][d]` with `len` valid keys.
     fn block(&self, layer: &Layer, x: &mut [f32], seq: usize, len: usize) {
-        let dims = &self.manifest.dims;
-        let (d, eps) = (dims.hidden_size, dims.layer_norm_eps);
-        let qkv = linear(x, d, &layer.qkv.0, Some(&layer.qkv.1));
-        let attended = self_attention(&qkv, seq, len, d, dims.num_heads);
-        let mut h = linear(&attended, d, &layer.out.0, Some(&layer.out.1));
-        add_layer_norm(&mut h, x, d, (&layer.attn_ln.0, &layer.attn_ln.1), eps);
-        let mut f = linear(&h, d, &layer.fc1.0, Some(&layer.fc1.1));
-        f.iter_mut().for_each(|v| *v = gelu_erf(*v));
-        let mut out = linear(&f, dims.intermediate_size, &layer.fc2.0, Some(&layer.fc2.1));
-        add_layer_norm(&mut out, &h, d, (&layer.mlp_ln.0, &layer.mlp_ln.1), eps);
-        x.copy_from_slice(&out);
+        post_ln_block(layer, x, seq, len, &self.manifest.dims);
     }
 
     /// The forward pass and the head, recording `stages` when given.

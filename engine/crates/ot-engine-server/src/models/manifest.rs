@@ -23,13 +23,29 @@ pub struct Manifest {
     pub sets: BTreeMap<String, ModelSet>,
 }
 
+/// Where a set's files are downloaded from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    /// The Hugging Face Hub: `<endpoint>/<repository>/resolve/<revision>/<name>`, the revision a
+    /// 40-hex commit.
+    #[default]
+    Hub,
+    /// Each file's own `url` (an upstream release asset, e.g. a spaCy model wheel on GitHub).
+    /// A URL can be re-pointed, so such a set is pinned by its hashes: it must be locked.
+    Url,
+}
+
 /// One pinned model set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelSet {
-    /// Hugging Face repository.
+    /// Where the files come from (default: the Hub).
+    #[serde(default, skip_serializing_if = "is_hub")]
+    pub source: Source,
+    /// Hugging Face repository, or for a URL set the upstream project it is published by.
     pub repository: String,
-    /// Commit the files are fetched at.
+    /// Commit the files are fetched at (a Hub set), or the upstream release (a URL set).
     pub revision: String,
     /// Directory under the models root; the files live in `<dir>/<revision>/`.
     pub dir: String,
@@ -47,6 +63,9 @@ pub struct ModelSet {
 pub struct ModelFile {
     /// Path inside the repository and inside the set directory.
     pub name: String,
+    /// Download address of a URL set's file (`https://` only); absent for a Hub set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     /// Size in bytes; 0 while the set is not locked.
     pub size: u64,
     /// Lower-case hex sha256; empty while the set is not locked.
@@ -95,9 +114,25 @@ impl Manifest {
             ));
         }
         for (name, set) in &self.sets {
-            if set.revision.len() != 40 || !set.revision.bytes().all(|b| b.is_ascii_hexdigit()) {
+            let hub = set.source == Source::Hub;
+            if hub
+                && (set.revision.len() != 40
+                    || !set.revision.bytes().all(|b| b.is_ascii_hexdigit()))
+            {
                 return bad(format!(
                     "set `{name}`: revision must be a 40-hex commit, a branch or tag can move"
+                ));
+            }
+            if !hub && !safe_component(&set.revision) {
+                return bad(format!(
+                    "set `{name}`: revision `{}` is not a plain name",
+                    set.revision
+                ));
+            }
+            if !hub && !set.is_locked() {
+                return bad(format!(
+                    "set `{name}`: a URL set must pin every file's size and sha256, a URL can \
+                     be re-pointed"
                 ));
             }
             if !safe_component(&set.dir) {
@@ -116,6 +151,24 @@ impl Manifest {
                         "set `{name}`: file name `{}` is not safe",
                         file.name
                     ));
+                }
+                match (&file.url, hub) {
+                    (Some(_), true) => {
+                        return bad(format!(
+                            "set `{name}`: `{}` has a url, but the set is fetched from the Hub",
+                            file.name
+                        ));
+                    }
+                    (None, false) => {
+                        return bad(format!("set `{name}`: `{}` has no url", file.name));
+                    }
+                    (Some(url), false) if !url.starts_with("https://") => {
+                        return bad(format!(
+                            "set `{name}`: `{}` url must be https://",
+                            file.name
+                        ));
+                    }
+                    _ => {}
                 }
                 if !seen.insert(file.name.as_str()) {
                     return bad(format!("set `{name}`: `{}` is listed twice", file.name));
@@ -159,6 +212,9 @@ impl ModelSet {
         h.update(format!("{}\n{}\n", self.repository, self.revision));
         for f in &self.files {
             h.update(format!("{}\t{}\t{}\n", f.name, f.size, f.sha256));
+            if let Some(url) = &f.url {
+                h.update(format!("url\t{url}\n"));
+            }
         }
         hex(&h.finalize())
     }
@@ -168,6 +224,10 @@ impl ModelSet {
     pub fn path_under(&self, root: &std::path::Path) -> std::path::PathBuf {
         root.join(&self.dir).join(&self.revision)
     }
+}
+
+fn is_hub(source: &Source) -> bool {
+    *source == Source::Hub
 }
 
 fn safe_component(s: &str) -> bool {
@@ -222,6 +282,59 @@ mod tests {
             (hash.as_str(), upper.as_str(), "lower-case hex"),
         ] {
             let text = ok.replacen(from, to, 1);
+            let err = Manifest::parse(&text).unwrap_err().to_string();
+            assert!(err.contains(why), "{from}: {err}");
+        }
+    }
+
+    #[test]
+    fn the_spacy_set_is_the_pinned_wheel_by_url() {
+        let m = Manifest::embedded().unwrap();
+        let spacy = m.set("spacy").unwrap();
+        assert_eq!(spacy.source, Source::Url);
+        assert!(spacy.is_locked());
+        let [wheel] = spacy.files.as_slice() else {
+            panic!("one file")
+        };
+        assert_eq!(wheel.name, "en_core_web_sm-3.8.0-py3-none-any.whl");
+        assert_eq!(
+            wheel.url.as_deref(),
+            Some(
+                "https://github.com/explosion/spacy-models/releases/download/\
+                 en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+            )
+        );
+        assert_eq!(m.set("diar").unwrap().source, Source::Hub);
+    }
+
+    #[test]
+    fn url_sets_are_validated() {
+        let wheel = "\nsize = 12806118\nsha256 = \"1932";
+        for (from, to, why) in [
+            (wheel, "\nsize = 0\nsha256 = \"\"\n#", "must pin"),
+            (
+                "url = \"https://github",
+                "url = \"http://github",
+                "https://",
+            ),
+            (
+                "url = \"https://github",
+                "#url = \"https://github",
+                "has no url",
+            ),
+            (
+                "revision = \"en_core_web_sm-3.8.0\"",
+                "revision = \"../x\"",
+                "not a plain name",
+            ),
+            (
+                "name = \"plda_lda.npy\"",
+                "name = \"plda_lda.npy\"\nurl = \"https://example.com/a\"",
+                "fetched from the Hub",
+            ),
+        ] {
+            let text = EMBEDDED.replacen(from, to, 1);
+            assert_ne!(text, EMBEDDED, "{from}");
             let err = Manifest::parse(&text).unwrap_err().to_string();
             assert!(err.contains(why), "{from}: {err}");
         }

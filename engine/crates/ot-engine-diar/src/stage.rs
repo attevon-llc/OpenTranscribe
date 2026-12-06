@@ -12,9 +12,10 @@ use ot_engine_core::{AudioSeconds, EngineError, JobCtx, Stage, StageError, Stage
 use crate::backend::HostPcm;
 use crate::embed::{Pooled, WindowPlan, WindowRule, plan_windows, pool};
 use crate::error::DiarError;
+use crate::gender::SpeakerGender;
 use crate::result::overlap_regions;
 use crate::runner::{DiarRequest, RunnerHandle};
-use crate::types::{DiarOptions, Diarization, OverlapInfo, Vector};
+use crate::types::{DiarOptions, Diarization, Gender, OverlapInfo, SpeakerLabel, Vector};
 
 const SAMPLE_RATE: f64 = 16_000.0;
 
@@ -55,6 +56,7 @@ pub struct DiarDone<X = ()> {
 pub struct DiarizationStage<X = ()> {
     runner: RunnerHandle,
     metrics: Arc<EngineMetrics>,
+    gender: Option<SpeakerGender>,
     _carry: PhantomData<fn(X) -> X>,
 }
 
@@ -65,9 +67,48 @@ impl<X> DiarizationStage<X> {
         Self {
             runner,
             metrics,
+            gender: None,
             _carry: PhantomData,
         }
     }
+
+    /// Answers `request_gender` with `gender`. Without it a request for gender gets none.
+    #[must_use]
+    pub fn with_gender(mut self, gender: SpeakerGender) -> Self {
+        self.gender = Some(gender);
+        self
+    }
+}
+
+/// Runs the gender model over `groups` of spans of `pcm` on the blocking pool: it is CPU or
+/// device work that must not hold an async worker.
+async fn classify_groups(
+    gender: &SpeakerGender,
+    ctx: &JobCtx,
+    pcm: &Arc<dyn HostPcm>,
+    groups: Vec<Vec<(f64, f64)>>,
+) -> Result<Vec<Option<Gender>>, StageError> {
+    let (gender, pcm, cancel) = (gender.clone(), Arc::clone(pcm), ctx.cancel.clone());
+    tokio::task::spawn_blocking(move || gender.classify_groups(pcm.samples(), &groups, &cancel))
+        .await
+        .map_err(|e| EngineError::Internal(format!("the gender task failed: {e}")))?
+        .map_err(|e| DiarError::from(e).into_engine())
+}
+
+/// The exclusive turns of each speaker, by label.
+fn turns_by_speaker(d: &Diarization) -> Vec<(SpeakerLabel, Vec<(f64, f64)>)> {
+    let mut by_label: std::collections::BTreeMap<&SpeakerLabel, Vec<(f64, f64)>> =
+        std::collections::BTreeMap::new();
+    for t in &d.exclusive {
+        by_label
+            .entry(&t.speaker)
+            .or_default()
+            .push((t.start, t.end));
+    }
+    by_label
+        .into_iter()
+        .map(|(label, spans)| (label.clone(), spans))
+        .collect()
 }
 
 impl<X: Send + 'static> Stage for DiarizationStage<X> {
@@ -89,7 +130,7 @@ impl<X: Send + 'static> Stage for DiarizationStage<X> {
         } = job;
         let duration = AudioSeconds(pcm.samples().len() as f64 / SAMPLE_RATE);
         let started = Instant::now();
-        let diarization = self
+        let mut diarization = self
             .runner
             .diarize(
                 ctx,
@@ -109,6 +150,20 @@ impl<X: Send + 'static> Stage for DiarizationStage<X> {
                     kind: JobKind::Diarize,
                 })
                 .observe(duration.0 / wall);
+        }
+        // The model runs only when the request asked; a request for gender with no model loaded
+        // is answered without it.
+        if let (true, Some(model)) = (opts.request_gender, &self.gender) {
+            let speakers = turns_by_speaker(&diarization);
+            let groups = speakers.iter().map(|(_, spans)| spans.clone()).collect();
+            let verdicts = classify_groups(model, ctx, &pcm, groups).await?;
+            diarization.gender = Some(
+                speakers
+                    .into_iter()
+                    .zip(verdicts)
+                    .filter_map(|((label, _), v)| v.map(|g| (label, g)))
+                    .collect(),
+            );
         }
         let overlap = if detect_overlap {
             overlap_regions(&diarization.overlapping, overlap_min_duration_s)
@@ -140,6 +195,8 @@ pub struct EmbedJob {
     pub pcm: Arc<dyn HostPcm>,
     /// The items, in request order.
     pub items: Vec<EmbedItemSpec>,
+    /// Classify the gender of each item from its windows (biometric; the caller's gates apply).
+    pub request_gender: bool,
 }
 
 /// Why an item has no vector.
@@ -160,6 +217,9 @@ pub struct EmbedItemResult {
     pub id: String,
     /// The pooled vector, or why there is none.
     pub outcome: Result<Pooled, Skip>,
+    /// The gender of the item's windows; only when requested, and only when the model is loaded
+    /// and a window was long enough to vote.
+    pub gender: Option<Gender>,
 }
 
 /// What `EmbedStage` produces.
@@ -184,6 +244,7 @@ pub struct EmbedStage {
     rule: WindowRule,
     max_windows_per_unit: usize,
     max_windows_per_request: usize,
+    gender: Option<SpeakerGender>,
 }
 
 impl EmbedStage {
@@ -200,7 +261,15 @@ impl EmbedStage {
             rule,
             max_windows_per_unit,
             max_windows_per_request,
+            gender: None,
         }
+    }
+
+    /// Answers `request_gender` with `gender`. Without it a request for gender gets none.
+    #[must_use]
+    pub fn with_gender(mut self, gender: SpeakerGender) -> Self {
+        self.gender = Some(gender);
+        self
     }
 
     fn plan(&self, job: &EmbedJob) -> Result<(Vec<Planned>, Vec<Option<Skip>>), StageError> {
@@ -288,13 +357,21 @@ impl Stage for EmbedStage {
                 per_item[p.item].push(v.map_err(DiarError::into_engine)?);
             }
         }
+        let genders = match (job.request_gender, &self.gender) {
+            (true, Some(model)) => {
+                let groups = job.items.iter().map(|i| i.windows.clone()).collect();
+                classify_groups(model, ctx, &job.pcm, groups).await?
+            }
+            _ => vec![None; job.items.len()],
+        };
         let started = Instant::now();
         let results = job
             .items
             .iter()
             .zip(per_item)
             .zip(why_not)
-            .map(|((item, vectors), why)| {
+            .zip(genders)
+            .map(|(((item, vectors), why), gender)| {
                 let outcome = if vectors.is_empty() {
                     Err(why.unwrap_or(Skip::OutOfRange))
                 } else {
@@ -308,6 +385,7 @@ impl Stage for EmbedStage {
                 Ok(EmbedItemResult {
                     id: item.id.clone(),
                     outcome,
+                    gender,
                 })
             })
             .collect::<Result<Vec<_>, StageError>>()?;

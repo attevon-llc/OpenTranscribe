@@ -1,11 +1,13 @@
 //! The diar-native compatible routes against the examples of diar-native `docs/API.md`.
 
+use std::sync::Arc;
+
 use base64::Engine as _;
 use ot_engine_diar::fake::FakeScript;
 use serde_json::{Value, json};
 
 use crate::common::http_get;
-use crate::harness::{Options, post, start};
+use crate::harness::{CountingGender, Options, post, start};
 
 fn floats(n: usize) -> String {
     let bytes: Vec<u8> = (0..n)
@@ -63,6 +65,59 @@ async fn diarize_returns_the_documented_shape() {
         Some(36),
         "a UUID when none is sent"
     );
+    e.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn diarize_returns_speaker_gender_in_diar_natives_shape_when_asked_and_loaded() {
+    let model = Arc::new(CountingGender::default());
+    let e = start(Options {
+        gender: Some(model.clone()),
+        ..Options::default()
+    })
+    .await;
+    let asked = post(
+        e.http,
+        "/diarize",
+        r#"{"wav_path":"/audio/10s.wav","gender":true}"#,
+        true,
+        &[],
+    )
+    .await;
+    assert_eq!(asked.status, 200, "{}", asked.body);
+    let g = &asked.json()["speaker_gender"];
+    for speaker in ["SPEAKER_00", "SPEAKER_01"] {
+        assert_eq!(g[speaker]["label"], "male", "{g}");
+        assert_eq!(g[speaker]["windows"], 1);
+        assert!((g[speaker]["confidence"].as_f64().expect("confidence") - 0.7).abs() < 1e-6);
+    }
+    assert_eq!(model.calls(), 2);
+
+    let not_asked = post(
+        e.http,
+        "/diarize",
+        r#"{"wav_path":"/audio/10s.wav"}"#,
+        true,
+        &[],
+    )
+    .await;
+    assert!(not_asked.json().get("speaker_gender").is_none());
+    assert_eq!(model.calls(), 2, "gender not asked, the model did not run");
+    e.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn health_and_capacity_report_the_gender_model_only_when_it_is_loaded() {
+    let e = start(Options {
+        gender: Some(Arc::new(CountingGender::default())),
+        ..Options::default()
+    })
+    .await;
+    let (_, body) = http_get(e.http, "/healthz", None).await;
+    let j: Value = serde_json::from_str(&body).expect("json");
+    assert_eq!(j["models_gender"], true);
+    let features = j["features"].as_array().expect("features");
+    assert!(features.contains(&json!("jobs.gender")) && features.contains(&json!("embed.gender")));
     e.stop().await;
 }
 
@@ -333,6 +388,11 @@ async fn health_carries_the_fields_the_client_reads_and_readyz_is_ready() {
     assert_eq!(j["models_verified"], true);
     assert_eq!(j["models_state"], "verified");
     assert_eq!(j["models_gender"], false);
+    let features = j["features"].as_array().expect("features");
+    assert!(
+        !features.contains(&json!("jobs.gender")) && !features.contains(&json!("embed.gender")),
+        "no model, no gender features"
+    );
     assert_eq!(j["engine"], "ot-engine");
     assert!(j["crates"]["speakrs"].is_string() && j["contract_version"].is_string());
     assert!(

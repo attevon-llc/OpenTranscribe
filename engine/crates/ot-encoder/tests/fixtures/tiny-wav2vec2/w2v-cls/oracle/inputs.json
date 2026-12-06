@@ -1,0 +1,1 @@
+{"clips": [{"samples": 16000, "start": 8000}, {"samples": 9600, "start": 64000}], "wav": "backend/tests/fixtures/media/sample_short.wav"}

@@ -1,0 +1,488 @@
+{
+ "about": "Spans, scripted model answers (female, male) per voting clip, and what the Python task reaches. Pinned by backend/tests/unit/test_gender_policy_golden.py and ot-engine-diar/tests/gender_policy.rs.",
+ "cases": [
+  {
+   "name": "one_turn",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     0.0,
+     3.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.2,
+     0.8
+    ]
+   ],
+   "expected_windows": [
+    [
+     0.0,
+     3.0
+    ]
+   ],
+   "expected_clip_samples": [
+    48000
+   ],
+   "expected": {
+    "label": "male",
+    "confidence": 0.800000011920929,
+    "windows": 1
+   }
+  },
+  {
+   "name": "merge_and_vote",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     2.4,
+     5.0
+    ],
+    [
+     9.0,
+     11.0
+    ],
+    [
+     30.0,
+     31.5
+    ]
+   ],
+   "window_probs": [
+    [
+     0.9,
+     0.1
+    ],
+    [
+     0.3,
+     0.7
+    ],
+    [
+     0.4,
+     0.6
+    ]
+   ],
+   "expected_windows": [
+    [
+     0.0,
+     5.0
+    ],
+    [
+     9.0,
+     11.0
+    ],
+    [
+     30.0,
+     31.5
+    ]
+   ],
+   "expected_clip_samples": [
+    80000,
+    32000,
+    24000
+   ],
+   "expected": {
+    "label": "male",
+    "confidence": 0.4333333373069763,
+    "windows": 3
+   }
+  },
+  {
+   "name": "long_turn_is_centre_cropped",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     10.0,
+     70.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.65,
+     0.35
+    ]
+   ],
+   "expected_windows": [
+    [
+     30.0,
+     50.0
+    ]
+   ],
+   "expected_clip_samples": [
+    320000
+   ],
+   "expected": {
+    "label": "female",
+    "confidence": 0.6499999761581421,
+    "windows": 1
+   }
+  },
+  {
+   "name": "exactly_one_second_votes",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     5.0,
+     6.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.55,
+     0.45
+    ]
+   ],
+   "expected_windows": [
+    [
+     5.0,
+     6.0
+    ]
+   ],
+   "expected_clip_samples": [
+    16000
+   ],
+   "expected": {
+    "label": "female",
+    "confidence": 0.550000011920929,
+    "windows": 1
+   }
+  },
+  {
+   "name": "just_under_one_second_is_skipped",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     5.0,
+     5.99
+    ]
+   ],
+   "window_probs": [],
+   "expected_windows": [
+    [
+     5.0,
+     5.99
+    ]
+   ],
+   "expected_clip_samples": [],
+   "expected": null
+  },
+  {
+   "name": "short_window_skipped_long_votes",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     0.0,
+     4.0
+    ],
+    [
+     10.0,
+     10.7
+    ]
+   ],
+   "window_probs": [
+    [
+     0.3,
+     0.7
+    ]
+   ],
+   "expected_windows": [
+    [
+     0.0,
+     4.0
+    ],
+    [
+     10.0,
+     10.7
+    ]
+   ],
+   "expected_clip_samples": [
+    64000
+   ],
+   "expected": {
+    "label": "male",
+    "confidence": 0.699999988079071,
+    "windows": 1
+   }
+  },
+  {
+   "name": "tie_goes_to_male",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     10.0,
+     12.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.75,
+     0.25
+    ],
+    [
+     0.25,
+     0.75
+    ]
+   ],
+   "expected_windows": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     10.0,
+     12.0
+    ]
+   ],
+   "expected_clip_samples": [
+    32000,
+    32000
+   ],
+   "expected": {
+    "label": "male",
+    "confidence": 0.375,
+    "windows": 2
+   }
+  },
+  {
+   "name": "under_half_a_second_is_dropped",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     0.0,
+     0.4
+    ]
+   ],
+   "window_probs": [],
+   "expected_windows": [],
+   "expected_clip_samples": [],
+   "expected": null
+  },
+  {
+   "name": "six_turns_keep_the_five_longest",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     10.0,
+     13.0
+    ],
+    [
+     20.0,
+     24.0
+    ],
+    [
+     30.0,
+     35.0
+    ],
+    [
+     40.0,
+     46.0
+    ],
+    [
+     50.0,
+     57.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.6,
+     0.4
+    ],
+    [
+     0.2,
+     0.8
+    ],
+    [
+     0.7,
+     0.3
+    ],
+    [
+     0.45,
+     0.55
+    ],
+    [
+     0.1,
+     0.9
+    ]
+   ],
+   "expected_windows": [
+    [
+     50.0,
+     57.0
+    ],
+    [
+     40.0,
+     46.0
+    ],
+    [
+     30.0,
+     35.0
+    ],
+    [
+     20.0,
+     24.0
+    ],
+    [
+     10.0,
+     13.0
+    ]
+   ],
+   "expected_clip_samples": [
+    112000,
+    96000,
+    80000,
+    64000,
+    48000
+   ],
+   "expected": {
+    "label": "male",
+    "confidence": 0.45,
+    "windows": 5
+   }
+  },
+  {
+   "name": "gap_of_exactly_half_a_second_merges",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     2.5,
+     4.0
+    ],
+    [
+     4.6,
+     6.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.4,
+     0.6
+    ],
+    [
+     0.3,
+     0.7
+    ]
+   ],
+   "expected_windows": [
+    [
+     0.0,
+     4.0
+    ],
+    [
+     4.6,
+     6.0
+    ]
+   ],
+   "expected_clip_samples": [
+    64000,
+    22400
+   ],
+   "expected": {
+    "label": "male",
+    "confidence": 0.6500000059604645,
+    "windows": 2
+   }
+  },
+  {
+   "name": "a_smaller_cap",
+   "max_clip_seconds": 2.0,
+   "spans": [
+    [
+     0.0,
+     10.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.8,
+     0.2
+    ]
+   ],
+   "expected_windows": [
+    [
+     4.0,
+     6.0
+    ]
+   ],
+   "expected_clip_samples": [
+    32000
+   ],
+   "expected": {
+    "label": "female",
+    "confidence": 0.800000011920929,
+    "windows": 1
+   }
+  },
+  {
+   "name": "unsorted_spans",
+   "max_clip_seconds": 20.0,
+   "spans": [
+    [
+     30.0,
+     33.0
+    ],
+    [
+     0.0,
+     3.0
+    ],
+    [
+     10.0,
+     13.0
+    ]
+   ],
+   "window_probs": [
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     0.7,
+     0.3
+    ]
+   ],
+   "expected_windows": [
+    [
+     0.0,
+     3.0
+    ],
+    [
+     10.0,
+     13.0
+    ],
+    [
+     30.0,
+     33.0
+    ]
+   ],
+   "expected_clip_samples": [
+    48000,
+    48000,
+    48000
+   ],
+   "expected": {
+    "label": "female",
+    "confidence": 0.600000003973643,
+    "windows": 3
+   }
+  }
+ ]
+}

@@ -14,6 +14,7 @@ pub mod convert;
 pub mod embed;
 pub mod jobs;
 pub mod status;
+pub mod text;
 
 use std::future::Future;
 use std::sync::Arc;

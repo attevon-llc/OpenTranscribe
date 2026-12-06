@@ -1,5 +1,7 @@
-//! Launchers of the `nattn` area: length-masked fused attention at head widths 64 and 32.
-//! Host reference: [`crate::reference::attn`].
+//! Launchers of the `nattn` area's flash entries: length-masked fused attention at head widths
+//! 64 and 32, and at width 64 with MPNet's relative position bias. Host references:
+//! [`crate::reference::attn`], [`crate::reference::relbias`]. The area's DeBERTa entry is
+//! [`super::deberta`]'s.
 
 use cudakit::cudarc::driver::sys::CUfunction_attribute;
 use cudakit::cudarc::driver::{
@@ -10,12 +12,14 @@ use ot_whisper::kernels::launch::u32_of;
 
 use super::{NnKernels, NnRuntime};
 use crate::reference::attn::LenAttention;
+use crate::reference::relbias::BUCKETS;
 
 /// The `nattn` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[FLASH_H64, FLASH_H32];
+pub const ENTRIES: &[&str] = &[FLASH_H64, FLASH_H32, RELBIAS_H64, super::deberta::REL];
 
 const FLASH_H64: &str = "nattn_flash_lens_h64";
 const FLASH_H32: &str = "nattn_flash_lens_h32";
+const RELBIAS_H64: &str = "nattn_flash_relbias_h64";
 
 /// Most warps per block the launcher accepts (128 query rows per block).
 pub const MAX_WARPS: usize = 8;
@@ -34,12 +38,13 @@ pub const fn shared_bytes(warps: usize, head_dim: usize) -> usize {
 /// The largest dynamic shared memory a block gets without opting in.
 const DEFAULT_SHARED_LIMIT: usize = 48 * 1024;
 
-/// The two entries of the `nattn` area, loaded for one warp count. sm_80 and newer: on an older
-/// device [`Self::load`] fails with cudakit's typed error.
+/// The flash entries of the `nattn` area, loaded for one warp count. sm_80 and newer: on an
+/// older device [`Self::load`] fails with cudakit's typed error.
 #[derive(Debug)]
 pub struct LenFlashAttention {
     h64: CudaFunction,
     h32: CudaFunction,
+    relbias: CudaFunction,
     warps: usize,
 }
 
@@ -75,43 +80,92 @@ impl LenFlashAttention {
         }
         let kernels = runtime.load_embedded(NnKernels::Attn)?;
         let (h64, h32) = (kernels.function(FLASH_H64)?, kernels.function(FLASH_H32)?);
+        let relbias = kernels.function(RELBIAS_H64)?;
         opt_in(&h64, warps, 64)?;
         opt_in(&h32, warps, 32)?;
-        Ok(Self { h64, h32, warps })
+        opt_in(&relbias, warps, 64)?;
+        Ok(Self {
+            h64,
+            h32,
+            relbias,
+            warps,
+        })
     }
 
-    /// Queues the attention of `qkv` (`[batch · seq, 3d]` FP16) into `out` (`[batch · seq, d]`
-    /// FP16), item `g` attending to its first `lens[g]` keys, on `stream`.
+    /// Queues MPNet's attention of `qkv` (`[batch · seq, 3d]` FP16, heads of 64) into `out`
+    /// (`[batch · seq, d]` FP16): [`Self::launch`] with `bias[head][bucket]` (FP32
+    /// `[d / 64][32]`, the transposed `relative_attention_bias` weight) added to each scaled
+    /// score.
     ///
     /// # Errors
     ///
-    /// [`Error::BufferLength`] for a head width other than 64 or 32, a `d` that is not a
-    /// multiple of it, or a buffer that does not match the shape; a launch error.
-    pub fn launch(
+    /// [`Error::BufferLength`] for a head width other than 64, a `d` that is not a multiple of
+    /// it, or a buffer that does not match the shape; a launch error.
+    pub fn launch_relbias(
         &self,
         stream: &CudaStream,
-        (qkv, lens): (&CudaView<'_, u16>, &CudaView<'_, u32>),
+        (qkv, lens, bias): (&CudaView<'_, u16>, &CudaView<'_, u32>, &CudaView<'_, f32>),
         out: &mut CudaViewMut<'_, u16>,
         shape: LenAttention,
     ) -> Result<(), Error> {
+        if shape.head_dim != 64 {
+            return Err(Error::BufferLength {
+                context: "nattn relative-bias head width, 64",
+                expected: 64,
+                actual: shape.head_dim,
+            });
+        }
+        let Some(grid) = self.grid((qkv, lens), out, shape)? else {
+            return Ok(());
+        };
+        check_len(
+            "nattn relative-bias table, heads x 32",
+            element_count("nattn bias", &[shape.d / 64, BUCKETS])?,
+            bias.len(),
+        )?;
+        let (qkv_len, lens_len, bias_len, out_len) = (
+            qkv.len() as u64,
+            lens.len() as u64,
+            bias.len() as u64,
+            out.len() as u64,
+        );
+        let (d32, seq32) = (u32_of("d", shape.d)?, u32_of("seq", shape.seq)?);
+        let mut launch = stream.launch_builder(&self.relbias);
+        launch
+            .arg(qkv)
+            .arg(&qkv_len)
+            .arg(lens)
+            .arg(&lens_len)
+            .arg(bias)
+            .arg(&bias_len)
+            .arg(out)
+            .arg(&out_len)
+            .arg(&d32)
+            .arg(&seq32)
+            .arg(&shape.scale);
+        // SAFETY: `nattn_flash_relbias_h64(qkv: &[u16], lens: &[u32], bias: &[f32], out:
+        // DisjointSlice<u16>, d: u32, seq: u32, scale: f32)`, each slice as pointer and u64
+        // length; `grid` checked qkv, lens and out against the shape and the head width, the
+        // table holds `heads · 32` values (buckets are below 32), and the block gets
+        // `shared_bytes(warps, 64)` of dynamic shared memory, opted in at load.
+        unsafe { launch.launch(grid) }?;
+        Ok(())
+    }
+
+    /// The checked launch configuration of `shape`, or `None` when it is empty.
+    fn grid(
+        &self,
+        (qkv, lens): (&CudaView<'_, u16>, &CudaView<'_, u32>),
+        out: &CudaViewMut<'_, u16>,
+        shape: LenAttention,
+    ) -> Result<Option<LaunchConfig>, Error> {
         let LenAttention {
             batch,
             seq,
             d,
             head_dim,
-            scale,
+            ..
         } = shape;
-        let function = match head_dim {
-            64 => &self.h64,
-            32 => &self.h32,
-            _ => {
-                return Err(Error::BufferLength {
-                    context: "nattn head width, 64 or 32",
-                    expected: 64,
-                    actual: head_dim,
-                });
-            }
-        };
         if d == 0 || !d.is_multiple_of(head_dim) {
             return Err(Error::BufferLength {
                 context: "nattn width, a multiple of the head width",
@@ -131,12 +185,10 @@ impl LenFlashAttention {
             out.len(),
         )?;
         if batch == 0 || seq == 0 {
-            return Ok(());
+            return Ok(None);
         }
-        let (qkv_len, lens_len, out_len) = (qkv.len() as u64, lens.len() as u64, out.len() as u64);
-        let (d32, seq32) = (u32_of("d", d)?, u32_of("seq", seq)?);
         let rows = 16 * self.warps;
-        let grid = LaunchConfig {
+        Ok(Some(LaunchConfig {
             grid_dim: (
                 u32_of("query tiles", seq.div_ceil(rows))?,
                 u32_of("heads", d / head_dim)?,
@@ -144,7 +196,46 @@ impl LenFlashAttention {
             ),
             block_dim: (u32_of("threads", 32 * self.warps)?, 1, 1),
             shared_mem_bytes: u32_of("shared bytes", shared_bytes(self.warps, head_dim))?,
+        }))
+    }
+
+    /// Queues the attention of `qkv` (`[batch · seq, 3d]` FP16) into `out` (`[batch · seq, d]`
+    /// FP16), item `g` attending to its first `lens[g]` keys, on `stream`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BufferLength`] for a head width other than 64 or 32, a `d` that is not a
+    /// multiple of it, or a buffer that does not match the shape; a launch error.
+    pub fn launch(
+        &self,
+        stream: &CudaStream,
+        (qkv, lens): (&CudaView<'_, u16>, &CudaView<'_, u32>),
+        out: &mut CudaViewMut<'_, u16>,
+        shape: LenAttention,
+    ) -> Result<(), Error> {
+        let LenAttention {
+            seq,
+            d,
+            head_dim,
+            scale,
+            ..
+        } = shape;
+        let function = match head_dim {
+            64 => &self.h64,
+            32 => &self.h32,
+            _ => {
+                return Err(Error::BufferLength {
+                    context: "nattn head width, 64 or 32",
+                    expected: 64,
+                    actual: head_dim,
+                });
+            }
         };
+        let Some(grid) = self.grid((qkv, lens), out, shape)? else {
+            return Ok(());
+        };
+        let (qkv_len, lens_len, out_len) = (qkv.len() as u64, lens.len() as u64, out.len() as u64);
+        let (d32, seq32) = (u32_of("d", d)?, u32_of("seq", seq)?);
         let mut launch = stream.launch_builder(function);
         launch
             .arg(qkv)

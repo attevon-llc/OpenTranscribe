@@ -40,9 +40,9 @@ impl ModelInfo {
     }
 
     /// The fields of `/healthz`: those of the diar-native client (`devices`, `models_*`) and the
-    /// engine's own.
+    /// engine's own. `gender` is whether a gender model is loaded.
     #[must_use]
-    pub fn health_fields(&self, cfg: &EngineConfig) -> Map<String, Value> {
+    pub fn health_fields(&self, cfg: &EngineConfig, gender: bool) -> Map<String, Value> {
         let device = self.device();
         let mut fields = common_fields(cfg);
         fields.extend([
@@ -59,7 +59,7 @@ impl ModelInfo {
                 json!(self.caps.model_revision),
             ),
             ("models_smoke_at".into(), json!(rfc3339(self.verified_at))),
-            ("models_gender".into(), json!(false)),
+            ("models_gender".into(), json!(gender)),
             (
                 "math".into(),
                 json!({

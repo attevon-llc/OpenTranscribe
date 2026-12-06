@@ -161,6 +161,22 @@ records µs per token and documents per second on E21 (target [E]: under 30 s fo
 transcripts on 4 threads) beside spaCy's own number. Presidio: regular expressions and validators,
 no model.
 
+**spaCy throughput, measured by RF-S3 [M] (2026-12-05, CPU, `nice -n 19` on the shared host at
+1-minute load 22–35, release build, `examples/spacy_pipeline.rs` and `tests/pipeline.rs`; outputs
+identical to spaCy on every document):**
+
+| Set | Runtime | Threads | Wall | µs per token | Documents per second |
+|---|---|---|---|---|---|
+| E21, the 44 whole transcripts (445,181 tokens) | spaCy 3.8.18 `nlp(text)` | 1 | 97.7 s | 219.4 | 0.45 |
+| same | `ot-spacy` `Language::pipe` | 1 | 56.7 s | 127.4 | 0.78 |
+| same | `ot-spacy` `Language::pipe` | 4 | 15.3 s | 34.5 | 2.9 |
+| E21, 3,062 turns + 44 transcripts (887,344 tokens) | spaCy 3.8.18 `nlp(text)` | 1 | 138.7 s | 156.3 | 22.4 |
+| same | `ot-spacy` `Language::pipe` | 4 | 28.1–28.9 s | 31.7–32.6 | 107–110 |
+
+The < 30 s target for the 44 transcripts on 4 threads is met with room (15.3 s); one Rust thread
+is 1.7× spaCy's single thread. `pipe` hands the longest documents out first, so one long
+transcript does not finish alone at the end.
+
 ### 3.2 Kernel areas
 
 **Reused from `ot-whisper` (no copy).** The `nn` runtime's area enum embeds the Whisper project's

@@ -221,7 +221,7 @@ async fn capacity_reports_contract_features_and_budget() {
         .into_inner();
     assert_eq!(
         reply.contract_version,
-        Some(pb::ContractVersion { major: 1, minor: 0 })
+        Some(pb::ContractVersion { major: 1, minor: 1 })
     );
     assert_eq!(
         reply.features,

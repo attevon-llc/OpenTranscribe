@@ -1,4 +1,4 @@
-//! Export a Hugging Face BERT-family snapshot to the runtime's layout and manifest.
+//! Export a Hugging Face BERT-family or wav2vec2 snapshot to the runtime's layout and manifest.
 //!
 //! [`export_encoder`] is the one exporter: `ot-encoder-bench export` calls it, and the engine's
 //! provisioning (FD-4) will. It reads `config.json`, the safetensors weights (one file or an
@@ -13,6 +13,9 @@
 
 mod convert;
 mod hf;
+mod wav2vec2;
+
+pub use wav2vec2::fold_weight_norm;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -27,6 +30,9 @@ use safetensors::{Dtype, View};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
+use crate::audio::AudioDims;
+use crate::config::{Dims, Family};
+use crate::head::Head;
 use crate::manifest::{MANIFEST_FILE, MANIFEST_FORMAT, Manifest, ManifestError, WEIGHTS_FILE};
 use crate::weights::{TensorSource, WeightsError};
 
@@ -187,6 +193,23 @@ impl TensorSource for Exported {
 ///
 /// [`ExportError`] naming the file or tensor that failed.
 pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Exported, ExportError> {
+    #[derive(serde::Deserialize)]
+    struct ModelType {
+        #[serde(default)]
+        model_type: String,
+    }
+    let kind: ModelType = read_json(&model_dir.join("config.json"))?;
+    if Family::from_model_type(&kind.model_type) == Some(Family::Wav2vec2) {
+        let w = wav2vec2::export(model_dir)?;
+        let source = provenance(model_dir, options)?;
+        return finish(
+            (Family::Wav2vec2, w.dims, w.head, Some(w.audio)),
+            w.max_seq_length,
+            source,
+            options,
+            w.tensors,
+        );
+    }
     let config: hf::HfConfig = read_json(&model_dir.join("config.json"))?;
     let family = config.family()?;
     let dims = config.dims(family)?;
@@ -200,7 +223,26 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     let source = provenance(model_dir, options)?;
     let weights = hf::open_weights(model_dir, family)?;
     let converted = convert::convert(family, &dims, &head, &weights, &dense_dirs)?;
+    finish(
+        (family, dims, head, None),
+        max_seq_length,
+        source,
+        options,
+        converted,
+    )
+}
 
+/// The model's identity and dimensions, as the manifest records them.
+type Identity = (Family, Dims, Head, Option<AudioDims>);
+
+/// Rounds every converted tensor to the requested type and writes the manifest around them.
+fn finish(
+    (family, dims, head, audio): Identity,
+    max_seq_length: usize,
+    source: ot_whisper::manifest::Source,
+    options: &ExportOptions,
+    converted: Vec<convert::Tensor>,
+) -> Result<Exported, ExportError> {
     let mut tensors = BTreeMap::new();
     let mut entries = BTreeMap::new();
     for (name, shape, values) in converted {
@@ -220,6 +262,7 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
         dims,
         head,
         max_seq_length,
+        audio,
         source,
         dtype: options.dtype,
         tensors: entries,

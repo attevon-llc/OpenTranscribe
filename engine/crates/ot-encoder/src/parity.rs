@@ -3,7 +3,13 @@
 //! Element-wise agreement (relative L2, max-abs, ulp) is `ot_whisper::parity`'s and is used from
 //! there; what it does not have is the per-row cosine an embedding is judged by.
 
-use ot_whisper::parity::ParityError;
+use std::path::Path;
+
+pub use ot_whisper::parity::{Agreement, ParityError, compare_f32};
+use ot_whisper::st::MappedSafetensors;
+use serde::Serialize;
+
+use crate::backend::Output;
 
 /// The cosine of every row pair of `ours` and `expected`, both `[rows][dim]`, in `f64`.
 ///
@@ -30,6 +36,76 @@ pub fn row_cosines(ours: &[f32], expected: &[f32], dim: usize) -> Result<Vec<f64
             dot / (norm(a) * norm(b)).max(f64::MIN_POSITIVE)
         })
         .collect())
+}
+
+/// How a model's output agrees with an expected one: the largest `|Δ|` of the logits and of
+/// the scores for a classifier, the smallest row cosine for an embedding model.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct HeadAgreement {
+    /// Largest `|Δ|` of the logits.
+    pub logits_abs: Option<f64>,
+    /// Largest `|Δ|` of the activated scores.
+    pub scores_abs: Option<f64>,
+    /// Smallest cosine over the rows.
+    pub min_cosine: Option<f64>,
+}
+
+/// Compares two outputs of the same head.
+///
+/// # Errors
+///
+/// [`ParityError::LengthMismatch`] when the outputs differ in kind or length.
+pub fn compare_outputs(ours: &Output, want: &Output) -> Result<HeadAgreement, ParityError> {
+    match (ours, want) {
+        (
+            Output::Scores { logits, scores, .. },
+            Output::Scores {
+                logits: l,
+                scores: s,
+                ..
+            },
+        ) => Ok(HeadAgreement {
+            logits_abs: Some(compare_f32(logits, l)?.max_abs),
+            scores_abs: Some(compare_f32(scores, s)?.max_abs),
+            min_cosine: None,
+        }),
+        (Output::Embeddings { dim, values }, Output::Embeddings { values: v, .. }) => {
+            let min = row_cosines(values, v, *dim)?
+                .into_iter()
+                .fold(f64::INFINITY, f64::min);
+            Ok(HeadAgreement {
+                logits_abs: None,
+                scores_abs: None,
+                min_cosine: Some(min),
+            })
+        }
+        _ => Err(ParityError::LengthMismatch {
+            actual: 0,
+            expected: 0,
+        }),
+    }
+}
+
+/// The Python oracle's output in `outputs.safetensors` (`scripts/encoder_oracle/real_refs.py`:
+/// `logits` and `scores`, or `embedding`), shaped like `like`.
+///
+/// # Errors
+///
+/// A message when the file or a tensor cannot be read.
+pub fn oracle_output(path: &Path, like: &Output) -> Result<Output, String> {
+    let file = MappedSafetensors::open(path).map_err(|e| e.to_string())?;
+    let get = |name: &str| file.f32(name).map(|(_, v)| v).map_err(|e| e.to_string());
+    Ok(match like {
+        Output::Scores { labels, .. } => Output::Scores {
+            labels: labels.clone(),
+            logits: get("logits")?,
+            scores: get("scores")?,
+        },
+        Output::Embeddings { dim, .. } => Output::Embeddings {
+            dim: *dim,
+            values: get("embedding")?,
+        },
+    })
 }
 
 #[cfg(test)]

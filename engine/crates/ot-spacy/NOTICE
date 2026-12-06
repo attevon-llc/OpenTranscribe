@@ -3,14 +3,19 @@ source file is copied; the cited functions are reimplemented and tested against 
 the originals. Data tables that are language code in spaCy (the English stop words, BASE_NORMS,
 the like_num word lists and the symbol names) are recorded from spaCy by
 scripts/spacy_oracle/gen_tables.py into data/. The tests carry a copy of the model's tokenizer
-files (tests/fixtures/en_core_web_sm-3.8.0-tokenizer/, with the model's own LICENSE and
-LICENSES_SOURCES).
+files and of its two rule-component files, attribute_ruler/patterns and
+lemmatizer/lookups/lookups.bin (tests/fixtures/en_core_web_sm-3.8.0-tokenizer/, with the model's
+own LICENSE and LICENSES_SOURCES); the lemmatizer tables derive from WordNet 3.0 (WordNet
+licence, listed in LICENSES_SOURCES).
 
 spaCy 3.8.18 (https://github.com/explosion/spaCy, tag release-v3.8.18)
   spacy/tokenizer.pyx, spacy/strings.pyx, spacy/vocab.pyx, spacy/lexeme.pyx, spacy/attrs.pyx,
   spacy/symbols.pyx, spacy/lookups.py, spacy/util.py (add_lookups),
   spacy/lang/lex_attrs.py, spacy/lang/norm_exceptions.py, spacy/lang/en/lex_attrs.py,
-  spacy/lang/en/stop_words.py, spacy/matcher/phrasematcher.pyx, spacy/tokens/doc.pyx
+  spacy/lang/en/stop_words.py, spacy/matcher/phrasematcher.pyx, spacy/tokens/doc.pyx,
+  spacy/language.py, spacy/pipeline/attributeruler.py, spacy/matcher/matcher.pyx,
+  spacy/morphology.pyx, spacy/tokens/morphanalysis.pyx, spacy/tokens/_retokenize.pyx,
+  spacy/pipeline/lemmatizer.py, spacy/lang/en/lemmatizer.py, spacy/parts_of_speech.pyx
 en_core_web_sm 3.8.0 (https://github.com/explosion/spacy-models, en_core_web_sm-3.8.0)
 murmurhash 1.0.16 (https://github.com/explosion/murmurhash): MurmurHash64A as spaCy calls it
 thinc 8.3.14 (https://github.com/explosion/thinc): thinc/config.py (the config format)

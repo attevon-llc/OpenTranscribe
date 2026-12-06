@@ -30,11 +30,11 @@ impl Reader<'_> {
         let values = match name {
             layout::CONV1_W => {
                 let w = self.get("encoder.conv1.weight", &[d, self.dims.num_mel_bins, 3])?;
-                layout::conv_tap_major(&w, d, self.dims.num_mel_bins)
+                layout::conv_tap_major(&w, d, self.dims.num_mel_bins, 3)
             }
             layout::CONV2_W => {
                 let w = self.get("encoder.conv2.weight", &[d, d, 3])?;
-                layout::conv_tap_major(&w, d, d)
+                layout::conv_tap_major(&w, d, d, 3)
             }
             layout::CONV1_B => self.get("encoder.conv1.bias", shape)?,
             layout::CONV2_B => self.get("encoder.conv2.bias", shape)?,

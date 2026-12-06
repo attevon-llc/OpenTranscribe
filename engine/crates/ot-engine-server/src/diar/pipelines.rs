@@ -9,7 +9,9 @@ use ot_engine_core::job::StageTimings;
 use ot_engine_core::{
     Class, EngineError, FairnessKey, JobCtx, JobId, JobSpec, Stage, StageError, StageName,
 };
-use ot_engine_diar::{DiarDone, DiarJob, DiarOptions, DiarizationStage, RunnerHandle};
+use ot_engine_diar::{
+    DiarDone, DiarJob, DiarOptions, DiarizationStage, RunnerHandle, SpeakerGender,
+};
 use ot_engine_proto::v1 as pb;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -25,6 +27,7 @@ pub fn job_pipeline(
     runner: &RunnerHandle,
     ingest: Option<Arc<dyn Ingest>>,
     sizes: PipelineSizes,
+    gender: Option<SpeakerGender>,
 ) -> Pipeline<pb::JobRequest, pb::JobResult> {
     Pipeline::builder(
         Arc::clone(&core.metrics),
@@ -33,7 +36,7 @@ pub fn job_pipeline(
         sizes.head,
     )
     .then(
-        DiarizationStage::<JobCarry>::new(runner.clone(), Arc::clone(&core.metrics)),
+        diarization_stage::<JobCarry>(runner, core, gender),
         sizes.diar_workers,
         sizes.decode_diar,
     )
@@ -43,6 +46,18 @@ pub fn job_pipeline(
         sizes.diar_post,
     )
     .finish(sizes.diar_post)
+}
+
+fn diarization_stage<X>(
+    runner: &RunnerHandle,
+    core: &Core,
+    gender: Option<SpeakerGender>,
+) -> DiarizationStage<X> {
+    let stage = DiarizationStage::new(runner.clone(), Arc::clone(&core.metrics));
+    match gender {
+        Some(g) => stage.with_gender(g),
+        None => stage,
+    }
 }
 
 /// What `/diarize` asks of the pipeline.
@@ -94,6 +109,7 @@ impl Diarizer {
         runner: &RunnerHandle,
         ingest: Option<Arc<dyn Ingest>>,
         sizes: PipelineSizes,
+        gender: Option<SpeakerGender>,
     ) -> Self {
         let pipeline = Pipeline::builder(
             Arc::clone(&core.metrics),
@@ -102,7 +118,7 @@ impl Diarizer {
             sizes.head,
         )
         .then(
-            DiarizationStage::<()>::new(runner.clone(), Arc::clone(&core.metrics)),
+            diarization_stage::<()>(runner, &core, gender),
             sizes.diar_workers,
             sizes.decode_diar,
         )

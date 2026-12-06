@@ -13,7 +13,7 @@ use ot_engine_diar::{EmbedDone, EmbedItemSpec, Skip};
 use ot_engine_proto::v1 as pb;
 use tonic::{Request, Response, Status};
 
-use super::convert::class;
+use super::convert::{class, wire_gender};
 use super::status::to_status;
 use crate::diar::{EmbedAudio, EmbedIn, Embedder};
 use crate::ingest::{f32le_samples, invalid};
@@ -36,7 +36,10 @@ pub fn service(
 ) -> pb::embed_server::EmbedServer<EmbedService> {
     // `SERVED` names are in the contract, so this cannot fail; an empty set would refuse every
     // request that lists a feature, which is the safe direction.
-    let features = Features::new(SERVED).unwrap_or_default();
+    let served = SERVED
+        .into_iter()
+        .chain(embedder.serves_gender().then_some("embed.gender"));
+    let features = Features::new(served).unwrap_or_default();
     pb::embed_server::EmbedServer::new(EmbedService { embedder, features })
         .max_decoding_message_size(max_message_bytes)
         .max_encoding_message_size(max_message_bytes)
@@ -61,6 +64,7 @@ fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedReply {
                 quality: p.quality,
                 windows_used: p.windows_used,
                 skipped: pb::SkipReason::Unspecified.into(),
+                gender: r.gender.as_ref().map(wire_gender),
             },
             Err(skip) => pb::EmbedVector {
                 item_id: r.id,
@@ -68,6 +72,7 @@ fn reply(done: EmbedDone, provenance: pb::Provenance) -> pb::EmbedReply {
                 quality: None,
                 windows_used: 0,
                 skipped: skip_reason(skip).into(),
+                gender: r.gender.as_ref().map(wire_gender),
             },
         })
         .collect();
@@ -118,7 +123,14 @@ impl EmbedService {
                 }
             })
             .collect();
-        Ok((EmbedIn { audio, items }, covered))
+        Ok((
+            EmbedIn {
+                audio,
+                items,
+                request_gender: req.request_gender,
+            },
+            covered,
+        ))
     }
 }
 

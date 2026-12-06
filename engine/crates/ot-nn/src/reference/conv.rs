@@ -92,6 +92,23 @@ pub fn channel_stats(x: &[f32], shape: ChannelNorm, g: usize, c: usize) -> (f64,
 /// rounded once to FP16.
 #[must_use]
 pub fn groupnorm_time(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm) -> Vec<f32> {
+    groupnorm_time_map(x, w, b, shape, round_f16)
+}
+
+/// [`groupnorm_time`] rounded to FP32 only: `nn.GroupNorm(channels, channels)` of the FP32
+/// model (the wav2vec2 host reference in `ot-encoder`).
+#[must_use]
+pub fn groupnorm_time_f32(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm) -> Vec<f32> {
+    groupnorm_time_map(x, w, b, shape, |v| v)
+}
+
+fn groupnorm_time_map(
+    x: &[f32],
+    w: &[f32],
+    b: &[f32],
+    shape: ChannelNorm,
+    round: impl Fn(f32) -> f32,
+) -> Vec<f32> {
     let ChannelNorm {
         batch,
         channels,
@@ -105,7 +122,7 @@ pub fn groupnorm_time(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm) -> Ve
             for t in 0..frames {
                 let at = (g * frames + t) * channels + c;
                 let v = (f64::from(x[at]) - mean) * rstd * f64::from(w[c]) + f64::from(b[c]);
-                out[at] = round_f16(v as f32);
+                out[at] = round(v as f32);
             }
         }
     }
@@ -187,6 +204,13 @@ fn grouped_term(
 #[must_use]
 pub fn grouped(x: &[f32], w: &[f32], b: &[f32], shape: GroupedConv) -> Vec<f32> {
     grouped_map(x, w, b, shape, |sum, _| round_f16(sum as f32))
+}
+
+/// [`grouped`] rounded to FP32 only: the grouped `nn.Conv1d` of the FP32 model (the wav2vec2
+/// host reference in `ot-encoder`).
+#[must_use]
+pub fn grouped_f32(x: &[f32], w: &[f32], b: &[f32], shape: GroupedConv) -> Vec<f32> {
+    grouped_map(x, w, b, shape, |sum, _| sum as f32)
 }
 
 /// The error scale `Σ|x·w| + |b|` of every output of [`grouped`].

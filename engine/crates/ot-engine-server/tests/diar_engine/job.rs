@@ -6,10 +6,12 @@
     reason = "helpers outside #[test] functions; a failed expect is a failed test"
 )]
 
+use std::sync::Arc;
+
 use ot_engine_proto::v1 as pb;
 
 use crate::common::{Bearer, SECRET, events, new_id};
-use crate::harness::{DiarEngine, Options, start};
+use crate::harness::{CountingGender, DiarEngine, Options, start};
 
 fn job(path: &str) -> pb::JobRequest {
     pb::JobRequest {
@@ -38,6 +40,38 @@ fn job(path: &str) -> pb::JobRequest {
 async fn result_of(e: &DiarEngine, req: pb::JobRequest) -> Vec<pb::job_event::Kind> {
     let mut c = pb::jobs_client::JobsClient::with_interceptor(e.channel().await, Bearer(SECRET));
     events(c.submit(req).await.expect("submit").into_inner()).await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_gender_returns_a_verdict_per_speaker_and_only_when_asked() {
+    let model = Arc::new(CountingGender::default());
+    let e = start(Options {
+        gender: Some(model.clone()),
+        ..Options::default()
+    })
+    .await;
+    let mut asked = job("/audio/30s.wav");
+    asked
+        .diarization
+        .as_mut()
+        .expect("diarization options")
+        .request_gender = true;
+    asked.required_features.push("jobs.gender".into());
+    let ev = result_of(&e, asked).await;
+    let Some(pb::job_event::Kind::Result(r)) = ev.last() else {
+        panic!("no result: {ev:?}");
+    };
+    assert_eq!(r.speaker_gender.len(), 2, "{r:?}");
+    assert_eq!(r.speaker_gender["SPEAKER_00"].label, "male");
+    assert_eq!(model.calls(), 2);
+
+    let ev = result_of(&e, job("/audio/30s.wav")).await;
+    let Some(pb::job_event::Kind::Result(r)) = ev.last() else {
+        panic!("no result: {ev:?}");
+    };
+    assert!(r.speaker_gender.is_empty());
+    assert_eq!(model.calls(), 2, "not asked, not run");
+    e.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

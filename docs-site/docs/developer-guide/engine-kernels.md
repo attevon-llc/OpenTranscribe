@@ -183,7 +183,7 @@ project's built PTX, through `ot_nn::kernels::NnKernels::Whisper` (one compiled 
 | Area | Tiers | Kernels |
 |---|---|---|
 | `nembed` | sm75 | `nembed_ln`: word + token type + position rows summed in FP32 and layer-normalised (BERT, XLM-R position ids, DeBERTa-v2's masked rows) |
-| `nattn` | sm75 (traps), sm80 | `nattn_flash_lens_h64`, `nattn_flash_lens_h32`: `wattn`'s flash attention with a per-item key length and the scale as a parameter |
+| `nattn` | sm75 (traps), sm80 | `nattn_flash_lens_h64`, `nattn_flash_lens_h32`: `wattn`'s flash attention with a per-item key length and the scale as a parameter; `nattn_flash_relbias_h64`: the same at width 64 with MPNet's relative position bias (a `[heads][32]` table, T5-style buckets computed in-kernel); `nattn_deberta_rel`: DeBERTa-v2's c2p and p2c gather-add, mask and row softmax between the unfused path's cuBLASLt GEMMs (`ot_nn::kernels::deberta::DebertaUnfused`) |
 | `nconv` | sm75 | `nconv_im2col1d` (any kernel, stride, padding), `nconv_groupnorm_time` (`GroupNorm(C, C)` over time), `nconv_grouped` (wav2vec2's grouped positional convolution) |
 | `npool` | sm75 | `npool_mean` (masked), `npool_cls_tanh`, `npool_l2norm` |
 | `nhead` | sm75 | `nhead_sigmoid`, `nhead_softmax` (rows of at most 64 logits) |

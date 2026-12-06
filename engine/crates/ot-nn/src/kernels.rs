@@ -30,6 +30,11 @@ pub mod conv;
     unsafe_code,
     reason = "kernel launches are driver FFI; each carries a SAFETY note"
 )]
+pub mod deberta;
+#[expect(
+    unsafe_code,
+    reason = "kernel launches are driver FFI; each carries a SAFETY note"
+)]
 pub mod embed;
 #[expect(
     unsafe_code,
@@ -73,7 +78,8 @@ pub static PROFILE: Profile = Profile {
 pub enum NnKernels {
     /// Embedding gather fused with the layer norm.
     Embed,
-    /// Length-masked fused attention, head widths 64 and 32; sm_80 and newer only.
+    /// Length-masked fused attention, head widths 64 and 32, MPNet's relative-bias variant and
+    /// DeBERTa-v2's disentangled terms with the row softmax; sm_80 and newer only.
     Attn,
     /// 1-D im2col, per-channel group norm over time, grouped positional convolution.
     Conv,

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use sha2::{Digest, Sha256};
 
 use crate::lane::LaneError;
-use crate::reference::model::{CrossKv, DecoderCache, HostModel};
+use crate::reference::model::{CrossKv, DecoderCache, HostModel, StepOutput};
 
 /// One row's decoder step, for the host lane.
 pub trait RowStepper {
@@ -36,6 +36,25 @@ pub trait RowStepper {
         token: u32,
         hist: &[i32],
     ) -> Result<Vec<f32>, LaneError>;
+
+    /// [`Self::step`], with each decoder layer's cross-attention probabilities,
+    /// `[layers][heads × frames]`, for a row whose alignment heads are captured.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::step`]; [`LaneError::Device`] from a stepper that cannot capture.
+    fn step_capture(
+        &mut self,
+        window: &Self::Window,
+        row: usize,
+        token: u32,
+        hist: &[i32],
+    ) -> Result<(Vec<f32>, Vec<Vec<f32>>), LaneError> {
+        let _ = (window, row, token, hist);
+        Err(LaneError::Device(
+            "this stepper does not capture cross-attention".into(),
+        ))
+    }
 }
 
 /// Encoder outputs by the sha256 of their features, shared by host lanes that decode the same
@@ -126,6 +145,30 @@ impl RowStepper for ModelStepper<'_> {
         token: u32,
         hist: &[i32],
     ) -> Result<Vec<f32>, LaneError> {
+        Ok(self.step_output(window, row, token, hist)?.logits)
+    }
+
+    fn step_capture(
+        &mut self,
+        window: &Self::Window,
+        row: usize,
+        token: u32,
+        hist: &[i32],
+    ) -> Result<(Vec<f32>, Vec<Vec<f32>>), LaneError> {
+        let out = self.step_output(window, row, token, hist)?;
+        Ok((out.logits, out.cross_probs))
+    }
+}
+
+impl ModelStepper<'_> {
+    /// The host model's whole step output for one row.
+    fn step_output(
+        &mut self,
+        window: &CrossKv,
+        row: usize,
+        token: u32,
+        hist: &[i32],
+    ) -> Result<StepOutput, LaneError> {
         let pos = hist.len().saturating_sub(1);
         let layers = self.model.dims().decoder_layers;
         let d = self.model.dims().d_model;
@@ -153,6 +196,6 @@ impl RowStepper for ModelStepper<'_> {
             self.k[at.clone()].copy_from_slice(nk);
             self.v[at].copy_from_slice(nv);
         }
-        Ok(out.logits)
+        Ok(out)
     }
 }

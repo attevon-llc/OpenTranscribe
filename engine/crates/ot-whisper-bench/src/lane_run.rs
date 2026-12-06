@@ -120,6 +120,7 @@ pub fn decode<D: LaneDevice>(
                 features: Arc::clone(&windows.features[i]),
                 prompt: windows.prompt.to_vec(),
                 search: windows.search.clone(),
+                align: None,
                 tag: (),
             },
         };

@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::align::AlignMatrix;
 use crate::lane::LaneError;
 use crate::reference::search::WindowResult;
 
@@ -17,6 +18,8 @@ pub struct Delivered<T> {
     pub tag: T,
     /// Its hypotheses, or why this window failed.
     pub result: Result<WindowResult, LaneError>,
+    /// The best hypothesis's alignment matrix, when the window asked for one.
+    pub alignment: Option<AlignMatrix>,
 }
 
 #[derive(Debug)]
@@ -85,6 +88,7 @@ mod tests {
             index,
             tag: (),
             result: Err(LaneError::StepBound(0)),
+            alignment: None,
         }
     }
 

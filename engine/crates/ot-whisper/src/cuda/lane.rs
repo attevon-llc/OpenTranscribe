@@ -8,6 +8,11 @@
 //! | `write_groups` | the host image's admission (`LaneArrays::start`), then that group's rows uploaded |
 //! | `launch` | the span's graph replayed |
 //! | `read_state`, `read_group` | downloads of the check's buffers |
+//! | `read_alignment` | [`DeviceAligner::read`]: `walign_*` over the replay row, one download |
+//!
+//! A lane built [`CudaLane::with_alignment`] captures the alignment heads of replay rows and
+//! launches `wsearch_token_prob` in every step, so a window's alignment replay (plan section
+//! 5.9) rides in the same graphs as the other groups' decoding.
 //!
 //! The graphs follow scriptrs' `DecodeLane` (`src/cuda/decoder.rs:895-1266` at `fdc42fd`): a
 //! step reads every per-row value from the lane buffers (WN-3), so one graph per span replays any
@@ -18,15 +23,18 @@
 use cudakit::Graph;
 
 use super::DeviceError;
-use super::decoder::DeviceDecoder;
+use super::align::DeviceAligner;
+use super::decoder::{DeviceDecoder, StepBuffers};
 use super::encoder::{CrossSlots, DeviceEncoder};
 use super::model::DeviceModel;
 use super::state::LaneBuffers;
+use crate::align::AlignMatrix;
 use crate::encoder::{BATCH_CLASSES, attention_flops, gemms};
 use crate::lane::device::{GroupReadback, GroupWrite, LaneDevice, LaneMirror, Launch};
 use crate::lane::host::LaneArrays;
 use crate::lane::state::LaneShape;
 use crate::lane::{LaneError, LaneRules};
+use crate::reference::align::AlignItem;
 use crate::xkv::XkvLayout;
 
 /// Planning throughputs of the gate's estimates (plan section 2.5): FP16 tensor-core TFLOP/s on
@@ -55,6 +63,7 @@ pub struct CudaLane<'m, 'r> {
     decoder: DeviceDecoder,
     xkv: CrossSlots,
     buffers: LaneBuffers,
+    aligner: Option<DeviceAligner>,
     image: LaneArrays,
 }
 
@@ -103,11 +112,24 @@ impl<'m, 'r> CudaLane<'m, 'r> {
             decoder: DeviceDecoder::new(model, &buffers, rules)?,
             xkv: CrossSlots::new(runtime, XkvLayout::new(&dims, shape.groups))?,
             buffers,
+            aligner: None,
             image: LaneArrays::new(shape),
             model,
         };
         runtime.stream().synchronize()?;
         Ok(lane)
+    }
+
+    /// The lane with alignment replays: it captures `heads`, the manifest's `(layer, head)`
+    /// alignment heads, on replay rows. Call before the lane's graphs are prepared.
+    ///
+    /// # Errors
+    ///
+    /// As [`DeviceAligner::new`].
+    pub fn with_alignment(mut self, heads: &[[usize; 2]]) -> Result<Self, DeviceError> {
+        self.aligner = Some(DeviceAligner::new(self.model, &self.buffers.shape, heads)?);
+        self.model.runtime().stream().synchronize()?;
+        Ok(self)
     }
 
     /// Steps graphs captured so far.
@@ -118,9 +140,13 @@ impl<'m, 'r> CudaLane<'m, 'r> {
 
     /// Queues `steps` steps over `span` groups.
     fn enqueue(&mut self, span: usize, steps: usize) -> Result<(), DeviceError> {
+        let mut step = StepBuffers {
+            lane: &mut self.buffers,
+            xkv: &self.xkv,
+            aligner: self.aligner.as_mut(),
+        };
         for _ in 0..steps {
-            self.decoder
-                .enqueue(self.model, &mut self.buffers, &self.xkv, span)?;
+            self.decoder.enqueue(self.model, &mut step, span)?;
         }
         Ok(())
     }
@@ -128,17 +154,22 @@ impl<'m, 'r> CudaLane<'m, 'r> {
     /// Captures one graph of `steps` steps over `span` groups.
     fn capture(&mut self, span: usize, steps: usize) -> Result<Graph, DeviceError> {
         let gpu = self.model.runtime().gpu();
-        let (decoder, buffers, xkv, model) =
-            (&mut self.decoder, &mut self.buffers, &self.xkv, self.model);
+        let (decoder, model) = (&mut self.decoder, self.model);
+        let mut step = StepBuffers {
+            lane: &mut self.buffers,
+            xkv: &self.xkv,
+            aligner: self.aligner.as_mut(),
+        };
         // SAFETY: every buffer the step touches (the lane buffers, the K/V slots, the decoder's
-        // scratch and the model's weights) is allocated before the capture and never reallocated
+        // scratch, the aligner's capture buffers and the model's weights) is allocated before the
+        // capture and never reallocated
         // while the graph lives: the graph is a field of this lane, declared first so it drops
         // before them, and the model outlives the lane by its borrow. Every buffer is used on
         // the runtime's one stream only, and `enqueue` returns errors rather than panicking.
         unsafe {
             gpu.capture_nonempty(|| -> Result<(), DeviceError> {
                 for _ in 0..steps {
-                    decoder.enqueue(model, buffers, xkv, span)?;
+                    decoder.enqueue(model, &mut step, span)?;
                 }
                 Ok(())
             })
@@ -210,6 +241,15 @@ impl LaneDevice for CudaLane<'_, '_> {
                     self.image.start(s)?;
                     s.group
                 }
+                GroupWrite::Replay(s) => {
+                    if self.aligner.is_none() {
+                        return Err(LaneError::Fit(
+                            "the lane captures no alignment heads".into(),
+                        ));
+                    }
+                    self.image.replay(s)?;
+                    s.group
+                }
                 GroupWrite::Clear(g) => {
                     self.image.clear(*g);
                     *g
@@ -254,6 +294,22 @@ impl LaneDevice for CudaLane<'_, '_> {
     fn read_group(&mut self, group: usize, out: &mut GroupReadback) -> Result<(), LaneError> {
         let stream = self.model.runtime().stream();
         self.buffers.read_group(stream, group, out)?;
+        Ok(())
+    }
+
+    fn read_alignment(
+        &mut self,
+        group: usize,
+        item: AlignItem,
+        out: &mut AlignMatrix,
+    ) -> Result<(), LaneError> {
+        let stream = self.model.runtime().stream();
+        let row = group * self.buffers.shape.width;
+        let aligner = self
+            .aligner
+            .as_mut()
+            .ok_or_else(|| LaneError::Fit("the lane captures no alignment heads".into()))?;
+        aligner.read(stream, row, item, out)?;
         Ok(())
     }
 

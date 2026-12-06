@@ -85,6 +85,7 @@ fn job_window<T>(job: u64, index: u32, last: bool, steps: u32, tag: T) -> TestRe
                 max_initial_timestamp_index: 50,
                 num_hypotheses: 1,
             },
+            align: None,
             tag,
         },
     })

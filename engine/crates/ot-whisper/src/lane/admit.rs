@@ -25,8 +25,22 @@ pub struct LaneWindow<T> {
     pub prompt: Vec<u32>,
     /// The search.
     pub search: WindowSearch,
+    /// Word-timing alignment of the best hypothesis, when wanted (plan section 5.9).
+    pub align: Option<AlignRequest>,
     /// The caller's tag, returned with the result.
     pub tag: T,
+}
+
+/// What the alignment replay of a window needs: `sot_sequence` and `num_frames` of
+/// faster-whisper's `find_alignment` call (`faster_whisper/transcribe.py:1709-1715` at v1.2.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AlignRequest {
+    /// The start sequence, `<|startoftranscript|>` and the language and task tokens; the replay
+    /// feeds it, `<|notimestamps|>`, the text tokens and `<|endoftext|>`.
+    pub start_sequence: Vec<u32>,
+    /// Mel frames of the window's audio, `ceil(duration) × 100` in the batched pipeline; the
+    /// matrix covers `num_frames / 2` encoder frames, at most the model's.
+    pub num_frames: usize,
 }
 
 /// The logit rules every group of a lane shares: [`LogitRules`] without the per-window

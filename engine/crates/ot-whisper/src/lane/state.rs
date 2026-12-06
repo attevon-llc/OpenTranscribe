@@ -174,6 +174,20 @@ impl LaneShape {
         spans
     }
 
+    /// Replay rows a lane needs to align every group: the alignment replay runs on each group's
+    /// first row, and only rows below `replay_rows` capture.
+    #[must_use]
+    pub fn replay_rows_needed(&self) -> usize {
+        self.groups.saturating_sub(1) * self.width + 1
+    }
+
+    /// Whether a window of every group can be aligned: heads are captured and every group's
+    /// first row has a capture buffer.
+    #[must_use]
+    pub fn aligns(&self) -> bool {
+        self.capture_heads > 0 && self.groups > 0 && self.replay_rows >= self.replay_rows_needed()
+    }
+
     /// The span that covers groups `0..=last`: the next power of two, at most `G` (scriptrs'
     /// `DecodeLane::span`, `src/cuda/decoder.rs:960-967`).
     #[must_use]

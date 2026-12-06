@@ -6,6 +6,8 @@ use std::sync::Arc;
 use super::host::{HostLane, RowStepper};
 use super::state::{LaneShape, flag, gstate};
 use super::*;
+use crate::align::AlignMatrix;
+use crate::reference::align::AlignItem;
 use crate::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
 use crate::vocab::SpecialTokens;
 
@@ -65,6 +67,7 @@ fn window(steps: u32, width: usize, tag: u32) -> LaneWindow<u32> {
             max_initial_timestamp_index: 50,
             num_hypotheses: 1,
         },
+        align: None,
         tag,
     }
 }
@@ -284,6 +287,14 @@ impl LaneDevice for Stuck {
     }
     fn read_group(&mut self, group: usize, out: &mut GroupReadback) -> Result<(), LaneError> {
         self.0.read_group(group, out)
+    }
+    fn read_alignment(
+        &mut self,
+        group: usize,
+        item: AlignItem,
+        out: &mut AlignMatrix,
+    ) -> Result<(), LaneError> {
+        self.0.read_alignment(group, item, out)
     }
     fn estimate_ms(&self, launch: Launch) -> f64 {
         self.0.estimate_ms(launch)

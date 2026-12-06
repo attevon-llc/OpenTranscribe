@@ -21,12 +21,14 @@ use cudakit::cudarc::driver::{CudaSlice, CudaView};
 use cudakit::element_count;
 
 use super::DeviceError;
+use super::align::DeviceAligner;
 use super::encoder::CrossSlots;
 use super::gemm::Layer;
 use super::model::{DeviceModel, norm};
 use super::state::LaneBuffers;
 use crate::kernels::dec::{
-    Cache, CacheMut, Cross, CrossScratch, DecoderStep, Embedding, Rows, StepCall, StepShape,
+    Cache, CacheMut, Capture, Cross, CrossScratch, DecoderStep, Embedding, Rows, StepCall,
+    StepShape,
 };
 use crate::kernels::search::{
     MAX_CANDIDATES, SearchBuffers, SearchGeometry, SearchKernels, SearchLane, SearchRules,
@@ -56,6 +58,18 @@ struct Rules {
     suppress_begin: CudaSlice<u32>,
     suppress_begin_len: usize,
     lane: LaneRules,
+}
+
+/// What one step reads and writes besides the decoder's own scratch: the lane state, the
+/// windows' cross K/V and, on a lane that aligns, the replay's capture buffers.
+#[derive(Debug)]
+pub struct StepBuffers<'a> {
+    /// The lane state.
+    pub lane: &'a mut LaneBuffers,
+    /// The windows' cross K/V slots.
+    pub xkv: &'a CrossSlots,
+    /// The alignment replay's buffers, on a lane that aligns.
+    pub aligner: Option<&'a mut DeviceAligner>,
 }
 
 /// The decoder and search kernels of a lane, their scratch and the lane's rules.
@@ -140,7 +154,9 @@ impl DeviceDecoder {
         })
     }
 
-    /// Queues one step over the first `span` groups: the decoder, then the search.
+    /// Queues one step over the first `span` groups: the decoder, then the search. With an
+    /// `aligner`, replay rows capture their alignment heads and `wsearch_token_prob` follows the
+    /// search, so one graph steps decoding and replaying groups alike.
     ///
     /// # Errors
     ///
@@ -148,28 +164,32 @@ impl DeviceDecoder {
     pub fn enqueue(
         &mut self,
         model: &DeviceModel<'_>,
-        b: &mut LaneBuffers,
-        xkv: &CrossSlots,
+        step: &mut StepBuffers<'_>,
         span: usize,
     ) -> Result<(), DeviceError> {
-        if span == 0 || span > b.shape.groups {
+        if span == 0 || span > step.lane.shape.groups {
             return Err(DeviceError::Shape(format!(
                 "span {span} of a lane of {} groups",
-                b.shape.groups
+                step.lane.shape.groups
             )));
         }
-        self.decode(model, b, xkv, span)?;
-        self.choose(model, b, span)
+        self.decode(model, step, span)?;
+        let tprob = step.aligner.as_deref_mut().map(|a| &mut a.tprob);
+        self.choose(model, step.lane, span, tprob)
     }
 
     /// The decoder over the span's rows, into the logits scratch.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one decoder layer's launches in the kernel order of the module docs, read top to bottom"
+    )]
     fn decode(
         &mut self,
         model: &DeviceModel<'_>,
-        b: &mut LaneBuffers,
-        xkv: &CrossSlots,
+        step: &mut StepBuffers<'_>,
         span: usize,
     ) -> Result<(), DeviceError> {
+        let (b, xkv) = (&mut *step.lane, step.xkv);
         let stream = model.runtime().stream();
         let (glue, gelu, w) = (model.glue(), model.gelu(), model.weights());
         let dims = model.dims();
@@ -213,6 +233,20 @@ impl DeviceDecoder {
             layout: xkv.layout,
             xslot: &xslot,
         };
+        let mut capture_views = step.aligner.as_deref_mut().map(|a| {
+            let geometry = (a.replay_rows, a.heads, a.pitch);
+            (a.aslot.as_view(), a.align.as_view_mut(), geometry)
+        });
+        let mut capture =
+            capture_views
+                .as_mut()
+                .map(|(aslot, align, (replay_rows, heads, pitch))| Capture {
+                    aslot,
+                    replay_rows: *replay_rows,
+                    heads: *heads,
+                    pitch: *pitch,
+                    align,
+                });
         for layer in 0..dims.decoder_layers {
             call.layer = layer;
             let qkv_w = dec_layer(model, layer, "qkv")?;
@@ -249,7 +283,7 @@ impl DeviceDecoder {
                 &call,
                 (&q.as_view(), &cross),
                 &mut s.cross,
-                None,
+                capture.as_mut(),
                 &mut att,
             )?;
             let xout = dec_layer(model, layer, "xout")?;
@@ -274,12 +308,14 @@ impl DeviceDecoder {
         Ok(())
     }
 
-    /// The search over the span's groups, from the logits scratch.
+    /// The search over the span's groups, from the logits scratch; then, with `tprob`, the
+    /// forced rows' token probabilities.
     fn choose(
         &mut self,
         model: &DeviceModel<'_>,
         b: &mut LaneBuffers,
         span: usize,
+        tprob: Option<&mut CudaSlice<f32>>,
     ) -> Result<(), DeviceError> {
         let stream = model.runtime().stream();
         let shape = b.shape;
@@ -331,6 +367,11 @@ impl DeviceDecoder {
         };
         let mut logits = self.scratch.logits.slice_mut(..rows * vocab);
         self.search.step(stream, &mut logits, &mut bufs, &lane)?;
+        if let Some(tprob) = tprob {
+            let mut tprob = tprob.slice_mut(..rows * t);
+            self.search
+                .token_prob(stream, &logits.as_view(), &mut bufs, &lane, &mut tprob)?;
+        }
         Ok(())
     }
 }

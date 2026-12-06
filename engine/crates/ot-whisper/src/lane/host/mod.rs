@@ -17,8 +17,12 @@ pub use stepper::{EncodeMemo, ModelStepper, RowStepper};
 
 use super::LaneError;
 use super::admit::LaneRules;
-use super::device::{GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch};
+use super::device::{
+    GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch, ReplayStart,
+};
 use super::state::{LaneShape, ctl, flag, gstate};
+use crate::align::AlignMatrix;
+use crate::reference::align::{AlignItem, post, token_prob};
 
 /// The lane state as host arrays, one field per buffer of plan section 5.0 (the K/V caches
 /// live in the [`RowStepper`]).
@@ -113,6 +117,32 @@ impl LaneArrays {
         Ok(())
     }
 
+    /// Writes group `s.group`'s alignment replay: its first row feeds the sequence with
+    /// `ACTIVE | FORCED | CAPTURE`, its other rows are cleared.
+    pub(crate) fn replay(&mut self, s: &ReplayStart) -> Result<(), LaneError> {
+        let (w, t) = (self.shape.width, self.shape.positions);
+        let (g, row0) = (s.group, s.group * w);
+        if g >= self.shape.groups || s.sequence.len() > t || row0 >= self.shape.replay_rows {
+            return Err(LaneError::Device(format!(
+                "group {g}, its replay row or its sequence is outside the lane"
+            )));
+        }
+        let plen = i32::try_from(s.sequence.len()).map_err(|_| LaneError::Fit("replay".into()))?;
+        for r in row0..row0 + w {
+            self.tok[r * t..(r + 1) * t].fill(-1);
+            self.hist[r * t..(r + 1) * t].fill(-1);
+            (self.pos[r], self.plen[r], self.flags[r]) = (0, plen, 0);
+            (self.score[r], self.len[r], self.nsp[r]) = (0.0, 0, 0.0);
+        }
+        for (j, token) in s.sequence.iter().enumerate() {
+            self.tok[row0 * t + j] = i32::try_from(*token).unwrap_or(-1);
+        }
+        self.flags[row0] = flag::ACTIVE | flag::FORCED | flag::CAPTURE;
+        self.xslot[g] = i32::try_from(s.slot).unwrap_or(-1);
+        self.gstate[g] = [0; gstate::WORDS];
+        Ok(())
+    }
+
     pub(crate) fn clear(&mut self, g: usize) {
         let w = self.shape.width;
         if g < self.shape.groups {
@@ -120,6 +150,17 @@ impl LaneArrays {
             self.gstate[g] = [0; gstate::WORDS];
         }
     }
+}
+
+/// The alignment replay's buffers on the host: `align` and `tprob` of plan section 5.0.
+#[derive(Debug, Default)]
+struct HostCapture {
+    /// `(layer, head)` of each captured head, in capture order.
+    heads: Vec<[usize; 2]>,
+    /// Per replay row, `[tokens][heads][frames]`, written as the row feeds.
+    align: Vec<Vec<f32>>,
+    /// `[R][T]`: at fed position `p`, the probability of the token at `p + 1`.
+    tprob: Vec<f32>,
 }
 
 /// The host reference lane device over a [`RowStepper`].
@@ -131,6 +172,7 @@ pub struct HostLane<S: RowStepper> {
     slots: Vec<Option<S::Window>>,
     prepared: (Vec<usize>, usize),
     launches: Vec<Launch>,
+    capture: HostCapture,
 }
 
 impl<S: RowStepper> HostLane<S> {
@@ -144,7 +186,19 @@ impl<S: RowStepper> HostLane<S> {
             slots: (0..shape.groups).map(|_| None).collect(),
             prepared: (Vec::new(), 0),
             launches: Vec::new(),
+            capture: HostCapture {
+                tprob: vec![0.0; shape.rows() * shape.positions],
+                ..HostCapture::default()
+            },
         }
+    }
+
+    /// Captures the cross-attention of `heads`, `(layer, head)` pairs, for alignment replays;
+    /// the lane's [`LaneShape::capture_heads`] must count them.
+    #[must_use]
+    pub fn with_alignment_heads(mut self, heads: Vec<[usize; 2]>) -> Self {
+        self.capture.heads = heads;
+        self
     }
 
     /// Every launch group run so far, in order.
@@ -180,16 +234,68 @@ impl<S: RowStepper> HostLane<S> {
             let token = u32::try_from(a.tok[r * t + p])
                 .map_err(|_| LaneError::Device(format!("row {r} has no token at {p}")))?;
             a.hist[r * t + p] = i32::try_from(r).unwrap_or(-1);
-            *out = Some(
-                self.stepper
-                    .step(window, r, token, &a.hist[r * t..=r * t + p])?,
-            );
+            let hist = &a.hist[r * t..=r * t + p];
+            *out = Some(if a.flags[r] & flag::CAPTURE == 0 {
+                self.stepper.step(window, r, token, hist)?
+            } else {
+                let (row_logits, cross) = self.stepper.step_capture(window, r, token, hist)?;
+                capture_position(&mut self.capture, (r, p, a.shape.frames), &cross)?;
+                row_logits
+            });
+        }
+        for (r, row_logits) in logits.iter().enumerate() {
+            if a.flags[r] & flag::FORCED != 0
+                && let Some(row_logits) = row_logits
+            {
+                forced_step(a, &mut self.capture.tprob, &self.rules, r, row_logits);
+            }
         }
         for g in 0..span {
             search::group_step(a, &self.rules, g, &logits)?;
         }
         Ok(())
     }
+}
+
+/// Stores the captured heads of replay row `r` at fed position `p` from each layer's
+/// cross-attention probabilities `[heads × frames]`: line `(p · capture heads + k)` of the row's
+/// buffer, as `wdec_cross_pv` writes it.
+fn capture_position(
+    capture: &mut HostCapture,
+    (r, p, frames): (usize, usize, usize),
+    cross: &[Vec<f32>],
+) -> Result<(), LaneError> {
+    let k = capture.heads.len();
+    let row = capture
+        .align
+        .get_mut(r)
+        .filter(|row| row.len() >= (p + 1) * k * frames)
+        .ok_or_else(|| LaneError::Device(format!("row {r} captures without a replay buffer")))?;
+    for (slot, [layer, head]) in capture.heads.iter().enumerate() {
+        let src = cross
+            .get(*layer)
+            .and_then(|probs| probs.get(head * frames..(head + 1) * frames))
+            .ok_or_else(|| LaneError::Device(format!("no head {head} of layer {layer}")))?;
+        let at = (p * k + slot) * frames;
+        row[at..at + frames].copy_from_slice(src);
+    }
+    Ok(())
+}
+
+/// `wsearch_token_prob` for forced row `r` (`ot-whisper-kernels/src/wsearch/token_prob.rs`): the
+/// probability of the next forced token at the fed position, then the next position; at the
+/// sequence's last position the row is done instead.
+fn forced_step(a: &mut LaneArrays, tprob: &mut [f32], rules: &LaneRules, r: usize, logits: &[f32]) {
+    let t = a.shape.positions;
+    let p = usize::try_from(a.pos[r]).unwrap_or(usize::MAX);
+    let plen = usize::try_from(a.plen[r]).unwrap_or(0).min(t);
+    if p + 1 >= plen {
+        a.flags[r] |= flag::DONE;
+        return;
+    }
+    let next = u32::try_from(a.tok[r * t + p + 1]).unwrap_or(u32::MAX);
+    tprob[r * t + p] = token_prob(logits, next, rules.special.eot, rules.arithmetic);
+    a.pos[r] += 1;
 }
 
 impl<S: RowStepper> LaneDevice for HostLane<S> {
@@ -232,6 +338,22 @@ impl<S: RowStepper> LaneDevice for HostLane<S> {
         for write in writes {
             match write {
                 GroupWrite::Start(s) => self.arrays.start(s)?,
+                GroupWrite::Replay(s) => {
+                    self.arrays.replay(s)?;
+                    let shape = &self.arrays.shape;
+                    let (row0, t) = (s.group * shape.width, shape.positions);
+                    let len = s.sequence.len() * self.capture.heads.len() * shape.frames;
+                    if self.capture.heads.is_empty() {
+                        return Err(LaneError::Fit(
+                            "the lane captures no alignment heads".into(),
+                        ));
+                    }
+                    if self.capture.align.len() <= row0 {
+                        self.capture.align.resize_with(row0 + 1, Vec::new);
+                    }
+                    self.capture.align[row0] = vec![0.0; len];
+                    self.capture.tprob[row0 * t..(row0 + 1) * t].fill(0.0);
+                }
                 GroupWrite::Clear(g) => self.arrays.clear(*g),
             }
         }
@@ -274,6 +396,32 @@ impl<S: RowStepper> LaneDevice for HostLane<S> {
         out.fin_score = a.fin_score[group * f..(group + 1) * f].to_vec();
         out.fin_len = a.fin_len[group * f..(group + 1) * f].to_vec();
         out.fin_hist = a.fin_hist[group * f * t..(group + 1) * f * t].to_vec();
+        Ok(())
+    }
+
+    fn read_alignment(
+        &mut self,
+        group: usize,
+        item: AlignItem,
+        out: &mut AlignMatrix,
+    ) -> Result<(), LaneError> {
+        let shape = &self.arrays.shape;
+        let (row0, t) = (group * shape.width, shape.positions);
+        let heads = self.capture.heads.len();
+        let probs = self
+            .capture
+            .align
+            .get_mut(row0)
+            .map(std::mem::take)
+            .filter(|p| p.len() == item.tokens * heads * shape.frames)
+            .ok_or_else(|| LaneError::Device(format!("group {group} has no finished replay")))?;
+        out.values = post(&probs, heads, shape.frames, item, self.rules.arithmetic)
+            .map_err(|e| LaneError::Device(e.to_string()))?;
+        out.rows = item.rows();
+        out.frames = item.frames;
+        let text = item.rows().saturating_sub(1);
+        let first = row0 * t + item.first;
+        out.text_token_probs = self.capture.tprob[first..first + text].to_vec();
         Ok(())
     }
 

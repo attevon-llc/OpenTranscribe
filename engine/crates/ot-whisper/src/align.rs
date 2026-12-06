@@ -37,6 +37,13 @@ pub struct AlignMatrix {
 }
 
 impl AlignMatrix {
+    /// Bytes this window's alignment moves off the device: the FP16 matrix and the FP32 text
+    /// token probabilities, what [`crate::cuda::align::DeviceAligner::read`] copies.
+    #[must_use]
+    pub fn d2h_bytes(&self) -> usize {
+        self.rows * self.frames * 2 + self.text_token_probs.len() * 4
+    }
+
     /// The DTW path through the matrix. A window without frames (fewer than two mel frames, as
     /// CTranslate2 4.8.1 and later handle it) has an empty path.
     ///

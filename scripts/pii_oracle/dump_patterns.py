@@ -3,7 +3,8 @@ r"""Oracle for ot-pii: v0.7.0's whole Presidio analyzer, spaCy NER included (CPU
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/pii_oracle/dump_patterns.py [--sets pii300,adv,gliner,b3,b3v070,e21,nemo500]
 
-Builds the analyzer exactly as the app does (``pii_presidio._build_analyzer(use_gliner=False)``)
+Builds the analyzer exactly as the app did (v0.7.0's ``_build_analyzer(use_gliner=False)``,
+frozen in ``v070_analyzer.py``)
 and, for every 2,000-character chunk (``_MAX_CHARS``, cut as ``detect_pii`` cuts), records:
 
 * ``tokens``: ``[idx, len, lemma, filtered]`` per spaCy token, ``filtered`` being
@@ -156,14 +157,14 @@ def _ents(artifacts: Any) -> list[list[Any]]:
 
 def _ported(build: Any) -> tuple[Any, set[str]]:
     """``build()`` with every non-ported recognizer removed, and the entities to keep."""
-    from app.services.redaction.detectors import pii_presidio
+    import v070_analyzer
 
     ported = build()
     for rec in list(ported.registry.recognizers):
         if rec.name not in PORTED:
             ported.registry.remove_recognizer(rec.name)
     returned = {e for r in ported.registry.recognizers for e in r.supported_entities}
-    return ported, returned & set(pii_presidio._ENTITY_MAP)
+    return ported, returned & set(v070_analyzer.ENTITY_MAP)
 
 
 def _chunk_row(
@@ -200,10 +201,10 @@ def _chunk_row(
 
 def analyse(names: list[str]) -> dict[str, Any]:
     """Analyse the named input sets with the full and the ported-only analyzers."""
-    from app.services.redaction.detectors import pii_presidio
+    import v070_analyzer
 
     def plain() -> Any:
-        return pii_presidio._build_analyzer(use_gliner=False)
+        return v070_analyzer.build_analyzer(use_gliner=False)
 
     full = plain()
     ported, kept_entities = _ported(plain)
@@ -224,7 +225,7 @@ def analyse(names: list[str]) -> dict[str, Any]:
             continue
         rows = []
         app_seconds = 0.0
-        for chunk in chunks(set_units(name), pii_presidio._MAX_CHARS):
+        for chunk in chunks(set_units(name), v070_analyzer.MAX_CHARS):
             started = time.perf_counter()
             full.analyze(text=chunk['text'], language='en')
             app_seconds += time.perf_counter() - started
@@ -247,13 +248,12 @@ def analyse_gliner() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     does not depend on that order; the real model's may (lane RF-E4).
     """
     import gliner_fake
-
-    from app.services.redaction.detectors import pii_presidio
+    import v070_analyzer
 
     full, fake = gliner_fake.analyzer()
     ported, kept_entities = _ported(lambda: gliner_fake.analyzer()[0])
     rows = []
-    for chunk in chunks(set_units('gliner'), pii_presidio._MAX_CHARS):
+    for chunk in chunks(set_units('gliner'), v070_analyzer.MAX_CHARS):
         fake.labels.clear()
         rows.append(
             _chunk_row(full, ported, kept_entities, chunk, lambda: {'labels': sorted(fake.labels)})

@@ -48,7 +48,6 @@ DEP002 = [
   "pyannote-metrics",  # via pyannote.audio
   "pyannote-pipeline",  # via pyannote.audio
   "whisperx",  # installed --no-deps from requirements-nodeps.txt; imported lazily via model_download / worker engine
-  "gliner",  # installed --no-deps (requirements-nodeps.txt); imported in scripts/model_download/redaction.py and by presidio at runtime
   "python-multipart",  # FastAPI form/upload parsing imports it at request time (module name `multipart`)
   "uharfbuzz",  # optional text-shaping backend loaded by fpdf2 for transcript PDFs
   "bcrypt",  # passlib bcrypt backend, selected by scheme name at runtime; pinned <5 (see requirements.txt)
@@ -59,7 +58,6 @@ DEP002 = [
   "onnxscript",  # ONNX export tooling invoked from app/transcription/native_provision.py
   "onnxslim",  # ONNX export tooling invoked from app/transcription/native_provision.py
   "onnxconverter-common",  # ONNX export tooling invoked from app/transcription/native_provision.py
-  "en_core_web_sm",  # spaCy model package loaded by name via spacy.load / Presidio NlpEngineProvider
   "brotli",  # yt-dlp[default] extra (content-encoding decode)
   "pycryptodomex",  # yt-dlp[default] extra (HLS AES decryption)
   "httptools",  # uvicorn[standard] extra, picked by uvicorn at startup
@@ -72,15 +70,14 @@ DEP002 = [
   "ctranslate2",  # via rb=[faster-whisper, whisperx
   "av",  # via rb=[faster-whisper
   "tokenizers",  # via rb=[faster-whisper, sentence-transformers, transformers
-  "tqdm",  # via rb=[bert-score, faster-whisper, gliner, huggingface_hub, lightning, nltk, optuna, pyannote-pipeline, pytorch-lightning, pytorch-metric-learning, sentence-transformers, spacy, transformers
-  "filelock",  # via rb=[huggingface_hub, pyannote-pipeline, python-discovery, tldextract, torch, virtualenv
+  "tqdm",  # via rb=[bert-score, faster-whisper, huggingface_hub, lightning, nltk, optuna, pyannote-pipeline, pytorch-lightning, pytorch-metric-learning, sentence-transformers, transformers
+  "filelock",  # via rb=[huggingface_hub, pyannote-pipeline, python-discovery, torch, virtualenv
   "fsspec",  # via rb=[huggingface_hub, lightning, pytorch-lightning, torch
   "multidict",  # via rb=[aiohttp, yarl
   "pandas",  # via rb=[bert-score, pyannote-core, pyannote-database, pyannote-metrics, whisperx
   "onnx",  # via rb=[onnx-ir, onnxconverter-common, onnxscript, onnxslim
   "omegaconf",  # via rb=[whisperx
-  "sentencepiece",  # via rb=[detoxify, gliner
-  "preshed",  # via rb=[presidio_analyzer, spacy, thinc
+  "sentencepiece",  # no longer required by an app dependency (gliner left in v0.8.0 RF-R1); held for the Python reranker/gender models until RF-R2/RF-R3 remove it with transformers
   "cuda-pathfinder",  # via rb=[cuda-bindings
   "annotated-doc",  # via rb=[fastapi, typer
   "markdown-it-py",  # via rb=[mdit-py-plugins, rich, textual
@@ -88,43 +85,36 @@ DEP002 = [
   "threadpoolctl",  # via rb=[scikit-learn
   "typing-inspection",  # via rb=[fastapi, pydantic, pydantic-settings
   "xmlsec",  # via rb=[python3-saml
-  "cloudpathlib",  # via rb=[weasel
   "cython",  # via rb=[meeteval
   "lxml",  # via rb=[python-docx, python3-saml, xmlsec
-  "typer",  # via rb=[huggingface_hub, spacy, transformers, weasel
+  "typer",  # via rb=[huggingface_hub, transformers
   "httpcore2",  # via rb=[httpx2
   "httpx2",  # via rb=[openai
-  "spacy",  # via rb=[presidio_analyzer
   "proto-plus",  # via rb=[google-api-core, google-cloud-speech
   "mmh3",  # via rb=[imohash
   "pyspnego",  # via rb=[smbprotocol
   "humanize",  # via rb=[flower
-  "idna",  # via rb=[anyio, email-validator, httpx, httpx2, requests, tldextract, yarl
+  "idna",  # via rb=[anyio, email-validator, httpx, httpx2, requests, yarl
   "argon2-cffi-bindings",  # via rb=[argon2-cffi
   "narwhals",  # via rb=[scikit-learn
-  "click",  # via rb=[black, celery, click-didyoumean, click-plugins, click-repl, deptry, huggingface_hub, import-linter, mutmut, nltk, presidio_analyzer, spacy, typer, uvicorn, weasel
+  "click",  # via rb=[black, celery, click-didyoumean, click-plugins, click-repl, deptry, huggingface_hub, import-linter, mutmut, nltk, typer, uvicorn
   "grpcio",  # via rb=[google-cloud-speech, grpcio-status, opensearch-protobufs, opentelemetry-exporter-otlp-proto-grpc
   "kiwisolver",  # via rb=[matplotlib
-  "phonenumbers",  # via rb=[presidio_analyzer
-  "regex",  # via rb=[nltk, presidio_analyzer, transformers
+  "regex",  # via rb=[nltk, transformers
   "wcwidth",  # via rb=[prettytable, prompt_toolkit
   "wrapt",  # via rb=[Deprecated, smart_open
   "joblib",  # via rb=[nltk, scikit-learn
   "cloudpickle",  # via rb=[joblib
   "billiard",  # via rb=[celery
-  "blis",  # via rb=[thinc
   "charset-normalizer",  # via rb=[requests
   "click-repl",  # via rb=[celery
-  "confection",  # via rb=[spacy, thinc, weasel
   "cuda-bindings",  # via rb=[torch
-  "cymem",  # via rb=[preshed, spacy, thinc
   "deprecated",  # via rb=[limits
   "dnspython",  # via rb=[email-validator
   "hf-xet",  # via rb=[huggingface_hub
   "jiter",  # via rb=[openai
   "mako",  # via rb=[alembic
   "markupsafe",  # via rb=[Jinja2, Mako
-  "murmurhash",  # via rb=[preshed, spacy, thinc
   "networkx",  # via rb=[torch
   "onnx-ir",  # via rb=[onnxscript
   "opentelemetry-api",  # via rb=[google-api-core, opentelemetry-exporter-http-transport, opentelemetry-exporter-otlp-proto-grpc, opentelemetry-exporter-otlp-proto-http, opentelemetry-sdk, opentelemetry-semantic-conventions, pyannote-audio
@@ -144,15 +134,10 @@ DEP002 = [
   "pyparsing",  # via rb=[matplotlib
   "pytz",  # via rb=[flower
   "s3transfer",  # via rb=[boto3
-  "smart-open",  # via rb=[weasel
-  "srsly",  # via rb=[spacy, thinc, weasel
-  "thinc",  # via rb=[spacy
-  "tldextract",  # via rb=[presidio_analyzer
   "tornado",  # via rb=[flower
   "truststore",  # via rb=[httpcore2, httpx2
   "tzdata",  # via rb=[kombu
   "tzlocal",  # via rb=[celery
-  "weasel",  # via rb=[spacy
   # transitive pins added so the venv and the image resolve the same release (2026-11-27)
   "packaging",  # via many; pinned to the release the dev pin and the mypy hook mirror
   "ml-dtypes",  # via rb=[onnx, onnx-ir, onnxscript, onnxslim

@@ -1,8 +1,9 @@
 """Benchmark the content-redaction detectors on a representative transcript.
 
-Measures warm per-segment throughput of each detector (wordlist, Presidio+GLiNER PII,
-toxicity) and projects total redaction time for each benchmark audio length. Run inside
-the celery-redaction container (where the models are available)::
+Measures warm per-segment throughput of each detector (wordlist, and the engine's PII
+analyzer and toxicity classifier, batched as a scan sends them) and projects total
+redaction time for each benchmark audio length. Run inside the celery-redaction container
+(which reaches the engine)::
 
     docker exec opentranscribe-celery-redaction \
         python -m app.scripts.benchmark_redaction --segments 4200 --hours 4.7
@@ -17,7 +18,7 @@ import argparse
 import time
 
 # Representative sentence pool: mostly clean, with realistic PII + profanity so the
-# detectors do real work (GLiNER/Presidio run on every segment regardless).
+# detectors do real work (the PII analyzer runs on every segment regardless).
 _POOL = [
     "So the quarterly numbers came in and they were better than we expected.",
     "My name is John Smith and you can reach me at john.smith@example.com.",
@@ -88,7 +89,8 @@ def main() -> None:
     args = ap.parse_args()
 
     from app.services.redaction.config import detection_config_for_all
-    from app.services.redaction.detectors import pii_presidio
+    from app.services.redaction.detectors import DetectorUnavailableError
+    from app.services.redaction.detectors import pii_engine
     from app.services.redaction.detectors import toxicity as tox
     from app.services.redaction.detectors import wordlist
 
@@ -106,13 +108,22 @@ def main() -> None:
     cfg = detection_config_for_all()
     print(f"\nBenchmark: {n} segments (~{audio_s / 3600:.1f}h audio)\n" + "=" * 60)
 
-    # Warm up the models (excluded from timing).
-    print("Loading models (warm-up)...")
-    pii_ok = pii_presidio.preload()
-    tox_ok = tox.preload()
-    print(f"  PII (Presidio+GLiNER): {pii_ok}   Toxicity: {tox_ok}")
-    pii_presidio.detect_pii(segments[0]["text"], None, cfg)
-    tox.score_texts([segments[0]["text"]])
+    # Ask the engine what it serves, then warm it (excluded from timing).
+    print("Probing the engine (warm-up)...")
+    status = {}
+    for name, probe in (("pii", lambda: pii_engine.probe(cfg)), ("toxicity", tox.probe)):
+        try:
+            probe()
+            status[name] = True
+        except DetectorUnavailableError as exc:
+            print(f"  {name} unavailable: {exc}")
+            status[name] = False
+    pii_ok, tox_ok = status["pii"], status["toxicity"]
+    print(f"  PII: {pii_ok}   Toxicity: {tox_ok}")
+    if pii_ok:
+        pii_engine.detect_pii(segments[0]["text"], None, cfg)
+    if tox_ok:
+        tox.score_texts([segments[0]["text"]])
 
     results = {}
 
@@ -122,12 +133,11 @@ def main() -> None:
         wordlist.find_profanity_spans(s["text"], s.get("words"))
     results["wordlist"] = time.perf_counter() - t0
 
-    # PII (Presidio + GLiNER) — per segment
+    # PII — batched, as detect_and_store sends it
     if pii_ok:
         t0 = time.perf_counter()
-        for s in segments:
-            pii_presidio.detect_pii(s["text"], s.get("words"), cfg)
-        results["pii_presidio_gliner"] = time.perf_counter() - t0
+        pii_engine.detect_pii_batch([(s["text"], s.get("words")) for s in segments], cfg)
+        results["pii_engine_batched"] = time.perf_counter() - t0
 
     # Toxicity — batched
     if tox_ok:

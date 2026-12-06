@@ -63,13 +63,12 @@ def _fake_module(name: str, **attrs) -> types.ModuleType:
 class TestReleaseWorkerResources:
     def test_never_loaded_subsystems_return_without_importing(self, monkeypatch):
         """Fast path (issue #782's `sys.modules` gate): a worker that never touched
-        pii_pool/model_manager/speaker_embedding_service must not import them just to
+        model_manager/speaker_embedding_service must not import them just to
         find out they are irrelevant — that would drag torch onto a CPU-only worker's
         shutdown path. Proven by making `__import__` itself fail: if the release logic
         ever falls back to a real import, this test errors instead of passing quietly.
         """
         monkeypatch.delitem(sys.modules, "app.transcription.model_manager", raising=False)
-        monkeypatch.delitem(sys.modules, "app.services.redaction.pii_pool", raising=False)
         monkeypatch.delitem(sys.modules, "app.services.speaker_embedding_service", raising=False)
 
         import builtins
@@ -101,13 +100,9 @@ class TestReleaseWorkerResources:
         )
 
     def test_exception_in_one_step_does_not_skip_the_others(self, monkeypatch):
-        """Each release step is exception-isolated: pii_pool raising must not prevent
-        the model manager or embedding cache from being released too."""
+        """Each release step is exception-isolated: the model manager raising must not
+        prevent the embedding cache from being released too."""
         calls: list[str] = []
-
-        def _pii_shutdown():
-            calls.append("pii")
-            raise RuntimeError("boom-pii")
 
         class _FakeManager:
             _instance = object()  # sentinel: "an instance exists"
@@ -121,11 +116,6 @@ class TestReleaseWorkerResources:
             calls.append("embed")
             raise RuntimeError("boom-embed")
 
-        monkeypatch.setitem(
-            sys.modules,
-            "app.services.redaction.pii_pool",
-            _fake_module("app.services.redaction.pii_pool", shutdown=_pii_shutdown),
-        )
         monkeypatch.setitem(
             sys.modules,
             "app.transcription.model_manager",
@@ -144,7 +134,7 @@ class TestReleaseWorkerResources:
         # Must not raise out of release_worker_resources itself.
         ws.release_worker_resources()
 
-        assert set(calls) == {"pii", "models", "embed"}, (
+        assert set(calls) == {"models", "embed"}, (
             f"not every subsystem was invoked despite each being isolated: {calls}"
         )
 
@@ -166,7 +156,6 @@ class TestReleaseWorkerResources:
             "app.transcription.model_manager",
             _fake_module("app.transcription.model_manager", ModelManager=_IdleManager),
         )
-        monkeypatch.delitem(sys.modules, "app.services.redaction.pii_pool", raising=False)
         monkeypatch.delitem(sys.modules, "app.services.speaker_embedding_service", raising=False)
 
         ws.release_worker_resources()
@@ -181,19 +170,19 @@ class TestReleaseWorkerResources:
         calls: list[str] = []
         monkeypatch.setitem(
             sys.modules,
-            "app.services.redaction.pii_pool",
+            "app.services.speaker_embedding_service",
             _fake_module(
-                "app.services.redaction.pii_pool",
-                shutdown=lambda: calls.append("pii"),
+                "app.services.speaker_embedding_service",
+                _cached_embedding_service=object(),
+                clear_embedding_cache=lambda: calls.append("embed"),
             ),
         )
         monkeypatch.delitem(sys.modules, "app.transcription.model_manager", raising=False)
-        monkeypatch.delitem(sys.modules, "app.services.speaker_embedding_service", raising=False)
 
         ws.release_worker_resources()
         ws.release_worker_resources()
 
-        assert calls == ["pii"], f"release ran more than once: {calls}"
+        assert calls == ["embed"], f"release ran more than once: {calls}"
 
     def test_budget_exceeded_forces_exit(self, monkeypatch):
         """The watchdog: a release that hangs must not be left to docker's own SIGKILL."""
@@ -212,11 +201,14 @@ class TestReleaseWorkerResources:
 
         monkeypatch.setitem(
             sys.modules,
-            "app.services.redaction.pii_pool",
-            _fake_module("app.services.redaction.pii_pool", shutdown=_slow_shutdown),
+            "app.services.speaker_embedding_service",
+            _fake_module(
+                "app.services.speaker_embedding_service",
+                _cached_embedding_service=object(),
+                clear_embedding_cache=_slow_shutdown,
+            ),
         )
         monkeypatch.delitem(sys.modules, "app.transcription.model_manager", raising=False)
-        monkeypatch.delitem(sys.modules, "app.services.speaker_embedding_service", raising=False)
 
         ws.release_worker_resources(budget_s=0.05)
 
@@ -227,7 +219,6 @@ class TestReleaseWorkerResources:
         forced: list[int] = []
         monkeypatch.setattr(ws.os, "_exit", lambda code: forced.append(code))
         monkeypatch.delitem(sys.modules, "app.transcription.model_manager", raising=False)
-        monkeypatch.delitem(sys.modules, "app.services.redaction.pii_pool", raising=False)
         monkeypatch.delitem(sys.modules, "app.services.speaker_embedding_service", raising=False)
 
         ws.release_worker_resources(budget_s=5.0)
@@ -242,7 +233,6 @@ class TestReleaseWorkerResources:
         import logging
 
         monkeypatch.delitem(sys.modules, "app.transcription.model_manager", raising=False)
-        monkeypatch.delitem(sys.modules, "app.services.redaction.pii_pool", raising=False)
         monkeypatch.delitem(sys.modules, "app.services.speaker_embedding_service", raising=False)
 
         with caplog.at_level(logging.INFO, logger="app.core.worker_shutdown"):

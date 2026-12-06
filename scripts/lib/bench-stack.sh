@@ -25,13 +25,12 @@ bench_stack_env() {
     engine) BENCH_COMPOSE="${BENCH_COMPOSE%% -f docker-compose.diar-native.yml*} -f docker-compose.engine.yml -f docker-compose.engine-gpu.yml" ;;
     *) echo "❌ BENCH_DIAR_ENGINE must be engine or sidecar (got '$engine')"; exit 2 ;;
   esac
-  # The sidecar runs the image this bench builds, on the bench worker's card; so does the
-  # redaction worker. Unset, both fall back to their compose default card.
+  # The sidecar runs the image this bench builds, on the bench worker's card. Unset, it
+  # falls back to its compose default card.
   export DIAR_NATIVE_IMAGE="${DIAR_NATIVE_IMAGE:-opentranscribe-backend:bench}"
   resolve_diar_native_models_dir
   export GPU_DEVICE_ID="${GPU_DEVICE_ID:-1}"
   export DIAR_NATIVE_GPU="${DIAR_NATIVE_GPU:-$GPU_DEVICE_ID}"
-  export REDACTION_GPU_DEVICE_ID="${REDACTION_GPU_DEVICE_ID:-$GPU_DEVICE_ID}"
   if [ "$engine" = "engine" ]; then
     export ENGINE_GPU_DEVICE_ID="${ENGINE_GPU_DEVICE_ID:-$GPU_DEVICE_ID}"
     engine_check_gpu "$ENGINE_GPU_DEVICE_ID"

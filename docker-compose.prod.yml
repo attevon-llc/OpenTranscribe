@@ -91,10 +91,6 @@ services:
       context: ./backend
       dockerfile: Dockerfile.prod  # Production build
     pull_policy: always
-    volumes:
-      # Redaction worker needs the HuggingFace cache for GLiNER + toxicity models
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
 
   celery-cloud-asr-worker:
     image: ${BACKEND_IMAGE:-davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}}

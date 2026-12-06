@@ -236,17 +236,21 @@ class SearchSettings(BaseSettings):
 
     # Where search embeddings are computed (issue #1232). Deployment topology, so env-only.
     # Orthogonal to OPENSEARCH_EMBEDDING_MODE, which only says who registers the ML Commons
-    # model. "opensearch" (default) keeps today's ingest pipeline + `neural` query; "remote"
-    # calls an OpenAI-compatible /v1/embeddings server (HF text-embeddings-inference is the
-    # reference), on this host or compose network or, with the egress flag, elsewhere. There
-    # is no in-process provider: PyTorch is not in the images (owner ruling D21).
+    # model. "remote" (default since v0.8.0, FD-7) calls an OpenAI-compatible /v1/embeddings
+    # server: the engine's own unless SEARCH_EMBEDDING_REMOTE_URLS names another (HF
+    # text-embeddings-inference is the operator's alternative), on this host or compose network
+    # or, with the egress flag, elsewhere. An existing install that still holds an ML Commons
+    # model stays on "opensearch" until the startup parity check accepts the remote provider.
+    # There is no in-process provider: PyTorch is not in the images (owner ruling D21).
     # The model CHOICE stays DB-backed (`search.embedding_model`). See
     # app/services/embeddings/CLAUDE.md.
-    SEARCH_EMBEDDING_PROVIDER: str = "opensearch"
+    SEARCH_EMBEDDING_PROVIDER: str = "remote"
     # Comma-separated base URLs of the remote embedding servers. More than one only during a
-    # model switch: each URL's GET /info names the model it serves.
+    # model switch: each URL's GET /info names the model it serves. Blank = the engine's own
+    # /v1/embeddings (DIAR_NATIVE_URL), the default embedder.
     SEARCH_EMBEDDING_REMOTE_URLS: str = ""
-    # Optional bearer token (TEI --api-key).
+    # Optional bearer token of an operator's own server (TEI --api-key). Blank with the engine
+    # as the endpoint = the engine's internal secret, read from its file.
     SEARCH_EMBEDDING_REMOTE_API_KEY: str = ""
     # Embedding runs on UNREDACTED transcript text, so a remote URL outside loopback /
     # RFC1918 / link-local / a compose service name is refused unless this is true.

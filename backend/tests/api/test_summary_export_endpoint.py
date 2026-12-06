@@ -160,9 +160,8 @@ def test_the_export_includes_action_items_and_speaker_analysis(
 # --------------------------------------------------------------------------------------- #
 
 
-@pytest.mark.models
 def test_the_admin_force_floor_reaches_the_summary_export(
-    client, db_session, normal_user, user_token_headers, resident_pii_analyzer
+    client, db_session, normal_user, user_token_headers, fake_text_engine
 ):
     """Mirrors test_summary_redaction.py's admin-force-floor test, for the export route."""
     media_file = _make_file(db_session, normal_user, {"bluf": _NAME_SENTENCES[0]})
@@ -181,9 +180,8 @@ def test_the_admin_force_floor_reaches_the_summary_export(
     assert "[" in body and "]" in body, "no mask-label bracket found in the exported body"
 
 
-@pytest.mark.models
 def test_every_section_is_masked_not_only_the_first(
-    client, db_session, normal_user, user_token_headers, resident_pii_analyzer
+    client, db_session, normal_user, user_token_headers, fake_text_engine
 ):
     """The same name in three separate sections must be masked in all three — the
     anti-batching property from test_summary_redaction.py, re-checked on this route."""

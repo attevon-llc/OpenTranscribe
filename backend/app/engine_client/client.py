@@ -19,6 +19,7 @@ https://grpc.io/docs/guides/keepalive/.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -28,6 +29,7 @@ from collections.abc import Iterator
 from typing import Final
 
 import grpc
+from google.protobuf.message import Message
 
 from app.core.env import env_str
 from app.engine_client._gen import engine_pb2 as pb
@@ -58,12 +60,35 @@ CAPACITY_TTL_S: Final = 30.0
 UNARY_TIMEOUT_S: Final = 5.0
 FORGET_TIMEOUT_S: Final = 20.0
 
+#: gRPC's own retry for the ``Text`` service (https://grpc.io/docs/guides/retry/, the
+#: ``retryPolicy`` of https://github.com/grpc/grpc/blob/master/doc/service_config.md). Every
+#: ``Text`` call is a pure function of its request, so a call refused at admission
+#: (``RESOURCE_EXHAUSTED``, a full class queue) or by a restarting engine (``UNAVAILABLE``) is
+#: safe to send again. Jobs and Embed keep their own outcome table and are not retried here.
+_TEXT_RETRY_CONFIG: Final = json.dumps(
+    {
+        "methodConfig": [
+            {
+                "name": [{"service": "ot_engine.v1.TextService"}],
+                "retryPolicy": {
+                    "maxAttempts": 4,
+                    "initialBackoff": "0.5s",
+                    "maxBackoff": "5s",
+                    "backoffMultiplier": 2,
+                    "retryableStatusCodes": ["RESOURCE_EXHAUSTED", "UNAVAILABLE"],
+                },
+            }
+        ]
+    }
+)
+
 _CHANNEL_OPTIONS: Final = (
     ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
     ("grpc.max_send_message_length", MAX_MESSAGE_BYTES),
     # A silent peer is found in 40 s, not at the call deadline (hours for a long file).
     ("grpc.keepalive_time_ms", 30_000),
     ("grpc.keepalive_timeout_ms", 10_000),
+    ("grpc.service_config", _TEXT_RETRY_CONFIG),
 )
 
 
@@ -136,6 +161,7 @@ class EngineClient:
         self._channel: grpc.Channel | None = None
         self._lock = threading.Lock()
         self._features: frozenset[str] | None = None
+        self._models: frozenset[str] = frozenset()
         self._features_at = 0.0
 
     def _open(self) -> grpc.Channel:
@@ -188,7 +214,17 @@ class EngineClient:
         except ContractMismatchError as exc:
             raise EnginePreconditionError(str(exc), status="FAILED_PRECONDITION") from exc
         self._features, self._features_at = features, now
+        self._models = frozenset(reply.loaded_models)
         return features
+
+    def served_models(self) -> frozenset[str]:
+        """The model ids the engine serves (``CapacityReply.loaded_models``), cached as ``capacity``.
+
+        Raises:
+            EngineError: As ``capacity``.
+        """
+        self.capacity()
+        return self._models
 
     def submit(self, request: pb.JobRequest, *, timeout_s: float) -> SubmitStream:
         """Start (or reattach to) a job and return its event stream.
@@ -230,6 +266,34 @@ class EngineClient:
             self.invalidate()
             raise error_from_rpc(exc) from exc
         return reply
+
+    def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
+        """One ``Text.Classify`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.ClassifyResponse = self._unary(stub.Classify, request, timeout_s)
+        return reply
+
+    def detect_pii(self, request: pb.DetectPiiRequest, *, timeout_s: float) -> pb.DetectPiiResponse:
+        """One ``Text.DetectPii`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.DetectPiiResponse = self._unary(stub.DetectPii, request, timeout_s)
+        return reply
+
+    def _stamped(self, request: pb.ClassifyRequest | pb.DetectPiiRequest) -> grpc.Channel:
+        """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
+        try:
+            stamp_required_features(request, self.capacity())
+        except FeatureNotAdvertisedError as exc:
+            raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
+        return self._open()
+
+    def _unary(self, method: Callable[..., Message], request: Message, timeout_s: float) -> Message:
+        try:
+            return method(request, timeout=timeout_s, metadata=self._metadata())
+        except grpc.RpcError as exc:
+            # A failed call may mean a restarted engine of another build: check it again.
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
 
     def cancel(self, job_id: str) -> bool:
         """Ask the engine to cancel a job; ``False`` when it did not know it (not an error)."""

@@ -59,6 +59,19 @@ EmbedStatus = Literal["ok", "insufficient_speech", "decode_error"]
 
 
 @dataclass(frozen=True)
+class EmbedGender:
+    """The engine's gender verdict for one item.
+
+    ``confidence`` is the winning label's summed probability over the ``windows`` that voted
+    (``ot-engine-diar`` ``gender::vote``).
+    """
+
+    label: str
+    confidence: float
+    windows: int
+
+
+@dataclass(frozen=True)
 class EmbedResult:
     """One item's answer. ``quality`` is RAW cosine (mean pairwise of the windows used)."""
 
@@ -68,6 +81,8 @@ class EmbedResult:
     vector: tuple[float, ...] | None
     quality: float | None
     windows_used: int
+    #: Set only when ``embed_items(request_gender=True)`` and the engine classified the item.
+    gender: EmbedGender | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +112,7 @@ def embed_items(
     priority: Priority,
     job_id: str,
     deadline_s: float,
+    request_gender: bool = False,
 ) -> tuple[list[EmbedResult], EmbedFingerprint]:
     """Embed every item of one stored recording in ONE call.
 
@@ -108,6 +124,9 @@ def embed_items(
         priority: ``BACKFILL`` for the upgrade, ``INTERACTIVE`` when a person waits.
         job_id: Logged with the call (the engine has no idempotency key for ``Embed``).
         deadline_s: The gRPC deadline of the call.
+        request_gender: Also classify each item's gender from its windows (biometric data: the
+            caller checks the privacy gates first). Needs the engine's ``embed.gender`` feature;
+            an engine without it refuses the call (``EngineFeatureMissingError``).
 
     Returns:
         The results in request order, and the engine's fingerprint.
@@ -125,6 +144,7 @@ def embed_items(
             for item in items
         ],
         priority=pb.Priority.Name(int(priority)),
+        request_gender=request_gender,
     )
     if audio_stream_index is not None:
         request.audio_stream_index = audio_stream_index
@@ -141,7 +161,11 @@ def _results(reply: pb.EmbedReply, refs: list[str]) -> list[EmbedResult]:
         if vector is None:
             out.append(EmbedResult(ref, "decode_error", None, None, 0))
         elif vector.skipped != pb.SKIP_REASON_UNSPECIFIED or not vector.vector:
-            out.append(EmbedResult(ref, "insufficient_speech", None, None, vector.windows_used))
+            out.append(
+                EmbedResult(
+                    ref, "insufficient_speech", None, None, vector.windows_used, _gender(vector)
+                )
+            )
         elif not _unit_norm(vector.vector):
             # The contract promises L2-normalised vectors and every cosine downstream assumes
             # it (numpy.dot read as raw cosine). Anything else is a fault, never written.
@@ -150,9 +174,23 @@ def _results(reply: pb.EmbedReply, refs: list[str]) -> list[EmbedResult]:
         else:
             quality = float(vector.quality) if vector.HasField("quality") else None
             out.append(
-                EmbedResult(ref, "ok", tuple(vector.vector), quality, int(vector.windows_used))
+                EmbedResult(
+                    ref,
+                    "ok",
+                    tuple(vector.vector),
+                    quality,
+                    int(vector.windows_used),
+                    _gender(vector),
+                )
             )
     return out
+
+
+def _gender(vector: pb.EmbedVector) -> EmbedGender | None:
+    if not vector.HasField("gender"):
+        return None
+    gender = vector.gender
+    return EmbedGender(gender.label, float(gender.confidence), int(gender.windows))
 
 
 def _unit_norm(values: Sequence[float]) -> bool:

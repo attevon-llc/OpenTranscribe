@@ -599,7 +599,7 @@ def detector_language_support(language: str | None) -> tuple[set[str], dict[str,
     half of it, and returning every detector here for ``None`` is deliberately the WRONG
     answer for "should this actually run".** ``detect_and_store`` used to read this return
     value as both "may run" and "counts as covered", so an unresolvable language ran the
-    (English-hardcoded, see ``detectors/pii_presidio.py``) detectors anyway and — since they
+    (English-hardcoded, see ``detectors/pii_engine.py``) detectors anyway and — since they
     did not raise — credited them in ``redaction_coverage``, i.e. exactly the "fall back to
     English and record full coverage" fail-open described above, one call site removed. Never
     read this function's ``supported`` as "safe to invoke a detector with" on its own;

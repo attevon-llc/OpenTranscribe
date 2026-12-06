@@ -270,5 +270,6 @@ def test_bench_exports_the_sidecar_image_and_cards():
         )
     # The models dir is exported by the shared resolver, not re-implemented here.
     assert re.search(r"^\s*resolve_diar_native_models_dir$", block, re.MULTILINE)
-    assert re.search(r"^\s*export REDACTION_GPU_DEVICE_ID=", block, re.MULTILINE)
+    # The redaction worker reserves no card since v0.8.0 (its models run in the engine).
+    assert "REDACTION_GPU_DEVICE_ID" not in block
     assert re.search(r"^\s*export GPU_DEVICE_ID=", block, re.MULTILINE)

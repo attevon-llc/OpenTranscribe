@@ -592,7 +592,6 @@ def test_the_raw_read_scanner_sees_a_known_raw_read():
 #: itself because a LIBRARY or the runtime consumes them. Each carries the reason.
 LIBRARY_CONSUMED_COMPOSE_ENV: dict[str, str] = {
     "CUDA_VISIBLE_DEVICES": "CUDA runtime device mask",
-    "MKL_NUM_THREADS": "Intel MKL thread cap; the redaction worker sets it for torch/numpy",
     "PYANNOTE_METRICS_ENABLED": "pyannote telemetry switch (app/core/privacy_env.py)",
     "HF_HUB_DISABLE_TELEMETRY": "huggingface_hub telemetry switch (app/core/privacy_env.py)",
     "DENO_NO_UPDATE_CHECK": "deno update-check switch for yt-dlp's JS runtime",

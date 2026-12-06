@@ -57,7 +57,8 @@ COMMON_SH = REPO_ROOT / "scripts" / "common.sh"
 
 #: The six CUDA-holding services declared in base docker-compose.yml (issue #782 B3).
 #: celery-worker (GPU transcription+diarization), celery-cpu-worker (`count: all` GPU
-#: reservation), celery-redaction (REDACTION_DEVICE=auto can open CUDA), and the three
+#: reservation), celery-redaction (no CUDA since v0.8.0 RF-R1, kept on the same grace so an
+#: in-flight engine call ends), and the three
 #: gpu-split/gpu-scale profile-gated workers. diar-native is EXCLUDED on purpose: it
 #: carries its own deliberately SHORTER, non-configurable grace period — see
 #: `test_diar_native_has_its_own_short_grace_period` below.

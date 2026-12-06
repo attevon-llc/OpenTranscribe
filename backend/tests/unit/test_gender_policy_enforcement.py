@@ -35,6 +35,7 @@ from app.services import migration_admin_notify
 from app.services import post_processing_status
 from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
 from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
+from app.services.speaker_gender import GenderVerdict
 from app.tasks import combined_speaker_analysis_task as combined
 from app.tasks import speaker_attribute_migration_task as migration
 from app.tasks import speaker_attribute_task as sat
@@ -126,18 +127,16 @@ def _prepared(media_file: MediaFile, user) -> migration.PreparedFile:
     )
 
 
-def _gender_results(speaker: Speaker) -> dict[str, list[Any]]:
-    from app.services.speaker_analysis_models import SegmentResult
+class _Engine:
+    """Stands in for the engine's ``Embed``: records calls, answers one female verdict."""
 
-    return {
-        "gender": [
-            SegmentResult(
-                speaker_id=speaker.id,
-                model_name="gender",
-                value=("female", 0.8),
-            )
-        ]
-    }
+    def __init__(self, speaker: Speaker) -> None:
+        self.calls = 0
+        self._speaker_id = speaker.id
+
+    def __call__(self, **kwargs: Any) -> dict[int, GenderVerdict]:
+        self.calls += 1
+        return {self._speaker_id: GenderVerdict("female", 0.8)}
 
 
 # ---------------------------------------------------------------- the resolver
@@ -290,22 +289,15 @@ def task_env(db_session, monkeypatch):
         "app.services.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
-    minio = MagicMock()
-    minio.presigned_get_object.return_value = "http://minio.invalid/a.mp4"
-    monkeypatch.setattr("app.services.minio_service.minio_client", minio)
-    monkeypatch.setattr(
-        "app.services.speaker_attribute_service.get_cached_attribute_service",
-        lambda: MagicMock(),
-    )
     state: dict[str, Any] = {"inference": 0, "during_inference": None}
 
-    def fake_inference(audio_source, work_items, service, audio_stream_index=None):
+    def fake_inference(**kwargs):
         state["inference"] += 1
         if state["during_inference"] is not None:
             state["during_inference"]()
-        return {work_items[0][0]: {"male": 0.9, "female": 0.1}}, {work_items[0][0]: 1}
+        return {next(iter(kwargs["segments"]))[0]: GenderVerdict("male", 0.9)}
 
-    monkeypatch.setattr(sat, "_run_gender_inference_parallel", fake_inference)
+    monkeypatch.setattr(sat, "classify_speakers", fake_inference)
     return state
 
 
@@ -384,14 +376,15 @@ def test_the_migration_writer_leaves_a_forbidden_speaker_untouched(db_session, n
         attributes_predicted_at=stamped,
     )
     migration_session = _real_scope(db_session)
+    engine = _Engine(speaker)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(migration, "session_scope", lambda: migration_session)
-        written = migration._gender_result_writer(
-            _prepared(media_file, normal_user), _gender_results(speaker)
-        )
+        mp.setattr(migration, "classify_speakers", engine)
+        written = migration.write_prepared_gender(_prepared(media_file, normal_user))
     db_session.commit()
 
     assert written == 0
+    assert engine.calls == 0, "gender is biometric: the engine is never asked when a gate is off"
     db_session.refresh(speaker)
     assert speaker.predicted_gender == "male"  # hidden, not overwritten
     assert speaker.attribute_confidence == {"gender": 0.7}
@@ -402,12 +395,13 @@ def test_the_migration_writer_writes_for_an_allowed_speaker(db_session, normal_u
     org = _org(db_session, gender=True)
     media_file, (speaker,) = _file(db_session, normal_user, org)
     monkeypatch.setattr(migration, "session_scope", lambda: _real_scope(db_session))
+    engine = _Engine(speaker)
+    monkeypatch.setattr(migration, "classify_speakers", engine)
 
-    written = migration._gender_result_writer(
-        _prepared(media_file, normal_user), _gender_results(speaker)
-    )
+    written = migration.write_prepared_gender(_prepared(media_file, normal_user))
 
     assert written == 1
+    assert engine.calls == 1
     db_session.refresh(speaker)
     assert speaker.predicted_gender == "female"
     assert speaker.attributes_predicted_at is not None
@@ -530,10 +524,12 @@ def test_the_combined_writer_still_writes_embeddings_but_not_forbidden_gender(
         "app.tasks.embedding_migration_v4_writer._embedding_result_writer", fake_embedding_writer
     )
 
-    written = combined._combined_result_writer(
-        _prepared(media_file, normal_user), _gender_results(speaker)
-    )
+    engine = _Engine(speaker)
+    monkeypatch.setattr(migration, "classify_speakers", engine)
 
+    written = combined._combined_result_writer(_prepared(media_file, normal_user), {})
+
+    assert engine.calls == 0
     assert embedding_calls == [str(media_file.uuid)]  # the other half is not collateral damage
     assert written == 3  # gender contributed nothing
     db_session.refresh(speaker)

@@ -174,9 +174,7 @@ ignore_imports = [
   "app.core.capabilities -> app.models.user",  # type-checking only: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.huggingface_token",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.local_models.worker_report",  # upward import, function level: removal planned (layering)
-  "app.core.celery_worker_lifecycle -> app.services.redaction.detectors.pii_presidio",  # upward import, function level: removal planned (layering)
-  "app.core.celery_worker_lifecycle -> app.services.redaction.detectors.toxicity",  # upward import, function level: removal planned (layering)
-  "app.core.celery_worker_lifecycle -> app.services.redaction.pii_pool",  # upward import, function level: removal planned (layering)
+  "app.core.celery_worker_lifecycle -> app.services.redaction.detector_probe",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.watch_sources.fs_events",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.transcription.config",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.transcription.host_memory_admission",  # upward import, function level: removal planned (layering)
@@ -352,7 +350,7 @@ markers = [
     "e2e: end-to-end browser tests",
     "integration: integration tests requiring running dev environment",
     "gpu: tests requiring a physical GPU — deselected from the fast suite, run by the gate, and the only selection that keeps CUDA devices visible (issue #719)",
-    "models: tests requiring ML model weights (Presidio/GLiNER/toxicity) — skipped in fast CI",
+    "models: tests requiring ML model weights in this process — skipped in fast CI",
     "ddl_exclusive: performs schema DDL (DROP/ALTER TABLE) needing full DB-wide exclusivity, not just self-consistency — see tests/conftest.py's advisory-lock isolation (issue #389)",
     "multi_gpu: needs a MULTI-WORKER GPU topology (--gpu-scale / --gpu-split), i.e. a running celery-worker-gpu-scaled or celery-worker-gpu-diarize container — NOT merely a second card. run-integration-tests.sh deselects these when that topology is absent and selects them when it is present, so they are visibly absent from the count rather than inflating it as skips",
     "export_capability: the diar-native model-export check specifically. A SECOND marker on top of opt_in_gate so `--export-capability` can select THAT test without un-deselecting every other opt-in one — it used to clear the whole `not opt_in_gate` filter, which re-selected RUN_INDEX_AUDIT's deployment audit, and that then skipped and pushed the phase over its ceiling",

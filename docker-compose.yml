@@ -610,13 +610,8 @@ services:
     # transcription tasks cannot head-of-line-block postprocess.
     command: celery -A app.core.celery worker --loglevel=info -Q cpu,utility,cpu-transcribe,voiceprint-upgrade --concurrency=${CPU_WORKER_CONCURRENCY:-8} --max-tasks-per-child=20 --hostname cpu-processor@%h -E
     volumes:
-      # Hugging Face + torch caches. THIS WORKER RUNS `detect_speaker_attributes` (cpu
-      # queue), which loads the wav2vec2 gender model. Without this mount the model can
-      # only come from a runtime download into the container's own throwaway layer; on an
-      # offline / air-gapped stack (HF_HUB_OFFLINE=1) it cannot load at all and attribute
-      # detection fails on every file. The model is fetched by scripts/download-models.py
-      # (group `speaker-attributes`) and shipped in the offline bundle.
-      # Guarded by backend/tests/unit/test_compose_speaker_attribute_model_mounts.py.
+      # Hugging Face + torch caches for the models this worker still loads in Python.
+      # (Speaker gender is not one of them: ot-engine classifies it.)
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       # Sentence tokenizer corpora. THIS WORKER CHUNKS TRANSCRIPTS (issue #436) —
@@ -708,21 +703,16 @@ services:
       redis:
         condition: service_healthy
 
-  # Content redaction detection — dedicated, independently-scalable CPU service.
-  # Only this worker loads the PII (Presidio+GLiNER) and toxicity models. No GPU.
-  # Scale via REDACTION_CONCURRENCY / replicas (decoupled from the GPU pipeline).
-  #
-  # Single-machine politeness: redaction is a BACKGROUND post-step (the user already
-  # has their transcript). To avoid CPU thrashing with the transcription pipeline and
-  # other workers on one box, it runs at lower OS priority (`nice`) so it yields under
-  # contention, and PyTorch intra-op threads are capped (REDACTION_TORCH_THREADS) so a
-  # single inference can't grab all cores. On a dedicated AWS/K8s node, raise both
-  # REDACTION_TORCH_THREADS and REDACTION_CONCURRENCY (or add replicas) for full speed.
+  # Content redaction detection — dedicated, independently-scalable orchestration service.
+  # The detectors' models run in the engine (Text.DetectPii, Text.Classify; v0.8.0 RF-R1):
+  # this worker loads no model and needs no GPU. It sends a scan's segments to the engine
+  # at the bulk admission class and caches the spans. Scale via REDACTION_CONCURRENCY /
+  # replicas; the engine bounds the model work itself. It runs at lower OS priority
+  # (`nice`) because a scan is a BACKGROUND post-step (the user already has their transcript).
   celery-redaction:
     container_name: opentranscribe-celery-redaction
     restart: always
-    # CUDA-holding: REDACTION_DEVICE=auto can open a CUDA context. Same grace period as
-    # celery-worker (issue #782).
+    # Same grace period as celery-worker (issue #782): a scan's in-flight engine call ends.
     stop_grace_period: ${OT_STOP_GRACE_GPU:-30}s
     env_file:
       - path: .env
@@ -730,10 +720,6 @@ services:
     security_opt:
       - no-new-privileges:true
     command: nice -n ${REDACTION_NICE:-10} celery -A app.core.celery worker --loglevel=info -Q redaction --pool=${REDACTION_WORKER_POOL:-threads} --concurrency=${REDACTION_CONCURRENCY:-2} --max-tasks-per-child=${REDACTION_MAX_TASKS:-200} --hostname redaction@%h -E
-    volumes:
-      # HuggingFace cache holds the GLiNER PII + toxicity model weights.
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
     environment:
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -741,15 +727,9 @@ services:
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
       - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
-      # Only this worker preloads the redaction models (Presidio+GLiNER, toxicity).
+      # Only this worker asks the engine at start whether it serves the detectors
+      # (redaction/detector_probe.py); nothing is loaded.
       - PRELOAD_REDACTION_MODELS=true
-      # Cap PyTorch/BLAS intra-op threads so one inference can't peg all cores on a
-      # shared single machine. Raise on a dedicated node. (Must be set before import.)
-      - OMP_NUM_THREADS=${REDACTION_TORCH_THREADS:-8}
-      - MKL_NUM_THREADS=${REDACTION_TORCH_THREADS:-8}
-      # auto = use GPU automatically when it has free VRAM (checked at runtime, no
-      # restart), else CPU. The GPU overlay gives this worker a visible device.
-      - REDACTION_DEVICE=${REDACTION_DEVICE:-auto}
       - REDACTION_PII_USE_GLINER=${REDACTION_PII_USE_GLINER:-false}
       # Internal Docker network settings (same as other workers)
       - POSTGRES_HOST=postgres

@@ -104,24 +104,20 @@ def _register_chat_usage_hook() -> None:
         logger.warning(f"Chat usage hook registration failed (non-fatal): {e}", exc_info=True)
 
 
-def _start_pii_warmup() -> None:
-    """Warm Presidio in the API process if this deployment actually redacts (issue #74).
+def _start_redaction_probe() -> None:
+    """Ask the engine whether it serves the redaction detectors, if this deployment redacts.
 
-    The API process runs three inline maskers — chat's fail-closed fallback, output
-    redaction, and segment-edit re-detection — and the first of them in a fresh
-    process paid a ~10 s ``AnalyzerEngine`` build on a user-facing request.
-
-    The gate query *and* the build both run on a daemon thread, so the lifespan pays
-    only ``Thread.start()`` (measured: 0.53 ms) and the backend's healthcheck window
-    is untouched. Deployments where nobody enabled redaction build nothing at all.
-    Never a startup dependency: Presidio is optional and its callers fail closed.
+    The models run in the engine, so nothing is built here; the probe only logs, early, a
+    detector the engine does not serve (``redaction/detector_probe.py``). It runs on a daemon
+    thread, so the lifespan pays only ``Thread.start()``, and it is never a startup dependency:
+    every detector call fails closed on its own.
     """
     try:
-        from app.services.redaction.warmup import start_pii_warmup
+        from app.services.redaction.detector_probe import start_detector_probe
 
-        start_pii_warmup()
-    except Exception as e:  # an optimisation never blocks startup
-        logger.warning(f"PII analyzer warm-up could not start (non-fatal): {e}", exc_info=True)
+        start_detector_probe()
+    except Exception as e:  # an operator signal never blocks startup
+        logger.warning(f"Redaction detector probe could not start (non-fatal): {e}", exc_info=True)
 
 
 def _start_reranker_warmup() -> None:

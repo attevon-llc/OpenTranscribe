@@ -3,7 +3,6 @@ Shared audio segment utilities for speaker analysis pipelines.
 
 Pure functions — no model or DB dependencies. Used by:
 - SpeakerEmbeddingService (PyAnnote embedding extraction)
-- SpeakerAttributeService (wav2vec2 gender detection)
 - migration_pipeline (batch processing infrastructure)
 - Per-file speaker analysis tasks
 """
@@ -73,19 +72,6 @@ def select_top_segments(
         reverse=True,
     )
     return [s for s in sorted_segs[:max_segments] if s["end"] - s["start"] >= min_duration]
-
-
-def center_window(segment: dict[str, Any], max_duration: float) -> dict[str, Any]:
-    """Shrink a segment to at most ``max_duration`` seconds around its midpoint.
-
-    For a model with a fixed useful input length: fetching the rest of a multi-minute
-    speaking turn only to throw it away costs bandwidth and decode memory.
-    """
-    duration = segment["end"] - segment["start"]
-    if duration <= max_duration:
-        return dict(segment)
-    start = segment["start"] + (duration - max_duration) / 2
-    return {**segment, "start": start, "end": start + max_duration}
 
 
 def extract_audio_segment_np(

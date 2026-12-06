@@ -3,12 +3,12 @@
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/model_parity/oracle_gender.py [--limit N]
 
-Reuses the production code unchanged: per speaker ``merge_adjacent_segments`` (gap 0.5 s),
-``select_top_segments`` (at most 5, at least ``SPEAKER_SHORT_SEGMENT_MIN_DURATION``),
-``center_window`` (20 s), the ffmpeg fetch and the vote of
-``tasks/speaker_attribute_inference._run_gender_inference_parallel``, and
-``SpeakerAttributeService._run_inference`` (20 s centre crop, ``Wav2Vec2FeatureExtractor`` with
-``do_normalize``). A forward hook on the model records each clip's logits, so the per-clip
+The Python gender service this oracle once imported is gone (v0.8.0: the engine classifies), so
+the reference is inlined here with its original policy: per speaker ``merge_adjacent_segments``
+(gap 0.5 s), ``select_top_segments`` (at most 5, at least ``SPEAKER_SHORT_SEGMENT_MIN_DURATION``),
+a 20 s ``center_window``, the ffmpeg fetch (``extract_audio_segment_np``, still in the app), a
+``Wav2Vec2FeatureExtractor`` with ``do_normalize`` per clip, and the vote (each clip adds its
+winning probability to its label; the confidence is that sum over the clips). A forward hook on the model records each clip's logits, so the per-clip
 probabilities (not only the top class) are in the output. The segments are the reference RTTM
 speakers of B3 (Karpathy 2, ES2004a 4, IS1009a 4 speakers). Output ``outputs.json``:
 ``speakers: [{recording, speaker, sex (AMI participants.xml), windows, clips: [{start, end,
@@ -33,31 +33,59 @@ def main() -> int:
     def compute():
         oc.bootstrap_app()
         import torch
+        from transformers import (
+            Wav2Vec2FeatureExtractor,
+            Wav2Vec2ForSequenceClassification,
+        )
 
         from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
-        from app.services import speaker_attribute_service as sas
         from app.services.audio_segment_utils import (
-            center_window,
+            extract_audio_segment_np,
             merge_adjacent_segments,
             select_top_segments,
         )
-        from app.tasks import speaker_attribute_inference as inference
 
         oc.set_threads(args.threads)
-        service = sas.SpeakerAttributeService(force_cpu=True)
-        service.load_models()  # production load path: the repo id resolves in the pinned cache
+        repo = 'prithivMLmods/Common-Voice-Gender-Detection'
+        id2label = {0: 'female', 1: 'male'}
+        max_clip_seconds = 20.0
+        extractor = Wav2Vec2FeatureExtractor.from_pretrained(repo)
+        model = Wav2Vec2ForSequenceClassification.from_pretrained(repo).eval()
         logits_seen: list = []
-        service._model.register_forward_hook(lambda _m, _i, out: logits_seen.append(out.logits))
-
+        model.register_forward_hook(lambda _m, _i, out: logits_seen.append(out.logits))
         extracted: dict[tuple[float, float], int] = {}
-        real_extract = inference.extract_audio_segment_np
 
-        def recording_extract(source, start, duration, **kwargs):
-            audio = real_extract(source, start, duration, **kwargs)
-            extracted[(start, duration)] = 0 if audio is None else len(audio)
-            return audio
+        def center_window(segment, max_duration):
+            duration = segment['end'] - segment['start']
+            if duration <= max_duration:
+                return dict(segment)
+            start = segment['start'] + (duration - max_duration) / 2
+            return {**segment, 'start': start, 'end': start + max_duration}
 
-        inference.extract_audio_segment_np = recording_extract
+        def run_gender_inference(source, items):
+            """The vote over a speaker's clips: ``({speaker: {label: summed prob}}, {speaker: n})``."""
+            probs: dict[int, dict[str, float]] = {}
+            counts: dict[int, int] = {}
+            for speaker_id, window in items:
+                duration = window['end'] - window['start']
+                audio = extract_audio_segment_np(source, window['start'], duration)
+                extracted[(window['start'], duration)] = 0 if audio is None else len(audio)
+                if audio is None or len(audio) < 16000:
+                    continue
+                max_samples = int(max_clip_seconds * 16000)
+                if len(audio) > max_samples:
+                    start = (len(audio) - max_samples) // 2
+                    audio = audio[start : start + max_samples]
+                inputs = extractor(audio, sampling_rate=16000, return_tensors='pt', padding=True)
+                with torch.inference_mode():
+                    logits = model(**inputs).logits
+                p = torch.softmax(logits, dim=1).squeeze()
+                top = int(p.argmax())
+                votes = probs.setdefault(speaker_id, {'male': 0.0, 'female': 0.0})
+                votes[id2label[top]] += float(p[top])
+                counts[speaker_id] = counts.get(speaker_id, 0) + 1
+            return probs, counts
+
         started = time.perf_counter()
         speakers_out = []
         count = 0
@@ -78,13 +106,9 @@ def main() -> int:
                     min_duration=SPEAKER_SHORT_SEGMENT_MIN_DURATION,
                     max_segments=5,
                 )
-                items = [
-                    (speaker_id, center_window(seg, sas.max_clip_seconds())) for seg in selected
-                ]
+                items = [(speaker_id, center_window(seg, max_clip_seconds)) for seg in selected]
                 logits_seen.clear()
-                probs, clip_counts = inference._run_gender_inference_parallel(
-                    doc['audio'], items, service
-                )
+                probs, clip_counts = run_gender_inference(doc['audio'], items)
                 captured = iter(logits_seen)
                 clips = []
                 for _sid, window in items:
@@ -98,7 +122,7 @@ def main() -> int:
                             'start': window['start'],
                             'end': window['end'],
                             'samples': samples,
-                            'probs': {sas.GENDER_ID2LABEL[i]: p[i] for i in range(len(p))},
+                            'probs': {id2label[i]: p[i] for i in range(len(p))},
                         }
                     )
                 votes = probs.get(speaker_id, {})

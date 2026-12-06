@@ -1,0 +1,158 @@
+"""A fake engine ``Text`` service for the redaction tests: the client surface, no models.
+
+The redaction detectors run in the engine (``Text.DetectPii``, ``Text.Classify``) and reach it
+through ``app.engine_client.text``, which asks the process's ``EngineClient`` for capacity,
+served models and the two calls. :class:`FakeTextEngine` answers that same surface, so every
+test still exercises the real request building, model checks and reply mapping in
+``engine_client.text`` and the real filtering in ``pii_engine`` / ``toxicity``. It is a test
+fixture only; production code has no fake path.
+
+The scripted analyzer answers the way the measured detector does for the PII the tests use:
+emails, US phone numbers, SSNs, card numbers and a fixed list of names. It reproduces the one
+property tests rely on: ``en_core_web_sm`` reports a distinct ``PERSON`` **once per document**
+(per text of a call), which is why detection runs once per snippet / summary leaf. A batched
+caller loses the later mentions here exactly as it did against the real model.
+
+That the REAL analyzer finds real entities is proven against the engine itself, by the
+integration tests (``tests/integration/test_redaction_engine_live.py``).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from dataclasses import field
+
+import pytest
+
+from app.core import redaction_defaults
+from app.engine_client import errors
+from app.engine_client._gen import engine_pb2 as pb
+
+#: Names the scripted analyzer tags ``PERSON`` (first mention per text only).
+KNOWN_NAMES = ("Talia Yarrow", "Jane Doe", "John Smith", "Maria Garcia", "Ana")
+
+PII_REVISION = "ot-pii-1+presidio-analyzer-2.2.366+en_core_web_sm-3.8.0"
+
+_PATTERNS: tuple[tuple[str, re.Pattern[str], float], ...] = (
+    ("EMAIL_ADDRESS", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b"), 1.0),
+    ("US_SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), 0.85),
+    ("PHONE_NUMBER", re.compile(r"(?<![\d-])(?:\(\d{3}\)\s?|\d{3}[-. ])\d{3}-\d{4}\b"), 0.75),
+    ("CREDIT_CARD", re.compile(r"\b(?:\d{4}[ -]){3}\d{4}\b"), 1.0),
+)
+
+Row = tuple[str, int, int, float]
+
+
+def scripted_pii(text: str) -> list[Row]:
+    """The rows the analyzer returns for ``text`` (see the module docstring)."""
+    rows: list[Row] = []
+    for entity, pattern, score in _PATTERNS:
+        rows.extend((entity, m.start(), m.end(), score) for m in pattern.finditer(text))
+    for name in KNOWN_NAMES:
+        match = re.search(rf"\b{re.escape(name)}\b", text)
+        if match:
+            rows.append(("PERSON", match.start(), match.end(), 0.85))
+    return sorted(rows, key=lambda r: (r[1], r[2]))
+
+
+def benign_scores(model_id: str, text: str) -> dict[str, float]:
+    """toxic-bert's six labels, all low: a clean segment."""
+    labels = ("toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate")
+    return dict.fromkeys(labels, 0.01)
+
+
+@dataclass
+class FakeTextEngine:
+    """The ``EngineClient`` surface ``engine_client.text`` uses, scripted.
+
+    Attributes:
+        analyzer: Rows per text for ``DetectPii``; raising makes the call fail (INTERNAL).
+        classifier: Scores per text for ``Classify``; raising makes the call fail (INTERNAL).
+        features: What ``Admin.Capacity`` advertises.
+        models: ``loaded_models``.
+        unreachable: Capacity fails as an engine that is down does.
+        pii_requests / classify_requests: Every call, with its deadline.
+    """
+
+    analyzer: Callable[[str], list[Row]] = scripted_pii
+    classifier: Callable[[str, str], dict[str, float]] = benign_scores
+    features: set[str] = field(default_factory=lambda: {"text.pii", "text.classify"})
+    models: set[str] = field(
+        default_factory=lambda: {
+            redaction_defaults.REDACTION_TOXICITY_MODEL_EN,
+            redaction_defaults.REDACTION_TOXICITY_MODEL_MULTI,
+        }
+    )
+    unreachable: bool = False
+    pii_requests: list[tuple[pb.DetectPiiRequest, float]] = field(default_factory=list)
+    classify_requests: list[tuple[pb.ClassifyRequest, float]] = field(default_factory=list)
+
+    def capacity(self) -> frozenset[str]:
+        if self.unreachable:
+            raise errors.EngineUnavailableError("connection refused", status="UNAVAILABLE")
+        return frozenset(self.features)
+
+    def served_models(self) -> frozenset[str]:
+        self.capacity()
+        return frozenset(self.models)
+
+    def detect_pii(self, request: pb.DetectPiiRequest, *, timeout_s: float) -> pb.DetectPiiResponse:
+        self.pii_requests.append((request, timeout_s))
+        try:
+            items = [self.analyzer(text) for text in request.texts]
+        except Exception as exc:  # the engine answers INTERNAL for a failed analysis
+            raise errors.EngineInternalError(str(exc), status="INTERNAL") from exc
+        return pb.DetectPiiResponse(
+            pii_revision=PII_REVISION,
+            items=[
+                pb.TextSpans(
+                    spans=[
+                        pb.TextSpan(start=s, end=e, entity=ent, score=sc, recognizer="fake")
+                        for ent, s, e, sc in rows
+                    ]
+                )
+                for rows in items
+            ],
+        )
+
+    def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
+        self.classify_requests.append((request, timeout_s))
+        try:
+            items = [self.classifier(request.model_id, text) for text in request.texts]
+        except Exception as exc:
+            raise errors.EngineInternalError(str(exc), status="INTERNAL") from exc
+        return pb.ClassifyResponse(
+            model_revision="fake", items=[pb.LabelScores(scores=s) for s in items]
+        )
+
+    @property
+    def pii_texts(self) -> list[str]:
+        """Every text sent to ``DetectPii``, in order."""
+        return [text for request, _ in self.pii_requests for text in request.texts]
+
+
+def install_fake_text_engine(
+    monkeypatch: pytest.MonkeyPatch, engine: FakeTextEngine | None = None
+) -> FakeTextEngine:
+    """Point ``engine_client.text`` at ``engine`` (a new default one when omitted)."""
+    from app.engine_client import text as text_client
+
+    engine = engine or FakeTextEngine()
+    monkeypatch.setattr(text_client, "engine_registered", lambda: True)
+    monkeypatch.setattr(text_client, "get_client", lambda: engine)
+    return engine
+
+
+def install_no_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deployment with no engine registered: every detector call is unavailable."""
+    from app.engine_client import text as text_client
+
+    monkeypatch.setattr(text_client, "engine_registered", lambda: False)
+
+
+@pytest.fixture
+def fake_text_engine(monkeypatch: pytest.MonkeyPatch) -> FakeTextEngine:
+    """An engine serving PII analysis and both toxicity models, with the scripted analyzer."""
+    return install_fake_text_engine(monkeypatch)

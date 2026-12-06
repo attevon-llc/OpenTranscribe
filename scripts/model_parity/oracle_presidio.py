@@ -4,8 +4,8 @@
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/model_parity/oracle_presidio.py \\
         [--sets pii300,e21,b3,nemo500] [--nlp-sets pii300,b3] [--limit N]
 
-Builds the production analyzer with ``pii_presidio._build_analyzer(use_gliner=False)`` (the app's
-extra SSN recognizer included) and records, per 2,000-character chunk and before
+Builds v0.7.0's production analyzer with ``v070_analyzer.build_analyzer(use_gliner=False)``
+(``scripts/pii_oracle/v070_analyzer.py``, the app's extra SSN recognizer included) and records, per 2,000-character chunk and before
 ``_spans_from_raw``, the raw results ``[entity, start, end, score, recognizer]`` of
 
 - ``full``: the whole analyzer (spaCy NER and the pattern recognizers), and
@@ -26,8 +26,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pii_oracle'))
 import oracle_common as oc
 import oracle_pii_units as units
+import v070_analyzer
 
 
 def nlp_row(artifacts) -> dict:
@@ -54,11 +56,9 @@ def main() -> int:
 
     def compute():
         oc.bootstrap_app()
-        from app.services.redaction.detectors import pii_presidio
-
         oc.set_threads(args.threads)
-        full = pii_presidio._build_analyzer(use_gliner=False)
-        patterns = pii_presidio._build_analyzer(use_gliner=False)
+        full = v070_analyzer.build_analyzer(use_gliner=False)
+        patterns = v070_analyzer.build_analyzer(use_gliner=False)
         patterns.registry.remove_recognizer('SpacyRecognizer')
         started = time.perf_counter()
         out: dict[str, list] = {}
@@ -66,7 +66,7 @@ def main() -> int:
         for name in wanted:
             rows = []
             nlp_rows = []
-            chunks = oc.limited(oc.chunked(loaded[name][1], pii_presidio._MAX_CHARS), args.limit)
+            chunks = oc.limited(oc.chunked(loaded[name][1], v070_analyzer.MAX_CHARS), args.limit)
             for chunk in chunks:
                 artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
                 full_results = full.analyze(

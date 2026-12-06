@@ -84,7 +84,9 @@ services:
 
   # Every service that calls the engine takes the same URL and the same secret as it took for
   # the sidecar (docker-compose.diar-native.yml): the diarize-capable workers, the CPU worker
-  # that extracts speaker embeddings, and the backend that reports the engine's status.
+  # that extracts speaker embeddings, the backend that reports the engine's status and masks
+  # inline (Text.DetectPii), and the redaction worker whose scans call Text.DetectPii and
+  # Text.Classify (v0.8.0 RF-R1).
   backend:
     environment:
       - DIAR_NATIVE_URL=http://ot-engine:8710
@@ -101,6 +103,13 @@ services:
       - ot_engine_internal_secret
 
   celery-cpu-worker:
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+    secrets:
+      - ot_engine_internal_secret
+
+  celery-redaction:
     environment:
       - DIAR_NATIVE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret

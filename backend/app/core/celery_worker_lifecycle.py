@@ -265,8 +265,6 @@ def preload_models(**kwargs):
     CPU-transcribe workers: Load lightweight Whisper model into RAM.
     Other CPU workers: No model preloading needed.
     """
-    import os
-
     # GPU model preloading — ONLY on GPU workers (PRELOAD_GPU_MODELS=true).
     # Other workers (cpu-processor, search-indexer, etc.) must NOT load models,
     # even if CUDA is available, to avoid wasting 15+ GB of GPU memory.
@@ -386,41 +384,14 @@ def preload_models(**kwargs):
         except Exception as e:  # preload only warms a cache; the first task loads the model
             logger.warning(f"CPU lightweight model preloading failed: {e}", exc_info=True)
 
-    # Content-redaction model preloading — ONLY on the dedicated celery-redaction
-    # worker (PRELOAD_REDACTION_MODELS=true). Loads Presidio+GLiNER (PII) and the
-    # toxicity classifier once, shared across the threads pool. No GPU.
+    # Content redaction runs in the engine (Text.DetectPii, Text.Classify); nothing loads here.
+    # The dedicated celery-redaction worker (PRELOAD_REDACTION_MODELS=true) asks the engine once
+    # whether it serves the detectors, so an outage is logged at worker start, not mid-scan.
     if env_bool("PRELOAD_REDACTION_MODELS", False):
         try:
-            # Cap PyTorch intra-op threads so a single inference can't peg every core
-            # on a shared single machine (env OMP_NUM_THREADS is the primary control;
-            # this is a runtime fallback). Background redaction yields to user-facing work.
-            _rt = os.getenv("OMP_NUM_THREADS") or os.getenv("REDACTION_TORCH_THREADS")
-            if _rt:
-                try:
-                    import torch
+            from app.core.config import settings
+            from app.services.redaction.detector_probe import probe_detectors
 
-                    torch.set_num_threads(int(_rt))
-                    logger.info("Redaction worker: torch intra-op threads capped at %s", _rt)
-                except (ImportError, ValueError, RuntimeError) as _te:
-                    logger.debug("Could not cap torch threads: %s", _te)
-
-            from app.services.redaction.detectors import pii_presidio
-            from app.services.redaction.detectors import toxicity
-
-            ok_pii = pii_presidio.preload()
-            ok_tox = toxicity.preload()
-
-            # Bring the PII pool's workers up now. Spawned workers each import the app and
-            # load spaCy, so a cold pool makes the first scan slower than the sequential
-            # path it replaces — the cost belongs at worker start, not in a user's scan.
-            from app.services.redaction import pii_pool
-
-            ok_pool = pii_pool.warm()
-            logger.info(
-                "Redaction models preloaded (pii=%s, toxicity=%s, pii_pool=%s)",
-                ok_pii,
-                ok_tox,
-                ok_pool,
-            )
-        except Exception as e:  # preload only warms a cache; the first scan loads the models
-            logger.warning(f"Redaction model preloading failed: {e}", exc_info=True)
+            probe_detectors(use_gliner=settings.REDACTION_PII_USE_GLINER)
+        except Exception as e:  # an operator signal; every scan fails closed on its own
+            logger.warning(f"Redaction detector probe failed: {e}", exc_info=True)

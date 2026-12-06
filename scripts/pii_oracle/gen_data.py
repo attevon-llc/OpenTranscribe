@@ -7,7 +7,8 @@ ot-pii ports v0.7.0's Presidio pattern recognizers. Their behaviour depends on d
 in Python packages, and exact parity needs that data as Python sees it, so this script records:
 
 * ``presidio.json``: every ported recognizer as the app's analyzer instantiates it
-  (``pii_presidio._build_analyzer(use_gliner=False)``): patterns, scores, context words, regex
+  (v0.7.0's ``_build_analyzer(use_gliner=False)``, frozen in ``v070_analyzer.py``): patterns,
+  scores, context words, regex
   flags, the phone regions and leniency, the context enhancer's parameters and the IBAN
   country formats; ``SpacyRecognizer`` with its NER label mapping (``ner``); the entities the
   analyzer supports (what it asks every recognizer for) and the app's ``_ENTITY_MAP`` keys. ot-pii carries these as code; its tests assert the two agree.
@@ -29,7 +30,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import shutil
 import string
@@ -258,14 +258,11 @@ def phone_metadata() -> dict[str, Any]:
 
 def presidio_config() -> dict[str, Any]:
     """Dump the Presidio analyzer configuration: recognizers, patterns and context."""
-    os.environ.setdefault('TESTING', '1')
-    os.environ.setdefault('TEMP_DIR', str(REPO / '.claude' / 'tmp' / 'pii-oracle'))
-    sys.path.insert(0, str(REPO / 'backend'))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import v070_analyzer
     from presidio_analyzer.predefined_recognizers.generic import iban_patterns
 
-    from app.services.redaction.detectors import pii_presidio
-
-    analyzer = pii_presidio._build_analyzer(use_gliner=False)
+    analyzer = v070_analyzer.build_analyzer(use_gliner=False)
     recognizers = []
     order = []
     for rec in analyzer.registry.get_recognizers(language='en', all_fields=True):
@@ -294,7 +291,7 @@ def presidio_config() -> dict[str, Any]:
         'recognizers': recognizers,
         'ner': spacy_ner(analyzer),
         'supported_entities': sorted(analyzer.get_supported_entities(language='en')),
-        'app_entities': sorted(pii_presidio._ENTITY_MAP),
+        'app_entities': sorted(v070_analyzer.ENTITY_MAP),
         'enhancer': {
             'context_similarity_factor': enhancer.context_similarity_factor,
             'min_score_with_context_similarity': enhancer.min_score_with_context_similarity,

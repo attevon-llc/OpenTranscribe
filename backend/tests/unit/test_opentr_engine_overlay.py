@@ -145,7 +145,7 @@ def test_every_service_that_called_the_sidecar_calls_the_engine_with_the_secret(
     engine = _load(ENGINE)["services"]
     sidecar_callers = _patched(DIAR_NATIVE) - {"diar-native"}
     assert sidecar_callers, "the diar-native overlay patches no caller: this test would be vacuous"
-    wanted = sidecar_callers | {"backend", "celery-cpu-worker"}
+    wanted = sidecar_callers | {"backend", "celery-cpu-worker", "celery-redaction"}
     assert wanted <= _patched(ENGINE), sorted(wanted - _patched(ENGINE))
     for name in wanted:
         env = _env(engine[name])

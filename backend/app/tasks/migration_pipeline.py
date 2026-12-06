@@ -114,6 +114,8 @@ class PreparedFile:
     #: document a writer builds from this file must carry it, or an organization's voiceprint
     #: reads as personal: the write backstop judges the wrong scope and a purge misses it.
     organization_id: int | None = None
+    #: The object key of the recording in the media bucket (what the engine reads).
+    storage_path: str = ""
 
 
 def prepare_file(
@@ -247,6 +249,7 @@ def prepare_file(
         audio_stream_index=audio_stream_index,
         extra=extra,
         organization_id=organization_id,
+        storage_path=str(storage_path),
     )
 
 

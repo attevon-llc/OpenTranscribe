@@ -15,6 +15,9 @@ from unittest.mock import patch
 
 from app.services.chat.redactor import mask_chunks
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.fake_text_engine import FakeTextEngine
+from tests.fixtures.fake_text_engine import install_fake_text_engine
+from tests.fixtures.fake_text_engine import install_no_engine
 
 
 @contextmanager
@@ -355,7 +358,7 @@ def test_the_withheld_chunk_reaches_no_prompt():
 def test_a_detector_failure_outside_the_users_categories_still_answers():
     """The narrowness, which is a requirement and not a nicety.
 
-    A CPU-only deployment has no Presidio at all and has never enabled ``pii``
+    A deployment whose engine serves no PII and that has never enabled ``pii``
     — it is not in ``DEFAULT_REDACTION_CATEGORIES``. Blanket fail-closed would
     withhold every excerpt on those deployments over a category the user never
     asked to mask, so only a detector feeding an ENABLED category may withhold.
@@ -428,36 +431,32 @@ def _real_cfg(categories, entities=None):
     )
 
 
-def _mask_chunks_with_analyzer(analyzer, cfg):
-    """Drive ``mask_chunks`` down the inline path with a given Presidio analyzer.
+def _mask_chunks_with_analyzer(monkeypatch, analyzer, cfg):
+    """Drive ``mask_chunks`` down the inline path with a given engine PII analyzer.
 
-    Only ``_get_analyzer`` is stubbed. ``detect_segment_spans``, ``detect_pii``,
-    the wordlist detector and ``mask_segment`` are all the real thing, because the
-    defect being guarded lives *between* those layers: a stub of any one of them
-    would model the code we wish existed.
+    Only the engine is fake (``analyzer=None`` is a deployment with no engine).
+    ``detect_segment_spans``, ``detect_pii``, the engine client, the wordlist detector and
+    ``mask_segment`` are all the real thing, because the defect being guarded lives
+    *between* those layers: a stub of any one of them would model the code we wish existed.
     """
+    if analyzer is None:
+        install_no_engine(monkeypatch)
+    else:
+        install_fake_text_engine(monkeypatch, FakeTextEngine(analyzer=analyzer))
     db = _db_with("done", [])  # no segments → the inline fallback
-    with (
-        patch(
-            "app.services.redaction.config.resolve_effective_config",
-            return_value=cfg,
-        ),
-        patch(
-            "app.services.redaction.detectors.pii_presidio._get_analyzer",
-            return_value=analyzer,
-        ),
+    with patch(
+        "app.services.redaction.config.resolve_effective_config",
+        return_value=cfg,
     ):
         return mask_chunks(_factory(db), [_chunk()], user_id=1)
 
 
-class _AnalyzerThatThrows:
-    """Presidio built fine, then threw — the second row of the measured table."""
-
-    def analyze(self, text, language):
-        raise RuntimeError("nlp engine exploded")
+def _analyzer_that_throws(text):
+    """PII served, then the call failed — the second row of the measured table."""
+    raise RuntimeError("nlp engine exploded")
 
 
-def test_an_absent_presidio_withholds_the_chunk_when_pii_is_enabled():
+def test_an_absent_pii_detector_withholds_the_chunk_when_pii_is_enabled(monkeypatch):
     """MEASURED FAIL-OPEN, one layer below the sink (issue #403 task #77).
 
     ``_mask_inline`` can only fail closed on what ``detect_segment_spans``
@@ -479,13 +478,13 @@ def test_an_absent_presidio_withholds_the_chunk_when_pii_is_enabled():
     user who had explicitly ENABLED ``pii`` still got the chunk sent unmasked
     while ``mask_chunks`` reported ``was_masked=True``.
     """
-    masked = _mask_chunks_with_analyzer(None, _real_cfg({"pii"}))
+    masked = _mask_chunks_with_analyzer(monkeypatch, None, _real_cfg({"pii"}))
 
     assert masked[0].content == ""
     assert "555-1234" not in masked[0].content
 
 
-def test_a_presidio_that_throws_withholds_the_chunk_when_pii_is_enabled():
+def test_a_pii_call_that_throws_withholds_the_chunk_when_pii_is_enabled(monkeypatch):
     """Row 2. A built analyzer that raises used to be skipped chunk-by-chunk.
 
     Twin of the test above and not a duplicate of it: the two faults were swallowed
@@ -493,12 +492,12 @@ def test_a_presidio_that_throws_withholds_the_chunk_when_pii_is_enabled():
     continue`` inside the chunk loop) and are given different dispositions by
     ``detect_and_store``. Both must withhold here.
     """
-    masked = _mask_chunks_with_analyzer(_AnalyzerThatThrows(), _real_cfg({"pii"}))
+    masked = _mask_chunks_with_analyzer(monkeypatch, _analyzer_that_throws, _real_cfg({"pii"}))
 
     assert masked[0].content == ""
 
 
-def test_an_absent_presidio_still_answers_when_pii_was_never_enabled():
+def test_an_absent_pii_detector_still_answers_when_pii_was_never_enabled(monkeypatch):
     """THE regression that would hurt most users — the CPU-only default deployment.
 
     ``pii`` is deliberately NOT in ``DEFAULT_REDACTION_CATEGORIES``, so a box with
@@ -510,13 +509,15 @@ def test_an_absent_presidio_still_answers_when_pii_was_never_enabled():
     Runs the real wordlist detector and the real masker over profanity-free text,
     so the assertion is that the content SURVIVES, not merely that it is non-empty.
     """
-    masked = _mask_chunks_with_analyzer(None, _real_cfg({"profanity", "toxicity", "custom"}))
+    masked = _mask_chunks_with_analyzer(
+        monkeypatch, None, _real_cfg({"profanity", "toxicity", "custom"})
+    )
 
     assert masked[0].content == "my number is 555-1234"
     assert masked[0].was_masked is True
 
 
-def test_the_cached_path_refuses_a_scan_that_never_ran_pii():
+def test_the_cached_path_refuses_a_scan_that_never_ran_pii(fake_text_engine):
     """The primary path discriminates on detector COVERAGE, not just status (#78).
 
     ``_mask_inline`` is the FALLBACK. The path most requests take is
@@ -565,6 +566,7 @@ def test_the_cached_path_refuses_a_scan_that_never_ran_pii():
         "the cached path trusted a scan whose PII detector never ran: the raw "
         "number reached the prompt with was_masked=True"
     )
+    assert "[PHONE]" in masked[0].content, "the inline path ran the detector and masked it"
     assert masked[0].was_masked is True
 
 
@@ -625,16 +627,13 @@ class _SessionLedger:
 def test_the_inline_detector_runs_with_no_db_session_open():
     """#83: masking gathers, CLOSES the session, and only then runs the detector.
 
-    The inline fallback builds a Presidio ``AnalyzerEngine``. Measured against
-    real Postgres in a fresh process, with the build inside the gather
-    transaction: **13,898 ms** ``idle in transaction`` for one chunk. A plain
-    SELECT holds ACCESS SHARE for the life of its transaction, so that queues
-    every ``ALTER TABLE`` behind a chat turn — it hangs an Alembic upgrade
-    mid-release, and dev runs migrations on backend startup.
-
-    ``redaction/warmup.py`` makes the cold build rare, not impossible: its gate
-    is evaluated once at API startup, so enabling redaction afterwards still
-    pays it, and a request arriving mid-warm-up waits for the remainder.
+    The inline fallback calls the engine's PII analyzer, a network wait up to its
+    deadline. When Presidio was built in this process, measured against real
+    Postgres with the build inside the gather transaction: **13,898 ms**
+    ``idle in transaction`` for one chunk. A plain SELECT holds ACCESS SHARE for
+    the life of its transaction, so that queues every ``ALTER TABLE`` behind a
+    chat turn — it hangs an Alembic upgrade mid-release, and dev runs migrations
+    on backend startup.
     """
     ledger = _SessionLedger(_db_with("done", []))  # no segments -> inline path
     live_during_detection: list[int] = []

@@ -49,12 +49,12 @@ TASK_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         "tasks/speaker_attribute_migration_task.py::_reset_all_speaker_attributes",
     ),
     "tasks/speaker_attribute_migration_task.py::detect_speaker_attributes_batch_task": (
-        "tasks/speaker_attribute_migration_task.py::_gender_result_writer",
+        "tasks/speaker_attribute_migration_task.py::write_prepared_gender",
         "tasks/hold_skip.py::file_is_frozen",
     ),
     "tasks/combined_speaker_analysis_task.py::analyze_speakers_combined_batch_task": (
         "tasks/combined_speaker_analysis_task.py::_combined_result_writer",
-        "tasks/speaker_attribute_migration_task.py::_gender_result_writer",
+        "tasks/speaker_attribute_migration_task.py::write_prepared_gender",
     ),
     "tasks/speaker_update_task.py::process_speaker_update_background": (
         "tasks/speaker_update_task.py::_run_matching_step",

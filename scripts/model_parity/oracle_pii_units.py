@@ -1,7 +1,7 @@
 """The text units the PII oracles analyse, and the serialisation of Presidio results.
 
 Units follow the app: every speaker turn is cut into 2,000-character chunks
-(``pii_presidio._MAX_CHARS``), each analysed alone, and offsets are relative to the chunk. The sets
+(v0.7.0's ``v070_analyzer.MAX_CHARS``, now ``pii_oracle/v070_analyzer.MAX_CHARS``), each analysed alone, and offsets are relative to the chunk. The sets
 (plan 5.2): ``pii300`` (the in-house sentences, one chunk each), ``e21`` (all 44 Earnings-21
 transcripts), ``e21_5``, ``b3`` (Karpathy, ES2004a, IS1009a turns) and ``nemo500``.
 """

@@ -35,7 +35,6 @@ utils/
 │   ├── file_retry.py           # Delete-safety checks and the retry reset
 │   ├── task_lock.py            # Redis lock to stop periodic tasks overlapping (with_task_lock)
 │   ├── boot_once.py            # Run a startup step once across replicas
-│   ├── host_slots.py           # Non-blocking per-host concurrency slots (flock)
 │   ├── cpu_budget.py           # CPU quota of this process (container quota, not host cores)
 │   ├── scratch_volume.py       # Shared scratch volume for cross-worker artifact handoff
 │   ├── temp_file_utils.py      # Temporary file handling for audio/media tasks

@@ -4167,7 +4167,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "Einige Schwärzungs-Detektoren wurden für diese Sprache übersprungen: {{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "Erweiterte Namenserkennung (GLiNER)",
   "settings.redactionPolicy.piiUseGliner": "GLiNER für Namen verwenden (höhere Genauigkeit, langsamer)",
-  "settings.redactionPolicy.piiUseGlinerHelp": "Der schnelle Modus nutzt spaCy NER für Namen/Organisationen/Orte (~8 ms/Segment). GLiNER ist ein Zero-Shot-Modell mit besserem Recall bei vielfältigen und seltenen Namen sowie Adresserkennung, aber auf der CPU etwa 9-mal langsamer (erwägen Sie eine GPU über REDACTION_DEVICE=cuda). Die Änderung betrifft neue Transkripte; mit „Alle Dateien erneut prüfen“ wenden Sie sie auf bestehende an.",
+  "settings.redactionPolicy.piiUseGlinerHelp": "Der schnelle Modus nutzt spaCy NER für Namen/Organisationen/Orte (~8 ms/Segment). GLiNER ist ein Zero-Shot-Modell mit besserem Recall bei vielfältigen und seltenen Namen sowie Adresserkennung, aber auf der CPU etwa 9-mal langsamer. Die Änderung betrifft neue Transkripte; mit „Alle Dateien erneut prüfen“ wenden Sie sie auf bestehende an.",
   "notifications.redactionUpdate": "Inhaltsschwärzung",
   "settings.contentRedaction.performanceNote": "Die Aktivierung fügt nach der Transkription eine Inhaltsprüfung hinzu — etwa 1 Minute für eine 5-Stunden-Aufnahme (Sekunden bei kurzen Dateien). Das Transkript erscheint automatisch, sobald die Prüfung abgeschlossen ist.",
   "settings.contentRedaction.exampleLabel": "Beispielausgabe",

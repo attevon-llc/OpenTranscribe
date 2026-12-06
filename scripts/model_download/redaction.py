@@ -16,9 +16,12 @@ _FETCH_ERRORS = (ImportError, OSError, ValueError, httpx.HTTPError)
 def download_redaction_models():
     """Download content-redaction models (PII + toxicity) for offline use.
 
-    - GLiNER PII model (knowledgator/gliner-pii-base-v1.0, ~CPU, names/addresses)
-    - Toxicity classifiers: Tiny-Toxic-Detector (English) + multilingual-toxic-xlm-roberta
-    - Presidio's spaCy backbone (en_core_web_lg) is installed via the Dockerfile.
+    - GLiNER PII model (knowledgator/gliner-pii-base-v1.0, names/addresses), fetched as a
+      plain Hugging Face snapshot: the gliner package left the backend in v0.8.0 (RF-R1)
+    - Toxicity classifiers: toxic-bert (English) + multilingual-toxic-xlm-roberta
+
+    Since v0.8.0 the detectors run in the engine, which provisions its own model sets
+    (engine/models/manifest.toml); this group only keeps the Hugging Face cache warm.
 
     Skipped unless DOWNLOAD_REDACTION_MODELS=true (default true in the prod image).
     Non-critical: redaction simply runs with fewer detectors if a model is missing.
@@ -34,11 +37,11 @@ def download_redaction_models():
 
     # GLiNER PII model
     try:
-        from gliner import GLiNER
+        from huggingface_hub import snapshot_download
 
         gliner_model = 'knowledgator/gliner-pii-base-v1.0'
         print_info(f'Downloading GLiNER PII model: {gliner_model}')
-        GLiNER.from_pretrained(gliner_model)
+        snapshot_download(gliner_model)
         print_success(f'  Downloaded: {gliner_model}')
         models.append(gliner_model)
     except _FETCH_ERRORS as e:

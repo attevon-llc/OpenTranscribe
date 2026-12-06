@@ -4109,7 +4109,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "部分脱敏检测器因该语言而被跳过：{{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "增强姓名检测（GLiNER）",
   "settings.redactionPolicy.piiUseGliner": "使用 GLiNER 检测姓名（准确度更高，速度较慢）",
-  "settings.redactionPolicy.piiUseGlinerHelp": "快速模式使用 spaCy NER 检测姓名/组织/地点（约 8 毫秒/片段）。GLiNER 是零样本模型，对多样化和罕见姓名的召回率更高，并支持地址检测，但在 CPU 上慢约 9 倍（可考虑通过 REDACTION_DEVICE=cuda 使用 GPU）。更改此项只影响新的转录文本；如需应用到现有文件，请使用“重新扫描所有文件”。",
+  "settings.redactionPolicy.piiUseGlinerHelp": "快速模式使用 spaCy NER 检测姓名/组织/地点（约 8 毫秒/片段）。GLiNER 是零样本模型，对多样化和罕见姓名的召回率更高，并支持地址检测，但在 CPU 上慢约 9 倍。更改此项只影响新的转录文本；如需应用到现有文件，请使用“重新扫描所有文件”。",
   "notifications.redactionUpdate": "内容遮蔽",
   "settings.contentRedaction.performanceNote": "开启后，转录完成后会增加一次内容审核扫描——5 小时的录音大约需要 1 分钟（短文件只需几秒）。扫描完成后，转录文本会自动显示。",
   "settings.contentRedaction.exampleLabel": "输出示例",

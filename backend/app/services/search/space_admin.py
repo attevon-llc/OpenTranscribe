@@ -26,7 +26,7 @@ from app.schemas.search_spaces import SpaceRun
 from app.schemas.search_spaces import SpaceRunPage
 from app.schemas.search_spaces import TenantSearchModel
 from app.services.embeddings import registry
-from app.services.embeddings.remote_adapter import parse_urls
+from app.services.embeddings.endpoint import remote_endpoints
 from app.services.embeddings.truncation import tokenizer_sha256
 from app.services.embeddings.types import PROVIDER_REMOTE
 from app.services.search import chunk_rebuild_run as runs
@@ -76,9 +76,10 @@ class MoveRefusedError(ValueError):
 
 def served_registry() -> registry.ServedRegistry:
     """What the configured embedding servers serve now (bounded HTTP timeouts per server)."""
+    endpoints = remote_endpoints()
     return registry.discover(
-        parse_urls(settings.SEARCH_EMBEDDING_REMOTE_URLS),
-        probe=registry.HttpServerProbe(settings.SEARCH_EMBEDDING_REMOTE_API_KEY),
+        list(endpoints.urls),
+        probe=registry.HttpServerProbe(endpoints.api_key),
         tokenizer_sha=tokenizer_sha256,
     )
 

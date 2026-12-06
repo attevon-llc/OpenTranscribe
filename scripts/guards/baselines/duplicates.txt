@@ -75,8 +75,6 @@ backend/tests/integration/test_reindex_on_mutation_666.py	1	pre-existing duplica
 backend/tests/integration/test_speaker_rename_service_chunks.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_summary_plane_opensearch.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_trash_index_lifecycle_opensearch.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/redaction/test_scan_coverage.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/redaction/test_segment_edit_redetection.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/redaction/test_summary_redaction.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/test_admin_security.py	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/test_chat_context_resolver.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

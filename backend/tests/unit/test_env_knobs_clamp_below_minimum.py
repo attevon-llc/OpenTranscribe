@@ -1,8 +1,8 @@
-"""Three integer knobs that always treated a too-small value as the smallest allowed one.
+"""Integer knobs that always treated a too-small value as the smallest allowed one.
 
-``GPU_POISONED_MAX_REQUEUES=-1`` means no requeues, ``REDACTION_PII_WORKERS=0`` means one
-worker, ``TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD=0`` means a threshold of one.
-Falling back to the default silently turned "none" into "two" and "one" into "auto"/"three".
+``GPU_POISONED_MAX_REQUEUES=-1`` means no requeues, ``TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD=0``
+means a threshold of one. Falling back to the default silently turned "none" into "two" and
+"one" into "three".
 """
 
 from __future__ import annotations
@@ -26,14 +26,6 @@ def test_negative_poisoned_requeue_cap_means_no_requeue(monkeypatch):
     monkeypatch.setenv("GPU_POISONED_MAX_REQUEUES", "-1")
 
     assert context._poisoned_requeue_allowed("task-1") is False
-
-
-def test_zero_pii_workers_means_one_worker(monkeypatch):
-    from app.services.redaction import pii_pool
-
-    monkeypatch.setenv("REDACTION_PII_WORKERS", "0")
-
-    assert pii_pool._worker_count() == 1
 
 
 @pytest.mark.parametrize("raw", ["0", "-3"])

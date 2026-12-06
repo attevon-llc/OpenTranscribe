@@ -83,7 +83,8 @@ GLINER_REVISION = '61726e0ad791dcab3e29339bbec3ad42ded65641'
 INPUTS = Path('/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/inputs')
 PII = Path(__file__).resolve().parents[2] / 'backend/tests/fixtures/model_parity/pii_synthetic.json'
 # The app's GLiNERRecognizer: its entity mapping's keys are the labels
-# (backend/app/services/redaction/detectors/pii_presidio.py), threshold 0.30 and 250-character
+# (v0.7.0's redaction/detectors/pii_presidio.py, frozen in scripts/pii_oracle/v070_analyzer.py),
+# threshold 0.30 and 250-character
 # chunks are Presidio's defaults (presidio_analyzer/predefined_recognizers/ner/gliner_recognizer.py).
 GLINER_LABELS = ['person', 'name', 'organization', 'address', 'location']
 CHUNK_CHARS = 250

@@ -5,7 +5,8 @@ Used when both models need to process the same files:
 - Online ASR per-file path (no native embeddings available)
 - Combined batch migration (admin-triggered "reprocess all")
 
-Audio segments are loaded ONCE and fed to both models back-to-back.
+Audio segments are loaded once for the embedding model; the engine reads the recording itself
+for gender.
 """
 
 import json
@@ -46,15 +47,16 @@ def _combined_result_writer(
     prepared: PreparedFile,
     results_by_model: dict[str, list[SegmentResult]],
 ) -> int:
-    """Write both embedding and gender results from a combined run.
+    """Write the embeddings and ask the engine for the file's genders.
 
-    Each writer is wrapped in try/except so a failure in one does not
+    Each half is wrapped in try/except so a failure in one does not
     prevent the other from running. Both OpenSearch (embeddings) and
     PostgreSQL (gender) writes are attempted independently.
 
-    The gender half enforces the privacy policy itself (``_gender_result_writer`` writes and
-    stamps nothing for a file whose owner or organization forbids gender inference, issue
-    #1280), so a forbidden file still gets its embeddings written here, subject to their own gate.
+    The gender half enforces the privacy policy itself (``write_prepared_gender`` calls the
+    engine, writes and stamps nothing for a file whose owner or organization forbids gender
+    inference, issue #1280), so a forbidden file still gets its embeddings written here,
+    subject to their own gate.
     """
     count = 0
 
@@ -73,9 +75,9 @@ def _combined_result_writer(
 
     # Write gender to PostgreSQL
     try:
-        from app.tasks.speaker_attribute_migration_task import _gender_result_writer
+        from app.tasks.speaker_attribute_migration_task import write_prepared_gender
 
-        gender_count = _gender_result_writer(prepared, results_by_model)
+        gender_count = write_prepared_gender(prepared)
         count += gender_count
     except Exception as e:
         logger.exception(
@@ -109,7 +111,6 @@ def analyze_speakers_combined_batch_task(
 ) -> dict[str, Any]:
     """Batch version using pipelined I/O + multi-GPU workers for combined analysis."""
     from app.services.speaker_analysis_models import EmbeddingModelAdapter
-    from app.services.speaker_analysis_models import GenderModelAdapter
     from app.services.speaker_analysis_models import MultiModelRunner
     from app.services.speaker_embedding_service import get_cached_embedding_service
     from app.tasks.migration_pipeline import prepare_file
@@ -158,18 +159,10 @@ def analyze_speakers_combined_batch_task(
     if not prepared_files:
         return {"status": "empty", "batch_index": batch_index}
 
-    # Phase 2: Pipelined I/O + GPU inference (models cached per process)
-    from app.services.speaker_attribute_service import get_cached_attribute_service
-
+    # Phase 2: pipelined I/O + the embedding model (cached per process); the gender half is
+    # an engine call made by the result writer.
     embedding_service = get_cached_embedding_service()
-    attr_service = get_cached_attribute_service()
-
-    runner = MultiModelRunner(
-        [
-            EmbeddingModelAdapter(embedding_service),
-            GenderModelAdapter(attr_service),
-        ]
-    )
+    runner = MultiModelRunner([EmbeddingModelAdapter(embedding_service)])
 
     def on_success(fuuid: str) -> None:
         combined_migration_progress.increment_processed(success=True)

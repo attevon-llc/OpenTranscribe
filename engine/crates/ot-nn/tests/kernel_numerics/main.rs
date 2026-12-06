@@ -62,6 +62,8 @@ fn worst_ratio(kernel: &str, a: &Agreement) -> f64 {
 
 /// `agreement` passes `kernel`'s committed tolerance.
 fn passes(kernel: &str, agreement: &Agreement) {
+    let ratio = worst_ratio(kernel, agreement);
+    eprintln!("{kernel}, as written: {ratio:.2} of the limit; {agreement:?}");
     let failures = tolerance(kernel).check(agreement).failures;
     assert!(failures.is_empty(), "{kernel}: {failures:?} {agreement:?}");
 }

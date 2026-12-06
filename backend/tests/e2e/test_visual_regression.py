@@ -306,7 +306,9 @@ def _warm_retrieval_cache(backend_url: str, auth: dict[str, str], provider_uuid:
 
 
 @pytest.fixture
-def trace_conversation_uuid(api_token: str, backend_url: str) -> Iterator[str]:
+def trace_conversation_uuid(
+    api_token: str, backend_url: str, request: pytest.FixtureRequest
+) -> Iterator[str]:
     """A FRESH conversation pinned to the mock LLM, for the ``chat_trace`` surface.
 
     ⚠️ Function-scoped, and that is what makes the baselines reproducible. A
@@ -332,6 +334,9 @@ def trace_conversation_uuid(api_token: str, backend_url: str) -> Iterator[str]:
     """
     if not _mock_llm_running():
         pytest.skip("chat_trace needs the mock LLM: ./opentr.sh start dev --with-mock-llm")
+    # The retrieval cache stores only a non-empty result, so the warm-up needs indexed
+    # transcript chunks to hit; a stack whose library is empty records a miss every time.
+    request.getfixturevalue("owned_transcribed_file")
 
     auth = {"Authorization": f"Bearer {api_token}"}
     provider = requests.post(

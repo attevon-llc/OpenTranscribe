@@ -158,10 +158,13 @@ class MediaFile(OwnerSinceMixin, Base):
     thumbnail_path: Mapped[str | None] = mapped_column(
         String, nullable=True
     )  # Path to video thumbnail in storage
-    # A browser-playable AAC/M4A copy, for originals no browser decodes (AIFF, WMA, AVI,
-    # ...). NULL means the original plays as-is. Written by media.create_playback_rendition,
-    # served by /stream-url, deleted and quarantine-tagged together with the original.
+    # Pre-rendered playback copy (``playback.storage_mode = pre_render``, a follow-up); NULL
+    # under the default ``on_demand`` mode, where the engine transcodes a viewer's request.
+    # Deleted and quarantine-tagged together with the original when set.
     playback_path: Mapped[str | None] = mapped_column(String, nullable=True)
+    # How a browser plays the original: ``{"v": 1, "route": direct|hls_video|hls_audio, ...}``
+    # (``services/playback/decision.build_profile``). NULL = not probed yet, read as direct.
+    playback_profile: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
     # Detailed metadata fields
     metadata_raw: Mapped[dict[str, Any] | None] = mapped_column(
@@ -480,6 +483,10 @@ class MediaFile(OwnerSinceMixin, Base):
         CheckConstraint(
             "audio_stream_index IS NULL OR audio_stream_index >= 0",
             name="ck_media_file_audio_stream_index",
+        ),
+        CheckConstraint(
+            "playback_profile IS NULL OR jsonb_typeof(playback_profile) = 'object'",
+            name="ck_media_file_playback_profile_object",
         ),
         CheckConstraint(
             "requested_source_language IS NULL "

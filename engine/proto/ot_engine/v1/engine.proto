@@ -243,6 +243,10 @@ message AsrOptions {
   optional double repetition_penalty = 12;
   // Return word timings. Callers set it; the field exists so a lighter tier can be asked for.
   bool word_timestamps = 13;
+  // Languages (ISO 639-1) whose word times are re-timed by wav2vec2 CTC forced alignment after
+  // recognition (feature `jobs.align`). Applied when the transcript's language is listed and the
+  // engine serves an alignment model for it; otherwise the recogniser's own word times stand.
+  repeated string align_languages = 14;
 }
 
 // Voice activity detection settings. Unset optional fields take the engine's defaults.
@@ -576,12 +580,15 @@ message Provenance {
   string embedding_math = 9;
   // Embedding window rule, `tile_to_10s` or `native_length`.
   string embed_window_rule = 10;
+  // How the word times were made: empty for the recogniser's own, or
+  // `ctc-align:<repository>@<revision>` when CTC forced alignment re-timed them.
+  string word_timing = 11;
 }
 
 // Per-job measurements (the per-job home of the efficiency budgets).
 message StageTimings {
   // Seconds per engine stage, keyed by stage name (`queue`, `fetch`, `decode`, `vad`, `asr`,
-  // `diarization`, `embed`, `assemble`, `redact`).
+  // `align`, `diarization`, `embed`, `assemble`, `redact`).
   map<string, double> seconds = 1;
   // Host-device transfers.
   Transfer transfer = 2;

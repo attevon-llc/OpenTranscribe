@@ -92,6 +92,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         ),
         "jobs.asr",
     ),
+    f"{_PKG}.AsrOptions.align_languages": "jobs.align",
     **_same(
         "Vad",
         ("enabled", "onset", "offset", "min_silence_ms", "min_speech_ms", "speech_pad_ms"),

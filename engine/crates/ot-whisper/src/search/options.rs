@@ -14,6 +14,8 @@
 //! (LN-B4's decision of 2026-12-05, which supersedes plan section 2.1's exclusion).
 
 use super::DecodeError;
+use crate::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
+use crate::vocab::SpecialTokens;
 
 /// The widest beam the device search supports (plan section 2.1).
 pub const MAX_BEAM_SIZE: u32 = 8;
@@ -167,6 +169,59 @@ impl DecodeOptions {
     }
 }
 
+impl DecodeOptions {
+    /// The search of one window of the batched lane: validated options as CTranslate2 receives
+    /// them (`generate_segment_batched`, `transcribe.py`), in `arithmetic`. `special` are the
+    /// model's special tokens and `begin_suppress` its `begin_suppress_tokens`, applied only
+    /// with `suppress_blank`.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Self::validate`], and [`DecodeError::Unsupported`] for a temperature
+    /// fallback: the batched lane decodes at one temperature, as v0.7.0 does (plan F12).
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "CTranslate2's pybind layer narrows these options to float, as here"
+    )]
+    pub fn window_search(
+        &self,
+        special: SpecialTokens,
+        begin_suppress: &[u32],
+        arithmetic: Arithmetic,
+    ) -> Result<WindowSearch, DecodeError> {
+        self.validate()?;
+        if self.fallback.is_some() {
+            return Err(DecodeError::Unsupported(
+                "temperature fallback: the batched lane decodes at one temperature",
+            ));
+        }
+        Ok(WindowSearch {
+            rules: LogitRules {
+                special,
+                suppress: self.suppress_tokens.clone(),
+                suppress_begin: if self.suppress_blank {
+                    begin_suppress.to_vec()
+                } else {
+                    Vec::new()
+                },
+                repetition_penalty: self.repetition_penalty as f32,
+                no_repeat_ngram_size: self.no_repeat_ngram_size as usize,
+                timestamps: None,
+                arithmetic,
+            },
+            strategy: Strategy::Beam {
+                width: self.beam_size as usize,
+                patience: self.patience as f32,
+            },
+            length_penalty: self.length_penalty as f32,
+            max_new_tokens: self.max_new_tokens,
+            max_initial_timestamp_index: self.max_initial_timestamp_index,
+            num_hypotheses: 1,
+            detect_language: false,
+        })
+    }
+}
+
 fn validate_fallback(fallback: &FallbackOptions) -> Result<(), DecodeError> {
     if fallback.temperatures.is_empty() {
         return Err(DecodeError::Invalid(
@@ -305,5 +360,58 @@ mod tests {
             ..batched()
         };
         assert_eq!(options.validate(), Ok(()));
+    }
+
+    fn special() -> SpecialTokens {
+        SpecialTokens::new(50257, 50258, 50363, 50364, 51866).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    #[test]
+    fn the_batched_window_search_is_what_ctranslate2_receives() {
+        let options = DecodeOptions {
+            repetition_penalty: 1.25,
+            ..batched()
+        };
+        let search = options
+            .window_search(special(), &[220, 50257], Arithmetic::F16)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            search.strategy,
+            Strategy::Beam {
+                width: 5,
+                patience: 1.0
+            }
+        );
+        assert_eq!(search.rules.suppress, vec![1, 2]);
+        assert_eq!(search.rules.suppress_begin, vec![220, 50257]);
+        assert!((search.rules.repetition_penalty - 1.25).abs() < f32::EPSILON);
+        assert_eq!(search.max_initial_timestamp_index, 50);
+        assert_eq!(search.num_hypotheses, 1);
+        assert!(!search.detect_language);
+        let no_blank = DecodeOptions {
+            suppress_blank: false,
+            ..batched()
+        };
+        let search = no_blank
+            .window_search(special(), &[220], Arithmetic::F16)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(search.rules.suppress_begin.is_empty());
+    }
+
+    #[test]
+    fn a_window_search_refuses_fallback_and_invalid_options() {
+        let fallback = DecodeOptions {
+            fallback: Some(FallbackOptions::faster_whisper_defaults()),
+            ..batched()
+        };
+        assert!(matches!(
+            fallback.window_search(special(), &[], Arithmetic::F16),
+            Err(DecodeError::Unsupported(m)) if m.starts_with("temperature fallback")
+        ));
+        let wide = DecodeOptions {
+            beam_size: 9,
+            ..batched()
+        };
+        assert!(wide.window_search(special(), &[], Arithmetic::F16).is_err());
     }
 }

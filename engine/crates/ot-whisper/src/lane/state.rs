@@ -142,6 +142,32 @@ pub struct LaneShape {
 }
 
 impl LaneShape {
+    /// The lane of a model of `dims` with `groups` groups of `width` rows, patience 1 (the
+    /// batched pipeline's) and no capture buffers.
+    #[must_use]
+    pub fn of_model(dims: &crate::manifest::Dims, groups: usize, width: usize) -> Self {
+        Self {
+            groups,
+            width,
+            positions: dims.max_target_positions,
+            layers: dims.decoder_layers,
+            d_model: dims.d_model,
+            capture_heads: 0,
+            frames: dims.max_source_positions,
+            replay_rows: 0,
+            patience: 1.0,
+        }
+    }
+
+    /// This lane with the capture buffers that align every group's windows: `heads` capture
+    /// heads and a replay row for each group's first row.
+    #[must_use]
+    pub fn aligning(mut self, heads: usize) -> Self {
+        self.capture_heads = heads;
+        self.replay_rows = self.replay_rows_needed();
+        self
+    }
+
     /// Rows `R = G × W`.
     #[must_use]
     pub fn rows(&self) -> usize {

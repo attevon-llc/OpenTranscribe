@@ -20,6 +20,15 @@
 //!
 //! A panicking executor loses its batch (its items' reply channels close, which their owners
 //! see as a failure) but does not stop the runner.
+//!
+//! **Continuous batching** ([`ModelRunner::spawn_continuous`]). A decode lane keeps windows in
+//! flight across many calls: a finished window frees its rows and the next queued window takes
+//! them while the others keep decoding (row refill), so windows of different jobs share the
+//! model's one lane. Such an executor implements [`Continuous`]: the runner caps each batch at
+//! the executor's free room, admits it, and steps the executor between polls instead of
+//! sleeping while work is in flight. The executor is built on the runner thread by the setup
+//! closure (its device state may borrow what that closure built there) and driven through a
+//! [`Driver`].
 
 use std::hash::Hash;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -149,6 +158,38 @@ impl<T, K: Clone + Eq + Hash> RunnerHandle<T, K> {
     }
 }
 
+/// An executor that keeps work in flight between batches (module docs, continuous batching).
+pub trait Continuous<T, K> {
+    /// Items it can take now; a batch is never larger. 0 takes nothing.
+    fn room(&self) -> u32;
+    /// Takes a batch of at most [`Self::room`] items.
+    fn admit(&mut self, batch: Batch<T, K>);
+    /// Advances the work in flight once; returns whether any is still in flight.
+    fn step(&mut self) -> bool;
+}
+
+/// Runs the runner loop of [`ModelRunner::spawn_continuous`] with an executor built on the
+/// runner thread.
+pub struct Driver<T, K> {
+    shared: Arc<Shared<T, K>>,
+}
+
+impl<T, K> std::fmt::Debug for Driver<T, K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Driver")
+            .field("model", &self.shared.model)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<T, K: Clone + Eq + Hash> Driver<T, K> {
+    /// Admits batches into `exec` and steps it until the runner shuts down and everything
+    /// queued and in flight is done.
+    pub fn drive(self, exec: &mut impl Continuous<T, K>) {
+        run_continuous(&self.shared, exec);
+    }
+}
+
 /// The thread of one model (module docs).
 pub struct ModelRunner<T, K> {
     handle: RunnerHandle<T, K>,
@@ -195,6 +236,60 @@ impl<T: Send + 'static, K: Clone + Eq + Hash + Send + 'static> ModelRunner<T, K>
             .spawn(move || {
                 run(&worker, exec);
                 // The receiver may be gone (the runner was dropped); nothing to tell then.
+                let _ = done_tx.send(());
+            })?;
+        Ok(Self {
+            handle: RunnerHandle(shared),
+            thread: Some(thread),
+            done,
+        })
+    }
+
+    /// Start the thread of `model` for a continuous executor (module docs). `setup` runs on
+    /// the thread: it builds the executor and hands it to [`Driver::drive`]. When `setup` returns
+    /// without driving (the model could not be loaded), the runner refuses new items and drops
+    /// the queued ones, whose owners see their reply channels close.
+    ///
+    /// # Errors
+    ///
+    /// The OS refused the thread.
+    pub fn spawn_continuous(
+        model: ModelId,
+        core: BatcherCore<T, K>,
+        gate: Arc<Gate>,
+        clock: Arc<dyn Clock>,
+        setup: impl FnOnce(Driver<T, K>) + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let shared = Arc::new(Shared {
+            model: model.clone(),
+            state: Mutex::new(State {
+                core,
+                closing: false,
+            }),
+            wake: Condvar::new(),
+            gate,
+            clock,
+        });
+        let (done_tx, done) = mpsc::sync_channel(1);
+        let worker = Arc::clone(&shared);
+        let thread = std::thread::Builder::new()
+            .name(format!("ot-model-{model}"))
+            .spawn(move || {
+                let driver = Driver {
+                    shared: Arc::clone(&worker),
+                };
+                if catch_unwind(AssertUnwindSafe(|| setup(driver))).is_err() {
+                    tracing::error!(model = %worker.model, "a model runner's setup panicked");
+                }
+                let dropped = {
+                    let mut st = worker.lock();
+                    st.closing = true;
+                    st.core.cancel_where(|_| true)
+                };
+                if !dropped.is_empty() {
+                    tracing::warn!(model = %worker.model, items = dropped.len(), "the runner stopped with items queued; they are dropped");
+                }
+                drop(dropped);
                 let _ = done_tx.send(());
             })?;
         Ok(Self {
@@ -278,6 +373,57 @@ fn run<T, K: Clone + Eq + Hash>(shared: &Shared<T, K>, mut exec: impl FnMut(Batc
             }
             Poll::WaitUntil(at) => at.saturating_duration_since(now).min(MAX_IDLE_WAIT),
             Poll::Empty => MAX_IDLE_WAIT,
+        };
+        st = shared
+            .wake
+            .wait_timeout(st, wait)
+            .map_or_else(|e| e.into_inner().0, |(guard, _)| guard);
+    }
+}
+
+/// The loop of a continuous executor: admit what is due and fits, step while work is in flight,
+/// sleep only when idle.
+fn run_continuous<T, K: Clone + Eq + Hash>(
+    shared: &Shared<T, K>,
+    exec: &mut impl Continuous<T, K>,
+) {
+    let mut in_flight = false;
+    let mut st = shared.lock();
+    loop {
+        let now = shared.clock.now();
+        let live_open = shared.gate.live_open();
+        let room = exec.room();
+        let next = if room == 0 {
+            None
+        } else if st.closing {
+            st.core.flush_within(now, live_open, room).map(Poll::Ready)
+        } else {
+            Some(st.core.poll_within(now, live_open, room))
+        };
+        let wait = match next {
+            Some(Poll::Ready(batch)) => {
+                drop(st);
+                if catch_unwind(AssertUnwindSafe(|| exec.admit(batch))).is_err() {
+                    tracing::error!(model = %shared.model, "a model executor panicked admitting a batch; it is lost");
+                }
+                in_flight = true;
+                st = shared.lock();
+                continue;
+            }
+            _ if in_flight => {
+                drop(st);
+                let started = Instant::now();
+                in_flight = catch_unwind(AssertUnwindSafe(|| exec.step())).unwrap_or_else(|_| {
+                    tracing::error!(model = %shared.model, "a model executor panicked stepping; its work in flight is lost");
+                    false
+                });
+                st = shared.lock();
+                st.core.record_exec(started.elapsed());
+                continue;
+            }
+            _ if st.closing && st.core.is_empty() => return,
+            Some(Poll::WaitUntil(at)) => at.saturating_duration_since(now).min(MAX_IDLE_WAIT),
+            Some(Poll::Empty) | None => MAX_IDLE_WAIT,
         };
         st = shared
             .wake

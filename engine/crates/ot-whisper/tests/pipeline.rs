@@ -84,6 +84,7 @@ fn job_window<T>(job: u64, index: u32, last: bool, steps: u32, tag: T) -> TestRe
                 max_new_tokens: Some(2 * steps - 2),
                 max_initial_timestamp_index: 50,
                 num_hypotheses: 1,
+                detect_language: false,
             },
             align: None,
             tag,

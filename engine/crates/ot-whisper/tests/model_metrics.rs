@@ -101,6 +101,7 @@ fn a_whisper_lane_reports_its_encodes_and_decode_rounds_as_engine_model_metrics(
         max_new_tokens: Some(4),
         max_initial_timestamp_index: 50,
         num_hypotheses: 1,
+        detect_language: false,
     };
     let shape = LaneShape {
         groups: 4,

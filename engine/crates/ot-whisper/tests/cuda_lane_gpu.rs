@@ -90,6 +90,7 @@ fn search(Loaded { weights, .. }: &Loaded, width: usize, max_new: u32) -> TestRe
         max_new_tokens: Some(max_new),
         max_initial_timestamp_index: 50,
         num_hypotheses: 1,
+        detect_language: false,
     })
 }
 

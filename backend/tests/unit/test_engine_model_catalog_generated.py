@@ -92,7 +92,48 @@ def test_an_engine_served_entry_without_a_set_fails_the_check(gen):
 
 
 def test_an_entry_the_engine_does_not_serve_yet_needs_no_set(gen):
-    assert gen.manifest_problems(catalog.LOCAL_ASR_MODELS, {"sets": {}}) == []
+    unserved = tuple(
+        dataclasses.replace(m, engine_served=False, native_source=None)
+        for m in catalog.LOCAL_ASR_MODELS
+    )
+    assert gen.manifest_problems(unserved, {"sets": {}}) == []
+
+
+def _turbo() -> catalog.LocalAsrModel:
+    return next(m for m in catalog.LOCAL_ASR_MODELS if m.engine_id == "whisper-large-v3-turbo")
+
+
+def _native_source() -> tuple[str, str]:
+    source = _turbo().native_source
+    assert source is not None, "large-v3-turbo is served natively"
+    return source
+
+
+def test_a_natively_served_entry_needs_its_native_set(gen):
+    turbo = _turbo()
+    assert "native" in turbo.runtimes
+    found = gen.manifest_problems((turbo,), {"sets": {}})
+    assert any("whisper-large-v3-turbo-native" in p for p in found), found
+    repository, revision = _native_source()
+    native = {"repository": repository, "revision": revision}
+    assert (
+        gen.manifest_problems((turbo,), {"sets": {"whisper-large-v3-turbo-native": native}}) == []
+    )
+
+
+def test_a_native_set_that_differs_from_the_native_source_fails_the_check(gen):
+    turbo = _turbo()
+    repository, _ = _native_source()
+    sets = {"whisper-large-v3-turbo-native": {"repository": repository, "revision": "0" * 40}}
+    found = gen.manifest_problems((turbo,), {"sets": sets})
+    assert any("revision" in p and "native source" in p for p in found), found
+
+
+def test_a_native_set_for_a_model_not_served_natively_fails_the_check(gen):
+    turbo = dataclasses.replace(_turbo(), native_source=None)
+    sets = {"whisper-large-v3-turbo-native": {"repository": "a/b", "revision": "0" * 40}}
+    found = gen.manifest_problems((turbo,), {"sets": sets})
+    assert any("does not serve natively" in p for p in found), found
 
 
 def test_a_matching_set_passes(gen):

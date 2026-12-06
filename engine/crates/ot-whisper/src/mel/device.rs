@@ -251,3 +251,65 @@ impl MelScratch {
 pub fn features_len(windows: usize, n_mels: usize) -> usize {
     windows * n_mels * FRAMES
 }
+
+/// Samples per PCM page the host features upload: 30 s, DevicePcm's page (wave 1 plan section
+/// 10.4).
+pub const PAGE_SAMPLES: usize = 480_000;
+
+/// Windows per device log-mel batch in [`host_features`].
+pub const HOST_FEATURES_BATCH: usize = 16;
+
+/// Features of host windows on the device, read back: each window's s16 PCM laid end to end in
+/// pages, one [`MelWindow`] per window, faster-whisper's padding ([`PadMode::FeaturesZero`]),
+/// batches of [`HOST_FEATURES_BATCH`]. The FP16 features come back as `f32`
+/// `[n_mels][3000]` per window, the decode lane's input until LN-C5 hands it device-resident
+/// windows (D16).
+///
+/// # Errors
+///
+/// [`MelError::WindowTooLong`] for a window above 30 s, or a device error.
+pub fn host_features(
+    runtime: &WhisperRuntime,
+    mel: &DeviceMel,
+    windows: &[Vec<i16>],
+) -> Result<Vec<Vec<f32>>, MelError> {
+    let stream = runtime.stream();
+    let per_window = mel.n_mels() * FRAMES;
+    let mut out = Vec::with_capacity(windows.len());
+    for batch in windows.chunks(HOST_FEATURES_BATCH) {
+        let pcm: Vec<i16> = batch.iter().flatten().copied().collect();
+        let mut placed = Vec::with_capacity(batch.len());
+        let mut start = 0u64;
+        for w in batch {
+            placed.push(MelWindow {
+                start,
+                samples: w.len(),
+            });
+            start += w.len() as u64;
+        }
+        let pages = pcm
+            .chunks(PAGE_SAMPLES)
+            .map(|page| stream.clone_htod(page))
+            .collect::<Result<Vec<_>, _>>()?;
+        let views: Vec<_> = pages.iter().map(|p| p.as_view()).collect();
+        let input = PcmPages {
+            pages: &views,
+            page_samples: PAGE_SAMPLES,
+        };
+        let mut scratch = mel.scratch(runtime, batch.len(), pages.len())?;
+        let mut features = stream.alloc_zeros::<u16>(features_len(batch.len(), mel.n_mels()))?;
+        let batch = MelBatch {
+            pcm: &input,
+            windows: &placed,
+            mode: PadMode::FeaturesZero,
+        };
+        mel.run(runtime, batch, &mut scratch, &mut features.as_view_mut())?;
+        let bits = stream.clone_dtoh(&features)?;
+        out.extend(bits.chunks_exact(per_window).map(|w| {
+            w.iter()
+                .map(|b| half::f16::from_bits(*b).to_f32())
+                .collect::<Vec<f32>>()
+        }));
+    }
+    Ok(out)
+}

@@ -25,10 +25,12 @@ use ot_engine_proto::v1 as pb;
 
 pub use embedder::{EmbedAudio, EmbedIn, EmbedSetup, Embedder};
 pub use health::ModelInfo;
+pub(crate) use pipelines::diarization_stage;
 pub use pipelines::{CompatDiarIn, Diarizer};
 
 use crate::http::compat;
 use crate::ingest::Ingest;
+use crate::jobs;
 use crate::models::provision::{self, State};
 use crate::routes::{Components, RouteCtx, RouteError};
 
@@ -84,6 +86,8 @@ pub struct Wiring {
     pub embed: EmbedLimits,
     /// Pipeline capacities.
     pub sizes: PipelineSizes,
+    /// The card and governor speakrs leased from, shared with the models loaded after it.
+    pub card: Option<crate::gpu_glue::CardLedger>,
     /// The gender model under the window policy, when one is loaded. `None` serves every request
     /// without genders and advertises neither `jobs.gender` nor `embed.gender`.
     pub gender: Option<SpeakerGender>,
@@ -118,8 +122,12 @@ pub fn install(
         window_rule,
         embed,
         sizes,
+        card,
         gender,
     } = wiring;
+    if components.card.is_none() {
+        components.card = card;
+    }
     let info = Arc::new(info);
     let provenance = health::provenance(&info, window_rule, &ctx.settings.config);
     let core = Arc::new(Core {
@@ -154,16 +162,21 @@ pub fn install(
     if gender.is_some() {
         components.features.extend(GENDER_FEATURES);
     }
-    if ingest.as_ref().is_some_and(|i| i.serves_waveform()) {
-        components.features.push("result.waveform");
+    components.jobs.diar = Some(jobs::DiarPart {
+        runner: runner.clone(),
+        metrics: Arc::clone(ctx.metrics),
+        provenance: core.provenance.clone(),
+        gender: gender.clone(),
+    });
+    components.jobs.base = pb::Provenance {
+        engine_version: core.provenance.engine_version.clone(),
+        kernel_tier: core.provenance.kernel_tier.clone(),
+        ..pb::Provenance::default()
+    };
+    if components.jobs.ingest.is_none() {
+        components.jobs.ingest = ingest;
     }
-    components.job_pipeline = Some(pipelines::job_pipeline(
-        &core,
-        &runner,
-        ingest,
-        sizes,
-        gender.clone(),
-    ));
+    components.jobs.sizes = Some(sizes);
     components.loaded_models.push(MODEL_ID.to_owned());
     components
         .health

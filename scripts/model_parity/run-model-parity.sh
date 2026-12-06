@@ -20,7 +20,8 @@
 #      HF_HUB_OFFLINE=1, the backend venv, python -I). Outputs are cached by input sha under
 #      <work>/oracle/<model>/<key>/, so a rerun costs nothing.
 #   2. rust: the tool named by the target's variable (OT_ENCODER_BENCH for the encoder models and
-#      gender, OT_SPACY_EXAMPLE for spaCy and the Presidio port), called as
+#      gender, OT_SPACY_EXAMPLE for spaCy and the Presidio port, OT_VAD_PARITY for silero-vad: the
+#      ot-engine-vad example `vad_parity`, which also needs OT_ENGINE_TEST_MODELS), called as
 #         $TOOL run --model <id> --inputs <work>/inputs --out <dir>
 #      and expected to write the oracle's layout (outputs.json, tensors.safetensors). A target whose
 #      tool is not set or not built is reported "not built yet" and counts as exit 3.
@@ -33,7 +34,7 @@
 # MODEL_PARITY_REPORTS (default docs/benchmark-results/v080/parity), HOST_COORD_DIR (default
 # ~/host-coord), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
 # (default 0), OT_ENCODER_BENCH,
-# OT_SPACY_EXAMPLE.
+# OT_SPACY_EXAMPLE, OT_VAD_PARITY.
 # Host rules ([M0] section 1): every run takes the shared lock `flock -s heavy.lock` and runs under
 # nice -n 19; GPU legs set CUDA_DEVICE_ORDER=PCI_BUS_ID. Exit: 0 all passed, 1 a comparison or gate
 # failed, 2 misuse, 3 nothing failed but a Rust tool is not built yet.

@@ -196,7 +196,8 @@ def words_from_segments(segments) -> list[dict]:
 def dump_file_windows(
     model, entry: dict, path: Path, vad: dict | None, a: argparse.Namespace
 ) -> list:
-    """Write ``OUT/windows/<recording>/`` for one file; returns its windows' metadata."""
+    """Write ``OUT/windows/<recording>/`` for one file; returns its ``windows.json`` entries
+    (``offset``, ``duration`` and source sample ``ranges`` of each window)."""
     from faster_whisper.tokenizer import Tokenizer
     from faster_whisper.transcribe import get_suppressed_tokens
 
@@ -217,7 +218,7 @@ def dump_file_windows(
         language=a.language,
     )  # fmt: skip
     dump_json(target / 'windows.json', doc)
-    return windowed['meta']
+    return doc['windows']
 
 
 def entry_recording(entry: dict) -> str:

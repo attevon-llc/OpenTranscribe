@@ -85,21 +85,39 @@ def pcm_s16(audio: Any) -> Any:
     return out
 
 
+# One Whisper timestamp frame: faster-whisper rounds word times to 2 decimals
+# (``transcribe.py`` ``add_word_timestamps``), so a first word at a window's first sample can read
+# 0.01 s before it (karpathy_full window 5: 145.67 against 145.68).
+WORD_TIME_TOLERANCE_S = 0.02
+
+
 def tokens_by_window(
-    segments: Sequence[tuple[float, Sequence[int]]], meta: Sequence[Mapping[str, float]]
+    segments: Sequence[tuple[float, Sequence[int]]], meta: Sequence[Mapping[str, Any]]
 ) -> list[list[int]]:
     """Each window's tokens from the batched pipeline's segments, as ``(start, tokens)``.
 
     Without timestamps the pipeline yields exactly one segment per window, starting at the
     window's ``offset`` rounded to 3 decimals (``transcribe.py`` ``forward`` and
-    ``_batched_segments_generator`` at 1.2.1). Anything else means the dumped windows are not the
-    ones decoded, and ``ValueError`` says so.
+    ``_batched_segments_generator`` at 1.2.1). With ``word_timestamps=True``,
+    ``restore_speech_timestamps`` moves a segment's start to its first word, which can be later
+    than the offset when the window opens with silence: for a window that carries its source
+    sample ``ranges`` (the ``windows.json`` entries), the start must then lie inside the span of
+    those ranges. Anything else means the dumped windows are not the ones decoded, and
+    ``ValueError`` says so.
     """
     if len(segments) != len(meta):
         raise ValueError(f'{len(segments)} segments for {len(meta)} windows')
     out = []
     for i, ((start, tokens), m) in enumerate(zip(segments, meta, strict=True)):
-        if abs(float(start) - round(float(m['offset']), 3)) > 1e-6:
+        start = float(start)
+        ranges = m.get('ranges')
+        if ranges:
+            first, last = ranges[0][0] / SAMPLE_RATE, ranges[-1][1] / SAMPLE_RATE
+            inside = first - WORD_TIME_TOLERANCE_S <= start <= last + WORD_TIME_TOLERANCE_S
+            on_offset = abs(start - round(float(m['offset']), 3)) <= 1e-6
+            if not (inside or on_offset):
+                raise ValueError(f'window {i}: segment starts at {start}, outside {first}..{last}')
+        elif abs(start - round(float(m['offset']), 3)) > 1e-6:
             raise ValueError(f'window {i}: segment starts at {start}, window at {m["offset"]}')
         out.append([int(t) for t in tokens])
     return out

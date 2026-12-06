@@ -104,14 +104,15 @@ def test_thresholds_file_is_well_formed():
         # The native Whisper groups are `wn.<set>.<mode>.<metric>`, family whisper (gated with
         # parity_gate.py --key-prefix), the per-model rows `mp.<target>.<metric>` and the voiceprint
         # gender head rows `sx1.<row>`, both family model, the voiceprint-space rows
-        # `sx3.<row>.<metric>`, family voiceprint, and the speaker-bank rows `bank.<set>.<metric>`,
-        # family diar; every other rule is keyed `<family>.<metric>`.
+        # `sx3.<row>.<metric>` and `sx4.<row>.<metric>`, family voiceprint (the vendor-turn rows E-5
+        # and E-6 are family diar), and the speaker-bank rows `bank.<set>.<metric>`, family diar;
+        # every other rule is keyed `<family>.<metric>`.
         assert (
             key.startswith(rule["family"] + ".")
             or (rule["family"] == "whisper" and key.startswith("wn."))
             or (rule["family"] == "model" and key.startswith(("mp.", "sx1.")))
-            or (rule["family"] == "voiceprint" and key.startswith("sx3."))
-            or (rule["family"] == "diar" and key.startswith("bank."))
+            or (rule["family"] == "voiceprint" and key.startswith(("sx3.", "sx4.")))
+            or (rule["family"] == "diar" and key.startswith(("bank.", "sx4.")))
         )
         assert rule["direction"] in {"lower_is_better", "higher_is_better"}
         assert ("max_delta_abs" in rule) or ("bound" in rule)

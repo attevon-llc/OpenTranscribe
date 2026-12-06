@@ -16,8 +16,9 @@ Without ``--key-prefix`` the rules gated are those of the family whose key start
 Groups of rules that share a family under another key prefix (the native Whisper rows are
 ``wn.<set>.<mode>.<metric>``, family ``whisper``) are gated by naming that prefix:
 ``--key-prefix wn.ami_test16.beam5.``. The per-model Rust-versus-oracle rows are ``mp.<target>.<metric>``,
-family ``model``: ``--family model --key-prefix mp.toxicity-en.``. A prefix that selects nothing is an
-input error.
+family ``model``: ``--family model --key-prefix mp.toxicity-en.``. The speaker-bank rows are
+``bank.b3.<metric>`` (family ``diar``) and ``cluster.b3.<metric>`` (family ``cluster``, scored by
+``scripts/score_cluster_parity.py``). A prefix that selects nothing is an input error.
 
 Exit codes: 0 pass, 1 regression, 2 input or schema error.
 """
@@ -46,6 +47,8 @@ FAMILIES = (
     'cancel',
     'reattach',
     'model',
+    'voiceprint',
+    'cluster',
 )
 _EPS = 1e-9  # float slack so a move of exactly the allowance passes
 

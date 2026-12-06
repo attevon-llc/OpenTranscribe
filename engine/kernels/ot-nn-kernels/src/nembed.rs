@@ -10,18 +10,17 @@
 //!
 //! The rows are summed in FP32 (word, then token type, then position, `BertEmbeddings`' order)
 //! into shared memory, normalised with FP32 statistics exactly as `wenc_layernorm` does (two
-//! passes, CUDA's `rsqrtf`), and rounded once to FP16. An id, position or token type outside its
-//! table writes a row of NaN, so a bad input is visible downstream and never a stray read.
+//! passes, CUDA's `rsqrtf`), and rounded once to FP16 (`nembed_ln`) or kept in FP32
+//! (`nembed_ln_f32`, the FP32 mode: FP32 tables and rows, the same arithmetic). An id,
+//! position or token type outside its table writes a row of NaN, so a bad input is visible
+//! downstream and never a stray read.
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 
-use crate::common::{MAX_WARPS, block_sum, f16_of, f32_of, rsqrt};
+use crate::common::{Act, MAX_WARPS, block_sum, rsqrt};
 
 /// Widest model row the kernel takes (XLM-R large, 1,024); the shared row's size.
 pub const MAX_D: usize = 1024;
-
-/// The FP16 bits of a quiet NaN.
-const NAN_BITS: u16 = 0x7e00;
 
 /// One block per token row `r` of `[batch · seq, d]`: `out[r] = layernorm(word[ids[r]] +
 /// types[type_ids[r]] + pos[p]) · w + b`, FP16.
@@ -58,14 +57,88 @@ pub fn nembed_ln(
 ) {
     static mut ROW: SharedArray<f32, MAX_D> = SharedArray::UNINIT;
     static mut SCRATCH: SharedArray<f32, MAX_WARPS> = SharedArray::UNINIT;
-    // SAFETY: raw pointers to the block's shared arrays; each thread touches only its own
-    // elements of `ROW`, and only `block_sum` touches `SCRATCH`.
-    let (row, scratch) = unsafe {
+    // SAFETY: raw pointers to this block's shared arrays, handed to `embed_ln` alone.
+    let shared = unsafe {
         (
             SharedArray::as_raw_mut_ptr(&raw mut ROW),
             SharedArray::as_raw_mut_ptr(&raw mut SCRATCH),
         )
     };
+    // SAFETY: the launcher's checks are `embed_ln`'s contract.
+    unsafe {
+        embed_ln(
+            (ids, lens, type_ids),
+            (word, pos, type_table, w, b),
+            &mut out,
+            (d, seq, pos_offset, pad_position, eps, mask_out),
+            shared,
+        );
+    }
+}
+
+/// [`nembed_ln`] in the FP32 mode: FP32 tables, FP32 rows, the same arithmetic with no
+/// rounding.
+#[kernel]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a kernel's parameter list is its launch ABI, mirrored by its launcher"
+)]
+pub fn nembed_ln_f32(
+    ids: &[i32],
+    lens: &[u32],
+    word: &[f32],
+    pos: &[f32],
+    type_ids: &[i32],
+    type_table: &[f32],
+    w: &[f32],
+    b: &[f32],
+    mut out: DisjointSlice<f32>,
+    d: u32,
+    seq: u32,
+    pos_offset: i32,
+    pad_position: i32,
+    eps: f32,
+    mask_out: u32,
+) {
+    static mut ROW: SharedArray<f32, MAX_D> = SharedArray::UNINIT;
+    static mut SCRATCH: SharedArray<f32, MAX_WARPS> = SharedArray::UNINIT;
+    // SAFETY: as in `nembed_ln`.
+    let shared = unsafe {
+        (
+            SharedArray::as_raw_mut_ptr(&raw mut ROW),
+            SharedArray::as_raw_mut_ptr(&raw mut SCRATCH),
+        )
+    };
+    // SAFETY: as in `nembed_ln`.
+    unsafe {
+        embed_ln(
+            (ids, lens, type_ids),
+            (word, pos, type_table, w, b),
+            &mut out,
+            (d, seq, pos_offset, pad_position, eps, mask_out),
+            shared,
+        );
+    }
+}
+
+/// The word, position and token type tables and the norm's weight and bias of one call.
+type Tables<'a, T> = (&'a [T], &'a [T], &'a [T], &'a [T], &'a [T]);
+
+/// The body of both entries, in the precision of `T`.
+///
+/// # Safety
+///
+/// `out` holds `batch · seq` rows of `d` (the launcher checks it), `d <= MAX_D`, and `shared`
+/// is this block's `ROW` (`MAX_D` values) and reduction scratch (`MAX_WARPS`), used by nothing
+/// else.
+#[inline(always)]
+unsafe fn embed_ln<T: Act>(
+    (ids, lens, type_ids): (&[i32], &[u32], &[i32]),
+    (word, pos, type_table, w, b): Tables<'_, T>,
+    out: &mut DisjointSlice<T>,
+    (d, seq, pos_offset, pad_position, eps, mask_out): (u32, u32, i32, i32, f32, u32),
+    (row, scratch): (*mut f32, *mut f32),
+) {
     let (d, seq) = (d as usize, seq as usize);
     let r = thread::blockIdx_x() as usize;
     let (g, t) = (r / seq, r % seq);
@@ -90,9 +163,9 @@ pub fn nembed_ln(
     if !(word_ok && pos_ok && type_ok) {
         let mut i = tid;
         while i < d {
-            // SAFETY: the launcher checks `out` holds `batch · seq` rows of `d`; this thread
-            // writes only its own elements of row `r`.
-            unsafe { *out.as_mut_ptr().add(base + i) = NAN_BITS };
+            // SAFETY: `out` holds `batch · seq` rows of `d` (the caller's contract); this
+            // thread writes only its own elements of row `r`.
+            unsafe { *out.as_mut_ptr().add(base + i) = T::NAN };
             i += threads;
         }
         return;
@@ -101,12 +174,12 @@ pub fn nembed_ln(
     let mut sum = 0.0f32;
     let mut i = tid;
     while i < d {
-        let mut v = f32_of(word[id as usize * d + i]);
+        let mut v = word[id as usize * d + i].load();
         if !type_table.is_empty() {
-            v += f32_of(type_table[kind as usize * d + i]);
+            v += type_table[kind as usize * d + i].load();
         }
         if !pos.is_empty() {
-            v += f32_of(pos[position as usize * d + i]);
+            v += pos[position as usize * d + i].load();
         }
         // SAFETY: `i < d <= MAX_D`; this thread owns element `i` of the shared row.
         unsafe { *row.add(i) = v };
@@ -132,10 +205,10 @@ pub fn nembed_ln(
             0.0
         } else {
             // SAFETY: this thread wrote element `i` above.
-            (unsafe { *row.add(i) } - mean) * rstd * f32_of(w[i]) + f32_of(b[i])
+            (unsafe { *row.add(i) } - mean) * rstd * w[i].load() + b[i].load()
         };
         // SAFETY: as for the NaN row above.
-        unsafe { *out.as_mut_ptr().add(base + i) = f16_of(value) };
+        unsafe { *out.as_mut_ptr().add(base + i) = T::store(value) };
         i += threads;
     }
 }

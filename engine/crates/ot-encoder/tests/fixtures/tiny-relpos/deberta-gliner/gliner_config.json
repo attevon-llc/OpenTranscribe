@@ -1,4 +1,7 @@
 {
+  "class_token_index": 5,
+  "dropout": 0.0,
+  "embed_ent_token": true,
   "encoder_config": {
     "_name_or_path": "",
     "architectures": null,
@@ -50,7 +53,15 @@
     "type_vocab_size": 0,
     "vocab_size": 64
   },
+  "fuse_layers": false,
+  "hidden_size": 32,
+  "labels_decoder": null,
+  "labels_encoder": null,
+  "max_width": 4,
   "model_name": "tiny-deberta-v2",
   "model_type": "gliner",
-  "span_mode": "markerV0"
+  "num_rnn_layers": 1,
+  "post_fusion_schema": null,
+  "span_mode": "markerV0",
+  "subtoken_pooling": "first"
 }

@@ -2,7 +2,8 @@
 //! section 5.3; thresholds of section 3.1 rows 7, 11, 12 and 14): toxic-bert's scores within
 //! 2e-3, the ms-marco cross-encoder's logits within 2e-2, all-MiniLM-L6-v2's and
 //! all-mpnet-base-v2's rows at cosine 0.9999 or better, GLiNER-PII's DeBERTa backbone at every
-//! layer within [`GLINER_TOKEN_COSINE`] / [`GLINER_REL_L2`]. Graph replays must equal the eager
+//! layer within [`GLINER_TOKEN_COSINE`] / [`GLINER_REL_L2`] (in the FP32 mode within
+//! [`GLINER_FP32_TOKEN_COSINE`] / [`GLINER_FP32_REL_L2`]). Graph replays must equal the eager
 //! pass bit for bit, and a batch of several passes must give each row what it gets alone.
 //!
 //! Runs only with `OT_ENCODER_REQUIRE_GPU=1` (then it fails rather than skips without a GPU or
@@ -31,6 +32,7 @@ use ot_encoder::device::{CudaEncoder, EncoderDevice, Launch};
 use ot_encoder::export::{ExportOptions, export_encoder};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::parity::{compare_outputs, oracle_output};
+use ot_encoder::program::Precision;
 use ot_encoder::{EncoderBackend, Output, TokenBatch};
 use serde::Deserialize;
 
@@ -66,7 +68,11 @@ fn load(
     model: &str,
     launch: Launch,
 ) -> (CudaEncoder, TokenBatch, PathBuf) {
-    load_from(device, ("OT_ENCODER_REAL_DIR", model), launch)
+    load_from(
+        device,
+        ("OT_ENCODER_REAL_DIR", model),
+        (launch, Precision::Fp16),
+    )
 }
 
 /// The GLiNER-PII snapshot converted to safetensors (`scripts/model_parity/convert_for_mirror.py`:
@@ -87,11 +93,11 @@ fn pinned(path: &std::path::Path, sha: &str) {
     assert_eq!(got, sha, "{}: not the pinned weights", path.display());
 }
 
-/// [`load`] from the directory `env` names.
+/// [`load`] from the directory `env` names, in `precision` (FP32 exports FP32 weights).
 fn load_from(
     device: &Arc<EncoderDevice>,
     (env, model): (&str, &str),
-    launch: Launch,
+    (launch, precision): (Launch, Precision),
 ) -> (CudaEncoder, TokenBatch, PathBuf) {
     let dir = PathBuf::from(std::env::var(env).unwrap()).join(model);
     let inputs: Inputs =
@@ -111,13 +117,17 @@ fn load_from(
         }
     };
     let options = ExportOptions {
-        dtype: WeightDtype::F16,
+        dtype: match precision {
+            Precision::Fp16 => WeightDtype::F16,
+            Precision::Fp32 => WeightDtype::F32,
+        },
         repository,
         revision,
         license: "Apache-2.0".into(),
     };
     let exported = export_encoder(&snapshot, &options).unwrap();
-    let encoder = CudaEncoder::new(Arc::clone(device), &exported, launch).unwrap();
+    let encoder =
+        CudaEncoder::with_precision(Arc::clone(device), &exported, launch, precision).unwrap();
     let seq = inputs.ids.first().map_or(0, Vec::len);
     let flat = |rows: Vec<Vec<u32>>| rows.into_iter().flatten().collect::<Vec<u32>>();
     let batch = TokenBatch::padded(
@@ -243,10 +253,11 @@ fn relpos_dir() -> PathBuf {
 fn replay_matches_eager(
     device: &Arc<EncoderDevice>,
     model: &str,
+    precision: Precision,
 ) -> (CudaEncoder, TokenBatch, PathBuf, Output) {
-    let (graphs, batch, oracle) =
-        load_from(device, ("OT_ENCODER_RELPOS_DIR", model), Launch::Graphs);
-    let (eager, _, _) = load_from(device, ("OT_ENCODER_RELPOS_DIR", model), Launch::Eager);
+    let dir = ("OT_ENCODER_RELPOS_DIR", model);
+    let (graphs, batch, oracle) = load_from(device, dir, (Launch::Graphs, precision));
+    let (eager, _, _) = load_from(device, dir, (Launch::Eager, precision));
     let first = graphs.run(&batch).unwrap();
     let start = std::time::Instant::now();
     let replay = graphs.run(&batch).unwrap();
@@ -282,7 +293,7 @@ fn check_mpnet(model: &str) {
         &PathBuf::from(MPNET_SNAPSHOT).join("model.safetensors"),
         MPNET_SHA256,
     );
-    let (_, batch, oracle, replay) = replay_matches_eager(&device, model);
+    let (_, batch, oracle, replay) = replay_matches_eager(&device, model, Precision::Fp16);
     let want = oracle_output(&oracle, &replay, batch.lengths()).unwrap();
     let a = compare_outputs(&replay, &want).unwrap();
     eprintln!("{model}: {a:?}");
@@ -311,12 +322,23 @@ const GLINER_TOKEN_COSINE: f64 = 0.999_996;
 /// last layer measured 9.8e-4 (`gliner-backbone`) and 9.5e-4 (`gliner-long`).
 const GLINER_REL_L2: f64 = 2e-3;
 
-fn check_gliner(model: &str) {
+/// The FP32 mode's bounds, the measured agreement × 2 as above (GPU 1, 2026-12-06): the worst
+/// stage of both sets was the last layer of `gliner-backbone`, relative L2 1.10e-6 (the FP16
+/// backbone's 9.8e-4) and token cosine 1 - 2.4e-12.
+const GLINER_FP32_REL_L2: f64 = 2.2e-6;
+/// See [`GLINER_FP32_REL_L2`].
+const GLINER_FP32_TOKEN_COSINE: f64 = 1.0 - 5e-12;
+
+fn check_gliner(model: &str, precision: Precision) {
     let Some(device) = device() else {
         return;
     };
     relpos_dir();
-    let (encoder, batch, oracle, replay) = replay_matches_eager(&device, model);
+    let (bound_rel, bound_cos) = match precision {
+        Precision::Fp16 => (GLINER_REL_L2, GLINER_TOKEN_COSINE),
+        Precision::Fp32 => (GLINER_FP32_REL_L2, GLINER_FP32_TOKEN_COSINE),
+    };
+    let (encoder, batch, oracle, replay) = replay_matches_eager(&device, model, precision);
     let want = oracle_output(&oracle, &replay, batch.lengths()).unwrap();
     let a = compare_outputs(&replay, &want).unwrap();
     eprintln!("{model} hidden: {a:?}");
@@ -332,22 +354,25 @@ fn check_gliner(model: &str) {
             .unwrap()
             .into_iter()
             .fold(f64::INFINITY, f64::min);
-        eprintln!("{model} {name:>7}: rel_l2 {rel:.3e}, min token cosine {cos:.7}");
-        assert!(rel <= GLINER_REL_L2, "{model} {name}: rel_l2 {rel:.3e}");
-        assert!(
-            cos >= GLINER_TOKEN_COSINE,
-            "{model} {name}: token cosine {cos}"
-        );
+        eprintln!("{model} {precision:?} {name:>7}: rel_l2 {rel:.3e}, min token cosine {cos:.10}");
+        assert!(rel <= bound_rel, "{model} {name}: rel_l2 {rel:.3e}");
+        assert!(cos >= bound_cos, "{model} {name}: token cosine {cos}");
     }
 }
 
 #[test]
 fn the_gliner_backbone_tracks_deberta_v2_at_every_layer() {
-    check_gliner("gliner-backbone");
+    check_gliner("gliner-backbone", Precision::Fp16);
+}
+
+#[test]
+fn the_fp32_gliner_backbone_tracks_deberta_v2_at_every_layer() {
+    check_gliner("gliner-backbone", Precision::Fp32);
+    check_gliner("gliner-long", Precision::Fp32);
 }
 
 #[test]
 fn the_gliner_backbone_tracks_deberta_v2_past_its_linear_buckets() {
     // Rows of 134 to 147 tokens: |query - key| reaches past 128, the log buckets.
-    check_gliner("gliner-long");
+    check_gliner("gliner-long", Precision::Fp16);
 }

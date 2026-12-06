@@ -1,12 +1,19 @@
 //! The optional GLiNER path: Presidio 2.2.366's `GLiNERRecognizer`
 //! (`predefined_recognizers/ner/gliner_recognizer.py`) around a span model.
 //!
-//! The model itself (`GLiNER.predict_entities`) is lane RF-E4's; it plugs in through
-//! [`SpanModel`]. Everything Presidio does around it is here: the label list, the 250/50
+//! The model itself (`GLiNER.predict_entities`) plugs in through [`SpanModel`] (lane RF-E4's
+//! native model is `ot_engine_text::gliner`). Everything Presidio does around it is here: the label list, the 250/50
 //! character chunker and the overlap de-duplication (`crate::chunker`), the label mapping and
 //! the entity filter. The analyzer then treats its results as one more recognizer's, the last
 //! in the registry (`AnalyzerEngine.analyze`): context, threshold and `remove_duplicates` with
 //! spaCy's and the pattern recognizers' results.
+//!
+//! GLiNER's own CPU steps around its network live here too, for the span model to call:
+//! [`words`], the whitespace word splitter its prompt and offsets are built on, and [`decode`],
+//! the span decoder over the network's probabilities.
+
+pub mod decode;
+pub mod words;
 
 use std::collections::BTreeSet;
 
@@ -51,6 +58,24 @@ pub trait SpanModel: Send + Sync {
         labels: &[String],
         options: &SpanOptions,
     ) -> Result<Vec<SpanPrediction>, Error>;
+
+    /// [`SpanModel::predict_entities`] for each of `texts`, in order: a model that batches
+    /// (the native GLiNER) runs them together; each text's result must not depend on the others.
+    ///
+    /// # Errors
+    ///
+    /// As [`SpanModel::predict_entities`].
+    fn predict_batch(
+        &self,
+        texts: &[&str],
+        labels: &[String],
+        options: &SpanOptions,
+    ) -> Result<Vec<Vec<SpanPrediction>>, Error> {
+        texts
+            .iter()
+            .map(|t| self.predict_entities(t, labels, options))
+            .collect()
+    }
 }
 
 /// A shared model (one set of weights behind several recognizers or threads).
@@ -62,6 +87,15 @@ impl<T: SpanModel + ?Sized> SpanModel for std::sync::Arc<T> {
         options: &SpanOptions,
     ) -> Result<Vec<SpanPrediction>, Error> {
         (**self).predict_entities(text, labels, options)
+    }
+
+    fn predict_batch(
+        &self,
+        texts: &[&str],
+        labels: &[String],
+        options: &SpanOptions,
+    ) -> Result<Vec<Vec<SpanPrediction>>, Error> {
+        (**self).predict_batch(texts, labels, options)
     }
 }
 
@@ -191,12 +225,27 @@ impl GlinerRecognizer {
             [] => Ok(Vec::new()),
             [_] => self.predict(text, &labels, requested),
             _ => {
+                let pieces: Vec<String> = chunks
+                    .iter()
+                    .map(|c| {
+                        chars
+                            .get(c.start..c.end)
+                            .unwrap_or_default()
+                            .iter()
+                            .collect()
+                    })
+                    .collect();
+                let texts: Vec<&str> = pieces.iter().map(String::as_str).collect();
+                let predicted = self
+                    .model
+                    .predict_batch(&texts, &labels, &self.config.options)?;
                 let mut all = Vec::new();
                 let mut at_edge = Vec::new();
-                for (idx, &Chunk { start, end }) in chunks.iter().enumerate() {
+                for (idx, (&Chunk { start, end }, predictions)) in
+                    chunks.iter().zip(predicted).enumerate()
+                {
                     let piece = chars.get(start..end).unwrap_or_default();
-                    let piece_text: String = piece.iter().collect();
-                    for mut r in self.predict(&piece_text, &labels, requested)? {
+                    for mut r in self.results(predictions, requested) {
                         at_edge.push(chunker::edges(piece, idx, chunks.len(), r.start, r.end));
                         r.start += start;
                         r.end += start;
@@ -217,7 +266,16 @@ impl GlinerRecognizer {
         let predictions = self
             .model
             .predict_entities(text, labels, &self.config.options)?;
-        Ok(predictions
+        Ok(self.results(predictions, requested))
+    }
+
+    /// `predict_func`'s conversion: the label mapped to its entity, the requested entities kept.
+    fn results(
+        &self,
+        predictions: Vec<SpanPrediction>,
+        requested: &BTreeSet<String>,
+    ) -> Vec<RecognizerResult> {
+        predictions
             .into_iter()
             .filter_map(|p| {
                 let entity = self
@@ -234,6 +292,6 @@ impl GlinerRecognizer {
                     recognizer: self.config.name.clone(),
                 })
             })
-            .collect())
+            .collect()
     }
 }

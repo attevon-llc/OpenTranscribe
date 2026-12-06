@@ -28,6 +28,8 @@ pub struct DeviceArena {
     sizes: ArenaSizes,
     generation: u64,
     pub(crate) half: [CudaSlice<u16>; 4],
+    /// The same four buffers in FP32, for models in the FP32 mode (empty until one loads).
+    pub(crate) single: [CudaSlice<f32>; 4],
     pub(crate) float: [CudaSlice<f32>; 2],
     pub(crate) ids: CudaSlice<i32>,
     pub(crate) types: CudaSlice<i32>,
@@ -36,6 +38,8 @@ pub struct DeviceArena {
     pub(crate) ones: CudaSlice<u32>,
     /// DeBERTa-v2's disentangled scratch, when a loaded model needs it ([`ArenaSizes::rel`]).
     pub(crate) rel: Option<DebertaScratch>,
+    /// The disentangled scratch of the FP32 mode (FP32 probabilities, [`ArenaSizes::rel32`]).
+    pub(crate) rel32: Option<DebertaScratch<f32>>,
 }
 
 /// The shape a fresh scratch is set to before its first chunk reshapes it: no rows.
@@ -63,6 +67,7 @@ impl DeviceArena {
     /// cudakit's error when an allocation or copy fails.
     pub fn new(stream: &Arc<CudaStream>, sizes: ArenaSizes) -> Result<Self, cudakit::Error> {
         let [x, dx, mid, wide] = sizes.half;
+        let [x32, dx32, mid32, wide32] = sizes.single;
         let [f0, f1] = sizes.float;
         let mut ones = zeros(stream, sizes.rows)?;
         stream.memcpy_htod(&vec![1u32; sizes.rows.max(1)], &mut ones)?;
@@ -75,6 +80,12 @@ impl DeviceArena {
                 zeros(stream, mid)?,
                 zeros(stream, wide)?,
             ],
+            single: [
+                zeros(stream, x32)?,
+                zeros(stream, dx32)?,
+                zeros(stream, mid32)?,
+                zeros(stream, wide32)?,
+            ],
             float: [zeros(stream, f0)?, zeros(stream, f1)?],
             ids: zeros(stream, sizes.tokens)?,
             types: zeros(stream, sizes.tokens)?,
@@ -84,6 +95,11 @@ impl DeviceArena {
                 None
             } else {
                 Some(DebertaScratch::with_capacity(stream, sizes.rel, NO_ROWS)?)
+            },
+            rel32: if sizes.rel32 == [0, 0] {
+                None
+            } else {
+                Some(DebertaScratch::with_capacity(stream, sizes.rel32, NO_ROWS)?)
             },
         })
     }
@@ -162,6 +178,8 @@ mod tests {
         let tokens = crate::graph::MAX_PASS_TOKENS;
         let sizes = ArenaSizes {
             rel: [0, 0],
+            rel32: [0, 0],
+            single: [0; 4],
             half: [tokens * 1024, tokens * 1024, tokens * 1024, tokens * 4096],
             float: [64 * 1024, 64 * 1024],
             tokens,

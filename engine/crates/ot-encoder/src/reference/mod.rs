@@ -4,6 +4,8 @@
 //! - [`bert`]: the whole BERT, RoBERTa/XLM-R, DistilBERT, MPNet and DeBERTa-v2 model with its
 //!   head, checked against `transformers` and sentence-transformers layer by layer
 //!   (`tests/reference_tiny.rs`, `tests/reference_real.rs`, `tests/relpos_tiny.rs`).
+//! - [`gliner`]: GLiNER's span model over the DeBERTa backbone ([`crate::span`]), checked
+//!   against gliner's own modules on a tiny model (`tests/relpos_tiny.rs`).
 //! - [`relative`]: MPNet's and DeBERTa-v2's relative attention, and DeBERTa-v2's projections of
 //!   its relative embeddings, derived once at load.
 //! - [`wav2vec2`]: the gender model (wav2vec2 sequence classification) on clips, checked stage by
@@ -14,6 +16,7 @@
 //! with a GEMM crate behind the same [`crate::backend::EncoderBackend`] trait.
 
 pub mod bert;
+pub mod gliner;
 pub mod ops;
 pub mod relative;
 pub mod wav2vec2;

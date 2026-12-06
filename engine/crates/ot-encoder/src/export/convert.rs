@@ -275,6 +275,7 @@ fn head_tensors(
         }
         Head::MeanClassify { .. } => return Err(audio_family()),
         Head::Tokens => {}
+        Head::Span { .. } => out.extend(super::gliner::tensors(w)?),
         Head::Embed { dense, .. } => {
             for (k, (layer, dir)) in dense.iter().zip(dense_dirs).enumerate() {
                 let path = dir.join("model.safetensors");

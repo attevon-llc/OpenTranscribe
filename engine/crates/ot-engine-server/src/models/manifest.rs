@@ -55,6 +55,33 @@ pub struct ModelSet {
     pub gated: bool,
     /// Every file of the set.
     pub files: Vec<ModelFile>,
+    /// Files made from the pulled ones at provisioning, where the runtime cannot read what
+    /// upstream publishes (FD-4: download the original, convert locally): pinned like the
+    /// pulled files, never downloaded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub converted: Vec<ConvertedFile>,
+}
+
+/// A file `scripts/model_parity/convert_engine_set.py` makes from pulled files of its set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConvertedFile {
+    /// Path inside the set directory.
+    pub name: String,
+    /// The pulled files it is made from.
+    pub from: Vec<String>,
+    /// The conversion (`pickle-to-safetensors`).
+    pub kind: String,
+    /// Size in bytes.
+    pub size: u64,
+    /// Lower-case hex sha256 of the converted bytes.
+    pub sha256: String,
+}
+
+/// The command that writes a set's converted files.
+#[must_use]
+pub fn convert_command(set: &str) -> String {
+    format!("python -I scripts/model_parity/convert_engine_set.py --set {set} --root <models root>")
 }
 
 /// One file with its expected size and hash.
@@ -144,6 +171,7 @@ impl Manifest {
             if set.files.is_empty() {
                 return bad(format!("set `{name}` lists no files"));
             }
+            validate_converted(name, set)?;
             let mut seen = std::collections::BTreeSet::new();
             for file in &set.files {
                 if !safe_path(&file.name) {
@@ -173,12 +201,7 @@ impl Manifest {
                 if !seen.insert(file.name.as_str()) {
                     return bad(format!("set `{name}`: `{}` is listed twice", file.name));
                 }
-                let hash_ok = file.sha256.is_empty()
-                    || (file.sha256.len() == 64
-                        && file
-                            .sha256
-                            .bytes()
-                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+                let hash_ok = file.sha256.is_empty() || is_sha256(&file.sha256);
                 if !hash_ok {
                     return bad(format!(
                         "set `{name}`: `{}` sha256 is not 64 lower-case hex digits",
@@ -216,6 +239,16 @@ impl ModelSet {
                 h.update(format!("url\t{url}\n"));
             }
         }
+        for c in &self.converted {
+            h.update(format!(
+                "converted\t{}\t{}\t{}\t{}\t{}\n",
+                c.name,
+                c.from.join(","),
+                c.kind,
+                c.size,
+                c.sha256
+            ));
+        }
         hex(&h.finalize())
     }
 
@@ -224,6 +257,41 @@ impl ModelSet {
     pub fn path_under(&self, root: &std::path::Path) -> std::path::PathBuf {
         root.join(&self.dir).join(&self.revision)
     }
+}
+
+/// A set's converted files: safe names, pinned, made from pulled files of the set, each named
+/// once and never a pulled file's name.
+fn validate_converted(name: &str, set: &ModelSet) -> Result<(), ModelsError> {
+    let bad = |m: String| Err(ModelsError::Manifest(m));
+    let mut seen = std::collections::BTreeSet::new();
+    for c in &set.converted {
+        if !safe_path(&c.name) || !is_sha256(&c.sha256) || c.size == 0 {
+            return bad(format!(
+                "set `{name}`: converted `{}` needs a safe name, a size and a sha256",
+                c.name
+            ));
+        }
+        if c.from.is_empty()
+            || c.from
+                .iter()
+                .any(|f| !set.files.iter().any(|p| &p.name == f))
+        {
+            return bad(format!(
+                "set `{name}`: converted `{}` must be made from files of the set",
+                c.name
+            ));
+        }
+        if !seen.insert(c.name.as_str()) || set.files.iter().any(|f| f.name == c.name) {
+            return bad(format!("set `{name}`: `{}` is listed twice", c.name));
+        }
+    }
+    Ok(())
+}
+
+fn is_sha256(s: &str) -> bool {
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn is_hub(source: &Source) -> bool {

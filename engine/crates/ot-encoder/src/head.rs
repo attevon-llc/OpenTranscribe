@@ -98,8 +98,21 @@ pub enum Head {
         activation: Activation,
     },
     /// A backbone: the last hidden state of every valid token, `[Σ len][d]`, for a head this
-    /// runtime does not compute itself (GLiNER's span model over DeBERTa-v3, RF-E4).
+    /// runtime does not compute itself.
     Tokens,
+    /// GLiNER's uni-encoder span head (gliner 0.2.30 `UniEncoderSpanModel`, `span_mode =
+    /// markerV0`, `subtoken_pooling = first`, `embed_ent_token = true`, one BiLSTM layer): the
+    /// first sub-token of each word through the BiLSTM, `SpanMarkerV0` over every span of up to
+    /// `max_width` words, the `<<ENT>>` hidden states through `prompt_rep_layer`, and their dot
+    /// products ([`crate::span`]). As an [`crate::EncoderBackend`] the model returns the
+    /// backbone's hidden states, as [`Head::Tokens`]; the span scores come from a
+    /// [`crate::span::SpanBackend`].
+    Span {
+        /// `max_width`: spans of 1 to `max_width` words.
+        max_width: usize,
+        /// `class_token_index`: the `<<ENT>>` id whose hidden states stand for the labels.
+        class_token: u32,
+    },
     /// A sentence-transformers embedding: one vector per row.
     Embed {
         /// The pooling mode.
@@ -118,7 +131,7 @@ impl Head {
         match self {
             Self::Classify { labels, .. } | Self::MeanClassify { labels, .. } => labels.len(),
             Self::Embed { dense, .. } => dense.last().map_or(hidden_size, |l| l.out_features),
-            Self::Tokens => hidden_size,
+            Self::Tokens | Self::Span { .. } => hidden_size,
         }
     }
 
@@ -137,6 +150,11 @@ impl Head {
             Self::MeanClassify { proj: 0, .. } => Err("a projector of width zero".into()),
             Self::MeanClassify { .. } => Ok(()),
             Self::Classify { .. } | Self::Tokens => Ok(()),
+            Self::Span { max_width: 0, .. } => Err("a span head with max_width 0".into()),
+            Self::Span { .. } if !hidden_size.is_multiple_of(2) => {
+                Err(format!("a BiLSTM over an odd width {hidden_size}"))
+            }
+            Self::Span { .. } => Ok(()),
             Self::Embed { dense, .. } => {
                 let mut width = hidden_size;
                 for (k, layer) in dense.iter().enumerate() {

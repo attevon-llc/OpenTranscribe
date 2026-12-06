@@ -1,5 +1,6 @@
 //! Host reference of `nembed_ln`: the embedding sum of `BertEmbeddings` (and its RoBERTa and
-//! DeBERTa-v2 variants), layer-normalised and rounded once to FP16.
+//! DeBERTa-v2 variants), layer-normalised and rounded once to FP16 (or kept in FP32,
+//! `nembed_ln_f32`).
 
 use ot_whisper::reference::enc::round_f16;
 use ot_whisper::reference::ops::layer_norm_eps;
@@ -87,6 +88,16 @@ pub fn sums(inputs: &EmbedInputs<'_>, shape: EmbedShape) -> Vec<Option<Vec<f32>>
 /// `mask_padded`, rounded once to FP16; a row [`sums`] rejects is NaN.
 #[must_use]
 pub fn embed_ln(inputs: &EmbedInputs<'_>, shape: EmbedShape) -> Vec<f32> {
+    normalised(inputs, shape, round_f16)
+}
+
+/// `nembed_ln_f32`: [`embed_ln`] with no rounding (the FP32 mode).
+#[must_use]
+pub fn embed_ln_f32(inputs: &EmbedInputs<'_>, shape: EmbedShape) -> Vec<f32> {
+    normalised(inputs, shape, |v| v)
+}
+
+fn normalised(inputs: &EmbedInputs<'_>, shape: EmbedShape, store: fn(f32) -> f32) -> Vec<f32> {
     let EmbedShape { seq, d, .. } = shape;
     let mut out = Vec::with_capacity(shape.batch * seq * d);
     for (r, sum) in sums(inputs, shape).into_iter().enumerate() {
@@ -98,7 +109,7 @@ pub fn embed_ln(inputs: &EmbedInputs<'_>, shape: EmbedShape) -> Vec<f32> {
             Some(sum) => out.extend(
                 layer_norm_eps(&sum, d, inputs.w, inputs.b, f64::from(shape.eps))
                     .into_iter()
-                    .map(round_f16),
+                    .map(store),
             ),
         }
     }

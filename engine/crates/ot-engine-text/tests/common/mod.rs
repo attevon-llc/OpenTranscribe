@@ -11,6 +11,7 @@ use ot_encoder::manifest::{Manifest, WeightDtype};
 use ot_encoder::program::ArenaSizes;
 use ot_encoder::reference::bert::HostEncoder;
 use ot_encoder::runner::Footprint;
+use ot_encoder::span::{SpanBackend, SpanBatch, SpanScores};
 use ot_encoder::{EncoderBackend, EncoderError, Output, TokenBatch};
 use ot_engine_config::TextRole;
 use ot_engine_core::{Class, FairnessKey, Readiness};
@@ -90,6 +91,27 @@ pub(crate) struct CountingPlacement {
     pub opens: Arc<AtomicUsize>,
     pub passes: Arc<AtomicUsize>,
     pub max_rows: Arc<AtomicUsize>,
+    /// Span models opened, span passes run and the most rows one span pass held.
+    pub span_opens: Arc<AtomicUsize>,
+    pub span_passes: Arc<AtomicUsize>,
+    pub span_max_rows: Arc<AtomicUsize>,
+}
+
+struct CountingSpan {
+    inner: Box<dyn SpanBackend>,
+    passes: Arc<AtomicUsize>,
+    max_rows: Arc<AtomicUsize>,
+}
+
+impl SpanBackend for CountingSpan {
+    fn manifest(&self) -> &Manifest {
+        self.inner.manifest()
+    }
+    fn scores(&self, batch: &SpanBatch) -> Result<Vec<SpanScores>, EncoderError> {
+        self.passes.fetch_add(1, Ordering::SeqCst);
+        self.max_rows.fetch_max(batch.len(), Ordering::SeqCst);
+        self.inner.scores(batch)
+    }
 }
 
 struct Counting {
@@ -122,6 +144,14 @@ impl Placement for CountingPlacement {
             max_rows: Arc::clone(&self.max_rows),
         }))
     }
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError> {
+        self.span_opens.fetch_add(1, Ordering::SeqCst);
+        Ok(Box::new(CountingSpan {
+            inner: HostPlacement.open_span(src)?,
+            passes: Arc::clone(&self.span_passes),
+            max_rows: Arc::clone(&self.span_max_rows),
+        }))
+    }
 }
 
 /// The tiny sets on a counting host placement over a fake 8 GiB card.
@@ -136,8 +166,17 @@ pub(crate) struct World {
 impl World {
     /// Batches wait up to `delay` and hold up to `max_batch` calls.
     pub(crate) fn new(delay: Duration, max_batch: u32) -> Self {
+        Self::with_residency(delay, max_batch, Duration::from_secs(120))
+    }
+
+    /// [`Self::new`] whose models may be evicted `min_residency` after their last use.
+    pub(crate) fn with_residency(delay: Duration, max_batch: u32, min_residency: Duration) -> Self {
         let placement = CountingPlacement::default();
-        let (pool, governor, registry) = tiny::pool(Arc::new(placement.clone()), delay, max_batch);
+        let (pool, governor, registry) = tiny::pool_with_residency(
+            Arc::new(placement.clone()),
+            (delay, max_batch),
+            min_residency,
+        );
         Self {
             root: tempfile::tempdir().unwrap(),
             governor,

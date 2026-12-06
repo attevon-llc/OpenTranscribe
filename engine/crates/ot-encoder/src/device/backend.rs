@@ -14,11 +14,13 @@ use super::exec::{Exec, Launch};
 use super::weights::DeviceWeights;
 use crate::backend::{EncoderBackend, Output};
 use crate::batch::TokenBatch;
+use crate::config::Family;
 use crate::error::EncoderError;
 use crate::families;
 use crate::graph::GraphSlots;
 use crate::heads::device::{DenseWeights, TailWeights, tail_weights};
 use crate::manifest::Manifest;
+use crate::program::Precision;
 use crate::reference::Stages;
 use crate::runner::{self, Programs};
 use crate::weights::TensorSource;
@@ -34,6 +36,7 @@ pub struct CudaEncoder {
     tail: Vec<DenseWeights>,
     manifest: Manifest,
     launch: Launch,
+    precision: Precision,
 }
 
 fn lock<T>(m: &Mutex<T>) -> Result<MutexGuard<'_, T>, EncoderError> {
@@ -55,12 +58,37 @@ impl CudaEncoder {
         src: &dyn TensorSource,
         launch: Launch,
     ) -> Result<Self, EncoderError> {
+        Self::with_precision(device, src, launch, Precision::Fp16)
+    }
+
+    /// [`Self::new`] in `precision`. The FP32 mode covers DeBERTa-v2 (GLiNER's backbone).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`]; [`EncoderError::Unsupported`] for another family in
+    /// [`Precision::Fp32`].
+    pub fn with_precision(
+        device: Arc<EncoderDevice>,
+        src: &dyn TensorSource,
+        launch: Launch,
+        precision: Precision,
+    ) -> Result<Self, EncoderError> {
         let manifest = src.manifest().clone();
         families::support(&manifest).map_err(EncoderError::Unsupported)?;
-        let mut programs = Programs::new(&manifest)?;
+        if precision == Precision::Fp32 && manifest.family != Family::DebertaV2 {
+            return Err(EncoderError::Unsupported(format!(
+                "the FP32 mode runs DeBERTa-v2, not {:?}",
+                manifest.family
+            )));
+        }
+        let mut programs = Programs::at(&manifest, precision)?;
         device.reserve(programs.arena_sizes()?)?;
-        let weights =
-            DeviceWeights::upload(device.runtime.stream(), src, &programs.f32_weights()?)?;
+        let weights = DeviceWeights::upload(
+            device.runtime.stream(),
+            src,
+            &programs.f32_weights()?,
+            precision,
+        )?;
         device.runtime.stream().synchronize()?;
         Ok(Self {
             graphs: Mutex::new(GraphSlots::default()),
@@ -70,7 +98,14 @@ impl CudaEncoder {
             tail: tail_weights(src)?,
             manifest,
             launch,
+            precision,
         })
+    }
+
+    /// The precision the model runs in.
+    #[must_use]
+    pub fn precision(&self) -> Precision {
+        self.precision
     }
 
     /// Device bytes of the model's weights.
@@ -97,7 +132,8 @@ impl CudaEncoder {
         self.with_exec(|exec, programs, tail| runner::stages(exec, programs, batch, tail))
     }
 
-    fn with_exec<T>(
+    /// Runs `f` with the device locked for one or more passes of this model.
+    pub(crate) fn with_exec<T>(
         &self,
         f: impl FnOnce(&mut Exec<'_>, &mut Programs, &TailWeights) -> Result<T, EncoderError>,
     ) -> Result<T, EncoderError> {
@@ -110,6 +146,7 @@ impl CudaEncoder {
             weights: &self.weights,
             graphs: &mut graphs,
             launch: self.launch,
+            precision: self.precision,
         };
         f(&mut exec, &mut programs, &self.tail)
     }

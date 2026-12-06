@@ -2,6 +2,7 @@
 """Gender oracle: the app's speaker-attribute policy and model on the CPU in FP32.
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/model_parity/oracle_gender.py [--limit N]
+        [--set ami-test16,icsi-s8]
 
 The Python gender service this oracle once imported is gone (v0.8.0: the engine classifies), so
 the reference is inlined here with its original policy: per speaker ``merge_adjacent_segments``
@@ -10,7 +11,9 @@ a 20 s ``center_window``, the ffmpeg fetch (``extract_audio_segment_np``, still 
 ``Wav2Vec2FeatureExtractor`` with ``do_normalize`` per clip, and the vote (each clip adds its
 winning probability to its label; the confidence is that sum over the clips). A forward hook on the model records each clip's logits, so the per-clip
 probabilities (not only the top class) are in the output. The segments are the reference RTTM
-speakers of B3 (Karpathy 2, ES2004a 4, IS1009a 4 speakers). Output ``outputs.json``:
+speakers of B3 (Karpathy 2, ES2004a 4, IS1009a 4 speakers), or with ``--set`` the reference
+speakers of speaker bank recording sets (``docs/benchmark-corpus/speaker_bank_sets.json``), with
+sex from the pinned ``labels/attributes`` files (SX-1 leg SX-L1). Output ``outputs.json``:
 ``speakers: [{recording, speaker, sex (AMI participants.xml), windows, clips: [{start, end,
 samples, probs}], votes, clip_count, label, confidence}]``.
 """
@@ -22,13 +25,29 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gender_sets
 import oracle_common as oc
+
+
+def _set_inputs(names: str) -> list[Path]:
+    """Input documents of bank recording sets, written under the inputs directory."""
+    from gender_head import data
+    from speaker_bank import catalog, store
+
+    sets, cat = catalog.load_sets(), catalog.load_catalog()
+    recordings = {
+        r.key: r for name in names.split(',') for r in catalog.resolve_set(name.strip(), sets, cat)
+    }
+    bank = data.BankPaths(store.Layout(store.default_root().resolve()))
+    out = oc.inputs_dir() / 'gender' / names.replace(',', '+')
+    return gender_sets.build_inputs(list(recordings.values()), bank, out)
 
 
 def main() -> int:
     parser = oc.base_parser(__doc__ or '')
+    parser.add_argument('--set', help='comma list of speaker bank recording sets (default: B3)')
     args = parser.parse_args()
-    paths = oc.read_inputs('b3/*.json')
+    paths = _set_inputs(args.set) if args.set else oc.read_inputs('b3/*.json')
 
     def compute():
         oc.bootstrap_app()

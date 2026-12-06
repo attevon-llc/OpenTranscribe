@@ -3,6 +3,7 @@
 * ``ot-parity-hyp/v1``: one engine's words and turns for one recording.
 * ``ot-parity-ref/v1``: the reference words, RTTM pointer and scored region for one recording.
 * ``ot-parity-score/v1``: scorer output; built in ``report.py``.
+* ``ot-parity-cluster-hyp/v1``: one clustering of bank vectors (``cluster_io.py``).
 * ``ot-speaker-bank-{key,rows,labels}/v1``: the speaker bank's three document kinds; the ids live
   here, the validators in ``scripts/speaker_bank/``.
 
@@ -26,6 +27,9 @@ SCORE_SCHEMA = 'ot-parity-score/v1'
 BANK_KEY_SCHEMA = 'ot-speaker-bank-key/v1'
 BANK_ROWS_SCHEMA = 'ot-speaker-bank-rows/v1'
 BANK_LABELS_SCHEMA = 'ot-speaker-bank-labels/v1'
+BANK_ATTRIBUTES_SCHEMA = 'ot-speaker-bank-attributes/v1'
+# A clustering of bank vectors: which cluster each (recording, row) was put in (scripts/parity/cluster_io.py).
+CLUSTER_HYP_SCHEMA = 'ot-parity-cluster-hyp/v1'
 
 
 class SchemaError(ValueError):

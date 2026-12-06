@@ -65,6 +65,8 @@ pub struct TextConfig {
     pub rerank: Vec<String>,
     /// Model sets served by `Text.EmbedText` and `POST /v1/embeddings`.
     pub embed: Vec<String>,
+    /// GLiNER span sets served by `Text.Ner` and used by `Text.DetectPii`'s `use_ner`.
+    pub ner: Vec<String>,
     /// The spaCy set `Text.Ner` and `Text.DetectPii` run on; empty for none.
     pub spacy: String,
     /// NLTK's `punkt_tab/english` directory `Text.Sentences` reads; empty for none.

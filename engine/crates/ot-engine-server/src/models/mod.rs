@@ -59,6 +59,16 @@ pub enum ModelsError {
     /// A Whisper export failed after its sources verified.
     #[error("export: {0}")]
     Export(String),
+    /// A file the set makes at provisioning is absent or not the pinned conversion.
+    #[error("{}: {what}; run `{}`", path.display(), manifest::convert_command(set))]
+    NotConverted {
+        /// The path.
+        path: PathBuf,
+        /// The set.
+        set: String,
+        /// What is wrong.
+        what: String,
+    },
     /// An I/O error.
     #[error("{context}: {source}")]
     Io {

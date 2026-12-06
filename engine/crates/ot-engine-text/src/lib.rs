@@ -13,7 +13,9 @@
 //! - [`service`]: the served roles and every capability's call path, with the checks every
 //!   request and backend reply goes through;
 //! - [`tokenize`]: the pinned `tokenizers` crate, called as Python's fast tokenizers are;
-//! - [`offsets`]: UTF-8 byte to code point offsets for span producers.
+//! - [`offsets`]: UTF-8 byte to code point offsets for span producers;
+//! - [`gliner`]: GLiNER-PII's `predict_entities` on `ot-encoder`'s span model, a
+//!   [`backend::SpanNer`] (and through [`native::pii`] Presidio's GLiNER model).
 //!
 //! - [`native`]: the real backends (RF-T2): the encoders through the model registry and the
 //!   VRAM governor, spaCy, the Presidio port, Punkt.
@@ -27,6 +29,7 @@ mod checks;
 pub mod error;
 #[cfg(feature = "test-fakes")]
 pub mod fake;
+pub mod gliner;
 pub mod lane;
 pub mod limits;
 pub mod native;

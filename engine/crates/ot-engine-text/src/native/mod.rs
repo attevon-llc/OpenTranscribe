@@ -4,6 +4,10 @@
 //!   the engine's model registry, with its weights leased from the VRAM governor before they
 //!   are read, lazily on the first call, evicted by class and recency or when idle, and
 //!   batched dynamically by length bucket on one runner thread per model.
+//! - [`span`]: GLiNER's span model registered the same way (weights lease, the shared arena,
+//!   lazy load, class-ordered and idle eviction, a batching runner), with
+//!   [`crate::gliner::GlinerModel`]'s text side around it as a span NER for `Text.Ner` and
+//!   `DetectPii`'s `use_ner`.
 //! - [`placement`]: where the encoders run (the card, FP16 on the engine's kernels, with the
 //!   shared activation arena leased once and the product algorithms persisted per device; or
 //!   the host, the FP32 reference).
@@ -23,6 +27,7 @@ pub mod placement;
 pub mod punkt;
 pub mod roles;
 pub mod spacy;
+pub mod span;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -33,8 +38,10 @@ pub use placement::{CudaPlacement, HostPlacement, Placement};
 pub use punkt::PunktSentences;
 pub use roles::EncoderRole;
 pub use spacy::{CpuPool, SpacyNer, SpacyNlp};
+pub use span::SpanModel;
 
 use crate::backend::{Backends, ModelInfo};
+use crate::gliner::GlinerModel;
 use crate::roles::{Role, RoleSelection};
 
 /// What a deployment asks the native backends for.
@@ -42,6 +49,9 @@ use crate::roles::{Role, RoleSelection};
 pub struct NativeSets {
     /// Encoder sets and the role each serves.
     pub encoders: Vec<(Role, EncoderSpec)>,
+    /// GLiNER span sets (`text.ner`): span NER models for `Text.Ner` and `DetectPii`'s
+    /// `use_ner`.
+    pub ners: Vec<EncoderSpec>,
     /// spaCy's package (the `[sets.spacy]` wheel, or an unpacked directory) and what `Ner`
     /// replies report, for `Ner` and `DetectPii`.
     pub spacy: Option<(PathBuf, ModelInfo)>,
@@ -92,7 +102,25 @@ pub fn build(
             other => skipped.push(format!("{}: an encoder cannot serve {other}", spec.set)),
         }
     }
-    let wants_spacy = selection.wants(Role::Ner) || selection.wants(Role::Pii);
+    let wants_ner = selection.wants(Role::Ner) || selection.wants(Role::Pii);
+    for spec in sets.ners.iter().filter(|_| wants_ner) {
+        let Some(pool) = pool else {
+            skipped.push(format!("{}: no encoder device", spec.set));
+            continue;
+        };
+        let made = pool
+            .add_span(spec)
+            .map_err(|e| e.to_string())
+            .and_then(|m| {
+                GlinerModel::on(&spec.dir, spec.info.clone(), Box::new(m))
+                    .map_err(|e| format!("{}: {e}", spec.set))
+            });
+        match made {
+            Ok(model) => backends.ners.push(Arc::new(model)),
+            Err(reason) => skipped.push(reason),
+        }
+    }
+    let wants_spacy = wants_ner;
     if let (true, Some((package, info))) = (wants_spacy, &sets.spacy) {
         let pool = Arc::new(CpuPool::new(sets.cpu_threads));
         match SpacyNlp::load(package, info.clone(), pool) {

@@ -49,21 +49,22 @@ fn mpnet_bias_passes_and_a_flipped_bucket_sign_fails() {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Flaw {
+pub(crate) enum Flaw {
     None,
     P2cTransposed,
     IndexSignFlipped,
 }
 
 /// `nattn_deberta_rel`'s arithmetic: the three terms summed in FP32 in the kernel's order,
-/// times the scale; the FP32 maximum, `exp`, FP32 sum and division; each probability rounded
-/// to FP16; padded query rows `1 / seq`.
-fn emulate(
+/// times the scale; the FP32 maximum, `exp`, FP32 sum and division; each probability
+/// stored by `store` (rounded to FP16, or kept in FP32 for `nattn_deberta_rel_f32`); padded
+/// query rows `1 / seq`.
+pub(crate) fn emulate(
     (scores, c2p, p2c): (&[f32], &[f32], &[f32]),
     table: &[u32],
     lens: &[u32],
     shape: RelScores,
-    flaw: Flaw,
+    (flaw, store): (Flaw, fn(f32) -> f32),
 ) -> Vec<f32> {
     let RelScores {
         batch,
@@ -80,7 +81,7 @@ fn emulate(
             for i in 0..seq {
                 let row = &mut out[(gh * seq + i) * seq..][..seq];
                 if i >= valid {
-                    row.fill(round_f16(1.0 / seq as f32));
+                    row.fill(store(1.0 / seq as f32));
                     continue;
                 }
                 let logits: Vec<f32> = (0..valid)
@@ -101,7 +102,7 @@ fn emulate(
                 let exps: Vec<f32> = logits.iter().map(|s| (s - max).exp()).collect();
                 let total: f32 = exps.iter().sum();
                 for (p, e) in row.iter_mut().zip(&exps) {
-                    *p = round_f16(e / total);
+                    *p = store(e / total);
                 }
             }
         }
@@ -130,7 +131,7 @@ fn deberta_terms_pass_and_a_transposed_p2c_or_flipped_index_fails() {
     let table = positions.index_table(shape.seq);
     let lens = [300, 171];
     let want = probabilities(terms, &table, &lens, shape);
-    let run = |flaw| emulate(terms, &table, &lens, shape, flaw);
+    let run = |flaw| emulate(terms, &table, &lens, shape, (flaw, round_f16));
     passes(
         kernel,
         &compare_halves(&run(Flaw::None), &want, Scale::Plain),

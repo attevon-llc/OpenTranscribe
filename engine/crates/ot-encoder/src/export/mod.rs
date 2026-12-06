@@ -1,5 +1,5 @@
 //! Export a Hugging Face BERT-family, MPNet, DeBERTa-v2 or wav2vec2 snapshot (or a GLiNER
-//! snapshot's backbone) to the runtime's layout and manifest.
+//! span model: its DeBERTa backbone and span head) to the runtime's layout and manifest.
 //!
 //! [`export_encoder`] is the one exporter: `ot-encoder-bench export` calls it, and the engine's
 //! provisioning (FD-4) will. It reads `config.json`, the safetensors weights (one file or an
@@ -13,6 +13,9 @@
 //! (`ot_whisper::export::snapshot`) and the hash helper are `ot-whisper`'s.
 
 mod convert;
+mod gliner;
+
+pub use gliner::MAX_TOKENS as GLINER_MAX_TOKENS;
 mod hf;
 mod wav2vec2;
 
@@ -188,7 +191,7 @@ impl TensorSource for Exported {
     }
 }
 
-/// The manifest [`export_encoder`] would write for the BERT-family snapshot in `model_dir`, with
+/// The manifest [`export_encoder`] would write for the BERT-family or GLiNER snapshot in `model_dir`, with
 /// no tensors: family, dimensions, head and row limit, from the JSON files alone. A caller that
 /// must know a model's size before it loads it (the engine's VRAM leases, its tokenizer's
 /// `max_length`) reads this instead of converting the weights.
@@ -212,8 +215,34 @@ pub fn describe_encoder(
     .manifest)
 }
 
-/// A BERT-family snapshot's identity, row limit and `Dense` module folders, from its JSON files.
+/// Whether `model_dir` is a GLiNER snapshot: `gliner_config.json` and no `config.json`.
+fn is_gliner(model_dir: &Path) -> bool {
+    !model_dir.join("config.json").is_file() && model_dir.join("gliner_config.json").is_file()
+}
+
+/// A GLiNER snapshot's identity and row limit, from `gliner_config.json`.
+fn describe_gliner(model_dir: &Path) -> Result<(Identity, usize), ExportError> {
+    let gliner: hf::GlinerConfig = read_json(&model_dir.join("gliner_config.json"))?;
+    let config = &gliner.encoder_config;
+    let family = config.family()?;
+    let dims = config.dims(family)?;
+    let identity = Identity {
+        family,
+        dims,
+        head: gliner::head(&gliner, dims.hidden_size)?,
+        audio: None,
+        relative: config.relative(family)?,
+    };
+    Ok((identity, gliner::MAX_TOKENS))
+}
+
+/// A BERT-family snapshot's identity, row limit and `Dense` module folders, from its JSON files
+/// (a GLiNER snapshot's from `gliner_config.json`).
 fn describe_text(model_dir: &Path) -> Result<(Identity, usize, Vec<PathBuf>), ExportError> {
+    if is_gliner(model_dir) {
+        let (identity, max_seq_length) = describe_gliner(model_dir)?;
+        return Ok((identity, max_seq_length, Vec::new()));
+    }
     let config: hf::HfConfig = read_json(&model_dir.join("config.json"))?;
     let family = config.family()?;
     if family.is_audio() {
@@ -250,8 +279,8 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
         #[serde(default)]
         model_type: String,
     }
-    if !model_dir.join("config.json").is_file() && model_dir.join("gliner_config.json").is_file() {
-        return export_gliner_backbone(model_dir, options);
+    if is_gliner(model_dir) {
+        return export_gliner(model_dir, options);
     }
     let kind: ModelType = read_json(&model_dir.join("config.json"))?;
     if Family::from_model_type(&kind.model_type) == Some(Family::Wav2vec2) {
@@ -288,35 +317,24 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     finish(identity, max_seq_length, source, options, converted)
 }
 
-/// A GLiNER snapshot's encoder (`gliner_config.json` and no `config.json`): the backbone's
-/// configuration from `encoder_config`, its weights under [`hf::GLINER_BACKBONE`], and the
-/// last hidden state as the output ([`Head::Tokens`]). GLiNER's own head is RF-E4's.
-fn export_gliner_backbone(
-    model_dir: &Path,
-    options: &ExportOptions,
-) -> Result<Exported, ExportError> {
-    let gliner: hf::GlinerConfig = read_json(&model_dir.join("gliner_config.json"))?;
-    let config = gliner.encoder_config;
-    let family = config.family()?;
-    let dims = config.dims(family)?;
-    let relative = config.relative(family)?;
-    let head = Head::Tokens;
+/// A GLiNER snapshot (`gliner_config.json` and no `config.json`): the backbone's configuration
+/// from `encoder_config`, its weights under [`gliner::GLINER_BACKBONE`], and the span head
+/// ([`Head::Span`], [`gliner`]).
+fn export_gliner(model_dir: &Path, options: &ExportOptions) -> Result<Exported, ExportError> {
+    let (identity, max_seq_length) = describe_gliner(model_dir)?;
     let source = provenance(model_dir, options)?;
-    let weights = hf::open_weights(model_dir, &[hf::GLINER_BACKBONE])?;
-    let converted = convert::convert((family, &dims, &head, relative.as_ref()), &weights, &[])?;
-    finish(
-        Identity {
-            family,
-            dims,
-            head,
-            audio: None,
-            relative,
-        },
-        dims.max_tokens(family),
-        source,
-        options,
-        converted,
-    )
+    let weights = hf::open_weights(model_dir, &[gliner::GLINER_BACKBONE])?;
+    let converted = convert::convert(
+        (
+            identity.family,
+            &identity.dims,
+            &identity.head,
+            identity.relative.as_ref(),
+        ),
+        &weights,
+        &[],
+    )?;
+    finish(identity, max_seq_length, source, options, converted)
 }
 
 /// The model's identity and dimensions, as the manifest records them.

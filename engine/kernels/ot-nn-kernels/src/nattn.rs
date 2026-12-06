@@ -40,7 +40,9 @@ mod flash;
 
 pub use deberta::MAX_SEQ;
 
-use cuda_device::{DisjointSlice, kernel};
+use cuda_device::{DisjointSlice, SharedArray, kernel};
+
+use crate::common::MAX_WARPS;
 
 /// Keys per tile of the online softmax.
 pub const KEY_TILE: usize = 64;
@@ -187,7 +189,51 @@ pub fn nattn_deberta_rel(
     span2: u32,
     scale: f32,
 ) {
-    deberta::run(
-        scores, c2p, p2c, index, lens, &mut probs, heads, seq, ld, span2, scale,
-    );
+    static mut ROW: SharedArray<f32, MAX_SEQ> = SharedArray::UNINIT;
+    static mut SCRATCH: SharedArray<f32, MAX_WARPS> = SharedArray::UNINIT;
+    // SAFETY: raw pointers to this block's shared arrays, handed to `deberta::run` alone, which
+    // the launcher's checks (`seq <= MAX_SEQ`, the buffer lengths) make safe to call.
+    unsafe {
+        let shared = (
+            SharedArray::as_raw_mut_ptr(&raw mut ROW),
+            SharedArray::as_raw_mut_ptr(&raw mut SCRATCH),
+        );
+        deberta::run(
+            scores, c2p, p2c, index, lens, &mut probs, heads, seq, ld, span2, scale, shared,
+        );
+    }
+}
+
+/// [`nattn_deberta_rel`] with FP32 probabilities: the FP32 mode's attention, whose `P · V`
+/// takes FP32 operands.
+#[kernel]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a kernel's parameter list is its launch ABI, mirrored by its launcher"
+)]
+pub fn nattn_deberta_rel_f32(
+    scores: &[f32],
+    c2p: &[f32],
+    p2c: &[f32],
+    index: &[u32],
+    lens: &[u32],
+    mut probs: DisjointSlice<f32>,
+    heads: u32,
+    seq: u32,
+    ld: u32,
+    span2: u32,
+    scale: f32,
+) {
+    static mut ROW: SharedArray<f32, MAX_SEQ> = SharedArray::UNINIT;
+    static mut SCRATCH: SharedArray<f32, MAX_WARPS> = SharedArray::UNINIT;
+    // SAFETY: as in `nattn_deberta_rel`.
+    unsafe {
+        let shared = (
+            SharedArray::as_raw_mut_ptr(&raw mut ROW),
+            SharedArray::as_raw_mut_ptr(&raw mut SCRATCH),
+        );
+        deberta::run(
+            scores, c2p, p2c, index, lens, &mut probs, heads, seq, ld, span2, scale, shared,
+        );
+    }
 }

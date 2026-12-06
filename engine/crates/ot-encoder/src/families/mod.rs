@@ -20,7 +20,7 @@ use crate::config::Family;
 use crate::graph::PassKey;
 use crate::heads::device as head;
 use crate::manifest::Manifest;
-use crate::program::Program;
+use crate::program::{Precision, Program};
 
 /// Why `manifest` cannot run on the CUDA device, if it cannot: its family's kernel limits.
 ///
@@ -38,17 +38,18 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
 
 const AUDIO: &str = "wav2vec2 is not a token family: it runs in families::wav2vec2";
 
-/// The pass of `manifest` at `key`: the family's encoder, then the head. The program takes any
-/// width (the host emulation runs the tiny test models); [`support`] is the device's check.
+/// The pass of `manifest` at `key` in `precision` (which sizes DeBERTa's attention chunks): the
+/// family's encoder, then the head. The program takes any width (the host emulation runs the
+/// tiny test models); [`support`] is the device's check.
 ///
 /// # Errors
 ///
 /// [`head::support`]'s message when the head has no device operations, or an audio family.
-pub fn program(manifest: &Manifest, key: PassKey) -> Result<Program, String> {
+pub fn program(manifest: &Manifest, key: PassKey, precision: Precision) -> Result<Program, String> {
     let mut ops = match manifest.family {
         Family::Bert | Family::Roberta | Family::Distilbert => bert::encoder(manifest, key)?,
         Family::Mpnet => mpnet::encoder(manifest, key)?,
-        Family::DebertaV2 => deberta::encoder(manifest, key)?,
+        Family::DebertaV2 => deberta::encoder(manifest, key, precision)?,
         Family::Wav2vec2 => return Err(AUDIO.into()),
     };
     let readback = head::ops(manifest, key, &mut ops)?;

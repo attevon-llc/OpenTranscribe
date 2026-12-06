@@ -11,21 +11,28 @@
 //! - [`strings`]: `StringStore` ids (MurmurHash64A seed 1, reserved symbol ids).
 //! - [`lexeme`] and [`attrs`]: the lexeme getters (LOWER, NORM, PREFIX, SUFFIX, SHAPE, IS_SPACE,
 //!   IS_PUNCT, IS_STOP, LIKE_NUM) and their attribute ids.
+//! - [`tokenizer`]: the rule-based tokenizer, special cases and the final matcher pass.
+//! - [`regex_compat`]: Python `re` patterns on `fancy-regex` with Python's semantics.
 //! - [`unicode`]: CPython's Unicode predicates and `str.lower`, from recorded tables.
+//! - [`oracle`]: the token-table format the Python oracle writes.
 
 #![forbid(unsafe_code)]
 
 pub mod attrs;
 pub mod config;
 pub mod lexeme;
+pub mod oracle;
 pub mod package;
+pub mod regex_compat;
 pub mod strings;
+pub mod tokenizer;
 pub mod unicode;
 
 pub use attrs::Attr;
 pub use package::Package;
+pub use tokenizer::{Doc, Token, Tokenizer};
 
-/// Everything that can fail while loading the package.
+/// Everything that can fail while loading the package or tokenizing.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A file could not be read.
@@ -74,6 +81,14 @@ pub enum Error {
         /// 1-based line, 0 when the problem is a lookup.
         line: usize,
         /// What is wrong.
+        detail: String,
+    },
+    /// A Python pattern could not be translated or compiled, or hit its backtracking limit.
+    #[error("regex {pattern:?}: {detail}")]
+    Regex {
+        /// The start of the Python source.
+        pattern: String,
+        /// What failed.
         detail: String,
     },
     /// The package is not en_core_web_sm 3.8.0.

@@ -14,6 +14,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+fancy-regex.workspace = true
 # Not used directly: selects the zlib backend of the flate2 that zip's deflate reader uses.
 flate2.workspace = true
 murmur2.workspace = true

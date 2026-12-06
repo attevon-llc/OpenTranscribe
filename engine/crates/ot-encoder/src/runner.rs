@@ -1,0 +1,205 @@
+//! A batch through any [`Executor`]: cut into passes, padded, run, read back and reassembled.
+//!
+//! The one driver of the device path, shared by the CUDA backend and the host emulation, so the
+//! CPU tests exercise the same pass splitting, padding and row bookkeeping the GPU runs.
+
+use crate::backend::Output;
+use crate::batch::TokenBatch;
+use crate::error::EncoderError;
+use crate::families::bert;
+use crate::graph::{self, PassKey};
+use crate::heads::device::{TailWeights, concat, finish};
+use crate::manifest::Manifest;
+use crate::program::{ArenaSizes, Executor, PassInputs, Program, Readback};
+use crate::reference::Stages;
+
+/// The programs of one model, built on first use per [`PassKey`].
+#[derive(Debug, Clone)]
+pub struct Programs {
+    manifest: Manifest,
+    built: Vec<Program>,
+}
+
+impl Programs {
+    /// The programs of `manifest`. The CUDA backend checks [`bert::support`] first; the host
+    /// emulation runs any width.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Unsupported`] when the head has no device operations.
+    pub fn new(manifest: &Manifest) -> Result<Self, EncoderError> {
+        crate::heads::device::support(manifest).map_err(EncoderError::Unsupported)?;
+        Ok(Self {
+            manifest: manifest.clone(),
+            built: Vec::new(),
+        })
+    }
+
+    /// The model's manifest.
+    #[must_use]
+    pub fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+
+    /// The program of `key`.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Unsupported`] as [`Self::new`].
+    pub fn get(&mut self, key: PassKey) -> Result<&Program, EncoderError> {
+        let index = match self.built.iter().position(|p| p.key == key) {
+            Some(i) => i,
+            None => {
+                let program =
+                    bert::program(&self.manifest, key).map_err(EncoderError::Unsupported)?;
+                self.built.push(program);
+                self.built.len() - 1
+            }
+        };
+        self.built
+            .get(index)
+            .ok_or_else(|| EncoderError::Unsupported("no program".into()))
+    }
+
+    /// Every key the model may run: rows up to its `max_seq_length`.
+    #[must_use]
+    pub fn keys(&self) -> Vec<PassKey> {
+        graph::keys(self.manifest.max_seq_length)
+    }
+
+    /// The arena the largest of the model's passes needs.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Unsupported`] as [`Self::new`].
+    pub fn arena_sizes(&mut self) -> Result<ArenaSizes, EncoderError> {
+        let mut sizes = ArenaSizes::default();
+        for key in self.keys() {
+            sizes = sizes.max(self.get(key)?.needs());
+        }
+        Ok(sizes)
+    }
+
+    /// The tensors the device keeps in FP32.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Unsupported`] as [`Self::new`].
+    pub fn f32_weights(&mut self) -> Result<Vec<String>, EncoderError> {
+        let key = PassKey {
+            class: 1,
+            bucket: graph::LENGTH_BUCKETS[0],
+        };
+        Ok(self.get(key)?.f32_weights())
+    }
+}
+
+/// The batch's passes, or [`EncoderError::TooLong`] for a row past the largest bucket.
+fn plan(batch: &TokenBatch) -> Result<Vec<graph::Pass>, EncoderError> {
+    graph::passes(batch.lengths()).ok_or_else(|| EncoderError::TooLong {
+        len: batch.lengths().iter().copied().max().unwrap_or(0),
+        max: graph::LENGTH_BUCKETS[graph::LENGTH_BUCKETS.len() - 1],
+    })
+}
+
+/// Runs one pass's program and reads back what its head left.
+fn pass<E: Executor + ?Sized>(
+    exec: &mut E,
+    programs: &mut Programs,
+    (batch, p): (&TokenBatch, &graph::Pass),
+    stages: Option<&mut Stages>,
+    tail: &TailWeights,
+) -> Result<Output, EncoderError> {
+    let manifest = programs.manifest.clone();
+    let inputs = PassInputs::new(
+        batch,
+        p.rows.clone(),
+        p.key,
+        manifest.dims.pad_token_id,
+        manifest.family.has_token_types(),
+    )?;
+    exec.upload(&inputs)?;
+    let program = programs.get(p.key)?;
+    exec.execute(program, stages)?;
+    let values = match &program.readback {
+        Readback::Scores { logits, scores, .. } => (exec.read(*logits)?, Some(exec.read(*scores)?)),
+        Readback::Embeddings { values, .. } => (exec.read(*values)?, None),
+    };
+    Ok(finish(
+        &manifest,
+        &program.readback,
+        values,
+        p.rows.len(),
+        tail,
+    ))
+}
+
+/// The model's output for `batch` on `exec`.
+///
+/// # Errors
+///
+/// [`EncoderError`] when the batch does not fit the model or a pass fails.
+pub fn run<E: Executor + ?Sized>(
+    exec: &mut E,
+    programs: &mut Programs,
+    batch: &TokenBatch,
+    tail: &TailWeights,
+) -> Result<Output, EncoderError> {
+    batch.check(&programs.manifest)?;
+    let mut parts = Vec::new();
+    for p in plan(batch)? {
+        parts.push(pass(exec, programs, (batch, &p), None, tail)?);
+    }
+    concat(parts).ok_or_else(|| EncoderError::Shape("passes of different heads".into()))
+}
+
+/// The output and the stage activations (`emb`, `layer<k>`) of a batch that fits one pass, each
+/// stage as [`valid_tokens`] (`[Σ len][d]`), the form the host reference's stages are compared in.
+///
+/// # Errors
+///
+/// [`EncoderError::Shape`] when the batch needs more than one pass; as [`run`] otherwise.
+pub fn stages<E: Executor + ?Sized>(
+    exec: &mut E,
+    programs: &mut Programs,
+    batch: &TokenBatch,
+    tail: &TailWeights,
+) -> Result<(Stages, Output), EncoderError> {
+    batch.check(&programs.manifest)?;
+    let passes = plan(batch)?;
+    let [only] = passes.as_slice() else {
+        return Err(EncoderError::Shape(format!(
+            "a stage run takes one pass; this batch needs {}",
+            passes.len()
+        )));
+    };
+    let mut raw = Stages::new();
+    let output = pass(exec, programs, (batch, only), Some(&mut raw), tail)?;
+    let d = programs.manifest.dims.hidden_size;
+    let stages = raw
+        .into_iter()
+        .map(|(name, values)| {
+            (
+                name,
+                valid_tokens(&values, only.key.bucket, batch.lengths(), d),
+            )
+        })
+        .collect();
+    Ok((stages, output))
+}
+
+/// The valid tokens of every row of `[rows][seq][d]` activations, concatenated: `[Σ len][d]`.
+#[must_use]
+pub fn valid_tokens(values: &[f32], seq: usize, lengths: &[usize], d: usize) -> Vec<f32> {
+    lengths
+        .iter()
+        .enumerate()
+        .flat_map(|(r, &len)| {
+            values
+                .get(r * seq * d..(r * seq + len) * d)
+                .unwrap_or(&[])
+                .iter()
+                .copied()
+        })
+        .collect()
+}

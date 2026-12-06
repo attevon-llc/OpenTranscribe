@@ -2,12 +2,14 @@
 //!
 //! - [`classify`]: sequence classification and the cross-encoder logit.
 //! - [`pool`]: sentence-transformers pooling, `Dense` and `Normalize`.
+//! - [`device`]: the same heads as device operations, and the host tail they leave.
 //!
 //! They take the encoder's last hidden state `[rows][seq][d]` and the batch's lengths, so every
 //! backend that produces a hidden state on the host can reuse them; the device path runs its own
 //! kernels (`npool_*`, `nhead_*`) and is judged against these.
 
 pub mod classify;
+pub mod device;
 pub mod pool;
 
 use crate::backend::Output;

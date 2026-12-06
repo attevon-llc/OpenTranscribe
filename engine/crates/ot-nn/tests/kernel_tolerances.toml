@@ -7,8 +7,11 @@
 # Whisper kernels (wenc_*, wgelu_erf, wattn_enc_flash_f16) are judged with ot-whisper's own file,
 # so they have one limit wherever they run.
 #
-# Every limit here is PROVISIONAL until the coordinator's E-1 leg: it replaces each with twice the
-# device's measured figure, and a planted defect in tests/kernel_numerics must still fail it by 2x.
+# Each kernel's limits are twice the largest of three figures: the E-1 leg on the RTX 3080 Ti
+# (GPU 1, sm_86, 2026-12-05, `tests/kernels_gpu.rs`, the maximum over the kernel's rows), the host
+# emulation of the kernel as written (tests/kernel_numerics) and the host reference against
+# PyTorch (tests/kernel_refs). Every planted defect still fails its limit by at least 2x
+# (tests/kernel_numerics).
 
 # Bit-equal copies (im2col).
 [classes.exact]
@@ -39,52 +42,77 @@ max_abs = 1e-5
 [classes.probability]
 max_abs = 1e-4
 
-# Kernels, with the class that fits.
+# Kernels, with the class that fits. "E-1" is the device maximum over the leg's rows, "emulated"
+# the host emulation of the kernel as written.
 
-# The fused BERT/RoBERTa/DeBERTa embedding: the layer norm is wenc_layernorm's arithmetic over
-# an FP32 sum (word + type + position), so wenc_layernorm's K-1 limits (ot-whisper's file).
+# The fused BERT/RoBERTa/DeBERTa embedding: wenc_layernorm's arithmetic over an FP32 sum.
+# E-1: rel_l2 6.70e-6, 58 of 392,448 differ, gamma 0 on all three families. With gamma 0 on the
+# device, its limit stays the shared layer norm's (its host emulation's 2.37e-8 x 2, ot-whisper).
 [kernels.nembed_ln]
 class = "accumulation_order"
 max_scaled_excess = 5e-8
-max_rel_l2 = 1.9e-5
-max_differing_fraction = 1.2e-3
+max_rel_l2 = 1.35e-5
+max_differing_fraction = 3e-4
 
 # Same algorithm and rounding points as wattn_enc_flash_f16, judged against reference::attn.
+# h64: E-1 rel_l2 1.26e-4 (3 x 512 tokens), emulated 1.54e-4.
 [kernels.nattn_flash_lens_h64]
 class = "fused"
+max_rel_l2 = 3.1e-4
 
+# h32: E-1 rel_l2 1.70e-4 (3 x 512 tokens), emulated 1.45e-4.
 [kernels.nattn_flash_lens_h32]
 class = "fused"
+max_rel_l2 = 3.4e-4
 
+# E-1 and emulated: bit-equal.
 [kernels.nconv_im2col1d]
 class = "exact"
 
-# Per-channel statistics over up to 64,000 frames in FP32: a longer sum than a layer norm's row,
-# so the class limits until E-1 measures it.
+# Per-channel statistics over up to 64,000 frames in FP32. E-1: gamma 3.32e-7, rel_l2 1.24e-5,
+# 6,923 of 13.1M differ (5.3e-4); emulated gamma 0, rel_l2 5.3e-6, 2.9e-4 differ.
 [kernels.nconv_groupnorm_time]
 class = "accumulation_order"
+max_scaled_excess = 6.7e-7
+max_rel_l2 = 2.5e-5
+max_differing_fraction = 1.1e-3
 
-# 6,144 FP32 products per output (k 128 x 48 channels).
+# 6,144 FP32 products per output (k 128 x 48 channels). E-1: gamma 6.48e-9, rel_l2 1.34e-5,
+# 375 of 153,600 differ (2.44e-3).
 [kernels.nconv_grouped]
 class = "accumulation_order"
+max_scaled_excess = 1.3e-8
+max_rel_l2 = 2.7e-5
+max_differing_fraction = 4.9e-3
 
+# E-1: rel_l2 5.29e-8, max_abs 2.98e-8; emulated rel_l2 2.68e-9, max_abs 1.49e-8.
 [kernels.npool_mean]
 class = "fp32_reduction"
+max_rel_l2 = 1.1e-7
+max_abs = 6e-8
 
-[kernels.npool_cls_tanh]
-class = "one_rounding"
-
+# E-1: rel_l2 5.05e-8, max_abs 7.45e-9; the reference against F.normalize: rel_l2 4.92e-8,
+# max_abs 2.98e-8.
 [kernels.npool_l2norm]
 class = "fp32_reduction"
+max_rel_l2 = 1.1e-7
+max_abs = 6e-8
 
-# libdevice expf against f64 exp: a few FP32 ulp, far inside the class's 1e-4.
+# E-1: 0 of 12,288 differ (inputs to +-3): libdevice tanhf rounds to the same FP16 as f64 tanh.
+[kernels.npool_cls_tanh]
+class = "one_rounding"
+max_ulp = 0
+max_differing_fraction = 0.0
+
+# libdevice expf against f64 exp. E-1: max_abs 5.96e-8.
 [kernels.nhead_sigmoid]
 class = "probability"
-max_abs = 2e-6
+max_abs = 1.2e-7
 
+# E-1: max_abs 5.96e-8 (rows of 2, 33 and 64 logits).
 [kernels.nhead_softmax]
 class = "probability"
-max_abs = 2e-6
+max_abs = 1.2e-7
 
 # Relative-position attention (lane RF-K1), provisional until E-1 like every row above.
 

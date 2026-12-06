@@ -31,7 +31,25 @@ pub enum EncoderError {
         /// The manifest's `max_seq_length`.
         max: usize,
     },
+    /// A model the backend cannot run (the device kernels' limits).
+    #[error("unsupported: {0}")]
+    Unsupported(String),
+    /// The device failed or refused a call.
+    #[error("device: {0}")]
+    Device(String),
     /// Weights that cannot be read.
     #[error(transparent)]
     Weights(#[from] WeightsError),
+}
+
+impl From<cudakit::Error> for EncoderError {
+    fn from(e: cudakit::Error) -> Self {
+        Self::Device(e.to_string())
+    }
+}
+
+impl From<cudakit::cudarc::driver::DriverError> for EncoderError {
+    fn from(e: cudakit::cudarc::driver::DriverError) -> Self {
+        Self::Device(e.to_string())
+    }
 }

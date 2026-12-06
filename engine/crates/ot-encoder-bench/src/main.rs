@@ -1,11 +1,12 @@
 //! `ot-encoder-bench`: the measurement binary of `ot-encoder` (plan section 3.3).
 //!
-//! The coordinator runs it in the E- and P-legs (plan section 5.3); lanes never run it on a GPU.
-//! RF-E1 adds `export` and `reference` (CPU only); RF-E2 adds `stages`, `run` and `sweep` on the
-//! device path.
+//! The coordinator runs it in the E- and P-legs (plan section 5.3). RF-E1 adds `export` and
+//! `reference` (CPU only); RF-E2 adds `stages` and `run` on the device path (`--backend cuda`
+//! needs the `kernels` feature and a GPU other than GPU 0; the host emulation needs neither).
 
 #![forbid(unsafe_code)]
 
+mod device;
 mod ids;
 
 use std::path::{Path, PathBuf};
@@ -13,10 +14,11 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use ot_encoder::EncoderBackend;
+use ot_encoder::device::Launch;
 use ot_encoder::export::{ExportError, ExportOptions, export_encoder};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::reference::bert::HostEncoder;
-use ot_encoder::weights::{EncoderWeights, TensorSource};
+use ot_encoder::weights::TensorSource;
 
 /// Measurement legs of the native encoder runtime
 #[derive(Debug, Parser)]
@@ -64,6 +66,58 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// One batch eagerly on a backend, every stage and the head against the FP32 host
+    /// reference (and the Python oracle's outputs.safetensors when given), as JSON
+    Stages {
+        /// An exported model directory or a Hugging Face snapshot
+        #[arg(long)]
+        model: PathBuf,
+        /// Token ids, as for `reference` (the oracle's inputs.json)
+        #[arg(long)]
+        ids: PathBuf,
+        /// The Python oracle's outputs.safetensors (scripts/encoder_oracle/real_refs.py)
+        #[arg(long)]
+        oracle: Option<PathBuf>,
+        /// Which implementation of the device pass runs
+        #[arg(long, value_enum, default_value_t = device::Backend::Cuda)]
+        backend: device::Backend,
+        /// Visible CUDA ordinal (set CUDA_VISIBLE_DEVICES to an allowed card, never GPU 0)
+        #[arg(long, default_value_t = 0)]
+        gpu: usize,
+        /// Write the JSON here instead of stdout
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// A batch through a backend `repeat` times: its output and the milliseconds of each run
+    Run {
+        /// An exported model directory or a Hugging Face snapshot
+        #[arg(long)]
+        model: PathBuf,
+        /// Token ids, as for `reference`
+        #[arg(long)]
+        ids: PathBuf,
+        /// Which implementation runs
+        #[arg(long, value_enum, default_value_t = device::Backend::Cuda)]
+        backend: device::Backend,
+        /// Visible CUDA ordinal
+        #[arg(long, default_value_t = 0)]
+        gpu: usize,
+        /// Replay a CUDA graph per pass shape, or queue every launch
+        #[arg(long, value_enum, default_value_t = LaunchArg::Graphs)]
+        launch: LaunchArg,
+        /// Runs
+        #[arg(long, default_value_t = 1)]
+        repeat: usize,
+        /// Write the JSON here instead of stdout
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum LaunchArg {
+    Graphs,
+    Eager,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -92,6 +146,8 @@ enum BenchError {
     Encoder(#[from] ot_encoder::EncoderError),
     #[error("{path}: {message}")]
     Input { path: PathBuf, message: String },
+    #[error("compare: {0}")]
+    Compare(String),
 }
 
 fn main() -> ExitCode {
@@ -115,6 +171,41 @@ fn main() -> ExitCode {
             },
         ),
         Command::Reference { model, ids, out } => reference(&model, &ids, out.as_deref()),
+        Command::Stages {
+            model,
+            ids,
+            oracle,
+            backend,
+            gpu,
+            out,
+        } => device::stages(&device::StageArgs {
+            model: &model,
+            ids: &ids,
+            oracle: oracle.as_deref(),
+            backend,
+            gpu,
+        })
+        .and_then(|json| write_json(&json, out.as_deref())),
+        Command::Run {
+            model,
+            ids,
+            backend,
+            gpu,
+            launch,
+            repeat,
+            out,
+        } => device::run(&device::RunArgs {
+            model: &model,
+            ids: &ids,
+            backend,
+            gpu,
+            launch: match launch {
+                LaunchArg::Graphs => Launch::Graphs,
+                LaunchArg::Eager => Launch::Eager,
+            },
+            repeat,
+        })
+        .and_then(|json| write_json(&json, out.as_deref())),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -141,20 +232,14 @@ fn export(snapshot: &Path, out: &Path, options: ExportOptions) -> Result<(), Ben
 }
 
 fn reference(model: &Path, ids: &Path, out: Option<&Path>) -> Result<(), BenchError> {
-    let host = if model.join(ot_encoder::manifest::MANIFEST_FILE).is_file() {
-        HostEncoder::new(&EncoderWeights::open(model)?)?
-    } else {
-        let options = ExportOptions {
-            dtype: WeightDtype::F32,
-            repository: Some(model.display().to_string()),
-            revision: Some("local".into()),
-            license: "NOASSERTION".into(),
-        };
-        HostEncoder::new(&export_encoder(model, &options)?)?
-    };
+    let host = HostEncoder::new(device::source(model, WeightDtype::F32)?.as_ref())?;
     let batch = ids::read_batch(ids, host.manifest().dims.pad_token_id)?;
     let output = host.run(&batch)?;
-    let json = ids::output_json(&output, batch.rows());
+    write_json(&ids::output_json(&output, batch.rows()), out)
+}
+
+/// `json` to `out`, or stdout.
+fn write_json(json: &serde_json::Value, out: Option<&Path>) -> Result<(), BenchError> {
     let text = format!("{json}\n");
     match out {
         Some(path) => std::fs::write(path, text).map_err(|e| BenchError::Input {

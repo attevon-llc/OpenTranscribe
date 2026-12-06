@@ -1,0 +1,453 @@
+//! The CUDA [`Executor`]: each [`Op`] as a kernel launch or a cuBLASLt product, and each pass
+//! shape recorded once as a CUDA graph.
+//!
+//! **Products (WN plan F7, cudakit guide section 5).** A linear layer with a bias is
+//! `wenc_fill_bias` then the product accumulated onto it (β = 1), PyTorch's `addmm` rounding,
+//! exactly as `ot_whisper::cuda::gemm`; DistilBERT's `pre_classifier` adds cuBLASLt's ReLU
+//! epilogue, which applies to `α·A·B + β·C`. The classifier is FP16 operands with FP32 output and
+//! cuBLASLt's bias epilogue (an FP32 bias, as cudakit requires for FP32 output); a
+//! sentence-transformers `Dense` layer is an FP32 product. The first-token rows of the pooler are
+//! read in place with a row stride (`Matmul::with_strides`). Plans come from the device's
+//! `MatmulCache` with no tuning, so a new shape needs no stream work and may be met inside a
+//! capture.
+//!
+//! **Graphs (cudakit guide section 6).** The first run of a [`PassKey`] is eager (it plans every
+//! product and its result is used), then the same operations are captured; later runs refill
+//! the inputs and replay. A stage run is always eager, reading each [`Op::Mark`] back.
+
+use cudakit::cudarc::driver::{CudaSlice, CudaView};
+use cudakit::{Epilogue, Graph, Math, Matmul, Operands, Output, Scale};
+use half::f16;
+use ot_nn::kernels::embed::{EmbedIds, EmbedTables};
+use ot_nn::reference::attn::LenAttention;
+use ot_nn::reference::embed::EmbedShape;
+use ot_whisper::kernels::enc::Norm;
+
+use super::EncoderDevice;
+use super::weights::DeviceWeights;
+use crate::arena::{DeviceArena, index, split};
+use crate::error::EncoderError;
+use crate::graph::{GraphSlots, PassKey};
+use crate::layout;
+use crate::program::{Buf, Executor, Gemm, Op, PassInputs, Program, Region};
+use crate::reference::Stages;
+
+/// How a pass is launched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Launch {
+    /// One captured graph per pass shape: the default.
+    Graphs,
+    /// Every operation queued one by one, for comparison with the graphs.
+    Eager,
+}
+
+/// One pass's view of the device: the shared arena (locked by the caller for the whole pass),
+/// one model's weights and its graphs.
+pub(crate) struct Exec<'a> {
+    pub(crate) device: &'a EncoderDevice,
+    pub(crate) arena: &'a mut DeviceArena,
+    pub(crate) weights: &'a DeviceWeights,
+    pub(crate) graphs: &'a mut GraphSlots<Graph>,
+    pub(crate) launch: Launch,
+}
+
+fn missing(what: &str) -> EncoderError {
+    EncoderError::Device(format!("the arena has no {what}"))
+}
+
+fn half_index(buf: Buf) -> Result<usize, EncoderError> {
+    index(&Buf::HALF, buf).ok_or_else(|| missing("such FP16 buffer"))
+}
+
+fn float_index(buf: Buf) -> Result<usize, EncoderError> {
+    index(&Buf::FLOAT, buf).ok_or_else(|| missing("such FP32 buffer"))
+}
+
+/// The first `len` elements of `slice` as a view.
+fn view<T>(slice: &CudaSlice<T>, len: usize) -> Result<CudaView<'_, T>, EncoderError> {
+    if len > slice.len() {
+        return Err(EncoderError::Device(format!(
+            "{len} elements of a {}-element buffer",
+            slice.len()
+        )));
+    }
+    Ok(slice.slice(..len))
+}
+
+fn check(len: usize, slice_len: usize) -> Result<(), EncoderError> {
+    if len > slice_len {
+        return Err(EncoderError::Device(format!(
+            "{len} elements of a {slice_len}-element buffer"
+        )));
+    }
+    Ok(())
+}
+
+impl Exec<'_> {
+    fn enqueue(
+        &mut self,
+        program: &Program,
+        mut stages: Option<&mut Stages>,
+    ) -> Result<(), EncoderError> {
+        for op in &program.ops {
+            self.op(op, program.key, stages.as_deref_mut())?;
+        }
+        Ok(())
+    }
+
+    fn capture(&mut self, program: &Program) -> Result<Graph, EncoderError> {
+        let device = self.device;
+        // SAFETY: every buffer the pass touches is allocated before the capture and stays at
+        // its address while the graph can be launched: the arena's buffers until its next
+        // generation (`GraphSlots::get` drops a graph of an older generation before any launch,
+        // and the arena lock is held through capture and every replay), the model's weights for
+        // the model's life (the graphs are a field of the `CudaEncoder` declared before its
+        // weights, so they drop first), and the device's plans and kernels behind the `Arc` the
+        // model holds. Every buffer is used on the runtime's one stream only, and `enqueue`
+        // returns errors rather than panicking.
+        unsafe {
+            device
+                .runtime
+                .gpu()
+                .capture_nonempty(|| -> Result<(), EncoderError> { self.enqueue(program, None) })
+        }
+    }
+
+    fn op(
+        &mut self,
+        op: &Op,
+        key: PassKey,
+        stages: Option<&mut Stages>,
+    ) -> Result<(), EncoderError> {
+        let device = self.device;
+        let stream = device.runtime.stream();
+        let k = &device.kernels;
+        match op {
+            Op::Embed { .. } => self.embed(op, key)?,
+            Op::Linear { gemm, relu } => self.linear(gemm, *relu)?,
+            Op::LinearF32(gemm) => self.classifier(gemm)?,
+            Op::DenseF32(gemm) => self.dense(gemm)?,
+            Op::Attention { .. } => self.attention(op, key)?,
+            Op::AddLayerNorm { .. } => self.add_layernorm(op)?,
+            Op::Gelu { x } | Op::Tanh { x } => {
+                let s = &mut self.arena.half[half_index(x.buf)?];
+                check(x.len, s.len())?;
+                let mut v = s.slice_mut(..x.len);
+                if matches!(op, Op::Gelu { .. }) {
+                    k.gelu.launch(stream, &mut v)?;
+                } else {
+                    k.pool.cls_tanh(stream, &mut v)?;
+                }
+            }
+            Op::MeanPool { .. } => self.mean_pool(op, key)?,
+            Op::L2Norm { x, d } => {
+                let s = &mut self.arena.float[float_index(x.buf)?];
+                check(x.len, s.len())?;
+                k.pool.l2norm(stream, &mut s.slice_mut(..x.len), *d)?;
+            }
+            Op::Sigmoid { x } | Op::Softmax { x, .. } => {
+                let s = &mut self.arena.float[float_index(x.buf)?];
+                check(x.len, s.len())?;
+                let mut v = s.slice_mut(..x.len);
+                match op {
+                    Op::Softmax { n, .. } => k.head.softmax(stream, &mut v, *n)?,
+                    _ => k.head.sigmoid(stream, &mut v)?,
+                }
+            }
+            Op::Copy { from, to } => {
+                let a = &mut *self.arena;
+                let (f, t) = split(&mut a.float, float_index(from.buf)?, float_index(to.buf)?)
+                    .ok_or_else(|| missing("distinct copy buffers"))?;
+                let f = view(f, from.len)?;
+                check(to.len, t.len())?;
+                check(from.len, to.len)?;
+                stream.memcpy_dtod(&f, &mut t.slice_mut(..to.len))?;
+            }
+            Op::Mark { stage, x } => {
+                if let Some(stages) = stages {
+                    let bits =
+                        stream.clone_dtoh(&view(&self.arena.half[half_index(x.buf)?], x.len)?)?;
+                    stream.synchronize()?;
+                    let values = bits
+                        .into_iter()
+                        .map(|b| f16::from_bits(b).to_f32())
+                        .collect();
+                    stages.insert(stage.clone(), values);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn attention(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
+        let Op::Attention {
+            qkv,
+            out,
+            d,
+            head_dim,
+            scale,
+        } = op
+        else {
+            return Err(EncoderError::Device("not an attention".into()));
+        };
+        let a = &mut *self.arena;
+        let (q, o) = split(&mut a.half, half_index(qkv.buf)?, half_index(out.buf)?)
+            .ok_or_else(|| missing("distinct attention buffers"))?;
+        let (q, lens) = (view(q, qkv.len)?, view(&a.lens, key.class)?);
+        check(out.len, o.len())?;
+        let shape = LenAttention {
+            batch: key.class,
+            seq: key.bucket,
+            d: *d,
+            head_dim: *head_dim,
+            scale: *scale,
+        };
+        self.device.kernels.attn.launch(
+            self.device.runtime.stream(),
+            (&q, &lens),
+            &mut o.slice_mut(..out.len),
+            shape,
+        )?;
+        Ok(())
+    }
+
+    fn add_layernorm(&mut self, op: &Op) -> Result<(), EncoderError> {
+        let Op::AddLayerNorm { x, dx, w, b, eps } = op else {
+            return Err(EncoderError::Device("not a layer norm".into()));
+        };
+        let (wv, bv) = (self.weights.half(w)?, self.weights.half(b)?);
+        let a = &mut *self.arena;
+        let (xs, dxs) = split(&mut a.half, half_index(x.buf)?, half_index(dx.buf)?)
+            .ok_or_else(|| missing("distinct norm buffers"))?;
+        check(x.len, xs.len())?;
+        check(dx.len, dxs.len())?;
+        let norm = Norm {
+            w: &wv,
+            b: &bv,
+            eps: *eps,
+        };
+        self.device.kernels.glue.add_layernorm(
+            self.device.runtime.stream(),
+            &mut xs.slice_mut(..x.len),
+            &mut dxs.slice_mut(..dx.len),
+            norm,
+        )?;
+        Ok(())
+    }
+
+    fn mean_pool(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
+        let Op::MeanPool {
+            first_only,
+            x,
+            out,
+            seq,
+            d,
+        } = op
+        else {
+            return Err(EncoderError::Device("not a pooling".into()));
+        };
+        let a = &mut *self.arena;
+        let lens = if *first_only { &a.ones } else { &a.lens };
+        let (xv, lens) = (
+            view(&a.half[half_index(x.buf)?], x.len)?,
+            view(lens, key.class)?,
+        );
+        let o = &mut a.float[float_index(out.buf)?];
+        check(out.len, o.len())?;
+        self.device.kernels.pool.mean(
+            self.device.runtime.stream(),
+            (&xv, &lens),
+            &mut o.slice_mut(..out.len),
+            (*seq, *d),
+        )?;
+        Ok(())
+    }
+
+    fn embed(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
+        let Op::Embed {
+            out,
+            pos_offset,
+            pad_position,
+            eps,
+            token_types,
+        } = op
+        else {
+            return Err(EncoderError::Device("not an embedding".into()));
+        };
+        let w = self.weights;
+        let (word, pos) = (w.half(layout::EMB_WORD)?, w.half(layout::EMB_POS)?);
+        let (ln_w, ln_b) = (w.half(layout::EMB_LN_W)?, w.half(layout::EMB_LN_B)?);
+        let types = if *token_types {
+            Some(w.half(layout::EMB_TYPE)?)
+        } else {
+            None
+        };
+        let a = &mut *self.arena;
+        let t = key.tokens();
+        let (ids, lens, type_ids) = (
+            view(&a.ids, t)?,
+            view(&a.lens, key.class)?,
+            view(&a.types, t)?,
+        );
+        let d = out.len / t.max(1);
+        let o = &mut a.half[half_index(out.buf)?];
+        check(out.len, o.len())?;
+        let inputs = EmbedIds {
+            ids: &ids,
+            lens: &lens,
+            type_ids: token_types.then_some(&type_ids),
+        };
+        let tables = EmbedTables {
+            word: &word,
+            pos: Some(&pos),
+            types: types.as_ref(),
+            w: &ln_w,
+            b: &ln_b,
+        };
+        let shape = EmbedShape {
+            batch: key.class,
+            seq: key.bucket,
+            d,
+            pos_offset: *pos_offset,
+            pad_position: *pad_position,
+            eps: *eps,
+            mask_padded: false,
+        };
+        self.device.kernels.embed.launch(
+            self.device.runtime.stream(),
+            (inputs, tables),
+            &mut o.slice_mut(..out.len),
+            shape,
+        )?;
+        Ok(())
+    }
+
+    fn spec(g: &Gemm, operands: Operands, output: Output) -> Matmul {
+        let spec = Matmul::linear(g.rows, g.outputs, g.inputs, operands).with_output(output);
+        match g.x_stride {
+            Some(stride) => spec.with_strides(Some(stride), None, None),
+            None => spec,
+        }
+    }
+
+    fn linear(&mut self, g: &Gemm, relu: bool) -> Result<(), EncoderError> {
+        let device = self.device;
+        let gpu = device.runtime.gpu();
+        let mut spec = Self::spec(g, Operands::F16, Output::F16);
+        if relu {
+            spec = spec.with_epilogue(Epilogue::Relu);
+        }
+        let plan = device.plans.plan(gpu, spec)?;
+        let w = self.weights.half(&g.w)?;
+        let bias = g.b.as_deref().map(|b| self.weights.half(b)).transpose()?;
+        let a = &mut *self.arena;
+        let (x, y) = split(&mut a.half, half_index(g.x.buf)?, half_index(g.y.buf)?)
+            .ok_or_else(|| missing("distinct product buffers"))?;
+        let x = view(x, g.x.len)?;
+        check(g.y.len, y.len())?;
+        let mut y = y.slice_mut(..g.y.len);
+        match bias {
+            Some(bias) => {
+                device
+                    .kernels
+                    .glue
+                    .fill_bias(gpu.stream(), &mut y, &bias, g.outputs)?;
+                gpu.matmul(&plan, Scale::ACCUMULATE, &x, &w, &mut y)?;
+            }
+            None => gpu.matmul(&plan, Scale::OVERWRITE, &x, &w, &mut y)?,
+        }
+        Ok(())
+    }
+
+    fn classifier(&mut self, g: &Gemm) -> Result<(), EncoderError> {
+        let device = self.device;
+        let gpu = device.runtime.gpu();
+        let spec = Self::spec(g, Operands::F16, Output::F32).with_epilogue(Epilogue::Bias);
+        let plan = device.plans.plan(gpu, spec)?;
+        let w = self.weights.half(&g.w)?;
+        let bias_name = g.b.as_deref().ok_or_else(|| missing("classifier bias"))?;
+        let bias = self.weights.float(bias_name)?;
+        let a = &mut *self.arena;
+        let x = view(&a.half[half_index(g.x.buf)?], g.x.len)?;
+        let y = &mut a.float[float_index(g.y.buf)?];
+        check(g.y.len, y.len())?;
+        gpu.matmul_bias(
+            &plan,
+            Scale::OVERWRITE,
+            &x,
+            &w,
+            &bias,
+            &mut y.slice_mut(..g.y.len),
+        )?;
+        Ok(())
+    }
+
+    fn dense(&mut self, g: &Gemm) -> Result<(), EncoderError> {
+        let device = self.device;
+        let gpu = device.runtime.gpu();
+        let mut spec = Self::spec(g, Operands::F32(Math::Fp32), Output::F32);
+        if g.b.is_some() {
+            spec = spec.with_epilogue(Epilogue::Bias);
+        }
+        let plan = device.plans.plan(gpu, spec)?;
+        let w = self.weights.float(&g.w)?;
+        let bias = g.b.as_deref().map(|b| self.weights.float(b)).transpose()?;
+        let a = &mut *self.arena;
+        let (x, y) = split(&mut a.float, float_index(g.x.buf)?, float_index(g.y.buf)?)
+            .ok_or_else(|| missing("distinct dense buffers"))?;
+        let x = view(x, g.x.len)?;
+        check(g.y.len, y.len())?;
+        let mut y = y.slice_mut(..g.y.len);
+        match bias {
+            Some(bias) => gpu.matmul_bias(&plan, Scale::OVERWRITE, &x, &w, &bias, &mut y)?,
+            None => gpu.matmul(&plan, Scale::OVERWRITE, &x, &w, &mut y)?,
+        }
+        Ok(())
+    }
+}
+
+impl Executor for Exec<'_> {
+    fn upload(&mut self, inputs: &PassInputs) -> Result<(), EncoderError> {
+        let stream = self.device.runtime.stream();
+        let a = &mut *self.arena;
+        let (t, c) = (inputs.ids.len(), inputs.lens.len());
+        check(t, a.ids.len())?;
+        check(c, a.lens.len())?;
+        stream.memcpy_htod(&inputs.ids, &mut a.ids.slice_mut(..t))?;
+        stream.memcpy_htod(&inputs.lens, &mut a.lens.slice_mut(..c))?;
+        if let Some(types) = &inputs.type_ids {
+            check(types.len(), a.types.len())?;
+            stream.memcpy_htod(types, &mut a.types.slice_mut(..types.len()))?;
+        }
+        Ok(())
+    }
+
+    fn execute(
+        &mut self,
+        program: &Program,
+        stages: Option<&mut Stages>,
+    ) -> Result<(), EncoderError> {
+        if stages.is_some() || self.launch == Launch::Eager {
+            return self.enqueue(program, stages);
+        }
+        let generation = self.arena.generation();
+        if let Some(graph) = self.graphs.get(program.key, generation) {
+            graph.launch()?;
+            return Ok(());
+        }
+        self.enqueue(program, None)?;
+        let graph = self.capture(program)?;
+        self.graphs.insert(program.key, generation, graph);
+        Ok(())
+    }
+
+    fn read(&mut self, region: Region) -> Result<Vec<f32>, EncoderError> {
+        let stream = self.device.runtime.stream();
+        let values = stream.clone_dtoh(&view(
+            &self.arena.float[float_index(region.buf)?],
+            region.len,
+        )?)?;
+        stream.synchronize()?;
+        Ok(values)
+    }
+}

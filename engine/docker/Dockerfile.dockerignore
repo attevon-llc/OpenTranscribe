@@ -4,3 +4,5 @@
 !engine/
 !backend/docker/ffmpeg.sh
 engine/target/
+# Machine-local [patch] overrides name host paths that do not exist in the build.
+engine/.cargo/patches.local.toml

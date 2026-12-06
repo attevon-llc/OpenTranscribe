@@ -68,7 +68,8 @@ required-features = ["test-fakes"]
 # the U1 patch) and the fake-scheduler tests cover it (L2-A).
 parakeet-backend = ["dep:ot-engine-gpu", "dep:tracing"]
 # Parakeet through scriptrs' native CUDA kernels: the `SliceScheduler` over scriptrs' scheduler.
-# Needs the patched clone (U1, `with_cache_budget`).
+# Needs the U1 patch (`with_cache_budget`): the image applies engine/upstream/patches itself;
+# a local build uses `cargo xtask upstream vendor` (engine/README.md, "Patched upstream crates").
 parakeet = ["parakeet-backend", "dep:scriptrs"]
 # Whisper on CTranslate2, CPU (L2-B).
 ct2 = []

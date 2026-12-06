@@ -13,7 +13,7 @@
 //! - `exec`: the executor on L2-C's model runner and the waiter threads.
 //! - `backend`: `ParakeetBackend` over L2-C's registry.
 //!
-//! And scriptrs itself (feature `parakeet`, patched clone): `scriptrs_glue`.
+//! And scriptrs itself (feature `parakeet`, U1 patch): `scriptrs_glue`.
 //!
 //! **Why the runner has `max_batch = 1`.** scriptrs' scheduler already is the dynamic batcher of
 //! the model: it cuts every slice into 30 s windows and encodes the windows of all slices

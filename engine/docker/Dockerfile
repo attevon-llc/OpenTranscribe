@@ -11,10 +11,11 @@
 # GPU comes from the NVIDIA container runtime at run time. The portable `cuda` flavour and
 # the CTranslate2 flavour are later lanes (plan section 3.4).
 #
-# Patched upstream crates (owner decision 2026-12-05: local clones, no published fork) arrive as
-# named build contexts, `--build-context scriptrs-src=/mnt/nvm/repos/scriptrs`, which
-# scripts/engine-image-build.sh sets up (or compose `build.additional_contexts`). With none given,
-# every crate comes from crates.io.
+# Patched upstream crates (owner decision 2026-12-05: no published fork) are built from the
+# crates.io package plus the patch files committed under engine/upstream/patches/, applied in the
+# build stage below, so a plain `docker build` (and compose's build) needs no host path. A named
+# build context, `--build-context scriptrs-src=<clone>`, replaces that for a crate whose patch is
+# being developed (scripts/engine-image-build.sh with ENGINE_PATCH_SCRIPTRS=<clone>).
 #
 # Every FROM (except `scratch`) is pinned by digest; the rust tag must equal engine/rust-toolchain.toml
 # (backend/tests/unit/test_engine_gates_wired.py checks both). To bump a base, resolve the tag
@@ -42,6 +43,10 @@ FROM scratch AS speakrs-src
 
 FROM rust:1.97.1-slim-trixie@sha256:8e8cf8f7fd54a2d23d5a743b3a03f56e26b6c774276c33fa0595111704ebb15c AS build
 ARG ENGINE_FEATURES=cuda-rtx30,cpu
+# git: `cargo xtask upstream vendor` applies the committed upstream patches with `git apply`.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY engine/ engine/
 WORKDIR /src/engine
@@ -49,23 +54,45 @@ WORKDIR /src/engine
 # an image layer. The target dir is a cache mount too, so the binary is copied out in the same
 # RUN. rust-toolchain.toml is honoured, so the compiler is the pinned one.
 #
-# A patched crate is read through a read-only bind mount of its build context (not COPY: the
-# clone's own target/ and .git would be copied into a layer) and handed to Cargo with a
-# command-line [patch], so engine/Cargo.toml never names a host path. A path patch changes the
-# lock file's source for that crate, so --locked is dropped exactly when a crate is patched.
+# Patched upstream crates (engine/upstream/pins.toml): `cargo fetch --locked` takes every crate at
+# the version and checksum Cargo.lock pins, then `cargo xtask upstream vendor` copies each patched
+# crate's crates.io package to /work/patched/<crate> and applies the ledger's patch files in order,
+# each checked against its sha256 first. No host path and no clone is involved. A named build
+# context of the same crate (a local clone, while a patch is being developed) replaces the vendored
+# copy. Either reaches Cargo as a command-line [patch], so engine/Cargo.toml never names a path.
+#
+# A path patch drops that crate's registry source from Cargo.lock, so a patched build runs
+# --offline instead of --locked (nothing can be fetched or re-resolved), and afterwards every lock
+# entry other than the patched crates' must be what was committed, or the build fails.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/engine/target \
     --mount=type=bind,from=scriptrs-src,target=/patched/scriptrs \
     --mount=type=bind,from=speakrs-src,target=/patched/speakrs \
-    set -eu; locked="--locked"; set --; \
+    set -eu; \
+    cargo fetch --locked; \
+    cargo run --locked --offline -q -p xtask -- upstream vendor \
+      --registry-src /usr/local/cargo/registry/src --out /work/patched; \
+    cp Cargo.lock /work/Cargo.lock.committed; \
+    set --; patched=""; \
     for crate in scriptrs speakrs; do \
-      if [ -f "/patched/${crate}/Cargo.toml" ]; then \
-        set -- "$@" --config "patch.crates-io.${crate}.path=\"/patched/${crate}\""; locked=""; \
-      fi; \
+      if [ -f "/patched/${crate}/Cargo.toml" ]; then src="/patched/${crate}"; \
+      elif [ -f "/work/patched/${crate}/Cargo.toml" ]; then src="/work/patched/${crate}"; \
+      else continue; fi; \
+      set -- "$@" --config "patch.crates-io.${crate}.path=\"${src}\""; patched="${patched} ${crate}"; \
     done; \
-    cargo build --release ${locked} "$@" -p ot-engine-server --features "${ENGINE_FEATURES}" \
-    && install -D target/release/ot-engine /out/ot-engine
+    if [ -z "${patched}" ]; then mode="--locked"; else mode="--offline"; fi; \
+    cargo build --release "${mode}" "$@" -p ot-engine-server --features "${ENGINE_FEATURES}"; \
+    others() { awk -v drop="${patched} " 'BEGIN { RS = ""; ORS = "\n\n" } \
+      { split($0, line, "\n"); name = line[2]; sub(/^name = "/, "", name); sub(/"$/, "", name); \
+        if (index(drop, " " name " ") == 0) print }' "$1"; }; \
+    others /work/Cargo.lock.committed > /work/lock.committed; \
+    others Cargo.lock > /work/lock.built; \
+    if ! cmp -s /work/lock.committed /work/lock.built; then \
+      echo "the patched crates moved other Cargo.lock entries:" >&2; \
+      diff /work/lock.committed /work/lock.built >&2 || true; exit 1; \
+    fi; \
+    install -D target/release/ot-engine /out/ot-engine
 
 # -----------------------------------------------------------------------------
 # Stage 3: runtime. No shell tools beyond what the base ships; the engine is its own
@@ -99,7 +126,8 @@ COPY --from=build /out/ot-engine /usr/local/bin/ot-engine
 # cannot write it (docker-compose.engine.yml).
 RUN install -d -o 1000 -g 999 -m 0700 /var/lib/ot-engine/spool
 
-# Which local branch and commit each patched crate was built from ("" = all from crates.io).
+# Which local clone, branch and commit replaced a crate's committed patches ("" = every patched
+# crate from crates.io plus engine/upstream/patches, as engine/upstream/pins.toml lists them).
 ARG ENGINE_PATCHED_CRATES=""
 LABEL org.opentranscribe.engine.patched-crates="${ENGINE_PATCHED_CRATES}"
 

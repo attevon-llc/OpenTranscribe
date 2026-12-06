@@ -66,7 +66,12 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             "ot-whisper",
             Some(&["ot-whisper-ptx-sm75", "ot-whisper-ptx-sm80"][..]),
         ),
-        ("ot-whisper-bench", Some(&["ot-whisper"][..])),
+        // The bench is a leaf tool: it also uses the shared Whisper word module in ot-engine-asr
+        // (WN plan section 2.6, LN-C4) to turn native alignments into word timestamps.
+        (
+            "ot-whisper-bench",
+            Some(&["ot-whisper", "ot-engine-asr"][..]),
+        ),
         // RF-E1 (docs/design/v080_rust_full_pipeline_plan.md section 3.3): the encoder runtime
         // reuses ot-whisper's safetensors mapping, parity metrics and operation references; it
         // depends on no engine crate. ot-nn joins this list when RF-E2 moves it onto the device.

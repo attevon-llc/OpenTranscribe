@@ -234,7 +234,8 @@ engine/
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
 - `ot-whisper` depends on no internal crate except its own kernel artifact crates
   `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).
-  `ot-whisper-bench` depends on `ot-whisper`.
+  `ot-whisper-bench` depends on `ot-whisper` and on `ot-engine-asr` (the shared Whisper word
+  module, LN-C4); no engine crate depends on the bench.
 - `ot-nn` depends on `ot-whisper` (the reused Whisper kernel areas, the parity metric and the
   reference primitives) and its own kernel artifact crates `ot-nn-ptx-sm75|sm80` only.
 - `ot-encoder` depends on `ot-whisper` only (its `st` mapping, `parity` metrics and

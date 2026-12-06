@@ -3,11 +3,12 @@
 //! batched pipeline on CTranslate2: beam 5, the batched VAD windows, language detection, word
 //! timestamps from the cross-attention alignment, v0.7.0's segment clean-up).
 //!
-//! **One model, every job.** [`NativeWhisper::start`] loads the model once, on one L2-C model
-//! runner thread ([`ot_engine_gpu::runner::ModelRunner::spawn_continuous`]). Every job's
-//! windows go through that runner's dynamic batcher (class priority, fairness, bounded) into
-//! one decode lane, and a window takes the rows another window frees while the rest keep
-//! decoding, so concurrent files share the weights and the lane (continuous batching).
+//! **One model, every job.** [`NativeWhisper::start`] loads the model once, on its device thread
+//! (`resident`), which owns every CUDA object; one L2-C model runner thread
+//! ([`ot_engine_gpu::runner::ModelRunner::spawn_continuous`]) drives it through a `proxy`.
+//! Every job's windows go through that runner's dynamic batcher (class priority, fairness,
+//! bounded) into one decode lane, and a window takes the rows another window frees while the rest
+//! keep decoding, so concurrent files share the weights and the lane (continuous batching).
 //! `submit` never blocks; results arrive on the job's sink in window order. A job with more
 //! windows than the batcher's queue holds waits in the [`feed`] and enters as room frees.
 //!
@@ -15,8 +16,10 @@
 //!
 //! - [`text`]: tokenizer, prompt, suppression.
 //! - [`segments`]: a decoded window to its segments on the file's timeline.
-//! - [`exec`]: the executor on the runner thread.
-//! - [`device`]: the CUDA or host lanes it drives.
+//! - [`exec`]: the executor over the lanes.
+//! - [`device`]: the CUDA or host lanes it drives, built on the device thread.
+//! - `resident`: the device thread and the link to it.
+//! - `proxy`: the runner thread's side of that link.
 //!
 //! What v0.7.0's pipeline ignores this backend ignores too: `hallucination_silence_threshold`
 //! (the batched pipeline overwrites it with `None`, plan F12). Temperature fallback is not run,
@@ -27,6 +30,8 @@ pub mod devpcm;
 pub mod engine;
 pub mod exec;
 mod feed;
+mod proxy;
+mod resident;
 pub mod segments;
 pub mod text;
 
@@ -50,10 +55,13 @@ use ot_whisper::weights::ModelWeights;
 
 pub use device::{Budget, LaneSizes, NativeDevice};
 pub use engine::{EngineObserver, GovernorLeases};
-pub use exec::{Featurize, JobPlan, Kind, WindowAudio, Work, read_spans};
+pub use exec::{Featurize, JobPlan, Kind, OnFault, WindowAudio, Work, read_spans};
 pub use text::{Prompt, WhisperText};
 
+use device::WhisperDevice;
 use feed::Feed;
+use proxy::Proxy;
+use resident::{DeviceLink, DeviceThread, LOAD_TIMEOUT};
 
 use crate::PcmRead;
 use crate::backend::{AsrBackend, LanguageIdentifier, PcmSource, Submission, WindowPlanner};
@@ -65,9 +73,6 @@ use crate::whisper::plan::{SpeechRules, WhisperPlanner, speech_offsets};
 
 /// The file the exported model directory carries the tokenizer in.
 pub const TOKENIZER_FILE: &str = "tokenizer.json";
-
-/// How long [`NativeWhisper::start`] waits for the runner thread to load the model.
-const LOAD_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// How long a language detection may take once queued.
 const DETECT_TIMEOUT: Duration = Duration::from_secs(300);
@@ -100,6 +105,8 @@ pub struct NativeWhisper {
     width: usize,
     handle: RunnerHandle<Work, Kind>,
     runner: Mutex<Option<ModelRunner<Work, Kind>>>,
+    link: Arc<DeviceLink>,
+    device: Mutex<Option<DeviceThread>>,
     feed: Arc<Feed>,
     next_job: AtomicU64,
 }
@@ -117,9 +124,9 @@ fn missing(what: impl std::fmt::Display) -> AsrError {
 }
 
 impl NativeWhisper {
-    /// Loads the model of `descriptor` from `config.dir` on a new runner thread and waits until
-    /// it is ready. `on_fault` is called once if the device later fails (the engine trips its
-    /// fault latch there).
+    /// Loads the model of `descriptor` from `config.dir` on a new device thread, waits until it
+    /// is ready, and starts its runner. `on_fault` is called when the device later fails or stops
+    /// answering (the engine trips its fault latch there).
     ///
     /// # Errors
     ///
@@ -129,7 +136,7 @@ impl NativeWhisper {
     pub fn start(
         descriptor: ModelDescriptor,
         config: &NativeConfig,
-        on_fault: Box<dyn Fn(&str) + Send>,
+        on_fault: OnFault,
     ) -> Result<Self, AsrError> {
         if descriptor.family != Family::Whisper {
             return Err(missing(format!(
@@ -166,7 +173,6 @@ impl NativeWhisper {
             cpu: config.device == NativeDevice::Host,
             cuda: config.device != NativeDevice::Host,
         };
-        let (ready, loaded) = mpsc::sync_channel(1);
         let feed = Arc::new(Feed::default());
         let setup = device::Setup {
             weights,
@@ -176,25 +182,42 @@ impl NativeWhisper {
             lid_search,
             sizes: config.sizes,
             device: config.device,
-            ready,
-            on_fault,
+            on_fault: Arc::clone(&on_fault),
             feed: Arc::clone(&feed),
             budget: config.budget.clone(),
         };
-        let runner = ModelRunner::spawn_continuous(
+        let (link, device) = DeviceLink::spawn(WhisperDevice::new(setup), on_fault)
+            .map_err(|e| AsrError::Backend(format!("the device thread did not start: {e}")))?;
+        let stop = |device: DeviceThread| {
+            link.stop();
+            if let Err(e) = device.join(LOAD_TIMEOUT) {
+                tracing::error!(error = %e, "the Whisper device thread did not stop");
+            }
+        };
+        let room = match link.load(LOAD_TIMEOUT) {
+            Ok(room) => room,
+            Err(e) => {
+                stop(device);
+                return Err(missing(e));
+            }
+        };
+        let mut proxy = Proxy::fixed(Arc::clone(&link), room);
+        let runner = match ModelRunner::spawn_continuous(
             ModelId::new(&descriptor.engine_id),
             BatcherCore::new(config.batcher.clone(), ClassCap::default()),
             Arc::new(Gate::default()),
             Arc::new(SystemClock),
-            move |driver| device::run(driver, setup),
-        )
-        .map_err(|e| AsrError::Backend(format!("the model runner did not start: {e}")))?;
+            move |driver| driver.drive(&mut proxy),
+        ) {
+            Ok(runner) => runner,
+            Err(e) => {
+                stop(device);
+                return Err(AsrError::Backend(format!(
+                    "the model runner did not start: {e}"
+                )));
+            }
+        };
         feed.attach(runner.handle());
-        match loaded.recv_timeout(LOAD_TIMEOUT) {
-            Ok(Ok(())) => {}
-            Ok(Err(reason)) => return Err(missing(reason)),
-            Err(_) => return Err(missing("the model did not load in time")),
-        }
         Ok(Self {
             descriptor,
             capabilities,
@@ -204,27 +227,41 @@ impl NativeWhisper {
             width: config.sizes.width,
             handle: runner.handle(),
             runner: Mutex::new(Some(runner)),
+            link,
+            device: Mutex::new(Some(device)),
             feed,
             next_job: AtomicU64::new(0),
         })
     }
 
-    /// Stops the runner: finishes what is queued and in flight, then joins it, waiting at most
-    /// `timeout`.
+    /// Stops the runner: finishes what is queued and in flight, then stops the device thread,
+    /// waiting at most `timeout` for each.
     ///
     /// # Errors
     ///
-    /// The runner's error when it does not stop in time.
+    /// The runner's or the device thread's error when it does not stop in time; it is left to
+    /// finish on its own, never killed.
     pub fn shutdown(&self, timeout: Duration) -> Result<(), AsrError> {
         let runner = self
             .runner
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
-        match runner {
-            Some(r) => r
-                .shutdown(timeout)
-                .map_err(|e| AsrError::Backend(e.to_string())),
+        if let Some(r) = runner {
+            r.shutdown(timeout)
+                .map_err(|e| AsrError::Backend(e.to_string()))?;
+        }
+        let device = self
+            .device
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        match device {
+            Some(d) => {
+                self.link.stop();
+                d.join(timeout)
+                    .map_err(|e| AsrError::Backend(format!("the Whisper device thread: {e}")))
+            }
             None => Ok(()),
         }
     }

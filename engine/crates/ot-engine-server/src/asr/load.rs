@@ -147,7 +147,7 @@ mod real {
                 batcher,
                 budget,
             },
-            Box::new(move |reason| {
+            Arc::new(move |reason| {
                 latch.trip(format!("native Whisper: {reason}"));
             }),
         )

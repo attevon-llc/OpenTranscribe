@@ -79,7 +79,7 @@ fn backend_queue(dir: &Path, max_queue_size: usize) -> Res<NativeWhisper> {
         },
         budget: Budget::default(),
     };
-    Ok(NativeWhisper::start(descriptor, &config, Box::new(|_| {}))?)
+    Ok(NativeWhisper::start(descriptor, &config, Arc::new(|_| {}))?)
 }
 
 #[derive(Deserialize)]

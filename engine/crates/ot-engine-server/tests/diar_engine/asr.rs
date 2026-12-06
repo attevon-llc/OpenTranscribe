@@ -93,7 +93,7 @@ fn recogniser(dir: &Path) -> Arc<Recogniser> {
         budget: Budget::default(),
     };
     let whisper =
-        Arc::new(NativeWhisper::start(descriptor, &config, Box::new(|_| {})).expect("load"));
+        Arc::new(NativeWhisper::start(descriptor, &config, Arc::new(|_| {})).expect("load"));
     let vad = VadPool::new(Box::new(recorded()), 2).expect("vad");
     Arc::new(Recogniser::new(whisper.clone(), whisper, Arc::new(vad)))
 }

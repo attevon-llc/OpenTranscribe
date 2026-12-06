@@ -50,6 +50,8 @@ export interface Turn {
 export interface TranscriptState extends SpeakerState {
   utterances: readonly Utterance[];
   turns: readonly Turn[];
+  /** Every `speaker_relabel` so far, in order; blocks use it to rename settled text. */
+  relabels: readonly { from: number; to: number }[];
   identityDisplay: IdentityDisplay;
   lastSeq: number;
 }
@@ -73,6 +75,7 @@ export const emptyTranscript = (): TranscriptState => ({
   ...emptySpeakers(),
   utterances: [],
   turns: [],
+  relabels: [],
   identityDisplay: 'suggestion_only',
   lastSeq: 0,
 });
@@ -153,6 +156,7 @@ function relabel(state: TranscriptState, from: number, to: number): TranscriptSt
   const swap = (speaker: number | null) => (speaker === from ? to : speaker);
   return {
     ...merged,
+    relabels: [...state.relabels, { from, to }],
     turns: state.turns.map((t) => (t.speaker === from ? { ...t, speaker: to } : t)),
     utterances: state.utterances.map((u) => ({ ...u, speaker: swap(u.speaker) })),
   };
@@ -202,7 +206,11 @@ function overlap(word: Word, turn: Turn): number {
 }
 
 /** The turn a word overlaps most, falling back to the speaker the engine put on its final. */
-function speakerOf(word: Word, turns: readonly Turn[], fallback: number | null): number | null {
+export function speakerAt(
+  word: Word,
+  turns: readonly Turn[],
+  fallback: number | null
+): { speaker: number | null; provisional: boolean } {
   let best: Turn | null = null;
   let bestOverlap = 0;
   for (const turn of turns) {
@@ -212,7 +220,9 @@ function speakerOf(word: Word, turns: readonly Turn[], fallback: number | null):
       bestOverlap = shared;
     }
   }
-  return best ? best.speaker : fallback;
+  return best
+    ? { speaker: best.speaker, provisional: best.provisional }
+    : { speaker: fallback, provisional: false };
 }
 
 /** What the transcript pane renders: consecutive words of one speaker, committed or not. */
@@ -224,7 +234,7 @@ export function transcriptLines(state: TranscriptState): TranscriptLine[] {
       ...utterance.tail.map((w) => ({ w, committed: false })),
     ];
     tagged.forEach(({ w, committed }, index) => {
-      const speaker = speakerOf(w, state.turns, utterance.speaker);
+      const { speaker } = speakerAt(w, state.turns, utterance.speaker);
       const word: LineWord = { text: w.w, start: w.start, end: w.end, conf: w.conf, committed };
       const last = lines.at(-1);
       if (last && last.speaker === speaker) {

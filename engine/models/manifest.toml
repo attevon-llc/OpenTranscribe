@@ -97,3 +97,23 @@ sha256 = ""
 name = "preprocessor_config.json"
 size = 0
 sha256 = ""
+
+# spaCy en_core_web_sm 3.8.0 (plan docs/design/v080_rust_full_pipeline_plan.md section 4.2 item 1):
+# the original wheel, which ot-spacy reads natively (no conversion, nothing hosted by this
+# project; FD-4). Published by Explosion as a GitHub release asset, so the set is fetched by URL
+# and pinned by its size and sha256 (the same hash pip recorded in the backend venv's
+# en_core_web_sm-3.8.0.dist-info/direct_url.json). MIT; meta.json lists OntoNotes 5, the ClearNLP
+# conversion and WordNet 3.0 as sources (crates/ot-spacy/NOTICE).
+[sets.spacy]
+source = "url"
+repository = "explosion/spacy-models"
+revision = "en_core_web_sm-3.8.0"
+dir = "spacy"
+license = "MIT"
+gated = false
+
+[[sets.spacy.files]]
+name = "en_core_web_sm-3.8.0-py3-none-any.whl"
+url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+size = 12806118
+sha256 = "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"

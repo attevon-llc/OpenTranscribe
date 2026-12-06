@@ -85,17 +85,24 @@ impl NnPipeline {
     /// [`Error::Io`] for a missing file; [`Error::Structure`] or [`Error::Config`] when a file
     /// is not the shape `en_core_web_sm` 3.8.0 ships.
     pub fn load_dir(dir: &Path) -> Result<Self> {
+        Self::load_with(|rel| read(&dir.join(rel)))
+    }
+
+    /// Loads the same files through `read`, which returns the bytes of a path relative to the
+    /// package root (a directory, or a wheel already read into memory by `ot-spacy`).
+    ///
+    /// # Errors
+    /// The error `read` returns; [`Error::Structure`] or [`Error::Config`] when a file is not
+    /// the shape `en_core_web_sm` 3.8.0 ships.
+    pub fn load_with(read: impl Fn(&str) -> Result<Vec<u8>>) -> Result<Self> {
         let tok2vec = Tok2Vec::from_model(&crate::thinc_bytes::ThincModel::from_bytes(&read(
-            &dir.join("tok2vec/model"),
+            "tok2vec/model",
         )?)?)?;
-        let tagger = Tagger::from_files(
-            &read(&dir.join("tagger/model"))?,
-            &read(&dir.join("tagger/cfg"))?,
-        )?;
-        let parser = ParserModel::from_bytes(&read(&dir.join("parser/model"))?)?;
-        let parser_moves = ArcEager::from_moves(&read(&dir.join("parser/moves"))?)?;
-        let ner = ParserModel::from_bytes(&read(&dir.join("ner/model"))?)?;
-        let ner_moves = Biluo::from_moves(&read(&dir.join("ner/moves"))?)?;
+        let tagger = Tagger::from_files(&read("tagger/model")?, &read("tagger/cfg")?)?;
+        let parser = ParserModel::from_bytes(&read("parser/model")?)?;
+        let parser_moves = ArcEager::from_moves(&read("parser/moves")?)?;
+        let ner = ParserModel::from_bytes(&read("ner/model")?)?;
+        let ner_moves = Biluo::from_moves(&read("ner/moves")?)?;
         let checks = [
             ("parser", parser.n_classes(), parser_moves.moves().len()),
             ("ner", ner.n_classes(), ner_moves.moves().len()),

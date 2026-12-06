@@ -1,0 +1,8 @@
+# RF-S3 whole-pipeline oracle dumps (scripts/spacy_oracle/dump_pipeline.py --inputs <set>.jsonl,
+# spaCy 3.8.18, en_core_web_sm 3.8.0, Python 3.12.3). Inputs are RF-S1's e21.jsonl / b3.jsonl
+# (s1_oracle.sha256) and the committed tok_adv.jsonl. Earnings-21 is CC BY-SA 4.0, so none of
+# these are committed: they live in /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/spacy/
+# (OT_SPACY_PARITY_DIR); check with sha256sum -c from there.
+866469e76284a39a0f3e4866586cd7c40a8a7192ec2ada0c5f5b832d8a589899  e21.pipeline.jsonl
+474040430e33292757d97774c899ceaf7ee26302706dc9e4a7e2415b7c21a387  b3.pipeline.jsonl
+0a935e2ddb0602c8c15bdeb8ce6979ef7d08fc7ebcd416fdfba9c9eaf9de8003  tok_adv.pipeline.jsonl

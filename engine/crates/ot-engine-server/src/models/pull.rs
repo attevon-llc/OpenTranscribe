@@ -1,5 +1,9 @@
 //! `ot-engine models pull`: downloads one set at its pinned revision.
 //!
+//! A set with `source = "url"` (the spaCy wheel, a GitHub release asset) is fetched from each
+//! file's own `https://` URL instead, never with the Hub token, and the same size and hash
+//! check applies (such a set is always locked; the manifest refuses it otherwise).
+//!
 //! This is the only code of the engine that touches the network, and it runs only from the
 //! model-download step in a one-shot container (`./opentr.sh engine models pull`,
 //! `scripts/download-models.sh`), never in the serving container. Each file is fetched from the
@@ -18,7 +22,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-use super::manifest::{Manifest, ModelSet};
+use super::manifest::{Manifest, ModelFile, ModelSet, Source};
 use super::provision::file_matches;
 use super::{ModelsError, hex};
 
@@ -49,13 +53,18 @@ pub struct Pulled {
     pub unlocked: bool,
 }
 
-fn url(endpoint: &str, set: &ModelSet, name: &str) -> String {
-    format!(
-        "{}/{}/resolve/{}/{name}",
-        endpoint.trim_end_matches('/'),
-        set.repository,
-        set.revision
-    )
+/// A Hub file's documented `resolve` URL at the pinned commit, or a URL set file's own URL.
+fn url(endpoint: &str, set: &ModelSet, file: &ModelFile) -> String {
+    match (set.source, &file.url) {
+        (Source::Url, Some(url)) => url.clone(),
+        _ => format!(
+            "{}/{}/resolve/{}/{}",
+            endpoint.trim_end_matches('/'),
+            set.repository,
+            set.revision,
+            file.name
+        ),
+    }
 }
 
 /// Downloads every missing file of `set_name` into `<root>/<dir>/<revision>/`.
@@ -94,9 +103,9 @@ pub async fn pull(
             out.skipped.push(file.name.clone());
             continue;
         }
-        let address = url(&options.endpoint, set, &file.name);
+        let address = url(&options.endpoint, set, file);
         let mut request = client.get(&address);
-        if let (true, Some(token)) = (set.gated, &options.token) {
+        if let (Source::Hub, true, Some(token)) = (set.source, set.gated, &options.token) {
             request = request.bearer_auth(token);
         }
         let partial = dir.join(format!("{}.partial", file.name));
@@ -144,4 +153,27 @@ async fn fetch(
     file.sync_all()
         .map_err(|e| ModelsError::io(format!("flushing {}", partial.display()), e))?;
     Ok((size, hex(&hasher.finalize())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hub_file_resolves_at_the_commit_and_a_url_file_at_its_url() {
+        let m = Manifest::embedded().unwrap();
+        let diar = m.set("diar").unwrap();
+        assert_eq!(
+            url("https://hub.example/", diar, &diar.files[0]),
+            format!(
+                "https://hub.example/{}/resolve/{}/{}",
+                diar.repository, diar.revision, diar.files[0].name
+            )
+        );
+        let spacy = m.set("spacy").unwrap();
+        assert_eq!(
+            Some(url("https://hub.example", spacy, &spacy.files[0])),
+            spacy.files[0].url
+        );
+    }
 }

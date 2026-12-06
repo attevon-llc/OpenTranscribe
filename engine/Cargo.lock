@@ -2371,6 +2371,21 @@ name = "ot-nn-ptx-sm80"
 version = "0.8.0"
 
 [[package]]
+name = "ot-pii"
+version = "0.8.0"
+dependencies = [
+ "fancy-regex 0.21.0",
+ "idna",
+ "ot-spacy",
+ "proptest",
+ "regex-syntax",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ot-ptx-sm120"
 version = "0.8.0"
 

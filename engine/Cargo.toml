@@ -32,6 +32,7 @@ members = [
   "crates/ot-encoder-bench",
   "crates/ot-spacy-nn",
   "crates/ot-spacy",
+  "crates/ot-pii",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -170,6 +171,15 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 # Python `re` patterns with look-around: https://docs.rs/fancy-regex/0.21.0/fancy_regex/
 # (RegexBuilder, backtrack_limit, find_from_pos) and its docs/syntax.md.
 fancy-regex = "=0.21.0"
+# RF-P1: Punycode decoding of `xn--` labels for the email suffix check (tldextract's
+# `_decode_punycode`); already in the tree through `url`.
+# Docs: https://docs.rs/idna/1.1.0/idna/punycode/fn.decode_to_string.html
+idna = "=1.1.0"
+# RF-P1: Rust's own `\w` and `\d` (the tables the `regex` crate matches with), to know on which
+# characters they differ from Python's `regex` module; already in the tree through `regex`.
+# Docs: https://docs.rs/regex-syntax/0.8.12/regex_syntax/fn.parse.html ;
+# https://docs.rs/regex-syntax/0.8.12/regex_syntax/hir/struct.ClassUnicode.html
+regex-syntax = "=0.8.12"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
@@ -191,6 +201,7 @@ ot-nn-ptx-sm75 = { path = "crates/ot-nn-ptx-sm75" }
 ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
 ot-encoder = { path = "crates/ot-encoder" }
 ot-spacy-nn = { path = "crates/ot-spacy-nn" }
+ot-spacy = { path = "crates/ot-spacy" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

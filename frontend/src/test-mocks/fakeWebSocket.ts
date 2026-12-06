@@ -36,17 +36,29 @@ export class FakeWebSocket {
   onmessage: Handler = null;
   onerror: Handler = null;
 
-  /** Frames the app sent (e.g. the cloud `authenticate` first-message). */
+  /** Text frames the app sent (e.g. the cloud `authenticate` first-message). */
   readonly sent: string[] = [];
+  /** Binary frames the app sent (live transcription audio). */
+  readonly sentBinary: ArrayBuffer[] = [];
+  /** Bytes queued but not yet on the wire; tests raise it to model a slow link. */
+  bufferedAmount = 0;
+  binaryType: 'blob' | 'arraybuffer' = 'blob';
   /** `[code, reason]` of the close the app requested, if any. */
   closedWith: [number, string] | null = null;
 
-  constructor(readonly url: string) {
+  readonly protocols: string[];
+
+  constructor(
+    readonly url: string,
+    protocols?: string | string[]
+  ) {
+    this.protocols = typeof protocols === 'string' ? [protocols] : [...(protocols ?? [])];
     FakeWebSocket.instances.push(this);
   }
 
-  send(data: string): void {
-    this.sent.push(data);
+  send(data: string | ArrayBuffer): void {
+    if (typeof data === 'string') this.sent.push(data);
+    else this.sentBinary.push(data);
   }
 
   close(code = 1000, reason = ''): void {

@@ -41,12 +41,10 @@ from typing import Any
 import pytest
 
 from app.services.search.space_routing import resolve
+from tests.fixtures import search_embedder
 from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
-from tests.fixtures.search_embedder import embed_in_place
-from tests.fixtures.search_embedder import probe_app_embedder
-from tests.fixtures.search_embedder import require_embedder
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -205,13 +203,13 @@ def _bulk(client, index: str, docs: list[tuple[str, dict[str, Any]]]) -> None:
 @pytest.fixture(scope="module")
 def embedder():
     """The app's embedder, or why it cannot embed: keyword tests need neither."""
-    return probe_app_embedder()
+    return search_embedder.probe_app_embedder()
 
 
 @pytest.fixture
 def hybrid_ready(embedder):
     """The embedder for a hybrid test; fails with the reason rather than skipping."""
-    return require_embedder(embedder)
+    return search_embedder.require_embedder(embedder)
 
 
 @pytest.fixture(scope="module")
@@ -253,7 +251,7 @@ def corpus(embedder):
             for n, t in enumerate(MARKER_CHUNKS)
         ]
         if provider is not None:
-            embed_in_place(provider, [doc for _, doc in docs])
+            search_embedder.embed_in_place(provider, [doc for _, doc in docs])
         _bulk(client, name, docs)
         # Settle to one segment before measuring. Measured on the otfresh stack with vectors
         # indexed: the `organization_id` page-equality cases failed in ~1 run in 3

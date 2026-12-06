@@ -28,12 +28,10 @@ from typing import Any
 import pytest
 
 from app.services.search.space_routing import resolve
+from tests.fixtures import search_embedder
 from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
-from tests.fixtures.search_embedder import embed_in_place
-from tests.fixtures.search_embedder import probe_app_embedder
-from tests.fixtures.search_embedder import require_embedder
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -83,7 +81,7 @@ def two_tenant_index():
 
     client = get_opensearch_client()
     assert client is not None, "a cluster was reported reachable but no client was built"
-    provider = require_embedder(probe_app_embedder())
+    provider = search_embedder.require_embedder(search_embedder.probe_app_embedder())
     name = f"test_semantic_acl_{uuid.uuid4().hex[:12]}"
     try:
         create_test_index(
@@ -95,7 +93,7 @@ def two_tenant_index():
             _doc(file_id, file_uuid, owner, n, text)
             for file_id, (file_uuid, owner, n, text) in enumerate(rows)
         ]
-        embed_in_place(provider, docs)
+        search_embedder.embed_in_place(provider, docs)
         actions: list[dict[str, Any]] = []
         for (file_uuid, _owner, n, _text), doc in zip(rows, docs, strict=True):
             actions += [{"index": {"_index": name, "_id": f"{file_uuid}_{n}"}}, doc]

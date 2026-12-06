@@ -3,12 +3,15 @@
 //! section 5.9) produce an [`Alignment`] per window and hand it here, so words are assembled by
 //! one module whatever decoded them.
 //!
+//! - [`plan`]: the batched pipeline's windows from the VAD stream (`get_speech_timestamps` with
+//!   the 30 s maximum, then `collect_chunks`).
 //! - [`split`]: the tokenizer's word split (`split_to_word_tokens`).
 //! - [`words`]: `find_alignment`'s grouping, `merge_punctuations` and `add_word_timestamps`.
 //! - [`speech_map`]: speech-timeline times back to the file's (`restore_speech_timestamps`).
 //!
 //! Ported from faster-whisper 1.2.1 (MIT; `NOTICE`), the engine v0.7.0 runs.
 
+pub mod plan;
 pub mod speech_map;
 pub mod split;
 pub mod words;

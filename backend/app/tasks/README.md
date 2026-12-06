@@ -49,7 +49,7 @@ tasks/
 │   └── ingest_artifacts_task.py             # Deterministic (no-LLM) facts / digest / keyphrases
 ├── Media
 │   ├── media_download.py, youtube_processing.py, transcript_document.py   # Downloads, yt-dlp, DOCX/PDF export
-│   ├── thumbnail.py, thumbnail_migration.py, waveform.py, waveform_generation.py, playback_rendition.py
+│   ├── thumbnail.py, thumbnail_migration.py, waveform.py, waveform_generation.py, playback_purge.py, playback_migration.py
 │   └── imohash_recompute.py, local_model_download.py
 ├── Governance and compliance
 │   ├── redaction_task.py                    # Content-redaction detection (redaction queue)

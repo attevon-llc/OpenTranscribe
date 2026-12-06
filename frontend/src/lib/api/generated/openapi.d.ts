@@ -7163,12 +7163,17 @@ export interface paths {
          *         media_type: Type of media to stream - "video", "thumbnail", or "audio"
          *
          *     Returns:
-         *         url: Presigned URL for direct MinIO access
+         *         url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser
+         *             plays the original (``delivery`` says which)
          *         expires_in: Seconds until URL expires
          *         content_type: MIME type of the content
-         *         playback: For media, what the URL serves: "original", "converted" (a
-         *             browser-playable copy of an audio original), or "audio_only" (the audio
-         *             track of a video no browser decodes). None for a thumbnail.
+         *         playback: For media, what the URL serves: "original", "transcoded" (an on-demand
+         *             HLS transcode), "converted" (audio an HLS stream carries because no browser
+         *             decodes the original), "audio_only" (the sound of a video that is not
+         *             transcoded) or "unavailable" (the original, because the engine cannot serve
+         *             playback). None for a thumbnail.
+         *         delivery: "progressive" (a plain file URL) or "hls" (a playlist). Media only.
+         *         mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.
          *         is_public: Whether the file is public
          */
         get: operations["get_media_file_stream_url_api_files__file_uuid__stream_url_get"];

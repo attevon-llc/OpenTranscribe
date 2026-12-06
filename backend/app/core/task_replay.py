@@ -77,7 +77,6 @@ REPLAYABLE_TASKS: frozenset[str] = frozenset(
         # Redaction spans, recomputed per segment; a lost run left the file's redaction status
         # in progress, so the LLM tasks that wait for it deferred until they gave up.
         "redaction.detect",
-        "media.create_playback_rendition",
         "generate_thumbnail",
         "index_transcript_search",
         "artifacts.generate_file_facts",

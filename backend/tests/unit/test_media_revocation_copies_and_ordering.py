@@ -239,40 +239,6 @@ class TestOrdering:
         assert (write.outcome, write.error_code) == ("failed", "ConcurrentTagWrite")
 
 
-class TestLateObject:
-    def test_a_rendition_finished_during_a_takedown_is_tagged(self, monkeypatch):
-        store = install(monkeypatch, FakeTaggingStore(objects=["r.m4a"]), native_s3=False)
-
-        result = media_revocation.settle_object_tag(
-            "playback", "r.m4a", lambda: True, file_label="file 1"
-        )
-
-        assert result is not None and result.outcome == "applied"
-        assert store.quarantined("r.m4a") is True
-
-    def test_a_refused_tag_is_an_error_naming_the_permission(self, monkeypatch, caplog):
-        install(monkeypatch, FakeTaggingStore(objects=["r.m4a"], deny=[PUT_TAGS]), native_s3=False)
-
-        with caplog.at_level("ERROR", logger="app.services.media_revocation"):
-            media_revocation.settle_object_tag(
-                "playback", "r.m4a", lambda: True, file_label="file 1"
-            )
-
-        errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
-        assert len(errors) == 1 and PUT_TAGS in errors[0]
-
-    def test_an_unquarantined_file_writes_nothing(self, monkeypatch):
-        store = install(monkeypatch, FakeTaggingStore(objects=["r.m4a"]), native_s3=False)
-
-        assert (
-            media_revocation.settle_object_tag(
-                "playback", "r.m4a", lambda: False, file_label="file 1"
-            )
-            is None
-        )
-        assert store.calls == []
-
-
 def test_the_tenant_shape_carries_no_infrastructure_detail(monkeypatch):
     file = _file()
     _store(monkeypatch, file, deny=[PUT_TAGS])

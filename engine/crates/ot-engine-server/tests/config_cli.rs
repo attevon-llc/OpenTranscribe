@@ -59,7 +59,7 @@ fn the_measured_3080ti_profile_lists_nothing_pending_and_fits_its_budget() {
     let stdout = text(&out.stdout);
     assert!(!stdout.contains("pending"), "{stdout}");
     assert!(
-        stdout.contains("vram budget: 8791 of 11908 MB committed"),
+        stdout.contains("vram budget: 9303 of 11908 MB committed"),
         "{stdout}"
     );
 }

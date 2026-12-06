@@ -34,6 +34,15 @@ headroom_mb = 928
 # device 0, not the card it ran on (app.utils.nvml_monitor ignores CUDA_VISIBLE_DEVICES), so only
 # its timings are this card's; the per-process rerun waited for GPU 1, which other stacks held.
 reserved_external_mb = 5270
+# N3 criterion (1), 2026-12-06, measured by the baseline-3 app run on GPU 1
+# (`scripts/benchmark_parallel.py --upload --pipeline-backend engine --asr-runtime native`, engine
+# /metrics after; benchmark/results/v080/baseline3/v080-engine-app/README.json): with 512 MB every
+# ASR window of the three files was featurised from device pages, Whisper's PCM H2D was 115.8 MB
+# per audio hour and the only feature upload was the language probes (2.3 MB). The size: a job
+# holds its pages until its last window leaves the lane, 134 pages of 960,000 B for the 3991 s
+# Karpathy file, so 559 pages keep about 4.6 h of audio resident across concurrent jobs; a
+# window that does not fit is featurised on the host. It counts against the budget (config check).
+pcm_arena_mb = 512
 
 [decode]
 # S8, 2026-12-05, measured by `spike-demux --result S8.json s8 --files <seed_t1_309s mp4>

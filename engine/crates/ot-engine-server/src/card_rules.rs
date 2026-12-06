@@ -2,7 +2,7 @@
 //! guard. The guard's own matcher decides every comparison here; this module only parses the
 //! config strings with its [`CardRef`] parser and hands them to [`DeviceSelection::resolve`].
 
-use ot_engine_config::GpuConfig;
+use ot_engine_config::{GpuConfig, GpuFacts};
 use ot_engine_gpu::{
     CardRef, CudaIdentity, DeviceSelection, DriverIdentity, GpuError, NvmlLib, NvmlSource,
     SelectedDevice, VisibleDevices,
@@ -101,11 +101,60 @@ impl CardRules {
     }
 }
 
+/// What `gpu.profile = "auto"` is resolved from: the name and total memory (MiB) NVML reports
+/// for the card CUDA numbers `ordinal`, the card the engine opens. `None` without NVML (the lite
+/// image, a host without the driver) or without a visible device, which `auto` reads as `cpu`.
+///
+/// # Errors
+///
+/// A failed driver or NVML call, or [`GpuError::UnverifiableDevice`] when NVML does not know
+/// the card CUDA reports.
+pub fn card_facts(
+    ordinal: u32,
+    cuda: &dyn CudaIdentity,
+    nvml: Option<&dyn NvmlSource>,
+) -> Result<Option<GpuFacts>, GpuError> {
+    let Some(nvml) = nvml else {
+        return Ok(None);
+    };
+    let card = match cuda.card(ordinal) {
+        Ok(card) => card,
+        Err(GpuError::NoDevice { .. }) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let info = nvml
+        .device(&card.uuid)?
+        .ok_or_else(|| GpuError::UnverifiableDevice {
+            ordinal,
+            reason: format!(
+                "NVML lists no card with the CUDA device's UUID {}",
+                card.uuid
+            ),
+        })?;
+    Ok(Some(GpuFacts {
+        name: info.name,
+        total_mb: info.total_bytes >> 20,
+    }))
+}
+
+/// [`card_facts`] on this host: NVML first, so a host without the driver never loads CUDA.
+///
+/// # Errors
+///
+/// As [`card_facts`]; [`GpuError::Nvml`] when NVML is present but fails to start.
+pub fn card_facts_system(ordinal: u32) -> Result<Option<GpuFacts>, GpuError> {
+    let Some(nvml) = NvmlLib::load()? else {
+        return Ok(None);
+    };
+    card_facts(ordinal, &DriverIdentity, Some(&nvml))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ot_engine_config::{LoadInputs, MapEnv, load};
     use ot_engine_gpu::fake::{FakeCuda, FakeNvml};
+    use ot_engine_gpu::nvml::NvmlDeviceInfo;
     use ot_engine_gpu::{CudaCard, NvmlCard, PciAddress};
 
     const A6000_03: &str = "GPU-2ca96ee7-c611-0ddb-8797-36b18f42f6d5";
@@ -233,5 +282,62 @@ mod tests {
             let err = CardRules::from_config(&gpu(declared, &forbidden)).unwrap_err();
             assert!(err.to_string().starts_with(key), "{key}: {err}");
         }
+    }
+
+    fn info(uuid: &str, name: &str, total_mib: u64) -> NvmlDeviceInfo {
+        NvmlDeviceInfo {
+            name: name.to_owned(),
+            uuid: uuid.to_owned(),
+            total_bytes: total_mib << 20,
+            compute_capability: (8, 6),
+        }
+    }
+
+    fn cuda_sees(host: usize) -> FakeCuda {
+        let (_, bus, uuid, name) = HOST[host];
+        FakeCuda::new(vec![CudaCard {
+            pci: pci(bus),
+            uuid: uuid.to_owned(),
+            name: name.to_owned(),
+        }])
+    }
+
+    /// The wave-7 engine read `auto` as `cpu` on the 3080 Ti because serve passed no card.
+    #[test]
+    fn the_facts_are_the_card_cuda_opens_as_nvml_reports_it() {
+        let nvml = FakeNvml::new(vec![
+            info(A6000_03, "NVIDIA RTX A6000", 49_140),
+            info(TI_04, "NVIDIA GeForce RTX 3080 Ti", 12_288),
+        ]);
+        let facts = card_facts(0, &cuda_sees(1), Some(&nvml as &dyn NvmlSource))
+            .unwrap()
+            .unwrap();
+        assert_eq!(facts.name, "NVIDIA GeForce RTX 3080 Ti");
+        assert_eq!(facts.total_mb, 12_288);
+        assert_eq!(
+            ot_engine_config::resolve_profile("auto", Some(&facts)).unwrap(),
+            "rtx3080ti-12g"
+        );
+    }
+
+    #[test]
+    fn without_nvml_or_a_visible_device_there_are_no_facts() {
+        assert_eq!(card_facts(0, &cuda_sees(1), None).unwrap(), None);
+        let nvml = FakeNvml::new(vec![info(TI_04, "NVIDIA GeForce RTX 3080 Ti", 12_288)]);
+        let nothing = FakeCuda::new(Vec::new());
+        assert_eq!(
+            card_facts(0, &nothing, Some(&nvml as &dyn NvmlSource)).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn a_card_nvml_does_not_know_is_an_error_not_a_cpu_profile() {
+        let nvml = FakeNvml::new(vec![info(A6000_03, "NVIDIA RTX A6000", 49_140)]);
+        let err = card_facts(0, &cuda_sees(1), Some(&nvml as &dyn NvmlSource)).unwrap_err();
+        assert!(
+            matches!(err, GpuError::UnverifiableDevice { .. }),
+            "{err:?}"
+        );
     }
 }

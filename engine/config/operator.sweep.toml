@@ -11,7 +11,11 @@
 # `--with-engine` alone refuses to serve while any row is pending, which is the point.
 #
 #   ot-engine config check engine/config/operator.sweep.toml --deny-pending   exits 0
-#   ot-engine config check engine/config/profiles/rtx3080ti-12g.toml --deny-pending   exits 3
+#   ot-engine config check engine/config/profiles/rtx3080ti-12g.toml --deny-pending   exits 0
+#
+# The rtx3080ti-12g profile now carries a measured value for every row (2026-12-05, shared
+# load). Mounted as an operator file, this file OVERRIDES those measurements; use it only for a
+# functional test on a card whose profile still has pending rows.
 #
 # When M0's go-no-go.md exists, each row below moves into engine/config/profiles/ and this file
 # is deleted.

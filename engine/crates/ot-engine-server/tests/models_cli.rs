@@ -212,8 +212,15 @@ fn an_unlocked_set_fails_closed_and_names_the_lock_command() {
     );
 }
 
+/// Every shipped set is pinned by size and sha256, so `pull` checks what it downloads and
+/// `verify` can pass; an empty models root reads as missing files, not as an unlocked set.
 #[test]
-fn the_shipped_manifest_fails_verify_until_the_coordinator_locks_it() {
+fn every_shipped_set_is_locked_and_verify_names_the_missing_files() {
+    let shipped = Manifest::parse(EMBEDDED).unwrap();
+    for (name, set) in &shipped.sets {
+        assert!(set.is_locked(), "set `{name}` is not locked");
+        assert!(set.files.iter().all(|f| f.size > 0 && f.sha256.len() == 64));
+    }
     let root = tempfile::tempdir().unwrap();
     let out = engine(
         &[
@@ -225,11 +232,8 @@ fn the_shipped_manifest_fails_verify_until_the_coordinator_locks_it() {
         &[],
     );
     assert_eq!(out.status.code(), Some(1));
-    assert!(
-        text(&out.stderr).contains("models lock --set diar"),
-        "{}",
-        text(&out.stderr)
-    );
+    let stderr = text(&out.stderr);
+    assert!(!stderr.contains("models lock"), "{stderr}");
 }
 
 // ---- lock ---------------------------------------------------------------------------------
@@ -419,6 +423,56 @@ async fn a_server_error_is_a_failed_pull_not_an_empty_file() {
     let out = pull_cli(&manifest, root.path(), addr).await;
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("404"), "{}", text(&out.stderr));
+}
+
+/// The engine image shipped without a CA store, and the pull said only "builder error": the
+/// TLS verifier refuses to build with no roots, and reqwest's message hides that cause. An empty
+/// `SSL_CERT_FILE` / `SSL_CERT_DIR` is that image (rustls-native-certs reads only those when set).
+#[tokio::test]
+async fn a_pull_without_a_ca_store_names_the_missing_certificates() {
+    let (addr, hits) = serve_fixture(files()).await;
+    let root = tempfile::tempdir().unwrap();
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+    let certs = tempfile::tempdir().unwrap();
+    let bundle = certs.path().join("empty.pem");
+    std::fs::write(&bundle, b"").unwrap();
+    let (m, r, endpoint, file, dir) = (
+        manifest.to_str().unwrap().to_owned(),
+        root.path().to_str().unwrap().to_owned(),
+        format!("http://{addr}"),
+        bundle.to_str().unwrap().to_owned(),
+        certs.path().to_str().unwrap().to_owned(),
+    );
+    let out = tokio::task::spawn_blocking(move || {
+        engine(
+            &[
+                "models",
+                "pull",
+                "--set",
+                "fixture",
+                "--models-dir",
+                &r,
+                "--manifest",
+                &m,
+            ],
+            &[
+                ("HF_ENDPOINT", &endpoint),
+                ("SSL_CERT_FILE", &file),
+                ("SSL_CERT_DIR", &dir),
+            ],
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out.stderr));
+    let stderr = text(&out.stderr);
+    assert!(
+        stderr.contains("No CA certificates were loaded"),
+        "the cause must reach the operator: {stderr}"
+    );
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
 
 // ---- status -------------------------------------------------------------------------------

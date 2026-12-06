@@ -66,20 +66,25 @@ network.
 | `unverified` | No marker yet. |
 | `failed` | A file is missing or the wrong size. |
 
-Until the maintainers lock the manifest (`./opentr.sh engine models lock --set diar` after a pull,
-committed as a manifest change), `verify` fails closed: the sets carry names but no hashes.
+The manifest pins every file of a set by size and sha256 (the `diar` set is the bundle speakrs'
+own model manager downloads from `avencera/speakrs-models` at the crate's pinned revision); `pull`
+refuses a file that differs and `verify` re-hashes what is on disk. `pull` needs the CA
+certificates the engine image ships; a failed download names its cause.
 
 ## Configuration and the pending values
 
 The engine reads layered TOML: built-in defaults, the GPU profile, an operator file, then
-`OT_ENGINE__<SECTION>__<KEY>` variables. Some values wait for a measurement and are marked pending;
-`ot-engine serve` refuses to start while one is left, and
-`./opentr.sh engine config print --effective` and `ot-engine config check <file> --deny-pending`
-show them.
+`OT_ENGINE__<SECTION>__<KEY>` variables. `gpu.profile = "auto"` picks the profile from the name and
+memory NVML reports for the card the engine opens; without NVML (the lite image) it is `cpu`. Some
+values wait for a measurement and are marked pending; `ot-engine serve` refuses to start while one
+is left, and `./opentr.sh engine config print --effective` and
+`ot-engine config check <file> --deny-pending` show them. The `rtx3080ti-12g` profile has none
+left: each value carries the measurement row, date, command and figure it came from.
 
-For the wave sweep only, `./opentr.sh start dev --with-engine --with-engine-sweep` mounts
-`engine/config/operator.sweep.toml`: values marked **SWEEP-ONLY, NOT MEASURED**, chosen to be safe on
-a 12 GB card. It is never mounted by default; numbers taken with it are not release numbers.
+`./opentr.sh start dev --with-engine --with-engine-sweep` mounts
+`engine/config/operator.sweep.toml`: values marked **SWEEP-ONLY, NOT MEASURED**. As an operator
+file it overrides the profile, measured values included, so use it only for functional tests on a
+card whose profile still has pending values; numbers taken with it are not release numbers.
 
 The in-network MinIO is a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows

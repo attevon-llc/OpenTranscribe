@@ -34,11 +34,7 @@ fn write(dir: &tempfile::TempDir, name: &str, body: &str) -> PathBuf {
 
 #[test]
 fn check_accepts_a_shipped_profile_and_lists_what_is_pending() {
-    let out = engine(&[
-        "config",
-        "check",
-        profile("rtx3080ti-12g").to_str().unwrap(),
-    ]);
+    let out = engine(&["config", "check", profile("a6000-48g").to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     let stdout = text(&out.stdout);
     assert!(stdout.starts_with("ok: profile (unnamed)"), "{stdout}");
@@ -47,7 +43,23 @@ fn check_accepts_a_shipped_profile_and_lists_what_is_pending() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("pending M0 row L0-G item 3a: gpu.vram_budget_mb"),
+        stdout.contains("pending M0 row M5 a6000-48g: gpu.vram_budget_mb"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn the_measured_3080ti_profile_lists_nothing_pending_and_fits_its_budget() {
+    let out = engine(&[
+        "config",
+        "check",
+        profile("rtx3080ti-12g").to_str().unwrap(),
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let stdout = text(&out.stdout);
+    assert!(!stdout.contains("pending"), "{stdout}");
+    assert!(
+        stdout.contains("vram budget: 8791 of 11908 MB committed"),
         "{stdout}"
     );
 }
@@ -109,7 +121,7 @@ fn check_rejects_an_over_budget_file() {
 
 #[test]
 fn deny_pending_turns_a_pending_value_into_exit_3() {
-    let file = profile("rtx3080ti-12g");
+    let file = profile("a6000-48g");
     let out = engine(&["config", "check", "--deny-pending", file.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(3));
     let cpu = engine(&[
@@ -184,15 +196,20 @@ fn no_arguments_still_prints_the_version() {
 }
 
 #[test]
-fn the_sweep_file_passes_deny_pending_and_the_profile_alone_still_fails() {
+fn the_sweep_file_and_the_measured_3080ti_profile_pass_deny_pending() {
     let sweep = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/operator.sweep.toml");
     let ok = engine(&["config", "check", "--deny-pending", sweep.to_str().unwrap()]);
     assert_eq!(ok.status.code(), Some(0), "{}", text(&ok.stderr));
-    let refused = engine(&[
+    let measured = engine(&[
         "config",
         "check",
         "--deny-pending",
         profile("rtx3080ti-12g").to_str().unwrap(),
     ]);
-    assert_eq!(refused.status.code(), Some(3));
+    assert_eq!(
+        measured.status.code(),
+        Some(0),
+        "{}",
+        text(&measured.stderr)
+    );
 }

@@ -121,16 +121,63 @@ fn the_cpu_profile_has_nothing_pending_that_a_cpu_run_does_not_need() {
     );
 }
 
+fn profile_3080ti() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles/rtx3080ti-12g.toml")
+}
+
 #[test]
-fn the_3080ti_profile_waits_on_m0_instead_of_inventing_numbers() {
-    let loaded = check_file(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../config/profiles/rtx3080ti-12g.toml"),
-    )
+fn the_3080ti_profile_resolves_every_row_and_fits_the_card() {
+    let loaded = check_file(&profile_3080ti()).unwrap();
+    assert!(loaded.pending.is_empty(), "{:?}", loaded.pending);
+    let by_card = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::default(),
+        gpu: card("NVIDIA GeForce RTX 3080 Ti", 12_288),
+    })
     .unwrap();
-    let rows: Vec<_> = loaded.pending.iter().map(|p| p.row.as_str()).collect();
-    for row in ["S1", "S4", "S4b", "S8", "S14", "L0-G item 3a"] {
-        assert!(rows.contains(&row), "{row} missing from {rows:?}");
+    assert_eq!(by_card.profile, "rtx3080ti-12g");
+    by_card.require_resolved().unwrap();
+    let (committed, budget) = (
+        by_card.budget.committed_mb.unwrap(),
+        by_card.budget.budget_mb.unwrap(),
+    );
+    assert!(committed <= budget, "{committed} of {budget} MB");
+}
+
+/// Every value is a measurement: the comment above it names the row, the date it ran and the
+/// figure, so a number cannot land in the profile without its evidence.
+#[test]
+fn every_3080ti_value_cites_its_row_date_and_command() {
+    let text = std::fs::read_to_string(profile_3080ti()).unwrap();
+    let mut comment = String::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('#') {
+            comment.push_str(t);
+            comment.push('\n');
+            continue;
+        }
+        if t.is_empty() || t.starts_with('[') {
+            comment.clear();
+            continue;
+        }
+        let key = t.split('=').next().unwrap().trim();
+        if key == "kernel_tier" {
+            // The card's cubin tier (compute capability), not a measurement row.
+            comment.clear();
+            continue;
+        }
+        let row = ["S1", "S4", "S4b", "S8", "S14", "L0-G item 3a", "S3", "S7"]
+            .iter()
+            .any(|r| comment.contains(r));
+        let dated = comment.contains("2026-");
+        let command = comment.contains("measured by");
+        assert!(
+            row && dated && command,
+            "`{key}` lacks its row, date or command:\n{comment}"
+        );
+        comment.clear();
     }
 }
 

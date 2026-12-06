@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use clap::Args;
 use ot_engine_config::{ConfigError, LoadInputs, Loaded, ProcessEnv, load};
+use ot_engine_server::card_rules::card_facts_system;
 use ot_engine_server::selftest::{self, SelftestCtx};
 use ot_engine_server::settings::Settings;
 use ot_engine_server::{healthcheck, logging, routes, secret::Secret, serve};
@@ -54,22 +55,40 @@ pub struct SelftestArgs {
     name: Option<String>,
 }
 
-fn load_config(args: &ConfigArgs) -> Result<Loaded, ConfigError> {
-    // The card's facts come from the GPU host layer (L1-G2a); until it lands, `auto` resolves
-    // as on a machine without a GPU.
+/// Which card `gpu.profile = "auto"` is resolved against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Card {
+    /// The card the engine opens (CUDA ordinal 0, the one card its container sees).
+    Opened,
+    /// None: the command only needs the listener address, so it never touches the driver
+    /// (`healthcheck` runs every 30 s inside the serving container).
+    NotRead,
+}
+
+fn load_config(args: &ConfigArgs, card: Card) -> Result<Loaded, ConfigError> {
+    let gpu = match card {
+        Card::Opened => card_facts_system(0).map_err(|e| {
+            ConfigError::Profile(format!("cannot read the card for gpu.profile: {e}"))
+        })?,
+        Card::NotRead => None,
+    };
     load(&LoadInputs {
         operator_file: args.operator_file.as_deref(),
         env: &ProcessEnv,
-        gpu: None,
+        gpu,
     })
 }
 
-fn settings(args: &ConfigArgs, require_resolved: bool) -> Result<(Loaded, Settings), ExitCode> {
+fn settings(
+    args: &ConfigArgs,
+    require_resolved: bool,
+    card: Card,
+) -> Result<(Loaded, Settings), ExitCode> {
     let fail = |e: &dyn std::fmt::Display| {
         let _ = writeln!(std::io::stderr(), "invalid configuration:\n{e}");
         ExitCode::from(EXIT_CONFIG)
     };
-    let loaded = load_config(args).map_err(|e| fail(&e))?;
+    let loaded = load_config(args, card).map_err(|e| fail(&e))?;
     if require_resolved {
         loaded.require_resolved().map_err(|e| fail(&e))?;
     }
@@ -89,7 +108,7 @@ fn runtime() -> Result<tokio::runtime::Runtime, ExitCode> {
 
 /// `serve`: refuses a configuration with pending values, then serves until SIGTERM.
 pub fn serve(args: &ServeArgs) -> ExitCode {
-    let (_loaded, settings) = match settings(&args.config, true) {
+    let (_loaded, settings) = match settings(&args.config, true, Card::Opened) {
         Ok(s) => s,
         Err(code) => return code,
     };
@@ -123,7 +142,7 @@ pub fn serve(args: &ServeArgs) -> ExitCode {
 pub fn healthcheck(args: &HealthcheckArgs) -> ExitCode {
     let addr = match args.addr {
         Some(a) => a,
-        None => match settings(&args.config, false) {
+        None => match settings(&args.config, false, Card::NotRead) {
             Ok((_, s)) => healthcheck::loopback(s.http_bind),
             Err(code) => return code,
         },
@@ -156,7 +175,7 @@ pub fn selftest(args: &SelftestArgs) -> ExitCode {
         selftest::list(&mut out);
         return ExitCode::SUCCESS;
     }
-    let (loaded, settings) = match settings(&args.config, false) {
+    let (loaded, settings) = match settings(&args.config, false, Card::Opened) {
         Ok(s) => s,
         Err(code) => return code,
     };

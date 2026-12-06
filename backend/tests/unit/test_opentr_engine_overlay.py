@@ -203,6 +203,17 @@ def test_the_image_owns_the_spool_directory_the_named_volume_will_copy() -> None
     assert re.search(r"install -d -o 1000 -g 999 .*/var/lib/ot-engine/spool", dockerfile)
 
 
+def test_the_runtime_image_has_the_ca_store_models_pull_verifies_tls_with() -> None:
+    """`ot-engine models pull` runs in this image; reqwest's rustls verifier reads the system
+    roots and refuses to build a client without any ("builder error" before any request)."""
+    dockerfile = (ROOT / "engine" / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    runtime = dockerfile[dockerfile.index(" AS runtime") :]
+    code = "\n".join(line for line in runtime.splitlines() if not line.lstrip().startswith("#"))
+    assert re.search(r"apt-get install[^\n]*\bca-certificates\b", code), (
+        "the runtime stage must install ca-certificates"
+    )
+
+
 # ---- opentr.sh --------------------------------------------------------------------------
 
 

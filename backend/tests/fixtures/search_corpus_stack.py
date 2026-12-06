@@ -11,7 +11,6 @@ freshly indexed chunks are never orphaned.
 from __future__ import annotations
 
 import os
-import time
 import uuid
 
 import pytest
@@ -82,40 +81,14 @@ def search_corpus_user():
 
 
 def _wait_for_indexed(file_uuids: list[str], timeout: float = 60.0) -> None:
-    """Poll OpenSearch directly (not ``/api/search``) until every file has chunks.
+    """Wait until every file has chunks (``tests/fixtures/index_wait.py``).
 
-    Reading OpenSearch directly checks the thing that is actually converging. (It
-    also once dodged the app's search response cache, which pinned a "not yet fully
-    indexed" page for five minutes; that cache was removed, concurrency audit L8.)
+    A half-indexed corpus must not silently produce downstream test failures, and a file whose
+    indexing task waits on the engine or failed stops the wait at once with its state.
     """
-    from app.core.config import settings
-    from app.services.opensearch_service import get_opensearch_client
-    from app.services.search.plane_queries import chunk_plane_query
+    from tests.fixtures.index_wait import wait_for_chunks_indexed
 
-    client = get_opensearch_client()
-    if client is None:
-        raise AssertionError("OpenSearch client unavailable — cannot verify corpus indexing")
-
-    deadline = time.monotonic() + timeout
-    seen: set[str] = set()
-    while time.monotonic() < deadline:
-        client.indices.refresh(index=settings.OPENSEARCH_CHUNKS_INDEX)
-        seen = set()
-        for file_uuid in file_uuids:
-            hits = client.count(
-                index=settings.OPENSEARCH_CHUNKS_INDEX, body={"query": chunk_plane_query(file_uuid)}
-            )
-            if hits.get("count", 0) > 0:
-                seen.add(file_uuid)
-        if seen == set(file_uuids):
-            return
-        time.sleep(1.0)
-    missing = set(file_uuids) - seen
-    raise AssertionError(
-        f"search_corpus did not converge in {timeout}s: {len(missing)} of {len(file_uuids)} "
-        f"files never got chunks indexed: {sorted(missing)}. A half-indexed corpus must not "
-        "silently produce downstream test failures."
-    )
+    wait_for_chunks_indexed(file_uuids, timeout=timeout, poll_s=1.0)
 
 
 @pytest.fixture(scope="session")

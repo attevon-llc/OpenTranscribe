@@ -204,6 +204,9 @@
   --highlight-current: rgba(249, 115, 22, 0.9);
   --highlight-search-ring: #a16207; /* 4.92:1 on white */
   --highlight-current-ring: #c2410c; /* 5.18:1 on white */
+  /* The word being spoken (transcriptCore/wordHighlight.ts): a pale primary-blue wash, painted
+     under unchanged text, so --text-color stays >= 4.5:1 on it (contrast-pairs.test.ts). */
+  --highlight-word-bg: rgba(37, 99, 235, 0.18);
   /* Speaker palette, one tone per ordinal of first appearance (transcriptCore/speakerPalette.ts).
      Hues are the Okabe-Ito colour-blind-safe set, tuned per theme. Three roles each:
      -fill is the badge wash (text sits on it), -mark the swatch / bar / ring (>= 3:1 on every
@@ -597,6 +600,7 @@
   /* Rings, dark: the full-strength hues, light on the dark card (9.55:1 and 5.22:1). */
   --highlight-search-ring: #facc15;
   --highlight-current-ring: #f97316;
+  --highlight-word-bg: rgba(96, 165, 250, 0.32);
   --speaker-1-fill: rgba(230, 159, 0, 0.22); /* orange */
   --speaker-1-mark: #e69f00;
   --speaker-1-text: #f2cc78;

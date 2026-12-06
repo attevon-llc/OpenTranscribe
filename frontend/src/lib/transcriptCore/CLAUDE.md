@@ -10,6 +10,17 @@ except where a file says so.
 
 - `speakerPalette.ts` — `speakerTone(ordinal)` (1..8, cycling from 9), `speakerVars(ordinal)` (the `--sp-fill`
   / `--sp-mark` / `--sp-text` `var()` references a component sets on its root), `ordinalsByFirstAppearance`.
+- `wordIndex.ts` — `buildWordIndex(text, words)` (typed arrays; `null` on any malformed, overlapping or
+  out-of-order offset, so the caller falls back to segment-level highlight), `wordAt(index, t)` and
+  `wordAtOffset(index, charOffset)` (binary search, -1 for none). Words are `[start_s, end_s, char_start,
+char_end]` with the end exclusive.
+- `wordHighlight.ts` — the CSS Custom Highlight API (`CSS.highlights`) as `createWordHighlighter(name)`:
+  a `Range` over the existing text, no span per word. A no-op without the API (`supported: false`).
+  Imports `styles/word-highlight.css` (`::highlight(ot-active-word)`, `--highlight-word-bg`), so only the
+  routes that highlight words load it. `rangeForOffsets(root, c0, c1)` counts across text nodes, so a
+  search `<mark>` inside the segment does not matter.
+- `wordPick.ts` — click to seek: `caretPositionFromPoint` (fallback `caretRangeFromPoint`) to a segment
+  text offset to a word. A non-collapsed selection never seeks. Words are not tab stops.
 
 ## Conventions / patterns
 

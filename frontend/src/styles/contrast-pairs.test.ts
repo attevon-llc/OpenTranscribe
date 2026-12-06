@@ -217,6 +217,13 @@ const PAIRS: Pair[] = [
       reason: 'focus ring / control boundary against its surface (SC 1.4.11)',
     }))
   ),
+  ...SURFACES.map((surface) => ({
+    fg: '--text-color',
+    bg: { tint: '--highlight-word-bg', over: surface },
+    min: TEXT,
+    themes: BOTH,
+    reason: 'transcript text under the active-word highlight',
+  })),
   // The speaker palette (transcriptCore): the label on its own wash and on the bare surface, and
   // the swatch / bar / ring against every surface a transcript can sit on.
   ...SPEAKER_TONES.flatMap((n) =>

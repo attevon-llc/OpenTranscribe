@@ -48,7 +48,8 @@ REPO = HERE.parents[1]
 SYSTEM = 'ot-engine-native'
 MODEL = 'whisper-large-v3-turbo'
 # v0.7.0's TranscriptionConfig defaults (backend/app/transcription/config.py) as the snapshot the
-# request builder reads; request_gender is off because this engine does not serve jobs.gender.
+# request builder reads. request_gender is turned on per run when the engine advertises
+# jobs.gender (a verified gender set); the verdicts do not change the transcript or the turns.
 SNAPSHOT: dict[str, Any] = {
     'source_language': 'auto',
     'translate_to_english': False,
@@ -117,7 +118,7 @@ def _request(features: frozenset[str], path: str) -> Any:
         owner_uuid=str(uuid.uuid4()),
         bucket='unused',
         key='unused',
-        snapshot=SNAPSHOT,
+        snapshot={**SNAPSHOT, 'request_gender': 'jobs.gender' in features},
         family='whisper',
         model=MODEL,
         allow_reroute=False,
@@ -257,6 +258,10 @@ def cmd_hyp(a: argparse.Namespace) -> int:
             (out / f'{rid}.json').write_text(json.dumps(doc, indent=1) + '\n')
         timings = dict(solo.stage_timings.seconds)
         identity[f'{rid}:stage_s'] = timings
+        identity[f'{rid}:speaker_gender'] = {
+            label: {'label': g.label, 'confidence': g.confidence, 'windows': g.windows}
+            for label, g in sorted(solo.speaker_gender.items())
+        }
     (a.out / 'identity.json').write_text(json.dumps(identity, indent=1) + '\n')
     print(json.dumps(identity, indent=1))
     same = [v for k, v in identity.items() if ':' not in k]

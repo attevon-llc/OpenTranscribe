@@ -20,6 +20,7 @@
 #   --v070 DIR           v0.7.0 baseline (default <main checkout>/benchmark/results/v080/
 #                        baseline3/v070-app)
 #   --step-timeout-min N budget of each step in minutes (default 60)
+#   --only IDS           comma-separated recording ids of the manifest to run (default all three)
 #   -h, --help
 #
 # The engine is started here under `timeout` and stopped with SIGTERM (its documented drain) when
@@ -33,7 +34,7 @@ source "$here/leg-common.sh"
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-gpu="" bin="" opfile="" secret="" grpc="127.0.0.1:8711" out="" refs="" v070="" step_timeout=60
+gpu="" bin="" opfile="" secret="" grpc="127.0.0.1:8711" out="" refs="" v070="" step_timeout=60 only=""
 while (( $# )); do
     case "$1" in
         --gpu) gpu="${2:-}"; shift 2 ;;
@@ -45,6 +46,7 @@ while (( $# )); do
         --refs) refs="${2:-}"; shift 2 ;;
         --v070) v070="${2:-}"; shift 2 ;;
         --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
+        --only) only="${2:-}"; shift 2 ;;
         -h | --help) usage; exit 0 ;;
         *) usage >&2; leg_die "unknown argument '$1'" ;;
     esac
@@ -61,6 +63,20 @@ for need in "$bin" "$opfile" "$secret" "$refs" "$v070" "$py"; do
 done
 [[ -n "$out" ]] || leg_die "--out is required"
 mkdir -p "$out"
+# The manifest's files, narrowed to --only; every step below reads this copy.
+files="$out/baseline_files.json"
+python3 -c '
+import json, sys
+doc = json.load(open(sys.argv[1]))
+only = [r for r in sys.argv[2].split(",") if r]
+known = {f["recording_id"] for f in doc["files"]}
+unknown = [r for r in only if r not in known]
+if unknown:
+    sys.exit(f"--only names recordings the manifest does not list: {unknown}")
+if only:
+    doc["files"] = [f for f in doc["files"] if f["recording_id"] in only]
+json.dump(doc, open(sys.argv[3], "w"), indent=1)
+' "$LEG_REPO/docs/benchmark-corpus/parity_baseline3.json" "$only" "$files" || leg_die "bad --only"
 
 audio_root() {
     case "$1" in
@@ -77,7 +93,7 @@ while IFS=$'\t' read -r rid manifest root; do
     [[ "$root" == karpathy ]] && file="$(basename "$file")"
     audio_args+=(--audio "$rid=$(audio_root "$root")/$file")
 done < <(python3 -c 'import json,sys; [print(f["recording_id"], f["manifest"], f["audio_root"], sep="\t") for f in json.load(open(sys.argv[1]))["files"]]' \
-    "$LEG_REPO/docs/benchmark-corpus/parity_baseline3.json")
+    "$files")
 
 # --gpu is an nvidia-smi index; CUDA numbers devices that way only under PCI_BUS_ID.
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
@@ -108,12 +124,12 @@ stop_engine
 leg_step "$step_timeout" "$py" "$here/engine_baseline3.py" hyp --out "$out" || echo "hyp: see $out/identity.json"
 
 ids="$(python3 -c 'import json,sys; print(",".join(f["recording_id"] for f in json.load(open(sys.argv[1]))["files"]))' \
-    "$LEG_REPO/docs/benchmark-corpus/parity_baseline3.json")"
+    "$files")"
 mkdir -p "$out/refs" "$out/scores"
 while IFS=$'\t' read -r rid sub; do
     ln -sfn "$refs/$sub/$rid.json" "$out/refs/$rid.json"
 done < <(python3 -c 'import json,sys; [print(f["recording_id"], f["refs"], sep="\t") for f in json.load(open(sys.argv[1]))["files"]]' \
-    "$LEG_REPO/docs/benchmark-corpus/parity_baseline3.json")
+    "$files")
 karpathy_dir="$(audio_root karpathy)"
 leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$out/hyp/engine" \
     --ref "$out/refs" --recordings "$ids" --out "$out/scores/asr_engine.json"

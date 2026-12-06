@@ -1,0 +1,4026 @@
+{
+  "description": "PII-300: in-house synthetic sentences with planted PII, non-ASCII around every entity. Regenerate with scripts/model_parity/make_fixtures.py.",
+  "seed": 20261205,
+  "sentences": [
+    {
+      "entities": [
+        {
+          "byte_end": 76,
+          "byte_start": 50,
+          "end": 70,
+          "start": 44,
+          "type": "EMAIL_ADDRESS",
+          "value": "k.novak81@corp.example.net"
+        }
+      ],
+      "id": "pii-000",
+      "text": "李先生 wrote that our e-mail addresses include k.novak81@corp.example.net merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 51,
+          "end": 61,
+          "start": 48,
+          "type": "IP_ADDRESS",
+          "value": "229.22.80.120"
+        }
+      ],
+      "id": "pii-001",
+      "text": "Dr. Núñez-Çelik mentioned blocked hosts such as 229.22.80.120 stay blocked çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 53,
+          "byte_start": 42,
+          "end": 50,
+          "start": 39,
+          "type": "US_SSN",
+          "value": "694-40-6637"
+        }
+      ],
+      "id": "pii-002",
+      "text": "😀 Quick reminder: please do not repeat 694-40-6637 out loud gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 91,
+          "byte_start": 75,
+          "end": 86,
+          "start": 70,
+          "type": "CREDIT_CARD",
+          "value": "5552600305340612"
+        }
+      ],
+      "id": "pii-003",
+      "text": "Renée said, “please note”: the credit cards ending up on the invoice: 5552600305340612 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 72,
+          "byte_start": 53,
+          "end": 69,
+          "start": 50,
+          "type": "CREDIT_CARD",
+          "value": "5163-3757-3405-9957"
+        }
+      ],
+      "id": "pii-004",
+      "text": "Ångström & Søren confirmed his debit cards number 5163-3757-3405-9957 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 36,
+          "end": 55,
+          "start": 33,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts53@example.com"
+        }
+      ],
+      "id": "pii-005",
+      "text": "😀 Quick reminder: the mailing is accounts53@example.com for all of the invoices merci beaucoup ✓"
+    },
+    {
+      "entities": [],
+      "id": "pii-006",
+      "text": "Ольга noted that the range 192.168.1 is truncated and not a host 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 50,
+          "byte_start": 36,
+          "end": 49,
+          "start": 35,
+          "type": "IP_ADDRESS",
+          "value": "13.193.117.202"
+        }
+      ],
+      "id": "pii-007",
+      "text": "Per İbrahim, blocked hosts such as 13.193.117.202 stay blocked thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 67,
+          "byte_start": 43,
+          "end": 64,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "fe80::1ff:fe23:4567:890a"
+        }
+      ],
+      "id": "pii-008",
+      "text": "😀 Quick reminder: the server answers on fe80::1ff:fe23:4567:890a danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 56,
+          "end": 68,
+          "start": 55,
+          "type": "US_BANK_NUMBER",
+          "value": "4538877006124"
+        }
+      ],
+      "id": "pii-009",
+      "text": "Zoë asked whether routing aside, the account number is 4538877006124 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 67,
+          "byte_start": 56,
+          "end": 66,
+          "start": 55,
+          "type": "US_BANK_NUMBER",
+          "value": "51254537601"
+        }
+      ],
+      "id": "pii-010",
+      "text": "Zoë asked whether routing aside, the account number is 51254537601 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 87,
+          "byte_start": 68,
+          "end": 85,
+          "start": 66,
+          "type": "CREDIT_CARD",
+          "value": "6011 2486 5009 3874"
+        }
+      ],
+      "id": "pii-011",
+      "text": "Señora Müller dijo que the credit cards ending up on the invoice: 6011 2486 5009 3874 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 36,
+          "end": 56,
+          "start": 30,
+          "type": "EMAIL_ADDRESS",
+          "value": "k.novak71@mail.example.org"
+        }
+      ],
+      "id": "pii-012",
+      "text": "李先生 wrote that the mailing is k.novak71@mail.example.org for all of the invoices merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 37,
+          "end": 57,
+          "start": 35,
+          "type": "IBAN_CODE",
+          "value": "GB43NWBK46816179086638"
+        }
+      ],
+      "id": "pii-013",
+      "text": "Señora Müller dijo que transfer to GB43NWBK46816179086638 before Friday gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 47,
+          "end": 73,
+          "start": 45,
+          "type": "IP_ADDRESS",
+          "value": "2001:db8:85a3::8a2e:370:7334"
+        }
+      ],
+      "id": "pii-014",
+      "text": "Señora Müller dijo que the server answers on 2001:db8:85a3::8a2e:370:7334 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 87,
+          "byte_start": 54,
+          "end": 84,
+          "start": 51,
+          "type": "IBAN_CODE",
+          "value": "FR59 8793 2375 5325 5465 1002 201"
+        }
+      ],
+      "id": "pii-015",
+      "text": "Ångström & Søren confirmed wire the refund to IBAN FR59 8793 2375 5325 5465 1002 201 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 33,
+          "end": 54,
+          "start": 27,
+          "type": "IBAN_CODE",
+          "value": "GB96 NWBK 2161 4326 8692 28"
+        }
+      ],
+      "id": "pii-016",
+      "text": "李先生 wrote that transfer to GB96 NWBK 2161 4326 8692 28 before Friday çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 43,
+          "end": 68,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "2001:db8:85a3::8a2e:370:7334"
+        }
+      ],
+      "id": "pii-017",
+      "text": "😀 Quick reminder: the server answers on 2001:db8:85a3::8a2e:370:7334 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 72,
+          "byte_start": 43,
+          "end": 71,
+          "start": 42,
+          "type": "IBAN_CODE",
+          "value": "ES58 9325 6925 4603 3797 6549"
+        }
+      ],
+      "id": "pii-018",
+      "text": "Zoë asked whether wire the refund to IBAN ES58 9325 6925 4603 3797 6549 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 92,
+          "byte_start": 73,
+          "end": 89,
+          "start": 70,
+          "type": "CREDIT_CARD",
+          "value": "4258-5138-7344-9444"
+        }
+      ],
+      "id": "pii-019",
+      "text": "Ångström & Søren confirmed the credit cards ending up on the invoice: 4258-5138-7344-9444 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 40,
+          "end": 63,
+          "start": 38,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o47@corp.example.net"
+        }
+      ],
+      "id": "pii-020",
+      "text": "Señora Müller dijo que the mailing is marc_o47@corp.example.net for all of the invoices gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 64,
+          "end": 69,
+          "start": 58,
+          "type": "US_SSN",
+          "value": "815 79 2680"
+        }
+      ],
+      "id": "pii-021",
+      "text": "François — naïve as ever — added the SSNs on file include 815 79 2680 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 62,
+          "end": 68,
+          "start": 57,
+          "type": "US_SSN",
+          "value": "105-39-5096"
+        }
+      ],
+      "id": "pii-022",
+      "text": "Renée said, “please note”: her social security number is 105-39-5096 merci beaucoup ✓"
+    },
+    {
+      "entities": [],
+      "id": "pii-023",
+      "text": "Ольга noted that room 555 on floor 12 at building 7 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 62,
+          "end": 68,
+          "start": 57,
+          "type": "US_SSN",
+          "value": "195-18-2647"
+        }
+      ],
+      "id": "pii-024",
+      "text": "Renée said, “please note”: her social security number is 195-18-2647 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 56,
+          "byte_start": 34,
+          "end": 55,
+          "start": 33,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts82@example.com"
+        }
+      ],
+      "id": "pii-025",
+      "text": "Zoë asked whether the mailing is accounts82@example.com for all of the invoices çok teşekkürler"
+    },
+    {
+      "entities": [],
+      "id": "pii-026",
+      "text": "Zoë asked whether revision 10.2.3.4.5 shipped in 2019-2021 across 3 regions danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 53,
+          "byte_start": 42,
+          "end": 47,
+          "start": 36,
+          "type": "US_SSN",
+          "value": "227 68 9195"
+        }
+      ],
+      "id": "pii-027",
+      "text": "李先生 wrote that please do not repeat 227 68 9195 out loud ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 45,
+          "end": 57,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+1 (202) 555-0165"
+        }
+      ],
+      "id": "pii-028",
+      "text": "Renée said, “please note”: call back on +1 (202) 555-0165 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 81,
+          "byte_start": 54,
+          "end": 78,
+          "start": 51,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts56@mail.example.org"
+        }
+      ],
+      "id": "pii-029",
+      "text": "Dr. Núñez-Çelik mentioned send the signed forms to accounts56@mail.example.org merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 50,
+          "byte_start": 40,
+          "end": 49,
+          "start": 39,
+          "type": "US_BANK_NUMBER",
+          "value": "4265615328"
+        }
+      ],
+      "id": "pii-030",
+      "text": "Zoë asked whether deposit into account 4265615328 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 72,
+          "byte_start": 57,
+          "end": 69,
+          "start": 54,
+          "type": "IP_ADDRESS",
+          "value": "222.209.192.212"
+        }
+      ],
+      "id": "pii-031",
+      "text": "Ångström & Søren confirmed logged from the IP address 222.209.192.212 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 53,
+          "byte_start": 42,
+          "end": 47,
+          "start": 36,
+          "type": "US_SSN",
+          "value": "429 82 8113"
+        }
+      ],
+      "id": "pii-032",
+      "text": "李先生 wrote that please do not repeat 429 82 8113 out loud merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 51,
+          "byte_start": 40,
+          "end": 50,
+          "start": 39,
+          "type": "US_BANK_NUMBER",
+          "value": "10592245648"
+        }
+      ],
+      "id": "pii-033",
+      "text": "Zoë asked whether deposit into account 10592245648 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 62,
+          "end": 68,
+          "start": 57,
+          "type": "US_SSN",
+          "value": "106-26-6993"
+        }
+      ],
+      "id": "pii-034",
+      "text": "Renée said, “please note”: her social security number is 106-26-6993 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 43,
+          "end": 63,
+          "start": 42,
+          "type": "EMAIL_ADDRESS",
+          "value": "k.novak99@example.com"
+        }
+      ],
+      "id": "pii-035",
+      "text": "Per İbrahim, our e-mail addresses include k.novak99@example.com ça marche très bien"
+    },
+    {
+      "entities": [],
+      "id": "pii-036",
+      "text": "😀 Quick reminder: revision 10.2.3.4.5 shipped in 2019-2021 across 3 regions gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 33,
+          "end": 54,
+          "start": 27,
+          "type": "IBAN_CODE",
+          "value": "DE05 5760 4613 6694 7970 47"
+        }
+      ],
+      "id": "pii-037",
+      "text": "李先生 wrote that transfer to DE05 5760 4613 6694 7970 47 before Friday спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 42,
+          "end": 61,
+          "start": 39,
+          "type": "IBAN_CODE",
+          "value": "NL46 ABNA 3209 6413 65"
+        }
+      ],
+      "id": "pii-038",
+      "text": "Ångström & Søren confirmed transfer to NL46 ABNA 3209 6413 65 before Friday obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 39,
+          "end": 60,
+          "start": 38,
+          "type": "EMAIL_ADDRESS",
+          "value": "ops-team49@example.com"
+        }
+      ],
+      "id": "pii-039",
+      "text": "Per İbrahim, send the signed forms to ops-team49@example.com obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 53,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "628-21-6539"
+        }
+      ],
+      "id": "pii-040",
+      "text": "Renée said, “please note”: please do not repeat 628-21-6539 out loud gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 49,
+          "byte_start": 32,
+          "end": 48,
+          "start": 31,
+          "type": "PHONE_NUMBER",
+          "value": "+1 (202) 555-0165"
+        }
+      ],
+      "id": "pii-041",
+      "text": "Zoë asked whether call back on +1 (202) 555-0165 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 52,
+          "end": 60,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "8366522288966"
+        }
+      ],
+      "id": "pii-042",
+      "text": "Ольга noted that the bank account numbers were 8366522288966 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 52,
+          "end": 68,
+          "start": 49,
+          "type": "CREDIT_CARD",
+          "value": "6011-2291-5511-9679"
+        }
+      ],
+      "id": "pii-043",
+      "text": "Dr. Núñez-Çelik mentioned his debit cards number 6011-2291-5511-9679 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 76,
+          "byte_start": 62,
+          "end": 74,
+          "start": 60,
+          "type": "US_BANK_NUMBER",
+          "value": "41556753022087"
+        }
+      ],
+      "id": "pii-044",
+      "text": "Señora Müller dijo que routing aside, the account number is 41556753022087 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 82,
+          "byte_start": 55,
+          "end": 79,
+          "start": 52,
+          "type": "EMAIL_ADDRESS",
+          "value": "jane.doe93@corp.example.net"
+        }
+      ],
+      "id": "pii-045",
+      "text": "Ångström & Søren confirmed send the signed forms to jane.doe93@corp.example.net merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 36,
+          "end": 64,
+          "start": 30,
+          "type": "EMAIL_ADDRESS",
+          "value": "support+tickets78@mail.example.org"
+        }
+      ],
+      "id": "pii-046",
+      "text": "李先生 wrote that the mailing is support+tickets78@mail.example.org for all of the invoices obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 59,
+          "end": 66,
+          "start": 56,
+          "type": "US_BANK_NUMBER",
+          "value": "7106576421"
+        }
+      ],
+      "id": "pii-047",
+      "text": "Dr. Núñez-Çelik mentioned the bank account numbers were 7106576421 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 54,
+          "byte_start": 43,
+          "end": 49,
+          "start": 38,
+          "type": "US_SSN",
+          "value": "389-37-7163"
+        }
+      ],
+      "id": "pii-048",
+      "text": "Ольга noted that please do not repeat 389-37-7163 out loud merci beaucoup ✓"
+    },
+    {
+      "entities": [],
+      "id": "pii-049",
+      "text": "李先生 wrote that invoice 666-12-3456 was voided (area code 666) ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 41,
+          "end": 57,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+1 (202) 555-0165"
+        }
+      ],
+      "id": "pii-050",
+      "text": "Zoë asked whether the phone numbers are +1 (202) 555-0165 (office) ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 41,
+          "byte_start": 27,
+          "end": 40,
+          "start": 26,
+          "type": "PHONE_NUMBER",
+          "value": "(310) 555-0176"
+        }
+      ],
+      "id": "pii-051",
+      "text": "Per İbrahim, call back on (310) 555-0176 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 43,
+          "end": 55,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "101.151.114.134"
+        }
+      ],
+      "id": "pii-052",
+      "text": "😀 Quick reminder: blocked hosts such as 101.151.114.134 stay blocked 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 52,
+          "end": 68,
+          "start": 49,
+          "type": "CREDIT_CARD",
+          "value": "5505 6109 1435 9588"
+        }
+      ],
+      "id": "pii-053",
+      "text": "Dr. Núñez-Çelik mentioned his debit cards number 5505 6109 1435 9588 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 83,
+          "byte_start": 64,
+          "end": 77,
+          "start": 58,
+          "type": "CREDIT_CARD",
+          "value": "6011 6419 0893 6128"
+        }
+      ],
+      "id": "pii-054",
+      "text": "李先生 wrote that the credit cards ending up on the invoice: 6011 6419 0893 6128 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 52,
+          "end": 57,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "5328381427"
+        }
+      ],
+      "id": "pii-055",
+      "text": "Ольга noted that the bank account numbers were 5328381427 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 81,
+          "byte_start": 54,
+          "end": 78,
+          "start": 51,
+          "type": "EMAIL_ADDRESS",
+          "value": "ops-team56@mail.example.org"
+        }
+      ],
+      "id": "pii-056",
+      "text": "Dr. Núñez-Çelik mentioned send the signed forms to ops-team56@mail.example.org спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 41,
+          "end": 59,
+          "start": 40,
+          "type": "CREDIT_CARD",
+          "value": "4778-8721-1125-2569"
+        }
+      ],
+      "id": "pii-057",
+      "text": "Zoë asked whether charge it to the card 4778-8721-1125-2569 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 52,
+          "end": 66,
+          "start": 49,
+          "type": "CREDIT_CARD",
+          "value": "3799 033086 42857"
+        }
+      ],
+      "id": "pii-058",
+      "text": "Dr. Núñez-Çelik mentioned his debit cards number 3799 033086 42857 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 47,
+          "end": 53,
+          "start": 42,
+          "type": "US_SSN",
+          "value": "163-96-8318"
+        }
+      ],
+      "id": "pii-059",
+      "text": "Ольга noted that the SSNs on file include 163-96-8318 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 37,
+          "end": 64,
+          "start": 35,
+          "type": "IBAN_CODE",
+          "value": "ES05 4721 7992 2137 1364 6993"
+        }
+      ],
+      "id": "pii-060",
+      "text": "Señora Müller dijo que transfer to ES05 4721 7992 2137 1364 6993 before Friday thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 44,
+          "end": 54,
+          "start": 39,
+          "type": "IP_ADDRESS",
+          "value": "188.146.150.127"
+        }
+      ],
+      "id": "pii-061",
+      "text": "Ольга noted that the server answers on 188.146.150.127 ありがとう"
+    },
+    {
+      "entities": [],
+      "id": "pii-062",
+      "text": "Ångström & Søren confirmed call me maybe, number withheld çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 84,
+          "byte_start": 58,
+          "end": 81,
+          "start": 55,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts9@mail.example.org"
+        }
+      ],
+      "id": "pii-063",
+      "text": "Dr. Núñez-Çelik mentioned our e-mail addresses include accounts9@mail.example.org merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 36,
+          "end": 63,
+          "start": 30,
+          "type": "EMAIL_ADDRESS",
+          "value": "support+tickets1@mail.example.org"
+        }
+      ],
+      "id": "pii-064",
+      "text": "李先生 wrote that the mailing is support+tickets1@mail.example.org for all of the invoices thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 47,
+          "end": 64,
+          "start": 45,
+          "type": "CREDIT_CARD",
+          "value": "4149 5723 0753 5361"
+        }
+      ],
+      "id": "pii-065",
+      "text": "Señora Müller dijo que charge it to the card 4149 5723 0753 5361 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 55,
+          "byte_start": 44,
+          "end": 54,
+          "start": 43,
+          "type": "US_SSN",
+          "value": "836 49 8634"
+        }
+      ],
+      "id": "pii-066",
+      "text": "Zoë asked whether the SSNs on file include 836 49 8634 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 74,
+          "byte_start": 46,
+          "end": 71,
+          "start": 43,
+          "type": "EMAIL_ADDRESS",
+          "value": "support+tickets8@example.com"
+        }
+      ],
+      "id": "pii-067",
+      "text": "😀 Quick reminder: send the signed forms to support+tickets8@example.com спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 57,
+          "byte_start": 43,
+          "end": 54,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "230.205.30.106"
+        }
+      ],
+      "id": "pii-068",
+      "text": "😀 Quick reminder: the server answers on 230.205.30.106 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 48,
+          "byte_start": 36,
+          "end": 47,
+          "start": 35,
+          "type": "IP_ADDRESS",
+          "value": "55.249.31.22"
+        }
+      ],
+      "id": "pii-069",
+      "text": "Per İbrahim, blocked hosts such as 55.249.31.22 stay blocked 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 52,
+          "end": 60,
+          "start": 46,
+          "type": "PHONE_NUMBER",
+          "value": "(310) 555-0176"
+        }
+      ],
+      "id": "pii-070",
+      "text": "François — naïve as ever — added call back on (310) 555-0176 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 76,
+          "byte_start": 57,
+          "end": 75,
+          "start": 56,
+          "type": "CREDIT_CARD",
+          "value": "6011-2165-3614-2728"
+        }
+      ],
+      "id": "pii-071",
+      "text": "Per İbrahim, the credit cards ending up on the invoice: 6011-2165-3614-2728 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 48,
+          "end": 63,
+          "start": 46,
+          "type": "CREDIT_CARD",
+          "value": "3778 241817 48979"
+        }
+      ],
+      "id": "pii-072",
+      "text": "Señora Müller dijo que his debit cards number 3778 241817 48979 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 63,
+          "byte_start": 41,
+          "end": 60,
+          "start": 38,
+          "type": "IBAN_CODE",
+          "value": "GB10NWBK11092928787701"
+        }
+      ],
+      "id": "pii-073",
+      "text": "Dr. Núñez-Çelik mentioned transfer to GB10NWBK11092928787701 before Friday merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 55,
+          "end": 63,
+          "start": 52,
+          "type": "US_SSN",
+          "value": "345 59 8995"
+        }
+      ],
+      "id": "pii-074",
+      "text": "Ångström & Søren confirmed the SSNs on file include 345 59 8995 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 55,
+          "end": 63,
+          "start": 52,
+          "type": "US_SSN",
+          "value": "788-39-4559"
+        }
+      ],
+      "id": "pii-075",
+      "text": "Ångström & Søren confirmed the SSNs on file include 788-39-4559 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 47,
+          "end": 59,
+          "start": 45,
+          "type": "IP_ADDRESS",
+          "value": "52.210.138.151"
+        }
+      ],
+      "id": "pii-076",
+      "text": "Señora Müller dijo que blocked hosts such as 52.210.138.151 stay blocked obrigado, João"
+    },
+    {
+      "entities": [],
+      "id": "pii-077",
+      "text": "Dr. Núñez-Çelik mentioned the part numbers 4111 1111 1111 1112 and 000-12-3456 are catalogue codes спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 52,
+          "end": 66,
+          "start": 49,
+          "type": "CREDIT_CARD",
+          "value": "3749 040618 54171"
+        }
+      ],
+      "id": "pii-078",
+      "text": "Ångström & Søren confirmed charge it to the card 3749 040618 54171 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 49,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "366 55 3537"
+        }
+      ],
+      "id": "pii-079",
+      "text": "Zoë asked whether her social security number is 366 55 3537 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 46,
+          "end": 68,
+          "start": 41,
+          "type": "IBAN_CODE",
+          "value": "FR4361150801058992697489676"
+        }
+      ],
+      "id": "pii-080",
+      "text": "Ольга noted that wire the refund to IBAN FR4361150801058992697489676 danke schön, Müller"
+    },
+    {
+      "entities": [],
+      "id": "pii-081",
+      "text": "Zoë asked whether ticket 1234-5678 is unrelated to any person danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 47,
+          "byte_start": 34,
+          "end": 44,
+          "start": 31,
+          "type": "PHONE_NUMBER",
+          "value": "+49 30 901820"
+        }
+      ],
+      "id": "pii-082",
+      "text": "😀 Quick reminder: call back on +49 30 901820 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 47,
+          "end": 59,
+          "start": 45,
+          "type": "PHONE_NUMBER",
+          "value": "(415) 555-0132"
+        }
+      ],
+      "id": "pii-083",
+      "text": "Señora Müller dijo que the phone numbers are (415) 555-0132 (office) ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 48,
+          "end": 58,
+          "start": 45,
+          "type": "IP_ADDRESS",
+          "value": "238.3.139.179"
+        }
+      ],
+      "id": "pii-084",
+      "text": "😀 Quick reminder: logged from the IP address 238.3.139.179 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 60,
+          "end": 70,
+          "start": 57,
+          "type": "US_BANK_NUMBER",
+          "value": "8449123878765"
+        }
+      ],
+      "id": "pii-085",
+      "text": "Ångström & Søren confirmed the bank account numbers were 8449123878765 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 52,
+          "end": 61,
+          "start": 49,
+          "type": "IP_ADDRESS",
+          "value": "20.20.182.76"
+        }
+      ],
+      "id": "pii-086",
+      "text": "Ångström & Søren confirmed blocked hosts such as 20.20.182.76 stay blocked gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 42,
+          "end": 58,
+          "start": 41,
+          "type": "CREDIT_CARD",
+          "value": "3709 458527 02289"
+        }
+      ],
+      "id": "pii-087",
+      "text": "Zoë asked whether his debit cards number 3709 458527 02289 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 36,
+          "end": 55,
+          "start": 30,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o17@corp.example.net"
+        }
+      ],
+      "id": "pii-088",
+      "text": "李先生 wrote that the mailing is marc_o17@corp.example.net for all of the invoices 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 47,
+          "byte_start": 34,
+          "end": 41,
+          "start": 28,
+          "type": "PHONE_NUMBER",
+          "value": "+49 30 901820"
+        }
+      ],
+      "id": "pii-089",
+      "text": "李先生 wrote that call back on +49 30 901820 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 57,
+          "end": 71,
+          "start": 55,
+          "type": "PHONE_NUMBER",
+          "value": "+91 22 2756 3456"
+        }
+      ],
+      "id": "pii-090",
+      "text": "Señora Müller dijo que you can reach the front desk at +91 22 2756 3456 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 53,
+          "end": 60,
+          "start": 48,
+          "type": "US_BANK_NUMBER",
+          "value": "825071565174"
+        }
+      ],
+      "id": "pii-091",
+      "text": "Renée said, “please note”: deposit into account 825071565174 ありがとう"
+    },
+    {
+      "entities": [],
+      "id": "pii-092",
+      "text": "Renée said, “please note”: the e-mail is whatever at domain dot com thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 58,
+          "end": 68,
+          "start": 55,
+          "type": "US_BANK_NUMBER",
+          "value": "6830813185210"
+        }
+      ],
+      "id": "pii-093",
+      "text": "😀 Quick reminder: routing aside, the account number is 6830813185210 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 47,
+          "end": 57,
+          "start": 45,
+          "type": "IP_ADDRESS",
+          "value": "84.45.133.98"
+        }
+      ],
+      "id": "pii-094",
+      "text": "Señora Müller dijo que blocked hosts such as 84.45.133.98 stay blocked merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 47,
+          "end": 53,
+          "start": 42,
+          "type": "US_SSN",
+          "value": "487 73 9905"
+        }
+      ],
+      "id": "pii-095",
+      "text": "Ольга noted that the SSNs on file include 487 73 9905 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 91,
+          "byte_start": 64,
+          "end": 86,
+          "start": 59,
+          "type": "IBAN_CODE",
+          "value": "FR3359901631266084863445692"
+        }
+      ],
+      "id": "pii-096",
+      "text": "Renée said, “please note”: the bank accounts are listed as FR3359901631266084863445692 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 53,
+          "byte_start": 26,
+          "end": 52,
+          "start": 25,
+          "type": "IBAN_CODE",
+          "value": "GB63 NWBK 0829 8999 5271 34"
+        }
+      ],
+      "id": "pii-097",
+      "text": "Per İbrahim, transfer to GB63 NWBK 0829 8999 5271 34 before Friday obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 57,
+          "end": 68,
+          "start": 54,
+          "type": "IP_ADDRESS",
+          "value": "222.242.36.140"
+        }
+      ],
+      "id": "pii-098",
+      "text": "Ångström & Søren confirmed logged from the IP address 222.242.36.140 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 49,
+          "byte_start": 32,
+          "end": 48,
+          "start": 31,
+          "type": "PHONE_NUMBER",
+          "value": "+33 1 42 68 53 00"
+        }
+      ],
+      "id": "pii-099",
+      "text": "Zoë asked whether call back on +33 1 42 68 53 00 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 57,
+          "byte_start": 46,
+          "end": 54,
+          "start": 43,
+          "type": "US_SSN",
+          "value": "885-51-4795"
+        }
+      ],
+      "id": "pii-100",
+      "text": "😀 Quick reminder: the SSNs on file include 885-51-4795 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 72,
+          "byte_start": 61,
+          "end": 66,
+          "start": 55,
+          "type": "IP_ADDRESS",
+          "value": "13.95.113.3"
+        }
+      ],
+      "id": "pii-101",
+      "text": "François — naïve as ever — added blocked hosts such as 13.95.113.3 stay blocked danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 44,
+          "end": 66,
+          "start": 41,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o30@mail.example.org"
+        }
+      ],
+      "id": "pii-102",
+      "text": "Dr. Núñez-Çelik mentioned the mailing is marc_o30@mail.example.org for all of the invoices obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 55,
+          "byte_start": 36,
+          "end": 54,
+          "start": 35,
+          "type": "CREDIT_CARD",
+          "value": "4335 8498 8852 7346"
+        }
+      ],
+      "id": "pii-103",
+      "text": "Per İbrahim, charge it to the card 4335 8498 8852 7346 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 55,
+          "end": 64,
+          "start": 53,
+          "type": "US_SSN",
+          "value": "701-32-7455"
+        }
+      ],
+      "id": "pii-104",
+      "text": "Señora Müller dijo que her social security number is 701-32-7455 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 49,
+          "byte_start": 35,
+          "end": 48,
+          "start": 34,
+          "type": "US_BANK_NUMBER",
+          "value": "02800392911277"
+        }
+      ],
+      "id": "pii-105",
+      "text": "Per İbrahim, deposit into account 02800392911277 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 89,
+          "byte_start": 64,
+          "end": 83,
+          "start": 58,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o34@mail.example.org"
+        }
+      ],
+      "id": "pii-106",
+      "text": "François — naïve as ever — added send the signed forms to marc_o34@mail.example.org merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 54,
+          "end": 73,
+          "start": 52,
+          "type": "EMAIL_ADDRESS",
+          "value": "k.novak61@example.com"
+        }
+      ],
+      "id": "pii-107",
+      "text": "Señora Müller dijo que our e-mail addresses include k.novak61@example.com ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 43,
+          "end": 56,
+          "start": 40,
+          "type": "CREDIT_CARD",
+          "value": "5179971715449746"
+        }
+      ],
+      "id": "pii-108",
+      "text": "😀 Quick reminder: charge it to the card 5179971715449746 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 62,
+          "end": 68,
+          "start": 57,
+          "type": "US_SSN",
+          "value": "574 49 7166"
+        }
+      ],
+      "id": "pii-109",
+      "text": "Renée said, “please note”: her social security number is 574 49 7166 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 58,
+          "end": 63,
+          "start": 52,
+          "type": "US_BANK_NUMBER",
+          "value": "61824350383"
+        }
+      ],
+      "id": "pii-110",
+      "text": "李先生 wrote that routing aside, the account number is 61824350383 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 51,
+          "end": 62,
+          "start": 48,
+          "type": "US_BANK_NUMBER",
+          "value": "06314664738352"
+        }
+      ],
+      "id": "pii-111",
+      "text": "Ångström & Søren confirmed deposit into account 06314664738352 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 72,
+          "byte_start": 53,
+          "end": 69,
+          "start": 50,
+          "type": "CREDIT_CARD",
+          "value": "5510 6657 2400 1468"
+        }
+      ],
+      "id": "pii-112",
+      "text": "Ångström & Søren confirmed his debit cards number 5510 6657 2400 1468 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 54,
+          "byte_start": 29,
+          "end": 53,
+          "start": 28,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o28@mail.example.org"
+        }
+      ],
+      "id": "pii-113",
+      "text": "Per İbrahim, the mailing is marc_o28@mail.example.org for all of the invoices ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 53,
+          "end": 63,
+          "start": 50,
+          "type": "PHONE_NUMBER",
+          "value": "+49 30 901820"
+        }
+      ],
+      "id": "pii-114",
+      "text": "😀 Quick reminder: you can reach the front desk at +49 30 901820 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 53,
+          "byte_start": 42,
+          "end": 50,
+          "start": 39,
+          "type": "US_SSN",
+          "value": "786 58 4686"
+        }
+      ],
+      "id": "pii-115",
+      "text": "😀 Quick reminder: please do not repeat 786 58 4686 out loud ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 94,
+          "byte_start": 68,
+          "end": 88,
+          "start": 62,
+          "type": "EMAIL_ADDRESS",
+          "value": "k.novak83@mail.example.org"
+        }
+      ],
+      "id": "pii-116",
+      "text": "François — naïve as ever — added our e-mail addresses include k.novak83@mail.example.org спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 83,
+          "byte_start": 59,
+          "end": 78,
+          "start": 54,
+          "type": "IP_ADDRESS",
+          "value": "fe80::1ff:fe23:4567:890a"
+        }
+      ],
+      "id": "pii-117",
+      "text": "Renée said, “please note”: logged from the IP address fe80::1ff:fe23:4567:890a thanks, Zoë…"
+    },
+    {
+      "entities": [],
+      "id": "pii-118",
+      "text": "François — naïve as ever — added the part numbers 4111 1111 1111 1112 and 000-12-3456 are catalogue codes obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 53,
+          "byte_start": 42,
+          "end": 50,
+          "start": 39,
+          "type": "US_BANK_NUMBER",
+          "value": "45155767822"
+        }
+      ],
+      "id": "pii-119",
+      "text": "😀 Quick reminder: deposit into account 45155767822 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 88,
+          "byte_start": 61,
+          "end": 85,
+          "start": 58,
+          "type": "IBAN_CODE",
+          "value": "DE76 8275 7674 8476 0400 93"
+        }
+      ],
+      "id": "pii-120",
+      "text": "Dr. Núñez-Çelik mentioned the bank accounts are listed as DE76 8275 7674 8476 0400 93 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 72,
+          "byte_start": 50,
+          "end": 70,
+          "start": 48,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts56@example.com"
+        }
+      ],
+      "id": "pii-121",
+      "text": "Señora Müller dijo que send the signed forms to accounts56@example.com çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 67,
+          "end": 76,
+          "start": 64,
+          "type": "US_BANK_NUMBER",
+          "value": "513579303513"
+        }
+      ],
+      "id": "pii-122",
+      "text": "Ångström & Søren confirmed routing aside, the account number is 513579303513 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 48,
+          "end": 69,
+          "start": 47,
+          "type": "EMAIL_ADDRESS",
+          "value": "ops-team35@example.com"
+        }
+      ],
+      "id": "pii-123",
+      "text": "Zoë asked whether our e-mail addresses include ops-team35@example.com gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 56,
+          "byte_start": 44,
+          "end": 51,
+          "start": 39,
+          "type": "IP_ADDRESS",
+          "value": "80.51.181.15"
+        }
+      ],
+      "id": "pii-124",
+      "text": "Ольга noted that the server answers on 80.51.181.15 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 52,
+          "end": 62,
+          "start": 50,
+          "type": "IP_ADDRESS",
+          "value": "27.86.22.224"
+        }
+      ],
+      "id": "pii-125",
+      "text": "Señora Müller dijo que logged from the IP address 27.86.22.224 danke schön, Müller"
+    },
+    {
+      "entities": [],
+      "id": "pii-126",
+      "text": "Dr. Núñez-Çelik mentioned invoice 666-12-3456 was voided (area code 666) спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 52,
+          "end": 63,
+          "start": 49,
+          "type": "IP_ADDRESS",
+          "value": "123.152.184.53"
+        }
+      ],
+      "id": "pii-127",
+      "text": "Ångström & Søren confirmed the server answers on 123.152.184.53 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 101,
+          "byte_start": 82,
+          "end": 95,
+          "start": 76,
+          "type": "CREDIT_CARD",
+          "value": "5170-4835-3303-3503"
+        }
+      ],
+      "id": "pii-128",
+      "text": "François — naïve as ever — added the credit cards ending up on the invoice: 5170-4835-3303-3503 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 53,
+          "end": 66,
+          "start": 50,
+          "type": "PHONE_NUMBER",
+          "value": "+55 11 2395-5555"
+        }
+      ],
+      "id": "pii-129",
+      "text": "😀 Quick reminder: you can reach the front desk at +55 11 2395-5555 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 46,
+          "byte_start": 35,
+          "end": 45,
+          "start": 34,
+          "type": "US_SSN",
+          "value": "517 68 7912"
+        }
+      ],
+      "id": "pii-130",
+      "text": "Per İbrahim, please do not repeat 517 68 7912 out loud ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 46,
+          "end": 57,
+          "start": 45,
+          "type": "IP_ADDRESS",
+          "value": "57.97.223.91"
+        }
+      ],
+      "id": "pii-131",
+      "text": "Zoë asked whether logged from the IP address 57.97.223.91 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 54,
+          "end": 72,
+          "start": 51,
+          "type": "EMAIL_ADDRESS",
+          "value": "k.novak11@example.com"
+        }
+      ],
+      "id": "pii-132",
+      "text": "Dr. Núñez-Çelik mentioned send the signed forms to k.novak11@example.com спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 61,
+          "end": 72,
+          "start": 58,
+          "type": "PHONE_NUMBER",
+          "value": "(310) 555-0176"
+        }
+      ],
+      "id": "pii-133",
+      "text": "Dr. Núñez-Çelik mentioned you can reach the front desk at (310) 555-0176 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 50,
+          "end": 68,
+          "start": 48,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o94@example.com"
+        }
+      ],
+      "id": "pii-134",
+      "text": "Señora Müller dijo que send the signed forms to marc_o94@example.com danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 76,
+          "byte_start": 52,
+          "end": 73,
+          "start": 49,
+          "type": "IP_ADDRESS",
+          "value": "fe80::1ff:fe23:4567:890a"
+        }
+      ],
+      "id": "pii-135",
+      "text": "Ångström & Søren confirmed blocked hosts such as fe80::1ff:fe23:4567:890a stay blocked ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 43,
+          "end": 65,
+          "start": 37,
+          "type": "IP_ADDRESS",
+          "value": "2001:db8:85a3::8a2e:370:7334"
+        }
+      ],
+      "id": "pii-136",
+      "text": "李先生 wrote that the server answers on 2001:db8:85a3::8a2e:370:7334 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 89,
+          "byte_start": 55,
+          "end": 86,
+          "start": 52,
+          "type": "EMAIL_ADDRESS",
+          "value": "support+tickets93@corp.example.net"
+        }
+      ],
+      "id": "pii-137",
+      "text": "Ångström & Søren confirmed send the signed forms to support+tickets93@corp.example.net спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 47,
+          "end": 58,
+          "start": 45,
+          "type": "IP_ADDRESS",
+          "value": "240.14.92.173"
+        }
+      ],
+      "id": "pii-138",
+      "text": "Señora Müller dijo que the server answers on 240.14.92.173 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 57,
+          "byte_start": 43,
+          "end": 51,
+          "start": 37,
+          "type": "IP_ADDRESS",
+          "value": "163.134.76.231"
+        }
+      ],
+      "id": "pii-139",
+      "text": "李先生 wrote that blocked hosts such as 163.134.76.231 stay blocked obrigado, João"
+    },
+    {
+      "entities": [],
+      "id": "pii-140",
+      "text": "Per İbrahim, revision 10.2.3.4.5 shipped in 2019-2021 across 3 regions ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 47,
+          "end": 53,
+          "start": 42,
+          "type": "US_SSN",
+          "value": "520-46-9979"
+        }
+      ],
+      "id": "pii-141",
+      "text": "Ольга noted that the SSNs on file include 520-46-9979 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 53,
+          "end": 63,
+          "start": 50,
+          "type": "PHONE_NUMBER",
+          "value": "+49 30 901820"
+        }
+      ],
+      "id": "pii-142",
+      "text": "😀 Quick reminder: you can reach the front desk at +49 30 901820 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 56,
+          "end": 68,
+          "start": 55,
+          "type": "US_BANK_NUMBER",
+          "value": "3910273042662"
+        }
+      ],
+      "id": "pii-143",
+      "text": "Zoë asked whether routing aside, the account number is 3910273042662 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 89,
+          "byte_start": 72,
+          "end": 86,
+          "start": 69,
+          "type": "CREDIT_CARD",
+          "value": "3743 919810 84487"
+        }
+      ],
+      "id": "pii-144",
+      "text": "Dr. Núñez-Çelik mentioned the credit cards ending up on the invoice: 3743 919810 84487 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 84,
+          "byte_start": 57,
+          "end": 79,
+          "start": 52,
+          "type": "EMAIL_ADDRESS",
+          "value": "jane.doe23@mail.example.org"
+        }
+      ],
+      "id": "pii-145",
+      "text": "Renée said, “please note”: send the signed forms to jane.doe23@mail.example.org merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 51,
+          "end": 76,
+          "start": 48,
+          "type": "IP_ADDRESS",
+          "value": "2001:db8:85a3::8a2e:370:7334"
+        }
+      ],
+      "id": "pii-146",
+      "text": "Dr. Núñez-Çelik mentioned blocked hosts such as 2001:db8:85a3::8a2e:370:7334 stay blocked merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 43,
+          "end": 59,
+          "start": 40,
+          "type": "CREDIT_CARD",
+          "value": "5183-2296-1504-1111"
+        }
+      ],
+      "id": "pii-147",
+      "text": "😀 Quick reminder: charge it to the card 5183-2296-1504-1111 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 45,
+          "end": 56,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+91 22 2756 3456"
+        }
+      ],
+      "id": "pii-148",
+      "text": "Renée said, “please note”: call back on +91 22 2756 3456 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 77,
+          "byte_start": 61,
+          "end": 74,
+          "start": 58,
+          "type": "PHONE_NUMBER",
+          "value": "+91 22 2756 3456"
+        }
+      ],
+      "id": "pii-149",
+      "text": "Dr. Núñez-Çelik mentioned you can reach the front desk at +91 22 2756 3456 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 61,
+          "end": 76,
+          "start": 58,
+          "type": "IBAN_CODE",
+          "value": "NL10ABNA4573856221"
+        }
+      ],
+      "id": "pii-150",
+      "text": "Dr. Núñez-Çelik mentioned the bank accounts are listed as NL10ABNA4573856221 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 55,
+          "end": 64,
+          "start": 53,
+          "type": "US_BANK_NUMBER",
+          "value": "17474728196"
+        }
+      ],
+      "id": "pii-151",
+      "text": "Señora Müller dijo que the bank account numbers were 17474728196 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 49,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "375-89-6002"
+        }
+      ],
+      "id": "pii-152",
+      "text": "Zoë asked whether her social security number is 375-89-6002 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 51,
+          "end": 73,
+          "start": 46,
+          "type": "EMAIL_ADDRESS",
+          "value": "ops-team54@mail.example.org"
+        }
+      ],
+      "id": "pii-153",
+      "text": "Ольга noted that our e-mail addresses include ops-team54@mail.example.org 谢谢 😀"
+    },
+    {
+      "entities": [],
+      "id": "pii-154",
+      "text": "Señora Müller dijo que the part numbers 4111 1111 1111 1112 and 000-12-3456 are catalogue codes merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 85,
+          "byte_start": 68,
+          "end": 83,
+          "start": 66,
+          "type": "CREDIT_CARD",
+          "value": "3778 455915 03639"
+        }
+      ],
+      "id": "pii-155",
+      "text": "Señora Müller dijo que the credit cards ending up on the invoice: 3778 455915 03639 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 46,
+          "end": 59,
+          "start": 45,
+          "type": "PHONE_NUMBER",
+          "value": "(310) 555-0176"
+        }
+      ],
+      "id": "pii-156",
+      "text": "Per İbrahim, you can reach the front desk at (310) 555-0176 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 43,
+          "end": 57,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+1 (202) 555-0165"
+        }
+      ],
+      "id": "pii-157",
+      "text": "😀 Quick reminder: the phone numbers are +1 (202) 555-0165 (office) merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 67,
+          "byte_start": 54,
+          "end": 62,
+          "start": 49,
+          "type": "PHONE_NUMBER",
+          "value": "020 7946 0321"
+        }
+      ],
+      "id": "pii-158",
+      "text": "Ольга noted that you can reach the front desk at 020 7946 0321 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 52,
+          "end": 68,
+          "start": 49,
+          "type": "CREDIT_CARD",
+          "value": "5190 1000 1561 7399"
+        }
+      ],
+      "id": "pii-159",
+      "text": "Dr. Núñez-Çelik mentioned his debit cards number 5190 1000 1561 7399 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 89,
+          "byte_start": 73,
+          "end": 86,
+          "start": 70,
+          "type": "CREDIT_CARD",
+          "value": "5555800086763969"
+        }
+      ],
+      "id": "pii-160",
+      "text": "Ångström & Søren confirmed the credit cards ending up on the invoice: 5555800086763969 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 57,
+          "byte_start": 46,
+          "end": 51,
+          "start": 40,
+          "type": "US_SSN",
+          "value": "705 52 2579"
+        }
+      ],
+      "id": "pii-161",
+      "text": "李先生 wrote that the SSNs on file include 705 52 2579 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 50,
+          "byte_start": 39,
+          "end": 49,
+          "start": 38,
+          "type": "US_SSN",
+          "value": "606-35-6884"
+        }
+      ],
+      "id": "pii-162",
+      "text": "Per İbrahim, the SSNs on file include 606-35-6884 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 74,
+          "byte_start": 48,
+          "end": 73,
+          "start": 47,
+          "type": "EMAIL_ADDRESS",
+          "value": "jane.doe8@mail.example.org"
+        }
+      ],
+      "id": "pii-163",
+      "text": "Zoë asked whether our e-mail addresses include jane.doe8@mail.example.org merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 46,
+          "byte_start": 34,
+          "end": 43,
+          "start": 31,
+          "type": "PHONE_NUMBER",
+          "value": "312.555.0189"
+        }
+      ],
+      "id": "pii-164",
+      "text": "😀 Quick reminder: call back on 312.555.0189 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 55,
+          "byte_start": 43,
+          "end": 49,
+          "start": 37,
+          "type": "PHONE_NUMBER",
+          "value": "312.555.0189"
+        }
+      ],
+      "id": "pii-165",
+      "text": "李先生 wrote that the phone numbers are 312.555.0189 (office) 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 44,
+          "end": 56,
+          "start": 39,
+          "type": "CREDIT_CARD",
+          "value": "3710 602813 35690"
+        }
+      ],
+      "id": "pii-166",
+      "text": "Ольга noted that charge it to the card 3710 602813 35690 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 34,
+          "end": 56,
+          "start": 29,
+          "type": "IBAN_CODE",
+          "value": "GB14 NWBK 3823 6727 1280 83"
+        }
+      ],
+      "id": "pii-167",
+      "text": "Ольга noted that transfer to GB14 NWBK 3823 6727 1280 83 before Friday gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 57,
+          "end": 72,
+          "start": 56,
+          "type": "CREDIT_CARD",
+          "value": "6011631549586655"
+        }
+      ],
+      "id": "pii-168",
+      "text": "Per İbrahim, the credit cards ending up on the invoice: 6011631549586655 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 84,
+          "byte_start": 57,
+          "end": 82,
+          "start": 55,
+          "type": "IBAN_CODE",
+          "value": "DE18 0215 2036 2031 4702 60"
+        }
+      ],
+      "id": "pii-169",
+      "text": "Señora Müller dijo que the bank accounts are listed as DE18 0215 2036 2031 4702 60 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 87,
+          "byte_start": 68,
+          "end": 85,
+          "start": 66,
+          "type": "CREDIT_CARD",
+          "value": "4403 1510 8970 8511"
+        }
+      ],
+      "id": "pii-170",
+      "text": "Señora Müller dijo que the credit cards ending up on the invoice: 4403 1510 8970 8511 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 41,
+          "end": 68,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "2001:db8:85a3::8a2e:370:7334"
+        }
+      ],
+      "id": "pii-171",
+      "text": "Per İbrahim, logged from the IP address 2001:db8:85a3::8a2e:370:7334 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 50,
+          "end": 61,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "63836618245269"
+        }
+      ],
+      "id": "pii-172",
+      "text": "Dr. Núñez-Çelik mentioned deposit into account 63836618245269 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 86,
+          "byte_start": 59,
+          "end": 83,
+          "start": 56,
+          "type": "EMAIL_ADDRESS",
+          "value": "jane.doe46@corp.example.net"
+        }
+      ],
+      "id": "pii-173",
+      "text": "Ångström & Søren confirmed our e-mail addresses include jane.doe46@corp.example.net danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 85,
+          "byte_start": 71,
+          "end": 79,
+          "start": 65,
+          "type": "PHONE_NUMBER",
+          "value": "(415) 555-0132"
+        }
+      ],
+      "id": "pii-174",
+      "text": "François — naïve as ever — added you can reach the front desk at (415) 555-0132 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 83,
+          "byte_start": 54,
+          "end": 80,
+          "start": 51,
+          "type": "IBAN_CODE",
+          "value": "ES35 2444 5424 7184 0453 3071"
+        }
+      ],
+      "id": "pii-175",
+      "text": "Ångström & Søren confirmed wire the refund to IBAN ES35 2444 5424 7184 0453 3071 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 42,
+          "end": 58,
+          "start": 41,
+          "type": "CREDIT_CARD",
+          "value": "3764 818202 98667"
+        }
+      ],
+      "id": "pii-176",
+      "text": "Zoë asked whether his debit cards number 3764 818202 98667 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 31,
+          "end": 57,
+          "start": 30,
+          "type": "IBAN_CODE",
+          "value": "GB94 NWBK 6783 9494 2174 88"
+        }
+      ],
+      "id": "pii-177",
+      "text": "Zoë asked whether transfer to GB94 NWBK 6783 9494 2174 88 before Friday merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 51,
+          "end": 63,
+          "start": 45,
+          "type": "IBAN_CODE",
+          "value": "NL33ABNA4652186799"
+        }
+      ],
+      "id": "pii-178",
+      "text": "François — naïve as ever — added transfer to NL33ABNA4652186799 before Friday obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 53,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "826-98-6543"
+        }
+      ],
+      "id": "pii-179",
+      "text": "Renée said, “please note”: please do not repeat 826-98-6543 out loud thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 52,
+          "end": 58,
+          "start": 46,
+          "type": "PHONE_NUMBER",
+          "value": "312.555.0189"
+        }
+      ],
+      "id": "pii-180",
+      "text": "François — naïve as ever — added call back on 312.555.0189 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 55,
+          "byte_start": 41,
+          "end": 54,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "172.105.30.136"
+        }
+      ],
+      "id": "pii-181",
+      "text": "Zoë asked whether the server answers on 172.105.30.136 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 68,
+          "byte_start": 44,
+          "end": 65,
+          "start": 41,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o6@corp.example.net"
+        }
+      ],
+      "id": "pii-182",
+      "text": "Dr. Núñez-Çelik mentioned the mailing is marc_o6@corp.example.net for all of the invoices merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 54,
+          "end": 65,
+          "start": 49,
+          "type": "CREDIT_CARD",
+          "value": "6011671111579449"
+        }
+      ],
+      "id": "pii-183",
+      "text": "Renée said, “please note”: charge it to the card 6011671111579449 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 82,
+          "byte_start": 64,
+          "end": 77,
+          "start": 59,
+          "type": "IBAN_CODE",
+          "value": "NL31ABNA8251779526"
+        }
+      ],
+      "id": "pii-184",
+      "text": "Renée said, “please note”: the bank accounts are listed as NL31ABNA8251779526 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 81,
+          "byte_start": 62,
+          "end": 80,
+          "start": 61,
+          "type": "CREDIT_CARD",
+          "value": "4471 4472 4083 8420"
+        }
+      ],
+      "id": "pii-185",
+      "text": "Zoë asked whether the credit cards ending up on the invoice: 4471 4472 4083 8420 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 60,
+          "end": 67,
+          "start": 57,
+          "type": "US_BANK_NUMBER",
+          "value": "1552080737"
+        }
+      ],
+      "id": "pii-186",
+      "text": "Ångström & Søren confirmed the bank account numbers were 1552080737 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 51,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "305-92-7169"
+        }
+      ],
+      "id": "pii-187",
+      "text": "Ångström & Søren confirmed please do not repeat 305-92-7169 out loud merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 62,
+          "end": 73,
+          "start": 56,
+          "type": "CREDIT_CARD",
+          "value": "3709 898899 42971"
+        }
+      ],
+      "id": "pii-188",
+      "text": "François — naïve as ever — added his debit cards number 3709 898899 42971 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 45,
+          "end": 66,
+          "start": 42,
+          "type": "IBAN_CODE",
+          "value": "ES2986038939400479825736"
+        }
+      ],
+      "id": "pii-189",
+      "text": "😀 Quick reminder: wire the refund to IBAN ES2986038939400479825736 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 45,
+          "end": 57,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+33 1 42 68 53 00"
+        }
+      ],
+      "id": "pii-190",
+      "text": "Renée said, “please note”: call back on +33 1 42 68 53 00 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 54,
+          "byte_start": 42,
+          "end": 51,
+          "start": 39,
+          "type": "PHONE_NUMBER",
+          "value": "212-555-0198"
+        }
+      ],
+      "id": "pii-191",
+      "text": "Dr. Núñez-Çelik mentioned call back on 212-555-0198 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 83,
+          "byte_start": 71,
+          "end": 77,
+          "start": 65,
+          "type": "PHONE_NUMBER",
+          "value": "312.555.0189"
+        }
+      ],
+      "id": "pii-192",
+      "text": "François — naïve as ever — added you can reach the front desk at 312.555.0189 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 46,
+          "end": 72,
+          "start": 45,
+          "type": "IBAN_CODE",
+          "value": "FR6376016835428599586214439"
+        }
+      ],
+      "id": "pii-193",
+      "text": "Per İbrahim, the bank accounts are listed as FR6376016835428599586214439 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 76,
+          "byte_start": 54,
+          "end": 73,
+          "start": 51,
+          "type": "EMAIL_ADDRESS",
+          "value": "jane.doe59@example.com"
+        }
+      ],
+      "id": "pii-194",
+      "text": "Dr. Núñez-Çelik mentioned send the signed forms to jane.doe59@example.com ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 51,
+          "end": 56,
+          "start": 45,
+          "type": "US_SSN",
+          "value": "107 53 1936"
+        }
+      ],
+      "id": "pii-195",
+      "text": "李先生 wrote that her social security number is 107 53 1936 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 56,
+          "end": 73,
+          "start": 51,
+          "type": "IBAN_CODE",
+          "value": "DE19761893089458365605"
+        }
+      ],
+      "id": "pii-196",
+      "text": "Renée said, “please note”: wire the refund to IBAN DE19761893089458365605 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 97,
+          "byte_start": 64,
+          "end": 92,
+          "start": 59,
+          "type": "IBAN_CODE",
+          "value": "FR80 2530 7130 1588 2581 1592 259"
+        }
+      ],
+      "id": "pii-197",
+      "text": "Renée said, “please note”: the bank accounts are listed as FR80 2530 7130 1588 2581 1592 259 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 37,
+          "end": 62,
+          "start": 35,
+          "type": "IBAN_CODE",
+          "value": "FR6533227590329669257334076"
+        }
+      ],
+      "id": "pii-198",
+      "text": "Señora Müller dijo que transfer to FR6533227590329669257334076 before Friday danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 41,
+          "end": 68,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "2001:db8:85a3::8a2e:370:7334"
+        }
+      ],
+      "id": "pii-199",
+      "text": "Zoë asked whether blocked hosts such as 2001:db8:85a3::8a2e:370:7334 stay blocked danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 72,
+          "byte_start": 53,
+          "end": 69,
+          "start": 50,
+          "type": "CREDIT_CARD",
+          "value": "5506-5304-8471-9806"
+        }
+      ],
+      "id": "pii-200",
+      "text": "Ångström & Søren confirmed his debit cards number 5506-5304-8471-9806 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 55,
+          "byte_start": 44,
+          "end": 54,
+          "start": 43,
+          "type": "US_SSN",
+          "value": "654-80-2099"
+        }
+      ],
+      "id": "pii-201",
+      "text": "Per İbrahim, her social security number is 654-80-2099 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 34,
+          "end": 60,
+          "start": 33,
+          "type": "EMAIL_ADDRESS",
+          "value": "jane.doe93@mail.example.org"
+        }
+      ],
+      "id": "pii-202",
+      "text": "Zoë asked whether the mailing is jane.doe93@mail.example.org for all of the invoices спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 43,
+          "end": 55,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+1 650 555 0147"
+        }
+      ],
+      "id": "pii-203",
+      "text": "Ångström & Søren confirmed call back on +1 650 555 0147 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 80,
+          "byte_start": 58,
+          "end": 77,
+          "start": 55,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts89@example.com"
+        }
+      ],
+      "id": "pii-204",
+      "text": "Dr. Núñez-Çelik mentioned our e-mail addresses include accounts89@example.com obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 77,
+          "byte_start": 50,
+          "end": 74,
+          "start": 47,
+          "type": "EMAIL_ADDRESS",
+          "value": "ops-team67@corp.example.net"
+        }
+      ],
+      "id": "pii-205",
+      "text": "😀 Quick reminder: our e-mail addresses include ops-team67@corp.example.net thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 63,
+          "byte_start": 44,
+          "end": 60,
+          "start": 41,
+          "type": "CREDIT_CARD",
+          "value": "5115-6142-9383-5608"
+        }
+      ],
+      "id": "pii-206",
+      "text": "😀 Quick reminder: his debit cards number 5115-6142-9383-5608 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 46,
+          "end": 72,
+          "start": 45,
+          "type": "IBAN_CODE",
+          "value": "FR7839645573168403124359397"
+        }
+      ],
+      "id": "pii-207",
+      "text": "Per İbrahim, the bank accounts are listed as FR7839645573168403124359397 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 50,
+          "end": 59,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "811774021047"
+        }
+      ],
+      "id": "pii-208",
+      "text": "Dr. Núñez-Çelik mentioned deposit into account 811774021047 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 68,
+          "byte_start": 54,
+          "end": 63,
+          "start": 49,
+          "type": "IP_ADDRESS",
+          "value": "103.129.206.79"
+        }
+      ],
+      "id": "pii-209",
+      "text": "Renée said, “please note”: the server answers on 103.129.206.79 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 68,
+          "byte_start": 52,
+          "end": 65,
+          "start": 49,
+          "type": "PHONE_NUMBER",
+          "value": "+55 11 2395-5555"
+        }
+      ],
+      "id": "pii-210",
+      "text": "Ångström & Søren confirmed the phone numbers are +55 11 2395-5555 (office) gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 43,
+          "end": 56,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+44 20 7946 0958"
+        }
+      ],
+      "id": "pii-211",
+      "text": "😀 Quick reminder: the phone numbers are +44 20 7946 0958 (office) ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 49,
+          "end": 68,
+          "start": 44,
+          "type": "IP_ADDRESS",
+          "value": "fe80::1ff:fe23:4567:890a"
+        }
+      ],
+      "id": "pii-212",
+      "text": "Ольга noted that logged from the IP address fe80::1ff:fe23:4567:890a ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 33,
+          "end": 59,
+          "start": 30,
+          "type": "IBAN_CODE",
+          "value": "ES09 5384 7681 2650 8312 1537"
+        }
+      ],
+      "id": "pii-213",
+      "text": "😀 Quick reminder: transfer to ES09 5384 7681 2650 8312 1537 before Friday ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 59,
+          "end": 66,
+          "start": 56,
+          "type": "US_BANK_NUMBER",
+          "value": "9321170926"
+        }
+      ],
+      "id": "pii-214",
+      "text": "Dr. Núñez-Çelik mentioned the bank account numbers were 9321170926 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 57,
+          "end": 77,
+          "start": 55,
+          "type": "IBAN_CODE",
+          "value": "DE19577547776565780583"
+        }
+      ],
+      "id": "pii-215",
+      "text": "Señora Müller dijo que the bank accounts are listed as DE19577547776565780583 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 58,
+          "byte_start": 44,
+          "end": 53,
+          "start": 39,
+          "type": "IP_ADDRESS",
+          "value": "201.153.228.99"
+        }
+      ],
+      "id": "pii-216",
+      "text": "Ольга noted that blocked hosts such as 201.153.228.99 stay blocked çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 98,
+          "byte_start": 82,
+          "end": 92,
+          "start": 76,
+          "type": "CREDIT_CARD",
+          "value": "4018785015820572"
+        }
+      ],
+      "id": "pii-217",
+      "text": "François — naïve as ever — added the credit cards ending up on the invoice: 4018785015820572 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 38,
+          "end": 59,
+          "start": 37,
+          "type": "IBAN_CODE",
+          "value": "DE21022751035257758604"
+        }
+      ],
+      "id": "pii-218",
+      "text": "Per İbrahim, wire the refund to IBAN DE21022751035257758604 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 54,
+          "end": 73,
+          "start": 48,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o95@mail.example.org"
+        }
+      ],
+      "id": "pii-219",
+      "text": "François — naïve as ever — added the mailing is marc_o95@mail.example.org for all of the invoices ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 54,
+          "end": 75,
+          "start": 51,
+          "type": "IBAN_CODE",
+          "value": "ES3461431280437558651565"
+        }
+      ],
+      "id": "pii-220",
+      "text": "Ångström & Søren confirmed wire the refund to IBAN ES3461431280437558651565 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 63,
+          "byte_start": 36,
+          "end": 60,
+          "start": 33,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts88@mail.example.org"
+        }
+      ],
+      "id": "pii-221",
+      "text": "😀 Quick reminder: the mailing is accounts88@mail.example.org for all of the invoices 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 51,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "160-58-7954"
+        }
+      ],
+      "id": "pii-222",
+      "text": "Ångström & Søren confirmed please do not repeat 160-58-7954 out loud спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 56,
+          "byte_start": 44,
+          "end": 55,
+          "start": 43,
+          "type": "US_BANK_NUMBER",
+          "value": "827608052228"
+        }
+      ],
+      "id": "pii-223",
+      "text": "Per İbrahim, the bank account numbers were 827608052228 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 67,
+          "end": 75,
+          "start": 64,
+          "type": "US_BANK_NUMBER",
+          "value": "84894792325"
+        }
+      ],
+      "id": "pii-224",
+      "text": "Ångström & Søren confirmed routing aside, the account number is 84894792325 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 73,
+          "byte_start": 46,
+          "end": 68,
+          "start": 41,
+          "type": "IBAN_CODE",
+          "value": "DE19 3475 9166 3960 8498 10"
+        }
+      ],
+      "id": "pii-225",
+      "text": "Ольга noted that wire the refund to IBAN DE19 3475 9166 3960 8498 10 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 54,
+          "end": 75,
+          "start": 51,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o3@mail.example.org"
+        }
+      ],
+      "id": "pii-226",
+      "text": "Dr. Núñez-Çelik mentioned send the signed forms to marc_o3@mail.example.org çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 55,
+          "byte_start": 44,
+          "end": 54,
+          "start": 43,
+          "type": "US_SSN",
+          "value": "718-64-1645"
+        }
+      ],
+      "id": "pii-227",
+      "text": "Per İbrahim, her social security number is 718-64-1645 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 87,
+          "byte_start": 68,
+          "end": 85,
+          "start": 66,
+          "type": "CREDIT_CARD",
+          "value": "4717 2861 7870 9581"
+        }
+      ],
+      "id": "pii-228",
+      "text": "Señora Müller dijo que the credit cards ending up on the invoice: 4717 2861 7870 9581 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 50,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "378-60-7336"
+        }
+      ],
+      "id": "pii-229",
+      "text": "Señora Müller dijo que the SSNs on file include 378-60-7336 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 50,
+          "end": 58,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "75351446929"
+        }
+      ],
+      "id": "pii-230",
+      "text": "Dr. Núñez-Çelik mentioned deposit into account 75351446929 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 43,
+          "end": 54,
+          "start": 37,
+          "type": "CREDIT_CARD",
+          "value": "3782 423921 02036"
+        }
+      ],
+      "id": "pii-231",
+      "text": "李先生 wrote that charge it to the card 3782 423921 02036 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 43,
+          "end": 54,
+          "start": 37,
+          "type": "CREDIT_CARD",
+          "value": "3764 788522 41193"
+        }
+      ],
+      "id": "pii-232",
+      "text": "李先生 wrote that charge it to the card 3764 788522 41193 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 64,
+          "end": 69,
+          "start": 58,
+          "type": "US_SSN",
+          "value": "545-84-5770"
+        }
+      ],
+      "id": "pii-233",
+      "text": "François — naïve as ever — added the SSNs on file include 545-84-5770 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 53,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "135-59-7058"
+        }
+      ],
+      "id": "pii-234",
+      "text": "Renée said, “please note”: please do not repeat 135-59-7058 out loud ありがとう"
+    },
+    {
+      "entities": [],
+      "id": "pii-235",
+      "text": "Ångström & Søren confirmed ticket 1234-5678 is unrelated to any person çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 57,
+          "byte_start": 43,
+          "end": 54,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "(310) 555-0176"
+        }
+      ],
+      "id": "pii-236",
+      "text": "😀 Quick reminder: the phone numbers are (310) 555-0176 (office) 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 52,
+          "end": 63,
+          "start": 50,
+          "type": "IP_ADDRESS",
+          "value": "105.59.55.122"
+        }
+      ],
+      "id": "pii-237",
+      "text": "Señora Müller dijo que logged from the IP address 105.59.55.122 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 60,
+          "end": 68,
+          "start": 57,
+          "type": "US_BANK_NUMBER",
+          "value": "22694790689"
+        }
+      ],
+      "id": "pii-238",
+      "text": "Ångström & Søren confirmed the bank account numbers were 22694790689 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 45,
+          "end": 75,
+          "start": 42,
+          "type": "IBAN_CODE",
+          "value": "FR86 6301 6279 9726 6645 8473 743"
+        }
+      ],
+      "id": "pii-239",
+      "text": "😀 Quick reminder: wire the refund to IBAN FR86 6301 6279 9726 6645 8473 743 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 66,
+          "byte_start": 39,
+          "end": 65,
+          "start": 38,
+          "type": "EMAIL_ADDRESS",
+          "value": "accounts31@corp.example.net"
+        }
+      ],
+      "id": "pii-240",
+      "text": "Per İbrahim, send the signed forms to accounts31@corp.example.net 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 62,
+          "end": 72,
+          "start": 59,
+          "type": "PHONE_NUMBER",
+          "value": "020 7946 0321"
+        }
+      ],
+      "id": "pii-241",
+      "text": "Ångström & Søren confirmed you can reach the front desk at 020 7946 0321 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 88,
+          "byte_start": 61,
+          "end": 85,
+          "start": 58,
+          "type": "IBAN_CODE",
+          "value": "GB24 NWBK 1242 8246 3937 79"
+        }
+      ],
+      "id": "pii-242",
+      "text": "Dr. Núñez-Çelik mentioned the bank accounts are listed as GB24 NWBK 1242 8246 3937 79 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 76,
+          "byte_start": 49,
+          "end": 74,
+          "start": 47,
+          "type": "IBAN_CODE",
+          "value": "FR9139159256142576977012806"
+        }
+      ],
+      "id": "pii-243",
+      "text": "Señora Müller dijo que wire the refund to IBAN FR9139159256142576977012806 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 64,
+          "byte_start": 42,
+          "end": 61,
+          "start": 39,
+          "type": "IBAN_CODE",
+          "value": "DE83814319279293141704"
+        }
+      ],
+      "id": "pii-244",
+      "text": "Ångström & Søren confirmed transfer to DE83814319279293141704 before Friday ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 56,
+          "byte_start": 43,
+          "end": 53,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "+49 30 901820"
+        }
+      ],
+      "id": "pii-245",
+      "text": "😀 Quick reminder: the phone numbers are +49 30 901820 (office) danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 60,
+          "end": 65,
+          "start": 54,
+          "type": "US_BANK_NUMBER",
+          "value": "32646342562"
+        }
+      ],
+      "id": "pii-246",
+      "text": "François — naïve as ever — added deposit into account 32646342562 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 80,
+          "byte_start": 61,
+          "end": 74,
+          "start": 55,
+          "type": "CREDIT_CARD",
+          "value": "5151 9181 7068 4384"
+        }
+      ],
+      "id": "pii-247",
+      "text": "François — naïve as ever — added charge it to the card 5151 9181 7068 4384 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 56,
+          "byte_start": 43,
+          "end": 51,
+          "start": 38,
+          "type": "US_BANK_NUMBER",
+          "value": "8990231716078"
+        }
+      ],
+      "id": "pii-248",
+      "text": "Ольга noted that deposit into account 8990231716078 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 49,
+          "end": 69,
+          "start": 47,
+          "type": "IBAN_CODE",
+          "value": "NL29 ABNA 8455 1402 56"
+        }
+      ],
+      "id": "pii-249",
+      "text": "Señora Müller dijo que wire the refund to IBAN NL29 ABNA 8455 1402 56 çok teşekkürler"
+    },
+    {
+      "entities": [],
+      "id": "pii-250",
+      "text": "Señora Müller dijo que invoice 666-12-3456 was voided (area code 666) merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 80,
+          "byte_start": 69,
+          "end": 74,
+          "start": 63,
+          "type": "US_SSN",
+          "value": "101-58-1126"
+        }
+      ],
+      "id": "pii-251",
+      "text": "François — naïve as ever — added her social security number is 101-58-1126 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 47,
+          "end": 58,
+          "start": 45,
+          "type": "PHONE_NUMBER",
+          "value": "020 7946 0321"
+        }
+      ],
+      "id": "pii-252",
+      "text": "Señora Müller dijo que the phone numbers are 020 7946 0321 (office) спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 53,
+          "byte_start": 41,
+          "end": 52,
+          "start": 40,
+          "type": "PHONE_NUMBER",
+          "value": "212-555-0198"
+        }
+      ],
+      "id": "pii-253",
+      "text": "Zoë asked whether the phone numbers are 212-555-0198 (office) thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 81,
+          "byte_start": 62,
+          "end": 75,
+          "start": 56,
+          "type": "CREDIT_CARD",
+          "value": "5193 4525 1060 1478"
+        }
+      ],
+      "id": "pii-254",
+      "text": "François — naïve as ever — added his debit cards number 5193 4525 1060 1478 ça marche très bien"
+    },
+    {
+      "entities": [],
+      "id": "pii-255",
+      "text": "😀 Quick reminder: the e-mail is whatever at domain dot com gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 50,
+          "byte_start": 39,
+          "end": 49,
+          "start": 38,
+          "type": "US_SSN",
+          "value": "717-67-6586"
+        }
+      ],
+      "id": "pii-256",
+      "text": "Per İbrahim, the SSNs on file include 717-67-6586 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 51,
+          "end": 59,
+          "start": 50,
+          "type": "US_BANK_NUMBER",
+          "value": "677999197"
+        }
+      ],
+      "id": "pii-257",
+      "text": "Per İbrahim, routing aside, the account number is 677999197 obrigado, João"
+    },
+    {
+      "entities": [],
+      "id": "pii-258",
+      "text": "Renée said, “please note”: call me maybe, number withheld thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 56,
+          "end": 73,
+          "start": 51,
+          "type": "IBAN_CODE",
+          "value": "GB66NWBK86255566673200"
+        }
+      ],
+      "id": "pii-259",
+      "text": "Renée said, “please note”: wire the refund to IBAN GB66NWBK86255566673200 çok teşekkürler"
+    },
+    {
+      "entities": [],
+      "id": "pii-260",
+      "text": "François — naïve as ever — added room 555 on floor 12 at building 7 obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 69,
+          "byte_start": 51,
+          "end": 68,
+          "start": 50,
+          "type": "IBAN_CODE",
+          "value": "NL98ABNA1436794903"
+        }
+      ],
+      "id": "pii-261",
+      "text": "Zoë asked whether the bank accounts are listed as NL98ABNA1436794903 thanks, Zoë…"
+    },
+    {
+      "entities": [],
+      "id": "pii-262",
+      "text": "Per İbrahim, ticket 1234-5678 is unrelated to any person ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 78,
+          "byte_start": 64,
+          "end": 73,
+          "start": 59,
+          "type": "PHONE_NUMBER",
+          "value": "(415) 555-0132"
+        }
+      ],
+      "id": "pii-263",
+      "text": "Renée said, “please note”: you can reach the front desk at (415) 555-0132 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 84,
+          "byte_start": 59,
+          "end": 81,
+          "start": 56,
+          "type": "EMAIL_ADDRESS",
+          "value": "marc_o44@mail.example.org"
+        }
+      ],
+      "id": "pii-264",
+      "text": "Ångström & Søren confirmed our e-mail addresses include marc_o44@mail.example.org thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 59,
+          "byte_start": 43,
+          "end": 56,
+          "start": 40,
+          "type": "CREDIT_CARD",
+          "value": "5588993729872775"
+        }
+      ],
+      "id": "pii-265",
+      "text": "😀 Quick reminder: charge it to the card 5588993729872775 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 77,
+          "byte_start": 61,
+          "end": 71,
+          "start": 55,
+          "type": "CREDIT_CARD",
+          "value": "4895700862770042"
+        }
+      ],
+      "id": "pii-266",
+      "text": "François — naïve as ever — added charge it to the card 4895700862770042 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 43,
+          "end": 68,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "2001:db8:85a3::8a2e:370:7334"
+        }
+      ],
+      "id": "pii-267",
+      "text": "😀 Quick reminder: the server answers on 2001:db8:85a3::8a2e:370:7334 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 56,
+          "byte_start": 44,
+          "end": 51,
+          "start": 39,
+          "type": "PHONE_NUMBER",
+          "value": "312.555.0189"
+        }
+      ],
+      "id": "pii-268",
+      "text": "Ольга noted that the phone numbers are 312.555.0189 (office) 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 63,
+          "byte_start": 51,
+          "end": 60,
+          "start": 48,
+          "type": "IP_ADDRESS",
+          "value": "86.100.60.15"
+        }
+      ],
+      "id": "pii-269",
+      "text": "Dr. Núñez-Çelik mentioned the server answers on 86.100.60.15 thanks, Zoë…"
+    },
+    {
+      "entities": [],
+      "id": "pii-270",
+      "text": "李先生 wrote that the range 192.168.1 is truncated and not a host ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 53,
+          "end": 67,
+          "start": 50,
+          "type": "PHONE_NUMBER",
+          "value": "+33 1 42 68 53 00"
+        }
+      ],
+      "id": "pii-271",
+      "text": "😀 Quick reminder: you can reach the front desk at +33 1 42 68 53 00 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 54,
+          "byte_start": 43,
+          "end": 49,
+          "start": 38,
+          "type": "US_SSN",
+          "value": "868-62-3209"
+        }
+      ],
+      "id": "pii-272",
+      "text": "Ольга noted that please do not repeat 868-62-3209 out loud gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 75,
+          "byte_start": 54,
+          "end": 73,
+          "start": 52,
+          "type": "EMAIL_ADDRESS",
+          "value": "k.novak64@example.com"
+        }
+      ],
+      "id": "pii-273",
+      "text": "Señora Müller dijo que our e-mail addresses include k.novak64@example.com obrigado, João"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 51,
+          "end": 59,
+          "start": 48,
+          "type": "US_SSN",
+          "value": "211-42-8626"
+        }
+      ],
+      "id": "pii-274",
+      "text": "😀 Quick reminder: her social security number is 211-42-8626 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 62,
+          "byte_start": 49,
+          "end": 57,
+          "start": 44,
+          "type": "IP_ADDRESS",
+          "value": "100.138.85.93"
+        }
+      ],
+      "id": "pii-275",
+      "text": "Ольга noted that logged from the IP address 100.138.85.93 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 63,
+          "byte_start": 52,
+          "end": 58,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "73418666709"
+        }
+      ],
+      "id": "pii-276",
+      "text": "Ольга noted that the bank account numbers were 73418666709 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 59,
+          "end": 67,
+          "start": 56,
+          "type": "US_SSN",
+          "value": "221-32-4574"
+        }
+      ],
+      "id": "pii-277",
+      "text": "Dr. Núñez-Çelik mentioned her social security number is 221-32-4574 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 74,
+          "byte_start": 59,
+          "end": 69,
+          "start": 54,
+          "type": "IP_ADDRESS",
+          "value": "235.193.173.107"
+        }
+      ],
+      "id": "pii-278",
+      "text": "Renée said, “please note”: logged from the IP address 235.193.173.107 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 51,
+          "byte_start": 42,
+          "end": 45,
+          "start": 36,
+          "type": "US_BANK_NUMBER",
+          "value": "736171303"
+        }
+      ],
+      "id": "pii-279",
+      "text": "李先生 wrote that deposit into account 736171303 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 70,
+          "byte_start": 43,
+          "end": 69,
+          "start": 42,
+          "type": "IBAN_CODE",
+          "value": "FR9269565698190960384041537"
+        }
+      ],
+      "id": "pii-280",
+      "text": "Zoë asked whether wire the refund to IBAN FR9269565698190960384041537 ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 57,
+          "byte_start": 43,
+          "end": 51,
+          "start": 37,
+          "type": "PHONE_NUMBER",
+          "value": "(310) 555-0176"
+        }
+      ],
+      "id": "pii-281",
+      "text": "李先生 wrote that the phone numbers are (310) 555-0176 (office) merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 46,
+          "end": 78,
+          "start": 45,
+          "type": "IBAN_CODE",
+          "value": "FR61 0627 1644 0365 4347 3599 331"
+        }
+      ],
+      "id": "pii-282",
+      "text": "Per İbrahim, the bank accounts are listed as FR61 0627 1644 0365 4347 3599 331 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 51,
+          "byte_start": 40,
+          "end": 50,
+          "start": 39,
+          "type": "US_SSN",
+          "value": "129-38-3446"
+        }
+      ],
+      "id": "pii-283",
+      "text": "Zoë asked whether please do not repeat 129-38-3446 out loud ありがとう"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 71,
+          "byte_start": 59,
+          "end": 66,
+          "start": 54,
+          "type": "US_BANK_NUMBER",
+          "value": "190568315550"
+        }
+      ],
+      "id": "pii-284",
+      "text": "Ольга noted that routing aside, the account number is 190568315550 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 60,
+          "byte_start": 48,
+          "end": 57,
+          "start": 45,
+          "type": "IP_ADDRESS",
+          "value": "171.38.5.210"
+        }
+      ],
+      "id": "pii-285",
+      "text": "😀 Quick reminder: logged from the IP address 171.38.5.210 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 51,
+          "byte_start": 42,
+          "end": 45,
+          "start": 36,
+          "type": "US_BANK_NUMBER",
+          "value": "183440773"
+        }
+      ],
+      "id": "pii-286",
+      "text": "李先生 wrote that deposit into account 183440773 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 52,
+          "end": 60,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "6547172881231"
+        }
+      ],
+      "id": "pii-287",
+      "text": "Ольга noted that the bank account numbers were 6547172881231 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 65,
+          "byte_start": 52,
+          "end": 60,
+          "start": 47,
+          "type": "US_BANK_NUMBER",
+          "value": "3665822127402"
+        }
+      ],
+      "id": "pii-288",
+      "text": "Ольга noted that the bank account numbers were 3665822127402 ça marche très bien"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 51,
+          "end": 60,
+          "start": 50,
+          "type": "US_BANK_NUMBER",
+          "value": "6708418065"
+        }
+      ],
+      "id": "pii-289",
+      "text": "Per İbrahim, routing aside, the account number is 6708418065 danke schön, Müller"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 79,
+          "byte_start": 69,
+          "end": 73,
+          "start": 63,
+          "type": "US_BANK_NUMBER",
+          "value": "1865775707"
+        }
+      ],
+      "id": "pii-290",
+      "text": "François — naïve as ever — added the bank account numbers were 1865775707 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 48,
+          "byte_start": 36,
+          "end": 47,
+          "start": 35,
+          "type": "PHONE_NUMBER",
+          "value": "312.555.0189"
+        }
+      ],
+      "id": "pii-291",
+      "text": "Per İbrahim, the phone numbers are 312.555.0189 (office) thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 63,
+          "byte_start": 48,
+          "end": 57,
+          "start": 42,
+          "type": "IP_ADDRESS",
+          "value": "248.122.183.153"
+        }
+      ],
+      "id": "pii-292",
+      "text": "李先生 wrote that logged from the IP address 248.122.183.153 çok teşekkürler"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 76,
+          "byte_start": 54,
+          "end": 71,
+          "start": 49,
+          "type": "IBAN_CODE",
+          "value": "NL96 ABNA 7063 6189 54"
+        }
+      ],
+      "id": "pii-293",
+      "text": "Ольга noted that the bank accounts are listed as NL96 ABNA 7063 6189 54 thanks, Zoë…"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 56,
+          "byte_start": 43,
+          "end": 53,
+          "start": 40,
+          "type": "IP_ADDRESS",
+          "value": "94.152.75.127"
+        }
+      ],
+      "id": "pii-294",
+      "text": "😀 Quick reminder: the server answers on 94.152.75.127 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 90,
+          "byte_start": 76,
+          "end": 84,
+          "start": 70,
+          "type": "US_BANK_NUMBER",
+          "value": "80407077063622"
+        }
+      ],
+      "id": "pii-295",
+      "text": "François — naïve as ever — added routing aside, the account number is 80407077063622 谢谢 😀"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 44,
+          "byte_start": 32,
+          "end": 43,
+          "start": 31,
+          "type": "PHONE_NUMBER",
+          "value": "312.555.0189"
+        }
+      ],
+      "id": "pii-296",
+      "text": "Zoë asked whether call back on 312.555.0189 gracias, señor — ¿vale?"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 77,
+          "byte_start": 66,
+          "end": 74,
+          "start": 63,
+          "type": "US_BANK_NUMBER",
+          "value": "77496599569"
+        }
+      ],
+      "id": "pii-297",
+      "text": "Dr. Núñez-Çelik mentioned routing aside, the account number is 77496599569 merci beaucoup ✓"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 61,
+          "byte_start": 51,
+          "end": 58,
+          "start": 48,
+          "type": "US_BANK_NUMBER",
+          "value": "1795773083"
+        }
+      ],
+      "id": "pii-298",
+      "text": "😀 Quick reminder: the bank account numbers were 1795773083 спасибо большое"
+    },
+    {
+      "entities": [
+        {
+          "byte_end": 57,
+          "byte_start": 46,
+          "end": 51,
+          "start": 40,
+          "type": "US_SSN",
+          "value": "380-58-2643"
+        }
+      ],
+      "id": "pii-299",
+      "text": "李先生 wrote that the SSNs on file include 380-58-2643 çok teşekkürler"
+    }
+  ]
+}

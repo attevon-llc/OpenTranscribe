@@ -1,0 +1,952 @@
+{
+  "build": {
+    "chunk_words": 100,
+    "e21_5_quantiles": [
+      0.1,
+      0.3,
+      0.5,
+      0.7,
+      0.9
+    ],
+    "rerank_pool": 40,
+    "seed": 20261205
+  },
+  "models": [
+    {
+      "caveat": "Trained on Jigsaw Wikipedia comments (Kaggle competition data); the card grants Apache-2.0 for the weights and the training-data terms are not restated: owner may want to confirm.",
+      "convert": "write tokenizer.json from the WordPiece vocab.txt (fast tokenizer); weights already model.safetensors",
+      "hosting": "hf-mirror",
+      "id": "toxicity-en",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/unitary/toxic-bert/blob/4d6c22e74ba2fdd26bc4f7238f50766b045a0d94/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "unitary/toxic-bert",
+      "revision": "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94",
+      "role": "toxicity EN (rows 7)",
+      "safetensors": true,
+      "tokenizer_json": false
+    },
+    {
+      "caveat": "Trained on the Jigsaw multilingual challenge data (Kaggle terms) and the card warns the HF weights differ from the detoxify library; same training-data caveat as toxicity-en.",
+      "convert": "torch.load(weights_only=True) pytorch_model.bin -> model.safetensors; write tokenizer.json from sentencepiece.bpe.model",
+      "hosting": "hf-mirror",
+      "id": "toxicity-multi",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/unitary/multilingual-toxic-xlm-roberta/blob/4ad6f5c104d9ce813a1a2f33cac0c5b579ef6ee5/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "unitary/multilingual-toxic-xlm-roberta",
+      "revision": "4ad6f5c104d9ce813a1a2f33cac0c5b579ef6ee5",
+      "role": "toxicity multilingual (row 8)",
+      "safetensors": false,
+      "tokenizer_json": false
+    },
+    {
+      "caveat": "Backbone microsoft/deberta-v3-small is MIT; trained on synthetic multi-PII data per the card.",
+      "convert": "torch.load(weights_only=True) pytorch_model.bin -> model.safetensors; tokenizer.json already present",
+      "hosting": "hf-mirror",
+      "id": "gliner-pii",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/knowledgator/gliner-pii-base-v1.0/blob/61726e0ad791dcab3e29339bbec3ad42ded65641/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "knowledgator/gliner-pii-base-v1.0",
+      "revision": "61726e0ad791dcab3e29339bbec3ad42ded65641",
+      "role": "GLiNER-PII (row 11)",
+      "safetensors": false,
+      "tokenizer_json": true
+    },
+    {
+      "convert": "none",
+      "hosting": "not-hosted",
+      "id": "deberta-v3-small",
+      "licence": "MIT",
+      "licence_source": "https://huggingface.co/microsoft/deberta-v3-small/blob/a36c739020e01763fe789b4b85e2df55d6180012/README.md",
+      "notice": "MIT: keep the copyright notice in the NOTICE file.",
+      "redistribution": "permitted",
+      "repo": "microsoft/deberta-v3-small",
+      "revision": "a36c739020e01763fe789b4b85e2df55d6180012",
+      "role": "GLiNER backbone (configuration and tokenizer only; its weights ride inside gliner-pii)",
+      "safetensors": false,
+      "tokenizer_json": false
+    },
+    {
+      "base_model": "facebook/wav2vec2-base-960h",
+      "caveat": "Fine-tuned on Common Voice (CC0) from wav2vec2-base-960h (Apache-2.0).",
+      "convert": "none (model.safetensors and preprocessor_config.json at the root); no tokenizer, it is an audio model",
+      "hosting": "hf-mirror",
+      "id": "gender",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/prithivMLmods/Common-Voice-Gender-Detection/blob/ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "prithivMLmods/Common-Voice-Gender-Detection",
+      "revision": "ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee",
+      "role": "gender (row 6)",
+      "safetensors": true,
+      "tokenizer_json": false
+    },
+    {
+      "caveat": "Trained on MS MARCO, whose terms are non-commercial research; the card declares Apache-2.0 for the weights.",
+      "convert": "none (model.safetensors and tokenizer.json present)",
+      "hosting": "hf-mirror",
+      "id": "rerank-en",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/blob/233902d25c440f23af6f7d6e94d2946bac0bee0a/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "cross-encoder/ms-marco-MiniLM-L6-v2",
+      "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+      "role": "chat reranker EN (row 12); the repo id is now ms-marco-MiniLM-L6-v2 and the app name redirects",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "convert": "none (model.safetensors and tokenizer.json present)",
+      "hosting": "hf-mirror",
+      "id": "rerank-multi",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/BAAI/bge-reranker-v2-m3/blob/953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "BAAI/bge-reranker-v2-m3",
+      "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+      "role": "chat reranker multilingual (row 13)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "base_model": "nreimers/MiniLM-L6-H384-uncased",
+      "convert": "none",
+      "hosting": "hf-mirror",
+      "id": "embed-minilm-l6",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "sentence-transformers/all-MiniLM-L6-v2",
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "role": "search embedder default (row 14)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "base_model": "microsoft/MiniLM-L12-H384-uncased",
+      "convert": "none",
+      "hosting": "hf-mirror",
+      "id": "embed-minilm-l12",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/sentence-transformers/all-MiniLM-L12-v2/blob/a50ef00143b4d5391434df20ae11632588ac25be/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "sentence-transformers/all-MiniLM-L12-v2",
+      "revision": "a50ef00143b4d5391434df20ae11632588ac25be",
+      "role": "search embedder (row 14)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "convert": "none (safetensors present); the install step downloads and verifies the sha256 instead of mirroring",
+      "hosting": "install-time-conversion",
+      "id": "embed-multiqa-minilm",
+      "licence": "none declared (no license field in the card or the repo tags)",
+      "licence_source": "https://huggingface.co/sentence-transformers/multi-qa-MiniLM-L6-cos-v1/blob/b207367332321f8e44f96e224ef15bc607f4dbf0/README.md",
+      "notice": "No licence statement exists to attach, so the project does not host a copy.",
+      "redistribution": "not-clearly-permitted",
+      "repo": "sentence-transformers/multi-qa-MiniLM-L6-cos-v1",
+      "revision": "b207367332321f8e44f96e224ef15bc607f4dbf0",
+      "role": "search embedder (row 14)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "convert": "none",
+      "hosting": "hf-mirror",
+      "id": "embed-paraphrase-multi",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/blob/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+      "role": "search embedder multilingual (row 14)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "convert": "none",
+      "hosting": "hf-mirror",
+      "id": "embed-mpnet",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8c3b32edf5434bc2275fc9bab85f82640a19130/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "sentence-transformers/all-mpnet-base-v2",
+      "revision": "e8c3b32edf5434bc2275fc9bab85f82640a19130",
+      "role": "search embedder balanced (row 14)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "convert": "none",
+      "hosting": "hf-mirror",
+      "id": "embed-distilroberta",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/sentence-transformers/all-distilroberta-v1/blob/842eaed40bee4d61673a81c92d5689a8fed7a09f/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "sentence-transformers/all-distilroberta-v1",
+      "revision": "842eaed40bee4d61673a81c92d5689a8fed7a09f",
+      "role": "search embedder best English (row 14)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "convert": "none (2_Dense/model.safetensors present)",
+      "hosting": "hf-mirror",
+      "id": "embed-distiluse",
+      "licence": "Apache-2.0",
+      "licence_source": "https://huggingface.co/sentence-transformers/distiluse-base-multilingual-cased-v1/blob/826fee3d516ebb14987355af373f5b69101c7006/README.md",
+      "notice": "Apache-2.0 section 4: ship the licence text and the upstream NOTICE with the converted weights, state the changes (format conversion only, values unchanged), keep the model-card link.",
+      "redistribution": "permitted",
+      "repo": "sentence-transformers/distiluse-base-multilingual-cased-v1",
+      "revision": "826fee3d516ebb14987355af373f5b69101c7006",
+      "role": "search embedder multilingual best (row 14; 2_Dense 768 to 512 tanh)",
+      "safetensors": true,
+      "tokenizer_json": true
+    },
+    {
+      "caveat": "Because the project hosts no converted copy, the OntoNotes licence question does not arise for us.",
+      "convert": "none: ot-spacy reads the wheel at install time (FD-4); nothing converted is hosted",
+      "hosting": "read-from-upstream-wheel",
+      "id": "spacy-en-core-web-sm",
+      "licence": "MIT",
+      "licence_source": "en_core_web_sm-3.8.0/meta.json \"license\": \"MIT\"; https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0",
+      "notice": "MIT; meta.json lists OntoNotes 5 (commercial, licensed by Explosion), ClearNLP conversion (citation only) and WordNet 3.0 (WordNet licence) as sources: carry the WordNet notice in NOTICE.",
+      "redistribution": "as-published-by-upstream",
+      "repo": "explosion/spacy-models en_core_web_sm",
+      "revision": "3.8.0",
+      "role": "spaCy pipeline (row 10)",
+      "safetensors": false,
+      "tokenizer_json": false
+    },
+    {
+      "convert": "none",
+      "hosting": "hf-mirror",
+      "id": "silero-vad-v6",
+      "licence": "MIT",
+      "licence_source": "https://huggingface.co/avencera/silero-vad-v6-safetensors (LICENSE file; card: weights unchanged from snakers4/silero-vad 6.2.3); https://github.com/snakers4/silero-vad/blob/master/LICENSE",
+      "notice": "MIT: keep \"Copyright (c) 2020-present Silero Team\" in NOTICE.",
+      "redistribution": "permitted",
+      "repo": "avencera/silero-vad-v6-safetensors",
+      "revision": "10e0013ed989abfc4491003a03dab3a38839029a",
+      "role": "VAD (row 4)",
+      "safetensors": true,
+      "tokenizer_json": false
+    }
+  ],
+  "note": "Fixed parity sets (plan v080_rust_full_pipeline_plan.md 5.2) and the per-model licence verdicts (10.1, FD-4). Regenerate sources and derived with scripts/model_parity/build_sets.py --update-manifest; nothing from a tier B set is ever committed or published, and its reports stay under the git-ignored work directory.",
+  "schema": "ot-model-parity-sets/v1",
+  "sets": [
+    {
+      "derived": {
+        "files": 3,
+        "sha256": "13db5d432b0d4bc5e304eada2640a608c936fcf9c3ade42826ab8eafc0efe494"
+      },
+      "id": "B3",
+      "licence": "Karpathy: in-house acceptance fixture (YouTube, never a tuning input); AMI: CC BY 4.0",
+      "name": "Baseline-3: Karpathy full, AMI ES2004a, AMI IS1009a",
+      "rule": "Whole files. Text turns come from reference.words.json (speaker runs) and the AMI reference .txt; the gender oracle windows over the reference RTTM speakers (Karpathy 2 speakers, ES2004a 4, IS1009a 4: ten, plan 5.2 counted nine).",
+      "source_globs": [
+        "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav",
+        "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.words.json",
+        "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm",
+        "/mnt/nas/datasets/speech/ami/audio/ES2004a.Mix-Headset.wav",
+        "/mnt/nas/datasets/speech/ami/audio/IS1009a.Mix-Headset.wav",
+        "/mnt/nas/datasets/speech/ami/references/ES2004a.*",
+        "/mnt/nas/datasets/speech/ami/references/IS1009a.*",
+        "/mnt/nas/opentranscribe-benchmarks/ami/ami_public_manual_1.6.2/corpusResources/participants.xml"
+      ],
+      "sources": [
+        {
+          "path": "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav",
+          "sha256": "e3a6deb0992e8fb59b1e93d89e29d72520935820d53858b21bbe7bc527b71e16"
+        },
+        {
+          "path": "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.words.json",
+          "sha256": "274b316130c2ba45a76473f31e600a4e3e302e8fb20bda0aeea5f01013b16a1a"
+        },
+        {
+          "path": "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm",
+          "sha256": "ab77a43bcd9c26c66eff323c646e2aff9c9b54b8963467d2808f2613ea8cc37f"
+        },
+        {
+          "path": "/mnt/nas/datasets/speech/ami/audio/ES2004a.Mix-Headset.wav",
+          "sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f"
+        },
+        {
+          "path": "/mnt/nas/datasets/speech/ami/audio/IS1009a.Mix-Headset.wav",
+          "sha256": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1"
+        },
+        {
+          "path": "/mnt/nas/datasets/speech/ami/references/ES2004a.rttm",
+          "sha256": "489917b6ff59c96d0e6dba0a66a90b58d702d833cb10e6f593031ddb3ffd4a77"
+        },
+        {
+          "path": "/mnt/nas/datasets/speech/ami/references/ES2004a.txt",
+          "sha256": "17ab6087ece9f16c4251d5e709a342ac377b554fd455c3669bdb76d833613c98"
+        },
+        {
+          "path": "/mnt/nas/datasets/speech/ami/references/IS1009a.rttm",
+          "sha256": "f66422ab31411b7448a6c57856d28bff2b73dc64b1bbe801003ff83ee74a7d40"
+        },
+        {
+          "path": "/mnt/nas/datasets/speech/ami/references/IS1009a.txt",
+          "sha256": "9bd0e6089b2f7e25f1726cfe0c6073d15171bbbada4dfb3b56f4aeb756428c33"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/ami/ami_public_manual_1.6.2/corpusResources/participants.xml",
+          "sha256": "8d82a0929bb6326dc2c31d70ef55c3683da3c7b888a5829be1679d7de39387e2"
+        }
+      ],
+      "status": "ready",
+      "tier": "A",
+      "used_by": [
+        "whisper",
+        "parakeet",
+        "diarization",
+        "vad",
+        "gender",
+        "every text model (as text)"
+      ]
+    },
+    {
+      "derived": {
+        "files": 44,
+        "sha256": "9d056ec5679ca62651ba4def8aba6072d068619a0a38a160832c76c66f6677bc"
+      },
+      "id": "E21",
+      "licence": "CC BY-SA 4.0 (earnings21/LICENSE.md: the transcripts and associated text files)",
+      "name": "Earnings-21, all 44 reference transcripts",
+      "rule": "Speaker turns of each .nlp file (token + punctuation joined by single spaces) with gold entity spans projected to code-point offsets from the wer_tags sidecar; the Presidio oracle cuts each turn into 2,000-character chunks exactly as pii_presidio.detect_pii does.",
+      "source_globs": [
+        "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/*.nlp",
+        "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/*.json",
+        "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/LICENSE.md"
+      ],
+      "sources": [
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4320211.nlp",
+          "sha256": "a7d2c1e7362cc6af5317f75c855a9270c8cbbf95e04c1fe3e4834c3848e66ffb"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4330115.nlp",
+          "sha256": "6fc925c7781e73830a3810a9107268986f04ad77eae2ce9450404f8b0a99d49c"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4341191.nlp",
+          "sha256": "e494a1306b67355186bf4fff603ceebd0b95114bff11ce4b4ece544c7348de2f"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4344338.nlp",
+          "sha256": "12dae4fac7abb8e4954c156ceb51e9e53b1831404ca2f53596722dad48b4610f"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4344866.nlp",
+          "sha256": "34eb9ec06ffde27dc7acf47a3157b3e54a3a61b166564f08347c4680cdd32405"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4346818.nlp",
+          "sha256": "113a8af8df320b36b3e14466af684dd6e27c61a556a5c7dd030733573b71dc26"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4346923.nlp",
+          "sha256": "7288fe3173997eb0e0ed85ffe5065e2555ac1a27748c63b6419beb944947b085"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4359732.nlp",
+          "sha256": "cdbfef2738578bb4710f8556d408a88685b7d8fed6ee03e95ed1fe792a389138"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4359971.nlp",
+          "sha256": "ad1f55e9030c0dc4546b4a18cb8c99a38dd4fee176746f1b6337a4193da5c563"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4360366.nlp",
+          "sha256": "0cac4cb590416ef51352faef6cbc258931f239b07dab363865b7ca242b3a6613"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4360674.nlp",
+          "sha256": "743a4ade3963154ff9d7c711164fcc071337f11e9a8b44183a7f0bf55b87271c"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4360717.nlp",
+          "sha256": "04de8cab26747c13f88ea25f781b4fc3c40671358e18b5c7504f28b6e2c807b4"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4361631.nlp",
+          "sha256": "ca6154474fb4a6a4a4ba912dcb91ee0652461cc782d9a54c822399d5182a85c2"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4363614.nlp",
+          "sha256": "f966853948960fd6e85c8ec45407277fbaead34d9f30c2773da01b193a7d28d4"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4364366.nlp",
+          "sha256": "fa151e23f333db2e9add97a6108b5c2ed7e604730526f8e0acac81d845a997ed"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4365024.nlp",
+          "sha256": "3d924dd96ee956f150f85a7583b8030b522566c67d3644321e0d99974b88717c"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4365948.nlp",
+          "sha256": "74ef21f970fa4829f29e1e85cdb29ae21055ddc14639d021d1b2f66ca1bc175b"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4366302.nlp",
+          "sha256": "3a45801c45aca0db97529c1fae1bd0c33669b814a033461aece45f3c2f62f137"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4366429.nlp",
+          "sha256": "be67a6177310e6280456e7d1edf16ad4e41ebfe637c93194085d0a69e6cb5571"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4366522.nlp",
+          "sha256": "53eab8ef960f999d6fb0a55af583cdfb7210e1a17ae164b07c7855bffeebcbf8"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4366893.nlp",
+          "sha256": "31545eaa1620055c3f4a2d7a50fe106f59bf392a5712c8abc139795a349b72ee"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4367318.nlp",
+          "sha256": "a51650be05e4f231ebab4a03247eaaf696f70f9f2f357f8133b6284118806d40"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4367535.nlp",
+          "sha256": "244e06e79880f409989ce83e782c72702e1e325ce7f0a87c17914d5bb4b00154"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4368670.nlp",
+          "sha256": "7a4385e8dea9fb196887d4834a35b126e532363b1e43fa914a5dc0b1f9103556"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4374910.nlp",
+          "sha256": "1037d1cbfa5d5dc28735839d670a384c6fe0abb06fdbc71c5a04a7b4ab674df4"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4375653.nlp",
+          "sha256": "c3918bbcca2660a4f1bba42a4436b630c30802117bb0b36e591587a3628380c5"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4382825.nlp",
+          "sha256": "c415cf97c2e21ca169ee437deaee07164c650fe89c9a7879b9000d98b17ba909"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4383161.nlp",
+          "sha256": "cbc9146a01ab95473ac9cebde644bc05caf4cfa552c774f1aa53e8f8cff5c25e"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4384198.nlp",
+          "sha256": "5c1c71a1836991d44b7fab0ba6b4bff6bc59a5f83735363f025594a06dce6eea"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4384683.nlp",
+          "sha256": "46e80d433786e5bf2a41be6b209193c484d60039b31f7709cb06f0b6f81e60df"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4384744.nlp",
+          "sha256": "4254458e8ee90b954c7d4ca89e7ddc074f112c79a1ef1e2ed1773a2986f42871"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4384964.nlp",
+          "sha256": "ad0193ac0637f944e49d40a41e6f23fc23989bdf00612df107cf5ec27623ce1b"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4385072.nlp",
+          "sha256": "605f5ebec75f9608140fcc507f3d4420cd05d5ad39ece6a9307094249f24eacb"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4385388.nlp",
+          "sha256": "9dc885a36f49cde4d3b529b3b631c5fecfa21293e76ea75bbb0f9b938b5532d0"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4385939.nlp",
+          "sha256": "2d79acf8e18e2b3eff8f09a64a2d9fd27e2d0c6a07eece87c8b0f5d58db2ede4"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4386541.nlp",
+          "sha256": "4ba6c38d75974783e8ece62881b220b26053b5a0e8a22f9e6def48caff06a2e4"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4387332.nlp",
+          "sha256": "4ff84afa4b0ca2d3b97b323bbf65134ebf4dd36f70b0b72fcb68e7b018762001"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4387383.nlp",
+          "sha256": "3f640d3f33d6262269c5a429a26f5b0896afa80a4f51f8c2b503ca2396225e13"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4387865.nlp",
+          "sha256": "3ecb9f38414306e6aad43b15c3190211a795b2de2459ddde31ca889b21841cbd"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4389907.nlp",
+          "sha256": "bb92f2f5ede8aab79aac8235a7096a2ee5cc93802e634011c15e0551f74c470b"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4392809.nlp",
+          "sha256": "57c036f33fc3a5fc2b03e9f3d39499e08885ec31a1dc3a4e6391fec5d1174b95"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4394084.nlp",
+          "sha256": "ba68cc0140c0922975a0e0a0bc8058b30673eb98947eccf850681d7c8c4b1fda"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4397800.nlp",
+          "sha256": "9f7d65cf30c94f599d875608cc515a193ad7d2b0f3c1bfe2392e66959b7f39d9"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/nlp_references/4397829.nlp",
+          "sha256": "7de5bf5cf261dd6678e956408307472c0541dafc2eebe5d791d6b75d726e593e"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4320211.wer_tag.json",
+          "sha256": "23ad584ccaa901a03d712fc0c8307abfc9e04efc497ae6302d21e75bca2d283e"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4330115.wer_tag.json",
+          "sha256": "2e24f807a4814cb0f34cc6551551ae2a94e1df9b27eace1ed78d4ee2dfff3f6c"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4341191.wer_tag.json",
+          "sha256": "180bc2973912b01717fd420fae3a259f9b73171a0024cbd62c2bf52c45144c92"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4344338.wer_tag.json",
+          "sha256": "870d13223379d935291883cc91993a06ae7169e2daac0c685143602be8c47be5"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4344866.wer_tag.json",
+          "sha256": "6c201f1e36938479c24eec1eccd164a8d2ac9223e16763886b51ad67b5881334"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4346818.wer_tag.json",
+          "sha256": "97eb46e0a6272f82a8ce4fcbc42cf60c25d49445b78197fb484d57c565813f3e"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4346923.wer_tag.json",
+          "sha256": "ce911b0fef8a0f1bda4ba61240a3cbd2db34c764bea035a57db6193682f6919b"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4359732.wer_tag.json",
+          "sha256": "7d4878c723c7eabaed94e3206345b3891ed44187557f76d398e2c734f3f8d115"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4359971.wer_tag.json",
+          "sha256": "a51a0ae2e77afbbd654c2ce66922706a96dc642264e469656064d2cfcd87951b"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4360366.wer_tag.json",
+          "sha256": "4fd77fd6e0bb2c38f16e509204c394c7e68a411b435566ac416b1c173c83955b"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4360674.wer_tag.json",
+          "sha256": "2186a6a545811fb850a1b4fe1e9d7fb43ca8db39103622981470e78f0329ae6e"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4360717.wer_tag.json",
+          "sha256": "c3536d7468408584581b471701e17f2c6bb3209f664fef087eed7d44d643d485"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4361631.wer_tag.json",
+          "sha256": "f35ce628c8ebd61deadd4382ba3834c0177696eb304bf117ed418266a05d488c"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4363614.wer_tag.json",
+          "sha256": "7a2bd6b627ff513c750311d2118b91b6e4dc1fa7f8ed3c9ca421e2253e0890fe"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4364366.wer_tag.json",
+          "sha256": "f57d50c937d7bd63e3414d450768ff483285f7d3cee4a18a5843d98e9c0e3b4c"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4365024.wer_tag.json",
+          "sha256": "bf1ed0f4e73850e04d9b6d5668f740fd1bf0d6fd423dac28859f3d7660474d5b"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4365948.wer_tag.json",
+          "sha256": "dca659290c19d2919c719fdaab3e89ddb752c10f787d87d98e557a319902f4a3"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4366302.wer_tag.json",
+          "sha256": "422d20ef615a6f464c5da9c08e13353724d7e021be9b211de6e5efaae46a6bf7"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4366429.wer_tag.json",
+          "sha256": "ca4d478b08d5615ef5b134158d633d82c3d52fcbd7e9ab2dc25697cf4723d4b8"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4366522.wer_tag.json",
+          "sha256": "1f88d8f9bc55e7465a5fbd2b568683f61f1cdf94dc85d16474b25947c2fe1d6a"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4366893.wer_tag.json",
+          "sha256": "7faa88a7ac381eeaf6f3a31ab399c82a9bb63b9a84c3354580263e32d29cc9bd"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4367318.wer_tag.json",
+          "sha256": "e8133ec8b346630bea35560b995d202cc657cdf4dcd290aa00f7d6b3525f1aff"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4367535.wer_tag.json",
+          "sha256": "77b85d733da7a66593f75d7e30eef1c962776ed250987f2df93f790945d8c78c"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4368670.wer_tag.json",
+          "sha256": "497f25fc7d4d59e2dc6ef174dc0ce196af7bbe54d7520aed0d5165805387998a"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4374910.wer_tag.json",
+          "sha256": "28dc3733c58b0685823049acf4a9773410899c7bdad0cea596b4842ebfc37700"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4375653.wer_tag.json",
+          "sha256": "c6ea7541f992a8294c5a00b6df22d6c9fcf017d92bacd6e7bd6dc1b4c9e64e16"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4382825.wer_tag.json",
+          "sha256": "56943aab536b2c31a9fe19c7a4b72a63e11849a1fe74a0cf78c8754f9e143d90"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4383161.wer_tag.json",
+          "sha256": "e01d9c5f6863924bc10d36794e210c3faef4f66dfb8d7db62fbaa9accfb15d33"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4384198.wer_tag.json",
+          "sha256": "acf89470dd7d4085cc123f2a9d6ebd324c57882bb19e769a6c2d38830ab957e2"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4384683.wer_tag.json",
+          "sha256": "5fd38e4f1464c6a611003efa7bc057b81d5267b9d66cdee2c5837c9a116522f4"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4384744.wer_tag.json",
+          "sha256": "866243094d00debb57c8b735e86f8306e274f1e54e6fff9aca921b47e82375cf"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4384964.wer_tag.json",
+          "sha256": "13735284af8fa72353875d069248906f240f9f01b521c24a4a4cc49e7503d2db"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4385072.wer_tag.json",
+          "sha256": "ec3826d010a06db0b50f3880ad0144a5ebbaad3b7b069594ff77bca18c770f79"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4385388.wer_tag.json",
+          "sha256": "d5b3ee86a4ab722b875fb126459b628aad2d4b2a00d9ffd04c491d80466bf069"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4385939.wer_tag.json",
+          "sha256": "29b88b745cb3e34af01e3e7b36e7c207fe603d8b7cba4dd5321281b2308becb2"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4386541.wer_tag.json",
+          "sha256": "e22818e500efef54769be2b7c8292abe3b693921d9b7b0c747ce417b4e61860e"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4387332.wer_tag.json",
+          "sha256": "fedb84b331971a797c35e0ff448a12780506af84e459ff0317c028660bd245aa"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4387383.wer_tag.json",
+          "sha256": "f9ee85e59388c214f92c36e039efd48b56facf7aee95c1e133ec4501e84f0410"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4387865.wer_tag.json",
+          "sha256": "fdf6340fa9722546c0506b88a5e5604db41312b4c7c788503979e6a70e781ba5"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4389907.wer_tag.json",
+          "sha256": "484929734fa71ab923738a2c2e1935adb29e556500e023789ca71788a6b75939"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4392809.wer_tag.json",
+          "sha256": "e6d9b58b3b90198a1d500ae5bfbeead16ca327094434e17d2ff59d45da679870"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4394084.wer_tag.json",
+          "sha256": "86102af62d7dbacc1a51cdb4efaf5ad1eecfe01ae2368fe0cce28e8c1b276726"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4397800.wer_tag.json",
+          "sha256": "6b77adbeb07dc176a7f9d9084fb68d563ad6875d5c55821b693b01f8651363c1"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/transcripts/wer_tags/4397829.wer_tag.json",
+          "sha256": "9e8afb13d013ad5251a603942ad03f539171eb7a4afd11035ea1a4e64f8bb8a7"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/earnings/speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635/earnings21/LICENSE.md",
+          "sha256": "f68574aae5b4abc00aedc10c6843142b0d7162c74bd13c24752a7f16a44a09b7"
+        }
+      ],
+      "status": "ready",
+      "tier": "A",
+      "used_by": [
+        "spacy",
+        "presidio"
+      ]
+    },
+    {
+      "depends_on": [
+        "E21"
+      ],
+      "derived": {
+        "files": 1,
+        "sha256": "efdd6f064be531bdf6626b0bb462eb180b14d0c689afbff83dfc1c43b5cf80b4"
+      },
+      "id": "E21-5",
+      "ids": [
+        "4387332",
+        "4385072",
+        "4361631",
+        "4384964",
+        "4365024"
+      ],
+      "licence": "as E21",
+      "name": "Five fixed Earnings-21 transcripts",
+      "rule": "The transcripts at the 10, 30, 50, 70 and 90 percent quantiles of word count, ties by file id (build_sets.select_e21_5); the chosen ids are in \"ids\".",
+      "sources": [],
+      "status": "ready",
+      "tier": "A",
+      "used_by": [
+        "toxicity-en",
+        "gliner",
+        "rerank",
+        "embeddings"
+      ]
+    },
+    {
+      "derived": {
+        "files": 1,
+        "sha256": "d25b63e694002ec14fc4b641f5df242b3d4e63b285525757bec20550a73fba5e"
+      },
+      "fetch_key": "civil-comments",
+      "id": "TOX-1k",
+      "licence": "CC0-1.0 (dataset card google/civil_comments)",
+      "name": "civil_comments test, 1,000 seeded comments",
+      "rule": "Non-blank rows of data/test-00000-of-00001.parquet, random.Random(f\"{seed}:tox1k\").sample, original order.",
+      "source_globs": [
+        "/mnt/nas/opentranscribe-benchmarks/model-parity/civil-comments/data/test-00000-of-00001.parquet"
+      ],
+      "sources": [
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/model-parity/civil-comments/data/test-00000-of-00001.parquet",
+          "sha256": "410f803ff161e7c4ba005db7de5b444cac413f4861bf056b0fd69d670d75aa08"
+        }
+      ],
+      "status": "ready",
+      "tier": "A",
+      "used_by": [
+        "toxicity-en"
+      ]
+    },
+    {
+      "derived": {
+        "files": 1,
+        "sha256": "c74a104bd6738c59c11de33d0fcb93cabd3ac755b112676e0945ec50e7fec0f3"
+      },
+      "fetch_key": "textdetox",
+      "id": "TOX-ML",
+      "licence": "openrail++ (dataset card textdetox/multilingual_toxicity_dataset): local use only, nothing derived is committed or published",
+      "name": "textdetox 200 per language (ru, es, it, fr) plus in-house pt and tr",
+      "repo_globs": [
+        "backend/tests/fixtures/model_parity/toxicity_pt_tr.json"
+      ],
+      "rule": "100 toxic plus 100 non-toxic per language, seeded; pt and tr are the committed in-house fixtures (O-12).",
+      "source_globs": [
+        "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/ru-00000-of-00001.parquet",
+        "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/es-00000-of-00001.parquet",
+        "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/it-00000-of-00001.parquet",
+        "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/fr-00000-of-00001.parquet"
+      ],
+      "sources": [
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/ru-00000-of-00001.parquet",
+          "sha256": "6466a13f4acb2e7c8db799aece2414cad0167f3fb6fe6f1e4e81b4ce7fb3d311"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/es-00000-of-00001.parquet",
+          "sha256": "1a09e4483fc879c495ac58c891016097ae36ba6c34d16c72b76f13eaf14a0c06"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/it-00000-of-00001.parquet",
+          "sha256": "bbcb183c303777f2c6461b02775f11840c2f6286a89d6dfbf08041e705239058"
+        },
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/model-parity/textdetox/data/fr-00000-of-00001.parquet",
+          "sha256": "4d06cdc571f86c3728ea21241b3311d3de6bb9935c89f5e3774ecfd41a347204"
+        },
+        {
+          "path": "backend/tests/fixtures/model_parity/toxicity_pt_tr.json",
+          "sha256": "4ee368d5528c220f96e30e41a475a022ede7a1037969e05e6ee121bb4308d3a4"
+        }
+      ],
+      "status": "ready",
+      "tier": "B",
+      "used_by": [
+        "toxicity-multi"
+      ]
+    },
+    {
+      "id": "PII-300",
+      "licence": "in-house, committed",
+      "name": "In-house synthetic PII sentences",
+      "repo_globs": [
+        "backend/tests/fixtures/model_parity/pii_synthetic.json"
+      ],
+      "rule": "make_fixtures.py: 280 planted sentences (40 each of EMAIL, PHONE, SSN, CARD, IBAN, IP, BANK) plus 20 hard negatives, non-ASCII around every entity, inflected context words.",
+      "sources": [
+        {
+          "path": "backend/tests/fixtures/model_parity/pii_synthetic.json",
+          "sha256": "048990c7e4cf5ffbaa1d7cd74951abc99f1c21028bca831c135f4caa6f48f897"
+        }
+      ],
+      "status": "ready",
+      "tier": "in-house",
+      "used_by": [
+        "presidio",
+        "gliner"
+      ]
+    },
+    {
+      "derived": {
+        "files": 1,
+        "sha256": "5180035afcc5becc8a11b9e2782e278f04d08dfa3bd2a87cec133e67d9a765a7"
+      },
+      "fetch_key": "nemotron-pii",
+      "id": "NEMO-500",
+      "licence": "CC BY 4.0 (the artefact has no LICENSE file; its card states \"licensed under the Creative Commons Attribution 4.0 International License\", \"ready for commercial use\")",
+      "name": "Nemotron-PII test split, 500 seeded documents",
+      "rule": "random.Random(f\"{seed}:nemo500\").sample over data/test-00000-of-00001.parquet rows, original order; gold spans kept.",
+      "source_globs": [
+        "/mnt/nas/opentranscribe-benchmarks/model-parity/nemotron-pii/data/test-00000-of-00001.parquet"
+      ],
+      "sources": [
+        {
+          "path": "/mnt/nas/opentranscribe-benchmarks/model-parity/nemotron-pii/data/test-00000-of-00001.parquet",
+          "sha256": "1a4b0512ecb5370f0992d29d0f9c07351e6de13f0d7ea33bb18cecb984780247"
+        }
+      ],
+      "status": "ready",
+      "tier": "A",
+      "used_by": [
+        "presidio"
+      ]
+    },
+    {
+      "depends_on": [
+        "B3",
+        "E21-5"
+      ],
+      "derived": {
+        "files": 2,
+        "sha256": "880e537383df123b31d6ee1f5916dbd2083584cc652f2ba21f0ba4d93c711f98"
+      },
+      "id": "RQ-50",
+      "licence": "in-house queries over tier A text",
+      "name": "50 in-house queries with 40-candidate pools",
+      "repo_globs": [
+        "backend/tests/fixtures/model_parity/rerank_queries.json"
+      ],
+      "rule": "Per query the 40 chunks of B3 and E21-5 with the highest lexical score (build_sets.build_rerank); chunks are 100 to 199 words (turns cut at 100 words, then joined).",
+      "sources": [
+        {
+          "path": "backend/tests/fixtures/model_parity/rerank_queries.json",
+          "sha256": "a800721ef55b4f3e5cd17993768979a1ca81b6b72781b3ba0c7a81522480efc7"
+        }
+      ],
+      "status": "ready",
+      "tier": "in-house",
+      "used_by": [
+        "rerank-en",
+        "rerank-multi"
+      ]
+    },
+    {
+      "depends_on": [
+        "B3",
+        "E21-5"
+      ],
+      "derived": {
+        "files": 1,
+        "sha256": "2273ee3ec28819e8e3189da1a44246ec9688de8624e076162c6ac710c4b0b2fe"
+      },
+      "id": "EQ-100",
+      "licence": "in-house probe and queries over tier A text",
+      "name": "Embedding parity set",
+      "repo_globs": [
+        "backend/tests/fixtures/model_parity/embed_queries.json",
+        "backend/app/services/embeddings/parity_probe.json"
+      ],
+      "rule": "The 64 probe texts of backend/app/services/embeddings/parity_probe.json, every B3 and E21-5 chunk, and 100 in-house queries; the oracle truncates to the 128-token window.",
+      "sources": [
+        {
+          "path": "backend/tests/fixtures/model_parity/embed_queries.json",
+          "sha256": "2c2109d6085c8d21f52d19dbb1b726ab333b32363b7d57cdd439d792b3430428"
+        },
+        {
+          "path": "backend/app/services/embeddings/parity_probe.json",
+          "sha256": "1a204a0267cde1ae5085feed1e0c214cd1f86d73f9addf7083c5232b7747c227"
+        }
+      ],
+      "status": "ready",
+      "tier": "in-house",
+      "used_by": [
+        "embeddings"
+      ]
+    },
+    {
+      "depends_on": [
+        "B3"
+      ],
+      "derived": {
+        "files": 1,
+        "sha256": "d2e2aad60dbcb7290557c7785ea1b366954d7297c59cfd24353dadf2dfc5da75"
+      },
+      "id": "CLU",
+      "licence": "CC BY 4.0 derivatives, kept outside git",
+      "name": "Speaker vectors for cross-file clustering",
+      "repo_globs": [
+        "docs/benchmark-corpus/parity_ami_test16.json"
+      ],
+      "rule": "Specification only: B3 plus the 16 AMI test meetings of parity_ami_test16.json; the coordinator generates the vectors once (leg A-1).",
+      "sources": [
+        {
+          "path": "docs/benchmark-corpus/parity_ami_test16.json",
+          "sha256": "8fa9468ba25f12a7dac22d7974944437f440a72206ee706f914df1d1def3ec06"
+        }
+      ],
+      "status": "ready",
+      "tier": "A",
+      "used_by": [
+        "clustering"
+      ]
+    },
+    {
+      "id": "TOK-ADV",
+      "licence": "in-house, committed",
+      "name": "Adversarial tokenizer strings",
+      "rule": "About 10,000 strings; built and committed by lane RF-S1 (not part of RF-A).",
+      "sources": [],
+      "status": "owned-elsewhere",
+      "tier": "in-house",
+      "used_by": [
+        "spacy-tokenizer"
+      ]
+    }
+  ]
+}

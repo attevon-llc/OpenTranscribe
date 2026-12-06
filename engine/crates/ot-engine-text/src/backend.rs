@@ -148,7 +148,8 @@ pub trait PiiDetector: Send + Sync + 'static {
     /// The analyzer's revision (`pii_revision`).
     fn revision(&self) -> &str;
     /// The raw Presidio results of each text, in order. `ner` is the span model the request
-    /// named for `use_ner`, when it did.
+    /// named for `use_ner`, when it did (shared, so the analyzer can hold it as its GLiNER
+    /// model for the call).
     ///
     /// # Errors
     ///
@@ -158,7 +159,7 @@ pub trait PiiDetector: Send + Sync + 'static {
         class: Class,
         texts: &[String],
         language: &str,
-        ner: Option<&dyn SpanNer>,
+        ner: Option<&Arc<dyn SpanNer>>,
     ) -> Result<Vec<Vec<TextSpan>>, EngineError>;
 }
 

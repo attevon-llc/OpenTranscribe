@@ -140,3 +140,120 @@ async fn the_weights_lease_is_the_footprint_known_before_loading() {
     assert!(want > 0);
     assert_eq!(w.governor.snapshot().leased_bytes(), want);
 }
+
+/// spaCy's package, `$OT_SPACY_PACKAGE` (the `[sets.spacy]` wheel as `models pull` places it).
+fn spacy_package() -> Option<std::path::PathBuf> {
+    std::env::var_os("OT_SPACY_PACKAGE").map(Into::into)
+}
+
+/// A ready service of Ner and DetectPii on spaCy at `package`, no encoders.
+fn spacy_service(package: &std::path::Path) -> ot_engine_text::TextService {
+    use ot_engine_text::native::{NativeSets, build};
+    let sets = NativeSets {
+        spacy: Some((
+            package.to_path_buf(),
+            ot_engine_text::ModelInfo {
+                id: "spacy/en_core_web_sm".into(),
+                revision: "en_core_web_sm-3.8.0".into(),
+            },
+        )),
+        cpu_threads: 3,
+        ..NativeSets::default()
+    };
+    let (backends, skipped) = build(None, &sets, &ot_engine_text::RoleSelection::All);
+    assert!(skipped.is_empty(), "{skipped:?}");
+    let ready = ot_engine_core::Readiness::new();
+    ready.set_ready();
+    ot_engine_text::TextService::start(
+        backends,
+        &ot_engine_text::RoleSelection::All,
+        ot_engine_text::LaneConfig {
+            queue_size: 8,
+            workers: 2,
+            backfill_min_share: 0.05,
+        },
+        ready,
+    )
+    .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs en_core_web_sm 3.8.0: OT_SPACY_PACKAGE=<the [sets.spacy] wheel>"]
+async fn detect_pii_and_ner_equal_the_presidio_port_called_directly() {
+    let package = spacy_package().unwrap();
+    let s = spacy_service(&package);
+    let input = texts(&[
+        "Call Maria Lopez at 212-555-0198 or write to maria.lopez@example.com.",
+        "My card is 4111 1111 1111 1111 and I live in Boston, Massachusetts.",
+        "Nothing to see here.",
+    ]);
+    let got = s
+        .detect_pii(BULK, input.clone(), "en".into(), None)
+        .await
+        .unwrap();
+    assert_eq!(got.revision, ot_pii::PII_REVISION);
+    let direct = ot_pii::Pipeline::load(&package).unwrap();
+    for (text, spans) in input.iter().zip(&got.items) {
+        let want: Vec<(String, u32, u32, f64, String)> = direct
+            .analyze(text, None)
+            .unwrap()
+            .into_iter()
+            .map(|r| {
+                let (a, b) = (
+                    u32::try_from(r.start).unwrap(),
+                    u32::try_from(r.end).unwrap(),
+                );
+                (r.entity_type, a, b, r.score, r.recognizer)
+            })
+            .collect();
+        let have: Vec<(String, u32, u32, f64, String)> = spans
+            .iter()
+            .map(|s| {
+                (
+                    s.entity.clone(),
+                    s.start,
+                    s.end,
+                    s.score,
+                    s.recognizer.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(have, want, "{text}");
+    }
+    assert!(got.items[0].iter().any(|s| s.entity == "EMAIL_ADDRESS"));
+
+    let ner = s
+        .ner(
+            BULK,
+            "spacy/en_core_web_sm",
+            input.clone(),
+            ot_engine_text::NerOptions {
+                labels: texts(&["PERSON", "GPE"]),
+                threshold: 0.5,
+                flat_ner: true,
+                multi_label: false,
+            },
+        )
+        .await
+        .unwrap();
+    for (text, spans) in input.iter().zip(&ner.items) {
+        let doc = direct.language().call(text).unwrap();
+        let want: Vec<(String, u32, u32)> = doc
+            .ents
+            .into_iter()
+            .filter(|e| e.label == "PERSON" || e.label == "GPE")
+            .map(|e| {
+                let (a, b) = (
+                    u32::try_from(e.start_char).unwrap(),
+                    u32::try_from(e.end_char).unwrap(),
+                );
+                (e.label, a, b)
+            })
+            .collect();
+        let have: Vec<(String, u32, u32)> = spans
+            .iter()
+            .map(|s| (s.entity.clone(), s.start, s.end))
+            .collect();
+        assert_eq!(have, want, "{text}");
+    }
+}

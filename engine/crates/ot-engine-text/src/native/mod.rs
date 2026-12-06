@@ -8,7 +8,9 @@
 //!   shared activation arena leased once and the product algorithms persisted per device; or
 //!   the host, the FP32 reference).
 //! - [`roles`]: `Classify`, `Rerank` and `EmbedText` over an encoder and its tokenizer.
-//! - [`spacy`]: `en_core_web_sm` on `ot-spacy` on a bounded CPU pool, and `Ner` over it.
+//! - [`spacy`]: `en_core_web_sm` on `ot-spacy` (inside `ot_pii::Pipeline`) on a bounded CPU
+//!   pool, and `Ner` over it.
+//! - [`pii`]: `DetectPii` on the Presidio port over the same load.
 //! - [`punkt`]: `Sentences` on the Punkt port of `ot-engine-assemble`.
 //!
 //! [`build`] turns a deployment's model sets into [`Backends`], loading only the roles the
@@ -16,6 +18,7 @@
 
 pub mod encoder;
 mod metrics;
+pub mod pii;
 pub mod placement;
 pub mod punkt;
 pub mod roles;
@@ -25,6 +28,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use encoder::{EncoderModel, EncoderPool, EncoderSpec, NativeError, PoolSettings};
+pub use pii::PresidioPii;
 pub use placement::{CudaPlacement, HostPlacement, Placement};
 pub use punkt::PunktSentences;
 pub use roles::EncoderRole;
@@ -38,7 +42,8 @@ use crate::roles::{Role, RoleSelection};
 pub struct NativeSets {
     /// Encoder sets and the role each serves.
     pub encoders: Vec<(Role, EncoderSpec)>,
-    /// spaCy's package (wheel or directory) and what replies report, for `Ner` and `DetectPii`.
+    /// spaCy's package (the `[sets.spacy]` wheel, or an unpacked directory) and what `Ner`
+    /// replies report, for `Ner` and `DetectPii`.
     pub spacy: Option<(PathBuf, ModelInfo)>,
     /// NLTK's `punkt_tab/english` directory, for `Sentences`.
     pub punkt: Option<PathBuf>,
@@ -95,6 +100,9 @@ pub fn build(
                 let nlp = Arc::new(nlp);
                 if selection.wants(Role::Ner) {
                     backends.ners.push(Arc::new(SpacyNer(Arc::clone(&nlp))));
+                }
+                if selection.wants(Role::Pii) {
+                    backends.pii = Some(Arc::new(PresidioPii(nlp)));
                 }
             }
             Err(e) => skipped.push(format!("spaCy {}: {e}", package.display())),

@@ -2464,6 +2464,7 @@ dependencies = [
  "ot-engine-core",
  "ot-engine-gpu",
  "ot-engine-text",
+ "ot-pii",
  "ot-spacy",
  "proptest",
  "serde",

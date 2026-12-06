@@ -12,7 +12,7 @@ use ot_engine_core::{Class, EngineError, FairnessKey, Readiness, ReadyState};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::backend::{
-    Backends, CodePointRange, Embedder, Embeddings, LabelScores, NerOptions, SpanNer, TextSpan,
+    Backends, CodePointRange, Embedder, Embeddings, LabelScores, NerOptions, TextSpan,
 };
 use crate::checks::{check_ner_options, checked_spans, find, internal, same_count, spans_inside};
 use crate::error::TextError;
@@ -312,8 +312,7 @@ impl TextService {
         let revision = detector.revision().to_owned();
         let items = lane
             .run(admit.class, admit.key, cost, move || {
-                let ner_ref: Option<&dyn SpanNer> = ner.as_deref();
-                let spans = detector.detect(admit.class, &texts, &language, ner_ref)?;
+                let spans = detector.detect(admit.class, &texts, &language, ner.as_ref())?;
                 checked_spans("pii", &texts, spans)
             })
             .await?;

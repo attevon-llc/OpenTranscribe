@@ -20,6 +20,8 @@ ot-engine-assemble.workspace = true
 ot-engine-config.workspace = true
 ot-engine-core.workspace = true
 ot-engine-gpu.workspace = true
+# RF-T2: Text.DetectPii on the Presidio port (RF-P1, RF-P2) over the same spaCy load as Ner.
+ot-pii.workspace = true
 ot-spacy.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

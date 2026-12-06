@@ -1,17 +1,19 @@
-//! spaCy `en_core_web_sm` on `ot-spacy`, loaded once and shared by `Text.Ner` and
-//! `Text.DetectPii`, on a bounded CPU pool.
+//! spaCy `en_core_web_sm` on `ot-spacy`, loaded once (inside `ot_pii::Pipeline`, with the
+//! Presidio analyzer) and shared by `Text.Ner` and `Text.DetectPii`, on a bounded CPU pool.
 //!
-//! [`CpuPool`] caps the threads every spaCy call of the process runs on at `text.cpu_threads`:
-//! a call takes as many of the free permits as it has texts (at least one, waiting for it), runs
-//! `Language::pipe` on that many threads and gives them back. Concurrent calls share the pool
-//! instead of each starting its own threads, so PII and NER never take more cores than the
-//! operator gave them, beside ASR and diarization.
+//! [`CpuPool`] caps the threads every spaCy or analyzer call of the process runs on at
+//! `text.cpu_threads`: a call takes as many of the free permits as it has items (at least one,
+//! waiting for it), maps its items on that many scoped threads and gives them back. Concurrent
+//! calls share the pool instead of each starting its own threads, so PII and NER never take more
+//! cores than the operator gave them, beside ASR and diarization.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use ot_engine_core::{Class, EngineError};
-use ot_spacy::{Document, Language};
+use ot_pii::Pipeline;
+use ot_spacy::Document;
 
 use crate::backend::{ModelInfo, NerOptions, SpanNer, TextSpan};
 
@@ -67,6 +69,32 @@ impl CpuPool {
         self.size
     }
 
+    /// `f` over every item on up to `items.len()` threads of the pool (at least one, blocking
+    /// until one is free), results in input order. Threads take items in order; a panic in `f`
+    /// is the caller's thread's panic, as `std::thread::scope` propagates it.
+    pub fn map<T: Sync, R: Send>(&self, items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+        let threads = self.take(items.len());
+        let slots: Vec<Mutex<Option<R>>> = items.iter().map(|_| Mutex::new(None)).collect();
+        let next = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..threads.count() {
+                scope.spawn(|| {
+                    while let (Some(item), Some(slot)) = {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        (items.get(i), slots.get(i))
+                    } {
+                        let r = f(item);
+                        *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(r);
+                    }
+                });
+            }
+        });
+        slots
+            .into_iter()
+            .filter_map(|s| s.into_inner().unwrap_or_else(PoisonError::into_inner))
+            .collect()
+    }
+
     /// Up to `want` threads (at least one), blocking until one is free.
     pub fn take(&self, want: usize) -> Threads<'_> {
         let mut free = self.free.lock().unwrap_or_else(PoisonError::into_inner);
@@ -82,9 +110,9 @@ impl CpuPool {
     }
 }
 
-/// `en_core_web_sm` and the pool it runs on.
+/// `en_core_web_sm` with the Presidio analyzer, and the pool they run on.
 pub struct SpacyNlp {
-    language: Language,
+    pipeline: Pipeline,
     pool: Arc<CpuPool>,
     info: ModelInfo,
 }
@@ -99,7 +127,7 @@ impl std::fmt::Debug for SpacyNlp {
 
 /// A spaCy failure as the status a client sees: a text spaCy refuses (over `max_length`) is
 /// the client's; anything else is the engine's.
-fn status(e: &ot_spacy::Error) -> EngineError {
+pub(crate) fn status(e: &ot_spacy::Error) -> EngineError {
     match e {
         ot_spacy::Error::TooLong { .. } => {
             EngineError::InvalidArgument(ot_engine_core::UserMessage(e.to_string()))
@@ -109,28 +137,34 @@ fn status(e: &ot_spacy::Error) -> EngineError {
 }
 
 impl SpacyNlp {
-    /// The pipeline of `package` (the wheel or an unpacked package directory), answering as
-    /// `info`, on `pool`.
+    /// The pipeline of `package` (the `[sets.spacy]` wheel or an unpacked package directory)
+    /// and the analyzer, answering as `info`, on `pool`.
     ///
     /// # Errors
     ///
-    /// `ot_spacy`'s error when the package does not load.
+    /// `ot_pii`'s error when the package or the analyzer's data does not load.
     pub fn load(
         package: &Path,
         info: ModelInfo,
         pool: Arc<CpuPool>,
-    ) -> Result<Self, ot_spacy::Error> {
+    ) -> Result<Self, ot_pii::Error> {
         Ok(Self {
-            language: Language::load(package)?,
+            pipeline: Pipeline::load(package)?,
             pool,
             info,
         })
     }
 
-    /// The loaded pipeline.
+    /// spaCy and the analyzer.
     #[must_use]
-    pub fn language(&self) -> &Language {
-        &self.language
+    pub fn pipeline(&self) -> &Pipeline {
+        &self.pipeline
+    }
+
+    /// The pool the calls run on.
+    #[must_use]
+    pub fn pool(&self) -> &CpuPool {
+        &self.pool
     }
 
     /// The model id and revision replies report.
@@ -145,11 +179,10 @@ impl SpacyNlp {
     ///
     /// The first text spaCy refuses or fails on.
     pub fn pipe(&self, texts: &[String]) -> Result<Vec<Document>, EngineError> {
-        let threads = self.pool.take(texts.len());
-        self.language
-            .pipe(texts, threads.count())
+        let language = self.pipeline.language();
+        self.pool
+            .map(texts, |t| language.call(t).map_err(|e| status(&e)))
             .into_iter()
-            .map(|d| d.map_err(|e| status(&e)))
             .collect()
     }
 }
@@ -216,6 +249,18 @@ mod tests {
         assert_eq!(c.count(), 2);
         drop((b, c));
         assert_eq!(pool.take(0).count(), 1);
+    }
+
+    #[test]
+    fn map_keeps_the_input_order_on_a_few_threads() {
+        let pool = CpuPool::new(3);
+        let items: Vec<u64> = (0..50).collect();
+        let out = pool.map(&items, |&i| {
+            std::thread::sleep(std::time::Duration::from_micros(50 * (i % 4)));
+            i * i
+        });
+        assert_eq!(out, items.iter().map(|i| i * i).collect::<Vec<_>>());
+        assert_eq!(pool.take(9).count(), 3, "every thread given back");
     }
 
     #[test]

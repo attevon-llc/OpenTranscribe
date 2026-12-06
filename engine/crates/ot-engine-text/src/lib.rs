@@ -16,7 +16,7 @@
 //! - [`offsets`]: UTF-8 byte to code point offsets for span producers.
 //!
 //! - [`native`]: the real backends (RF-T2): the encoders through the model registry and the
-//!   VRAM governor, spaCy, Punkt.
+//!   VRAM governor, spaCy, the Presidio port, Punkt.
 //!
 //! Fake backends for tests are in `fake` (feature `test-fakes`).
 

@@ -267,7 +267,7 @@ impl PiiDetector for FakePii {
         class: Class,
         texts: &[String],
         _language: &str,
-        ner: Option<&dyn SpanNer>,
+        ner: Option<&Arc<dyn SpanNer>>,
     ) -> Result<Vec<Vec<TextSpan>>, EngineError> {
         let mut out: Vec<Vec<TextSpan>> = texts
             .iter()

@@ -21,7 +21,8 @@ path = "src/bin/ot-nn-bench.rs"
 # The CUDA driver through cudakit (guide sections 2-4): the area enum, its runtime and the
 # launchers. Loaded at run time, so the crate builds and its CPU tests run without a toolkit or
 # GPU. Docs: https://docs.rs/cudakit/0.3.0. `libraries`: cuBLASLt for the DeBERTa unfused path's
-# GEMMs (`Gpu::prepare`, `MatmulPlan`; guide section 5), as ot-whisper enables it.
+# GEMMs and the LSTM input projection (`Gpu::prepare`, `MatmulPlan`; guide section 5), as
+# ot-whisper enables it.
 cudakit = { workspace = true, features = ["libraries"] }
 # The reused Whisper areas (FD-1), the parity metric and tolerance file (K-1), the leg helpers
 # and the reference primitives; no copy of any of them here.

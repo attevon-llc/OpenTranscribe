@@ -15,6 +15,7 @@ mod attn;
 mod conv;
 mod embed;
 mod head;
+mod lstm;
 mod pool;
 mod relattn;
 

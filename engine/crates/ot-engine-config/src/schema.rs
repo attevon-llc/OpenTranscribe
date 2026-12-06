@@ -279,7 +279,7 @@ pub struct ModelsConfig {
     pub whisper_large_v3_turbo: WhisperModelConfig,
     /// Parakeet TDT 0.6B v3 (the default Parakeet model).
     #[serde(rename = "parakeet-tdt-0_6b-v3")]
-    pub parakeet_tdt_0_6b_v3: AsrModelConfig,
+    pub parakeet_tdt_0_6b_v3: ParakeetModelConfig,
 }
 
 impl ModelsConfig {
@@ -389,6 +389,66 @@ pub struct NativeLaneConfig {
     pub groups: u32,
     /// Rows per window: the widest beam a request may ask for.
     pub width: u32,
+}
+
+/// A Parakeet model table: what every ASR model has, scriptrs' own scheduler and the way a
+/// recording is cut into slices (wave-2 plan section 10.3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParakeetModelConfig {
+    /// Pinned or lazy.
+    pub residency: Residency,
+    /// The runtime that serves it: `scriptrs`.
+    pub backend: AsrRuntime,
+    /// VRAM this model holds.
+    pub vram: VramLease,
+    /// scriptrs' scheduler batches the model's 30 s windows; `max_batch` and
+    /// `max_queue_delay_us` are its `max_batch` and `batch_wait`.
+    pub batching: BatchingConfig,
+    /// scriptrs' scheduler and the files it loads.
+    pub scriptrs: ScriptrsConfig,
+    /// The slice planner and the in-flight bounds.
+    pub slices: SlicesConfig,
+}
+
+/// scriptrs' `SchedulerConfig` and its model files (`models.<id>.scriptrs`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptrsConfig {
+    /// The pinned model directory: `<models root>/<set dir>/<revision>`.
+    pub dir: String,
+    /// Windows the decoder works on at once; at least `batching.max_batch`.
+    pub decoder_rows: u32,
+    /// Mel frames one full encoder batch covers.
+    pub frames_per_batch: u32,
+    /// Fewest windows an encoder batch grows to.
+    pub min_batch: u32,
+    /// Threads that compute window features ahead of the model.
+    pub feature_workers: u32,
+    /// Unfinished slices the scheduler holds at once.
+    pub max_requests: u32,
+    /// Device memory each of scriptrs' two shape caches may hold, MB (U1's `CacheBudget`).
+    pub cache_budget_mb: u32,
+}
+
+/// How a recording becomes slices, and how many are in flight (`models.<id>.slices`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SlicesConfig {
+    /// The length a cut prefers, seconds.
+    pub target_s: u32,
+    /// The earliest a cut may fall, seconds after the slice start.
+    pub min_s: u32,
+    /// The longest a slice may be, seconds (its host `f32` is `max_s` * 64 kB).
+    pub max_s: u32,
+    /// The shortest pause a cut may fall in, ms.
+    pub min_cut_silence_ms: u32,
+    /// Pauses longer than this are not submitted when the request's VAD is on, seconds.
+    pub skip_silence_s: u32,
+    /// Slices of one job queued or on the device at once.
+    pub in_flight_per_job: u32,
+    /// Slices on the device at once, over all jobs.
+    pub max_in_flight: u32,
 }
 
 /// A per-model dynamic batcher, with Triton's semantics (`docs/user_guide/batcher.md`).

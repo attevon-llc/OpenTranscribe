@@ -23,24 +23,28 @@ tokio-util.workspace = true
 # The native Whisper backend (feature `native`, WN plan section 5.11): the ot-whisper runtime,
 # the model's Hugging Face tokenizer, L2-C's model runner and batcher, and the CUDA runtime the
 # lane opens. Docs: https://docs.rs/tokenizers/0.23.2/tokenizers/tokenizer/struct.Tokenizer.html
-# (from_file, encode, decode, token_to_id).
+# (from_file, encode, decode, token_to_id). The Parakeet backend (feature `parakeet-backend`) uses
+# the same model registry and runner; scriptrs itself is only the feature `parakeet`.
 ot-engine-gpu = { workspace = true, optional = true }
 ot-whisper = { workspace = true, optional = true }
 tokenizers = { workspace = true, optional = true }
 cudakit = { workspace = true, optional = true }
+scriptrs = { workspace = true, optional = true, features = ["cuda", "long-form"] }
 # The native backend's operator warnings (a lane shrunk by the VRAM governor, a tune file that
-# could not be written).
+# could not be written), and the Parakeet backend's.
 tracing = { workspace = true, optional = true }
 # The fakes build their job contexts with a nil id (feature `test-fakes`).
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Turns on `test-fakes` and `native` for this crate's own tests, so `cargo test --workspace`
-# runs them (the native backend's run on the host reference lane, tests/native_host.rs).
-ot-engine-asr = { path = ".", features = ["test-fakes", "native"] }
+# Turns on `test-fakes`, `native` and `parakeet-backend` for this crate's own tests, so `cargo
+# test --workspace` runs them (the native backend's run on the host reference lane,
+# tests/native_host.rs; the Parakeet backend on a fake scheduler).
+ot-engine-asr = { path = ".", features = ["test-fakes", "native", "parakeet-backend"] }
 # tests/native_host.rs exports the synthetic Whisper and sets the runner's batcher.
 ot-whisper.workspace = true
-# tests/native_leases.rs: the governor over a fake card.
+# tests/native_leases.rs and tests/parakeet_backend.rs: the VRAM governor over a fake card and
+# its fake probe.
 ot-engine-gpu = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
@@ -59,8 +63,13 @@ required-features = ["test-fakes"]
 
 # Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
 [features]
-# Parakeet through scriptrs (L2-A).
-parakeet = []
+# Everything of the Parakeet path except scriptrs: the slice rotation, the runner and the
+# registry loader over a `SliceScheduler`, so CI (which builds against crates.io and cannot see
+# the U1 patch) and the fake-scheduler tests cover it (L2-A).
+parakeet-backend = ["dep:ot-engine-gpu", "dep:tracing"]
+# Parakeet through scriptrs' native CUDA kernels: the `SliceScheduler` over scriptrs' scheduler.
+# Needs the patched clone (U1, `with_cache_budget`).
+parakeet = ["parakeet-backend", "dep:scriptrs"]
 # Whisper on CTranslate2, CPU (L2-B).
 ct2 = []
 # Whisper on CTranslate2 with CUDA (L2-B).

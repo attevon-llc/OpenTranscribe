@@ -361,6 +361,33 @@ the same rule: no PR, issue or push until the owner approves.
 
 ---
 
+## U13: scriptrs, per-request config on `submit`, a language in the result, a cancel handle
+
+Found by L2-A (wave-2 plan section 10.3); held under the same rule: no PR, issue or push until
+our end-to-end build passes. No patch yet (the plan's id was U12; U12 is the figment fix above).
+
+- **Problem.** `into_scheduler_with_config(config, scheduler)` fixes the `LongFormConfig`
+  (mode, language selection) for every request of the scheduler (`src/scheduler.rs`, `Planner`
+  variants `Single { config }` and `LongForm { config }`; `queue`, `submit`). A server that
+  serves many jobs on one model cannot give one job a forced language and another `Auto`, so
+  the engine runs `Auto` and compares afterwards. Three smaller gaps meet the same code:
+  `TranscriptionResult` has no language, so the engine cannot tell which language the model
+  chose (`language.rs` selects it inside the decoder and drops it); and `PendingTranscription::wait`
+  consumes the handle, so a thread blocked in it cannot be told to stop. Dropping the handle
+  cancels the windows that have not started, but only from the thread that holds it.
+- **Change (proposed).** `TranscriptionScheduler::submit_with(audio, TranscriptionConfig)` with
+  the scheduler's config as the default of `submit`; `TranscriptionResult::language:
+  Option<ParakeetLanguage>`; `PendingTranscription::canceller(&self) -> Canceller`, a cloneable
+  handle whose `cancel()` marks the request abandoned and wakes `wait`.
+- **Evidence.** Wave-2 L2-A: the engine's Parakeet backend runs `Auto` for every job and reports
+  `WindowResult::language = None`; its cancel latency is the in-flight slices, not the next
+  window (`tests/parakeet_backend.rs`, `cancel_drops_pending_and_stops_the_cursor`).
+- **Upstream may prefer** a builder on the scheduler or a request struct over a second submit.
+- **v0.8.0 without it.** Yes: language `Auto`, the language safety net compares scripts, cancel
+  stops queued slices and lets the slices on the device finish.
+
+---
+
 ## Opening sequence, once the hold lifts (for the coordinator)
 
 All commands below need the owner's approval and must not run before our end-to-end build passes.

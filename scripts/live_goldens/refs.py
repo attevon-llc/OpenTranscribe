@@ -93,5 +93,5 @@ def provenance(ref_ids: list[str], generator: Path, refs_toml: Path = REFS_TOML)
             'path': generator.relative_to(REPO).as_posix(),
             'sha256': sha256_file(generator),
         },
-        'python': '.'.join(str(v) for v in sys.version_info[:3]),
+        'python': f'{sys.version_info.major}.{sys.version_info.minor}',
     }

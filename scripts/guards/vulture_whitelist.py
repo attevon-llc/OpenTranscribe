@@ -135,4 +135,10 @@ WHITELIST = (
     # [framework-dispatch] The fake GLiNER model of scripts/pii_oracle/gliner_fake.py: Presidio's
     # GLiNERRecognizer calls self.gliner.predict_entities by name, never this module.
     _.predict_entities,
+    # [framework-dispatch] The scripted stand-ins of scripts/live_goldens/: the reference code under test
+    # calls ts_words and segments_end_ts (whisper_streaming's ASRBase) and reset_states (silero's model
+    # contract) by name, so no caller of ours exists to find.
+    _.ts_words,
+    _.segments_end_ts,
+    _.reset_states,
 )

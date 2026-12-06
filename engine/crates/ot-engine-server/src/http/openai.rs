@@ -29,16 +29,15 @@ use std::time::Duration;
 use axum::Router;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, State};
-use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post};
-use ot_engine_core::{Class, EngineError, FairnessKey};
+use ot_engine_core::{EngineError, FairnessKey};
 use ot_engine_text::{Admit, MAX_TEXTS, Revised, Role, TextError, TextService};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tower_http::timeout::TimeoutLayer;
 
-const X_PRIORITY: HeaderName = HeaderName::from_static("x-ot-priority");
 /// Longest a request may take, queue wait included (the gRPC call timeout's value).
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// 64 texts of 2,000 code points of up to 4 bytes, JSON-escaped, fit with room to spare.
@@ -172,29 +171,13 @@ impl IntoResponse for Failure {
     }
 }
 
-fn class_of(headers: &HeaderMap) -> Result<Class, Failure> {
-    match headers
-        .get(&X_PRIORITY)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        None | Some("interactive") => Ok(Class::Interactive),
-        Some("bulk") => Ok(Class::Bulk),
-        Some("backfill") => Ok(Class::Backfill),
-        Some(other) => Err(Failure::bad(format!(
-            "x-ot-priority must be interactive, bulk or backfill, not {other:?}"
-        ))),
-    }
-}
-
 async fn embeddings(
     State(service): State<Arc<TextService>>,
     headers: HeaderMap,
     body: Result<Json<EmbeddingsBody>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
     let Json(body) = body.map_err(|r| Failure::bad(r.body_text()))?;
-    let class = class_of(&headers)?;
+    let class = crate::http::class_of(&headers).map_err(Failure::bad)?;
     match body.encoding_format.as_deref() {
         None | Some("float") => {}
         Some(other) => {

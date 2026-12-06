@@ -33,12 +33,12 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::extract::{Request, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
-use ot_engine_core::ReadyState;
 use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::{Class, ReadyState};
 use tokio::net::TcpListener;
 use tower::limit::ConcurrencyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
@@ -48,6 +48,36 @@ pub mod openai;
 
 use crate::secret::{AUTHORIZATION, Secret};
 use crate::state::Shared;
+
+/// The admission class of a request on any engine HTTP route: `interactive` (the default),
+/// `bulk` or `backfill`.
+pub const X_PRIORITY: HeaderName = HeaderName::from_static("x-ot-priority");
+
+/// The admission class a priority value names; none is `interactive`.
+///
+/// # Errors
+///
+/// The message of the 400 for any other value.
+pub fn class_of_value(value: Option<&str>) -> Result<Class, String> {
+    match value.map(str::to_ascii_lowercase).as_deref() {
+        None | Some("interactive") => Ok(Class::Interactive),
+        Some("bulk") => Ok(Class::Bulk),
+        Some("backfill") => Ok(Class::Backfill),
+        Some(other) => Err(format!(
+            "x-ot-priority must be interactive, bulk or backfill, not {other:?}"
+        )),
+    }
+}
+
+/// The admission class of a request's [`X_PRIORITY`] header (a value that is not text counts
+/// as absent).
+///
+/// # Errors
+///
+/// See [`class_of_value`].
+pub fn class_of(headers: &HeaderMap) -> Result<Class, String> {
+    class_of_value(headers.get(&X_PRIORITY).and_then(|v| v.to_str().ok()))
+}
 
 /// Longest an HTTP request may take.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);

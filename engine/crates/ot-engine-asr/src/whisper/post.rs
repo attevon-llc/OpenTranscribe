@@ -14,9 +14,12 @@
 //!    evenly (cross-attention DTW times are unreliable there);
 //! 5. the text is stripped.
 //!
-//! One rule is the engine's, not v0.7.0's: every engine returns words with `start < end`
-//! (`crate::validate_words`), and step 2 or 3 can leave a word of no length when it sits on the
-//! segment's end. Such a word keeps [`crate::calibration::MIN_WORD_S`].
+//! One rule is the engine's, not v0.7.0's: every engine returns words in order with
+//! `start < end` (`crate::validate_words`). A window's alignment covers whole seconds, so words
+//! can land past the audio; the segment is clamped to the audio and steps 2 and 3 then leave
+//! such words reversed (ending before they start) and out of order. They are put at the
+//! segment's end with [`crate::calibration::MIN_WORD_S`] each, and no word starts before the one
+//! before it.
 
 use crate::calibration::MIN_WORD_S;
 use crate::types::{Segment, Word};
@@ -56,11 +59,7 @@ pub fn collect_segments(segments: Vec<Segment>, audio_duration_s: f64) -> Vec<Se
                 .collect();
             validate_word_timestamps(&mut words, end);
             interpolate_low_confidence_words(&mut words, start, end);
-            for w in &mut words {
-                if w.end_s <= w.start_s {
-                    w.end_s = w.start_s + MIN_WORD_S;
-                }
-            }
+            keep_in_order(&mut words, end);
             Some(Segment {
                 text: py_strip(&seg.text).to_owned(),
                 start_s: start,
@@ -71,6 +70,20 @@ pub fn collect_segments(segments: Vec<Segment>, audio_duration_s: f64) -> Vec<Se
             })
         })
         .collect()
+}
+
+/// The engine's word rule over v0.7.0's result: a word left starting past the segment end (it
+/// ran past the audio, which clamps the segment) starts at the segment end, no word starts
+/// before the word before it, and a word without length keeps [`MIN_WORD_S`].
+fn keep_in_order(words: &mut [Word], seg_end: f64) {
+    let mut previous = f64::NEG_INFINITY;
+    for w in words {
+        w.start_s = w.start_s.min(seg_end).max(previous);
+        if w.end_s <= w.start_s {
+            w.end_s = w.start_s + MIN_WORD_S;
+        }
+        previous = w.start_s;
+    }
 }
 
 /// `_validate_word_timestamps`: durations capped at 5 s, then each word starts at or after the
@@ -235,6 +248,41 @@ mod tests {
     }
 
     #[test]
+    fn words_past_the_audio_end_stay_in_order_at_the_segment_end() {
+        // A window's alignment covers whole seconds, so words can land past the audio; the
+        // segment is clamped to the audio and v0.7.0's clamp then leaves them reversed and out
+        // of order (seen on a real window's DTW path).
+        let out = collect_segments(
+            vec![segment(
+                " a b c d",
+                9.69,
+                10.3,
+                vec![
+                    word(" a", 9.69, 9.97, 0.9),
+                    word(" b", 10.19, 10.191, 0.6),
+                    word(" c", 10.0, 10.0625, 0.9),
+                    word(" d", 10.25, 10.251, 0.5),
+                ],
+            )],
+            10.0,
+        );
+        assert!(
+            crate::validate_words(&out, 10.0).is_ok(),
+            "{:?}",
+            times(&out[0])
+        );
+        assert_times(
+            &out[0],
+            &[
+                (9.69, 9.97),
+                (10.0, 10.0 + MIN_WORD_S),
+                (10.0, 10.0 + MIN_WORD_S),
+                (10.0, 10.0 + MIN_WORD_S),
+            ],
+        );
+    }
+
+    #[test]
     fn a_word_past_the_segment_end_keeps_a_millisecond() {
         let out = collect_segments(
             vec![segment(
@@ -246,8 +294,8 @@ mod tests {
             10.0,
         );
         // v0.7.0 leaves this word ending before it starts (2.5 to 2.0); the engine's word rule
-        // gives it a millisecond instead.
-        assert_times(&out[0], &[(1.0, 2.0), (2.5, 2.5 + MIN_WORD_S)]);
+        // puts it at the segment end with a millisecond.
+        assert_times(&out[0], &[(1.0, 2.0), (2.0, 2.0 + MIN_WORD_S)]);
         assert!(crate::validate_words(&out, 10.0).is_ok());
     }
 }

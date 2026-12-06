@@ -340,7 +340,7 @@ async fn serve_fixture(
     }
     let hits = Arc::new(AtomicUsize::new(0));
     let app = Router::new()
-        .route("/acme/models/resolve/{rev}/{name}", get(handler))
+        .route("/acme/models/resolve/{rev}/{*name}", get(handler))
         .with_state(Shared(Arc::new(files), Arc::clone(&hits)));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -411,6 +411,25 @@ async fn pull_downloads_hashes_verifies_and_skips_what_is_already_there() {
         before,
         "no request"
     );
+}
+
+#[tokio::test]
+async fn pull_creates_the_folders_of_a_file_in_a_subdirectory() {
+    // A sentence-transformers set lists `1_Pooling/config.json`.
+    let nested: BTreeMap<&'static str, &'static [u8]> = BTreeMap::from([
+        ("a.bin", &b"alpha"[..]),
+        ("1_Pooling/config.json", &b"{}"[..]),
+    ]);
+    let (addr, _) = serve_fixture(nested.clone()).await;
+    let root = tempfile::tempdir().unwrap();
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&nested, true)).unwrap();
+
+    let out = pull_cli(&manifest, root.path(), addr).await;
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let parsed = Manifest::parse(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+    provision::verify(root.path(), &parsed, "fixture").unwrap();
 }
 
 #[tokio::test]

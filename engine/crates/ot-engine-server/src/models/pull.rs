@@ -108,6 +108,10 @@ pub async fn pull(
         if let (Source::Hub, true, Some(token)) = (set.source, set.gated, &options.token) {
             request = request.bearer_auth(token);
         }
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| ModelsError::io(format!("creating {}", parent.display()), e))?;
+        }
         let partial = dir.join(format!("{}.partial", file.name));
         let (size, sha) = fetch(request, &address, &partial).await?;
         if set.is_locked() && (size != file.size || sha != file.sha256) {

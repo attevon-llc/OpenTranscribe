@@ -119,3 +119,9 @@ project = "nn"
 name = "nhead"
 state = "source-only"
 entry_points = ["nhead_sigmoid", "nhead_softmax"]
+
+[[area]]
+project = "nn"
+name = "nlstm"
+state = "source-only"
+entry_points = ["nlstm_recurrence"]

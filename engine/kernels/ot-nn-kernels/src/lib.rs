@@ -33,5 +33,7 @@ pub mod nconv;
 pub mod nembed;
 #[cfg(feature = "nhead")]
 pub mod nhead;
+#[cfg(feature = "nlstm")]
+pub mod nlstm;
 #[cfg(feature = "npool")]
 pub mod npool;

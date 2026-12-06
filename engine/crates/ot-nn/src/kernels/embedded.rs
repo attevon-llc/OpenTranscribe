@@ -30,3 +30,8 @@ pub(crate) const fn npool() -> AreaPtx {
 pub(crate) const fn nhead() -> AreaPtx {
     AreaPtx::EMPTY
 }
+
+/// The embedded variants of the `nlstm` area (source-only: embeds nothing).
+pub(crate) const fn nlstm() -> AreaPtx {
+    AreaPtx::EMPTY
+}

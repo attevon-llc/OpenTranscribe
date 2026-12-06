@@ -12,6 +12,7 @@
 
 mod attn;
 mod conv;
+mod lstm;
 mod pool;
 
 use half::f16;

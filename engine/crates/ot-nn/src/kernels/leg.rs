@@ -11,6 +11,7 @@ pub mod attn;
 pub mod conv;
 pub mod embed;
 pub mod head;
+pub mod lstm;
 pub mod pool;
 pub mod shared;
 
@@ -63,17 +64,20 @@ pub enum Area {
     Pool,
     /// `nhead`.
     Head,
+    /// `nlstm`: the recurrence and the bidirectional layer around it.
+    Lstm,
 }
 
 impl Area {
     /// Every group, in leg order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Shared,
         Self::Embed,
         Self::Attn,
         Self::Conv,
         Self::Pool,
         Self::Head,
+        Self::Lstm,
     ];
 }
 
@@ -96,6 +100,7 @@ pub fn run_areas(
             Area::Conv => conv::rows(runtime, &tolerances.nn)?,
             Area::Pool => pool::rows(runtime, &tolerances.nn)?,
             Area::Head => head::rows(runtime, &tolerances.nn)?,
+            Area::Lstm => lstm::rows(runtime, &tolerances.nn)?,
         });
     }
     Ok(rows)

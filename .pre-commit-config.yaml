@@ -779,6 +779,42 @@ repos:
       - id: shellcheck
         args: [--severity=warning]
 
+  # buf (https://buf.build/docs/): lint and breaking-change detection for engine/proto, the
+  # contract between the backend and ot-engine. Built from the pinned release by pre-commit with
+  # the Go toolchain the upstream hook definition names (bufbuild/buf .pre-commit-hooks.yaml);
+  # rules are in engine/proto/buf.yaml. Lint is a ratchet (scripts/guards/check_buf_lint.py,
+  # baseline scripts/guards/baselines/buf_lint.txt): the contract's pre-existing naming findings
+  # are frozen because fixing them renames wire-level services, new findings fail. Breaking
+  # detection compares with the merge base of HEAD and the PR base (scripts/buf-breaking.sh), so it
+  # needs history and runs at the push stage, which CI runs with fetch-depth 0.
+  - repo: local
+    hooks:
+      - id: buf-lint-ratchet
+        name: buf lint over engine/proto (ratchet, baselined)
+        entry: python3 scripts/guards/check_buf_lint.py
+        language: golang
+        language_version: 1.26.7
+        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        pass_filenames: false
+        files: ^(engine/proto/|scripts/guards/(_baseline|check_buf_lint)\.py$|scripts/guards/baselines/buf_lint\.txt$)
+      - id: buf-format
+        name: buf format check of engine/proto (fix with `buf format -w engine/proto`)
+        entry: buf format -d --exit-code engine/proto
+        language: golang
+        language_version: 1.26.7
+        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        pass_filenames: false
+        files: ^engine/proto/
+      - id: buf-breaking
+        name: buf breaking change check of engine/proto against the merge base
+        entry: scripts/buf-breaking.sh
+        language: golang
+        language_version: 1.26.7
+        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^(engine/proto/|scripts/buf-breaking\.sh$)
+
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html
   # (check-dependabot, check-github-workflows); each hook's own `files:` already scopes it to

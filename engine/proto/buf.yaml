@@ -1,0 +1,18 @@
+# buf configuration for the ot-engine contract (one module: this directory).
+# Docs: https://buf.build/docs/configuration/v2/buf-yaml/
+#
+# `buf lint` and `buf breaking` run as the `buf-lint` and `buf-breaking` pre-commit hooks;
+# scripts/buf-breaking.sh picks the baseline. Rules are the documented defaults of each
+# category: STANDARD lint (https://buf.build/docs/lint/rules/) and FILE-level breaking
+# detection (https://buf.build/docs/breaking/rules/), the strictest breaking category, which
+# also flags a moved or renamed file. The contract's own change rules (field numbers are never
+# reused, a request the engine cannot read is a new major) are in the header of engine.proto.
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

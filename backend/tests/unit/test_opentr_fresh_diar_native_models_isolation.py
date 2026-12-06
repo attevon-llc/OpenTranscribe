@@ -247,6 +247,11 @@ def _make_checkout(
     shutil.copy2(OPENTR, checkout / "opentr.sh")
     (checkout / "opentr.sh").chmod(0o755)
     shutil.copy2(COMMON, checkout / "scripts" / "common.sh")
+    # The other libraries opentr.sh sources (the engine's among them), read-only.
+    for entry in COMMON.parent.iterdir():
+        link = checkout / "scripts" / entry.name
+        if entry.name != "common.sh" and not link.exists():
+            link.symlink_to(entry)
     if live_models:
         # The STANDARD path, not the workstation-specific legacy fallback -- populating this
         # is what makes the "populated export already exists" branch of

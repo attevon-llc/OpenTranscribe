@@ -105,8 +105,8 @@ _DESCRIPTIONS = {
         "Only re-check words at or below this duration in seconds (backchannel length)"
     ),
     "pipeline_backend": (
-        "Which pipeline serves a family: python (the Celery GPU task) or engine (ot-engine). "
-        "The engine path also needs the deployment started with --with-engine."
+        "Which pipeline serves a family: python (the Celery GPU task) or engine (ot-engine, "
+        "which every deployment runs)."
     ),
     "engine_families": (
         "Families ot-engine serves when pipeline_backend is engine (parakeet, whisper, "

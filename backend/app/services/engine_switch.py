@@ -3,8 +3,8 @@
 ``engine.pipeline_backend`` (``python`` | ``engine``) and ``engine.engine_families`` are
 DB-backed ``SystemSettings`` with coded defaults in ``core/constants.py``. A family runs on the
 engine only when the backend is ``engine``, the family is listed AND this deployment runs an
-engine at all (``--with-engine`` mounts its secret): a setting left on ``engine`` after the
-overlay was dropped must fall back to Python, not black-hole every job.
+engine at all (docker-compose.yml mounts its secret on every service that calls it): a
+setting left on ``engine`` where no engine runs must not black-hole every job.
 """
 
 from __future__ import annotations

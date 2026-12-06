@@ -47,7 +47,7 @@ _PROBE_OR_CURL = re.compile(
     r"then exec python3 -I /app/scripts/http_probe\.py --connect-timeout 2 --max-time 4 (?P<url>\S+); "
     r"else exec curl -sf --connect-timeout 2 --max-time 4 (?P=url); fi"
 )
-BACKEND_IMAGE_SERVICES = ["backend", "flower", "diar-native"]
+BACKEND_IMAGE_SERVICES = ["backend", "flower"]
 _EXEC_CURL = re.compile(
     r"\bexec\b[^|\n]*?(backend|celery[\w-]*|flower|diar-native|sidecar)\b[^|\n]*\bcurl\b",
     re.IGNORECASE,
@@ -71,7 +71,7 @@ def _compose_healthchecks() -> list[tuple[str, str, str]]:
 
 def test_compose_healthchecks_are_found_at_all() -> None:
     names = {name for _, name, _ in _compose_healthchecks()}
-    assert {"backend", "flower", "diar-native", "minio", "opensearch"} <= names, names
+    assert {"backend", "flower", "ot-engine", "minio", "opensearch"} <= names, names
 
 
 def test_only_images_that_ship_curl_are_probed_with_it() -> None:

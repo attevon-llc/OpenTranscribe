@@ -1,7 +1,7 @@
-# GPU reservation for the engine — ADDITIVE, load ONLY next to docker-compose.gpu.yml and
-# docker-compose.engine.yml (opentr.sh's engine_configure appends it when an nvidia runtime is
-# present). Same split as docker-compose.diar-native-gpu.yml and for the same reason (#660):
-# compose has no `if`, so the device reservation cannot share a file with the CPU-safe base.
+# GPU reservation for the engine (the `ot-engine` service of docker-compose.yml) — ADDITIVE,
+# load ONLY next to docker-compose.gpu.yml (opentr.sh's engine_configure appends it when an
+# nvidia runtime is present and the stack is not lite or --cpu; opentranscribe.sh does the same).
+# Compose has no `if`, so the device reservation cannot share a file with the CPU-safe base (#660).
 #
 # One process per card: the engine opens the card it can see as ordinal 0, so the container
 # sees exactly one GPU, the one named by ENGINE_GPU_DEVICE_ID. `--gpu-device N` moves it with
@@ -23,8 +23,8 @@ services:
   ot-engine:
     environment:
       - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-auto}
-      # Bare entry on purpose (see docker-compose.diar-native.yml SPEAKRS_ARENA_SHRINK): unset
-      # means the key is absent, so the profile's value stands; `:-` would define it empty.
+      # Bare entry on purpose: unset means the key is absent, so the profile's value stands;
+      # `:-` would define it empty.
       - OT_ENGINE__GPU__RESERVED_EXTERNAL_MB
       # The card the engine must run on and the cards it must never open, as PCI bus ids that
       # opentr.sh reads from nvidia-smi for ENGINE_GPU_DEVICE_ID and OT_FORBIDDEN_GPUS. The engine

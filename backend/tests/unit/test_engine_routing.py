@@ -160,9 +160,9 @@ def test_the_cloud_asr_worker_consumes_the_engine_queue_in_every_deployment_shap
     assert "-Q cloud-asr,engine " in command
 
 
-def test_the_engine_overlay_gives_that_worker_the_engine_address_and_secret():
-    overlay = yaml.safe_load((ROOT / "docker-compose.engine.yml").read_text(encoding="utf-8"))
-    service = overlay["services"]["celery-cloud-asr-worker"]
+def test_the_base_file_gives_that_worker_the_engine_address_and_secret():
+    base = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    service = base["services"]["celery-cloud-asr-worker"]
     assert "DIAR_NATIVE_URL=http://ot-engine:8710" in service["environment"]
     assert "ot_engine_internal_secret" in service["secrets"]
 

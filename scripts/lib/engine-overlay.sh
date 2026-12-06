@@ -1,23 +1,21 @@
 #!/bin/bash
-# `./opentr.sh start dev --with-engine`: the v0.8.0 Rust engine (`ot-engine`), the engine
-# subcommand, and the internal secret. Sourced by opentr.sh, never run on its own. opentr.sh
-# keeps what its isolation test scans (the flag table row, the --fresh aux block); the rest of
-# this overlay lives here so opentr.sh does not grow (its file-size baseline may only go down).
+# The v0.8.0 Rust engine (`ot-engine`): the only processing path, defined in docker-compose.yml
+# and part of every stack. Sourced by opentr.sh, never run on its own; it keeps the engine's
+# start-time work out of opentr.sh (whose file-size baseline may only go down).
 #
-#   --with-engine         docker-compose.engine.yml (+ docker-compose.engine-gpu.yml next to the
-#                         GPU overlay). Replaces the diar-native sidecar for the run: both set
-#                         DIAR_NATIVE_URL, so passing both flags exits 2.
-#   --no-engine           the engine is not loaded (the explicit-off half of the pair; for now
-#                         the flag is opt-in, after G1 it becomes the auto-load predicate).
+#   engine_configure      every start / reset / rebuild: the card, the secret, the models
+#                         directory, and docker-compose.engine-gpu.yml when the nvidia runtime is
+#                         present (never in lite or --cpu, which leave DOCKER_RUNTIME empty).
 #   --with-engine-sweep   docker-compose.engine-sweep.yml: mounts engine/config/operator.sweep.toml
-#                         (SWEEP-ONLY values, NOT MEASURED). Needs --with-engine. Never automatic.
+#                         (SWEEP-ONLY values, NOT MEASURED). Never automatic.
 #
 #   ./opentr.sh engine [--fresh <name>] [--dry-run] <ot-engine args...>
 #       runs `ot-engine <args>` in the engine container of that deployment (the engine publishes
 #       no port); `models pull` and `models lock` run in a one-shot container instead, because
 #       the serving container never downloads and `lock` writes engine/models/manifest.toml.
 #
-# Design: docs/design/v080_opt_wave1_plan.md section 8.
+# Design: docs/design/v080_opt_wave1_plan.md section 8; owner decision 2026-12-06 (no Python
+# pipeline, no fallback, the engine in every default stack).
 
 # Recorded in a fresh deployment's aux set, so stop/status/destroy address the engine too.
 # shellcheck disable=SC2034  # read by opentr.sh's --fresh dispatch, which sources this file
@@ -26,28 +24,8 @@ FRESH_ENGINE_SERVICES=(ot-engine)
 ENGINE_SERVICE="ot-engine"
 ENGINE_DEFAULT_SECRET="./secrets/ot_engine_internal_secret"
 # The chain `./opentr.sh engine` uses for the default deployment: the same dev files `start dev`
-# loads, plus the engine file. (A --fresh deployment replays its own recorded chain.)
-ENGINE_DEFAULT_CHAIN="-f docker-compose.yml -f docker-compose.override.yml -f docker-compose.engine.yml"
-
-# Exits 2 on a flag combination that cannot work, and keeps the sidecar's auto-load from also
-# firing: both overlays set DIAR_NATIVE_URL and the later file would win without a word.
-engine_resolve_flags() {
-  if [ -n "${WITH_ENGINE_FLAG:-}" ] && [ -n "${NO_ENGINE_FLAG:-}" ]; then
-    echo "❌ --with-engine and --no-engine contradict each other"
-    exit 2
-  fi
-  if [ -n "${WITH_ENGINE_SWEEP_FLAG:-}" ] && [ -z "${WITH_ENGINE_FLAG:-}" ]; then
-    echo "❌ --with-engine-sweep only adds the SWEEP-ONLY operator file to the engine: pass --with-engine too"
-    exit 2
-  fi
-  [ -n "${WITH_ENGINE_FLAG:-}" ] || return 0
-  if [ -n "${WITH_DIAR_NATIVE_FLAG:-}" ]; then
-    echo "❌ --with-engine and --with-diar-native both set DIAR_NATIVE_URL (the engine serves the sidecar's"
-    echo "   routes); the later compose file would win silently. Pick one."
-    exit 2
-  fi
-  NO_DIAR_NATIVE_FLAG="--no-diar-native"
-}
+# loads (the engine is in the base file). A --fresh deployment replays its own recorded chain.
+ENGINE_DEFAULT_CHAIN="-f docker-compose.yml -f docker-compose.override.yml"
 
 # 32 random bytes as hex, mode 0600, created only when missing and never printed.
 # Usage: engine_ensure_secret <path>
@@ -111,10 +89,9 @@ engine_export_card_identity() {
   [ -n "$missing" ] || [ -z "$forbidden" ] || export OT_ENGINE__GPU__FORBIDDEN="[$forbidden]"
 }
 
-# Everything the engine overlay needs at start: the card, the secret, the models directory, and
-# the optional GPU and sweep files. Called after add_flag_overlay WITH_ENGINE_FLAG.
+# Everything the engine needs at start: the card, the secret, the models directory, and the GPU
+# and sweep files. Runs on every start, reset and rebuild, after add_gpu_overlay.
 engine_configure() {
-  [ -n "${WITH_ENGINE_FLAG:-}" ] || return 0
   export ENGINE_GPU_DEVICE_ID="${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"
   local secret="${OT_ENGINE_SECRET_FILE:-$ENGINE_DEFAULT_SECRET}"
   local models="${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}"
@@ -124,17 +101,30 @@ engine_configure() {
     engine_check_gpu "$ENGINE_GPU_DEVICE_ID"
     engine_export_card_identity "$ENGINE_GPU_DEVICE_ID"
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-gpu.yml"
-    echo "   engine on GPU $ENGINE_GPU_DEVICE_ID (docker-compose.engine-gpu.yml)"
+    echo "⚙️  engine on GPU $ENGINE_GPU_DEVICE_ID (docker-compose.engine-gpu.yml)"
   else
-    echo "   engine on CPU (no nvidia runtime detected: it serves only with the cpu profile's values resolved)"
+    echo "⚙️  engine on CPU (cpu profile: no nvidia runtime, --cpu or lite)"
   fi
   if [ -n "${WITH_ENGINE_SWEEP_FLAG:-}" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-sweep.yml"
+    echo "   ⚠️  --with-engine-sweep: serve reads engine/config/operator.sweep.toml — SWEEP-ONLY, NOT MEASURED"
   fi
   if [ -z "${DRY_RUN_FLAG:-}" ]; then
     engine_ensure_secret "$secret"
     engine_prepare_models_dir "$models"
+    engine_warn_unprovisioned "$models"
   fi
+}
+
+# No fallback exists, so an engine without verified models fails every job. Say so at start,
+# loudly, with the command that fixes it, instead of letting the first upload discover it.
+# Usage: engine_warn_unprovisioned <models dir>
+engine_warn_unprovisioned() {
+  [ -f "$1/engine-provision.json" ] && return 0
+  echo "⚠️  The engine has no verified models in $1 (no engine-provision.json):"
+  echo "   it will not become ready (/readyz) and every transcription job will fail until you run"
+  echo "     ./scripts/download-models.sh            (pulls, exports and verifies every engine set)"
+  echo "   or ./opentr.sh engine${FRESH_NAME:+ --fresh $FRESH_NAME} models pull --set <set>  then  models verify --set <set>"
 }
 
 # The models directory is a host bind mount: create it (and the two directories the engine writes
@@ -154,26 +144,10 @@ engine_prepare_models_dir() {
   fi
 }
 
-# The overlay's banner; the card is announced by engine_configure, which knows the runtime.
-engine_banner() {
-  echo "⚙️  Adding the engine (docker-compose.engine.yml): ot-engine on :8710, no published port"
-  echo "   DIAR_NATIVE_URL=http://ot-engine:8710 on the backend and workers; the diar-native sidecar is NOT loaded"
-  if [ -n "${WITH_ENGINE_SWEEP_FLAG:-}" ]; then
-    echo "   ⚠️  --with-engine-sweep: serve reads engine/config/operator.sweep.toml — SWEEP-ONLY, NOT MEASURED"
-  fi
-  echo "   Models:  ./opentr.sh engine models pull --set diar   (one-shot container; then models verify)"
-  echo "   Ready?   ./opentr.sh engine healthcheck --ready      Self-test: ./opentr.sh engine selftest"
-}
-
 engine_usage() {
-  echo "  --with-engine        - Start the v0.8.0 Rust engine (ot-engine) and point the workers' DIAR_NATIVE_URL at it."
-  echo "                         Replaces the diar-native sidecar (both flags together exit 2). On a GPU host it"
-  echo "                         reserves ENGINE_GPU_DEVICE_ID (default GPU_DEVICE_ID, else 1; never 0; --gpu-device"
-  echo "                         moves it). Needs its models: ./opentr.sh engine models pull --set diar."
-  echo "  --no-engine          - Do not load the engine (the explicit-off half of --with-engine)."
-  echo "  --with-engine-sweep  - With --with-engine: mount engine/config/operator.sweep.toml (SWEEP-ONLY, not measured)."
+  echo "  --with-engine-sweep  - Mount engine/config/operator.sweep.toml into the engine (SWEEP-ONLY, not measured)."
   echo "  engine [--fresh <name>] [--dry-run] <args>  - Run ot-engine <args> in the engine container (config print,"
-  echo "                         selftest, healthcheck --ready, models verify|status); models pull|lock use a one-shot container."
+  echo "                         selftest, healthcheck --ready, models list|verify|status); models pull|lock use a one-shot container."
 }
 
 # `./opentr.sh engine ...`
@@ -224,29 +198,4 @@ engine_run() {
   else
     "${cmd[@]}"
   fi
-}
-
-# True when this compose project already has an engine container, in any state (the probe
-# diar_native_container_present is for the sidecar; the same capture-first form, no pipe).
-engine_container_present() {
-  local ids
-  ids="$(docker ps -a --format '{{.ID}}' \
-    --filter "label=com.docker.compose.project=$(ot_compose_project)" \
-    --filter "label=com.docker.compose.service=$ENGINE_SERVICE" 2>/dev/null)"
-  [ -n "$ids" ]
-}
-
-# `rebuild-backend` assembles its own chain: a deployment that has the engine keeps its overlay, or
-# the rebuilt workers come back with the default DIAR_NATIVE_URL (the sidecar) and diarization
-# silently falls back to in-process PyAnnote. Never starts an engine nobody asked for.
-# Usage: engine_rebuild_overlay "$NO_ENGINE_FLAG"   (passed, so the caller visibly uses what it parsed)
-engine_rebuild_overlay() {
-  [ -z "${1:-}" ] || return 0
-  if [ -z "${WITH_ENGINE_FLAG:-}" ] && engine_container_present; then
-    WITH_ENGINE_FLAG="auto"
-    echo "⚙️  the engine is part of this deployment — keeping its overlay so the workers keep DIAR_NATIVE_URL."
-  fi
-  engine_resolve_flags
-  add_flag_overlay WITH_ENGINE_FLAG
-  engine_configure
 }

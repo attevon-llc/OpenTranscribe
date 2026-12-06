@@ -70,16 +70,24 @@ def test_host_arch_only_detection():
     assert "OTHER" in _bash("FAKE_PLATFORMS=',linux/amd64,linux/arm64'\n" + script).stdout
 
 
-def _prod_build_driver(failing: str) -> str:
+def _prod_build_driver(failing: str, stub_dir: Path) -> str:
+    """Run the real build_prod_images with `docker` stubbed twice: as a shell function for the
+    builds it runs itself, and on PATH for scripts/engine-image-build.sh, a child process that
+    cannot see the function (and must never reach the real daemon from a unit test)."""
+    stub_dir.mkdir(exist_ok=True)
+    stub = stub_dir / "docker"
+    stub.write_text(
+        '#!/bin/bash\necho "BUILD $*" >> "$CALLS"\n'
+        f'case "$*" in *{failing}*) exit 1 ;; esac\nexit 0\n'
+    )
+    stub.chmod(0o755)
     return (
         _fn(PROD_IMAGES, "build_prod_images")
         + f"""
+export PATH="{stub_dir}:$PATH" CALLS
+unset ENGINE_PATCH_SCRIPTRS ENGINE_PATCH_SPEAKRS
 APP_VERSION=1 GIT_SHA=x
-docker() {{
-  echo "BUILD $*" >> "$CALLS"
-  case "$*" in *{failing}*) return 1 ;; esac
-  return 0
-}}
+docker() {{ "{stub}" "$@"; }}
 ( build_prod_images )
 echo "RC=$?"
 """
@@ -88,28 +96,36 @@ echo "RC=$?"
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    "failing", ["frontend/Dockerfile.prod", "docs-site", "backend/Dockerfile.prod"]
+    "failing",
+    [
+        "frontend/Dockerfile.prod",
+        "docs-site",
+        "backend/Dockerfile.prod",
+        "engine/docker/Dockerfile",
+    ],
 )
-def test_prod_builds_run_all_three_and_any_failure_fails_the_function(failing, tmp_path):
+def test_prod_builds_run_all_four_and_any_failure_fails_the_function(failing, tmp_path):
     calls = tmp_path / "calls"
-    proc = _bash(f'CALLS="{calls}"\n' + _prod_build_driver(failing))
+    proc = _bash(f'CALLS="{calls}"\n' + _prod_build_driver(failing, tmp_path / "bin"))
     assert "RC=1" in proc.stdout, proc.stdout + proc.stderr
-    # one failure must not stop the other two builds
-    assert len(calls.read_text().splitlines()) == 3
+    # one failure must not stop the other three builds
+    assert len(calls.read_text().splitlines()) == 4
 
 
 @pytest.mark.unit
 def test_prod_builds_all_succeed(tmp_path):
     calls = tmp_path / "calls"
-    proc = _bash(f'CALLS="{calls}"\n' + _prod_build_driver("NOPE_NEVER"))
+    proc = _bash(f'CALLS="{calls}"\n' + _prod_build_driver("NOPE_NEVER", tmp_path / "bin"))
     assert "RC=0" in proc.stdout, proc.stdout + proc.stderr
-    assert len(calls.read_text().splitlines()) == 3
+    built = calls.read_text().splitlines()
+    assert len(built) == 4
+    assert any("engine/docker/Dockerfile" in b and "opentranscribe-engine:" in b for b in built)
 
 
 @pytest.mark.unit
 def test_prod_builds_are_concurrent():
     body = _fn(PROD_IMAGES, "build_prod_images")
-    assert body.count('&\n  pids+=("$!")') == 3
+    assert body.count('&\n  pids+=("$!")') == 4
     assert 'wait "${pids[$i]}"' in body
 
 

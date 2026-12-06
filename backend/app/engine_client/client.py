@@ -93,7 +93,7 @@ _CHANNEL_OPTIONS: Final = (
 
 
 def engine_registered() -> bool:
-    """Whether this deployment runs an engine (``--with-engine`` mounts the secret file)."""
+    """Whether this deployment runs an engine (docker-compose.yml mounts the secret file)."""
     return bool(env_str(AUTH_FILE_ENV).strip())
 
 

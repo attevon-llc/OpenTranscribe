@@ -1,5 +1,5 @@
-# SWEEP-ONLY — loaded by `./opentr.sh start dev --with-engine --with-engine-sweep`, never by
-# `--with-engine` alone and never by anything automatic.
+# SWEEP-ONLY — loaded by `./opentr.sh start dev --with-engine-sweep`, never by a plain start and
+# never by anything automatic.
 #
 # `ot-engine serve` refuses to start while a configuration value is pending an M0 measurement
 # row (S1, S4, S4b, S8, S14, L0-G 3a). engine/config/operator.sweep.toml fills those rows with

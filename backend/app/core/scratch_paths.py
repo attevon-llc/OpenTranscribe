@@ -16,8 +16,8 @@ from app.core.env import env_str
 # ``ENGINE_SHARED_VOLUME_PATH`` names the container path of the ``engine/`` namespace inside
 # the single ``pipeline_scratch`` volume (mounted at ``PIPELINE_SCRATCH_DEFAULT`` by every
 # compose service that reads or writes the handoff WAV: docker-compose.yml's
-# celery-worker*/gpu-transcribe*/gpu-diarize* services, docker-compose.diar-native.yml's
-# diar-native sidecar — read-only there) and set to the same value in .env.example. This is
+# celery-worker*/gpu-transcribe*/gpu-diarize* services and its ot-engine service — read-only
+# there) and set to the same value in .env.example. This is
 # the ONE default all readers/writers must agree on. E2 folded what used to be a SEPARATE
 # ``transcription-temp`` volume/filesystem into a namespace of ``pipeline_scratch`` so the
 # preprocess → engine handoff (``preprocess.py``) can ``os.link`` instead of cross-filesystem

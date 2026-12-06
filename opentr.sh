@@ -207,25 +207,19 @@ show_help() {
   echo "  --gpu-device N       - Run this stack's AI work on host GPU N, overriding .env AFTER it"
   echo "                         is sourced (a pre-exported GPU_DEVICE_ID cannot win — .env clobbers"
   echo "                         it — and editing .env moves the LIVE stack too)."
-  echo "                         Moves ALL SIX device ids together, because a flag that"
-  echo "                         repoints one worker and leaves five behind just makes two stacks"
+  echo "                         Moves ALL FIVE device ids together, because a flag that"
+  echo "                         repoints one worker and leaves four behind just makes two stacks"
   echo "                         fight over one card: GPU_DEVICE_ID, GPU_SCALE_DEVICE_ID,"
   echo "                         GPU_TRANSCRIBE_DEVICE_ID, GPU_DIARIZE_DEVICE_ID,"
-  echo "                         DIAR_NATIVE_GPU (the sidecar), ENGINE_GPU_DEVICE_ID (the --with-engine engine)."
+  echo "                         ENGINE_GPU_DEVICE_ID (the engine)."
   echo "                         Does NOT move LLM_TEST_GPU_DEVICE_ID (--with-llm-test keeps its own"
   echo "                         card on purpose — co-locating a multi-GB LLM with transcription is"
   echo "                         what that separation prevents); use LLM_TEST_GPU_DEVICE_ID=N ./opentr.sh"
   echo "                         Does NOT move the in-container copy of GPU_DEVICE_ID: it comes from"
   echo "                         'env_file: .env', which no shell export can reach. It only labels the"
   echo "                         admin GPU-stats panel; placement is the reservation this flag sets."
-  echo "  --diar-native-gpu N  - Move ONLY the diar-native sidecar to host GPU N, applied AFTER"
-  echo "                         --gpu-device so the two can differ (e.g. --gpu-device 2"
-  echo "                         --diar-native-gpu 1 puts gpu-scale workers on GPU 2 and the"
-  echo "                         sidecar on GPU 1) — needed to test the cross-card arrangement the"
-  echo "                         shipped defaults already describe (issue #711)."
   echo "  --nas                - Use custom storage paths (NAS for media, NVMe for DB/search)"
   echo "  --no-nas             - Suppress the auto-loaded NAS overlay (use Docker named volumes)"
-  echo "  --no-diar-native     - Suppress the auto-loaded native diarization sidecar"
   echo "  --fresh [name]       - Isolated dev deployment: own project + named volumes, NAS"
   echo "                         overlay NEVER loaded, real data untouched (dev mode only)"
   echo "  --port-offset N      - With --fresh: offset every published port by N (run side-by-side;"
@@ -260,12 +254,6 @@ show_help() {
   echo "                         docker-compose.llm-test.yml for the Ollama alternative."
   embeddings_usage
   engine_usage
-  echo "  --with-diar-native   - Start the native diarization sidecar (diar-server), the"
-  echo "                         PRIMARY engine when engine.diarizer_backend=native."
-  echo "                         GPU: DIAR_NATIVE_GPU, else GPU_DEVICE_ID; the sidecar"
-  echo "                         holds ~2.2 GB of warm ORT arena on that card while up."
-  echo "                         Without this flag a native-configured stack silently"
-  echo "                         falls back to the in-process PyAnnote fork per file."
   echo "  --with-keycloak-test - Start Keycloak test container (dev or prod; localhost:8180)"
   echo "  --with-authentik-test - Start Authentik test container (dev or prod; localhost:9022)"
   echo "  --with-watch         - Mount the host watch folder (WATCH_HOST_PATH, default ./watch) for auto-import"
@@ -275,7 +263,7 @@ show_help() {
   echo "  --with-backup        - Mount BACKUP_HOST_PATH (default ./backups) for in-app scheduled backups"
   echo "  --with-scratch-tmpfs - Put the pipeline_scratch WAV handoff volume on RAM-backed tmpfs"
   echo "                         (default 2g, override SCRATCH_TMPFS_SIZE). Sized off"
-  echo "                         DIAR_NATIVE_MAX_INFLIGHT x largest in-flight file."
+  echo "                         the largest in-flight file x the engine's in-flight jobs."
   echo ""
   echo "Reset & Database Commands:"
   echo "  reset [dev|prod] [options]             - Reset and reinitialize (deletes all data!)"
@@ -294,10 +282,9 @@ show_help() {
   echo "  restart-all [--fresh <name>]"
   echo "                      - Restart all services without resetting database"
   echo "                        (--fresh targets an isolated deployment; without it, the default stack)"
-  echo "  rebuild-backend [--nas] [--with-diar-native|--no-diar-native]"
-  echo "                           - Rebuild backend services with code changes. The"
-  echo "                             diar-native overlay is kept automatically when this"
-  echo "                             deployment already has the sidecar."
+  echo "  rebuild-backend [--nas]"
+  echo "                           - Rebuild backend services with code changes (the engine"
+  echo "                             wiring is in docker-compose.yml, so it is always kept)."
   echo "                             (pass --nas on NAS/NVMe deployments; auto-detected"
   echo "                             from MINIO_NAS_PATH/POSTGRES_DATA_PATH/OPENSEARCH_DATA_PATH"
   echo "                             env vars). --no-deps protects postgres/minio/opensearch."
@@ -355,7 +342,6 @@ show_help() {
   echo "  ./opentr.sh start dev --with-mock-asr        # Dev with a fake cloud ASR provider for testing"
   echo "  ./opentr.sh start dev --with-llm-test        # Dev with a real GPU-backed LLM (vLLM) for chat testing"
   echo "  ./opentr.sh start dev --with-embeddings      # Dev with a CPU TEI embedding server (remote provider)"
-  echo "  ./opentr.sh start dev --with-diar-native     # Dev with the native diarization sidecar"
   echo "  ./opentr.sh start dev --with-keycloak-test   # Dev with Keycloak test container"
   echo "  ./opentr.sh start dev --with-authentik-test  # Dev with Authentik test container"
   echo "  ./opentr.sh start prod                       # Production (pulls from Docker Hub)"
@@ -370,9 +356,8 @@ show_help() {
   echo ""
 }
 
-# Resolve where the diar-native ONNX/PLDA export lives, and EXPORT it so the
-# auto-load check below and docker-compose.diar-native.yml's volume mount can never
-# disagree about the answer.
+# Resolve where the backend's diar-native ONNX/PLDA export lives (native_provision.py), and
+# EXPORT it: docker-compose.yml interpolates it for the backend's /models bind.
 #
 # Order: an explicit DIAR_NATIVE_MODELS_DIR wins; then the standard cache location
 # (${MODEL_CACHE_DIR}/diar-native, a sibling of huggingface/ and torch/, and where a
@@ -441,11 +426,11 @@ resolve_diar_native_models_dir() {
 #
 # What it cost on 2026-09-07 (`/tmp/ot-run-dev-tests.ahnET0/overlay-bringup.log`):
 # `./opentr.sh start dev` printed "NVIDIA GPU detected but Container Toolkit not
-# available", dropped BOTH docker-compose.gpu.yml and docker-compose.diar-native-gpu.yml
+# available", dropped BOTH docker-compose.gpu.yml and the sidecar's GPU file
 # from the chain, and the whole dev stack — celery-worker included — came up with
 # `HostConfig.DeviceRequests: null`. The sidecar served ~68 real /diarize requests with
 # `device="cpu"` and nothing surfaced it, which is precisely the silent degradation
-# docker-compose.diar-native-gpu.yml's own header warns about.
+# a CPU-safe base plus a separate GPU file is meant to make visible.
 #
 # Capturing into a variable first means there is no pipe left to break; the retry
 # covers a genuinely busy daemon. `case` rather than `[[ == * ]]` so the test stays
@@ -498,7 +483,7 @@ detect_and_configure_hardware() {
 
   # FORCE_CPU_MODE=true in .env is an explicit opt-out of GPU usage even on a GPU host —
   # opentranscribe.sh has honoured this since it was added; opentr.sh silently ignored it,
-  # so `./opentr.sh start dev` loaded the nvidia GPU reservation (and the diar-native GPU
+  # so `./opentr.sh start dev` loaded the nvidia GPU reservation (and the engine GPU
   # overlay, gated on the same $DOCKER_RUNTIME below) anyway. `--cpu`/`--lite` already clear
   # DOCKER_RUNTIME themselves; this only covers the .env-only opt-out those flags don't set.
   if [ "$(printf '%s' "${FORCE_CPU_MODE:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" = "true" ]; then
@@ -554,7 +539,7 @@ detect_and_configure_hardware() {
         echo "⚠️  NVIDIA GPU detected but Container Toolkit not available"
       fi
       echo "   Falling back to CPU mode: NO GPU overlay will be loaded, so celery-worker"
-      echo "   and the diar-native sidecar will run on CPU (slower, and silently so)."
+      echo "   and the engine will run on CPU (much slower)."
       echo "   On a GPU host, re-run this command once \`docker info\` reports the nvidia runtime."
       export DOCKER_RUNTIME=""
       export COMPUTE_TYPE="int8"
@@ -618,19 +603,6 @@ add_gpu_overlay() {
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.blackwell.yml"
     echo "🎯 Adding Blackwell GPU overlay (SM_12x detected)"
 
-    # Pin the diar-native sidecar to the SAME Blackwell tag as celery-worker above.
-    # docker-compose.blackwell.yml deliberately carries no `diar-native` entry of its own
-    # (see its comment): this overlay is always appended BEFORE docker-compose.diar-native.yml
-    # (add_diar_native_overlay runs after add_gpu_overlay at every call site), and compose's
-    # last-file-wins merge means diar-native.yml's `image:` key always overrides whatever a
-    # compose-side retag here would set — verified: resolving the full chain gave
-    # celery-worker -> :blackwell but diar-native -> :latest. DIAR_NATIVE_IMAGE is the
-    # variable docker-compose.diar-native.yml itself interpolates, so setting it here, in the
-    # shell, before compose ever reads either file, wins regardless of `-f` order. `:-`
-    # respects an operator's own override (e.g. a hand-set custom export location); safe to
-    # call unconditionally since add_diar_native_overlay's own dev-mode default a few lines
-    # later uses the same `:-` form and therefore never clobbers this.
-    export DIAR_NATIVE_IMAGE="${DIAR_NATIVE_IMAGE:-davidamacey/opentranscribe-backend:${OT_BLACKWELL_IMAGE_TAG:-blackwell}}"
   elif [ -f "docker-compose.gpu.yml" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu.yml"
     echo "🎯 Adding GPU overlay (docker-compose.gpu.yml) for NVIDIA acceleration"
@@ -671,213 +643,10 @@ add_nas_overlay() {
   echo "   OpenSearch:   $OS_PATH"
 }
 
-# True when this compose project already has a diar-native container, in ANY state.
-#
-# Label-scoped, never name-prefix-matched: this host runs unrelated compose stacks
-# whose container names share the `opentranscribe` prefix, and a naive
-# `docker ps | grep '^opentranscribe-'` in `opentr.sh stop` once destroyed one of
-# them. The diar-native service also declares no `container_name`, so its container
-# is `<project>-diar-native-1` and a `name=^<project>-diar-native$` filter — the
-# shape the gpu-scale/gpu-split loop uses for services that DO pin a name — would
-# match nothing here.
-#
-# `-a`, i.e. any state, not `status=running`, on purpose: the sidecar is
-# `restart: unless-stopped`, so a crash-looping instance reports `restarting`, and a
-# stack whose sidecar is merely down between rebuilds is still a stack that HAS one.
-# Being over-inclusive costs one named-volume mount and two env vars on
-# celery-worker; being under-inclusive costs the silent PyAnnote fallback that
-# add_diar_native_overlay exists to prevent.
-#
-# ⚠️ THE PROJECT NAME IS DERIVED FROM THE DIRECTORY, NOT DEFAULTED TO "opentranscribe".
-# The first version of this probe used `${COMPOSE_PROJECT_NAME:-opentranscribe}` and was
-# a NO-OP on the machine that has the bug. COMPOSE_PROJECT_NAME is never exported
-# globally by this script — only locally inside the fresh-deployment helpers — so
-# compose falls back to ITS default, the directory basename. Measured against the live
-# daemon: the sidecar's `com.docker.compose.project` label is `transcribe-app` (the
-# checkout is /mnt/nvm/repos/transcribe-app), and a probe filtering on `opentranscribe`
-# matched 0 containers, dropped the overlay, and reproduced the 422 exactly.
-# `basename "$(pwd)"` is the same resolution preflight_ports_or_die already uses; a
-# checkout in a differently-named directory must keep working, so this is derived and
-# never hardcoded. (test_the_probe_resolves_the_project_from_the_checkout_directory)
-#
-# ⚠️ NOT `docker ps ... | grep -q .` — see docker_runtime_has_nvidia's header. Under
-# this script's `set -o pipefail`, `grep -q` exiting on the first line can kill
-# `docker ps` with SIGPIPE and turn a MATCH into a non-match. Here that inversion
-# reads as "this deployment has no sidecar", which drops the overlay from
-# `rebuild-backend` and hands celery-worker back the silent PyAnnote fallback this
-# probe exists to prevent. Capture first; there is then no pipe to break.
-diar_native_container_present() {
-  local project ids
-  project="$(ot_compose_project)"
-  ids="$(docker ps -a --format '{{.ID}}' \
-    --filter "label=com.docker.compose.project=${project}" \
-    --filter "label=com.docker.compose.service=diar-native" 2>/dev/null)"
-  [ -n "$ids" ]
-}
-
-# Append the native diarization sidecar overlay to $COMPOSE_FILES. Mirrors
-# add_nas_overlay: ONE place decides, so start/reset/rebuild can never disagree
-# about whether celery-worker gets the diar-native handoff volume.
-#
-# ⚠️ WHY THIS IS SHARED RATHER THAN INLINED. docker-compose.diar-native.yml is the
-# only file that sets DIAR_NATIVE_URL on celery-worker and shares the pipeline_scratch
-# handoff volume with the sidecar (issue #661 E2: one volume, engine/ and diar/
-# namespaces — this used to be a dedicated `diar-native-tmp` volume at
-# /tmp/diar-native, which is the shape the reproduction below happened in; the
-# DEFECT this overlay prevents is unchanged, only the volume name moved).
-# `rebuild-backend` used to omit the overlay, so it recreated celery-worker with the
-# sidecar unreachable at all; the worker wrote the WAV to its own filesystem, the
-# sidecar could not see it, and /diarize answered
-#     HTTP 422  opening /tmp/diar-native/<job>.wav: No such file or directory
-# which the worker classified as "sidecar failed mid-job" and answered by falling
-# back to the in-process PyAnnote fork — slower, no speaker gender, and NOTHING
-# surfaced to the user beyond one log line. Same bug class as the NAS overlay note
-# above: containers that look correct, bound to the wrong storage.
-#
-# $1 picks the auto-detect predicate, because "should this deployment have the
-# sidecar?" and "does this deployment have the sidecar?" are different questions:
-#
-#   start   - CONFIGURATION. engine.diarizer_backend resolves to native AND (the model
-#             export already exists OR a HUGGINGFACE_TOKEN is configured to produce it on
-#             this startup). The right question for a stack that does not exist yet.
-#
-#   rebuild - OBSERVATION. A diar-native container already exists in this compose
-#             project. rebuild-backend recreates services in place, so the only
-#             correct answer is the one the running deployment already made; the
-#             config predicate disagrees with it in BOTH directions (a stack started
-#             with --no-diar-native would gain the overlay; a stack running the
-#             sidecar under ENGINE_DIARIZER_BACKEND=pyannote would lose it, which is
-#             the original bug). Precedent: the gpu-scale/gpu-split loop in
-#             rebuild-backend likewise rebuilds those workers only when they are up.
-#             It can never START a sidecar nobody asked for — with no container there
-#             is no overlay, and rebuild-backend passes an explicit service list with
-#             --no-deps, so `diar-native` is never brought up either way.
-#
-# Either predicate is overridden by an explicit --with-diar-native / --no-diar-native.
-add_diar_native_overlay() {
-  local mode="${1:-start}"
-
-  # Runs unconditionally (even under --no-diar-native): it EXPORTS the path
-  # docker-compose.diar-native.yml interpolates for the read-only /models bind, and
-  # its legacy-path banner is part of every start's output today.
-  resolve_diar_native_models_dir
-
-  if [ -z "${WITH_DIAR_NATIVE_FLAG:-}" ] && [ -z "${NO_DIAR_NATIVE_FLAG:-}" ]; then
-    if [ "$mode" = "rebuild" ]; then
-      if diar_native_container_present; then
-        WITH_DIAR_NATIVE_FLAG="auto"
-        echo "🎙️  diar-native sidecar is part of this deployment — keeping its overlay so celery-worker keeps DIAR_NATIVE_URL and the shared handoff namespace."
-      fi
-    else
-      # Native diarization sidecar auto-load: `native` is the coded default engine, so a
-      # stack without the sidecar silently serves every file from the in-process PyAnnote
-      # fallback. Mirrors the NAS auto-detect: announced, and --no-diar-native suppresses.
-      #
-      # Gate is "models present OR a token is configured", not "models present" alone.
-      # backend/app/transcription/native_provision.py now runs `diar-server
-      # provision-models` from the FastAPI lifespan on backend startup, so gating on the
-      # export already existing meant a fresh checkout needed TWO `start`s to converge —
-      # one to provision, a second to notice the result. A configured HUGGINGFACE_TOKEN is
-      # what lets that provisioning step succeed, so it stands in for the export until the
-      # export exists. With neither, nothing can ever produce the weights and loading the
-      # overlay would just crash-loop the sidecar (see resolve_diar_native_models_dir's
-      # comment for the reproduction).
-      #
-      # `--fresh` is no longer excluded here. It used to be, back when a fresh stack had no
-      # path to its own export; now the same lifespan provisioning runs there too, so a
-      # `--fresh` stack with a token configured is precisely the fresh-install rehearsal
-      # this auto-load exists to cover, not a case to skip.
-      #
-      # Lite is NOT excluded: it provisions its own export on first boot exactly like the full
-      # image (the ONNX/PLDA graphs are non-redistributable, so excluding lite would leave it
-      # with no local voiceprint path at all), then falls through to the same gate: models
-      # present, or a token configured to produce them. An empty --models-dir still exits 8.
-      if [ "${ENGINE_DIARIZER_BACKEND:-native}" = "native" ]; then
-        if diar_native_models_present "$DIAR_NATIVE_MODELS_DIR"; then
-          WITH_DIAR_NATIVE_FLAG="auto"
-          echo "🎙️  diar-native sidecar AUTO-LOADED (engine.diarizer_backend defaults to native; models present). Use --no-diar-native to skip."
-        elif [ -n "${HUGGINGFACE_TOKEN:-}" ]; then
-          WITH_DIAR_NATIVE_FLAG="auto"
-          echo "🎙️  diar-native sidecar AUTO-LOADED (engine.diarizer_backend defaults to native; no export yet, but HUGGINGFACE_TOKEN is set — backend will provision it on startup). Use --no-diar-native to skip."
-        fi
-      fi
-    fi
-  fi
-
-  # `predict` exists only for the --fresh aux-recording step (see the --fresh block in
-  # start_app), which has to know whether this decision will come out "load the sidecar"
-  # BEFORE $COMPOSE_FILES exists — fresh_write_aux/fresh_generate_overlay run long before
-  # the real caller reaches this same function later in start_app. It stops here on
-  # purpose: appending to $COMPOSE_FILES now would land the overlay before
-  # docker-compose.yml itself (COMPOSE_FILES is not yet initialized at that point), and
-  # that append gets clobbered anyway the moment start_app does
-  # `COMPOSE_FILES="-f docker-compose.yml"`. The decision made above (WITH_DIAR_NATIVE_FLAG
-  # plus the banner) is the only thing the caller needs, and it persists in the shell
-  # variable for the real call to pick up unchanged.
-  if [ "$mode" = "predict" ]; then
-    return 0
-  fi
-
-  # Add the native diarization sidecar if requested
-  if [ -n "${WITH_DIAR_NATIVE_FLAG:-}" ]; then
-    if [ -f "docker-compose.diar-native.yml" ]; then
-      # Lite pairing (issue #660): under --lite the workers that use this sidecar
-      # (backend, celery-cpu-worker — the latter serves extract_speaker_embeddings,
-      # NOT celery-embedding-worker, which is search indexing) run
-      # opentranscribe-backend-lite. The overlay's own default is the FULL backend
-      # image, so resolving docker-compose.yml + lite + diar-native without this
-      # produces the exact mismatched image pair described in B4: lite workers on
-      # one image, the sidecar on another. This must be exported before the
-      # dev-mode default below, which only fires when this is unset. Model source
-      # for lite used to be a separate decision on the premise that the lite image had no
-      # Python exporter toolchain — since #654 restored it to requirements-lite.txt, that
-      # premise is dead: lite provisions its own ONNX/PLDA export on first boot exactly
-      # like a full install (see resolve_diar_native_models_dir and DIAR_NATIVE_MODELS_DIR
-      # in .env.example). Lite's speaker embeddings stay PyAnnote-free-at-runtime either way.
-      [ -n "${LITE_FLAG:-}" ] && export DIAR_NATIVE_IMAGE="${DIAR_NATIVE_IMAGE:-${BACKEND_LITE_IMAGE:-davidamacey/opentranscribe-backend-lite:${OT_IMAGE_TAG:-latest}}}"
-
-      # The overlay defaults to the PUBLISHED backend image, which is correct for a
-      # self-hosted deployment but wrong in this checkout — dev builds the image
-      # locally as opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest} and never pushes it.
-      # Point the sidecar at the local build so it matches the workers it serves — reading
-      # OT_DEV_IMAGE_TAG (unset -> "latest" outside --fresh) keeps this in lockstep with the
-      # tag docker-compose.override.yml's other 13 services resolve to, so a --fresh stack's
-      # sidecar never ends up paired against the MAIN stack's :latest image.
-      if [ "$ENVIRONMENT" = "dev" ]; then
-        export DIAR_NATIVE_IMAGE="${DIAR_NATIVE_IMAGE:-opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}}"
-      fi
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.diar-native.yml"
-      echo "🎙️  Adding native diarization sidecar (docker-compose.diar-native.yml)"
-
-      # The base overlay above is deliberately CPU-safe: it declares no device
-      # reservation and DIAR_MODE defaults to `cpu`, so it can load on a --lite or
-      # GPU-less host without `up` failing on "could not select device driver" (#660).
-      # The nvidia reservation and the `cuda` override live in this second file, gated on
-      # the same runtime probe add_gpu_overlay uses — without it a GPU host would silently
-      # run the sidecar on CPU, which is slower; embeddings stay EQUIVALENT for speaker
-      # matching (measured 2026-09-04: cosine 0.999999816 CPU-vs-CUDA — not bit-identical,
-      # and CUDA is not even bit-identical with itself at 2.86e-04 run to run) while
-      # diarization segment boundaries may differ by up to one segmentation frame
-      # (0.016875 s), so nothing would ever surface the mistake.
-      if [ "$DOCKER_RUNTIME" = "nvidia" ] && [ -f "docker-compose.diar-native-gpu.yml" ]; then
-        COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.diar-native-gpu.yml"
-        echo "   diar-server on GPU ${DIAR_NATIVE_GPU:-${GPU_DEVICE_ID:-0}} — ~2.2 GB warm ORT arena while up."
-      else
-        echo "   diar-server on CPU (no nvidia runtime detected) — slower; embeddings identical," \
-             "diarization boundaries may differ by up to 0.016875s (#679)."
-      fi
-      echo "   Used when engine.diarizer_backend=native (DB) / ENGINE_DIARIZER_BACKEND=native (env);"
-      echo "   without the sidecar that config falls back to the in-process PyAnnote fork."
-    else
-      echo "⚠️  --with-diar-native specified but docker-compose.diar-native.yml not found"
-    fi
-  fi
-}
-
 # Flag -> overlay table for the plain "append -f <file>" --with-* overlays: the ONE place a
 # flag's compose file is named, read by start_app (add_flag_overlay) and by the --fresh aux
 # recording (overlay_file_for), so the two cannot drift. Columns: flag|file|banner (the key of
-# overlay_banner's case). Not here: pki and diar-native (computed overlays) and watch/backup/
+# overlay_banner's case). Not here: pki (a computed overlay) and watch/backup/
 # scratch-tmpfs (host-dir side effects; fact-checked as exempt by test_opentr_fresh_aux_isolation).
 OVERLAY_TABLE=(
   "WITH_KEYCLOAK_TEST_FLAG|docker-compose.keycloak.yml|keycloak"
@@ -889,7 +658,6 @@ OVERLAY_TABLE=(
   "WITH_MONITORING_FLAG|docker-compose.monitoring.yml|monitoring"
   "WITH_LLM_TEST_FLAG|docker-compose.llm-test.yml|llm_test"
   "WITH_EMBEDDINGS_FLAG|docker-compose.embeddings.yml|embeddings"
-  "WITH_ENGINE_FLAG|docker-compose.engine.yml|engine"
 )
 
 # Usage: overlay_field <flag-var> <2|3>  -> the table's file (2) or banner key (3)
@@ -912,7 +680,6 @@ overlay_banner() {
       echo "   From containers: http://mock-asr:5198   From host: http://localhost:${MOCK_ASR_PORT:-5198}"
       echo "   Scenarios: ok (default) error malformed upload-reject" ;;
     embeddings) embeddings_banner ;;
-    engine) engine_banner ;;
     llm_test)
       echo "🧠 Adding real LLM test provider (docker-compose.llm-test.yml)"
       echo "   vLLM — from containers: http://llm-test-vllm:8000/v1   from host: http://localhost:${LLM_TEST_PORT:-5195}/v1"
@@ -1105,9 +872,6 @@ FRESH_MOCK_LLM_SERVICES=(mock-llm)
 # Mock cloud ASR provider (--with-mock-asr). Isolated like every other aux
 # overlay so a fresh stack cannot collide with the main one on port 5198.
 FRESH_MOCK_ASR_SERVICES=(mock-asr)
-# Native diarization sidecar (--with-diar-native). No published host port, but the
-# service still needs re-pinning into the fresh project so two stacks never share one.
-FRESH_DIAR_NATIVE_SERVICES=(diar-native)
 
 # Adversarial-audit finding: container names, ports and named volumes are all
 # namespaced by COMPOSE_PROJECT_NAME automatically, but a HOST BIND MOUNT is
@@ -1115,8 +879,7 @@ FRESH_DIAR_NATIVE_SERVICES=(diar-native)
 # DIAR_NATIVE_MODELS_DIR into `backend` READ-WRITE (the backend is what EXPORTS
 # the model set, native_provision.py), so a --fresh stack that inherited the
 # live value could re-export over, or corrupt, the 462MB export the main stack
-# is serving from. This is exactly the "own copy" resolution the --fresh
-# exclusion in add_diar_native_overlay was already removed to enable — a fresh
+# is serving from. A fresh
 # stack with a HUGGINGFACE_TOKEN provisions its OWN export here instead of
 # touching the live one, which is a real fresh-install rehearsal rather than a
 # read-only peek at somebody else's model set.
@@ -1981,12 +1744,16 @@ fresh_destroy() {
   # generated-files glob above because it is a directory tree (up to ~462MB), not a
   # small generated file, and deleting it is what stops a --fresh stack from leaking
   # that export on every destroy the way llm-test's container used to leak a GPU (#347).
-  local diar_dir
+  # The engine's own secret and models directory (engine_fresh_pin) are the same kind of tree.
+  local diar_dir engine_dir
   diar_dir="$(fresh_diar_native_models_dir "$name")"
-  if [ -d "$diar_dir" ]; then
-    echo "   Isolated diar-native models directory to remove:"
-    echo "     - $diar_dir"
-  fi
+  engine_dir="${FRESH_OVERLAY_DIR}/$(fresh_sanitize_name "$name")/engine"
+  for _d in "$diar_dir" "$engine_dir"; do
+    if [ -d "$_d" ]; then
+      echo "   Isolated models directory to remove:"
+      echo "     - $_d"
+    fi
+  done
   # Project-scoped IMAGE TAGS (#759). A --fresh build writes
   # `opentranscribe-{backend,frontend,docs}:otfresh-<name>` because start_app() exports
   # OT_DEV_IMAGE_TAG="$FRESH_PROJECT"; without reclaiming them here, every fresh
@@ -2110,28 +1877,26 @@ fresh_destroy() {
   # docker-busybox chown fix_model_cache_permissions uses for the identical ownership
   # hazard on the main $MODEL_CACHE_DIR path, then report what is ACTUALLY true on disk —
   # never a fixed success line regardless of outcome.
-  local diar_dir_left=""
-  if [ -d "$diar_dir" ]; then
-    rm -rf "$diar_dir" 2>/dev/null || true
-    if [ -d "$diar_dir" ] && command -v docker &>/dev/null; then
-      local diar_dir_abs
-      diar_dir_abs="$(cd "$diar_dir" && pwd)"
-      docker run --rm -v "${diar_dir_abs}:/reclaim" busybox:latest \
+  local diar_dir_left="" _d
+  for _d in "$diar_dir" "$engine_dir"; do
+    [ -d "$_d" ] || continue
+    rm -rf "$_d" 2>/dev/null || true
+    if [ -d "$_d" ] && command -v docker &>/dev/null; then
+      local dir_abs
+      dir_abs="$(cd "$_d" && pwd)"
+      docker run --rm -v "${dir_abs}:/reclaim" busybox:latest \
         chown -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
-      rm -rf "$diar_dir" 2>/dev/null || true
+      rm -rf "$_d" 2>/dev/null || true
     fi
-    if [ -d "$diar_dir" ]; then
-      diar_dir_left="$diar_dir"
-    else
-      # Reclaim the synonyms directory, then drop the now-empty per-deployment parent
-      # (.fresh/<name>/) too; `rmdir` refuses a non-empty directory (scripts/lib/fresh-synonyms.sh).
-      fresh_synonyms_reclaim "$name"
-    fi
-  fi
+    [ -d "$_d" ] && diar_dir_left="${diar_dir_left:+$diar_dir_left }$_d"
+  done
+  # Reclaim the synonyms directory, then drop the now-empty per-deployment parent
+  # (.fresh/<name>/) too; `rmdir` refuses a non-empty directory (scripts/lib/fresh-synonyms.sh).
+  [ -n "$diar_dir_left" ] || fresh_synonyms_reclaim "$name"
 
   if [ -n "$diar_dir_left" ]; then
     echo "⚠️  Fresh deployment '${name}' destroy INCOMPLETE: containers, volumes and generated"
-    echo "   files were removed, but the isolated diar-native models directory could not be"
+    echo "   files were removed, but an isolated models directory (diar-native export or engine) could not be"
     echo "   reclaimed — even after a docker-based chown attempt (likely root-owned from a"
     echo "   container that provisioned it, with no docker daemon access to fix it here):"
     echo "     - $diar_dir_left"
@@ -2153,7 +1918,6 @@ parse_stack_options() {
   GPU_SPLIT_FLAG=""
   GPU_DEVICE_OVERRIDE=""
   GPU_SCALE_DEFAULT_WORKER_OVERRIDE=""
-  DIAR_NATIVE_GPU_OVERRIDE=""
   NAS_FLAG=""
   PULL_FLAG=""
   WITH_PKI_FLAG=""
@@ -2161,11 +1925,9 @@ parse_stack_options() {
   WITH_MOCK_LLM_FLAG=""
   WITH_MOCK_ASR_FLAG=""
   WITH_SCRATCH_TMPFS_FLAG=""
-  WITH_DIAR_NATIVE_FLAG=""
-  NO_DIAR_NATIVE_FLAG=""
   WITH_LLM_TEST_FLAG=""
   WITH_EMBEDDINGS_FLAG=""
-  WITH_ENGINE_FLAG="" NO_ENGINE_FLAG="" WITH_ENGINE_SWEEP_FLAG=""
+  WITH_ENGINE_SWEEP_FLAG=""
   WITH_KEYCLOAK_TEST_FLAG=""
   WITH_AUTHENTIK_TEST_FLAG=""
   WITH_WATCH_FLAG=""
@@ -2224,22 +1986,6 @@ parse_stack_options() {
           exit 1
         fi
         GPU_DEVICE_OVERRIDE="$1"
-        shift
-        ;;
-      --diar-native-gpu)
-        shift
-        # Deliberately NARROWER than --gpu-device: it moves only DIAR_NATIVE_GPU,
-        # leaving GPU_SCALE_DEVICE_ID / GPU_DEVICE_ID / etc. wherever .env or
-        # --gpu-device already put them. Exists to test the cross-card arrangement
-        # the shipped defaults actually describe (issue #711 criterion 5:
-        # GPU_SCALE_DEVICE_ID defaults to 2, DIAR_NATIVE_GPU defaults to
-        # GPU_DEVICE_ID, i.e. 0) -- --gpu-device alone cannot express two different
-        # cards because it pins every var in GPU_DEVICE_VARS to the same value.
-        if [ $# -eq 0 ] || [ "${1#-}" != "$1" ]; then
-          echo "❌ --diar-native-gpu requires a GPU index (e.g. --diar-native-gpu 1)"
-          exit 1
-        fi
-        DIAR_NATIVE_GPU_OVERRIDE="$1"
         shift
         ;;
       --nas)
@@ -2314,14 +2060,6 @@ parse_stack_options() {
         WITH_SCRATCH_TMPFS_FLAG="--with-scratch-tmpfs"
         shift
         ;;
-      --with-diar-native)
-        WITH_DIAR_NATIVE_FLAG="--with-diar-native"
-        shift
-        ;;
-      --no-diar-native)
-        NO_DIAR_NATIVE_FLAG="--no-diar-native"
-        shift
-        ;;
       --with-llm-test)
         WITH_LLM_TEST_FLAG="--with-llm-test"
         shift
@@ -2330,8 +2068,6 @@ parse_stack_options() {
         embeddings_parse_flag "$1" || exit 2
         shift
         ;;
-      --with-engine) WITH_ENGINE_FLAG="--with-engine"; shift ;;
-      --no-engine) NO_ENGINE_FLAG="--no-engine"; shift ;;
       --with-engine-sweep) WITH_ENGINE_SWEEP_FLAG="--with-engine-sweep"; shift ;;
       --with-keycloak-test)
         WITH_KEYCLOAK_TEST_FLAG="--with-keycloak-test"
@@ -2365,7 +2101,6 @@ parse_stack_options() {
         ;;
     esac
   done
-  engine_resolve_flags
 }
 
 
@@ -2443,9 +2178,6 @@ start_app() {
       _aux_services+=("${FRESH_MOCK_ASR_SERVICES[@]}")
       _aux_files+=("$(overlay_file_for WITH_MOCK_ASR_FLAG)")
     fi
-    # diar-native is handled separately, below, AFTER DIAR_NATIVE_MODELS_DIR is forced to
-    # this deployment's isolated export path — see that comment for why (issue: the
-    # aux-recording-vs-auto-load ordering finding on feat/diar-native-e2e).
     if [ -n "$WITH_SMB_TEST_FLAG" ]; then
       _port_vars+=("${FRESH_SMB_PORT_VARS[@]}")
       _aux_services+=("${FRESH_SMB_SERVICES[@]}")
@@ -2467,11 +2199,10 @@ start_app() {
       _aux_files+=("$(overlay_file_for WITH_EMBEDDINGS_FLAG)")
       _aux_files+=("${FRESH_EMBEDDINGS_GPU_OVERLAYS[@]:?set by scripts/lib/embeddings-overlay.sh}")
     fi
-    if [ -n "$WITH_ENGINE_FLAG" ]; then
-      _aux_services+=("${FRESH_ENGINE_SERVICES[@]:?set by scripts/lib/engine-overlay.sh}")
-      _aux_files+=("$(overlay_file_for WITH_ENGINE_FLAG)")
-      engine_fresh_pin "$FRESH_NAME"
-    fi
+    # The engine is in the base file: every fresh deployment re-pins it and gets its own
+    # secret, models directory and image tag.
+    _aux_services+=("${FRESH_ENGINE_SERVICES[@]:?set by scripts/lib/engine-overlay.sh}")
+    engine_fresh_pin "$FRESH_NAME"
     if [ -n "$WITH_ENGINE_SWEEP_FLAG" ]; then
       _aux_files+=("docker-compose.engine-sweep.yml")
     fi
@@ -2528,27 +2259,11 @@ start_app() {
     # left alone here it would apply just as ambiently to every fresh stack,
     # which is precisely the live-data hazard this exists to close (see
     # fresh_diar_native_models_dir's comment for the full finding).
-    # resolve_diar_native_models_dir (called from add_diar_native_overlay,
-    # later in this function) treats an already-exported DIAR_NATIVE_MODELS_DIR
-    # as an explicit override and returns it unexamined, so setting it here is
-    # sufficient — no change to that function is needed, and its own pinned
-    # resolution tests (which never set FRESH_FLAG) are unaffected.
+    # resolve_diar_native_models_dir (called later in this function) treats an
+    # already-exported DIAR_NATIVE_MODELS_DIR as an explicit override and returns it
+    # unexamined, so setting it here is sufficient.
     export DIAR_NATIVE_MODELS_DIR
     DIAR_NATIVE_MODELS_DIR="$(fresh_diar_native_models_dir "$FRESH_NAME")"
-
-    # Decide NOW whether the native diarization sidecar will load for this deployment (same
-    # predicate as add_diar_native_overlay: backend defaults to native AND the isolated models dir
-    # holds an export or a HUGGINGFACE_TOKEN can produce one) and record it in the aux set. It
-    # must precede fresh_write_aux below: an auto-loaded sidecar decided later is recorded
-    # nowhere, so stop/status/fresh-destroy would address a different chain (the #347 shape).
-    # `predict` decides without touching $COMPOSE_FILES, which does not exist yet; the real call
-    # later sees WITH_DIAR_NATIVE_FLAG set and only adds the overlay. An explicit
-    # --with-diar-native is unaffected.
-    add_diar_native_overlay predict
-    if [ -n "$WITH_DIAR_NATIVE_FLAG" ]; then
-      _aux_services+=("${FRESH_DIAR_NATIVE_SERVICES[@]}")
-      _aux_files+=("docker-compose.diar-native.yml")
-    fi
 
     if [ -n "$DRY_RUN_FLAG" ]; then
       # A preview must not touch .fresh/: re-running `--fresh <name> --dry-run` against a
@@ -2568,8 +2283,8 @@ start_app() {
     # --fresh isolates the compose PROJECT, named volumes, ports and container_names —
     # it does NOT touch the docker IMAGE TAG a build writes to, and docker-compose.override.yml
     # hard-codes bare `opentranscribe-backend:latest` (and frontend/docs) for every dev service.
-    # A build can happen here with NO --build flag: an unbuilt --with-* overlay (e.g.
-    # --with-diar-native) triggers one implicitly. Left unset, that build re-tags the SAME
+    # A build can happen here with NO --build flag: an unbuilt image (e.g. the engine's)
+    # triggers one implicitly. Left unset, that build re-tags the SAME
     # `:latest` the MAIN dev stack's already-running containers resolved to — invisible until
     # its next restart-backend silently picks up this fresh deployment's code. Exporting
     # OT_DEV_IMAGE_TAG here (docker-compose.override.yml interpolates
@@ -2634,11 +2349,6 @@ start_app() {
     warn_gpu_device_override_conflicts "$GPU_DEVICE_OVERRIDE"
   fi
 
-  # Applied AFTER --gpu-device so a combined
-  # `--gpu-device 2 --diar-native-gpu 1` (or the reverse) can express two
-  # different cards; --gpu-device alone would have just pinned DIAR_NATIVE_GPU
-  # back to the same value as everything else.
-  apply_diar_native_gpu_override "${DIAR_NATIVE_GPU_OVERRIDE-}"
   apply_gpu_scale_default_worker_override "${GPU_SCALE_DEFAULT_WORKER_OVERRIDE-}" "$GPU_SCALE_FLAG"
   warn_ignored_gpu_device_exports
 
@@ -2841,10 +2551,10 @@ start_app() {
     fi
   fi
 
-  # Native diarization sidecar. Shared with rebuild-backend so a rebuild can never
-  # drop celery-worker's DIAR_NATIVE_URL / shared pipeline_scratch diar/ handoff namespace — see add_diar_native_overlay.
-  add_diar_native_overlay start
-  add_flag_overlay WITH_ENGINE_FLAG
+  # The engine (in docker-compose.yml): its card, secret, models directory and GPU file.
+  # Shared with rebuild-backend. resolve_diar_native_models_dir exports the backend's /models
+  # bind source (its own native_provision.py export), which the base file interpolates.
+  resolve_diar_native_models_dir
   engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
@@ -3168,8 +2878,6 @@ reset_and_init() {
     warn_gpu_device_override_conflicts "$GPU_DEVICE_OVERRIDE"
   fi
 
-  # See start_app()'s identical block for why this must come after --gpu-device.
-  apply_diar_native_gpu_override "${DIAR_NATIVE_GPU_OVERRIDE-}"
   apply_gpu_scale_default_worker_override "${GPU_SCALE_DEFAULT_WORKER_OVERRIDE-}" "$GPU_SCALE_FLAG"
   warn_ignored_gpu_device_exports
 
@@ -3321,10 +3029,10 @@ reset_and_init() {
     fi
   fi
 
-  # Native diarization sidecar. Shared with rebuild-backend so a rebuild can never
-  # drop celery-worker's DIAR_NATIVE_URL / shared pipeline_scratch diar/ handoff namespace — see add_diar_native_overlay.
-  add_diar_native_overlay start
-  add_flag_overlay WITH_ENGINE_FLAG
+  # The engine (in docker-compose.yml): its card, secret, models directory and GPU file.
+  # Shared with rebuild-backend. resolve_diar_native_models_dir exports the backend's /models
+  # bind source (its own native_provision.py export), which the base file interpolates.
+  resolve_diar_native_models_dir
   engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
@@ -3583,8 +3291,8 @@ restart_all() {
 # a dashboard app from a different compose project sharing the name prefix by
 # coincidence) on this host. Matches by NAME SUBSTRING, not prefix, so it also reaches
 # gpu-scale's celery-worker-gpu-scaled, gpu-split's celery-worker-gpu-{transcribe,diarize},
-# a --fresh project's otfresh-<name>-celery-worker, and diar-native's default
-# project-prefixed name (e.g. transcribe-app-diar-native-1) -- none of which carry the
+# a --fresh project's otfresh-<name>-celery-worker, and the engine's default
+# project-prefixed name (e.g. transcribe-app-ot-engine-1) -- none of which carry the
 # bare "opentranscribe-celery-worker" name a literal match would assume. Backgrounded +
 # `wait` so N workers drain in PARALLEL, not N times OT_STOP_GRACE_GPU serially.
 #
@@ -3598,7 +3306,9 @@ ot_drain_gpu_workers_by_container() {
                             docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-$(ot_compose_project)}" --format '{{.Names}}' 2>/dev/null
                           } | sort -u ); do
     case "$gpu_container" in
-      *celery-worker*|*celery-cpu-worker*|*celery-redaction*|*diar-native*)
+      # *diar-native* reaches a sidecar container a pre-v0.8.0 stack left running: it holds
+      # a CUDA context too, so it gets the same grace instead of the straggler loop's 10 s.
+      *celery-worker*|*celery-cpu-worker*|*celery-redaction*|*ot-engine*|*diar-native*)
         docker stop -t "$OT_STOP_GRACE_GPU" "$gpu_container" 2>/dev/null &
         pids+=("$!")
         ;;
@@ -3631,16 +3341,15 @@ stop_all_containers() {
   # container-driven rather than chain-driven here specifically.
   ot_drain_gpu_workers_by_container
 
-  # Dev compose chain. -f docker-compose.gpu-split.yml -f docker-compose.diar-native.yml
-  # and COMPOSE_PROFILES="*" close issue #782's N5 finding: without them, this chain never
-  # named the services gpu-split/diar-native define, so celery-worker-gpu-{transcribe,
-  # diarize}, -gpu-scaled and diar-native were reachable only by the straggler loop below
+  # Dev compose chain. -f docker-compose.gpu-split.yml and COMPOSE_PROFILES="*" close
+  # issue #782's N5 finding: without them, this chain never named the services gpu-split
+  # defines, so celery-worker-gpu-{transcribe,diarize} and -gpu-scaled were reachable only by
+  # the straggler loop below
   # (same fix shape fresh_destroy() already uses for the identical class of profile leak).
   # shellcheck disable=SC2086
   local dev_chain="-f docker-compose.yml -f docker-compose.override.yml \
     -f docker-compose.gpu.yml -f docker-compose.blackwell.yml \
     -f docker-compose.gpu-scale.yml -f docker-compose.gpu-split.yml \
-    -f docker-compose.diar-native.yml \
     -f docker-compose.nas.yml"
   ot_rm_anonymous_volumes "$1" $dev_chain
   COMPOSE_PROFILES="*" docker compose $dev_chain "$@" 2>/dev/null || true
@@ -3650,7 +3359,7 @@ stop_all_containers() {
   local prod_chain="-f docker-compose.yml -f docker-compose.prod.yml \
     -f docker-compose.local.yml -f docker-compose.gpu.yml \
     -f docker-compose.blackwell.yml -f docker-compose.gpu-scale.yml \
-    -f docker-compose.gpu-split.yml -f docker-compose.diar-native.yml \
+    -f docker-compose.gpu-split.yml \
     -f docker-compose.nas.yml \
     -f docker-compose.nginx.yml -f docker-compose.pki.yml"
   ot_rm_anonymous_volumes "$1" $prod_chain
@@ -3664,8 +3373,8 @@ stop_all_containers() {
   # different compose project sharing the name prefix by coincidence). Two
   # project names are legitimate here: "opentranscribe" (every service with an
   # explicit container_name) and this checkout's own compose project (ot_compose_project;
-  # docker-compose.diar-native.yml's diar-native service has no explicit
-  # container_name, so compose falls back to the directory basename).
+  # the ot-engine service has no explicit container_name, so compose falls back to the
+  # directory basename).
   #
   # The two project names are parameterised ONLY so the test that drives this
   # real loop body (backend/tests/unit/test_opentr_stop_container_scoping.py)
@@ -4002,12 +3711,9 @@ case "$1" in
     echo "🔨 Rebuilding backend services..."
     detect_and_configure_hardware
 
-    # Parse optional flags so NAS-configured deployments keep their mounts, and so
-    # the diar-native auto-detect below can be overridden either way.
+    # Parse optional flags so NAS-configured deployments keep their mounts.
     NAS_FLAG=""
-    WITH_DIAR_NATIVE_FLAG=""
-    NO_DIAR_NATIVE_FLAG=""
-    WITH_ENGINE_FLAG="" NO_ENGINE_FLAG="" WITH_ENGINE_SWEEP_FLAG=""
+    WITH_ENGINE_SWEEP_FLAG=""
     shift || true  # drop "rebuild-backend"
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -4015,16 +3721,6 @@ case "$1" in
           NAS_FLAG="--nas"
           shift
           ;;
-        --with-diar-native)
-          WITH_DIAR_NATIVE_FLAG="--with-diar-native"
-          shift
-          ;;
-        --no-diar-native)
-          NO_DIAR_NATIVE_FLAG="--no-diar-native"
-          shift
-          ;;
-        --with-engine) WITH_ENGINE_FLAG="--with-engine"; shift ;;
-        --no-engine) NO_ENGINE_FLAG="--no-engine"; shift ;;
         *)
           echo "❌ rebuild-backend: unknown option '$1' (it rebuilds the default dev stack only; for a --fresh stack re-run: ./opentr.sh start dev --fresh <name>)" >&2
           exit 2
@@ -4047,18 +3743,10 @@ case "$1" in
     # appear missing even though it's still on disk.
     add_nas_overlay
 
-    # Keep the native diarization sidecar's handoff wiring on celery-worker.
-    # Without this, a rebuilt worker has no DIAR_NATIVE_URL and loses the shared
-    # pipeline_scratch/diar/ handoff namespace (issue #661 E2 -- was a dedicated
-    # /tmp/diar-native mount before the consolidation), the sidecar cannot see the WAV
-    # it is handed, /diarize answers 422, and diarization silently degrades to the
-    # in-process PyAnnote fork -- same "correct-looking container, wrong storage"
-    # failure as the NAS note above, but with no user-visible symptom at all. `rebuild`
-    # mode keys off the sidecar container this deployment already has, so it never
-    # starts one nobody asked for; see add_diar_native_overlay for why that predicate
-    # and not the config one.
-    engine_rebuild_overlay "${NO_ENGINE_FLAG:-}"
-    add_diar_native_overlay rebuild
+    # The engine's secret, models directory and GPU file. The workers' engine wiring is in
+    # docker-compose.yml, so a rebuilt worker always keeps DIAR_NATIVE_URL and the secret.
+    resolve_diar_native_models_dir
+    engine_configure
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as
     # they were running. Only rebuild + recreate the services that actually
@@ -4068,10 +3756,8 @@ case "$1" in
     # entry, so it silently kept running stale code after every rebuild until
     # something recreated it another way.
     #
-    # `diar-native` is deliberately NOT in this list even when its overlay is
-    # loaded: it runs a Rust binary out of the same image, so a Python-side change
-    # cannot affect it, and recreating it costs a fresh ~2.2 GB ORT warm-up on the
-    # GPU. Restart it explicitly when the image's diar-server binary itself changed.
+    # `ot-engine` is deliberately NOT in this list: it is its own image, so a Python-side
+    # change cannot affect it. Rebuild it with `./opentr.sh build` / `start dev`.
     # No `set -e` in this script (see header) -- `docker compose up` failing
     # (e.g. a pip/npm resolver conflict in the image build) would otherwise
     # fall straight through to the "rebuilt successfully" message below with

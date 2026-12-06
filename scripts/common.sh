@@ -59,7 +59,7 @@ ot_drain_gpu_workers() {
   # shellcheck disable=SC2086
   COMPOSE_PROFILES="*" docker compose $chain stop -t "$OT_STOP_GRACE_GPU" \
     celery-worker celery-worker-gpu-transcribe celery-worker-gpu-diarize \
-    celery-worker-gpu-scaled celery-redaction celery-cpu-worker diar-native \
+    celery-worker-gpu-scaled celery-redaction celery-cpu-worker \
     2>/dev/null || true
 }
 
@@ -303,7 +303,7 @@ fix_model_cache_permissions() {
   # fresh-install rehearsal left a root:root empty models/diar-native and the sidecar
   # silently served nothing. The ownership loop below only repairs directories that
   # exist, so creating it is what lets the repair reach it.
-  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
+  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
 
   # Check ownership of parent AND all subdirectories (subdirs may be root-owned
   # even if the parent is correctly owned by UID 1000)

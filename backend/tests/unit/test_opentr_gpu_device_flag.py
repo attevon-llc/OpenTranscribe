@@ -415,7 +415,7 @@ def test_a_pre_export_the_flag_agrees_with_is_not_warned_about(sandbox):
     assert "was exported, but" not in output, output
 
 
-def test_a_diar_native_export_the_flag_overrides_names_the_sidecar_flag(sandbox):
+def test_an_engine_export_the_flag_overrides_names_the_flag(sandbox):
     proc, output = _run(
         sandbox,
         "start",
@@ -424,11 +424,14 @@ def test_a_diar_native_export_the_flag_overrides_names_the_sidecar_flag(sandbox)
         "--dry-run",
         "--gpu-device",
         "1",
-        extra_env={"DIAR_NATIVE_GPU": "2"},
+        extra_env={"ENGINE_GPU_DEVICE_ID": "2"},
     )
     assert proc.returncode == 0, output
-    assert "DIAR_NATIVE_GPU=2 was exported, but this stack will use DIAR_NATIVE_GPU=1" in output
-    assert "--diar-native-gpu 2" in output, output
+    assert (
+        "ENGINE_GPU_DEVICE_ID=2 was exported, but this stack will use ENGINE_GPU_DEVICE_ID=1"
+        in (output)
+    )
+    assert "--gpu-device 2" in output, output
 
 
 @pytest.mark.parametrize("function_name", ["start_app", "reset_and_init"])

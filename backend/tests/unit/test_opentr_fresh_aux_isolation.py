@@ -100,15 +100,18 @@ def test_the_llm_test_overlay_is_isolated(source):
 
 
 def test_the_engine_overlay_and_its_sweep_file_are_isolated(source):
-    """`--with-engine` re-pins its service, and the sweep overlay is recorded with it.
+    """Every fresh stack re-pins the engine, and the sweep overlay is recorded with it.
 
     The engine publishes no port, so there is nothing to offset; what a fresh stack must not share
     is the secret file, the models directory (a host bind) and the image tag, which
     `engine_fresh_pin` moves under `.fresh/<name>/`.
     """
     isolated = _isolated_flags(source)
-    assert {"WITH_ENGINE_FLAG", "WITH_ENGINE_SWEEP_FLAG"} <= isolated
-    assert "engine_fresh_pin" in source
+    assert "WITH_ENGINE_SWEEP_FLAG" in isolated
+    fresh_block = source[source.index('if [ -n "$FRESH_FLAG" ]; then') :]
+    fresh_block = fresh_block[: fresh_block.index("fresh_prod_dispatch")]
+    assert '_aux_services+=("${FRESH_ENGINE_SERVICES[@]' in fresh_block, "re-pinned unconditionally"
+    assert 'engine_fresh_pin "$FRESH_NAME"' in fresh_block
     assert "FRESH_ENGINE_SERVICES=(ot-engine)" in (
         OPENTR.parent / "scripts" / "lib" / "engine-overlay.sh"
     ).read_text(encoding="utf-8")

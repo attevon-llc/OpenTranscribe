@@ -256,7 +256,7 @@ download_engine_models() {
     [ "$mode" = "false" ] && return 0
     if ! docker image inspect "$image" >/dev/null 2>&1; then
         [ "$mode" = "true" ] || return 0
-        print_error "OT_ENGINE_MODELS=true but the engine image $image is not built (./opentr.sh build --with-engine)"
+        print_error "OT_ENGINE_MODELS=true but the engine image $image is not built (./opentr.sh build)"
         return 1
     fi
     mkdir -p "$MODEL_CACHE_DIR/engine/tune" "$MODEL_CACHE_DIR/engine/cuda-cache"

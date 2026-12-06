@@ -1,8 +1,10 @@
 """Preprocess-lite: when the engine decodes the file, preprocess does not.
 
-The engine reads the original by object key, so the ffmpeg WAV, its MinIO and shared-volume
-staging and the waveform task are skipped; metadata extraction and the playback rendition stay.
-A run the Python path serves is unchanged (the second half of this file).
+An engine that advertises ``source.media`` reads the original by object key, so the ffmpeg WAV,
+its MinIO and shared-volume staging and the waveform task are skipped; metadata extraction and
+the playback rendition stay. An engine without it (no decoder child yet) gets the 16 kHz WAV on
+the shared volume, still without the waveform task (the engine returns the peaks). A run the
+Python path serves is unchanged (the last part of this file).
 """
 
 from __future__ import annotations
@@ -89,9 +91,10 @@ def _run(route, plan="local_gpu"):
 
 @pytest.mark.parametrize("content_type", ["video/mp4", "audio/mpeg"])
 def test_an_engine_run_extracts_no_audio_stages_no_wav_and_dispatches_no_waveform(
-    stubs, content_type
+    stubs, content_type, monkeypatch
 ):
     calls, media = stubs
+    monkeypatch.setattr(preprocess, "engine_decodes_media", lambda: True)
     media.content_type = content_type
     media.filename = "file.mp4" if content_type.startswith("video") else "file.mp3"
     context = _run(ROUTE)
@@ -119,3 +122,19 @@ def test_a_python_run_still_extracts_stages_and_dispatches_the_waveform(stubs, c
     assert {"ffmpeg_video", "ffmpeg_audio"} & set(calls.names)
     assert context["audio_temp_path"] == "<upload_temp>"
     assert context["engine_route"] is None
+
+
+@pytest.mark.parametrize("content_type", ["video/mp4", "audio/mpeg"])
+def test_an_engine_that_cannot_decode_gets_the_staged_wav_and_no_waveform_task(
+    stubs, content_type, monkeypatch
+):
+    calls, media = stubs
+    monkeypatch.setattr(preprocess, "engine_decodes_media", lambda: False)
+    media.content_type = content_type
+    media.filename = "file.mp4" if content_type.startswith("video") else "file.mp3"
+    context = _run(ROUTE)
+    assert {"shared_wav", "metadata", "rendition"} <= set(calls.names), calls.names
+    assert {"ffmpeg_video", "ffmpeg_audio"} & set(calls.names)
+    assert "waveform" not in calls.names
+    assert context["local_wav_path"] == "<shared_wav>"
+    assert context["engine_route"] == ROUTE

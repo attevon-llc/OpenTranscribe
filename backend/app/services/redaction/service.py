@@ -24,7 +24,6 @@ from app.services.redaction.config import detection_config_for_all
 from app.services.redaction.config import detector_language_support
 from app.services.redaction.config import normalize_language
 from app.services.redaction.detectors import DetectorUnavailableError
-from app.services.redaction.detectors import no_model_load
 from app.services.redaction.detectors import wordlist
 from app.services.redaction.rescan_coordination import SCAN_COMING
 from app.services.redaction.rescan_coordination import finish_scan
@@ -83,26 +82,27 @@ class RedactionService:
 
     @staticmethod
     def _batch_pii(segments, det_cfg, run_pii, file_id, failures, unavailable):
-        """Analyze every segment's PII in one parallel pass.
+        """Analyse every segment's PII in the engine, 64 chunks per call, at the bulk class.
 
-        PII is 82% of a scan and does not thread (spaCy holds the GIL), so it is fanned across
-        a process pool rather than analysed segment by segment. Returns ``(spans_per_segment,
-        run_pii)``: a ``None`` batch means the pool was unavailable or the work too small, and
-        the caller then runs PII inline exactly as before.
+        Returns ``(spans_per_segment, run_pii)``. A ``None`` batch means PII did not run: the
+        engine could not run it (``unavailable``) or a call failed (``failures`` only), and
+        ``run_pii`` comes back ``False`` so no segment is re-analysed one by one.
         """
         if not run_pii:
             return None, run_pii
-        try:
-            from app.services.redaction.detectors import pii_presidio
+        from app.services.redaction.detectors import pii_engine
 
-            batch = pii_presidio.detect_pii_batch(
-                [(str(s.text), s.words) for s in segments], det_cfg
-            )
+        try:
+            batch = pii_engine.detect_pii_batch([(str(s.text), s.words) for s in segments], det_cfg)
             return batch, run_pii
         except DetectorUnavailableError as exc:
             logger.warning("PII detector unavailable for file %s: %s", file_id, exc)
             failures.append("pii")
             unavailable.append("pii")
+            return None, False
+        except Exception:  # per-detector isolation: recorded in `failures`, file marked FAILED
+            logger.warning("PII detection failed for file %s", file_id, exc_info=True)
+            failures.append("pii")
             return None, False
 
     @staticmethod
@@ -141,12 +141,12 @@ class RedactionService:
         # Profanity (curated, user-independent → safe to cache).
         if run_profanity:
             spans.extend(wordlist.find_profanity_spans(text, words))
-        # PII (Presidio + GLiNER) — heavy, lazy import.
+        # PII (the engine's Presidio-compatible analyzer, GLiNER when configured).
         if run_pii:
             try:
-                from app.services.redaction.detectors import pii_presidio
+                from app.services.redaction.detectors import pii_engine
 
-                spans.extend(pii_presidio.detect_pii(text, words, det_cfg))
+                spans.extend(pii_engine.detect_pii(text, words, det_cfg))
             except DetectorUnavailableError as exc:
                 logger.warning("PII detector unavailable for a segment: %s", exc)
                 if failures is not None:
@@ -194,7 +194,7 @@ class RedactionService:
         from excusing them (a genuine language skip is a permanent product limit; an
         unresolvable one is not, and must stay a real, reported gap; see that
         function's docstring). But "supported" must NOT be read as "safe to run":
-        ``pii_presidio`` hardcodes ``language="en"``, so actually running these
+        ``pii_engine`` analyses as ``language="en"``, so actually running these
         detectors here would silently analyze text of unknown language as English
         and then credit it as covered — the exact "fall back to English and record
         full coverage" fail-open ``detector_language_support``'s own docstring warns
@@ -308,53 +308,46 @@ class RedactionService:
                 detector_failures.append("llm")
                 detector_unavailable.append("llm")
 
-        # Serialize GPU inference (no-op on CPU) so concurrent files never stack model
-        # activations on one GPU — peak VRAM stays bounded to a single inference.
-        from app.services.redaction.device import inference_guard
-
         pii_count = 0
         try:
-            with inference_guard():
-                # Batch toxicity scoring across all segments in one model pass (much
-                # faster than per-segment). Skipped for unsupported languages.
-                tox_scores: list[dict | None] = [None] * len(segments)
-                if run_toxicity:
-                    try:
-                        from app.services.redaction.detectors import toxicity as tox
+            # Batch toxicity scoring across all segments in one model pass (much
+            # faster than per-segment). Skipped for unsupported languages.
+            tox_scores: list[dict | None] = [None] * len(segments)
+            if run_toxicity:
+                try:
+                    from app.services.redaction.detectors import toxicity as tox
 
-                        tox_scores = tox.score_texts(
-                            [str(s.text or "") for s in segments], media.language
-                        )
-                    except DetectorUnavailableError as exc:
-                        # No weights on this box. Reported, never FAILED — re-running
-                        # downloads nothing, and `failed` is a permanent refusal in
-                        # `llm_guard`. `toxicity` is a DEFAULT category, so getting
-                        # this arm wrong breaks every redaction-enabled user at once.
-                        logger.warning(
-                            "Toxicity detector unavailable for file %s: %s", file_id, exc
-                        )
-                        detector_failures.append("toxicity")
-                        detector_unavailable.append("toxicity")
-                    except Exception:  # per-detector isolation: recorded in detector_failures
-                        # It ran and threw. Worth re-running, so this one IS a failure.
-                        logger.warning("Batch toxicity failed for file %s", file_id, exc_info=True)
-                        detector_failures.append("toxicity")
+                    tox_scores = tox.score_texts(
+                        [str(s.text or "") for s in segments], media.language
+                    )
+                except DetectorUnavailableError as exc:
+                    # No weights on this box. Reported, never FAILED — re-running
+                    # downloads nothing, and `failed` is a permanent refusal in
+                    # `llm_guard`. `toxicity` is a DEFAULT category, so getting
+                    # this arm wrong breaks every redaction-enabled user at once.
+                    logger.warning("Toxicity detector unavailable for file %s: %s", file_id, exc)
+                    detector_failures.append("toxicity")
+                    detector_unavailable.append("toxicity")
+                except Exception:  # per-detector isolation: recorded in detector_failures
+                    # It ran and threw. Worth re-running, so this one IS a failure.
+                    logger.warning("Batch toxicity failed for file %s", file_id, exc_info=True)
+                    detector_failures.append("toxicity")
 
-                pii_batch, run_pii = RedactionService._batch_pii(
-                    segments, det_cfg, run_pii, file_id, detector_failures, detector_unavailable
-                )
+            pii_batch, run_pii = RedactionService._batch_pii(
+                segments, det_cfg, run_pii, file_id, detector_failures, detector_unavailable
+            )
 
-                pii_count += RedactionService._apply_segment_spans(
-                    segments,
-                    det_cfg,
-                    tox_scores,
-                    pii_batch,
-                    llm_spans_by_idx,
-                    run_profanity=run_profanity,
-                    run_pii=run_pii,
-                    failures=detector_failures,
-                    unavailable=detector_unavailable,
-                )
+            pii_count += RedactionService._apply_segment_spans(
+                segments,
+                det_cfg,
+                tox_scores,
+                pii_batch,
+                llm_spans_by_idx,
+                run_profanity=run_profanity,
+                run_pii=run_pii,
+                failures=detector_failures,
+                unavailable=detector_unavailable,
+            )
             # An UNAVAILABLE detector is reported as skipped, not failed — FAILED is
             # not an inert label, and llm_guard turns it into a permanent refusal
             # (see DetectorUnavailableError). The maskers are unaffected either way:
@@ -473,9 +466,8 @@ class RedactionService:
 
         A segment edit invalidates that segment's cached spans — they address
         offsets in text that no longer exists — so the API process re-runs
-        detection inline. It has no Presidio or toxicity weights loaded
-        (``celery-redaction`` is the only process that preloads them), so this is
-        also the path most likely to meet a detector that cannot run.
+        detection inline, through the engine at the interactive class, so it meets
+        an engine outage like any other caller.
 
         **The failure mode this exists to prevent is a WRITE.**
         ``detect_segment_spans`` swallows a detector exception and returns the
@@ -510,7 +502,7 @@ class RedactionService:
         transcript. And it is narrow on purpose
         (:func:`~app.services.redaction.config.blocking_detector_failures`): only
         a detector feeding a category that policy actually masks may withhold, so
-        a CPU-only deployment with no Presidio that never enabled ``pii`` is
+        a deployment whose engine serves no PII and that never enabled ``pii`` is
         untouched.
 
         Args:
@@ -533,15 +525,12 @@ class RedactionService:
         try:
             det_cfg = detection_config_for_all()
             det_cfg["language"] = media_file.language
-            # Never build a model on the request thread: a detector that is not resident here
-            # reports unavailable and the file is handed to the redaction worker below.
-            with no_model_load() as refused:
-                span_dicts, toxicity = RedactionService.detect_segment_spans(
-                    str(segment.text),
-                    segment.words,
-                    det_cfg,
-                    failures=failures,
-                )
+            span_dicts, toxicity = RedactionService.detect_segment_spans(
+                str(segment.text),
+                segment.words,
+                det_cfg,
+                failures=failures,
+            )
         except Exception:  # edit-time boundary: the segment is marked stale below
             # Not just one detector — the whole re-detection. Nothing was
             # examined, and the segment's cached spans still describe the text it
@@ -551,11 +540,6 @@ class RedactionService:
 
         segment.redactions = span_dicts or None
         segment.toxicity = toxicity
-        if refused:
-            # Not resident is not "could not run anywhere": only the dedicated worker
-            # can examine this text, and a cached result computed without it would
-            # read as clean forever.
-            return RedactionService._mark_redaction_stale(db, media_file, sorted(set(refused)))
 
         blocking: list[str] = []
         if failures:

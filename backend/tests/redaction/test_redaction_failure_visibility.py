@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -11,8 +10,7 @@ import pytest
 from app.core.exceptions import ServiceUnavailableError
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.redaction import device
-from app.services.redaction.detectors import pii_presidio
+from app.services.redaction.detectors import pii_engine
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
 from app.services.redaction.service import RedactionService
 from app.services.redaction.spans import MalformedSpanError
@@ -35,25 +33,6 @@ def test_an_entry_with_no_character_range_is_still_ignored():
     assert (masked, applied) == ("call John now", [])
 
 
-def test_a_cuda_probe_error_is_logged_and_redaction_runs_on_cpu(caplog):
-    fake_torch = SimpleNamespace(
-        cuda=SimpleNamespace(
-            is_available=lambda: (_ for _ in ()).throw(RuntimeError("driver mismatch"))
-        )
-    )
-    with patch.dict("sys.modules", {"torch": fake_torch}), caplog.at_level(logging.WARNING):
-        assert device._cuda_available() is False
-    assert _traceback_records(caplog)
-
-
-def test_a_cuda_probe_bug_is_not_swallowed():
-    fake_torch = SimpleNamespace(
-        cuda=SimpleNamespace(is_available=lambda: (_ for _ in ()).throw(TypeError("bug")))
-    )
-    with patch.dict("sys.modules", {"torch": fake_torch}), pytest.raises(TypeError):
-        device._cuda_available()
-
-
 def test_a_pii_detector_crash_is_recorded_and_logs_frames_without_the_text(caplog):
     secret = "Jane Roe 555-12-3456"
 
@@ -62,7 +41,7 @@ def test_a_pii_detector_crash_is_recorded_and_logs_frames_without_the_text(caplo
 
     failures: list[str] = []
     with (
-        patch.object(pii_presidio, "detect_pii", crash),
+        patch.object(pii_engine, "detect_pii", crash),
         caplog.at_level(logging.WARNING),
     ):
         spans, _ = RedactionService.detect_segment_spans(

@@ -4220,7 +4220,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "Alcuni rilevatori di redazione sono stati saltati per questa lingua: {{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "Rilevamento avanzato dei nomi (GLiNER)",
   "settings.redactionPolicy.piiUseGliner": "Usa GLiNER per i nomi (maggiore accuratezza, più lento)",
-  "settings.redactionPolicy.piiUseGlinerHelp": "La modalità veloce usa spaCy NER per nomi/organizzazioni/luoghi (~8 ms/segmento). GLiNER è un modello zero-shot con un richiamo migliore su nomi diversi e insoliti, oltre al rilevamento degli indirizzi, ma è ~9 volte più lento su CPU (valuta una GPU tramite REDACTION_DEVICE=cuda). Questa modifica influisce sulle nuove trascrizioni; usa 'Rianalizza tutti i file' per applicarla a quelle esistenti.",
+  "settings.redactionPolicy.piiUseGlinerHelp": "La modalità veloce usa spaCy NER per nomi/organizzazioni/luoghi (~8 ms/segmento). GLiNER è un modello zero-shot con un richiamo migliore su nomi diversi e insoliti, oltre al rilevamento degli indirizzi, ma è ~9 volte più lento su CPU. Questa modifica influisce sulle nuove trascrizioni; usa 'Rianalizza tutti i file' per applicarla a quelle esistenti.",
   "notifications.redactionUpdate": "Redazione dei contenuti",
   "settings.contentRedaction.performanceNote": "Attivando questa opzione si aggiunge una scansione di moderazione dei contenuti dopo la trascrizione — circa 1 minuto per una registrazione di 5 ore (pochi secondi per i file brevi). La trascrizione appare automaticamente al termine della scansione.",
   "settings.contentRedaction.exampleLabel": "Output di esempio",

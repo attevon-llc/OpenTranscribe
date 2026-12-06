@@ -1064,14 +1064,6 @@
    "annotation": "<class 'bool'>",
    "default": "True"
   },
-  "REDACTION_DEVICE": {
-   "annotation": "<class 'str'>",
-   "default": "'auto'"
-  },
-  "REDACTION_MIN_FREE_VRAM_GB": {
-   "annotation": "<class 'float'>",
-   "default": "1.5"
-  },
   "REDACTION_PII_USE_GLINER": {
    "annotation": "<class 'bool'>",
    "default": "False"

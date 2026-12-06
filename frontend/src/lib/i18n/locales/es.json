@@ -4220,7 +4220,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "Se omitieron algunos detectores de redacción para este idioma: {{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "Detección mejorada de nombres (GLiNER)",
   "settings.redactionPolicy.piiUseGliner": "Usar GLiNER para nombres (más preciso, más lento)",
-  "settings.redactionPolicy.piiUseGlinerHelp": "El modo rápido usa NER de spaCy para nombres, organizaciones y lugares (~8 ms/segmento). GLiNER es un modelo zero-shot con mejor recall en nombres variados e inusuales, además de detección de direcciones, pero es ~9 veces más lento en CPU (considera una GPU con REDACTION_DEVICE=cuda). Cambiar esto afecta a las transcripciones nuevas; usa 'Volver a analizar todos los archivos' para aplicarlo a las existentes.",
+  "settings.redactionPolicy.piiUseGlinerHelp": "El modo rápido usa NER de spaCy para nombres, organizaciones y lugares (~8 ms/segmento). GLiNER es un modelo zero-shot con mejor recall en nombres variados e inusuales, además de detección de direcciones, pero es ~9 veces más lento en CPU. Cambiar esto afecta a las transcripciones nuevas; usa 'Volver a analizar todos los archivos' para aplicarlo a las existentes.",
   "notifications.redactionUpdate": "Censura de contenido",
   "settings.contentRedaction.performanceNote": "Activar esto añade un análisis de moderación de contenido tras la transcripción: aproximadamente 1 minuto para una grabación de 5 horas (segundos en archivos cortos). La transcripción aparece automáticamente cuando termina el análisis.",
   "settings.contentRedaction.exampleLabel": "Ejemplo de salida",

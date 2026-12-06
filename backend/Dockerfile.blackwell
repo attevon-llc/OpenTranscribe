@@ -196,12 +196,13 @@ RUN pip install --no-cache-dir --force-reinstall \
 # forbids. `tests/unit/test_requirements_pinned.py` fails if this comes back.
 
 # ---------------------------------------------------------------------------
-# Install WhisperX, faster-whisper and gliner (second step, --no-deps: preserves the NVIDIA
+# Install WhisperX and faster-whisper (second step, --no-deps: preserves the NVIDIA
 # torch stack and keeps the pinned onnxruntime-gpu authoritative)
 # ---------------------------------------------------------------------------
 # Same two-step install as Dockerfile.prod: requirements-nodeps.txt is the only place these
 # are pinned. This used to be an inline `whisperx==3.8.1` (prod ships 3.8.6) and never
-# installed faster-whisper or gliner at all, so the image differed from prod and a venv.
+# installed faster-whisper at all, so the image differed from prod and a venv. (gliner was
+# installed here too until v0.8.0 RF-R1 moved GLiNER into the engine.)
 RUN pip install --no-cache-dir --no-warn-script-location --no-deps -r requirements-nodeps.txt
 
 # ---------------------------------------------------------------------------

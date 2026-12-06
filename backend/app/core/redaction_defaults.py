@@ -5,14 +5,19 @@ DB-backed redaction settings.
 # =============================================================================
 # Content Redaction Settings
 # =============================================================================
-# Detection models (pre-downloaded at build/startup; loaded only by the
-# celery-redaction worker when PRELOAD_REDACTION_MODELS=true).
+# Detection models. The engine serves them (Text.DetectPii's span model and Text.Classify,
+# engine/models/manifest.toml); these are the Hugging Face repository ids the calls name.
 REDACTION_PII_GLINER_MODEL = "knowledgator/gliner-pii-base-v1.0"
 # Standard-architecture toxicity classifiers (load natively, NO trust_remote_code —
 # avoids executing arbitrary remote code). toxic-bert is multi-label
 # (toxic/severe_toxic/obscene/threat/insult/identity_hate).
 REDACTION_TOXICITY_MODEL_EN = "unitary/toxic-bert"
 REDACTION_TOXICITY_MODEL_MULTI = "unitary/multilingual-toxic-xlm-roberta"
+
+# gRPC deadlines of one detector call to the engine (64 texts at most): a person waiting
+# (a segment edit, a search page, a chat turn) and a worker's scan.
+REDACTION_ENGINE_TIMEOUT_INTERACTIVE_S = 15.0
+REDACTION_ENGINE_TIMEOUT_BULK_S = 120.0
 
 # Current detection "model version" — bump to invalidate cached spans on a model
 # upgrade (the admin re-index targets files whose redaction_model_version differs).

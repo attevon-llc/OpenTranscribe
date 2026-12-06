@@ -86,7 +86,9 @@ class LocalAsrModel:
         acceptance_required: Whether the operator must accept the licence first.
         licence_url: Where the licence text is.
         vram_weights_mb: Size of the weights in memory, in MB (a hint).
-        engine_served: Whether the engine already serves it, which requires a manifest set.
+        engine_served: Whether the engine serves it (its config has a ``[models.<engine_id>]``
+            table), which requires a manifest set: its own, or ``<engine_id>-native`` for a
+            model the native runtime serves.
         native_source: The Hugging Face ``(repository, revision)`` the engine's native runtime
             exports its weights from (``ot-engine models export-whisper``); ``None`` when the
             native runtime does not serve the model. Its manifest set is
@@ -154,7 +156,7 @@ def _whisper(
     """Build a Whisper/CT2 entry; CrisperWhisper alone overrides the licence and normaliser.
 
     A ``native_source`` adds the engine's ``native`` runtime, which exports its weights from that
-    Hugging Face checkpoint.
+    Hugging Face checkpoint; the engine serves exactly those Whisper models (``engine_served``).
     """
     crisper = model_id == "nyrahealth/faster_CrisperWhisper"
     return LocalAsrModel(
@@ -186,6 +188,7 @@ def _whisper(
         ),
         vram_weights_mb=approx_bytes // 1_000_000,
         is_default=is_default,
+        engine_served=native_source is not None,
         native_source=native_source,
     )
 
@@ -196,6 +199,7 @@ def _parakeet(
     revision: str,
     languages: tuple[str, ...],
     files: tuple[str, ...],
+    engine_served: bool = False,
 ) -> LocalAsrModel:
     return LocalAsrModel(
         id=f"parakeet-tdt-0.6b-{version}",
@@ -221,6 +225,7 @@ def _parakeet(
         acceptance_required=False,
         licence_url=_PARAKEET_URL.format(version),
         vram_weights_mb=approx_bytes // 1_000_000,
+        engine_served=engine_served,
     )
 
 
@@ -386,6 +391,8 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         "01ffcdb65d1e0087f4f12bbe87f5413f9b429626",
         PARAKEET_V3_LANGUAGES,
         PARAKEET_V3_FILES,
+        # The engine serves v3 on scriptrs (models.parakeet-tdt-0_6b-v3); v2 has no engine config.
+        engine_served=True,
     ),
     _parakeet(
         "v2",

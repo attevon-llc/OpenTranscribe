@@ -118,6 +118,11 @@ async fn health_and_capacity_report_the_gender_model_only_when_it_is_loaded() {
     assert_eq!(j["models_gender"], true);
     let features = j["features"].as_array().expect("features");
     assert!(features.contains(&json!("jobs.gender")) && features.contains(&json!("embed.gender")));
+    let loaded = j["loaded_models"].as_array().expect("loaded_models");
+    assert!(
+        loaded.contains(&json!("gender")) && loaded.contains(&json!("speakrs-community1")),
+        "{loaded:?}"
+    );
     e.stop().await;
 }
 
@@ -392,6 +397,12 @@ async fn health_carries_the_fields_the_client_reads_and_readyz_is_ready() {
     assert!(
         !features.contains(&json!("jobs.gender")) && !features.contains(&json!("embed.gender")),
         "no model, no gender features"
+    );
+    assert!(
+        !j["loaded_models"]
+            .as_array()
+            .expect("loaded_models")
+            .contains(&json!("gender"))
     );
     assert_eq!(j["engine"], "ot-engine");
     assert!(j["crates"]["speakrs"].is_string() && j["contract_version"].is_string());

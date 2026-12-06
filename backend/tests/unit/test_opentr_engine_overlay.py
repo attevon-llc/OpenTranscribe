@@ -145,7 +145,7 @@ def test_every_service_that_called_the_sidecar_calls_the_engine_with_the_secret(
     engine = _load(ENGINE)["services"]
     sidecar_callers = _patched(DIAR_NATIVE) - {"diar-native"}
     assert sidecar_callers, "the diar-native overlay patches no caller: this test would be vacuous"
-    wanted = sidecar_callers | {"backend", "celery-cpu-worker"}
+    wanted = sidecar_callers | {"backend", "celery-cpu-worker", "celery-redaction"}
     assert wanted <= _patched(ENGINE), sorted(wanted - _patched(ENGINE))
     for name in wanted:
         env = _env(engine[name])
@@ -212,6 +212,19 @@ def test_the_runtime_image_has_the_ca_store_models_pull_verifies_tls_with() -> N
     assert re.search(r"apt-get install[^\n]*\bca-certificates\b", code), (
         "the runtime stage must install ca-certificates"
     )
+
+
+def test_the_runtime_image_carries_a_pinned_cublaslt_where_the_loader_finds_it() -> None:
+    """Whisper and the encoders plan their GEMMs with cuBLASLt, which cudakit opens at run time
+    (libcublasLt.so.12/.13 through the ldconfig cache). The image installs no CUDA toolkit, so
+    without this every such model faulted at load: "could not load the cuBLASLt shared library"."""
+    dockerfile = (ROOT / "engine" / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    code = "\n".join(line for line in dockerfile.splitlines() if not line.lstrip().startswith("#"))
+    assert re.search(r"CUBLAS_WHEEL_SHA256=[0-9a-f]{64}\b", code), "the wheel is pinned by sha256"
+    assert "sha256sum -c" in code
+    runtime = code[code.index(" AS runtime") :]
+    assert "libcublasLt.so.13" in runtime
+    assert re.search(r"ld\.so\.conf\.d/[^\s]*cublas[^\n]*\n?.*ldconfig", runtime, re.S)
 
 
 # ---- opentr.sh --------------------------------------------------------------------------

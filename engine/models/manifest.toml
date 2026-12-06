@@ -14,14 +14,6 @@
 # Licence: the files are CC-BY-4.0 and ungated; attribution is in NOTICE. The set is downloaded by
 # the operator's own deployment and never redistributed by this project.
 
-# The Silero VAD model is not a set here: the engine reads faster-whisper 1.2.1's
-# `silero_vad_v6.onnx` (MIT; github.com/SYSTRAN/faster-whisper, tag v1.2.1,
-# faster_whisper/assets/), whose sha256 is pinned in `ot_engine_vad::silero::SILERO_V6_SHA256`, and
-# a set can only name a Hugging Face repository and revision, and the project has no repository of
-# this file. The other published v6 weights (avencera/silero-vad-v6-safetensors, silero-vad
-# 6.2.3) differ in every layer. It becomes a set once the manifest takes URL sources (RF-S3) or the
-# project mirror exists (FD-4).
-
 schema = 1
 
 [sets.diar]
@@ -140,6 +132,28 @@ sha256 = "b237dd54941f1123c936c5a69d136c568f1d166003877650ef71855ee6e3a7da"
 name = "preprocessor_config.json"
 size = 215
 sha256 = "8cdfd65ff4115423185a1512bdae100e2e0cd744f5b322417429944aaafd0827"
+
+# The Silero VAD v6 the engine runs before speech recognition (`ot-engine-vad`): the exact file
+# faster-whisper 1.2.1 ships (faster_whisper/assets/silero_vad_v6.onnx, MIT), so its probabilities
+# are v0.7.0's. faster-whisper publishes it only in its git tree, so the set is fetched by URL at
+# the commit tag v1.2.1 names and pinned by size and sha256; the sha256 is also the one the VAD
+# checks at load (`ot_engine_vad::silero::SILERO_V6_SHA256`), and `vad.model` names
+# <models root>/vad/<revision>/silero_vad_v6.onnx (tests/models_cli.rs keeps the three equal). The
+# other published v6 weights (avencera/silero-vad-v6-safetensors, silero-vad 6.2.3) differ in
+# every layer and are not used.
+[sets.vad]
+source = "url"
+repository = "SYSTRAN/faster-whisper"
+revision = "65882eee9f5cdbeeb2d877f1131d48cf241b327d"
+dir = "vad"
+license = "MIT"
+gated = false
+
+[[sets.vad.files]]
+name = "silero_vad_v6.onnx"
+url = "https://raw.githubusercontent.com/SYSTRAN/faster-whisper/65882eee9f5cdbeeb2d877f1131d48cf241b327d/faster_whisper/assets/silero_vad_v6.onnx"
+size = 1245151
+sha256 = "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2"
 
 # spaCy en_core_web_sm 3.8.0 (plan docs/design/v080_rust_full_pipeline_plan.md section 4.2 item 1):
 # the original wheel, which ot-spacy reads natively (no conversion, nothing hosted by this

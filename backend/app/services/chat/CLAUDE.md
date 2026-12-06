@@ -60,7 +60,7 @@ phased, and the phase boundaries are a correctness constraint rather than tidine
 1  rewrite + route                     LLM round trip        NO session
 2  counted tier (answer_aggregation)   Postgres ↔ OpenSearch short sessions, opened inside
 3  retrieve_context                    OpenSearch/engine     NO session
-4  mask_chunks / mask_digests          Postgres + Presidio   short sessions, opened inside
+4  mask_chunks / mask_digests          Postgres + engine PII short sessions, opened inside
    scope_digest_hits / build_file_summaries   Postgres       one short session each
 5  build_overview + diagnostics        pure                  NO session
    describe_context_languages          Postgres              ONE short session
@@ -85,8 +85,9 @@ Three rules that keep it fixed:
   "no Postgres" and those shapes decline, exactly as the old `db=None` did.
 - **`mask_chunks` / `mask_digests` take the factory too (issue #83), because MASKING IS NOT
   ALWAYS FAST.** The cached-span path is sub-millisecond, but a file whose scan cannot be
-  trusted falls through to `_mask_inline`, which runs Presidio *here and now* — and a cold
-  `AnalyzerEngine` build is ~10 s. Measured through the real masker against real Postgres, one
+  trusted falls through to `_mask_inline`, which calls the engine's PII analyzer *here and now*
+  (a network wait up to its deadline; until v0.8.0 a cold in-process `AnalyzerEngine` build of
+  ~10 s). Measured through the real masker against real Postgres, one
   chunk, cold process: the session was open **14,262 ms** with **13,898 ms** of it
   `idle in transaction`; after the split, **266 ms** open and **0 ms** idle in transaction
   (0 of 540 samples), with byte-identical masked output. Warm, the same call went 15.2 ms open

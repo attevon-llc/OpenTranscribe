@@ -4162,7 +4162,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "Some redaction detectors were skipped for this language: {{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "Enhanced name detection (GLiNER)",
   "settings.redactionPolicy.piiUseGliner": "Use GLiNER for names (higher accuracy, slower)",
-  "settings.redactionPolicy.piiUseGlinerHelp": "Fast mode uses spaCy NER for names/orgs/locations (~8 ms/segment). GLiNER is a zero-shot model with better recall on diverse and uncommon names plus address detection, but it is ~9x slower on CPU (consider a GPU via REDACTION_DEVICE=cuda). Changing this affects new transcripts; use 'Re-scan all files' to apply to existing ones.",
+  "settings.redactionPolicy.piiUseGlinerHelp": "Fast mode uses spaCy NER for names/orgs/locations (~8 ms/segment). GLiNER is a zero-shot model with better recall on diverse and uncommon names plus address detection, but it is ~9x slower on CPU. Changing this affects new transcripts; use 'Re-scan all files' to apply to existing ones.",
   "notifications.redactionUpdate": "Content Redaction",
   "settings.contentRedaction.performanceNote": "Turning this on adds a content-moderation scan after transcription — roughly 1 minute for a 5-hour recording (seconds for short files). The transcript appears automatically once the scan finishes.",
   "settings.contentRedaction.exampleLabel": "Example output",

@@ -168,9 +168,19 @@ fn every_3080ti_value_cites_its_row_date_and_command() {
             comment.clear();
             continue;
         }
-        let row = ["S1", "S4", "S4b", "S8", "S14", "L0-G item 3a", "S3", "S7"]
-            .iter()
-            .any(|r| comment.contains(r));
+        let row = [
+            "S1",
+            "S4",
+            "S4b",
+            "S8",
+            "S14",
+            "L0-G item 3a",
+            "S3",
+            "S7",
+            "N3",
+        ]
+        .iter()
+        .any(|r| comment.contains(r));
         let dated = comment.contains("2026-");
         let command = comment.contains("measured by");
         assert!(

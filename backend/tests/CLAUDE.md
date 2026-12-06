@@ -162,8 +162,10 @@ what it appears to. A green one from the wrong schema is worse.
   every path, the escape hatch's included; every host-side script that sets
   `CUDA_VISIBLE_DEVICES` must set it too (`unit/test_cuda_device_order_guard.py`). The engine's
   own guard rests on the card's PCI bus id and UUID, not on the index: `engine/README.md`.
-- `@pytest.mark.models` = needs Presidio/GLiNER/toxicity weights; those modules also
-  `importorskip` + `preload()`-skip, so fast CI passes without weights.
+- `@pytest.mark.models` = needs real model weights in this process (embedding/diarization
+  suites). The redaction detectors are no longer among them: they run in the engine, the unit
+  suites use `fixtures/fake_text_engine.py`, and the real-engine check is
+  `integration/test_redaction_engine_live.py`.
 - Module-level `skipif` env gates → suite. ⚠️ **The seven security-suite gates that used to
   head this list are GONE** (`RUN_PKI_TESTS`, `RUN_MFA_TESTS`, `RUN_LLM_TESTS`,
   `RUN_FEDRAMP_TESTS`, `RUN_FIPS_TESTS`, `RUN_AUTH_CONFIG_TESTS`, `RUN_ADVANCED_ADMIN_TESTS`).

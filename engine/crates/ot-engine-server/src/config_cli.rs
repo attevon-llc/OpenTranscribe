@@ -9,7 +9,7 @@ use ot_engine_config::{
     ConfigError, GpuFacts, LoadInputs, Loaded, ProcessEnv, canonical, check_file, load,
 };
 
-use ot_engine_server::card_rules::CardRules;
+use ot_engine_server::card_rules::{CardRules, card_facts_system};
 
 /// Exit code for a configuration that does not load or validate.
 const EXIT_INVALID: u8 = 2;
@@ -45,7 +45,14 @@ pub struct PrintArgs {
     /// Operator file to layer over the profile.
     #[arg(long)]
     operator_file: Option<PathBuf>,
-    /// Card name for profile auto-selection; without it the `cpu` profile is chosen.
+    /// Resolve `gpu.profile = "auto"` against the card this process opens (CUDA ordinal 0, the
+    /// one card the engine container sees), as `serve` does: what a running engine prints in
+    /// `./opentr.sh engine config print --effective --opened-card`. Reads the card's name and
+    /// memory only; no context is created.
+    #[arg(long, conflicts_with = "gpu_name")]
+    opened_card: bool,
+    /// Card name for profile auto-selection; without it (and without `--opened-card`) the `cpu`
+    /// profile is chosen.
     #[arg(long, requires = "gpu_total_mb")]
     gpu_name: Option<String>,
     /// Card total memory, MB.
@@ -102,11 +109,20 @@ fn report(loaded: &Loaded, out: &mut dyn Write) -> std::io::Result<()> {
 }
 
 fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
-    let gpu = args
-        .gpu_name
-        .clone()
-        .zip(args.gpu_total_mb)
-        .map(|(name, total_mb)| GpuFacts { name, total_mb });
+    let gpu = if args.opened_card {
+        match card_facts_system(0) {
+            Ok(facts) => facts,
+            Err(e) => {
+                let _ = writeln!(err, "cannot read the card for gpu.profile: {e}");
+                return ExitCode::from(EXIT_INVALID);
+            }
+        }
+    } else {
+        args.gpu_name
+            .clone()
+            .zip(args.gpu_total_mb)
+            .map(|(name, total_mb)| GpuFacts { name, total_mb })
+    };
     let inputs = LoadInputs {
         operator_file: args.operator_file.as_deref(),
         env: &ProcessEnv,

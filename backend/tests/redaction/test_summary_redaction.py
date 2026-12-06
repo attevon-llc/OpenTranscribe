@@ -115,9 +115,8 @@ def test_a_redaction_disabled_reader_gets_the_summary_untouched(
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.models
 def test_pii_in_the_bluf_is_masked(
-    client, db_session, normal_user, user_token_headers, resident_pii_analyzer
+    client, db_session, normal_user, user_token_headers, fake_text_engine
 ):
     """The headline defect: the BLUF restated a phone number the transcript masked."""
     media_file = _make_file(
@@ -135,9 +134,8 @@ def test_pii_in_the_bluf_is_masked(
     )
 
 
-@pytest.mark.models
 def test_every_section_is_masked_not_only_the_first(
-    client, db_session, normal_user, user_token_headers, resident_pii_analyzer
+    client, db_session, normal_user, user_token_headers, fake_text_engine
 ):
     """⚠️ The anti-batching test. Do not "optimise" detection into one call.
 
@@ -165,9 +163,8 @@ def test_every_section_is_masked_not_only_the_first(
     )
 
 
-@pytest.mark.models
 def test_nested_lists_and_dicts_are_masked(
-    client, db_session, normal_user, user_token_headers, resident_pii_analyzer
+    client, db_session, normal_user, user_token_headers, fake_text_engine
 ):
     """``summary_data`` is free-form JSON, so the walk must not name known fields."""
     media_file = _make_file(
@@ -241,40 +238,27 @@ def test_the_admin_force_floor_reaches_the_summary(
     assert "Damn" not in bluf, f"the admin force floor did not reach the summary: {bluf!r}"
 
 
-def test_a_profanity_only_policy_never_builds_the_pii_analyzer(
-    client, db_session, normal_user, user_token_headers, monkeypatch
+def test_a_profanity_only_policy_never_calls_the_pii_analyzer(
+    client, db_session, normal_user, user_token_headers, fake_text_engine
 ):
-    """Presidio costs 0.8-2.1 s to construct; a profanity-only reader must not pay it.
+    """PII analysis is an engine call per leaf; a profanity-only reader must not pay it.
 
-    Asserting the analyzer is never *constructed* rather than that the output is
-    unmasked: the latter passes just as well if PII detection ran and found
-    nothing, which is the expensive outcome this gate exists to prevent.
+    Asserting the engine is never *asked* rather than that the output is unmasked: the
+    latter passes just as well if PII detection ran and found nothing, which is the
+    expensive outcome this gate exists to prevent.
     """
-    from app.services.redaction.detectors import pii_presidio
-
-    calls: list[str] = []
-
-    def _explode(*args, **kwargs):
-        calls.append("pii")
-        raise AssertionError("the PII analyzer was constructed for a profanity-only policy")
-
-    # `_cached` is the one place the AnalyzerEngine is built or returned, so any
-    # PII detection at all goes through it.
-    monkeypatch.setattr(pii_presidio, "_cached", _explode)
-
     media_file = _make_file(db_session, normal_user, {"bluf": f"Damn. {_PHONE_SENTENCE}"})
     _enable_redaction(db_session, normal_user, categories='["profanity"]')
 
     bluf = _get_summary(client, user_token_headers, media_file)["bluf"]
 
-    assert not calls, "the PII analyzer was constructed"
+    assert fake_text_engine.pii_requests == [], "the PII analyzer was called"
     assert "Damn" not in bluf, "profanity masking did not run"
     assert PHONE in bluf, "PII was masked under a profanity-only policy"
 
 
-@pytest.mark.models
 def test_a_share_recipients_own_policy_governs_not_the_owners(
-    client, db_session, normal_user, other_user, user_token_headers, resident_pii_analyzer
+    client, db_session, normal_user, other_user, user_token_headers, fake_text_engine
 ):
     """The subject is the REQUESTING user — the read-surface rule from #85.
 

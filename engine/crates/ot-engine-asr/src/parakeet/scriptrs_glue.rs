@@ -1,5 +1,5 @@
-//! scriptrs behind [`SliceScheduler`] (feature `parakeet`, which needs the patched clone: the
-//! cache budget is the U1 patch, `engine/upstream/UPSTREAM_PRS.md`).
+//! scriptrs behind [`SliceScheduler`] (feature `parakeet`, which needs the U1 patch for the
+//! cache budget, `engine/upstream/UPSTREAM_PRS.md`).
 //!
 //! Everything scriptrs-specific is here, so the backend, the rotation and the registry glue
 //! build and test without it:

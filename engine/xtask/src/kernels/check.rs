@@ -7,7 +7,7 @@ use cudakit_build::Area;
 
 use super::gate::{self, Dep, Package};
 use super::manifest::{AreaEntry, Manifest, State};
-use super::projects::KernelProject;
+use super::projects::{CUDA_IMAGES, KernelProject};
 use super::{KernelsError, embeds, scope};
 
 /// Checks `projects` under `root`; `rebuild` also rebuilds cubins byte for byte (pinned
@@ -19,7 +19,7 @@ use super::{KernelsError, embeds, scope};
 pub fn check(projects: &[&KernelProject], root: &Path, rebuild: bool) -> Result<(), KernelsError> {
     let manifest = Manifest::read(root)?;
     let mut problems = unknown_projects(&manifest);
-    let mut packages = None;
+    let packages = workspace_packages(root)?;
     for project in projects {
         let areas: Vec<&AreaEntry> = manifest.areas_of(project.build.name).collect();
         problems.extend(declaration_problems(project, &areas));
@@ -40,13 +40,17 @@ pub fn check(projects: &[&KernelProject], root: &Path, rebuild: bool) -> Result<
             ));
         }
         if areas.iter().any(|area| area.state == State::SourceOnly) {
-            if packages.is_none() {
-                packages = Some(workspace_packages(root)?);
-            }
-            if let Some(packages) = &packages {
-                problems.extend(feature_problems(project, root, packages));
-            }
+            problems.extend(feature_problems(project, root, &packages));
         }
+        problems.extend(CUDA_IMAGES.iter().filter_map(|image| {
+            gate::missing_image_kernels(
+                &packages,
+                project.host_crate,
+                project.feature_prefix,
+                project.launched_by,
+                *image,
+            )
+        }));
     }
     if problems.is_empty() {
         println!("kernel checks passed for {} project(s)", projects.len());
@@ -224,6 +228,7 @@ fn workspace_packages(root: &Path) -> Result<BTreeMap<String, Package>, KernelsE
                     features: dep.features,
                     default: dep.uses_default_features,
                     optional: dep.optional,
+                    dev: dep.kind == cargo_metadata::DependencyKind::Development,
                 })
                 .collect();
             let features = package.features.into_iter().collect();

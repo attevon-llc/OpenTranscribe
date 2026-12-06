@@ -60,6 +60,23 @@ impl PcmArena {
     pub fn pages_in_use(&self) -> usize {
         self.pages - self.permits.available_permits()
     }
+
+    /// One page of the arena if one is free now, without waiting: for a consumer that holds
+    /// pages on a thread it cannot block (a model runner) and has another way to go on when the
+    /// arena is full. Dropping the permit gives the page back.
+    #[must_use]
+    pub fn try_page(&self) -> Option<PagePermit> {
+        Arc::clone(&self.permits)
+            .try_acquire_owned()
+            .ok()
+            .map(|permit| PagePermit { _permit: permit })
+    }
+}
+
+/// One page of a [`PcmArena`], held until dropped.
+#[derive(Debug)]
+pub struct PagePermit {
+    _permit: OwnedSemaphorePermit,
 }
 
 /// A reader of a job's PCM: the VAD, the ASR front end, the diarization front end.
@@ -249,6 +266,22 @@ impl<D: DeviceBackend> DevicePcm<D> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn try_page_takes_a_free_page_and_gives_it_back_on_drop() {
+        let arena = PcmArena::new(2 * PAGE_BYTES as u64);
+        let first = arena.try_page();
+        let second = arena.try_page();
+        assert!(first.is_some() && second.is_some());
+        assert!(
+            arena.try_page().is_none(),
+            "a full arena has no page to give"
+        );
+        assert_eq!(arena.pages_in_use(), 2);
+        drop(first);
+        assert_eq!(arena.pages_in_use(), 1);
+        assert!(arena.try_page().is_some());
+    }
 
     #[test]
     fn an_arena_rounds_down_to_whole_pages_and_holds_at_least_one() {

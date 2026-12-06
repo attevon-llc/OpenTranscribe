@@ -11,16 +11,20 @@
 //! [`Driver`] runs the executor inside it. One model per runner, one runner per model: every
 //! job's windows share these weights and this lane.
 
+use std::cell::RefCell;
+use std::ops::Range;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, Weak};
 
+use ot_engine_gpu::pcm::PcmArena;
 use ot_engine_gpu::runner::Driver;
 use ot_engine_gpu::{Governor, ModelId, Residency};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::cuda::footprint::LaneFootprint;
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
+use ot_whisper::input::{PcmSource, PcmWindow, WindowSource};
 use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
@@ -33,8 +37,9 @@ use ot_whisper::reference::search::WindowSearch;
 use ot_whisper::residency::{LaneLeaseError, LeasedLane, Leases, lease_lane, weights_bytes};
 use ot_whisper::weights::ModelWeights;
 
+use super::devpcm::{JobPages, Unplaced, pages_of};
 use super::engine::{GovernorLeases, Unbudgeted};
-use super::exec::{Exec, Featurize, Kind, Lanes, Work};
+use super::exec::{Exec, Featurize, JobPlan, Kind, Lanes, Work};
 use super::feed::Feed;
 use super::text::WhisperText;
 use crate::error::AsrError;
@@ -89,6 +94,10 @@ pub struct Budget {
     /// The engine's VRAM governor, the model's id in it and its residency; `None` leases
     /// nothing (the host lane, or an engine without a card budget).
     pub governor: Option<(Arc<dyn Governor>, ModelId, Residency)>,
+    /// The DevicePcm arena (`gpu.pcm_arena_mb`): with one, the CUDA lane reads a job's spool
+    /// windows from PCM pages on the device and uploads no features; `None` featurises every
+    /// window on the host.
+    pub pcm_arena: Option<Arc<PcmArena>>,
 }
 
 impl std::fmt::Debug for Budget {
@@ -96,6 +105,7 @@ impl std::fmt::Debug for Budget {
         f.debug_struct("Budget")
             .field("tune", &self.tune)
             .field("governed", &self.governor.is_some())
+            .field("device_pcm", &self.pcm_arena.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -106,16 +116,50 @@ impl Default for Budget {
             observer: Arc::new(NoObserver),
             tune: None,
             governor: None,
+            pcm_arena: None,
         }
     }
 }
 
-struct CudaFeatures<'r> {
-    runtime: &'r WhisperRuntime,
-    mel: DeviceMel,
+/// The tune options of a model whose GEMM algorithms persist under the models volume `models`
+/// (WN-9): a product the file lacks is tuned by timing (cudakit's `Tuning` defaults, whose 1.05
+/// margin keeps near-ties from flipping between processes) and recorded, so the first load tunes
+/// and writes `<models>/engine/tune/<key>.json` and every later load reads it. `None` takes
+/// cuBLASLt's first heuristic and stores nothing.
+pub(crate) fn tune_options(models: Option<PathBuf>) -> Option<TuneOptions> {
+    models.map(|models| TuneOptions {
+        models,
+        tuning: Some(cudakit::Tuning::default()),
+    })
 }
 
-impl Featurize for CudaFeatures<'_> {
+/// Each live job's pages, by a weak handle on its plan (dropped once the plan is).
+type LiveJobs = RefCell<Vec<(Weak<JobPlan>, Arc<JobPages>)>>;
+
+struct CudaFeatures<'m, 'r> {
+    runtime: &'r WhisperRuntime,
+    model: &'m DeviceModel<'r>,
+    mel: DeviceMel,
+    /// The arena, and each live job's pages (dropped once its plan is).
+    pcm: Option<(Arc<PcmArena>, LiveJobs)>,
+}
+
+/// `job`'s pages, made on its first window; pages of finished jobs are dropped here.
+fn job_pages(jobs: &LiveJobs, job: &Arc<JobPlan>) -> Arc<JobPages> {
+    let mut jobs = jobs.borrow_mut();
+    jobs.retain(|(plan, _)| plan.strong_count() > 0);
+    if let Some((_, pages)) = jobs
+        .iter()
+        .find(|(plan, _)| plan.upgrade().is_some_and(|p| Arc::ptr_eq(&p, job)))
+    {
+        return Arc::clone(pages);
+    }
+    let pages = JobPages::new();
+    jobs.push((Arc::downgrade(job), Arc::clone(&pages)));
+    pages
+}
+
+impl Featurize for CudaFeatures<'_, '_> {
     fn n_mels(&self) -> usize {
         self.mel.n_mels()
     }
@@ -123,6 +167,44 @@ impl Featurize for CudaFeatures<'_> {
     fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError> {
         host_features(self.runtime, &self.mel, pcm)
             .map_err(|e| AsrError::Backend(format!("device log-mel: {e}")))
+    }
+
+    fn device_window(
+        &self,
+        job: &Arc<JobPlan>,
+        spans: &[Range<u64>],
+    ) -> Option<(WindowSource, u64)> {
+        let (arena, jobs) = self.pcm.as_ref()?;
+        let spool = job.source.as_ref()?;
+        let pages = job_pages(jobs, job);
+        let io = (self.runtime, self.model.observer());
+        match pages.ensure(pages_of(spans), io, arena, &**spool) {
+            Ok(uploaded) => {
+                let source: Arc<dyn PcmSource> = pages;
+                let window = PcmWindow {
+                    source,
+                    ranges: spans.to_vec(),
+                };
+                Some((window.into(), uploaded))
+            }
+            Err(Unplaced::NoRoom) => None,
+            Err(Unplaced::Failed(e)) => {
+                tracing::warn!(error = %e, "a window's PCM did not reach the device; it is featurised on the host");
+                None
+            }
+        }
+    }
+
+    fn idle(&self) {
+        if let Some((_, jobs)) = &self.pcm {
+            jobs.borrow_mut()
+                .retain(|(plan, _)| plan.strong_count() > 0);
+        }
+        // Products first planned in the run that just ended were tuned: persist them now, not
+        // only at shutdown, so a process that is killed still leaves its tune file.
+        if let Err(e) = self.model.save_tuning() {
+            tracing::warn!(error = %e, "the tuned GEMM algorithms were not saved; the next start plans them again");
+        }
     }
 }
 
@@ -246,19 +328,22 @@ fn leased<'m, 'r, L: Leases>(
     leases: &L,
     model: &'m DeviceModel<'r>,
     (shape, rules, launch): (LaneShape, &LaneRules, StepLaunch),
-    heads: Option<&[[usize; 2]]>,
+    (heads, device_input): (Option<&[[usize; 2]]>, bool),
 ) -> Result<LeasedLane<CudaLane<'m, 'r>, L::Lease>, String> {
     let dims = model.dims();
     lease_lane(
         leases,
         shape,
-        |s| LaneFootprint::of(&dims, s, false),
+        |s| LaneFootprint::of(&dims, s, device_input),
         |s| {
-            let lane = CudaLane::new(model, s, rules, launch)?;
-            Ok(match heads {
-                Some(h) => lane.with_alignment(h)?,
-                None => lane,
-            })
+            let mut lane = CudaLane::new(model, s, rules, launch)?;
+            if let Some(h) = heads {
+                lane = lane.with_alignment(h)?;
+            }
+            if device_input {
+                lane = lane.with_device_input()?;
+            }
+            Ok(lane)
         },
     )
     .map_err(|e: LaneLeaseError<DeviceError>| e.to_string())
@@ -274,10 +359,7 @@ fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool
     };
     let options = ModelOptions {
         observer: Arc::clone(&setup.budget.observer),
-        tune: setup.budget.tune.clone().map(|models| TuneOptions {
-            models,
-            tuning: None,
-        }),
+        tune: tune_options(setup.budget.tune.clone()),
     };
     let model = match DeviceModel::with_options(&runtime, &setup.weights, options) {
         Ok(m) => m,
@@ -295,8 +377,21 @@ fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool
     };
     let (shape, lid_shape) = shapes(&setup);
     let heads = setup.weights.manifest().alignment_heads.clone();
-    let decode = leased(leases, &model, (shape, &setup.rules, launch), Some(&heads));
-    let detect = leased(leases, &model, (lid_shape, &setup.lid_rules, launch), None);
+    let arena = setup.budget.pcm_arena.clone();
+    let device_input = arena.is_some();
+    let decode = leased(
+        leases,
+        &model,
+        (shape, &setup.rules, launch),
+        (Some(&heads), device_input),
+    );
+    // Language detection reads its probe windows from the host: a few windows per file.
+    let detect = leased(
+        leases,
+        &model,
+        (lid_shape, &setup.lid_rules, launch),
+        (None, false),
+    );
     let (decode, detect) = match (decode, detect) {
         (Ok(d), Ok(l)) => (d, l),
         (Err(e), _) | (_, Err(e)) => {
@@ -320,7 +415,9 @@ fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool
         built,
         CudaFeatures {
             runtime: &runtime,
+            model: &model,
             mel,
+            pcm: arena.map(|a| (a, RefCell::default())),
         },
     );
     if let Err(e) = model.save_tuning() {
@@ -354,4 +451,23 @@ fn run_host(driver: Driver<Work, Kind>, setup: Setup) {
     );
     let built = lanes(&setup, decode, detect);
     drive(driver, setup, built, HostFeatures { n_mels });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::tune_options;
+
+    #[test]
+    fn a_tune_volume_tunes_what_its_file_lacks_and_none_tunes_nothing() {
+        let options = tune_options(Some(PathBuf::from("/models")));
+        let tuning = options.as_ref().and_then(|o| o.tuning.as_ref());
+        assert!(
+            tuning.is_some(),
+            "a first load must tune (and so write the tune file), not take the heuristic"
+        );
+        assert_eq!(options.map(|o| o.models), Some(PathBuf::from("/models")));
+        assert!(tune_options(None).is_none());
+    }
 }

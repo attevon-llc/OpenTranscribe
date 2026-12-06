@@ -35,11 +35,13 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
 - `coverage.py` — `uncovered_detectors(media_file, cfg)`: **which detectors a finished scan
   actually ran**, against what the policy relies on. The read half of
   `media_file.redaction_coverage` (`v392`). See the gotcha below.
-- `device.py` — `resolve_device()` + `inference_guard()`: **runtime, per-scan VRAM probe**.
-- `warmup.py` — builds the Presidio analyzer **in the API process**, on a daemon thread,
-  only when this deployment actually redacts. See the gotcha below.
-- `detectors/` — `wordlist` (regex, read-time), `pii_presidio` (Presidio + spaCy, optional
-  GLiNER), `toxicity` (`unitary/toxic-bert`; multilingual XLM-R for non-English), `llm`.
+- `detector_probe.py` — asks the engine (`Admin.Capacity`) whether it serves the detectors and
+  logs what it does not: on a daemon thread at API startup when this deployment redacts, and
+  at `celery-redaction` start. Loads nothing.
+- `detectors/` — `wordlist` (regex, read-time), `pii_engine` (`Text.DetectPii`: the engine's
+  Presidio + spaCy `en_core_web_sm` ports, GLiNER with `pii_use_gliner`), `toxicity`
+  (`Text.Classify`: `unitary/toxic-bert`; multilingual XLM-R for non-English), `llm`. The
+  engine calls go through `app/engine_client/text.py`; see the gotcha below.
 
 ## Conventions / patterns
 
@@ -52,14 +54,15 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
 - Overlapping spans merge; higher priority wins (`pii > toxicity > profanity > custom`).
 - **A detector reports THREE outcomes, not two** (`detectors/DetectorUnavailableError`):
   found nothing (`[]`), ran and raised (a plain exception), could not run at all (that
-  exception). The third used to be the first — `pii_presidio._get_analyzer` caught an absent
+  exception). The third used to be the first — v0.7.0's `pii_presidio._get_analyzer` caught an absent
   Presidio, returned `None`, and `detect_pii` returned `[]`, which is a clean segment. See the
   gotcha below; degrading to "no spans" is still what the *pipeline* does, but that is now a
   decision made where the policy lives. **`toxicity` follows the same three outcomes** (its
   `None` now means "blank text" and nothing else) — but with a different blocking disposition,
   because it produces no spans. See its gotcha below.
 - NO `.env` vars for behavior; coded `DEFAULT_REDACTION_*` in `core/redaction_defaults.py`.
-  `REDACTION_DEVICE` / `REDACTION_MIN_FREE_VRAM_GB` / `REDACTION_PII_USE_GLINER` are ops knobs.
+  `REDACTION_PII_USE_GLINER` (the GLiNER toggle's default) is the one model knob left; device,
+  threads and batching are the engine's `[text]` config.
 
 ## How it connects
 
@@ -130,9 +133,9 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   difference.** Once unavailability became a skip (above), a scan could reach `done` having
   never run the PII detector. Every reader that trusted `done` alone then masked nothing,
   reported success, and sent the transcript on: `mask_segment` over an empty span list returns
-  the input, with no error and no log line. The masker **cannot probe for itself** — the API
-  process and `celery-redaction` preload different models, so "can I load Presidio *here*"
-  answers a different question from "did the detector that produced these spans have it". Only
+  the input, with no error and no log line. The masker **cannot probe for itself** — "does
+  the engine serve PII *now*" answers a different question from "did the detector that
+  produced these spans run". Only
   the scan knows, and `skipped_detectors` is a **task return value** that reaches a Celery
   result backend with a TTL and a WebSocket toast — nothing a masker can read an hour later.
   So `detect_and_store` writes `media_file.redaction_coverage` (`v392`, `TEXT[]`) in the same
@@ -197,68 +200,38 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   dispatched only for a file the pipeline has finished with (`COMPLETED`, or `ERROR` with an
   earlier transcript); a `PENDING`/`PROCESSING` file stays withheld without a scan, because the
   scan task's bookkeeping would take over its `active_task_id` and mark it completed.
-- **`_gpu_inference_lock` is non-reentrant.** `detect_and_store` already holds `inference_guard()`,
-  so `toxicity.score_texts` must NOT re-acquire it (`score_text` does — single-segment path only).
-- **"CPU service" is a misnomer**: `REDACTION_DEVICE=auto` puts models on GPU whenever free VRAM
-  ≥ `REDACTION_MIN_FREE_VRAM_GB` (1.5), re-probed per scan, moving them back under pressure.
-- **⚠️ The API process runs Presidio too, and `warmup.py` is why it no longer stalls
-  (issue #74).** `celery-redaction` is still the only `PRELOAD_REDACTION_MODELS=true`
-  container — that statement, and the identical ones in `tasks/CLAUDE.md` and
-  `.env.example`, stay true; the API warms by a **different mechanism and loads only
-  Presidio and the English toxicity model** (see the #1190 bullet below). **Four** live paths reach a detector in the
-  API process: `chat/redactor._mask_inline` (reached *more* often since `v392`, because a
-  scan that skipped `pii` now falls through to it), `chat/output_redactor`,
-  `redetect_edited_segment`, and — since #86 — `search/snippet_redaction`, which is the only
-  one on an ordinary GET. Measured in a fresh process: **9.9 s** to build the
-  `AnalyzerEngine`, 0.2 s for the first `analyze()`, 0.01 s warm — the cost is the
-  **build**, not inference. First `_mask_inline` went **9.927 s → 0.016 s**; the lifespan
-  pays **0.53 ms** (`Thread.start()`).
-  - **⚠️ The warm-up bounds the cost; it does not remove the cold path — so no caller may
-    hold a DB transaction across a detector.** The gate is evaluated ONCE at startup, so a
-    deployment that enables redaction afterwards still takes a cold build, and a request
-    arriving mid-warm-up waits for the remainder. `chat/redactor` therefore gathers its
-    cached spans, **closes the session**, and only then masks (issue #83): measured before
-    that split, one chunk on a cold process sat **13,898 ms `idle in transaction`**, which
-    queues every `ALTER TABLE` behind a chat turn. The other three API-process callers
-    (`output_redactor`, `redetect_edited_segment`, `snippet_redaction`) are a separate
-    question and were not changed by #83.
-  - **The gate is DERIVED, not configured** — `config.redaction_is_in_use(db)`: any user
-    with `redaction_enabled`, or any admin `force_*` category. Redaction is opt-out, so
-    most deployments warm nothing. It is deliberately not "does anyone mask `pii`": every
-    inline masker runs `detection_config_for_all()`, which runs **all** detectors whatever
-    the user's categories are, so a category-based gate would skip exactly the deployments
-    that still pay the cold load. No new `.env` var, and `PRELOAD_REDACTION_MODELS` was
-    **not** reused — it means "load PII *and toxicity* on this worker", which is not what
-    the API needs, and re-scoping it would have made its own description wrong.
-  - **There is no force-OFF knob, on purpose.** An operator with redaction on cannot
-    decline the warm-up — but they would pay the same ~500 MB on the first masked answer
-    anyway. Warming only moves the cost earlier; it never adds any.
-  - **⚠️ `_get_analyzer` needed a LOCK before any warm-up was safe.** It had no mutual
-    exclusion, so two callers inside the build window each built their **own** engine:
-    measured 2 distinct engines at ~11.6 s apiece (vs 10.1 s solo — they contend) and ~2x
-    peak RAM. A warm-up thread runs concurrently with inbound requests *by design*, so
-    without the lock this change would have made its own target case slower. Now
-    double-checked: the cache hit stays lock-free (~2 us, on every masked segment) and a
-    caller arriving mid-build **waits for the remainder** — 3 s into a 10 s build it waits
-    7.0 s instead of 8.8 s building a duplicate. Never worse than cold, at any arrival time.
-  - **The warm-up also loads the toxicity model (issue #1190).** `redetect_edited_segment` runs
-    every detector, and the first segment edit after a restart loaded `unitary/toxic-bert`
-    inside the PUT: **12.05 s** cold vs 0.02 s warm. `warmup.warm_edit_path_detectors` now runs
-    after the Presidio warm-up, on the same daemon thread under the same
-    `redaction_is_in_use` gate (measured 9.75 s on that thread). `toxicity._get_pipe` got the
-    same double-checked build lock as `_get_analyzer` — without it a request arriving mid-warm-up
-    would load a second ~500 MB copy. Only the **English** model is warmed; the first edit of a
-    non-English file still loads the multilingual one. Pinned by
-    `tests/redaction/test_edit_path_warmup.py`.
-  - **Failure is never fatal.** An absent Presidio logs and returns; `_get_analyzer` still
-    returns `None` and every caller's fail-closed handling is unchanged. The gate query
-    closes its session **before** the build starts — a ~10 s model load inside a
-    transaction is the defect `scripts/audit-session-lifetime.py` exists to catch.
-  - Pinned by `tests/redaction/test_pii_warmup.py` (the three lock tests are must-fire:
-    they go red against the pre-lock module with "the analyzer was built more than once").
-- **⚠️ Segment-edit re-detection is the one fail-closed path that WRITES** — and the API process
-  it runs in never preloads Presidio/toxicity, so it is also where a detector is most likely to
-  be unavailable. `crud.py`'s `text_changed` branch used to persist whatever
+- **⚠️ The detectors run in the ENGINE (v0.8.0, RF-R1); this package only orchestrates.**
+  `pii_engine` and `toxicity` call `Text.DetectPii` / `Text.Classify` through
+  `engine_client/text.py`; Presidio, spaCy, GLiNER and transformers are not imported by the
+  backend. What that means here:
+  - **Outcomes.** No engine registered, `Admin.Capacity` unreachable, the role's feature not
+    advertised, the model absent from `loaded_models`, or `UNKNOWN_FEATURE` / `MODEL_NOT_SERVED`
+    at call time is `DetectorUnavailableError` (a skip); any other failed call is a failure.
+    `pii_use_gliner` with no GLiNER model served is unavailable, **never** a patterns-only
+    answer (it would read as a scan with the name model when it had none).
+  - **Priority and deadline.** Request-thread callers (segment edit, chat in/out, snippets,
+    summaries) default to `INTERACTIVE` with `REDACTION_ENGINE_TIMEOUT_INTERACTIVE_S`;
+    `detect_and_store` sends `BULK` with `REDACTION_ENGINE_TIMEOUT_BULK_S`. A full class queue
+    (`RESOURCE_EXHAUSTED`) is retried by gRPC's own retry policy (`client._TEXT_RETRY_CONFIG`).
+    No caller may hold a DB transaction across a detector call (issue #83's split stands: an
+    engine call waits up to its deadline).
+  - **Batching is per TEXT, not per call.** The engine analyses each text of a call as its own
+    document, so `detect_pii_batch` sending 64 chunks in one call keeps v0.7.0's results;
+    joining texts into one string would not (the once-per-document `PERSON` gotcha below).
+  - **Spans carry `revision`** (`ot_pii::PII_REVISION`) on PII spans; the field is omitted
+    when unset, so other cached spans are unchanged. No `REDACTION_MODEL_VERSION` bump came with
+    the move: `tests/redaction/test_pii_engine_parity.py` replays v0.7.0's PII-300 rows.
+  - **History.** Until v0.8.0 the API process built Presidio (~10 s) and toxic-bert (~12 s)
+    itself, behind a warm-up and build locks (issues #74, #1190), with `no_model_load` refusing
+    builds on request threads and `redaction/device.py` moving models between GPU and CPU. All
+    of that is gone; `detector_probe.py` is what remains of the warm-up.
+- **The API process calls the detectors on FOUR live paths:** `chat/redactor._mask_inline`
+  (reached *more* often since `v392`, because a scan that skipped `pii` falls through to it),
+  `chat/output_redactor`, `redetect_edited_segment`, and `search/snippet_redaction`, the only
+  one on an ordinary GET. `celery-redaction` is still the only `PRELOAD_REDACTION_MODELS=true`
+  container; the variable now gates its start-up engine probe.
+- **⚠️ Segment-edit re-detection is the one fail-closed path that WRITES** — and it runs on a
+  request thread, so it is where an engine outage is most likely to meet a user. `crud.py`'s `text_changed` branch used to persist whatever
   `detect_segment_spans` returned; since that call swallows a detector exception, an outage was
   cached as `redactions = NULL` under `redaction_status = done`, and **every later read then
   took the cached-span path and found nothing to mask**. Unlike the request-scoped fixes in
@@ -332,10 +305,10 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
     tries to speed up `detect_and_store`.
   - **The category gate is on `enabled_categories`, not on `enabled`.** Every other inline
     masker runs `detection_config_for_all()` — all detectors, whatever the user masks —
-    because it is about to hand text to a provider. A search page is 0.8-2.1 s of Presidio
-    and happens on every uncached query, so here a profanity-only user must not load it at
-    all. That is the one deliberate divergence from `redaction_is_in_use`'s reasoning above,
-    which stays correct for warm-up: the warm-up still fires for any redacting deployment.
+    because it is about to hand text to a provider. A search page was 0.8-2.1 s of Presidio
+    and happens on every uncached query, so here a profanity-only user must not call it at
+    all. That is the one deliberate divergence from `redaction_is_in_use`'s reasoning, which
+    stays correct for the start-up probe: it fires for any redacting deployment.
 - PII is detected and cached but **not** in `DEFAULT_REDACTION_CATEGORIES` (too aggressive on
   conversation); `ORGANIZATION` is excluded from default entities (spaCy over-tags acronyms).
 - Profanity and PII are **English-only** (`REDACTION_*_LANGUAGES`); unsupported languages come

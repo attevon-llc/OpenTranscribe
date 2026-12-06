@@ -4104,7 +4104,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "この言語では一部のマスキング検出器がスキップされました：{{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "強化された名前検出（GLiNER）",
   "settings.redactionPolicy.piiUseGliner": "名前の検出に GLiNER を使用（高精度、低速）",
-  "settings.redactionPolicy.piiUseGlinerHelp": "高速モードでは、人名・組織名・地名に spaCy NER を使用します（1セグメントあたり約8 ms）。GLiNER はゼロショットモデルで、多様でまれな名前の再現率が高く、住所の検出にも対応しますが、CPU では約9倍遅くなります（REDACTION_DEVICE=cuda による GPU の利用を検討してください）。この設定は新しい文字起こしに影響します。既存のファイルに適用するには「すべてのファイルを再スキャン」を使用してください。",
+  "settings.redactionPolicy.piiUseGlinerHelp": "高速モードでは、人名・組織名・地名に spaCy NER を使用します（1セグメントあたり約8 ms）。GLiNER はゼロショットモデルで、多様でまれな名前の再現率が高く、住所の検出にも対応しますが、CPU では約9倍遅くなります。この設定は新しい文字起こしに影響します。既存のファイルに適用するには「すべてのファイルを再スキャン」を使用してください。",
   "notifications.redactionUpdate": "コンテンツのマスキング",
   "settings.contentRedaction.performanceNote": "オンにすると、文字起こしの後にコンテンツモデレーションのスキャンが追加されます。5時間の録音で約1分かかります（短いファイルでは数秒）。スキャンが完了すると、文字起こしが自動的に表示されます。",
   "settings.contentRedaction.exampleLabel": "出力例",

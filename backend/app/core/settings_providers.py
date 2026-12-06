@@ -18,11 +18,9 @@ class ProviderSettings(BaseSettings):
     GPU_DEVICE_ID: int = 0  # Host GPU index (Docker maps to device 0)
     BATCH_SIZE: str = os.getenv("BATCH_SIZE", "auto")  # auto or integer
 
-    # Redaction models: GLiNER name NER is slower/more accurate than spaCy; DEVICE is
-    # auto|cpu|cuda[:N]; auto uses a GPU only with this much free VRAM (GB).
+    # Redaction: the default of the admin GLiNER toggle (the engine's span model adds names
+    # beside spaCy NER; slower). The models themselves run in the engine.
     REDACTION_PII_USE_GLINER: bool = False
-    REDACTION_DEVICE: str = "auto"
-    REDACTION_MIN_FREE_VRAM_GB: float = 1.5
 
     # AI Models settings
     # large-v3-turbo: 6x faster, ~6GB VRAM, excellent English, good multilingual

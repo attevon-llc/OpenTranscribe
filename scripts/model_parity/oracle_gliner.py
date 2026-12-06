@@ -4,7 +4,7 @@
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/model_parity/oracle_gliner.py \\
         [--sets pii300,e21_5] [--limit N]
 
-``pii_presidio._build_analyzer(use_gliner=True)``: ``knowledgator/gliner-pii-base-v1.0`` through
+v0.7.0's ``build_analyzer(use_gliner=True)`` (``scripts/pii_oracle/v070_analyzer.py``): ``knowledgator/gliner-pii-base-v1.0`` through
 ``GLiNERRecognizer`` with the label mapping, ``flat_ner=False``, ``multi_label=True`` and the CPU
 device the app resolves without a GPU. All results of the analyzer are recorded as ``[entity, start,
 end, score, recognizer]`` per 2,000-character chunk; the comparison keeps the rows whose recognizer
@@ -18,8 +18,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pii_oracle'))
 import oracle_common as oc
 import oracle_pii_units as units
+import v070_analyzer
 
 
 def main() -> int:
@@ -32,17 +34,15 @@ def main() -> int:
 
     def compute():
         oc.bootstrap_app()
-        from app.services.redaction.detectors import pii_presidio
-
         oc.set_threads(args.threads)
-        analyzer = pii_presidio._build_analyzer(use_gliner=True)
+        analyzer = v070_analyzer.build_analyzer(use_gliner=True)
         names = sorted(r.name for r in analyzer.registry.recognizers)
         if 'GLiNERRecognizer' not in names:
             raise SystemExit('the GLiNER recognizer did not load; the oracle would be spaCy only')
         started = time.perf_counter()
         out: dict[str, list] = {}
         for name in wanted:
-            chunks = oc.limited(oc.chunked(loaded[name][1], pii_presidio._MAX_CHARS), args.limit)
+            chunks = oc.limited(oc.chunked(loaded[name][1], v070_analyzer.MAX_CHARS), args.limit)
             out[name] = [
                 {
                     'id': c['id'],

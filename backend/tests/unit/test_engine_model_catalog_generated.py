@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import importlib.util
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -139,3 +140,23 @@ def test_a_native_set_for_a_model_not_served_natively_fails_the_check(gen):
 def test_a_matching_set_passes(gen):
     parakeet = dataclasses.replace(_parakeet(), engine_served=True)
     assert gen.manifest_problems((parakeet,), _manifest(parakeet)) == []
+
+
+def test_engine_served_marks_exactly_the_models_the_engine_configures():
+    """The engine serves a catalog model when its config has a ``[models.<engine_id>]`` table
+    (``engine/config/defaults.toml``): native Whisper turbo and Parakeet v3 on scriptrs today.
+    ``engine_served`` must say so, no more and no less."""
+    defaults = tomllib.loads((REPO / "engine" / "config" / "defaults.toml").read_text("utf-8"))
+    configured = set(defaults["models"])
+    expected = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_id in configured}
+    served = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_served}
+    assert expected == {"whisper-large-v3-turbo", "parakeet-tdt-0_6b-v3"}
+    assert served == expected
+
+
+def test_a_natively_served_entry_is_satisfied_by_its_native_set(gen):
+    """The engine serves turbo from its ``-native`` set; the CTranslate2 set is not required."""
+    turbo = dataclasses.replace(_turbo(), engine_served=True)
+    repository, revision = _native_source()
+    sets = {"whisper-large-v3-turbo-native": {"repository": repository, "revision": revision}}
+    assert gen.manifest_problems((turbo,), {"sets": sets}) == []

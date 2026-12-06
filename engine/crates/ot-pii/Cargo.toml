@@ -1,0 +1,28 @@
+[package]
+name = "ot-pii"
+description = "Presidio-compatible PII pattern recognizers on the CPU in Rust: the recognizers, validators, context enhancer and duplicate removal of v0.7.0's Presidio 2.2.366 analyzer, with its exact output."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# FD-6 (docs/design/v080_rust_full_pipeline_plan.md section 10): Apache-2.0 so the port can go
+# upstream; NOTICE credits Presidio (MIT), python-phonenumbers/libphonenumber (Apache-2.0) and
+# tldextract (BSD-3-Clause), whose behaviour and data are reproduced here.
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fancy-regex.workspace = true
+idna.workspace = true
+ot-spacy.workspace = true
+regex-syntax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+sha2.workspace = true

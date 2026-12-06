@@ -16,6 +16,7 @@ libfuzzer-sys = "=0.4.13"
 ot-engine-audio = { path = "../crates/ot-engine-audio" }
 ot-engine-proto = { path = "../crates/ot-engine-proto" }
 ot-engine-server = { path = "../crates/ot-engine-server" }
+ot-pii = { path = "../crates/ot-pii" }
 prost = "=0.14.6"
 
 [[bin]]
@@ -42,6 +43,13 @@ bench = false
 [[bin]]
 name = "wav_header"
 path = "fuzz_targets/wav_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pii_detect"
+path = "fuzz_targets/pii_detect.rs"
 test = false
 doc = false
 bench = false

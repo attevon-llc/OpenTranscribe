@@ -211,6 +211,9 @@ engine/
     ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,
                         lexeme attributes, tokenizer; no internal deps, CUDA-banned
                         (docs/design/v080_rust_full_pipeline_plan.md §3.3, §4)   (RF-S1, RF-S3)
+    ot-pii              Presidio-compatible PII pattern recognizers on the CPU: validators,
+                        phone matcher, email suffix check, context enhancer, dedup; depends on
+                        ot-spacy only, CUDA-banned (full-pipeline plan §3.1 row 9) (RF-P1, RF-P2)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)
@@ -245,6 +248,8 @@ engine/
   models run on the CPU (v0.8.0 full Rust pipeline plan, sections 3.1 and 3.3).
 - `ot-spacy` depends on no internal crate (it gains `ot-spacy-nn` in RF-S3) and on no CUDA crate
   (`tests/layering.rs` `CUDA_BANNED_CRATES`).
+- `ot-pii` depends on `ot-spacy` only (CPython's Unicode predicates and `str.lower`; RF-P2 adds
+  its lemmas) and on no CUDA crate (`CUDA_BANNED_CRATES`).
 
 **Cargo features of `ot-engine-server`** (forwarded to the member crates):
 

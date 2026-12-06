@@ -403,30 +403,6 @@ def test_installer_reads_optional_env_keys_safely():
     assert "summary_env_val" in summary, "expected the || true helper for optional .env reads"
 
 
-def test_unattended_install_persists_the_huggingface_token():
-    """An unattended install must WRITE the token, not just hold it in a variable.
-
-    prompt_huggingface_token() returns early in unattended mode. That early return
-    used to sit above the only line that writes the token to .env (in the
-    interactive branch), so an unattended install produced `HUGGINGFACE_TOKEN=`
-    empty. The containers never saw it, PyAnnote's gated models answered 401, and
-    EVERY transcription failed on a stack that otherwise looked healthy —
-    diarization is not optional, the pipeline cannot complete without it.
-
-    Affects every scripted/CI install and the release harness itself.
-    """
-    source = INSTALLER.read_text()
-    # The unattended branch lives in hf_token_unattended(); the prompt must call it.
-    assert (
-        "hf_token_unattended"
-        in source.split("\nprompt_huggingface_token()", 1)[1].split("\n}", 1)[0]
-    )
-    unattended = source.split("\nhf_token_unattended()", 1)[1].split("\n}", 1)[0]
-    assert "HUGGINGFACE_TOKEN=" in unattended and "sed" in unattended, (
-        "the unattended branch returns without persisting HUGGINGFACE_TOKEN to .env"
-    )
-
-
 def test_upgrade_tolerates_the_stale_network_race():
     """A routine `update` must not die half-way on a Docker daemon race.
 

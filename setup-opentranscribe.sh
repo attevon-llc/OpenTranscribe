@@ -21,7 +21,6 @@
 #
 # Env vars honored in unattended mode (all optional; any can be pre-set):
 #   PROJECT_DIR                Where to install (default: ./opentranscribe)
-#   HUGGINGFACE_TOKEN          PyAnnote HuggingFace token
 #   WHISPER_MODEL              Whisper model id (e.g. large-v3-turbo)
 #   GPU_DEVICE_ID              CUDA device index to pin (default: 0)
 #   LLM_PROVIDER               vllm|openai|ollama|anthropic|openrouter (default: vllm, no-op)
@@ -1408,7 +1407,6 @@ configure_environment() {
     _create_engine_secret
 
     # Prompt functions self-guard: each reads .env and skips if already set
-    prompt_huggingface_token
     select_whisper_model
     select_gpu_device
     configure_llm_settings
@@ -1438,126 +1436,6 @@ write_nginx_server_name_to_env() {
 }
 
 # ===== interactive prompts =====
-
-# Unattended mode: take HUGGINGFACE_TOKEN from the environment and persist it to .env.
-hf_token_unattended() {
-    if [[ -n "${HUGGINGFACE_TOKEN:-}" ]]; then
-        ot_log_unattended "Using HUGGINGFACE_TOKEN from environment"
-    else
-        ot_log_unattended "HUGGINGFACE_TOKEN not set; continuing without it"
-        HUGGINGFACE_TOKEN=""
-    fi
-    # PERSIST IT. This early return used to skip the only line that writes the
-    # token to .env (in the interactive branch below), so an unattended install
-    # kept the token in a shell variable and wrote HUGGINGFACE_TOKEN= empty.
-    # The containers therefore never saw it, PyAnnote's gated models answered
-    # 401, and EVERY transcription failed on a stack that otherwise looked
-    # healthy. Diarization is not optional: the pipeline cannot complete
-    # without it.
-    if [[ -n "$HUGGINGFACE_TOKEN" && -f .env ]]; then
-        _replace_env_value HUGGINGFACE_TOKEN "$HUGGINGFACE_TOKEN"
-        ot_log_unattended "HUGGINGFACE_TOKEN written to .env"
-    fi
-}
-
-# Explain why the HuggingFace token and the gated-model agreement are needed.
-print_hf_token_instructions() {
-    echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-    echo -e "${YELLOW}🤗 HuggingFace Token Configuration${NC}"
-    echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-    echo ""
-    echo -e "${RED}⚠️  IMPORTANT: Token + Model Agreements REQUIRED!${NC}"
-    echo ""
-    echo "Without this token:"
-    echo "  • Transcription will work normally"
-    echo "  • Speaker diarization (who said what) will NOT work"
-    echo "  • Models cannot be pre-downloaded (will download on first use)"
-    echo ""
-    echo -e "${CYAN}Step 1: Get your FREE HuggingFace token${NC}"
-    echo "  1. Visit: https://huggingface.co/settings/tokens"
-    echo "  2. Click 'New token'"
-    echo "  3. Give it a name (e.g., 'OpenTranscribe')"
-    echo "  4. Select 'Read' permissions"
-    echo "  5. Copy the token"
-    echo ""
-    echo -e "${CYAN}Step 2: Accept the gated model agreement (CRITICAL!)${NC}"
-    echo -e "  ${RED}You MUST accept this agreement or downloads will fail!${NC}"
-    echo ""
-    echo "  Speaker Diarization Model (the only repo OpenTranscribe gates on):"
-    echo "     https://huggingface.co/pyannote/speaker-diarization-community-1"
-    echo -e "     ${GREEN}→ Click 'Agree and access repository'${NC}"
-    echo ""
-    echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-    echo ""
-
-    # Ask if they want to enter token now
-}
-
-# Read the token silently, normalise it, report its shape and write it to .env.
-read_hf_token_input() {
-    # Prompt for token
-    echo "Please enter your HuggingFace token:"
-    echo "(Token will be hidden for security)"
-    read -r -s HUGGINGFACE_TOKEN </dev/tty
-    echo
-
-    # Strip any 'HUGGINGFACE_TOKEN=' prefix if user pasted it
-    HUGGINGFACE_TOKEN="${HUGGINGFACE_TOKEN#HUGGINGFACE_TOKEN=}"
-
-    # Validate token format (basic check - should start with hf_)
-    if [[ -z "$HUGGINGFACE_TOKEN" ]]; then
-        print_warning "No token entered - you can add it later in .env file"
-        HUGGINGFACE_TOKEN=""
-    elif [[ ! "$HUGGINGFACE_TOKEN" =~ ^hf_ ]]; then
-        print_warning "Token doesn't start with 'hf_' - this may not be valid"
-        echo "Using it anyway, but verify it's correct."
-        echo ""
-    else
-        print_success "HuggingFace token configured!"
-        echo ""
-    fi
-
-    # Write token immediately so it's saved even if the script is interrupted later
-    if [ -f .env ]; then
-        _replace_env_value HUGGINGFACE_TOKEN "$HUGGINGFACE_TOKEN"
-    fi
-}
-
-prompt_huggingface_token() {
-    # Unattended mode: use HUGGINGFACE_TOKEN from environment (or leave empty)
-    if is_unattended; then
-        hf_token_unattended
-        return 0
-    fi
-
-    # Re-run guard: skip if a valid token is already saved in .env
-    local _existing_token
-    _existing_token=$(grep '^HUGGINGFACE_TOKEN=' .env 2>/dev/null | cut -d= -f2-)
-    if [[ "$_existing_token" =~ ^hf_ ]]; then
-        HUGGINGFACE_TOKEN="$_existing_token"
-        echo "✓ HuggingFace token already configured"
-        return 0
-    fi
-
-    echo ""
-    print_hf_token_instructions
-    read -p "Do you have a HuggingFace token to enter now? (Y/n) " -n 1 -r </dev/tty
-    echo
-    echo
-
-    if [[ $REPLY =~ ^[Nn]$ ]]; then
-        print_warning "Skipping HuggingFace token - you can add it later"
-        echo "To add later:"
-        echo "  1. Edit: $PROJECT_DIR/.env"
-        echo "  2. Set: HUGGINGFACE_TOKEN=your_token_here"
-        echo "  3. Restart: cd $PROJECT_DIR && ./opentranscribe.sh restart"
-        echo ""
-        HUGGINGFACE_TOKEN=""
-        return 0
-    fi
-
-    read_hf_token_input
-}
 
 # Pick the recommended Whisper model for the detected hardware.
 # Assigns RECOMMENDED_MODEL / RECOMMENDATION_REASON, which the caller declares `local` (bash dynamic scope).
@@ -2383,7 +2261,6 @@ summary_load_values() {
     # printed anything at all.
 
     [[ -z "${WHISPER_MODEL:-}" ]]     && WHISPER_MODEL=$(summary_env_val WHISPER_MODEL)
-    [[ -z "${HUGGINGFACE_TOKEN:-}" ]] && HUGGINGFACE_TOKEN=$(summary_env_val HUGGINGFACE_TOKEN)
     [[ -z "${LLM_PROVIDER:-}" ]]      && LLM_PROVIDER=$(summary_env_val LLM_PROVIDER)
     [[ -z "${NGINX_SERVER_NAME:-}" ]] && NGINX_SERVER_NAME=$(summary_env_val NGINX_SERVER_NAME | tr -d '"')
     [[ -z "${DETECTED_DEVICE:-}" ]]   && DETECTED_DEVICE=$(summary_env_val DETECTED_DEVICE)
@@ -2392,7 +2269,7 @@ summary_load_values() {
 
     # Guarantee every one is DEFINED from here on, so the echo blocks below
     # cannot re-trigger the unbound-variable half of the same abort.
-    WHISPER_MODEL="${WHISPER_MODEL:-}"; HUGGINGFACE_TOKEN="${HUGGINGFACE_TOKEN:-}"
+    WHISPER_MODEL="${WHISPER_MODEL:-}"
     LLM_PROVIDER="${LLM_PROVIDER:-}"; NGINX_SERVER_NAME="${NGINX_SERVER_NAME:-}"
     DETECTED_DEVICE="${DETECTED_DEVICE:-}"; COMPUTE_TYPE="${COMPUTE_TYPE:-}"
     VLLM_BASE_URL="${VLLM_BASE_URL:-}"
@@ -2418,7 +2295,6 @@ print_configuration_summary() {
     echo "│"
     echo "└─ Application:"
     echo "   • Whisper Model: $WHISPER_MODEL"
-    echo "   • Speaker Diarization: $([[ -n "$HUGGINGFACE_TOKEN" ]] && echo "✅ Enabled" || echo "⚠️  Not configured")"
     echo "   • LLM Provider: ${LLM_PROVIDER:-vllm}"
     # Show HTTPS status with more detail based on SSL_CONFIGURED
     if [[ -n "$NGINX_SERVER_NAME" ]]; then
@@ -2526,15 +2402,6 @@ print_management_commands() {
 
 print_setup_notices() {
     # Optional setup notices (collapsed, less prominent)
-    if [[ -z "$HUGGINGFACE_TOKEN" ]]; then
-        echo -e "${YELLOW}💡 Optional: Enable Speaker Diarization${NC}"
-        echo "   To identify who said what in transcripts:"
-        echo "   1. Get free token: https://huggingface.co/settings/tokens"
-        echo "   2. Edit .env file: HUGGINGFACE_TOKEN=your_token_here"
-        echo "   3. Run: ./opentranscribe.sh restart"
-        echo ""
-    fi
-
     if [[ -z "$VLLM_BASE_URL" && "$LLM_PROVIDER" == "vllm" ]]; then
         echo -e "${YELLOW}💡 Optional: Enable AI Summarization${NC}"
         echo "   To get AI-powered transcript summaries:"
@@ -2778,7 +2645,7 @@ enable_unattended_without_tty() {
     if [[ ! -e /dev/tty ]] && ! is_unattended; then
         echo -e "${YELLOW}⚠️  No terminal device (/dev/tty) detected — enabling unattended mode.${NC}"
         echo "   Pre-set environment variables to customise defaults (see script header)."
-        echo "   Example: OPENTRANSCRIBE_UNATTENDED=1 HUGGINGFACE_TOKEN=hf_xxx bash setup-opentranscribe.sh"
+        echo "   Example: OPENTRANSCRIBE_UNATTENDED=1 WHISPER_MODEL=large-v3-turbo bash setup-opentranscribe.sh"
         echo ""
         export OPENTRANSCRIBE_UNATTENDED=1
     fi

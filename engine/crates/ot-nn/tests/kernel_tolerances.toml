@@ -1,0 +1,43 @@
+# Kernel tolerances of ot-nn (full-pipeline plan section 3.1: "the first leg records the measured
+# agreement x 2", as ot-whisper's file does; WN plan section 3.2).
+#
+# Loaded by `ot_whisper::parity::ToleranceFile`: the same classes, metric (scaled excess, K-1) and
+# rules as ot-whisper/tests/kernel_tolerances.toml. A kernel that is not listed has no tolerance
+# and its parity test fails. An override looser than its class needs a `reason`. The reused
+# Whisper kernels (wenc_*, wgelu_erf, wattn_enc_flash_f16) are judged with ot-whisper's own file,
+# so they have one limit wherever they run.
+#
+# Every limit here is PROVISIONAL until the coordinator's E-1 leg: it replaces each with twice the
+# device's measured figure, and a planted defect in tests/kernel_numerics must still fail it by 2x.
+
+# Bit-equal copies (im2col).
+[classes.exact]
+max_ulp = 0
+
+# One FP32 operation rounded once to FP16 (tanh).
+[classes.one_rounding]
+max_ulp = 1
+max_differing_fraction = 0.0001
+
+# FP32 statistics or sums in another order than the f64 reference, FP16 out: embedding layer
+# norm, channel group norm, grouped convolution. The limits of ot-whisper's class.
+[classes.accumulation_order]
+max_scaled_excess = 9e-5
+max_rel_l2 = 1.1e-4
+max_differing_fraction = 0.036
+
+# Fused attention against the FP32 reference (as `wattn_enc_flash_f16`).
+[classes.fused]
+max_rel_l2 = 0.002
+
+# FP32 output of an FP32 reduction (mean pooling, L2 normalisation) against the f64 reference.
+[classes.fp32_reduction]
+max_rel_l2 = 2e-6
+max_abs = 1e-5
+
+# A probability in FP32 against its oracle (ot-whisper's class).
+[classes.probability]
+max_abs = 1e-4
+
+# Kernels are listed by the commit that adds each, with the class that fits.
+[kernels]

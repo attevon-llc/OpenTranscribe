@@ -1,0 +1,84 @@
+//! Kernel parity on the device (the coordinator's E-1 leg): every `nn` kernel, and the reused
+//! Whisper kernels at the encoders' parameters, against their host references, judged with
+//! `tests/kernel_tolerances.toml` through `ot_whisper::parity`.
+//!
+//! The leg runs these through `ot-nn-bench kernels` or `tests/kernels_gpu.rs`; lanes never do,
+//! because they run no GPU. The row type, errors and judging helpers are `ot-whisper`'s leg's
+//! ([`ot_whisper::kernels::leg`]), so a row means the same in both legs. Each area's cases are in
+//! their own file.
+
+pub mod shared;
+
+use std::path::Path;
+
+use ot_whisper::kernels::leg::{LegError, LegRow};
+use ot_whisper::parity::ToleranceFile;
+
+use super::NnRuntime;
+
+/// The tolerances a leg judges with: this crate's for the `nn` kernels, and `ot-whisper`'s own
+/// for the reused Whisper kernels, so a shared kernel has one limit wherever it runs.
+#[derive(Debug, Clone)]
+pub struct LegTolerances {
+    /// `ot-nn/tests/kernel_tolerances.toml`.
+    pub nn: ToleranceFile,
+    /// `ot-whisper/tests/kernel_tolerances.toml`.
+    pub whisper: ToleranceFile,
+}
+
+impl LegTolerances {
+    /// The committed files of both crates (paths inside the workspace checkout).
+    ///
+    /// # Errors
+    ///
+    /// [`LegError::Parity`] when a file cannot be read or is invalid.
+    pub fn committed() -> Result<Self, LegError> {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR"));
+        Ok(Self {
+            nn: ToleranceFile::load(&crates.join("tests/kernel_tolerances.toml"))?,
+            whisper: ToleranceFile::load(
+                &crates.join("../ot-whisper/tests/kernel_tolerances.toml"),
+            )?,
+        })
+    }
+}
+
+/// A group of leg cases: the reused Whisper areas, or one `nn` area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Area {
+    /// `wenc_layernorm` and `wattn_enc_flash_f16` through the `nn` runtime.
+    Shared,
+}
+
+impl Area {
+    /// Every group, in leg order.
+    pub const ALL: [Self; 1] = [Self::Shared];
+}
+
+/// Every case of `areas`, in order.
+///
+/// # Errors
+///
+/// The first [`LegError`]; a row outside its tolerance is not an error, its verdict says so.
+pub fn run_areas(
+    runtime: &NnRuntime,
+    tolerances: &LegTolerances,
+    areas: &[Area],
+) -> Result<Vec<LegRow>, LegError> {
+    let mut rows = Vec::new();
+    for area in areas {
+        rows.extend(match area {
+            Area::Shared => shared::rows(runtime, &tolerances.whisper)?,
+        });
+    }
+    Ok(rows)
+}
+
+/// Every case of every area.
+///
+/// # Errors
+///
+/// As [`run_areas`].
+pub fn run(runtime: &NnRuntime, tolerances: &LegTolerances) -> Result<Vec<LegRow>, LegError> {
+    run_areas(runtime, tolerances, &Area::ALL)
+}

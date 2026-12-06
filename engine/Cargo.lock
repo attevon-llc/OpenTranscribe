@@ -2086,10 +2086,16 @@ dependencies = [
 name = "ot-nn"
 version = "0.8.0"
 dependencies = [
+ "clap",
  "cudakit",
+ "half",
  "ot-nn-ptx-sm75",
  "ot-nn-ptx-sm80",
  "ot-whisper",
+ "safetensors",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

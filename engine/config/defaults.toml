@@ -96,6 +96,12 @@ result_chunk_bytes = 4194304
 result_ttl_s = 600
 # Finished results kept at most.
 result_cache_max = 512
+# The parts of the engine this process serves. ["all"] is the single-host shape: one service on
+# one card. A cloud deployment runs the same binary once per part and scales each on its own,
+# e.g. OT_ENGINE__SERVER__ROLES='["asr"]': "diarization" (diarization jobs, /diarize,
+# /embed_window, Embed), "asr" (transcription jobs, /v1/audio/transcriptions), "text" (the Text
+# service and /v1/embeddings; text.roles narrows it further). A part not listed loads no model.
+roles = ["all"]
 
 [auth]
 # File holding the shared secret. The secret itself is never configuration.

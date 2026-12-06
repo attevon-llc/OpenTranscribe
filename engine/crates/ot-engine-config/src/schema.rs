@@ -300,6 +300,34 @@ pub struct ServerConfig {
     pub result_ttl_s: u64,
     /// Finished results kept at most.
     pub result_cache_max: u32,
+    /// The parts of the engine this process serves: `["all"]`, or a subset for a deployment
+    /// that scales each part as its own service.
+    pub roles: Vec<EngineRole>,
+}
+
+/// A part of the engine a process can serve on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum EngineRole {
+    /// Every part this build has.
+    #[serde(rename = "all")]
+    All,
+    /// Speaker diarization and voiceprints: `/diarize`, `/embed_window`, `Embed`, diarization jobs.
+    #[serde(rename = "diarization")]
+    Diarization,
+    /// Speech recognition: transcription jobs and `/v1/audio/transcriptions`.
+    #[serde(rename = "asr")]
+    Asr,
+    /// The `Text` service and `/v1/embeddings`; `text.roles` picks its capabilities.
+    #[serde(rename = "text")]
+    Text,
+}
+
+impl EngineRole {
+    /// Whether `roles` (a `server.roles` value) serves `self`.
+    #[must_use]
+    pub fn served_by(self, roles: &[Self]) -> bool {
+        roles.iter().any(|r| *r == Self::All || *r == self)
+    }
 }
 
 /// Internal authentication. Holds a path; the secret itself is never configuration.

@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 
+use ot_engine_config::EngineRole;
 use ot_engine_core::dag::Pipeline;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::registry::Forgettable;
@@ -63,14 +64,24 @@ pub struct Components {
     pub card: Option<crate::gpu_glue::CardLedger>,
 }
 
-/// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E);
-/// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1).
+/// The engine's registrations, each only when `server.roles` serves its part: speakrs
+/// diarization, `Embed` and the compatible routes (L1-E); native Whisper speech recognition
+/// (LN-D); the `Text` service by role (RF-T1). A part that is not served loads no model, so it
+/// neither holds VRAM nor keeps `/readyz` at 503.
 ///
 /// # Errors
 ///
 /// The first registration that fails.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
-    crate::diar::register(ctx, components)?;
-    crate::asr::register(ctx, components)?;
-    crate::text::register(ctx, components)
+    let roles = &ctx.settings.config.server.roles;
+    if EngineRole::Diarization.served_by(roles) {
+        crate::diar::register(ctx, components)?;
+    }
+    if EngineRole::Asr.served_by(roles) {
+        crate::asr::register(ctx, components)?;
+    }
+    if EngineRole::Text.served_by(roles) {
+        crate::text::register(ctx, components)?;
+    }
+    Ok(())
 }

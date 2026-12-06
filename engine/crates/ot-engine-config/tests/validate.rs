@@ -7,7 +7,7 @@
 
 use std::io::Write;
 
-use ot_engine_config::{CpuProfile, GpuFacts, LoadInputs, MapEnv, check_file, load};
+use ot_engine_config::{CpuProfile, EngineRole, GpuFacts, LoadInputs, MapEnv, check_file, load};
 use tempfile::NamedTempFile;
 
 fn operator(text: &str) -> NamedTempFile {
@@ -138,6 +138,9 @@ fn range_errors_name_key_value_and_layer() {
             "[cpu.server]\nbackfill_max_running = 999\n",
             "cpu.server.backfill_max_running",
         ),
+        ("[server]\nroles = []\n", "server.roles"),
+        ("[server]\nroles = [\"all\", \"asr\"]\n", "server.roles"),
+        ("[server]\nroles = [\"asr\", \"asr\"]\n", "server.roles"),
     ] {
         let f = operator(text);
         let err = check_file(f.path()).unwrap_err();
@@ -152,14 +155,24 @@ fn range_errors_name_key_value_and_layer() {
 }
 
 #[test]
-fn the_cpu_profile_is_read_from_the_environment() {
+fn the_cpu_profile_and_the_roles_are_read_from_the_environment() {
     let loaded = load(&LoadInputs {
         operator_file: None,
-        env: &MapEnv::new([("OT_ENGINE__CPU__PROFILE", "desktop")]),
+        env: &MapEnv::new([
+            ("OT_ENGINE__CPU__PROFILE", "desktop"),
+            ("OT_ENGINE__SERVER__ROLES", "[\"asr\", \"text\"]"),
+        ]),
         gpu: None,
     })
     .unwrap();
     assert_eq!(loaded.config.cpu.profile, CpuProfile::Desktop);
+    assert_eq!(
+        loaded.config.server.roles,
+        vec![EngineRole::Asr, EngineRole::Text]
+    );
+    assert!(EngineRole::Asr.served_by(&loaded.config.server.roles));
+    assert!(!EngineRole::Diarization.served_by(&loaded.config.server.roles));
+    assert!(EngineRole::Diarization.served_by(&[EngineRole::All]));
 }
 
 #[test]

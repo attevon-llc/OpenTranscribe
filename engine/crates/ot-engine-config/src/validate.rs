@@ -4,8 +4,8 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, ParakeetModelConfig, Residency,
-    TextRole,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, ParakeetModelConfig,
+    Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -146,6 +146,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     registry(k, c);
     text(k, c);
     cpu(k, c);
+    roles(k, c);
     for (id, b) in [
         (
             "whisper-large-v3-turbo",
@@ -326,6 +327,30 @@ fn cpu(k: &mut Checker<'_>, c: &EngineConfig) {
             b.backfill_max_running.into(),
             0,
             256,
+        );
+    }
+}
+
+/// `server.roles` names each part once, `all` alone, and at least one.
+fn roles(k: &mut Checker<'_>, c: &EngineConfig) {
+    let r = &c.server.roles;
+    if r.is_empty() {
+        k.fail(
+            "server.roles",
+            "[]",
+            "must name at least one role, or \"all\"",
+        );
+    }
+    for (i, role) in r.iter().enumerate() {
+        if r[..i].contains(role) {
+            k.fail("server.roles", format!("{role:?}"), "is listed twice");
+        }
+    }
+    if r.len() > 1 && r.contains(&EngineRole::All) {
+        k.fail(
+            "server.roles",
+            format!("{r:?}"),
+            "\"all\" must be listed alone",
         );
     }
 }

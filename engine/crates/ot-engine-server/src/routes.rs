@@ -13,7 +13,6 @@ use ot_engine_core::transfer::TransferMeter;
 use ot_engine_core::{Admission, Readiness};
 use ot_engine_proto::v1 as pb;
 
-use crate::card::CardLedger;
 use crate::settings::Settings;
 
 /// A registration that failed (a model that did not load, a bad value).
@@ -31,8 +30,6 @@ pub struct RouteCtx<'a> {
     pub readiness: &'a Readiness,
     /// The transfer meter for every copy site.
     pub transfer: TransferMeter,
-    /// The card and its one VRAM governor and model registry, opened on first use.
-    pub card: &'a CardLedger,
 }
 
 /// What the registrations contribute.
@@ -58,15 +55,22 @@ pub struct Components {
     /// Set by a registration whose models could not be made ready: the servers run, `/healthz`
     /// answers 200, and `/readyz` stays 503 with this reason until the process is restarted.
     pub not_ready: Option<String>,
+    /// The diarizer's and recogniser's parts of the job pipeline, which `serve::bind` builds
+    /// after every registration ([`crate::jobs::install`]).
+    pub jobs: crate::jobs::JobParts,
+    /// The card and its VRAM governor, opened by the first registration that needs them and
+    /// shared by every model after it.
+    pub card: Option<crate::gpu_glue::CardLedger>,
 }
 
 /// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E);
-/// the `Text` service by role (RF-T1).
+/// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1).
 ///
 /// # Errors
 ///
 /// The first registration that fails.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     crate::diar::register(ctx, components)?;
+    crate::asr::register(ctx, components)?;
     crate::text::register(ctx, components)
 }

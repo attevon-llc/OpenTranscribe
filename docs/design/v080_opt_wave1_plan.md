@@ -240,7 +240,9 @@ engine/
   the ledger) and, behind its `gender` feature, `ot-encoder` (the wav2vec2 gender model).
 - `ot-engine-vad` depends on `ot-engine-core` and `ot-engine-audio` (for `PcmRead`).
   `ot-engine-asr` depends on those two, on `ot-engine-vad` (its planners read `VadFrames`) and on
-  `ot-engine-gpu` (leases). `ot-engine-assemble` depends on no internal crate (Wave 2 plan §2.2).
+  `ot-engine-gpu` (leases, and the model runner and batcher the native Whisper backend runs on),
+  and, behind its `native` feature, on `ot-whisper` (the engine adapter, LN-D).
+  `ot-engine-assemble` depends on no internal crate (Wave 2 plan §2.2).
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
 - `ot-whisper` depends on no internal crate except its own kernel artifact crates
   `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).

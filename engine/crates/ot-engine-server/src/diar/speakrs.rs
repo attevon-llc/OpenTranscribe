@@ -38,30 +38,23 @@ mod real {
     use std::time::{Duration, SystemTime};
 
     use ot_engine_config::{
-        EngineConfig, MathMode, Residency as CfgResidency, Resolvable, SpeakrsConfig, SpeakrsMode,
+        EngineConfig, MathMode, Residency as CfgResidency, SpeakrsConfig, SpeakrsMode,
         WindowRule as CfgRule,
     };
-    use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels};
+    use ot_engine_core::metrics::{ModelLabel, ModelLabels};
     use ot_engine_diar::embed::WindowRule;
     use ot_engine_diar::load::{self, LoadSpec, Math, Mode};
     use ot_engine_diar::{Runner, RunnerConfig};
     use ot_engine_gpu::{Governor, ModelId, Residency, VramProbe};
 
     use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
+    use crate::gpu_glue::CardLedger;
     use crate::ingest::Ingest;
     use crate::ingest::audio::AudioIngest;
     use crate::routes::RouteCtx;
+    use crate::settings::need;
 
     const MIB: u64 = 1024 * 1024;
-
-    fn need<T: Copy>(key: &str, value: &Resolvable<T>) -> Result<T, String> {
-        match value {
-            Resolvable::Value(v) => Ok(*v),
-            Resolvable::Pending(row) => Err(format!(
-                "{key} is still pending the measurement row {row}; fill it in the profile"
-            )),
-        }
-    }
 
     const fn mode(m: SpeakrsMode) -> Mode {
         match m {
@@ -180,14 +173,16 @@ mod real {
             &m.embed.window_rule,
         )?);
 
-        // The process's one card and governor, shared with every other model on it.
-        let card = if matches!(m.mode, SpeakrsMode::Cpu) {
+        let device_ledger = if matches!(m.mode, SpeakrsMode::Cpu) {
             None
         } else {
-            Some(ctx.card.get()?)
+            Some(CardLedger::open(cfg, ctx.metrics)?)
         };
-        let governor: Option<&dyn Governor> = card.map(|c| &*c.governor as &dyn Governor);
-        let probe: Option<&dyn VramProbe> = card.map(|c| &*c.device as &dyn VramProbe);
+        let governor: Option<&dyn Governor> = device_ledger
+            .as_ref()
+            .map(|c| &*c.governor as &dyn Governor);
+        let probe: Option<&dyn VramProbe> =
+            device_ledger.as_ref().map(|c| &*c.device as &dyn VramProbe);
         let ingest: Arc<dyn Ingest> =
             Arc::new(AudioIngest::from_config(cfg, Arc::clone(ctx.metrics))?);
         let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;
@@ -217,6 +212,7 @@ mod real {
         )
         .map_err(|e| e.to_string())?;
         Ok(Wiring {
+            card: device_ledger,
             runner: runner.handle(),
             owner: Some(runner),
             ingest: Some(ingest),

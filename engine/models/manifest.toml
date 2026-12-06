@@ -77,6 +77,41 @@ name = "wespeaker-multimask-tail.safetensors"
 size = 26527656
 sha256 = "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
 
+# The native Whisper runtime's source weights (LN-D, WN plan section 5.11): the Hugging Face
+# checkpoint OpenAI publishes, at a pinned commit. `ot-engine models pull --set
+# whisper-large-v3-turbo-native` downloads it from the Hub's documented resolve URL (MIT, ungated: the
+# documented download is allowed, so nothing is converted from another source), `verify` hashes
+# it, and `ot-engine models export-whisper --model whisper-large-v3-turbo` re-hashes it against
+# these pins, refuses a mismatch, and converts it locally into the native layout under
+# <models root>/whisper-native/whisper-large-v3-turbo/<revision>/ (manifest.json,
+# weights.safetensors, tokenizer.json). model.safetensors' sha256 is the Hub's own LFS object id.
+[sets.whisper-large-v3-turbo-native]
+repository = "openai/whisper-large-v3-turbo"
+revision = "41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
+dir = "whisper-hf"
+license = "MIT"
+gated = false
+
+[[sets.whisper-large-v3-turbo-native.files]]
+name = "config.json"
+size = 1256
+sha256 = "c5b526b3e3cd64cd8940dabb45e8ba726629e22d8ed389c29b552f9140daf04a"
+
+[[sets.whisper-large-v3-turbo-native.files]]
+name = "generation_config.json"
+size = 3772
+sha256 = "cce11bfe3aaa6ae9e072ea2637caaec8795e68d9b67e655a5af16ee509681a4c"
+
+[[sets.whisper-large-v3-turbo-native.files]]
+name = "tokenizer.json"
+size = 2710337
+sha256 = "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd"
+
+[[sets.whisper-large-v3-turbo-native.files]]
+name = "model.safetensors"
+size = 1617824864
+sha256 = "542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1"
+
 # The gender classifier (`prithivMLmods/Common-Voice-Gender-Detection`, a wav2vec2-base fine-tune,
 # Apache-2.0). No conversion: the engine's wav2vec2 encoder reads the safetensors and the
 # preprocessor config as published. The revision is pinned in docs/benchmark-corpus/

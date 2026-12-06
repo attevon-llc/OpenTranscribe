@@ -105,6 +105,7 @@ fn greedy_tokens_of_all_eight_inputs_are_identical() -> TestResult {
         max_new_tokens: None,
         max_initial_timestamp_index: 50,
         num_hypotheses: 1,
+        detect_language: false,
     };
     let eot = manifest.tokens.eot;
     let oracle = greedy_oracle()?;

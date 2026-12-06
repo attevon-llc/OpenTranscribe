@@ -73,6 +73,7 @@ pub mod input;
 pub mod kernels;
 pub mod lane;
 pub mod layout;
+pub mod lid;
 pub mod manifest;
 pub mod mel;
 pub mod observe;

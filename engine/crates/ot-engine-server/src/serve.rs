@@ -32,7 +32,6 @@ use tokio_util::task::TaskTracker;
 use tonic_health::ServingStatus;
 use tonic_health::server::HealthReporter;
 
-use crate::card::CardLedger;
 use crate::routes::{Components, RouteCtx, RouteError};
 use crate::secret::Secret;
 use crate::settings::Settings;
@@ -123,19 +122,15 @@ pub async fn bind(
         Arc::clone(&metrics),
     );
     let mut components = Components::default();
-    let card = CardLedger::new(&settings.config, &metrics);
-    register(
-        &RouteCtx {
-            settings: &settings,
-            metrics: &metrics,
-            admission: &admission,
-            readiness: &readiness,
-            transfer: TransferMeter::new(Arc::clone(&metrics)),
-            card: &card,
-        },
-        &mut components,
-    )
-    .map_err(ServeError::Register)?;
+    let ctx = RouteCtx {
+        settings: &settings,
+        metrics: &metrics,
+        admission: &admission,
+        readiness: &readiness,
+        transfer: TransferMeter::new(Arc::clone(&metrics)),
+    };
+    register(&ctx, &mut components).map_err(ServeError::Register)?;
+    crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;
     let Components {
         job_pipeline,
         features,
@@ -145,6 +140,8 @@ pub async fn bind(
         loaded_models,
         health,
         not_ready,
+        jobs: _,
+        card: _,
     } = components;
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if job_pipeline.is_some() {

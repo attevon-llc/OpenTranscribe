@@ -21,6 +21,8 @@ ot-engine-gpu.workspace = true
 ot-engine-diar.workspace = true
 ot-engine-vad.workspace = true
 ot-engine-asr.workspace = true
+# The native Whisper runtime's exporter (feature `native-whisper`, `models export-whisper`).
+ot-whisper = { workspace = true, optional = true }
 ot-engine-text.workspace = true
 base64.workspace = true
 clap.workspace = true
@@ -54,16 +56,20 @@ uuid = { workspace = true, features = ["v4"] }
 [features]
 default = []
 cpu = ["ot-engine-diar/cpu", "gender"]
-cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "gender"]
-cuda = ["ot-engine-diar/cuda", "parakeet", "gender"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "gender"]
+cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "gender"]
 # Wave 2 (plan section 2.2). The VAD has no feature: it is native and in every image. Parakeet comes
 # with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
 parakeet = ["ot-engine-asr/parakeet"]
 ct2 = ["ot-engine-asr/ct2"]
 ct2-cuda = ["ot-engine-asr/ct2-cuda"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
-# The engine's own kernels and `ot-engine client topk-bench` (plan section 9).
-kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "ot-engine-text/kernels"]
+# The engine's own kernels and `ot-engine client topk-bench` (plan section 9), and the native
+# Whisper backend and the text encoders, whose kernels are embedded the same way.
+kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper", "ot-engine-text/kernels"]
+# Whisper on the engine's own runtime (LN-D): the backend, its embedded kernels, and
+# `models export-whisper`.
+native-whisper = ["dep:ot-whisper", "ot-engine-asr/native-kernels"]
 gender = ["ot-engine-diar/gender"]
 
 [dev-dependencies]
@@ -73,6 +79,10 @@ speakrs = { workspace = true, features = ["cpu"] }
 tempfile.workspace = true
 # The fake driver and NVML of the card-rule tests (src/card_rules.rs).
 ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
+# The in-memory recording of the engine tests' fake ingest.
+ot-engine-asr = { path = "../ot-engine-asr", features = ["test-fakes"] }
+# The recorded Silero probabilities the transcription job tests plan windows from.
+ot-engine-vad = { path = "../ot-engine-vad", features = ["test-fakes"] }
 # The scripted backend of the diarization tests.
 ot-engine-diar = { path = "../ot-engine-diar", features = ["test-support", "gender"] }
 # The fake text backends of the Text service tests (tests/text_server.rs).

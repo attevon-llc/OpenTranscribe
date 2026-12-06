@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use ot_engine_core::{AudioSeconds, Class, FairnessKey};
 use ot_engine_gpu::batcher::{Batch, BatcherConfig, BatcherCore, Submission};
-use ot_engine_gpu::runner::{Gate, ModelRunner, RunnerError, SubmitError};
+use ot_engine_gpu::runner::{Continuous, Gate, ModelRunner, RunnerError, SubmitError};
 use ot_engine_gpu::{ClassCap, ModelId, SystemClock};
 
 const WAIT: Duration = Duration::from_secs(5);
@@ -179,4 +179,134 @@ fn the_live_gate_caps_batches() {
     assert_eq!(seen.iter().map(|(ids, _)| ids.len()).sum::<usize>(), 8);
     assert!(seen.iter().all(|(ids, _)| ids.len() <= 2), "{seen:?}");
     runner.shutdown(WAIT).unwrap();
+}
+
+/// What a fake lane reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Event {
+    Admit(Vec<u32>),
+    Done(u32),
+}
+
+/// A fake decode lane of `slots` rows: item `i` needs `i` steps, a finished item frees its row.
+struct Lane {
+    slots: u32,
+    running: Vec<(u32, u32)>,
+    tx: SyncSender<Event>,
+}
+
+impl Continuous<u32, ()> for Lane {
+    fn room(&self) -> u32 {
+        self.slots
+            .saturating_sub(u32::try_from(self.running.len()).unwrap_or(u32::MAX))
+    }
+
+    fn admit(&mut self, batch: Batch<u32, ()>) {
+        let ids: Vec<u32> = batch.items.iter().map(|i| i.item).collect();
+        assert!(
+            ids.len() as u32 <= self.room(),
+            "a batch larger than the room"
+        );
+        let _ = self.tx.send(Event::Admit(ids.clone()));
+        self.running.extend(ids.into_iter().map(|i| (i, i)));
+    }
+
+    fn step(&mut self) -> bool {
+        for r in &mut self.running {
+            r.1 = r.1.saturating_sub(1);
+        }
+        for (id, _) in self.running.iter().filter(|r| r.1 == 0) {
+            let _ = self.tx.send(Event::Done(*id));
+        }
+        self.running.retain(|r| r.1 > 0);
+        std::thread::sleep(Duration::from_millis(2));
+        !self.running.is_empty()
+    }
+}
+
+fn continuous(slots: u32) -> std::io::Result<(ModelRunner<u32, ()>, Receiver<Event>)> {
+    let (tx, rx) = mpsc::sync_channel(256);
+    let runner = ModelRunner::spawn_continuous(
+        ModelId::new("lane"),
+        core(8, Duration::ZERO, 64),
+        Arc::default(),
+        Arc::new(SystemClock),
+        move |driver| {
+            let mut lane = Lane {
+                slots,
+                running: Vec::new(),
+                tx,
+            };
+            driver.drive(&mut lane);
+        },
+    )?;
+    Ok((runner, rx))
+}
+
+fn events(rx: &Receiver<Event>, done: usize) -> Vec<Event> {
+    let mut out = Vec::new();
+    while out.iter().filter(|e| matches!(e, Event::Done(_))).count() < done {
+        match rx.recv_timeout(WAIT) {
+            Ok(e) => out.push(e),
+            Err(_) => break,
+        }
+    }
+    out
+}
+
+#[test]
+fn a_continuous_runner_refills_freed_rows_while_others_keep_running() {
+    let (runner, rx) = continuous(2).unwrap();
+    let h = runner.handle();
+    // 200 steps and 3 steps take both rows; 4 waits for the short one to finish.
+    h.submit(item(200)).unwrap();
+    h.submit(item(3)).unwrap();
+    h.submit(item(4)).unwrap();
+    let seen = events(&rx, 3);
+    let pos = |e: &Event| seen.iter().position(|x| x == e).unwrap();
+    assert!(
+        pos(&Event::Admit(vec![4])) > pos(&Event::Done(3)),
+        "{seen:?}"
+    );
+    assert!(
+        pos(&Event::Admit(vec![4])) < pos(&Event::Done(200)),
+        "{seen:?}"
+    );
+    assert!(pos(&Event::Done(4)) < pos(&Event::Done(200)), "{seen:?}");
+    runner.shutdown(WAIT).unwrap();
+}
+
+#[test]
+fn a_continuous_runner_finishes_queued_and_in_flight_work_at_shutdown() {
+    let (runner, rx) = continuous(1).unwrap();
+    let h = runner.handle();
+    for i in [30, 2, 5] {
+        h.submit(item(i)).unwrap();
+    }
+    runner.shutdown(WAIT).unwrap();
+    let mut done: Vec<u32> = rx
+        .try_iter()
+        .filter_map(|e| match e {
+            Event::Done(i) => Some(i),
+            Event::Admit(_) => None,
+        })
+        .collect();
+    done.sort_unstable();
+    assert_eq!(done, [2, 5, 30]);
+    assert!(matches!(h.submit(item(1)), Err(SubmitError::Closed(1))));
+}
+
+#[test]
+fn a_setup_that_never_drives_closes_the_runner() {
+    let runner = ModelRunner::<u32, ()>::spawn_continuous(
+        ModelId::new("broken"),
+        core(8, HOUR, 64),
+        Arc::default(),
+        Arc::new(SystemClock),
+        |_driver| {},
+    )
+    .unwrap();
+    let h = runner.handle();
+    runner.shutdown(WAIT).unwrap();
+    assert!(matches!(h.submit(item(1)), Err(SubmitError::Closed(1))));
 }

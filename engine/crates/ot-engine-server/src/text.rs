@@ -24,6 +24,7 @@ use ot_engine_text::{
     AudioBacklog, Backends, LaneConfig, ModelInfo, Role, RoleSelection, TextService,
 };
 
+use crate::gpu_glue::CardLedger;
 use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
 use crate::routes::{Components, RouteCtx, RouteError};
@@ -104,7 +105,7 @@ pub fn install(
 ///
 /// As [`install`].
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
-    let backends = native_backends(ctx);
+    let backends = native_backends(ctx, &mut components.card);
     install(ctx, components, backends)
 }
 
@@ -230,14 +231,19 @@ fn host_registry(ctx: &RouteCtx<'_>) -> Result<(Arc<EvictingGovernor>, ModelRegi
     Ok((governor, registry))
 }
 
-/// The encoder pool of `[text]`: on the process's card (its one governor and registry, the
-/// models volume's tune file) or on the host.
-fn pool(ctx: &RouteCtx<'_>) -> Result<EncoderPool, String> {
+/// The encoder pool of `[text]`: on the process's card (its one governor and registry, opened
+/// here when no registration before it did, and the models volume's tune file) or on the host.
+fn pool(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Result<EncoderPool, String> {
     let c = &ctx.settings.config;
     let t = &c.text;
     let (governor, registry, placement): (_, _, Arc<dyn Placement>) = match t.device {
         TextDevice::Cuda => {
-            let card = ctx.card.get()?;
+            if card.is_none() {
+                *card = Some(CardLedger::open(c, ctx.metrics)?);
+            }
+            let card = card
+                .as_ref()
+                .ok_or_else(|| "the card ledger did not open".to_owned())?;
             // The tune file lives under the models volume, the parent of the engine's root.
             let volume = Path::new(&t.models_dir).parent().map(Path::to_path_buf);
             let placement = CudaPlacement::new(0, card.governor.clone(), volume);
@@ -268,17 +274,18 @@ fn pool(ctx: &RouteCtx<'_>) -> Result<EncoderPool, String> {
     ))
 }
 
-/// The native backends of `[text]` for the roles this process serves. Nothing is loaded on
-/// the card yet: every encoder loads on its first call.
+/// The native backends of `[text]` for the roles this process serves, leasing from `card`
+/// (the ledger an earlier registration opened, or one opened here and left in it). Nothing is
+/// loaded on the card yet: every encoder loads on its first call.
 #[must_use]
-pub fn native_backends(ctx: &RouteCtx<'_>) -> Backends {
+pub fn native_backends(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Backends {
     let t = &ctx.settings.config.text;
     let selection = RoleSelection::from_config(&t.roles);
     let mut skipped = Vec::new();
     let sets = sets(t, &mut skipped);
     let needs_pool = sets.encoders.iter().any(|(role, _)| selection.wants(*role));
     let pool = if needs_pool {
-        pool(ctx)
+        pool(ctx, card)
             .map_err(|reason| skipped.push(format!("the text encoders: {reason}")))
             .ok()
     } else {

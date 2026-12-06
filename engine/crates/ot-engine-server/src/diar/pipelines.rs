@@ -1,11 +1,11 @@
-//! The two pipelines over the model runner that are not `Embed`: the diarization-only job
-//! pipeline `Jobs.Submit` runs, and the one behind `/diarize`.
+//! The pipeline behind `/diarize` (the job pipeline `Jobs.Submit` runs is `crate::jobs`).
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_core::dag::Pipeline;
 use ot_engine_core::job::StageTimings;
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{
     Class, EngineError, FairnessKey, JobCtx, JobId, JobSpec, Stage, StageError, StageName,
 };
@@ -19,41 +19,15 @@ use tokio_util::sync::CancellationToken;
 use super::{Core, PipelineSizes};
 use crate::grpc::convert::DEFAULT_DEADLINE;
 use crate::ingest::{self, Ingest};
-use crate::jobs::diar_only::{AssembleStage, JobCarry, RequestStage};
 
-/// The pipeline `Jobs.Submit` runs for a diarization-only job.
-pub fn job_pipeline(
-    core: &Core,
+/// The diarization stage over `runner`, answering `request_gender` when a gender model is
+/// loaded. Shared by `/diarize` and the job pipeline (`crate::jobs::work`).
+pub(crate) fn diarization_stage<X>(
     runner: &RunnerHandle,
-    ingest: Option<Arc<dyn Ingest>>,
-    sizes: PipelineSizes,
-    gender: Option<SpeakerGender>,
-) -> Pipeline<pb::JobRequest, pb::JobResult> {
-    Pipeline::builder(
-        Arc::clone(&core.metrics),
-        RequestStage::new(ingest),
-        sizes.ingest_workers,
-        sizes.head,
-    )
-    .then(
-        diarization_stage::<JobCarry>(runner, core, gender),
-        sizes.diar_workers,
-        sizes.decode_diar,
-    )
-    .then(
-        AssembleStage::new(core.provenance.clone()),
-        sizes.ingest_workers.max(1),
-        sizes.diar_post,
-    )
-    .finish(sizes.diar_post)
-}
-
-fn diarization_stage<X>(
-    runner: &RunnerHandle,
-    core: &Core,
+    metrics: &Arc<EngineMetrics>,
     gender: Option<SpeakerGender>,
 ) -> DiarizationStage<X> {
-    let stage = DiarizationStage::new(runner.clone(), Arc::clone(&core.metrics));
+    let stage = DiarizationStage::new(runner.clone(), Arc::clone(metrics));
     match gender {
         Some(g) => stage.with_gender(g),
         None => stage,
@@ -118,7 +92,7 @@ impl Diarizer {
             sizes.head,
         )
         .then(
-            diarization_stage::<()>(runner, &core, gender),
+            diarization_stage::<()>(runner, &core.metrics, gender),
             sizes.diar_workers,
             sizes.decode_diar,
         )

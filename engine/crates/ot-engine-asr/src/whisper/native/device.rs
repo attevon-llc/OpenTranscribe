@@ -110,12 +110,25 @@ impl Default for Budget {
     }
 }
 
-struct CudaFeatures<'r> {
+/// The tune options of a model whose GEMM algorithms persist under the models volume `models`
+/// (WN-9): a product the file lacks is tuned by timing (cudakit's `Tuning` defaults, whose 1.05
+/// margin keeps near-ties from flipping between processes) and recorded, so the first load tunes
+/// and writes `<models>/engine/tune/<key>.json` and every later load reads it. `None` takes
+/// cuBLASLt's first heuristic and stores nothing.
+pub(crate) fn tune_options(models: Option<PathBuf>) -> Option<TuneOptions> {
+    models.map(|models| TuneOptions {
+        models,
+        tuning: Some(cudakit::Tuning::default()),
+    })
+}
+
+struct CudaFeatures<'m, 'r> {
     runtime: &'r WhisperRuntime,
+    model: &'m DeviceModel<'r>,
     mel: DeviceMel,
 }
 
-impl Featurize for CudaFeatures<'_> {
+impl Featurize for CudaFeatures<'_, '_> {
     fn n_mels(&self) -> usize {
         self.mel.n_mels()
     }
@@ -123,6 +136,14 @@ impl Featurize for CudaFeatures<'_> {
     fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError> {
         host_features(self.runtime, &self.mel, pcm)
             .map_err(|e| AsrError::Backend(format!("device log-mel: {e}")))
+    }
+
+    fn idle(&self) {
+        // Products first planned in the run that just ended were tuned: persist them now, not
+        // only at shutdown, so a process that is killed still leaves its tune file.
+        if let Err(e) = self.model.save_tuning() {
+            tracing::warn!(error = %e, "the tuned GEMM algorithms were not saved; the next start plans them again");
+        }
     }
 }
 
@@ -274,10 +295,7 @@ fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool
     };
     let options = ModelOptions {
         observer: Arc::clone(&setup.budget.observer),
-        tune: setup.budget.tune.clone().map(|models| TuneOptions {
-            models,
-            tuning: None,
-        }),
+        tune: tune_options(setup.budget.tune.clone()),
     };
     let model = match DeviceModel::with_options(&runtime, &setup.weights, options) {
         Ok(m) => m,
@@ -320,6 +338,7 @@ fn run_cuda_in<L: Leases>(driver: Driver<Work, Kind>, setup: Setup, graphs: bool
         built,
         CudaFeatures {
             runtime: &runtime,
+            model: &model,
             mel,
         },
     );
@@ -354,4 +373,23 @@ fn run_host(driver: Driver<Work, Kind>, setup: Setup) {
     );
     let built = lanes(&setup, decode, detect);
     drive(driver, setup, built, HostFeatures { n_mels });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::tune_options;
+
+    #[test]
+    fn a_tune_volume_tunes_what_its_file_lacks_and_none_tunes_nothing() {
+        let options = tune_options(Some(PathBuf::from("/models")));
+        let tuning = options.as_ref().and_then(|o| o.tuning.as_ref());
+        assert!(
+            tuning.is_some(),
+            "a first load must tune (and so write the tune file), not take the heuristic"
+        );
+        assert_eq!(options.map(|o| o.models), Some(PathBuf::from("/models")));
+        assert!(tune_options(None).is_none());
+    }
 }

@@ -151,6 +151,9 @@ pub trait Featurize {
     ///
     /// The front end or the device failed.
     fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError>;
+
+    /// The lane ran dry: a moment to persist what the run learnt (the tune file).
+    fn idle(&self) {}
 }
 
 /// What travels with a window through the lane.
@@ -557,7 +560,11 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
                     self.push(done.tag, index, done.result, done.alignment);
                 }
                 self.deliver();
-                !self.lane.is_idle()
+                let busy = !self.lane.is_idle();
+                if !busy {
+                    self.features.idle();
+                }
+                busy
             }
             Err(e) => {
                 self.device_failed(&e);

@@ -651,8 +651,8 @@ commits to them.
   (`AVDISCARD_ALL`; with the CLI, `-map 0:a:N -vn -sn -dn`). No NVDEC and no GPU decode: nothing
   on the transcription, diarization, embedding, live or media-redaction path needs frames
   (redaction remuxes the video with `-c:v copy`, §7). The product's one consumer of frames,
-  thumbnails, stays in the Python CPU worker and decodes one representative frame
-  (`services/thumbnail.py`).
+  thumbnails, decodes one representative frame; since the owner's decision that Python only
+  orchestrates (2026-12-06) it runs in the engine's media child too, never in a Python worker.
 - **Streaming from object storage, never whole-file in RAM or on disk (#1073).** The engine reads
   the original by **HTTP range requests** (presigned URL, or S3 key through the least-privilege
   identity). L1-D picks `object_store` (`get_range`/`get_opts`) or `aws-sdk-s3` (`GetObject` with
@@ -674,6 +674,17 @@ commits to them.
     - **(b) ffmpeg CLI child on a size-capped scratch spool** ([CR §5.6]). Simpler, but the whole
       compressed object is written to scratch first, which for a multi-GB video adds seconds of
       latency and GBs of disk per job.
+    - **DR-4 (decided 2026-12-06 by the coordinator; S13 never ran): design (b).** The ffmpeg
+      CLI is already in the engine image (the pinned build of `backend/docker/ffmpeg.sh`), so (b)
+      is buildable and testable now with no libav linking; (a) needs a new FFI crate and a relay
+      before a single file decodes. Front-to-back containers stream through a pipe, so only a
+      `moov`-after-`mdat` MP4/MOV pays the spool (capped by `decode.input_spool_max_mib`). The
+      sandbox is entered between fork and exec (`ot-engine-audio/src/sandbox.rs`): a seccomp
+      deny-list (no socket, no fork, no signal or trace of another process) plus Landlock
+      (execute/read only the runtime, read only the input copy, write only the one output file),
+      because a filter installed before `execve` must let the loader map libraries executable.
+      The child is one reusable runner (`ot-engine-audio/src/ffmpeg/`) for decode, thumbnails,
+      renditions and the playback lanes. `ot-demux` was deleted.
   - **Bounded:** decode concurrency (default cores / 2), pipe backpressure from `PcmSpool` and the
     DevicePcm arena, a per-job read-ahead cap, host RSS per job ≤ 300 MB at any duration (G2).
 - **Waveform from the same decode.** The engine computes waveform peaks from `PcmSpool` while it

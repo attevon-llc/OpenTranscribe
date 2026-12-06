@@ -264,7 +264,11 @@ impl Ingest {
             .map_err(DecodeError::from)?;
         let mut envelope = EnergyEnvelope::new();
         let mut first_audio_s = None;
-        let expected = probe.duration.map(|d| d.0 * f64::from(SAMPLE_RATE));
+        // A pipe often hides the container's duration; the caller's declaration stands in.
+        let expected = probe
+            .duration
+            .or(params.declared_duration)
+            .map(|d| d.0 * f64::from(SAMPLE_RATE));
         while let Some(item) = race(job, session.blocks.recv()).await? {
             let block = item?;
             writer

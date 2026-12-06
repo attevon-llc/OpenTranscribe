@@ -190,6 +190,26 @@ fn print_effective_honours_the_card_and_the_environment() {
     assert!(stdout.contains("drain_s = 12"), "{stdout}");
 }
 
+/// `--opened-card` resolves `gpu.profile = "auto"` against the card the process opens, as
+/// `serve` does, so a running engine prints the profile it serves with; it names no card itself,
+/// so it cannot be combined with `--gpu-name`. (Reading a real card is not done here: no GPU.)
+#[test]
+fn print_effective_takes_the_opened_card_or_a_named_one_not_both() {
+    let out = engine(&[
+        "config",
+        "print",
+        "--effective",
+        "--opened-card",
+        "--gpu-name",
+        "NVIDIA GeForce RTX 3080 Ti",
+        "--gpu-total-mb",
+        "12288",
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = text(&out.stderr);
+    assert!(stderr.contains("cannot be used with"), "{stderr}");
+}
+
 #[test]
 fn no_arguments_still_prints_the_version() {
     assert!(text(&engine(&[]).stdout).starts_with("ot-engine "));

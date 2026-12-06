@@ -17,7 +17,7 @@ agent can run §5 from this file alone.
 |---|---|---|
 | Q1 | Most of the engine **already runs reduced precision**: native Whisper, Parakeet, the six text encoders and the gender wav2vec2 are FP16 storage with FP32 accumulation on a card, and the speakrs embedding is TF32 with FP16 tiles. The FP32 holdouts are the speakrs **segmentation** (a switch exists; measured in §4), GLiNER's backbone (FP16 fails its bound, §3 row 10), and the CPU models (VAD, spaCy, PLDA), where precision is not the bottleneck. | §2, §3 |
 | Q2 | The one large lever left is **INT8 for native Whisper**, which takes 60-70 % of the pipeline's stage time. v0.7.0 already shipped Whisper as CTranslate2 `int8_float16` (`backend/app/utils/hardware_detection.py:210-221`), and baseline-3 shows its WER within ±0.3 pp of the native FP16 runtime. So INT8 Whisper is accuracy-proven at the model level, but it needs new kernels (cudakit 0.3.0 has no INT8 operands, `cudakit-0.3.0/src/matmul.rs:47`). It is planned in §5 for a follow-up lane and **not** built here. | §5 |
-| Q3 | Encoder: **W8A8** (INT8 weights with per-output-channel scales, INT8 activations with a dynamic per-row scale, INT32 accumulation) through cuBLASLt IMMA. Decoder: **W8A16** weight-only dequant-in-GEMM. The turbo encoder is compute-bound and the decoder step is bound by memory traffic (WN plan §2.5), so each half gets the scheme that attacks its own bottleneck. | §5.2 |
+| Q3 | Encoder: **W8A8** (INT8 weights with per-output-channel scales, INT8 activations with a dynamic per-row scale, INT32 accumulation) through cuBLASLt IMMA. Decoder: **W8A16** weight-only dequant-in-GEMM, **deferred**: the decode-step GEMMs measured only 15 % of Whisper GPU time (§1.1). The turbo encoder is compute-bound at its FP16 roofline (measured ~56 TFLOP/s), and the decoder step is bound by memory traffic, so each half has its own scheme. | §5.2 |
 | Q4 | OD-1 under INT8: products of INT8 by INT8 into INT32 are **exact**, so their result does not depend on the summation order, tile or split-K. W8A8 products are batch-invariant whatever algorithm cuBLASLt picks, provided the activation scale is per row (row-local). Weight-only W8A16 accumulates in FP32, so it must use one fixed kernel configuration per `(n, k)` that does not depend on `m` (WL-B's D4 rule, on our own kernel). | §5.4 |
 | Q5 | Not worth quantizing: Parakeet (scriptrs' INT8 runs **slower** than its FP16, and FP8 needs sm_89+), Silero VAD (CPU, exact-equality gate), spaCy and PLDA (CPU, exact gates, tiny), the text encoders (already FP16, off the user's critical path). | §3 |
 
@@ -31,11 +31,46 @@ v080-engine-app/facts.json`, `engine_stage_s`, 2026-12-06):
 | karpathy_full (3991 s) | 63.0 | 41.5 | 14.7 | 5.2 | 4.7 | 1.8 | 2.9 |
 
 ASR (native Whisper turbo, beam 5, FP16) is about 2/3 of the stage time, and diarization
-(speakrs) is about 1/4. Within Whisper turbo, the WN plan's cost model (§2.5,
-`docs/design/v080_opt_wn_native_whisper_plan.md`) has the encoder GEMMs dominating:
-about 2.3 TFLOP and ~70 ms per window, against ~1 ms per decode step at `G = 8`. The follow-up
-lane measures the real encoder/decoder split first (§5.6 step 0), because it decides how much
-of the INT8 gain lands.
+(speakrs) is about 1/4. On the two AMI files, ASR is 3.0-3.1 s and diarization 2.1-2.6 s of a
+~10 s wall.
+
+### 1.1 Whisper GPU time by part (measured, this lane)
+
+`nsys profile --trace cuda --cuda-graph-trace node` of `ot-whisper-bench transcribe --device
+cuda --beam 5` on IS1009a (838.8 s, 24 encoder windows, the baseline-3 `fw/windows` of run
+`33957b930`), GPU 1, shared load. Kernel time summed from the exported sqlite: cuBLASLt kernels
+(`sm80_xmma_gemm_*`, `cutlass::Kernel2<*gemm*>`, `splitKreduce`) count as GEMM, kernels inside
+captured graphs as the decode steps, and eager kernels as the encoder plus the per-window
+decoder setup (the cross K/V projection, the prompt).
+
+| part | GPU s | share |
+|---|---|---|
+| eager GEMM (encoder linears + cross K/V projection) | 0.807 | 34.5 % |
+| eager encoder attention (`wattn_enc_flash_f16`) | 0.195 | 8.3 % |
+| eager other (bias, LayerNorm, GELU, conv, mel) | 0.120 | 5.1 % |
+| decode-step attention (`wdec_cross_pv` 0.27, `wdec_cross_scores` 0.16, `wdec_self_attn` 0.08, …) | 0.529 | 22.6 % |
+| decode-step GEMM | 0.346 | 14.8 % |
+| decode-step search (`wsearch_*`) | 0.265 | 11.3 % |
+| decode-step other | 0.078 | 3.3 % |
+| **total kernel time** | **2.341** | 100 % |
+
+Readings:
+- The encoder linears run 24 windows × ~1.9 TFLOP (32 layers ×
+  2·1500·(4·1280² + 2·1280·5120)) ≈ 45 TFLOP in ~0.8 s, **≈ 56 TFLOP/s**. That is about 80-90 %
+  of the RTX 3080 Ti's dense FP16-with-FP32-accumulate tensor peak. The encoder is at its FP16
+  roofline: only a faster arithmetic (INT8 IMMA) moves it, not tuning.
+- The decode-step **GEMMs are only 15 %**. The decoder's larger cost is cross-attention (19 %:
+  reading every window's 1500 × 1280 cross K/V per step) and the search. Weight-only W8A16 on
+  the decoder therefore has a small ceiling (§5.6 step 3).
+- Kernel time (2.34 s) is about 78 % of the engine's ASR stage on the same file (3.0 s,
+  `v080-engine-app/facts.json`). The bench's own wall (23.6 s) is dominated by its host f64
+  log-mel reference, which the engine does not use.
+
+Expected effect of INT8 [E, from these shares]: the W8A8 encoder at 2-2.5× effective on its
+GEMMs saves ~0.4-0.5 s of 2.34 s (17-21 % of Whisper GPU time), **about 13-16 % of the ASR
+stage and 4-5 % of a file's wall**. W8A16 on the decoder adds at most ~4 %. INT8 cross K/V
+(halving the bytes the two cross kernels read) could add ~8-9 %, but those weights drive the
+DTW word timing (§5.6 step 3b).
 
 ## 2. Inventory: every engine model, its precision today, and its gate
 
@@ -89,9 +124,9 @@ Reference pages for the techniques below:
 
 | # | Model | Candidate | Expected wall-time gain | Accuracy risk | Bar (existing sets and gates) | Verdict |
 |---|---|---|---|---|---|---|
-| 1 | Whisper turbo | INT8: W8A8 encoder, W8A16 decoder (§5) | Largest in the pipeline. GA102 GeForce runs dense FP16 with FP32 accumulation at half the FP16-accumulate rate, and INT8 at 4× the FP32-accumulate rate; A6000-class cards run it at 2× (NVIDIA Ampere GA102 whitepaper, peak-throughput table). Planning estimate [E]: encoder 1.4-2×, decoder step 1.3-1.6×, about −20 to −35 % of ASR time. v0.7.0 measured CT2 `int8_float16` at "~20 % faster" than `float16` (hardware_detection.py:220). | Low to medium. CT2 int8 Whisper is v0.7.0's production setting. Cross-attention alignment heads drive word timing, so timing is the row to watch. | Against the native FP16 runtime on the same windows: **WER Δ ≤ +0.1 pp** on each baseline-3 file and pooled; `wn.*` timing rows (word-start median ≤ +10 ms, p90 ≤ +20 ms); OD-1: `wn.determinism.*` = 1.0 and WL-B's engine baseline-3 solo-vs-concurrent identity = 1.0 | **Follow-up lane QZ-W (§5).** Not built here: new kernels plus a cudakit change |
+| 1 | Whisper turbo | INT8: W8A8 encoder, W8A16 decoder (§5) | Largest in the pipeline. GA102 GeForce runs dense FP16 with FP32 accumulation at half the FP16-accumulate rate, and INT8 at 4× the FP32-accumulate rate; A6000-class cards run it at 2× (NVIDIA Ampere GA102 whitepaper, peak-throughput table). From the measured split (§1.1): the encoder GEMMs run at the FP16 roofline, so W8A8 there saves about 13-16 % of the ASR stage (4-5 % of file wall); W8A16 in the decoder adds at most ~4 %. v0.7.0 measured CT2 `int8_float16` at "~20 % faster" than `float16` (hardware_detection.py:220). | Low to medium. CT2 int8 Whisper is v0.7.0's production setting. Cross-attention alignment heads drive word timing, so timing is the row to watch. | Against the native FP16 runtime on the same windows: **WER Δ ≤ +0.1 pp** on each baseline-3 file and pooled; `wn.*` timing rows (word-start median ≤ +10 ms, p90 ≤ +20 ms); OD-1: `wn.determinism.*` = 1.0 and WL-B's engine baseline-3 solo-vs-concurrent identity = 1.0 | **Follow-up lane QZ-W (§5).** Not built here: new kernels plus a cudakit change |
 | 2 | Parakeet v3/v2 | scriptrs `Int8` / `Fp8` | **Negative** on our cards: upstream measured `Int8` 25 % slower than FP16 one utterance at a time and 7 % slower at batch 16. `Fp8` needs sm_89+, and both dev cards are sm_86 | n/a | n/a | **Keep FP16** (already the fastest the crate offers on sm_86). Revisit FP8 on Ada/Blackwell profiles (L4) with `parakeet.*` rows |
-| 3 | speakrs segmentation | `segmentation_math = tf32` | Part of 14.7 s diarization. The split is measured in §4 | Low. TF32 keeps a 10-bit mantissa, and the LSTM recurrence accumulates in FP32 | DER (collar 0.25) and JER Δ ≤ **+0.1 pp** per baseline-3 file (tighter than the +0.5 pp `diar.*` rows); RTTM identical run to run; speed gain > run-to-run spread | **Measured in §4** |
+| 3 | speakrs segmentation | `segmentation_math = tf32` | Part of 14.7 s diarization | Low. TF32 keeps a 10-bit mantissa, and the LSTM recurrence accumulates in FP32 | DER (collar 0.25) and JER Δ ≤ **+0.1 pp** per baseline-3 file (tighter than the +0.5 pp `diar.*` rows); RTTM identical run to run; speed gain > run-to-run spread | **Keep FP32.** Measured in §4.1: byte-identical output and no speed change on the served `cuda-rtx30` build |
 | 4 | speakrs embedding | already TF32+FP16 tiles | (taken by S4: 333× → 475-498× RT) | measured: cosine min 0.9999975 vs FP32 | S4 | Keep |
 | 5 | PLDA / VBx | none | CPU, milliseconds | exact `cluster.b3.*` gate | — | Keep |
 | 6 | Gender wav2vec2 | already FP16 | — | `mp.gender.*` passes at FP16 | — | Keep. INT8 not worth it: one forward per speaker |
@@ -109,7 +144,41 @@ indicative**, not quiet-window numbers. DER and RTTM identity do not depend on l
 
 ### 4.1 speakrs segmentation FP32 → TF32
 
-_Pending: filled by this lane's measurement commit._
+Command (the S1 harness, the engine image's speakrs feature `cuda-rtx30`; embedding TF32 as
+the profile sets it). Run twice per arm, alternating:
+
+```bash
+cargo build --release --locked -p spike-diar --features cuda-rtx30,stage-timings \
+  --bin spike-speakrs-diarize            # tools/engine-spikes
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 flock -s ~/host-coord/heavy.lock nice -n 19 \
+  spike-speakrs-diarize --corpus-file baseline3.json --audio-dir <baseline-3 audio> \
+  --out-dir <out> --mode cuda --math tf32 --seg-math fp32|tf32 --batch-files 1 \
+  --models-dir <models root>/speakrs/67f963b6a1d94fcd4678948237b3cc8bd69bf1d8
+```
+
+| arm | run | baseline-3 wall s | × real time | karpathy inference s |
+|---|---|---|---|---|
+| seg FP32 | r1 | 12.33 | 476.9 | 5.97 |
+| seg TF32 | r1 | 12.41 | 473.8 | 5.95 |
+| seg FP32 | r2 | 12.41 | 473.7 | 6.01 |
+| seg TF32 | r2 | 12.55 | 468.3 | 5.99 |
+
+The RTTMs and speaker centroids of all three files are **byte-identical** across the two arms
+and the two runs. On the driver-only `cuda-rtx30` kernels the engine image builds
+(`engine/docker/Dockerfile`, `ENGINE_FEATURES=cuda-rtx30,cpu`), `segmentation_math = tf32`
+changes neither the result nor the speed (Δ within the 1 % run-to-run spread). DER Δ = 0 and
+JER Δ = 0 trivially. The bar's speed half fails.
+
+**Verdict: keep `segmentation_math = "fp32"`.** A default flip that changes nothing measurable
+on the served build would only add an untested path to the portable `cuda` build. The per-stage
+split (`stage-timings`) is not filled on the `--batch-files 1` path of this build, so the
+segmentation share of diarization stays unmeasured. That does not matter: precision does not
+move it.
+
+Already-recorded measurements this lane relies on, not re-run: S4 (embedding TF32 against FP32,
+cosine min 0.9999975, DER unchanged, 333× → 475-498× real time; `rtx3080ti-12g.toml`), RF-E4
+(GLiNER FP16 backbone 7 of 18,694 spans over 2e-3, max 2.92e-3; commit `98bf3860f`), scriptrs'
+own Parakeet INT8/FP8/NVFP4 figures (`scriptrs-0.5.1/src/models.rs:167-240`).
 
 ## 5. Follow-up lane QZ-W: INT8 native Whisper
 
@@ -123,7 +192,7 @@ once §5.5 passes. Host FP32 stays the oracle. CPU/lite stays CT2 int8 (D19).
 | Part | Products | Scheme | Why |
 |---|---|---|---|
 | Encoder, 32 layers | q/k/v (fused QKV), out, fc1, fc2 | **W8A8**: weight INT8 with an FP32 scale per output channel (CT2's per-row formula); activation INT8 with an FP32 scale per **row** (token), computed on the fly; cuBLASLt IMMA, INT32 out; dequant epilogue `y = acc · s_x[row] · s_w[col] + bias` rounded once to FP16 | Compute-bound at 1500 tokens per window. INT8 tensor-core rate is 2-4× FP16 with FP32 accumulation on Ampere |
-| Decoder, 4 layers | self q/k/v/out, cross q/out, fc1, fc2 | **W8A16**: INT8 weight with a per-channel (or per-128-group) FP16 scale, dequantized in registers inside a skinny-GEMM kernel; FP16 activations; FP32 accumulation | `m` ≤ G·W = 40 rows, so each step's cost is reading the weights (WN plan §2.5: ~0.6 GB per step). Halving the weight bytes is the gain |
+| Decoder, 4 layers (deferred, §5.6 step 3) | self q/k/v/out, cross q/out, fc1, fc2 | **W8A16**: INT8 weight with a per-channel (or per-128-group) FP16 scale, dequantized in registers inside a skinny-GEMM kernel; FP16 activations; FP32 accumulation | `m` ≤ G·W = 40 rows, so each step's cost is reading the weights (WN plan §2.5: ~0.6 GB per step). Halving the weight bytes is the gain |
 | Cross-attention K/V projection | once per window | W8A8 as the encoder | Encoder-side shape (1500 rows) |
 | Conv front end, LayerNorm, attention QKᵀ/PV, softmax, GELU, tied embedding and logits | — | **FP16 / FP32 as today** | Small cost or accuracy-critical (logits feed the beam scores) |
 
@@ -193,15 +262,20 @@ New gate rows (added by QZ-W, family whisper): `qz.whisper_i8.wer_delta` (bound 
 
 ### 5.6 Steps
 
-0. Measure the split: `nsys profile` of `ot-whisper-bench transcribe --device cuda` over the
-   Karpathy 10-minute set. Sum kernel time by site (encoder GEMM, decoder GEMM, attention,
-   other). Record it in §1. This tells whether W8A16 for the decoder is worth its kernel.
+0. **Done by this lane** (§1.1): encoder GEMMs are 34.5 % of Whisper GPU time at ~56 TFLOP/s
+   (at the FP16 roofline), decode-step GEMMs 14.8 %, decode-step attention 22.6 %. Re-run the
+   same profile on the INT8 build to report the realised gain per part.
 1. cudakit `Operands::I8` patch + a cuBLASLt IMMA smoke on the turbo encoder shapes
    (1500 × 1280 × 1280, 1500 × 5120 × 1280, 1500 × 1280 × 5120) with timing against FP16.
    **Stop here if IMMA is not ≥ 1.3× FP16 on these shapes on GPU 1**: the encoder half is then
    not worth it.
 2. Export + upload + W8A8 encoder; kernel leg; baseline-3 vs FP16.
-3. W8A16 decoder kernel (only if step 0 shows the decoder ≥ 25 % of Whisper GPU time).
+3. W8A16 decoder kernel: **deferred**. Step 0 measured decode-step GEMMs at 14.8 %, under the
+   25 % this plan set as the threshold for writing that kernel.
+   3b. Optional, after 2 passes: INT8 cross K/V (per-head scale, written by the eager cross
+   projection; `wdec_cross_scores` / `wdec_cross_pv` read INT8 and dequantize in registers).
+   It attacks the 19 % in cross-attention. It must pass the word-timing rows as well as WER,
+   because the alignment heads' cross-attention weights feed DTW.
 4. Config switch, gate rows, profile default per card class after §5.5.
 
 Model/effort: opus/high for steps 0-1 and the kernel design, sonnet/medium for export and config.

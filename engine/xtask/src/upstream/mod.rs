@@ -1,5 +1,5 @@
 //! `cargo xtask upstream check [--offline] [--local] [--online]`: the pin checker, and
-//! `cargo xtask upstream vendor` ([`vendor`]), the patched sources the engine image builds.
+//! `cargo xtask upstream vendor` ([`vendor()`]), the patched sources the engine image builds.
 //!
 //! The offline checks always run (see [`ledger`]). `--local` adds the proof for patched local
 //! clones; `--online` replays the patches onto a fresh checkout of each upstream tag, which is

@@ -53,6 +53,7 @@ from app.engine_client.request_builder import build_job_request
 from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
+from app.transcription.engine.audio_loader import cleanup_shared_volume_wav
 from app.utils.task_utils import update_task_status
 
 from .cancellation import finish_cancelled
@@ -118,6 +119,7 @@ def _job_inputs(
             declared_duration_s=float(media.duration) if media.duration else None,
             # Peaks only when the file has none yet (a reprocess keeps its waveform).
             return_waveform=not media.waveform_data,
+            scratch_path=preprocess_context.get("local_wav_path") or "",
         )
 
 
@@ -187,6 +189,8 @@ def run_engine_job(
         throttle=ProgressThrottle(notify),
         timeout_s=ENGINE_STREAM_TIMEOUT_S,
     )
+    # The engine has read the staged WAV; a retry before this point still finds it.
+    cleanup_shared_volume_wav(inputs.scratch_path or None)
     from app.services.pipeline_stage_record_service import record_engine_timings
 
     record_engine_timings(

@@ -13,7 +13,7 @@
 //! child lands, `PendingDecoder` and the mapping in `refusal` go, and the child is built with
 //! `crate::decode_settings::child_settings` (`require_sandbox: true`, always).
 
-use std::ops::Deref;
+use std::ops::{Deref, Range};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,7 +23,7 @@ use ot_engine_audio::ingest::{
     DecodeParams, Decoded, Ingest as AudioStages, IngestConfig, SourceSpec,
 };
 use ot_engine_audio::source::{HttpTimeouts, MediaSource};
-use ot_engine_audio::spool::{F32Map, PcmFormat, SpoolDir};
+use ot_engine_audio::spool::{F32Map, PcmError, PcmFormat, PcmRead, SpoolDir};
 use ot_engine_audio::stage::{DecodeStage, FetchInput, FetchStage};
 use ot_engine_audio::waveform::WAVEFORM_SAMPLE_RATE;
 use ot_engine_config::EngineConfig;
@@ -61,7 +61,25 @@ impl Decoder for PendingDecoder {
 /// `ot_engine_host_pcm_bytes` gauge honest while it is held.
 struct Recording {
     map: F32Map,
-    _decoded: Decoded,
+    decoded: Decoded,
+}
+
+impl PcmRead for Recording {
+    fn watermark(&self) -> u64 {
+        PcmRead::watermark(&self.decoded.spool)
+    }
+
+    fn is_complete(&self) -> bool {
+        PcmRead::is_complete(&self.decoded.spool)
+    }
+
+    fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
+        PcmRead::read_f32(&self.decoded.spool, range, out)
+    }
+
+    fn read_s16(&self, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
+        PcmRead::read_s16(&self.decoded.spool, range, out)
+    }
 }
 
 impl Deref for Recording {
@@ -198,10 +216,7 @@ impl Ingest for AudioIngest {
                 Default::default()
             };
             Ok(Ingested {
-                pcm: Arc::new(Recording {
-                    map,
-                    _decoded: decoded,
-                }),
+                pcm: Arc::new(Recording { map, decoded }),
                 waveform,
             })
         })

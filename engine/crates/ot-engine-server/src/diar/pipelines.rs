@@ -1,5 +1,4 @@
-//! The two pipelines over the model runner that are not `Embed`: the diarization-only job
-//! pipeline `Jobs.Submit` runs, and the one behind `/diarize`.
+//! The pipeline behind `/diarize` (the job pipeline `Jobs.Submit` runs is `crate::jobs`).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,33 +16,6 @@ use tokio_util::sync::CancellationToken;
 use super::{Core, PipelineSizes};
 use crate::grpc::convert::DEFAULT_DEADLINE;
 use crate::ingest::{self, Ingest};
-use crate::jobs::diar_only::{AssembleStage, JobCarry, RequestStage};
-
-/// The pipeline `Jobs.Submit` runs for a diarization-only job.
-pub fn job_pipeline(
-    core: &Core,
-    runner: &RunnerHandle,
-    ingest: Option<Arc<dyn Ingest>>,
-    sizes: PipelineSizes,
-) -> Pipeline<pb::JobRequest, pb::JobResult> {
-    Pipeline::builder(
-        Arc::clone(&core.metrics),
-        RequestStage::new(ingest),
-        sizes.ingest_workers,
-        sizes.head,
-    )
-    .then(
-        DiarizationStage::<JobCarry>::new(runner.clone(), Arc::clone(&core.metrics)),
-        sizes.diar_workers,
-        sizes.decode_diar,
-    )
-    .then(
-        AssembleStage::new(core.provenance.clone()),
-        sizes.ingest_workers.max(1),
-        sizes.diar_post,
-    )
-    .finish(sizes.diar_post)
-}
 
 /// What `/diarize` asks of the pipeline.
 pub struct CompatDiarIn {

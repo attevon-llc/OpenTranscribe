@@ -11,11 +11,13 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use ot_engine_asr::testing::FakePcm;
 use ot_engine_core::{AudioSeconds, EngineError, JobCtx, UserMessage};
 use ot_engine_diar::embed::WindowRule;
 use ot_engine_diar::fake::{FakeBackend, FakeLog, FakeScript};
-use ot_engine_diar::{DiarBackend, HostPcm, Runner, RunnerConfig};
+use ot_engine_diar::{DiarBackend, Runner, RunnerConfig};
 use ot_engine_proto::v1 as pb;
+use ot_engine_server::asr::{self, AsrWiring, Recogniser};
 use ot_engine_server::diar::{EmbedLimits, ModelInfo, PipelineSizes, Wiring, install};
 use ot_engine_server::ingest::audio::AudioIngest;
 use ot_engine_server::ingest::{BoxFuture, Ingest, Ingested};
@@ -50,7 +52,10 @@ impl Ingest for FakeIngest {
                     EngineError::InvalidArgument(UserMessage("the media cannot be decoded".into()))
                 })?;
             ctx.correct_duration(AudioSeconds(seconds));
-            let pcm: Arc<dyn HostPcm> = Arc::new(vec![0.0_f32; (seconds * 16_000.0) as usize]);
+            let pcm = Arc::new(FakePcm::complete(vec![
+                0.0_f32;
+                (seconds * 16_000.0) as usize
+            ]));
             Ok(Ingested {
                 pcm,
                 waveform: Default::default(),
@@ -66,6 +71,8 @@ pub struct Options {
     pub settings: fn(&mut Settings),
     /// Use L1-D's real ingest over this scratch directory instead of the fake.
     pub scratch: Option<std::path::PathBuf>,
+    /// A recogniser to serve speech recognition with (`asr::install`).
+    pub asr: Option<Arc<Recogniser>>,
 }
 
 impl Default for Options {
@@ -75,6 +82,7 @@ impl Default for Options {
             ingest: true,
             settings: |_| {},
             scratch: None,
+            asr: None,
         }
     }
 }
@@ -87,6 +95,15 @@ pub struct DiarEngine {
     done: tokio::task::JoinHandle<serve::Exit>,
 }
 
+const SIZES: PipelineSizes = PipelineSizes {
+    head: 4,
+    decode_diar: 2,
+    diar_post: 4,
+    diar_workers: 8,
+    embed_workers: 8,
+    ingest_workers: 4,
+};
+
 pub async fn start(opts: Options) -> DiarEngine {
     let log = FakeLog::new();
     let mut settings = common::settings();
@@ -96,6 +113,7 @@ pub async fn start(opts: Options) -> DiarEngine {
         settings.config.scratch.spool_dir = dir.join("spool").display().to_string();
     }
     let scratch = opts.scratch.is_some();
+    let recogniser = opts.asr.clone();
     let register_log = Arc::clone(&log);
     let register = move |ctx: &RouteCtx<'_>, c: &mut Components| -> Result<(), RouteError> {
         let backend = FakeBackend::new(opts.script, register_log);
@@ -125,6 +143,18 @@ pub async fn start(opts: Options) -> DiarEngine {
         } else {
             opts.ingest.then(|| Arc::new(FakeIngest) as _)
         };
+        let sizes = SIZES;
+        if let Some(recogniser) = recogniser {
+            asr::install(
+                c,
+                AsrWiring {
+                    recogniser,
+                    model: "whisper-large-v3-turbo@fixture".into(),
+                    ingest: None,
+                    sizes,
+                },
+            );
+        }
         install(
             ctx,
             c,
@@ -142,14 +172,7 @@ pub async fn start(opts: Options) -> DiarEngine {
                     max_windows_per_unit: 32,
                     max_windows_per_request: 16,
                 },
-                sizes: PipelineSizes {
-                    head: 4,
-                    decode_diar: 2,
-                    diar_post: 4,
-                    diar_workers: 8,
-                    embed_workers: 8,
-                    ingest_workers: 4,
-                },
+                sizes,
             },
         )
     };

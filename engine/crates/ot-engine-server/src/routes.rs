@@ -55,13 +55,18 @@ pub struct Components {
     /// Set by a registration whose models could not be made ready: the servers run, `/healthz`
     /// answers 200, and `/readyz` stays 503 with this reason until the process is restarted.
     pub not_ready: Option<String>,
+    /// The diarizer's and recogniser's parts of the job pipeline, which `serve::bind` builds
+    /// after every registration ([`crate::jobs::install`]).
+    pub jobs: crate::jobs::JobParts,
 }
 
-/// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E).
+/// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E);
+/// native Whisper speech recognition (LN-D).
 ///
 /// # Errors
 ///
 /// The first registration that fails.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
-    crate::diar::register(ctx, components)
+    crate::diar::register(ctx, components)?;
+    crate::asr::register(ctx, components)
 }

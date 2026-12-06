@@ -1,7 +1,8 @@
 //! The diarization wiring end to end on the scripted backend: the diar-native compatible routes,
-//! the `Embed` service and the diarization-only job, over real HTTP and gRPC on loopback.
-//! No model, no GPU.
+//! the `Embed` service, the diarization-only job and (with `native-whisper`) the transcription
+//! job on the native Whisper host lane, over real HTTP and gRPC on loopback. No GPU.
 
+mod asr;
 mod audio;
 mod client;
 #[path = "../common/mod.rs"]

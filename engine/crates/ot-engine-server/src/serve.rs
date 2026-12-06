@@ -122,17 +122,15 @@ pub async fn bind(
         Arc::clone(&metrics),
     );
     let mut components = Components::default();
-    register(
-        &RouteCtx {
-            settings: &settings,
-            metrics: &metrics,
-            admission: &admission,
-            readiness: &readiness,
-            transfer: TransferMeter::new(Arc::clone(&metrics)),
-        },
-        &mut components,
-    )
-    .map_err(ServeError::Register)?;
+    let ctx = RouteCtx {
+        settings: &settings,
+        metrics: &metrics,
+        admission: &admission,
+        readiness: &readiness,
+        transfer: TransferMeter::new(Arc::clone(&metrics)),
+    };
+    register(&ctx, &mut components).map_err(ServeError::Register)?;
+    crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;
     let Components {
         job_pipeline,
         features,
@@ -142,6 +140,7 @@ pub async fn bind(
         loaded_models,
         health,
         not_ready,
+        jobs: _,
     } = components;
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if job_pipeline.is_some() {

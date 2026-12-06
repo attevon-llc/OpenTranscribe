@@ -59,7 +59,7 @@ impl Stage for EmbedIngest {
 
     async fn run(&self, ctx: &JobCtx, input: EmbedIn) -> Result<EmbedJob, StageError> {
         let EmbedIn { audio, items } = input;
-        let pcm = match audio {
+        let pcm: Arc<dyn HostPcm> = match audio {
             EmbedAudio::Samples(pcm) => pcm,
             EmbedAudio::Source {
                 source,

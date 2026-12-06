@@ -26,6 +26,7 @@ pub use pipelines::{CompatDiarIn, Diarizer};
 
 use crate::http::compat;
 use crate::ingest::Ingest;
+use crate::jobs;
 use crate::models::provision::{self, State};
 use crate::routes::{Components, RouteCtx, RouteError};
 
@@ -140,10 +141,20 @@ pub fn install(
     ));
 
     components.features.extend(FEATURES);
-    if ingest.as_ref().is_some_and(|i| i.serves_waveform()) {
-        components.features.push("result.waveform");
+    components.jobs.diar = Some(jobs::DiarPart {
+        runner: runner.clone(),
+        metrics: Arc::clone(ctx.metrics),
+        provenance: core.provenance.clone(),
+    });
+    components.jobs.base = pb::Provenance {
+        engine_version: core.provenance.engine_version.clone(),
+        kernel_tier: core.provenance.kernel_tier.clone(),
+        ..pb::Provenance::default()
+    };
+    if components.jobs.ingest.is_none() {
+        components.jobs.ingest = ingest;
     }
-    components.job_pipeline = Some(pipelines::job_pipeline(&core, &runner, ingest, sizes));
+    components.jobs.sizes = Some(sizes);
     components.loaded_models.push(MODEL_ID.to_owned());
     components
         .health

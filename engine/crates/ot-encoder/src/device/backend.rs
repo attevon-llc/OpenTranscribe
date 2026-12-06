@@ -97,7 +97,8 @@ impl CudaEncoder {
         self.with_exec(|exec, programs, tail| runner::stages(exec, programs, batch, tail))
     }
 
-    fn with_exec<T>(
+    /// Runs `f` with the device locked for one or more passes of this model.
+    pub(crate) fn with_exec<T>(
         &self,
         f: impl FnOnce(&mut Exec<'_>, &mut Programs, &TailWeights) -> Result<T, EncoderError>,
     ) -> Result<T, EncoderError> {

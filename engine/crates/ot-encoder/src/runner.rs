@@ -95,11 +95,32 @@ impl Programs {
 }
 
 /// The batch's passes, or [`EncoderError::TooLong`] for a row past the largest bucket.
-fn plan(batch: &TokenBatch) -> Result<Vec<graph::Pass>, EncoderError> {
+pub(crate) fn plan(batch: &TokenBatch) -> Result<Vec<graph::Pass>, EncoderError> {
     graph::passes(batch.lengths()).ok_or_else(|| EncoderError::TooLong {
         len: batch.lengths().iter().copied().max().unwrap_or(0),
         max: graph::LENGTH_BUCKETS[graph::LENGTH_BUCKETS.len() - 1],
     })
+}
+
+/// Uploads one pass's inputs and runs its program, leaving its activations in the arena (the
+/// span model reads the last hidden state there).
+pub(crate) fn launch<'p, E: Executor + ?Sized>(
+    exec: &mut E,
+    programs: &'p mut Programs,
+    (batch, p): (&TokenBatch, &graph::Pass),
+    stages: Option<&mut Stages>,
+) -> Result<&'p Program, EncoderError> {
+    let inputs = PassInputs::new(
+        batch,
+        p.rows.clone(),
+        p.key,
+        programs.manifest.dims.pad_token_id,
+        programs.manifest.family.has_token_types(),
+    )?;
+    exec.upload(&inputs)?;
+    let program = programs.get(p.key)?;
+    exec.execute(program, stages)?;
+    Ok(program)
 }
 
 /// Runs one pass's program and reads back what its head left.
@@ -111,16 +132,7 @@ fn pass<E: Executor + ?Sized>(
     tail: &TailWeights,
 ) -> Result<Output, EncoderError> {
     let manifest = programs.manifest.clone();
-    let inputs = PassInputs::new(
-        batch,
-        p.rows.clone(),
-        p.key,
-        manifest.dims.pad_token_id,
-        manifest.family.has_token_types(),
-    )?;
-    exec.upload(&inputs)?;
-    let program = programs.get(p.key)?;
-    exec.execute(program, stages)?;
+    let program = launch(exec, programs, (batch, p), stages)?;
     let values = match &program.readback {
         Readback::Scores { logits, scores, .. } => (exec.read(*logits)?, Some(exec.read(*scores)?)),
         Readback::Embeddings { values, .. } => (exec.read(*values)?, None),

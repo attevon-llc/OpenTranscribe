@@ -33,7 +33,7 @@
 //!   one CUDA graph per pass shape (RF-E2); [`emulate`]: the same programs on the host with the
 //!   kernels' references, at FP16 or in the FP32 oracle mode (the CPU tests' fake device).
 //! - [`span`]: GLiNER's span model on the encoder (its input, output and backend trait); the
-//!   host reference is [`reference::gliner`].
+//!   host reference is [`reference::gliner`], the CUDA path [`device::span`].
 //! - [`backend`]: [`backend::EncoderBackend`] (and [`backend::AudioBackend`] for clips), the one
 //!   trait the reference, the CPU backend (RF-E6) and the CUDA backend (RF-E2) implement, so `ot-engine-text` picks a backend by
 //!   deployment (GPU image or lite image) without a second code path.

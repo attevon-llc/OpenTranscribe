@@ -7,6 +7,8 @@
 //! - [`exec`]: the [`Executor`](crate::program::Executor) that launches a program's operations
 //!   and records each pass shape as one CUDA graph.
 //! - [`backend`]: [`CudaEncoder`], the backend `ot-engine-text` holds per loaded model.
+//! - [`span`]: [`CudaSpan`], GLiNER's span model: a [`CudaEncoder`] backbone and the span head
+//!   on its last hidden state.
 //!
 //! The layout follows `ot-whisper`'s `cuda/` (`DeviceModel`, `DeviceEncoder`, the lane's graph
 //! capture), with the model's pass written once as a [`Program`](crate::program::Program).
@@ -17,6 +19,7 @@ pub mod backend;
     reason = "the pass graphs' capture; its SAFETY note states the buffer contract"
 )]
 pub mod exec;
+pub mod span;
 pub mod weights;
 
 use std::sync::{Arc, Mutex};
@@ -33,6 +36,7 @@ use ot_whisper::kernels::enc::{EncoderGlue, Gelu};
 
 pub use backend::CudaEncoder;
 pub use exec::Launch;
+pub use span::CudaSpan;
 
 use crate::arena::DeviceArena;
 use crate::error::EncoderError;

@@ -44,6 +44,10 @@ kernels = ["ot-nn/kernels"]
 name = "device_gpu"
 required-features = ["kernels"]
 
+[[test]]
+name = "span_gpu"
+required-features = ["kernels"]
+
 [dev-dependencies]
 # The tiny wav2vec2 test reads its clips from the repository's own committed speech WAV.
 # Docs: https://docs.rs/hound/3.5.1/hound/struct.WavReader.html

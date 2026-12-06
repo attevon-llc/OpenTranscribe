@@ -47,9 +47,10 @@ fn relu(mut x: Vec<f32>) -> Vec<f32> {
 }
 
 /// One LSTM direction's tensors, PyTorch's layout.
-type LstmTensors = [Vec<f32>; 4];
+pub(crate) type LstmTensors = [Vec<f32>; 4];
 
-fn lstm_weights(l: &LstmTensors) -> Weights<'_> {
+/// One direction's tensors as `ot_nn`'s LSTM takes them.
+pub(crate) fn lstm_weights(l: &LstmTensors) -> Weights<'_> {
     Weights {
         w_ih: &l[0],
         w_hh: &l[1],

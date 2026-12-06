@@ -9,10 +9,11 @@
 # GPU 0 of this workstation runs unrelated work and an overlay must never fall back onto it.
 # opentr.sh also refuses a stack whose engine would land on a card in OT_FORBIDDEN_GPUS.
 #
-# While the Python GPU worker still runs Whisper it shares the card, so
-# ENGINE_RESERVED_EXTERNAL_MB tells the engine's VRAM budget what that worker holds. opentr.sh
-# exports it as OT_ENGINE__GPU__RESERVED_EXTERNAL_MB only when it is set; unset, the profile
-# (or the sweep operator file) decides.
+# The engine samples NVML and takes what other processes hold on the card off its VRAM budget
+# as it changes, so a shared card needs nothing set. ENGINE_RESERVED_EXTERNAL_MB reserves more
+# on top, for a neighbour too bursty for the 1 s sample; opentr.sh exports it as
+# OT_ENGINE__GPU__RESERVED_EXTERNAL_MB only when it is set; unset, the profile (or the sweep
+# operator file) decides.
 #
 # SPEAKRS_CUDA_TUNE_FILE is set here, by the deployment, and equals the config default
 # `models.speakrs-community1.tune_file`; speakrs reads it at model load (F14) and writes it when

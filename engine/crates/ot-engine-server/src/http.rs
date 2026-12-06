@@ -3,8 +3,14 @@
 //!
 //! - `/healthz` is 200 in every state while the process serves (the diar-native guarantee
 //!   [A §5.1]); its JSON is the version oracle [MP §3.9].
-//! - `/readyz` is 200 only in `Ready`, 503 otherwise.
-//! - `/metrics` is the Prometheus text format.
+//! - `/readyz` is 200 only in `Ready`, 503 otherwise. While ready, a configured role that cannot
+//!   serve right now ([`crate::role_health`]) is named in the body (`ready; degraded roles:
+//!   text.embed degraded`), and `/readyz?verbose` lists every role, one `[+]`/`[-]` line each.
+//!   A degraded role does not make the engine unready: the other roles keep serving.
+//! - `/healthz` carries `roles`: each configured role's `state` (`ready`, `degraded`,
+//!   `unavailable`), `reason`, `retryable` and `models`.
+//! - `/metrics` is the Prometheus text format; `ot_engine_role_state{role,state}` is set at each
+//!   scrape.
 //!
 //! Those three are open (no content worth protecting, internal network only). Registered routes
 //! take the internal secret when `auth.compat_routes_require_secret` is true (§21 V10).
@@ -22,7 +28,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::{RawQuery, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
@@ -36,6 +42,7 @@ use tower_http::timeout::TimeoutLayer;
 pub mod compat;
 pub mod openai;
 
+use crate::role_health::RoleHealth;
 use crate::secret::{AUTHORIZATION, Secret};
 use crate::state::Shared;
 
@@ -67,6 +74,7 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
         "config_sha256": s.info.config_sha256,
         "features": s.features.names(),
         "loaded_models": s.loaded_models,
+        "roles": RoleHealth::json(&s.roles.report()),
     });
     if let Some(fields) = body.as_object_mut() {
         for (key, value) in &s.health {
@@ -76,12 +84,24 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
     Json(body)
 }
 
-async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
+async fn readyz(State(s): State<Arc<Shared>>, RawQuery(query): RawQuery) -> (StatusCode, String) {
     let state = s.readiness.state();
+    let verbose = query.is_some_and(|q| {
+        q.split('&')
+            .any(|p| p == "verbose" || p.starts_with("verbose="))
+    });
     if state == ReadyState::Ready {
+        let reports = s.roles.report();
         return match degraded(&s.metrics) {
             Some(why) => (StatusCode::SERVICE_UNAVAILABLE, why),
-            None => (StatusCode::OK, state_name(&state).to_owned()),
+            None if verbose => (
+                StatusCode::OK,
+                format!("{}readyz check passed\n", RoleHealth::verbose(&reports)),
+            ),
+            None => match RoleHealth::summary(&reports) {
+                Some(roles) => (StatusCode::OK, format!("ready; degraded roles: {roles}")),
+                None => (StatusCode::OK, state_name(&state).to_owned()),
+            },
         };
     }
     let reason = match (&state, &s.not_ready) {
@@ -104,6 +124,7 @@ pub fn degraded(metrics: &EngineMetrics) -> Option<String> {
 }
 
 async fn metrics(State(s): State<Arc<Shared>>) -> Response {
+    RoleHealth::export(&s.roles.report(), &s.metrics);
     match s.metrics.render() {
         Ok(text) => ([(header::CONTENT_TYPE, EngineMetrics::CONTENT_TYPE)], text).into_response(),
         Err(e) => {

@@ -17,7 +17,7 @@ pub mod speakrs;
 use std::path::Path;
 use std::sync::Arc;
 
-use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::metrics::{EngineMetrics, RoleLabel};
 use ot_engine_core::{Admission, Readiness};
 use ot_engine_diar::embed::WindowRule;
 use ot_engine_diar::{Runner, RunnerHandle, SpeakerGender};
@@ -131,6 +131,7 @@ pub fn install(
     if components.card.is_none() {
         components.card = card;
     }
+    components.roles.served(RoleLabel::JobsDiarize);
     let info = Arc::new(info);
     let provenance = health::provenance(&info, window_rule, &ctx.settings.config);
     let core = Arc::new(Core {

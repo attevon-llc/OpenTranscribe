@@ -104,4 +104,6 @@ pub struct Shared {
     pub health: serde_json::Map<String, serde_json::Value>,
     /// Why a registration left the engine not ready, if one did.
     pub not_ready: Option<String>,
+    /// Each configured role's health.
+    pub roles: crate::role_health::RoleHealth,
 }

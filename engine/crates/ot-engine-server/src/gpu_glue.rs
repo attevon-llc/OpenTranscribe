@@ -12,9 +12,9 @@ use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, 
 use ot_engine_core::metrics::{LoadFailureLabel, ModelFailureLabels};
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 use ot_engine_gpu::{
-    CudaDevice, Direction, EvictingGovernor, FailureReason, Governor, GpuMetricsSink, GpuSample,
-    ModelEvents, ModelId, ModelRegistry, RegistrySettings, SystemClock, TransferSink, VramBudget,
-    VramProbe,
+    CudaDevice, Direction, EvictingGovernor, FailureReason, Governor, GpuError, GpuIdentity,
+    GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib, NvmlSampler,
+    NvmlSource, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
 };
 
 use crate::card_rules::CardRules;
@@ -31,6 +31,8 @@ pub struct CardLedger {
     /// The one model registry over that governor: lazy models (the text encoders) load and are
     /// evicted for each other through it (`[registry]`).
     pub registry: ModelRegistry,
+    /// The card's `GPU-...` UUID, the key NVML knows it by.
+    pub uuid: String,
 }
 
 impl std::fmt::Debug for CardLedger {
@@ -51,6 +53,7 @@ impl CardLedger {
             .map_err(|e| e.to_string())?
             .resolve_system(0)
             .map_err(|e| format!("the card cannot be selected: {e}"))?;
+        let uuid = selected.card().uuid.clone();
         let device = Arc::new(
             CudaDevice::open(&selected).map_err(|e| format!("cannot open the card: {e}"))?,
         );
@@ -74,8 +77,55 @@ impl CardLedger {
             device,
             governor,
             registry,
+            uuid,
         })
     }
+
+    /// The NVML sampler of this card (`observability.nvml_sample_ms`): every sample sets the VRAM
+    /// gauges and tells the governor what other processes hold now, so the budget follows the
+    /// card's live use (another process starting, or exiting, moves it within one period) rather
+    /// than the figure the profile was measured with. `None` without NVML (nothing to sample).
+    ///
+    /// # Errors
+    ///
+    /// NVML is present but fails, or does not know the card.
+    pub fn sampler(
+        &self,
+        cfg: &EngineConfig,
+        metrics: &Arc<EngineMetrics>,
+    ) -> Result<Option<Arc<NvmlSampler>>, GpuError> {
+        let Some(nvml) = NvmlLib::load()? else {
+            return Ok(None);
+        };
+        let governor: Arc<dyn Governor> = self.governor.clone();
+        let period = std::time::Duration::from_millis(cfg.observability.nvml_sample_ms.max(1));
+        sampler_over(Arc::new(nvml), &self.uuid, governor, period, metrics)
+    }
+}
+
+/// The NVML sampler of the card `uuid` over `nvml`, feeding `governor` and the metrics every
+/// `period`; `None` when NVML is absent.
+///
+/// # Errors
+///
+/// NVML fails, or does not know the card.
+pub fn sampler_over(
+    nvml: Arc<dyn NvmlSource>,
+    uuid: &str,
+    governor: Arc<dyn Governor>,
+    period: std::time::Duration,
+    metrics: &Arc<EngineMetrics>,
+) -> Result<Option<Arc<NvmlSampler>>, GpuError> {
+    let Some(identity) = GpuIdentity::query(Some(nvml.as_ref()), uuid)? else {
+        return Ok(None);
+    };
+    Ok(Some(Arc::new(NvmlSampler::new(
+        nvml,
+        &identity,
+        governor,
+        Arc::new(MetricsSink(Arc::clone(metrics))),
+        period,
+    ))))
 }
 
 fn gauge_value(bytes: u64) -> i64 {
@@ -255,6 +305,60 @@ mod tests {
         assert!(text.contains(
             "ot_engine_pcie_copies_total{direction=\"h2d\",stage=\"diarization\",memory=\"pinned\"} 1"
         ));
+    }
+
+    /// Wave 8: the budget never followed the card because nothing sampled NVML in the server.
+    /// The sampler the server starts moves the budget with what other processes hold, and back.
+    #[test]
+    fn the_sampler_moves_the_budget_with_other_processes_and_back() {
+        use ot_engine_gpu::fake::FakeNvml;
+        use ot_engine_gpu::nvml::{NvmlDeviceInfo, NvmlReading};
+        const MIB: u64 = 1 << 20;
+        const UUID: &str = "GPU-0a1b2c3d-0000-1111-2222-333344445555";
+        let nvml = Arc::new(FakeNvml::new(vec![NvmlDeviceInfo {
+            name: "NVIDIA GeForce RTX 3080 Ti".to_owned(),
+            uuid: UUID.to_owned(),
+            total_bytes: 12_288 * MIB,
+            compute_capability: (8, 6),
+        }]));
+        let budget = VramBudget {
+            vram_budget_mb: 11_908,
+            headroom_mb: 928,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 512,
+        };
+        let gov = Arc::new(EvictingGovernor::new(budget, Arc::new(Probe)).unwrap());
+        let metrics = Arc::new(EngineMetrics::default());
+        let sampler = sampler_over(
+            Arc::clone(&nvml) as Arc<dyn NvmlSource>,
+            UUID,
+            Arc::clone(&gov) as Arc<dyn Governor>,
+            std::time::Duration::from_secs(1),
+            &metrics,
+        )
+        .unwrap()
+        .unwrap();
+        let reading = |used_mb: u64| NvmlReading {
+            used_bytes: used_mb * MIB,
+            total_bytes: 12_288 * MIB,
+            utilization_percent: 0,
+            own_bytes: None,
+        };
+        assert_eq!(gov.effective_budget(), 10_468 * MIB);
+        // Another process takes 4 000 MiB of the card: it comes off the budget.
+        nvml.set_reading(reading(4_000));
+        sampler.sample_once().unwrap();
+        assert_eq!(gov.effective_budget(), 6_468 * MIB);
+        assert!(
+            metrics
+                .render()
+                .unwrap()
+                .contains("ot_engine_vram_bytes{kind=\"external\"} 4194304000")
+        );
+        // It exits: the budget comes back.
+        nvml.set_reading(reading(0));
+        sampler.sample_once().unwrap();
+        assert_eq!(gov.effective_budget(), 10_468 * MIB);
     }
 
     #[test]

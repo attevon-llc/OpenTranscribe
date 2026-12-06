@@ -12,8 +12,13 @@
 //! - `GET /info`: TEI 1.10.1's `model_id`, `model_sha`, `model_dtype`, `max_input_length`,
 //!   `max_client_batch_size` (the fields the provider reads);
 //! - errors: OpenAI's `{"error": {"message", "type", "param", "code"}}`; a full queue is 429
-//!   with `Retry-After` (the provider's urllib3 `Retry` honours it), a starting or draining
-//!   engine 503, a model this engine does not serve 404 `model_not_found`.
+//!   `queue_full` with `Retry-After` (the provider's urllib3 `Retry` honours it); a model that
+//!   is waiting for device memory to load (the registry is evicting idle models for it, or every
+//!   other model is busy) is 503 `model_loading` with `Retry-After` from the registry's hint; a
+//!   model that failed to load, or a starting or draining engine, is 503 `unavailable` with
+//!   `Retry-After: 1`; a request still unanswered at [`TIMEOUT`] is 503 with `Retry-After` too (a
+//!   load can take most of it), never a bare 408; a model this engine does not serve 404
+//!   `model_not_found`. Every 503 and 429 is retryable, and the client should honour the header.
 //!
 //! The admission class comes from `x-ot-priority` (`interactive`, the default, `bulk` or
 //! `backfill`), as on the diar-native compatible routes. The routes sit behind the internal
@@ -32,7 +37,7 @@ use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post};
-use ot_engine_core::{Class, EngineError, FairnessKey};
+use ot_engine_core::{Class, EngineError, FairnessKey, RejectReason};
 use ot_engine_text::{Admit, MAX_TEXTS, Revised, Role, TextError, TextService};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -54,10 +59,23 @@ pub fn router(service: Arc<TextService>) -> Router {
         .route("/info", get(info))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(TimeoutLayer::with_status_code(
-            StatusCode::REQUEST_TIMEOUT,
+            StatusCode::SERVICE_UNAVAILABLE,
             TIMEOUT,
         ))
+        // Outside the timeout, so the timeout's own 503 passes through it.
+        .layer(axum::middleware::map_response(retry_after_on_503))
         .with_state(service)
+}
+
+/// The timeout layer's 503 carries no `Retry-After`; every 503 of these routes does.
+async fn retry_after_on_503(mut resp: Response) -> Response {
+    if resp.status() == StatusCode::SERVICE_UNAVAILABLE
+        && !resp.headers().contains_key(header::RETRY_AFTER)
+    {
+        resp.headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+    }
+    resp
 }
 
 /// The OpenAI request body.
@@ -111,6 +129,15 @@ impl From<TextError> for Failure {
     fn from(e: TextError) -> Self {
         let message = e.to_string();
         let (status, kind, code, retry_after) = match &e {
+            TextError::Engine(EngineError::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after,
+            }) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "server_error",
+                "model_loading",
+                Some(*retry_after),
+            ),
             TextError::Engine(EngineError::ResourceExhausted { retry_after, .. }) => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limit_error",
@@ -256,4 +283,49 @@ async fn info(State(service): State<Arc<TextService>>) -> Result<Json<Value>, Fa
         "max_client_batch_size": MAX_TEXTS,
         "version": env!("CARGO_PKG_VERSION"),
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answer(e: EngineError) -> Response {
+        Failure::from(TextError::Engine(e)).into_response()
+    }
+
+    fn retry_after(r: &Response) -> Option<&str> {
+        r.headers()
+            .get(header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok())
+    }
+
+    /// Wave 8: an embedder that cannot get device memory for its load is a retryable 503 with
+    /// `Retry-After` (the model is not available yet), not a 429 "queue full", which tells the
+    /// client it sent too much.
+    #[test]
+    fn a_model_waiting_for_device_memory_is_a_503_with_retry_after() {
+        let r = answer(EngineError::ResourceExhausted {
+            reason: RejectReason::DeviceBytes,
+            retry_after: Duration::from_millis(6_500),
+        });
+        assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(retry_after(&r), Some("7"));
+    }
+
+    #[test]
+    fn a_full_queue_stays_a_429_with_retry_after() {
+        let r = answer(EngineError::ResourceExhausted {
+            reason: RejectReason::QueueFull,
+            retry_after: Duration::from_secs(2),
+        });
+        assert_eq!(r.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(retry_after(&r), Some("2"));
+    }
+
+    #[test]
+    fn an_unavailable_model_is_a_503_with_retry_after() {
+        let r = answer(EngineError::Unavailable("loading".into()));
+        assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(retry_after(&r), Some("1"));
+    }
 }

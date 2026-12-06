@@ -61,6 +61,8 @@ pub struct Components {
     /// The card and its VRAM governor, opened by the first registration that needs them and
     /// shared by every model after it.
     pub card: Option<crate::gpu_glue::CardLedger>,
+    /// The configured roles and the registry models that serve them (per-role health).
+    pub roles: crate::role_health::RoleSet,
 }
 
 /// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E);

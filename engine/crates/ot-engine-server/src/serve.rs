@@ -32,6 +32,9 @@ use tokio_util::task::TaskTracker;
 use tonic_health::ServingStatus;
 use tonic_health::server::HealthReporter;
 
+use ot_engine_gpu::NvmlSampler;
+
+use crate::role_health::RoleHealth;
 use crate::routes::{Components, RouteCtx, RouteError};
 use crate::secret::Secret;
 use crate::settings::Settings;
@@ -89,6 +92,7 @@ pub struct Bound {
     http_router: axum::Router,
     grpc_extra: tonic::service::Routes,
     secret: Secret,
+    sampler: Option<Arc<NvmlSampler>>,
 }
 
 async fn listen(addr: SocketAddr) -> Result<TcpListener, ServeError> {
@@ -141,8 +145,19 @@ pub async fn bind(
         health,
         not_ready,
         jobs: _,
-        card: _,
+        card,
+        roles,
     } = components;
+    let sampler = match &card {
+        Some(card) => card
+            .sampler(&settings.config, &metrics)
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "NVML cannot be sampled: the VRAM budget will not follow other processes");
+                None
+            }),
+        None => None,
+    };
+    let roles = RoleHealth::new(roles, card.map(|c| c.registry));
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if job_pipeline.is_some() {
         served.push("result.chunked");
@@ -176,6 +191,7 @@ pub async fn bind(
         loaded_models,
         health,
         not_ready,
+        roles,
     });
     let http_router = http::router(
         Arc::clone(&shared),
@@ -191,6 +207,7 @@ pub async fn bind(
         http_router,
         grpc_extra,
         secret,
+        sampler,
     })
 }
 
@@ -266,9 +283,13 @@ impl Bound {
             http_router,
             grpc_extra,
             secret,
+            sampler,
         } = self;
         let stop = CancellationToken::new();
         let tasks = TaskTracker::new();
+        if let Some(sampler) = sampler {
+            tasks.spawn(sampler.run(stop.clone()));
+        }
         let (reporter, health) = grpc::health();
         tasks.spawn(mirror_health(
             reporter,

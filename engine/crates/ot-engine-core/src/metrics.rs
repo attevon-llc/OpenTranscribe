@@ -125,6 +125,40 @@ label_enum!(
 );
 
 label_enum!(
+    /// A served role (`role` label): a `text.*` feature or a job stage's model.
+    RoleLabel {
+        /// `Text.EmbedText` and `/v1/embeddings`.
+        TextEmbed => "text.embed",
+        /// `Text.Rerank`.
+        TextRerank => "text.rerank",
+        /// `Text.Classify` (toxicity).
+        TextClassify => "text.classify",
+        /// `Text.Ner`.
+        TextNer => "text.ner",
+        /// `Text.DetectPii`.
+        TextPii => "text.pii",
+        /// `Text.Sentences`.
+        TextSentences => "text.sentences",
+        /// Speech recognition in jobs.
+        JobsAsr => "jobs.asr",
+        /// Diarization in jobs.
+        JobsDiarize => "jobs.diarize",
+    }
+);
+
+label_enum!(
+    /// The state of a served role (`ot_engine_role_state{state}`).
+    RoleStateLabel {
+        /// Every model of the role can serve.
+        Ready => "ready",
+        /// The role serves, but a model of it could not load (or a configured set is missing).
+        Degraded => "degraded",
+        /// Configured, but no model of the role is served.
+        Unavailable => "unavailable",
+    }
+);
+
+label_enum!(
     /// An operation of a model (`op` label).
     ModelOp {
         /// Segmentation network.
@@ -342,6 +376,10 @@ label_set!(ModelFailureLabels {
     model: ModelLabel,
     reason: LoadFailureLabel
 });
+label_set!(RoleStateLabels {
+    role: RoleLabel,
+    state: RoleStateLabel
+});
 label_set!(VramLabels { kind: VramKind });
 
 /// Labels of `ot_engine_config_info` (the one string-labelled metric; see module docs).
@@ -456,6 +494,9 @@ pub struct EngineMetrics {
     pub model_loaded: Family<ModelLabels, Gauge>,
     /// `ot_engine_model_load_failures_total{model,reason}`: loads that did not succeed.
     pub model_load_failures: Family<ModelFailureLabels, Counter>,
+    /// `ot_engine_role_state{role,state}`: 1 for the state each configured role is in, 0 for
+    /// the others (a state set, as kube-state-metrics' `*_status_phase`).
+    pub role_state: Family<RoleStateLabels, Gauge>,
     /// `ot_engine_vram_bytes{kind}`.
     pub vram_bytes: Family<VramLabels, Gauge>,
     /// `ot_engine_vram_lease_error_bytes{model}`.
@@ -513,6 +554,7 @@ impl EngineMetrics {
             model_request: Family::default(),
             model_loaded: Family::default(),
             model_load_failures: Family::default(),
+            role_state: Family::default(),
             vram_bytes: Family::default(),
             vram_lease_error_bytes: Family::default(),
             vram_overrun: Family::default(),
@@ -685,6 +727,11 @@ impl EngineMetrics {
             "model_load_failures",
             "Model loads that did not succeed, by reason",
             self.model_load_failures.clone(),
+        );
+        r.register(
+            "role_state",
+            "1 for the state each configured role is in (ready, degraded, unavailable)",
+            self.role_state.clone(),
         );
     }
 

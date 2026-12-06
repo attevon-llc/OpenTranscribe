@@ -2,6 +2,7 @@
 //!
 //! - [`bert`]: BERT, RoBERTa/XLM-R and DistilBERT on the `nn` and Whisper kernels.
 //! - [`mpnet`]: MPNet, the BERT block with `nattn_flash_relbias_h64` (RF-E3).
+//! - [`deberta`]: DeBERTa-v2/v3, the BERT block with the unfused disentangled attention (RF-E3).
 //! - [`wav2vec2`]: the gender model on the `nn` kernels, the reused Whisper areas and cuBLASLt
 //!   products, judged against [`crate::reference::wav2vec2`] (`tests/device_wav2vec2.rs`).
 //!
@@ -11,6 +12,7 @@
 
 pub mod bert;
 mod block;
+pub mod deberta;
 pub mod mpnet;
 pub mod wav2vec2;
 
@@ -29,6 +31,7 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
     match manifest.family {
         Family::Bert | Family::Roberta | Family::Distilbert => bert::support(manifest),
         Family::Mpnet => mpnet::support(manifest),
+        Family::DebertaV2 => deberta::support(manifest),
         Family::Wav2vec2 => Err(AUDIO.into()),
     }
 }
@@ -45,6 +48,7 @@ pub fn program(manifest: &Manifest, key: PassKey) -> Result<Program, String> {
     let mut ops = match manifest.family {
         Family::Bert | Family::Roberta | Family::Distilbert => bert::encoder(manifest, key)?,
         Family::Mpnet => mpnet::encoder(manifest, key)?,
+        Family::DebertaV2 => deberta::encoder(manifest, key)?,
         Family::Wav2vec2 => return Err(AUDIO.into()),
     };
     let readback = head::ops(manifest, key, &mut ops)?;

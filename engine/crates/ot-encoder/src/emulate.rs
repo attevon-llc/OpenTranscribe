@@ -20,6 +20,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use ot_nn::reference::attn::{LenAttention, masked};
+use ot_nn::reference::deberta::{self as nn_deberta, DebertaAttention};
 use ot_nn::reference::embed::{EmbedInputs, EmbedShape, embed_ln, sums};
 use ot_nn::reference::relbias;
 use ot_nn::reference::{head as nn_head, pool as nn_pool};
@@ -34,6 +35,7 @@ use crate::manifest::Manifest;
 use crate::program::{Buf, Executor, Gemm, Op, PassInputs, Program, Region};
 use crate::reference::Stages;
 use crate::reference::ops::{add_inplace, gelu_erf, layer_norm_eps, linear, tanh};
+use crate::reference::relative;
 use crate::runner::{self, Programs};
 use crate::weights::{TensorSource, WeightsError};
 
@@ -70,8 +72,9 @@ pub struct Emulator {
 }
 
 impl Emulator {
-    /// Reads every tensor of `src`, rounded to FP16 in [`Precision::Fp16`] except `keep_f32`
-    /// (the tensors the device keeps in FP32, [`Program::f32_weights`]).
+    /// Reads every tensor of `src` and the ones derived at load (DeBERTa-v2's relative
+    /// projections), rounded to FP16 in [`Precision::Fp16`] except `keep_f32` (the tensors the
+    /// device keeps in FP32, [`Program::f32_weights`]).
     ///
     /// # Errors
     ///
@@ -83,8 +86,11 @@ impl Emulator {
     ) -> Result<Self, WeightsError> {
         let m: &Manifest = src.manifest();
         let mut weights = HashMap::new();
-        for (name, _) in layout::manifest_shapes(m) {
-            let mut values = src.tensor_f32(&name)?;
+        let stored = layout::manifest_shapes(m)
+            .into_iter()
+            .map(|(name, _)| src.tensor_f32(&name).map(|v| (name, v)));
+        for item in stored.chain(relative::derived(src)?.into_iter().map(Ok)) {
+            let (name, mut values) = item?;
             if !keep_f32.contains(&name) {
                 precision.round_all(&mut values);
             }
@@ -129,6 +135,22 @@ impl Emulator {
         Ok(())
     }
 
+    /// Writes `values` into `r.buf` from element `at` on, leaving the rest of the buffer as is.
+    fn put_at(&mut self, r: Region, at: usize, values: &[f32]) -> Result<(), EncoderError> {
+        if at + values.len() > r.len {
+            return Err(EncoderError::Device(format!(
+                "{} values at {at} overrun {r:?}",
+                values.len()
+            )));
+        }
+        let buf = self.bufs.entry(r.buf).or_default();
+        if buf.len() < r.len {
+            buf.resize(r.len, f32::NAN);
+        }
+        buf[at..at + values.len()].copy_from_slice(values);
+        Ok(())
+    }
+
     fn inputs(&self) -> Result<&PassInputs, EncoderError> {
         self.inputs
             .as_ref()
@@ -155,6 +177,8 @@ impl Emulator {
 
     fn embed(&self, out: Region, op: &Op, key_class: usize) -> Result<Vec<f32>, EncoderError> {
         let Op::Embed {
+            positions,
+            mask_padded,
             pos_offset,
             pad_position,
             eps,
@@ -173,14 +197,18 @@ impl Emulator {
             pos_offset: *pos_offset,
             pad_position: *pad_position,
             eps: *eps,
-            mask_padded: false,
+            mask_padded: *mask_padded,
         };
         let embed = EmbedInputs {
             ids: &inputs.ids,
             lens: &inputs.lens,
             type_ids: inputs.type_ids.as_deref(),
             word: self.weight(layout::EMB_WORD)?,
-            pos: Some(self.weight(layout::EMB_POS)?),
+            pos: if *positions {
+                Some(self.weight(layout::EMB_POS)?)
+            } else {
+                None
+            },
             types: if *token_types {
                 Some(self.weight(layout::EMB_TYPE)?)
             } else {
@@ -193,9 +221,16 @@ impl Emulator {
             Precision::Fp16 => embed_ln(&embed, shape),
             Precision::Fp32 => sums(&embed, shape)
                 .into_iter()
-                .flat_map(|row| match row {
-                    Some(sum) => layer_norm_eps(&sum, self.d, embed.w, embed.b, f64::from(*eps)),
-                    None => vec![f32::NAN; self.d],
+                .enumerate()
+                .flat_map(|(r, row)| {
+                    let padded = r % seq >= (inputs.lens[r / seq.max(1)] as usize).min(seq);
+                    match row {
+                        Some(_) if padded && *mask_padded => vec![0.0; self.d],
+                        Some(sum) => {
+                            layer_norm_eps(&sum, self.d, embed.w, embed.b, f64::from(*eps))
+                        }
+                        None => vec![f32::NAN; self.d],
+                    }
                 })
                 .collect(),
         };
@@ -252,6 +287,7 @@ impl Emulator {
                 self.put(*out, &y)?;
             }
             Op::RelBiasAttention { .. } => self.relbias(op, class)?,
+            Op::Disentangled { .. } => self.disentangled(op, class)?,
             Op::AddLayerNorm { x, dx, w, b, eps } => {
                 let mut sum = self.get(*x)?;
                 add_inplace(&mut sum, &self.get(*dx)?);
@@ -340,6 +376,54 @@ impl Emulator {
         let mut y = relbias::attention(&self.get(*qkv)?, &lens, self.weight(table)?, shape);
         self.precision.round_all(&mut y);
         self.put(*out, &y)
+    }
+
+    /// One chunk of the disentangled attention: rows `first..first + items` of the pass.
+    fn disentangled(&mut self, op: &Op, class: usize) -> Result<(), EncoderError> {
+        let Op::Disentangled {
+            qkv,
+            out,
+            d,
+            head_dim,
+            layer,
+            positions,
+            first,
+            items,
+        } = op
+        else {
+            return Err(EncoderError::Device("not a disentangled attention".into()));
+        };
+        let seq = qkv.len / (3 * d * class).max(1);
+        let rows = *first..first + items;
+        let lens = self
+            .inputs()?
+            .lens
+            .get(rows.clone())
+            .ok_or_else(|| EncoderError::Device(format!("rows {rows:?} of a {class}-row pass")))?
+            .to_vec();
+        let all = self.get(*qkv)?;
+        let part = all
+            .get(first * seq * 3 * d..(first + items) * seq * 3 * d)
+            .ok_or_else(|| EncoderError::Device(format!("rows {rows:?} past {qkv:?}")))?;
+        let names = (
+            layout::layer(*layer, layout::part::POS_Q),
+            layout::layer(*layer, layout::part::POS_K),
+        );
+        let shape = DebertaAttention {
+            batch: *items,
+            seq,
+            d: *d,
+            head_dim: *head_dim,
+            positions: *positions,
+        };
+        let mut y = nn_deberta::attention(
+            part,
+            (self.weight(&names.0)?, self.weight(&names.1)?),
+            &lens,
+            shape,
+        );
+        self.precision.round_all(&mut y);
+        self.put_at(*out, first * seq * d, &y)
     }
 }
 

@@ -58,6 +58,8 @@ pub(super) fn embed(manifest: &Manifest, key: PassKey, e: Embedding) -> [Op; 2] 
     [
         Op::Embed {
             out: x,
+            positions: family.has_position_table(),
+            mask_padded: family == crate::config::Family::DebertaV2,
             pos_offset: e.pos_offset,
             pad_position: e.pad_position,
             eps: manifest.dims.layer_norm_eps as f32,

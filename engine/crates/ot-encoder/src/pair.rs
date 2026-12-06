@@ -6,7 +6,9 @@
 //! - BERT: `[CLS] query [SEP] passage [SEP]`, token types 0 up to and including the first
 //!   `[SEP]` and 1 after it (`BertTokenizerFast`, `bert-base-uncased`'s `tokenizer.json`);
 //! - RoBERTa / XLM-R and MPNet: `<s> query </s></s> passage </s>`, one token type
-//!   (`XLMRobertaTokenizerFast` and `MPNetTokenizerFast`, `build_inputs_with_special_tokens`).
+//!   (`XLMRobertaTokenizerFast` and `MPNetTokenizerFast`, `build_inputs_with_special_tokens`);
+//! - DeBERTa-v2: `[CLS] query [SEP] passage [SEP]` (`DebertaV2TokenizerFast`), and no token
+//!   type table in the model GLiNER uses.
 //!
 //! The query comes first: the model was trained on that order, and swapping it changes the score.
 //! Segments arrive already tokenized and truncated (tokenization and `longest_first` truncation
@@ -47,9 +49,11 @@ impl PairTemplate {
         let types = match self.family {
             Family::Bert => (0..ids.len()).map(|i| u32::from(i >= first)).collect(),
             // wav2vec2 takes no tokens; a template of it places ids with no token types.
-            Family::Roberta | Family::Distilbert | Family::Mpnet | Family::Wav2vec2 => {
-                vec![0; ids.len()]
-            }
+            Family::Roberta
+            | Family::Distilbert
+            | Family::Mpnet
+            | Family::DebertaV2
+            | Family::Wav2vec2 => vec![0; ids.len()],
         };
         (ids, types)
     }

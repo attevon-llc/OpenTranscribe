@@ -1,17 +1,18 @@
-//! The FP32 host reference of the token families: BERT, RoBERTa/XLM-R, DistilBERT and MPNet.
+//! The FP32 host reference of the token families: BERT, RoBERTa/XLM-R, DistilBERT, MPNet and
+//! DeBERTa-v2.
 //!
-//! One block for all of them (`BertLayer`, `XLMRobertaLayer`, DistilBERT's `TransformerBlock`
-//! and `MPNetLayer` compute the same thing around their attention): fused QKV, masked
-//! self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)`. The families differ in
-//! the embedding layer ([`crate::config::position_ids`], token types or none), in the attention
-//! (plain, or MPNet's bucketed bias, [`super::relative`]) and in the head, which
+//! One block for all of them (`BertLayer`, `XLMRobertaLayer`, DistilBERT's `TransformerBlock`,
+//! `MPNetLayer` and `DebertaV2Layer` compute the same thing around their attention): fused QKV,
+//! masked self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)`. The families
+//! differ in the embedding layer ([`crate::config::position_ids`], token types or none, a
+//! position table or none, DeBERTa's zeroed padding), in the attention (plain, MPNet's bucketed
+//! bias or DeBERTa's disentangled terms, [`super::relative`]) and in the head, which
 //! [`crate::heads`] computes. It reads the exported layout through [`TensorSource`], so it checks
 //! the exporter as well as the arithmetic.
 
 use crate::backend::{EncoderBackend, Output};
 use crate::batch::TokenBatch;
-use crate::config::Dims;
-use crate::config::position_ids;
+use crate::config::{Dims, Family, position_ids};
 use crate::error::EncoderError;
 use crate::heads::{self, HeadWeights};
 use crate::layout::{self, part};
@@ -89,7 +90,7 @@ fn post_ln_block_with(
 pub struct HostEncoder {
     manifest: Manifest,
     word: Vec<f32>,
-    pos: Vec<f32>,
+    pos: Option<Vec<f32>>,
     types: Option<Vec<f32>>,
     emb_ln: Linear,
     layers: Vec<Layer>,
@@ -117,7 +118,11 @@ impl HostEncoder {
             .collect::<Result<_, WeightsError>>()?;
         Ok(Self {
             word: get(layout::EMB_WORD)?,
-            pos: get(layout::EMB_POS)?,
+            pos: if manifest.family.has_position_table() {
+                Some(get(layout::EMB_POS)?)
+            } else {
+                None
+            },
             relative: HostRelative::new(src)?,
             types: if manifest.family.has_token_types() {
                 Some(get(layout::EMB_TYPE)?)
@@ -151,7 +156,7 @@ impl HostEncoder {
         for (k, layer) in self.layers.iter().enumerate() {
             for (r, row) in x.chunks_exact_mut(seq * d).enumerate() {
                 let len = batch.lengths().get(r).copied().unwrap_or(seq);
-                self.block(layer, row, (seq, len));
+                self.block(k, layer, row, (seq, len));
             }
             if let Some(s) = stages.as_deref_mut() {
                 s.insert(format!("layer{k}"), x.clone());
@@ -160,8 +165,9 @@ impl HostEncoder {
         Ok(x)
     }
 
-    /// Word (+ token type) + position embeddings, then the layer norm (`BertEmbeddings`: the
-    /// type embedding is added to the word embedding first, then the position embedding).
+    /// Word (+ token type) (+ position) embeddings, then the layer norm (`BertEmbeddings`: the
+    /// type embedding is added to the word embedding first, then the position embedding);
+    /// DeBERTa-v2 then zeroes the padded rows (`DebertaV2Embeddings`: `embeddings * mask`).
     fn embed(&self, batch: &TokenBatch) -> Vec<f32> {
         let dims = &self.manifest.dims;
         let d = dims.hidden_size;
@@ -171,7 +177,7 @@ impl HostEncoder {
             let positions = position_ids(self.manifest.family, ids, dims.pad_token_id);
             for (t, (&id, &p)) in ids.iter().zip(&positions).enumerate() {
                 let word = &self.word[id as usize * d..(id as usize + 1) * d];
-                let pos = &self.pos[p * d..(p + 1) * d];
+                let pos = self.pos.as_ref().map(|table| &table[p * d..(p + 1) * d]);
                 let kind = batch
                     .row_types(r)
                     .and_then(|ty| ty.get(t))
@@ -183,20 +189,27 @@ impl HostEncoder {
                     .map(|table| &table[kind * d..(kind + 1) * d]);
                 for c in 0..d {
                     let wt = ty.map_or(word[c], |ty| word[c] + ty[c]);
-                    x.push(wt + pos[c]);
+                    x.push(pos.map_or(wt, |pos| wt + pos[c]));
                 }
             }
         }
-        layer_norm_eps(&x, d, &self.emb_ln.0, &self.emb_ln.1, dims.layer_norm_eps)
+        let mut x = layer_norm_eps(&x, d, &self.emb_ln.0, &self.emb_ln.1, dims.layer_norm_eps);
+        if self.manifest.family == Family::DebertaV2 {
+            let seq = batch.seq();
+            for (r, &len) in batch.lengths().iter().enumerate() {
+                x[(r * seq + len) * d..(r + 1) * seq * d].fill(0.0);
+            }
+        }
+        x
     }
 
-    /// One post-LN block over one row `[seq][d]` with `len` valid keys.
-    fn block(&self, layer: &Layer, x: &mut [f32], (seq, len): (usize, usize)) {
+    /// Block `k` over one row `[seq][d]` with `len` valid keys.
+    fn block(&self, k: usize, layer: &Layer, x: &mut [f32], (seq, len): (usize, usize)) {
         let dims = &self.manifest.dims;
         match &self.relative {
             None => post_ln_block(layer, x, seq, len, dims),
             Some(relative) => post_ln_block_with(layer, x, dims, &|qkv| {
-                relative.attend(qkv, (seq, len), dims)
+                relative.attend(k, qkv, (seq, len), dims)
             }),
         }
     }

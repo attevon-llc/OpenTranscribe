@@ -1,8 +1,9 @@
 //! The CUDA backend on the real models against their Python oracles (the E-n leg, plan
-//! section 5.3; thresholds of section 3.1 rows 7, 12 and 14): toxic-bert's scores within 2e-3,
-//! the ms-marco cross-encoder's logits within 2e-2, all-MiniLM-L6-v2's and all-mpnet-base-v2's
-//! rows at cosine 0.9999 or better. Graph replays must equal the eager pass bit for bit, and a batch of several passes
-//! must give each row what it gets alone.
+//! section 5.3; thresholds of section 3.1 rows 7, 11, 12 and 14): toxic-bert's scores within
+//! 2e-3, the ms-marco cross-encoder's logits within 2e-2, all-MiniLM-L6-v2's and
+//! all-mpnet-base-v2's rows at cosine 0.9999 or better, GLiNER-PII's DeBERTa backbone at every
+//! layer within [`GLINER_TOKEN_COSINE`] / [`GLINER_REL_L2`]. Graph replays must equal the eager
+//! pass bit for bit, and a batch of several passes must give each row what it gets alone.
 //!
 //! Runs only with `OT_ENCODER_REQUIRE_GPU=1` (then it fails rather than skips without a GPU or
 //! the oracle files), never on GPU 0:
@@ -14,8 +15,8 @@
 //!     cargo test -p ot-encoder --features kernels --test device_gpu -- --nocapture --test-threads 1
 //! ```
 //!
-//! The MPNet oracle is `scripts/encoder_oracle/relpos_refs.py real`, checked against
-//! `tests/fixtures/real-relpos/MANIFEST.sha256` before it is read.
+//! The MPNet and GLiNER oracles are `scripts/encoder_oracle/relpos_refs.py real`, checked
+//! against `tests/fixtures/real-relpos/MANIFEST.sha256` before they are read.
 
 #![expect(
     clippy::unwrap_used,
@@ -38,7 +39,8 @@ struct Inputs {
     ids: Vec<Vec<u32>>,
     type_ids: Option<Vec<Vec<u32>>>,
     lengths: Vec<usize>,
-    snapshot: PathBuf,
+    /// The snapshot the oracle ran; the GLiNER backbone's comes from [`GLINER_MIRROR`].
+    snapshot: Option<PathBuf>,
 }
 
 /// The device, or `None` when the leg was not asked for.
@@ -67,6 +69,11 @@ fn load(
     load_from(device, ("OT_ENCODER_REAL_DIR", model), launch)
 }
 
+/// The GLiNER-PII snapshot converted to safetensors (`scripts/model_parity/convert_for_mirror.py`:
+/// knowledgator/gliner-pii-base-v1.0 at 61726e0a, values unchanged), and its weights' sha256.
+const GLINER_MIRROR: &str =
+    "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/mirror/gliner-pii";
+const GLINER_SHA256: &str = "fb7c68d5e0e61d637a468f84a12267388e82a12ff0e6a055139e0d9d4b82f6e4";
 /// all-mpnet-base-v2 at e8c3b32e: its `model.safetensors` blob.
 const MPNET_SHA256: &str = "78c0197b6159d92658e319bc1d72e4c73a9a03dd03815e70e555c5ef05615658";
 
@@ -89,13 +96,27 @@ fn load_from(
     let dir = PathBuf::from(std::env::var(env).unwrap()).join(model);
     let inputs: Inputs =
         serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json")).unwrap()).unwrap();
+    let (snapshot, repository, revision) = match &inputs.snapshot {
+        Some(path) => (path.clone(), None, None),
+        None => {
+            pinned(
+                &PathBuf::from(GLINER_MIRROR).join("model.safetensors"),
+                GLINER_SHA256,
+            );
+            (
+                PathBuf::from(GLINER_MIRROR),
+                Some("knowledgator/gliner-pii-base-v1.0".to_string()),
+                Some("61726e0ad791dcab3e29339bbec3ad42ded65641".to_string()),
+            )
+        }
+    };
     let options = ExportOptions {
         dtype: WeightDtype::F16,
-        repository: None,
-        revision: None,
+        repository,
+        revision,
         license: "Apache-2.0".into(),
     };
-    let exported = export_encoder(&inputs.snapshot, &options).unwrap();
+    let exported = export_encoder(&snapshot, &options).unwrap();
     let encoder = CudaEncoder::new(Arc::clone(device), &exported, launch).unwrap();
     let seq = inputs.ids.first().map_or(0, Vec::len);
     let flat = |rows: Vec<Vec<u32>>| rows.into_iter().flatten().collect::<Vec<u32>>();
@@ -131,7 +152,7 @@ fn check(model: &str, logits: Option<f64>, scores: Option<f64>, cosine: Option<f
         replay,
         "{model}: graphs differ from eager"
     );
-    let want = oracle_output(&oracle, &replay).unwrap();
+    let want = oracle_output(&oracle, &replay, batch.lengths()).unwrap();
     let a = compare_outputs(&replay, &want).unwrap();
     eprintln!("{model}: {a:?}");
     let within = |got: Option<f64>, limit: Option<f64>| match (got, limit) {
@@ -261,8 +282,8 @@ fn check_mpnet(model: &str) {
         &PathBuf::from(MPNET_SNAPSHOT).join("model.safetensors"),
         MPNET_SHA256,
     );
-    let (_, _, oracle, replay) = replay_matches_eager(&device, model);
-    let want = oracle_output(&oracle, &replay).unwrap();
+    let (_, batch, oracle, replay) = replay_matches_eager(&device, model);
+    let want = oracle_output(&oracle, &replay, batch.lengths()).unwrap();
     let a = compare_outputs(&replay, &want).unwrap();
     eprintln!("{model}: {a:?}");
     assert!(
@@ -279,4 +300,54 @@ fn all_mpnet_rows_at_the_128_token_window_reach_the_cosine_bar() {
 #[test]
 fn all_mpnet_rows_at_its_384_token_limit_reach_the_cosine_bar() {
     check_mpnet("mpnet-w384");
+}
+
+/// GLiNER-PII's backbone, every layer at every valid token against `DebertaV2Model` FP32: the
+/// smallest token cosine. Plan section 3.1's rule for a first leg, the measured agreement times
+/// two: on GPU 1 (RTX 3080 Ti, 2026-12-06) the worst stage of both sets was the last layer of
+/// `gliner-backbone`, 1 - 1.6e-6 (`gliner-long` 1 - 1.4e-6), so the bound is 1 - 4e-6.
+const GLINER_TOKEN_COSINE: f64 = 0.999_996;
+/// The relative L2 of every layer's valid tokens, measured × 2 as [`GLINER_TOKEN_COSINE`]: the
+/// last layer measured 9.8e-4 (`gliner-backbone`) and 9.5e-4 (`gliner-long`).
+const GLINER_REL_L2: f64 = 2e-3;
+
+fn check_gliner(model: &str) {
+    let Some(device) = device() else {
+        return;
+    };
+    relpos_dir();
+    let (encoder, batch, oracle, replay) = replay_matches_eager(&device, model);
+    let want = oracle_output(&oracle, &replay, batch.lengths()).unwrap();
+    let a = compare_outputs(&replay, &want).unwrap();
+    eprintln!("{model} hidden: {a:?}");
+    let (stages, _) = encoder.stages(&batch).unwrap();
+    let file = ot_whisper::st::MappedSafetensors::open(&oracle).unwrap();
+    let d = encoder.manifest().dims.hidden_size;
+    assert_eq!(stages.len(), encoder.manifest().dims.num_layers + 1);
+    for (name, ours) in &stages {
+        let (shape, values) = file.f32(name).unwrap();
+        let want = ot_encoder::runner::valid_tokens(&values, shape[1], batch.lengths(), d);
+        let rel = ot_encoder::parity::compare_f32(ours, &want).unwrap().rel_l2;
+        let cos = ot_encoder::parity::row_cosines(ours, &want, d)
+            .unwrap()
+            .into_iter()
+            .fold(f64::INFINITY, f64::min);
+        eprintln!("{model} {name:>7}: rel_l2 {rel:.3e}, min token cosine {cos:.7}");
+        assert!(rel <= GLINER_REL_L2, "{model} {name}: rel_l2 {rel:.3e}");
+        assert!(
+            cos >= GLINER_TOKEN_COSINE,
+            "{model} {name}: token cosine {cos}"
+        );
+    }
+}
+
+#[test]
+fn the_gliner_backbone_tracks_deberta_v2_at_every_layer() {
+    check_gliner("gliner-backbone");
+}
+
+#[test]
+fn the_gliner_backbone_tracks_deberta_v2_past_its_linear_buckets() {
+    // Rows of 134 to 147 tokens: |query - key| reaches past 128, the log buckets.
+    check_gliner("gliner-long");
 }

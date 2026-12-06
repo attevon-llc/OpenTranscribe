@@ -1,5 +1,5 @@
-//! Export a Hugging Face BERT-family, MPNet or wav2vec2 snapshot to the runtime's layout and
-//! manifest.
+//! Export a Hugging Face BERT-family, MPNet, DeBERTa-v2 or wav2vec2 snapshot (or a GLiNER
+//! snapshot's backbone) to the runtime's layout and manifest.
 //!
 //! [`export_encoder`] is the one exporter: `ot-encoder-bench export` calls it, and the engine's
 //! provisioning (FD-4) will. It reads `config.json`, the safetensors weights (one file or an
@@ -199,6 +199,9 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
         #[serde(default)]
         model_type: String,
     }
+    if !model_dir.join("config.json").is_file() && model_dir.join("gliner_config.json").is_file() {
+        return export_gliner_backbone(model_dir, options);
+    }
     let kind: ModelType = read_json(&model_dir.join("config.json"))?;
     if Family::from_model_type(&kind.model_type) == Some(Family::Wav2vec2) {
         let w = wav2vec2::export(model_dir)?;
@@ -244,6 +247,37 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
             relative,
         },
         max_seq_length,
+        source,
+        options,
+        converted,
+    )
+}
+
+/// A GLiNER snapshot's encoder (`gliner_config.json` and no `config.json`): the backbone's
+/// configuration from `encoder_config`, its weights under [`hf::GLINER_BACKBONE`], and the
+/// last hidden state as the output ([`Head::Tokens`]). GLiNER's own head is RF-E4's.
+fn export_gliner_backbone(
+    model_dir: &Path,
+    options: &ExportOptions,
+) -> Result<Exported, ExportError> {
+    let gliner: hf::GlinerConfig = read_json(&model_dir.join("gliner_config.json"))?;
+    let config = gliner.encoder_config;
+    let family = config.family()?;
+    let dims = config.dims(family)?;
+    let relative = config.relative(family)?;
+    let head = Head::Tokens;
+    let source = provenance(model_dir, options)?;
+    let weights = hf::open_weights(model_dir, &[hf::GLINER_BACKBONE])?;
+    let converted = convert::convert((family, &dims, &head, relative.as_ref()), &weights, &[])?;
+    finish(
+        Identity {
+            family,
+            dims,
+            head,
+            audio: None,
+            relative,
+        },
+        dims.max_tokens(family),
         source,
         options,
         converted,

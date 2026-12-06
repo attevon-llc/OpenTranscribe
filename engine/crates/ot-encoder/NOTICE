@@ -10,6 +10,7 @@ Hugging Face transformers 5.10.4 (https://github.com/huggingface/transformers, t
   src/transformers/models/wav2vec2/modeling_wav2vec2.py
   src/transformers/models/wav2vec2/feature_extraction_wav2vec2.py
   src/transformers/models/mpnet/modeling_mpnet.py
+  src/transformers/models/deberta_v2/modeling_deberta_v2.py
   Copyright 2018- The Hugging Face team. Licensed under the Apache License, Version 2.0.
 
 sentence-transformers 5.7.0 (https://github.com/huggingface/sentence-transformers, tag v5.7.0)
@@ -18,6 +19,11 @@ sentence-transformers 5.7.0 (https://github.com/huggingface/sentence-transformer
   sentence_transformers/cross_encoder/model.py
   Copyright 2019 Nils Reimers and the sentence-transformers contributors. Licensed under the
   Apache License, Version 2.0.
+
+GLiNER 0.2.30 (https://github.com/urchade/GLiNER, tag v0.2.30)
+  gliner/modeling/encoder.py (where the backbone's configuration and weights sit in a snapshot)
+  Copyright Urchade Zaratiana and the GLiNER contributors. Licensed under the Apache License,
+  Version 2.0.
 
 You may obtain a copy of the Apache License, Version 2.0, at
 http://www.apache.org/licenses/LICENSE-2.0

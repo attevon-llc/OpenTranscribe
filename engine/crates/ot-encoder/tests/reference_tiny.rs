@@ -82,6 +82,7 @@ fn check_model(name: &str) -> TestResult {
                 check_abs(name, "scores", &scores, &oracle.f32("scores")?.1)?;
             }
         }
+        Output::Tokens { .. } => return Err(format!("{name}: no tiny BERT is a backbone").into()),
         Output::Embeddings { dim, values } => {
             let want = oracle.f32("embedding")?.1;
             check(name, "embedding", &values, &want)?;

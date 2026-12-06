@@ -35,6 +35,14 @@ pub enum Output {
         /// Activated scores.
         scores: Vec<f32>,
     },
+    /// A backbone's hidden states: every valid token of every row, `[Σ len][dim]`, rows in
+    /// batch order (the batch's lengths say where each row starts).
+    Tokens {
+        /// Model width.
+        dim: usize,
+        /// The hidden states, row-major.
+        values: Vec<f32>,
+    },
     /// A sentence embedding: `[rows][dim]`.
     Embeddings {
         /// Vector width.

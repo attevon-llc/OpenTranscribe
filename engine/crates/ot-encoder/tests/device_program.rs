@@ -1,6 +1,7 @@
 //! The device pass's bookkeeping on the CPU (plan section 7.3, RF-E2): the program the CUDA
 //! backend runs, executed by the host emulation ([`ot_encoder::emulate`]), against the FP32
-//! host reference ([`HostEncoder`]) on the seven tiny BERT-family models and the tiny MPNet.
+//! host reference ([`HostEncoder`]) on the seven tiny BERT-family models and the two tiny
+//! relative-attention ones (MPNet, the DeBERTa-v2 GLiNER backbone).
 //!
 //! In the FP32 oracle mode the program must agree with the reference to FP32 noise at every
 //! stage, so any wrong buffer, length, weight, residual, pass split or head shows up here; at
@@ -28,7 +29,7 @@ const FP16_REL_L2: f64 = 5e-3;
 fn flat(output: &Output) -> Vec<f32> {
     match output {
         Output::Scores { logits, scores, .. } => logits.iter().chain(scores).copied().collect(),
-        Output::Embeddings { values, .. } => values.clone(),
+        Output::Embeddings { values, .. } | Output::Tokens { values, .. } => values.clone(),
     }
 }
 
@@ -98,7 +99,7 @@ fn the_relative_families_programs_reproduce_the_host_reference() -> TestResult {
 }
 
 #[test]
-fn mpnet_reads_its_bias_table_in_fp32() -> TestResult {
+fn mpnet_reads_its_bias_table_in_fp32_and_deberta_sizes_its_scratch() -> TestResult {
     let key = PassKey {
         class: 4,
         bucket: 64,
@@ -120,6 +121,21 @@ fn mpnet_reads_its_bias_table_in_fp32() -> TestResult {
             .iter()
             .any(|op| matches!(op, Op::Attention { .. }))
     );
+    assert_eq!(program.needs().rel, [0, 0]);
+
+    let deberta = export_tiny("deberta-gliner")?;
+    let mut programs = Programs::new(deberta.manifest())?;
+    let program = programs.get(key)?;
+    // 4 rows x 4 heads x 64 positions; scores rows of 64, c2p/p2c rows of 2 x 8 buckets.
+    assert_eq!(program.needs().rel, [4 * 4 * 64 * 64, 4 * 4 * 64 * 16]);
+    assert!(program.ops.iter().any(|op| matches!(
+        op,
+        Op::Embed {
+            positions: false,
+            mask_padded: true,
+            ..
+        }
+    )));
     Ok(())
 }
 
@@ -143,7 +159,7 @@ fn many_rows(batch: &TokenBatch, n: usize, pad: u32) -> TestResult<TokenBatch> {
 #[test]
 fn a_batch_of_several_passes_keeps_every_row_in_place() -> TestResult {
     // 70 rows of at most 11 tokens: a pass of 64 rows and one of 8 (6 used), both at bucket 64.
-    for name in ["bert-cls", "roberta-st", "mpnet-st"] {
+    for name in ["bert-cls", "roberta-st", "mpnet-st", "deberta-gliner"] {
         let exported = export_tiny(name)?;
         let host = HostEncoder::new(&exported)?;
         let device = EmulatedEncoder::new(&exported, Precision::Fp32)?;

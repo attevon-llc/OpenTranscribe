@@ -53,6 +53,17 @@ const MPNET_LAYER: LayerNames = LayerNames {
     mlp_ln: "output.LayerNorm",
 };
 
+const DEBERTA_LAYER: LayerNames = LayerNames {
+    q: "attention.self.query_proj",
+    k: "attention.self.key_proj",
+    v: "attention.self.value_proj",
+    out: "attention.output.dense",
+    attn_ln: "attention.output.LayerNorm",
+    fc1: "intermediate.dense",
+    fc2: "output.dense",
+    mlp_ln: "output.LayerNorm",
+};
+
 const DISTILBERT_LAYER: LayerNames = LayerNames {
     q: "attention.q_lin",
     k: "attention.k_lin",
@@ -101,10 +112,12 @@ fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Ten
         Ok(())
     };
     take(layout::EMB_WORD.into(), "embeddings.word_embeddings.weight")?;
-    take(
-        layout::EMB_POS.into(),
-        "embeddings.position_embeddings.weight",
-    )?;
+    if family.has_position_table() {
+        take(
+            layout::EMB_POS.into(),
+            "embeddings.position_embeddings.weight",
+        )?;
+    }
     if family.has_token_types() {
         take(
             layout::EMB_TYPE.into(),
@@ -117,6 +130,7 @@ fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Ten
         Family::Distilbert => ("transformer.layer", &DISTILBERT_LAYER),
         Family::Bert | Family::Roberta => ("encoder.layer", &BERT_LAYER),
         Family::Mpnet => ("encoder.layer", &MPNET_LAYER),
+        Family::DebertaV2 => ("encoder.layer", &DEBERTA_LAYER),
         Family::Wav2vec2 => return Err(audio_family()),
     };
     for i in 0..dims.num_layers {
@@ -158,7 +172,8 @@ fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Ten
     Ok(out)
 }
 
-/// MPNet's bias table, transposed from `[buckets, heads]` to `[heads, buckets]`.
+/// MPNet's bias table, transposed from `[buckets, heads]` to `[heads, buckets]`; DeBERTa-v2's
+/// relative embeddings and their layer norm as stored.
 fn relative_tensors(
     relative: Option<&Relative>,
     dims: &Dims,
@@ -179,6 +194,18 @@ fn relative_tensors(
                 .map(|(h, b)| values[b * heads + h])
                 .collect();
             vec![(layout::REL_BIAS.into(), vec![heads, *buckets], transposed)]
+        }
+        Some(Relative::Disentangled { .. }) => {
+            let mut out = Vec::new();
+            for (name, src) in [
+                (layout::REL_EMB, "encoder.rel_embeddings.weight"),
+                (layout::REL_LN_W, "encoder.LayerNorm.weight"),
+                (layout::REL_LN_B, "encoder.LayerNorm.bias"),
+            ] {
+                let (shape, values) = w.f32(src)?;
+                out.push((name.to_string(), shape, values));
+            }
+            out
         }
     })
 }
@@ -229,7 +256,7 @@ fn head_tensors(
                 Family::Bert => (bert_pool.as_str(), "classifier"),
                 Family::Roberta => ("classifier.dense", "classifier.out_proj"),
                 Family::Distilbert => ("pre_classifier", "classifier"),
-                Family::Mpnet => {
+                Family::Mpnet | Family::DebertaV2 => {
                     return Err(ExportError::Unsupported(format!(
                         "a {family:?} sequence classifier (no app model is one)"
                     )));
@@ -247,6 +274,7 @@ fn head_tensors(
             }
         }
         Head::MeanClassify { .. } => return Err(audio_family()),
+        Head::Tokens => {}
         Head::Embed { dense, .. } => {
             for (k, (layer, dir)) in dense.iter().zip(dense_dirs).enumerate() {
                 let path = dir.join("model.safetensors");

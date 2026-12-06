@@ -1,8 +1,12 @@
-//! The FP32 host reference of MPNet against `transformers` 5.10.4 and sentence-transformers
-//! 5.7.0 FP32, layer by layer, on the seeded tiny model of
-//! `scripts/encoder_oracle/relpos_refs.py tiny`: `mpnet-st`, an MPNet in a SentenceTransformer
-//! (mean pooling, Normalize), rows up to 40 tokens, so the relative bias reaches its
-//! logarithmic buckets.
+//! The FP32 host reference of MPNet and DeBERTa-v2 against `transformers` 5.10.4 and
+//! sentence-transformers 5.7.0 FP32, layer by layer, on the seeded tiny models of
+//! `scripts/encoder_oracle/relpos_refs.py tiny`.
+//!
+//! - `mpnet-st`: an MPNet in a SentenceTransformer (mean pooling, Normalize), rows up to 40
+//!   tokens, so the relative bias reaches its logarithmic buckets.
+//! - `deberta-gliner`: a DeBERTa-v2 with GLiNER-PII's attention settings (shared keys, p2c and
+//!   c2p, 8 log buckets, `norm_rel_ebd`, no absolute positions), stored in GLiNER's snapshot
+//!   layout, so the backbone exporter is exercised too.
 //!
 //! Every stage must agree to a relative L2 of [`REL_L2`] (plan section 11.3), as the BERT
 //! family's (`tests/reference_tiny.rs`).
@@ -12,6 +16,7 @@ mod common;
 use common::{RELPOS, TINY, TestResult, export_tiny, tiny_batch, tiny_dir};
 use ot_encoder::Output;
 use ot_encoder::config::{Family, Relative};
+use ot_encoder::head::Head;
 use ot_encoder::parity::row_cosines;
 use ot_encoder::reference::Stages;
 use ot_encoder::reference::bert::HostEncoder;
@@ -58,6 +63,10 @@ fn check_model(name: &str) -> TestResult {
                 assert!(c >= 0.999_999_9, "{name} row {r}: cosine {c}");
             }
         }
+        Output::Tokens { values, .. } => {
+            let want = valid_tokens(&oracle.f32("hidden")?.1, batch.seq(), batch.lengths(), d);
+            check(name, "hidden", &values, &want)?;
+        }
         Output::Scores { .. } => return Err(format!("{name}: a classifier").into()),
     }
     Ok(())
@@ -72,6 +81,25 @@ fn mpnet_matches_transformers_at_every_layer_and_sentence_transformers_at_the_en
     // The position table loses `padding_idx + 1` rows, as RoBERTa's.
     assert_eq!(m.max_seq_length, 64 - 2);
     check_model("mpnet-st")
+}
+
+#[test]
+fn the_gliner_backbone_matches_deberta_v2_at_every_layer() -> TestResult {
+    let exported = export_tiny("deberta-gliner")?;
+    let m = exported.manifest();
+    assert_eq!(m.family, Family::DebertaV2);
+    assert_eq!(m.head, Head::Tokens);
+    assert_eq!(
+        m.relative,
+        Some(Relative::Disentangled {
+            position_buckets: 8,
+            max_relative_positions: 64,
+        })
+    );
+    // No absolute position table, and GLiNER's own tensors stay out of the backbone.
+    assert!(!m.tensors.contains_key("emb.pos"));
+    assert!(m.tensors.keys().all(|k| !k.contains("lstm")));
+    check_model("deberta-gliner")
 }
 
 #[test]

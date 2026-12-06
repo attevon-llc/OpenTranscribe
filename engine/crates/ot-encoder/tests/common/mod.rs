@@ -22,8 +22,8 @@ pub const TINY: [&str; 7] = [
     "distilbert-st",
 ];
 
-/// The tiny relative-attention model of `relpos_refs.py tiny` this crate runs.
-pub const RELPOS: [&str; 1] = ["mpnet-st"];
+/// The two tiny relative-attention models of `relpos_refs.py tiny`.
+pub const RELPOS: [&str; 2] = ["mpnet-st", "deberta-gliner"];
 
 /// The snapshot directory of one tiny model: a `relpos_refs.py` model if `name` is one of
 /// [`RELPOS`], else a `tiny_bert.py` one.

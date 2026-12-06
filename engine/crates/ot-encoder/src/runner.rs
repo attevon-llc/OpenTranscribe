@@ -8,7 +8,7 @@ use crate::batch::TokenBatch;
 use crate::error::EncoderError;
 use crate::families;
 use crate::graph::{self, PassKey};
-use crate::heads::device::{TailWeights, concat, finish};
+use crate::heads::device::{TailWeights, Used, concat, finish};
 use crate::manifest::Manifest;
 use crate::program::{ArenaSizes, Executor, PassInputs, Program, Readback};
 use crate::reference::Stages;
@@ -124,14 +124,13 @@ fn pass<E: Executor + ?Sized>(
     let values = match &program.readback {
         Readback::Scores { logits, scores, .. } => (exec.read(*logits)?, Some(exec.read(*scores)?)),
         Readback::Embeddings { values, .. } => (exec.read(*values)?, None),
+        Readback::Tokens { x, .. } => (exec.read(*x)?, None),
     };
-    Ok(finish(
-        &manifest,
-        &program.readback,
-        values,
-        p.rows.len(),
-        tail,
-    ))
+    let used = Used {
+        lengths: batch.lengths().get(p.rows.clone()).unwrap_or(&[]),
+        bucket: p.key.bucket,
+    };
+    Ok(finish(&manifest, &program.readback, values, used, tail))
 }
 
 /// The model's output for `batch` on `exec`.

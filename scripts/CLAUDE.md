@@ -117,34 +117,13 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   (`.github/workflows/pre-commit.yml`). The fixture has a `.txt` suffix so no hook or test collector sees it.
   The static half is `backend/tests/unit/test_precommit_mypy_env_parity.py`.
 - **Publish images** — `docker-build-push.sh`; prefer the skill at `.claude/skills/docker-build-push/SKILL.md`.
-- **Downloader layout** — `download-models.py` keeps only `main()`; the groups live in `scripts/model_download/` (`ui`, `torch_compat`, `whisper`, `pyannote`, `nltk`, `embeddings`, `redaction`, `diar_native`, `manifest`, `groups`). Every container that runs it must mount the package beside the script (`-v scripts/model_download:/app/model_download`), and every file must be in `release-manifest.txt` (`test_release_manifest.py` globs it). `cleanup-test-data.py` is likewise an entry over `scripts/cleanup_test_data/`; `.gitignore` has a negation for it because `*_data/` would otherwise hide the package from git and from the ruff guards. With no `--only`, diar-native runs as a child process (`[diar-native]` lines) overlapping the other groups once pyannote is done: one manifest, exit 1 on any failure.
-- **Models** — `download-models.sh <cache-dir>` is a host wrapper that runs `download-models.py` inside
-  the backend image (`WHISPER_MODEL`).
-  `fix-model-permissions.sh` chowns the cache to **`$CONTAINER_UID_GID`** (`scripts/common.sh`,
+- **Model provisioning** — `download-models.sh [cache-dir]` is engine-only (v0.8.0 has no Python ML pipeline, so there is no WhisperX, PyAnnote, wav2vec2, sentence-transformers, redaction or diar-native download left). It runs (1) `download_engine_models`: one-shot containers of the engine image run `models list`, then `models pull` for every set, `models convert` for every set (a no-op unless the manifest lists `[[sets.<n>.converted]]`: GLiNER-PII's pickle becomes the pinned safetensors, in Rust, no torch), `models export-whisper` for each `<model>-native` set, and `models verify`, which writes the marker the engine reads at start; a set that does not verify fails the run. `resolve_engine_image` picks the image like the compose files (`OT_ENGINE_IMAGE`, else `davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>`, else the local `opentranscribe-engine:dev`); `OT_ENGINE_MODELS=false` skips the engine step. (2) `download_nltk_corpora`: the backend image runs `download-models.py`. It never prompts and needs no Hugging Face token (every set is ungated); a re-run resumes because `pull` keeps files already on disk with the pinned hash. `download-models.py` keeps its historical name but fetches only the NLTK corpora the backend still reads (`punkt_tab`, `stopwords`, ...; `backend/app/utils/text_preprocessing.py`, `segment_dedup.py`, `services/ingest_artifacts/`) into `$NLTK_DATA`. Its logic lives in `scripts/model_download/` (`nltk`, `ui`); every container that runs it must mount the package beside the script (`-v scripts/model_download:/app/model_download`), and every file must be in `release-manifest.txt` (`test_release_manifest.py` globs it). `cleanup-test-data.py` is likewise an entry over `scripts/cleanup_test_data/`; `.gitignore` has a negation for it because `*_data/` would otherwise hide the package from git and from the ruff guards. The `nltk` step gives each multiply-linked file in `nltk_data` its own inode before downloading (nltk >= 3.10 pathsec refuses `st_nlink > 1`) and fails once, with the host fix, when it cannot.
+- **Models** — `fix-model-permissions.sh` chowns the cache to **`$CONTAINER_UID_GID`** (`scripts/common.sh`,
   default **1000:999**) — `appuser` is `useradd -u 1000` but `groupadd -r`, so its GID is 999,
   not 1000 (issue #580). Never hardcode `1000:1000` in a new chown. `1000:999` has no static
   source of truth — `Dockerfile.prod` uses `groupadd -r` with no GID pin, so the GID is
   whatever the base image leaves free. `backend/tests/integration/test_chown_scripts_real_tree.py`
   derives it from the built image; a base-image bump that moves it fails there.
-  The `whisperx` group of `download-models.py` (kept as the `--only` key) is a thin caller of
-  `app.services.local_models.downloader.download_blocking` (#1246), the same downloader the
-  Settings page uses. `WHISPER_MODEL` must name a model in
-  `backend/app/core/local_asr_catalog.py` (aliases such as `crisperwhisper` are applied there,
-  not in the shell wrapper); anything else, e.g. `distil-large-v3` or an arbitrary `org/repo`, is
-  refused with `unknown_local_model`. A downloader image that predates the catalog fails the group
-  with an instruction to use the image matching the script's release (`OT_IMAGE_TAG`); there is no
-  whisperx fallback. The `pyannote` group runs **no inference**: it `snapshot_download`s every
-  repo of `pyannote_repo_plan()` (derived from `diarizer.PYANNOTE_V4_MODEL`/`PYANNOTE_V3_FALLBACK` and
-  `EmbeddingModeService.get_embedding_model_name`; v3/3.1 are optional, reported when gated) plus
-  the repos a pipeline `config.yaml` names, then loads community-1 with `Pipeline.from_pretrained`,
-  the backend's own call. `tests/unit/test_download_models_pyannote_plan.py` (CI-runnable) fails on
-  a new in-process `from_pretrained` site. It used to transcribe synthetic sine waves through whisperx first; whisperx's VAD
-  found no speech and transformers 5.x raised `IndexError` on the empty batch, failing every CPU
-  run of v0.6.0. Nothing in `backend/app` imports whisperx (`Transcriber` is faster-whisper's
-  `BatchedInferencePipeline`, which returns no segments for silence; pinned by
-  `tests/integration/test_transcriber_no_speech_real_model.py`). The `nltk` group gives each
-  multiply-linked file in `nltk_data` its own inode before downloading (nltk >= 3.10 pathsec
-  refuses `st_nlink > 1`) and fails once, with the host fix, when it cannot.
 - **Fixtures** — `seed-fresh-deployment.sh`, `setup-watch-source-test-data.sh`, `test-watch-e2e.sh`.
   ⚠️ `seed-fresh-deployment.sh` is **idempotent per file** (#1238): it lists the deployment and
   uploads only absent files, matching on the stored `title` + extension (the stored `filename` is

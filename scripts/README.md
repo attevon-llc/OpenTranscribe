@@ -45,7 +45,7 @@ python3 scripts/check-requirements-resolve.py   # prove every backend requiremen
 - **[build-offline-package.sh](#offline-package-builder)** - Create air-gapped deployment packages
 - **[install-offline-package.sh](#installation-script)** - Install OpenTranscribe on offline systems
 - **[opentr-offline.sh](#offline-management-wrapper)** - Manage offline installations
-- **[download-models.py](#model-downloader)** - Download AI models for offline packaging
+- **[download-models.sh](#model-downloader)** - Provision the engine's models and the NLTK corpora
 - **[fix-model-permissions.sh](#model-cache-permission-fixer)** - Fix permissions for non-root container migration
 - **[uninstall-offline-package.sh](#uninstall)** - Remove an offline installation (destructive)
 - **[All other scripts](#all-other-scripts)** - Tests, release, benchmarks, operations, fixtures
@@ -205,9 +205,9 @@ list (otherwise a multi-hour, resumable API-driven step).
    - `davidamacey/opentranscribe-backend`, `-frontend` and `-docs` at `${OT_IMAGE_TAG:-latest}`
    - the infrastructure images read from `docker-compose.yml` (postgres, redis, minio, opensearch;
      the pinned versions live there, not here)
-3. **Downloads** AI models inside the backend image via `scripts/download-models.py`: Whisper
-   model, PyAnnote diarization models, NLTK data, sentence-transformers, OpenSearch ML models,
-   the engine models (`engine`), and the password blocklist
+3. **Provisions** the AI models with `scripts/download-models.sh` against the build machine's model
+   cache (the engine's pinned sets via `ot-engine models`, and the NLTK corpora), copies them into
+   the package, and builds the password blocklist
 4. **Packages** configuration (`docker-compose.yml`, the offline/gpu-scale/engine-gpu overlays,
    `.env.example`, `frontend/nginx.conf`) and the scripts
 5. **Creates** checksums, `package-info.json` and the compressed archive (multi-threaded `xz -9`)
@@ -388,58 +388,44 @@ sudo ./opentr.sh restart-backend
 
 ## Model Downloader
 
-Downloads the AI models during package building and for pre-populating a model cache.
+Provisions every model a deployment needs. v0.8.0 has no Python ML pipeline, so there is nothing
+to download for WhisperX, PyAnnote, wav2vec2, sentence-transformers or the redaction models.
 
 ### Purpose
 
-`download-models.py` downloads (see its module docstring and `DOWNLOAD_GROUPS`):
-- the local Whisper model named by `WHISPER_MODEL` (must be in the local model catalog, default `large-v3-turbo`)
-- PyAnnote speaker diarization models
-- NLTK data, Sentence-Transformers and OpenSearch neural-search models, a chat reranker, the
-  wav2vec2 gender classifier, redaction models (`DOWNLOAD_REDACTION_MODELS`, default true) and the
-  native diarizer export
+`download-models.sh [model_cache_dir]` (default `./models`) runs two steps:
 
-`--only <group>` (repeatable) restricts it to one group. The groups are the keys of
-`DOWNLOAD_GROUPS`: `whisperx`, `pyannote`, `nltk`, `sentence-transformers`, `reranker`,
-`speaker-attributes`, `opensearch`, `redaction`, `diar-native`.
+- **The engine's pinned model sets** (`engine/models/manifest.toml`), in one-shot containers of
+  the engine image: `ot-engine models list`, then `models pull` for each set, `models convert` for
+  each set (a set whose upstream publishes only a PyTorch pickle, GLiNER-PII, is written as the
+  manifest's pinned safetensors), `models export-whisper` for each `<model>-native` set, and
+  `models verify`, which writes the marker the engine reads at start. Every set is ungated and
+  pinned by sha256; no Hugging Face token is needed.
+- **The NLTK corpora** the backend reads (`punkt_tab`, `stopwords`, ...), in a one-shot container
+  of the backend image running `download-models.py`.
+
+A re-run resumes: files already on disk with the pinned hash are kept.
 
 ### Usage
 
-**Typically run automatically by `build-offline-package.sh`.** For a host-side cache, use the
-wrapper, which runs `download-models.py` inside the backend image for you:
+**Typically run automatically by `build-offline-package.sh` and by the installer.**
 
 ```bash
 ./scripts/download-models.sh [model_cache_dir]          # default ./models
-WHISPER_MODEL=large-v3-turbo ./scripts/download-models.sh ./models
 ```
 
-`HUGGINGFACE_TOKEN` is required for every group except `nltk`. To run the Python script by
-hand, mirror what `download-models.sh` does:
-
-```bash
-export HUGGINGFACE_TOKEN=your_token_here
-export WHISPER_MODEL=large-v3-turbo
-export DIARIZATION_MODEL=pyannote/speaker-diarization-community-1
-
-# Container runs as appuser (UID 1000), not root
-docker run --rm \
-    --gpus all \
-    -e HUGGINGFACE_TOKEN -e WHISPER_MODEL -e DIARIZATION_MODEL \
-    -v ./models/huggingface:/home/appuser/.cache/huggingface \
-    -v ./models/torch:/home/appuser/.cache/torch \
-    -v ./models/nltk_data:/home/appuser/.cache/nltk_data \
-    -v ./models/sentence-transformers:/home/appuser/.cache/sentence-transformers \
-    -v ./models/diar-native:/models \
-    -v ./scripts/download-models.py:/app/download-models.py:ro \
-    davidamacey/opentranscribe-backend:latest \
-    python /app/download-models.py
-```
+| Variable | Meaning |
+|---|---|
+| `OT_ENGINE_IMAGE` | The engine image (default `davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>`, or the local `opentranscribe-engine:dev` when no tag is pinned) |
+| `OT_ENGINE_MODELS` | `false` skips the engine step |
+| `DOWNLOADER_IMAGE` | The backend image that runs the NLTK step (default: this deployment's) |
+| `HF_ENDPOINT`, `HF_TOKEN` | Forwarded to `models pull` (a Hub mirror, or a private repository) |
 
 ### Output
 
-- Downloads models to cache directories
-- Creates `model_manifest.json` with metadata
-- Reports total cache size and status
+- `<model_cache_dir>/engine/` with the verified sets and `engine-provision.json`
+- `<model_cache_dir>/nltk_data/` with the corpora
+- `<model_cache_dir>/.download_complete` with a timestamp
 
 `download-password-blocklist.sh` is the separate installer for the breached-password list.
 

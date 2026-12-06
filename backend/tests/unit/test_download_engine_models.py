@@ -2,8 +2,9 @@
 
 The step runs the engine image as one-shot containers. Here ``docker`` is a stub that records each
 call and answers ``models list`` with a set list, so the test needs no Docker and no network: it
-pins that every listed set is pulled and verified (not only ``diar``) and that every native
-Whisper set is exported after its pull.
+pins that every listed set is pulled, converted where it makes files, exported (native Whisper)
+and verified, in that order, that a set that does not verify fails the step, and which image the
+step runs.
 """
 
 from __future__ import annotations
@@ -14,53 +15,138 @@ from pathlib import Path
 from tests.unit._shell_extract import DOWNLOADER
 from tests.unit._shell_extract import extract_function
 
-SETS = ["diar", "gender", "vad", "whisper-large-v3-turbo-native", "parakeet-tdt-0_6b-v3"]
+SETS = ["diar", "gender", "vad", "whisper-large-v3-turbo-native", "gliner-pii"]
 
 
-def _run(tmp_path: Path) -> list[str]:
+def _stub_docker(tmp_path: Path, body: str = "") -> Path:
     calls = tmp_path / "calls"
     stub = tmp_path / "bin" / "docker"
-    stub.parent.mkdir()
+    stub.parent.mkdir(exist_ok=True)
     listing = "\\n".join(SETS)
     stub.write_text(
         "#!/bin/bash\n"
         f'echo "$*" >> "{calls}"\n'
+        f"{body}"
         'case "$*" in\n'
         f'  *" models list"*) printf "{listing}\\n" ;;\n'
         "esac\n"
     )
     stub.chmod(0o755)
+    return stub
+
+
+def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
     script = "\n".join(
         [
             "print_info() { :; }",
             'print_warning() { echo "WARN $*"; }',
             'print_error() { echo "ERR $*"; }',
+            'read_env_value() { echo ""; }',
+            f'REPO_ROOT="{tmp_path}"',
+            extract_function(DOWNLOADER, "resolve_engine_image"),
             extract_function(DOWNLOADER, "download_engine_models"),
             f'MODEL_CACHE_DIR="{tmp_path / "models"}"',
             "download_engine_models",
         ]
     )
-    done = subprocess.run(
+    return subprocess.run(
         ["bash", "-c", script],
         capture_output=True,
         text=True,
-        env={"PATH": f"{stub.parent}:/usr/bin:/bin", "OT_ENGINE_MODELS": "true"},
+        env={"PATH": f"{stub.parent}:/usr/bin:/bin", "HOME": str(tmp_path), **(env or {})},
+        cwd=tmp_path,
         check=False,
     )
+
+
+def _run(tmp_path: Path) -> list[str]:
+    done = _step(tmp_path, _stub_docker(tmp_path))
     assert done.returncode == 0, done.stdout + done.stderr
-    return calls.read_text().splitlines()
+    return (tmp_path / "calls").read_text().splitlines()
 
 
-def test_every_listed_set_is_pulled_and_verified(tmp_path: Path) -> None:
+def _index(calls: list[str], suffix: str) -> int:
+    return next(i for i, c in enumerate(calls) if c.endswith(suffix))
+
+
+def test_every_listed_set_is_pulled_converted_and_verified(tmp_path: Path) -> None:
     calls = _run(tmp_path)
     for name in SETS:
         assert any(c.endswith(f"models pull --set {name}") for c in calls), (name, calls)
+        assert any(c.endswith(f"models convert --set {name}") for c in calls), (name, calls)
         assert any(c.endswith(f"models verify --set {name}") for c in calls), (name, calls)
+
+
+def test_conversion_runs_after_every_pull_and_before_every_verify(tmp_path: Path) -> None:
+    calls = _run(tmp_path)
+    last_pull = max(i for i, c in enumerate(calls) if " models pull " in c)
+    first_verify = min(i for i, c in enumerate(calls) if " models verify " in c)
+    converts = [i for i, c in enumerate(calls) if " models convert " in c]
+    assert converts and last_pull < min(converts) and max(converts) < first_verify, calls
 
 
 def test_native_whisper_sets_are_exported_after_their_pull(tmp_path: Path) -> None:
     calls = _run(tmp_path)
     export = [i for i, c in enumerate(calls) if "models export-whisper" in c]
     assert [calls[i].split()[-1] for i in export] == ["whisper-large-v3-turbo"], calls
-    pull = next(i for i, c in enumerate(calls) if c.endswith("--set whisper-large-v3-turbo-native"))
-    assert export[0] > pull
+    assert export[0] > _index(calls, "--set whisper-large-v3-turbo-native")
+    assert export[0] < _index(calls, "models verify --set diar")
+
+
+def test_a_set_that_does_not_verify_fails_the_step_and_names_the_set(tmp_path: Path) -> None:
+    stub = _stub_docker(
+        tmp_path, 'case "$*" in *"models verify --set gliner-pii") exit 1 ;; esac\n'
+    )
+    done = _step(tmp_path, stub)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "gliner-pii" in done.stdout and "diar" not in done.stdout.split("ERR")[-1]
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert any(c.endswith("models verify --set vad") for c in calls), "every set is still checked"
+
+
+def test_a_failed_pull_stops_before_anything_is_converted(tmp_path: Path) -> None:
+    stub = _stub_docker(tmp_path, 'case "$*" in *"models pull --set gender") exit 1 ;; esac\n')
+    done = _step(tmp_path, stub)
+    assert done.returncode == 1
+    assert " models convert " not in (tmp_path / "calls").read_text()
+
+
+def test_the_engine_image_is_resolved_like_the_compose_files(tmp_path: Path) -> None:
+    def image(env: dict[str, str], *, dev_present: bool) -> str:
+        stub = _stub_docker(
+            tmp_path,
+            ""
+            if dev_present
+            else 'case "$*" in "image inspect opentranscribe-engine:dev") exit 1 ;; esac\n',
+        )
+        script = "\n".join(
+            [
+                'read_env_value() { echo ""; }',
+                f'REPO_ROOT="{tmp_path}"',
+                extract_function(DOWNLOADER, "resolve_engine_image"),
+                "resolve_engine_image",
+            ]
+        )
+        done = subprocess.run(
+            ["bash", "-c", script],
+            capture_output=True,
+            text=True,
+            env={"PATH": f"{stub.parent}:/usr/bin:/bin", "HOME": str(tmp_path), **env},
+            cwd=tmp_path,
+            check=False,
+        )
+        return done.stdout.strip()
+
+    assert image({"OT_ENGINE_IMAGE": "x/y:z"}, dev_present=True) == "x/y:z"
+    assert image({"OT_IMAGE_TAG": "v0.8.0"}, dev_present=True) == (
+        "davidamacey/opentranscribe-engine:v0.8.0"
+    )
+    assert image({}, dev_present=True) == "opentranscribe-engine:dev"
+    assert image({}, dev_present=False) == "davidamacey/opentranscribe-engine:latest"
+
+
+def test_models_false_skips_the_engine_and_says_so(tmp_path: Path) -> None:
+    done = _step(tmp_path, _stub_docker(tmp_path), {"OT_ENGINE_MODELS": "false"})
+    assert done.returncode == 0
+    assert "WARN" in done.stdout and "not become ready" in done.stdout
+    assert not (tmp_path / "calls").exists()

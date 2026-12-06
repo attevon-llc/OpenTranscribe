@@ -70,7 +70,7 @@ def test_every_model_download_package_file_is_listed():
     """download-models.py imports scripts/model_download/*.py at run time.
 
     A package file missing from the manifest is absent from every installed tree, so the
-    downloader dies with ModuleNotFoundError for every user on that tag. The check globs
+    NLTK downloader dies with ModuleNotFoundError for every user on that tag. The check globs
     the directory (never a hand-copied list), so a new module fails here until it is listed.
     """
     listed = {path for path, _ in _entries()}
@@ -78,7 +78,7 @@ def test_every_model_download_package_file_is_listed():
         p.relative_to(REPO_ROOT).as_posix()
         for p in (REPO_ROOT / "scripts" / "model_download").rglob("*.py")
     )
-    assert len(package) >= 10, f"scripts/model_download/ looks empty: {package}"
+    assert len(package) >= 3, f"scripts/model_download/ looks empty: {package}"
     assert not [p for p in package if p not in listed], (
         f"scripts/model_download files missing from release-manifest.txt: "
         f"{[p for p in package if p not in listed]}"

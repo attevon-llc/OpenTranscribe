@@ -196,12 +196,10 @@ _TRIGGER_SAMPLE_PATHS: dict[str, str] = {
     "opentranscribe.sh": "opentranscribe.sh",
     "release-manifest.txt": "release-manifest.txt",
     "download-models": "scripts/download-models.py",
-    "scripts/model_download/": "scripts/model_download/pyannote.py",
-    "backend/app/core/local_asr_catalog.py": "backend/app/core/local_asr_catalog.py",
-    "backend/app/services/local_models/": "backend/app/services/local_models/downloader.py",
+    "scripts/model_download/": "scripts/model_download/nltk.py",
     "backend/app/utils/nltk_offline.py": "backend/app/utils/nltk_offline.py",
-    "backend/app/transcription/native_provision.py": "backend/app/transcription/native_provision.py",
-    "backend/app/services/huggingface_token.py": "backend/app/services/huggingface_token.py",
+    "engine/models/manifest.toml": "engine/models/manifest.toml",
+    "engine/crates/ot-engine-server/src/models": "engine/crates/ot-engine-server/src/models/convert.rs",
 }
 
 

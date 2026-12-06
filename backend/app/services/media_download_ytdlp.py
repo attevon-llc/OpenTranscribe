@@ -33,7 +33,9 @@ logger = logging.getLogger(__name__)
 _MAX_FILESIZE_BYTES = 15 * 1024 * 1024 * 1024  # matches the upload limit
 _MAX_VIDEO_SECONDS = 4 * 60 * 60  # longer media is fetched as audio only
 _AUDIO_ONLY_FORMAT = "bestaudio[ext=m4a]/bestaudio"
-_VIDEO_SUFFIXES = (".mp4", ".webm", ".mkv", ".avi")
+# yt-dlp's in-progress files: a download that is still (or no longer) being written.
+_UNFINISHED_SUFFIXES = (".part", ".ytdl", ".tmp", ".temp")
+_UNFINISHED_MARKER = ".temp."
 _PROGRESS_START = 20
 _PROGRESS_SPAN = 40
 _BROWSER_HEADERS = {
@@ -197,15 +199,26 @@ def _apply_cookies(options: dict[str, Any]) -> None:
 
 
 def _find_downloaded_file(directory: str, clean_title: str, ext: str) -> str:
-    """The file yt-dlp wrote: the expected name, else any video file in the directory.
+    """The file yt-dlp wrote: the expected name, else the largest finished file in ``directory``.
+
+    The expected name is rebuilt from the title and can differ from what yt-dlp's
+    ``restrictfilenames`` produced (non-ASCII titles), and the extension depends on the
+    post-processor (``.m4a`` for audio only), so the directory is scanned rather than matched
+    against a list of suffixes. In-progress files are never returned.
 
     Raises:
-        FileNotFoundError: If the directory holds no video file.
+        FileNotFoundError: If the directory holds no finished file.
     """
     expected = Path(directory) / f"{clean_title}.{ext}"
     if expected.exists():
         return str(expected)
-    for entry in sorted(os.listdir(directory)):
-        if entry.endswith(_VIDEO_SUFFIXES):
-            return os.path.join(directory, entry)
-    raise FileNotFoundError("Downloaded file not found")
+    finished = [
+        entry
+        for entry in Path(directory).iterdir()
+        if entry.is_file()
+        and not entry.name.lower().endswith(_UNFINISHED_SUFFIXES)
+        and _UNFINISHED_MARKER not in entry.name.lower()
+    ]
+    if not finished:
+        raise FileNotFoundError("Downloaded file not found")
+    return str(max(finished, key=lambda entry: entry.stat().st_size))

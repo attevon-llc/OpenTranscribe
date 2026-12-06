@@ -23,6 +23,7 @@ from parity import report
 from parity import schema
 from vad_source import compare
 from vad_source import metrics
+from vendor_sim.transcript import OurTurn
 
 SR = 16000
 
@@ -30,6 +31,8 @@ _THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
 # 180 reference words, 0.5 s apart, with no speech from 21 s to 31 s.
 _REF_WORDS = [(f"w{i}", 1.0 + 0.5 * i, 1.0 + 0.5 * i + 0.3) for i in range(200) if not 40 <= i < 60]
 _DURATION = 120.0
+# One speaker over the whole file, named like the reference's, shared by both runs.
+_TURNS = {"R1": (OurTurn(0.0, _DURATION, "A"),)}
 
 
 def _ref(refs: Path) -> schema.Reference:
@@ -54,7 +57,7 @@ def _run(
     hyp_doc = {
         "schema": schema.HYP_SCHEMA, "recording_id": "R1", "system": name, "duration_s": _DURATION,
         "turns": [],
-        "words": [{"w": w, "start": a, "end": b, "speaker": "S0"} for w, a, b in hyp_words],
+        "words": [{"w": w, "start": a, "end": b, "speaker": None} for w, a, b in hyp_words],
     }  # fmt: skip
     (run / "native" / name).mkdir(parents=True)
     (run / "native" / name / "R1.json").write_text(json.dumps(hyp_doc))
@@ -73,7 +76,10 @@ def _run(
 
 def _gate(tmp_path: Path, arm: Path, base: Path, refs: Path) -> dict[str, bool]:
     doc = compare.compare(
-        compare.read_run(arm, "native", refs), compare.read_run(base, "native", refs), "arm", "a0"
+        compare.read_run(arm, "native", refs, _TURNS),
+        compare.read_run(base, "native", refs, _TURNS),
+        "arm",
+        "a0",
     )
     out = tmp_path / "compare.json"
     out.write_text(report.dumps(doc))
@@ -133,3 +139,36 @@ def test_far_words_are_hypothesis_words_over_a_second_from_any_reference_word() 
     mids = [5.0, 9.5, 10.5, 12.0, 12.01, 15.0, 19.0, 22.0, 22.5]
     assert metrics.words_far_from(mids, reference) == 4  # 5.0, 12.01, 15.0, 22.5
     assert metrics.words_far_from([1.0], []) == 1
+
+
+def test_unlabelled_words_without_turns_give_no_speaker_rows_and_the_gate_refuses(
+    tmp_path: Path,
+) -> None:
+    refs = tmp_path / "refs"
+    a0 = _run(tmp_path, refs, "a0", list(_REF_WORDS), [(0.0, 110.0)])
+    arm = _run(tmp_path, refs, "arm", list(_REF_WORDS), [(0.0, 110.0)])
+    doc = compare.compare(
+        compare.read_run(arm, "native", refs), compare.read_run(a0, "native", refs), "arm", "a0"
+    )
+    assert "cpwer_pooled_minus_a0" not in doc["aggregate"]
+    assert "wser_pooled_minus_a0" not in doc["aggregate"]
+    assert set(doc["not_measured"]) == {"cpwer_pooled_minus_a0", "wser_pooled_minus_a0"}
+    out = tmp_path / "compare.json"
+    out.write_text(report.dumps(doc))
+    with pytest.raises(parity_gate.InputError, match="cpwer_pooled_minus_a0"):
+        parity_gate.run(out, _THRESHOLDS, "whisper", "sx2.")
+
+
+def test_speaker_rows_are_scored_on_words_assigned_to_the_shared_turns(tmp_path: Path) -> None:
+    refs = tmp_path / "refs"
+    a0 = _run(tmp_path, refs, "a0", list(_REF_WORDS), [(0.0, 110.0)])
+    arm = _run(tmp_path, refs, "arm", list(_REF_WORDS), [(0.0, 110.0)])
+    # The shared turns call the speaker "B", the reference's is "A": cpWER stays a pure
+    # relabelling (0), and a turn that covers only half the file would leave words to the
+    # nearest turn, not to nobody.
+    right = compare.read_run(arm, "native", refs, _TURNS)
+    assert right.pooled["cpwer"] == 0.0 and right.pooled["wser"] == 0.0
+    split = {"R1": (OurTurn(0.0, 60.0, "A"), OurTurn(60.0, _DURATION, "B"))}
+    wrong = compare.read_run(arm, "native", refs, split)
+    assert wrong.pooled["cpwer"] > 0.0
+    assert wrong.pooled["wser"] > 0.0

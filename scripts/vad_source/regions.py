@@ -131,8 +131,9 @@ def cmd_windows(args: argparse.Namespace) -> int:
 
 def cmd_compare(args: argparse.Namespace) -> int:
     """Compare a decode run against a base run and write the result."""
-    arm = compare.read_run(args.run, args.side, args.refs)
-    base = compare.read_run(args.base, args.side, args.refs)
+    turns = compare.load_turns(args.turns_from) if args.turns_from else None
+    arm = compare.read_run(args.run, args.side, args.refs, turns)
+    base = compare.read_run(args.base, args.side, args.refs, turns)
     doc = compare.compare(arm, base, args.run.name, args.base.name)
     _write(args.out, doc)
     print(args.out)
@@ -167,6 +168,11 @@ def build_parser() -> argparse.ArgumentParser:
     co.add_argument('--run', type=Path, required=True, help='run-baseline3.sh directory of the arm')
     co.add_argument('--base', type=Path, required=True, help='the A0 run directory, same leg')
     co.add_argument('--refs', type=Path, required=True, help='ot-parity-ref/v1 tree')
+    co.add_argument(
+        '--turns-from',
+        type=Path,
+        help='ot-parity-hyp/v1 directory whose turns label both runs (V-6); without it V-6 is omitted',
+    )
     co.add_argument('--side', choices=('fw', 'native'), default='native')
     co.add_argument('--out', type=Path, required=True, help='ot-parity-score/v1 file to write')
     co.set_defaults(func=cmd_compare)

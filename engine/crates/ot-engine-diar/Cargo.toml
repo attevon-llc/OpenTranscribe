@@ -15,6 +15,11 @@ workspace = true
 ot-engine-core.workspace = true
 ot-engine-gpu.workspace = true
 thiserror.workspace = true
+# The speaker bank files (src/bank.rs): safetensors vectors, JSONL rows, the sha256 key id.
+# Docs: https://docs.rs/safetensors/0.8.0/safetensors/ ; https://docs.rs/serde_json/1.0.154/serde_json/
+safetensors.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
 tokio-util.workspace = true
 tracing.workspace = true
@@ -27,12 +32,17 @@ futures-util = { workspace = true, features = ["alloc"] }
 [dev-dependencies]
 ot-engine-diar = { path = ".", features = ["test-support"] }
 cargo_metadata.workspace = true
+clap.workspace = true
 hound.workspace = true
 ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 proptest.workspace = true
 tempfile.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
+
+[[example]]
+name = "diar_bank"
+required-features = ["backend"]
 
 # The backend features of the server (plan section 2.1) each select speakrs' matching backend.
 [features]

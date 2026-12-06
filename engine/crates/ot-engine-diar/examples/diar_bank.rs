@@ -1,0 +1,392 @@
+//! Speaker bank producer `rust-speakrs`: runs the engine's speakrs pipeline on each recording of
+//! a TSV and writes its `chunk` key set (plan A.4, `docs/design/v080_rust_clustering_and_pull_in_plan.md`).
+//!
+//! ```text
+//! scripts/speaker_bank/bank.py recordings --set small > small.tsv
+//! cargo run --release -p ot-engine-diar --features cuda-rtx30 --example diar_bank -- export \
+//!     --models-dir <speakrs model dir> --recordings small.tsv \
+//!     --bank-root <main checkout>/benchmark/speaker_bank --mode cuda --code-commit <sha>
+//! ```
+//!
+//! Run it through `scripts/speaker_bank/run-bank.sh` (host lock, GPU guard, verify before and
+//! after). A recording whose files already exist is skipped; a partial set stops the run; nothing
+//! is ever overwritten. The `cluster` subcommand (stored artifacts through Rust clustering) is
+//! added by RC-3.
+//!
+//! Stored per recording (`sets/<key_id>/<dataset>/<recording_id>.*`): `safetensors` with
+//! `segmentation_u8 [chunks, frames, 3]`, `embeddings [chunks, 3, 256]` (as the model emits),
+//! `chunk_start_s`, `hard_clusters [chunks, 3]` and `centroids [k, 256]`; `rows.jsonl` (one row per
+//! centroid); `rttm` (exclusive), `full.rttm` (overlapping) and `hyp.json` (`ot-parity-hyp/v1`,
+//! turns only). speakrs keeps its AHC labels and VBx responsibilities private, so those stages
+//! are not stored (`stages_available` says so).
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+use clap::{Parser, Subcommand, ValueEnum};
+use ot_engine_diar::DiarBackend;
+use ot_engine_diar::bank::{
+    BankError, BankFile, ROWS_SCHEMA, Tensor, TensorData, chunk_policy_v1, key_document,
+    rows_jsonl, sha256_hex, validate_rows, write_new,
+};
+use ot_engine_diar::load::{LoadSpec, Math, Mode, load, required_files};
+use ot_engine_gpu::{ModelId, Residency};
+use serde_json::{Value, json};
+
+type BoxError = Box<dyn std::error::Error>;
+
+const SAMPLE_RATE: usize = 16_000;
+const STAGES: [&str; 5] = [
+    "segmentation_u8",
+    "embeddings",
+    "chunk_start_s",
+    "hard_clusters",
+    "centroids",
+];
+
+/// The speaker bank's engine producer.
+#[derive(Debug, Parser)]
+struct Args {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Write the `chunk` key set of every recording in a TSV (dataset, id, split, audio, sha256).
+    Export {
+        /// The provisioned speakrs model directory.
+        #[arg(long)]
+        models_dir: PathBuf,
+        /// `bank.py recordings --set NAME` output.
+        #[arg(long)]
+        recordings: PathBuf,
+        /// The bank root (`benchmark/speaker_bank` of the main checkout).
+        #[arg(long)]
+        bank_root: PathBuf,
+        /// Execution mode.
+        #[arg(long, value_enum, default_value_t = ModeArg::Cuda)]
+        mode: ModeArg,
+        /// Matrix-multiply precision of both nets.
+        #[arg(long, value_enum, default_value_t = MathArg::Fp32)]
+        math: MathArg,
+        /// The code commit recorded as provenance.
+        #[arg(long)]
+        code_commit: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ModeArg {
+    Cpu,
+    Cuda,
+    CudaFast,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum MathArg {
+    Fp32,
+    Tf32,
+}
+
+struct Recording {
+    dataset: String,
+    id: String,
+    split: String,
+    audio: PathBuf,
+    sha256: String,
+}
+
+fn read_recordings(path: &Path) -> Result<Vec<Recording>, BoxError> {
+    std::fs::read_to_string(path)?
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|line| {
+            let f: Vec<&str> = line.split('\t').collect();
+            let [dataset, id, split, audio, sha256] = f[..] else {
+                return Err(format!("expected 5 tab-separated fields: {line}").into());
+            };
+            Ok(Recording {
+                dataset: dataset.into(),
+                id: id.into(),
+                split: split.into(),
+                audio: audio.into(),
+                sha256: sha256.into(),
+            })
+        })
+        .collect()
+}
+
+fn read_wav(path: &Path) -> Result<Vec<f32>, BoxError> {
+    let mut reader = hound::WavReader::open(path)?;
+    let spec = reader.spec();
+    if (spec.sample_rate, spec.channels, spec.bits_per_sample) != (16_000, 1, 16) {
+        return Err(format!("{}: expected 16 kHz mono 16-bit PCM", path.display()).into());
+    }
+    reader
+        .samples::<i16>()
+        .map(|s| s.map(|v| f32::from(v) / 32768.0).map_err(Into::into))
+        .collect()
+}
+
+/// sha256 of each model file in the directory the mode needs, split into the embedding net and
+/// the rest (segmentation and PLDA), keyed by file name.
+fn model_digests(dir: &Path, mode: Mode) -> Result<(Value, Value), BoxError> {
+    let (mut embedding, mut segmentation) = (serde_json::Map::new(), serde_json::Map::new());
+    for name in required_files(mode) {
+        let digest = sha256_hex(&std::fs::read(dir.join(&name))?);
+        let target = if name.contains("wespeaker") {
+            &mut embedding
+        } else {
+            &mut segmentation
+        };
+        target.insert(name, Value::String(digest));
+    }
+    Ok((Value::Object(embedding), Value::Object(segmentation)))
+}
+
+fn identity(dir: &Path, mode: Mode, math: Math, step_s: f64) -> Result<Value, BoxError> {
+    let (embedding, segmentation) = model_digests(dir, mode)?;
+    let model = |name: &str, weights: Value| {
+        json!({
+            "name": name,
+            "repository": speakrs::models::MODEL_REPOSITORY,
+            "revision": speakrs::models::MODEL_REVISION,
+            "weights_sha256": weights,
+        })
+    };
+    let mut seg = model("speakrs-segmentation-and-plda", segmentation);
+    seg["kind"] = json!("model");
+    let mut policy = chunk_policy_v1();
+    policy["normalisation"] = json!("none");
+    policy["math"] = json!(math.as_str());
+    policy["execution"] = json!(mode.as_str());
+    policy["step_s"] = json!(step_s);
+    Ok(json!({
+        "producer": "rust-speakrs",
+        "kind": "chunk",
+        "embedding_model": model("wespeaker-voxceleb-resnet34-onnx", embedding),
+        "segmentation": seg,
+        "policy": policy,
+    }))
+}
+
+fn rttm(id: &str, turns: &[(f64, f64, String)]) -> String {
+    let mut sorted: Vec<_> = turns.to_vec();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    sorted.iter().fold(String::new(), |mut out, (s, e, spk)| {
+        let _ = writeln!(
+            out,
+            "SPEAKER {id} 1 {s:.3} {:.3} <NA> <NA> {spk} <NA> <NA>",
+            e - s
+        );
+        out
+    })
+}
+
+fn turns(segments: &[speakrs::segment::Segment]) -> Vec<(f64, f64, String)> {
+    segments
+        .iter()
+        .map(|s| (s.start, s.end, s.speaker.clone()))
+        .collect()
+}
+
+fn hyp(
+    rec: &Recording,
+    duration_s: f64,
+    exclusive: &[(f64, f64, String)],
+) -> Result<Vec<u8>, BoxError> {
+    let doc = json!({
+        "schema": "ot-parity-hyp/v1",
+        "recording_id": rec.id,
+        "system": "rust-speakrs",
+        "audio_sha256": rec.sha256,
+        "duration_s": duration_s,
+        "words": [],
+        "turns": exclusive.iter().map(|(s, e, spk)| json!({"start": s, "end": e, "speaker": spk})).collect::<Vec<_>>(),
+        "system_meta": {"engine": "ot-engine-diar"},
+    });
+    Ok((serde_json::to_string_pretty(&doc)? + "\n").into_bytes())
+}
+
+fn tensor<T>(
+    shape: Vec<usize>,
+    values: Vec<T>,
+    wrap: fn(Vec<T>) -> TensorData,
+) -> Result<Tensor, BankError> {
+    Tensor::new(shape, wrap(values))
+}
+
+fn chunk_file(
+    result: &speakrs::pipeline::DiarizationResult,
+    step_s: f64,
+    metadata: std::collections::BTreeMap<String, String>,
+) -> Result<(BankFile, Vec<String>), BoxError> {
+    let seg = &result.segmentations;
+    let segmentation: Vec<u8> = seg.iter().map(|v| u8::from(*v > 0.5)).collect();
+    let embeddings: Vec<f32> = result.embeddings.iter().copied().collect();
+    let chunks = seg.shape()[0];
+    let starts: Vec<f64> = (0..chunks).map(|i| i as f64 * step_s).collect();
+    let clusters: Vec<i32> = result.hard_clusters.iter().copied().collect();
+    let centroids = result.speaker_centroids();
+    let labels: Vec<String> = centroids.iter().map(|c| c.label.clone()).collect();
+    let flat: Vec<f32> = centroids
+        .iter()
+        .flat_map(|c| c.embedding.iter().copied())
+        .collect();
+    let mut tensors = std::collections::BTreeMap::new();
+    tensors.insert(
+        "segmentation_u8".to_owned(),
+        tensor(seg.shape().to_vec(), segmentation, TensorData::U8)?,
+    );
+    tensors.insert(
+        "embeddings".to_owned(),
+        tensor(
+            result.embeddings.shape().to_vec(),
+            embeddings,
+            TensorData::F32,
+        )?,
+    );
+    tensors.insert(
+        "chunk_start_s".to_owned(),
+        tensor(vec![chunks], starts, TensorData::F64)?,
+    );
+    tensors.insert(
+        "hard_clusters".to_owned(),
+        tensor(
+            result.hard_clusters.shape().to_vec(),
+            clusters,
+            TensorData::I32,
+        )?,
+    );
+    tensors.insert(
+        "centroids".to_owned(),
+        tensor(vec![centroids.len(), 256], flat, TensorData::F32)?,
+    );
+    Ok((BankFile { tensors, metadata }, labels))
+}
+
+fn export(args: &Command) -> Result<(), BoxError> {
+    let Command::Export {
+        models_dir,
+        recordings,
+        bank_root,
+        mode,
+        math,
+        code_commit,
+    } = args;
+    let (mode, math) = (
+        match mode {
+            ModeArg::Cpu => Mode::Cpu,
+            ModeArg::Cuda => Mode::Cuda,
+            ModeArg::CudaFast => Mode::CudaFast,
+        },
+        match math {
+            MathArg::Fp32 => Math::Fp32,
+            MathArg::Tf32 => Math::Tf32,
+        },
+    );
+    let spec = LoadSpec {
+        model: ModelId::new("speakrs-community1"),
+        dir: models_dir.clone(),
+        mode,
+        segmentation_math: math,
+        embedding_math: math,
+        graphs: false,
+        tune_file: None,
+        weights_bytes: 0,
+        workspace_bytes: 0,
+        residency: Residency::Pinned,
+    };
+    let recordings = read_recordings(recordings)?;
+    let (mut backend, _) = load(&spec, None, None)?;
+    let step_s = backend.capabilities().step_samples as f64 / SAMPLE_RATE as f64;
+    let doc = key_document(
+        identity(models_dir, mode, math, step_s)?,
+        &STAGES,
+        json!({
+            "code_commit": code_commit,
+            "tool_version": concat!("diar_bank/", env!("CARGO_PKG_VERSION")),
+            "host": std::env::consts::OS,
+            "gpu": if matches!(mode, Mode::Cpu) { "none" } else { "cuda" },
+            "created_utc": format!("unix:{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())),
+            "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+            "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+        }),
+    )?;
+    let key_id = doc["key_id"].as_str().ok_or("key_id")?.to_owned();
+    let set_dir = bank_root.join("sets").join(&key_id);
+    if !set_dir.join("KEY.json").is_file() {
+        write_new(
+            &set_dir.join("KEY.json"),
+            (serde_json::to_string_pretty(&doc)? + "\n").as_bytes(),
+        )?;
+    }
+    for rec in &recordings {
+        let path = |suffix: &str| {
+            set_dir
+                .join(&rec.dataset)
+                .join(format!("{}.{suffix}", rec.id))
+        };
+        let names = ["safetensors", "rows.jsonl", "rttm", "full.rttm", "hyp.json"];
+        let present = names.iter().filter(|s| path(s).is_file()).count();
+        if present == names.len() {
+            eprintln!("{} {}: already there", rec.dataset, rec.id);
+            continue;
+        }
+        if present != 0 {
+            return Err(format!(
+                "{} {}: a partial file set exists; never overwritten",
+                rec.dataset, rec.id
+            )
+            .into());
+        }
+        let audio = read_wav(&rec.audio)?;
+        eprintln!(
+            "{} {}: diarizing {:.0} s",
+            rec.dataset,
+            rec.id,
+            audio.len() as f64 / SAMPLE_RATE as f64
+        );
+        let result = backend.diarize_full(&audio)?;
+        let metadata = [
+            ("schema", ROWS_SCHEMA),
+            ("key_id", &key_id),
+            ("recording_id", &rec.id),
+            ("recording_sha256", &rec.sha256),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+        let (file, labels) = chunk_file(&result, step_s, metadata)?;
+        let rows: Vec<Value> = labels
+            .iter()
+            .enumerate()
+            .map(|(i, label)| {
+                json!({
+                    "row": i, "kind": "chunk", "key_id": key_id, "dataset": rec.dataset, "split": rec.split,
+                    "recording_id": rec.id, "recording_sha256": rec.sha256, "sys_speaker": label,
+                    "participant_id": null, "ref_speaker": null,
+                })
+            })
+            .collect();
+        validate_rows(&rows, &file, "centroids", false)?;
+        let (excl, full) = (turns(&result.exclusive_segments), turns(&result.segments));
+        // The tensor file goes last: its presence is what "already computed" means to the next run.
+        write_new(&path("rows.jsonl"), &rows_jsonl(&rows)?)?;
+        write_new(&path("rttm"), rttm(&rec.id, &excl).as_bytes())?;
+        write_new(&path("full.rttm"), rttm(&rec.id, &full).as_bytes())?;
+        write_new(
+            &path("hyp.json"),
+            &hyp(rec, audio.len() as f64 / SAMPLE_RATE as f64, &excl)?,
+        )?;
+        write_new(&path("safetensors"), &file.to_bytes()?)?;
+    }
+    eprintln!("key set {key_id}; pin it with bank.py verify --write-manifest");
+    Ok(())
+}
+
+fn main() -> Result<(), BoxError> {
+    let args = Args::parse();
+    export(&args.command)
+}

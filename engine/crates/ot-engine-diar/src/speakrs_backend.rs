@@ -66,6 +66,31 @@ pub(crate) fn classify(e: &PipelineError) -> DiarError {
     DiarError::Inference(e.to_string())
 }
 
+impl SpeakrsBackend {
+    /// Runs the whole pipeline on one recording and returns speakrs' own result, with the
+    /// per-chunk segmentations, embeddings and hard clusters the speaker bank stores. The same two
+    /// halves the runner runs (`run_inference_only`, then `post_inference`), on the calling
+    /// thread; the engine serves requests through the runner, never through this method.
+    ///
+    /// # Errors
+    ///
+    /// The classified failure of either half.
+    pub fn diarize_full(&mut self, audio: &[f32]) -> Result<DiarizationResult, DiarError> {
+        let mut pipeline = DiarizationPipeline::new_with_config(
+            &mut self.seg,
+            &mut self.emb,
+            &self.models_dir,
+            self.config.clone(),
+        )
+        .map_err(|e| classify(&e))?;
+        let artifacts = pipeline
+            .run_inference_only(audio)
+            .map_err(|e| classify(&e))?;
+        post_inference(artifacts, &self.config, &self.plda)
+            .map_err(|e| DiarError::Post(e.to_string()))
+    }
+}
+
 impl DiarBackend for SpeakrsBackend {
     type Inference = SpeakrsInference;
 

@@ -239,6 +239,8 @@ test_videos/
 !engine/crates/ot-encoder/tests/fixtures/**/*.safetensors
 # The spaCy tokenizer fixture is a verbatim copy of en_core_web_sm's vocab/lookups.bin (RF-S1).
 !engine/crates/ot-spacy/tests/fixtures/**/*.bin
+# The speaker bank's tiny Python/Rust round-trip fixtures (RC-0).
+!backend/tests/fixtures/speaker_bank/*.safetensors
 *.gguf
 
 # Media upload testing

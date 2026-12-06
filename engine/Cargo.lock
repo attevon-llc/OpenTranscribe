@@ -2235,6 +2235,7 @@ name = "ot-engine-diar"
 version = "0.8.0"
 dependencies = [
  "cargo_metadata",
+ "clap",
  "cudakit",
  "futures-util",
  "hound",
@@ -2242,6 +2243,9 @@ dependencies = [
  "ot-engine-diar",
  "ot-engine-gpu",
  "proptest",
+ "safetensors",
+ "serde_json",
+ "sha2 0.11.3",
  "speakrs",
  "tempfile",
  "thiserror 2.0.21",

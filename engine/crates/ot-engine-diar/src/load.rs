@@ -117,6 +117,12 @@ pub struct LoadReport {
     pub leased_bytes: (u64, u64),
 }
 
+/// The model files `mode` needs, relative to the model directory.
+#[must_use]
+pub fn required_files(mode: Mode) -> Vec<String> {
+    required_model_files(mode.speakrs())
+}
+
 /// The files `mode` needs that are not in `dir`.
 fn missing_files(dir: &Path, mode: Mode) -> Vec<String> {
     required_model_files(mode.speakrs())

@@ -174,6 +174,7 @@ fn spacy_service(package: &std::path::Path) -> ot_engine_text::TextService {
             queue_size: 8,
             workers: 2,
             backfill_min_share: 0.05,
+            backfill_max_running: None,
         },
         ready,
     )

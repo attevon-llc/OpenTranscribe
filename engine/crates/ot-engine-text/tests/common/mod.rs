@@ -205,6 +205,7 @@ impl World {
                 queue_size: 64,
                 workers: 8,
                 backfill_min_share: 0.05,
+                backfill_max_running: None,
             },
             ready,
         )

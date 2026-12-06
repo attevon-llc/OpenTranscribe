@@ -2,13 +2,11 @@
 """Ratchet guard: ``buf lint`` findings over ``engine/proto`` may not grow.
 
 ``buf lint`` (STANDARD rules, configured in ``engine/proto/buf.yaml``) is the Protobuf linter of
-https://buf.build/docs/lint/. The ot-engine contract predates it and breaks four naming rules
-(``SERVICE_SUFFIX``, ``RPC_REQUEST_STANDARD_NAME``, ``RPC_RESPONSE_STANDARD_NAME``,
-``RPC_REQUEST_RESPONSE_UNIQUE``). Fixing them renames wire-level service and message names, a
-breaking change of contract v1 that touches the Python stubs, the Rust server and every client, so
-the existing findings are frozen in ``baselines/buf_lint.txt`` and a NEW finding (a new service,
-RPC or message that breaks a rule) fails. ``buf:lint:ignore`` comments and ``ignore_only`` in
-buf.yaml are deliberately not used: they would also hide the next finding of the same rule.
+https://buf.build/docs/lint/. The ot-engine contract was renamed to the STANDARD names before its first
+publication (v0.8.0), so ``baselines/buf_lint.txt`` is empty and any finding fails; the baseline
+mechanism stays so a future legacy finding could be frozen rather than silenced. ``buf:lint:ignore``
+comments and ``ignore_only`` in buf.yaml are deliberately not used: they would also hide the next
+finding of the same rule.
 
 Key: ``path::RULE::message`` (no line numbers, so an unrelated edit never moves a key); value:
 how many times buf reported it. The baseline only shrinks (``--tighten``). A missing ``buf``, a

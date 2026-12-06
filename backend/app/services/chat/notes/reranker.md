@@ -19,7 +19,7 @@ the set (`engine/models/manifest.toml`), which is why `C.CHAT_RERANKER_MODEL` is
   pool in retrieval order with its retrieval scores, and logs a WARNING per turn. Nothing scores
   in this process.
 - **The startup probe replaced the warm-up.** With reranking on, `reranker_probe.start_reranker_probe`
-  asks `Admin.Capacity` once on a daemon thread and logs an ERROR naming what is missing. It never
+  asks `AdminService.Capacity` once on a daemon thread and logs an ERROR naming what is missing. It never
   blocks startup and never raises.
 - **The language rule is unchanged.** A predominantly non-English head is skipped unless
   `multilingual_enabled`, then scored with the multilingual model (#453/ML1).

@@ -1,8 +1,8 @@
-"""``Admin.Capacity`` of a running engine, for the admin status panel.
+"""``AdminService.Capacity`` of a running engine, for the admin status panel.
 
 The panel asks one question of an engine target: which contract does it speak, which features does
 it serve, which profile and configuration is it running. ``/healthz`` already carries the identity
-(profile, configuration hash, contract version); ``Admin.Capacity`` is the contract's own answer
+(profile, configuration hash, contract version); ``AdminService.Capacity`` is the contract's own answer
 about features and admission, and ``check_capacity`` is the one place that refuses another major.
 The call is bounded by a short deadline and carries the internal secret as gRPC metadata.
 """
@@ -38,7 +38,7 @@ def grpc_target(base_url: str) -> str:
 
 
 def engine_capacity(base_url: str) -> dict[str, Any]:
-    """What ``Admin.Capacity`` says, checked against this client's contract major.
+    """What ``AdminService.Capacity`` says, checked against this client's contract major.
 
     Returns:
         ``{"contract_ok": True, "features": [...], "free_audio_seconds": ..., "queue_depth": {...},
@@ -48,7 +48,7 @@ def engine_capacity(base_url: str) -> dict[str, Any]:
     metadata = [(k.lower(), v) for k, v in _headers().items()]
     try:
         with grpc.insecure_channel(grpc_target(base_url)) as channel:
-            reply = engine_pb2_grpc.AdminStub(channel).Capacity(
+            reply = engine_pb2_grpc.AdminServiceStub(channel).Capacity(
                 pb.CapacityRequest(), timeout=CAPACITY_TIMEOUT_S, metadata=metadata
             )
         features = check_capacity(reply)
@@ -56,8 +56,8 @@ def engine_capacity(base_url: str) -> dict[str, Any]:
         return {"contract_ok": False, "error": str(exc)}
     except grpc.RpcError as exc:
         code = exc.code().name if hasattr(exc, "code") else "UNKNOWN"
-        logger.debug("engine Admin.Capacity failed: %s", code, exc_info=True)
-        return {"contract_ok": False, "error": f"Admin.Capacity failed: {code}"}
+        logger.debug("engine AdminService.Capacity failed: %s", code, exc_info=True)
+        return {"contract_ok": False, "error": f"AdminService.Capacity failed: {code}"}
     except EngineSecretError as exc:
         return {"contract_ok": False, "error": str(exc)}
     return {

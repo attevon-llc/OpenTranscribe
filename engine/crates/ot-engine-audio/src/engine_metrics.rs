@@ -47,7 +47,7 @@ impl DecodeMetrics for EngineMetrics {
     }
 
     fn bytes(&self, read: u64, object: u64) {
-        self.decode_bytes_read.inc_by(read);
+        self.decode_read_bytes.inc_by(read);
         self.decode_object_bytes.inc_by(object);
     }
 

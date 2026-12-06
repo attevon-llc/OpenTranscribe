@@ -14,6 +14,8 @@ use std::process::{Command, Output};
 
 struct World {
     root: PathBuf,
+    /// The crate's directory in the upstream repo, `""` for the root (`package_dir`).
+    package_dir: &'static str,
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -58,19 +60,37 @@ fn sha256(path: &Path) -> String {
 impl World {
     /// `upstream/` at tag v1, `clone/` on branch `ot/x` = v1 + the patch, `engine/` ledger.
     fn new(name: &str) -> Self {
+        Self::build(name, "")
+    }
+
+    /// As [`Self::new`], with the crate in `package_dir` of a workspace repo whose root holds a
+    /// changelog the patch also changes and the crates.io package does not ship.
+    fn in_workspace(name: &str, package_dir: &'static str) -> Self {
+        Self::build(name, package_dir)
+    }
+
+    fn build(name: &str, package_dir: &'static str) -> Self {
         let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
         std::fs::remove_dir_all(&root).ok();
         let up = root.join("upstream");
+        let lib = Path::new(package_dir).join("lib.txt");
         std::fs::create_dir_all(&up).expect("mkdir");
         git(&up, &["init", "--quiet", "-b", "main"]);
-        write(&up.join("lib.txt"), "one\ntwo\n");
+        write(&up.join(&lib), "one\ntwo\n");
+        let workspace = !package_dir.is_empty();
+        if workspace {
+            write(&up.join("CHANGELOG.md"), "v1\n");
+        }
         git(&up, &["add", "."]);
         git(&up, &["commit", "--quiet", "-m", "base"]);
         git(&up, &["tag", "v1"]);
         git(&root, &["clone", "--quiet", "upstream", "clone"]);
         let clone = root.join("clone");
         git(&clone, &["switch", "--quiet", "-c", "ot/x", "v1"]);
-        write(&clone.join("lib.txt"), "one\ntwo\nthree\n");
+        write(&clone.join(&lib), "one\ntwo\nthree\n");
+        if workspace {
+            write(&clone.join("CHANGELOG.md"), "v1\nthree\n");
+        }
         git(&clone, &["commit", "--quiet", "-am", "add three"]);
         let patches = root.join("engine/upstream/patches/demo");
         std::fs::create_dir_all(&patches).expect("mkdir");
@@ -84,7 +104,7 @@ impl World {
                 patches.to_str().expect("utf8"),
             ],
         );
-        let world = Self { root };
+        let world = Self { root, package_dir };
         world.write_ledger();
         write(
             &world.root.join("docs/design/v080_upstream_proposals.md"),
@@ -116,10 +136,12 @@ impl World {
             &self.root.join("engine/upstream/pins.toml"),
             &format!(
                 "[[crate]]\nname = \"demo\"\nupstream_repo = \"file://{up}\"\nupstream_tag = \"v1\"\n\
-                 upstream_commit = \"{commit}\"\nlocal_clone = \"{clone}\"\nlocal_branch = \"ot/x\"\n\n\
+                 upstream_commit = \"{commit}\"\npackage_dir = \"{dir}\"\nlocal_clone = \"{clone}\"\n\
+                 local_branch = \"ot/x\"\n\n\
                  [[crate.patch]]\nfile = \"patches/demo/{name}\"\nsha256 = \"{sha}\"\nproposal = \"U1\"\nfork_by = \"wave-2\"\n",
                 up = self.root.join("upstream").display(),
                 clone = self.root.join("clone").display(),
+                dir = self.package_dir,
                 sha = sha256(&patch),
             ),
         );
@@ -363,6 +385,44 @@ fn vendor_applies_the_listed_patches_to_the_crates_io_package() {
         std::fs::read_to_string(registry.join("index.example/demo-1/lib.txt")).expect("read"),
         "one\ntwo\n"
     );
+}
+
+#[test]
+fn vendor_applies_only_the_crate_part_of_a_workspace_patch() {
+    let world = World::in_workspace("vendor-workspace", "crates/demo");
+    // The patch is made in the repository, so it replays there as it is.
+    world.passes(&["--offline", "--local", "--online"]);
+    let registry = world.registry();
+    let out = world.vendor(&registry);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let vendored = world.root.join("vendored/demo");
+    assert_eq!(
+        std::fs::read_to_string(vendored.join("lib.txt")).expect("read"),
+        "one\ntwo\nthree\n"
+    );
+    assert!(vendored.join("Cargo.toml").is_file());
+    // The changelog is upstream's, not the package's, and the scratch tree is gone.
+    assert!(!vendored.join("CHANGELOG.md").exists());
+    assert!(!world.root.join("vendored/.demo-tree").exists());
+}
+
+#[test]
+fn a_package_dir_outside_the_repository_is_refused() {
+    for dir in ["../demo", "/crates/demo", "crates/demo/"] {
+        let world = World::in_workspace("package-dir-escape", "crates/demo");
+        let ledger = world.root.join("engine/upstream/pins.toml");
+        let text = std::fs::read_to_string(&ledger).expect("read");
+        let line = "package_dir = \"crates/demo\"";
+        write(
+            &ledger,
+            &text.replace(line, &format!("package_dir = \"{dir}\"")),
+        );
+        world.fails_with(&["--offline"], "package_dir");
+    }
 }
 
 #[test]

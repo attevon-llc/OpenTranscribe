@@ -7,7 +7,7 @@
 
 use std::io::Write;
 
-use ot_engine_config::{GpuFacts, LoadInputs, MapEnv, check_file, load};
+use ot_engine_config::{CpuProfile, EngineRole, GpuFacts, LoadInputs, MapEnv, check_file, load};
 use tempfile::NamedTempFile;
 
 fn operator(text: &str) -> NamedTempFile {
@@ -125,6 +125,27 @@ fn range_errors_name_key_value_and_layer() {
         ("[text]\nmax_batch = 0\n", "text.max_batch"),
         ("[text]\ncpu_threads = 0\n", "text.cpu_threads"),
         ("[text]\nembed = [\"toxicity-en\"]\n", "text.embed"),
+        (
+            "[cpu.desktop]\ncores_share = 0.0\n",
+            "cpu.desktop.cores_share",
+        ),
+        (
+            "[cpu.server]\ncores_share = 1.5\n",
+            "cpu.server.cores_share",
+        ),
+        ("[cpu.desktop]\nnice = 20\n", "cpu.desktop.nice"),
+        (
+            "[cpu.server]\nbackfill_max_running = 999\n",
+            "cpu.server.backfill_max_running",
+        ),
+        ("[server]\nroles = []\n", "server.roles"),
+        (
+            "[openai]\nmax_upload_bytes = 0\n",
+            "openai.max_upload_bytes",
+        ),
+        ("[openai]\nupload_dir = \"uploads\"\n", "openai.upload_dir"),
+        ("[server]\nroles = [\"all\", \"asr\"]\n", "server.roles"),
+        ("[server]\nroles = [\"asr\", \"asr\"]\n", "server.roles"),
     ] {
         let f = operator(text);
         let err = check_file(f.path()).unwrap_err();
@@ -136,6 +157,27 @@ fn range_errors_name_key_value_and_layer() {
         assert!(issue.layer.contains("operator file"), "{issue}");
         assert!(!issue.value.is_empty(), "{issue}");
     }
+}
+
+#[test]
+fn the_cpu_profile_and_the_roles_are_read_from_the_environment() {
+    let loaded = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::new([
+            ("OT_ENGINE__CPU__PROFILE", "desktop"),
+            ("OT_ENGINE__SERVER__ROLES", "[\"asr\", \"text\"]"),
+        ]),
+        gpu: None,
+    })
+    .unwrap();
+    assert_eq!(loaded.config.cpu.profile, CpuProfile::Desktop);
+    assert_eq!(
+        loaded.config.server.roles,
+        vec![EngineRole::Asr, EngineRole::Text]
+    );
+    assert!(EngineRole::Asr.served_by(&loaded.config.server.roles));
+    assert!(!EngineRole::Diarization.served_by(&loaded.config.server.roles));
+    assert!(EngineRole::Diarization.served_by(&[EngineRole::All]));
 }
 
 #[test]

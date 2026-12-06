@@ -37,6 +37,7 @@ class VadDefaults(BaseModel):
     vad_min_speech_ms: int
     vad_speech_pad_ms: int
     asr_family: str
+    verbatim_fillers: bool
 
 
 class VadDefaultsUpdate(BaseModel):
@@ -49,6 +50,7 @@ class VadDefaultsUpdate(BaseModel):
     vad_min_speech_ms: int | None = Field(default=None, ge=50, le=5000)
     vad_speech_pad_ms: int | None = Field(default=None, ge=0, le=2000)
     asr_family: AsrFamily | None = None
+    verbatim_fillers: bool | None = None
 
 
 def _current(db: Session) -> VadDefaults:
@@ -56,6 +58,7 @@ def _current(db: Session) -> VadDefaults:
         {
             **asdict(defaults.get_deployment_vad_defaults(db)),
             "asr_family": defaults.get_deployment_asr_family(db),
+            "verbatim_fillers": defaults.get_deployment_verbatim_fillers(db),
         }
     )
 
@@ -81,10 +84,13 @@ def put_transcription_defaults(
     if not updates:
         raise HTTPException(status_code=400, detail="No fields provided to update")
     family = updates.pop("asr_family", None)
+    verbatim = updates.pop("verbatim_fillers", None)
     if updates:
         defaults.set_deployment_vad_defaults(db, updates)
     if family is not None:
         defaults.set_deployment_asr_family(db, family)
+    if verbatim is not None:
+        defaults.set_deployment_verbatim_fillers(db, verbatim)
     updates = body.model_dump(exclude_none=True)
     audit_logger.log(
         event_type=AuditEventType.ADMIN_SETTINGS_CHANGE,

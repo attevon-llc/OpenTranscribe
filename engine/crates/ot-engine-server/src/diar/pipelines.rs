@@ -1,4 +1,4 @@
-//! The pipeline behind `/diarize` (the job pipeline `Jobs.Submit` runs is `crate::jobs`).
+//! The pipeline behind `/diarize` (the job pipeline `JobsService.Submit` runs is `crate::jobs`).
 
 use std::sync::Arc;
 use std::time::Duration;

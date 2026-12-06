@@ -9,6 +9,7 @@
 #
 #     ENGINE_PATCH_SCRIPTRS=/mnt/nvm/repos/scriptrs scripts/engine-image-build.sh
 #     ENGINE_PATCH_SPEAKRS=/mnt/nvm/repos/speakrs  scripts/engine-image-build.sh
+#     ENGINE_PATCH_CUDAKIT=/mnt/nvm/repos/cudakit  scripts/engine-image-build.sh
 #
 # A variable that is set and non-empty must name a git clone (anything else is an error); it
 # becomes `--build-context <crate>-src=<path>`, and the branch and commit (with `-dirty` for
@@ -51,7 +52,7 @@ done
 
 cmd=(docker buildx build -f engine/docker/Dockerfile --tag "$tag" --load)
 patched=()
-for crate in scriptrs speakrs; do
+for crate in scriptrs speakrs cudakit; do
     var="ENGINE_PATCH_${crate^^}"
     path="${!var:-}"
     [[ -n "$path" ]] || continue

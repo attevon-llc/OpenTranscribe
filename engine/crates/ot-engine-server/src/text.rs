@@ -5,7 +5,7 @@
 //! serves every capability this build has a backend for in this one process; a list of role
 //! names serves only those, so the same binary runs as an embedder (or reranker, or PII)
 //! service scaled on its own. The served roles are the advertised `text.*` features, so a
-//! client routes each call to an engine whose `Admin.Capacity` lists it.
+//! client routes each call to an engine whose `AdminService.Capacity` lists it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -24,6 +24,7 @@ use ot_engine_text::{
     AudioBacklog, Backends, LaneConfig, ModelInfo, Role, RoleSelection, TextService,
 };
 
+use crate::cpu::CpuBudget;
 use crate::gpu_glue::CardLedger;
 use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
@@ -48,6 +49,7 @@ fn lane_config(ctx: &RouteCtx<'_>) -> LaneConfig {
         queue_size: usize::try_from(c.text.queue_size).unwrap_or(usize::MAX),
         workers: usize::try_from(c.text.workers).unwrap_or(usize::MAX),
         backfill_min_share: c.admission.backfill_min_share,
+        backfill_max_running: ctx.settings.cpu.backfill_max_running,
     }
 }
 
@@ -87,12 +89,16 @@ pub fn install(
     tracing::info!(roles = ?service.features(), "serving text roles");
     components.features.extend(service.features());
     components.loaded_models.extend(service.loaded_models());
+    components.oip.extend(crate::oip::embed::models(&service));
+    components
+        .embedding_models
+        .extend(service.embedders().iter().map(|e| e.model().id.clone()));
     components.grpc = std::mem::take(&mut components.grpc).add_service(crate::grpc::text::service(
         Arc::clone(&service),
         ctx.settings.max_message_bytes,
     ));
-    components.http =
-        std::mem::take(&mut components.http).merge(crate::http::openai::router(service));
+    components.http = std::mem::take(&mut components.http)
+        .merge(crate::http::openai::embeddings::router(service));
     Ok(())
 }
 
@@ -143,7 +149,7 @@ fn verified_set(
 }
 
 /// What `[text]` asks for, from the sets that are verified under `text.models_dir`.
-fn sets(t: &TextConfig, skipped: &mut Vec<String>) -> NativeSets {
+fn sets(t: &TextConfig, cpu: &CpuBudget, skipped: &mut Vec<String>) -> NativeSets {
     let manifest = match Manifest::embedded() {
         Ok(m) => m,
         Err(e) => {
@@ -153,7 +159,7 @@ fn sets(t: &TextConfig, skipped: &mut Vec<String>) -> NativeSets {
     };
     let root = Path::new(&t.models_dir);
     let mut out = NativeSets {
-        cpu_threads: usize::try_from(t.cpu_threads).unwrap_or(1),
+        cpu_threads: cpu.cap(usize::try_from(t.cpu_threads).unwrap_or(1)),
         ..NativeSets::default()
     };
     let lists = [
@@ -294,7 +300,7 @@ pub fn native_backends(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Bac
     let t = &ctx.settings.config.text;
     let selection = RoleSelection::from_config(&t.roles);
     let mut skipped = Vec::new();
-    let sets = sets(t, &mut skipped);
+    let sets = sets(t, &ctx.settings.cpu, &mut skipped);
     let wants_ner = selection.wants(Role::Ner) || selection.wants(Role::Pii);
     let needs_pool = sets.encoders.iter().any(|(role, _)| selection.wants(*role))
         || (wants_ner && !sets.ners.is_empty());

@@ -10,7 +10,7 @@ https://grpc.io/docs/guides/keepalive/.
 * **Every call has a deadline.** Unary calls take a short one; the job stream takes the job's
   own bound, so a dead engine can never hold a task forever.
 * **The contract is checked before the first dispatch and after every reconnect.**
-  ``capacity()`` caches ``Admin.Capacity`` for a short time, drops the cache when the channel
+  ``capacity()`` caches ``AdminService.Capacity`` for a short time, drops the cache when the channel
   leaves ``READY`` and runs ``contract.check_capacity`` on every refresh.
 * **The internal secret travels as call metadata**, read from its file by ``http_auth``.
   TLS (mTLS under the PKI overlay) is a deployment layer on this same channel; the internal
@@ -54,7 +54,7 @@ logger = logging.getLogger(__name__)
 
 #: ``server.max_message_bytes`` of the engine; both sides set it explicitly (contract rule 5).
 MAX_MESSAGE_BYTES: Final = 16 * 1024 * 1024
-#: How long one ``Admin.Capacity`` answer is trusted.
+#: How long one ``AdminService.Capacity`` answer is trusted.
 CAPACITY_TTL_S: Final = 30.0
 #: Deadline of a unary call (capacity, cancel). Forget walks the spool, so it gets longer.
 UNARY_TIMEOUT_S: Final = 5.0
@@ -103,7 +103,7 @@ def engine_target() -> str:
 
 
 class SubmitStream:
-    """The events of one ``Jobs.Submit``, with chunked results reassembled.
+    """The events of one ``JobsService.Submit``, with chunked results reassembled.
 
     Iterating yields ``JobEvent`` messages. A chunked result is folded into one ``result``
     event. A failure ends the iteration with a typed ``EngineError``; the ``cancelled`` event is
@@ -125,8 +125,8 @@ class SubmitStream:
     def __iter__(self) -> Iterator[pb.JobEvent]:
         """Yield events until the stream ends."""
         try:
-            for event in self._call:
-                folded = self._fold(event)
+            for response in self._call:
+                folded = self._fold(response.event)
                 if folded is not None:
                     yield folded
         except grpc.RpcError as exc:
@@ -171,9 +171,9 @@ class EngineClient:
                 self._channel.subscribe(self._on_connectivity)
             return self._channel
 
-    def _stubs(self) -> tuple[engine_pb2_grpc.JobsStub, engine_pb2_grpc.AdminStub]:
+    def _stubs(self) -> tuple[engine_pb2_grpc.JobsServiceStub, engine_pb2_grpc.AdminServiceStub]:
         channel = self._open()
-        return engine_pb2_grpc.JobsStub(channel), engine_pb2_grpc.AdminStub(channel)
+        return engine_pb2_grpc.JobsServiceStub(channel), engine_pb2_grpc.AdminServiceStub(channel)
 
     def _on_connectivity(self, state: grpc.ChannelConnectivity) -> None:
         # A channel that fell out of READY may now face a restarted engine of another build.
@@ -218,7 +218,7 @@ class EngineClient:
         return features
 
     def served_models(self) -> frozenset[str]:
-        """The model ids the engine serves (``CapacityReply.loaded_models``), cached as ``capacity``.
+        """The model ids the engine serves (``CapacityResponse.loaded_models``), cached as ``capacity``.
 
         Raises:
             EngineError: As ``capacity``.
@@ -226,7 +226,7 @@ class EngineClient:
         self.capacity()
         return self._models
 
-    def submit(self, request: pb.JobRequest, *, timeout_s: float) -> SubmitStream:
+    def submit(self, request: pb.SubmitRequest, *, timeout_s: float) -> SubmitStream:
         """Start (or reattach to) a job and return its event stream.
 
         Args:
@@ -242,8 +242,8 @@ class EngineClient:
         call = jobs.Submit(request, timeout=timeout_s, metadata=self._metadata())
         return SubmitStream(call, ResultAssembler(MAX_MESSAGE_BYTES * 4))
 
-    def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedReply:
-        """One ``Embed.Embed`` call, after the contract and feature check.
+    def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedResponse:
+        """One ``EmbedService.Embed`` call, after the contract and feature check.
 
         Args:
             request: Built by ``engine_client.embed``; its ``required_features`` is stamped here.
@@ -258,9 +258,11 @@ class EngineClient:
             stamp_required_features(request, self.capacity())
         except FeatureNotAdvertisedError as exc:
             raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
-        stub = engine_pb2_grpc.EmbedStub(self._open())
+        stub = engine_pb2_grpc.EmbedServiceStub(self._open())
         try:
-            reply: pb.EmbedReply = stub.Embed(request, timeout=timeout_s, metadata=self._metadata())
+            reply: pb.EmbedResponse = stub.Embed(
+                request, timeout=timeout_s, metadata=self._metadata()
+            )
         except grpc.RpcError as exc:
             # A failed call may mean a restarted engine of another build: check it again.
             self.invalidate()
@@ -321,11 +323,11 @@ class EngineClient:
             raise error_from_rpc(exc) from exc
         return bool(reply.found)
 
-    def erase_file_state(self, file_ref: str) -> pb.ForgetReply:
+    def erase_file_state(self, file_ref: str) -> pb.ForgetResponse:
         """Erase everything the engine holds for one file (erasure)."""
         jobs, _ = self._stubs()
         try:
-            reply: pb.ForgetReply = jobs.Forget(
+            reply: pb.ForgetResponse = jobs.Forget(
                 pb.ForgetRequest(file_ref=file_ref),
                 timeout=FORGET_TIMEOUT_S,
                 metadata=self._metadata(),

@@ -21406,6 +21406,81 @@
         "title": "SpeakerTimeStats",
         "type": "object"
       },
+      "SpeakerTimeline": {
+        "description": "Who spoke when.\n\nAttributes:\n    duration_s: Media duration, or the last turn's end when the duration is unknown.\n    speakers: Speakers with at least one turn, by ordinal.\n    turns: ``[start_s, end_s, ordinal]`` per turn: one speaker's segments merged across\n        gaps under 0.5 s, in start order, at most 20,000. Unattributed segments are omitted.",
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/components/schemas/SpeakerTimelineEntry"
+            },
+            "title": "Speakers",
+            "type": "array"
+          },
+          "turns": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "duration_s",
+          "speakers",
+          "turns"
+        ],
+        "title": "SpeakerTimeline",
+        "type": "object"
+      },
+      "SpeakerTimelineEntry": {
+        "description": "One speaker on the timeline; the name is looked up client-side by ``uuid``.",
+        "properties": {
+          "first_start_s": {
+            "title": "First Start S",
+            "type": "number"
+          },
+          "ordinal": {
+            "description": "Order of first appearance, from 0; the palette index",
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "talk_s": {
+            "description": "Total speaking time across the returned turns",
+            "title": "Talk S",
+            "type": "number"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "ordinal",
+          "first_start_s",
+          "talk_s"
+        ],
+        "title": "SpeakerTimelineEntry",
+        "type": "object"
+      },
       "SpeakerUpdate": {
         "properties": {
           "display_name": {
@@ -24303,6 +24378,204 @@
         "title": "TranscriptSegmentUpdate",
         "type": "object"
       },
+      "TranscriptSegmentWithWords": {
+        "description": "A segment plus its word timings, served by ``segments?include=words``.\n\nAttributes:\n    words: ``[start_s, end_s, char_start, char_end]`` per word, the character range\n        indexing ``text`` exactly as returned (after redaction). Null when not asked for,\n        or when the stored words cannot be located in the text (for example after an\n        edit).",
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "display_timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Timestamp"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "number"
+          },
+          "formatted_timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formatted Timestamp"
+          },
+          "is_overlap": {
+            "default": false,
+            "title": "Is Overlap",
+            "type": "boolean"
+          },
+          "media_file_id": {
+            "format": "uuid",
+            "title": "Media File Id",
+            "type": "string"
+          },
+          "overlap_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap Confidence"
+          },
+          "overlap_group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap Group Id"
+          },
+          "redactions": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redactions"
+          },
+          "resolved_speaker_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Speaker Name"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Speaker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "speaker_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker Id"
+          },
+          "speaker_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker Label"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "toxicity": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toxicity"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "uuid",
+          "start_time",
+          "end_time",
+          "text",
+          "media_file_id"
+        ],
+        "title": "TranscriptSegmentWithWords",
+        "type": "object"
+      },
       "TranscriptSegmentsPage": {
         "description": "One page of transcript segments, as served by ``GET /files/{uuid}/segments``.\n\nMirrors the transcript half of ``MediaFileDetail``: the flat segment list plus the\ngrouping that references it. ``grouped_segments`` is always present (empty when the\ntranscript is withheld) so the SPA can concatenate pages without a null guard.\n\nAttributes:\n    transcript_segments: This page's segments, in order.\n    grouped_segments: Display grouping for this page, with **global**\n        ``start_segment_index`` values.\n    total_segments: Total segment count for the file, across all pages.\n    redaction_pending: True when the transcript is withheld because redaction\n        detection has not finished.\n    redaction_status: Redaction pipeline status, when withheld.",
         "properties": {
@@ -24338,7 +24611,7 @@
           "transcript_segments": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/TranscriptSegment"
+              "$ref": "#/components/schemas/TranscriptSegmentWithWords"
             },
             "title": "Transcript Segments",
             "type": "array"
@@ -26936,6 +27209,10 @@
           "vad_threshold": {
             "title": "Vad Threshold",
             "type": "number"
+          },
+          "verbatim_fillers": {
+            "title": "Verbatim Fillers",
+            "type": "boolean"
           }
         },
         "required": [
@@ -26943,7 +27220,8 @@
           "vad_min_silence_ms",
           "vad_min_speech_ms",
           "vad_speech_pad_ms",
-          "asr_family"
+          "asr_family",
+          "verbatim_fillers"
         ],
         "title": "VadDefaults",
         "type": "object"
@@ -27019,6 +27297,17 @@
               }
             ],
             "title": "Vad Threshold"
+          },
+          "verbatim_fillers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verbatim Fillers"
           }
         },
         "title": "VadDefaultsUpdate",
@@ -44968,6 +45257,22 @@
               "title": "Redact",
               "type": "boolean"
             }
+          },
+          {
+            "description": "Optional extras per segment; `words` adds [start_s, end_s, char_start, char_end] per word, the offsets indexing the text as returned",
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Optional extras per segment; `words` adds [start_s, end_s, char_start, char_end] per word, the offsets indexing the text as returned",
+              "items": {
+                "const": "words",
+                "type": "string"
+              },
+              "title": "Include",
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -45000,6 +45305,77 @@
           }
         ],
         "summary": "Get File Segments",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
+    "/api/files/{file_uuid}/speaker-timeline": {
+      "get": {
+        "description": "Who spoke when: one speaker's segments merged across gaps under 0.5 s.\n\nSame access check as ``/segments`` (a file the caller cannot read is a 404). The answer\ncarries no names or text, so it is not redacted; names come from the speakers list.",
+        "operationId": "get_speaker_timeline_api_files__file_uuid__speaker_timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-none-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeakerTimeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "The timeline matches the supplied If-None-Match"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": [
+              "media:read"
+            ]
+          }
+        ],
+        "summary": "Get Speaker Timeline",
         "tags": [
           "files",
           "files"

@@ -11,6 +11,7 @@ use ot_engine_core::admission::AdmissionLimits;
 use ot_engine_core::registry::RegistryConfig;
 
 use crate::card_rules::{CardRules, CardRulesError};
+use crate::cpu::CpuBudget;
 
 /// How often finished results are swept for expiry.
 const SWEEP_INTERVAL: Duration = Duration::from_secs(5);
@@ -68,6 +69,8 @@ pub struct Settings {
     pub profile: String,
     /// sha256 of the effective configuration.
     pub config_sha256: String,
+    /// `[cpu]`: the threads and priority the engine may take from this host.
+    pub cpu: CpuBudget,
     /// The whole effective configuration, for the lanes that build pipelines in `routes.rs`.
     pub config: EngineConfig,
 }
@@ -129,6 +132,7 @@ impl Settings {
             card_rules: CardRules::from_config(&c.gpu)?,
             profile: loaded.profile.clone(),
             config_sha256: loaded.sha256.clone(),
+            cpu: CpuBudget::for_this_host(&c.cpu),
             config: c.clone(),
         })
     }

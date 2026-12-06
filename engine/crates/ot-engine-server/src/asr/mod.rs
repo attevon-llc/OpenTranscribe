@@ -63,6 +63,7 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
         sizes,
     } = wiring;
     let engine_id = recogniser.descriptor().engine_id.clone();
+    components.transcription_models.push(engine_id.clone());
     components.loaded_models.push(engine_id);
     components
         .health

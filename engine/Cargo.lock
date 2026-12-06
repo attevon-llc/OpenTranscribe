@@ -1900,6 +1900,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-encoder-bench"
+version = "0.8.0"
+dependencies = [
+ "clap",
+ "ot-encoder",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ot-engine-asr"
 version = "0.8.0"
 dependencies = [

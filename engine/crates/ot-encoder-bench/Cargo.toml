@@ -1,0 +1,24 @@
+[package]
+name = "ot-encoder-bench"
+description = "Bench and leg binary of ot-encoder: export, host reference runs, and (RF-E2 on) stage and sweep legs run by the coordinator."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "ot-encoder-bench"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+ot-encoder.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+
+[lints]
+workspace = true

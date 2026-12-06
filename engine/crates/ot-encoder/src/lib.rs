@@ -12,6 +12,9 @@
 //!   a cross-encoder logit (reranker) or a sentence-transformers embedding (search).
 //! - [`layout`] and [`manifest`]: the exported tensor names and shapes (fused QKV `[3d, d]`, so
 //!   the flash kernels read one projection) and `ot-encoder-manifest/v1`, a sha256 per tensor.
+//! - [`export`]: a Hugging Face snapshot to that layout, the one exporter.
+//! - [`weights`]: the verified loader, and [`weights::TensorSource`], what the reference and the
+//!   backends read weights through.
 //!
 //! Semantics are ported from `transformers` 5.10.4 and `sentence-transformers` 5.7.0 (both
 //! Apache-2.0); `NOTICE` names the files. Where a rule is subtle the item's docs cite the file.
@@ -19,6 +22,8 @@
 #![forbid(unsafe_code)]
 
 pub mod config;
+pub mod export;
 pub mod head;
 pub mod layout;
 pub mod manifest;
+pub mod weights;

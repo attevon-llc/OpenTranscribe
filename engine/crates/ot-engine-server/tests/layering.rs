@@ -66,6 +66,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // reuses ot-whisper's safetensors mapping, parity metrics and operation references; it
         // depends on no engine crate. RF-K0's ot-nn joins this list when it lands.
         ("ot-encoder", Some(&["ot-whisper"][..])),
+        ("ot-encoder-bench", Some(&["ot-encoder"][..])),
         ("ot-ptx-sm75", Some(&[][..])),
         ("ot-ptx-sm80", Some(&[][..])),
         ("ot-ptx-sm120", Some(&[][..])),

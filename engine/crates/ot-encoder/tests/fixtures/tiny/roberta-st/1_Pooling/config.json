@@ -1,0 +1,5 @@
+{
+    "embedding_dimension": 32,
+    "pooling_mode": "cls",
+    "include_prompt": true
+}

@@ -19,7 +19,7 @@ fn cases() -> Vec<(usize, usize, usize, usize, Vec<u32>)> {
     ]
 }
 
-/// Every case of [`cases`] at 4 warps, and the first two at every warp count.
+/// Every case of `cases` at 4 warps, and the first two at every warp count.
 ///
 /// # Errors
 ///

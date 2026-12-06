@@ -5,7 +5,7 @@
 //!   (`engine/kernels/ot-nn-kernels`) **and** the Whisper project's `wenc`, `wgelu` and `wattn`,
 //!   whose built PTX it embeds through `ot-whisper` (decision FD-1: one compiled copy). The
 //!   Whisper launchers load through it unchanged ([`ot_whisper::kernels::WhisperArea`]).
-//! - [`reference`]: the host reference of every new kernel, `f64` inside and rounded where
+//! - [`mod@reference`]: the host reference of every new kernel, `f64` inside and rounded where
 //!   PyTorch stores a tensor, as `ot_whisper::reference::ops`; checked against PyTorch CPU
 //!   outputs dumped by `scripts/encoder_oracle/kernel_refs.py` (`tests/kernel_refs`).
 //! - [`kernels::leg`]: the kernel-leg cases (device against host reference, judged with

@@ -6,7 +6,7 @@
 //! (never GPU 0; plan section 1, rule 4) and uses ordinal 0 of the visible set:
 //!
 //!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
-//!     cargo run -p ot-nn --features kernels --bin ot-nn-bench -- kernels --all --report <json>
+//!     cargo run -p ot-nn --features kernels --bin ot-nn-bench -- kernels --all --report kernels.json
 
 #![forbid(unsafe_code)]
 

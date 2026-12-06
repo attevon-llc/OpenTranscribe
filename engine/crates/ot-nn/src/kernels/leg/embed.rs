@@ -26,7 +26,7 @@ const LAYOUTS: [Layout; 3] = [
 /// The token row whose id is outside the table (item 1, a valid token).
 const BAD_ROW: usize = 200;
 
-/// Every layout of [`LAYOUTS`].
+/// Every layout of `LAYOUTS`.
 ///
 /// # Errors
 ///

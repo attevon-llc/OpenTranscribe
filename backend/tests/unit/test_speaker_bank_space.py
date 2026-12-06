@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -401,3 +402,29 @@ def test_main_refuses_when_a_pinned_file_changed_and_scores_when_it_did_not(bank
     victim.chmod(0o600)
     victim.write_bytes(victim.read_bytes() + b" ")
     assert space.main(argv, catalog=catalog) == 1
+
+
+# -- the gate rows ----------------------------------------------------------------------------
+
+_THRESHOLDS = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+
+
+def _gate(prefix, **metrics):
+    import parity_gate
+    from parity.report import metric
+    from parity.report import score_document
+
+    doc = score_document("voiceprint", "t", {k: metric(v, 9) for k, v in metrics.items()}, {}, {})
+    scores = Path(tempfile.mkdtemp()) / "scores.json"
+    scores.write_text(json.dumps(doc))
+    code, _ = parity_gate.run(scores, _THRESHOLDS, "voiceprint", prefix)
+    return code
+
+
+def test_the_gate_passes_a_matching_space_and_fails_a_pooling_that_differs():
+    assert _gate("sx3.s2.", pair_min_cosine=0.99) == 0
+    assert _gate("sx3.s2.", pair_min_cosine=0.76) == 1
+    assert _gate("sx3.s5.", sep_margin=0.33) == 0
+    assert _gate("sx3.s5.", sep_margin=-0.01) == 1
+    assert _gate("sx3.s6.", decision_mismatches=0, max_abs_delta_cosine=0.01) == 0
+    assert _gate("sx3.s6.", decision_mismatches=1, max_abs_delta_cosine=0.01) == 1

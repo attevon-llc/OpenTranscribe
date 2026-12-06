@@ -1,0 +1,21 @@
+[package]
+name = "ot-engine-live"
+description = "Live sessions: the /v1/live wire protocol, live token check, sequence slots, the PCM ring and the session loop, and the seams the live ASR, diarization, voiceprint and archive parts plug into."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

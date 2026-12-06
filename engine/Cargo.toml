@@ -17,6 +17,7 @@ members = [
   "crates/ot-engine-vad",
   "crates/ot-engine-asr",
   "crates/ot-engine-assemble",
+  "crates/ot-engine-live",
   "crates/ot-engine-server",
   "crates/ot-whisper",
   "crates/ot-whisper-bench",
@@ -152,6 +153,11 @@ speakrs = { version = "=0.8.1", default-features = false }
 # Docs: https://docs.rs/scriptrs/0.5.1/scriptrs/struct.SchedulerConfig.html
 scriptrs = { version = "=0.5.1", default-features = false }
 base64 = "=0.22.1"
+
+# L4-A: live sessions (docs/design/v080_opt_wave4_plan.md section 4).
+# schemars: the live protocol's JSON Schema from its serde types,
+# https://docs.rs/schemars/1.2.3/schemars/ (derive, `schema_for!`, serde attribute support).
+schemars = { version = "=1.2.3", default-features = false, features = ["derive", "std"] }
 
 # RF-S2: spaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic
 # values. ndarray's `dot` runs matrixmultiply's BLIS-style sgemm (FMA kernel chosen at run

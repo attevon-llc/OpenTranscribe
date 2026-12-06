@@ -75,7 +75,7 @@ preflight_checks() {
     print_success "All required commands available"
 
     # Check Docker is running
-    if ! docker info > /dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
         print_error "Docker is not running"
         exit 1
     fi
@@ -115,9 +115,9 @@ extract_infrastructure_images() {
 
     # Extract infrastructure service images (postgres, redis, minio, opensearch)
     # These are the same in both dev and production
-    grep -E "^\s*image:\s*" "$compose_file" | \
-        sed -E 's/^\s*image:\s*//; s/\s*$//' | \
-        grep -v "^#" | \
+    grep -E "^\s*image:\s*" "$compose_file" |
+        sed -E 's/^\s*image:\s*//; s/\s*$//' |
+        grep -v "^#" |
         sort -u
 }
 
@@ -496,7 +496,7 @@ finalize_package() {
 
     # Create package info
     print_info "Creating package metadata..."
-    cat > "${PACKAGE_DIR}/package-info.json" <<EOF
+    cat >"${PACKAGE_DIR}/package-info.json" <<EOF
 {
   "name": "OpenTranscribe Offline Package",
   "version": "${VERSION}",
@@ -537,13 +537,13 @@ prompt_compression() {
     while true; do
         read -p "Do you want to compress the package now? (y/n): " -r response
         case $response in
-            [Yy]* )
-                return 0  # Compress
+            [Yy]*)
+                return 0 # Compress
                 ;;
-            [Nn]* )
-                return 1  # Skip compression
+            [Nn]*)
+                return 1 # Skip compression
                 ;;
-            * )
+            *)
                 echo "Please answer y (yes) or n (no)."
                 ;;
         esac
@@ -565,9 +565,9 @@ compress_package() {
     # -9 for maximum compression
     # -v for verbose output
     # --keep to keep the source directory
-    tar -cf - "$PACKAGE_NAME" | xz -9 -T0 -v -c > "${PACKAGE_NAME}.tar.xz"
+    tar -cf - "$PACKAGE_NAME" | xz -9 -T0 -v -c >"${PACKAGE_NAME}.tar.xz"
 
-    cd - > /dev/null
+    cd - >/dev/null
 
     local compressed_size
     local uncompressed_size
@@ -582,8 +582,8 @@ compress_package() {
     # Create checksum for the compressed package
     print_info "Creating package checksum..."
     cd "$BUILD_DIR"
-    sha256sum "${PACKAGE_NAME}.tar.xz" > "${PACKAGE_NAME}.tar.xz.sha256"
-    cd - > /dev/null
+    sha256sum "${PACKAGE_NAME}.tar.xz" >"${PACKAGE_NAME}.tar.xz.sha256"
+    cd - >/dev/null
 
     print_success "Package checksum created"
 }
@@ -595,9 +595,9 @@ create_uncompressed_checksum() {
     cd "$BUILD_DIR"
 
     # Create a checksum file listing all files in the package
-    find "$PACKAGE_NAME" -type f -exec sha256sum {} \; > "${PACKAGE_NAME}.sha256"
+    find "$PACKAGE_NAME" -type f -exec sha256sum {} \; >"${PACKAGE_NAME}.sha256"
 
-    cd - > /dev/null
+    cd - >/dev/null
 
     print_success "Checksum file created: ${BUILD_DIR}/${PACKAGE_NAME}.sha256"
 }

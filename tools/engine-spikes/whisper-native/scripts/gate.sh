@@ -30,7 +30,9 @@ run() {
         doc) RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features ;;
         deny) cargo deny --locked check ;;
         shear) cargo shear --locked --deny-warnings ;;
-        *) usage; return 2 ;;
+        *)
+            usage; return 2
+            ;;
     esac
 }
 

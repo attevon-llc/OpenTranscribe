@@ -19,7 +19,10 @@ VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
 # No USER_NS here any more: the repo namespace comes from security-scan.sh list-repos, which
 # reads DOCKERHUB_USERNAME itself, so the two cannot resolve to different namespaces.
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 : "${VERSION:?95-finish.sh needs a version}"
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
@@ -74,7 +77,7 @@ source "$SCRIPT_DIR/published-repos.sh"
 # call site. `$( )` is a subshell too, but its status lands in $? where `|| exit` can see it.
 list_rc=0
 repos_tsv="$(release_published_repos_or_die)" || list_rc=$?
-if (( list_rc != 0 )); then
+if ((list_rc != 0)); then
     record all-images-published not-measured \
         "security-scan.sh list-repos yielded nothing (rc=$list_rc)" \
         "./scripts/security-scan.sh list-repos"
@@ -86,11 +89,11 @@ repos_seen=0
 while IFS=$'\t' read -r component repo; do
     [[ -n "$repo" ]] || continue
     repos_seen=$((repos_seen + 1))
-    docker manifest inspect "${repo}:${VERSION}" >/dev/null 2>&1 \
-        || missing+=("${component} (${repo}:${VERSION})")
-done <<< "$repos_tsv"
+    docker manifest inspect "${repo}:${VERSION}" >/dev/null 2>&1 ||
+        missing+=("${component} (${repo}:${VERSION})")
+done <<<"$repos_tsv"
 
-if (( repos_seen == 0 )); then
+if ((repos_seen == 0)); then
     # Non-empty TSV made entirely of blank lines. COULD NOT CHECK, never "all published".
     record all-images-published not-measured "no repo lines to check"
     echo -e "${RED}derived zero repos to check — refusing to publish a release${NC}" >&2
@@ -109,8 +112,8 @@ record all-images-published pass
 if [[ "${SKIP_CI_CHECK:-false}" != "true" ]]; then
     sha=$(git rev-list -n 1 "$VERSION")
     concl=$(gh run list --workflow release-validate.yml --limit 20 \
-              --json headSha,conclusion,status \
-              --jq ".[] | select(.headSha==\"$sha\") | .conclusion" 2>/dev/null | head -1)
+        --json headSha,conclusion,status \
+        --jq ".[] | select(.headSha==\"$sha\") | .conclusion" 2>/dev/null | head -1)
     if [[ "$concl" != "success" ]]; then
         record ci-green-for-tag fail "release-validate.yml conclusion: ${concl:-no run found}" \
             "gh run list --workflow release-validate.yml"
@@ -161,7 +164,7 @@ GH_RELEASE_BODY_MAX="${GH_RELEASE_BODY_MAX:-120000}"
 notes_file="$(mktemp)"
 section_file="$(mktemp)"
 trap 'rm -f "$notes_file" "$section_file"' EXIT
-printf '%s\n' "$notes" > "$section_file"
+printf '%s\n' "$notes" >"$section_file"
 
 changelog_url="https://github.com/attevon-llc/OpenTranscribe/blob/${VERSION}/CHANGELOG.md"
 
@@ -181,10 +184,10 @@ changelog_url="https://github.com/attevon-llc/OpenTranscribe/blob/${VERSION}/CHA
 # is a checked criterion and not a best-effort `head -c`.
 body_notes=""
 if ! body_notes="$(python3 "$SCRIPT_DIR/../lib/release_notes_body.py" \
-        --section-file "$section_file" \
-        --out "$notes_file" \
-        --cap "$GH_RELEASE_BODY_MAX" \
-        --changelog-url "$changelog_url" 2>&1)"; then
+    --section-file "$section_file" \
+    --out "$notes_file" \
+    --cap "$GH_RELEASE_BODY_MAX" \
+    --changelog-url "$changelog_url" 2>&1)"; then
     record changelog-body-within-github-limit fail \
         "release_notes_body.py could not build the body: ${body_notes}" \
         "python3 scripts/lib/release_notes_body.py --help"
@@ -194,7 +197,7 @@ if ! body_notes="$(python3 "$SCRIPT_DIR/../lib/release_notes_body.py" \
 fi
 [[ -n "$body_notes" ]] && echo -e "${YELLOW}${body_notes}${NC}" >&2
 
-body_bytes=$(wc -c < "$notes_file")
+body_bytes=$(wc -c <"$notes_file")
 if [[ -n "$body_notes" ]]; then
     record changelog-body-within-github-limit pass \
         "section ${#notes} B -> body ${body_bytes} B (cap ${GH_RELEASE_BODY_MAX}); $(printf '%s' "$body_notes" | tr '\n' ';')"
@@ -222,12 +225,12 @@ scan_dir="$(release_assets_resolve_scan_dir "$VERSION")"
 
 expected_sboms_output="$(release_assets_expected_sboms "$repos_tsv")"
 expected_sboms_rc=$?
-mapfile -t expected_sboms <<< "$expected_sboms_output"
+mapfile -t expected_sboms <<<"$expected_sboms_output"
 if [[ ${#expected_sboms[@]} -eq 1 && -z "${expected_sboms[0]}" ]]; then
     expected_sboms=()
 fi
 
-if (( expected_sboms_rc != 0 )) || (( ${#expected_sboms[@]} == 0 )); then
+if ((expected_sboms_rc != 0)) || ((${#expected_sboms[@]} == 0)); then
     # Could not derive the expected set at all — COULD NOT CHECK, never "nothing to ship".
     # Same rule 50-scan.sh's own legs_expected==0 branch applies to the identical question.
     record sbom-per-published-leg not-measured \
@@ -250,7 +253,7 @@ for name in "${expected_sboms[@]}"; do
     fi
 done
 
-if (( ${#missing_sboms[@]} > 0 )); then
+if ((${#missing_sboms[@]} > 0)); then
     record sbom-per-published-leg fail \
         "missing in ${scan_dir}: ${missing_sboms[*]}" \
         "./scripts/release.sh scan $VERSION"
@@ -261,11 +264,11 @@ record sbom-per-published-leg pass
 
 wrong_version_sboms=()
 for sbom_path in "${present_sboms[@]}"; do
-    release_assets_sbom_matches_version "$sbom_path" "$VERSION" \
-        || wrong_version_sboms+=("$(basename "$sbom_path")")
+    release_assets_sbom_matches_version "$sbom_path" "$VERSION" ||
+        wrong_version_sboms+=("$(basename "$sbom_path")")
 done
 
-if (( ${#wrong_version_sboms[@]} > 0 )); then
+if ((${#wrong_version_sboms[@]} > 0)); then
     # Presence is not evidence (P6): an unreadable, corrupt, or stale-version SBOM sitting in
     # scan_dir must fail exactly like a missing one — never pass because a file happened to
     # exist there.
@@ -318,7 +321,7 @@ assets=("${present_sboms[@]}" "${checksum_assets[@]}")
 # sign-artifacts.sh exits 3 for "no usable key" and 1 for a signing/verification failure.
 sign_rc=0
 sign_out="$("$SCRIPT_DIR/sign-artifacts.sh" "$VERSION")" || sign_rc=$?
-if (( sign_rc == 3 )); then
+if ((sign_rc == 3)); then
     record release-signing-key-configured fail \
         "COSIGN_KEY / COSIGN_PASSWORD unset or unusable (see the message above)" \
         "export COSIGN_KEY=<cosign.key outside the repo> COSIGN_PASSWORD=...; see releasing.md 'Release signing key'"
@@ -327,14 +330,14 @@ if (( sign_rc == 3 )); then
     fail_out 1 '"export COSIGN_KEY=<cosign.key outside the repo> and COSIGN_PASSWORD, then re-run finish"'
 fi
 record release-signing-key-configured pass
-if (( sign_rc != 0 )) || [[ -z "$sign_out" ]]; then
+if ((sign_rc != 0)) || [[ -z "$sign_out" ]]; then
     record release-artifacts-signed fail "sign-artifacts.sh failed (rc=${sign_rc})" \
         "./scripts/release/sign-artifacts.sh $VERSION"
     echo -e "${RED}signing the release artifacts failed${NC}" >&2
     fail_out 1 "\"./scripts/release/sign-artifacts.sh $VERSION\""
 fi
 record release-artifacts-signed pass
-mapfile -t signing_assets <<< "$sign_out"
+mapfile -t signing_assets <<<"$sign_out"
 assets+=("${signing_assets[@]}")
 # --- END release-signing ---
 
@@ -446,7 +449,7 @@ else
             demo_verdict=unreadable
         fi
         [[ "$demo_verdict" == upgraded || "$demo_verdict" == failed ]] && break
-        (( SECONDS >= demo_deadline )) && break
+        ((SECONDS >= demo_deadline)) && break
         sleep "$demo_poll"
     done
     case "$demo_verdict" in
@@ -455,17 +458,20 @@ else
             record demo-upgraded fail "the demo tried $VERSION and rolled back" \
                 "read the demo host's journal for opentranscribe-demo-upgrade.service"
             echo -e "${RED}$VERSION is published, but the demo did not upgrade to it${NC}" >&2
-            fail_out 1 '"read the demo host journal; fix; the demo will not retry a rolled-back tag on its own"' ;;
+            fail_out 1 '"read the demo host journal; fix; the demo will not retry a rolled-back tag on its own"'
+            ;;
         pending)
             record demo-upgraded fail "the demo had not reached $VERSION after ${demo_wait}s" \
                 "check the demo host's opentranscribe-demo-upgrade.timer"
             echo -e "${RED}$VERSION is published, but the demo has not upgraded to it${NC}" >&2
-            fail_out 1 '"check the demo host upgrade timer"' ;;
+            fail_out 1 '"check the demo host upgrade timer"'
+            ;;
         *)
             record demo-upgraded not-measured "the demo's status could not be read" \
                 "check DEMO_STATUS_CMD / DEMO_STATUS_FILE"
             echo -e "${RED}$VERSION is published, but the demo's status could not be read${NC}" >&2
-            fail_out 1 '"check DEMO_STATUS_CMD / DEMO_STATUS_FILE"' ;;
+            fail_out 1 '"check DEMO_STATUS_CMD / DEMO_STATUS_FILE"'
+            ;;
     esac
 fi
 # --- END demo-upgraded ---

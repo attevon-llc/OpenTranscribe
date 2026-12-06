@@ -20,43 +20,43 @@ RESULTS_DIR="${RESULTS_DIR:-/mnt/nvm/repos/transcribe-app/test-results/patch-com
 
 # Same test files as gpu-profile-test.sh
 declare -A TEST_FILES=(
-  ["4.7h_17044s"]="3e313bbd-924f-4a4b-9584-fa24532b9a01"
-  ["3.2h_11495s"]="d734bb4b-0296-4e05-8122-8228e2cea1d5"
-  ["2.2h_7998s"]="8cf209c3-6fc5-4c03-b867-d37e2fe33ac6"
-  ["1.0h_3758s"]="b6375779-1675-4752-ab43-de246664d419"
-  ["0.5h_1899s"]="0ba0d6ed-bcca-4be6-9176-0b1a05904fab"
+    ["4.7h_17044s"]="3e313bbd-924f-4a4b-9584-fa24532b9a01"
+    ["3.2h_11495s"]="d734bb4b-0296-4e05-8122-8228e2cea1d5"
+    ["2.2h_7998s"]="8cf209c3-6fc5-4c03-b867-d37e2fe33ac6"
+    ["1.0h_3758s"]="b6375779-1675-4752-ab43-de246664d419"
+    ["0.5h_1899s"]="0ba0d6ed-bcca-4be6-9176-0b1a05904fab"
 )
 
 DURATIONS=("4.7h_17044s" "3.2h_11495s" "2.2h_7998s" "1.0h_3758s" "0.5h_1899s")
 
 get_token() {
-  curl -s -X POST "$API_URL/api/auth/login" \
-    -d "username=admin@example.com&password=password" | \
-    python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"
+    curl -s -X POST "$API_URL/api/auth/login" \
+        -d "username=admin@example.com&password=password" |
+        python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])"
 }
 
 capture_results() {
-  local label="$1"
-  local capture_dir="$RESULTS_DIR/$label"
-  mkdir -p "$capture_dir"
+    local label="$1"
+    local capture_dir="$RESULTS_DIR/$label"
+    mkdir -p "$capture_dir"
 
-  local token
-  token=$(get_token)
+    local token
+    token=$(get_token)
 
-  echo "=== Capturing results as '$label' ==="
-  echo "  Output: $capture_dir"
-  echo ""
+    echo "=== Capturing results as '$label' ==="
+    echo "  Output: $capture_dir"
+    echo ""
 
-  for dur in "${DURATIONS[@]}"; do
-    uuid="${TEST_FILES[$dur]}"
-    echo -n "  $dur ($uuid): "
+    for dur in "${DURATIONS[@]}"; do
+        uuid="${TEST_FILES[$dur]}"
+        echo -n "  $dur ($uuid): "
 
-    # Get file metadata (includes speaker count, status)
-    curl -s "$API_URL/api/files/$uuid" \
-      -H "Authorization: Bearer $token" > "$capture_dir/${dur}_meta.json" 2>/dev/null
+        # Get file metadata (includes speaker count, status)
+        curl -s "$API_URL/api/files/$uuid" \
+            -H "Authorization: Bearer $token" >"$capture_dir/${dur}_meta.json" 2>/dev/null
 
-    # Extract key metrics from file response
-    python3 -c "
+        # Extract key metrics from file response
+        python3 -c "
 import json, sys
 
 meta_path = sys.argv[1]
@@ -105,38 +105,38 @@ with open(segments_path, 'w') as f:
     json.dump(comparison, f, indent=2)
 " "$capture_dir/${dur}_meta.json" "$capture_dir/${dur}_summary.json" "$capture_dir/${dur}_segments.json" || echo "failed"
 
-  done
+    done
 
-  echo ""
-  echo "  Capture complete: $capture_dir"
+    echo ""
+    echo "  Capture complete: $capture_dir"
 
-  # Also capture GPU profiles
-  echo ""
-  echo "  Capturing GPU profiles..."
-  curl -s "$API_URL/api/admin/gpu-profiles?limit=50" \
-    -H "Authorization: Bearer $token" > "$capture_dir/gpu_profiles.json" 2>/dev/null
-  echo "  Done"
+    # Also capture GPU profiles
+    echo ""
+    echo "  Capturing GPU profiles..."
+    curl -s "$API_URL/api/admin/gpu-profiles?limit=50" \
+        -H "Authorization: Bearer $token" >"$capture_dir/gpu_profiles.json" 2>/dev/null
+    echo "  Done"
 }
 
 diff_results() {
-  local label_a="$1"
-  local label_b="$2"
-  local dir_a="$RESULTS_DIR/$label_a"
-  local dir_b="$RESULTS_DIR/$label_b"
+    local label_a="$1"
+    local label_b="$2"
+    local dir_a="$RESULTS_DIR/$label_a"
+    local dir_b="$RESULTS_DIR/$label_b"
 
-  if [[ ! -d "$dir_a" ]]; then
-    echo "ERROR: Capture '$label_a' not found at $dir_a"
-    exit 1
-  fi
-  if [[ ! -d "$dir_b" ]]; then
-    echo "ERROR: Capture '$label_b' not found at $dir_b"
-    exit 1
-  fi
+    if [[ ! -d "$dir_a" ]]; then
+        echo "ERROR: Capture '$label_a' not found at $dir_a"
+        exit 1
+    fi
+    if [[ ! -d "$dir_b" ]]; then
+        echo "ERROR: Capture '$label_b' not found at $dir_b"
+        exit 1
+    fi
 
-  echo "=== Comparing '$label_a' vs '$label_b' ==="
-  echo ""
+    echo "=== Comparing '$label_a' vs '$label_b' ==="
+    echo ""
 
-  python3 -c "
+    python3 -c "
 import json, os, sys
 
 dir_a = '$dir_a'
@@ -220,28 +220,28 @@ else:
 }
 
 list_captures() {
-  echo "=== Saved captures ==="
-  if [[ ! -d "$RESULTS_DIR" ]]; then
-    echo "  No captures found at $RESULTS_DIR"
-    return
-  fi
-  for d in "$RESULTS_DIR"/*/; do
-    if [[ -d "$d" ]]; then
-      label=$(basename "$d")
-      count=$(find "$d" -name "*_summary.json" | wc -l)
-      echo "  $label  ($count files captured)"
+    echo "=== Saved captures ==="
+    if [[ ! -d "$RESULTS_DIR" ]]; then
+        echo "  No captures found at $RESULTS_DIR"
+        return
     fi
-  done
+    for d in "$RESULTS_DIR"/*/; do
+        if [[ -d "$d" ]]; then
+            label=$(basename "$d")
+            count=$(find "$d" -name "*_summary.json" | wc -l)
+            echo "  $label  ($count files captured)"
+        fi
+    done
 }
 
 case "${1:-}" in
-  capture) capture_results "${2:?Usage: $0 capture <label>}" ;;
-  diff)    diff_results "${2:?Usage: $0 diff <label_a> <label_b>}" "${3:?}" ;;
-  list)    list_captures ;;
-  *)
-    echo "Usage:"
-    echo "  $0 capture <label>         # Save current results"
-    echo "  $0 diff <label_a> <label_b>  # Compare two captures"
-    echo "  $0 list                    # Show saved captures"
-    ;;
+    capture) capture_results "${2:?Usage: $0 capture <label>}" ;;
+    diff) diff_results "${2:?Usage: $0 diff <label_a> <label_b>}" "${3:?}" ;;
+    list) list_captures ;;
+    *)
+        echo "Usage:"
+        echo "  $0 capture <label>         # Save current results"
+        echo "  $0 diff <label_a> <label_b>  # Compare two captures"
+        echo "  $0 list                    # Show saved captures"
+        ;;
 esac

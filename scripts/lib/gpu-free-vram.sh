@@ -36,7 +36,7 @@ assert_gpu_has_free_vram() {
         return 0
     fi
     log "GPU ${idx}: ${free} MiB free, capture stack needs ${MIN_FREE_VRAM_MB} MiB"
-    (( free >= MIN_FREE_VRAM_MB )) && return 0
+    ((free >= MIN_FREE_VRAM_MB)) && return 0
     holders="$(_gpu_holder_projects "$idx")"
     log "${RED}❌ GPU ${idx} has only ${free} MiB free (need ${MIN_FREE_VRAM_MB}). Held by: ${holders:-unknown}${NC}"
     log "   Stop that stack yourself (this script never stops anything) or pass --gpu-device N."

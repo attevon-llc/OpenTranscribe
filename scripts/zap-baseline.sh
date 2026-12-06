@@ -30,8 +30,8 @@ set -euo pipefail
 ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
 
 usage() {
-  echo "usage: zap-baseline.sh <base-url> <out-dir> [--allow-live-dev] [--minutes N] [--fail-on-warn]" >&2
-  exit 64
+    echo "usage: zap-baseline.sh <base-url> <out-dir> [--allow-live-dev] [--minutes N] [--fail-on-warn]" >&2
+    exit 64
 }
 
 [ $# -ge 2 ] || usage
@@ -43,24 +43,29 @@ ALLOW_LIVE=0
 MINUTES=1
 FAIL_ON_WARN=0
 while [ $# -gt 0 ]; do
-  case "$1" in
-    --allow-live-dev) ALLOW_LIVE=1 ;;
-    --fail-on-warn) FAIL_ON_WARN=1 ;;
-    --minutes)
-      [ $# -ge 2 ] || usage
-      MINUTES="$2"
-      shift
-      ;;
-    *) usage ;;
-  esac
-  shift
+    case "$1" in
+        --allow-live-dev) ALLOW_LIVE=1 ;;
+        --fail-on-warn) FAIL_ON_WARN=1 ;;
+        --minutes)
+            [ $# -ge 2 ] || usage
+            MINUTES="$2"
+            shift
+            ;;
+        *) usage ;;
+    esac
+    shift
 done
 
 case "$URL" in
-  http://* | https://*) ;;
-  *) echo "base url must start with http:// or https://" >&2; exit 64 ;;
+    http://* | https://*) ;;
+    *)
+        echo "base url must start with http:// or https://" >&2; exit 64
+        ;;
 esac
-case "$MINUTES" in '' | *[!0-9]*) echo "--minutes must be a whole number" >&2; exit 64 ;; esac
+case "$MINUTES" in '' | *[!0-9]*)
+    echo "--minutes must be a whole number" >&2; exit 64
+    ;;
+esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/refuse_live_stack.sh
@@ -70,7 +75,9 @@ refuse_live_stack "$URL" "$ALLOW_LIVE" || guard_rc=$?
 [ "$guard_rc" -eq 0 ] || exit 64
 
 RULES="$SCRIPT_DIR/../.zap/rules.tsv"
-[ -f "$RULES" ] || { echo "missing $RULES" >&2; exit 64; }
+[ -f "$RULES" ] || {
+    echo "missing $RULES" >&2; exit 64
+}
 
 # Never touch the directory the caller named beyond creating a fresh child in it: the
 # scan works in (and mounts) <out-dir>/zap.XXXXXX, and only that child is made writable
@@ -89,6 +96,10 @@ echo "ZAP baseline: $URL (image $ZAP_IMAGE, reports in $OUT)"
 rc=0
 docker run --rm --network host -v "$OUT:/zap/wrk:rw" "$ZAP_IMAGE" "${ARGS[@]}" || rc=$?
 # Docker's own failures (125-127, signals) are "other failure", not a scan verdict.
-case "$rc" in 0 | 1 | 2 | 3) ;; *) echo "docker exited $rc; reporting 3" >&2; rc=3 ;; esac
+case "$rc" in 0 | 1 | 2 | 3) ;; *)
+    echo "docker exited $rc; reporting 3" >&2
+    rc=3
+    ;;
+esac
 echo "ZAP baseline exit code: $rc"
 exit "$rc"

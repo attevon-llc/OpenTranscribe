@@ -15,8 +15,14 @@
 # Always `./opentr.sh stop`, never a kill: a SIGKILLed CUDA context has wedged this host twice.
 # Expects REPO_ROOT. Colors are optional.
 
-LSL_FAIL_REASON=""; LSL_FAIL_FIX=""; export LSL_FAIL_REASON LSL_FAIL_FIX
-: "${RED:=}"; : "${GREEN:=}"; : "${YELLOW:=}"; : "${BLUE:=}"; : "${NC:=}"
+LSL_FAIL_REASON=""
+LSL_FAIL_FIX=""
+export LSL_FAIL_REASON LSL_FAIL_FIX
+: "${RED:=}"
+: "${GREEN:=}"
+: "${YELLOW:=}"
+: "${BLUE:=}"
+: "${NC:=}"
 
 # The compose project labels (issue #783): a repo clone runs as `transcribe-app`, a one-liner
 # install as `opentranscribe`. A git worktree's stack is a third live name (STACK_TARGETING_PLAN
@@ -33,18 +39,23 @@ lsl_live_stack_names() {
 # What is about to be stopped: the compose project and the directory it was started from, so the
 # restore can refuse to start dev from a different checkout (a stack stopped from one worktree
 # and "restored" from another is a different stack under the same name).
-LSL_STOPPED_PROJECT=""; LSL_STOPPED_WORKDIR=""
+LSL_STOPPED_PROJECT=""
+LSL_STOPPED_WORKDIR=""
 lsl_record_what_is_stopping() {
     local project="" workdir="" filter row
     for filter in "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL:-opentranscribe}" \
-                  "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-transcribe-app}" \
-                  "label=com.docker.compose.project.working_dir=${REPO_ROOT}"; do
+        "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-transcribe-app}" \
+        "label=com.docker.compose.project.working_dir=${REPO_ROOT}"; do
         row="$(docker ps --filter "$filter" \
             --format '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null || true)"
         row="${row%%$'\n'*}"
-        if [[ "$row" == *"|"* ]]; then project="${row%%|*}"; workdir="${row#*|}"; break; fi
+        if [[ "$row" == *"|"* ]]; then
+            project="${row%%|*}"
+            workdir="${row#*|}"; break
+        fi
     done
-    LSL_STOPPED_PROJECT="$project"; LSL_STOPPED_WORKDIR="$workdir"
+    LSL_STOPPED_PROJECT="$project"
+    LSL_STOPPED_WORKDIR="$workdir"
 }
 
 # $1 = what the stack is being stopped for ("the scenarios", "the Hub install smoke").
@@ -70,13 +81,15 @@ lsl_stop_stack() {
     echo -e "${BLUE}Stopping the live stack (data preserved)...${NC}" >&2
     lsl_record_what_is_stopping
     if ! (cd "$REPO_ROOT" && ./opentr.sh stop >/dev/null 2>&1); then
-        LSL_FAIL_REASON="./opentr.sh stop failed"; LSL_FAIL_FIX="stop it by hand, then re-run"
+        LSL_FAIL_REASON="./opentr.sh stop failed"
+        LSL_FAIL_FIX="stop it by hand, then re-run"
         return 3
     fi
     local still_up
     still_up="$(lsl_live_stack_names)"
     if [[ -n "$still_up" ]]; then
-        LSL_FAIL_REASON="containers survived ./opentr.sh stop"; LSL_FAIL_FIX="investigate: $still_up"
+        LSL_FAIL_REASON="containers survived ./opentr.sh stop"
+        LSL_FAIL_FIX="investigate: $still_up"
         return 3
     fi
     echo -e "${GREEN}live stack stopped${NC}" >&2
@@ -120,7 +133,7 @@ lsl_restore_after_stage() {
         # A later stage that did not itself stop anything must not erase what an earlier one recorded.
         if [[ -n "$LSL_STOPPED_PROJECT" || ! -f "$marker" ]]; then
             printf 'stopped_at=%s\nproject=%s\nworking_dir=%s\n' \
-                "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$LSL_STOPPED_PROJECT" "$LSL_STOPPED_WORKDIR" > "$marker"
+                "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$LSL_STOPPED_PROJECT" "$LSL_STOPPED_WORKDIR" >"$marker"
         fi
         echo -e "${BLUE}Leaving the dev stack down for the next stage (marker: ${marker})${NC}" >&2
         return 0
@@ -130,7 +143,7 @@ lsl_restore_after_stage() {
     # On a refusal the marker stays, so a restore from the right directory still finds it.
     local start_rc=0
     lsl_start_dev_stack "$recorded_dir" || start_rc=$?
-    (( start_rc == 3 )) || rm -f "$marker"
+    ((start_rc == 3)) || rm -f "$marker"
     return 0
 }
 

@@ -22,8 +22,12 @@ CHECK=0
 case "${1:-}" in
     --check) CHECK=1 ;;
     "") ;;
-    -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
-    *) echo "unknown argument: $1" >&2; exit 2 ;;
+    -h | --help)
+        sed -n '2,16p' "$0"; exit 0
+        ;;
+    *)
+        echo "unknown argument: $1" >&2; exit 2
+        ;;
 esac
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -33,9 +37,13 @@ V6_URL="${CF_IPS_V6_URL:-https://www.cloudflare.com/ips-v6}"
 
 fetch() {
     local out
-    out="$(curl -fsS --max-time 30 "$1")" || { echo "cannot fetch $1" >&2; exit 2; }
+    out="$(curl -fsS --max-time 30 "$1")" || {
+        echo "cannot fetch $1" >&2; exit 2
+    }
     out="$(printf '%s\n' "$out" | tr -d '\r' | sed '/^[[:space:]]*$/d')"
-    [ -n "$out" ] || { echo "empty list from $1" >&2; exit 2; }
+    [ -n "$out" ] || {
+        echo "empty list from $1" >&2; exit 2
+    }
     # Every line must be exactly one CIDR: a stray HTML error page must never become nginx config.
     if [ "$(printf '%s\n' "$out" | grep -cvE '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$|^[0-9a-fA-F:]+/[0-9]{1,3}$')" -gt 0 ]; then
         echo "unexpected content from $1 (not a CIDR list)" >&2; exit 2
@@ -62,7 +70,9 @@ HDR
 }
 
 if [ "$CHECK" = 1 ]; then
-    render | diff -u "$OUT" - >/dev/null || { echo "$OUT is stale; run scripts/demo/refresh-cloudflare-ips.sh" >&2; exit 1; }
+    render | diff -u "$OUT" - >/dev/null || {
+        echo "$OUT is stale; run scripts/demo/refresh-cloudflare-ips.sh" >&2; exit 1
+    }
     echo "up to date"
 else
     render >"$OUT"

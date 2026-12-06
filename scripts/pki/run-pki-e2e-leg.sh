@@ -32,18 +32,30 @@ EXIT_MISUSE=2
 EXIT_PRECONDITION=3
 EXIT_ABORT=4
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 info() { echo -e "$*" >&2; }
-err()  { echo -e "${RED}error:${NC} $*" >&2; }
+err() { echo -e "${RED}error:${NC} $*" >&2; }
 
 ASSUME_YES=false
 KEEP_STACK=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --yes)        ASSUME_YES=true; shift ;;
-        --keep-stack) KEEP_STACK=true; shift ;;
-        -h|--help)    sed -n '3,22p' "$0"; exit 0 ;;
-        *) err "unknown option: $1"; exit $EXIT_MISUSE ;;
+        --yes)
+            ASSUME_YES=true; shift
+            ;;
+        --keep-stack)
+            KEEP_STACK=true; shift
+            ;;
+        -h | --help)
+            sed -n '3,22p' "$0"; exit 0
+            ;;
+        *)
+            err "unknown option: $1"; exit $EXIT_MISUSE
+            ;;
     esac
 done
 
@@ -154,7 +166,7 @@ if [[ $rc -eq 0 ]]; then
     # rather than racing the build's tail.
     PKI_PORT="${PKI_HTTPS_PORT:-5182}"
     info "${BLUE}==>${NC} waiting for the mTLS listener on :${PKI_PORT}"
-    deadline=$(( $(date +%s) + 600 ))
+    deadline=$(($(date +%s) + 600))
     until curl -sk --max-time 5 "https://localhost:${PKI_PORT}/" >/dev/null 2>&1; do
         if [[ $(date +%s) -ge $deadline ]]; then
             err "https://localhost:${PKI_PORT} never answered within 10 min"

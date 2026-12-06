@@ -46,26 +46,49 @@ source "$here/../wn_oracle/leg-common.sh"
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 models=() all=0 list=0 side=both gpu=1 stamp="$(date +%F)" step_timeout=90 use_lock=1
-while (( $# )); do
+while (($#)); do
     case "$1" in
-        --model) models+=("${2:-}"); shift 2 ;;
-        --all) all=1; shift ;;
-        --list) list=1; shift ;;
-        --side) side="${2:-}"; shift 2 ;;
-        --gpu) gpu="${2:-}"; shift 2 ;;
-        --date) stamp="${2:-}"; shift 2 ;;
-        --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
-        --no-lock) use_lock=0; shift ;;
-        --dry-run) LEG_DRY_RUN=1; shift ;;
-        -h | --help) usage; exit 0 ;;
-        *) usage >&2; leg_die "unknown argument '$1'" ;;
+        --model)
+            models+=("${2:-}"); shift 2
+            ;;
+        --all)
+            all=1; shift
+            ;;
+        --list)
+            list=1; shift
+            ;;
+        --side)
+            side="${2:-}"; shift 2
+            ;;
+        --gpu)
+            gpu="${2:-}"; shift 2
+            ;;
+        --date)
+            stamp="${2:-}"; shift 2
+            ;;
+        --step-timeout-min)
+            step_timeout="${2:-}"; shift 2
+            ;;
+        --no-lock)
+            use_lock=0; shift
+            ;;
+        --dry-run)
+            LEG_DRY_RUN=1; shift
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2
+            leg_die "unknown argument '$1'"
+            ;;
     esac
 done
 
 main="$(leg_main_checkout)"
 venv_python="${PARITY_PYTHON:-$main/backend/venv/bin/python}"
 targets_tsv="$("$here/compare_targets.py" --list)"
-if (( list )); then
+if ((list)); then
     cut -f1,5 <<<"$targets_tsv" | sed 's/\t/\ttier /'
     exit 0
 fi
@@ -73,10 +96,10 @@ fi
 [[ "$step_timeout" =~ ^[0-9]+$ ]] || leg_die "--step-timeout-min must be a whole number"
 [[ "$stamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || leg_die "--date must be YYYY-MM-DD"
 leg_check_gpu "$gpu"
-if (( all )); then
+if ((all)); then
     mapfile -t models < <(cut -f1 <<<"$targets_tsv")
 fi
-(( ${#models[@]} )) || leg_die "name --model ID (repeatable) or --all"
+((${#models[@]})) || leg_die "name --model ID (repeatable) or --all"
 for m in "${models[@]}"; do
     cut -f1 <<<"$targets_tsv" | grep -qx -- "$m" || leg_die "unknown target '$m' (see --list)"
 done
@@ -85,13 +108,13 @@ work="${MODEL_PARITY_WORK:-$main/.claude/work/model-parity}"
 export MODEL_PARITY_WORK="$work"
 coord="${HOST_COORD_DIR:-$HOME/host-coord}"
 lock=()
-if (( use_lock )); then
-    [[ -d "$coord" ]] || (( LEG_DRY_RUN )) || leg_die "$coord missing: host coordination is required (or --no-lock)"
+if ((use_lock)); then
+    [[ -d "$coord" ]] || ((LEG_DRY_RUN)) || leg_die "$coord missing: host coordination is required (or --no-lock)"
     lock=(flock -s "$coord/heavy.lock")
 fi
 cd "$LEG_REPO"
 
-if (( ! LEG_DRY_RUN )); then
+if ((! LEG_DRY_RUN)); then
     [[ -d "$work/inputs" ]] || leg_die "no inputs at $work/inputs: run scripts/model_parity/build_sets.py"
     [[ -x "$venv_python" ]] || leg_die "no backend venv at $venv_python"
 fi
@@ -108,7 +131,7 @@ for target in "${models[@]}"; do
     [[ "$oargs" == "-" ]] && oargs=""
     echo "== $target (tier $tier)"
     odir="$work/oracle/$mdir/<key>"
-    if (( LEG_DRY_RUN )); then
+    if ((LEG_DRY_RUN)); then
         # shellcheck disable=SC2086  # oargs is a short word list (--model ID)
         run_cpu "$venv_python" -I "$here/$oracle" $oargs
     else
@@ -121,7 +144,9 @@ for target in "${models[@]}"; do
         passed+=("$target (oracle only)")
         continue
     fi
-    [[ -n "$odir" ]] || { failed+=("$target: the oracle printed no ORACLE_DIR"); continue; }
+    [[ -n "$odir" ]] || {
+        failed+=("$target: the oracle printed no ORACLE_DIR"); continue
+    }
 
     tool="${!tool_var:-}"
     if [[ -z "$tool" && "$tool_var" == OT_ENCODER_BENCH ]]; then
@@ -131,13 +156,14 @@ for target in "${models[@]}"; do
     if [[ -z "$tool" || ! -x "$tool" ]]; then
         echo "   not built yet: set $tool_var to the Rust tool for $target"
         unbuilt+=("$target")
-        if (( LEG_DRY_RUN )); then echo "+ <$tool_var> run --model $mdir --inputs $work/inputs --out <dir>"; fi
+        if ((LEG_DRY_RUN)); then echo "+ <$tool_var> run --model $mdir --inputs $work/inputs --out <dir>"; fi
         continue
     fi
     rdir="$work/rust/$mdir/$(basename "$odir")"
     leg_step "$step_timeout" env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu" \
         "${lock[@]}" nice -n 19 "$tool" run --model "$mdir" --inputs "$work/inputs" --out "$rdir" || {
-        failed+=("$target: the Rust tool failed"); continue; }
+            failed+=("$target: the Rust tool failed"); continue
+        }
 
     if [[ "$tier" == B ]]; then
         out="$work/reports-local/$target"
@@ -149,18 +175,20 @@ for target in "${models[@]}"; do
     leg_step "$step_timeout" "$venv_python" -I "$here/compare.py" --target "$target" \
         --oracle "$odir" --rust "$rdir" --score-out "$out/$stamp.json" --report-md "$out/$stamp.md" \
         >/dev/null || rc=$?
-    (( rc == 0 || rc == 1 )) || { failed+=("$target: compare.py exit $rc"); continue; }
+    ((rc == 0 || rc == 1)) || {
+        failed+=("$target: compare.py exit $rc"); continue
+    }
     gate_rc=0
     leg_step "$step_timeout" "$venv_python" -I "$LEG_REPO/scripts/parity_gate.py" \
         --scores "$out/$stamp.json" --thresholds "$LEG_REPO/docs/benchmark-corpus/parity_thresholds.json" \
         --family model --key-prefix "mp.$target." --report "$out/$stamp.gate.md" || gate_rc=$?
-    if (( rc == 0 && gate_rc == 0 )); then passed+=("$target"); else failed+=("$target: compare $rc, gate $gate_rc"); fi
+    if ((rc == 0 && gate_rc == 0)); then passed+=("$target"); else failed+=("$target: compare $rc, gate $gate_rc"); fi
 done
 
 echo "passed: ${passed[*]:-none}"
 echo "not built yet: ${unbuilt[*]:-none}"
 echo "failed: ${failed[*]:-none}"
-if (( LEG_DRY_RUN )); then exit 0; fi
-if (( ${#failed[@]} )); then exit 1; fi
-if (( ${#unbuilt[@]} )); then exit 3; fi
+if ((LEG_DRY_RUN)); then exit 0; fi
+if ((${#failed[@]})); then exit 1; fi
+if ((${#unbuilt[@]})); then exit 3; fi
 exit 0

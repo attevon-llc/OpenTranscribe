@@ -30,26 +30,49 @@ usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0
 
 gpu="" out="" models="turbo,large-v3" models_dir="${WN_MODELS_DIR:-}" oracle="${WN_ORACLE_DIR:-}"
 set_name="O200" skip_build=0 step_timeout=30
-while (( $# )); do
+while (($#)); do
     case "$1" in
-        --gpu) gpu="${2:-}"; shift 2 ;;
-        --out) out="${2:-}"; shift 2 ;;
-        --models) models="${2:-}"; shift 2 ;;
-        --models-dir) models_dir="${2:-}"; shift 2 ;;
-        --oracle) oracle="${2:-}"; shift 2 ;;
-        --set) set_name="${2:-}"; shift 2 ;;
-        --skip-build) skip_build=1; shift ;;
-        --dry-run) LEG_DRY_RUN=1; shift ;;
-        --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
-        -h | --help) usage; exit 0 ;;
-        *) usage >&2; leg_die "unknown argument '$1'" ;;
+        --gpu)
+            gpu="${2:-}"; shift 2
+            ;;
+        --out)
+            out="${2:-}"; shift 2
+            ;;
+        --models)
+            models="${2:-}"; shift 2
+            ;;
+        --models-dir)
+            models_dir="${2:-}"; shift 2
+            ;;
+        --oracle)
+            oracle="${2:-}"; shift 2
+            ;;
+        --set)
+            set_name="${2:-}"; shift 2
+            ;;
+        --skip-build)
+            skip_build=1; shift
+            ;;
+        --dry-run)
+            LEG_DRY_RUN=1; shift
+            ;;
+        --step-timeout-min)
+            step_timeout="${2:-}"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2
+            leg_die "unknown argument '$1'"
+            ;;
     esac
 done
 leg_check_gpu "$gpu"
 [[ -n "$out" ]] || leg_die "--out is required"
 [[ "$set_name" == O20 || "$set_name" == O200 ]] || leg_die "--set must be O20 or O200"
 [[ "$step_timeout" =~ ^[0-9]+$ ]] || leg_die "--step-timeout-min must be a whole number"
-if (( LEG_DRY_RUN == 0 )); then
+if ((LEG_DRY_RUN == 0)); then
     [[ -n "$models_dir" && -n "$oracle" ]] || leg_die "--models-dir and --oracle are required (or WN_MODELS_DIR, WN_ORACLE_DIR)"
 else
     models_dir="${models_dir:-<models-dir>}"
@@ -62,7 +85,7 @@ target="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/wn-legs}"
 bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --features kernels --)
 
 cd "$LEG_REPO"
-if (( skip_build == 0 )); then
+if ((skip_build == 0)); then
     # Offline in the pinned image: fetch once with network, then build and check with none.
     export KERNEL_BUILDER_IMAGE="$builder"
     leg_step "$step_timeout" "$LEG_REPO/scripts/kernel-builder.sh" fetch

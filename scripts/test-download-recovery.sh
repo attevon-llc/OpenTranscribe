@@ -14,7 +14,7 @@ echo "This test verifies that files stuck in DOWNLOADING status are properly rec
 echo
 
 # Check if backend is running
-if ! curl -s http://localhost:${BACKEND_PORT}/health > /dev/null 2>&1; then
+if ! curl -s http://localhost:${BACKEND_PORT}/health >/dev/null 2>&1; then
     echo "✗ Backend is not running. Start it first:"
     echo "  ./opentr.sh start dev"
     exit 1

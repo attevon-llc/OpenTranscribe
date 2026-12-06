@@ -40,24 +40,24 @@ SAFE_STAGES="preflight,verify,test,build,scan,rehearse"
 
 STAGES_TO_RUN="$SAFE_STAGES"
 if [[ -n "$REQUESTED_STAGES" ]]; then
-  intersected=""
-  IFS=',' read -ra _requested <<< "$REQUESTED_STAGES"
-  IFS=',' read -ra _safe <<< "$SAFE_STAGES"
-  for r in "${_requested[@]}"; do
-    for s in "${_safe[@]}"; do
-      [[ "$r" == "$s" ]] && intersected="${intersected:+$intersected,}$r"
+    intersected=""
+    IFS=',' read -ra _requested <<<"$REQUESTED_STAGES"
+    IFS=',' read -ra _safe <<<"$SAFE_STAGES"
+    for r in "${_requested[@]}"; do
+        for s in "${_safe[@]}"; do
+            [[ "$r" == "$s" ]] && intersected="${intersected:+$intersected,}$r"
+        done
     done
-  done
-  if [[ -z "$intersected" ]]; then
-    echo "release-rehearse-safe.sh: none of the requested stages ($REQUESTED_STAGES) are in" >&2
-    echo "  SAFE_STAGES ($SAFE_STAGES) -- refusing to silently fall back to running all of them" >&2
-    exit 2
-  fi
-  STAGES_TO_RUN="$intersected"
+    if [[ -z "$intersected" ]]; then
+        echo "release-rehearse-safe.sh: none of the requested stages ($REQUESTED_STAGES) are in" >&2
+        echo "  SAFE_STAGES ($SAFE_STAGES) -- refusing to silently fall back to running all of them" >&2
+        exit 2
+    fi
+    STAGES_TO_RUN="$intersected"
 fi
 
 if [[ -n "$FORCE_SCAN_REASON" ]]; then
-  exec "$SCRIPT_DIR/release.sh" run "$VERSION" --only "$STAGES_TO_RUN" --yes --force-scan "$FORCE_SCAN_REASON"
+    exec "$SCRIPT_DIR/release.sh" run "$VERSION" --only "$STAGES_TO_RUN" --yes --force-scan "$FORCE_SCAN_REASON"
 fi
 
 exec "$SCRIPT_DIR/release.sh" run "$VERSION" --only "$STAGES_TO_RUN" --yes

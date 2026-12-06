@@ -82,12 +82,24 @@ while [ $# -gt 0 ]; do
             PROJECT="otfresh-$2"
             shift 2
             ;;
-        --once) MODE="once"; shift ;;
-        --background) MODE="background"; shift ;;
-        --loop) MODE="loop"; shift ;;
-        --status) MODE="status"; shift ;;
-        --stop) MODE="stop"; shift ;;
-        --dry-run) DRY_RUN=true; shift ;;
+        --once)
+            MODE="once"; shift
+            ;;
+        --background)
+            MODE="background"; shift
+            ;;
+        --loop)
+            MODE="loop"; shift
+            ;;
+        --status)
+            MODE="status"; shift
+            ;;
+        --stop)
+            MODE="stop"; shift
+            ;;
+        --dry-run)
+            DRY_RUN=true; shift
+            ;;
         --interval-minutes)
             [ $# -ge 2 ] && is_count "$2" && [ "$2" -gt 0 ] || die "--interval-minutes needs N >= 1"
             INTERVAL_MINUTES="$2"
@@ -98,7 +110,9 @@ while [ $# -gt 0 ]; do
             MIN_AGE_MINUTES="$2"
             shift 2
             ;;
-        -h | --help) usage; exit 0 ;;
+        -h | --help)
+            usage; exit 0
+            ;;
         *) die "unknown option: $1 (see --help)" ;;
     esac
 done

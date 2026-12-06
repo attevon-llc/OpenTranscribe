@@ -244,12 +244,12 @@ alias gpu-watch='watch -n 2 nvidia-smi'
 # One-shot GPU status
 gpu-status() {
     nvidia-smi --query-gpu=index,gpu_name,memory.used,memory.total,utilization.gpu,temperature.gpu \
-        --format=csv,noheader,nounits | \
-    while IFS=, read -r idx name mem_used mem_total util temp; do
-        printf "GPU %s: %-25s VRAM: %5s/%5s MB (%3s%%)  Util: %3s%%  Temp: %s°C\n" \
-            "$idx" "$name" "$mem_used" "$mem_total" \
-            "$((mem_used * 100 / mem_total))" "$util" "$temp"
-    done
+        --format=csv,noheader,nounits |
+        while IFS=, read -r idx name mem_used mem_total util temp; do
+            printf "GPU %s: %-25s VRAM: %5s/%5s MB (%3s%%)  Util: %3s%%  Temp: %s°C\n" \
+                "$idx" "$name" "$mem_used" "$mem_total" \
+                "$((mem_used * 100 / mem_total))" "$util" "$temp"
+        done
 }
 
 # =============================================================================
@@ -269,7 +269,7 @@ gpu-status() {
 bulk-workers() {
     curl -fsS -u "${FLOWER_USER:-admin}:${FLOWER_PASSWORD:-flower}" \
         --max-time 40 \
-        "http://localhost:${FLOWER_PORT}/flower/api/workers?refresh=1" 2>/dev/null | \
+        "http://localhost:${FLOWER_PORT}/flower/api/workers?refresh=1" 2>/dev/null |
         python3 -c "
 import sys, json
 try:
@@ -322,8 +322,8 @@ bulk-logs() {
 bulk-storage() {
     echo "=== Storage Usage ==="
     echo "MinIO (NAS):"
-    df -h /mnt/nas/opentranscribe-minio 2>/dev/null | tail -1 | awk '{print "  " $3 " used / " $2 " total (" $5 " full)"}' \
-        || echo "  (NAS not mounted)"
+    df -h /mnt/nas/opentranscribe-minio 2>/dev/null | tail -1 | awk '{print "  " $3 " used / " $2 " total (" $5 " full)"}' ||
+        echo "  (NAS not mounted)"
     echo "Docker Volumes:"
     docker system df -v 2>/dev/null | grep -E "opentranscribe|VOLUME" | head -10 | sed 's/^/  /'
 }

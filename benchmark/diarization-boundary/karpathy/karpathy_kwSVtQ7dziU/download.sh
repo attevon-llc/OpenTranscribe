@@ -9,8 +9,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$HERE/audio.wav"
 
 if ! command -v yt-dlp >/dev/null 2>&1; then
-  echo "yt-dlp not found — run this inside the backend container." >&2
-  exit 1
+    echo "yt-dlp not found — run this inside the backend container." >&2
+    exit 1
 fi
 
 tmp="$(mktemp -d)"

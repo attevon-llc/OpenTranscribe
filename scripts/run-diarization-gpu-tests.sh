@@ -45,7 +45,10 @@ AUDIO_FIXTURE="${PROJECT_ROOT}/benchmark/test_audio/0.5h_1899s.wav"
 
 # shellcheck source=scripts/lib/model-cache-dir.sh
 source "${PROJECT_ROOT}/scripts/lib/model-cache-dir.sh"
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 
 if ! docker image inspect "${BASE_IMAGE}" >/dev/null 2>&1; then
     echo -e "${RED}FAIL: base image '${BASE_IMAGE}' does not exist.${NC}"
@@ -61,8 +64,8 @@ fi
 # gr_die exits, and the exit contract here is 3 = nothing was measured.
 # shellcheck source=scripts/release-tests/lib/guardrails.sh
 source "${PROJECT_ROOT}/scripts/release-tests/lib/guardrails.sh"
-if ! ( REPO_ROOT="${PROJECT_ROOT}" gr_assert_image_is_the_code_under_test "${BASE_IMAGE}" \
-        "$(git -C "${PROJECT_ROOT}" rev-parse HEAD 2>/dev/null || true)" ); then
+if ! (REPO_ROOT="${PROJECT_ROOT}" gr_assert_image_is_the_code_under_test "${BASE_IMAGE}" \
+    "$(git -C "${PROJECT_ROOT}" rev-parse HEAD 2>/dev/null || true)"); then
     exit 3
 fi
 

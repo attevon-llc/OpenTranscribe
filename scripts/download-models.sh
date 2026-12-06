@@ -65,13 +65,15 @@ fi
 if ! declare -F read_env_value >/dev/null 2>&1; then
     read_env_value() {
         local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || { echo ""; return 0; }
-        grep -E "^${key}=" "$env_file" 2>/dev/null \
-            | head -1 \
-            | cut -d= -f2- \
-            | sed -E 's/[[:space:]]+#.*$//' \
-            | tr -d ' "' \
-            || true
+        [ -f "$env_file" ] || {
+            echo ""; return 0
+        }
+        grep -E "^${key}=" "$env_file" 2>/dev/null |
+            head -1 |
+            cut -d= -f2- |
+            sed -E 's/[[:space:]]+#.*$//' |
+            tr -d ' "' ||
+            true
     }
 fi
 
@@ -281,8 +283,8 @@ download_engine_models() {
     docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -e HF_ENDPOINT -e HF_TOKEN \
         -v "$models_dir:/models/engine" "$image" models pull --set diar || return 1
     docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine" \
-        "$image" models verify --set diar \
-        || print_warning "engine models are downloaded but not verified yet (the manifest is not locked): the engine will report models_state=unverified"
+        "$image" models verify --set diar ||
+        print_warning "engine models are downloaded but not verified yet (the manifest is not locked): the engine will report models_state=unverified"
 }
 
 download_models_docker() {
@@ -344,7 +346,7 @@ download_models_docker() {
     # Determine if GPU is available
     local use_gpu="false"
     local gpu_args=""
-    if command -v nvidia-smi &> /dev/null && nvidia-smi &> /dev/null; then
+    if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
         use_gpu="true"
         # Use specific GPU if GPU_DEVICE_ID is set, otherwise use all GPUs.
         # Guarded with :- because nothing in this file assigns GPU_DEVICE_ID and
@@ -401,7 +403,7 @@ download_models_docker() {
         print_success "Models downloaded successfully ($total_size)"
 
         # Create marker file to indicate successful download
-        date -u +"%Y-%m-%dT%H:%M:%SZ" > "$MODEL_CACHE_DIR/.download_complete"
+        date -u +"%Y-%m-%dT%H:%M:%SZ" >"$MODEL_CACHE_DIR/.download_complete"
 
         download_engine_models || return 1
         return 0
@@ -420,14 +422,14 @@ download_models_docker() {
 
         # Check if this is likely a gated model access issue
         # Expected size with all models is ~11GB, partial download ~5-6GB suggests PyAnnote models missing
-        local expected_min_size=10000000000  # 10GB in bytes
+        local expected_min_size=10000000000 # 10GB in bytes
         local has_pyannote_models=false
 
         if [ -d "$MODEL_CACHE_DIR/torch/pyannote" ]; then
             # Check if PyAnnote models exist
-            if [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--segmentation-3.0" ] && \
-               { [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--speaker-diarization-community-1" ] || \
-                 [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--speaker-diarization-3.1" ]; }; then
+            if [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--segmentation-3.0" ] &&
+                { [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--speaker-diarization-community-1" ] ||
+                    [ -d "$MODEL_CACHE_DIR/torch/pyannote/models--pyannote--speaker-diarization-3.1" ]; }; then
                 has_pyannote_models=true
             fi
         fi

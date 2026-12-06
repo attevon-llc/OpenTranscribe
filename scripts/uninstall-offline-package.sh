@@ -121,14 +121,14 @@ create_backup() {
     backup_file="$BACKUP_DIR/opentranscribe_uninstall_backup_$(date +%Y%m%d_%H%M%S).sql"
 
     # Check if Docker is running and postgres container exists
-    if ! docker info > /dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
         print_warning "Docker is not running - cannot create backup"
         return 1
     fi
 
     # Try to create backup if postgres container exists
     if docker compose $COMPOSE_FILES ps postgres | grep -q "Up"; then
-        docker compose $COMPOSE_FILES exec -T postgres pg_dump -U postgres opentranscribe > "$backup_file" 2>/dev/null || {
+        docker compose $COMPOSE_FILES exec -T postgres pg_dump -U postgres opentranscribe >"$backup_file" 2>/dev/null || {
             print_warning "Could not create backup - postgres may not be running"
             return 1
         }
@@ -188,7 +188,7 @@ stop_services() {
     fi
 
     # Check if Docker is running
-    if ! docker info > /dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
         print_warning "Docker is not running - skipping service stop"
         return
     fi
@@ -220,7 +220,7 @@ remove_volumes() {
     fi
 
     # Check if Docker is running
-    if ! docker info > /dev/null 2>&1; then
+    if ! docker info >/dev/null 2>&1; then
         print_warning "Docker is not running - skipping volume removal"
         return
     fi

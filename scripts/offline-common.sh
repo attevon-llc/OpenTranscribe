@@ -56,7 +56,7 @@ create_checksums() {
 
     (
         cd "$dir" || return 1
-        find . -type f ! -name "checksums.sha256" -exec sha256sum {} \; > checksums.sha256
+        find . -type f ! -name "checksums.sha256" -exec sha256sum {} \; >checksums.sha256
     )
 
     print_success "Checksums created"
@@ -74,7 +74,7 @@ select_whisper_model_for_offline() {
     local RECOMMENDATION_REASON="6x faster than large-v3, excellent accuracy - recommended for offline deployments"
     local GPU_MEMORY=""
 
-    if command -v nvidia-smi &> /dev/null && nvidia-smi &> /dev/null; then
+    if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
         GPU_MEMORY=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "${GPU_DEVICE_ID:-0}" 2>/dev/null)
         if [ -n "$GPU_MEMORY" ]; then
             if [[ $GPU_MEMORY -gt 16000 ]]; then
@@ -138,7 +138,7 @@ select_whisper_model_for_offline() {
 
         # Validate input
         case "$user_model" in
-            tiny|base|small|medium|large-v1|large-v2|large-v3|large-v3-turbo)
+            tiny | base | small | medium | large-v1 | large-v2 | large-v3 | large-v3-turbo)
                 WHISPER_MODEL="$user_model"
                 break
                 ;;
@@ -308,7 +308,7 @@ select_gpu_device_for_build() {
 
     # Prompt user for GPU selection
     while true; do
-        read -r -p "Enter GPU index to use [0-$((gpu_count-1))] (default: 0): " user_input
+        read -r -p "Enter GPU index to use [0-$((gpu_count - 1))] (default: 0): " user_input
 
         # Use default if empty
         if [ -z "$user_input" ]; then
@@ -327,7 +327,7 @@ select_gpu_device_for_build() {
             selected_gpu="$user_input"
             break
         else
-            print_error "Invalid GPU index. Please enter a number between 0 and $((gpu_count-1))."
+            print_error "Invalid GPU index. Please enter a number between 0 and $((gpu_count - 1))."
         fi
     done
 
@@ -393,14 +393,14 @@ pull_and_save_images() {
 
     # Create image metadata
     print_info "Creating image metadata..."
-    cat > "${PACKAGE_DIR}/docker-images/metadata.json" <<EOF
+    cat >"${PACKAGE_DIR}/docker-images/metadata.json" <<EOF
 {
   "created_at": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
   "version": "${VERSION}",
   "images": [
 $(for img in "${IMAGES[@]}"; do
-    echo "    \"$img\","
-done | sed '$ s/,$//')
+        echo "    \"$img\","
+    done | sed '$ s/,$//')
   ]
 }
 EOF

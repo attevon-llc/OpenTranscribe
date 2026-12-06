@@ -14,7 +14,10 @@ cd "$REPO_ROOT" || exit 2
 
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 : "${VERSION:?70-tag.sh needs a version}"
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
@@ -72,7 +75,7 @@ reuse_why=""
 reuse_evidence_ok() {
     local stage="$1" from="$2" legs="$REPO_ROOT/.release/$VERSION/legs.tsv" tag want have
     reuse_why=""
-    case "$stage" in build|scan|rehearse) ;; *) return 1 ;; esac
+    case "$stage" in build | scan | rehearse) ;; *) return 1 ;; esac
     if ! git diff --quiet "$from" "$head_commit" -- scripts/release-tests; then
         reuse_why="scripts/release-tests/** changed"; return 1
     fi
@@ -87,26 +90,27 @@ reuse_evidence_ok() {
         if [[ -z "$want" || "$have" != "$want" ]]; then
             reuse_why="image $tag is not the recorded build"; return 1
         fi
-    done < "$legs"
+    done <"$legs"
     {
         echo "reused_at=${head_commit}"
         echo "from=${from}"
         echo "when=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
         echo "legs_sha256=$(sha256sum "$legs" | cut -d' ' -f1)"
         echo "release_tests_tree=$(git rev-parse "${head_commit}:scripts/release-tests")"
-    } > "$REPO_ROOT/.release/$VERSION/steps/$stage.reuse"
+    } >"$REPO_ROOT/.release/$VERSION/steps/$stage.reuse"
     return 0
 }
 for evidence_stage in test build scan rehearse; do
     ledger_file="$REPO_ROOT/.release/$VERSION/steps/$evidence_stage"
-    ledger_status=""; ledger_sha=""
+    ledger_status=""
+    ledger_sha=""
     if [[ -f "$ledger_file" ]]; then
         while IFS='=' read -r ledger_key ledger_val; do
             case "$ledger_key" in
                 status) ledger_status="$ledger_val" ;;
-                sha)    ledger_sha="$ledger_val" ;;
+                sha) ledger_sha="$ledger_val" ;;
             esac
-        done < "$ledger_file"
+        done <"$ledger_file"
     fi
     if [[ -z "$ledger_status" ]]; then
         stale_stages+=("$evidence_stage (no ledger entry)")
@@ -161,7 +165,7 @@ host_arch="$(docker version --format '{{.Server.Arch}}' 2>/dev/null || echo amd6
 parity_image=""
 while IFS=$'\t' read -r _pc _pr _pp _pt _pid; do
     [[ "$_pc" == "backend" && "$_pp" == "linux/${host_arch}" ]] && parity_image="$_pid"
-done < "$parity_dir/legs.tsv" 2>/dev/null
+done <"$parity_dir/legs.tsv" 2>/dev/null
 if [[ ! -s "$parity_dir/tested-fingerprint.txt" || -z "$parity_image" ]]; then
     record shipped-python-equals-tested not-measured \
         "no tested-fingerprint.txt or no host-arch backend leg in legs.tsv" \
@@ -170,7 +174,7 @@ if [[ ! -s "$parity_dir/tested-fingerprint.txt" || -z "$parity_image" ]]; then
     fail_out 1
 fi
 if ! python3 "$SCRIPT_DIR/image_parity.py" check-shipped --image "$parity_image" \
-        --fingerprint "$parity_dir/tested-fingerprint.txt" --out "$parity_dir/steps/tag.parity" >&2; then
+    --fingerprint "$parity_dir/tested-fingerprint.txt" --out "$parity_dir/steps/tag.parity" >&2; then
     record shipped-python-equals-tested fail \
         "the shipped backend leg differs from what the gate tested (see $parity_dir/steps/tag.parity)" \
         "re-run test and build on HEAD; override only with --force-tag \"reason\""
@@ -239,8 +243,8 @@ if git ls-remote --exit-code --heads origin "$RELEASE_BRANCH" >/dev/null 2>&1; t
     # ourselves, but only as a plain fast-forward: no --force, and a branch that has moved
     # elsewhere is left alone for the ancestry check below to refuse.
     git fetch --quiet origin "$RELEASE_BRANCH"
-    if ! git merge-base --is-ancestor "$VERSION" "origin/${RELEASE_BRANCH}" \
-        && git merge-base --is-ancestor "origin/${RELEASE_BRANCH}" "${VERSION}^{commit}"; then
+    if ! git merge-base --is-ancestor "$VERSION" "origin/${RELEASE_BRANCH}" &&
+        git merge-base --is-ancestor "origin/${RELEASE_BRANCH}" "${VERSION}^{commit}"; then
         echo -e "${YELLOW}fast-forwarding ${RELEASE_BRANCH} to ${VERSION}${NC}" >&2
         if ! git push origin "refs/tags/${VERSION}^{}:refs/heads/${RELEASE_BRANCH}"; then
             record release-branch-tracks-tag fail \

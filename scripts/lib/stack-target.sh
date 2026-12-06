@@ -29,7 +29,9 @@ st_target() {
 # st_require REQ...   (target = the project st_target resolved; ST_PROJECT must be set)
 st_require() {
     local args=() req rc=0
-    [[ -n "${ST_PROJECT:-}" ]] || { echo "stack-target: st_require before st_target" >&2; return 2; }
+    [[ -n "${ST_PROJECT:-}" ]] || {
+        echo "stack-target: st_require before st_target" >&2; return 2
+    }
     for req in "$@"; do args+=(--require "$req"); done
     python3 "$_ST_PY" check --project "$ST_PROJECT" --no-banner "${args[@]}" || rc=$?
     return "$rc"
@@ -45,8 +47,12 @@ st_container() {
 
 # st_prepare pg_stat_statements   (fresh only; never the live or stock stack)
 st_prepare() {
-    [[ "${1:-}" == "pg_stat_statements" ]] || { echo "st_prepare: only pg_stat_statements" >&2; return 2; }
-    [[ -n "${ST_FRESH_NAME:-}" ]] || { echo "stack-target: prepare needs a --fresh target" >&2; return 2; }
+    [[ "${1:-}" == "pg_stat_statements" ]] || {
+        echo "st_prepare: only pg_stat_statements" >&2; return 2
+    }
+    [[ -n "${ST_FRESH_NAME:-}" ]] || {
+        echo "stack-target: prepare needs a --fresh target" >&2; return 2
+    }
     python3 "$_ST_PY" prepare --fresh "$ST_FRESH_NAME" --pg-stat-statements
 }
 

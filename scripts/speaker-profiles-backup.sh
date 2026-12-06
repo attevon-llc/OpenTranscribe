@@ -43,11 +43,11 @@ usage() {
 }
 
 check_services() {
-    if ! curl -s "$OPENSEARCH_URL" > /dev/null 2>&1; then
+    if ! curl -s "$OPENSEARCH_URL" >/dev/null 2>&1; then
         echo "ERROR: OpenSearch not reachable at $OPENSEARCH_URL"
         exit 1
     fi
-    if ! docker exec "$PG_CONTAINER" pg_isready -U "$PG_USER" > /dev/null 2>&1; then
+    if ! docker exec "$PG_CONTAINER" pg_isready -U "$PG_USER" >/dev/null 2>&1; then
         echo "ERROR: PostgreSQL container '$PG_CONTAINER' not reachable"
         exit 1
     fi
@@ -68,10 +68,10 @@ do_backup() {
     echo "Exporting speaker profiles from PostgreSQL..."
     docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -t -A -F'|' -c \
         "SELECT uuid, name, description, embedding_count, last_embedding_update, created_at, updated_at FROM speaker_profile ORDER BY name;" \
-        > "$backup_dir/profiles_pg.csv"
+        >"$backup_dir/profiles_pg.csv"
 
     local profile_count
-    profile_count=$(wc -l < "$backup_dir/profiles_pg.csv" | tr -d ' ')
+    profile_count=$(wc -l <"$backup_dir/profiles_pg.csv" | tr -d ' ')
     echo "  Found $profile_count profiles in PostgreSQL"
 
     # 2. Export profile embeddings from OpenSearch
@@ -103,7 +103,7 @@ for hit in hits:
     })
 json.dump(profiles, sys.stdout, indent=2)
 print()
-" > "$backup_dir/profiles_opensearch.json"
+" >"$backup_dir/profiles_opensearch.json"
 
     local os_count
     os_count=$(python3 -c "import json; print(len(json.load(open('$backup_dir/profiles_opensearch.json'))))")
@@ -111,10 +111,10 @@ print()
 
     # 3. Export index mapping for dimension info
     echo "Exporting OpenSearch index mapping..."
-    curl -s "$OPENSEARCH_URL/speakers/_mapping" > "$backup_dir/speakers_mapping.json"
+    curl -s "$OPENSEARCH_URL/speakers/_mapping" >"$backup_dir/speakers_mapping.json"
 
     # 4. Save metadata
-    cat > "$backup_dir/backup_metadata.json" <<EOF
+    cat >"$backup_dir/backup_metadata.json" <<EOF
 {
     "timestamp": "$timestamp",
     "pg_profile_count": $profile_count,
@@ -132,7 +132,7 @@ EOF
     echo "Profiles saved:"
     while IFS='|' read -r uuid name desc count last_update created updated; do
         printf "  %-25s (embeddings: %s)\n" "$name" "$count"
-    done < "$backup_dir/profiles_pg.csv"
+    done <"$backup_dir/profiles_pg.csv"
 }
 
 do_restore() {
@@ -190,15 +190,15 @@ do_restore() {
                      $(if [[ -n "$last_update" && "$last_update" != "" ]]; then echo "'$last_update'"; else echo "NULL"; fi),
                      '$created',
                      $(if [[ -n "$updated" && "$updated" != "" ]]; then echo "'$updated'"; else echo "'$created'"; fi));" \
-            > /dev/null 2>&1
+            >/dev/null 2>&1
         restored=$((restored + 1))
-    done < "$backup_dir/profiles_pg.csv"
+    done <"$backup_dir/profiles_pg.csv"
     echo "  Restored: $restored, Skipped (already exist): $skipped"
 
     # 2. Ensure OpenSearch speakers index exists with correct mapping
     echo "Checking OpenSearch speakers index..."
-    if ! curl -s "$OPENSEARCH_URL/speakers" > /dev/null 2>&1 || \
-       [[ $(curl -s -o /dev/null -w "%{http_code}" "$OPENSEARCH_URL/speakers") == "404" ]]; then
+    if ! curl -s "$OPENSEARCH_URL/speakers" >/dev/null 2>&1 ||
+        [[ $(curl -s -o /dev/null -w "%{http_code}" "$OPENSEARCH_URL/speakers") == "404" ]]; then
         echo "  Creating speakers index from backup mapping..."
         if [[ -f "$backup_dir/speakers_mapping.json" ]]; then
             local mapping
@@ -206,10 +206,10 @@ do_restore() {
 import json
 m = json.load(open('$backup_dir/speakers_mapping.json'))
 props = m.get('speakers', {}).get('mappings', {}).get('properties', {})
-print(json.dumps({'mappings': {'properties': props}}))" )
+print(json.dumps({'mappings': {'properties': props}}))")
             curl -s -X PUT "$OPENSEARCH_URL/speakers" \
                 -H 'Content-Type: application/json' \
-                -d "$mapping" > /dev/null
+                -d "$mapping" >/dev/null
             echo "  Index created."
         else
             echo "  WARNING: No mapping backup found. Index must be created by backend startup."
@@ -246,7 +246,7 @@ for p in profiles:
 
         curl -s -X PUT "$OPENSEARCH_URL/speakers/_doc/$doc_id" \
             -H 'Content-Type: application/json' \
-            -d "$doc" > /dev/null
+            -d "$doc" >/dev/null
         os_restored=$((os_restored + 1))
         local profile_name
         profile_name=$(echo "$doc" | python3 -c "import sys,json; print(json.load(sys.stdin).get('profile_name','unknown'))")
@@ -273,8 +273,8 @@ do_list() {
     echo "OpenSearch profile documents:"
     curl -s "$OPENSEARCH_URL/speakers/_search" \
         -H 'Content-Type: application/json' \
-        -d '{"query":{"term":{"document_type":"profile"}},"size":100,"_source":["profile_name","profile_uuid","speaker_count","embedding_count"]}' \
-        | python3 -c "
+        -d '{"query":{"term":{"document_type":"profile"}},"size":100,"_source":["profile_name","profile_uuid","speaker_count","embedding_count"]}' |
+        python3 -c "
 import sys, json
 data = json.load(sys.stdin)
 hits = data.get('hits', {}).get('hits', [])

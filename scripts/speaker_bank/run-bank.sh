@@ -33,22 +33,51 @@ usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0
 
 gpu="" set_name="small" producers="reference" image="" commit="a213e319d" sidecar="" native_models="" shared_dir=""
 models_dir="" rust_features="cuda-rtx30" step_timeout=240
-while (( $# )); do
+while (($#)); do
     case "$1" in
-        --gpu) gpu="${2:-}"; shift 2 ;;
-        --set) set_name="${2:-}"; shift 2 ;;
-        --producers) producers="${2:-}"; shift 2 ;;
-        --v070-image) image="${2:-}"; shift 2 ;;
-        --baseline-commit) commit="${2:-}"; shift 2 ;;
-        --sidecar-url) sidecar="${2:-}"; shift 2 ;;
-        --native-models-dir) native_models="${2:-}"; shift 2 ;;
-        --shared-dir) shared_dir="${2:-}"; shift 2 ;;
-        --models-dir) models_dir="${2:-}"; shift 2 ;;
-        --rust-features) rust_features="${2:-}"; shift 2 ;;
-        --dry-run) LEG_DRY_RUN=1; shift ;;
-        --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
-        -h | --help) usage; exit 0 ;;
-        *) usage >&2; leg_die "unknown argument '$1'" ;;
+        --gpu)
+            gpu="${2:-}"; shift 2
+            ;;
+        --set)
+            set_name="${2:-}"; shift 2
+            ;;
+        --producers)
+            producers="${2:-}"; shift 2
+            ;;
+        --v070-image)
+            image="${2:-}"; shift 2
+            ;;
+        --baseline-commit)
+            commit="${2:-}"; shift 2
+            ;;
+        --sidecar-url)
+            sidecar="${2:-}"; shift 2
+            ;;
+        --native-models-dir)
+            native_models="${2:-}"; shift 2
+            ;;
+        --shared-dir)
+            shared_dir="${2:-}"; shift 2
+            ;;
+        --models-dir)
+            models_dir="${2:-}"; shift 2
+            ;;
+        --rust-features)
+            rust_features="${2:-}"; shift 2
+            ;;
+        --dry-run)
+            LEG_DRY_RUN=1; shift
+            ;;
+        --step-timeout-min)
+            step_timeout="${2:-}"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2
+            leg_die "unknown argument '$1'"
+            ;;
     esac
 done
 leg_check_gpu "$gpu"
@@ -86,7 +115,8 @@ tsv="$LEG_REPO/.claude/tmp/bank-$set_name.tsv"
 for p in "${plist[@]}"; do
     case "$p" in
         reference)
-            leg_step "$step_timeout" "${bank[@]}" export --set "$set_name" --producers reference --device cuda ;;
+            leg_step "$step_timeout" "${bank[@]}" export --set "$set_name" --producers reference --device cuda
+            ;;
         v070-pyannote | v070-native)
             # In the v0.7.0 image: the environment that shipped (Python 3.13, the fork, torch).
             # scripts/ and the corpus manifests are bind-mounted over a /bank tree; the bank root is rw.
@@ -101,17 +131,19 @@ for p in "${plist[@]}"; do
                 "$image" python /bank/scripts/speaker_bank/bank.py \
                 --manifest /bank/docs/benchmark-corpus/speaker_bank.sha256 \
                 --keys /bank/docs/benchmark-corpus/speaker_bank_keys.json \
-                export --set "$set_name" --producers "$p" --device cuda ${sidecar:+--sidecar-url "$sidecar"} ;;
+                export --set "$set_name" --producers "$p" --device cuda ${sidecar:+--sidecar-url "$sidecar"}
+            ;;
         rust-speakrs)
             [[ -n "$models_dir" ]] || leg_die "rust-speakrs needs --models-dir"
             mkdir -p "$(dirname "$tsv")"
-            (( LEG_DRY_RUN )) || "${bank[@]}" recordings --set "$set_name" >"$tsv"
+            ((LEG_DRY_RUN)) || "${bank[@]}" recordings --set "$set_name" >"$tsv"
             export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/bank}"
             leg_step "$step_timeout" cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" \
                 -p ot-engine-diar --features "$rust_features" --example diar_bank -- export \
                 --models-dir "$models_dir" --recordings "$tsv" --bank-root "$OT_SPEAKER_BANK_ROOT" \
                 --mode "$([[ "$rust_features" == cpu ]] && echo cpu || echo cuda)" \
-                --code-commit "$(git -C "$LEG_REPO" rev-parse HEAD)" ;;
+                --code-commit "$(git -C "$LEG_REPO" rev-parse HEAD)"
+            ;;
     esac
 done
 # Pin what is new (never an existing line), then prove the bank equals the manifest.

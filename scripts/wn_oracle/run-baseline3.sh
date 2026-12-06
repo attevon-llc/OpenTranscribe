@@ -39,21 +39,48 @@ usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0
 
 gpu="" model="turbo" beam=5 out="" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}"
 refs="" device="cuda" limit="" step_timeout=60
-while (( $# )); do
+while (($#)); do
     case "$1" in
-        --gpu) gpu="${2:-}"; shift 2 ;;
-        --model) model="${2:-}"; shift 2 ;;
-        --beam) beam="${2:-}"; shift 2 ;;
-        --out) out="${2:-}"; shift 2 ;;
-        --models-dir) models_dir="${2:-}"; shift 2 ;;
-        --fw-models-dir) fw_dir="${2:-}"; shift 2 ;;
-        --refs) refs="${2:-}"; shift 2 ;;
-        --native-device) device="${2:-}"; shift 2 ;;
-        --limit-windows) limit="${2:-}"; shift 2 ;;
-        --dry-run) LEG_DRY_RUN=1; shift ;;
-        --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
-        -h | --help) usage; exit 0 ;;
-        *) usage >&2; leg_die "unknown argument '$1'" ;;
+        --gpu)
+            gpu="${2:-}"; shift 2
+            ;;
+        --model)
+            model="${2:-}"; shift 2
+            ;;
+        --beam)
+            beam="${2:-}"; shift 2
+            ;;
+        --out)
+            out="${2:-}"; shift 2
+            ;;
+        --models-dir)
+            models_dir="${2:-}"; shift 2
+            ;;
+        --fw-models-dir)
+            fw_dir="${2:-}"; shift 2
+            ;;
+        --refs)
+            refs="${2:-}"; shift 2
+            ;;
+        --native-device)
+            device="${2:-}"; shift 2
+            ;;
+        --limit-windows)
+            limit="${2:-}"; shift 2
+            ;;
+        --dry-run)
+            LEG_DRY_RUN=1; shift
+            ;;
+        --step-timeout-min)
+            step_timeout="${2:-}"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2
+            leg_die "unknown argument '$1'"
+            ;;
     esac
 done
 leg_check_gpu "$gpu"
@@ -76,7 +103,7 @@ refs="${refs:-$main_checkout/benchmark/parity_refs}"
 py="${WN_PYTHON:-$main_checkout/backend/venv/bin/python}"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$main_checkout/.claude/tmp/uv-cache}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/wn-legs}"
-if (( LEG_DRY_RUN == 0 )); then
+if ((LEG_DRY_RUN == 0)); then
     for need in "$models_dir/$model" "$fw_dir/$model/tokenizer.json" "$refs" "$py"; do
         [[ -e "$need" ]] || leg_die "missing '$need' (see --help for the defaults)"
     done
@@ -95,13 +122,13 @@ audio_root() {
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
 bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --features kernels --)
 plan="$(python3 "$here/baseline3.py" plan --manifest "$manifest")"
-ids=""
+recordings=""
 
 cd "$LEG_REPO"
 echo "baseline-3: model $model, beam $beam, gpu $gpu -> $out"
 while IFS=$'\t' read -r files root list; do
     [[ "$files" != refs ]] || continue
-    ids="${ids:+$ids,}$list"
+    recordings="${recordings:+$recordings,}$list"
     leg_step "$step_timeout" "$here/oracle_real_faster_whisper.py" hyp --files "$corpus/$files" \
         --audio-root "$(audio_root "$root")" --recordings "$list" --model "$fw_dir/$model" \
         --beam "$beam" --out "$out/fw"
@@ -110,7 +137,7 @@ done <<<"$plan"
 limit_args=()
 [[ -z "$limit" ]] || limit_args=(--limit-windows "$limit")
 leg_step "$step_timeout" "${bench[@]}" transcribe --model "$models_dir/$model" --windows "$out/fw/windows" \
-    --tokenizer "$fw_dir/$model/tokenizer.json" --recordings "$ids" --beam "$beam" \
+    --tokenizer "$fw_dir/$model/tokenizer.json" --recordings "$recordings" --beam "$beam" \
     --device "$device" "${limit_args[@]}" --out "$out/native"
 
 leg_step 1 mkdir -p "$out/refs"
@@ -121,6 +148,6 @@ done <<<"$plan"
 for side in fw native; do
     hyp_dir="$(leg_system_dir "$out/$side")"
     leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$hyp_dir" \
-        --ref "$out/refs" --recordings "$ids" --out "$out/scores.$side.json"
+        --ref "$out/refs" --recordings "$recordings" --out "$out/scores.$side.json"
 done
 leg_step 5 python3 "$here/baseline3.py" table --manifest "$manifest" --out "$out"

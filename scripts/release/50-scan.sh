@@ -20,7 +20,8 @@ cd "$REPO_ROOT" || exit 2
 
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
-BLUE='\033[0;34m'; NC='\033[0m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 : "${VERSION:?50-scan.sh needs a version}"
 
@@ -30,7 +31,8 @@ BLUE='\033[0;34m'; NC='\033[0m'
 OUT_DIR="${OT_SCAN_DIR:-./.release/${VERSION}/scan-reports}"
 mkdir -p "$OUT_DIR"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
 
 # Leave a breadcrumb naming where THIS version's reports actually landed (issue #781).
 # Written unconditionally, as soon as OUT_DIR is resolved — before any scan runs, and
@@ -38,7 +40,7 @@ RED='\033[0;31m'; GREEN='\033[0;32m'
 # find the real reports even when OT_SCAN_DIR relocated them, instead of falling back to
 # ./security-reports and silently checking (or shipping) nothing.
 mkdir -p ".release/${VERSION}"
-printf '%s\n' "$OUT_DIR" > ".release/${VERSION}/scan-dir"
+printf '%s\n' "$OUT_DIR" >".release/${VERSION}/scan-dir"
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
 # criteria-lib.sh. Exit 2 from the library means the pipeline's own wiring disagrees with
@@ -84,7 +86,7 @@ done < <(./scripts/security-scan.sh list-repos)
 # Same rule the two `legs_declared == 0` / `legs_verified == 0` guards apply
 # further down, and the same rule #681 established for the scanner itself —
 # "scanned, findings tolerable" and "never scanned" must stay distinguishable.
-if (( ${#REPO_FOR_COMPONENT[@]} == 0 )); then
+if ((${#REPO_FOR_COMPONENT[@]} == 0)); then
     echo -e "${RED}could not derive any component->repo mapping${NC}" >&2
     echo "  './scripts/security-scan.sh list-repos' produced no usable rows." >&2
     echo "  Refusing to report a clean scan over an empty component set." >&2
@@ -96,7 +98,7 @@ missing=()
 for repo in "${REPO_FOR_COMPONENT[@]}"; do
     docker image inspect "${repo}:${VERSION}" >/dev/null 2>&1 || missing+=("${repo}:${VERSION}")
 done
-if (( ${#missing[@]} )); then
+if ((${#missing[@]})); then
     echo -e "${RED}not built locally at ${VERSION}:${NC}" >&2
     printf '  %s\n' "${missing[@]}" >&2
     echo "run the build stage first: ./scripts/release.sh build ${VERSION}" >&2
@@ -123,8 +125,8 @@ SCAN_LEG_ENV=()
 # nothing here ever built.
 rc=0
 components_attempted=0
-could_not_scan=()      # components whose scanner reported exit >= 2 (never looked)
-findings_in=()         # components scanned that reported findings (exit 1)
+could_not_scan=() # components whose scanner reported exit >= 2 (never looked)
+findings_in=()    # components scanned that reported findings (exit 1)
 # Fetch the vulnerability DBs ONCE and pin every component and leg to that snapshot (R5):
 # the children inherit SCAN_DB_PINNED and skip their own fetch. A failed fetch is COULD NOT
 # SCAN (exit 1 here, like any scan that could not run), never a scan against an unknown DB.
@@ -135,7 +137,7 @@ fi
 export TRIVY_SKIP_DB_UPDATE=true GRYPE_DB_AUTO_UPDATE=false SCAN_DB_PINNED=1
 # Trivy's default fs cache is one bbolt file with an exclusive lock; concurrent processes
 # must not share it. Overridable; the coordinator proves it (R5 step 4).
-(( ${SCAN_JOBS:-3} > 1 )) && export TRIVY_CACHE_BACKEND="${TRIVY_CACHE_BACKEND:-memory}"
+((${SCAN_JOBS:-3} > 1)) && export TRIVY_CACHE_BACKEND="${TRIVY_CACHE_BACKEND:-memory}"
 
 # Components run as background jobs, at most SCAN_JOBS at a time, each with its own log that
 # is replayed in component order. Every exit code is collected exactly as the serial loop did.
@@ -145,22 +147,23 @@ scan_log_dir="$(mktemp -d -t ot-scan-stage.XXXXXX)"
 components=("${!REPO_FOR_COMPONENT[@]}")
 declare -A job_pid=()
 pending=()
-reap() {   # reap <component>: collect its exit code
+reap() { # reap <component>: collect its exit code
     local c="$1" comp_rc=0
     wait "${job_pid[$c]}" || comp_rc=$?
-    echo "$comp_rc" > "$scan_log_dir/$c.rc"
+    echo "$comp_rc" >"$scan_log_dir/$c.rc"
 }
 for component in "${components[@]}"; do
-    while (( ${#pending[@]} >= SCAN_JOBS )); do
-        reap "${pending[0]}"; pending=("${pending[@]:1}")
+    while ((${#pending[@]} >= SCAN_JOBS)); do
+        reap "${pending[0]}"
+        pending=("${pending[@]:1}")
     done
     (
         SCAN_SOURCE=local \
-        FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}" \
-        OUTPUT_DIR="$OUT_DIR" \
-        IMAGE_TAG="$VERSION" \
+            FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}" \
+            OUTPUT_DIR="$OUT_DIR" \
+            IMAGE_TAG="$VERSION" \
             exec env "${SCAN_LEG_ENV[@]}" ./scripts/security-scan.sh "$component"
-    ) > "$scan_log_dir/$component.log" 2>&1 &
+    ) >"$scan_log_dir/$component.log" 2>&1 &
     job_pid[$component]=$!
     pending+=("$component")
 done
@@ -169,14 +172,14 @@ for c in "${pending[@]}"; do reap "$c"; done
 for component in "${components[@]}"; do
     echo "=== scan output: ${component} ===" >&2
     cat "$scan_log_dir/$component.log" >&2
-    comp_rc=$(cat "$scan_log_dir/$component.rc" 2>/dev/null || echo 2)   # no rc file = never reported = could not scan
+    comp_rc=$(cat "$scan_log_dir/$component.rc" 2>/dev/null || echo 2) # no rc file = never reported = could not scan
     components_attempted=$((components_attempted + 1))
-    if (( comp_rc >= 2 )); then
+    if ((comp_rc >= 2)); then
         could_not_scan+=("$component")
-    elif (( comp_rc == 1 )); then
+    elif ((comp_rc == 1)); then
         findings_in+=("$component")
     fi
-    (( comp_rc > rc )) && rc=$comp_rc
+    ((comp_rc > rc)) && rc=$comp_rc
 done
 rm -rf "$scan_log_dir"
 
@@ -185,7 +188,7 @@ rm -rf "$scan_log_dir"
 # purpose (both are gate failures, and 2/3 mean something else to the release runner), so
 # without capturing it now the criteria could not tell a release that found CVEs from a
 # release that never looked — which is the whole of issue #681.
-if (( ${#could_not_scan[@]} > 0 )); then
+if ((${#could_not_scan[@]} > 0)); then
     record could-not-scan-is-not-a-pass fail \
         "never scanned: ${could_not_scan[*]}" \
         "build the missing image/leg, then re-run: ./scripts/release.sh scan $VERSION"
@@ -194,9 +197,9 @@ else
         "every component was examined; ${#findings_in[@]} reported findings"
 fi
 
-if (( components_attempted > 0 && ${#could_not_scan[@]} == 0 )); then
+if ((components_attempted > 0 && ${#could_not_scan[@]} == 0)); then
     record every-published-repo-scanned pass
-elif (( components_attempted == 0 )); then
+elif ((components_attempted == 0)); then
     record every-published-repo-scanned not-measured \
         "no components derived from security-scan.sh list-repos" \
         "./scripts/security-scan.sh list-repos"
@@ -211,11 +214,11 @@ fi
 hygiene_dirty=()
 hygiene_unchecked=()
 hygiene_clean=0
-hygiene_not_built=()   # non-host legs a host-arch-only build never made: nothing to inspect
+hygiene_not_built=() # non-host legs a host-arch-only build never made: nothing to inspect
 while IFS=$'\t' read -r comp capability platforms; do
     [[ "$comp" == "blackwell" ]] && continue
     [[ -n "${REPO_FOR_COMPONENT[$comp]:-}" ]] || continue
-    IFS=',' read -r -a plats <<< "$platforms"
+    IFS=',' read -r -a plats <<<"$platforms"
     for platform in "${plats[@]}"; do
         [[ -n "$platform" ]] || continue
         leg="${REPO_FOR_COMPONENT[$comp]}:${VERSION}-${capability}-${platform#linux/}"
@@ -227,24 +230,28 @@ while IFS=$'\t' read -r comp capability platforms; do
         h_out=$(./scripts/check-image-hygiene.sh "$leg" 2>&1) || h_rc=$?
         case "$h_rc" in
             0) hygiene_clean=$((hygiene_clean + 1)) ;;
-            1) echo "$h_out" >&2
-               hygiene_dirty+=("$leg: $(awk '/^  \//{ if (++n <= 5) printf "%s ", $1 }' <<<"$h_out")") ;;
-            *) echo "$h_out" >&2
-               hygiene_unchecked+=("$leg") ;;
+            1)
+                echo "$h_out" >&2
+                hygiene_dirty+=("$leg: $(awk '/^  \//{ if (++n <= 5) printf "%s ", $1 }' <<<"$h_out")")
+                ;;
+            *)
+                echo "$h_out" >&2
+                hygiene_unchecked+=("$leg")
+                ;;
         esac
     done
 done < <(./scripts/docker-build-push.sh list-platforms)
 
-if (( ${#hygiene_dirty[@]} > 0 )); then
+if ((${#hygiene_dirty[@]} > 0)); then
     record images-carry-no-dev-artifacts fail "${hygiene_dirty[*]}" \
         "exclude the paths in the component's .dockerignore, rebuild, re-run: ./scripts/release.sh scan $VERSION"
     rc=1
-elif (( ${#hygiene_unchecked[@]} > 0 || hygiene_clean == 0 )); then
+elif ((${#hygiene_unchecked[@]} > 0 || hygiene_clean == 0)); then
     record images-carry-no-dev-artifacts not-measured \
         "could not inspect: ${hygiene_unchecked[*]:-no legs derived}" \
         "./scripts/check-image-hygiene.sh <leg tag>"
     rc=1
-elif (( ${#hygiene_not_built[@]} > 0 )); then
+elif ((${#hygiene_not_built[@]} > 0)); then
     # Same exception as every-arch-leg-scanned below: legs that were never built cannot be
     # inspected. Every BUILT leg was inspected and is clean; waived (warn), never a pass, and
     # publish refuses a host-arch-only build.
@@ -255,7 +262,7 @@ else
     record images-carry-no-dev-artifacts pass "${hygiene_clean} leg(s) clean"
 fi
 
-if (( rc >= 2 )); then
+if ((rc >= 2)); then
     echo -e "${RED}scan could NOT RUN (security-scan.sh exit ${rc}) — this is not 'no findings'${NC}" >&2
     rc=1
 fi
@@ -281,7 +288,7 @@ legs_wrong_version=()
 while IFS=$'\t' read -r comp _capability platforms; do
     [[ "$comp" == "blackwell" ]] && continue
     [[ -n "${REPO_FOR_COMPONENT[$comp]:-}" ]] || continue
-    IFS=',' read -r -a plats <<< "$platforms"
+    IFS=',' read -r -a plats <<<"$platforms"
     for platform in "${plats[@]}"; do
         [[ -n "$platform" ]] || continue
         if [[ "$HOST_ONLY" == "true" && "$platform" != "$HOST_PLATFORM" ]]; then
@@ -318,15 +325,15 @@ done < <(./scripts/docker-build-push.sh list-platforms)
 
 # Zero verified legs is COULD NOT CHECK, never "nothing to check" — the same rule the
 # scanner's own empty-platform-list branch applies.
-if (( legs_verified == 0 )); then
+if ((legs_verified == 0)); then
     echo -e "${RED}verified 0 architecture legs — refusing to report a clean scan${NC}" >&2
     rc=1
     record every-arch-leg-scanned not-measured \
         "no leg reports found at all (expected ${legs_expected})" \
         "./scripts/release.sh build $VERSION   # builds every declared leg"
-elif (( ${#legs_missing[@]} > 0 )); then
+elif ((${#legs_missing[@]} > 0)); then
     record every-arch-leg-scanned fail "unscanned legs: ${legs_missing[*]}"
-elif (( ${#legs_not_built[@]} > 0 )); then
+elif ((${#legs_not_built[@]} > 0)); then
     # Explicit exception: these legs were never built, so they were never scanned. Waived
     # (warn), never a pass; publish refuses a host-arch-only build.
     echo -e "${GREEN}verified ${legs_verified} host-arch leg report(s)${NC}" >&2
@@ -338,9 +345,9 @@ else
     record every-arch-leg-scanned pass
 fi
 
-if (( legs_verified == 0 )); then
+if ((legs_verified == 0)); then
     record reports-describe-this-version not-measured "no reports to read a version out of"
-elif (( ${#legs_wrong_version[@]} > 0 )); then
+elif ((${#legs_wrong_version[@]} > 0)); then
     record reports-describe-this-version fail \
         "reports describing another version: ${legs_wrong_version[*]}"
 else

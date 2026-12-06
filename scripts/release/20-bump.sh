@@ -21,10 +21,13 @@ cd "$REPO_ROOT"
 # shellcheck source=../release-tests/lib/versions.sh
 source "$REPO_ROOT/scripts/release-tests/lib/versions.sh"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 JSON_OUT="${JSON_OUT:-false}"
 log() { echo -e "${BLUE}[bump]${NC} $*" >&2; }
-ok()  { echo -e "${GREEN}[bump] ✓${NC} $*" >&2; }
+ok() { echo -e "${GREEN}[bump] ✓${NC} $*" >&2; }
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
 # criteria-lib.sh. Exported because the consumer lives across a file boundary.
@@ -66,7 +69,7 @@ record version-increases pass "$CURRENT -> $VERSION"
 log "bumping $CURRENT -> $VERSION"
 
 # 1. VERSION (the root source — everything else mirrors it)
-echo "$VERSION" > VERSION
+echo "$VERSION" >VERSION
 ok "VERSION"
 
 # 2. pyproject.toml — only the [project] version, never a dependency pin
@@ -190,7 +193,7 @@ fi
 # let roadmap-regenerated report `pass` while the docs image still shipped the old
 # snapshot — a criterion that measures a write nobody keeps.
 git add VERSION pyproject.toml frontend/package.json frontend/package-lock.json CHANGELOG.md \
-        docs-site/src/data/roadmap.json
+    docs-site/src/data/roadmap.json
 git commit -m "chore(release): bump version to ${SEMVER}
 
 Written by scripts/release/20-bump.sh across every version source:

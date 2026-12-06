@@ -40,8 +40,14 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 pass=0
 fail=0
 
-ok() { echo "  ok   - $1"; pass=$((pass + 1)); }
-bad() { echo "  FAIL - $1"; fail=$((fail + 1)); }
+ok() {
+    echo "  ok   - $1"
+    pass=$((pass + 1))
+}
+bad() {
+    echo "  FAIL - $1"
+    fail=$((fail + 1))
+}
 
 FIXTURE="$TMP_ROOT/fixture.py"
 cat >"$FIXTURE" <<'PYEOF'

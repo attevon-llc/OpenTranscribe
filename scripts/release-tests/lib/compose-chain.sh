@@ -38,7 +38,7 @@ cc_log() { echo -e "\033[0;34m[compose-chain]\033[0m $*" >&2; }
 #   Banners go to stderr inside opentranscribe.sh, so stdout is exactly the chain.
 cc_resolve_chain() {
     local dir="$1"
-    ( cd "$dir" && ./opentranscribe.sh compose-files 2>/dev/null )
+    (cd "$dir" && ./opentranscribe.sh compose-files 2>/dev/null)
 }
 
 # cc_chain_files CHAIN
@@ -66,7 +66,7 @@ cc_manifest_compose_overlays() {
     local manifest="$repo_root/release-manifest.txt"
     local line path flags
     while IFS= read -r line || [[ -n "$line" ]]; do
-        case "$line" in ''|'#'*) continue ;; esac
+        case "$line" in '' | '#'*) continue ;; esac
         path="$(printf '%s' "$line" | cut -f1 | tr -d '[:space:]')"
         flags="$(printf '%s' "$line" | cut -s -f2)"
         [[ -n "$path" ]] || continue
@@ -75,7 +75,7 @@ cc_manifest_compose_overlays() {
             *,optional,*) [[ -f "$repo_root/$path" ]] || continue ;;
         esac
         printf '%s\n' "$path"
-    done < "$manifest"
+    done <"$manifest"
 }
 
 # cc_expected_gpu_overlay INSTALL_DIR
@@ -89,10 +89,14 @@ cc_expected_gpu_overlay() {
     # The operator's explicit CPU-only choice (setup-opentranscribe.sh --cpu) wins over
     # everything, because an advertised nvidia runtime is necessary but not sufficient
     # for a working GPU.
-    if [[ -n "${OPENTRANSCRIBE_FORCE_CPU:-}" ]]; then echo ""; return 0; fi
+    if [[ -n "${OPENTRANSCRIBE_FORCE_CPU:-}" ]]; then
+        echo ""; return 0
+    fi
     local forced=""
     forced="$(grep -E '^FORCE_CPU_MODE=' "$dir/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "' | tr '[:upper:]' '[:lower:]' || true)"
-    if [[ "$forced" == "true" ]]; then echo ""; return 0; fi
+    if [[ "$forced" == "true" ]]; then
+        echo ""; return 0
+    fi
 
     # `grep -c ... -gt 0`, never `| grep -q`. This file runs under `set -euo pipefail`, and
     # `grep -q` exits at its FIRST match — so `docker info`, which is still writing, takes
@@ -107,7 +111,9 @@ cc_expected_gpu_overlay() {
     # and the producer's last write is, and `docker info` fills its template from daemon RPCs.
     # Measured 2026-09-07: a 40-BYTE producer with 2 ms between its two writes inverted 300/300.
     # `grep -c` consumes the whole stream, so there is no early exit to race.
-    if [ "$(docker info 2>/dev/null | grep -c "Runtimes.*nvidia")" -eq 0 ]; then echo ""; return 0; fi
+    if [ "$(docker info 2>/dev/null | grep -c "Runtimes.*nvidia")" -eq 0 ]; then
+        echo ""; return 0
+    fi
 
     local cap=""
     cap="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d '[:space:]' || true)"
@@ -124,9 +130,9 @@ cc_expected_gpu_overlay() {
 cc_expected_nginx_overlay() {
     local dir="$1" name=""
     name="$(grep -E '^NGINX_SERVER_NAME=' "$dir/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "' || true)"
-    if [[ -n "$name" && -f "$dir/docker-compose.nginx.yml" \
-          && -f "$dir/${NGINX_CERT_FILE:-nginx/ssl/server.crt}" \
-          && -f "$dir/${NGINX_CERT_KEY:-nginx/ssl/server.key}" ]]; then
+    if [[ -n "$name" && -f "$dir/docker-compose.nginx.yml" &&
+        -f "$dir/${NGINX_CERT_FILE:-nginx/ssl/server.crt}" &&
+        -f "$dir/${NGINX_CERT_KEY:-nginx/ssl/server.key}" ]]; then
         echo "docker-compose.nginx.yml"
     else
         echo ""
@@ -166,12 +172,12 @@ cc_assert_chain() {
     # Recorded as an assertion row with the chain in the Detail column, NOT as a fenced
     # markdown block: the report body is one long `| Status | Assertion | Detail |`
     # table, and anything else spliced into it ends the table for every row after it.
-    if (( ${#files[@]} == 0 )); then
+    if ((${#files[@]} == 0)); then
         as_record FAIL "$label: resolved a compose chain" "empty chain from ./opentranscribe.sh compose-files"
         return 0
     fi
     as_record PASS "$label: resolved a compose chain" "\`$chain\`"
-    printf '%s\t%s\n' "$label" "$chain" >> "${TEST_ROOT:-/tmp}/compose-chains.tsv"
+    printf '%s\t%s\n' "$label" "$chain" >>"${TEST_ROOT:-/tmp}/compose-chains.tsv"
 
     # Order is not cosmetic: compose merges later -f files ONTO earlier ones, and the
     # base file is what carries every service definition.
@@ -188,7 +194,7 @@ cc_assert_chain() {
         [[ -f "$dir/$f" ]] || missing+=("$f")
     done
     as_assert "$label: every file in the chain exists in the install" '(( ${#missing[@]} == 0 ))'
-    (( ${#missing[@]} == 0 )) || cc_log "MISSING from $dir: ${missing[*]}"
+    ((${#missing[@]} == 0)) || cc_log "MISSING from $dir: ${missing[*]}"
 
     # THE ASSERTION THAT WOULD HAVE CAUGHT THE BLACKWELL REGRESSION, on any host.
     # Every compose overlay release-manifest.txt promises must actually be on disk —
@@ -201,7 +207,7 @@ cc_assert_chain() {
     done < <(cc_manifest_compose_overlays "$repo_root")
     as_assert "$label: every compose overlay in release-manifest.txt was downloaded" \
         '(( ${#undownloaded[@]} == 0 ))'
-    (( ${#undownloaded[@]} == 0 )) || cc_log "NOT downloaded into $dir: ${undownloaded[*]}"
+    ((${#undownloaded[@]} == 0)) || cc_log "NOT downloaded into $dir: ${undownloaded[*]}"
 
     # Per-overlay expectations, each derived independently (see the header).
     local want_gpu want_nginx want_backup
@@ -212,7 +218,7 @@ cc_assert_chain() {
     local got_gpu="" got_nginx="" got_backup=""
     for f in "${files[@]}"; do
         case "$f" in
-            docker-compose.gpu.yml|docker-compose.blackwell.yml) got_gpu="$f" ;;
+            docker-compose.gpu.yml | docker-compose.blackwell.yml) got_gpu="$f" ;;
             docker-compose.nginx.yml) got_nginx="$f" ;;
             docker-compose.backup.yml) got_backup="$f" ;;
         esac
@@ -229,6 +235,6 @@ cc_assert_chain() {
     # validate is the failure mode issue #613 measured (base file alone: "service ...
     # has neither an image nor a build context specified").
     local config_rc=0
-    ( cd "$dir" && docker compose $chain config --quiet ) >/dev/null 2>&1 || config_rc=$?
+    (cd "$dir" && docker compose $chain config --quiet) >/dev/null 2>&1 || config_rc=$?
     as_assert_eq "$label: resolved chain is a valid compose project" "0" "$config_rc"
 }

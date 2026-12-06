@@ -21,7 +21,7 @@
 set -euo pipefail
 
 usage() {
-  cat <<'EOF'
+    cat <<'EOF'
 Usage: scripts/gen-engine-proto.sh [--check] [--python EXE] [--proto-root DIR]
 
 Generates backend/app/engine_client/_gen/{engine_pb2.py,engine_pb2.pyi,engine_pb2_grpc.py}
@@ -48,65 +48,76 @@ GEN_DIR="$REPO_ROOT/backend/$GEN_PKG"
 GENERATED=(engine_pb2.py engine_pb2.pyi engine_pb2_grpc.py)
 
 while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --check) CHECK=1; shift ;;
-    --python) PYTHON="${2:?--python needs a value}"; shift 2 ;;
-    --proto-root) PROTO_ROOT="${2:?--proto-root needs a value}"; shift 2 ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "gen-engine-proto: unknown argument: $1" >&2; usage >&2; exit 2 ;;
-  esac
+    case "$1" in
+        --check)
+            CHECK=1; shift
+            ;;
+        --python)
+            PYTHON="${2:?--python needs a value}"; shift 2
+            ;;
+        --proto-root)
+            PROTO_ROOT="${2:?--proto-root needs a value}"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            echo "gen-engine-proto: unknown argument: $1" >&2
+            usage >&2; exit 2
+            ;;
+    esac
 done
 
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
-  echo "gen-engine-proto: no interpreter at $PYTHON" >&2
-  exit 2
+    echo "gen-engine-proto: no interpreter at $PYTHON" >&2
+    exit 2
 fi
 
 PROTO_FILE="$PROTO_ROOT/$PROTO_REL"
 if [[ ! -f "$PROTO_FILE" ]]; then
-  echo "gen-engine-proto: no proto at $PROTO_FILE" >&2
-  exit 2
+    echo "gen-engine-proto: no proto at $PROTO_FILE" >&2
+    exit 2
 fi
 
 PINNED="$(sed -n 's/^grpcio-tools==\([^[:space:]#;]*\).*/\1/p' "$REPO_ROOT/backend/requirements-dev.txt")"
 if [[ -z "$PINNED" ]]; then
-  echo "gen-engine-proto: no grpcio-tools== pin in backend/requirements-dev.txt" >&2
-  exit 2
+    echo "gen-engine-proto: no grpcio-tools== pin in backend/requirements-dev.txt" >&2
+    exit 2
 fi
 FOUND="$("$PYTHON" -c 'from importlib.metadata import version; print(version("grpcio-tools"))' 2>/dev/null || true)"
 if [[ "$FOUND" != "$PINNED" ]]; then
-  echo "gen-engine-proto: grpcio-tools $PINNED required, $PYTHON has '${FOUND:-none}'" >&2
-  echo "  install backend/requirements-dev.txt into that environment" >&2
-  exit 2
+    echo "gen-engine-proto: grpcio-tools $PINNED required, $PYTHON has '${FOUND:-none}'" >&2
+    echo "  install backend/requirements-dev.txt into that environment" >&2
+    exit 2
 fi
 
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 
 "$PYTHON" -m grpc_tools.protoc \
-  "-I$GEN_PKG=$(dirname "$PROTO_FILE")" \
-  "--python_out=$OUT" \
-  "--pyi_out=$OUT" \
-  "--grpc_python_out=$OUT" \
-  "$PROTO_FILE"
+    "-I$GEN_PKG=$(dirname "$PROTO_FILE")" \
+    "--python_out=$OUT" \
+    "--pyi_out=$OUT" \
+    "--grpc_python_out=$OUT" \
+    "$PROTO_FILE"
 
 if [[ "$CHECK" -eq 1 ]]; then
-  drift=0
-  for name in "${GENERATED[@]}"; do
-    if ! cmp -s "$OUT/$GEN_PKG/$name" "$GEN_DIR/$name"; then
-      echo "gen-engine-proto: $GEN_PKG/$name is out of date with $PROTO_REL" >&2
-      drift=1
+    drift=0
+    for name in "${GENERATED[@]}"; do
+        if ! cmp -s "$OUT/$GEN_PKG/$name" "$GEN_DIR/$name"; then
+            echo "gen-engine-proto: $GEN_PKG/$name is out of date with $PROTO_REL" >&2
+            drift=1
+        fi
+    done
+    if [[ "$drift" -eq 1 ]]; then
+        echo "  regenerate with scripts/gen-engine-proto.sh and commit the result" >&2
+        exit 1
     fi
-  done
-  if [[ "$drift" -eq 1 ]]; then
-    echo "  regenerate with scripts/gen-engine-proto.sh and commit the result" >&2
-    exit 1
-  fi
-  exit 0
+    exit 0
 fi
 
 mkdir -p "$GEN_DIR"
 for name in "${GENERATED[@]}"; do
-  cp "$OUT/$GEN_PKG/$name" "$GEN_DIR/$name"
+    cp "$OUT/$GEN_PKG/$name" "$GEN_DIR/$name"
 done
 echo "gen-engine-proto: wrote ${GENERATED[*]} to backend/$GEN_PKG"

@@ -32,13 +32,17 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
-  -h | --help | help) usage; exit 0 ;;
-  fmt | clippy | test | doc | deny | shear | kernels | all) gate="$1" ;;
-  *) usage >&2; exit 2 ;;
+    -h | --help | help)
+        usage; exit 0
+        ;;
+    fmt | clippy | test | doc | deny | shear | kernels | all) gate="$1" ;;
+    *)
+        usage >&2; exit 2
+        ;;
 esac
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,45 +56,53 @@ KERNEL_FEATURES=(--features ot-engine-server/kernels)
 run_fmt() { cargo fmt --all -- --check; }
 
 run_clippy() {
-  cargo clippy --workspace --all-targets --locked -- -D warnings
-  cargo clippy "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --all-targets --locked -- -D warnings
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo clippy "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --all-targets --locked -- -D warnings
 }
 
 run_test() {
-  cargo test --workspace --locked
-  cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
+    cargo test --workspace --locked
+    cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
 }
 
 run_doc() {
-  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-  RUSTDOCFLAGS="-D warnings" cargo doc "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --no-deps --locked
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+    RUSTDOCFLAGS="-D warnings" cargo doc "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --no-deps --locked
 }
 
 run_deny() {
-  command -v cargo-deny >/dev/null || {
-    echo "cargo-deny is not installed: cargo install cargo-deny --locked" >&2
-    exit 1
-  }
-  cargo deny check
+    command -v cargo-deny >/dev/null || {
+        echo "cargo-deny is not installed: cargo install cargo-deny --locked" >&2
+        exit 1
+    }
+    cargo deny check
 }
 
 run_shear() {
-  command -v cargo-shear >/dev/null || {
-    echo "cargo-shear is not installed: cargo install cargo-shear --locked" >&2
-    exit 1
-  }
-  cargo shear --locked --deny-warnings
+    command -v cargo-shear >/dev/null || {
+        echo "cargo-shear is not installed: cargo install cargo-shear --locked" >&2
+        exit 1
+    }
+    cargo shear --locked --deny-warnings
 }
 
 run_kernels() { cargo xtask kernels check; }
 
 case "$gate" in
-  fmt) run_fmt ;;
-  clippy) run_clippy ;;
-  test) run_test ;;
-  doc) run_doc ;;
-  deny) run_deny ;;
-  shear) run_shear ;;
-  kernels) run_kernels ;;
-  all) run_fmt; run_clippy; run_test; run_doc; run_deny; run_shear; run_kernels ;;
+    fmt) run_fmt ;;
+    clippy) run_clippy ;;
+    test) run_test ;;
+    doc) run_doc ;;
+    deny) run_deny ;;
+    shear) run_shear ;;
+    kernels) run_kernels ;;
+    all)
+        run_fmt
+        run_clippy
+        run_test
+        run_doc
+        run_deny
+        run_shear
+        run_kernels
+        ;;
 esac

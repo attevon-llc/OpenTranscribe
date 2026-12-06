@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-dbs_log()  { echo -e "\033[0;34m[db-snapshot]\033[0m $*" >&2; }
+dbs_log() { echo -e "\033[0;34m[db-snapshot]\033[0m $*" >&2; }
 dbs_warn() { echo -e "\033[1;33m[db-snapshot]\033[0m $*" >&2; }
 
 # dbs_dump CONTAINER USER DB OUT_PATH
@@ -26,7 +26,7 @@ dbs_warn() { echo -e "\033[1;33m[db-snapshot]\033[0m $*" >&2; }
 #   partial file behind.
 dbs_dump() {
     local container="$1" user="$2" db="$3" out="$4"
-    if ! docker exec "$container" pg_dump -U "$user" "$db" > "$out"; then
+    if ! docker exec "$container" pg_dump -U "$user" "$db" >"$out"; then
         rm -f "$out"
         dbs_warn "pg_dump of $db failed"
         return 1
@@ -46,15 +46,15 @@ dbs_verify_dump_restores() {
     local container="$1" user="$2" dump="$3" scratch_db="$4"
 
     if ! docker exec "$container" psql -v ON_ERROR_STOP=1 -U "$user" -d postgres \
-            -c "DROP DATABASE IF EXISTS \"$scratch_db\" WITH (FORCE);" >/dev/null 2>&1 \
-        || ! docker exec "$container" psql -v ON_ERROR_STOP=1 -U "$user" -d postgres \
+        -c "DROP DATABASE IF EXISTS \"$scratch_db\" WITH (FORCE);" >/dev/null 2>&1 ||
+        ! docker exec "$container" psql -v ON_ERROR_STOP=1 -U "$user" -d postgres \
             -c "CREATE DATABASE \"$scratch_db\" OWNER \"$user\";" >/dev/null 2>&1; then
         dbs_warn "could not prepare scratch database $scratch_db"
         return 1
     fi
 
     if ! docker exec -i "$container" psql -v ON_ERROR_STOP=1 --single-transaction \
-            -U "$user" "$scratch_db" < "$dump" >/dev/null 2>&1; then
+        -U "$user" "$scratch_db" <"$dump" >/dev/null 2>&1; then
         dbs_warn "dump $dump did not replay cleanly into scratch database $scratch_db"
         return 1
     fi
@@ -93,13 +93,13 @@ dbs_fingerprint() {
     for table in "${DBS_FINGERPRINT_TABLES[@]}"; do
         label="${table//\"/}"
         docker exec "$container" psql -tA -U "$user" "$db" \
-            -c "SELECT count(*) FROM ${table};" 2>/dev/null \
-            | tr -d '[:space:]' > "$out_dir/${label}.count" \
-            || echo "error" > "$out_dir/${label}.count"
+            -c "SELECT count(*) FROM ${table};" 2>/dev/null |
+            tr -d '[:space:]' >"$out_dir/${label}.count" ||
+            echo "error" >"$out_dir/${label}.count"
         docker exec "$container" psql -tA -U "$user" "$db" \
-            -c "SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM ${table} t;" 2>/dev/null \
-            | tr -d '[:space:]' > "$out_dir/${label}.digest" \
-            || echo "error" > "$out_dir/${label}.digest"
+            -c "SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM ${table} t;" 2>/dev/null |
+            tr -d '[:space:]' >"$out_dir/${label}.digest" ||
+            echo "error" >"$out_dir/${label}.digest"
         # Column list in ordinal order -- lets a LATER comparison (see
         # dbs_digest_baseline_columns) restrict itself to the columns that
         # existed when THIS fingerprint was taken. Without it, a migration
@@ -109,9 +109,9 @@ dbs_fingerprint() {
         docker exec "$container" psql -tA -U "$user" "$db" \
             -c "SELECT column_name FROM information_schema.columns
                 WHERE table_schema='public' AND table_name='${label}'
-                ORDER BY ordinal_position;" 2>/dev/null \
-            | tr -d '\r' > "$out_dir/${label}.columns" \
-            || : > "$out_dir/${label}.columns"
+                ORDER BY ordinal_position;" 2>/dev/null |
+            tr -d '\r' >"$out_dir/${label}.columns" ||
+            : >"$out_dir/${label}.columns"
     done
     dbs_log "fingerprinted $db (${#DBS_FINGERPRINT_TABLES[@]} tables) into $out_dir"
 }
@@ -139,7 +139,7 @@ dbs_digest_baseline_columns() {
     local -a cols=()
     while IFS= read -r col; do
         [[ -n "$col" ]] && cols+=("$col")
-    done < "$columns_file"
+    done <"$columns_file"
     [[ ${#cols[@]} -gt 0 ]] || return 1
 
     local current_cols
@@ -148,7 +148,7 @@ dbs_digest_baseline_columns() {
             WHERE table_schema='public' AND table_name='${table}';" 2>/dev/null)
     local col
     for col in "${cols[@]}"; do
-        grep -qxF "$col" <<< "$current_cols" || return 1
+        grep -qxF "$col" <<<"$current_cols" || return 1
     done
 
     local select_list
@@ -156,8 +156,8 @@ dbs_digest_baseline_columns() {
     select_list="${select_list%,}"
     docker exec "$container" psql -tA -U "$user" "$db" \
         -c "SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), ''))
-            FROM (SELECT ${select_list} FROM ${table}) t;" 2>/dev/null \
-        | tr -d '[:space:]'
+            FROM (SELECT ${select_list} FROM ${table}) t;" 2>/dev/null |
+        tr -d '[:space:]'
 }
 
 # dbs_table_list CONTAINER USER DB
@@ -229,7 +229,7 @@ dbs_wait_for_speaker_attributes() {
     local container="$1" user="$2" db="$3" timeout="$4"
     shift 4
     local file_uuids=("$@")
-    (( ${#file_uuids[@]} > 0 )) || return 0
+    ((${#file_uuids[@]} > 0)) || return 0
 
     local uuid_list quoted
     quoted=()
@@ -237,12 +237,15 @@ dbs_wait_for_speaker_attributes() {
     for u in "${file_uuids[@]}"; do
         quoted+=("'${u}'")
     done
-    uuid_list="$(IFS=,; echo "${quoted[*]}")"
+    uuid_list="$(
+        IFS=,
+        echo "${quoted[*]}"
+    )"
 
-    local deadline=$(( $(date +%s) + timeout ))
+    local deadline=$(($(date +%s) + timeout))
     local pending="?" pending_llm="?" digest="?" prev_digest="" prev_prev_digest=""
     local stable_streak=0
-    while (( $(date +%s) < deadline )); do
+    while (($(date +%s) < deadline)); do
         pending="$(docker exec "$container" psql -tA -U "$user" "$db" -c "
             SELECT count(*) FROM speaker s
             JOIN media_file mf ON mf.id = s.media_file_id
@@ -293,16 +296,16 @@ dbs_wait_for_speaker_attributes() {
 dbs_wait_for_stable_query() {
     local container="$1" user="$2" db="$3" timeout="$4" query="$5"
     local stable_polls="${6:-3}" interval="${7:-5}"
-    local deadline=$(( $(date +%s) + timeout ))
+    local deadline=$(($(date +%s) + timeout))
     local last="" current="" streak=0
-    while (( $(date +%s) < deadline )); do
+    while (($(date +%s) < deadline)); do
         # `|| current=""`: a bare assignment here aborts the whole phase the moment the
         # container is unreachable, silently (stderr is discarded). The loop already treats
         # an empty reading as "not settled yet", which is the correct behaviour.
         current="$(docker exec "$container" psql -tA -U "$user" "$db" -c "$query" 2>/dev/null | tr -d '[:space:]')" || current=""
         if [[ "$current" == "$last" ]]; then
-            streak=$(( streak + 1 ))
-            if (( streak >= stable_polls )); then
+            streak=$((streak + 1))
+            if ((streak >= stable_polls)); then
                 return 0
             fi
         else

@@ -61,7 +61,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT/backend" || exit 2
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 # OT_TEST_OUT_DIR is the BASE dir. Artifacts live in a per-checkout subdirectory keyed by a hash of
 # this checkout's toplevel path, so concurrent runs from different git worktrees can never
@@ -91,7 +95,7 @@ RUNS_DIR="$OUT_DIR/runs"
 RUN_LOG="$RUNS_DIR/$RUN_ID.log"
 RUN_XML="$RUNS_DIR/$RUN_ID.xml"
 mkdir -p "$RUNS_DIR"
-echo "$REPO_ROOT" > "$OUT_DIR/checkout-path"
+echo "$REPO_ROOT" >"$OUT_DIR/checkout-path"
 # shellcheck source=lib/throwaway-pg.sh
 source "$SCRIPT_DIR/lib/throwaway-pg.sh"
 # An interrupted run never reaches the publish step below, so its PID-scoped files were left
@@ -121,13 +125,13 @@ assert_summary_is_fresh() {
     # shellcheck disable=SC1090
     ran_sha=$(sed -n 's/^sha=//p' "$META")
     ran_epoch=$(sed -n 's/^epoch=//p' "$META")
-    age=$(( $(date +%s) - ${ran_epoch:-0} ))
+    age=$(($(date +%s) - ${ran_epoch:-0}))
     if [[ "$ran_sha" != "$want_sha" ]]; then
         echo -e "${RED}NOT MEASURED: the saved run is from commit ${ran_sha:-<unknown>}, the tree" >&2
         echo -e "  is at $want_sha. Re-reporting it would describe different code. Run: $0${NC}" >&2
         return 1
     fi
-    if (( age > max_age )); then
+    if ((age > max_age)); then
         echo -e "${RED}NOT MEASURED: the saved run is ${age}s old (limit ${max_age}s, set" >&2
         echo -e "  OT_SUMMARY_MAX_AGE_S to change). Uncommitted work moves the tree without" >&2
         echo -e "  moving the SHA, so age is the only guard against that. Run: $0${NC}" >&2
@@ -138,7 +142,9 @@ assert_summary_is_fresh() {
 }
 
 report_summary() {
-    [[ -f "$XML" ]] || { echo -e "${YELLOW}no previous run at $XML${NC}" >&2; return 1; }
+    [[ -f "$XML" ]] || {
+        echo -e "${YELLOW}no previous run at $XML${NC}" >&2; return 1
+    }
     if [[ -n "${REQUIRE_FRESH_SHA:-}" ]]; then
         assert_summary_is_fresh "$REQUIRE_FRESH_SHA" || return 1
     fi
@@ -179,7 +185,9 @@ PY
 }
 
 report_failures() {
-    [[ -f "$XML" ]] || { echo -e "${YELLOW}no previous run at $XML${NC}" >&2; return 1; }
+    [[ -f "$XML" ]] || {
+        echo -e "${YELLOW}no previous run at $XML${NC}" >&2; return 1
+    }
     python3 - "$XML" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
@@ -221,9 +229,15 @@ AFFECTED=false
 _ARGV=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --throwaway-db) THROWAWAY_DB=true; shift ;;
-        --keep) KEEP_REQUESTED=true; shift ;;
-        --affected) AFFECTED=true; shift ;;
+        --throwaway-db)
+            THROWAWAY_DB=true; shift
+            ;;
+        --keep)
+            KEEP_REQUESTED=true; shift
+            ;;
+        --affected)
+            AFFECTED=true; shift
+            ;;
         --require-fresh)
             REQUIRE_FRESH=true
             shift
@@ -231,7 +245,9 @@ while [[ $# -gt 0 ]]; do
                 REQUIRE_FRESH_SHA="$1"; shift
             fi
             ;;
-        *)  _ARGV+=("$1"); shift ;;
+        *)
+            _ARGV+=("$1"); shift
+            ;;
     esac
 done
 set -- ${_ARGV[@]+"${_ARGV[@]}"}
@@ -239,7 +255,8 @@ set -- ${_ARGV[@]+"${_ARGV[@]}"}
 if $REQUIRE_FRESH && [[ -z "${REQUIRE_FRESH_SHA:-}" ]]; then
     REQUIRE_FRESH_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)"
     [[ -n "$REQUIRE_FRESH_SHA" ]] || {
-        echo -e "${RED}--require-fresh: not a git checkout and no sha given${NC}" >&2; exit 2; }
+        echo -e "${RED}--require-fresh: not a git checkout and no sha given${NC}" >&2; exit 2
+    }
 fi
 
 if $KEEP_REQUESTED && ! $THROWAWAY_DB; then
@@ -253,26 +270,34 @@ $KEEP_REQUESTED && tpg_keep
 AFFECTED_BANNER="AFFECTED-ONLY RUN (pytest-testmon): NOT EVIDENCE; the gate runs everything"
 if $AFFECTED; then
     for _a in "$@"; do
-        case "$_a" in --cov|--cov=*|--coverage|--cov-*)
+        case "$_a" in --cov | --cov=* | --coverage | --cov-*)
             echo -e "${RED}--affected cannot be combined with $_a (testmon disables selection under coverage)${NC}" >&2
-            exit 2 ;;
+            exit 2
+            ;;
         esac
     done
 fi
 
 case "${1:-}" in
-    --summary)  report_summary; exit $? ;;
-    --failures) report_failures; exit $? ;;
-    --log)      echo "$LOG"; exit 0 ;;
+    --summary)
+        report_summary; exit $?
+        ;;
+    --failures)
+        report_failures; exit $?
+        ;;
+    --log)
+        echo "$LOG"; exit 0
+        ;;
     # Print the WHOLE leading comment block, so a usage line added below is documented the day
     # it lands. This was `sed -n '2,28p' "$0"`, which was broken two ways at once: `$0` is
     # whatever the caller typed and this script has already `cd`-ed to backend/, so
     # `scripts/run-backend-tests.sh --help` died with "sed: can't read"; and the hardcoded
     # upper bound had already fallen behind the block it names, hiding `--log`.
-    -h|--help)
+    -h | --help)
         awk 'NR > 1 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' \
             "$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
-        exit 0 ;;
+        exit 0
+        ;;
 esac
 
 # ── Interpreter resolution (only needed to RUN; the modes above do not) ────
@@ -310,8 +335,8 @@ fi
 # dir): same environment CI and the gate use, without a multi-gigabyte install per worktree.
 if [[ -z "${OT_TEST_PYTHON:-}" && ! -x "$REPO_ROOT/backend/venv/bin/pytest" ]]; then
     MAIN_ROOT="$(dirname "$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")"
-    if [[ -x "$MAIN_ROOT/backend/venv/bin/python" && "$MAIN_ROOT" != "$REPO_ROOT" ]] \
-        && "$MAIN_ROOT/backend/venv/bin/python" -c 'import pytest' 2>/dev/null; then
+    if [[ -x "$MAIN_ROOT/backend/venv/bin/python" && "$MAIN_ROOT" != "$REPO_ROOT" ]] &&
+        "$MAIN_ROOT/backend/venv/bin/python" -c 'import pytest' 2>/dev/null; then
         OT_TEST_PYTHON="$MAIN_ROOT/backend/venv/bin/python"
         PY_CMD=("$OT_TEST_PYTHON" -m pytest)
         echo -e "${BLUE}No backend/venv in this worktree; borrowing the main checkout's: $OT_TEST_PYTHON${NC}" >&2
@@ -365,8 +390,8 @@ PY_BIN="${OT_TEST_PYTHON:-$REPO_ROOT/backend/venv/bin/python}"
 # Name the drift, never abort on it: a host venv that no longer matches the pins makes failures
 # that are not the code's. check-venv-drift.py is optional so this script still works without it.
 if [[ -f "$REPO_ROOT/scripts/check-venv-drift.py" && -x "$PY_BIN" ]]; then
-    "$PY_BIN" "$REPO_ROOT/scripts/check-venv-drift.py" >&2 \
-        || echo -e "${YELLOW}WARN: the test interpreter drifts from the pinned requirements (above); failures may not be the code's${NC}" >&2
+    "$PY_BIN" "$REPO_ROOT/scripts/check-venv-drift.py" >&2 ||
+        echo -e "${YELLOW}WARN: the test interpreter drifts from the pinned requirements (above); failures may not be the code's${NC}" >&2
 fi
 
 # ── Throwaway database (--throwaway-db) ────────────────────────────────────
@@ -378,7 +403,7 @@ if $THROWAWAY_DB; then
     trap tpg_cleanup EXIT
     tpg_provision "$PY_BIN" "$REPO_ROOT/backend"
     rc=$?
-    (( rc == 0 )) || exit "$rc"
+    ((rc == 0)) || exit "$rc"
 fi
 
 # ── Run ────────────────────────────────────────────────────────────────────
@@ -441,7 +466,7 @@ if [[ -f "$RUN_XML" ]]; then
     publish_last "$RUN_XML" "$XML"
     printf 'sha=%s\nepoch=%s\nrun=%s\n' \
         "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)" \
-        "$(date +%s)" "$RUN_ID" > "$META.tmp.$$" && mv -f -- "$META.tmp.$$" "$META"
+        "$(date +%s)" "$RUN_ID" >"$META.tmp.$$" && mv -f -- "$META.tmp.$$" "$META"
     PUBLISHED_XML=true
 else
     rm -f "$META"

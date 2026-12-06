@@ -36,7 +36,11 @@ cd "$REPO_ROOT" || exit 2
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
 REMOTE_CTX="${REMOTE_ARM64_CONTEXT:-remote-arm64}"
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 : "${VERSION:?85-smoke.sh needs a version}"
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
@@ -58,9 +62,12 @@ fail=0
 # interchangeable — a probe that could not RUN, a probe that ran and disagreed with the
 # declared capability, and a wrong-architecture diar-server binary are three different
 # findings. Collapsing them into `fail` is what would let criteria[] say only "smoke failed".
-probe_ran=0;    probe_unrunnable=()
-cap_checked=0;  cap_mismatch=()
-diar_checked=0; diar_wrong=()
+probe_ran=0
+probe_unrunnable=()
+cap_checked=0
+cap_mismatch=()
+diar_checked=0
+diar_wrong=()
 
 # --- BEGIN smoke-capability-probe ---
 # Run capability checks inside an image (optionally over a remote docker
@@ -124,7 +131,8 @@ assert_cuda_capability() {
     run_out=$(docker "${ctx_args[@]}" run --rm "$img" \
         python3 -c 'import torch; print("CUDAVER:" + (torch.version.cuda or ""))' \
         2>"$err_file") || run_rc=$?
-    run_err=$(cat "$err_file"); rm -f "$err_file"
+    run_err=$(cat "$err_file")
+    rm -f "$err_file"
     if [[ $run_rc -ne 0 ]]; then
         echo -e "${RED}FAIL  ${label}: could NOT run the capability probe (docker rc=${run_rc}) — this is 'not verified', not 'CPU-only'${NC}" >&2
         echo "      ${run_err}" >&2
@@ -202,7 +210,10 @@ assert_cuda_capability() {
 declare -A smoke_verified_ref=()
 sig_repos_tsv="$(release_published_repos_or_die)" || exit 3
 sig_platform_tsv="$(./scripts/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
-sig_checked=0; sig_bad=(); att_checked=0; att_bad=()
+sig_checked=0
+sig_bad=()
+att_checked=0
+att_bad=()
 if ! imgsign_verify_ready; then
     record published-signatures-verify not-measured "${IMGSIGN_PROBLEMS[*]}" \
         "scripts/install-cosign.sh; commit a public key in security/keys/"
@@ -220,26 +231,26 @@ else
         else
             sig_bad+=("${sig_img}@${sig_digest}")
         fi
-    done <<< "$sig_repos_tsv"
+    done <<<"$sig_repos_tsv"
     while IFS=$'\t' read -r _att_component att_ref; do
         [[ -n "$att_ref" ]] || continue
         att_checked=$((att_checked + 1))
         imgsign_verify_attestation "$att_ref" || att_bad+=("$att_ref")
     done < <(imgsign_leg_refs "$VERSION" "$sig_repos_tsv" "$sig_platform_tsv")
 
-    if (( ${#sig_bad[@]} )); then
+    if ((${#sig_bad[@]})); then
         record published-signatures-verify fail "do not verify: ${sig_bad[*]}" \
             "./scripts/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY is a key in security/keys/*.pub"
         fail=1
-    elif (( sig_checked == 0 )); then
+    elif ((sig_checked == 0)); then
         record published-signatures-verify not-measured "no published repo was checked"
         fail=1
     else
         record published-signatures-verify pass "${sig_checked} index(es) verify against security/keys/*.pub"
     fi
-    if (( ${#att_bad[@]} )); then
+    if ((${#att_bad[@]})); then
         record sbom-attestations-verify fail "do not verify: ${att_bad[*]}"
-    elif (( att_checked == 0 )); then
+    elif ((att_checked == 0)); then
         record sbom-attestations-verify not-measured "no leg tag was checked"
     else
         record sbom-attestations-verify pass "${att_checked} leg SBOM attestation(s) verify"
@@ -257,7 +268,7 @@ if docker context inspect "$REMOTE_CTX" >/dev/null 2>&1; then
     echo -e "${BLUE}arm64: lite/CPU image capability (over ${REMOTE_CTX})${NC}" >&2
     arm_rc=0
     assert_cuda_capability "lite-arm64" "${smoke_verified_ref[lite]:-}" "$REMOTE_CTX" "false" || arm_rc=$?
-    if (( arm_rc == 0 )); then
+    if ((arm_rc == 0)); then
         record lite-arm64-checked pass "probed over ${REMOTE_CTX}"
     else
         record lite-arm64-checked fail "the arm64 lite probe could not run over ${REMOTE_CTX}"
@@ -302,7 +313,7 @@ if [[ -n "$smoke_live_names" ]] && lsl_approved_to_stop "$smoke_live_names" "the
 fi
 restore_dev_stack_after_smoke() {
     local stopped="$SMOKE_STOPPED_STACK"
-    SMOKE_STOPPED_STACK=false   # idempotent: runs from the EXIT trap too
+    SMOKE_STOPPED_STACK=false # idempotent: runs from the EXIT trap too
     RELEASE_DEFER_STACK_RESTORE=0 lsl_restore_after_stage "$VERSION" "$stopped"
 }
 # Armed BEFORE the refusals below: a stack stopped here must come back on every exit path.
@@ -383,7 +394,7 @@ record live-stack-stopped pass
 install_smoke_started=false
 cleanup_install_smoke() {
     [[ "$install_smoke_started" == "true" ]] || return 0
-    install_smoke_started=false   # idempotent: the EXIT trap fires after an explicit call too
+    install_smoke_started=false # idempotent: the EXIT trap fires after an explicit call too
     echo -e "${BLUE}tearing down the install-smoke stack...${NC}" >&2
     if ! ./scripts/release-tests/test-fresh-install.sh --cleanup >&2; then
         echo -e "${YELLOW}install-smoke cleanup reported a problem -- check for leftover ot-reltest-fresh resources${NC}" >&2
@@ -391,7 +402,10 @@ cleanup_install_smoke() {
 }
 # A handler that merely returns hands control back to the interrupted script, which would
 # carry on against the stack it just tore down; INT/TERM must end the run (EXIT then cleans up).
-smoke_exit() { cleanup_install_smoke; restore_dev_stack_after_smoke; }
+smoke_exit() {
+    cleanup_install_smoke
+    restore_dev_stack_after_smoke
+}
 trap smoke_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -401,7 +415,7 @@ install_smoke_started=true
 install_rc=0
 USE_HUB_IMAGES=true LOCAL_IMAGE_TAG="$VERSION" \
     ./scripts/release-tests/test-fresh-install.sh --yes --force || install_rc=$?
-if (( install_rc == 0 )); then
+if ((install_rc == 0)); then
     record hub-fresh-install pass
 else
     record hub-fresh-install fail "test-fresh-install.sh exited $install_rc against :$VERSION" \
@@ -414,27 +428,27 @@ cleanup_install_smoke
 # from `declared-capability-matches` on purpose: an image that cannot execute at all prints an
 # empty string too, so folding them together turns "could not check" into "CPU-only
 # confirmed" — the #680 failure mode with a green tick, in the stage whose job is to catch it.
-if (( ${#probe_unrunnable[@]} )); then
+if ((${#probe_unrunnable[@]})); then
     record capability-probe-ran fail "probe could not run for: ${probe_unrunnable[*]}" \
         "check the pull succeeded and the image is the right architecture"
-elif (( probe_ran == 0 )); then
+elif ((probe_ran == 0)); then
     record capability-probe-ran not-measured "no image was probed at all"
 else
     record capability-probe-ran pass "$probe_ran image(s) probed"
 fi
 
-if (( ${#cap_mismatch[@]} )); then
+if ((${#cap_mismatch[@]})); then
     record declared-capability-matches fail "${cap_mismatch[*]}"
-elif (( cap_checked == 0 )); then
+elif ((cap_checked == 0)); then
     record declared-capability-matches not-measured "no probe produced a value to compare"
 else
     record declared-capability-matches pass "$cap_checked image(s) match their declared capability"
 fi
 
-if (( ${#diar_wrong[@]} )); then
+if ((${#diar_wrong[@]})); then
     record diar-server-arch-correct fail "${diar_wrong[*]}" \
         "expected exit 5 (TOKEN_DENIED); 126/127 means a wrong-architecture binary (#680)"
-elif (( diar_checked == 0 )); then
+elif ((diar_checked == 0)); then
     record diar-server-arch-correct not-measured "diar-server was never executed"
 else
     record diar-server-arch-correct pass "$diar_checked image(s) ran diar-server"

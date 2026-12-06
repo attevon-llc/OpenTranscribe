@@ -56,7 +56,7 @@ PKI_DIR="${SCRIPT_DIR}/test-certs"
 # it was meant to print: `--help` stopped at `--http-port` and never mentioned
 # --admin-cert, --trusted-proxies, --print or --quiet at all.
 usage() {
-  awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
+    awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
 }
 
 HTTPS_PORT="${PKI_HTTPS_PORT:-5182}"
@@ -150,66 +150,66 @@ PRINT_ONLY=""
 QUIET=""
 
 while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --https-port)
-      HTTPS_PORT="$2"
-      shift 2
-      ;;
-    --http-port)
-      HTTP_PORT="$2"
-      shift 2
-      ;;
-    --admin-cert)
-      ADMIN_CERTS+=("$2")
-      shift 2
-      ;;
-    --trusted-proxies)
-      TRUSTED_PROXIES_EXPLICIT="$2"
-      shift 2
-      ;;
-    --print-trusted-proxies)
-      PRINT_TRUSTED_ONLY="1"
-      shift
-      ;;
-    --backend-bind-host)
-      BACKEND_BIND_HOST="$2"
-      shift 2
-      ;;
-    --verify-revocation)
-      VERIFY_REVOCATION="true"
-      shift
-      ;;
-    --force-certs)
-      FORCE_CERTS="1"
-      shift
-      ;;
-    --print)
-      PRINT_ONLY="1"
-      shift
-      ;;
-    --quiet)
-      QUIET="1"
-      shift
-      ;;
-    -h | --help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "❌ Unknown option: $1" >&2
-      usage
-      exit 2
-      ;;
-  esac
+    case "$1" in
+        --https-port)
+            HTTPS_PORT="$2"
+            shift 2
+            ;;
+        --http-port)
+            HTTP_PORT="$2"
+            shift 2
+            ;;
+        --admin-cert)
+            ADMIN_CERTS+=("$2")
+            shift 2
+            ;;
+        --trusted-proxies)
+            TRUSTED_PROXIES_EXPLICIT="$2"
+            shift 2
+            ;;
+        --print-trusted-proxies)
+            PRINT_TRUSTED_ONLY="1"
+            shift
+            ;;
+        --backend-bind-host)
+            BACKEND_BIND_HOST="$2"
+            shift 2
+            ;;
+        --verify-revocation)
+            VERIFY_REVOCATION="true"
+            shift
+            ;;
+        --force-certs)
+            FORCE_CERTS="1"
+            shift
+            ;;
+        --print)
+            PRINT_ONLY="1"
+            shift
+            ;;
+        --quiet)
+            QUIET="1"
+            shift
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "❌ Unknown option: $1" >&2
+            usage
+            exit 2
+            ;;
+    esac
 done
 
 if [ "${#ADMIN_CERTS[@]}" -eq 0 ]; then
-  ADMIN_CERTS=("pkiadmin")
+    ADMIN_CERTS=("pkiadmin")
 fi
 
 log() {
-  [ -n "$QUIET" ] && return 0
-  echo "$@"
+    [ -n "$QUIET" ] && return 0
+    echo "$@"
 }
 
 # ---------------------------------------------------------------------------
@@ -221,7 +221,7 @@ log() {
 # project directory's basename, lowercased, with everything outside
 # [a-z0-9_-] dropped.
 compose_project_default() {
-  basename "$PROJECT_DIR" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-'
+    basename "$PROJECT_DIR" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-'
 }
 
 # Subnets docker actually allocated to THIS project's default network.
@@ -230,37 +230,37 @@ compose_project_default() {
 # them belong to unrelated projects and trusting those would be no narrower
 # than the /16 this replaces.
 derive_docker_subnets() {
-  command -v docker > /dev/null 2>&1 || return 0
+    command -v docker >/dev/null 2>&1 || return 0
 
-  local candidates=() name out subnet seen="" all=""
-  if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then
-    # Set (by .env, or by opentr.sh for a --fresh deployment) means the name is
-    # not a guess: compose uses it, and docker-compose.nginx.yml pins the
-    # network to the same ${COMPOSE_PROJECT_NAME}_default. One candidate.
-    candidates+=("${COMPOSE_PROJECT_NAME}_default")
-  else
-    # Unset, so the name depends on which overlays load: compose derives it
-    # from the directory, while docker-compose.nginx.yml pins the literal
-    # `opentranscribe_default`. Both are candidates, and both get collected
-    # rather than stopping at the first hit — a directory-named network left
-    # behind by an unrelated project would otherwise shadow the real stack's
-    # and reintroduce #615's silent trust failure.
-    candidates+=("$(compose_project_default)_default" "opentranscribe_default")
-  fi
+    local candidates=() name out subnet seen="" all=""
+    if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then
+        # Set (by .env, or by opentr.sh for a --fresh deployment) means the name is
+        # not a guess: compose uses it, and docker-compose.nginx.yml pins the
+        # network to the same ${COMPOSE_PROJECT_NAME}_default. One candidate.
+        candidates+=("${COMPOSE_PROJECT_NAME}_default")
+    else
+        # Unset, so the name depends on which overlays load: compose derives it
+        # from the directory, while docker-compose.nginx.yml pins the literal
+        # `opentranscribe_default`. Both are candidates, and both get collected
+        # rather than stopping at the first hit — a directory-named network left
+        # behind by an unrelated project would otherwise shadow the real stack's
+        # and reintroduce #615's silent trust failure.
+        candidates+=("$(compose_project_default)_default" "opentranscribe_default")
+    fi
 
-  for name in "${candidates[@]}"; do
-    case ",${seen}," in *",${name},"*) continue ;; esac
-    seen="${seen},${name}"
-    out=""
-    out="$(docker network inspect "$name" \
-      --format '{{range .IPAM.Config}}{{.Subnet}}|{{.Gateway}} {{end}}' 2> /dev/null)" || continue
-    for subnet in $out; do
-      case ",${all}," in *",${subnet},"*) continue ;; esac
-      all="${all:+${all},}${subnet}"
+    for name in "${candidates[@]}"; do
+        case ",${seen}," in *",${name},"*) continue ;; esac
+        seen="${seen},${name}"
+        out=""
+        out="$(docker network inspect "$name" \
+            --format '{{range .IPAM.Config}}{{.Subnet}}|{{.Gateway}} {{end}}' 2>/dev/null)" || continue
+        for subnet in $out; do
+            case ",${all}," in *",${subnet},"*) continue ;; esac
+            all="${all:+${all},}${subnet}"
+        done
     done
-  done
-  [ -n "$all" ] || return 0
-  without_gateways "$all"
+    [ -n "$all" ] || return 0
+    without_gateways "$all"
 }
 
 # `SUBNET|GATEWAY,...` -> the CIDRs covering each subnet minus its gateway
@@ -268,7 +268,7 @@ derive_docker_subnets() {
 # default, the subnet's first host address. A value that does not parse is an
 # error, not a silently wider allowlist.
 without_gateways() {
-  python3 -I -c '
+    python3 -I -c '
 import ipaddress, sys
 out = []
 for item in sys.argv[1].split(","):
@@ -282,38 +282,38 @@ print(",".join(out))
 }
 
 resolve_trusted_proxies() {
-  if [ -n "$TRUSTED_PROXIES_EXPLICIT" ]; then
-    TRUSTED_PROXIES="$TRUSTED_PROXIES_EXPLICIT"
-    TRUSTED_PROXIES_SOURCE="--trusted-proxies"
-    return 0
-  fi
+    if [ -n "$TRUSTED_PROXIES_EXPLICIT" ]; then
+        TRUSTED_PROXIES="$TRUSTED_PROXIES_EXPLICIT"
+        TRUSTED_PROXIES_SOURCE="--trusted-proxies"
+        return 0
+    fi
 
-  local derived
-  derived="$(derive_docker_subnets)"
-  if [ -n "$derived" ]; then
-    # No loopback and no gateway: see "NEVER THE GATEWAY" above.
-    TRUSTED_PROXIES="${derived}"
-    TRUSTED_PROXIES_SOURCE="docker network"
-    return 0
-  fi
+    local derived
+    derived="$(derive_docker_subnets)"
+    if [ -n "$derived" ]; then
+        # No loopback and no gateway: see "NEVER THE GATEWAY" above.
+        TRUSTED_PROXIES="${derived}"
+        TRUSTED_PROXIES_SOURCE="docker network"
+        return 0
+    fi
 
-  TRUSTED_PROXIES="$PKI_TRUSTED_PROXIES_FALLBACK"
-  TRUSTED_PROXIES_SOURCE="fallback"
+    TRUSTED_PROXIES="$PKI_TRUSTED_PROXIES_FALLBACK"
+    TRUSTED_PROXIES_SOURCE="fallback"
 }
 
 resolve_trusted_proxies
 
 if [ -n "$PRINT_TRUSTED_ONLY" ]; then
-  echo "$TRUSTED_PROXIES"
-  exit 0
+    echo "$TRUSTED_PROXIES"
+    exit 0
 fi
 
 if [ "$TRUSTED_PROXIES_SOURCE" = "fallback" ]; then
-  echo "⚠️  Could not read this project's docker network, so PKI_TRUSTED_PROXIES falls back" >&2
-  echo "    to ${PKI_TRUSTED_PROXIES_FALLBACK} (docker's default bridge pool)." >&2
-  echo "    If PKI sign-in fails silently on this start, the daemon spilled outside that" >&2
-  echo "    pool (issue #615): start once more so the network exists, or pass" >&2
-  echo "    --trusted-proxies <cidr>." >&2
+    echo "⚠️  Could not read this project's docker network, so PKI_TRUSTED_PROXIES falls back" >&2
+    echo "    to ${PKI_TRUSTED_PROXIES_FALLBACK} (docker's default bridge pool)." >&2
+    echo "    If PKI sign-in fails silently on this start, the daemon spilled outside that" >&2
+    echo "    pool (issue #615): start once more so the network exists, or pass" >&2
+    echo "    --trusted-proxies <cidr>." >&2
 fi
 
 cd "$PROJECT_DIR"
@@ -326,22 +326,22 @@ cd "$PROJECT_DIR"
 # ---------------------------------------------------------------------------
 need_setup=""
 if [ -n "$FORCE_CERTS" ] || [ ! -f "${PKI_DIR}/ca/ca.crt" ]; then
-  need_setup="1"
+    need_setup="1"
 else
-  for cert in "${ADMIN_CERTS[@]}"; do
-    [ -f "${PKI_DIR}/clients/${cert}.crt" ] || need_setup="1"
-  done
+    for cert in "${ADMIN_CERTS[@]}"; do
+        [ -f "${PKI_DIR}/clients/${cert}.crt" ] || need_setup="1"
+    done
 fi
 
 if [ -n "$need_setup" ]; then
-  if [ -n "$PRINT_ONLY" ]; then
-    echo "(--print) would run ./scripts/pki/setup-test-pki.sh to generate certificates"
-    exit 0
-  fi
-  log "🔐 Generating PKI test certificates (scripts/pki/setup-test-pki.sh)..."
-  "${SCRIPT_DIR}/setup-test-pki.sh" >/dev/null
+    if [ -n "$PRINT_ONLY" ]; then
+        echo "(--print) would run ./scripts/pki/setup-test-pki.sh to generate certificates"
+        exit 0
+    fi
+    log "🔐 Generating PKI test certificates (scripts/pki/setup-test-pki.sh)..."
+    "${SCRIPT_DIR}/setup-test-pki.sh" >/dev/null
 else
-  log "🔐 Reusing existing PKI test certificates (pass --force-certs to rotate)."
+    log "🔐 Reusing existing PKI test certificates (pass --force-certs to rotate)."
 fi
 
 # ---------------------------------------------------------------------------
@@ -351,25 +351,25 @@ fi
 # ---------------------------------------------------------------------------
 mkdir -p "${PKI_DIR}/nginx"
 if [ -n "$FORCE_CERTS" ] || [ ! -f "${PKI_DIR}/nginx/server.crt" ] || [ ! -f "${PKI_DIR}/nginx/server.key" ]; then
-  if [ -n "$PRINT_ONLY" ]; then
-    echo "(--print) would generate ${PKI_DIR}/nginx/server.{crt,key}"
-    exit 0
-  fi
-  log "🔐 Generating PKI nginx server certificate..."
-  openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout "${PKI_DIR}/nginx/server.key" -out "${PKI_DIR}/nginx/server.crt" \
-    -subj "/CN=${PKI_SERVER_NAME:-localhost}" \
-    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1
-  # openssl's -keyout honours the process umask, which left server.key at 0600
-  # on this host — unreadable by the frontend container's non-root nginx user
-  # (Dockerfile.prod runs it unprivileged), so nginx failed to start with
-  # "cannot load certificate key ... Permission denied" the first time
-  # --with-pki actually ran in dev (it was previously unreachable — see
-  # opentr.sh's add_pki_overlay). setup-test-pki.sh's own client/CA certs are
-  # already 644 for the same bind-mount reason; match that here.
-  chmod 644 "${PKI_DIR}/nginx/server.key" "${PKI_DIR}/nginx/server.crt"
+    if [ -n "$PRINT_ONLY" ]; then
+        echo "(--print) would generate ${PKI_DIR}/nginx/server.{crt,key}"
+        exit 0
+    fi
+    log "🔐 Generating PKI nginx server certificate..."
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+        -keyout "${PKI_DIR}/nginx/server.key" -out "${PKI_DIR}/nginx/server.crt" \
+        -subj "/CN=${PKI_SERVER_NAME:-localhost}" \
+        -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1
+    # openssl's -keyout honours the process umask, which left server.key at 0600
+    # on this host — unreadable by the frontend container's non-root nginx user
+    # (Dockerfile.prod runs it unprivileged), so nginx failed to start with
+    # "cannot load certificate key ... Permission denied" the first time
+    # --with-pki actually ran in dev (it was previously unreachable — see
+    # opentr.sh's add_pki_overlay). setup-test-pki.sh's own client/CA certs are
+    # already 644 for the same bind-mount reason; match that here.
+    chmod 644 "${PKI_DIR}/nginx/server.key" "${PKI_DIR}/nginx/server.crt"
 else
-  log "🔐 Reusing existing PKI nginx server certificate."
+    log "🔐 Reusing existing PKI nginx server certificate."
 fi
 
 # ---------------------------------------------------------------------------
@@ -381,13 +381,13 @@ fi
 # ---------------------------------------------------------------------------
 admin_dns=()
 for cert in "${ADMIN_CERTS[@]}"; do
-  crt="${PKI_DIR}/clients/${cert}.crt"
-  if [ ! -f "$crt" ]; then
-    echo "❌ Admin cert not found: $crt (expected setup-test-pki.sh to create '${cert}')" >&2
-    exit 1
-  fi
-  dn="$(openssl x509 -in "$crt" -noout -subject -nameopt RFC2253 | sed 's/^subject=//')"
-  admin_dns+=("$dn")
+    crt="${PKI_DIR}/clients/${cert}.crt"
+    if [ ! -f "$crt" ]; then
+        echo "❌ Admin cert not found: $crt (expected setup-test-pki.sh to create '${cert}')" >&2
+        exit 1
+    fi
+    dn="$(openssl x509 -in "$crt" -noout -subject -nameopt RFC2253 | sed 's/^subject=//')"
+    admin_dns+=("$dn")
 done
 IFS=';'
 ADMIN_DN_JOINED="${admin_dns[*]}"
@@ -396,20 +396,20 @@ unset IFS
 PKI_E2E_URL="https://localhost:${HTTPS_PORT}"
 
 if [ -n "$PRINT_ONLY" ]; then
-  echo "PKI_ENABLED=true"
-  echo "PKI_TRUSTED_PROXIES=${TRUSTED_PROXIES}"
-  echo "PKI_ADMIN_DNS=${ADMIN_DN_JOINED}"
-  echo "PKI_VERIFY_REVOCATION=${VERIFY_REVOCATION}"
-  echo "PKI_HTTPS_PORT=${HTTPS_PORT}"
-  echo "PKI_HTTP_PORT=${HTTP_PORT}"
-  echo "PKI_E2E_URL=${PKI_E2E_URL}"
-  echo "BACKEND_BIND_HOST=${BACKEND_BIND_HOST}"
-  echo ""
-  echo "# PKI_TRUSTED_PROXIES source: ${TRUSTED_PROXIES_SOURCE}"
-  echo "# would write:"
-  echo "#   ${PKI_DIR}/pki-test.env"
-  echo "#   ${PKI_DIR}/pki-test.compose.yml"
-  exit 0
+    echo "PKI_ENABLED=true"
+    echo "PKI_TRUSTED_PROXIES=${TRUSTED_PROXIES}"
+    echo "PKI_ADMIN_DNS=${ADMIN_DN_JOINED}"
+    echo "PKI_VERIFY_REVOCATION=${VERIFY_REVOCATION}"
+    echo "PKI_HTTPS_PORT=${HTTPS_PORT}"
+    echo "PKI_HTTP_PORT=${HTTP_PORT}"
+    echo "PKI_E2E_URL=${PKI_E2E_URL}"
+    echo "BACKEND_BIND_HOST=${BACKEND_BIND_HOST}"
+    echo ""
+    echo "# PKI_TRUSTED_PROXIES source: ${TRUSTED_PROXIES_SOURCE}"
+    echo "# would write:"
+    echo "#   ${PKI_DIR}/pki-test.env"
+    echo "#   ${PKI_DIR}/pki-test.compose.yml"
+    exit 0
 fi
 
 # ---------------------------------------------------------------------------
@@ -432,50 +432,50 @@ fi
 ENV_FILE="${PKI_DIR}/pki-test.env"
 
 _env_kv() {
-  local key="$1" value="$2"
-  case "$value" in
-    *"'"*)
-      echo "❌ ${key} contains a single quote, which the generated fragment cannot safely" >&2
-      echo "   quote for both docker compose AND 'set -a; source'. Value: ${value}" >&2
-      exit 1
-      ;;
-  esac
-  printf "%s='%s'\n" "$key" "$value"
+    local key="$1" value="$2"
+    case "$value" in
+        *"'"*)
+            echo "❌ ${key} contains a single quote, which the generated fragment cannot safely" >&2
+            echo "   quote for both docker compose AND 'set -a; source'. Value: ${value}" >&2
+            exit 1
+            ;;
+    esac
+    printf "%s='%s'\n" "$key" "$value"
 }
 
 {
-  echo "# AUTO-GENERATED by scripts/pki/generate-test-env.sh — do NOT edit, do NOT commit."
-  echo "# Regenerate: ./scripts/pki/generate-test-env.sh"
-  echo "# This file exists so PKI testing never requires editing .env."
-  echo "#"
-  echo "# One file, two consumers: valid as a \`docker compose env_file:\` entry (via"
-  echo "# the generated pki-test.compose.yml) AND as a \`set -a; source\` target for a"
-  echo "# shell/pytest run — see scripts/pki/generate-test-env.sh's header. Every value"
-  echo "# is single-quoted; both consumers strip/honour that identically (see above)."
-  echo ""
-  echo "# --- container-side (reaches backend via the generated compose overlay) ---"
-  _env_kv PKI_ENABLED "true"
-  _env_kv PKI_TRUSTED_PROXIES "$TRUSTED_PROXIES"
-  _env_kv RATE_LIMIT_TRUSTED_PROXIES "$TRUSTED_PROXIES"
-  _env_kv PKI_CERT_HEADER "X-Client-Cert"
-  _env_kv PKI_CERT_DN_HEADER "X-Client-Cert-DN"
-  _env_kv PKI_ADMIN_DNS "$ADMIN_DN_JOINED"
-  _env_kv PKI_VERIFY_REVOCATION "$VERIFY_REVOCATION"
-  _env_kv PKI_CA_CERT_PATH "/etc/opentranscribe/pki/ca.crt"
-  echo ""
-  echo "# --- host-side (compose interpolation + pytest) ---"
-  _env_kv PKI_HTTPS_PORT "$HTTPS_PORT"
-  _env_kv PKI_HTTP_PORT "$HTTP_PORT"
-  _env_kv PKI_E2E_URL "$PKI_E2E_URL"
-  _env_kv RUN_PKI_E2E "true"
-  echo "# docker-compose.yml publishes the backend at"
-  echo "# \${BACKEND_BIND_HOST:-127.0.0.1}:\${BACKEND_PORT}. opentr.sh sources this"
-  echo "# fragment with 'set -a' BEFORE assembling the compose chain, so this line is"
-  echo "# what keeps a --with-pki backend off the LAN: mTLS-terminating nginx is the"
-  echo "# only front door, and a DN header from a LAN peer can no longer reach the"
-  echo "# backend's own port at all (issue #620)."
-  _env_kv BACKEND_BIND_HOST "$BACKEND_BIND_HOST"
-} > "$ENV_FILE"
+    echo "# AUTO-GENERATED by scripts/pki/generate-test-env.sh — do NOT edit, do NOT commit."
+    echo "# Regenerate: ./scripts/pki/generate-test-env.sh"
+    echo "# This file exists so PKI testing never requires editing .env."
+    echo "#"
+    echo "# One file, two consumers: valid as a \`docker compose env_file:\` entry (via"
+    echo "# the generated pki-test.compose.yml) AND as a \`set -a; source\` target for a"
+    echo "# shell/pytest run — see scripts/pki/generate-test-env.sh's header. Every value"
+    echo "# is single-quoted; both consumers strip/honour that identically (see above)."
+    echo ""
+    echo "# --- container-side (reaches backend via the generated compose overlay) ---"
+    _env_kv PKI_ENABLED "true"
+    _env_kv PKI_TRUSTED_PROXIES "$TRUSTED_PROXIES"
+    _env_kv RATE_LIMIT_TRUSTED_PROXIES "$TRUSTED_PROXIES"
+    _env_kv PKI_CERT_HEADER "X-Client-Cert"
+    _env_kv PKI_CERT_DN_HEADER "X-Client-Cert-DN"
+    _env_kv PKI_ADMIN_DNS "$ADMIN_DN_JOINED"
+    _env_kv PKI_VERIFY_REVOCATION "$VERIFY_REVOCATION"
+    _env_kv PKI_CA_CERT_PATH "/etc/opentranscribe/pki/ca.crt"
+    echo ""
+    echo "# --- host-side (compose interpolation + pytest) ---"
+    _env_kv PKI_HTTPS_PORT "$HTTPS_PORT"
+    _env_kv PKI_HTTP_PORT "$HTTP_PORT"
+    _env_kv PKI_E2E_URL "$PKI_E2E_URL"
+    _env_kv RUN_PKI_E2E "true"
+    echo "# docker-compose.yml publishes the backend at"
+    echo "# \${BACKEND_BIND_HOST:-127.0.0.1}:\${BACKEND_PORT}. opentr.sh sources this"
+    echo "# fragment with 'set -a' BEFORE assembling the compose chain, so this line is"
+    echo "# what keeps a --with-pki backend off the LAN: mTLS-terminating nginx is the"
+    echo "# only front door, and a DN header from a LAN peer can no longer reach the"
+    echo "# backend's own port at all (issue #620)."
+    _env_kv BACKEND_BIND_HOST "$BACKEND_BIND_HOST"
+} >"$ENV_FILE"
 
 # ---------------------------------------------------------------------------
 # 5. Write the compose overlay. Paths are project-root-relative: compose
@@ -484,7 +484,7 @@ _env_kv() {
 #    Docker Compose v2.29.7 with a fragment declared from a subdirectory).
 # ---------------------------------------------------------------------------
 COMPOSE_FILE="${PKI_DIR}/pki-test.compose.yml"
-cat > "$COMPOSE_FILE" <<'EOF'
+cat >"$COMPOSE_FILE" <<'EOF'
 # AUTO-GENERATED by scripts/pki/generate-test-env.sh. Safe to delete; regenerated
 # on demand. Do NOT edit by hand, do NOT commit.
 #

@@ -27,7 +27,10 @@ cd "$REPO_ROOT" || exit 2
 
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
-RED='\033[0;31m'; GREEN='\033[0;32m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 : "${VERSION:?40-build.sh needs a version}"
 
@@ -94,7 +97,7 @@ build_leg() {
         USE_REMOTE_BUILDER="$use_remote" \
         BUILD_CACHE_REGISTRY="${BUILD_CACHE_REGISTRY:-false}" \
         ./scripts/docker-build-push.sh "$component" || rc=$?
-    echo -e "${BLUE}  build leg ${component} ${platform} end $(date -u +%FT%TZ) rc=${rc} duration_s=$(( $(date +%s) - leg_start ))${NC}" >&2
+    echo -e "${BLUE}  build leg ${component} ${platform} end $(date -u +%FT%TZ) rc=${rc} duration_s=$(($(date +%s) - leg_start))${NC}" >&2
     return "$rc"
 }
 
@@ -104,7 +107,7 @@ while IFS=$'\t' read -r component _capability platforms; do
     # blackwell is never part of a release build (built only on request, publishes no
     # versioned tag) -- same exclusion 50-scan.sh applies.
     [[ "$component" == "blackwell" ]] && continue
-    IFS=',' read -r -a plats <<< "$platforms"
+    IFS=',' read -r -a plats <<<"$platforms"
     for platform in "${plats[@]}"; do
         [[ -n "$platform" ]] || continue
         legs_declared=$((legs_declared + 1))
@@ -136,7 +139,9 @@ if [[ "${OT_BUILD_REMOTE_CONCURRENT:-false}" == "true" ]]; then
     remote_log="$(mktemp -t ot-build-remote.XXXXXX)"
     (
         for leg in "${remote_legs[@]}"; do
-            build_leg "${leg%%|*}" "${leg##*|}" || { echo "${leg}" > "${remote_log}.failed"; exit 1; }
+            build_leg "${leg%%|*}" "${leg##*|}" || {
+                echo "${leg}" >"${remote_log}.failed"; exit 1
+            }
         done
     ) >"$remote_log" 2>&1 &
     remote_pid=$!
@@ -151,7 +156,7 @@ if [[ "${OT_BUILD_REMOTE_CONCURRENT:-false}" == "true" ]]; then
     if wait "$remote_pid"; then
         legs_built=$((legs_built + ${#remote_legs[@]}))
     elif [[ -z "$failed_leg" ]]; then
-        failed_leg="$(tr '|' ' ' < "${remote_log}.failed" 2>/dev/null || echo 'a remote leg')"
+        failed_leg="$(tr '|' ' ' <"${remote_log}.failed" 2>/dev/null || echo 'a remote leg')"
     fi
     cat "$remote_log" >&2
     rm -f "$remote_log" "${remote_log}.failed"
@@ -164,13 +169,17 @@ else
     # temp path is a unique mktemp, per-leg image tags are distinct, builder choice is per-process.
     if [[ "${OT_BUILD_HOST_CONCURRENT:-false}" == "true" && ${#host_legs[@]} -gt 0 ]]; then
         host_jobs="${OT_BUILD_HOST_JOBS:-2}"
-        (( host_jobs >= 1 )) || host_jobs=1
+        ((host_jobs >= 1)) || host_jobs=1
         for ((i = 0; i < ${#host_legs[@]}; i += host_jobs)); do
-            batch_pids=(); batch_logs=(); batch_legs=()
+            batch_pids=()
+            batch_logs=()
+            batch_legs=()
             for leg in "${host_legs[@]:i:host_jobs}"; do
                 log="$(mktemp -t ot-build-host.XXXXXX)"
                 build_leg "${leg%%|*}" "${leg##*|}" >"$log" 2>&1 &
-                batch_pids+=($!); batch_logs+=("$log"); batch_legs+=("$leg")
+                batch_pids+=($!)
+                batch_logs+=("$log")
+                batch_legs+=("$leg")
             done
             for j in "${!batch_pids[@]}"; do
                 if wait "${batch_pids[$j]}"; then
@@ -209,7 +218,7 @@ fi
 # Zero declared legs is COULD NOT CHECK, never "nothing to build" — the same rule the scan
 # stage applies to an empty platform list. A silently empty table would otherwise let this
 # stage pass having built nothing, and `scan` would then find nothing to scan.
-if (( legs_declared == 0 )); then
+if ((legs_declared == 0)); then
     record platform-table-readable not-measured \
         "docker-build-push.sh list-platforms yielded no legs" \
         "./scripts/docker-build-push.sh list-platforms"
@@ -258,7 +267,7 @@ echo -e "${GREEN}built ${legs_built} architecture leg(s)${NC}" >&2
 declare -A ALL_REPO_FOR_COMPONENT=()
 while IFS=$'\t' read -r component repo; do
     [[ -n "$component" && -n "$repo" ]] || continue
-    [[ "$component" == "blackwell" ]] && continue   # publishes :blackwell, never :vX.Y.Z
+    [[ "$component" == "blackwell" ]] && continue # publishes :blackwell, never :vX.Y.Z
     ALL_REPO_FOR_COMPONENT["$component"]="$repo"
 done < <(./scripts/security-scan.sh list-repos)
 
@@ -290,12 +299,12 @@ while IFS=$'\t' read -r component capability platforms; do
     bare_retagged=$((bare_retagged + 1))
 done < <(./scripts/docker-build-push.sh list-platforms)
 
-if (( ${#bare_wrong[@]} )); then
+if ((${#bare_wrong[@]})); then
     record bare-tag-is-host-arch fail "${bare_wrong[*]}" \
         "./scripts/release.sh build $VERSION   # the host leg did not build, or its leg tag is missing"
     echo -e "${RED}the bare :$VERSION tag does not name the ${host_arch} leg: ${bare_wrong[*]}${NC}" >&2
     build_fail_out 1
-elif (( bare_retagged == 0 )); then
+elif ((bare_retagged == 0)); then
     # Zero checked is COULD NOT CHECK, never "nothing to do" — the same empty-set rule the
     # legs_declared branch above applies. A host with no matching leg for ANY component would
     # otherwise pass this silently while every rehearsal ran a foreign image.
@@ -335,7 +344,7 @@ while IFS=$'\t' read -r component capability platforms; do
         leg_problems+=("${component}: no repository in security-scan.sh list-repos")
         continue
     fi
-    IFS=',' read -r -a leg_plats <<< "$platforms"
+    IFS=',' read -r -a leg_plats <<<"$platforms"
     for leg_platform in "${leg_plats[@]}"; do
         [[ -n "$leg_platform" ]] || continue
         [[ "${HOST_ONLY:-false}" == "true" && "$leg_platform" != "${HOST_PLATFORM:-}" ]] && continue
@@ -353,18 +362,18 @@ while IFS=$'\t' read -r component capability platforms; do
     done
 done < <(./scripts/docker-build-push.sh list-platforms)
 
-if (( ${#leg_problems[@]} )); then
+if ((${#leg_problems[@]})); then
     record leg-image-ids-recorded fail "${leg_problems[*]}" \
         "./scripts/release.sh build $VERSION   # a declared leg is missing or is the wrong architecture"
     echo -e "${RED}could not capture every leg's image ID: ${leg_problems[*]}${NC}" >&2
     build_fail_out 1
-elif (( ${#leg_rows[@]} == 0 )); then
+elif ((${#leg_rows[@]} == 0)); then
     record leg-image-ids-recorded not-measured "no legs resolved, so nothing was recorded" \
         "./scripts/docker-build-push.sh list-platforms"
     build_fail_out 1
 else
     mkdir -p "$(dirname "$LEGS_FILE")"
-    printf '%s\n' "${leg_rows[@]}" > "${LEGS_FILE}.tmp" && mv "${LEGS_FILE}.tmp" "$LEGS_FILE"
+    printf '%s\n' "${leg_rows[@]}" >"${LEGS_FILE}.tmp" && mv "${LEGS_FILE}.tmp" "$LEGS_FILE"
     record leg-image-ids-recorded pass "${#leg_rows[@]} leg image ID(s) -> ${LEGS_FILE}"
 fi
 # --- END leg-image-ids ---
@@ -373,7 +382,7 @@ fi
 # 80-publish.sh / 90-promote.sh read to refuse a partial release; a full build clears it.
 HOST_ONLY_MARKER="$(dirname "$LEGS_FILE")/host-arch-only"
 if [[ "$HOST_ONLY" == "true" ]]; then
-    echo "host-arch-only: ${skipped_remote} non-host legs not built" > "$HOST_ONLY_MARKER"
+    echo "host-arch-only: ${skipped_remote} non-host legs not built" >"$HOST_ONLY_MARKER"
 else
     rm -f "$HOST_ONLY_MARKER"
 fi
@@ -437,10 +446,10 @@ while IFS=$'\t' read -r component capability platforms; do
     fi
 done < <(./scripts/docker-build-push.sh list-platforms)
 
-if (( ${#baked_wrong[@]} )); then
+if ((${#baked_wrong[@]})); then
     record baked-version-host-leg fail "${baked_wrong[*]}" \
         "rebuild with --build-arg APP_VERSION=$VERSION — see the Dockerfile's ARG block"
-elif (( baked_checked == 0 )); then
+elif ((baked_checked == 0)); then
     # No backend-derived component had a host-arch leg to run. That is COULD NOT CHECK for
     # the baked-version contract, not a pass: the whole point of this assertion is that an
     # image reporting "unknown" must never ship (issue #411).
@@ -455,7 +464,7 @@ fi
 # warn severity, matching today's behaviour: a component with no host-arch leg prints SKIP and
 # the stage passes, because `docker run` cannot execute a foreign architecture. Recording it
 # makes the gap visible in criteria[] rather than only in a SKIP line nobody greps.
-if (( ${#no_host_leg[@]} )); then
+if ((${#no_host_leg[@]})); then
     record host-arch-leg-present not-measured \
         "not run-checked on this host: ${no_host_leg[*]}" \
         "80-publish.sh verifies those legs' platform and size equivalence after publish"

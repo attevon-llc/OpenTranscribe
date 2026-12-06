@@ -12,7 +12,6 @@ t4_stack_independent_phases() {
     run_phase "DB session lifetime (no transaction across slow work)" \
         python3 "$SCRIPT_DIR/audit-session-lifetime.py" "$PROJECT_ROOT/backend/app"
 
-
     run_phase "Collection determinism (two processes, same test ids)" \
         bash -c '
             set -uo pipefail

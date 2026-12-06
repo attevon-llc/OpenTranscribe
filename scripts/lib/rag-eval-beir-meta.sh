@@ -32,16 +32,16 @@
 BEIR_DATASETS=(beir-hotpotqa beir-scifact)
 
 MLMETA+=(
-    [beir-hotpotqa.TIER]="A"
-    [beir-hotpotqa.NAME]="BEIR / HotpotQA — multi-hop QA over 5.23 M Wikipedia paragraphs"
-    [beir-hotpotqa.LICENSE]="Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)"
-    [beir-hotpotqa.LICENSE_URL]="https://hotpotqa.github.io/"
-    [beir-hotpotqa.HOMEPAGE]="https://hotpotqa.github.io/"
-    [beir-hotpotqa.SOURCE]="url:https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/"
-    [beir-hotpotqa.FILES]="hotpotqa.zip"
-    [beir-hotpotqa.SUBDIR]="beir/hotpotqa"
-    [beir-hotpotqa.EXTRACTS]="hotpotqa.zip:corpus.jsonl"
-    [beir-hotpotqa.NOTE]="THE SCALE ARM. 5,233,329 documents / 7,405 test queries / 2.0 gold docs per
+    ["beir-hotpotqa.TIER"]="A"
+    ["beir-hotpotqa.NAME"]="BEIR / HotpotQA — multi-hop QA over 5.23 M Wikipedia paragraphs"
+    ["beir-hotpotqa.LICENSE"]="Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)"
+    ["beir-hotpotqa.LICENSE_URL"]="https://hotpotqa.github.io/"
+    ["beir-hotpotqa.HOMEPAGE"]="https://hotpotqa.github.io/"
+    ["beir-hotpotqa.SOURCE"]="url:https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/"
+    ["beir-hotpotqa.FILES"]="hotpotqa.zip"
+    ["beir-hotpotqa.SUBDIR"]="beir/hotpotqa"
+    ["beir-hotpotqa.EXTRACTS"]="hotpotqa.zip:corpus.jsonl"
+    ["beir-hotpotqa.NOTE"]="THE SCALE ARM. 5,233,329 documents / 7,405 test queries / 2.0 gold docs per
               query — the only Tier A task in this lane big enough to show the hybrid
               BM25+kNN+RRF stack still works at five million documents, and multi-hop
               queries are the closest public analogue of #403's multi-file class.
@@ -56,16 +56,16 @@ MLMETA+=(
               Published BM25 nDCG@10 = 0.603 (BEIR Table 2). UKP-published MD5 for the
               zip is f412724f78b0d91183a0e86805e16114."
 
-    [beir-scifact.TIER]="A"
-    [beir-scifact.NAME]="BEIR / SciFact — scientific claim verification over 5,183 abstracts"
-    [beir-scifact.LICENSE]="CC BY 4.0 (claims + evidence annotations) / ODC-By 1.0 (corpus abstracts, via S2ORC)"
-    [beir-scifact.LICENSE_URL]="https://github.com/allenai/scifact/blob/master/LICENSE.md"
-    [beir-scifact.HOMEPAGE]="https://github.com/allenai/scifact"
-    [beir-scifact.SOURCE]="url:https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/"
-    [beir-scifact.FILES]="scifact.zip"
-    [beir-scifact.SUBDIR]="beir/scifact"
-    [beir-scifact.EXTRACTS]="scifact.zip:corpus.jsonl"
-    [beir-scifact.NOTE]="THE LONG-DOCUMENT ARM, and the cleanest licence in BEIR: allenai/scifact's
+    ["beir-scifact.TIER"]="A"
+    ["beir-scifact.NAME"]="BEIR / SciFact — scientific claim verification over 5,183 abstracts"
+    ["beir-scifact.LICENSE"]="CC BY 4.0 (claims + evidence annotations) / ODC-By 1.0 (corpus abstracts, via S2ORC)"
+    ["beir-scifact.LICENSE_URL"]="https://github.com/allenai/scifact/blob/master/LICENSE.md"
+    ["beir-scifact.HOMEPAGE"]="https://github.com/allenai/scifact"
+    ["beir-scifact.SOURCE"]="url:https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/"
+    ["beir-scifact.FILES"]="scifact.zip"
+    ["beir-scifact.SUBDIR"]="beir/scifact"
+    ["beir-scifact.EXTRACTS"]="scifact.zip:corpus.jsonl"
+    ["beir-scifact.NOTE"]="THE LONG-DOCUMENT ARM, and the cleanest licence in BEIR: allenai/scifact's
               LICENSE.md grants each component separately — claims and evidence
               annotations CC BY 4.0, corpus abstracts ODC-By 1.0 as part of S2ORC,
               code Apache-2.0. Both data grants are Tier A under this repo's tiering.

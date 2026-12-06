@@ -22,15 +22,15 @@ scan_policy_files() {
 # sha256 over the policy files' names and contents, in a stable order. Prints nothing and
 # fails if sha256sum is missing, so a caller compares against an empty string and re-scans.
 scan_policy_sha() {
-    command -v sha256sum > /dev/null 2>&1 || return 1
+    command -v sha256sum >/dev/null 2>&1 || return 1
     local files
     files=$(scan_policy_files | LC_ALL=C sort) || return 1
     [ -n "${files}" ] || return 1
     local f
     while IFS= read -r f; do
         printf '%s\n' "${f#"${SCRIPT_DIR}"/}"
-        sha256sum < "${f}"
-    done <<< "${files}" | sha256sum | cut -d' ' -f1
+        sha256sum <"${f}"
+    done <<<"${files}" | sha256sum | cut -d' ' -f1
 }
 
 # Digest-equality scan reuse (issue #937).

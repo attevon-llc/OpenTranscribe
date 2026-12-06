@@ -49,13 +49,18 @@ source "$SCRIPT_DIR/release/patch-lib.sh"
 # shellcheck source=release/live-stack-lib.sh
 source "$SCRIPT_DIR/release/live-stack-lib.sh"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; BOLD='\033[1m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+BOLD='\033[1m'
+NC='\033[0m'
 
 # Logs to stderr so --json output on stdout stays machine-parseable.
-log()  { echo -e "${BLUE}[release]${NC} $*" >&2; }
-ok()   { echo -e "${GREEN}[release] ✓${NC} $*" >&2; }
+log() { echo -e "${BLUE}[release]${NC} $*" >&2; }
+ok() { echo -e "${GREEN}[release] ✓${NC} $*" >&2; }
 warn() { echo -e "${YELLOW}[release] ⚠${NC} $*" >&2; }
-err()  { echo -e "${RED}${BOLD}[release] ✗${NC} $*" >&2; }
+err() { echo -e "${RED}${BOLD}[release] ✗${NC} $*" >&2; }
 
 EXIT_GATE=1
 EXIT_MISUSE=2
@@ -78,7 +83,8 @@ ledger_dir() { echo "$REPO_ROOT/.release/${1:?version}"; }
 
 ledger_record() {
     local version="$1" stage="$2" status="$3" detail="${4:-}"
-    local dir; dir="$(ledger_dir "$version")/steps"
+    local dir
+    dir="$(ledger_dir "$version")/steps"
     mkdir -p "$dir"
     {
         echo "status=$status"
@@ -94,13 +100,14 @@ ledger_record() {
         # whole run immediately after a SUCCESSFUL stage — the success line never
         # printed and release.sh exited 1 on a fully passing preflight.
         if [[ -n "$detail" ]]; then echo "detail=$detail"; fi
-    } > "$dir/$stage"
+    } >"$dir/$stage"
     return 0
 }
 
 ledger_status() {
     local version="$1" stage="$2"
-    local f; f="$(ledger_dir "$version")/steps/$stage"
+    local f
+    f="$(ledger_dir "$version")/steps/$stage"
     [[ -f "$f" ]] && grep -m1 '^status=' "$f" | cut -d= -f2 || echo "pending"
 }
 
@@ -119,7 +126,8 @@ cmd_reset() {
     local version="${1:-}"
     [[ -n "$version" ]] || version="$(ver_to_version)"
     version="$(ver_normalize "$version")"
-    local dir; dir="$(ledger_dir "$version")"
+    local dir
+    dir="$(ledger_dir "$version")"
 
     if [[ ! -d "$dir" ]]; then
         ok "no ledger for $version — nothing to reset"
@@ -135,7 +143,9 @@ cmd_reset() {
 
     if [[ "${ASSUME_YES:-false}" != "true" ]]; then
         read -r -p "Clear the ledger for $version? [y/N] " reply
-        [[ "$reply" == "y" || "$reply" == "Y" ]] || { err "aborted"; return $EXIT_ABORT; }
+        [[ "$reply" == "y" || "$reply" == "Y" ]] || {
+            err "aborted"; return $EXIT_ABORT
+        }
     fi
 
     rm -rf "${dir:?}/steps"
@@ -165,14 +175,15 @@ cmd_status() {
     echo
     printf '  %-12s %s\n' "STAGE" "STATUS"
     for stage in "${STAGES[@]}"; do
-        local st; st="$(ledger_status "$version" "$stage")"
+        local st
+        st="$(ledger_status "$version" "$stage")"
         local mark="  "
         case "$st" in
-            done)       mark="✓ " ;;
-            failed)     mark="✗ " ;;
-            aborted)    mark="⊘ " ;;
+            done) mark="✓ " ;;
+            failed) mark="✗ " ;;
+            aborted) mark="⊘ " ;;
             overridden) mark="! " ;;
-            skipped)    mark="- " ;;
+            skipped) mark="- " ;;
         esac
         printf '  %s%-12s %s\n' "$mark" "$stage" "$st"
     done
@@ -180,7 +191,9 @@ cmd_status() {
 
 cmd_explain() {
     local stage="${1:-}"
-    [[ -n "$stage" ]] || { err "explain needs a stage name"; return $EXIT_MISUSE; }
+    [[ -n "$stage" ]] || {
+        err "explain needs a stage name"; return $EXIT_MISUSE
+    }
     local script
     script="$SCRIPT_DIR/release/$(stage_script "$stage")"
     if [[ ! -f "$script" ]]; then
@@ -199,24 +212,25 @@ cmd_explain() {
 stage_script() {
     case "$1" in
         preflight) echo "10-preflight.sh" ;;
-        bump)      echo "20-bump.sh" ;;
-        verify)    echo "30-verify.sh" ;;
-        build)     echo "40-build.sh" ;;
-        scan)      echo "50-scan.sh" ;;
-        test)      echo "60-test.sh" ;;
-        rehearse)  echo "65-rehearse.sh" ;;
-        tag)       echo "70-tag.sh" ;;
-        publish)   echo "80-publish.sh" ;;
-        smoke)     echo "85-smoke.sh" ;;
-        promote)   echo "90-promote.sh" ;;
-        finish)    echo "95-finish.sh" ;;
-        *)         echo "" ;;
+        bump) echo "20-bump.sh" ;;
+        verify) echo "30-verify.sh" ;;
+        build) echo "40-build.sh" ;;
+        scan) echo "50-scan.sh" ;;
+        test) echo "60-test.sh" ;;
+        rehearse) echo "65-rehearse.sh" ;;
+        tag) echo "70-tag.sh" ;;
+        publish) echo "80-publish.sh" ;;
+        smoke) echo "85-smoke.sh" ;;
+        promote) echo "90-promote.sh" ;;
+        finish) echo "95-finish.sh" ;;
+        *) echo "" ;;
     esac
 }
 
 run_stage() {
     local version="$1" stage="$2"
-    local script_name; script_name="$(stage_script "$stage")"
+    local script_name
+    script_name="$(stage_script "$stage")"
 
     if [[ -z "$script_name" ]]; then
         warn "stage '$stage' is not implemented yet — skipping"
@@ -225,7 +239,9 @@ run_stage() {
     fi
 
     local script="$SCRIPT_DIR/release/$script_name"
-    [[ -x "$script" ]] || { err "missing or non-executable: $script"; return $EXIT_MISUSE; }
+    [[ -x "$script" ]] || {
+        err "missing or non-executable: $script"; return $EXIT_MISUSE
+    }
 
     if [[ " $EXTERNAL_STAGES " == *" $stage "* ]]; then
         warn "stage '$stage' publishes outside this repository"
@@ -245,9 +261,10 @@ run_stage() {
     # Read by ledger_record below (dynamic scope); local so parallel stages never share them.
     local LEDGER_STARTED LEDGER_DURATION_S
     LEDGER_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    local started_epoch; started_epoch="$(date +%s)"
+    local started_epoch
+    started_epoch="$(date +%s)"
     RELEASE_VERSION="$version" JSON_OUT="${JSON_OUT:-false}" "$script" "$version" || rc=$?
-    LEDGER_DURATION_S=$(( $(date +%s) - started_epoch ))
+    LEDGER_DURATION_S=$(($(date +%s) - started_epoch))
 
     case $rc in
         0)
@@ -261,13 +278,17 @@ run_stage() {
             if [[ "$stage" == "rehearse" && -n "${OT_PATCH_SKIP_REASON:-}" ]]; then
                 done_detail="patch-rehearsal-waived: ${OT_PATCH_SKIP_REASON}"
             fi
-            ledger_record "$version" "$stage" "done" "$done_detail"; ok "$stage" ;;
+            ledger_record "$version" "$stage" "done" "$done_detail"
+            ok "$stage"
+            ;;
         "$EXIT_MISUSE")
             ledger_record "$version" "$stage" "failed" "misuse"
-            err "$stage: bad invocation" ;;
+            err "$stage: bad invocation"
+            ;;
         "$EXIT_PRECONDITION")
             ledger_record "$version" "$stage" "failed" "precondition"
-            err "$stage: a precondition is unmet (see above) — this is not a gate failure" ;;
+            err "$stage: a precondition is unmet (see above) — this is not a gate failure"
+            ;;
         "$EXIT_ABORT")
             # An abort means the operator declined the stage's own confirmation
             # prompt (e.g. rehearse's `I UNDERSTAND` gate) — nothing ran, so there
@@ -289,7 +310,8 @@ run_stage() {
                 warn "  re-run '$stage' and answer the prompt (or pass --yes) instead of forcing"
             fi
             ledger_record "$version" "$stage" "aborted" "exit=$rc; operator=${USER:-unknown}"
-            err "$stage aborted by operator (exit $rc) — nothing ran" ;;
+            err "$stage aborted by operator (exit $rc) — nothing ran"
+            ;;
         *)
             # An overridden gate still FAILED. The distinction the ledger records
             # is that a named operator accepted the failure and said why -- the
@@ -307,7 +329,8 @@ run_stage() {
                 ledger_record "$version" "$stage" "failed" "exit=$rc"
                 err "$stage failed (exit $rc)"
                 rc=$EXIT_GATE
-            fi ;;
+            fi
+            ;;
     esac
     return $rc
 }
@@ -364,7 +387,9 @@ cmd_run() {
         to_run+=("$stage")
     done
 
-    [[ ${#to_run[@]} -gt 0 ]] || { err "no stages selected"; return $EXIT_MISUSE; }
+    [[ ${#to_run[@]} -gt 0 ]] || {
+        err "no stages selected"; return $EXIT_MISUSE
+    }
 
     log "stages: ${to_run[*]}"
 
@@ -381,13 +406,15 @@ cmd_run() {
     trap 'exit 143' TERM
 
     local rc=0
-    if [[ "$SERIAL" != "true" && "${DRY_RUN:-false}" != "true" \
-          && " ${to_run[*]} " == *" test "* && " ${to_run[*]} " == *" build "* ]]; then
+    if [[ "$SERIAL" != "true" && "${DRY_RUN:-false}" != "true" &&
+        " ${to_run[*]} " == *" test "* && " ${to_run[*]} " == *" build "* ]]; then
         run_stages_overlapped "$version" "${to_run[@]}" || rc=$?
     else
         local stage
         for stage in "${to_run[@]}"; do
-            run_stage "$version" "$stage" || { rc=$?; break; }
+            run_stage "$version" "$stage" || {
+                rc=$?; break
+            }
         done
     fi
     [[ $rc -eq 0 ]] || return $rc
@@ -412,7 +439,10 @@ run_stages_overlapped() {
     for stage in "$@"; do
         case "$stage" in
             test) have_test=true ;;
-            build|scan) chain+=("$stage"); have_chain=true ;;
+            build | scan)
+                chain+=("$stage")
+                have_chain=true
+                ;;
             *) if $have_test || $have_chain; then post+=("$stage"); else pre+=("$stage"); fi ;;
         esac
     done
@@ -422,21 +452,24 @@ run_stages_overlapped() {
         run_stage "$version" "$stage" || return $?
     done
 
-    local logdir; logdir="$(ledger_dir "$version")/logs"
+    local logdir
+    logdir="$(ledger_dir "$version")/logs"
     mkdir -p "$logdir"
     log "overlap: test (log: $logdir/test.log) beside ${chain[*]}"
 
     local test_rc=0 chain_rc=0 test_pid
     COLD_EARLY_PID=""
     if [[ "${JSON_OUT:-false}" == "true" ]]; then
-        run_stage "$version" test > "$logdir/test.json" 2> "$logdir/test.log" &
+        run_stage "$version" test >"$logdir/test.json" 2>"$logdir/test.log" &
     else
-        run_stage "$version" test > "$logdir/test.log" 2>&1 &
+        run_stage "$version" test >"$logdir/test.log" 2>&1 &
     fi
     test_pid=$!
 
     for stage in "${chain[@]}"; do
-        run_stage "$version" "$stage" || { chain_rc=$?; break; }
+        run_stage "$version" "$stage" || {
+            chain_rc=$?; break
+        }
         if [[ "$stage" == "build" ]]; then start_cold_cache_early "$version" "$logdir"; fi
     done
     # Advisory: rehearse reuses the evidence only if valid, else runs D itself.
@@ -446,9 +479,15 @@ run_stages_overlapped() {
     log "test finished (exit $test_rc); its output is in $logdir/test.log"
     tail -n 15 "$logdir/test.log" >&2 || true
 
-    if (( test_rc != 0 )); then err "test failed (exit $test_rc)"; rc=$test_rc; fi
-    if (( chain_rc != 0 )); then err "${chain[*]} failed (exit $chain_rc)"; (( rc != 0 )) || rc=$chain_rc; fi
-    (( rc == 0 )) || return $rc
+    if ((test_rc != 0)); then
+        err "test failed (exit $test_rc)"
+        rc=$test_rc
+    fi
+    if ((chain_rc != 0)); then
+        err "${chain[*]} failed (exit $chain_rc)"
+        ((rc != 0)) || rc=$chain_rc
+    fi
+    ((rc == 0)) || return $rc
 
     for stage in "${post[@]}"; do
         run_stage "$version" "$stage" || return $?
@@ -466,35 +505,59 @@ start_cold_cache_early() {
     [[ " ${to_run[*]} " == *" rehearse "* ]] || return 0
     log "scenario D starts now, beside scan (log: $logdir/cold-cache.log)"
     RELEASE_VERSION="$version" "$SCRIPT_DIR/release/65-rehearse.sh" --cold-cache-only "$version" \
-        > "$logdir/cold-cache.log" 2>&1 &
+        >"$logdir/cold-cache.log" 2>&1 &
     COLD_EARLY_PID=$!
 }
 
 # ───────────────────────────────────────────────────────────── arg parsing
 
-COMMAND="${1:-}"; shift || true
+COMMAND="${1:-}"
+shift || true
 
-SKIP_STAGES=""; ONLY_STAGES=""; FROM_STAGE=""
-DRY_RUN=false; JSON_OUT=false; ASSUME_YES=false; PATCH_MODE=false
+SKIP_STAGES=""
+ONLY_STAGES=""
+FROM_STAGE=""
+DRY_RUN=false
+JSON_OUT=false
+ASSUME_YES=false
+PATCH_MODE=false
 SERIAL="${RELEASE_SERIAL:-false}"
 if [[ "$SERIAL" == "1" ]]; then SERIAL=true; fi
 POSITIONAL=()
 # stage -> the reason its failure was accepted. Consulted by run_stage.
 declare -A FORCE_REASON=()
 
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
-        --skip)    SKIP_STAGES="$2"; shift 2 ;;
-        --only)    ONLY_STAGES="$2"; shift 2 ;;
-        --from)    FROM_STAGE="$2"; shift 2 ;;
-        --dry-run) DRY_RUN=true; shift ;;
-        --json)    JSON_OUT=true; shift ;;
-        --yes)     ASSUME_YES=true; shift ;;
-        --patch)   PATCH_MODE=true; shift ;;
-        --serial)  SERIAL=true; shift ;;
+        --skip)
+            SKIP_STAGES="$2"; shift 2
+            ;;
+        --only)
+            ONLY_STAGES="$2"; shift 2
+            ;;
+        --from)
+            FROM_STAGE="$2"; shift 2
+            ;;
+        --dry-run)
+            DRY_RUN=true; shift
+            ;;
+        --json)
+            JSON_OUT=true; shift
+            ;;
+        --yes)
+            ASSUME_YES=true; shift
+            ;;
+        --patch)
+            PATCH_MODE=true; shift
+            ;;
+        --serial)
+            SERIAL=true; shift
+            ;;
         # Recorded exception: build/scan/rehearse the host-arch legs only. Publish and promote
         # refuse a build made this way. Same switch as RELEASE_HOST_ARCH_ONLY=1.
-        --host-arch-only) export RELEASE_HOST_ARCH_ONLY=1; shift ;;
+        --host-arch-only)
+            export RELEASE_HOST_ARCH_ONLY=1; shift
+            ;;
         # --force-<stage> "reason". The reason is REQUIRED: an override with no
         # recorded justification is the thing this whole mechanism exists to
         # prevent, so there is deliberately no bare --force.
@@ -508,24 +571,35 @@ while (( $# > 0 )); do
                 err "--force-${_fstage} requires a reason: --force-${_fstage} \"why this is acceptable\""
                 exit $EXIT_MISUSE
             fi
-            FORCE_REASON["$_fstage"]="$2"; shift 2 ;;
-        -h|--help) usage; exit 0 ;;
-        -*)        err "unknown option: $1"; exit $EXIT_MISUSE ;;
-        *)         POSITIONAL+=("$1"); shift ;;
+            FORCE_REASON["$_fstage"]="$2"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        -*)
+            err "unknown option: $1"; exit $EXIT_MISUSE
+            ;;
+        *)
+            POSITIONAL+=("$1"); shift
+            ;;
     esac
 done
 export DRY_RUN JSON_OUT ASSUME_YES
 
 case "$COMMAND" in
-    ""|help|-h|--help) usage; exit 0 ;;
-    status)  cmd_status "${POSITIONAL[0]:-}" ;;
-    reset)   cmd_reset "${POSITIONAL[0]:-}" ;;
+    "" | help | -h | --help)
+        usage; exit 0
+        ;;
+    status) cmd_status "${POSITIONAL[0]:-}" ;;
+    reset) cmd_reset "${POSITIONAL[0]:-}" ;;
     explain) cmd_explain "${POSITIONAL[0]:-}" ;;
     run)
-        [[ ${#POSITIONAL[@]} -ge 1 ]] || { err "run needs a version, e.g. run 0.5.0"; exit $EXIT_MISUSE; }
+        [[ ${#POSITIONAL[@]} -ge 1 ]] || {
+            err "run needs a version, e.g. run 0.5.0"; exit $EXIT_MISUSE
+        }
         cmd_run "$(ver_normalize "${POSITIONAL[0]}")"
         ;;
-    preflight|bump|verify|test|build|scan|rehearse|tag|publish|smoke|promote|finish)
+    preflight | bump | verify | test | build | scan | rehearse | tag | publish | smoke | promote | finish)
         version="${POSITIONAL[0]:-$(ver_to_version)}"
         version="$(ver_normalize "$version")"
         patch_prepare "$version"

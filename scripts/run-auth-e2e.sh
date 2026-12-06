@@ -41,7 +41,7 @@ _args=("$@")
 for _i in "${!_args[@]}"; do
     case "${_args[$_i]}" in
         --fresh=*) FRESH_NAME="${_args[$_i]#--fresh=}" ;;
-        --fresh)   FRESH_NAME="${_args[$((_i + 1))]:-}" ;;
+        --fresh) FRESH_NAME="${_args[$((_i + 1))]:-}" ;;
     esac
 done
 FRESH_ARGS=()
@@ -110,7 +110,7 @@ KEYCLOAK_OVERLAY_STARTED=false
 # Argument parsing
 # ============================================================================
 show_help() {
-    cat << 'EOF'
+    cat <<'EOF'
 Usage: scripts/run-auth-e2e.sh [OPTIONS]
 
 Runs all authentication E2E browser tests automatically.
@@ -146,18 +146,21 @@ while [ $# -gt 0 ]; do
     arg="$1"
     shift
     case "$arg" in
-        --fresh)             shift ;;  # value already read above
-        --fresh=*)           ;;
+        --fresh) shift ;; # value already read above
+        --fresh=*) ;;
         --skip-auth-buttons) SKIP_AUTH_BUTTONS=true ;;
-        --skip-ldap)         SKIP_LDAP=true ;;
-        --skip-pki)          SKIP_PKI=true ;;
-        --skip-mfa)          SKIP_MFA=true ;;
-        --headed)            HEADED=true ;;
-        --display=*)         DISPLAY_VAL="${arg#--display=}" ;;
-        --cleanup)           DO_CLEANUP=true ;;
-        --verbose)           VERBOSE=true ;;
-        --help|-h)           show_help ;;
-        *)                   echo -e "${RED}Unknown option: $arg${NC}"; show_help ;;
+        --skip-ldap) SKIP_LDAP=true ;;
+        --skip-pki) SKIP_PKI=true ;;
+        --skip-mfa) SKIP_MFA=true ;;
+        --headed) HEADED=true ;;
+        --display=*) DISPLAY_VAL="${arg#--display=}" ;;
+        --cleanup) DO_CLEANUP=true ;;
+        --verbose) VERBOSE=true ;;
+        --help | -h) show_help ;;
+        *)
+            echo -e "${RED}Unknown option: $arg${NC}"
+            show_help
+            ;;
     esac
 done
 if [ -n "$FRESH_NAME" ] && [ "${ST_PROJECT}" != "otfresh-${FRESH_NAME}" ]; then
@@ -180,11 +183,15 @@ fi
 # ============================================================================
 # Helper functions
 # ============================================================================
-log_phase() { echo -e "\n${BOLD}${BLUE}════════════════════════════════════════════════════════════════${NC}"; echo -e "${BOLD}${BLUE}  $1${NC}"; echo -e "${BOLD}${BLUE}════════════════════════════════════════════════════════════════${NC}\n"; }
-log_step()  { echo -e "${CYAN}  → $1${NC}"; }
-log_ok()    { echo -e "${GREEN}  ✓ $1${NC}"; }
-log_warn()  { echo -e "${YELLOW}  ⚠ $1${NC}"; }
-log_err()   { echo -e "${RED}  ✗ $1${NC}"; }
+log_phase() {
+    echo -e "\n${BOLD}${BLUE}════════════════════════════════════════════════════════════════${NC}"
+    echo -e "${BOLD}${BLUE}  $1${NC}"
+    echo -e "${BOLD}${BLUE}════════════════════════════════════════════════════════════════${NC}\n"
+}
+log_step() { echo -e "${CYAN}  → $1${NC}"; }
+log_ok() { echo -e "${GREEN}  ✓ $1${NC}"; }
+log_warn() { echo -e "${YELLOW}  ⚠ $1${NC}"; }
+log_err() { echo -e "${RED}  ✗ $1${NC}"; }
 
 port_open() {
     local host="${2:-localhost}"
@@ -370,7 +377,7 @@ cleanup_on_exit() {
         local idp_svc idp_container idp_started
         for idp_svc in lldap keycloak; do
             case "$idp_svc" in
-                lldap)    idp_started="$LLDAP_OVERLAY_STARTED" ;;
+                lldap) idp_started="$LLDAP_OVERLAY_STARTED" ;;
                 keycloak) idp_started="$KEYCLOAK_OVERLAY_STARTED" ;;
             esac
             [ "$idp_started" = true ] || continue
@@ -546,8 +553,8 @@ phase_2_ldap_keycloak() {
     # not running here. A stock default (3890/8180) would find the live stack's IdP from a
     # --fresh run and skip starting the fresh stack's own.
     # LDAPS is required too: a container started before the LDAPS overlay existed has only LDAP.
-    if [ -n "${LDAP_TEST_PORT:-}" ] && [ -n "${LDAP_TEST_LDAPS_PORT:-}" ] \
-        && port_open "$LDAP_TEST_PORT" && port_open "$LDAP_TEST_LDAPS_PORT"; then
+    if [ -n "${LDAP_TEST_PORT:-}" ] && [ -n "${LDAP_TEST_LDAPS_PORT:-}" ] &&
+        port_open "$LDAP_TEST_PORT" && port_open "$LDAP_TEST_LDAPS_PORT"; then
         log_ok "LLDAP already running"
     else
         idp_flags+=(--with-ldap-test)
@@ -580,10 +587,14 @@ phase_2_ldap_keycloak() {
     # proves the port is bound, and a batched start returns as soon as compose has created the
     # containers, not when Keycloak has finished booting.
     # Re-resolve: the overlays started above publish ports st_target could not observe before.
-    st_target --project "$ST_PROJECT" || { log_err "could not re-resolve project $ST_PROJECT"; return 1; }
+    st_target --project "$ST_PROJECT" || {
+        log_err "could not re-resolve project $ST_PROJECT"; return 1
+    }
     local p
     for p in LDAP_TEST_PORT LDAP_TEST_LDAPS_PORT LDAP_TEST_UI_PORT KEYCLOAK_PORT; do
-        [ -n "${!p:-}" ] || { log_err "$p not published by project $ST_PROJECT"; return 1; }
+        [ -n "${!p:-}" ] || {
+            log_err "$p not published by project $ST_PROJECT"; return 1
+        }
     done
     # The test fixtures read these (test_ldap_oidc.py), the same exports run-e2e.sh makes.
     export KEYCLOAK_URL="http://localhost:${KEYCLOAK_PORT}"
@@ -670,12 +681,17 @@ phase_3_pki() {
         RESULT_pki=1
         return 1
     fi
-    wait_for_port "${PKI_HTTPS_PORT}" 30 "PKI Frontend (HTTPS)" || { RESULT_pki=1; return 1; }
+    wait_for_port "${PKI_HTTPS_PORT}" 30 "PKI Frontend (HTTPS)" || {
+        RESULT_pki=1; return 1
+    }
 
     # Step 5: Enable PKI in backend auth config with admin DN
     log_step "Enabling PKI authentication in backend..."
     local token
-    token=$(get_admin_token) || { log_err "Failed to get admin token"; RESULT_pki=1; return 1; }
+    token=$(get_admin_token) || {
+        log_err "Failed to get admin token"
+        RESULT_pki=1; return 1
+    }
 
     # Get the pkiadmin cert DN for PKI_ADMIN_DNS. Deliberately NOT clients/admin.crt
     # (issue #593): that cert's email is admin@example.com, which collides with the
@@ -751,7 +767,10 @@ phase_4_mfa() {
     # Step 2: Enable MFA globally via admin API
     log_step "Enabling MFA globally..."
     local token
-    token=$(get_admin_token) || { log_err "Failed to get admin token"; RESULT_mfa=1; return 1; }
+    token=$(get_admin_token) || {
+        log_err "Failed to get admin token"
+        RESULT_mfa=1; return 1
+    }
     curl -sf -X PUT "${BACKEND_URL}/api/admin/auth-config/mfa" \
         -H "Authorization: Bearer $token" \
         -H "Content-Type: application/json" \
@@ -843,10 +862,10 @@ main() {
     echo ""
     echo -e "  Phases:"
     [ "$SKIP_AUTH_BUTTONS" = false ] && echo "    1. Auth Buttons & Local Login" || echo -e "    ${YELLOW}1. Auth Buttons (SKIP)${NC}"
-    [ "$SKIP_LDAP" = false ]         && echo "    2. LDAP/AD & Keycloak/OIDC"   || echo -e "    ${YELLOW}2. LDAP/Keycloak (SKIP)${NC}"
-    [ "$SKIP_PKI" = false ]          && echo "    3. PKI/X.509 Certificates"    || echo -e "    ${YELLOW}3. PKI (SKIP)${NC}"
-    [ "$SKIP_MFA" = false ]          && echo "    4. MFA/TOTP Authentication"   || echo -e "    ${YELLOW}4. MFA (SKIP)${NC}"
-    [ "$HEADED" = true ]             && echo -e "\n  Mode: ${CYAN}Headed (DISPLAY=$DISPLAY_VAL)${NC}" || echo -e "\n  Mode: Headless"
+    [ "$SKIP_LDAP" = false ] && echo "    2. LDAP/AD & Keycloak/OIDC" || echo -e "    ${YELLOW}2. LDAP/Keycloak (SKIP)${NC}"
+    [ "$SKIP_PKI" = false ] && echo "    3. PKI/X.509 Certificates" || echo -e "    ${YELLOW}3. PKI (SKIP)${NC}"
+    [ "$SKIP_MFA" = false ] && echo "    4. MFA/TOTP Authentication" || echo -e "    ${YELLOW}4. MFA (SKIP)${NC}"
+    [ "$HEADED" = true ] && echo -e "\n  Mode: ${CYAN}Headed (DISPLAY=$DISPLAY_VAL)${NC}" || echo -e "\n  Mode: Headless"
     echo ""
 
     check_prerequisites

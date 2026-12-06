@@ -33,20 +33,20 @@ set -euo pipefail
 
 REF="HEAD"
 while [ $# -gt 0 ]; do
-  case "$1" in
-    --ref)
-      REF="${2:?--ref needs a value}"
-      shift 2
-      ;;
-    -h | --help)
-      sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
-      exit 0
-      ;;
-    *)
-      echo "unknown argument: $1" >&2
-      exit 2
-      ;;
-  esac
+    case "$1" in
+        --ref)
+            REF="${2:?--ref needs a value}"
+            shift 2
+            ;;
+        -h | --help)
+            sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
 done
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -54,18 +54,18 @@ FIXTURE_REL="scripts/mypy_negative_control_fixture.py.txt"
 TARGET_REL="backend/app/zz_mypy_negative_control.py"
 
 # Prefer the pre-commit on PATH (CI), else the backend venv's.
-if command -v pre-commit > /dev/null 2>&1; then
-  PRE_COMMIT="pre-commit"
+if command -v pre-commit >/dev/null 2>&1; then
+    PRE_COMMIT="pre-commit"
 elif [ -x "$REPO_ROOT/backend/venv/bin/pre-commit" ]; then
-  PRE_COMMIT="$REPO_ROOT/backend/venv/bin/pre-commit"
+    PRE_COMMIT="$REPO_ROOT/backend/venv/bin/pre-commit"
 else
-  echo "no pre-commit found (PATH, or backend/venv/bin/pre-commit)" >&2
-  exit 2
+    echo "no pre-commit found (PATH, or backend/venv/bin/pre-commit)" >&2
+    exit 2
 fi
 
-git -C "$REPO_ROOT" rev-parse --verify --quiet "$REF^{commit}" > /dev/null || {
-  echo "unknown ref: $REF" >&2
-  exit 2
+git -C "$REPO_ROOT" rev-parse --verify --quiet "$REF^{commit}" >/dev/null || {
+    echo "unknown ref: $REF" >&2
+    exit 2
 }
 
 # Hooks export GIT_DIR and friends (githooks(5)); a scratch `git init` would otherwise act on the
@@ -74,10 +74,10 @@ while read -r _git_local_var; do unset "$_git_local_var"; done < <(git rev-parse
 
 RED="$(mktemp -d -t ot-redcheck.XXXXXX)"
 cleanup() {
-  # Only ever our own mktemp dir, and only if it still has the shape we made.
-  case "$RED" in
-    */ot-redcheck.*) rm -rf -- "$RED" ;;
-  esac
+    # Only ever our own mktemp dir, and only if it still has the shape we made.
+    case "$RED" in
+        */ot-redcheck.*) rm -rf -- "$RED" ;;
+    esac
 }
 trap cleanup EXIT
 
@@ -98,26 +98,26 @@ set -e
 total=0
 caught=0
 while IFS=: read -r lineno code; do
-  total=$((total + 1))
-  code="${code#* EXPECT: }"
-  code="${code%% *}"
-  # A here-string, not `printf | grep -q`: under pipefail grep -q's early exit can SIGPIPE the producer.
-  if grep -Eq "zz_mypy_negative_control\.py:${lineno}: error: .*\[${code}\]" <<< "$OUT"; then
-    echo "  caught       line ${lineno} [${code}]"
-    caught=$((caught + 1))
-  else
-    echo "  NOT caught   line ${lineno} [${code}]"
-  fi
+    total=$((total + 1))
+    code="${code#* EXPECT: }"
+    code="${code%% *}"
+    # A here-string, not `printf | grep -q`: under pipefail grep -q's early exit can SIGPIPE the producer.
+    if grep -Eq "zz_mypy_negative_control\.py:${lineno}: error: .*\[${code}\]" <<<"$OUT"; then
+        echo "  caught       line ${lineno} [${code}]"
+        caught=$((caught + 1))
+    else
+        echo "  NOT caught   line ${lineno} [${code}]"
+    fi
 done < <(grep -n '# EXPECT: ' "$TARGET_REL" | sed -E 's/^([0-9]+):.*(# EXPECT: .*)$/\1:\2/')
 
 if [ "$total" -eq 0 ]; then
-  echo "fixture has no EXPECT markers; the control itself is broken" >&2
-  exit 2
+    echo "fixture has no EXPECT markers; the control itself is broken" >&2
+    exit 2
 fi
 
 if [ "$caught" -eq "$total" ] && [ "$RC" -ne 0 ]; then
-  echo "caught ${caught}/${total}: the mypy hook rejects every deliberately wrong line"
-  exit 0
+    echo "caught ${caught}/${total}: the mypy hook rejects every deliberately wrong line"
+    exit 0
 fi
 
 echo "control NOT caught: ${caught}/${total} expected errors reported (hook exit ${RC})"

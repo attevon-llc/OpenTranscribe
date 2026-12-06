@@ -44,7 +44,11 @@ cd "$REPO_ROOT"
 # shellcheck source=release-tests/lib/assertions.sh
 source "$SCRIPT_DIR/release-tests/lib/assertions.sh"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 DOC_TABLE="docs-site/docs/operations/deployment-configuration.md"
 FRESH_NAME="validate"
@@ -55,11 +59,21 @@ FILTER=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --list) MODE_LIST=true; shift ;;
-        --json) MODE_JSON=true; shift ;;
-        --only) FILTER="$2"; shift 2 ;;
-        -h|--help) sed -n '2,35p' "$0" | sed 's/^# \?//'; exit 0 ;;
-        *) echo "unknown argument: $1" >&2; exit 2 ;;
+        --list)
+            MODE_LIST=true; shift
+            ;;
+        --json)
+            MODE_JSON=true; shift
+            ;;
+        --only)
+            FILTER="$2"; shift 2
+            ;;
+        -h | --help)
+            sed -n '2,35p' "$0" | sed 's/^# \?//'; exit 0
+            ;;
+        *)
+            echo "unknown argument: $1" >&2; exit 2
+            ;;
     esac
 done
 
@@ -149,8 +163,8 @@ fi
 # those are gitignored (present only on a machine that generated them). The chain does not
 # depend on their content, so point the launcher at empty stand-ins it already honours.
 TMP_CERT_DIR="$(mktemp -d -t ot-validate-certs.XXXXXX)"
-: > "$TMP_CERT_DIR/server.crt"
-: > "$TMP_CERT_DIR/server.key"
+: >"$TMP_CERT_DIR/server.crt"
+: >"$TMP_CERT_DIR/server.key"
 export NGINX_CERT_FILE="$TMP_CERT_DIR/server.crt" NGINX_CERT_KEY="$TMP_CERT_DIR/server.key"
 
 cleanup() {
@@ -183,9 +197,9 @@ resolve_chain() {
         printf '%s\n' "$out" >&2
         return 1
     fi
-    printf '%s\n' "$out" \
-        | sed -n '/Compose files:/,/Command that WOULD run/p' \
-        | sed -n 's/^[[:space:]]*-[[:space:]]*\(.*\)$/\1/p'
+    printf '%s\n' "$out" |
+        sed -n '/Compose files:/,/Command that WOULD run/p' |
+        sed -n 's/^[[:space:]]*-[[:space:]]*\(.*\)$/\1/p'
 }
 
 # ------------------------------------------------- dry-run-generated chain files
@@ -209,7 +223,7 @@ materialize_generated() {
     case "$1" in
         ".fresh/${FRESH_NAME}.yml")
             mkdir -p .fresh
-            printf 'services: {}\n' > "$1"
+            printf 'services: {}\n' >"$1"
             ;;
         scripts/pki/test-certs/pki-test.compose.yml)
             local f
@@ -251,9 +265,9 @@ check_documented_coverage() {
 
     # Flags appearing in the doc table's `./opentr.sh ...` command cells.
     local doc_flags uncovered=()
-    doc_flags="$(grep -o '`\./opentr\.sh[^`]*`' "$DOC_TABLE" \
-        | grep -o -- '--[a-z][a-z0-9-]*' \
-        | sort -u)"
+    doc_flags="$(grep -o '`\./opentr\.sh[^`]*`' "$DOC_TABLE" |
+        grep -o -- '--[a-z][a-z0-9-]*' |
+        sort -u)"
 
     local flag
     while IFS= read -r flag; do
@@ -261,12 +275,12 @@ check_documented_coverage() {
         # --build affects how images are produced, not which overlays load, so it
         # cannot change the resolved chain. Same for the --fresh companion flags,
         # which are exercised by the dev-fresh row.
-        case "$flag" in --build|--port-offset|--no-nas|--nas) continue ;; esac
+        case "$flag" in --build | --port-offset | --no-nas | --nas) continue ;; esac
         [[ "$matrix_args" == *"$flag"* ]] || uncovered+=("$flag")
-    done <<< "$doc_flags"
+    done <<<"$doc_flags"
 
     # Both base modes must be represented.
-    [[ "$matrix_args" == *"start dev"* ]]  || uncovered+=("start dev")
+    [[ "$matrix_args" == *"start dev"* ]] || uncovered+=("start dev")
     [[ "$matrix_args" == *"start prod"* ]] || uncovered+=("start prod")
 
     if [[ ${#uncovered[@]} -eq 0 ]]; then

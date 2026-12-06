@@ -38,27 +38,29 @@ stock_port_owners() {
         project="${project:--}"
         workdir="${workdir:--}"
         local -a entries=()
-        IFS=',' read -r -a entries <<< "$ports"
+        IFS=',' read -r -a entries <<<"$ports"
         for entry in "${entries[@]}"; do
             [[ "$entry" == *"->"* ]] || continue
             left="${entry%%->*}"
             hostport="${left##*:}"
             if [[ "$hostport" == *-* ]]; then
-                lo="${hostport%-*}"; hi="${hostport#*-}"
+                lo="${hostport%-*}"
+                hi="${hostport#*-}"
             else
-                lo="$hostport"; hi="$hostport"
+                lo="$hostport"
+                hi="$hostport"
             fi
             [[ "$lo" =~ ^[0-9]+$ && "$hi" =~ ^[0-9]+$ ]] || continue
-            (( lo < STOCK_PORT_LOW )) && lo="$STOCK_PORT_LOW"
-            (( hi > STOCK_PORT_HIGH )) && hi="$STOCK_PORT_HIGH"
-            for (( p = lo; p <= hi; p++ )); do
+            ((lo < STOCK_PORT_LOW)) && lo="$STOCK_PORT_LOW"
+            ((hi > STOCK_PORT_HIGH)) && hi="$STOCK_PORT_HIGH"
+            for ((p = lo; p <= hi; p++)); do
                 # IPv4 and IPv6 publishes of one port are one owner.
                 [[ -n "${seen["$p|$name"]:-}" ]] && continue
                 seen["$p|$name"]=1
                 printf '%s\t%s\t%s\t%s\n' "$p" "$name" "$project" "$workdir"
             done
         done
-    done <<< "$raw"
+    done <<<"$raw"
     return 0
 }
 
@@ -71,11 +73,14 @@ stock_port_stop_hint() {
     fi
     case "$project" in
         otfresh-*)
-            printf '%s./opentr.sh stop --fresh %s\n' "$prefix" "${project#otfresh-}" ;;
+            printf '%s./opentr.sh stop --fresh %s\n' "$prefix" "${project#otfresh-}"
+            ;;
         transcribe-app)
-            printf '%s./opentr.sh stop\n' "$prefix" ;;
+            printf '%s./opentr.sh stop\n' "$prefix"
+            ;;
         -)
-            printf 'docker stop %s   # not a compose project\n' "${container:-<container>}" ;;
+            printf 'docker stop %s   # not a compose project\n' "${container:-<container>}"
+            ;;
         *)
             # A `curl | bash` install (or a release-test leftover) is stopped through its own
             # copy of opentranscribe.sh, not this checkout's opentr.sh.
@@ -83,7 +88,8 @@ stock_port_stop_hint() {
                 printf '%s./opentranscribe.sh stop\n' "$prefix"
             else
                 printf './opentr.sh stop\n'
-            fi ;;
+            fi
+            ;;
     esac
 }
 
@@ -109,7 +115,7 @@ stock_port_check() {
         else
             held[$key]+=", ${container}:${port}"
         fi
-    done <<< "$rows"
+    done <<<"$rows"
 
     local key
     for key in "${order[@]}"; do

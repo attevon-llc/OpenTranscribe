@@ -8,10 +8,10 @@
 # lives in lib/target_guard.py so both callers (and the unit tests) share one definition.
 
 refuse_live_stack() {
-  local url="$1" allow="${2:-0}"
-  local guard
-  guard="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/target_guard.py"
-  local args=("$url")
-  [ "$allow" -eq 1 ] && args+=(--allow-live-dev)
-  python3 "$guard" "${args[@]}"
+    local url="$1" allow="${2:-0}"
+    local guard
+    guard="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/target_guard.py"
+    local args=("$url")
+    [ "$allow" -eq 1 ] && args+=(--allow-live-dev)
+    python3 "$guard" "${args[@]}"
 }

@@ -23,8 +23,8 @@ py="$root/backend/venv/bin/python"
 [ -x "$py" ] || py="$(command -v python3)"
 
 if [ "$#" -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-  sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'
-  exit 0
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'
+    exit 0
 fi
 
 # -I would drop PYTHONPATH, so put scripts/ on sys.path for the package and for e2e_bench.

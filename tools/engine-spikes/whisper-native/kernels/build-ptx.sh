@@ -23,10 +23,18 @@ pinned=yes
 usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 while [ $# -gt 0 ]; do
     case "$1" in
-        --out) out="$2"; shift 2 ;;
-        --unpinned) pinned=no; shift ;;
-        -h | --help) usage; exit 0 ;;
-        *) usage >&2; exit 2 ;;
+        --out)
+            out="$2"; shift 2
+            ;;
+        --unpinned)
+            pinned=no; shift
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            usage >&2; exit 2
+            ;;
     esac
 done
 
@@ -57,5 +65,5 @@ sha() { sha256sum "$1" | awk '{print $1}'; }
     echo "source whisper.cu: $(sha "$here/whisper.cu")"
     echo "whisper.sm80.ptx: $(sha "$out/whisper.sm80.ptx")"
     echo "whisper.sm86.cubin: $(sha "$out/whisper.sm86.cubin")"
-} > "$out/MANIFEST"
+} >"$out/MANIFEST"
 cat "$out/MANIFEST"

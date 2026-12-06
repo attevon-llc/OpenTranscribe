@@ -46,6 +46,13 @@ pub fn linear(x: &[f32], inputs: usize, w: &[f32], b: Option<&[f32]>) -> Vec<f32
 /// `nn.LayerNorm` over the last dimension `d`: biased variance, epsilon [`LAYER_NORM_EPS`].
 #[must_use]
 pub fn layer_norm(x: &[f32], d: usize, weight: &[f32], bias: &[f32]) -> Vec<f32> {
+    layer_norm_eps(x, d, weight, bias, LAYER_NORM_EPS)
+}
+
+/// `nn.LayerNorm` over the last dimension `d` with epsilon `eps`: biased variance, statistics in
+/// `f64`. The encoder runtime (`ot-encoder`) uses it at BERT's 1e-12 and DeBERTa's 1e-7.
+#[must_use]
+pub fn layer_norm_eps(x: &[f32], d: usize, weight: &[f32], bias: &[f32], eps: f64) -> Vec<f32> {
     let mut out = Vec::with_capacity(x.len());
     for row in x.chunks_exact(d) {
         let n = row.len() as f64;
@@ -55,7 +62,7 @@ pub fn layer_norm(x: &[f32], d: usize, weight: &[f32], bias: &[f32]) -> Vec<f32>
             .map(|v| (f64::from(*v) - mean).powi(2))
             .sum::<f64>()
             / n;
-        let inv = 1.0 / (var + LAYER_NORM_EPS).sqrt();
+        let inv = 1.0 / (var + eps).sqrt();
         for ((v, w), b) in row.iter().zip(weight).zip(bias) {
             out.push(((f64::from(*v) - mean) * inv * f64::from(*w) + f64::from(*b)) as f32);
         }

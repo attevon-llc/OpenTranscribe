@@ -43,6 +43,9 @@ pub const FEATURES: [&str; 3] = ["jobs.diarize", "embed.windows", "embed.quality
 /// The features served only while a gender model is loaded.
 pub const GENDER_FEATURES: [&str; 2] = ["jobs.gender", "embed.gender"];
 
+/// The gender model's name in `loaded_models` (its config table, `models.gender`).
+pub const GENDER_MODEL_ID: &str = "gender";
+
 /// Bounds of `Embed`, from `[models.speakrs-community1.embed]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EmbedLimits {
@@ -178,6 +181,9 @@ pub fn install(
     }
     components.jobs.sizes = Some(sizes);
     components.loaded_models.push(MODEL_ID.to_owned());
+    if gender.is_some() {
+        components.loaded_models.push(GENDER_MODEL_ID.to_owned());
+    }
     components
         .health
         .extend(info.health_fields(&ctx.settings.config, gender.is_some()));

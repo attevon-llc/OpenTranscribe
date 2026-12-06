@@ -2752,6 +2752,7 @@ dependencies = [
 name = "ot-engine-server"
 version = "0.8.0"
 dependencies = [
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "cargo_metadata",
@@ -2766,11 +2767,13 @@ dependencies = [
  "ot-engine-core",
  "ot-engine-diar",
  "ot-engine-gpu",
+ "ot-engine-live",
  "ot-engine-proto",
  "ot-engine-text",
  "ot-engine-vad",
  "ot-whisper",
  "prost",
+ "redis",
  "reqwest",
  "serde",
  "serde_json",

@@ -814,3 +814,282 @@ class TextService:
             timeout,
             metadata,
             _registered_method=True)
+
+
+class LiveControlServiceStub:
+    """---------------------------------------------------------------------------------------------
+    LiveControlService: the engine calls the API during a live session (issue #69). The direction
+    is reversed: the API serves it on `internal-rpc:8720`, on the
+    internal network only, and the engine is the client. Every call carries the internal secret
+    (`authorization: Bearer <secret>`, the rule of every other service here) and the session's
+    live token in `session_token`. The API checks the token's signature and audience, that its
+    session row is `minted`, `open` or `ending`, and that `eng` is the calling engine; it does not
+    check `exp` (the session row is the authority on liveness). A session the API no longer
+    considers live is answered PERMISSION_DENIED, and the engine ends it `revoked`. Each RPC has
+    its own request and response message (buf STANDARD lint), so either can grow alone.
+    """
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.Heartbeat = channel.unary_unary(
+                '/ot_engine.v1.LiveControlService/Heartbeat',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HeartbeatRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HeartbeatResponse.FromString,
+                _registered_method=True)
+        self.GetProfileCentroids = channel.unary_stream(
+                '/ot_engine.v1.LiveControlService/GetProfileCentroids',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetProfileCentroidsRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetProfileCentroidsResponse.FromString,
+                _registered_method=True)
+        self.ValidateIndexVersion = channel.unary_unary(
+                '/ot_engine.v1.LiveControlService/ValidateIndexVersion',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ValidateIndexVersionRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ValidateIndexVersionResponse.FromString,
+                _registered_method=True)
+        self.Checkpoint = channel.unary_unary(
+                '/ot_engine.v1.LiveControlService/Checkpoint',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CheckpointRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CheckpointResponse.FromString,
+                _registered_method=True)
+        self.SessionEnded = channel.unary_unary(
+                '/ot_engine.v1.LiveControlService/SessionEnded',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SessionEndedRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SessionEndedResponse.FromString,
+                _registered_method=True)
+
+
+class LiveControlServiceServicer:
+    """---------------------------------------------------------------------------------------------
+    LiveControlService: the engine calls the API during a live session (issue #69). The direction
+    is reversed: the API serves it on `internal-rpc:8720`, on the
+    internal network only, and the engine is the client. Every call carries the internal secret
+    (`authorization: Bearer <secret>`, the rule of every other service here) and the session's
+    live token in `session_token`. The API checks the token's signature and audience, that its
+    session row is `minted`, `open` or `ending`, and that `eng` is the calling engine; it does not
+    check `exp` (the session row is the authority on liveness). A session the API no longer
+    considers live is answered PERMISSION_DENIED, and the engine ends it `revoked`. Each RPC has
+    its own request and response message (buf STANDARD lint), so either can grow alone.
+    """
+
+    def Heartbeat(self, request, context):
+        """The session is open; every 10 s.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetProfileCentroids(self, request, context):
+        """The voiceprint rows the session's owner may match against, in chunks.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ValidateIndexVersion(self, request, context):
+        """Whether a loaded index still matches the owner's scope.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Checkpoint(self, request, context):
+        """New final segments and the archive's parts so far; every 30 s.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SessionEnded(self, request, context):
+        """The session ended; idempotent on the session id.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_LiveControlServiceServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'Heartbeat': grpc.unary_unary_rpc_method_handler(
+                    servicer.Heartbeat,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HeartbeatRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HeartbeatResponse.SerializeToString,
+            ),
+            'GetProfileCentroids': grpc.unary_stream_rpc_method_handler(
+                    servicer.GetProfileCentroids,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetProfileCentroidsRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.GetProfileCentroidsResponse.SerializeToString,
+            ),
+            'ValidateIndexVersion': grpc.unary_unary_rpc_method_handler(
+                    servicer.ValidateIndexVersion,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ValidateIndexVersionRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ValidateIndexVersionResponse.SerializeToString,
+            ),
+            'Checkpoint': grpc.unary_unary_rpc_method_handler(
+                    servicer.Checkpoint,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CheckpointRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CheckpointResponse.SerializeToString,
+            ),
+            'SessionEnded': grpc.unary_unary_rpc_method_handler(
+                    servicer.SessionEnded,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SessionEndedRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SessionEndedResponse.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'ot_engine.v1.LiveControlService', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('ot_engine.v1.LiveControlService', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class LiveControlService:
+    """---------------------------------------------------------------------------------------------
+    LiveControlService: the engine calls the API during a live session (issue #69). The direction
+    is reversed: the API serves it on `internal-rpc:8720`, on the
+    internal network only, and the engine is the client. Every call carries the internal secret
+    (`authorization: Bearer <secret>`, the rule of every other service here) and the session's
+    live token in `session_token`. The API checks the token's signature and audience, that its
+    session row is `minted`, `open` or `ending`, and that `eng` is the calling engine; it does not
+    check `exp` (the session row is the authority on liveness). A session the API no longer
+    considers live is answered PERMISSION_DENIED, and the engine ends it `revoked`. Each RPC has
+    its own request and response message (buf STANDARD lint), so either can grow alone.
+    """
+
+    @staticmethod
+    def Heartbeat(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.LiveControlService/Heartbeat',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.HeartbeatRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.HeartbeatResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetProfileCentroids(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_stream(
+            request,
+            target,
+            '/ot_engine.v1.LiveControlService/GetProfileCentroids',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.GetProfileCentroidsRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.GetProfileCentroidsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ValidateIndexVersion(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.LiveControlService/ValidateIndexVersion',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ValidateIndexVersionRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ValidateIndexVersionResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Checkpoint(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.LiveControlService/Checkpoint',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.CheckpointRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.CheckpointResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SessionEnded(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.LiveControlService/SessionEnded',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SessionEndedRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SessionEndedResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)

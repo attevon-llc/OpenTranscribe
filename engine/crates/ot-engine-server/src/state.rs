@@ -104,4 +104,7 @@ pub struct Shared {
     pub health: serde_json::Map<String, serde_json::Value>,
     /// Why a registration left the engine not ready, if one did.
     pub not_ready: Option<String>,
+    /// The live sequence slots, when live sessions are configured.
+    pub live_slots:
+        Option<ot_engine_live::slots::SlotTable<ot_engine_live::protocol::LiveEngineKind>>,
 }

@@ -89,6 +89,7 @@ pub struct Bound {
     http_router: axum::Router,
     grpc_extra: tonic::service::Routes,
     secret: Secret,
+    live: Option<crate::live::LiveMount>,
 }
 
 async fn listen(addr: SocketAddr) -> Result<TcpListener, ServeError> {
@@ -114,6 +115,7 @@ pub async fn bind(
         config_sha256: settings.config_sha256.clone(),
         engine_version: env!("CARGO_PKG_VERSION").to_owned(),
     }));
+    let live = crate::live::mount(&settings.config.live, &metrics, &secret);
     let readiness = Readiness::new();
     let admission = Admission::new(
         settings.admission,
@@ -176,13 +178,18 @@ pub async fn bind(
         loaded_models,
         health,
         not_ready,
+        live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
     });
-    let http_router = http::router(
+    let mut http_router = http::router(
         Arc::clone(&shared),
         http_routes,
         secret.clone(),
         settings.compat_routes_require_secret,
     );
+    if let Some(m) = &live {
+        // Not behind the internal secret: the live token authenticates the browser.
+        http_router = http_router.merge(m.router.clone());
+    }
     Ok(Bound {
         settings,
         shared,
@@ -191,6 +198,7 @@ pub async fn bind(
         http_router,
         grpc_extra,
         secret,
+        live,
     })
 }
 
@@ -266,6 +274,7 @@ impl Bound {
             http_router,
             grpc_extra,
             secret,
+            live,
         } = self;
         let stop = CancellationToken::new();
         let tasks = TaskTracker::new();
@@ -291,6 +300,9 @@ impl Bound {
             "grpc",
             grpc::serve(grpc, parts, stop.clone().cancelled_owned()),
         ));
+        if let Some(m) = &live {
+            m.spawn_background(&tasks, &stop);
+        }
         tasks.close();
 
         if let Some(reason) = &shared.not_ready {
@@ -307,6 +319,10 @@ impl Bound {
             }
         };
         shared.readiness.start_draining();
+        if let Some(m) = &live {
+            // Open sessions end `engine_shutdown` now and new handshakes get 503.
+            m.svc.shutdown.cancel();
+        }
         if let Some(jobs) = &shared.jobs {
             let report = jobs.drain(settings.drain).await;
             tracing::info!(aborted = report.aborted, "drained");

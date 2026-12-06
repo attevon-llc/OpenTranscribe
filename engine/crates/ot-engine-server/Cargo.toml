@@ -24,6 +24,9 @@ ot-engine-asr.workspace = true
 # The native Whisper runtime's exporter (feature `native-whisper`, `models export-whisper`).
 ot-whisper = { workspace = true, optional = true }
 ot-engine-text.workspace = true
+ot-engine-live.workspace = true
+async-trait.workspace = true
+redis.workspace = true
 base64.workspace = true
 clap.workspace = true
 reqwest.workspace = true

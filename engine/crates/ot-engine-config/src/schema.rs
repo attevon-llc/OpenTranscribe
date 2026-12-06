@@ -36,6 +36,57 @@ pub struct EngineConfig {
     pub vad: VadConfig,
     /// The `Text` service: roles and admission.
     pub text: TextConfig,
+    /// Live sessions (Wave 4).
+    pub live: LiveConfig,
+}
+
+/// Live sessions (Wave 4 plan sections 3.9 and 4.3). Infrastructure only: the user-facing
+/// switches are DB-backed settings on the API side. A slot count of 0 serves no live session
+/// on that engine kind; with every count 0 the `/v1/live` route is not mounted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveConfig {
+    /// This engine's routable name, the `eng` claim of the tokens minted for it and the
+    /// `<engine>` of the `/engine/<engine>/v1/live` proxy path.
+    pub engine_name: String,
+    /// Sequence slots of the NVIDIA streaming model.
+    pub max_streams: u32,
+    /// Sequence slots of the re-decode engines.
+    pub max_redecode_sessions: RedecodeSessions,
+    /// No audio from the socket for this long ends the session `idle` and frees its slot.
+    pub max_session_idle_ms: u64,
+    /// Seconds of audio each session's PCM ring holds.
+    pub ring_s: u32,
+    /// `Origin` values allowed to open a live socket (exact match).
+    pub allowed_origins: Vec<String>,
+    /// Directory of the API's Ed25519 public keys, one `<kid>.pub.pem` each.
+    pub keys_dir: String,
+    /// The API's internal `LiveControl` endpoint.
+    pub control_url: String,
+    /// Redis for single-use token ids and the `live_control` channel (no credentials here).
+    pub redis_url: String,
+    /// File holding the Redis password; empty for none.
+    pub redis_password_file: String,
+}
+
+impl LiveConfig {
+    /// Whether any live slot is configured.
+    #[must_use]
+    pub const fn enabled(&self) -> bool {
+        self.max_streams > 0
+            || self.max_redecode_sessions.parakeet > 0
+            || self.max_redecode_sessions.whisper > 0
+    }
+}
+
+/// Sequence slots per re-decode engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RedecodeSessions {
+    /// Parakeet re-decode sessions.
+    pub parakeet: u32,
+    /// Whisper re-decode sessions.
+    pub whisper: u32,
 }
 
 /// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).

@@ -4,7 +4,7 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, EngineConfig, ParakeetModelConfig, Residency, TextRole,
+    AsrRuntime, BatchingConfig, EngineConfig, LiveConfig, ParakeetModelConfig, Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -70,11 +70,64 @@ pub fn validate(
         issues: Vec::new(),
     };
     ranges(&mut k, c);
+    live(&mut k, &c.live);
     let summary = budget(&mut k, c, gpu);
     if k.issues.is_empty() {
         Ok(summary)
     } else {
         Err(k.issues)
+    }
+}
+
+fn live(k: &mut Checker<'_>, l: &LiveConfig) {
+    k.range("live.max_streams", l.max_streams.into(), 0, 1024);
+    let r = &l.max_redecode_sessions;
+    k.range(
+        "live.max_redecode_sessions.parakeet",
+        r.parakeet.into(),
+        0,
+        1024,
+    );
+    k.range(
+        "live.max_redecode_sessions.whisper",
+        r.whisper.into(),
+        0,
+        1024,
+    );
+    if !l.enabled() {
+        return;
+    }
+    k.range(
+        "live.max_session_idle_ms",
+        l.max_session_idle_ms,
+        1_000,
+        600_000,
+    );
+    k.range("live.ring_s", l.ring_s.into(), 5, 120);
+    for (key, value) in [
+        ("live.engine_name", &l.engine_name),
+        ("live.keys_dir", &l.keys_dir),
+        ("live.control_url", &l.control_url),
+        ("live.redis_url", &l.redis_url),
+    ] {
+        if value.is_empty() {
+            k.fail(key, value, "must be set while live slots are configured");
+        }
+    }
+    let routable = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    if !l.engine_name.chars().all(routable) {
+        k.fail(
+            "live.engine_name",
+            &l.engine_name,
+            "only a-z, 0-9 and - (the proxy path)",
+        );
+    }
+    if l.allowed_origins.is_empty() {
+        k.fail(
+            "live.allowed_origins",
+            "[]",
+            "no browser could open a live socket",
+        );
     }
 }
 

@@ -321,3 +321,34 @@ fn parakeet_scriptrs_defaults_are_scriptrs_own_and_rows_must_hold_max_batch() {
         .to_string();
     assert!(err.contains("models.parakeet-tdt-0_6b-v3.slices"), "{err}");
 }
+
+#[test]
+fn live_slots_without_a_key_directory_are_rejected() {
+    let f = operator("[live]\nmax_streams = 4\nkeys_dir = \"\"\n");
+    let err = check_file(f.path()).unwrap_err();
+    let issue = err
+        .issues()
+        .iter()
+        .find(|i| i.key_path == "live.keys_dir")
+        .unwrap_or_else(|| panic!("{err}"));
+    assert!(issue.layer.contains("operator file"), "{issue}");
+    // With no slot configured the same empty directory is fine: live is off.
+    check_file(operator("[live]\nkeys_dir = \"\"\n").path()).unwrap();
+    for (text, key) in [
+        (
+            "[live]\nmax_redecode_sessions = { parakeet = 2, whisper = 0 }\nengine_name = \"Engine_1\"\n",
+            "live.engine_name",
+        ),
+        (
+            "[live]\nmax_streams = 1\nallowed_origins = []\n",
+            "live.allowed_origins",
+        ),
+        ("[live]\nmax_streams = 1\nring_s = 1\n", "live.ring_s"),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+}

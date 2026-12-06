@@ -14,6 +14,7 @@ pub mod healthcheck;
 pub mod http;
 pub mod ingest;
 pub mod jobs;
+mod live;
 pub mod logging;
 pub mod models;
 pub mod parakeet;

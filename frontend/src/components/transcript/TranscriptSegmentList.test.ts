@@ -295,3 +295,51 @@ describe('TranscriptSegmentList confidence marker', () => {
     expect(container.querySelectorAll('.low-confidence-dot')).toHaveLength(1);
   });
 });
+
+describe('speaker colours by ordinal (plan F-d)', () => {
+  // Edit mode renders the speaker as a static badge, so no dropdown mocking is needed.
+  const rows = [
+    { uuid: 'x', speaker: { uuid: 'spk-a', name: 'SPEAKER_00' } },
+    { uuid: 'y', speaker: { uuid: 'spk-b', name: 'SPEAKER_01' } },
+    { uuid: 'z', speaker: { uuid: 'spk-a', name: 'SPEAKER_00', display_name: 'Ada' } },
+  ].map((s, i) => ({ ...s, start_time: i * 5, end_time: i * 5 + 5, text: `Line ${i}` }));
+  const grouped = rows.map((s, i) => ({
+    isOverlapGroup: false,
+    startSegmentIndex: i,
+    startTime: s.start_time,
+    endTime: s.end_time,
+    segments: [s],
+  }));
+
+  const toneOf = (container: HTMLElement, uuid: string) =>
+    (
+      container.querySelector(`[data-segment-id="${uuid}"] .speaker-badge`) as HTMLElement
+    ).style.getPropertyValue('--sp-fill');
+
+  beforeEach(() => vi.stubGlobal('IntersectionObserver', StubIntersectionObserver));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('numbers speakers by first appearance, keeping a speaker on one colour after a rename', () => {
+    const results = ['x', 'y', 'z'].map((editing) => {
+      const { container, unmount } = render(TranscriptSegmentList, {
+        props: {
+          file: { uuid: 'f1', transcript_segments: rows },
+          groupedTranscriptSegments: grouped,
+          diarizationDisabled: false,
+          editable: true,
+          editingSegmentId: editing,
+          totalSegments: 3,
+        },
+      });
+      const tone = toneOf(container, editing);
+      unmount();
+      return tone;
+    });
+    // Speaker A (renamed to "Ada" on the third row) is tone 1 on both rows; B is tone 2.
+    expect(results).toEqual([
+      'var(--speaker-1-fill)',
+      'var(--speaker-2-fill)',
+      'var(--speaker-1-fill)',
+    ]);
+  });
+});

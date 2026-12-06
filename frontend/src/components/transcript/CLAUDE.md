@@ -51,6 +51,11 @@ viewing/editing/export UI and dispatch intent back up.
   the portal DOM builders `$lib/speakers/speakerMenuDom`; `SegmentNewSpeakerModal.svelte` is the
   create-speaker step. See `src/lib/speakers/CLAUDE.md`.
 
+- **Speaker colour is the ordinal of first appearance** (`ordinalsByFirstAppearance` over the loaded
+  segments, keyed by speaker uuid), drawn by `transcriptCore/SpeakerBadge` in the segment chip and the
+  edit-mode label; a rename never recolours. The loaded segments are a start-ordered prefix, so the
+  order equals the server's `speaker-timeline` ordinal for every speaker seen so far.
+
 ## Conventions / patterns
 
 - Import via `$components`, i18n via `$t` from `$stores/locale`; speaker labels through

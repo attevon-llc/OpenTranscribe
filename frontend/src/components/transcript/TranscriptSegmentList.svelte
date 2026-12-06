@@ -6,6 +6,8 @@
   import type { Speaker } from '$lib/types/speaker';
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import SegmentSpeakerDropdown from '$components/SegmentSpeakerDropdown.svelte';
+  import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
+  import { ordinalsByFirstAppearance } from '$lib/transcriptCore/speakerPalette';
   import Spinner from '$components/ui/Spinner.svelte';
   import { highlightTextWithMatches, type SearchMatch } from '$lib/utils/searchHighlight';
   import { highlightClassifiedText, type MatchClassificationType } from '$lib/transcript/matchClassification';
@@ -236,6 +238,16 @@
     return map;
   })();
 
+  // Speaker colour is the ORDINAL of first appearance, never a hash of the name, so a rename
+  // keeps the colour. The loaded segments are a prefix of the transcript in start order, so their
+  // first-appearance order is the server's `speaker-timeline` ordinal for every speaker seen so far.
+  const speakerKey = (s: TranscriptSegment) => s.speaker?.uuid ?? s.speaker_id ?? s.speaker_label ?? null;
+  $: speakerOrdinals = ordinalsByFirstAppearance(
+    (file?.transcript_segments ?? []).map((s: TranscriptSegment) => speakerKey(s))
+  );
+  const ordinalOf = (s: TranscriptSegment, ordinals: Map<string, number>) =>
+    ordinals.get(speakerKey(s) ?? '') ?? 1;
+
   // Helper to get original segment index for search highlighting
   function getOriginalSegmentIndex(segment: TranscriptSegment): number {
     if (segment?.uuid != null && segmentIndexByUuid.has(segment.uuid)) {
@@ -341,7 +353,13 @@
           class="segment-speaker"
           class:search-match={speakerMatch.highlighted && !speakerMatch.isCurrent}
           class:current-match={speakerMatch.isCurrent}
-        >{translateSpeakerLabel(segment.speaker?.display_name || segment.speaker?.name || segment.speaker_label || $t('fileDetail.unknownSpeaker'))}</div>
+        >
+          <SpeakerBadge
+            ordinal={ordinalOf(segment, speakerOrdinals)}
+            label={translateSpeakerLabel(segment.speaker?.display_name || segment.speaker?.name || segment.speaker_label || $t('fileDetail.unknownSpeaker'))}
+            size="sm"
+          />
+        </div>
         {/if}
         <div class="segment-edit-input">
           <textarea bind:value={editingSegmentText} rows="3" class="segment-textarea"></textarea>
@@ -386,6 +404,7 @@
               highlighted={speakerMatch.highlighted}
               isCurrentMatch={speakerMatch.isCurrent}
               readOnly={!editable}
+              ordinal={ordinalOf(segment, speakerOrdinals)}
               on:change={handleSegmentSpeakerChange}
               on:speakerCreated={handleSpeakerCreated}
               on:speakerUpdate={handleSpeakerUpdate}
@@ -659,25 +678,20 @@
   }
 
   .segment-speaker {
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    padding: var(--space-0-5) var(--space-2);
-    border-radius: var(--radius-2xl);
-    white-space: nowrap;
-    min-width: fit-content;
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    border: 1px solid;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    transition: all var(--duration-base) ease;
-    color: var(--speaker-light);
+    display: inline-flex;
+    min-inline-size: fit-content;
+    max-inline-size: 150px;
+    border-radius: var(--radius-sm);
   }
 
-  /* Dark mode speaker colors */
-  :global([data-theme='dark']) .segment-speaker {
-    color: var(--speaker-dark);
+  /* A search match on the speaker rings the badge; the global highlight background would
+     only tint the gap around it. */
+  .segment-speaker.search-match {
+    outline: 2px solid var(--highlight-search-ring);
+  }
+
+  .segment-speaker.current-match {
+    outline: 2px solid var(--highlight-current-ring);
   }
 
   .segment-text {
@@ -894,12 +908,7 @@
     }
 
     .segment-speaker {
-      font-size: var(--font-size-2xs);
-      padding: 1px var(--space-1-5);
-      white-space: normal;
-      max-width: none;
-      text-align: center;
-      line-height: 1.3;
+      max-inline-size: none;
     }
 
     /* Text spans full width on row 2 */

@@ -13,6 +13,12 @@ larger run would do) and are marked as such. Where §11.0 and an older section d
 wins. Sample sizes and the timing set below are therefore smaller than §3 and §3.1 describe; the
 paper states the compressed design (§11.0.5) as its limitation, not the full one.
 
+**When it runs (coordinator, 2026-12-06, supersedes "one night" and "tonight" wherever they
+appear below):** the benchmark runs only after all v0.8.0 coding is finished. Until then the
+tooling (`scripts/paper_benchmark.py`, PT-1..PT-7) is proven on a small selection, accuracy only,
+with no timing claim and no window booked. The schedule of §11.0 is unchanged; only its start
+moves.
+
 Sources read for this plan (read them again before changing it):
 `docs/design/v080_optimization_plan.md` (§1, §8.2 gates, §9 Wave 5),
 `docs/design/v080_quantization_plan.md` (precision table, §1.1 Whisper GPU split),

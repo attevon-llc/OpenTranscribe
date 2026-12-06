@@ -34,6 +34,7 @@ members = [
   "crates/ot-spacy",
   "crates/ot-pii",
   "crates/ot-engine-text",
+  "crates/ot-engine-bench",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -152,6 +153,13 @@ speakrs = { version = "=0.8.1", default-features = false }
 # Docs: https://docs.rs/scriptrs/0.5.1/scriptrs/struct.SchedulerConfig.html
 scriptrs = { version = "=0.5.1", default-features = false }
 base64 = "=0.22.1"
+# L4-J: the live load harness. WebSocket client and server for `/v1/live`:
+# https://docs.rs/tokio-tungstenite/0.29.0/tokio_tungstenite/ (`connect` is the client without TLS;
+# the harness talks to the engine over the internal network or localhost). The test token is
+# signed with Ed25519, RFC 8037: https://docs.rs/ed25519-dalek/3.0.0/ed25519_dalek/ (`pem` loads a
+# PKCS#8 key).
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["connect"] }
+ed25519-dalek = { version = "=3.0.0", features = ["pem"] }
 # L4-I: the UTC timestamp of a licence acceptance. https://docs.rs/chrono/0.4.45/chrono/struct.DateTime.html
 # (`to_rfc3339_opts`); the `now` feature is `Utc::now()` without the time-zone database.
 chrono = { version = "=0.4.45", default-features = false, features = ["now"] }

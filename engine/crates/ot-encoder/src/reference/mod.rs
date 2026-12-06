@@ -1,9 +1,11 @@
 //! FP32 host references (plan section 3.3, `src/reference/`).
 //!
 //! - [`ops`]: the operations, reusing `ot_whisper::reference::ops` where identical.
-//! - [`bert`]: the whole BERT, RoBERTa/XLM-R and DistilBERT model with its head, checked against
-//!   `transformers` and sentence-transformers layer by layer (`tests/reference_tiny.rs`,
-//!   `tests/reference_real.rs`).
+//! - [`bert`]: the whole BERT, RoBERTa/XLM-R, DistilBERT, MPNet and DeBERTa-v2 model with its
+//!   head, checked against `transformers` and sentence-transformers layer by layer
+//!   (`tests/reference_tiny.rs`, `tests/reference_real.rs`, `tests/relpos_tiny.rs`).
+//! - [`relative`]: MPNet's and DeBERTa-v2's relative attention, and DeBERTa-v2's projections of
+//!   its relative embeddings, derived once at load.
 //! - [`wav2vec2`]: the gender model (wav2vec2 sequence classification) on clips, checked stage by
 //!   stage against `transformers` on real audio (`tests/reference_wav2vec2.rs`).
 //!
@@ -13,6 +15,7 @@
 
 pub mod bert;
 pub mod ops;
+pub mod relative;
 pub mod wav2vec2;
 
 use std::collections::BTreeMap;

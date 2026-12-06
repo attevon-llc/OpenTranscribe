@@ -154,7 +154,6 @@ def main() -> None:
     refuse_gpu()
 
     import torch
-    from safetensors.torch import save_file
 
     torch.set_num_threads(args.threads)
     lines = []
@@ -164,17 +163,35 @@ def main() -> None:
         ('all-minilm-l6', embed, MINILM),
     ):
         doc, tensors = run(snapshot)
-        target = args.out / name
-        target.mkdir(parents=True, exist_ok=True)
-        (target / 'inputs.json').write_text(json.dumps(doc, sort_keys=True) + '\n')
-        out = target / 'outputs.safetensors'
-        save_file({k: v.detach().float().contiguous() for k, v in tensors.items()}, str(out))
-        for path in (target / 'inputs.json', out):
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            lines.append(f'{digest}  {path.relative_to(args.out).as_posix()}')
-    if args.manifest:
-        args.manifest.parent.mkdir(parents=True, exist_ok=True)
-        args.manifest.write_text('\n'.join(lines) + '\n')
+        lines += write_case(args.out, name, doc, tensors)
+    write_manifest(args.manifest, lines)
+
+
+def write_case(root: Path, name: str, doc: dict, tensors: dict) -> list[str]:
+    """Writes ``<root>/<name>/inputs.json`` and ``outputs.safetensors`` (FP32).
+
+    Returns:
+        The two files' ``<sha256>  <path under root>`` manifest lines.
+    """
+    from safetensors.torch import save_file
+
+    target = root / name
+    target.mkdir(parents=True, exist_ok=True)
+    (target / 'inputs.json').write_text(json.dumps(doc, sort_keys=True) + '\n')
+    out = target / 'outputs.safetensors'
+    save_file({k: v.detach().float().contiguous() for k, v in tensors.items()}, str(out))
+    lines = []
+    for path in (target / 'inputs.json', out):
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        lines.append(f'{digest}  {path.relative_to(root).as_posix()}')
+    return lines
+
+
+def write_manifest(path: Path | None, lines: list[str]) -> None:
+    """Writes the manifest lines to ``path``, the committed file, when one is given."""
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('\n'.join(lines) + '\n')
 
 
 if __name__ == '__main__':

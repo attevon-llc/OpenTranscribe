@@ -52,6 +52,11 @@ pub(crate) fn output_json(output: &Output, rows: usize) -> Value {
             "logits": split(logits),
             "scores": split(scores),
         }),
+        Output::Tokens { dim, values } => json!({
+            "kind": "tokens",
+            "dim": dim,
+            "tokens": values.len() / (*dim).max(1),
+        }),
         Output::Embeddings { dim, values } => json!({
             "kind": "embeddings",
             "dim": dim,

@@ -1,4 +1,5 @@
-//! Export a Hugging Face BERT-family or wav2vec2 snapshot to the runtime's layout and manifest.
+//! Export a Hugging Face BERT-family, MPNet, DeBERTa-v2 or wav2vec2 snapshot (or a GLiNER
+//! snapshot's backbone) to the runtime's layout and manifest.
 //!
 //! [`export_encoder`] is the one exporter: `ot-encoder-bench export` calls it, and the engine's
 //! provisioning (FD-4) will. It reads `config.json`, the safetensors weights (one file or an
@@ -31,7 +32,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 use crate::audio::AudioDims;
-use crate::config::{Dims, Family};
+use crate::config::{Dims, Family, Relative};
 use crate::head::Head;
 use crate::manifest::{MANIFEST_FILE, MANIFEST_FORMAT, Manifest, ManifestError, WEIGHTS_FILE};
 use crate::weights::{TensorSource, WeightsError};
@@ -198,12 +199,21 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
         #[serde(default)]
         model_type: String,
     }
+    if !model_dir.join("config.json").is_file() && model_dir.join("gliner_config.json").is_file() {
+        return export_gliner_backbone(model_dir, options);
+    }
     let kind: ModelType = read_json(&model_dir.join("config.json"))?;
     if Family::from_model_type(&kind.model_type) == Some(Family::Wav2vec2) {
         let w = wav2vec2::export(model_dir)?;
         let source = provenance(model_dir, options)?;
         return finish(
-            (Family::Wav2vec2, w.dims, w.head, Some(w.audio)),
+            Identity {
+                family: Family::Wav2vec2,
+                dims: w.dims,
+                head: w.head,
+                audio: Some(w.audio),
+                relative: None,
+            },
             w.max_seq_length,
             source,
             options,
@@ -213,6 +223,7 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     let config: hf::HfConfig = read_json(&model_dir.join("config.json"))?;
     let family = config.family()?;
     let dims = config.dims(family)?;
+    let relative = config.relative(family)?;
     let st = hf::sentence_transformers_head(model_dir)?;
     let (head, dense_dirs) = match st {
         Some(st) => (st.head, st.dense_dirs),
@@ -221,10 +232,20 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     let limit = dims.max_tokens(family);
     let max_seq_length = hf::st_max_seq_length(model_dir)?.map_or(limit, |m| m.min(limit));
     let source = provenance(model_dir, options)?;
-    let weights = hf::open_weights(model_dir, family)?;
-    let converted = convert::convert(family, &dims, &head, &weights, &dense_dirs)?;
+    let weights = hf::open_weights(model_dir, &[hf::base_prefix(family), ""])?;
+    let converted = convert::convert(
+        (family, &dims, &head, relative.as_ref()),
+        &weights,
+        &dense_dirs,
+    )?;
     finish(
-        (family, dims, head, None),
+        Identity {
+            family,
+            dims,
+            head,
+            audio: None,
+            relative,
+        },
         max_seq_length,
         source,
         options,
@@ -232,12 +253,55 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     )
 }
 
+/// A GLiNER snapshot's encoder (`gliner_config.json` and no `config.json`): the backbone's
+/// configuration from `encoder_config`, its weights under [`hf::GLINER_BACKBONE`], and the
+/// last hidden state as the output ([`Head::Tokens`]). GLiNER's own head is RF-E4's.
+fn export_gliner_backbone(
+    model_dir: &Path,
+    options: &ExportOptions,
+) -> Result<Exported, ExportError> {
+    let gliner: hf::GlinerConfig = read_json(&model_dir.join("gliner_config.json"))?;
+    let config = gliner.encoder_config;
+    let family = config.family()?;
+    let dims = config.dims(family)?;
+    let relative = config.relative(family)?;
+    let head = Head::Tokens;
+    let source = provenance(model_dir, options)?;
+    let weights = hf::open_weights(model_dir, &[hf::GLINER_BACKBONE])?;
+    let converted = convert::convert((family, &dims, &head, relative.as_ref()), &weights, &[])?;
+    finish(
+        Identity {
+            family,
+            dims,
+            head,
+            audio: None,
+            relative,
+        },
+        dims.max_tokens(family),
+        source,
+        options,
+        converted,
+    )
+}
+
 /// The model's identity and dimensions, as the manifest records them.
-type Identity = (Family, Dims, Head, Option<AudioDims>);
+struct Identity {
+    family: Family,
+    dims: Dims,
+    head: Head,
+    audio: Option<AudioDims>,
+    relative: Option<Relative>,
+}
 
 /// Rounds every converted tensor to the requested type and writes the manifest around them.
 fn finish(
-    (family, dims, head, audio): Identity,
+    Identity {
+        family,
+        dims,
+        head,
+        audio,
+        relative,
+    }: Identity,
     max_seq_length: usize,
     source: ot_whisper::manifest::Source,
     options: &ExportOptions,
@@ -263,6 +327,7 @@ fn finish(
         head,
         max_seq_length,
         audio,
+        relative,
         source,
         dtype: options.dtype,
         tensors: entries,

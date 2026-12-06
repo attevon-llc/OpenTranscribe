@@ -14,6 +14,9 @@
 //!   its `tanh`, any later layer and `Normalize` ([`HostTail`]) with [`super::pool`]'s functions,
 //!   because no kernel computes an FP32 `tanh`.
 //!
+//! - **Backbone hidden states** ([`Head::Tokens`], GLiNER's DeBERTa): no operation; the host
+//!   reads the last layer's FP16 `X` back and keeps the valid tokens.
+//!
 //! [`finish`] turns the values read back into the backend's [`Output`], rows in batch order.
 
 use ot_nn::kernels::head::MAX_LOGITS;
@@ -51,7 +54,7 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
         Head::Embed { pooling, .. } if *pooling == Pooling::Max => Err(format!(
             "{pooling:?} pooling on the device (no kernel; no app model uses it)"
         )),
-        Head::Embed { .. } => Ok(()),
+        Head::Embed { .. } | Head::Tokens => Ok(()),
         Head::MeanClassify { .. } => Err(MEAN_CLASSIFY.into()),
     }
 }
@@ -75,6 +78,10 @@ pub fn ops(manifest: &Manifest, key: PassKey, ops: &mut Vec<Op>) -> Result<Readb
             dense,
             normalize,
         } => embed(ops, key, d, (*pooling, dense, *normalize)),
+        Head::Tokens => Readback::Tokens {
+            x: Region::new(Buf::X, key.tokens() * d),
+            d,
+        },
         Head::MeanClassify { .. } => return Err(MEAN_CLASSIFY.into()),
     })
 }
@@ -192,16 +199,31 @@ pub type TailWeights = [DenseWeights];
 /// One `Dense` layer's FP32 weight and optional bias.
 pub type DenseWeights = (Vec<f32>, Option<Vec<f32>>);
 
-/// The first `used` rows of a pass's read-back values as an [`Output`], after the host tail.
+/// The pass's rows that carry batch rows: their lengths, and the pass's row length.
+#[derive(Debug, Clone, Copy)]
+pub struct Used<'a> {
+    /// Lengths of the batch rows the pass carries, in order.
+    pub lengths: &'a [usize],
+    /// Tokens per pass row.
+    pub bucket: usize,
+}
+
+/// The used rows of a pass's read-back values as an [`Output`], after the host tail.
 #[must_use]
 pub fn finish(
     manifest: &Manifest,
     readback: &Readback,
     values: (Vec<f32>, Option<Vec<f32>>),
-    used: usize,
+    used: Used<'_>,
     tail_weights: &TailWeights,
 ) -> Output {
+    let Used { lengths, bucket } = used;
+    let used = lengths.len();
     match readback {
+        Readback::Tokens { d, .. } => Output::Tokens {
+            dim: *d,
+            values: crate::runner::valid_tokens(&values.0, bucket, lengths, *d),
+        },
         Readback::Scores { labels, .. } => {
             let n = labels.len();
             let (mut logits, scores) = values;
@@ -257,7 +279,8 @@ pub fn concat(parts: Vec<Output>) -> Option<Output> {
                 logits.extend(l);
                 scores.extend(s);
             }
-            (Output::Embeddings { values, .. }, Output::Embeddings { values: v, .. }) => {
+            (Output::Embeddings { values, .. }, Output::Embeddings { values: v, .. })
+            | (Output::Tokens { values, .. }, Output::Tokens { values: v, .. }) => {
                 values.extend(v);
             }
             _ => return None,

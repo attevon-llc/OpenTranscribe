@@ -18,8 +18,10 @@
 use cudakit::cudarc::driver::{CudaSlice, CudaView};
 use cudakit::{Epilogue, Graph, Math, Matmul, Operands, Output, Scale};
 use half::f16;
+use ot_nn::kernels::deberta::DebertaInputs;
 use ot_nn::kernels::embed::{EmbedIds, EmbedTables};
 use ot_nn::reference::attn::LenAttention;
+use ot_nn::reference::deberta::DebertaAttention;
 use ot_nn::reference::embed::EmbedShape;
 use ot_whisper::kernels::enc::Norm;
 
@@ -127,7 +129,8 @@ impl Exec<'_> {
             Op::Linear { gemm, relu } => self.linear(gemm, *relu)?,
             Op::LinearF32(gemm) => self.classifier(gemm)?,
             Op::DenseF32(gemm) => self.dense(gemm)?,
-            Op::Attention { .. } => self.attention(op, key)?,
+            Op::Attention { .. } | Op::RelBiasAttention { .. } => self.attention(op, key)?,
+            Op::Disentangled { .. } => self.disentangled(op, key)?,
             Op::AddLayerNorm { .. } => self.add_layernorm(op)?,
             Op::Gelu { x } | Op::Tanh { x } => {
                 let s = &mut self.arena.half[half_index(x.buf)?];
@@ -180,15 +183,30 @@ impl Exec<'_> {
     }
 
     fn attention(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
-        let Op::Attention {
-            qkv,
-            out,
-            d,
-            head_dim,
-            scale,
-        } = op
-        else {
-            return Err(EncoderError::Device("not an attention".into()));
+        let (qkv, out, d, head_dim, scale, table) = match op {
+            Op::Attention {
+                qkv,
+                out,
+                d,
+                head_dim,
+                scale,
+            } => (qkv, out, d, *head_dim, scale, None),
+            Op::RelBiasAttention {
+                qkv,
+                out,
+                d,
+                head_dim,
+                scale,
+                table,
+            } => (
+                qkv,
+                out,
+                d,
+                *head_dim,
+                scale,
+                Some(self.weights.float(table)?),
+            ),
+            _ => return Err(EncoderError::Device("not an attention".into())),
         };
         let a = &mut *self.arena;
         let (q, o) = split(&mut a.half, half_index(qkv.buf)?, half_index(out.buf)?)
@@ -199,14 +217,74 @@ impl Exec<'_> {
             batch: key.class,
             seq: key.bucket,
             d: *d,
-            head_dim: *head_dim,
+            head_dim,
             scale: *scale,
         };
-        self.device.kernels.attn.launch(
-            self.device.runtime.stream(),
-            (&q, &lens),
-            &mut o.slice_mut(..out.len),
-            shape,
+        let (attn, stream) = (&self.device.kernels.attn, self.device.runtime.stream());
+        let mut o = o.slice_mut(..out.len);
+        match table {
+            None => attn.launch(stream, (&q, &lens), &mut o, shape)?,
+            Some(bias) => attn.launch_relbias(stream, (&q, &lens, &bias), &mut o, shape)?,
+        }
+        Ok(())
+    }
+
+    /// One chunk of DeBERTa-v2's disentangled attention: the pass's rows
+    /// `first..first + items` through the shared scratch.
+    fn disentangled(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
+        let Op::Disentangled {
+            qkv,
+            out,
+            d,
+            head_dim,
+            layer,
+            positions,
+            first,
+            items,
+        } = op
+        else {
+            return Err(EncoderError::Device("not a disentangled attention".into()));
+        };
+        let (d, seq, rows) = (*d, key.bucket, *first..first + items);
+        let w = self.weights;
+        let pos_q = w.half(&layout::layer(*layer, layout::part::POS_Q))?;
+        let pos_k = w.half(&layout::layer(*layer, layout::part::POS_K))?;
+        let index = w.index(seq)?;
+        let a = &mut *self.arena;
+        let scratch = a
+            .rel
+            .as_mut()
+            .ok_or_else(|| missing("disentangled scratch"))?;
+        scratch.reshape(DebertaAttention {
+            batch: *items,
+            seq,
+            d,
+            head_dim: *head_dim,
+            positions: *positions,
+        })?;
+        let (q, o) = split(&mut a.half, half_index(qkv.buf)?, half_index(out.buf)?)
+            .ok_or_else(|| missing("distinct attention buffers"))?;
+        let (q, lens) = (view(q, qkv.len)?, view(&a.lens, key.class)?);
+        check(out.len, o.len())?;
+        let (qr, or) = (seq * 3 * d, seq * d);
+        if rows.end * qr > q.len() || rows.end * or > out.len || rows.end > lens.len() {
+            return Err(EncoderError::Device(format!(
+                "rows {rows:?} of a {}-row pass",
+                key.class
+            )));
+        }
+        let inputs = DebertaInputs {
+            qkv: &q.slice(rows.start * qr..rows.end * qr),
+            pos_q: &pos_q,
+            pos_k: &pos_k,
+            index: &index,
+            lens: &lens.slice(rows.clone()),
+        };
+        self.device.kernels.deberta.launch(
+            &self.device.runtime,
+            inputs,
+            scratch,
+            &mut o.slice_mut(rows.start * or..rows.end * or),
         )?;
         Ok(())
     }
@@ -266,6 +344,8 @@ impl Exec<'_> {
     fn embed(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
         let Op::Embed {
             out,
+            positions,
+            mask_padded,
             pos_offset,
             pad_position,
             eps,
@@ -275,7 +355,12 @@ impl Exec<'_> {
             return Err(EncoderError::Device("not an embedding".into()));
         };
         let w = self.weights;
-        let (word, pos) = (w.half(layout::EMB_WORD)?, w.half(layout::EMB_POS)?);
+        let word = w.half(layout::EMB_WORD)?;
+        let pos = if *positions {
+            Some(w.half(layout::EMB_POS)?)
+        } else {
+            None
+        };
         let (ln_w, ln_b) = (w.half(layout::EMB_LN_W)?, w.half(layout::EMB_LN_B)?);
         let types = if *token_types {
             Some(w.half(layout::EMB_TYPE)?)
@@ -299,7 +384,7 @@ impl Exec<'_> {
         };
         let tables = EmbedTables {
             word: &word,
-            pos: Some(&pos),
+            pos: pos.as_ref(),
             types: types.as_ref(),
             w: &ln_w,
             b: &ln_b,
@@ -311,7 +396,7 @@ impl Exec<'_> {
             pos_offset: *pos_offset,
             pad_position: *pad_position,
             eps: *eps,
-            mask_padded: false,
+            mask_padded: *mask_padded,
         };
         self.device.kernels.embed.launch(
             self.device.runtime.stream(),
@@ -439,6 +524,17 @@ impl Executor for Exec<'_> {
 
     fn read(&mut self, region: Region) -> Result<Vec<f32>, EncoderError> {
         let stream = self.device.runtime.stream();
+        if !region.buf.is_f32() {
+            let bits = stream.clone_dtoh(&view(
+                &self.arena.half[half_index(region.buf)?],
+                region.len,
+            )?)?;
+            stream.synchronize()?;
+            return Ok(bits
+                .into_iter()
+                .map(|b| f16::from_bits(b).to_f32())
+                .collect());
+        }
         let values = stream.clone_dtoh(&view(
             &self.arena.float[float_index(region.buf)?],
             region.len,

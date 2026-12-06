@@ -593,6 +593,7 @@ mod tests {
             },
             max_seq_length: 320_000,
             audio: Some(audio),
+            relative: None,
             source: Source {
                 repository: "r".into(),
                 revision: "v".into(),

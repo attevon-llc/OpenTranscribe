@@ -1,4 +1,5 @@
-//! The tiny fixtures of `scripts/encoder_oracle/tiny_bert.py`, shared by the CPU tests.
+//! The tiny fixtures of `scripts/encoder_oracle/tiny_bert.py` and `relpos_refs.py`, shared by
+//! the CPU tests.
 
 use std::path::{Path, PathBuf};
 
@@ -21,11 +22,18 @@ pub const TINY: [&str; 7] = [
     "distilbert-st",
 ];
 
-/// The snapshot directory of one tiny model.
+/// The two tiny relative-attention models of `relpos_refs.py tiny`.
+pub const RELPOS: [&str; 2] = ["mpnet-st", "deberta-gliner"];
+
+/// The snapshot directory of one tiny model: a `relpos_refs.py` model if `name` is one of
+/// [`RELPOS`], else a `tiny_bert.py` one.
 pub fn tiny_dir(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/tiny")
-        .join(name)
+    let set = if RELPOS.contains(&name) {
+        "tests/fixtures/tiny-relpos"
+    } else {
+        "tests/fixtures/tiny"
+    };
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(set).join(name)
 }
 
 /// Export options for a fixture, which is not a Hub cache path.

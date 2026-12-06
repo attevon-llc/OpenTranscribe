@@ -97,6 +97,9 @@ pub enum Head {
         /// The activation applied to the logits.
         activation: Activation,
     },
+    /// A backbone: the last hidden state of every valid token, `[Σ len][d]`, for a head this
+    /// runtime does not compute itself (GLiNER's span model over DeBERTa-v3, RF-E4).
+    Tokens,
     /// A sentence-transformers embedding: one vector per row.
     Embed {
         /// The pooling mode.
@@ -115,6 +118,7 @@ impl Head {
         match self {
             Self::Classify { labels, .. } | Self::MeanClassify { labels, .. } => labels.len(),
             Self::Embed { dense, .. } => dense.last().map_or(hidden_size, |l| l.out_features),
+            Self::Tokens => hidden_size,
         }
     }
 
@@ -132,7 +136,7 @@ impl Head {
             }
             Self::MeanClassify { proj: 0, .. } => Err("a projector of width zero".into()),
             Self::MeanClassify { .. } => Ok(()),
-            Self::Classify { .. } => Ok(()),
+            Self::Classify { .. } | Self::Tokens => Ok(()),
             Self::Embed { dense, .. } => {
                 let mut width = hidden_size;
                 for (k, layer) in dense.iter().enumerate() {

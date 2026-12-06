@@ -73,7 +73,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # -----------------------------------------------------------------------------
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY backend/docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
+# ca-certificates: `ot-engine models pull` runs in this image, and reqwest's rustls verifier
+# (rustls-platform-verifier) reads the system roots; with none it refuses to build the client.
 RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
     && ot-ffmpeg install-runtime-packages \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean

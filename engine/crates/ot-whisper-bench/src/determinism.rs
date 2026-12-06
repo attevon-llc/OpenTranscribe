@@ -8,16 +8,14 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
 
-use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
-use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane};
-use ot_whisper::pipeline::{JobWindow, Transcriber, WindowQueue};
+use ot_whisper::lane::host::EncodeMemo;
 use ot_whisper::reference::model::HostModel;
-use ot_whisper::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
 use ot_whisper::st::MappedSafetensors;
 use ot_whisper::weights::ModelWeights;
 use serde::{Deserialize, Serialize};
+
+use crate::lane_run::{HOST_DEVICE, LaneRun, batched_search};
 
 /// What the leg asks for.
 #[derive(Debug, Clone)]
@@ -113,44 +111,31 @@ pub fn run(args: &Args) -> Result<Report, DeterminismError> {
     let weights = ModelWeights::open(&args.model).map_err(|e| input(&args.model, e))?;
     let model = HostModel::new(&weights).map_err(|e| input(&args.model, e))?;
     let manifest = weights.manifest();
-    let rules = LogitRules {
-        special: manifest
-            .special_tokens()
-            .map_err(|e| input(&args.model, e))?,
-        suppress: manifest.suppress_tokens.clone(),
-        suppress_begin: manifest.begin_suppress_tokens.clone(),
-        repetition_penalty: 1.0,
-        no_repeat_ngram_size: 0,
-        timestamps: None,
-        arithmetic: Arithmetic::F32,
-    };
     let json = args.oracle.join("reference.json");
     let text = std::fs::read_to_string(&json).map_err(|e| input(&json, e))?;
     let oracle: Oracle = serde_json::from_str(&text).map_err(|e| input(&json, e))?;
     let st_path = args.oracle.join("reference.safetensors");
     let tensors = MappedSafetensors::open(&st_path).map_err(|e| input(&st_path, e))?;
     let take = args.limit.unwrap_or(usize::MAX);
-    let mut windows = Vec::new();
+    let (mut ns, mut windows) = (Vec::new(), Vec::new());
     for w in oracle.windows.iter().take(take) {
         let (_, features) = tensors
             .f32(&format!("features_fw.{}", w.n))
             .map_err(|e| input(&st_path, e))?;
-        windows.push((w.n, Arc::<[f32]>::from(features)));
+        ns.push(w.n);
+        windows.push(Arc::<[f32]>::from(features));
     }
     let memo = Arc::new(EncodeMemo::default());
     let mut rows = Vec::new();
     for &beam in &args.beams {
-        let search = WindowSearch {
-            rules: rules.clone(),
-            strategy: Strategy::Beam {
-                width: beam,
-                patience: 1.0,
-            },
-            length_penalty: 1.0,
-            max_new_tokens: args.max_new_tokens,
-            max_initial_timestamp_index: 50,
-            num_hypotheses: 1,
-        };
+        let search = batched_search(
+            manifest,
+            manifest.suppress_tokens.clone(),
+            true,
+            beam,
+            args.max_new_tokens,
+        )
+        .map_err(|e| input(&args.model, e))?;
         let forward: Vec<usize> = (0..windows.len()).collect();
         let reverse: Vec<usize> = forward.iter().rev().copied().collect();
         let mut runs = args
@@ -174,7 +159,7 @@ pub fn run(args: &Args) -> Result<Report, DeterminismError> {
             let base = first.get_or_insert_with(|| tokens.clone());
             let differing: Vec<usize> = (0..tokens.len())
                 .filter(|i| tokens[*i] != base[*i])
-                .map(|i| windows[i].0)
+                .map(|i| ns[i])
                 .collect();
             let identical = tokens.len() - differing.len();
             rows.push(Row {
@@ -189,87 +174,9 @@ pub fn run(args: &Args) -> Result<Report, DeterminismError> {
     }
     Ok(Report {
         schema: "ot-wn-determinism/v1",
-        device: "host-fp32",
+        device: HOST_DEVICE,
         model: args.model.display().to_string(),
         windows: windows.len(),
         rows,
     })
-}
-
-struct LaneRun<'a> {
-    model: &'a HostModel,
-    memo: &'a Arc<EncodeMemo>,
-    search: &'a WindowSearch,
-    prompt: &'a [u32],
-    groups: usize,
-    width: usize,
-    steps_per_check: usize,
-}
-
-impl LaneRun<'_> {
-    /// Each window's best tokens, by position in `windows`; windows enter in `order`.
-    fn decode(
-        &self,
-        windows: &[(usize, Arc<[f32]>)],
-        order: &[usize],
-    ) -> Result<Vec<Vec<u32>>, DeterminismError> {
-        let dims = self.model.dims();
-        let shape = LaneShape {
-            groups: self.groups,
-            width: self.width,
-            positions: dims.max_target_positions,
-            layers: dims.decoder_layers,
-            d_model: dims.d_model,
-            capture_heads: 0,
-            frames: dims.max_source_positions,
-            replay_rows: 0,
-            patience: 1.0,
-        };
-        let rules = LaneRules::of(&self.search.rules);
-        let stepper = ModelStepper::new(self.model, shape.rows(), shape.positions)
-            .with_memo(Arc::clone(self.memo));
-        let config = LaneConfig {
-            steps_per_check: self.steps_per_check,
-            rules: rules.clone(),
-        };
-        let lane = WhisperLane::new(HostLane::new(stepper, shape, rules), config)?;
-        let queue = Arc::new(WindowQueue::new(order.len()));
-        for &i in order {
-            let window = JobWindow {
-                job: u64::try_from(i).unwrap_or(u64::MAX),
-                index: 0,
-                last: true,
-                window: LaneWindow {
-                    features: Arc::clone(&windows[i].1),
-                    prompt: self.prompt.to_vec(),
-                    search: self.search.clone(),
-                    tag: (),
-                },
-            };
-            if queue.push_timeout(window, Duration::ZERO).is_err() {
-                return Err(DeterminismError::Usage("the window queue is full"));
-            }
-        }
-        queue.close();
-        let mut out = vec![Vec::new(); windows.len()];
-        let mut failed = None;
-        Transcriber::new(lane, queue).run(&mut OpenGate, Duration::ZERO, |d| {
-            let i = usize::try_from(d.job).unwrap_or(usize::MAX);
-            match d.result {
-                Ok(r) => {
-                    out[i] = r
-                        .hypotheses
-                        .into_iter()
-                        .next()
-                        .map(|h| h.tokens)
-                        .unwrap_or_default()
-                }
-                Err(e) => failed = Some(e),
-            }
-        })?;
-        match failed {
-            Some(e) => Err(e.into()),
-            None => Ok(out),
-        }
-    }
 }

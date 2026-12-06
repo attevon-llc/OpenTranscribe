@@ -1,0 +1,28 @@
+{
+  "version": "baseline3-2026-12-05",
+  "name": "Baseline-3: the native Whisper dev loop's three whole files",
+  "note": "Named once here; scripts/wn_oracle/run-baseline3.sh decodes them with faster-whisper and ot-whisper and scores both. Each entry points at the corpus manifest that describes the file (filename, sha256) and names its audio root and reference directory; the script maps the root names to host paths. Never tuned on: a measurement set, like the acceptance fixtures it is drawn from.",
+  "files": [
+    {
+      "recording_id": "karpathy_full",
+      "manifest": "parity_karpathy.json",
+      "audio_root": "karpathy",
+      "refs": "karpathy",
+      "duration_s": 3991.243
+    },
+    {
+      "recording_id": "ES2004a",
+      "manifest": "parity_ami_test16.json",
+      "audio_root": "datasets",
+      "refs": "ami",
+      "duration_s": 1049.355
+    },
+    {
+      "recording_id": "IS1009a",
+      "manifest": "parity_ami_test16.json",
+      "audio_root": "datasets",
+      "refs": "ami",
+      "duration_s": 838.833
+    }
+  ]
+}

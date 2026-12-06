@@ -308,6 +308,8 @@ def test_the_kernel_leg_plans_fetch_build_check_kernels_then_stages_per_model() 
     assert kinds == ["fetch", "build", "check", "kernels", "stages", "stages"], steps
     assert "--project whisper" in steps[1] and "--project whisper --rebuild" in steps[2]
     assert "K-9.json" in steps[3]
+    # The kernel cases load the embedded artifacts, which only the `kernels` feature builds in.
+    assert "-p ot-whisper-bench --features kernels -- kernels --all " in steps[3], steps[3]
     assert "--model <models-dir>/turbo" in steps[4] and "--model <models-dir>/large-v3" in steps[5]
 
 
@@ -337,6 +339,17 @@ def test_the_pipeline_leg_scores_both_sides_then_gates_each_set_and_mode() -> No
     assert steps[-1].endswith("P-9/turbo/determinism.json")
     assert " determinism --model <models-dir>/turbo --oracle <oracle-dir>/turbo " in steps[-1]
     assert all("CUDA_VISIBLE_DEVICES" not in s for s in steps)
+    # Scored: the system directory inside each run's --out, never the run directory, which
+    # also holds the timing, token and window files (scripts/wn_oracle/wn_hyp_files.py).
+    scored = [s for s in steps if "score_asr_parity.py" in s]
+    assert all(re.search(r"--hyp \S+/hyp-\S+/<system> ", s) for s in scored), scored
+    # The native side decodes the windows and prompt the faster-whisper run dumped.
+    native = [s for s in steps if " transcribe " in s]
+    assert all(
+        re.search(r"--windows \S+/fw/hyp-(\S+)/windows .*--out \S+/native/hyp-\1$", s)
+        for s in native
+    ), native
+    assert all("--tokenizer <fw-models-dir>/turbo/tokenizer.json" in s for s in native), native
 
 
 def test_a_leg_that_would_run_needs_its_inputs() -> None:

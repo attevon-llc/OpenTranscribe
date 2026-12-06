@@ -2,13 +2,18 @@
 //!
 //! The coordinator runs it in kernel and pipeline legs; lanes never run it on a GPU. Legs are
 //! added as subcommands by the lanes that own them. The subcommands here need no GPU;
-//! `determinism` runs the decode lane on the FP32 host reference until the CUDA lane device
-//! lands, which makes it practical on the synthetic model only.
+//! `determinism` and `transcribe --device host` run the decode lane on the FP32 host reference
+//! until the CUDA lane device lands, which makes them practical on the synthetic model (or a few
+//! windows of a real one) only.
 
 #![forbid(unsafe_code)]
 
 mod determinism;
+mod gpu;
+mod kernels;
+mod lane_run;
 mod mel;
+mod transcribe;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,6 +23,10 @@ use ot_whisper::export::{ExportError, ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
 use ot_whisper::mel::PadMode;
 use ot_whisper::parity::{ParityError, ToleranceFile};
+
+/// Exit code of `transcribe --device cuda` while the CUDA lane device does not exist, so a
+/// leg can tell "not built yet" from a failure.
+const EXIT_DEVICE_UNAVAILABLE: u8 = 3;
 
 /// Measurement legs of the native Whisper runtime
 #[derive(Debug, Parser)]
@@ -56,6 +65,20 @@ enum Command {
         #[arg(long)]
         revision: Option<String>,
     },
+    /// Kernel parity on the device (P1): every kernel case against its oracle and tolerance, as
+    /// one report; exits 1 when a case is outside its tolerance. Build with `--features kernels`
+    /// (GPU: set CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
+    Kernels {
+        /// Run every case of every kernel area (the one selection the leg makes)
+        #[arg(long, required = true)]
+        all: bool,
+        /// The tolerance file
+        #[arg(long, default_value = kernels::COMMITTED_TOLERANCES)]
+        tolerances: PathBuf,
+        /// Where to write the report (`ot-wn-kernel-leg/v1`)
+        #[arg(long)]
+        report: PathBuf,
+    },
     /// Decode an oracle window set through the decode lane at several group counts and refill
     /// orders and report how many windows keep their tokens (WN plan section 3.2)
     Determinism {
@@ -84,6 +107,10 @@ enum Command {
         #[arg(long)]
         report: PathBuf,
     },
+    /// Decode whole recordings on the faster-whisper oracle's windows and prompt and write
+    /// `ot-parity-hyp/v1` hypotheses (WN plan section 3.4, pipeline leg). Exits 3 when the
+    /// device is not built yet
+    Transcribe(TranscribeCli),
     /// Device log-mel of windows of a raw s16 file, against the f64 host reference (GPU: set
     /// CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
     Mel {
@@ -103,6 +130,69 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+}
+
+/// The arguments of `transcribe`.
+#[derive(Debug, clap::Args)]
+struct TranscribeCli {
+    /// Exported model directory (export-whisper output)
+    #[arg(long)]
+    model: PathBuf,
+    /// The oracle's window dumps: `<hyp out>/windows`, one `<recording>/windows.json` each
+    #[arg(long)]
+    windows: PathBuf,
+    /// The model's Hugging Face `tokenizer.json`
+    #[arg(long)]
+    tokenizer: PathBuf,
+    /// Recording ids to decode, comma separated (default: every dump)
+    #[arg(long, value_delimiter = ',')]
+    recordings: Vec<String>,
+    /// Beam width (1 is greedy)
+    #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(u32).range(1..=8))]
+    beam: u32,
+    /// Groups of the decode lane
+    #[arg(long, default_value_t = 8)]
+    groups: usize,
+    /// Decode steps per check
+    #[arg(long, default_value_t = 8)]
+    steps_per_check: usize,
+    /// Decode only the first N windows of each recording (a path check, not a measurement)
+    #[arg(long)]
+    limit_windows: Option<usize>,
+    /// cuda: the lane on the GPU (set CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES,
+    /// never 0); host: the FP32 host reference
+    #[arg(long, value_enum, default_value_t = LaneDevice::Cuda)]
+    device: LaneDevice,
+    /// Output directory: `<system>/<recording>.json`, `timing.<system>.json`,
+    /// `tokens.<system>.json`
+    #[arg(long)]
+    out: PathBuf,
+}
+
+impl TranscribeCli {
+    fn into_args(self) -> transcribe::Args {
+        transcribe::Args {
+            model: self.model,
+            windows: self.windows,
+            tokenizer: self.tokenizer,
+            recordings: self.recordings,
+            beam: self.beam as usize,
+            groups: self.groups,
+            steps_per_check: self.steps_per_check,
+            limit_windows: self.limit_windows,
+            device: match self.device {
+                LaneDevice::Cuda => transcribe::Device::Cuda,
+                LaneDevice::Host => transcribe::Device::Host,
+            },
+            out: self.out,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum LaneDevice {
+    Cuda,
+    Host,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -129,6 +219,12 @@ enum BenchError {
     Write(PathBuf, String),
     #[error(transparent)]
     Mel(#[from] mel::MelBenchError),
+    #[error(transparent)]
+    Transcribe(#[from] transcribe::TranscribeError),
+    #[error(transparent)]
+    Kernels(#[from] kernels::KernelsError),
+    #[error("{0} kernel cases are outside their tolerance; see the report")]
+    KernelsFailed(usize),
 }
 
 fn run(cli: Cli) -> Result<(), BenchError> {
@@ -183,10 +279,7 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 steps_per_check,
             };
             let doc = determinism::run(&args)?;
-            let text = serde_json::to_string_pretty(&doc)
-                .map_err(|e| BenchError::Write(report.clone(), e.to_string()))?;
-            std::fs::write(&report, text + "\n")
-                .map_err(|e| BenchError::Write(report.clone(), e.to_string()))?;
+            write_json(&report, &doc)?;
             let worst = doc.rows.iter().map(|r| r.share).fold(1.0, f64::min);
             println!(
                 "{} runs over {} windows on {}; lowest identical share {worst:.4} -> {}",
@@ -195,6 +288,16 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 doc.device,
                 report.display()
             );
+        }
+        Command::Kernels {
+            all: _,
+            tolerances,
+            report,
+        } => run_kernels(&tolerances, &report)?,
+        Command::Transcribe(cli) => {
+            let args = cli.into_args();
+            let system = transcribe::run(&args)?;
+            println!("{}", args.out.join(system).display());
         }
         Command::Mel {
             pcm,
@@ -216,12 +319,40 @@ fn run(cli: Cli) -> Result<(), BenchError> {
     Ok(())
 }
 
+/// The kernel leg: the report is written whatever the verdicts, then a failed case fails the run.
+fn run_kernels(tolerances: &std::path::Path, report: &std::path::Path) -> Result<(), BenchError> {
+    let doc = kernels::run(tolerances)?;
+    write_json(report, &doc)?;
+    println!(
+        "{} kernel cases, {} failed -> {}",
+        doc.rows.len(),
+        doc.failed,
+        report.display()
+    );
+    if doc.failed > 0 {
+        return Err(BenchError::KernelsFailed(doc.failed));
+    }
+    Ok(())
+}
+
+/// Writes `value` as pretty JSON with a final newline.
+fn write_json(path: &std::path::Path, value: &impl serde::Serialize) -> Result<(), BenchError> {
+    let text = serde_json::to_string_pretty(value)
+        .map_err(|e| BenchError::Write(path.to_owned(), e.to_string()))?;
+    std::fs::write(path, text + "\n").map_err(|e| BenchError::Write(path.to_owned(), e.to_string()))
+}
+
 fn main() -> ExitCode {
     match run(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
-            ExitCode::from(1)
+            match error {
+                BenchError::Transcribe(transcribe::TranscribeError::DeviceUnavailable) => {
+                    ExitCode::from(EXIT_DEVICE_UNAVAILABLE)
+                }
+                _ => ExitCode::from(1),
+            }
         }
     }
 }

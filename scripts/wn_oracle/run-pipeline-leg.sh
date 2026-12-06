@@ -126,12 +126,16 @@ for model in "${model_list[@]}"; do
             work="$work_dir/$model"
             leg_step "$step_timeout" "${fw[@]}" hyp --files "$files" --audio-root "$root" --model "$fw_dir/$model" \
                 --beam "$beam" --out "$work/fw/hyp-$key-$mode"
-            leg_step "$step_timeout" "${bench[@]}" transcribe --model "$models_dir/$model" --files "$files" \
-                --audio-root "$root" --beam "$beam" --out "$work/native/hyp-$key-$mode"
+            # The native side decodes the windows, prompt and suppression ids the faster-whisper run
+            # dumped beside its hypotheses (WN plan 5.6: the bench builds no prompt or window plan).
+            leg_step "$step_timeout" "${bench[@]}" transcribe --model "$models_dir/$model" \
+                --windows "$work/fw/hyp-$key-$mode/windows" --tokenizer "$fw_dir/$model/tokenizer.json" \
+                --beam "$beam" --out "$work/native/hyp-$key-$mode"
             [[ "$refsub" != "-" ]] || continue
             for side in fw native; do
                 leg_step 1 mkdir -p "$dir/$side"
-                leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$work/$side/hyp-$key-$mode" \
+                hyp_dir="$(leg_system_dir "$work/$side/hyp-$key-$mode")"
+                leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$hyp_dir" \
                     --ref "$refs/$refsub" --out "$dir/$side/scores-$key-$mode.json"
             done
             leg_step 1 mkdir -p "$baseline_dir"

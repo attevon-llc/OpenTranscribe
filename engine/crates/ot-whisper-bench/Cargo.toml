@@ -12,6 +12,11 @@ repository.workspace = true
 name = "ot-whisper-bench"
 path = "src/main.rs"
 
+# The embedded Whisper kernel artifacts, for `kernels` and every other device leg. Off by default,
+# as on ot-whisper (`cargo xtask kernels check`).
+[features]
+kernels = ["ot-whisper/kernels"]
+
 [dependencies]
 clap.workspace = true
 cudakit.workspace = true
@@ -20,6 +25,7 @@ ot-whisper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokenizers.workspace = true
 
 [dev-dependencies]
 safetensors.workspace = true

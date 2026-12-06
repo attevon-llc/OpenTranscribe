@@ -29,6 +29,11 @@ ignore = [
   # when object_store drops chrono or the engine moves to aws-sdk-s3.
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; only via object_store, informational" },
   { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained; only via object_store (chrono wrapper), informational" },
+  # 2026-12-05, LN-C1 bench. Informational "unmaintained" notice, not a vulnerability: paste
+  # 1.0.15 is a compile-time proc-macro of tokenizers 0.23.2 (the latest stable release), the
+  # detokenizer of `ot-whisper-bench transcribe` only; no paste code runs in any binary. Retires
+  # when tokenizers drops paste (1.0.0-rc.5 already has none) and the pin moves to that release.
+  { id = "RUSTSEC-2024-0436", reason = "paste unmaintained; compile-time proc-macro of tokenizers, informational" },
 ]
 
 [licenses]

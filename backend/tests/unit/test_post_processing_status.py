@@ -690,14 +690,21 @@ class TestEndpoint:
         assert response.status_code == 200
         assert response.json() == {"file_id": str(f.uuid), "run_at": None, "tasks": {}}
 
-    def test_another_users_file_is_refused(
+    def test_another_users_file_is_concealed_as_not_found(
         self, client, other_user_auth_headers, normal_user, db_session
     ):
+        """Another user's file answers exactly like a uuid that does not exist (#1213)."""
         f = _mk_file(db_session, normal_user)
         response = client.get(
             f"/api/files/{f.uuid}/post-processing", headers=other_user_auth_headers
         )
-        assert response.status_code == 403
+        missing = client.get(
+            f"/api/files/{uuid_pkg.uuid4()}/post-processing", headers=other_user_auth_headers
+        )
+        assert response.status_code == missing.status_code == 404
+        assert response.json() == missing.json()
+        assert "tasks" not in response.text
+        assert str(f.uuid) not in response.text
 
     def test_a_quarantined_file_is_not_found_for_its_owner(
         self, client, user_token_headers, normal_user, db_session

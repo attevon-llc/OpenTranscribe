@@ -26,6 +26,7 @@
 pub mod error;
 pub mod frames;
 pub mod model;
+pub mod native;
 pub mod regions;
 pub mod scan;
 #[cfg(feature = "vad-ort")]

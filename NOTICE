@@ -67,6 +67,13 @@ Third-party software attribution (Apache-2.0)
 - diar-native — the Rust sidecar itself (the harness around `speakrs` and the ONNX/PLDA
   model export tooling) is also licensed under the Apache License, Version 2.0.
 
+- scriptrs — https://github.com/avencera/scriptrs. The engine's CPU Silero VAD
+  (`engine/crates/ot-engine-vad/src/native.rs`) is a port of scriptrs 0.5.1's
+  `src/native/silero.rs`, Copyright Praveen Perera and the scriptrs contributors, licensed under
+  the Apache License, Version 2.0 (text above). Changes: weights read from the ONNX file with
+  `prost` instead of scriptrs' safetensors format, no `unsafe` AVX path, single-threaded encoder.
+  The Silero VAD model itself (https://github.com/snakers4/silero-vad) is MIT-licensed.
+
 Models loaded by the native engine (`opentranscribe-engine`)
 -----------------------------------------------------------
 

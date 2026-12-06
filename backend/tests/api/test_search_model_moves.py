@@ -86,16 +86,33 @@ def test_the_administrator_sees_the_organizations_space_without_an_integer_key(
     assert body["open_run"] is None and body["recent_runs"] == []
 
 
-def test_a_refused_move_is_a_409_with_a_reason_and_one_fixed_sentence(client, gov, personal_row):
+def test_a_refused_move_is_a_409_with_a_reason_and_one_fixed_sentence(
+    client, gov, personal_row, monkeypatch
+):
+    # Per-tenant models need the remote provider; the engine makes that the default, so the
+    # refusal is only reachable when a deployment explicitly runs the OpenSearch provider.
+    monkeypatch.setattr(space_admin.settings, "SEARCH_EMBEDDING_PROVIDER", "opensearch")
     with gov.acting_as(gov.admin):
         response = client.put(ORG_ROUTE, json={"model_name": MODEL})
 
     assert response.status_code == status.HTTP_409_CONFLICT
-    detail = response.json()["detail"]
-    # The test deployment runs the default (opensearch) provider: per-tenant models need remote.
-    assert detail == {
+    assert response.json()["detail"] == {
         "reason": "provider_not_remote",
         "message": space_admin.REFUSAL_TEXT["provider_not_remote"],
+    }
+
+
+def test_on_the_default_remote_provider_a_model_off_the_allow_list_is_refused(
+    client, gov, personal_row, monkeypatch
+):
+    monkeypatch.setattr(space_admin.settings, "SEARCH_EMBEDDING_PROVIDER", "remote")
+    with gov.acting_as(gov.admin):
+        response = client.put(ORG_ROUTE, json={"model_name": MODEL})
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json()["detail"] == {
+        "reason": "not_allowed",
+        "message": space_admin.REFUSAL_TEXT["not_allowed"],
     }
 
 

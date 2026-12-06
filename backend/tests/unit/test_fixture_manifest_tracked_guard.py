@@ -59,6 +59,37 @@ _IGNORED_DATA = {
         "pins the real-model encoder oracle outputs that reference_real.rs reads from "
         "OT_ENCODER_REAL_DIR (.claude/work/model-parity/encoder-real), outside git by design"
     ),
+    "engine/crates/ot-encoder/tests/fixtures/real-relpos/MANIFEST.sha256": (
+        "pins the MPNet and DeBERTa real-model oracle outputs (42 MB) that relpos_refs.py real "
+        "writes to OT_ENCODER_RELPOS_DIR (.claude/work/model-parity/encoder-relpos), outside git "
+        "by design like the sibling real/ manifest; device_gpu.rs hashes them against this file"
+    ),
+    "engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/MANIFEST.sha256": (
+        "pins the gender-model oracle clips and outputs that wav2vec2_refs.py real writes to "
+        "OT_ENCODER_W2V_DIR; the clips are cut from third-party recordings that are not "
+        "redistributable (Karpathy, AMI, ICSI), so only the sha256 lines are committed"
+    ),
+    "engine/crates/ot-engine-text/tests/fixtures/gliner_real.sha256": (
+        "pins the recorded real GLiNER-PII calls over PII-300, PII-ADV, Nemotron-PII and the "
+        "baseline-3 and Earnings-21 transcripts that scripts/pii_oracle/dump_patterns.py "
+        "--gliner real writes to .claude/work/model-parity/gliner-real; third-party text, so "
+        "only the sha256 lines are committed (gliner_parity.rs header)"
+    ),
+    "engine/crates/ot-engine-text/tests/fixtures/gliner_refs.sha256": (
+        "pins the GLiNER forward-pass oracle (pii, e21, edge) that scripts/encoder_oracle/"
+        "gliner_refs.py writes to .claude/work/model-parity/gliner-refs; the e21 case is "
+        "Earnings-21 text (CC BY-SA 4.0), so the outputs stay outside git"
+    ),
+    "engine/crates/ot-pii/tests/fixtures/third_party.sha256": (
+        "pins the third-party pattern-oracle sets (b3, b3v070, e21, nemo500) that "
+        "scripts/pii_oracle/dump_patterns.py writes outside git; its header says only the "
+        "sha256 is committed for them, the in-house sets beside it are committed in full"
+    ),
+    "engine/crates/ot-spacy/tests/fixtures/pipeline_parity.sha256": (
+        "pins the RF-S3 whole-pipeline oracle dumps over Earnings-21 and baseline-3 inputs "
+        "(CC BY-SA 4.0 third-party text) in .claude/work/model-parity/spacy; the manifest's "
+        "own header says none of them are committed"
+    ),
     "engine/crates/ot-spacy/tests/fixtures/s1_oracle.sha256": (
         "pins the RF-S1 spaCy oracle dumps in .claude/work/model-parity/spacy/, outside git "
         "(the manifest's own header says so)"

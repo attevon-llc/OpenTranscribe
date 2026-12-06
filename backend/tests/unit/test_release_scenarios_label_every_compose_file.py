@@ -98,27 +98,48 @@ def test_every_scenario_actually_calls_the_all_form():
     )
 
 
-def test_the_diar_native_overlay_is_the_case_this_protects():
-    """Prove the premise instead of asserting it.
+def test_every_service_of_every_real_overlay_comes_back_labelled(tmp_path: Path):
+    """The premise over the overlays this tree really has, not over a name from the story.
 
-    If diar-native ever gains a container_name, or moves into the base compose file, the
-    story in this module's docstring stops being true and should be re-checked rather than
-    left passing for free.
+    The incident came from a service living in an overlay no scenario named. The overlay it came
+    from is gone, so a premise test that reads one file by name would skip forever; this one
+    stages every ``docker-compose*.yml`` of the repo, labels them with the real function and
+    requires every service of every file, in the base file and in each overlay alike, to carry
+    the label ``gr_cleanup`` removes by.
     """
-    overlay = REPO_ROOT / "docker-compose.diar-native.yml"
-    if not overlay.is_file():
-        pytest.skip("docker-compose.diar-native.yml is not in this checkout")
+    import yaml
 
-    text = overlay.read_text(encoding="utf-8")
-    assert "diar-native:" in text, (
-        "the diar-native service is no longer defined in docker-compose.diar-native.yml — "
-        "this module's premise needs revisiting"
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    for compose in REPO_ROOT.glob("docker-compose*.yml"):
+        shutil.copy(compose, stage / compose.name)
+
+    key = "com.opentranscribe.release-test"
+    harness = textwrap.dedent(f"""
+        set -euo pipefail
+        source "{COMPOSE_PATCH}"
+        cp_inject_labels_all "{stage}" "{key}=selftest"
+    """)
+    result = subprocess.run(
+        ["bash", "-c", harness], capture_output=True, text=True, timeout=120, check=False
     )
-    assert "container_name" not in text, (
-        "docker-native now declares a container_name. That does not make the labelling bug "
-        "safe (gr_cleanup matches on the LABEL, not the name), but it does mean the "
-        "compose-default `-1` name in this module's docstring is stale."
+    assert result.returncode == 0, f"cp_inject_labels_all failed:\n{result.stderr}"
+
+    unlabelled: list[str] = []
+    overlays_with_services = 0
+    for compose in sorted(stage.glob("docker-compose*.yml")):
+        services = (yaml.safe_load(compose.read_text(encoding="utf-8")) or {}).get("services") or {}
+        overlays_with_services += bool(services) and compose.name != "docker-compose.yml"
+        unlabelled += [
+            f"{compose.name}:{name}"
+            for name, svc in services.items()
+            if isinstance(svc, dict) and (svc.get("labels") or {}).get(key) != "selftest"
+        ]
+    assert overlays_with_services >= 3, (
+        "fewer than three overlays define services: the real-overlay set was not staged, so "
+        "this check is vacuous"
     )
+    assert not unlabelled, f"these services would survive gr_cleanup: {unlabelled}"
 
 
 # --------------------------------------------------------- the helper does what it claims
@@ -141,9 +162,9 @@ def test_cp_inject_labels_all_labels_an_overlay_the_old_code_missed(tmp_path: Pa
     (stage / "docker-compose.prod.yml").write_text(
         "services:\n  backend:\n    image: busybox\n", encoding="utf-8"
     )
-    # The file the old, name-enumerating code never touched.
-    (stage / "docker-compose.diar-native.yml").write_text(
-        "services:\n  diar-native:\n    image: busybox\n", encoding="utf-8"
+    # A file the old, name-enumerating code never touched.
+    (stage / "docker-compose.sidecar.yml").write_text(
+        "services:\n  sidecar:\n    image: busybox\n", encoding="utf-8"
     )
     # A non-compose YAML in the same directory must be left alone.
     (stage / "unrelated.yml").write_text(
@@ -161,9 +182,9 @@ def test_cp_inject_labels_all_labels_an_overlay_the_old_code_missed(tmp_path: Pa
     )
     assert result.returncode == 0, f"cp_inject_labels_all failed:\n{result.stderr}"
 
-    overlay_text = (stage / "docker-compose.diar-native.yml").read_text(encoding="utf-8")
+    overlay_text = (stage / "docker-compose.sidecar.yml").read_text(encoding="utf-8")
     assert "com.opentranscribe.release-test" in overlay_text, (
-        "the diar-native overlay came back UNLABELLED — the exact state whose container "
+        "the sidecar overlay came back UNLABELLED — the exact state whose container "
         f"survived teardown:\n{overlay_text}"
     )
     for named in ("docker-compose.yml", "docker-compose.prod.yml"):

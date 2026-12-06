@@ -94,18 +94,17 @@ def test_every_module_that_sources_the_overlay_lib_uses_the_sealed_harness():
 def test_the_detector_finds_the_modules_that_actually_source_the_lib():
     """Guard the guard: a detector that matches nothing passes everything.
 
-    The two modules below drive the real bash library; if the detector stops seeing them the
-    test above becomes an empty loop that can never fail.
+    The module below drives the real bash library; if the detector stops seeing it the test
+    above becomes an empty loop that can never fail. (A second one, the diar-native overlay test,
+    was deleted with that overlay when the engine became the default; when another module
+    sources the library, add it here.)
     """
     found = {p.name for p in _candidate_files()}
-    for expected in (
-        "test_dev_test_overlay_recreate_keeps_env.py",
-        "test_dev_test_diar_native_overlay.py",
-    ):
-        assert expected in found, (
-            f"{expected} sources the overlay library but the detector missed it "
-            f"(found {sorted(found)}) — the seal check above is now vacuous"
-        )
+    expected = "test_dev_test_overlay_recreate_keeps_env.py"
+    assert expected in found, (
+        f"{expected} sources the overlay library but the detector missed it "
+        f"(found {sorted(found)}) — the seal check above is now vacuous"
+    )
 
 
 def test_the_detector_fires_on_an_unsealed_module():

@@ -267,16 +267,16 @@ run_phase() {
 #: test_rag_eval_harness.py ("the QMSum manifest was injected into a different cluster"): one class,
 #: tests that asserted on whatever corpus the target deployment happened to hold. On a fresh
 #: isolated stack it was really 13 (all 6 fusion + 3 rag-eval + the 4 hybrid completeness tests,
-#: which skipped without OPENSEARCH_TEST_MODEL_ID, a variable nothing set), and on a corpus-rich dev
+#: which skipped without an exported ML Commons model id, a variable nothing set), and on a corpus-rich dev
 #: stack 7 was a different seven from the documented ones. That is a ceiling absorbing a
 #: permanently-skipping test class, not measuring anything.
 #:
 #: Now no test in this phase depends on deployment data or an operator-exported variable:
 #:   fusion     seeds its own throwaway index (embedded by the stack's own model) and deletes it
 #:   rag-eval   injects a QMSum-format fixture under a pytest-<hex> seed and purge_injected()s it
-#:   hybrid     OPENSEARCH_TEST_MODEL_ID is resolved from the stack and verified DEPLOYED/384 by the
-#:              integration-env block below; when it cannot be, the block prints why and the 4 tests
-#:              skip, which now trips the ceiling and reports NOT MEASURED instead of hiding
+#:   hybrid     the corpus and the queries are embedded by the app's own provider (the engine),
+#:              through tests/fixtures/search_embedder.py; with no engine answering, the tests FAIL
+#:              with the reason instead of skipping
 #: The multi_gpu and opt_in_gate deselections below are unchanged.
 #:
 #: ⚠️ RE-DERIVE this number, never raise it to make a phase pass. Every skip is either a gate that
@@ -632,43 +632,11 @@ else
     # to be broken the moment the GPU phase needed a different one.
     # --- BEGIN integration-env ---
     INTEGRATION_ENV=()
-    # The 4 hybrid completeness tests (test_search_completeness_opensearch.py) need a DEPLOYED
-    # 384-dimension text-embedding model and skip without OPENSEARCH_TEST_MODEL_ID. Nothing set
-    # it, so they skipped on every gate run since they landed. Resolve the id from the stack's own
-    # backend (the same source the app uses) and VERIFY it on the cluster: the test hardcodes 384
-    # in its throwaway index mapping, so a different dimension would fail the bulk, not skip.
-    # An operator-exported value always wins. A model that cannot be verified is reported by name
-    # and left unset, so the phase is NOT MEASURED (ceiling 0) rather than silently skipping.
-    if [ -z "${OPENSEARCH_TEST_MODEL_ID:-}" ]; then
-        _mid=""
-        _mid_why=""
-        if [ -z "$_backend" ]; then
-            _mid_why="no backend container to ask"
-        else
-            _mid_out="$(docker exec "$_backend" python -c 'from app.services.search.ml_model_service import get_ml_model_service as g; print("MODELID:" + (g().get_active_model_id() or ""))' 2>/dev/null)" || _mid_out=""
-            while IFS= read -r _mid_line; do
-                case "$_mid_line" in MODELID:*) _mid="${_mid_line#MODELID:}" ;; esac
-            done <<<"$_mid_out"
-            [ -n "$_mid" ] || _mid_why="the stack reports no active embedding model"
-        fi
-        if [ -n "$_mid" ]; then
-            _mjson="$(curl -sS --max-time 15 "http://localhost:${OPENSEARCH_PORT:?}/_plugins/_ml/models/$_mid" 2>/dev/null)" || _mjson=""
-            _mcheck="$(printf '%s' "$_mjson" | python3 -c 'import json,sys
-try:
-    d = json.load(sys.stdin)
-    print("%s %s" % (d.get("model_state"), (d.get("model_config") or {}).get("embedding_dimension")))
-except Exception:
-    print("unreadable unreadable")' 2>/dev/null)" || _mcheck="unreadable unreadable"
-            if [ "$_mcheck" = "DEPLOYED 384" ]; then
-                INTEGRATION_ENV=(env "OPENSEARCH_TEST_MODEL_ID=$_mid")
-            else
-                _mid_why="model $_mid is not usable (state/dimension: ${_mcheck}; needs DEPLOYED 384)"
-            fi
-        fi
-        if [ -n "$_mid_why" ]; then
-            echo -e "${YELLOW}⚠ OPENSEARCH_TEST_MODEL_ID not provisioned: ${_mid_why}; the hybrid completeness tests will skip${NC}"
-        fi
-    fi
+    # The hybrid integration modules (completeness, total-stable, semantic recall, fusion) embed their
+    # throwaway corpus and their queries with the provider the app uses in production: the engine's
+    # /v1/embeddings (SEARCH_EMBEDDING_PROVIDER=remote). Nothing is exported for them here, and
+    # there is no ML Commons model id to resolve; a stack whose engine does not embed makes those
+    # tests FAIL with the reason (tests/fixtures/search_embedder.py), they never skip.
     # The synonyms refresh test writes the directory the stack's OpenSearch reads (lib below).
     _syn_env="$(gate_synonyms_env)"
     [ -z "$_syn_env" ] || { [ "${#INTEGRATION_ENV[@]}" -gt 0 ] || INTEGRATION_ENV=(env); INTEGRATION_ENV+=("$_syn_env"); }

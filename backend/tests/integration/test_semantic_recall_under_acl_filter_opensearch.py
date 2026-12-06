@@ -9,10 +9,11 @@ the filter empties it, and A's files vanish with no error. The fix
 (#1076 S2) nests the filter in the clause (``neural.<field>.filter``); the cluster-free shape check is
 ``tests/unit/test_semantic_clause_carries_acl_filter_1076.py``.
 
-Needs a deployed text-embedding model: export its id as ``OPENSEARCH_TEST_MODEL_ID``
-(skips otherwise). Throwaway cluster only, never the shared dev one::
+Needs the engine's embeddings: the corpus and the query are embedded by the provider the app uses
+in production (``tests/fixtures/search_embedder.py``), and the module FAILS with the reason when
+the engine does not answer, never skips. Throwaway cluster only, never the shared dev one::
 
-    OPENSEARCH_PORT=55691 OPENSEARCH_TEST_MODEL_ID=<id> pytest \\
+    OPENSEARCH_PORT=55691 pytest \\
         tests/integration/test_semantic_recall_under_acl_filter_opensearch.py \\
         -m integration -o addopts= -p no:xdist
 """
@@ -27,21 +28,20 @@ from typing import Any
 import pytest
 
 from app.services.search.space_routing import resolve
+from tests.fixtures import search_embedder
 from tests.fixtures.chunks_plane import point_chunks_plane
-from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
-_MODEL_ID = os.environ.get("OPENSEARCH_TEST_MODEL_ID", "")
 
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.xdist_group("semantic_acl_recall"),
     pytest.mark.skipif(
-        _OPENSEARCH_ABSENT or not _MODEL_ID,
-        reason="Needs a throwaway OpenSearch (SKIP_OPENSEARCH, OPENSEARCH_PORT) and a "
-        "deployed embedding model (OPENSEARCH_TEST_MODEL_ID); see the module docstring.",
+        _OPENSEARCH_ABSENT,
+        reason="Needs a throwaway OpenSearch (SKIP_OPENSEARCH, OPENSEARCH_PORT); see the module "
+        "docstring.",
     ),
 ]
 
@@ -53,7 +53,6 @@ B_CHUNKS = 1200
 QUESTION = "how do we keep the team calm when the release deadline slips"
 A_TEXT = "Our group stays steady and relaxed when the shipping date moves later than planned."
 B_TEXT = "How do we keep the team calm when the release deadline slips? Case {n}."
-PIPELINE = f"test-semantic-acl-ingest-{uuid.uuid4().hex[:8]}"
 
 
 def _doc(file_id: int, file_uuid: str, owner: int, n: int, text: str) -> dict[str, Any]:
@@ -82,31 +81,22 @@ def two_tenant_index():
 
     client = get_opensearch_client()
     assert client is not None, "a cluster was reported reachable but no client was built"
+    provider = search_embedder.require_embedder(search_embedder.probe_app_embedder())
     name = f"test_semantic_acl_{uuid.uuid4().hex[:12]}"
     try:
-        client.ingest.put_pipeline(
-            id=PIPELINE,
-            body={
-                "processors": [
-                    {
-                        "text_embedding": {
-                            "model_id": _MODEL_ID,
-                            "field_map": {"embedding_text": "embedding"},
-                        }
-                    }
-                ]
-            },
-            request_timeout=TEST_INDEX_REQUEST_TIMEOUT_S,
+        create_test_index(
+            client, name, index_admin._get_index_body_with_dimension(provider.spec.dimension)
         )
-        create_test_index(client, name, index_admin._get_index_body_with_dimension(384))
-        docs = [(f"acl-a-{i}", TENANT_A, 0, A_TEXT) for i in range(A_FILES)]
-        docs += [(f"acl-b-{n}", TENANT_B, 0, B_TEXT.format(n=n)) for n in range(B_CHUNKS)]
+        rows = [(f"acl-a-{i}", TENANT_A, 0, A_TEXT) for i in range(A_FILES)]
+        rows += [(f"acl-b-{n}", TENANT_B, 0, B_TEXT.format(n=n)) for n in range(B_CHUNKS)]
+        docs = [
+            _doc(file_id, file_uuid, owner, n, text)
+            for file_id, (file_uuid, owner, n, text) in enumerate(rows)
+        ]
+        search_embedder.embed_in_place(provider, docs)
         actions: list[dict[str, Any]] = []
-        for file_id, (file_uuid, owner, n, text) in enumerate(docs):
-            actions += [
-                {"index": {"_index": name, "_id": f"{file_uuid}_{n}", "pipeline": PIPELINE}},
-                _doc(file_id, file_uuid, owner, n, text),
-            ]
+        for (file_uuid, _owner, n, _text), doc in zip(rows, docs, strict=True):
+            actions += [{"index": {"_index": name, "_id": f"{file_uuid}_{n}"}}, doc]
         resp = client.bulk(body=actions, refresh=True, request_timeout=1800)
         assert not resp.get("errors"), "bulk seed reported errors"
         client.indices.forcemerge(index=name, max_num_segments=1, request_timeout=600)
@@ -114,7 +104,6 @@ def two_tenant_index():
         yield client, name
     finally:
         delete_test_index(client, name)
-        client.ingest.delete_pipeline(id=PIPELINE, ignore=[404])
 
 
 def _semantic_files(user_id: int, client: Any, name: str, monkeypatch) -> list[str]:
@@ -124,7 +113,6 @@ def _semantic_files(user_id: int, client: Any, name: str, monkeypatch) -> list[s
 
     point_chunks_plane(monkeypatch, name, client=client)
     monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
-    monkeypatch.setattr(hss.HybridSearchService, "_get_neural_model_id", lambda self: _MODEL_ID)
     svc = hss.HybridSearchService()
     response = svc._search_with_collapse(
         query=QUESTION,

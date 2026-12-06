@@ -23,22 +23,32 @@ def _manifest() -> dict[str, Any]:
     return tomllib.loads((ENGINE / "models" / "manifest.toml").read_text(encoding="utf-8"))
 
 
+def _is_url_set(model_set: dict[str, Any]) -> bool:
+    """A set fetched from each file's own ``url`` rather than the Hugging Face Hub."""
+    return str(model_set.get("source", "hub")) == "url"
+
+
 def test_every_file_entry_has_a_name_a_size_and_a_sha256_field():
     sets = _manifest()["sets"]
     assert sets, "the manifest lists no model set"
     for name, model_set in sets.items():
         assert model_set["files"], f"set {name} lists no files"
+        # A Hub file is addressed by repository/revision/name; a URL set also names each file's
+        # own https url (the Rust parser rejects a url on a Hub file and a missing one on a URL file).
+        expected = {"name", "size", "sha256"} | ({"url"} if _is_url_set(model_set) else set())
         for entry in model_set["files"]:
-            assert set(entry) == {"name", "size", "sha256"}, (name, entry)
+            assert set(entry) == expected, (name, entry)
             assert isinstance(entry["name"], str) and entry["name"]
             assert isinstance(entry["size"], int) and entry["size"] >= 0
             assert re.fullmatch(r"[0-9a-f]{64}|", entry["sha256"]), (name, entry)
             assert (entry["size"] == 0) == (entry["sha256"] == ""), (
                 f"{entry['name']}: a size without a hash or a hash without a size"
             )
+            if _is_url_set(model_set):
+                assert entry["url"].startswith("https://"), (name, entry)
 
 
-def test_no_file_is_listed_twice_and_every_revision_is_a_commit():
+def test_no_file_is_listed_twice_and_every_hub_revision_is_a_commit():
     sets = _manifest()["sets"]
     duplicated = {
         name: [e["name"] for e in model_set["files"]]
@@ -46,8 +56,29 @@ def test_no_file_is_listed_twice_and_every_revision_is_a_commit():
         if len({e["name"] for e in model_set["files"]}) != len(model_set["files"])
     }
     assert sets and not duplicated, f"a file is listed twice: {duplicated}"
-    movable = [n for n, s_ in sets.items() if not re.fullmatch(r"[0-9a-f]{40}", s_["revision"])]
-    assert not movable, f"a branch or tag can move: {movable}"
+    hub = {n: s_ for n, s_ in sets.items() if not _is_url_set(s_)}
+    movable = [n for n, s_ in hub.items() if not re.fullmatch(r"[0-9a-f]{40}", s_["revision"])]
+    assert hub and not movable, f"a branch or tag can move: {movable}"
+
+
+def test_a_url_set_is_immutable_because_every_file_is_pinned_by_size_and_hash():
+    """A release tag or a URL can be re-pointed; the bytes cannot change under a pinned sha256.
+
+    So a URL set may name a tag, but only if every file is locked (the rule the Rust parser
+    enforces in ``Manifest::validate``). A URL set that carries a commit in the URL gets the same
+    guarantee twice.
+    """
+    url_sets = {n: s_ for n, s_ in _manifest()["sets"].items() if _is_url_set(s_)}
+    assert url_sets, "no URL set: this guard would pass on an empty manifest"
+    for name, model_set in url_sets.items():
+        assert re.fullmatch(r"[A-Za-z0-9._-]+", model_set["revision"]), (
+            name,
+            model_set["revision"],
+        )
+        for entry in model_set["files"]:
+            assert entry["size"] > 0 and re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), (
+                f"{name}/{entry['name']}: a URL can be re-pointed, so it must be locked"
+            )
 
 
 def test_the_configured_models_directory_is_where_the_set_is_pulled():

@@ -96,20 +96,6 @@ def test_cpu_mode_actively_removes_the_gpu_overlay():
     )
 
 
-def test_the_diar_native_overlay_is_the_case_this_protects():
-    """Prove the premise rather than asserting it.
-
-    If diar-native stops being a separate overlay, this module's story is stale and should
-    be re-checked rather than left passing for free.
-    """
-    overlay = REPO_ROOT / "docker-compose.diar-native.yml"
-    if not overlay.is_file():
-        pytest.skip("docker-compose.diar-native.yml is not in this checkout")
-    assert "diar-native:" in overlay.read_text(encoding="utf-8"), (
-        "docker-compose.diar-native.yml no longer declares the diar-native service"
-    )
-
-
 # ------------------------------------------------------------- R-6 must be able to fail
 
 

@@ -23,7 +23,6 @@ Usage::
 
 from __future__ import annotations
 
-import argparse
 import json
 import shutil
 import subprocess
@@ -93,33 +92,16 @@ def scan(root: Path, buf: str = 'buf') -> dict[str, int]:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the guard and return its exit code (0 clean, 1 findings, 2 unusable input)."""
-    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
-    parser.add_argument('--baseline', type=Path, default=None, help='baseline file')
-    parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
-    bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
-    try:
-        root = args.root or bl.find_root(_HERE, (f'{MODULE}/buf.yaml',))
-        baseline_path = args.baseline or (
-            root / 'scripts' / 'guards' / 'baselines' / 'buf_lint.txt'
-        )
-        findings = scan(root)
-        if args.write_baseline:
-            written: int = bl.run_write_baseline(args, baseline_path, findings)
-            return written
-        baseline = bl.load(baseline_path)
-    except (bl.ScanError, ValueError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
-        return 2
-    return bl.finish_ratchet(
-        args,
-        baseline_path,
-        findings,
-        baseline,
+    return bl.run_scan_guard(
+        argv,
+        doc=__doc__ or '',
+        here=_HERE,
+        marker=f'{MODULE}/buf.yaml',
+        baseline_name='buf_lint.txt',
+        scan=scan,
         unit='buf lint finding(s)',
         heading='buf lint findings in engine/proto beyond the baseline (fix the proto, do not baseline):',
-        ok_message=f'buf lint: {sum(findings.values())} findings, all in the baseline',
+        ok_message=lambda f: f'buf lint: {sum(f.values())} findings, all in the baseline',
     )
 
 

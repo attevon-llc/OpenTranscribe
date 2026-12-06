@@ -25,7 +25,6 @@ Usage::
 
 from __future__ import annotations
 
-import argparse
 import re
 import shutil
 import subprocess
@@ -96,31 +95,17 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the guard and return its exit code (0 clean, 1 findings, 2 unusable input)."""
-    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
-    parser.add_argument('--baseline', type=Path, default=None, help='baseline file')
-    parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
-    bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
-    try:
-        root = args.root or bl.find_root(_HERE, ('.markdownlint-cli2.jsonc',))
-        baseline_path = args.baseline or (root / 'scripts/guards/baselines/markdown_lint.txt')
-        findings = scan(root)
-        if args.write_baseline:
-            written: int = bl.run_write_baseline(args, baseline_path, findings)
-            return written
-        baseline = bl.load(baseline_path)
-    except (bl.ScanError, ValueError, subprocess.CalledProcessError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
-        return 2
-    return bl.finish_ratchet(
-        args,
-        baseline_path,
-        findings,
-        baseline,
+    return bl.run_scan_guard(
+        argv,
+        doc=__doc__ or '',
+        here=_HERE,
+        marker='.markdownlint-cli2.jsonc',
+        baseline_name='markdown_lint.txt',
+        scan=scan,
         unit='markdown finding(s)',
         heading='markdownlint findings beyond the baseline (fix the Markdown, do not baseline):',
-        ok_message=f'markdown: {sum(findings.values())} findings, all in the baseline',
+        ok_message=lambda f: f'markdown: {sum(f.values())} findings, all in the baseline',
+        catch=(subprocess.CalledProcessError,),
     )
 
 

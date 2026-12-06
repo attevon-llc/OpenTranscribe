@@ -26,7 +26,6 @@ Usage::
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import subprocess
@@ -106,31 +105,16 @@ def scan(root: Path) -> dict[str, int]:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the guard and return its exit code (0 clean, 1 findings, 2 unusable input)."""
-    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
-    parser.add_argument('--baseline', type=Path, default=None, help='baseline file')
-    parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
-    bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
-    try:
-        root = args.root or bl.find_root(_HERE, ('engine/Cargo.toml',))
-        baseline_path = args.baseline or (root / 'scripts/guards/baselines/rust_lints.txt')
-        findings = scan(root)
-        if args.write_baseline:
-            written: int = bl.run_write_baseline(args, baseline_path, findings)
-            return written
-        baseline = bl.load(baseline_path)
-    except (bl.ScanError, ValueError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
-        return 2
-    return bl.finish_ratchet(
-        args,
-        baseline_path,
-        findings,
-        baseline,
+    return bl.run_scan_guard(
+        argv,
+        doc=__doc__ or '',
+        here=_HERE,
+        marker='engine/Cargo.toml',
+        baseline_name='rust_lints.txt',
+        scan=scan,
         unit='finding(s)',
         heading='rustc lint findings beyond the baseline (fix them, do not baseline):',
-        ok_message=f'rust lint ratchet: {sum(findings.values())} findings, all in the baseline',
+        ok_message=lambda f: f'rust lint ratchet: {sum(f.values())} findings, all in the baseline',
     )
 
 

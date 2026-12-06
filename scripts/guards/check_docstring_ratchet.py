@@ -25,7 +25,6 @@ Usage::
 
 from __future__ import annotations
 
-import argparse
 import sys
 from collections import Counter
 from pathlib import Path
@@ -47,34 +46,26 @@ def docstring_findings(root: Path) -> dict[str, int]:
     return dict(counts)
 
 
+def docstring_scan(root: Path) -> dict[str, int]:
+    """Check the pinned ruff, then count the findings."""
+    ruff_guard.check_ruff_version(root)
+    return docstring_findings(root)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the guard and return its exit code (0 clean, 1 findings, 2 unusable input)."""
-    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
-    parser.add_argument('--baseline', type=Path, default=None, help='baseline file')
-    parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
-    bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
-    try:
-        root = args.root or bl.find_root(_HERE, ('backend/app',))
-        baseline_path = args.baseline or (root / 'scripts/guards/baselines/docstrings.txt')
-        ruff_guard.check_ruff_version(root)
-        findings = docstring_findings(root)
-        if args.write_baseline:
-            written: int = bl.run_write_baseline(args, baseline_path, findings)
-            return written
-        baseline = bl.load(baseline_path)
-    except (bl.ScanError, ValueError, OSError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
-        return 2
-    return bl.finish_ratchet(
-        args,
-        baseline_path,
-        findings,
-        baseline,
+    return bl.run_scan_guard(
+        argv,
+        doc=__doc__ or '',
+        here=_HERE,
+        marker='backend/app',
+        baseline_name='docstrings.txt',
+        scan=docstring_scan,
         unit='docstring finding(s)',
         heading='pydocstyle findings beyond the baseline (write the docstring, do not baseline):',
-        ok_message=f'docstrings: {sum(findings.values())} findings in {len(findings)} file/rule pairs, within the baseline',
+        ok_message=lambda f: (
+            f'docstrings: {sum(f.values())} findings in {len(f)} file/rule pairs, within the baseline'
+        ),
     )
 
 

@@ -17614,16 +17614,7 @@
           "stages": {
             "description": "Pipeline stages to re-run. Empty list = full reprocess (backward compatible)",
             "items": {
-              "enum": [
-                "transcription",
-                "rediarize",
-                "search_indexing",
-                "analytics",
-                "speaker_llm",
-                "summarization",
-                "topic_extraction"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/ReprocessStage"
             },
             "title": "Stages",
             "type": "array"
@@ -17648,6 +17639,21 @@
         },
         "title": "ReprocessRequest",
         "type": "object"
+      },
+      "ReprocessStage": {
+        "description": "A pipeline stage a ``POST /files/{uuid}/reprocess`` request may select.\n\nMember order is the order the API schema lists them in.",
+        "enum": [
+          "transcription",
+          "rediarize",
+          "search_indexing",
+          "analytics",
+          "speaker_llm",
+          "speaker_clustering",
+          "summarization",
+          "topic_extraction"
+        ],
+        "title": "ReprocessStage",
+        "type": "string"
       },
       "ResolveOutcome": {
         "description": "What the answer did: closed the review, or queued a re-measure that may close it later.",
@@ -26936,6 +26942,10 @@
           "vad_threshold": {
             "title": "Vad Threshold",
             "type": "number"
+          },
+          "verbatim_fillers": {
+            "title": "Verbatim Fillers",
+            "type": "boolean"
           }
         },
         "required": [
@@ -26943,7 +26953,8 @@
           "vad_min_silence_ms",
           "vad_min_speech_ms",
           "vad_speech_pad_ms",
-          "asr_family"
+          "asr_family",
+          "verbatim_fillers"
         ],
         "title": "VadDefaults",
         "type": "object"
@@ -27019,6 +27030,17 @@
               }
             ],
             "title": "Vad Threshold"
+          },
+          "verbatim_fillers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verbatim Fillers"
           }
         },
         "title": "VadDefaultsUpdate",

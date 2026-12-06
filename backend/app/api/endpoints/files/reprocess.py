@@ -15,6 +15,7 @@ from app.api.endpoints.files.reprocess_dispatch import start_reprocessing_task
 from app.api.hold_refusal import refuse_reprocess_if_held
 from app.core.exceptions import ASRConfigurationError
 from app.core.exceptions import DomainError
+from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.legal.processing_gate import require_processing_allowed_for_file
@@ -25,16 +26,6 @@ from app.services import system_settings_service
 from app.services.platform_bypass import PlatformBypass
 
 logger = logging.getLogger(__name__)
-
-
-#: Stages whose rework needs the ORIGINAL MEDIA, and which delete what they are
-#: about to regenerate: ``transcription`` re-runs ASR (clearing segments,
-#: speakers and analytics) and ``rediarize`` re-runs diarization (clearing
-#: speakers). Every other stage — analytics, summarization, topic extraction,
-#: search indexing, LLM speaker ID — is derived from the transcript alone and is
-#: reproducible with no media at all, so a missing object is no reason to refuse
-#: one. A full reprocess (no stages) always includes transcription.
-MEDIA_REQUIRING_STAGES = frozenset({"transcription", "rediarize"})
 
 
 def _fire_gpu_rework_access_gate(media_file: MediaFile) -> None:

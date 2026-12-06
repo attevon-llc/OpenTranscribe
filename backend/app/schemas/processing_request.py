@@ -9,12 +9,14 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import field_validator
 from pydantic import model_validator
 
 from app.core.languages import WHISPER_LANGUAGES
 from app.core.local_asr_catalog import LOCAL_ASR_MODEL_IDS
+from app.core.pipeline_stages import ReprocessStage
 
 # The catalog is the one list of local Whisper models (#1246).
 VALID_LOCAL_ASR_MODELS = LOCAL_ASR_MODEL_IDS
@@ -30,17 +32,10 @@ class ReprocessRequest(BaseModel):
         num_speakers: Optional fixed number of speakers for diarization (overrides min/max)
     """
 
-    stages: list[
-        Literal[
-            "transcription",
-            "rediarize",
-            "search_indexing",
-            "analytics",
-            "speaker_llm",
-            "summarization",
-            "topic_extraction",
-        ]
-    ] = Field(
+    # Plain strings downstream: the stage names travel on to Celery task arguments.
+    model_config = ConfigDict(use_enum_values=True)
+
+    stages: list[ReprocessStage] = Field(
         default_factory=list,
         description="Pipeline stages to re-run. Empty list = full reprocess (backward compatible)",
     )

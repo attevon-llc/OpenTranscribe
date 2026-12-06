@@ -21291,7 +21291,7 @@ export interface components {
              * Stages
              * @description Pipeline stages to re-run. Empty list = full reprocess (backward compatible)
              */
-            stages?: ("transcription" | "rediarize" | "search_indexing" | "analytics" | "speaker_llm" | "summarization" | "topic_extraction")[];
+            stages?: components["schemas"]["ReprocessStage"][];
             /**
              * Whisper Model
              * @description Whisper model to use for reprocessing. None = use admin-configured default. Only applies to local ASR provider. Accepts the deployment's model or a lightweight CPU model (tiny, base); anything else is rejected with 422.
@@ -21301,6 +21301,14 @@ export interface components {
              */
             whisper_model?: string | null;
         };
+        /**
+         * ReprocessStage
+         * @description A pipeline stage a ``POST /files/{uuid}/reprocess`` request may select.
+         *
+         *     Member order is the order the API schema lists them in.
+         * @enum {string}
+         */
+        ReprocessStage: "transcription" | "rediarize" | "search_indexing" | "analytics" | "speaker_llm" | "speaker_clustering" | "summarization" | "topic_extraction";
         /**
          * ResolveOutcome
          * @description What the answer did: closed the review, or queued a re-measure that may close it later.
@@ -25423,6 +25431,8 @@ export interface components {
             vad_speech_pad_ms: number;
             /** Vad Threshold */
             vad_threshold: number;
+            /** Verbatim Fillers */
+            verbatim_fillers: boolean;
         };
         /**
          * VadDefaultsUpdate
@@ -25439,6 +25449,8 @@ export interface components {
             vad_speech_pad_ms?: number | null;
             /** Vad Threshold */
             vad_threshold?: number | null;
+            /** Verbatim Fillers */
+            verbatim_fillers?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {

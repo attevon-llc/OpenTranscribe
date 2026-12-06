@@ -425,7 +425,8 @@ impl AsrBackend for NativeWhisper {
 
 impl NativeWhisper {
     /// Like [`LanguageIdentifier::detect`], with the probability faster-whisper reports for the
-    /// language a submission is then given.
+    /// language a submission is then given. With no probe (a file without speech) the model
+    /// classifies faster-whisper's one dummy frame, as v0.7.0 does.
     ///
     /// # Errors
     ///
@@ -454,11 +455,6 @@ impl NativeWhisper {
                 .frames(p.len())
                 .map_or(p.len() / HOP, |f| f.out_frames);
             audio.push(p);
-        }
-        if audio.is_empty() {
-            return Err(AsrError::Unsupported(
-                "language detection needs speech".into(),
-            ));
         }
         let (reply, answer) = mpsc::sync_channel(1);
         self.queue(ctx, 30.0, Kind::Detect, Work::Detect { pcm: audio, reply })?;

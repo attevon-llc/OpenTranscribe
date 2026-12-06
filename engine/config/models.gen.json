@@ -14,7 +14,8 @@
       },
       "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
       "runtimes": [
-        "ct2"
+        "ct2",
+        "native"
       ],
       "tasks": [
         "transcribe"

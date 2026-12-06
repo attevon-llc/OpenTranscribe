@@ -2312,6 +2312,7 @@ dependencies = [
  "ot-engine-gpu",
  "ot-engine-proto",
  "ot-engine-vad",
+ "ot-whisper",
  "prometheus-client",
  "prost",
  "reqwest",

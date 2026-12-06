@@ -2,7 +2,7 @@
   "aggregate": {
     "cpwer_pooled_minus_a0": {
       "n": 19350,
-      "value": 0.0
+      "value": 0.002791
     },
     "hallucination_rate_worst_file_minus_a0": {
       "n": 3,
@@ -34,7 +34,7 @@
     },
     "wser_pooled_minus_a0": {
       "n": 19350,
-      "value": 0.0
+      "value": 0.000393
     }
   },
   "kind": "asr",
@@ -43,7 +43,7 @@
     "ES2004a": {
       "a0.cpwer": {
         "n": 2614,
-        "value": 1.0
+        "value": 0.304897
       },
       "a0.hallucination_rate": {
         "n": 2614,
@@ -71,11 +71,11 @@
       },
       "a0.wser": {
         "n": 2614,
-        "value": 1.0
+        "value": 0.035152
       },
       "arm.cpwer": {
         "n": 2614,
-        "value": 1.0
+        "value": 0.298776
       },
       "arm.hallucination_rate": {
         "n": 2614,
@@ -103,13 +103,13 @@
       },
       "arm.wser": {
         "n": 2614,
-        "value": 1.0
+        "value": 0.041688
       }
     },
     "IS1009a": {
       "a0.cpwer": {
         "n": 1986,
-        "value": 1.0
+        "value": 0.333333
       },
       "a0.hallucination_rate": {
         "n": 1986,
@@ -137,11 +137,11 @@
       },
       "a0.wser": {
         "n": 1986,
-        "value": 1.0
+        "value": 0.065663
       },
       "arm.cpwer": {
         "n": 1986,
-        "value": 1.0
+        "value": 0.340886
       },
       "arm.hallucination_rate": {
         "n": 1986,
@@ -169,13 +169,13 @@
       },
       "arm.wser": {
         "n": 1986,
-        "value": 1.0
+        "value": 0.066253
       }
     },
     "karpathy_full": {
       "a0.cpwer": {
         "n": 14750,
-        "value": 1.0
+        "value": 0.068746
       },
       "a0.hallucination_rate": {
         "n": 14750,
@@ -203,11 +203,11 @@
       },
       "a0.wser": {
         "n": 14750,
-        "value": 1.0
+        "value": 0.011769
       },
       "arm.cpwer": {
         "n": 14750,
-        "value": 1.0
+        "value": 0.072475
       },
       "arm.hallucination_rate": {
         "n": 14750,
@@ -235,7 +235,7 @@
       },
       "arm.wser": {
         "n": 14750,
-        "value": 1.0
+        "value": 0.011274
       }
     }
   },

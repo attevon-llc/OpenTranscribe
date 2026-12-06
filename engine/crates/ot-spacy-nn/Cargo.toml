@@ -1,0 +1,30 @@
+[package]
+name = "ot-spacy-nn"
+description = "CPU port of the thinc layers, the tagger, the transition-based parser and NER of spaCy en_core_web_sm 3.8.0, read from the original package files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# FD-6 (v0.8.0 full Rust pipeline plan section 10): Apache-2.0 so it can go upstream; NOTICE
+# credits spaCy and thinc (MIT), whose semantics are ported here.
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ndarray.workspace = true
+rmpv.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[[test]]
+name = "nn"
+path = "tests/nn/main.rs"

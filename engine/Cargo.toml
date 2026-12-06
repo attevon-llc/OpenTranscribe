@@ -30,6 +30,7 @@ members = [
   "crates/ot-nn-ptx-sm80",
   "crates/ot-encoder",
   "crates/ot-encoder-bench",
+  "crates/ot-spacy-nn",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -147,6 +148,15 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "
 speakrs = { version = "=0.8.1", default-features = false }
 base64 = "=0.22.1"
 
+# RF-S2: spaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic
+# values. ndarray's `dot` runs matrixmultiply's BLIS-style sgemm (FMA kernel chosen at run
+# time, KC 256), the summation order of the BLIS thinc calls; both are already in the tree
+# through speakrs. Docs: https://docs.rs/rmpv/1.3.1/rmpv/decode/fn.read_value.html ;
+# https://docs.rs/ndarray/0.17.2/ndarray/struct.ArrayBase.html#method.dot ;
+# https://docs.rs/matrixmultiply/0.3.11/matrixmultiply/
+rmpv = "=1.3.1"
+ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
+
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
 ot-engine-core = { path = "crates/ot-engine-core" }
@@ -166,6 +176,7 @@ ot-whisper-ptx-sm80 = { path = "crates/ot-whisper-ptx-sm80" }
 ot-nn-ptx-sm75 = { path = "crates/ot-nn-ptx-sm75" }
 ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
 ot-encoder = { path = "crates/ot-encoder" }
+ot-spacy-nn = { path = "crates/ot-spacy-nn" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

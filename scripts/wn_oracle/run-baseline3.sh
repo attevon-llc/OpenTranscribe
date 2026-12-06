@@ -17,9 +17,8 @@
 #   --fw-models-dir DIR  CTranslate2 models (default $WN_FW_MODELS_DIR, else
 #                        <main checkout>/.claude/tmp/wn-fw-models)
 #   --refs DIR           ot-parity-ref/v1 trees (default <main checkout>/benchmark/parity_refs)
-#   --native-device D    cuda (default) or host. ot-whisper-bench transcribe exits 3 on cuda
-#                        until the CUDA lane device lands; the table then shows the faster-whisper
-#                        side only. host is the FP32 reference: hours per file, use --limit-windows
+#   --native-device D    cuda (default: ot-whisper's CUDA lane, FP16, step graphs) or host (the
+#                        FP32 reference: hours per file, use --limit-windows)
 #   --limit-windows N    decode only the first N windows per file on the native side (a path
 #                        check: its scores cover a fraction of each file and are not comparable)
 #   --dry-run            print the commands and run none
@@ -108,19 +107,11 @@ while IFS=$'\t' read -r files root list; do
         --beam "$beam" --out "$out/fw"
 done <<<"$plan"
 
-native=1
-rc=0
 limit_args=()
 [[ -z "$limit" ]] || limit_args=(--limit-windows "$limit")
 leg_step "$step_timeout" "${bench[@]}" transcribe --model "$models_dir/$model" --windows "$out/fw/windows" \
     --tokenizer "$fw_dir/$model/tokenizer.json" --recordings "$ids" --beam "$beam" \
-    --device "$device" "${limit_args[@]}" --out "$out/native" || rc=$?
-if (( rc == 3 )); then
-    native=0
-    echo "native: pending (the CUDA lane device is not built yet); faster-whisper side only" >&2
-elif (( rc != 0 )); then
-    exit "$rc"
-fi
+    --device "$device" "${limit_args[@]}" --out "$out/native"
 
 leg_step 1 mkdir -p "$out/refs"
 while IFS=$'\t' read -r kind rid sub; do
@@ -128,7 +119,6 @@ while IFS=$'\t' read -r kind rid sub; do
     leg_step 1 ln -sfn "$refs/$sub/$rid.json" "$out/refs/$rid.json"
 done <<<"$plan"
 for side in fw native; do
-    [[ "$side" == fw || "$native" == 1 ]] || continue
     hyp_dir="$(leg_system_dir "$out/$side")"
     leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$hyp_dir" \
         --ref "$out/refs" --recordings "$ids" --out "$out/scores.$side.json"

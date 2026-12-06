@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use ot_whisper::lane::host::EncodeMemo;
 use ot_whisper::reference::model::HostModel;
+use ot_whisper::reference::search::Arithmetic;
 use ot_whisper::st::MappedSafetensors;
 use ot_whisper::weights::ModelWeights;
 use serde::{Deserialize, Serialize};
@@ -132,8 +133,8 @@ pub fn run(args: &Args) -> Result<Report, DeterminismError> {
             manifest,
             manifest.suppress_tokens.clone(),
             true,
-            beam,
-            args.max_new_tokens,
+            (beam, args.max_new_tokens),
+            Arithmetic::F32,
         )
         .map_err(|e| input(&args.model, e))?;
         let forward: Vec<usize> = (0..windows.len()).collect();

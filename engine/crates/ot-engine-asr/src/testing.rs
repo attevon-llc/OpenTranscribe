@@ -132,6 +132,21 @@ impl PcmRead for FakePcm {
 ///
 /// The admission rejection (only if the limits below are changed).
 pub fn job_ctx(cancel: CancellationToken) -> Result<(JobCtx, Permit), ot_engine_core::Rejection> {
+    job_ctx_for(0, Class::Bulk, FairnessKey::default(), cancel)
+}
+
+/// As [`job_ctx`], for the job numbered `id` of `class` and `fairness`: the contexts of a test
+/// with several jobs must differ in id, and in fairness key when the key is what is tested.
+///
+/// # Errors
+///
+/// As [`job_ctx`].
+pub fn job_ctx_for(
+    id: u128,
+    class: Class,
+    fairness: FairnessKey,
+    cancel: CancellationToken,
+) -> Result<(JobCtx, Permit), ot_engine_core::Rejection> {
     let readiness = Readiness::new();
     readiness.set_ready();
     let admission = Admission::new(
@@ -144,10 +159,10 @@ pub fn job_ctx(cancel: CancellationToken) -> Result<(JobCtx, Permit), ot_engine_
         Arc::new(EngineMetrics::default()),
     );
     let spec = JobSpec {
-        id: JobId(uuid::Uuid::nil()),
+        id: JobId(uuid::Uuid::from_u128(id)),
         file_ref: uuid::Uuid::nil(),
-        class: Class::Bulk,
-        fairness: FairnessKey::default(),
+        class,
+        fairness,
         declared_duration: Some(AudioSeconds(1.0)),
         deadline: Duration::from_secs(3600),
         device_bytes: 0,

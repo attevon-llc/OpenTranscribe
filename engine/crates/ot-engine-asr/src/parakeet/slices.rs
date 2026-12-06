@@ -58,12 +58,12 @@ pub struct SliceRules {
 }
 
 impl SliceRules {
-    /// The rules for a request: `vad.enabled` turns the skipping on and `vad.threshold` rates
-    /// the frames; the pause length for skipping is the profile's.
+    /// The rules for a request: `vad.enabled` keeps the profile's skipping (off otherwise) and
+    /// `vad.threshold` rates the frames.
     #[must_use]
-    pub fn for_request(self, vad: &VadOptions, skip_silence_s: u32) -> Self {
+    pub fn for_request(self, vad: &VadOptions) -> Self {
         Self {
-            skip_silence_s: vad.enabled.then_some(skip_silence_s),
+            skip_silence_s: self.skip_silence_s.filter(|_| vad.enabled),
             threshold: vad.threshold,
             ..self
         }
@@ -433,13 +433,10 @@ mod tests {
     #[test]
     fn silence_is_submitted_when_the_vad_is_off() {
         let runs = [(100.0, true), (60.0, false), (40.0, true)];
-        let off = rules().for_request(
-            &VadOptions {
-                enabled: false,
-                ..VadOptions::default()
-            },
-            10,
-        );
+        let off = rules().for_request(&VadOptions {
+            enabled: false,
+            ..VadOptions::default()
+        });
         let (slices, _) = plan_all(&runs, off);
         assert_eq!(slices.len(), 1);
         assert_eq!(secs(&slices[0].spans[0]), (0.0, 200.0));

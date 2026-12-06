@@ -339,6 +339,17 @@ def test_the_pipeline_leg_scores_both_sides_then_gates_each_set_and_mode() -> No
     assert steps[-1].endswith("P-9/turbo/determinism.json")
     assert " determinism --model <models-dir>/turbo --oracle <oracle-dir>/turbo " in steps[-1]
     assert all("CUDA_VISIBLE_DEVICES" not in s for s in steps)
+    # Scored: the system directory inside each run's --out, never the run directory, which
+    # also holds the timing, token and window files (scripts/wn_oracle/wn_hyp_files.py).
+    scored = [s for s in steps if "score_asr_parity.py" in s]
+    assert all(re.search(r"--hyp \S+/hyp-\S+/<system> ", s) for s in scored), scored
+    # The native side decodes the windows and prompt the faster-whisper run dumped.
+    native = [s for s in steps if " transcribe " in s]
+    assert all(
+        re.search(r"--windows \S+/fw/hyp-(\S+)/windows .*--out \S+/native/hyp-\1$", s)
+        for s in native
+    ), native
+    assert all("--tokenizer <fw-models-dir>/turbo/tokenizer.json" in s for s in native), native
 
 
 def test_a_leg_that_would_run_needs_its_inputs() -> None:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -133,3 +134,68 @@ def test_the_oracle_selects_recordings_by_id(tmp_path: Path) -> None:
     assert [oracle.entry_recording(e) for e in picked] == ["IS1009a"]
     with pytest.raises(SystemExit, match="no recording"):
         oracle.selected_files(manifest, "ES2004a,EN2001a")
+
+
+_LEG_COMMON = _DIR / "leg-common.sh"
+_SCORER = _REPO / "scripts" / "score_asr_parity.py"
+
+
+def _system_dir(out: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    script = f'source "{_LEG_COMMON}"; LEG_DRY_RUN="${{1:-0}}"; leg_system_dir "{out}"'
+    return subprocess.run(
+        ["bash", "-c", script, "bash", *extra], capture_output=True, text=True, timeout=30
+    )
+
+
+def _hyp_out(tmp_path: Path) -> Path:
+    """A hypothesis run's ``--out`` as both engines lay it out, with one scored recording."""
+    out = tmp_path / "hyp-beam5"
+    (out / "sys").mkdir(parents=True)
+    (out / "windows" / "REC1").mkdir(parents=True)
+    words = [{"w": "hello", "start": 1.0, "end": 1.4, "speaker": None}]
+    (out / "sys" / "REC1.json").write_text(json.dumps({
+        "schema": "ot-parity-hyp/v1", "recording_id": "REC1", "system": "sys", "system_meta": {},
+        "audio_sha256": None, "duration_s": 10.0, "words": words, "turns": [],
+    }))  # fmt: skip
+    files.merge_timing(out, "sys", [{"recording_id": "REC1", "audio_s": 10.0, "wall_s": 1.0}])
+    files.merge_tokens(out, "sys", {"REC1": [[1]]})
+    return out
+
+
+def test_the_leg_scores_the_system_directory_not_the_run_directory(tmp_path: Path) -> None:
+    out = _hyp_out(tmp_path)
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    (refs / "REC1.json").write_text(json.dumps({
+        "schema": "ot-parity-ref/v1", "recording_id": "REC1", "corpus": "ami",
+        "words": [{"w": "hello", "start": 1.0, "end": 1.4, "speaker": "A"}],
+        "turns_rttm": "REC1.rttm", "scored_region": [0.0, 10.0],
+    }))  # fmt: skip
+
+    def score(hyp: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(_SCORER), "--hyp", str(hyp), "--ref", str(refs),
+             "--out", str(tmp_path / "scores.json")],
+            capture_output=True, text=True, timeout=60,
+        )  # fmt: skip
+
+    whole = score(out)
+    assert whole.returncode == 2, "the run directory holds side files, not hypotheses"
+    resolved = _system_dir(out)
+    assert resolved.returncode == 0, resolved.stderr
+    assert resolved.stdout.strip() == str(out / "sys")
+    done = score(Path(resolved.stdout.strip()))
+    assert done.returncode == 0, done.stderr
+    assert json.loads((tmp_path / "scores.json").read_text())["aggregate"]["wer"]["value"] == 0.0
+
+
+def test_the_system_directory_must_be_exactly_one(tmp_path: Path) -> None:
+    out = _hyp_out(tmp_path)
+    (out / "other").mkdir()
+    (out / "other" / "REC1.json").write_text("{}")
+    two = _system_dir(out)
+    assert two.returncode == 2 and "other" in two.stderr and "sys" in two.stderr
+    none = _system_dir(tmp_path / "missing")
+    assert none.returncode == 2
+    planned = _system_dir(tmp_path / "missing", "1")
+    assert planned.returncode == 0 and planned.stdout.strip() == f"{tmp_path}/missing/<system>"

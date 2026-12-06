@@ -4,6 +4,8 @@
 #   leg_check_gpu LIST      exit 2 unless LIST is device ordinals none of which is forbidden
 #   leg_main_checkout       print the main checkout's path (works from any worktree)
 #   leg_step TIMEOUT_MIN CMD...   print the command; run it under `timeout` unless --dry-run
+#   leg_system_dir OUT      print the one hypothesis directory OUT/<system> a hypothesis run
+#                           wrote (exit 2 unless exactly one); OUT/<system> under --dry-run
 #
 # GPU 0 is never allowed (it runs unrelated work on this host). `scripts/lib/gate-container.sh`
 # owns the ordinal check; OT_FORBIDDEN_GPUS (default 0, the variable scripts/run_benchmark.py
@@ -48,4 +50,23 @@ leg_step() {
     (( LEG_DRY_RUN == 0 )) || return 0
     # Every wait is bounded: a step that outlives its budget fails the leg, never hangs it.
     timeout "${minutes}m" "$@"
+}
+
+# A hypothesis run's --out holds the hypotheses in OUT/<system>/ and its timing, token and window
+# files beside them (scripts/wn_oracle/wn_hyp_files.py); the scorer reads only the former.
+leg_system_dir() {
+    local out="$1" dir
+    local -a found=()
+    if (( LEG_DRY_RUN )); then
+        echo "$out/<system>"
+        return 0
+    fi
+    [[ -d "$out" ]] || leg_die "no hypothesis run at '$out'"
+    for dir in "$out"/*/; do
+        dir="${dir%/}"
+        [[ "$(basename "$dir")" != windows ]] || continue
+        compgen -G "$dir/*.json" >/dev/null && found+=("$dir")
+    done
+    (( ${#found[@]} == 1 )) || leg_die "'$out' holds ${#found[@]} hypothesis directories (${found[*]:-none}); expected one system"
+    echo "${found[0]}"
 }

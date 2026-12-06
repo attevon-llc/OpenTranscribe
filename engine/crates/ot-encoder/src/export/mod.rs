@@ -14,6 +14,8 @@
 
 mod convert;
 mod gliner;
+
+pub use gliner::MAX_TOKENS as GLINER_MAX_TOKENS;
 mod hf;
 mod wav2vec2;
 
@@ -231,7 +233,7 @@ fn describe_gliner(model_dir: &Path) -> Result<(Identity, usize), ExportError> {
         audio: None,
         relative: config.relative(family)?,
     };
-    Ok((identity, dims.max_tokens(family)))
+    Ok((identity, gliner::MAX_TOKENS))
 }
 
 /// A BERT-family snapshot's identity, row limit and `Dense` module folders, from its JSON files

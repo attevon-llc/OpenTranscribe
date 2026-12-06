@@ -98,6 +98,17 @@ impl Manifest {
         Ok(manifest)
     }
 
+    /// The longest row the model accepts: the backbone's limit, except that a GLiNER span model
+    /// takes rows past its backbone's training length, as gliner does (DeBERTa-v3's relative
+    /// attention has no position table).
+    #[must_use]
+    pub fn token_limit(&self) -> usize {
+        match self.head {
+            Head::Span { .. } => crate::export::GLINER_MAX_TOKENS,
+            _ => self.dims.max_tokens(self.family),
+        }
+    }
+
     /// Checks the format string, the dimensions, the head and the row limit.
     ///
     /// # Errors
@@ -136,11 +147,11 @@ impl Manifest {
                 )));
             }
         }
-        if self.max_seq_length == 0 || self.max_seq_length > self.dims.max_tokens(self.family) {
+        let limit = self.token_limit();
+        if self.max_seq_length == 0 || self.max_seq_length > limit {
             return Err(ManifestError::Invalid(format!(
                 "max_seq_length {} is outside 1..={}",
-                self.max_seq_length,
-                self.dims.max_tokens(self.family)
+                self.max_seq_length, limit
             )));
         }
         Ok(())

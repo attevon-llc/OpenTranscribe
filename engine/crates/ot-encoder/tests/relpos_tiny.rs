@@ -113,6 +113,10 @@ fn the_gliner_backbone_matches_deberta_v2_at_every_layer() -> TestResult {
     );
     // No absolute position table; GLiNER's own tensors are the span head's (`tests/relpos_tiny.rs`).
     assert!(!m.tensors.contains_key("emb.pos"));
+    // Rows past the backbone's 64 positions are accepted, up to gliner's own limit.
+    assert_eq!(m.token_limit(), ot_encoder::export::GLINER_MAX_TOKENS);
+    let long = ot_encoder::TokenBatch::from_rows(&[vec![5; 100]], None, m.dims.pad_token_id)?;
+    long.check(m)?;
     check_model("deberta-gliner")
 }
 

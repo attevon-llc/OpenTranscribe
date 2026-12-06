@@ -15,6 +15,13 @@ use super::hf::GlinerConfig;
 use crate::head::Head;
 use crate::layout::span;
 
+/// The longest row a GLiNER model takes here: gliner 0.2.30 runs a prompt and text of any length
+/// (`predict_entities` neither truncates nor pads the tokens, and DeBERTa-v3's relative
+/// attention has no position table), so a long whitespace-free piece of Presidio's 250-character
+/// chunks (each punctuation mark its own word) can pass 512 tokens; the device's disentangled
+/// attention holds rows up to `ot_nn::kernels::deberta::MAX_SEQ`, the largest length bucket.
+pub const MAX_TOKENS: usize = 1024;
+
 /// Where GLiNER keeps its backbone's weights (`model.token_rep_layer.bert_layer.model`).
 pub(super) const GLINER_BACKBONE: &str = "token_rep_layer.bert_layer.model.";
 

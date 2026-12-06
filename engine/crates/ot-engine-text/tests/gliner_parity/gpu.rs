@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use ot_encoder::device::{CudaSpan, EncoderDevice, Launch};
 use ot_encoder::program::Precision;
+use ot_encoder::span::{SpanBackend, SpanBatch};
+use ot_encoder::weights::TensorSource;
 use ot_engine_core::Class;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_gpu::fake::FakeProbe;
@@ -538,4 +540,50 @@ fn row(s: &TextSpan) -> Row {
         s.score,
         s.recognizer.clone(),
     )
+}
+
+/// A Presidio chunk with no whitespace (a URL-like path of 60 mixed-case segments, each one
+/// word of ten subtokens) passes 512 tokens with the app's prompt. gliner runs it at its full
+/// length; so must the engine (the 1024 bucket), and its probabilities must track the FP32
+/// host reference (itself within 7.7e-7 of gliner) as the short rows do.
+#[test]
+#[ignore = "needs GPU 1, the nn kernels, the GLiNER-PII snapshot and the oracle outside git"]
+fn a_whitespace_free_chunk_past_512_tokens_runs_as_gliner_runs_it() {
+    let summary: Summary =
+        serde_json::from_slice(&std::fs::read(real_dir().join("summary.json")).unwrap()).unwrap();
+    let text = "x9Qz7Kp2Wv/".repeat(60);
+    let exported = weights(WeightDtype::F32);
+    let host = ot_encoder::reference::gliner::HostSpan::new(&exported).unwrap();
+    let text_side = GlinerModel::new(Path::new(SNAPSHOT), info(), Box::new(host)).unwrap();
+    let encoded = text_side.encode(&text, &summary.labels).unwrap().unwrap();
+    let tokens = encoded.ids.len();
+    eprintln!("{} words, {tokens} tokens", encoded.words.len());
+    assert!(tokens > 512 && tokens <= 1024, "{tokens} tokens");
+    let pad = exported.manifest().dims.pad_token_id;
+    let batch = SpanBatch::new(vec![(encoded.ids, encoded.starts)], pad).unwrap();
+    let want = ot_encoder::reference::gliner::HostSpan::new(&exported)
+        .unwrap()
+        .scores(&batch)
+        .unwrap();
+    let span =
+        CudaSpan::with_precision(device(), &exported, Launch::Graphs, GLINER_PRECISION).unwrap();
+    let got = span.scores(&batch).unwrap();
+    let worst = got[0]
+        .probs
+        .iter()
+        .zip(&want[0].probs)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f32, f32::max);
+    eprintln!("max |dp| against the FP32 host reference: {worst:.3e}");
+    assert!(f64::from(worst) <= SCORE_ABS / 5.0, "max |dp| {worst:e}");
+    // And through the engine's model, as DetectPii calls it.
+    let spans = engine_model()
+        .predict_batch(
+            Class::Backfill,
+            &[&text],
+            &summary.labels,
+            &GlinerConfig::app().options,
+        )
+        .unwrap();
+    eprintln!("engine: {} spans", spans[0].len());
 }

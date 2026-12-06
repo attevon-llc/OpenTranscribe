@@ -5,6 +5,9 @@
 //! crate reads the original package files (no Python export) and reproduces what spaCy computes
 //! before any model runs:
 //!
+//! - [`package`]: the package directory or pinned wheel; `meta.json`, `config.cfg`
+//!   ([`config`]), the `tokenizer` file, the vocabulary tables, and every component's bytes for
+//!   its reader (`ot-spacy-nn`, lane RF-S2).
 //! - [`strings`]: `StringStore` ids (MurmurHash64A seed 1, reserved symbol ids).
 //! - [`lexeme`] and [`attrs`]: the lexeme getters (LOWER, NORM, PREFIX, SUFFIX, SHAPE, IS_SPACE,
 //!   IS_PUNCT, IS_STOP, LIKE_NUM) and their attribute ids.
@@ -13,15 +16,26 @@
 #![forbid(unsafe_code)]
 
 pub mod attrs;
+pub mod config;
 pub mod lexeme;
+pub mod package;
 pub mod strings;
 pub mod unicode;
 
 pub use attrs::Attr;
+pub use package::Package;
 
-/// Everything that can fail while reading spaCy's data.
+/// Everything that can fail while loading the package.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// A file could not be read.
+    #[error("reading {path}: {source}")]
+    Io {
+        /// The path.
+        path: String,
+        /// The cause.
+        source: std::io::Error,
+    },
     /// A JSON file did not decode.
     #[error("decoding JSON {path}: {source}")]
     Json {
@@ -29,5 +43,43 @@ pub enum Error {
         path: String,
         /// The cause.
         source: serde_json::Error,
+    },
+    /// A msgpack file did not decode.
+    #[error("decoding msgpack {path}: {source}")]
+    Msgpack {
+        /// The path within the package.
+        path: String,
+        /// The cause.
+        source: rmp_serde::decode::Error,
+    },
+    /// The wheel could not be read as a zip archive.
+    #[error("reading wheel {path}: {source}")]
+    Zip {
+        /// The wheel path.
+        path: String,
+        /// The cause.
+        source: zip::result::ZipError,
+    },
+    /// A file is missing or does not have the shape this model has.
+    #[error("package file {path}: {detail}")]
+    Package {
+        /// The path within the package.
+        path: String,
+        /// What is wrong.
+        detail: String,
+    },
+    /// `config.cfg` is outside the grammar thinc writes.
+    #[error("config.cfg line {line}: {detail}")]
+    Config {
+        /// 1-based line, 0 when the problem is a lookup.
+        line: usize,
+        /// What is wrong.
+        detail: String,
+    },
+    /// The package is not en_core_web_sm 3.8.0.
+    #[error("only en_core_web_sm 3.8.0 is supported, found {found}")]
+    UnsupportedModel {
+        /// `<lang>_<name>-<version>` of the package.
+        found: String,
     },
 }

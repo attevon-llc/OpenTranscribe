@@ -14,9 +14,14 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+# Not used directly: selects the zlib backend of the flate2 that zip's deflate reader uses.
+flate2.workspace = true
 murmur2.workspace = true
+rmp-serde.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+zip.workspace = true
 
 [build-dependencies]
 serde.workspace = true

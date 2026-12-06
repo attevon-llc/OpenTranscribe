@@ -2,7 +2,9 @@ ot-spacy reproduces the behaviour of spaCy and reads the files of its en_core_we
 source file is copied; the cited functions are reimplemented and tested against recorded runs of
 the originals. Data tables that are language code in spaCy (the English stop words, BASE_NORMS,
 the like_num word lists and the symbol names) are recorded from spaCy by
-scripts/spacy_oracle/gen_tables.py into data/.
+scripts/spacy_oracle/gen_tables.py into data/. The tests carry a copy of the model's tokenizer
+files (tests/fixtures/en_core_web_sm-3.8.0-tokenizer/, with the model's own LICENSE and
+LICENSES_SOURCES).
 
 spaCy 3.8.18 (https://github.com/explosion/spaCy, tag release-v3.8.18)
   spacy/tokenizer.pyx, spacy/strings.pyx, spacy/vocab.pyx, spacy/lexeme.pyx, spacy/attrs.pyx,

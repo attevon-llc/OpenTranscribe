@@ -15,6 +15,10 @@
 //! - [`regex_compat`]: Python `re` patterns on `fancy-regex` with Python's semantics.
 //! - [`unicode`]: CPython's Unicode predicates and `str.lower`, from recorded tables.
 //! - [`oracle`]: the token-table format the Python oracle writes.
+//!
+//! Parity is proven against `scripts/spacy_oracle/dump_tokens.py` in `tests/parity.rs`: the
+//! committed in-house TOK-ADV goldens, and opt-in tests over Earnings-21 and baseline-3 data kept
+//! outside git and verified by sha256 (leg S-1).
 
 #![forbid(unsafe_code)]
 

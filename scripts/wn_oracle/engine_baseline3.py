@@ -24,7 +24,8 @@ raw sidecar RTTM). It also checks that every concurrent transcript equals its so
 ``table`` prints the engine beside v0.7.0 and writes ``summary.json``: WER, cpWER, word starts
 within 100 ms of the reference, DER, raw-diarization DER, the share of words starting within
 20 ms and 100 ms of v0.7.0's same word, stage times, walls, RTF, concurrent wall against the sum
-of solo walls, peak VRAM.
+of solo walls, peak VRAM, and ``identity_failures``: every recording whose concurrent transcript
+differs from its solo one (contract BI-1). It exits 1 when that list is not empty.
 """
 
 from __future__ import annotations
@@ -240,6 +241,29 @@ def _same(solo: Any, together: Any) -> dict[str, Any]:
     }
 
 
+def identity_failures(identity: dict[str, Any]) -> list[str]:
+    """List what breaks contract BI-1 in an ``identity.json``.
+
+    A recording breaks it when its concurrent transcript is not byte-identical to its solo one, or
+    has no concurrent transcript to compare. Keys with a colon (``<id>:stage_s``) are timings, not recordings. An empty identity is a
+    failure too: a gate that compared nothing must not pass.
+    """
+    recordings = {k: v for k, v in identity.items() if ':' not in k}
+    if not recordings:
+        return ['no recording was compared']
+    out = []
+    for rid, same in sorted(recordings.items()):
+        if same is None:
+            out.append(f'{rid}: no concurrent transcript to compare')
+        elif not same['identical']:
+            out.append(
+                f'{rid}: concurrent differs from solo ({same["words_moved"]} of {same["words"]} '
+                f'words moved, up to {same["max_start_shift_s"]:.3f} s'
+                f'{"" if same["text_identical"] else ", text differs"})'
+            )
+    return out
+
+
 def cmd_hyp(a: argparse.Namespace) -> int:
     """Write each recording's hypothesis in the scorer's format from a finished run."""
     _app()
@@ -272,8 +296,7 @@ def cmd_hyp(a: argparse.Namespace) -> int:
         }
     (a.out / 'identity.json').write_text(json.dumps(identity, indent=1) + '\n')
     print(json.dumps(identity, indent=1))
-    same = [v for k, v in identity.items() if ':' not in k]
-    return 0 if all(v and v['identical'] for v in same) else 1
+    return 1 if identity_failures(identity) else 0
 
 
 def _norm(w: str) -> str:
@@ -343,6 +366,8 @@ def cmd_table(a: argparse.Namespace) -> int:
             'engine_stage_s': solo,
             'v070_stage_s': v070['stage_timings_from_worker_log'].get(rid),
         }
+    identity = json.loads((a.out / 'identity.json').read_text())
+    failures = identity_failures(identity)
     pooled = v070['pooled']
     solo_sum = sum(run['modes']['solo']['walls_s'].values())
     rows['pooled'] = {
@@ -355,11 +380,12 @@ def cmd_table(a: argparse.Namespace) -> int:
         'concurrent_wall_s': run['modes']['concurrent']['total_wall_s'],
         'sum_solo_wall_s': solo_sum,
         'peak_vram_mib': run['peak_vram_mib'],
-        'concurrent_identical': json.loads((a.out / 'identity.json').read_text()),
+        'concurrent_identical': identity,
+        'identity_failures': failures,
     }
     (a.out / 'summary.json').write_text(json.dumps(rows, indent=1) + '\n')
     print(json.dumps(rows, indent=1))
-    return 0
+    return 1 if failures else 0
 
 
 def _load_timing(out: Path, rid: str) -> dict[str, float]:

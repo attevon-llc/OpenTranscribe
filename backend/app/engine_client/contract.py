@@ -164,6 +164,33 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     ),
     **_same("DetectPiiRequest", ("texts", "language", "use_ner", "ner_model_id"), "text.pii"),
     **_same("SentencesRequest", ("texts", "language"), "text.sentences"),
+    # Media (the sandboxed ffmpeg child, DR-4): each request is one operation; its payload needs
+    # the operation's feature, the deadline does not.
+    **_same("MediaProbeRequest", ("file_ref", "source"), "media.probe"),
+    **_same(
+        "ThumbnailRequest",
+        (
+            "file_ref",
+            "source",
+            "seek_s",
+            "sample_fps",
+            "candidate_frames",
+            "black_percent",
+            "max_dimension",
+            "quality",
+        ),
+        "media.thumbnail",
+    ),
+    **_same(
+        "RenderRequest",
+        ("file_ref", "source", "audio_stream_index", "bitrate_kbps"),
+        "media.rendition",
+    ),
+    **{
+        f"{_PKG}.{message}.{name}": None
+        for message in ("MediaProbeRequest", "ThumbnailRequest", "RenderRequest")
+        for name in ("deadline_s", "required_features")
+    },
     **{
         f"{_PKG}.{message}.{name}": None
         for message in (
@@ -190,6 +217,9 @@ EngineRequest = (
     | pb.NerRequest
     | pb.DetectPiiRequest
     | pb.SentencesRequest
+    | pb.MediaProbeRequest
+    | pb.ThumbnailRequest
+    | pb.RenderRequest
 )
 
 

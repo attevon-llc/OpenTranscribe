@@ -15,6 +15,7 @@ pub mod http;
 pub mod ingest;
 pub mod jobs;
 pub mod logging;
+pub mod media;
 pub mod models;
 pub mod parakeet;
 pub mod routes;

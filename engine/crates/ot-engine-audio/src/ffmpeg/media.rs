@@ -1,0 +1,178 @@
+//! Media operations on the runner besides decoding: probe, thumbnail, playback rendition.
+//!
+//! Each is one recipe run in the sandboxed child, with its failure classified the way the decode
+//! classifies (`decode::classify`), so a user sees the same sentence whichever operation met the
+//! broken file.
+
+use std::sync::Arc;
+
+use tokio::io::AsyncReadExt as _;
+
+use super::args::{Recipe, RenditionSpec, ThumbnailSpec};
+use super::decode::classify;
+use super::log::{Header, StreamKind};
+use super::runner::{Ended, Limits, Runner, StartError};
+use crate::errors::DecodeError;
+use crate::metrics::FailureReason;
+use crate::source::MediaSource;
+use crate::spool::SpoolError;
+
+/// Largest thumbnail read from the child, bytes.
+pub const MAX_THUMBNAIL_BYTES: usize = 8 << 20;
+
+/// What a probe found.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MediaInfo {
+    /// The demuxer names (`mov,mp4,m4a,3gp,3g2,mj2`), ffprobe's `format_name`.
+    pub format_name: String,
+    /// The ISO-BMFF major brand, when the container declares one.
+    pub major_brand: Option<String>,
+    /// Declared duration, seconds.
+    pub duration_s: Option<f64>,
+    /// The streams in order.
+    pub streams: Vec<super::log::InputStream>,
+}
+
+impl MediaInfo {
+    /// The `n`th audio stream.
+    pub fn audio(&self, n: u32) -> Option<&super::log::InputStream> {
+        self.streams
+            .iter()
+            .filter(|s| s.kind == StreamKind::Audio)
+            .nth(n as usize)
+    }
+}
+
+fn start_error(error: StartError) -> DecodeError {
+    match error {
+        StartError::Input(super::input::InputError::Source(e)) => DecodeError::Source(e),
+        StartError::Input(super::input::InputError::TooLarge) => {
+            DecodeError::Spool(SpoolError::TooLarge)
+        }
+        StartError::Input(super::input::InputError::Io(e)) => DecodeError::Spool(SpoolError::Io(e)),
+        StartError::NoSlot => DecodeError::Child(FailureReason::Timeout),
+        StartError::Spawn(_) => DecodeError::Child(FailureReason::Exit),
+    }
+}
+
+fn check_size(source: &dyn MediaSource) -> Result<(), DecodeError> {
+    match source.len() {
+        Some(0) => Err(DecodeError::EmptyInput),
+        _ => Ok(()),
+    }
+}
+
+/// Reads the container header: format, brand, duration and streams (ffprobe's role in v0.7.0).
+///
+/// # Errors
+/// [`DecodeError`]: `Corrupt` when ffmpeg cannot open the input at all.
+pub async fn probe(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    limits: Limits,
+) -> Result<MediaInfo, DecodeError> {
+    check_size(&*source)?;
+    let running = runner
+        .start(&Recipe::probe(), source, limits)
+        .await
+        .map_err(start_error)?;
+    let finished = running.finish().await;
+    if finished.ended != Ended::Exited {
+        return Err(classify(&finished, 0));
+    }
+    let header: &Header = finished.log.partial_header();
+    if header.container.is_empty() {
+        // ffmpeg could not open it: classify the log (corrupt, unsupported, DRM).
+        return Err(match classify(&finished, 0) {
+            DecodeError::Child(FailureReason::Exit) => DecodeError::Corrupt,
+            other => other,
+        });
+    }
+    Ok(MediaInfo {
+        format_name: header.container.clone(),
+        major_brand: header.major_brand.clone(),
+        duration_s: header.duration_s,
+        streams: header.streams.clone(),
+    })
+}
+
+/// Runs one thumbnail pass; `Ok(None)` when the child wrote no frame.
+async fn thumbnail_pass(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    spec: &ThumbnailSpec,
+    skip_black: bool,
+    limits: Limits,
+) -> Result<Option<Vec<u8>>, DecodeError> {
+    let mut running = runner
+        .start(&Recipe::thumbnail(spec, skip_black), source, limits)
+        .await
+        .map_err(start_error)?;
+    let mut image = Vec::new();
+    let read = (&mut running.stdout)
+        .take(MAX_THUMBNAIL_BYTES as u64 + 1)
+        .read_to_end(&mut image)
+        .await;
+    let finished = running.finish().await;
+    let header = finished.log.partial_header();
+    let no_video = finished.ended == Ended::Exited
+        && !header.container.is_empty()
+        && !header.streams.iter().any(|s| s.kind == StreamKind::Video);
+    if no_video {
+        return Ok(None); // audio-only media has no frame to show
+    }
+    if read.is_err() || !finished.succeeded() {
+        return Err(classify(&finished, 0));
+    }
+    if image.len() > MAX_THUMBNAIL_BYTES {
+        return Err(DecodeError::Child(FailureReason::Protocol));
+    }
+    Ok((!image.is_empty()).then_some(image))
+}
+
+/// One WebP thumbnail: first with black frames dropped, then, if every sampled frame was black,
+/// without (v0.7.0's fallback). `Ok(None)` when the media has no frame to show.
+///
+/// # Errors
+/// [`DecodeError`] classified from the child's log.
+pub async fn thumbnail(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    spec: &ThumbnailSpec,
+    limits: Limits,
+) -> Result<Option<Vec<u8>>, DecodeError> {
+    check_size(&*source)?;
+    if let Some(image) = thumbnail_pass(runner, Arc::clone(&source), spec, true, limits).await? {
+        return Ok(Some(image));
+    }
+    thumbnail_pass(runner, source, spec, false, limits).await
+}
+
+/// An AAC/M4A rendition in a file under the runner's output directory; the caller persists or
+/// uploads it, and dropping the path removes it.
+///
+/// # Errors
+/// [`DecodeError`] classified from the child's log; `ZeroDuration` when nothing was written.
+pub async fn render(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    spec: &RenditionSpec,
+    limits: Limits,
+) -> Result<tempfile::TempPath, DecodeError> {
+    check_size(&*source)?;
+    let mut running = runner
+        .start(&Recipe::rendition(spec), source, limits)
+        .await
+        .map_err(start_error)?;
+    let output = running.output_file.take();
+    let finished = running.finish().await;
+    if !finished.succeeded() {
+        return Err(classify(&finished, spec.audio_stream));
+    }
+    let output = output.ok_or(DecodeError::Child(FailureReason::Protocol))?;
+    let written = std::fs::metadata(&output).map(|m| m.len()).unwrap_or(0);
+    if written == 0 {
+        return Err(DecodeError::ZeroDuration);
+    }
+    Ok(output)
+}

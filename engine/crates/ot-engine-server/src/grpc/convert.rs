@@ -44,6 +44,15 @@ pub fn class(priority: pb::Priority) -> Result<Class, EngineError> {
     }
 }
 
+/// A request's `deadline_s`: 0 is the engine's default.
+#[must_use]
+pub fn deadline(deadline_s: u32) -> Duration {
+    match deadline_s {
+        0 => DEFAULT_DEADLINE,
+        s => Duration::from_secs(u64::from(s)),
+    }
+}
+
 /// What admission and the queue need from a `JobRequest`.
 ///
 /// # Errors
@@ -62,10 +71,7 @@ pub fn job_spec(req: &pb::JobRequest) -> Result<JobSpec, EngineError> {
         fairness: FairnessKey::from_wire(&req.fairness_key)
             .ok_or_else(|| invalid("fairness_key must be empty or 16 bytes"))?,
         declared_duration: req.declared_duration_s.map(AudioSeconds),
-        deadline: match req.deadline_s {
-            0 => DEFAULT_DEADLINE,
-            s => Duration::from_secs(u64::from(s)),
-        },
+        deadline: deadline(req.deadline_s),
         device_bytes: 0,
     })
 }

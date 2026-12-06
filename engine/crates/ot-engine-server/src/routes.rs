@@ -61,15 +61,20 @@ pub struct Components {
     /// The card and its VRAM governor, opened by the first registration that needs them and
     /// shared by every model after it.
     pub card: Option<crate::gpu_glue::CardLedger>,
+    /// The media child (decode and the `Media` RPCs), built once by [`crate::media::register`]
+    /// and shared by every registration that reads a recording.
+    pub media: Option<Arc<crate::ingest::audio::AudioIngest>>,
 }
 
-/// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E);
+/// The engine's registrations: the media child and the `Media` service (L1-D); speakrs
+/// diarization, `Embed` and the compatible routes (L1-E);
 /// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1).
 ///
 /// # Errors
 ///
 /// The first registration that fails.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+    crate::media::register(ctx, components)?;
     crate::diar::register(ctx, components)?;
     crate::asr::register(ctx, components)?;
     crate::text::register(ctx, components)

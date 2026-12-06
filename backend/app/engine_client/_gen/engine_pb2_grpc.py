@@ -381,6 +381,21 @@ class MediaStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
                 _registered_method=True)
+        self.Probe = channel.unary_unary(
+                '/ot_engine.v1.Media/Probe',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.MediaProbeRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.MediaProbeResponse.FromString,
+                _registered_method=True)
+        self.Thumbnail = channel.unary_unary(
+                '/ot_engine.v1.Media/Thumbnail',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailResponse.FromString,
+                _registered_method=True)
+        self.Render = channel.unary_stream(
+                '/ot_engine.v1.Media/Render',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.FromString,
+                _registered_method=True)
 
 
 class MediaServicer:
@@ -394,6 +409,32 @@ class MediaServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Probe(self, request, context):
+        """The container header of a recording (ffprobe's role in v0.7.0): format, brand, duration and
+        streams. Feature `media.probe`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Thumbnail(self, request, context):
+        """One WebP thumbnail of a video's representative frame, by v0.7.0's filter chain
+        (`services/thumbnail.py`). An empty `webp` means the media has no frame. Feature
+        `media.thumbnail`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Render(self, request, context):
+        """An AAC/M4A playback rendition of one audio track, streamed in chunks of at most
+        `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. Feature
+        `media.rendition`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_MediaServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -401,6 +442,21 @@ def add_MediaServicer_to_server(servicer, server):
                     servicer.Redact,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.SerializeToString,
+            ),
+            'Probe': grpc.unary_unary_rpc_method_handler(
+                    servicer.Probe,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.MediaProbeRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.MediaProbeResponse.SerializeToString,
+            ),
+            'Thumbnail': grpc.unary_unary_rpc_method_handler(
+                    servicer.Thumbnail,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailResponse.SerializeToString,
+            ),
+            'Render': grpc.unary_stream_rpc_method_handler(
+                    servicer.Render,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -431,6 +487,87 @@ class Media:
             '/ot_engine.v1.Media/Redact',
             app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.JobEvent.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Probe(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Media/Probe',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.MediaProbeRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.MediaProbeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Thumbnail(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Media/Thumbnail',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Render(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_stream(
+            request,
+            target,
+            '/ot_engine.v1.Media/Render',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -90,6 +90,17 @@ service Embed {
 service Media {
   // Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
   rpc Redact(RedactRequest) returns (stream JobEvent);
+  // The container header of a recording (ffprobe's role in v0.7.0): format, brand, duration and
+  // streams. Feature `media.probe`.
+  rpc Probe(MediaProbeRequest) returns (MediaProbeResponse);
+  // One WebP thumbnail of a video's representative frame, by v0.7.0's filter chain
+  // (`services/thumbnail.py`). An empty `webp` means the media has no frame. Feature
+  // `media.thumbnail`.
+  rpc Thumbnail(ThumbnailRequest) returns (ThumbnailResponse);
+  // An AAC/M4A playback rendition of one audio track, streamed in chunks of at most
+  // `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. Feature
+  // `media.rendition`.
+  rpc Render(RenderRequest) returns (stream RenderResponse);
 }
 
 // Registry and dispatch information.
@@ -880,6 +891,112 @@ message RedactRequest {
   uint32 deadline_s = 12;
   // The features this request's populated fields need (versioning rule 2).
   repeated string required_features = 13;
+}
+
+// What `Media.Probe` reads.
+message MediaProbeRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 3;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 4;
+}
+
+// The kind of a media stream.
+enum MediaStreamKind {
+  // Data, attachment or unknown.
+  MEDIA_STREAM_KIND_UNSPECIFIED = 0;
+  // Audio.
+  MEDIA_STREAM_KIND_AUDIO = 1;
+  // Video.
+  MEDIA_STREAM_KIND_VIDEO = 2;
+  // Subtitle.
+  MEDIA_STREAM_KIND_SUBTITLE = 3;
+}
+
+// One stream of a probed recording.
+message MediaStream {
+  // Its kind.
+  MediaStreamKind kind = 1;
+  // The codec name (`aac`, `h264`), as ffprobe's `codec_name`.
+  string codec = 2;
+  // Sample rate of an audio stream, Hz.
+  optional uint32 sample_rate = 3;
+  // Channels of an audio stream.
+  optional uint32 channels = 4;
+}
+
+// The container header of a recording.
+message MediaProbeResponse {
+  // The demuxer names, as ffprobe's `format_name` (`mov,mp4,m4a,3gp,3g2,mj2`).
+  string format_name = 1;
+  // The ISO-BMFF major brand, when the container declares one.
+  optional string major_brand = 2;
+  // Declared duration, seconds.
+  optional double duration_s = 3;
+  // The streams in container order.
+  repeated MediaStream streams = 4;
+}
+
+// What `Media.Thumbnail` draws: the caller's thumbnail settings, applied as given.
+message ThumbnailRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // Input seek, seconds.
+  double seek_s = 3;
+  // Candidate frames sampled per second.
+  uint32 sample_fps = 4;
+  // Frames handed to the `thumbnail` filter.
+  uint32 candidate_frames = 5;
+  // A frame at least this % black is not a candidate.
+  uint32 black_percent = 6;
+  // Longest edge, pixels; never upscaled.
+  uint32 max_dimension = 7;
+  // WebP quality, 0-100.
+  uint32 quality = 8;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 9;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 10;
+}
+
+// The thumbnail.
+message ThumbnailResponse {
+  // A WebP image; empty when the media has no frame (audio only).
+  bytes webp = 1;
+}
+
+// What `Media.Render` encodes.
+message RenderRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // The audio track (`0:a:N`); unset: the first.
+  optional uint32 audio_stream_index = 3;
+  // AAC bitrate, kb/s.
+  uint32 bitrate_kbps = 4;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 5;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 6;
+}
+
+// One chunk of a rendition, in order.
+message RenderResponse {
+  // The next bytes of the M4A file.
+  bytes data = 1;
+  // Set on the last chunk, which carries the totals.
+  bool last = 2;
+  // Size of the whole file (last chunk only).
+  uint64 bytes = 3;
+  // Hex SHA-256 of the whole file (last chunk only).
+  string sha256 = 4;
 }
 
 // The redacted copy.

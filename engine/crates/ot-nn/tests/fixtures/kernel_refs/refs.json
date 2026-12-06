@@ -1,0 +1,136 @@
+{
+  "cases": {
+    "attn_h32": {
+      "batch": 3,
+      "d": 96,
+      "head_dim": 32,
+      "lens": [
+        45,
+        20,
+        1
+      ],
+      "seq": 45
+    },
+    "attn_h64": {
+      "batch": 2,
+      "d": 128,
+      "head_dim": 64,
+      "lens": [
+        70,
+        37
+      ],
+      "seq": 70
+    },
+    "embed_bert": {
+      "batch": 3,
+      "d": 64,
+      "eps": 1e-12,
+      "lens": [
+        9,
+        5,
+        1
+      ],
+      "mask_padded": false,
+      "mode": "bert",
+      "pad_position": null,
+      "pos_offset": 0,
+      "seq": 9
+    },
+    "embed_deberta": {
+      "batch": 2,
+      "d": 64,
+      "eps": 1e-07,
+      "lens": [
+        7,
+        4
+      ],
+      "mask_padded": true,
+      "mode": "deberta",
+      "seq": 7
+    },
+    "embed_roberta": {
+      "batch": 2,
+      "d": 64,
+      "eps": 1e-05,
+      "lens": [
+        8,
+        3
+      ],
+      "mask_padded": false,
+      "mode": "roberta",
+      "pad_position": 1,
+      "pos_offset": 2,
+      "seq": 8
+    },
+    "grouped": {
+      "batch": 2,
+      "channels": 96,
+      "frames_in": 50,
+      "frames_out": 50,
+      "groups": 4,
+      "k": 16,
+      "pad": 8
+    },
+    "groupnorm": {
+      "batch": 2,
+      "channels": 40,
+      "eps": 1e-05,
+      "frames": 300
+    },
+    "im2col_conv0": {
+      "batch": 2,
+      "c_in": 1,
+      "c_out": 8,
+      "frames_in": 103,
+      "frames_out": 19,
+      "k": 10,
+      "pad": 0,
+      "stride": 5
+    },
+    "im2col_k3s2": {
+      "batch": 2,
+      "c_in": 6,
+      "c_out": 5,
+      "frames_in": 31,
+      "frames_out": 16,
+      "k": 3,
+      "pad": 1,
+      "stride": 2
+    },
+    "l2norm": {
+      "d": 48,
+      "rows": 5
+    },
+    "pool_mean": {
+      "batch": 3,
+      "d": 64,
+      "lens": [
+        11,
+        4,
+        0
+      ],
+      "seq": 11
+    },
+    "sigmoid": {
+      "n": 6,
+      "rows": 3
+    },
+    "softmax_2": {
+      "n": 2,
+      "rows": 4
+    },
+    "softmax_50": {
+      "n": 50,
+      "rows": 2
+    },
+    "tanh": {
+      "d": 64,
+      "rows": 4
+    }
+  },
+  "script": "scripts/encoder_oracle/kernel_refs.py",
+  "seed": 20261205,
+  "versions": {
+    "torch": "2.11.0+cu128"
+  }
+}

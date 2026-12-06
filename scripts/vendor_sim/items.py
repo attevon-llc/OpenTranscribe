@@ -9,14 +9,12 @@ credited with, so a probe is one voice unless the device itself holds several. I
 
 from __future__ import annotations
 
-import os
-import tempfile
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from parity._reuse import ensure_backend_importable
 from parity.schema import VENDOR_ITEMS_SCHEMA
 
+from vendor_sim import appenv
 from vendor_sim import spans as sp
 from vendor_sim.model import Timeline
 from vendor_sim.spans import Span
@@ -30,8 +28,7 @@ MIN_SPEECH_S = 10.0  # the minimum a stored vendor-turn voiceprint needs (plan 5
 
 def app_select(segments: Sequence[tuple[str, float, float]]) -> dict[str, list[Span]]:
     """The app's own ``select_windows`` (group, merge, the five longest of at least 0.5 s)."""
-    os.environ.setdefault('TEMP_DIR', tempfile.gettempdir())  # app settings create it on import
-    ensure_backend_importable()
+    appenv.prepare()
     from app.services.voiceprint_upgrade.embed_file import select_windows
 
     return select_windows(list(segments))

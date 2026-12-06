@@ -174,6 +174,19 @@ pub fn evaluate(root: &Path, manifest: &Manifest, set_name: &str) -> Status {
         );
     }
     let dir = set.path_under(root);
+    for c in &set.converted {
+        let path = dir.join(&c.name);
+        if !std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() == c.size) {
+            return status(
+                State::Failed,
+                format!(
+                    "{} is missing or not the pinned conversion; run `{}` then `verify`",
+                    path.display(),
+                    super::manifest::convert_command(set_name)
+                ),
+            );
+        }
+    }
     for file in &set.files {
         let path = dir.join(&file.name);
         match std::fs::metadata(&path) {
@@ -239,6 +252,28 @@ pub fn verify(root: &Path, manifest: &Manifest, set_name: &str) -> Result<Verifi
             });
         }
         files.insert(file.name.clone(), sha);
+    }
+    for c in &set.converted {
+        let path = dir.join(&c.name);
+        let not = |what: String| ModelsError::NotConverted {
+            path: path.clone(),
+            set: set_name.to_owned(),
+            what,
+        };
+        let (size, sha) = match file_digest(&path) {
+            Ok(d) => d,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(not("is missing".into()));
+            }
+            Err(e) => return Err(ModelsError::io(format!("reading {}", path.display()), e)),
+        };
+        if size != c.size || sha != c.sha256 {
+            return Err(not(format!(
+                "is {size} bytes with sha256 {sha}, the manifest pins {} bytes with {}",
+                c.size, c.sha256
+            )));
+        }
+        files.insert(c.name.clone(), sha);
     }
     let verified = Verified {
         revision: set.revision.clone(),

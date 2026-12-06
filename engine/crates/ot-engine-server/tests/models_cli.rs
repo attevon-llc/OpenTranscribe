@@ -269,6 +269,67 @@ fn a_changed_manifest_reads_stale_and_a_removed_file_reads_failed() {
     assert!(failed.reason.contains("a.bin"), "{}", failed.reason);
 }
 
+/// A set whose runtime file is made at provisioning (FD-4): `verify` and the serve-time read
+/// both refuse the set until the converted file is there with its pinned hash, and name the
+/// conversion command, not `pull` (which never downloads it).
+#[test]
+fn a_converted_file_is_verified_like_a_pulled_one_and_names_the_conversion() {
+    let root = tempfile::tempdir().unwrap();
+    place(root.path(), &files());
+    let converted = b"the converted weights";
+    let text = format!(
+        "{}[[sets.fixture.converted]]\nname = \"model.safetensors\"\nfrom = [\"a.bin\"]\n\
+         kind = \"pickle-to-safetensors\"\nsize = {}\nsha256 = \"{}\"\n",
+        fixture_manifest(&files(), true),
+        converted.len(),
+        sha(converted)
+    );
+    let manifest = Manifest::parse(&text).unwrap();
+    let plain = Manifest::parse(&fixture_manifest(&files(), true)).unwrap();
+    assert_ne!(
+        manifest.set("fixture").unwrap().digest(),
+        plain.set("fixture").unwrap().digest(),
+        "a converted pin is part of what a marker vouches for"
+    );
+
+    let err = provision::verify(root.path(), &manifest, "fixture")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("model.safetensors") && err.contains("convert_engine_set.py --set fixture"),
+        "{err}"
+    );
+    let target = root
+        .path()
+        .join("fixture")
+        .join(REVISION)
+        .join("model.safetensors");
+    std::fs::write(&target, b"what another torch wrote").unwrap();
+    let err = provision::verify(root.path(), &manifest, "fixture")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("the manifest pins"), "{err}");
+
+    std::fs::write(&target, converted).unwrap();
+    provision::verify(root.path(), &manifest, "fixture").unwrap();
+    assert_eq!(
+        provision::evaluate(root.path(), &manifest, "fixture").state,
+        State::Verified
+    );
+    std::fs::remove_file(&target).unwrap();
+    let failed = provision::evaluate(root.path(), &manifest, "fixture");
+    assert_eq!(failed.state, State::Failed);
+    assert!(
+        failed.reason.contains("convert_engine_set.py"),
+        "{}",
+        failed.reason
+    );
+
+    let bad = text.replace("from = [\"a.bin\"]", "from = [\"c.bin\"]");
+    let err = Manifest::parse(&bad).unwrap_err().to_string();
+    assert!(err.contains("made from files of the set"), "{err}");
+}
+
 #[test]
 fn an_unlocked_set_fails_closed_and_names_the_lock_command() {
     let root = tempfile::tempdir().unwrap();

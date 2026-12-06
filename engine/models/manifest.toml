@@ -287,6 +287,19 @@ name = "tokenizer_config.json"
 size = 1691
 sha256 = "3ec8a90d8758fbc56d50831990c3a3a65660f020c5b06534adf43b04091ffa9e"
 
+# The native runtime reads safetensors; upstream publishes only the pickle. Converted on the
+# operator's machine after the pull (FD-4: download the original, convert locally), by
+# `python -I scripts/model_parity/convert_engine_set.py --set gliner-pii --root <models root>`,
+# which loads the pickle only once it hashes to the pin above (`torch.load(weights_only=True)`)
+# and moves the output into place only when it hashes to this pin. The bytes are the project
+# mirror's (`convert_for_mirror.py convert gliner-pii`: torch 2.11.0, safetensors 0.8.0).
+[[sets.gliner-pii.converted]]
+name = "model.safetensors"
+from = ["pytorch_model.bin"]
+kind = "pickle-to-safetensors"
+size = 664113304
+sha256 = "fb7c68d5e0e61d637a468f84a12267388e82a12ff0e6a055139e0d9d4b82f6e4"
+
 # Text.Rerank, the chat reranker (English). Read as published.
 [sets.rerank-en]
 repository = "cross-encoder/ms-marco-MiniLM-L6-v2"

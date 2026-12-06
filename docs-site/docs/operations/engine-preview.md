@@ -71,6 +71,27 @@ own model manager downloads from `avencera/speakrs-models` at the crate's pinned
 refuses a file that differs and `verify` re-hashes what is on disk. `pull` needs the CA
 certificates the engine image ships; a failed download names its cause.
 
+### Sets converted at provisioning
+
+Some upstream models publish only a PyTorch pickle, which the engine does not read. Such a set
+lists the file the engine reads as `[[sets.<name>.converted]]` in the manifest, pinned by size and
+sha256 like a pulled file, and the project downloads the original and converts it on your machine
+(it does not redistribute converted weights it may not). `gliner-pii` (GLiNER-PII, `text.ner`) is
+the one such set: `pytorch_model.bin` becomes `model.safetensors`.
+
+```bash
+./opentr.sh engine models pull --set gliner-pii
+backend/venv/bin/python -I scripts/model_parity/convert_engine_set.py \
+    --set gliner-pii --root "${MODEL_CACHE_DIR:-./models}/engine"
+./opentr.sh engine models verify --set gliner-pii
+```
+
+The conversion re-hashes the pickle against its pin before loading it (and then only with
+`torch.load(weights_only=True)`, which refuses anything but tensors), and moves the output into
+place only when it hashes to the pinned `model.safetensors`. Until it ran, `verify` and
+`models status` report the set as failed and name this command. Any Python with `torch` and
+`safetensors` works, e.g. the backend image or `backend/venv`.
+
 ## Configuration and the pending values
 
 The engine reads layered TOML: built-in defaults, the GPU profile, an operator file, then

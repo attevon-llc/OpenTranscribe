@@ -128,18 +128,18 @@ gated = false
 
 [[sets.gender.files]]
 name = "model.safetensors"
-size = 0
-sha256 = ""
+size = 378302360
+sha256 = "ea5368dcba371f982a10084d159c52724a5680b4e4af70153afb84f4079f100b"
 
 [[sets.gender.files]]
 name = "config.json"
-size = 0
-sha256 = ""
+size = 2448
+sha256 = "b237dd54941f1123c936c5a69d136c568f1d166003877650ef71855ee6e3a7da"
 
 [[sets.gender.files]]
 name = "preprocessor_config.json"
-size = 0
-sha256 = ""
+size = 215
+sha256 = "8cdfd65ff4115423185a1512bdae100e2e0cd744f5b322417429944aaafd0827"
 
 # spaCy en_core_web_sm 3.8.0 (plan docs/design/v080_rust_full_pipeline_plan.md section 4.2 item 1):
 # the original wheel, which ot-spacy reads natively (no conversion, nothing hosted by this

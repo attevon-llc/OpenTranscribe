@@ -1,0 +1,154 @@
+//! The FP32 host reference of the BERT family: BERT, RoBERTa/XLM-R and DistilBERT.
+//!
+//! One block for all three (`BertLayer`, `XLMRobertaLayer` and DistilBERT's `TransformerBlock`
+//! compute the same thing): fused QKV, masked self-attention, output projection, `LN(x + ·)`,
+//! GELU MLP, `LN(x + ·)`. The families differ in the embedding layer only
+//! ([`crate::config::position_ids`], token types or none) and in the head. It reads the
+//! exported layout through [`TensorSource`], so it checks
+//! the exporter as well as the arithmetic.
+
+use crate::batch::TokenBatch;
+use crate::config::position_ids;
+use crate::error::EncoderError;
+use crate::layout::{self, part};
+use crate::manifest::Manifest;
+use crate::reference::Stages;
+use crate::reference::ops::{add_layer_norm, gelu_erf, layer_norm_eps, linear, self_attention};
+use crate::weights::{TensorSource, WeightsError};
+
+/// A weight matrix and its bias.
+pub(crate) type Linear = (Vec<f32>, Vec<f32>);
+
+/// One block's weights.
+#[derive(Debug, Clone)]
+struct Layer {
+    qkv: Linear,
+    out: Linear,
+    attn_ln: Linear,
+    fc1: Linear,
+    fc2: Linear,
+    mlp_ln: Linear,
+}
+
+/// The whole model in `f32` host memory.
+#[derive(Debug, Clone)]
+pub struct HostEncoder {
+    manifest: Manifest,
+    word: Vec<f32>,
+    pos: Vec<f32>,
+    types: Option<Vec<f32>>,
+    emb_ln: Linear,
+    layers: Vec<Layer>,
+}
+
+impl HostEncoder {
+    /// Reads every tensor of `src` into `f32`.
+    ///
+    /// # Errors
+    ///
+    /// [`WeightsError`] for a tensor that cannot be read.
+    pub fn new(src: &dyn TensorSource) -> Result<Self, WeightsError> {
+        let get = |name: &str| src.tensor_f32(name);
+        let pair = |w: &str, b: &str| -> Result<Linear, WeightsError> { Ok((get(w)?, get(b)?)) };
+        let manifest = src.manifest().clone();
+        let layers = (0..manifest.dims.num_layers)
+            .map(|i| {
+                let p = |w: &str, b: &str| pair(&layout::layer(i, w), &layout::layer(i, b));
+                Ok(Layer {
+                    qkv: p(part::QKV_W, part::QKV_B)?,
+                    out: p(part::OUT_W, part::OUT_B)?,
+                    attn_ln: p(part::ATTN_LN_W, part::ATTN_LN_B)?,
+                    fc1: p(part::FC1_W, part::FC1_B)?,
+                    fc2: p(part::FC2_W, part::FC2_B)?,
+                    mlp_ln: p(part::MLP_LN_W, part::MLP_LN_B)?,
+                })
+            })
+            .collect::<Result<_, WeightsError>>()?;
+        Ok(Self {
+            word: get(layout::EMB_WORD)?,
+            pos: get(layout::EMB_POS)?,
+            types: if manifest.family.has_token_types() {
+                Some(get(layout::EMB_TYPE)?)
+            } else {
+                None
+            },
+            emb_ln: pair(layout::EMB_LN_W, layout::EMB_LN_B)?,
+            layers,
+            manifest,
+        })
+    }
+
+    /// The last hidden state `[rows][seq][d]`. With `stages`, the embedding output (`emb`) and
+    /// every layer's output (`layer<k>`) are recorded.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError`] when the batch does not fit the model.
+    pub fn hidden(
+        &self,
+        batch: &TokenBatch,
+        mut stages: Option<&mut Stages>,
+    ) -> Result<Vec<f32>, EncoderError> {
+        batch.check(&self.manifest)?;
+        let mut x = self.embed(batch);
+        if let Some(s) = stages.as_deref_mut() {
+            s.insert("emb".into(), x.clone());
+        }
+        let (seq, d) = (batch.seq(), self.manifest.dims.hidden_size);
+        for (k, layer) in self.layers.iter().enumerate() {
+            for (r, row) in x.chunks_exact_mut(seq * d).enumerate() {
+                let len = batch.lengths().get(r).copied().unwrap_or(seq);
+                self.block(layer, row, seq, len);
+            }
+            if let Some(s) = stages.as_deref_mut() {
+                s.insert(format!("layer{k}"), x.clone());
+            }
+        }
+        Ok(x)
+    }
+
+    /// Word (+ token type) + position embeddings, then the layer norm (`BertEmbeddings`: the
+    /// type embedding is added to the word embedding first, then the position embedding).
+    fn embed(&self, batch: &TokenBatch) -> Vec<f32> {
+        let dims = &self.manifest.dims;
+        let d = dims.hidden_size;
+        let mut x = Vec::with_capacity(batch.rows() * batch.seq() * d);
+        for r in 0..batch.rows() {
+            let ids = batch.row_ids(r);
+            let positions = position_ids(self.manifest.family, ids, dims.pad_token_id);
+            for (t, (&id, &p)) in ids.iter().zip(&positions).enumerate() {
+                let word = &self.word[id as usize * d..(id as usize + 1) * d];
+                let pos = &self.pos[p * d..(p + 1) * d];
+                let kind = batch
+                    .row_types(r)
+                    .and_then(|ty| ty.get(t))
+                    .copied()
+                    .unwrap_or(0) as usize;
+                let ty = self
+                    .types
+                    .as_ref()
+                    .map(|table| &table[kind * d..(kind + 1) * d]);
+                for c in 0..d {
+                    let wt = ty.map_or(word[c], |ty| word[c] + ty[c]);
+                    x.push(wt + pos[c]);
+                }
+            }
+        }
+        layer_norm_eps(&x, d, &self.emb_ln.0, &self.emb_ln.1, dims.layer_norm_eps)
+    }
+
+    /// One post-LN block over one row `[seq][d]` with `len` valid keys.
+    fn block(&self, layer: &Layer, x: &mut [f32], seq: usize, len: usize) {
+        let dims = &self.manifest.dims;
+        let (d, eps) = (dims.hidden_size, dims.layer_norm_eps);
+        let qkv = linear(x, d, &layer.qkv.0, Some(&layer.qkv.1));
+        let attended = self_attention(&qkv, seq, len, d, dims.num_heads);
+        let mut h = linear(&attended, d, &layer.out.0, Some(&layer.out.1));
+        add_layer_norm(&mut h, x, d, (&layer.attn_ln.0, &layer.attn_ln.1), eps);
+        let mut f = linear(&h, d, &layer.fc1.0, Some(&layer.fc1.1));
+        f.iter_mut().for_each(|v| *v = gelu_erf(*v));
+        let mut out = linear(&f, dims.intermediate_size, &layer.fc2.0, Some(&layer.fc2.1));
+        add_layer_norm(&mut out, &h, d, (&layer.mlp_ln.0, &layer.mlp_ln.1), eps);
+        x.copy_from_slice(&out);
+    }
+}

@@ -1,15 +1,17 @@
-//! The loader's refusals (plan section 11.3): a weights file whose tensor shape or hash differs
-//! from the manifest is refused, and so are snapshots the runtime cannot run (pickle-only
-//! weights, a non-GELU activation).
+//! Export round trip and the loader's refusals (plan section 11.3): a weights file whose tensor
+//! shape or hash differs from the manifest is refused, and so are snapshots the runtime cannot
+//! run (pickle-only weights, a non-GELU activation) and batches that do not fit the model.
 
 mod common;
 
 use std::path::Path;
 
-use common::{TestResult, options, tiny_dir};
+use common::{TINY, TestResult, export_tiny, options, tiny_batch, tiny_dir};
 use ot_encoder::export::export_encoder;
 use ot_encoder::manifest::{MANIFEST_FILE, MANIFEST_FORMAT, WEIGHTS_FILE, WeightDtype};
+use ot_encoder::reference::bert::HostEncoder;
 use ot_encoder::weights::{EncoderWeights, TensorSource};
+use ot_encoder::{EncoderError, TokenBatch};
 use safetensors::SafeTensors;
 use safetensors::tensor::TensorView;
 
@@ -24,6 +26,22 @@ fn open_error(dir: &Path) -> String {
         Ok(_) => "accepted".into(),
         Err(e) => e.to_string(),
     }
+}
+
+#[test]
+fn a_written_export_runs_bit_identically_to_the_in_memory_one() -> TestResult {
+    for name in TINY {
+        let dir = written(name, WeightDtype::F32)?;
+        let loaded = HostEncoder::new(&EncoderWeights::open(dir.path())?)?;
+        let in_memory = HostEncoder::new(&export_tiny(name)?)?;
+        let batch = tiny_batch(name)?;
+        assert_eq!(
+            loaded.hidden(&batch, None)?,
+            in_memory.hidden(&batch, None)?,
+            "{name}"
+        );
+    }
+    Ok(())
 }
 
 #[test]
@@ -120,5 +138,29 @@ fn a_non_gelu_activation_is_refused() -> TestResult {
     )?;
     let error = export_error(dir.path());
     assert!(error.contains("gelu_new"), "{error}");
+    Ok(())
+}
+
+#[test]
+fn batches_that_do_not_fit_the_model_are_refused() -> TestResult {
+    let bert_export = export_tiny("bert-cls")?;
+    let bert = HostEncoder::new(&bert_export)?;
+    let distil = HostEncoder::new(&export_tiny("distilbert-cls")?)?;
+    let vocab = u32::try_from(bert_export.manifest().dims.vocab_size)?;
+    let outside = TokenBatch::from_rows(&[vec![2, vocab]], None, 0)?;
+    assert!(
+        matches!(bert.hidden(&outside, None), Err(EncoderError::Token { id, .. }) if id == vocab)
+    );
+    let typed = TokenBatch::from_rows(&[vec![2, 3]], Some(&[vec![0, 1]]), 0)?;
+    assert!(matches!(
+        distil.hidden(&typed, None),
+        Err(EncoderError::TokenType(_))
+    ));
+    let too_long = vec![3; bert_export.manifest().max_seq_length + 1];
+    let long = TokenBatch::from_rows(&[too_long], None, 0)?;
+    assert!(matches!(
+        bert.hidden(&long, None),
+        Err(EncoderError::TooLong { .. })
+    ));
     Ok(())
 }

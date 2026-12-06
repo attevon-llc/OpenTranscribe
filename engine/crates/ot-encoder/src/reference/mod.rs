@@ -1,0 +1,18 @@
+//! FP32 host references (plan section 3.3, `src/reference/`).
+//!
+//! - [`ops`]: the operations, reusing `ot_whisper::reference::ops` where identical.
+//! - [`bert`]: the whole BERT, RoBERTa/XLM-R and DistilBERT encoder, checked against
+//!   `transformers` layer by layer (`tests/reference_tiny.rs`).
+//!
+//! The reference is written to be clear, not fast: it is the oracle the device path (RF-E2) is
+//! judged against and the starting point of the CPU backend (RF-E6), which replaces its loops
+//! with a GEMM crate behind one backend trait.
+
+pub mod bert;
+pub mod ops;
+
+use std::collections::BTreeMap;
+
+/// Activations by stage name, `[rows][seq][d]` as `f32`: `emb` and `layer<k>`, the names
+/// `scripts/encoder_oracle/tiny_bert.py` writes.
+pub type Stages = BTreeMap<String, Vec<f32>>;

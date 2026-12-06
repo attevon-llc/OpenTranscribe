@@ -15,15 +15,25 @@
 //! - [`export`]: a Hugging Face snapshot to that layout, the one exporter.
 //! - [`weights`]: the verified loader, and [`weights::TensorSource`], what the reference and the
 //!   backends read weights through.
+//! - [`batch`]: the input every backend takes, right-padded ids with a length per row.
+//! - [`mod@reference`]: the FP32 host reference of the encoder, built from
+//!   `ot_whisper::reference::ops` where the operation is identical. It is the oracle of the
+//!   device path (RF-E2) and the starting point of the native CPU backend (RF-E6).
 //!
 //! Semantics are ported from `transformers` 5.10.4 and `sentence-transformers` 5.7.0 (both
 //! Apache-2.0); `NOTICE` names the files. Where a rule is subtle the item's docs cite the file.
 
 #![forbid(unsafe_code)]
 
+pub mod batch;
 pub mod config;
+pub mod error;
 pub mod export;
 pub mod head;
 pub mod layout;
 pub mod manifest;
+pub mod reference;
 pub mod weights;
+
+pub use batch::TokenBatch;
+pub use error::EncoderError;

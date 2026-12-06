@@ -317,12 +317,24 @@ pub struct NativeWhisperConfig {
     /// The exported model (`ot-engine models export-whisper`): `manifest.json`,
     /// `weights.safetensors` and `tokenizer.json`.
     pub dir: String,
+    /// Where the model runs.
+    pub device: NativeDevice,
     /// Decode steps launched as captured CUDA graphs.
     pub graphs: bool,
     /// Decode steps between two host checks of the lane.
     pub steps_per_check: u32,
     /// The decode lane.
     pub lane: NativeLaneConfig,
+}
+
+/// Where a native Whisper model runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NativeDevice {
+    /// The CUDA lane on the engine's card (FP16 weights, the GPU baseline's arithmetic).
+    Cuda,
+    /// The FP32 host reference: exact and slow, for checks on a machine without a card.
+    Cpu,
 }
 
 /// The decode lane: `groups` windows decode at once, each on `width` rows.

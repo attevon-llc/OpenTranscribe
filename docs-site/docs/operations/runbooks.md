@@ -95,6 +95,43 @@ recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkou
 
 ---
 
+## Runbook: Tasks Waiting for the Engine
+
+**Symptoms**: A file is transcribed, but search does not find it, or its speakers have no
+voiceprints. The file's details (**File status** > the file > **Task details**) show a task in
+the **Waiting** state with a sentence such as "Waiting for search embeddings: the engine has not
+loaded it yet".
+
+**What it means**: the part of the processing engine that task needs (its *role*: search
+embeddings, voiceprints, ...) could not serve. The task retried on its own, with growing,
+randomised pauses, for up to about an hour, and then stopped and recorded what it is waiting
+for. It does not keep retrying and does not need to be retried by hand.
+
+**What happens next, by itself**: every 10 minutes the system health check asks the engine which
+roles are ready, and re-queues waiting tasks of every role that is, 25 at a time and a few
+seconds apart. A task that keeps failing although its role reports ready is re-queued at most
+three times; after that it shows as failed with "Stopped waiting for ..." and only a manual
+**Retry** runs it again.
+
+**Diagnosis**:
+
+1. Open **Settings** > **File status** > **Recovery**. The **Engine roles** card lists each role,
+   its state (**Ready**, **Degraded**, **Unavailable**, **Engine unreachable**, **Not served**),
+   the engine's reason, and how many tasks wait for it.
+2. A role that is **Degraded** usually means one of its models could not load (for example
+   `out_of_memory`). Read the engine's log:
+   ```bash
+   ./opentranscribe.sh logs ot-engine
+   ```
+3. **Engine unreachable** means the backend cannot reach the engine at all; check that the
+   engine container is running and healthy.
+
+**Resolution**: fix what the engine reports (free GPU memory, provision the missing model,
+restart the engine). Once the role reads **Ready**, the waiting tasks are re-queued within ten
+minutes; nothing else is needed.
+
+---
+
 ## Runbook: File Refused Before Processing
 
 **Symptoms**: A file goes to `error` right after upload or retry, without any transcription

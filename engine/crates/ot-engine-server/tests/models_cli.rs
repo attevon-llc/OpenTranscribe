@@ -187,6 +187,27 @@ fn the_vad_set_pins_the_file_the_vad_checks_where_the_config_reads_it() {
     );
 }
 
+/// `models list` names every set of the manifest, one per line, so provisioning
+/// (scripts/download-models.sh) pulls and verifies each without keeping its own list.
+#[test]
+fn list_names_every_set_of_the_manifest() {
+    let out = engine(&["models", "list"], &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let listed: Vec<String> = text(&out.stdout).lines().map(str::to_owned).collect();
+    let m = Manifest::embedded().unwrap();
+    let names: Vec<String> = m.sets.keys().cloned().collect();
+    assert_eq!(listed, names);
+    for set in [
+        "diar",
+        "gender",
+        "vad",
+        "whisper-large-v3-turbo-native",
+        "parakeet-tdt-0_6b-v3",
+    ] {
+        assert!(listed.iter().any(|l| l == set), "{set} not listed");
+    }
+}
+
 #[test]
 fn a_wrong_revision_in_the_manifest_is_caught_by_the_comparison() {
     let text = EMBEDDED.replacen(speakrs::models::MODEL_REVISION, &"0".repeat(40), 1);

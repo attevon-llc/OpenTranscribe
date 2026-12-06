@@ -171,3 +171,35 @@ On a card other than GPU 0:
 CUDA_VISIBLE_DEVICES=1 OT_WHISPER_REQUIRE_GPU=1 \
   cargo test -p ot-whisper --features kernels --test kernels_gpu -- --nocapture
 ```
+
+## Shared encoder kernels (`nn` project)
+
+The native text and audio encoders of the full Rust pipeline (plan
+`docs/design/v080_rust_full_pipeline_plan.md`, section 3.2) get their own project, `nn`
+(`ot-nn-kernels`, tier crates `ot-nn-ptx-sm75` and `-sm80`, embedded by `ot-nn`). It holds only
+what no Whisper area does; the encoders reuse `wenc`, `wgelu` and `wattn` from the Whisper
+project's built PTX, through `ot_nn::kernels::NnKernels::Whisper` (one compiled copy).
+
+| Area | Tiers | Kernels |
+|---|---|---|
+| `nembed` | sm75 | `nembed_ln`: word + token type + position rows summed in FP32 and layer-normalised (BERT, XLM-R position ids, DeBERTa-v2's masked rows) |
+| `nattn` | sm75 (traps), sm80 | `nattn_flash_lens_h64`, `nattn_flash_lens_h32`: `wattn`'s flash attention with a per-item key length and the scale as a parameter |
+| `nconv` | sm75 | `nconv_im2col1d` (any kernel, stride, padding), `nconv_groupnorm_time` (`GroupNorm(C, C)` over time), `nconv_grouped` (wav2vec2's grouped positional convolution) |
+| `npool` | sm75 | `npool_mean` (masked), `npool_cls_tanh`, `npool_l2norm` |
+| `nhead` | sm75 | `nhead_sigmoid`, `nhead_softmax` (rows of at most 64 logits) |
+
+Each kernel has a host reference in `ot-nn/src/reference/`, checked against PyTorch CPU outputs
+(`scripts/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);
+planted defects in `ot-nn/tests/kernel_numerics/` must fail the committed tolerances
+(`ot-nn/tests/kernel_tolerances.toml`) by at least twice. Build, then run the kernel leg on GPU 1
+(never GPU 0):
+
+```bash
+scripts/kernel-builder.sh build --project nn
+scripts/kernel-builder.sh check --project nn --rebuild
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_NN_REQUIRE_GPU=1 \
+  cargo test -p ot-nn --features kernels --test kernels_gpu -- --nocapture
+# or, with a JSON report:
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
+  cargo run -p ot-nn --features kernels --bin ot-nn-bench -- kernels --all --report <file>.json
+```

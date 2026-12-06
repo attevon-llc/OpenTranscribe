@@ -8,6 +8,7 @@
   import { createPoller } from '$lib/utils/poller';
   import { toastStore } from '$stores/toast';
   import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import SearchChunkingProvenance, { type ChunkingReport } from './SearchChunkingProvenance.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import StatusChip from './StatusChip.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
@@ -37,6 +38,7 @@
     current_model: string;
     current_dimension: number;
     last_indexed_at: string | null;
+    chunking?: ChunkingReport;
   }
 
   interface ReindexStats {
@@ -337,6 +339,7 @@
         />
       {/if}
     </div>
+    <SearchChunkingProvenance chunking={indexStatus.chunking} />
   {/if}
 
   {#if statusUnknown}

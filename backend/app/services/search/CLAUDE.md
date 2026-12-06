@@ -59,7 +59,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
 
 - `chunking_service.py` — `chunk_transcript_by_speaker_turns`: groups consecutive same-speaker
   segments into turns, splits over-long turns with sliding-window overlap
-  (`SEARCH_CHUNK_TARGET_WORDS` 200 / `SEARCH_CHUNK_OVERLAP_WORDS` 40).
+  (`SEARCH_CHUNK_TARGET_WORDS` 200 / `SEARCH_CHUNK_OVERLAP_WORDS` 40); `chunking_provenance.py` records them per build (#1384).
   **Two invariants here are load-bearing and both were broken (#448, #449):**
   - **Size is measured with `count_words`, never `str.split()`.** CJK and Thai are written
     without spaces, so `split()` reports a 10,000-character Chinese transcript as **one

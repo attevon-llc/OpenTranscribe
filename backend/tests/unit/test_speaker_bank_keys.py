@@ -23,6 +23,7 @@ PINNED_POLICY_DIGESTS = {
         "turn": "f05d3492d78dae68f4e45230ec1895c955500a61b9b1b04a7c67ec10f81c8ea2",
         "speaker_reference": "e2732880b15d0c109e10466f57e106ff03701dc84446e4f1b9aa215e7149d044",
         "speaker_system": "1f4b9f3829dcdf8325c503287b4e18c4f820fa46f36e13dbaf8f320d392eb8ca",
+        "speaker_embed": "fd7a2378e44f61220e8f02743ef238cab0406d81494842ec0a9d8dd7e1e0f7a7",
         "chunk": "5c9dcc225bfc665028125734b4077a34676e5168dd2e5572fe65acf17573ebf3",
     }
 }

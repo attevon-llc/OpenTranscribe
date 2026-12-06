@@ -178,6 +178,21 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument(
         '--native-models-dir', type=Path, help='the sidecar /models export (its *.onnx are hashed)'
     )
+    exp.add_argument(
+        '--segmentation',
+        default='reference-rttm',
+        help='rust-embed: reference-rttm or system:<chunk key_id>',
+    )
+    exp.add_argument(
+        '--embed-models-dir', type=Path, help='rust-embed: the engine wespeaker*.safetensors'
+    )
+    exp.add_argument(
+        '--embed-bucket', help='rust-embed: bucket holding each recording as a stored object'
+    )
+    exp.add_argument(
+        '--embed-revision', help="rust-embed: the Embed reply's model revision (checked per call)"
+    )
+    exp.add_argument('--embed-key-template', default='speaker-bank/{dataset}/{recording_id}.wav')
     exp.set_defaults(func=cmd_export)
 
     rec = sub.add_parser('recordings', help='print dataset, id, split, audio path, sha256 (TSV)')

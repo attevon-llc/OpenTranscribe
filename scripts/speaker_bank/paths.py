@@ -86,7 +86,7 @@ def _check_unit_norm(vectors: np.ndarray, where: str) -> None:
         )
 
 
-def _turns(rttm: bytes) -> list[tuple[float, float, str]]:
+def rttm_turns(rttm: bytes) -> list[tuple[float, float, str]]:
     out = []
     for line in rttm.decode().splitlines():
         parts = line.split()
@@ -137,7 +137,7 @@ def _load_chunk(layout: Layout, key_id: str, pool: str, recs: list[Recording]) -
             layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rows.jsonl').read_bytes()
         )
         rttm = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rttm')
-        mapping = map_speakers(_turns(rttm.read_bytes()), read_labels(layout, rec))
+        mapping = map_speakers(rttm_turns(rttm.read_bytes()), read_labels(layout, rec))
         vectors, valid = _chunk_vectors(tensors, pool, where)
         for row in rows:
             i = row['row']
@@ -215,7 +215,8 @@ def check_same_space(a: VoicePath, b: VoicePath) -> str:
     fam_a, fam_b = (p.model['repository'].removesuffix('/embedding') for p in (a, b))
     if fam_a != fam_b:
         raise BankError(f'fingerprint: {a.name} embeds with {fam_a}, {b.name} with {fam_b}')
-    rev_a, rev_b = a.model['revision'], b.model['revision']
+    # the engine's reply names the revision as ``repository@revision``
+    rev_a, rev_b = (p.model['revision'].rpartition('@')[2] for p in (a, b))
     if rev_a == rev_b:
         return ''
     if SIDECAR_REVISION in (rev_a, rev_b):

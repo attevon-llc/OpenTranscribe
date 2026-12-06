@@ -133,19 +133,6 @@ def _force_exit() -> None:
     os._exit(0)
 
 
-def _release_pii_pool() -> bool:
-    """Shut down the redaction PII process pool, if it was ever started.
-
-    Returns whether the module was loaded at all (not whether a pool was running --
-    ``pii_pool.shutdown()`` is already a no-op when there is nothing to stop).
-    """
-    mod = sys.modules.get("app.services.redaction.pii_pool")
-    if mod is None:
-        return False
-    mod.shutdown()
-    return True
-
-
 def _release_models() -> dict[str, bool]:
     """Release the transcriber and diarizer via ``ModelManager.release_all()``.
 
@@ -233,7 +220,6 @@ def release_worker_resources(*, budget_s: float | None = None) -> None:
 
     results: dict[str, object] = {}
     try:
-        _step("pii_pool", _release_pii_pool, results)
         _step("models", _release_models, results)
         _step("embeddings", _release_embedding_cache, results)
         _step("cuda", _final_cuda_sweep, results)

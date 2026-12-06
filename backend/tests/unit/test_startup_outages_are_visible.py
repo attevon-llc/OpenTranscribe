@@ -48,15 +48,15 @@ def test_bucket_policy_bug_propagates():
         maintenance._remove_public_bucket_policy(client, "media")
 
 
-def test_warmup_failure_is_logged_with_traceback(monkeypatch, caplog):
-    import app.services.redaction.warmup as pii
+def test_redaction_probe_failure_is_logged_with_traceback(monkeypatch, caplog):
+    import app.services.redaction.detector_probe as probe
 
     def _boom():
-        raise RuntimeError("presidio missing")
+        raise RuntimeError("probe thread could not start")
 
-    monkeypatch.setattr(pii, "start_pii_warmup", _boom)
+    monkeypatch.setattr(probe, "start_detector_probe", _boom)
     with caplog.at_level(logging.WARNING, logger=warmups.__name__):
-        warmups._start_pii_warmup()
+        warmups._start_redaction_probe()
     assert any(r.exc_info for r in caplog.records)
 
 

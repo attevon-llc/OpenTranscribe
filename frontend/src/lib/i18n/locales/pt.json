@@ -4225,7 +4225,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "Alguns detectores de ocultação foram ignorados para este idioma: {{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "Detecção aprimorada de nomes (GLiNER)",
   "settings.redactionPolicy.piiUseGliner": "Usar o GLiNER para nomes (mais preciso, mais lento)",
-  "settings.redactionPolicy.piiUseGlinerHelp": "O modo rápido usa o NER do spaCy para nomes/organizações/locais (~8 ms/segmento). O GLiNER é um modelo zero-shot com melhor recall em nomes diversos e incomuns, além de detecção de endereços, mas é ~9x mais lento na CPU (considere uma GPU via REDACTION_DEVICE=cuda). A alteração afeta as novas transcrições; use 'Re-scan all files' para aplicá-la às existentes.",
+  "settings.redactionPolicy.piiUseGlinerHelp": "O modo rápido usa o NER do spaCy para nomes/organizações/locais (~8 ms/segmento). O GLiNER é um modelo zero-shot com melhor recall em nomes diversos e incomuns, além de detecção de endereços, mas é ~9x mais lento na CPU. A alteração afeta as novas transcrições; use 'Re-scan all files' para aplicá-la às existentes.",
   "notifications.redactionUpdate": "Ocultação de conteúdo",
   "settings.contentRedaction.performanceNote": "Ativar isto adiciona uma varredura de moderação de conteúdo após a transcrição — cerca de 1 minuto para uma gravação de 5 horas (segundos para arquivos curtos). A transcrição aparece automaticamente quando a varredura termina.",
   "settings.contentRedaction.exampleLabel": "Exemplo de saída",

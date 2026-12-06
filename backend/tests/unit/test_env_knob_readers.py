@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from app.services.backup_recovery import collect_key_material
-from app.services.redaction import pii_pool
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:
@@ -13,20 +12,6 @@ def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:
         monkeypatch.delenv(name, raising=False)
     else:
         monkeypatch.setenv(name, value)
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(("value", "expected"), [("3", 3), ("500", pii_pool.MAX_WORKERS)])
-def test_pii_worker_count_is_honoured_and_capped(monkeypatch, value, expected):
-    _set(monkeypatch, "REDACTION_PII_WORKERS", value)
-    assert pii_pool._worker_count() == expected
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("value", [None, "junk", "0"])
-def test_pii_worker_count_falls_back_to_the_cpu_derived_default(monkeypatch, value):
-    _set(monkeypatch, "REDACTION_PII_WORKERS", value)
-    assert 1 <= pii_pool._worker_count() <= min(pii_pool.DEFAULT_WORKERS, pii_pool.MAX_WORKERS)
 
 
 @pytest.mark.unit

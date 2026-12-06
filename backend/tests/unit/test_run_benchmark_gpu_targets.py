@@ -3,7 +3,7 @@
 GPU 0 on this workstation runs unrelated work. Before this guard the ``a6000_solo``,
 ``dual_gpu_scale``, ``gpu_split`` and ``duration_curve`` phases targeted it, and every phase's
 redaction worker inherited ``REDACTION_GPU_DEVICE_ID``'s default of ``0``, so even ``ti_solo``
-reserved it. The device set of a phase is derived from ``phase_env()``'s output, the same env
+reserved it (the redaction worker reserves no card at all since v0.8.0). The device set of a phase is derived from ``phase_env()``'s output, the same env
 compose interpolates, so a card that is reserved cannot be missing from the check.
 """
 
@@ -62,16 +62,17 @@ def test_non_default_phases_are_the_gpu2_ones(rb):
     }
 
 
-def test_redaction_and_sidecar_follow_phase(rb):
+def test_the_sidecar_follows_the_phase_and_redaction_reserves_no_card(rb):
     env = rb.phase_env(_phase(rb, "ti_solo"), 1, 0, 0)
-    assert env["GPU_DEVICE_ID"] == env["REDACTION_GPU_DEVICE_ID"] == env["DIAR_NATIVE_GPU"] == "1"
+    assert env["GPU_DEVICE_ID"] == env["DIAR_NATIVE_GPU"] == "1"
+    assert "REDACTION_GPU_DEVICE_ID" not in env
 
 
-def test_gpu_split_sidecar_and_redaction_use_the_diarize_card(rb):
+def test_gpu_split_sidecar_uses_the_diarize_card(rb):
     env = rb.phase_env(_phase(rb, "gpu_split"), 1, 2, 2)
     assert env["GPU_TRANSCRIBE_DEVICE_ID"] == "2"
     assert env["GPU_DIARIZE_DEVICE_ID"] == "1"
-    assert env["REDACTION_GPU_DEVICE_ID"] == env["DIAR_NATIVE_GPU"] == "1"
+    assert env["DIAR_NATIVE_GPU"] == "1"
     assert rb.phase_devices(_phase(rb, "gpu_split"), 1) == {1, 2}
 
 

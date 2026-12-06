@@ -38,21 +38,15 @@ from app.services.llm_service import LLMService
 from app.services.redaction.config import detector_language_support
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.coverage import uncovered_detectors
-from app.services.redaction.detectors import pii_presidio
 from app.services.redaction.detectors import toxicity as tox
 from app.services.redaction.service import RedactionService
+from tests.fixtures.fake_text_engine import FakeTextEngine
+from tests.fixtures.fake_text_engine import install_fake_text_engine
 
 SEGMENT_TEXT = "call me on 555-867-5309 about the invoice"
 
 
 # ------------------------------------------------------------------------ fixtures
-
-
-class _NullAnalyzer:
-    """Presidio present and finding nothing — keeps the weights out of the fast suite."""
-
-    def analyze(self, text: str, language: str) -> list:
-        return []
 
 
 class _FakeLLMResponse:
@@ -78,8 +72,8 @@ class _FakeLLMService:
 
 @pytest.fixture
 def quiet_detectors(monkeypatch):
-    """Presidio and toxicity both available and both finding nothing."""
-    monkeypatch.setattr(pii_presidio, "_get_analyzer", lambda _use_gliner: _NullAnalyzer())
+    """PII and toxicity both served and both finding nothing."""
+    install_fake_text_engine(monkeypatch, FakeTextEngine(analyzer=lambda _text: []))
     monkeypatch.setattr(tox, "score_text", lambda _text, _lang: None)
     monkeypatch.setattr(tox, "score_texts", lambda texts, _lang: [None] * len(texts))
 

@@ -10,7 +10,6 @@ is now conditional on the file still being ``processing``; a lost write leaves t
 
 from __future__ import annotations
 
-from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import Any
 from typing import cast
@@ -128,13 +127,11 @@ def test_a_failed_publish_never_raises(monkeypatch):
 def _scan_stand_ins(monkeypatch) -> None:
     """Everything detect_and_store reaches besides the session, made inert."""
     from app.services import system_settings_service
-    from app.services.redaction import device
 
     monkeypatch.setattr(system_settings_service, "get_setting_bool", lambda *_a: False)
     monkeypatch.setattr(
         RedactionService, "_owner_wants_llm_or_defer", staticmethod(lambda *_a: False)
     )
-    monkeypatch.setattr(device, "inference_guard", nullcontext)
 
 
 @pytest.mark.parametrize("rows_won", [1, 0], ids=["no-edit-during-scan", "edit-during-scan"])

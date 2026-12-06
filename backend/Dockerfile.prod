@@ -202,25 +202,16 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --user --no-warn-script-location -r requirements.txt
 
-# WhisperX, faster-whisper, and gliner all need --no-deps — see requirements-nodeps.txt
+# WhisperX and faster-whisper need --no-deps — see requirements-nodeps.txt
 # for why. This exact command is also what a local venv setup runs (see
 # backend/CLAUDE.md); it must never diverge into a Dockerfile-only inline install.
 # WhisperX 3.8.1 has native pyannote-audio>=4.0.0 support — no monkey patches needed.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --user --no-warn-script-location --no-deps -r requirements-nodeps.txt
 
-# Content redaction: Presidio needs a spaCy pipeline for tokenization. Use the small
-# English model (~12 MB) — PII NER is handled by GLiNER + Presidio's regex recognizers,
-# so the large spaCy model is unnecessary. GLiNER + toxicity weights are pre-fetched at
-# startup via scripts/download-models.py (DOWNLOAD_REDACTION_MODELS=true).
-#
-# `python -m spacy download` is GONE: it resolves whichever model version is
-# compatible with the installed spaCy AT BUILD TIME, which is the same unpinned
-# drift #492 is about — and it lived in THIS file only, so Dockerfile.blackwell
-# shipped PII redaction with no pipeline to tokenize with, and a developer's venv
-# never had the model at all. It is now a pinned release URL in requirements.txt,
-# installed by the `-r requirements.txt` step above. The pin has to be a URL
-# because spaCy models are not published to PyPI.
+# Content redaction needs nothing here since v0.8.0 (RF-R1): Presidio, spaCy with
+# en_core_web_sm and GLiNER are gone from the image; PII analysis and toxicity run in the
+# engine (Text.DetectPii, Text.Classify), whose image carries the models.
 
 # triton removed: openai/triton is unrelated to NVIDIA TensorRT and is only used
 # by torch.compile(backend="inductor") JIT. torch.compile is opt-in and not on

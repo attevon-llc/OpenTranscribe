@@ -1,0 +1,218 @@
+"""``Text.DetectPii`` and ``Text.Classify``: the redaction detectors' calls to the engine.
+
+The one Python entry point to the two ``Text`` roles redaction uses; nothing else builds a
+``PiiRequest`` or a ``ClassifyRequest``. The engine runs the models (the Presidio and spaCy
+ports of RF-P1/RF-P2, GLiNER of RF-E4, the toxicity classifiers); this module only sends texts
+and reads rows back.
+
+* **Two failure kinds, kept apart.** :class:`TextUnavailableError` means the engine could not
+  run the role at all: no engine registered, ``Admin.Capacity`` unreachable or of another
+  contract, the role's feature not advertised, the model not in ``loaded_models``, or the
+  engine refusing with ``UNKNOWN_FEATURE`` / ``MODEL_NOT_SERVED`` (a restart with other
+  roles). Nothing is ever substituted: the caller decides what "could not look" means. Any
+  other failure of a call that was sent is the typed ``errors.EngineError`` and propagates.
+* **Bounds are the contract's** (``engine.proto``, ``service Text``): at most
+  :data:`MAX_TEXTS` texts per call, each at most :data:`MAX_CODE_POINTS` code points. Longer
+  lists are sent in several calls here; a longer text is the caller's to cut, because where
+  to cut it is the caller's rule (PII chunks, toxicity truncates).
+* **Raw rows.** ``detect_pii`` returns what the analyzer returned, Presidio's entity names
+  and all; the app's entity mapping and filters stay with the caller, as they did when
+  Presidio ran in this process.
+* The call goes over the process's one ``EngineClient`` (``client.get_client``), which checks
+  the contract, stamps the features and retries a refused admission (``client._TEXT_RETRY_CONFIG``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Final
+
+from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.client import engine_registered
+from app.engine_client.client import get_client
+from app.engine_client.errors import EngineError
+from app.engine_client.errors import EngineFeatureMissingError
+from app.engine_client.errors import EnginePreconditionError
+
+#: Texts per call (``engine.proto``: "at most 64 texts ... per call").
+MAX_TEXTS: Final = 64
+#: Code points per text (``engine.proto``: "each at most 2,000 Unicode code points").
+MAX_CODE_POINTS: Final = 2000
+
+#: The admission class type (``engine.proto`` ``Priority``).
+Priority = pb.Priority
+
+#: Admission classes: a person waiting, a worker's scan.
+INTERACTIVE: Final = pb.PRIORITY_INTERACTIVE
+BULK: Final = pb.PRIORITY_BULK
+
+FEATURE_PII: Final = "text.pii"
+FEATURE_CLASSIFY: Final = "text.classify"
+
+#: ``ErrorReason`` names (without prefix) that mean "this engine does not serve that".
+_NOT_SERVED_REASONS: Final = frozenset({"UNKNOWN_FEATURE", "MODEL_NOT_SERVED"})
+
+
+class TextUnavailableError(EnginePreconditionError):
+    """The engine cannot run this role or model at all; nothing was examined."""
+
+
+@dataclass(frozen=True)
+class RawSpan:
+    """One analyzer row: code point offsets into the text it was found in."""
+
+    entity: str
+    start: int
+    end: int
+    score: float
+    recognizer: str
+
+
+@dataclass(frozen=True)
+class PiiResult:
+    """The rows of each text, in request order, and the analyzer revision that found them."""
+
+    revision: str
+    items: list[list[RawSpan]]
+
+
+@dataclass(frozen=True)
+class ClassifyResult:
+    """Every label's score for each text, in request order, and the model revision."""
+
+    revision: str
+    items: list[dict[str, float]]
+
+
+def require(feature: str, model_id: str | None = None) -> None:
+    """Raise :class:`TextUnavailableError` unless the engine serves ``feature`` (and ``model_id``).
+
+    Args:
+        feature: The role's contract feature (``text.pii``, ``text.classify``).
+        model_id: A model the call names, checked against ``loaded_models``.
+
+    Raises:
+        TextUnavailableError: No engine, an unreachable one, or the role or model not served.
+    """
+    if not engine_registered():
+        raise TextUnavailableError(
+            "no engine is registered on this deployment", status="FAILED_PRECONDITION"
+        )
+    client = get_client()
+    try:
+        features = client.capacity()
+        models = client.served_models() if model_id is not None else frozenset()
+    except EngineError as exc:
+        raise TextUnavailableError(
+            f"the engine could not be reached: {exc}", status=exc.status, reason=exc.reason
+        ) from exc
+    if feature not in features:
+        raise TextUnavailableError(
+            f"the engine does not serve {feature}",
+            status="FAILED_PRECONDITION",
+            reason="UNKNOWN_FEATURE",
+        )
+    if model_id is not None and model_id not in models:
+        raise TextUnavailableError(
+            f"the engine does not serve the model {model_id}",
+            status="FAILED_PRECONDITION",
+            reason="MODEL_NOT_SERVED",
+        )
+
+
+def detect_pii(
+    texts: Sequence[str],
+    *,
+    ner_model_id: str | None,
+    priority: Priority,
+    timeout_s: float,
+) -> PiiResult:
+    """Presidio-compatible PII rows for each text (``Text.DetectPii``, English).
+
+    Args:
+        texts: At most ``MAX_CODE_POINTS`` code points each; any number of them.
+        ner_model_id: The span model added to the recognizers (``use_ner``), or ``None``.
+        priority: ``INTERACTIVE`` or ``BULK``.
+        timeout_s: The gRPC deadline of each call.
+
+    Returns:
+        The rows per text, in order.
+
+    Raises:
+        TextUnavailableError: The engine cannot run PII analysis (or that span model).
+        EngineError: A call that was sent failed.
+    """
+    require(FEATURE_PII, ner_model_id)
+    revision = ""
+    items: list[list[RawSpan]] = []
+    for batch in _batches(texts):
+        request = pb.PiiRequest(texts=batch, language="en", priority=priority)
+        if ner_model_id is not None:
+            request.use_ner = True
+            request.ner_model_id = ner_model_id
+        reply = _call(get_client().detect_pii, request, timeout_s)
+        _check_count(len(reply.items), len(batch), "DetectPii")
+        revision = reply.pii_revision
+        items.extend(
+            [
+                RawSpan(s.entity, int(s.start), int(s.end), float(s.score), s.recognizer)
+                for s in item.spans
+            ]
+            for item in reply.items
+        )
+    return PiiResult(revision, items)
+
+
+def classify(
+    model_id: str, texts: Sequence[str], *, priority: Priority, timeout_s: float
+) -> ClassifyResult:
+    """Every label's score for each text (``Text.Classify``).
+
+    Args:
+        model_id: The classifier's Hugging Face repository id.
+        texts: At most ``MAX_CODE_POINTS`` code points each; any number of them.
+        priority: ``INTERACTIVE`` or ``BULK``.
+        timeout_s: The gRPC deadline of each call.
+
+    Returns:
+        The label scores per text, in order.
+
+    Raises:
+        TextUnavailableError: The engine does not serve classification or that model.
+        EngineError: A call that was sent failed.
+    """
+    require(FEATURE_CLASSIFY, model_id)
+    revision = ""
+    items: list[dict[str, float]] = []
+    for batch in _batches(texts):
+        request = pb.ClassifyRequest(model_id=model_id, texts=batch, priority=priority)
+        reply = _call(get_client().classify, request, timeout_s)
+        _check_count(len(reply.items), len(batch), "Classify")
+        revision = reply.model_revision
+        items.extend({k: float(v) for k, v in item.scores.items()} for item in reply.items)
+    return ClassifyResult(revision, items)
+
+
+def _batches(texts: Sequence[str]) -> list[list[str]]:
+    for text in texts:
+        if len(text) > MAX_CODE_POINTS:
+            raise ValueError(f"a text of {len(text)} code points exceeds {MAX_CODE_POINTS}")
+    return [list(texts[i : i + MAX_TEXTS]) for i in range(0, len(texts), MAX_TEXTS)]
+
+
+def _call[Req, Reply](send: Callable[..., Reply], request: Req, timeout_s: float) -> Reply:
+    try:
+        return send(request, timeout_s=timeout_s)
+    except EnginePreconditionError as exc:
+        # Refused for the role or the model, not for the text: as unavailable as before the call.
+        if isinstance(exc, EngineFeatureMissingError) or exc.reason in _NOT_SERVED_REASONS:
+            raise TextUnavailableError(str(exc), status=exc.status, reason=exc.reason) from exc
+        raise
+
+
+def _check_count(got: int, sent: int, rpc: str) -> None:
+    # A reply that does not align 1:1 with the request cannot be attributed to its texts.
+    if got != sent:
+        raise EngineError(f"{rpc} answered {got} items for {sent} texts", status="INTERNAL")

@@ -16,15 +16,16 @@ Why the cached spans do not help
 into *segment* text. A summary is different, LLM-authored text — those offsets
 address nothing in it. Masking a summary requires **detecting over it**, exactly
 as ``search/snippet_redaction`` and ``chat/output_redactor`` do. That is what
-made this look expensive; Presidio being warmed in the API process is what made
-it cheap (~12.5 ms for a short text, against a 9.9 s cold load).
+made this look expensive; it is one engine call per leaf (``Text.DetectPii`` at the
+interactive class), with no model in this process.
 
 ⚠️ Detect per leaf string, never batched
 ----------------------------------------
 ``en_core_web_sm`` reports each distinct ``PERSON`` **once per document**. Joining
 a summary's sections into one ``analyze()`` call therefore returns one span for a
 name that appears in three sections, leaking it from every section after the
-first — **while the page shows a ``[NAME]`` label and looks masked**. Measured on
+first — **while the page shows a ``[NAME]`` label and looks masked**. (The engine
+analyses each text of a call as its own document, so the unit is the leaf, not the call.) Measured on
 the snippet path when it was attempted there: the batched version leaked the name
 in **31 of 32** snippets. It is 2-3x faster and wrong. :func:`_mask_leaf` is
 therefore called once per string, and the unit is deliberately the leaf rather
@@ -45,10 +46,8 @@ a custom prompt called its fields.
 
 from __future__ import annotations
 
-import contextlib
 import dataclasses
 import logging
-from collections.abc import Iterator
 from typing import Any
 
 from app.core.redaction_config import EffectiveRedactionConfig
@@ -74,29 +73,13 @@ class SummaryMaskingUnavailableError(RuntimeError):
     """
 
 
-@contextlib.contextmanager
-def _model_load_policy(allow_model_load: bool) -> Iterator[None]:
-    if allow_model_load:
-        yield
-        return
-    from app.services.redaction.detectors import no_model_load
-
-    with no_model_load():
-        yield
-
-
-def mask_summary(
-    summary_data: dict[str, Any], cfg: EffectiveRedactionConfig, *, allow_model_load: bool = False
-) -> dict[str, Any]:
+def mask_summary(summary_data: dict[str, Any], cfg: EffectiveRedactionConfig) -> dict[str, Any]:
     """Mask every string leaf of a summary under one effective redaction policy.
 
     Args:
         summary_data: The summary as stored, free-form JSON.
         cfg: The requesting user's effective config (admin floor already folded in
             by ``resolve_effective_config``).
-        allow_model_load: False (default) is for request threads: a detector model that is
-            not resident is reported unavailable rather than built. A worker caller passes
-            True.
 
     Returns:
         A new dict with the same shape. When the policy does not apply, the input
@@ -112,20 +95,19 @@ def mask_summary(
     run_profanity, run_pii, run_custom, label_cfg = policy
 
     failures: list[str] = []
-    with _model_load_policy(allow_model_load):
-        masked = {
-            key: value
-            if key in _UNMASKED_TOP_LEVEL_KEYS
-            else _mask_node(
-                value,
-                label_cfg,
-                failures,
-                run_profanity=run_profanity,
-                run_pii=run_pii,
-                run_custom=run_custom,
-            )
-            for key, value in summary_data.items()
-        }
+    masked = {
+        key: value
+        if key in _UNMASKED_TOP_LEVEL_KEYS
+        else _mask_node(
+            value,
+            label_cfg,
+            failures,
+            run_profanity=run_profanity,
+            run_pii=run_pii,
+            run_custom=run_custom,
+        )
+        for key, value in summary_data.items()
+    }
 
     # `detect_segment_spans` SWALLOWS a detector exception and returns the spans it
     # did collect, so "found nothing" and "could not look" are the same return
@@ -184,17 +166,13 @@ def resolve_summary_leaf_policy(
     return run_profanity, run_pii, run_custom, dataclasses.replace(cfg, style="label")
 
 
-def mask_summary_leaf(
-    text: str, cfg: EffectiveRedactionConfig, *, allow_model_load: bool = False
-) -> str:
+def mask_summary_leaf(text: str, cfg: EffectiveRedactionConfig) -> str:
     """Mask ONE summary-derived string (an action item, a keyphrase, ...).
 
     The single-string entry point onto the same machinery :func:`mask_summary`
     uses for a whole tree. Cross-meeting recurrence needs this shape: it groups
     individual item strings, which have no ``segment_ids`` provenance to rebuild
     from, so each is detected live exactly like a summary leaf.
-
-    ``allow_model_load`` is as for :func:`mask_summary`.
 
     Raises:
         SummaryMaskingUnavailableError: A detector feeding an enabled category
@@ -207,15 +185,14 @@ def mask_summary_leaf(
     run_profanity, run_pii, run_custom, label_cfg = policy
 
     failures: list[str] = []
-    with _model_load_policy(allow_model_load):
-        masked = _mask_leaf(
-            text,
-            label_cfg,
-            failures,
-            run_profanity=run_profanity,
-            run_pii=run_pii,
-            run_custom=run_custom,
-        )
+    masked = _mask_leaf(
+        text,
+        label_cfg,
+        failures,
+        run_profanity=run_profanity,
+        run_pii=run_pii,
+        run_custom=run_custom,
+    )
 
     from app.services.redaction.config import blocking_detector_failures
 

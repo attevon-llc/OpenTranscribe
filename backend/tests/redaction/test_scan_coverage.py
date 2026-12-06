@@ -4,7 +4,7 @@
 the text". ``e6048808`` split those on purpose: an *unavailable* detector now resolves to
 ``done`` with the detector reported in ``skipped_detectors``, because ``failed`` is turned
 into a permanent, non-retryable refusal by ``llm_guard`` and flipping every file on a
-deployment that merely lacks Presidio would break summarization, speaker identification
+deployment whose engine merely lacks the PII role would break summarization, speaker identification
 and topic extraction for good.
 
 The residual that commit named and did not close is here: every read path that trusts
@@ -15,11 +15,12 @@ unchanged — there is no error, no log line, and no way for the caller to tell.
 These tests drive the **real** egress path — ``resolve_llm_masking`` followed by
 ``build_full_transcript``, which is exactly what ``tasks/summarization.py``,
 ``tasks/speaker_identification_task.py`` and ``tasks/topic_extraction.py`` do before
-posting transcript text off-box — and the real ``detect_and_store``. Only the detector
-weights are absent, which is the seam a deployment without them produces anyway.
+posting transcript text off-box — and the real ``detect_and_store``. Only the engine is
+fake (``fixtures/fake_text_engine``): it stops serving a role or a model, which is the seam
+a deployment without them produces anyway.
 
 The controls matter as much as the assertions. Three of them pin the deployments this
-change must not touch: one that never asked for PII masking, one with no toxicity weights
+change must not touch: one that never asked for PII masking, one whose engine has no toxicity model
 (``toxicity`` **is** a default category, so getting that arm wrong breaks every
 redaction-enabled user at once), and one whose files were scanned before the coverage
 column existed.
@@ -32,56 +33,49 @@ import uuid as uuid_pkg
 import pytest
 
 from app.core import redaction_defaults
-from app.services.redaction.detectors import pii_presidio
 from app.services.redaction.detectors import toxicity as tox
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import resolve_llm_masking
 from app.services.redaction.service import RedactionService
 from app.utils.transcript_builders import build_full_transcript
+from tests.fixtures.fake_text_engine import FakeTextEngine
+from tests.fixtures.fake_text_engine import install_fake_text_engine
 
 PHONE = "555-867-5309"
 SEGMENT_TEXT = f"call me on {PHONE} about the invoice"
 
 
-class _Result:
-    """The shape ``AnalyzerEngine.analyze`` returns (only the fields we read)."""
-
-    def __init__(self, entity_type: str, start: int, end: int, score: float) -> None:
-        self.entity_type = entity_type
-        self.start = start
-        self.end = end
-        self.score = score
-
-
-class _WorkingAnalyzer:
+def _phone_only(text: str) -> list[tuple[str, int, int, float]]:
     """Finds the one phone number and nothing else."""
-
-    def analyze(self, text: str, language: str):
-        start = text.find(PHONE)
-        if start < 0:
-            return []
-        return [_Result("PHONE_NUMBER", start, start + len(PHONE), 0.9)]
+    start = text.find(PHONE)
+    if start < 0:
+        return []
+    return [("PHONE_NUMBER", start, start + len(PHONE), 0.9)]
 
 
-class _ThrowingPipe:
-    """Toxicity weights present, inference broken — a fault a re-run may well clear."""
-
-    def __call__(self, *_args, **_kwargs):
-        raise RuntimeError("toxicity pipeline exploded")
+def _throwing_classifier(_model_id: str, _text: str) -> dict[str, float]:
+    """Toxicity served, the call broken — a fault a re-run may well clear."""
+    raise RuntimeError("toxicity pipeline exploded")
 
 
 # ------------------------------------------------------------------------ fixtures
 
 
 @pytest.fixture
-def working_pii(monkeypatch):
-    monkeypatch.setattr(pii_presidio, "_get_analyzer", lambda _use_gliner: _WorkingAnalyzer())
+def engine(monkeypatch) -> FakeTextEngine:
+    """The engine every detector here reaches; the fixtures below change what it serves."""
+    return install_fake_text_engine(monkeypatch, FakeTextEngine(analyzer=_phone_only))
 
 
 @pytest.fixture
-def absent_pii(monkeypatch):
-    """The seam a deployment with no Presidio install actually produces."""
-    monkeypatch.setattr(pii_presidio, "_get_analyzer", lambda _use_gliner: None)
+def working_pii(engine):
+    return engine
+
+
+@pytest.fixture
+def absent_pii(engine):
+    """An engine that does not serve PII analysis: the detector could not run at all."""
+    engine.features.discard("text.pii")
 
 
 @pytest.fixture
@@ -92,14 +86,14 @@ def working_toxicity(monkeypatch):
 
 
 @pytest.fixture
-def absent_toxicity(monkeypatch):
-    """No weights on this box — ``_get_pipe`` is where that becomes visible."""
-    monkeypatch.setattr(tox, "_get_pipe", lambda _model_name: None)
+def absent_toxicity(engine):
+    """The engine does not serve the toxicity model — the classifier could not run at all."""
+    engine.models.clear()
 
 
 @pytest.fixture
-def broken_toxicity(monkeypatch):
-    monkeypatch.setattr(tox, "_get_pipe", lambda _model_name: _ThrowingPipe())
+def broken_toxicity(engine):
+    engine.classifier = _throwing_classifier
 
 
 @pytest.fixture

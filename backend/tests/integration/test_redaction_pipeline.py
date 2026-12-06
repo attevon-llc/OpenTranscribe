@@ -3,7 +3,7 @@
 Seeds a media file + transcript segments from the committed fixture, runs the cached
 detection, and asserts:
   - profanity/custom spans cached + masking produces the golden label output
-  - PII masking (when Presidio is available in the env)
+  - PII masking (when an engine is registered in the env)
   - admin-forced categories lock the user's reveal
   - reprocess-style segment delete clears spans (cascade)
 
@@ -13,7 +13,6 @@ Run against the running stack:
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import uuid as uuidlib
 from pathlib import Path
@@ -146,12 +145,14 @@ def test_detect_and_mask(seeded_file):
         masked6, _ = RedactionService.mask_segment(seg6.text, seg6.redactions, seg6.words, cfg)
         assert masked6 == expected["6"]
 
-        # PII only where Presidio is installed; once it is, any failure must surface.
-        if importlib.util.find_spec("presidio_analyzer") is not None:
-            from app.core import redaction_defaults
-            from app.services.redaction.detectors import pii_presidio
+        # PII only where an engine is registered; once it is, any failure must surface.
+        from app.engine_client.client import engine_registered
 
-            assert pii_presidio.preload(), "presidio is installed but its model failed to load"
+        if engine_registered():
+            from app.core import redaction_defaults
+            from app.services.redaction.detectors import pii_engine
+
+            pii_engine.probe({})  # raises when the engine cannot run PII analysis
             seg2 = segs[2]
             # PII spans are detected and cached either way, but `pii` is deliberately not a
             # default MASKING category (core/redaction_defaults.DEFAULT_REDACTION_CATEGORIES):

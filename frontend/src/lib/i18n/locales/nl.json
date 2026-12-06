@@ -4167,7 +4167,7 @@
   "settings.contentRedaction.someDetectorsSkipped": "Sommige redactiedetectoren zijn voor deze taal overgeslagen: {{detectors}}",
   "settings.redactionPolicy.enhancedTitle": "Verbeterde naamherkenning (GLiNER)",
   "settings.redactionPolicy.piiUseGliner": "GLiNER gebruiken voor namen (hogere nauwkeurigheid, langzamer)",
-  "settings.redactionPolicy.piiUseGlinerHelp": "Snelle modus gebruikt spaCy NER voor namen/organisaties/locaties (~8 ms/segment). GLiNER is een zero-shot-model met betere herkenning bij diverse en ongebruikelijke namen plus adresdetectie, maar is op de CPU ~9x langzamer (overweeg een GPU via REDACTION_DEVICE=cuda). Deze wijziging geldt voor nieuwe transcripten; gebruik 'Alle bestanden opnieuw scannen' om ze ook op bestaande toe te passen.",
+  "settings.redactionPolicy.piiUseGlinerHelp": "Snelle modus gebruikt spaCy NER voor namen/organisaties/locaties (~8 ms/segment). GLiNER is een zero-shot-model met betere herkenning bij diverse en ongebruikelijke namen plus adresdetectie, maar is op de CPU ~9x langzamer. Deze wijziging geldt voor nieuwe transcripten; gebruik 'Alle bestanden opnieuw scannen' om ze ook op bestaande toe te passen.",
   "notifications.redactionUpdate": "Inhoudsredactie",
   "settings.contentRedaction.performanceNote": "Dit inschakelen voegt na de transcriptie een scan voor inhoudsmoderatie toe — ongeveer 1 minuut voor een opname van 5 uur (seconden voor korte bestanden). Het transcript verschijnt automatisch zodra de scan is voltooid.",
   "settings.contentRedaction.exampleLabel": "Voorbeelduitvoer",

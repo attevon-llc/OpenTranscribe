@@ -56,9 +56,15 @@ def _parse(path: Path) -> dict[str, str]:
     return out
 
 
+#: A key that ends in GPU_DEVICE_ID, which the unanchored pattern also rewrote. The shipped
+#: template carried REDACTION_GPU_DEVICE_ID until v0.8.0 (RF-R1); the property is the anchor's,
+#: so the sibling is appended to the copy rather than depending on the template's contents.
+_SIBLING = "ENGINE_GPU_DEVICE_ID=1"
+
+
 def test_fresh_env_only_changes_the_keys_the_installer_sets(tmp_path):
-    (tmp_path / ".env.example").write_text(ENV_EXAMPLE.read_text())
-    before = _parse(ENV_EXAMPLE)
+    (tmp_path / ".env.example").write_text(f"{ENV_EXAMPLE.read_text()}\n{_SIBLING}\n")
+    before = _parse(tmp_path / ".env.example")
     result = _run(
         tmp_path,
         "POSTGRES_PASSWORD=pg MINIO_ROOT_PASSWORD=mn JWT_SECRET=jw ENCRYPTION_KEY=en "
@@ -94,7 +100,7 @@ def test_fresh_env_only_changes_the_keys_the_installer_sets(tmp_path):
     assert changed <= intended, f"installer rewrote unrelated keys: {sorted(changed - intended)}"
     assert after["BATCH_SIZE"] == "7"
     assert after["GPU_DEVICE_ID"] == "2"
-    assert after["REDACTION_GPU_DEVICE_ID"] == before["REDACTION_GPU_DEVICE_ID"]
+    assert after["ENGINE_GPU_DEVICE_ID"] == before["ENGINE_GPU_DEVICE_ID"] == "1"
     assert after["SEARCH_BULK_BATCH_SIZE"] == before["SEARCH_BULK_BATCH_SIZE"]
 
 

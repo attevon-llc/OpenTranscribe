@@ -469,20 +469,13 @@ async def test_the_turn_records_what_output_redaction_did(monkeypatch, stub_dete
 # ---------------------------------------------------------------- real detector
 
 
-@pytest.mark.models
-def test_the_real_detector_masks_a_paraphrase_the_offset_path_would_miss():
-    """No stub: real Presidio over text that exists in no transcript row.
+def test_the_detector_path_masks_a_paraphrase_the_offset_path_would_miss(fake_text_engine):
+    """No stub of the masker: the engine detector over text that exists in no transcript row.
 
-    Marked ``models`` because it needs the PII detector's weights. It is the
-    only test here that proves the *detector* — not the plumbing — catches what
-    a model composes in its own words.
-
-    The masker never builds a model inside a request (``no_model_load``); in the API the
-    startup warm-up makes Presidio resident first, so the test does the same.
+    The engine is fake (``fixtures/fake_text_engine``), everything from ``detect_pii`` to the
+    mask is real. That the real analyzer catches what a model composes in its own words is
+    proven against the engine in ``tests/integration/test_redaction_engine_live.py``.
     """
-    from app.services.redaction.detectors import pii_presidio
-
-    assert pii_presidio.preload(), "Presidio analyzer could not be built in this environment"
     r = OutputRedactor(_cfg())
     masked = r.mask("The number he gave was 123-45-6789 and he lives in Boston. ")
 

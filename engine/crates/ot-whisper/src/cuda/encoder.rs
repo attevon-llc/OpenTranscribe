@@ -20,12 +20,15 @@ use cudakit::element_count;
 
 use super::DeviceError;
 use super::gemm::Layer;
+use super::input::DeviceInput;
 use super::model::{DeviceModel, norm};
+use crate::input::{InputRun, PcmWindow, WindowSource, runs};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::attn::EncoderAttention;
 use crate::kernels::enc::{Im2col, Positions, XkvPack};
 use crate::layout::{self, part};
 use crate::manifest::Dims;
+use crate::observe::{Direction, TransferKind};
 use crate::reference::attn::EncAttention;
 use crate::xkv::XkvLayout;
 
@@ -94,6 +97,7 @@ pub struct DeviceEncoder {
     x: CudaSlice<u16>,
     dx: CudaSlice<u16>,
     slots: CudaSlice<i32>,
+    front: Option<DeviceInput>,
 }
 
 /// One layer's `(weight, bias)` of encoder layer `layer`.
@@ -137,7 +141,18 @@ impl DeviceEncoder {
             x: stream.alloc_zeros(x)?,
             dx: stream.alloc_zeros(x)?,
             slots: stream.alloc_zeros(max_batch)?,
+            front: None,
         })
+    }
+
+    /// Adds the device front end, so windows of device PCM can be encoded.
+    ///
+    /// # Errors
+    ///
+    /// As [`DeviceInput::new`].
+    pub fn with_device_input(&mut self, model: &DeviceModel<'_>) -> Result<(), DeviceError> {
+        self.front = Some(DeviceInput::new(model, self.max_batch)?);
+        Ok(())
     }
 
     /// Windows one pass takes at most.
@@ -146,22 +161,25 @@ impl DeviceEncoder {
         self.max_batch
     }
 
-    /// Encodes `features` (each `[n_mels][frames]` FP32, mel-major) and packs window `i`'s cross
-    /// K/V into slot `slots[i]` of `xkv`.
+    /// Encodes `inputs` and packs window `i`'s cross K/V into slot `slots[i]` of `xkv`. Host
+    /// features (`[n_mels][frames]` FP32, mel-major) are converted and uploaded; device PCM goes
+    /// through the device front end ([`Self::with_device_input`], D16), and no feature crosses
+    /// PCIe.
     ///
     /// # Errors
     ///
     /// [`DeviceError::Shape`] for more windows than the scratch holds, features of the wrong
-    /// size or a slot outside `xkv`; cudakit's error when a launch fails.
+    /// size, a slot outside `xkv`, or device PCM without a front end; cudakit's error when a
+    /// launch fails.
     pub fn encode(
         &mut self,
         model: &DeviceModel<'_>,
-        features: &[&[f32]],
+        inputs: &[&WindowSource],
         slots: &[usize],
         xkv: &mut CrossSlots,
     ) -> Result<(), DeviceError> {
         let dims = model.dims();
-        let batch = features.len();
+        let batch = inputs.len();
         if batch == 0 {
             return Ok(());
         }
@@ -169,25 +187,62 @@ impl DeviceEncoder {
         if batch > self.max_batch
             || slots.len() != batch
             || slots.iter().any(|s| *s >= xkv.layout.slots)
-            || features.iter().any(|f| f.len() != per_window)
         {
             return Err(DeviceError::Shape(format!(
-                "{batch} windows of {per_window} features into slots {slots:?} of {} (at most {} \
-                 windows)",
+                "{batch} windows into slots {slots:?} of {} (at most {} windows)",
                 xkv.layout.slots, self.max_batch
             )));
         }
         let stream = model.runtime().stream();
-        let mel: Vec<u16> = features
-            .iter()
-            .flat_map(|f| f.iter().map(|v| half::f16::from_f32(*v).to_bits()))
-            .collect();
-        stream.memcpy_htod(&mel, &mut self.mel.slice_mut(..mel.len()))?;
+        for run in runs(inputs) {
+            match run {
+                InputRun::Host(r) => {
+                    let mut mel = Vec::with_capacity(r.len() * per_window);
+                    for input in &inputs[r.clone()] {
+                        let WindowSource::Features(f) = input else {
+                            continue;
+                        };
+                        if f.len() != per_window {
+                            return Err(DeviceError::Shape(format!(
+                                "{} features for a window of {per_window}",
+                                f.len()
+                            )));
+                        }
+                        mel.extend(f.iter().map(|v| half::f16::from_f32(*v).to_bits()));
+                    }
+                    let at = r.start * per_window;
+                    stream.memcpy_htod(&mel, &mut self.mel.slice_mut(at..at + mel.len()))?;
+                    let bytes = (mel.len() * 2) as u64;
+                    model
+                        .observer()
+                        .transfer(Direction::H2d, TransferKind::Features, bytes);
+                }
+                InputRun::Device(r) => {
+                    let front = self.front.as_mut().ok_or_else(|| {
+                        DeviceError::Shape(
+                            "device PCM for a lane without a device front end".into(),
+                        )
+                    })?;
+                    let windows: Vec<&PcmWindow> = inputs[r.clone()]
+                        .iter()
+                        .filter_map(|i| match i {
+                            WindowSource::Pcm(w) => Some(w),
+                            WindowSource::Features(_) => None,
+                        })
+                        .collect();
+                    let mut out = self.mel.slice_mut(r.start * per_window..r.end * per_window);
+                    front.features(model, &windows, &mut out)?;
+                }
+            }
+        }
         let slot_ids: Vec<i32> = slots
             .iter()
             .map(|s| i32::try_from(*s).unwrap_or(-1))
             .collect();
         stream.memcpy_htod(&slot_ids, &mut self.slots.slice_mut(..batch))?;
+        model
+            .observer()
+            .transfer(Direction::H2d, TransferKind::Control, (batch * 4) as u64);
         self.stem(model, batch)?;
         for layer in 0..dims.encoder_layers {
             self.block(model, batch, layer)?;

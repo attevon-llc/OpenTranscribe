@@ -160,6 +160,18 @@ struct TranscribeCli {
     /// Log-mel on the device (the `wmel` kernels) instead of the f64 host reference; cuda only
     #[arg(long)]
     device_mel: bool,
+    /// Read every window from the recording's PCM uploaded once to the device: log-mel and
+    /// encoder input stay there, and no feature crosses PCIe (D16); cuda only
+    #[arg(long)]
+    device_pcm: bool,
+    /// Models volume of the persisted GEMM algorithms: `<dir>/engine/tune/<device>-<cuBLASLt
+    /// version>-<model>.json` is used when its key matches and written after the run (WN-9)
+    #[arg(long)]
+    tune_dir: Option<PathBuf>,
+    /// With --tune-dir: time the candidates of a product the file lacks instead of taking
+    /// cuBLASLt's first
+    #[arg(long, requires = "tune_dir")]
+    tune: bool,
     /// Output directory: `<system>/<recording>.json`, `timing.<system>.json`,
     /// `tokens.<system>.json`
     #[arg(long)]
@@ -182,6 +194,9 @@ impl TranscribeCli {
                 LaneDevice::Host => transcribe::Device::Host,
             },
             device_mel: self.device_mel,
+            device_pcm: self.device_pcm,
+            tune_dir: self.tune_dir,
+            tune: self.tune,
             out: self.out,
         }
     }

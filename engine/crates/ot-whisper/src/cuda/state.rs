@@ -130,6 +130,35 @@ impl LaneBuffers {
         })
     }
 
+    /// Bytes [`Self::upload_group`] copies to the device: the group's token and history rows,
+    /// its per-row words, slot, finished lengths and records.
+    #[must_use]
+    pub fn upload_group_bytes(&self) -> u64 {
+        let (w, t, f) = (
+            self.shape.width,
+            self.shape.positions,
+            self.shape.finished_slots(),
+        );
+        ((2 * w * t + 6 * w + 1 + f + ctl::WORDS + gstate::WORDS) * 4) as u64
+    }
+
+    /// Bytes [`Self::read_state`] copies to the host.
+    #[must_use]
+    pub fn read_state_bytes(&self) -> u64 {
+        ((2 * self.shape.rows() + self.shape.groups * gstate::WORDS) * 4) as u64
+    }
+
+    /// Bytes [`Self::read_group`] copies to the host.
+    #[must_use]
+    pub fn read_group_bytes(&self) -> u64 {
+        let (w, t, f) = (
+            self.shape.width,
+            self.shape.positions,
+            self.shape.finished_slots(),
+        );
+        ((2 * w * t + 2 * w + 1 + 2 * f + f * t) * 4) as u64
+    }
+
     /// Uploads group `g`'s rows, counters and records from the host image `a`.
     ///
     /// # Errors

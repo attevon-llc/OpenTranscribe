@@ -82,7 +82,7 @@ fn run_lane(
         while lane.free_groups() > 0 {
             let Some(i) = queue.next() else { break };
             let window = LaneWindow {
-                features: Arc::clone(&inputs[i].0),
+                input: Arc::clone(&inputs[i].0).into(),
                 prompt: inputs[i].1.clone(),
                 search: search.clone(),
                 align: None,

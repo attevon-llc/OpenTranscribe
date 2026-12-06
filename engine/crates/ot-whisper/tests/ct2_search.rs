@@ -395,7 +395,7 @@ fn run_lanes(
         while pending.is_some() || !lane.is_idle() {
             while let Some(i) = pending.filter(|_| lane.free_groups() > 0) {
                 let window = LaneWindow {
-                    features: Arc::from(Vec::new()),
+                    input: Arc::<[f32]>::from(Vec::new()).into(),
                     prompt: items[i].prompt.clone(),
                     search: items[i].search.clone(),
                     align: None,

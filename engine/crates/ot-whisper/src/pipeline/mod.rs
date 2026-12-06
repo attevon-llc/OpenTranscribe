@@ -79,7 +79,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
         let n = preferred_take(self.lane.free_groups().min(self.source.waiting()));
         for jw in self.source.take(n) {
             let window = LaneWindow {
-                features: jw.window.features,
+                input: jw.window.input,
                 prompt: jw.window.prompt,
                 search: jw.window.search,
                 align: jw.window.align,

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_whisper::align::AlignMatrix;
+use ot_whisper::input::WindowSource;
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{
     AlignRequest, LaneConfig, LaneDevice, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate,
@@ -102,23 +103,23 @@ pub struct Decoded {
     pub alignment: Option<AlignMatrix>,
 }
 
-/// Windows of one run: their features, the order they enter in, and the prompt and search they
+/// Windows of one run: their inputs, the order they enter in, and the prompt and search they
 /// share.
 #[derive(Debug, Clone, Copy)]
 pub struct Windows<'a> {
-    /// Log-mel features of every window.
-    pub features: &'a [Arc<[f32]>],
-    /// Indices into `features`, in admission order.
+    /// What every window is decoded from: host features or device PCM.
+    pub inputs: &'a [WindowSource],
+    /// Indices into `inputs`, in admission order.
     pub order: &'a [usize],
     /// Prompt token ids of every window.
     pub prompt: &'a [u32],
     /// The search.
     pub search: &'a WindowSearch,
-    /// Each window's alignment request, by position in `features`; `None` aligns nothing.
+    /// Each window's alignment request, by position in `inputs`; `None` aligns nothing.
     pub align: Option<&'a [AlignRequest]>,
 }
 
-/// Each window's best tokens and alignment, by position in `windows.features`, decoded on
+/// Each window's best tokens and alignment, by position in `windows.inputs`, decoded on
 /// `device`.
 ///
 /// # Errors
@@ -141,7 +142,7 @@ pub fn decode<D: LaneDevice>(
             index: 0,
             last: true,
             window: LaneWindow {
-                features: Arc::clone(&windows.features[i]),
+                input: windows.inputs[i].clone(),
                 prompt: windows.prompt.to_vec(),
                 search: windows.search.clone(),
                 align: windows.align.and_then(|a| a.get(i)).cloned(),
@@ -153,7 +154,7 @@ pub fn decode<D: LaneDevice>(
         }
     }
     queue.close();
-    let mut out = vec![Decoded::default(); windows.features.len()];
+    let mut out = vec![Decoded::default(); windows.inputs.len()];
     let mut failed = None;
     Transcriber::new(lane, queue).run(&mut OpenGate, Duration::ZERO, |d| {
         let i = usize::try_from(d.job).unwrap_or(usize::MAX);
@@ -212,8 +213,9 @@ impl LaneRun<'_> {
         let rules = LaneRules::of(&self.search.rules);
         let stepper = ModelStepper::new(self.model, shape.rows(), shape.positions)
             .with_memo(Arc::clone(self.memo));
+        let inputs: Vec<WindowSource> = features.iter().map(|f| Arc::clone(f).into()).collect();
         let windows = Windows {
-            features,
+            inputs: &inputs,
             order,
             prompt: self.prompt,
             search: self.search,

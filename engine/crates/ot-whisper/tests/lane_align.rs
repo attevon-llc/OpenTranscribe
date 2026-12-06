@@ -90,7 +90,7 @@ fn run(loaded: &Loaded, (groups, width): (usize, usize), align: bool) -> TestRes
             let Some(i) = queue.next() else { break };
             let prompt = oracle.sequences[i].prompt.clone();
             let window = LaneWindow {
-                features: Arc::from(features(oracle.sequences[i].input)?),
+                input: Arc::<[f32]>::from(features(oracle.sequences[i].input)?).into(),
                 align: align.then(|| AlignRequest {
                     start_sequence: prompt[..prompt.len() - 1].to_vec(),
                     num_frames: NUM_FRAMES[i],
@@ -260,7 +260,7 @@ fn a_lane_without_capture_refuses_an_alignment_request() -> TestResult {
     };
     let mut lane = WhisperLane::new(HostLane::new(stepper, shape, rules), config)?;
     let window = LaneWindow {
-        features: Arc::from(Vec::new()),
+        input: Arc::<[f32]>::from(Vec::new()).into(),
         prompt: vec![536, 537, 542, 546],
         search,
         align: Some(AlignRequest {

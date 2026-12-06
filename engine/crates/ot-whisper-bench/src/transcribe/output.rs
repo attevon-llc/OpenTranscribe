@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use ot_whisper::observe::{Direction, TransferCounts, TransferKind};
 use ot_whisper::parity::ParityError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -57,6 +58,66 @@ pub(super) fn record_alignment(meta: &mut BTreeMap<String, Value>, d2h_bytes: us
         "alignment_d2h_mib_per_audio_hour".to_owned(),
         json!((per_hour * 1000.0).round() / 1000.0),
     );
+}
+
+/// Bytes a run copied, by direction and kind: a snapshot of a [`TransferCounts`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Transfers(Vec<(Direction, TransferKind, u64)>);
+
+impl Transfers {
+    /// What `counts` holds now.
+    pub(super) fn of(counts: &TransferCounts) -> Self {
+        Self(
+            [Direction::H2d, Direction::D2h]
+                .into_iter()
+                .flat_map(|d| TransferKind::ALL.map(|k| (d, k, counts.bytes(d, k))))
+                .collect(),
+        )
+    }
+
+    /// What was copied after `before`.
+    pub(super) fn since(&self, before: &Self) -> Self {
+        Self(
+            self.0
+                .iter()
+                .zip(&before.0)
+                .map(|((d, k, now), (_, _, then))| (*d, *k, now.saturating_sub(*then)))
+                .collect(),
+        )
+    }
+
+    /// Records `h2d_bytes` and `d2h_bytes` by kind, and each direction's total without weights
+    /// in MB (10^6 bytes, as [MP §3.11.1] budgets them) per audio hour of `audio_s` seconds.
+    #[expect(clippy::cast_precision_loss, reason = "byte counts far below 2^52")]
+    pub(super) fn record(&self, meta: &mut BTreeMap<String, Value>, audio_s: f64) {
+        for (direction, key, per_hour_key) in [
+            (Direction::H2d, "h2d_bytes", "h2d_mb_per_audio_hour"),
+            (Direction::D2h, "d2h_bytes", "d2h_mb_per_audio_hour"),
+        ] {
+            let by_kind: BTreeMap<String, u64> = self
+                .0
+                .iter()
+                .filter(|(d, _, _)| *d == direction)
+                .map(|(_, k, b)| (format!("{k:?}").to_lowercase(), *b))
+                .collect();
+            let streamed: u64 = self
+                .0
+                .iter()
+                .filter(|(d, k, _)| *d == direction && *k != TransferKind::Weights)
+                .map(|(_, _, b)| *b)
+                .sum();
+            let per_hour = if audio_s > 0.0 {
+                streamed as f64 / 1e6 * 3600.0 / audio_s
+            } else {
+                0.0
+            };
+            meta.insert(key.to_owned(), json!(by_kind));
+            meta.insert(
+                per_hour_key.to_owned(),
+                json!((per_hour * 1000.0).round() / 1000.0),
+            );
+        }
+    }
 }
 
 /// `system_meta` of a hypothesis: what was run.

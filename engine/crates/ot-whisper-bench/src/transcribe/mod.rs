@@ -7,7 +7,10 @@
 //! `ot_whisper::cuda::CudaLane` (FP16, step graphs, CTranslate2's FP16 search arithmetic, as the
 //! GPU baseline runs); `--device host` on the FP32 host reference. `--device-mel` computes the
 //! features with the `wmel` kernels instead (plan section 5.4), read back for the lane until LN-C5
-//! makes its input device-resident.
+//! makes its input device-resident. `--device-pcm` is that device-resident path (D16): the
+//! recording's PCM is uploaded once ([`device_pcm`]) and every window is gathered, featurised
+//! and encoded on the device, so no feature crosses PCIe. Every run records the bytes it copied
+//! by direction and kind in `system_meta` (`h2d_bytes`, `d2h_bytes`, and MB per audio hour).
 //!
 //! Words and their times come from the alignment replay (plan section 5.9): every window asks
 //! the lane to align its best hypothesis, and [`words`] runs the matrices through the DTW and
@@ -19,6 +22,7 @@
 //! `<out>/<system>/<recording>.json` (the hypotheses), `<out>/timing.<system>.json` and
 //! `<out>/tokens.<system>.json` (each window's tokens, for a token comparison with the oracle's).
 
+pub mod device_pcm;
 pub mod dump;
 mod output;
 pub mod words;
@@ -28,11 +32,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
+use cudakit::Tuning;
+use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
 use ot_whisper::cuda::{CudaLane, DeviceError, DeviceModel, StepLaunch};
+use ot_whisper::input::WindowSource;
 use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{LaneDevice, LaneRules};
 use ot_whisper::mel::device::DeviceMel;
+use ot_whisper::observe::{ModelObserver, NoObserver, TransferCounts};
 use ot_whisper::parity::Hypothesis;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::Arithmetic;
@@ -41,6 +49,7 @@ use ot_whisper::weights::ModelWeights;
 use crate::lane_run::{
     CUDA_DEVICE, Decoded, HOST_DEVICE, Windows, aligning_shape, batched_search, decode,
 };
+use device_pcm::BenchPcm;
 pub use output::{FileTiming, write_side_files};
 
 /// The device the lane runs on.
@@ -75,6 +84,14 @@ pub struct Args {
     pub device: Device,
     /// Log-mel on the device (`wmel`) instead of the f64 host reference; `cuda` only.
     pub device_mel: bool,
+    /// Windows read from the recording's PCM on the device (D16); `cuda` only.
+    pub device_pcm: bool,
+    /// The models volume of the tune file (`<dir>/engine/tune/`): its GEMM algorithms are used
+    /// and the ones it lacks recorded and written after the run (WN-9); `cuda` only.
+    pub tune_dir: Option<PathBuf>,
+    /// Time the candidates of a product the tune file lacks instead of taking the heuristic's
+    /// first.
+    pub tune: bool,
     /// Output directory.
     pub out: PathBuf,
 }
@@ -106,6 +123,9 @@ pub enum TranscribeError {
     /// An output could not be written.
     #[error(transparent)]
     Output(#[from] ot_whisper::parity::ParityError),
+    /// The tune file could not be written.
+    #[error(transparent)]
+    Tune(#[from] ot_whisper::tune::TuneError),
     /// A recording's words could not be assembled.
     #[error(transparent)]
     Words(#[from] words::WordsError),
@@ -160,6 +180,15 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
         Device::Host if args.device_mel => Err(TranscribeError::Usage(
             "--device-mel needs --device cuda: the log-mel kernels run on the GPU",
         )),
+        Device::Host if args.device_pcm => Err(TranscribeError::Usage(
+            "--device-pcm needs --device cuda: the device front end runs on the GPU",
+        )),
+        Device::Host if args.tune_dir.is_some() => Err(TranscribeError::Usage(
+            "--tune-dir needs --device cuda: the tuned algorithms are cuBLASLt's",
+        )),
+        Device::Cuda if args.device_mel && args.device_pcm => Err(TranscribeError::Usage(
+            "--device-pcm already computes the log-mel on the device; drop --device-mel",
+        )),
         Device::Host => {
             let model = HostModel::new(&weights).map_err(|e| input(&args.model, e))?;
             let memo = Arc::new(EncodeMemo::default());
@@ -167,6 +196,8 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
                 device: HOST_DEVICE,
                 arithmetic: Arithmetic::F32,
                 mel: None,
+                pcm: None,
+                counts: None,
             };
             transcribe_all(args, &weights, backend, |rules| {
                 let stepper = ModelStepper::new(&model, shape.rows(), shape.positions)
@@ -179,7 +210,15 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
         }
         Device::Cuda => {
             let runtime = crate::gpu::open_runtime()?;
-            let model = DeviceModel::new(&runtime, &weights)?;
+            let counts = Arc::new(TransferCounts::default());
+            let options = ModelOptions {
+                observer: Arc::clone(&counts) as Arc<dyn ModelObserver>,
+                tune: args.tune_dir.clone().map(|models| TuneOptions {
+                    models,
+                    tuning: args.tune.then(Tuning::default),
+                }),
+            };
+            let model = DeviceModel::with_options(&runtime, &weights, options)?;
             let mel = if args.device_mel {
                 let mel = DeviceMel::new(&runtime, dims.num_mel_bins)
                     .map_err(crate::mel::MelBenchError::from)?;
@@ -188,24 +227,41 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
                 None
             };
             let backend = Backend {
-                device: if args.device_mel {
+                device: if args.device_pcm {
+                    CUDA_DEVICE_PCM
+                } else if args.device_mel {
                     CUDA_DEVICE_MEL
                 } else {
                     CUDA_DEVICE
                 },
                 arithmetic: Arithmetic::F16,
                 mel: mel.as_ref().map(|(r, m)| (*r, m)),
+                pcm: args.device_pcm.then_some(&runtime),
+                counts: Some(&counts),
             };
-            transcribe_all(args, &weights, backend, |rules| {
-                Ok(CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?
-                    .with_alignment(&heads)?)
-            })
+            let system = transcribe_all(args, &weights, backend, |rules| {
+                let lane = CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?
+                    .with_alignment(&heads)?;
+                Ok(if args.device_pcm {
+                    lane.with_device_input()?
+                } else {
+                    lane
+                })
+            })?;
+            if let Some(origin) = model.tune_origin() {
+                let wrote = model.save_tuning()?;
+                eprintln!("{system}: tune file {origin:?}, written: {wrote}");
+            }
+            Ok(system)
         }
     }
 }
 
 /// The device label of a CUDA run whose log-mel ran on the device too.
 const CUDA_DEVICE_MEL: &str = "cuda-fp16-devmel";
+
+/// The device label of a CUDA run that read its windows from device PCM (D16).
+const CUDA_DEVICE_PCM: &str = "cuda-fp16-devpcm";
 
 /// What a run decodes on: its report name, the search arithmetic it reproduces, and the device
 /// log-mel when the features are computed on the GPU.
@@ -214,6 +270,10 @@ struct Backend<'a> {
     device: &'static str,
     arithmetic: Arithmetic,
     mel: Option<(&'a WhisperRuntime, &'a DeviceMel)>,
+    /// The runtime the recording's PCM is uploaded to, for `--device-pcm`.
+    pcm: Option<&'a WhisperRuntime>,
+    /// What the device copied, for `system_meta`.
+    counts: Option<&'a TransferCounts>,
 }
 
 /// Every recording through a lane device from `make`, built before each recording's clock
@@ -248,27 +308,14 @@ fn transcribe_all<D: LaneDevice>(
         )
         .map_err(|e| input(&args.model, e))?;
         let device = make(&LaneRules::of(&search.rules))?;
+        let before = backend.counts.map(output::Transfers::of);
         let started = Instant::now();
-        let features = match backend.mel {
-            Some((runtime, mel)) => {
-                let pcm: Vec<Vec<i16>> = file
-                    .doc
-                    .windows
-                    .iter()
-                    .map(|w| file.window_pcm(w))
-                    .collect();
-                crate::mel::device_features(runtime, mel, &pcm)?
-            }
-            None => file
-                .features(manifest.dims.num_mel_bins)
-                .map_err(|e| input(&dir, e))?,
-        };
-        let features: Vec<Arc<[f32]>> = features.into_iter().map(Arc::from).collect();
-        let order: Vec<usize> = (0..features.len()).collect();
+        let inputs = window_inputs(backend, &file, manifest.dims.num_mel_bins, &dir)?;
+        let order: Vec<usize> = (0..inputs.len()).collect();
         let requests =
             words::align_requests(&file.doc.prompt, special.no_timestamps, &file.doc.windows)?;
         let windows = Windows {
-            features: &features,
+            inputs: &inputs,
             order: &order,
             prompt: &file.doc.prompt,
             search: &search,
@@ -286,6 +333,11 @@ fn transcribe_all<D: LaneDevice>(
         let audio_s = file.doc.samples as f64 / f64::from(file.doc.sample_rate);
         let mut system_meta = output::system_meta(args, backend.device, file.doc.windows.len());
         output::record_alignment(&mut system_meta, d2h_bytes, audio_s);
+        if let (Some(before), Some(counts)) = (before, backend.counts) {
+            output::Transfers::of(counts)
+                .since(&before)
+                .record(&mut system_meta, audio_s);
+        }
         let tokens: Vec<Vec<u32>> = decoded.into_iter().map(|d: Decoded| d.tokens).collect();
         let hypothesis = Hypothesis {
             recording_id: file.doc.recording_id.clone(),
@@ -311,4 +363,38 @@ fn transcribe_all<D: LaneDevice>(
     }
     write_side_files(&args.out, &system, &timings, &tokens_by_recording)?;
     Ok(system)
+}
+
+/// What a recording's windows are decoded from: its PCM uploaded once (`--device-pcm`), the
+/// device log-mel read back (`--device-mel`), or the f64 host log-mel.
+fn window_inputs(
+    backend: Backend<'_>,
+    file: &dump::Dump,
+    n_mels: usize,
+    dir: &Path,
+) -> Result<Vec<WindowSource>, TranscribeError> {
+    if let Some(runtime) = backend.pcm {
+        let observer: &dyn ModelObserver = match backend.counts {
+            Some(c) => c,
+            None => &NoObserver,
+        };
+        let source = Arc::new(BenchPcm::upload(runtime, &file.pcm, observer)?);
+        return Ok(device_pcm::windows(&source, &file.doc.windows));
+    }
+    let features = match backend.mel {
+        Some((runtime, mel)) => {
+            let pcm: Vec<Vec<i16>> = file
+                .doc
+                .windows
+                .iter()
+                .map(|w| file.window_pcm(w))
+                .collect();
+            crate::mel::device_features(runtime, mel, &pcm)?
+        }
+        None => file.features(n_mels).map_err(|e| input(dir, e))?,
+    };
+    Ok(features
+        .into_iter()
+        .map(|f| Arc::<[f32]>::from(f).into())
+        .collect())
 }

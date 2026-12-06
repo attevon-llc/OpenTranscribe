@@ -1,4 +1,5 @@
-//! A Hugging Face BERT-family snapshot: `config.json`, the safetensors weights, and for a
+//! A Hugging Face BERT-family snapshot: `config.json`, the safetensors weights (read by
+//! `ot_whisper::export::snapshot::HfWeights`, shared with Whisper), and for a
 //! sentence-transformers model `modules.json` with its module folders.
 //!
 //! Field references: the `transformers` 5.10.4 configuration classes (`BertConfig`,
@@ -10,7 +11,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
-use ot_whisper::st::MappedSafetensors;
+use ot_whisper::export::snapshot::{HfWeights, read_json};
 use serde::Deserialize;
 
 use super::ExportError;
@@ -336,86 +337,25 @@ pub(super) fn st_max_seq_length(dir: &Path) -> Result<Option<usize>, ExportError
     Ok(cfg.max_seq_length)
 }
 
-/// A snapshot's weights: one file, or the shards of `model.safetensors.index.json`.
-pub(super) struct HfWeights {
-    files: Vec<MappedSafetensors>,
-    owner: HashMap<String, usize>,
-    prefix: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct WeightIndex {
-    weight_map: BTreeMap<String, String>,
-}
-
-impl HfWeights {
-    /// Opens the weights of `dir` and finds the base model's prefix (`bert.`, `roberta.`,
-    /// `distilbert.` in a task checkpoint; none in a bare `BertModel` save).
-    pub(super) fn open(dir: &Path, family: Family) -> Result<Self, ExportError> {
-        let index_path = dir.join("model.safetensors.index.json");
-        let single = dir.join("model.safetensors");
-        let mut owner = HashMap::new();
-        let files = if index_path.is_file() {
-            let index: WeightIndex = read_json(&index_path)?;
-            let mut shards: Vec<String> = index.weight_map.values().cloned().collect();
-            shards.sort();
-            shards.dedup();
-            for (name, shard) in &index.weight_map {
-                let at = shards.iter().position(|s| s == shard).unwrap_or(0);
-                owner.insert(name.clone(), at);
-            }
-            shards
-                .iter()
-                .map(|s| MappedSafetensors::open(&dir.join(s)))
-                .collect::<Result<Vec<_>, _>>()?
-        } else if single.is_file() {
-            let file = MappedSafetensors::open(&single)?;
-            for name in file.tensors()?.names() {
-                owner.insert(name.to_string(), 0);
-            }
-            vec![file]
-        } else {
-            return Err(no_safetensors(dir));
-        };
-        let base = match family {
-            Family::Bert => "bert.",
-            Family::Roberta => "roberta.",
-            Family::Distilbert => "distilbert.",
-        };
-        let prefix = [base, ""]
-            .into_iter()
-            .find(|p| owner.contains_key(&format!("{p}embeddings.word_embeddings.weight")))
-            .ok_or_else(|| {
-                ExportError::Invalid("no `embeddings.word_embeddings.weight` tensor".into())
-            })?
-            .to_string();
-        Ok(Self {
-            files,
-            owner,
-            prefix,
-        })
+/// Opens the snapshot's weights through `ot_whisper`'s shared reader, with the base model's
+/// prefix of a task checkpoint (`bert.`, `roberta.`, `distilbert.`) or none for a bare model
+/// save. A folder with pickle weights only is refused here, before anything is mapped.
+pub(super) fn open_weights(dir: &Path, family: Family) -> Result<HfWeights, ExportError> {
+    if !dir.join("model.safetensors").is_file()
+        && !dir.join("model.safetensors.index.json").is_file()
+    {
+        return Err(no_safetensors(dir));
     }
-
-    /// A base-model tensor by its name under the prefix.
-    pub(super) fn base(&self, name: &str) -> Result<(Vec<usize>, Vec<f32>), ExportError> {
-        self.raw(&format!("{}{name}", self.prefix))
-    }
-
-    /// A tensor by its full name (the task heads sit outside the base model's prefix, except
-    /// BERT's pooler).
-    pub(super) fn raw(&self, full: &str) -> Result<(Vec<usize>, Vec<f32>), ExportError> {
-        let file = self
-            .owner
-            .get(full)
-            .and_then(|i| self.files.get(*i))
-            .ok_or_else(|| ExportError::Invalid(format!("checkpoint has no tensor `{full}`")))?;
-        Ok(file.f32(full)?)
-    }
-
-    /// The prefix the base model's tensors carry.
-    pub(super) fn prefix(&self) -> &str {
-        &self.prefix
-    }
+    let base = match family {
+        Family::Bert => "bert.",
+        Family::Roberta => "roberta.",
+        Family::Distilbert => "distilbert.",
+    };
+    Ok(HfWeights::open(
+        dir,
+        &[base, ""],
+        "embeddings.word_embeddings.weight",
+    )?)
 }
 
 /// The error for a folder with weights in pickle form only (FD-4: converted once, never read).
@@ -429,15 +369,4 @@ pub(super) fn no_safetensors(dir: &Path) -> ExportError {
     } else {
         ExportError::Invalid(format!("{}: no model.safetensors", dir.display()))
     }
-}
-
-pub(super) fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, ExportError> {
-    let text = std::fs::read_to_string(path).map_err(|source| ExportError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    serde_json::from_str(&text).map_err(|source| ExportError::Json {
-        path: path.to_path_buf(),
-        source,
-    })
 }

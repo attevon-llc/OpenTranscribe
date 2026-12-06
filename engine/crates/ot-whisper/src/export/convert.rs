@@ -1,7 +1,7 @@
 //! Checkpoint tensors to the exported layout ([`crate::layout`]), in `f32`.
 
 use super::ExportError;
-use super::hf::HfWeights;
+use super::snapshot::HfWeights;
 use crate::layout::{self, part};
 use crate::manifest::Dims;
 

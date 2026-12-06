@@ -3,7 +3,9 @@
 use ot_whisper::st::MappedSafetensors;
 
 use super::ExportError;
-use super::hf::{HfWeights, no_safetensors};
+use ot_whisper::export::snapshot::HfWeights;
+
+use super::hf::no_safetensors;
 use crate::config::{Dims, Family};
 use crate::head::Head;
 use crate::layout::{self, part};
@@ -75,7 +77,7 @@ pub(super) fn convert(
 fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Tensor>, ExportError> {
     let mut out = Vec::new();
     let mut take = |name: String, src: &str| -> Result<(), ExportError> {
-        let (shape, values) = w.base(src)?;
+        let (shape, values) = w.f32(src)?;
         out.push((name, shape, values));
         Ok(())
     };
@@ -128,7 +130,7 @@ fn encoder_tensors(family: Family, dims: &Dims, w: &HfWeights) -> Result<Vec<Ten
             (part::MLP_LN_W, names.mlp_ln, "weight"),
             (part::MLP_LN_B, names.mlp_ln, "bias"),
         ] {
-            let (shape, values) = w.base(&src(module, param))?;
+            let (shape, values) = w.f32(&src(module, param))?;
             out.push((layout::layer(i, dst), shape, values));
         }
     }
@@ -145,7 +147,7 @@ fn fuse(w: &HfWeights, names: &[&str; 3]) -> Result<(Vec<usize>, Vec<f32>), Expo
     let mut values = Vec::new();
     let mut shape: Option<Vec<usize>> = None;
     for name in names {
-        let (s, v) = w.base(name)?;
+        let (s, v) = w.f32(name)?;
         if shape.as_ref().is_some_and(|first| *first != s) {
             return Err(ExportError::Invalid(format!(
                 "`{name}` differs in shape from Q"
@@ -185,7 +187,7 @@ fn head_tensors(
                 (layout::HEAD_CLS_W, format!("{cls}.weight")),
                 (layout::HEAD_CLS_B, format!("{cls}.bias")),
             ] {
-                let (shape, values) = w.raw(&src)?;
+                let (shape, values) = w.f32_full(&src)?;
                 out.push((dst.to_string(), shape, values));
             }
         }

@@ -68,7 +68,12 @@ pub enum ExportError {
 impl From<SnapshotError> for ExportError {
     fn from(e: SnapshotError) -> Self {
         match e {
-            SnapshotError::Provenance(_) => Self::Invalid(e.to_string()),
+            SnapshotError::Io { path, source } => Self::Io { path, source },
+            SnapshotError::Json { path, source } => Self::Json { path, source },
+            SnapshotError::File(source) => Self::Weights(source),
+            SnapshotError::MissingTensor(_) | SnapshotError::Provenance(_) => {
+                Self::Invalid(e.to_string())
+            }
         }
     }
 }
@@ -97,8 +102,9 @@ pub fn export_whisper(
     out_dir: &Path,
     options: &ExportOptions,
 ) -> Result<Manifest, ExportError> {
-    let config: hf::HfConfig = hf::read_json(&model_dir.join("config.json"))?;
-    let generation: hf::HfGeneration = hf::read_json(&model_dir.join("generation_config.json"))?;
+    let config: hf::HfConfig = snapshot::read_json(&model_dir.join("config.json"))?;
+    let generation: hf::HfGeneration =
+        snapshot::read_json(&model_dir.join("generation_config.json"))?;
     let dims = config.dims()?;
     if generation.alignment_heads.is_empty() {
         return Err(ExportError::Invalid(
@@ -106,7 +112,7 @@ pub fn export_whisper(
         ));
     }
     let source = provenance(model_dir, options)?;
-    let weights = hf::HfWeights::open(model_dir)?;
+    let weights = snapshot::HfWeights::open(model_dir, &["model.", ""], "encoder.conv1.weight")?;
     let tensors = convert::convert(&dims, &weights)?;
 
     let mut stored = Vec::with_capacity(tensors.len());

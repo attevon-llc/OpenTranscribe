@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub use ot_whisper::export::ExportOptions;
+use ot_whisper::export::snapshot::read_json;
 use ot_whisper::export::{SnapshotError, hex, provenance};
 use ot_whisper::manifest::{TensorEntry, WeightDtype};
 use ot_whisper::st::StError;
@@ -68,7 +69,12 @@ pub enum ExportError {
 impl From<SnapshotError> for ExportError {
     fn from(e: SnapshotError) -> Self {
         match e {
-            SnapshotError::Provenance(_) => Self::Invalid(e.to_string()),
+            SnapshotError::Io { path, source } => Self::Io { path, source },
+            SnapshotError::Json { path, source } => Self::Json { path, source },
+            SnapshotError::File(source) => Self::Weights(source),
+            SnapshotError::MissingTensor(_) | SnapshotError::Provenance(_) => {
+                Self::Invalid(e.to_string())
+            }
         }
     }
 }
@@ -181,7 +187,7 @@ impl TensorSource for Exported {
 ///
 /// [`ExportError`] naming the file or tensor that failed.
 pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Exported, ExportError> {
-    let config: hf::HfConfig = hf::read_json(&model_dir.join("config.json"))?;
+    let config: hf::HfConfig = read_json(&model_dir.join("config.json"))?;
     let family = config.family()?;
     let dims = config.dims(family)?;
     let st = hf::sentence_transformers_head(model_dir)?;
@@ -192,7 +198,7 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     let limit = dims.max_tokens(family);
     let max_seq_length = hf::st_max_seq_length(model_dir)?.map_or(limit, |m| m.min(limit));
     let source = provenance(model_dir, options)?;
-    let weights = hf::HfWeights::open(model_dir, family)?;
+    let weights = hf::open_weights(model_dir, family)?;
     let converted = convert::convert(family, &dims, &head, &weights, &dense_dirs)?;
 
     let mut tensors = BTreeMap::new();

@@ -24,6 +24,8 @@ from app.core.constants import ENGINE_FAMILIES_KEY
 from app.core.constants import ENGINE_FAMILY_NAMES
 from app.core.constants import ENGINE_PIPELINE_BACKEND_ENGINE
 from app.core.constants import ENGINE_PIPELINE_BACKEND_KEY
+from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
+from app.core.constants import FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
 from app.core.env import env_raw
 from app.core.env import is_truthy
 from app.db.base import get_db
@@ -34,6 +36,7 @@ from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MAR
 from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
 from app.transcription.engine.config import DEFAULT_DIARIZER_BACKEND
 from app.transcription.engine.config import DEFAULT_TRANSCRIBER_BACKEND
+from app.transcription.engine.config import parse_alignment_languages
 from app.utils.lite_mode import refuse_on_lite
 
 router = APIRouter()
@@ -53,6 +56,7 @@ _KEYS = {
     "boundary_acoustic_max_word_dur": "engine.boundary_acoustic_max_word_dur",
     "pipeline_backend": ENGINE_PIPELINE_BACKEND_KEY,
     "engine_families": ENGINE_FAMILIES_KEY,
+    "forced_alignment_languages": FORCED_ALIGNMENT_LANGUAGES_KEY,
 }
 
 _ENV_DEFAULTS: dict[str, Any] = {
@@ -73,6 +77,8 @@ _ENV_DEFAULTS: dict[str, Any] = {
     # opt-in (plan section 8), so a stray variable must not flip a deployment.
     "pipeline_backend": (None, DEFAULT_ENGINE_PIPELINE_BACKEND),
     "engine_families": (None, ",".join(DEFAULT_ENGINE_FAMILIES)),
+    # Off by default; switched in the admin API only, like the two above.
+    "forced_alignment_languages": (None, ""),
 }
 
 _BOOL_KEYS = {
@@ -112,6 +118,11 @@ _DESCRIPTIONS = {
         "Families ot-engine serves when pipeline_backend is engine (parakeet, whisper, "
         "external); a family not listed runs on the Python path."
     ),
+    "forced_alignment_languages": (
+        "Languages whose word times ot-engine re-times by wav2vec2 CTC forced alignment after "
+        "transcription (comma separated ISO 639-1 codes); a language not listed keeps "
+        "Whisper's own word times."
+    ),
     "diarizer_require_sidecar": (
         "Fail (and retry, issue #656) instead of silently falling back to PyAnnote when the "
         "diar-native sidecar cannot serve. Default off reproduces today's silent fallback; "
@@ -126,6 +137,8 @@ def _coerce(field: str, raw: str) -> Any:
         from app.services.engine_switch import parse_families
 
         return sorted(parse_families(raw))
+    if field == "forced_alignment_languages":
+        return list(parse_alignment_languages(raw))
     if field in _BOOL_KEYS:
         return is_truthy(raw)
     if field in _FLOAT_KEYS:
@@ -171,6 +184,10 @@ class EngineSettingsResponse(BaseModel):
     boundary_acoustic_max_word_dur: EngineSettingValue
     pipeline_backend: EngineSettingValue
     engine_families: EngineSettingValue
+    forced_alignment_languages: EngineSettingValue
+    forced_alignment_supported_languages: list[str] = Field(
+        description="Languages with a pinned alignment model, the ones the setting accepts."
+    )
     diarizer_sidecar_status: Literal["reachable", "unreachable", "unknown"] = Field(
         description=(
             "Whether the diar-native sidecar can serve right now, from the cached readiness "
@@ -200,6 +217,7 @@ def get_engine_settings(
     """Return current engine settings with source annotation (db / env / default)."""
     return {
         **{field: _resolve_setting(db, field) for field in _KEYS},
+        "forced_alignment_supported_languages": list(FORCED_ALIGNMENT_SUPPORTED_LANGUAGES),
         "diarizer_sidecar_status": _sidecar_status(),
     }
 
@@ -215,6 +233,27 @@ class _EngineSettingsUpdate(BaseModel):
     pipeline_backend: Literal["python", "engine"] | None = None
     #: A list of family names, or one comma separated string; an empty list turns all off.
     engine_families: list[str] | str | None = None
+    #: ISO 639-1 codes, a list or one comma separated string; an empty list turns it off.
+    forced_alignment_languages: list[str] | str | None = None
+
+
+def _normalise_alignment_languages(raw: list[str] | str) -> str:
+    """The stored form of ``forced_alignment_languages``: sorted, lower case, comma separated.
+
+    Raises:
+        HTTPException: 422 for a language with no pinned alignment model.
+    """
+    codes = parse_alignment_languages(raw if isinstance(raw, str) else ",".join(raw))
+    unknown = sorted(set(codes) - set(FORCED_ALIGNMENT_SUPPORTED_LANGUAGES))
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"No alignment model for {unknown}. "
+                f"Valid: {list(FORCED_ALIGNMENT_SUPPORTED_LANGUAGES)}"
+            ),
+        )
+    return ",".join(codes)
 
 
 def _normalise_families(raw: list[str] | str) -> str:
@@ -259,6 +298,11 @@ def update_engine_settings(
         refuse_on_lite("local_asr_unavailable")
     if "engine_families" in updates:
         updates["engine_families"] = _normalise_families(updates["engine_families"])
+    if "forced_alignment_languages" in updates:
+        refuse_on_lite("local_asr_unavailable")
+        updates["forced_alignment_languages"] = _normalise_alignment_languages(
+            updates["forced_alignment_languages"]
+        )
 
     if "transcriber_backend" in updates:
         # Only the default is wired (the setting is logged, not routed, until #366), so a

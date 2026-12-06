@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -22,8 +23,12 @@ from app.engine_client.contract import FeatureNotAdvertisedError
 from app.engine_client.contract import stamp_required_features
 from app.engine_client.errors import EngineFeatureMissingError
 
+logger = logging.getLogger(__name__)
+
 #: ``FairnessKey`` is 16 bytes of the HMAC.
 FAIRNESS_KEY_BYTES: Final = 16
+#: The feature of ``AsrOptions.align_languages`` (word re-timing by forced alignment).
+ALIGN_FEATURE: Final = "jobs.align"
 
 _FAMILIES: Final = {
     "auto": pb.ASR_FAMILY_AUTO,
@@ -109,6 +114,7 @@ def build_job_request(
             )
     else:
         request.asr.CopyFrom(_asr(inputs, snap))
+        _align(request.asr, snap, engine_features)
     request.diarization.CopyFrom(_diarization(snap))
     try:
         stamp_required_features(request, engine_features)
@@ -137,6 +143,21 @@ def _asr(inputs: EngineJobInputs, snap: Mapping[str, Any]) -> pb.AsrOptions:
     if snap.get("repetition_penalty") is not None:
         asr.repetition_penalty = float(snap["repetition_penalty"])
     return asr
+
+
+def _align(asr: pb.AsrOptions, snap: Mapping[str, Any], features: frozenset[str]) -> None:
+    """Ask for word re-timing when the admin listed languages and the engine serves it.
+
+    Alignment refines Whisper's word times; an engine without an alignment model keeps them, so
+    a missing ``jobs.align`` drops the field instead of failing the job.
+    """
+    languages = list(snap.get("forced_alignment_languages") or ())
+    if not languages:
+        return
+    if ALIGN_FEATURE not in features:
+        logger.info("Engine serves no word aligner; keeping Whisper word times for %s", languages)
+        return
+    asr.align_languages.extend(languages)
 
 
 def _vad(snap: Mapping[str, Any]) -> pb.Vad:

@@ -3,7 +3,7 @@
 //!
 //! - **Once per card.** [`EncoderPool::add`] registers the model with the engine's
 //!   [`ModelRegistry`] (wave-2 plan section 3.2): the registry leases its weights from the VRAM
-//!   governor before it loads ([`EncoderLoader`]), keeps one copy, and evicts it by class and
+//!   governor before it loads (`EncoderLoader`), keeps one copy, and evicts it by class and
 //!   recency (plan section 6) when another model needs the room or it has been idle for
 //!   `text.idle_evict_s`.
 //! - **Dynamic batching.** Each model has one [`ModelRunner`] thread over a [`BatcherCore`]

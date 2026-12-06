@@ -8,7 +8,7 @@
 //! - **Raw rows.** Every row Presidio returns, its entity name and recognizer unchanged; the
 //!   app's `keep_entities` / `min_score` filters and the `_ENTITY_MAP` relabelling stay the
 //!   caller's, as in the app.
-//! - **CPU pool.** Every piece of the call is analysed on threads of the bounded [`CpuPool`]
+//! - **CPU pool.** Every piece of the call is analysed on threads of the bounded [`super::CpuPool`]
 //!   (`Pipeline` is `Sync`).
 //! - **Fail closed.** Any piece that fails fails the whole call: a text that was not examined
 //!   must never read as clean.

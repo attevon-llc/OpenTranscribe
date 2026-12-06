@@ -12,6 +12,11 @@ Usage::
     python3 scripts/parity_gate.py --scores SCORES.json \\
         --thresholds docs/benchmark-corpus/parity_thresholds.json --family whisper [--report OUT.md]
 
+``--live-report LIVE.json`` gates an ``ot-live-latency/v1`` file (``scripts/score_live_latency.py``) against
+the ``live.*`` rules instead: it is ``--scores`` with that schema and ``--family live``. Its
+``aggregate`` is read the same way; a ``live.*`` rule whose metric the run did not measure is an input
+error, so gate a run with the ``--key-prefix`` of the rows it measured (``live.streaming.``).
+
 Without ``--key-prefix`` the rules gated are those of the family whose key starts ``<family>.``.
 Groups of rules that share a family under another key prefix (the native Whisper rows are
 ``wn.<set>.<mode>.<metric>``, family ``whisper``) are gated by naming that prefix:
@@ -33,6 +38,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SCORE_SCHEMA = 'ot-parity-score/v1'
+LIVE_SCHEMA = 'ot-live-latency/v1'
 THRESHOLD_SCHEMA = 'ot-parity-thresholds/v1'
 # The families the thresholds file may name; ``--family`` accepts only these, and
 # ``test_parity_corpora`` checks every rule's family against this tuple.
@@ -49,6 +55,7 @@ FAMILIES = (
     'model',
     'voiceprint',
     'cluster',
+    'live',
 )
 _EPS = 1e-9  # float slack so a move of exactly the allowance passes
 
@@ -137,10 +144,14 @@ def _table(rows: list[Row], family: str, prefix: str | None) -> str:
 
 
 def run(
-    scores_path: Path, thresholds_path: Path, family: str, prefix: str | None = None
+    scores_path: Path,
+    thresholds_path: Path,
+    family: str,
+    prefix: str | None = None,
+    scores_schema: str = SCORE_SCHEMA,
 ) -> tuple[int, str]:
     """Return ``(exit_code, markdown)``; raises InputError on bad input."""
-    scores = _load(scores_path, SCORE_SCHEMA)
+    scores = _load(scores_path, scores_schema)
     rules = _load(thresholds_path, THRESHOLD_SCHEMA)['metrics']
     wanted = prefix or f'{family}.'
     selected = {
@@ -154,14 +165,22 @@ def run(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('--scores', type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--scores', type=Path)
+    source.add_argument('--live-report', type=Path, help='an ot-live-latency/v1 file (family live)')
     parser.add_argument('--thresholds', type=Path, required=True)
-    parser.add_argument('--family', required=True, choices=FAMILIES)
+    parser.add_argument('--family', choices=FAMILIES, help='required with --scores')
     parser.add_argument('--key-prefix', help='gate only the family rules whose key starts so')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
+    if args.live_report:
+        scores, family, schema = args.live_report, 'live', LIVE_SCHEMA
+    elif args.family:
+        scores, family, schema = args.scores, args.family, SCORE_SCHEMA
+    else:
+        parser.error('--family is required with --scores')
     try:
-        code, table = run(args.scores, args.thresholds, args.family, args.key_prefix)
+        code, table = run(scores, args.thresholds, family, args.key_prefix, schema)
     except InputError as exc:
         print(f'parity_gate: {exc}', file=sys.stderr)
         return 2

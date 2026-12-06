@@ -732,6 +732,116 @@
       "metric": "wser_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.0,
       "why": "Plan v080_speed_experiments_plan.md 3.8 row V-6: speaker attribution, WSER, arm minus A0"
+    },
+    "live.transport.ingress_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 20,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.transport.ingress_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 50,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.streaming.chunk_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 60,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.streaming.chunk_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 150,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.streaming.first_word_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 400,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.streaming.first_word_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 700,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.streaming.eou_final_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 600,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.streaming.eou_final_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 1200,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.diar.label_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 1000,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.diar.label_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 2000,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.vp.lookup_ms@100k.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 0.2,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.vp.lookup_ms@100k.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 1.0,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.vp.identity_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 1500,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.vp.identity_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 3000,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.vp.sync_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 1000,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.vp.sync_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 2000,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.diar.relabels_per_speaker_10min": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 1,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.diar.online_der": {
+      "metric": "der_collar_0.25", "family": "live", "direction": "lower_is_better",
+      "bound": 0.35,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10); gated from a score_diar_parity.py file over --hyp-dir"
+    },
+    "live.vp.erasure_ms": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 1000,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.vp.high_precision": {
+      "family": "live", "direction": "higher_is_better",
+      "bound": 0.95,
+      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+    },
+    "live.final.word_start_median_abs_s": {
+      "metric": "word_start_median_abs_s", "family": "live", "direction": "lower_is_better",
+      "bound": 0.08,
+      "why": "The Parakeet G2 bound (80 ms); gated from a score_asr_parity.py file over --hyp-dir"
+    },
+    "live.committed_word_changes": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "A committed word never changes (plan section 3.4: final is immutable)"
     }
   }
 }

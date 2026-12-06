@@ -1,6 +1,6 @@
 # v0.8.0: model precision and quantization (lane QZ)
 
-Status: **plan plus the measured cheap wins** (2026-12-06, branch `v080/qz-quantization`, cut
+Status: **plan plus the measured cheap wins; QZ-W step 1 done, go (§5.7)** (2026-12-06, branch `v080/qz-quantization`, cut
 from `release/v0.8.0` at `748d2d78e`). Owner request: run the engine's models in FP16 or INT8
 where that buys speed with very small accuracy loss, with basic testing, and keep owner decision
 OD-1 (a window's result is bit-identical solo and concurrent, contract BI-1 of
@@ -327,6 +327,85 @@ New gate rows (added by QZ-W, family whisper): `qz.whisper_i8.wer_delta` (bound 
    It attacks the 19 % in cross-attention. It must pass the word-timing rows as well as WER,
    because the alignment heads' cross-attention weights feed DTW.
 4. Config switch, gate rows, profile default per card class after §5.5.
+
+### 5.7 QZ-W progress (2026-12-06) and the brief for step 2
+
+**Done** (branch `v080/qz-w-int8-encoder`, cut from `integration/v080-w9`):
+
+| Commit | What |
+|---|---|
+| `97b2dd4aa` | §5.2.1: the cuBLASLt INT8 facts, checked against the cuBLAS 13.5 docs (the library is 13.10.0.20) |
+| `2f8e6f642` | `cargo xtask upstream vendor` handles a crate in a workspace subdirectory (`package_dir` in `pins.toml`; `git apply --include`) |
+| `66a2a7c86` | U14: the cudakit patch (`Operands::I8`, `Output::I32`, INT32 scale type, IMMA spec checks) carried under `engine/upstream/patches/cudakit/`, in the Dockerfile and `engine-image-build.sh` |
+| `2370a7f22` | `ot-whisper-bench products` times the encoder products as INT8 (feature `int8`) |
+
+**Step 1 result: go.** `ot-whisper-bench products --model <wn-models>/turbo` with
+`--features kernels,int8` against the vendored cudakit, GPU 1 (RTX 3080 Ti), shared lock, host
+load ~130 (GPU idle; **indicative**). Milliseconds per launch with the key's one algorithm
+(`InvariantPlans`, heuristic's first accepted, no tune file):
+
+| product (n × k) | 1 window FP16 / INT8 | 8 windows FP16 / INT8 | speed-up at 8 | 16 windows FP16 / INT8 |
+|---|---|---|---|---|
+| QKV (3840 × 1280) | 0.278 / 0.112 | 1.878 / 0.672 | 2.79× | 3.389 / 1.338 |
+| out (1280 × 1280) | 0.093 / 0.038 | 0.555 / 0.226 | 2.45× | 1.140 / 0.436 |
+| fc1 (5120 × 1280) | 0.275 / 0.111 | 2.362 / 0.842 | 2.81× | 4.238 / 1.663 |
+| fc2 (1280 × 5120) | 0.294 / 0.108 | 2.414 / 0.669 | 3.61× | 4.423 / 1.228 |
+| cross K/V (2560 × 1280) | 0.136 / 0.072 | 1.059 / 0.427 | 2.48× | 2.157 / 0.838 |
+| **encoder pass, all products** (32 layers, 4 cross K/V, the FP16 convolutions in both) | 30.9 / 12.4 | **237.2 / 81.0** | **2.93×** | 434.8 / 156.6 |
+
+Every INT8 key took the same cuBLASLt algorithm (`algo 21 tile 24 stages 15 split-k 1`), and the
+per-row-count best was within 2 % of it. The bar was ≥ 1.3×. Per window the products fall from
+~29.6 ms to ~10.1 ms. The quantize and dequantize passes (§5.2.1: ~4 ms per window, not yet
+measured) leave **~15 ms saved per window**, about 0.37 s of the 2.34 s of Whisper GPU time on
+IS1009a (≈ 16 %), the top of §1.1's 13-16 % of the ASR stage.
+
+Also found: cudakit's own `every_candidate_matches_the_reference_for_each_operand_type` fails at
+`v0.3.0` on this card and library (an opaque word of `cublasLtMatmulAlgo_t` differs between
+heuristic calls). It predates U14 and is recorded in the U14 text.
+
+**Step 2 brief (the next agent starts here).** Build everything against the vendored cudakit
+(`cargo fetch --locked && cargo xtask upstream vendor --registry-src ~/.cargo/registry/src --out
+<repo>/.claude/tmp/<lane>/patched`, then `--config 'patch.crates-io.cudakit.path="…/patched/cudakit"'`
+without `--locked`, and restore `engine/Cargo.lock` before any commit). Order:
+
+1. **Feature and config.** `ot-whisper` feature `int8` (cudakit I8 code only), turned on by
+   `ot-engine-server`'s `native-whisper` (the image always vendors). The hook's feature legs
+   cannot lint it (no patch in a gate run, as for `parakeet`): lint it by hand with the patch
+   and say so in each commit. `models.whisper-large-v3-turbo.native.weights = "f16" | "i8"`
+   (`ot-engine-config/src/schema.rs`, `engine/config/defaults.toml`, default **f16**); an `i8`
+   choice in a build without the feature is a config error at load, never a silent FP16 run.
+2. **Export (deterministic, pinned).** `WeightDtype::I8` (serde `i8`) in `manifest.rs`; in
+   `export/convert.rs` quantize the encoder linears (q/k/v fused as QKV, out, fc1, fc2) and the
+   decoder's cross K/V projection from the FP32 view of the HF tensors: per output row
+   `s_w = absmax / 127` (stored as `<name>.qscale`, F32), `q = clamp(rint(w · (127 / absmax)),
+   -127, 127)` with ties to even (CT2's per-row symmetric rule, §3), an all-zero row stores
+   `s_w = 0` and `q = 0`. Everything else stays F16. Same input → same bytes → the manifest's
+   per-tensor sha256 pins it; the export directory gets the `-i8` suffix.
+   `ot-whisper-bench export-whisper --dtype i8`, `ot-engine models export-whisper --dtype i8`.
+3. **Kernels, area `wq8`** (`engine/kernels/ot-whisper-kernels/src/wq8.rs`,
+   `scripts/kernel-builder.sh build --project whisper`): `wq8_quantize_rows` (one block per row:
+   `absmax` by a max-reduction, which is order-independent; `inv = 127.0f / absmax`; `q =
+   __float2int_rn(x · inv)` clamped; `s_x = absmax / 127.0f`), and `wq8_dequant_bias` (`y =
+   f16_rn(__fadd_rn(__fmul_rn(__fmul_rn(__int2float_rn(acc), s_x[row]), s_w[col]), b[col]))`,
+   explicit `_rn` intrinsics so no FMA contraction changes the bits). Host mirror in
+   `ot_whisper::reference` with the same f32 operations in the same order; kernel-leg cases in
+   `tests/kernel_numerics/` must be **bit-equal** to it (both are exact f32 sequences).
+4. **`linear_w8a8`** in `cuda/gemm.rs`: quantize `x` into an i8 scratch plus `s_x`, the IMMA
+   product through `InvariantPlans` (site `Encoder`, `Matmul::linear(rows, n, k,
+   Operands::I8).with_output(Output::I32)`), dequantize into `y`. Scratch: INT32 output of fc1
+   at 8 windows is 8·1500·5120·4 B = 246 MB; count it in `cuda/footprint.rs` (or run fc1 in row
+   chunks of whole windows, which keeps the result bit-identical because each row is
+   independent). Call sites in `cuda/encoder.rs` (`block`, `pack`); the convolutions stay FP16.
+5. **OD-1 tests.** In `tests/batch_invariance_gpu.rs`: one window's `linear_w8a8` output at 1, 2,
+   5 and 8 windows of rows is bit-equal; `wn.determinism.*` on the INT8 model.
+6. **Accuracy** (§5.5): `scripts/wn_oracle/run-baseline3.sh --model turbo-i8` against `turbo` on
+   the same commit; then add `qz.whisper_i8.wer_delta` (0.001),
+   `qz.whisper_i8.word_start_median_delta_s` (0.010) and `qz.whisper_i8.identity` (1.0) to
+   `docs/benchmark-corpus/parity_thresholds.json` with the measured values. If WER fails, §5.5
+   item 6 (per-layer sensitivity, SmoothQuant).
+7. **Speed** (§5.5 item 5): re-run the §1.1 nsys profile on both models; one exclusive-lock
+   timing per `~/host-coord/README.md` if the gain is near the noise. Only then flip the default
+   to `i8` in a separate commit with the numbers in its body.
 
 Model/effort: opus/high for steps 0-1 and the kernel design, sonnet/medium for export and config.
 

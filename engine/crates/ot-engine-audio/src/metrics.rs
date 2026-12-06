@@ -47,7 +47,7 @@ pub trait DecodeMetrics: Send + Sync {
     fn first_audio(&self, container: ContainerKind, elapsed: Duration);
     /// `ot_engine_decode_audio_seconds_total` and `..._wall_seconds_total`.
     fn decoded(&self, audio: Duration, wall: Duration);
-    /// `ot_engine_decode_bytes_read_total` and `ot_engine_decode_object_bytes_total`.
+    /// `ot_engine_decode_read_bytes_total` and `ot_engine_decode_object_bytes_total`.
     fn bytes(&self, read: u64, object: u64);
     /// `ot_engine_host_pcm_bytes{format}`; `delta` is negative when a spool is released.
     fn host_pcm_bytes(&self, format: PcmFormat, delta: i64);

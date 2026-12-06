@@ -72,7 +72,7 @@ pub trait MediaSource: Send + Sync {
     async fn read_at(&self, offset: u64, len: u32) -> Result<Bytes, FetchError>;
 }
 
-/// Bytes a source has delivered, for `ot_engine_decode_bytes_read_total`.
+/// Bytes a source has delivered, for `ot_engine_decode_read_bytes_total`.
 #[derive(Debug, Default)]
 pub struct ByteCounter(AtomicU64);
 

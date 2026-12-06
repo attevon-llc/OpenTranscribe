@@ -4,6 +4,8 @@ Moved intact from `backend/app/services/CLAUDE.md`. The erasure orchestration li
 
 ## GDPR Art. 17 erasure — the three rules that are not obvious (issue #442)
 
+**The engine's playback cache is not an erasure-receipt location.** It holds the spooled original and transcoded segments of a played file, is bounded by an idle TTL, is wiped at engine start, and `file_cleanup_service._purge_external_copies` queues `media.purge_playback_cache` for every destroyed file, so the receipt needs no store for it.
+
 `gdpr_erasure_service.py` destroys the data; `erasure_ledger_service.py` records that it
 was asked for; `tasks/erasure_reconciliation.py` finishes what could not finish. All
 three are needed, and dropping any one reproduces a defect that shipped.

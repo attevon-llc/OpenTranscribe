@@ -4,7 +4,7 @@ The backend owns every viewer-facing decision (authorisation, tenancy, 404 conce
 the engine owns the transcode and its cache (``docs/design/v080_media_playback_plan.md`` sections
 2 and 3). This module is the one place the backend speaks the engine's playback HTTP contract:
 
-* the control call (register a session) is short, synchronous and bounded;
+* control calls (register a session, purge a file) are short, synchronous and bounded;
 * the viewer path (playlist, init segment, media segment) is a streamed async request that the
   proxy forwards without buffering a segment whole.
 
@@ -119,6 +119,23 @@ def register_session(session_id: str, spec: SessionSpec) -> None:
         raise PlaybackUnavailableError(
             f"engine refused a playback session ({response.status_code})"
         )
+
+
+def purge_file(file_uuid: str) -> None:
+    """Ask the engine to end every session of ``file_uuid`` and delete its cache (204 even if absent).
+
+    Raises:
+        PlaybackUnavailableError: The engine did not confirm; the caller retries.
+    """
+    try:
+        with _control_client() as client:
+            response = client.delete(_url(f"files/{file_uuid}"), headers=_headers())
+    except httpx.HTTPError as exc:
+        raise PlaybackUnavailableError(
+            f"engine playback unreachable: {type(exc).__name__}"
+        ) from exc
+    if response.status_code not in (httpx.codes.OK, httpx.codes.NO_CONTENT, httpx.codes.NOT_FOUND):
+        raise PlaybackUnavailableError(f"engine playback purge failed ({response.status_code})")
 
 
 def _is_busy(response: httpx.Response) -> bool:

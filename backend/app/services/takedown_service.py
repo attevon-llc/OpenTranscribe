@@ -48,6 +48,7 @@ from app.services.hold_guard import is_held
 from app.services.media_revocation import MediaRevocationReport
 from app.services.media_revocation import MediaSnapshot
 from app.services.media_revocation import settle_file
+from app.services.playback.purge_service import queue_purge as queue_playback_purge
 from app.services.search.availability_stamp import restamp
 from app.services.takedown_authority import TakedownActor
 from app.services.takedown_authority import TakedownRefusedError
@@ -372,6 +373,9 @@ def quarantine_file(
     revocation_audit, revocation_error = _audit_revocation(
         revocation, tenant_visible=tenant_visible
     )
+    # The engine's playback cache holds the original and transcoded segments; the request path is
+    # already closed by the per-request availability check, this removes the bytes.
+    queue_playback_purge(media.uuid)
 
     # Non-persisted (not DB columns — see the TYPE_CHECKING-only declaration on MediaFile):
     # the quarantine endpoints read these off the returned object.

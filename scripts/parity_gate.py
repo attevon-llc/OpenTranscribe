@@ -15,7 +15,9 @@ Usage::
 Without ``--key-prefix`` the rules gated are those of the family whose key starts ``<family>.``.
 Groups of rules that share a family under another key prefix (the native Whisper rows are
 ``wn.<set>.<mode>.<metric>``, family ``whisper``) are gated by naming that prefix:
-``--key-prefix wn.ami_test16.beam5.``. A prefix that selects nothing is an input error.
+``--key-prefix wn.ami_test16.beam5.``. The per-model Rust-versus-oracle rows are ``mp.<target>.<metric>``,
+family ``model``: ``--family model --key-prefix mp.toxicity-en.``. A prefix that selects nothing is an
+input error.
 
 Exit codes: 0 pass, 1 regression, 2 input or schema error.
 """
@@ -33,7 +35,18 @@ SCORE_SCHEMA = 'ot-parity-score/v1'
 THRESHOLD_SCHEMA = 'ot-parity-thresholds/v1'
 # The families the thresholds file may name; ``--family`` accepts only these, and
 # ``test_parity_corpora`` checks every rule's family against this tuple.
-FAMILIES = ('whisper', 'parakeet', 'diar', 'light', 'fairness', 'lid', 'rss', 'cancel', 'reattach')
+FAMILIES = (
+    'whisper',
+    'parakeet',
+    'diar',
+    'light',
+    'fairness',
+    'lid',
+    'rss',
+    'cancel',
+    'reattach',
+    'model',
+)
 _EPS = 1e-9  # float slack so a move of exactly the allowance passes
 
 

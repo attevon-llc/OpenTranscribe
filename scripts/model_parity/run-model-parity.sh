@@ -30,7 +30,8 @@
 #      (multilingual toxicity) write under <work>/reports-local/ instead, never into docs/.
 #
 # Environment: MODEL_PARITY_WORK (default <main checkout>/.claude/work/model-parity),
-# HOST_COORD_DIR (default ~/host-coord), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
+# MODEL_PARITY_REPORTS (default docs/benchmark-results/v080/parity), HOST_COORD_DIR (default
+# ~/host-coord), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
 # (default 0), OT_ENCODER_BENCH,
 # OT_SPACY_EXAMPLE.
 # Host rules ([M0] section 1): every run takes the shared lock `flock -s heavy.lock` and runs under
@@ -141,7 +142,7 @@ for target in "${models[@]}"; do
     if [[ "$tier" == B ]]; then
         out="$work/reports-local/$target"
     else
-        out="$LEG_REPO/docs/benchmark-results/v080/parity/$target"
+        out="${MODEL_PARITY_REPORTS:-$LEG_REPO/docs/benchmark-results/v080/parity}/$target"
     fi
     mkdir -p "$out"
     rc=0

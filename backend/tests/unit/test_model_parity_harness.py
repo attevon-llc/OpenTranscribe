@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -611,3 +612,174 @@ def test_neighbours_can_differ_while_every_row_still_meets_the_cosine_bar() -> N
     )
     assert result["metrics"]["rows_below_cosine"] == 0
     assert result["metrics"]["neighbour_mismatches"] == 1 and not result["ok"]
+
+
+# --- the thresholds and the runner end to end --------------------------------------------------
+
+_THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+# The compare parameter each gated metric's bound must equal (one number, two files).
+_PARAM_OF_METRIC = {
+    ("scores", "max_abs_delta"): "abs_tol",
+    ("order", "max_abs_delta"): "abs_tol",
+    ("cosine", "min_cosine"): "min_cosine",
+    ("spans", "max_score_delta"): "score_tol",
+    ("labels", "max_prob_delta"): "prob_tol",
+}
+_INFORMATIONAL = {
+    "items",
+    "pools",
+    "pools_identical_order",
+    "chunks",
+    "chunks_identical",
+    "speakers",
+}
+
+
+def _mp_rules() -> dict[str, dict]:
+    rules = json.loads(_THRESHOLDS.read_text(encoding="utf-8"))["metrics"]
+    return {k: v for k, v in rules.items() if k.startswith("mp.")}
+
+
+def _empty_metrics(kind: str, params: dict) -> set[str]:
+    empty = {
+        "scores": compare.compare_scores,
+        "order": compare.compare_order,
+        "cosine": compare.compare_cosine,
+        "spans": compare.compare_spans,
+        "labels": compare.compare_labels,
+        "exact": compare.compare_exact,
+    }[kind]
+    args: tuple = ({}, {}) if kind != "exact" else (None, None)
+    kwargs = {**params, "neighbours": None} if "neighbours" in params else params
+    metrics: dict = empty(*args, **kwargs)["metrics"]
+    return set(metrics)
+
+
+def test_every_gated_metric_of_every_target_has_a_rule_and_no_rule_is_orphaned() -> None:
+    rules = _mp_rules()
+    assert len(rules) == 43
+    for target, spec in compare_targets.TARGETS.items():
+        produced: set[str] = set()
+        for kind, _view, params in spec["comparisons"]:
+            produced |= _empty_metrics(kind, params)
+        named = {r["metric"] for k, r in rules.items() if k.startswith(f"mp.{target}.")}
+        assert named == produced - _INFORMATIONAL, target
+    assert {r["family"] for r in rules.values()} == {"model"}
+    assert all(r["why"] for r in rules.values())
+
+
+def test_the_rule_bounds_equal_the_tolerances_the_comparisons_use() -> None:
+    rules = _mp_rules()
+    checked = 0
+    for target, spec in compare_targets.TARGETS.items():
+        for kind, _view, params in spec["comparisons"]:
+            for (k, metric), param in _PARAM_OF_METRIC.items():
+                if k == kind:
+                    assert rules[f"mp.{target}.{metric}"]["bound"] == params[param], (
+                        target,
+                        metric,
+                    )
+                    checked += 1
+    assert checked == 2 + 2 + 7 + 1 + 3  # scores, order, embed, gender, the three span targets
+
+
+def test_the_gate_accepts_the_model_family_and_selects_by_target_prefix(tmp_path: Path) -> None:
+    gate = _REPO / "scripts" / "parity_gate.py"
+    scores = tmp_path / "scores.json"
+    metrics = {"max_abs_delta": 0.0, "flag_disagreements": 0.0, "missing_or_extra": 0.0}
+    doc = {
+        "schema": "ot-parity-score/v1",
+        "aggregate": {"metrics": {k: {"value": v} for k, v in metrics.items()}},
+    }
+    scores.write_text(json.dumps(doc))
+
+    def run(prefix: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(gate), "--scores", str(scores), "--thresholds", str(_THRESHOLDS),
+             "--family", "model", "--key-prefix", prefix],
+            capture_output=True, text=True, check=False, timeout=60,
+        )  # fmt: skip
+
+    assert run("mp.toxicity-en.").returncode == 0
+    metrics["flag_disagreements"] = 1.0
+    scores.write_text(
+        json.dumps({**doc, "aggregate": {"metrics": {k: {"value": v} for k, v in metrics.items()}}})
+    )
+    assert run("mp.toxicity-en.").returncode == 1
+    assert run("mp.no-such-target.").returncode == 2
+
+
+_FAKE_ORACLE = {
+    "items": [
+        {"id": "ru#0", "scores": {"insult": 0.20, "obscene": 0.10}, "toxic": 0.90},
+        {"id": "es#0", "scores": {"insult": 0.01, "obscene": 0.01}, "toxic": 0.02},
+    ]
+}
+
+
+def _runner_env(tmp_path: Path, rust_shift: float | None) -> dict[str, str]:
+    """A throwaway work tree, a stub Python for the oracle step and a stub Rust tool."""
+    fixture = tmp_path / "oracle-fixture"
+    fixture.mkdir()
+    (fixture / "outputs.json").write_text(json.dumps(_FAKE_ORACLE))
+    (tmp_path / "work" / "inputs").mkdir(parents=True)
+    stub = tmp_path / "stub-python"
+    stub.write_text(
+        f'#!/bin/bash\nfor a in "$@"; do case "$a" in *oracle_*.py) echo "ORACLE_DIR={fixture}"; exit 0;; esac; done\nexec "{sys.executable}" "$@"\n'
+    )
+    stub.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("CARGO_TARGET_DIR", "OT_ENCODER_BENCH")}
+    env |= {"PARITY_PYTHON": str(stub), "MODEL_PARITY_WORK": str(tmp_path / "work"),
+            "MODEL_PARITY_REPORTS": str(tmp_path / "reports")}  # fmt: skip
+    if rust_shift is not None:
+        tool = tmp_path / "fake-tool"
+        shifted = json.loads(json.dumps(_FAKE_ORACLE))
+        shifted["items"][0]["toxic"] += rust_shift
+        tool.write_text(
+            '#!/bin/bash\nwhile [[ $# -gt 0 ]]; do [[ "$1" == --out ]] && out="$2"; shift; done\n'
+            f'mkdir -p "$out" && cat > "$out/outputs.json" <<\'J\'\n{json.dumps(shifted)}\nJ\n'
+        )
+        tool.chmod(0o755)
+        env["OT_ENCODER_BENCH"] = str(tool)
+    return env
+
+
+def _run_parity(env: dict[str, str], *argv: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(_RUN), "--model", "toxicity-multi", "--no-lock", "--date", "2026-12-05", *argv],
+        env=env, capture_output=True, text=True, check=False, timeout=120,
+    )  # fmt: skip
+
+
+def test_runner_end_to_end_passes_identical_output_and_keeps_tier_b_out_of_docs(
+    tmp_path: Path,
+) -> None:
+    result = _run_parity(_runner_env(tmp_path, 0.0))
+    assert result.returncode == 0, result.stdout + result.stderr
+    local = tmp_path / "work" / "reports-local" / "toxicity-multi"
+    assert (local / "2026-12-05.json").exists() and (local / "2026-12-05.md").exists()
+    assert not (tmp_path / "reports").exists()  # tier B never reaches the docs report root
+    assert "pass" in (local / "2026-12-05.gate.md").read_text()
+
+
+def test_runner_end_to_end_fails_a_shifted_score_and_says_where(tmp_path: Path) -> None:
+    result = _run_parity(_runner_env(tmp_path, 0.05))
+    assert result.returncode == 1, result.stdout
+    report = (tmp_path / "work" / "reports-local" / "toxicity-multi" / "2026-12-05.md").read_text()
+    assert "ru#0/toxic" in report and "FAIL" in report
+    assert (
+        "FAIL"
+        in (
+            tmp_path / "work" / "reports-local" / "toxicity-multi" / "2026-12-05.gate.md"
+        ).read_text()
+    )
+
+
+def test_runner_exits_three_when_the_rust_tool_is_not_built(tmp_path: Path) -> None:
+    result = _run_parity(_runner_env(tmp_path, None))
+    assert result.returncode == 3 and "not built yet" in result.stdout
+
+
+def test_runner_oracle_only_side_needs_no_rust_tool(tmp_path: Path) -> None:
+    result = _run_parity(_runner_env(tmp_path, None), "--side", "oracle")
+    assert result.returncode == 0 and "oracle only" in result.stdout

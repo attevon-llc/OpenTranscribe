@@ -12,3 +12,19 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+ot-engine-config.workspace = true
+ot-engine-core.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+
+[dev-dependencies]
+# Turns on the fakes for this crate's own tests, so `cargo test --workspace` runs them.
+ot-engine-text = { path = ".", features = ["test-fakes"] }
+proptest.workspace = true
+tokio = { workspace = true, features = ["sync", "rt", "time", "macros", "rt-multi-thread", "test-util"] }
+
+[features]
+# Deterministic fake backends (src/fake.rs) for the contract, admission and role tests.
+test-fakes = []

@@ -2306,6 +2306,7 @@ dependencies = [
  "ot-engine-diar",
  "ot-engine-gpu",
  "ot-engine-proto",
+ "ot-engine-text",
  "ot-engine-vad",
  "prometheus-client",
  "prost",
@@ -2334,6 +2335,16 @@ dependencies = [
 [[package]]
 name = "ot-engine-text"
 version = "0.8.0"
+dependencies = [
+ "ot-engine-config",
+ "ot-engine-core",
+ "ot-engine-text",
+ "proptest",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
 
 [[package]]
 name = "ot-engine-vad"

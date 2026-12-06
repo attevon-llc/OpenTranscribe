@@ -21,6 +21,7 @@ ot-engine-gpu.workspace = true
 ot-engine-diar.workspace = true
 ot-engine-vad.workspace = true
 ot-engine-asr.workspace = true
+ot-engine-text.workspace = true
 base64.workspace = true
 clap.workspace = true
 reqwest.workspace = true
@@ -75,6 +76,8 @@ tempfile.workspace = true
 ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 # The scripted backend of the diarization tests.
 ot-engine-diar = { path = "../ot-engine-diar", features = ["test-support"] }
+# The fake text backends of the Text service tests (tests/text_server.rs).
+ot-engine-text = { path = "../ot-engine-text", features = ["test-fakes"] }
 tonic = { workspace = true, features = ["channel"] }
 
 [lints]

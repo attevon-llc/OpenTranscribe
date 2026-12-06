@@ -108,6 +108,25 @@ pub async fn start_with(settings: Settings, extra: impl FnOnce(&mut Components))
         extra(c);
         Ok(())
     };
+    start_engine(settings, register, runs, gate).await
+}
+
+/// Starts an engine whose only registration is `register` (no fake job pipeline).
+pub async fn start_registering(
+    settings: Settings,
+    register: impl FnOnce(&RouteCtx<'_>, &mut Components) -> Result<(), RouteError>,
+) -> Engine {
+    let runs = Arc::new(AtomicUsize::new(0));
+    let gate = Arc::new(Semaphore::new(0));
+    start_engine(settings, register, runs, gate).await
+}
+
+async fn start_engine(
+    settings: Settings,
+    register: impl FnOnce(&RouteCtx<'_>, &mut Components) -> Result<(), RouteError>,
+    runs: Arc<AtomicUsize>,
+    gate: Arc<Semaphore>,
+) -> Engine {
     let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
     let bound = serve::bind(settings, secret, register).await.unwrap();
     let http = bound.http_addr().unwrap();

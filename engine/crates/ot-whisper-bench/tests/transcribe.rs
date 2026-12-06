@@ -1,6 +1,6 @@
 //! `ot-whisper-bench transcribe` on the synthetic model, on the host device: a window dump in the
 //! oracle's format becomes hypotheses whose tokens equal the host reference model's own decode of
-//! the same windows (no lane), timed with the window spans.
+//! the same windows (no lane), with word times from the alignment replay on the file's timeline.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -22,6 +22,9 @@ const SYNTH: &str = concat!(
 const PROMPT: [u32; 4] = [536, 537, 542, 546];
 const SAMPLES: usize = 640_000;
 const WINDOWS: [&[[usize; 2]]; 2] = [&[[0, 160_000], [200_000, 360_000]], &[[400_000, 640_000]]];
+/// Each window's offset on the speech timeline (the speech before it) and its duration, as
+/// faster-whisper's `collect_chunks` reports them.
+const META: [(f64, f64); 2] = [(0.0, 20.0), (20.0, 15.0)];
 
 fn bench(args: &[&str]) -> Result<Output, std::io::Error> {
     Command::new(env!("CARGO_BIN_EXE_ot-whisper-bench"))
@@ -79,7 +82,8 @@ fn dump(dir: &Path, suppress: &[u32], schema: &str) -> Res<PathBuf> {
     std::fs::write(rec.join("audio.s16"), bytes)?;
     let windows: Vec<Value> = WINDOWS
         .iter()
-        .map(|r| json!({"offset": r[0][0] as f64 / 16_000.0, "duration": 0.0, "ranges": r}))
+        .zip(META)
+        .map(|(r, (offset, duration))| json!({"offset": offset, "duration": duration, "ranges": r}))
         .collect();
     let doc = json!({
         "schema": schema, "recording_id": "synth_a", "audio_sha256": "ab", "sample_rate": 16_000,
@@ -199,18 +203,48 @@ fn transcribe_writes_hypotheses_with_the_reference_models_tokens() -> Res {
     assert_eq!(hyp["recording_id"], "synth_a");
     assert_eq!(hyp["system"], system.as_str());
     assert_eq!(hyp["duration_s"], 40.0);
-    assert_eq!(hyp["system_meta"]["word_times"], "window");
+    let meta = &hyp["system_meta"];
+    assert!(
+        meta.get("word_times").is_none(),
+        "word times are aligned, not window spans"
+    );
+    // Each window's matrix, (text + 1) × frames FP16, and its text probabilities, FP32: 1,000
+    // and 750 encoder frames for the 20 s and 15 s windows.
+    let eot: u32 = serde_json::from_value(manifest["tokens"]["eot"].clone())?;
+    let d2h: usize = got
+        .iter()
+        .zip([1000, 750])
+        .map(|(tokens, frames)| {
+            let text = tokens.iter().filter(|t| **t < eot).count();
+            (text + 1) * frames * 2 + text * 4
+        })
+        .sum();
+    assert_eq!(meta["alignment_d2h_bytes"], d2h);
     let words = hyp["words"].as_array().ok_or("words")?;
-    assert!(!words.is_empty());
-    let spans = [(0.0, 22.5), (25.0, 40.0)];
+    assert!(words.len() >= 2, "{words:?}");
+    // Speech ranges on the file's timeline, widened by the 0.5 s the segment rules may move a
+    // word's edge.
+    let speech = [(0.0, 10.0), (12.5, 22.5), (25.0, 40.0)];
+    let inside = |t: f64| speech.iter().any(|(a, b)| t >= a - 0.5 && t <= b + 0.5);
+    let mut previous = 0.0;
+    let mut starts = Vec::new();
     for word in words {
-        let span = (
+        let (start, end) = (
             word["start"].as_f64().ok_or("start")?,
             word["end"].as_f64().ok_or("end")?,
         );
-        assert!(spans.contains(&span), "{word}");
+        assert!(start <= end && start >= previous, "{word}");
+        assert!(inside(start) && inside(end), "{word} outside the speech");
+        assert!(
+            word["p"].as_f64().is_some_and(|p| (0.0..=1.0).contains(&p)),
+            "{word}"
+        );
         assert!(!word["w"].as_str().ok_or("w")?.contains(char::is_whitespace));
+        previous = start;
+        starts.push(start);
     }
+    starts.dedup();
+    assert!(starts.len() > 2, "words share window starts: {starts:?}");
 
     let timing = read(&out.join(format!("timing.{system}.json")))?;
     assert_eq!(timing["files"][0]["recording_id"], "synth_a");

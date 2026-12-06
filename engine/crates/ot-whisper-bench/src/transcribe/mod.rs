@@ -7,13 +7,13 @@
 //! `ot_whisper::cuda::CudaLane` (FP16, step graphs, CTranslate2's FP16 search arithmetic, as the
 //! GPU baseline runs); `--device host` on the FP32 host reference. `--device-mel` computes the
 //! features with the `wmel` kernels instead (plan section 5.4), read back for the lane until LN-C5
-//! makes its input device-resident. Text is the `tokenizers`
-//! crate's decode of the text tokens (ids below `<|endoftext|>`, as faster-whisper's
-//! `Tokenizer.decode`), split on whitespace into words.
+//! makes its input device-resident.
 //!
-//! Word times are the window's span until LN-C4's DTW lands: every word of a window starts at the
-//! window's first sample and ends at its last, and `system_meta.word_times` says `window`, so a
-//! timing row of these files measures windows, not words.
+//! Words and their times come from the alignment replay (plan section 5.9): every window asks
+//! the lane to align its best hypothesis, and [`words`] runs the matrices through the DTW and
+//! the shared word module exactly as faster-whisper's batched pipeline does with
+//! `word_timestamps=True`, so both sides' timing columns measure words. `system_meta` records
+//! the bytes the alignments moved off the device (`alignment_d2h_bytes`, and per audio hour).
 //!
 //! Output, beside faster-whisper's own (`oracle_real_faster_whisper.py hyp`):
 //! `<out>/<system>/<recording>.json` (the hypotheses), `<out>/timing.<system>.json` and
@@ -21,6 +21,7 @@
 
 pub mod dump;
 mod output;
+pub mod words;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -32,12 +33,14 @@ use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{LaneDevice, LaneRules};
 use ot_whisper::mel::device::DeviceMel;
-use ot_whisper::parity::{Hypothesis, HypothesisWord};
+use ot_whisper::parity::Hypothesis;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::Arithmetic;
 use ot_whisper::weights::ModelWeights;
 
-use crate::lane_run::{CUDA_DEVICE, HOST_DEVICE, Windows, batched_search, decode, lane_shape};
+use crate::lane_run::{
+    CUDA_DEVICE, Decoded, HOST_DEVICE, Windows, aligning_shape, batched_search, decode,
+};
 pub use output::{FileTiming, write_side_files};
 
 /// The device the lane runs on.
@@ -103,6 +106,9 @@ pub enum TranscribeError {
     /// An output could not be written.
     #[error(transparent)]
     Output(#[from] ot_whisper::parity::ParityError),
+    /// A recording's words could not be assembled.
+    #[error(transparent)]
+    Words(#[from] words::WordsError),
 }
 
 fn input(path: &Path, e: impl std::fmt::Display) -> TranscribeError {
@@ -119,20 +125,6 @@ pub fn system_name(model: &Path, beam: usize, device: &str) -> String {
         "otw{}-{name}-beam{beam}-{device}",
         env!("CARGO_PKG_VERSION")
     )
-}
-
-/// Words of a window's text, each timed with the window's span.
-#[must_use]
-pub fn window_words(text: &str, (start, end): (f64, f64)) -> Vec<HypothesisWord> {
-    text.split_whitespace()
-        .map(|w| HypothesisWord {
-            w: w.to_owned(),
-            start,
-            end,
-            speaker: None,
-            p: None,
-        })
-        .collect()
 }
 
 /// The recordings to decode: `wanted`, or every directory under `windows`, sorted.
@@ -162,7 +154,8 @@ fn recordings(windows: &Path, wanted: &[String]) -> Result<Vec<String>, Transcri
 pub fn run(args: &Args) -> Result<String, TranscribeError> {
     let weights = ModelWeights::open(&args.model).map_err(|e| input(&args.model, e))?;
     let dims = weights.manifest().dims;
-    let shape = lane_shape(&dims, args.groups, args.beam);
+    let heads = weights.manifest().alignment_heads.clone();
+    let shape = aligning_shape(&dims, args.groups, args.beam, heads.len());
     match args.device {
         Device::Host if args.device_mel => Err(TranscribeError::Usage(
             "--device-mel needs --device cuda: the log-mel kernels run on the GPU",
@@ -178,7 +171,10 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
             transcribe_all(args, &weights, backend, |rules| {
                 let stepper = ModelStepper::new(&model, shape.rows(), shape.positions)
                     .with_memo(Arc::clone(&memo));
-                Ok(HostLane::new(stepper, shape, rules.clone()))
+                Ok(
+                    HostLane::new(stepper, shape, rules.clone())
+                        .with_alignment_heads(heads.clone()),
+                )
             })
         }
         Device::Cuda => {
@@ -201,7 +197,8 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
                 mel: mel.as_ref().map(|(r, m)| (*r, m)),
             };
             transcribe_all(args, &weights, backend, |rules| {
-                Ok(CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?)
+                Ok(CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?
+                    .with_alignment(&heads)?)
             })
         }
     }
@@ -268,27 +265,32 @@ fn transcribe_all<D: LaneDevice>(
         };
         let features: Vec<Arc<[f32]>> = features.into_iter().map(Arc::from).collect();
         let order: Vec<usize> = (0..features.len()).collect();
+        let requests =
+            words::align_requests(&file.doc.prompt, special.no_timestamps, &file.doc.windows)?;
         let windows = Windows {
             features: &features,
             order: &order,
             prompt: &file.doc.prompt,
             search: &search,
+            align: Some(&requests),
         };
-        let tokens = decode(device, windows, args.steps_per_check)?;
-        let mut words = Vec::new();
-        for (window, ids) in file.doc.windows.iter().zip(&tokens) {
-            let text_ids: Vec<u32> = ids.iter().copied().filter(|t| *t < special.eot).collect();
-            let text = tokenizer
-                .decode(&text_ids, true)
-                .map_err(|e| input(&args.tokenizer, e))?;
-            words.extend(window_words(&text, window.span_s()));
-        }
+        let decoded = decode(device, windows, args.steps_per_check)?;
+        let language = words::language(&tokenizer, &file.doc.prompt);
+        let cx = words::WordContext {
+            tokenizer: &tokenizer,
+            eot: special.eot,
+            language: &language,
+        };
+        let (words, d2h_bytes) = words::file_words(&cx, &file.doc.windows, &decoded)?;
         let wall_s = started.elapsed().as_secs_f64();
         let audio_s = file.doc.samples as f64 / f64::from(file.doc.sample_rate);
+        let mut system_meta = output::system_meta(args, backend.device, file.doc.windows.len());
+        output::record_alignment(&mut system_meta, d2h_bytes, audio_s);
+        let tokens: Vec<Vec<u32>> = decoded.into_iter().map(|d: Decoded| d.tokens).collect();
         let hypothesis = Hypothesis {
             recording_id: file.doc.recording_id.clone(),
             system: system.clone(),
-            system_meta: output::system_meta(args, backend.device, file.doc.windows.len()),
+            system_meta,
             audio_sha256: file.doc.audio_sha256.clone(),
             duration_s: Some(audio_s),
             words,

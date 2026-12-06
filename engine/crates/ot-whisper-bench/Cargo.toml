@@ -21,6 +21,10 @@ kernels = ["ot-whisper/kernels"]
 clap.workspace = true
 cudakit.workspace = true
 half.workspace = true
+# The shared Whisper word module (src/whisper/), which turns the native alignments into words
+# as it does the CTranslate2 bridge's. AGPL-3.0, like the engine; this bench is publish = false
+# and is not part of the Apache-2.0 runtime handed upstream (DN-2).
+ot-engine-asr.workspace = true
 ot-whisper.workspace = true
 serde.workspace = true
 serde_json.workspace = true

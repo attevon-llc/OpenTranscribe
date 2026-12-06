@@ -2323,6 +2323,7 @@ dependencies = [
  "clap",
  "cudakit",
  "half",
+ "ot-engine-asr",
  "ot-whisper",
  "safetensors",
  "serde",

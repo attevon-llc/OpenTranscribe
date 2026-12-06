@@ -122,6 +122,9 @@ fn range_errors_name_key_value_and_layer() {
             "[server]\nresult_chunk_bytes = 99999999999\n",
             "server.result_chunk_bytes",
         ),
+        ("[text]\nmax_batch = 0\n", "text.max_batch"),
+        ("[text]\ncpu_threads = 0\n", "text.cpu_threads"),
+        ("[text]\nembed = [\"toxicity-en\"]\n", "text.embed"),
     ] {
         let f = operator(text);
         let err = check_file(f.path()).unwrap_err();

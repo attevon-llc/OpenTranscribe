@@ -369,3 +369,99 @@ async fn a_full_embedding_queue_answers_429_with_retry_after() {
     assert_eq!(second.await.unwrap().0, 200);
     e.shutdown();
 }
+
+/// The native backends of the tiny models (classifier, cross-encoder, embedder) on the host,
+/// through the registry, the batcher and the runner, as the production registration builds
+/// them for the roles `roles` serves.
+fn native(roles: &[TextRole], root: &Path) -> Backends {
+    use ot_engine_text::fake::tiny;
+    use ot_engine_text::native::{HostPlacement, build};
+    let (pool, _, _) = tiny::pool(
+        Arc::new(HostPlacement),
+        std::time::Duration::from_millis(1),
+        16,
+    );
+    let sets = tiny::sets(
+        root,
+        &[
+            (Role::Classify, tiny::CLASSIFIER),
+            (Role::Rerank, tiny::CROSS_ENCODER),
+            (Role::Embed, tiny::EMBEDDER),
+        ],
+    )
+    .unwrap();
+    let (backends, skipped) = build(
+        Some(&pool),
+        &sets,
+        &ot_engine_text::RoleSelection::from_config(roles),
+    );
+    assert!(skipped.is_empty(), "{skipped:?}");
+    backends
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn native_encoders_serve_all_roles_in_one_engine() {
+    let root = tempfile::tempdir().unwrap();
+    let mut e = engine(&[TextRole::All], native(&[TextRole::All], root.path())).await;
+    assert_eq!(
+        features(&e).await,
+        ["text.classify", "text.embed", "text.rerank"]
+    );
+    let mut t = text(&e).await;
+    let mut req = classify(vec!["t4 t5".into(), "t6".into()]);
+    req.model_id = "tiny/bert-cls".into();
+    let c = t.classify(req).await.unwrap().into_inner();
+    assert_eq!(c.model_revision, "rev-bert-cls");
+    assert_eq!(c.items.len(), 2);
+    assert_eq!(c.items[0].scores.len(), 3, "every label");
+
+    let r = t
+        .rerank(pb::RerankRequest {
+            model_id: "tiny/bert-ce".into(),
+            query: "t5".into(),
+            passages: vec!["t5 t6".into(), "t9".into()],
+            priority: pb::Priority::Interactive.into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(r.logits.len(), 2);
+
+    let mut req = embed(&["t4 t5", "t7"]);
+    req.model_id = "tiny/bert-st".into();
+    let v = t.embed_text(req).await.unwrap().into_inner();
+    assert_eq!(v.vectors.len(), 2);
+    let norm: f32 = v.vectors[0].values.iter().map(|x| x * x).sum();
+    assert!((norm - 1.0).abs() < 1e-5, "normalized: {norm}");
+
+    let (status, _, body) = http_post(
+        e.http,
+        "/v1/embeddings",
+        r#"{"input":["t4 t5"],"model":"tiny/bert-st"}"#,
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    e.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_native_embed_role_loads_and_serves_only_the_embedder() {
+    let root = tempfile::tempdir().unwrap();
+    let backends = native(&[TextRole::Embed], root.path());
+    assert!(backends.classifiers.is_empty() && backends.rerankers.is_empty());
+    let mut e = engine(&[TextRole::Embed], backends).await;
+    assert_eq!(features(&e).await, ["text.embed"]);
+    let mut t = text(&e).await;
+    let mut req = embed(&["t4"]);
+    req.model_id = "tiny/bert-st".into();
+    assert_eq!(
+        t.embed_text(req).await.unwrap().into_inner().vectors.len(),
+        1
+    );
+    let mut req = classify(vec!["t4".into()]);
+    req.model_id = "tiny/bert-cls".into();
+    let s = t.classify(req).await.unwrap_err();
+    assert_eq!(reason(&s), "ERROR_REASON_UNKNOWN_FEATURE");
+    e.shutdown();
+}

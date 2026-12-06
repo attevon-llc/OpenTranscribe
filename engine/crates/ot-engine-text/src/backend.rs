@@ -1,7 +1,8 @@
 //! The backend traits of every `Text` capability, and what they return.
 //!
 //! A backend is synchronous: the dispatcher runs it on Tokio's blocking pool, one call per
-//! queued request, so a backend never sees the runtime. The real backends arrive with RF-T2
+//! queued request, so a backend never sees the runtime. A model call carries its admission
+//! class, so a model shared by several calls orders and accounts them as the lane did. The real backends arrive with RF-T2
 //! (`ot-encoder` on the device for Classify, Rerank, EmbedText and Ner; `ot-spacy` + `ot-pii` on
 //! the CPU for DetectPii; Punkt for Sentences); the fakes of `crate::fake` stand in for them in
 //! tests. Every offset a backend returns is in Unicode code points ([`crate::offsets`]).
@@ -9,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ot_engine_core::EngineError;
+use ot_engine_core::{Class, EngineError};
 
 use crate::roles::Role;
 
@@ -91,7 +92,7 @@ pub trait Classifier: Send + Sync + 'static {
     /// # Errors
     ///
     /// The failure, as the status the client should see.
-    fn classify(&self, texts: &[String]) -> Result<Vec<LabelScores>, EngineError>;
+    fn classify(&self, class: Class, texts: &[String]) -> Result<Vec<LabelScores>, EngineError>;
 }
 
 /// Cross-encoder reranking.
@@ -103,7 +104,12 @@ pub trait Reranker: Send + Sync + 'static {
     /// # Errors
     ///
     /// The failure, as the status the client should see.
-    fn rerank(&self, query: &str, passages: &[String]) -> Result<Vec<f64>, EngineError>;
+    fn rerank(
+        &self,
+        class: Class,
+        query: &str,
+        passages: &[String],
+    ) -> Result<Vec<f64>, EngineError>;
 }
 
 /// Sentence embeddings.
@@ -117,7 +123,7 @@ pub trait Embedder: Send + Sync + 'static {
     /// # Errors
     ///
     /// The failure, as the status the client should see.
-    fn embed(&self, texts: &[String]) -> Result<Embeddings, EngineError>;
+    fn embed(&self, class: Class, texts: &[String]) -> Result<Embeddings, EngineError>;
 }
 
 /// Span NER.
@@ -131,6 +137,7 @@ pub trait SpanNer: Send + Sync + 'static {
     /// The failure, as the status the client should see.
     fn ner(
         &self,
+        class: Class,
         texts: &[String],
         options: &NerOptions,
     ) -> Result<Vec<Vec<TextSpan>>, EngineError>;
@@ -148,6 +155,7 @@ pub trait PiiDetector: Send + Sync + 'static {
     /// The failure, as the status the client should see.
     fn detect(
         &self,
+        class: Class,
         texts: &[String],
         language: &str,
         ner: Option<&dyn SpanNer>,

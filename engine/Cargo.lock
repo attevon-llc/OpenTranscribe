@@ -2322,9 +2322,13 @@ dependencies = [
 name = "ot-engine-text"
 version = "0.8.0"
 dependencies = [
+ "ot-encoder",
+ "ot-engine-assemble",
  "ot-engine-config",
  "ot-engine-core",
+ "ot-engine-gpu",
  "ot-engine-text",
+ "ot-spacy",
  "proptest",
  "serde",
  "serde_json",

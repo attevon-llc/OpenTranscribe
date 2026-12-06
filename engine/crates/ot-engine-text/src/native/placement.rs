@@ -1,0 +1,163 @@
+//! Where an encoder runs: the host (FP32 reference) or one card (FP16 on the engine's kernels).
+//!
+//! A [`Placement`] opens a model's exported weights into an [`EncoderBackend`]. The CUDA one
+//! holds the card's one [`EncoderDevice`] (kernels, product plans and the shared activation
+//! arena, opened on the first load) and the arena's lease: plan section 6 sizes one arena for
+//! the largest pass of every encoder on the card and has the governor lease it **once**. Every
+//! registered model reports its need before anything loads ([`Placement::plan`]), so the arena
+//! is allocated at its final size on the first load and never regrows (a regrown arena drops
+//! every captured graph).
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use ot_encoder::device::{CudaEncoder, EncoderDevice, Launch};
+use ot_encoder::export::Exported;
+use ot_encoder::manifest::WeightDtype;
+use ot_encoder::program::ArenaSizes;
+use ot_encoder::reference::bert::HostEncoder;
+use ot_encoder::{EncoderBackend, EncoderError};
+use ot_engine_gpu::{Governor, Lease, ModelId};
+
+/// The governor's name for the shared encoder arena's lease.
+pub const ARENA_MODEL: &str = "encoder-arena";
+
+/// Where a model's forward pass runs.
+pub trait Placement: Send + Sync + 'static {
+    /// The weight type the export rounds to.
+    fn dtype(&self) -> WeightDtype;
+
+    /// Records a registered model's arena need, before any model loads.
+    fn plan(&self, arena: ArenaSizes);
+
+    /// Opens `src` (blocking: uploads its weights).
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError`] when the model does not fit the backend, the arena lease is refused
+    /// (`Device` with "out of memory") or the device fails.
+    fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError>;
+
+    /// Called after every forward pass: the CUDA placement writes the product algorithms the
+    /// pass planned, if any are new (persisted tuning per device).
+    fn after_pass(&self) {}
+}
+
+/// The host: the FP32 reference (`ot_encoder::reference::bert::HostEncoder`). Tests, and any
+/// deployment without a card until the native CPU backend (RF-E6) replaces it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HostPlacement;
+
+impl Placement for HostPlacement {
+    fn dtype(&self) -> WeightDtype {
+        WeightDtype::F32
+    }
+
+    fn plan(&self, _arena: ArenaSizes) {}
+
+    fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {
+        Ok(Box::new(HostEncoder::new(src)?))
+    }
+}
+
+struct CudaState {
+    need: ArenaSizes,
+    device: Option<Arc<EncoderDevice>>,
+    arena: Option<Lease>,
+}
+
+/// One card, the process's visible ordinal `ordinal`.
+pub struct CudaPlacement {
+    ordinal: usize,
+    governor: Arc<dyn Governor>,
+    tune_dir: Option<PathBuf>,
+    state: Mutex<CudaState>,
+}
+
+impl std::fmt::Debug for CudaPlacement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CudaPlacement")
+            .field("ordinal", &self.ordinal)
+            .finish_non_exhaustive()
+    }
+}
+
+fn refused(e: impl std::fmt::Display) -> EncoderError {
+    EncoderError::Device(format!("out of memory: the encoder arena lease: {e}"))
+}
+
+impl CudaPlacement {
+    /// The card at visible `ordinal`, leasing its arena from `governor`. With `tune_dir`, the
+    /// device's product algorithms persist there per device and library version.
+    #[must_use]
+    pub fn new(ordinal: usize, governor: Arc<dyn Governor>, tune_dir: Option<PathBuf>) -> Self {
+        Self {
+            ordinal,
+            governor,
+            tune_dir,
+            state: Mutex::new(CudaState {
+                need: ArenaSizes::default(),
+                device: None,
+                arena: None,
+            }),
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, CudaState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Bytes of the arena lease, 0 before the first load.
+    #[must_use]
+    pub fn arena_bytes(&self) -> u64 {
+        self.lock().arena.as_ref().map_or(0, Lease::bytes)
+    }
+
+    /// The device, opened with the arena leased and allocated at the planned size.
+    fn device(&self) -> Result<Arc<EncoderDevice>, EncoderError> {
+        let mut st = self.lock();
+        if let Some(d) = &st.device
+            && st.arena.is_some()
+        {
+            return Ok(Arc::clone(d));
+        }
+        let bytes = st.need.bytes() as u64;
+        let lease = self
+            .governor
+            .lease_workspace(&ModelId::new(ARENA_MODEL), bytes)
+            .map_err(refused)?;
+        let device = match &st.device {
+            Some(d) => Arc::clone(d),
+            None => EncoderDevice::open_tuned(self.ordinal, self.tune_dir.as_deref())?,
+        };
+        device.reserve(st.need)?;
+        st.device = Some(Arc::clone(&device));
+        st.arena = Some(lease);
+        Ok(device)
+    }
+}
+
+impl Placement for CudaPlacement {
+    fn dtype(&self) -> WeightDtype {
+        WeightDtype::F16
+    }
+
+    fn plan(&self, arena: ArenaSizes) {
+        let mut st = self.lock();
+        st.need = st.need.max(arena);
+    }
+
+    fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {
+        let device = self.device()?;
+        Ok(Box::new(CudaEncoder::new(device, src, Launch::Graphs)?))
+    }
+
+    fn after_pass(&self) {
+        let device = self.lock().device.clone();
+        if let Some(device) = device
+            && let Err(e) = device.save_tuning()
+        {
+            tracing::warn!(error = %e, "the encoder tune file could not be written");
+        }
+    }
+}

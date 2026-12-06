@@ -7,11 +7,38 @@
 //! service scaled on its own. The served roles are the advertised `text.*` features, so a
 //! client routes each call to an engine whose `Admin.Capacity` lists it.
 
+use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
-use ot_engine_text::{Backends, LaneConfig, RoleSelection, TextService};
+use ot_engine_config::{TextConfig, TextDevice};
+use ot_engine_core::{Admission, Class};
+use ot_engine_gpu::{
+    EvictingGovernor, GpuError, ModelRegistry, RegistrySettings, SystemClock, VramBudget, VramProbe,
+};
+use ot_engine_text::native::{
+    CudaPlacement, EncoderPool, EncoderSpec, HostPlacement, NativeSets, Placement, PoolSettings,
+    build,
+};
+use ot_engine_text::{
+    AudioBacklog, Backends, LaneConfig, ModelInfo, Role, RoleSelection, TextService,
+};
 
+use crate::models::manifest::Manifest;
+use crate::models::provision::{self, State};
 use crate::routes::{Components, RouteCtx, RouteError};
+
+/// Audio work in flight is any audio-second admission still holds for a running job (not
+/// only for an uninterruptible unit of a job that has ended).
+#[derive(Debug, Clone)]
+pub struct AdmittedAudio(pub Admission);
+
+impl AudioBacklog for AdmittedAudio {
+    fn audio_busy(&self) -> bool {
+        let s = self.0.snapshot();
+        s.inflight_audio_s - s.deferred_audio_s > 0.0
+    }
+}
 
 /// The lane sizing of `[text]` and `admission.backfill_min_share`.
 fn lane_config(ctx: &RouteCtx<'_>) -> LaneConfig {
@@ -36,11 +63,12 @@ pub fn install(
     backends: Backends,
 ) -> Result<(), RouteError> {
     let selection = RoleSelection::from_config(&ctx.settings.config.text.roles);
-    let service = match TextService::start(
+    let service = match TextService::start_with(
         backends,
         &selection,
         lane_config(ctx),
         ctx.readiness.clone(),
+        Arc::new(AdmittedAudio(ctx.admission.clone())),
     ) {
         Ok(s) => Arc::new(s),
         Err(missing) => {
@@ -67,13 +95,199 @@ pub fn install(
     Ok(())
 }
 
-/// The registration `routes::register` calls. The native backends arrive with RF-T2; until
-/// then a build has none, so `["all"]` serves no `Text` role and a named role leaves the engine
-/// not ready.
+/// The registration `routes::register` calls: the native backends of the configured model
+/// sets ([`native_backends`]), then [`install`]. A set that is not verified or does not load
+/// is logged and left out; a role named in `text.roles` that is then left without a backend
+/// makes the engine not ready, naming it.
 ///
 /// # Errors
 ///
 /// As [`install`].
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
-    install(ctx, components, Backends::default())
+    let backends = native_backends(ctx);
+    install(ctx, components, backends)
+}
+
+/// The class a role's model serves, which orders its eviction (full-pipeline plan section 6):
+/// toxicity scans are backfill and go first; the reranker and the search embedder serve a
+/// person waiting and go last.
+const fn eviction_class(role: Role) -> Class {
+    match role {
+        Role::Rerank | Role::Embed => Class::Interactive,
+        _ => Class::Backfill,
+    }
+}
+
+/// The verified set directory of `name`, or why it cannot be served.
+fn verified_set(
+    manifest: &Manifest,
+    root: &Path,
+    name: &str,
+) -> Result<(std::path::PathBuf, ModelInfo, String), String> {
+    let set = manifest.set(name).map_err(|e| e.to_string())?;
+    let dir = set.path_under(root);
+    let status = provision::serve_status(name, "text.models_dir", &dir);
+    if status.state != State::Verified {
+        return Err(format!(
+            "model set `{name}` is {}: {}",
+            status.state.as_str(),
+            status.reason
+        ));
+    }
+    let info = ModelInfo {
+        id: set.repository.clone(),
+        revision: set.revision.clone(),
+    };
+    Ok((dir, info, set.license.clone()))
+}
+
+/// What `[text]` asks for, from the sets that are verified under `text.models_dir`.
+fn sets(t: &TextConfig, skipped: &mut Vec<String>) -> NativeSets {
+    let manifest = match Manifest::embedded() {
+        Ok(m) => m,
+        Err(e) => {
+            skipped.push(e.to_string());
+            return NativeSets::default();
+        }
+    };
+    let root = Path::new(&t.models_dir);
+    let mut out = NativeSets {
+        cpu_threads: usize::try_from(t.cpu_threads).unwrap_or(1),
+        ..NativeSets::default()
+    };
+    let lists = [
+        (Role::Classify, &t.classify),
+        (Role::Rerank, &t.rerank),
+        (Role::Embed, &t.embed),
+    ];
+    for (role, names) in lists {
+        for name in names {
+            match verified_set(&manifest, root, name) {
+                Ok((dir, info, license)) => out.encoders.push((
+                    role,
+                    EncoderSpec {
+                        set: name.clone(),
+                        info,
+                        dir,
+                        license,
+                        class: eviction_class(role),
+                    },
+                )),
+                Err(reason) => skipped.push(reason),
+            }
+        }
+    }
+    if !t.spacy.is_empty() {
+        let wheel = manifest
+            .set(&t.spacy)
+            .ok()
+            .and_then(|s| s.files.first().map(|f| f.name.clone()));
+        match (verified_set(&manifest, root, &t.spacy), wheel) {
+            (Ok((dir, info, _)), Some(file)) => {
+                out.spacy = Some((
+                    dir.join(file),
+                    ModelInfo {
+                        id: "spacy/en_core_web_sm".into(),
+                        revision: info.revision,
+                    },
+                ));
+            }
+            (Err(reason), _) => skipped.push(reason),
+            (Ok(_), None) => skipped.push(format!("model set `{}` lists no file", t.spacy)),
+        }
+    }
+    if !t.punkt_dir.is_empty() {
+        out.punkt = Some(t.punkt_dir.clone().into());
+    }
+    out
+}
+
+/// The host as a "card": the encoders run on the host reference and their memory is RAM, so
+/// the governor's budget is a bookkeeping bound the registry evicts against, never a device.
+struct HostMemory;
+
+impl VramProbe for HostMemory {
+    fn mem_info(&self) -> Result<(u64, u64), GpuError> {
+        Ok((u64::MAX / 4, u64::MAX / 4))
+    }
+}
+
+/// The host governor and registry of a CPU deployment.
+fn host_registry(ctx: &RouteCtx<'_>) -> Result<(Arc<EvictingGovernor>, ModelRegistry), String> {
+    let budget = VramBudget {
+        vram_budget_mb: 1 << 30,
+        headroom_mb: 0,
+        reserved_external_mb: 0,
+        pcm_arena_mb: 0,
+    };
+    let governor =
+        Arc::new(EvictingGovernor::new(budget, Arc::new(HostMemory)).map_err(|e| e.to_string())?);
+    let registry = ModelRegistry::new(
+        Arc::clone(&governor),
+        Arc::new(SystemClock),
+        RegistrySettings::from_config(&ctx.settings.config),
+    );
+    Ok((governor, registry))
+}
+
+/// The encoder pool of `[text]`: on the process's card (its one governor and registry, the
+/// models volume's tune file) or on the host.
+fn pool(ctx: &RouteCtx<'_>) -> Result<EncoderPool, String> {
+    let c = &ctx.settings.config;
+    let t = &c.text;
+    let (governor, registry, placement): (_, _, Arc<dyn Placement>) = match t.device {
+        TextDevice::Cuda => {
+            let card = ctx.card.get()?;
+            // The tune file lives under the models volume, the parent of the engine's root.
+            let volume = Path::new(&t.models_dir).parent().map(Path::to_path_buf);
+            let placement = CudaPlacement::new(0, card.governor.clone(), volume);
+            (
+                card.governor.clone(),
+                card.registry.clone(),
+                Arc::new(placement),
+            )
+        }
+        TextDevice::Cpu => {
+            let (g, r) = host_registry(ctx)?;
+            (g, r, Arc::new(HostPlacement))
+        }
+    };
+    let settings = PoolSettings {
+        max_batch: t.max_batch,
+        max_queue_delay: Duration::from_micros(t.max_queue_delay_us.into()),
+        queue_size: usize::try_from(t.queue_size).unwrap_or(usize::MAX),
+        backfill_min_share: c.admission.backfill_min_share,
+        idle_evict: (t.idle_evict_s > 0).then(|| Duration::from_secs(t.idle_evict_s)),
+    };
+    Ok(EncoderPool::new(
+        registry,
+        governor,
+        placement,
+        Arc::new(SystemClock),
+        (settings, Arc::clone(ctx.metrics)),
+    ))
+}
+
+/// The native backends of `[text]` for the roles this process serves. Nothing is loaded on
+/// the card yet: every encoder loads on its first call.
+#[must_use]
+pub fn native_backends(ctx: &RouteCtx<'_>) -> Backends {
+    let t = &ctx.settings.config.text;
+    let selection = RoleSelection::from_config(&t.roles);
+    let mut skipped = Vec::new();
+    let sets = sets(t, &mut skipped);
+    let needs_pool = sets.encoders.iter().any(|(role, _)| selection.wants(*role));
+    let pool = if needs_pool {
+        pool(ctx)
+            .map_err(|reason| skipped.push(format!("the text encoders: {reason}")))
+            .ok()
+    } else {
+        None
+    };
+    let (backends, more) = build(pool.as_ref(), &sets, &selection);
+    skipped.extend(more);
+    for reason in &skipped {
+        tracing::warn!(%reason, "a text model is not served");
+    }
+    backends
 }

@@ -63,7 +63,7 @@ ct2 = ["ot-engine-asr/ct2"]
 ct2-cuda = ["ot-engine-asr/ct2-cuda"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench` (plan section 9).
-kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels"]
+kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "ot-engine-text/kernels"]
 gender = ["ot-engine-diar/gender"]
 
 [dev-dependencies]

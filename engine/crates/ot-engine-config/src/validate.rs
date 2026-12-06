@@ -199,6 +199,29 @@ fn text(k: &mut Checker<'_>, c: &EngineConfig) {
     }
     k.range("text.queue_size", t.queue_size.into(), 1, 65_536);
     k.range("text.workers", t.workers.into(), 1, 256);
+    k.range("text.max_batch", t.max_batch.into(), 1, 64);
+    k.range(
+        "text.max_queue_delay_us",
+        t.max_queue_delay_us.into(),
+        0,
+        1_000_000,
+    );
+    k.range("text.idle_evict_s", t.idle_evict_s, 0, 86_400);
+    k.range("text.cpu_threads", t.cpu_threads.into(), 1, 256);
+    let sets = [
+        ("text.classify", &t.classify),
+        ("text.rerank", &t.rerank),
+        ("text.embed", &t.embed),
+    ];
+    for (i, (key, list)) in sets.iter().enumerate() {
+        for (j, set) in list.iter().enumerate() {
+            let earlier =
+                list[..j].contains(set) || sets[..i].iter().any(|(_, other)| other.contains(set));
+            if earlier {
+                k.fail(key, set, "is listed twice; a model set serves one role");
+            }
+        }
+    }
 }
 
 /// `registry.min_residency_s` is bounded; `registry.load_order` names each model once, and only

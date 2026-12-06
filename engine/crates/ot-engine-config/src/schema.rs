@@ -47,6 +47,40 @@ pub struct TextConfig {
     pub queue_size: u32,
     /// Calls each role runs at once.
     pub workers: u32,
+    /// The models root the text sets were pulled into (`<models_dir>/<set dir>/<revision>/`).
+    pub models_dir: String,
+    /// Model sets (as named in the model manifest) served by `Text.Classify`.
+    pub classify: Vec<String>,
+    /// Model sets served by `Text.Rerank`.
+    pub rerank: Vec<String>,
+    /// Model sets served by `Text.EmbedText` and `POST /v1/embeddings`.
+    pub embed: Vec<String>,
+    /// The spaCy set `Text.Ner` and `Text.DetectPii` run on; empty for none.
+    pub spacy: String,
+    /// NLTK's `punkt_tab/english` directory `Text.Sentences` reads; empty for none.
+    pub punkt_dir: String,
+    /// Where the encoders run.
+    pub device: TextDevice,
+    /// Calls one encoder forward pass may join (the dynamic batcher's cap).
+    pub max_batch: u32,
+    /// How long the oldest queued call waits for others to join its batch, in microseconds.
+    pub max_queue_delay_us: u32,
+    /// An encoder unused this long gives its memory back, in seconds; 0 keeps it until another
+    /// model needs the room.
+    pub idle_evict_s: u64,
+    /// Threads of the CPU pool spaCy and the PII analyzer run on.
+    pub cpu_threads: u32,
+}
+
+/// Where the `Text` encoders run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextDevice {
+    /// The card the process sees as ordinal 0, FP16 weights on the engine's kernels.
+    #[serde(rename = "cuda")]
+    Cuda,
+    /// The host, FP32 weights.
+    #[serde(rename = "cpu")]
+    Cpu,
 }
 
 /// A `Text` role, named by its contract feature, or `all`.

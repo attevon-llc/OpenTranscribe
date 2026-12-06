@@ -117,6 +117,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
                     "ot-encoder",
                     "ot-spacy",
                     "ot-pii",
+                    // RF-T2: Text.Sentences on the transcript assembly's Punkt port.
+                    "ot-engine-assemble",
                 ][..],
             ),
         ),

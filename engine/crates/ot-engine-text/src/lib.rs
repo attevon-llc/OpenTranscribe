@@ -15,6 +15,9 @@
 //! - [`tokenize`]: the pinned `tokenizers` crate, called as Python's fast tokenizers are;
 //! - [`offsets`]: UTF-8 byte to code point offsets for span producers.
 //!
+//! - [`native`]: the real backends (RF-T2): the encoders through the model registry and the
+//!   VRAM governor, spaCy, Punkt.
+//!
 //! Fake backends for tests are in `fake` (feature `test-fakes`).
 
 #![forbid(unsafe_code)]
@@ -26,6 +29,7 @@ pub mod error;
 pub mod fake;
 pub mod lane;
 pub mod limits;
+pub mod native;
 pub mod offsets;
 pub mod roles;
 pub mod service;
@@ -36,7 +40,7 @@ pub use backend::{
     ModelInfo, NerOptions, PiiDetector, Reranker, SentenceSplitter, SpanNer, TextSpan,
 };
 pub use error::TextError;
-pub use lane::LaneConfig;
+pub use lane::{AudioBacklog, LaneConfig, NoAudio};
 pub use limits::{MAX_CODE_POINTS, MAX_TEXTS};
 pub use offsets::CodePointIndex;
 pub use roles::{MissingRoles, Role, RoleSelection};

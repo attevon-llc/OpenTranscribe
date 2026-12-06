@@ -233,5 +233,32 @@ roles = ["all"]
 # Calls each admission class (interactive, bulk, backfill) may queue per role; one more is
 # refused with RESOURCE_EXHAUSTED and a retry delay.
 queue_size = 256
-# Calls each role runs at once.
-workers = 2
+# Calls each role runs at once. An encoder's calls are batched across roles' workers, so this
+# also bounds how many calls one forward pass can join.
+workers = 8
+# The models root the text sets were pulled into: <models_dir>/<set dir>/<revision>/ (the set
+# names and revisions are engine/models/manifest.toml's). A set that is not verified there is
+# not served, with the reason logged.
+models_dir = "/models/engine"
+# Model sets per role, as named in the manifest. Toxicity is backfill work (post-transcript
+# scans) and evicted first; the reranker and the search embedder serve people waiting and are
+# evicted last (full-pipeline plan section 6).
+classify = ["toxicity-en", "toxicity-multi"]
+# Text.Rerank: the chat reranker (rerank-multi is the opt-in multilingual one).
+rerank = ["rerank-en"]
+# Text.EmbedText and POST /v1/embeddings: the default search embedder.
+embed = ["embed-minilm-l6"]
+# The spaCy set Ner and DetectPii run on ("" for none).
+spacy = "spacy"
+# NLTK's punkt_tab English model, which Sentences reads ("" for none).
+punkt_dir = "/models/nltk_data/tokenizers/punkt_tab/english"
+# "cuda": the card the process sees as ordinal 0, FP16; "cpu": the host, FP32.
+device = "cuda"
+# Calls one encoder forward pass may join.
+max_batch = 16
+# How long the oldest queued call waits for others to join its pass (us).
+max_queue_delay_us = 2000
+# An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room.
+idle_evict_s = 900
+# Threads of the CPU pool spaCy and the PII analyzer run on.
+cpu_threads = 4

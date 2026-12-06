@@ -68,3 +68,32 @@ sha256 = ""
 name = "wespeaker-multimask-tail.safetensors"
 size = 0
 sha256 = ""
+
+# The gender classifier (`prithivMLmods/Common-Voice-Gender-Detection`, a wav2vec2-base fine-tune,
+# Apache-2.0). No conversion: the engine's wav2vec2 encoder reads the safetensors and the
+# preprocessor config as published. The revision is pinned in docs/benchmark-corpus/
+# model_parity_sets.json (id `gender`) and a test keeps the two equal. This is the upstream
+# repository; the project mirror replaces it once the owner's Hugging Face organisation exists.
+# Locked like `diar`: `ot-engine models lock --set gender` after a pull.
+
+[sets.gender]
+repository = "prithivMLmods/Common-Voice-Gender-Detection"
+revision = "ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee"
+dir = "gender"
+license = "Apache-2.0"
+gated = false
+
+[[sets.gender.files]]
+name = "model.safetensors"
+size = 0
+sha256 = ""
+
+[[sets.gender.files]]
+name = "config.json"
+size = 0
+sha256 = ""
+
+[[sets.gender.files]]
+name = "preprocessor_config.json"
+size = 0
+sha256 = ""

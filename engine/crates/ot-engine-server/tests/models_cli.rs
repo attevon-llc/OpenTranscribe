@@ -453,3 +453,28 @@ fn status_exits_0_only_when_verified() {
     assert_eq!(after.status.code(), Some(0));
     assert_eq!(text(&after.stdout).trim(), "verified");
 }
+
+#[test]
+fn the_gender_set_is_the_revision_the_parity_sets_file_pins() {
+    let parity: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../docs/benchmark-corpus/model_parity_sets.json"
+    ))
+    .unwrap();
+    let entry = parity["models"]
+        .as_array()
+        .and_then(|models| models.iter().find(|m| m["id"] == "gender"))
+        .expect("the parity file lists the gender model");
+    let gender = Manifest::embedded().unwrap().set("gender").unwrap().clone();
+    assert_eq!(entry["repo"], gender.repository.as_str());
+    assert_eq!(entry["revision"], gender.revision.as_str());
+    assert_eq!(entry["licence"], gender.license.as_str());
+    let files: Vec<&str> = gender.files.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(
+        files,
+        [
+            "model.safetensors",
+            "config.json",
+            "preprocessor_config.json"
+        ]
+    );
+}

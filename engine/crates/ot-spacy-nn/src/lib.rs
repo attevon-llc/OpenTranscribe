@@ -16,6 +16,8 @@ use std::path::PathBuf;
 
 pub mod hash;
 pub mod layers;
+pub mod parser_model;
+pub mod tagger;
 pub mod thinc_bytes;
 pub mod tok2vec;
 

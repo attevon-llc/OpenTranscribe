@@ -1,11 +1,13 @@
 //! Per-layer numerics against thinc on the goldens: both tok2vec chains (embed and every
-//! residual block). Bar: rel-L2 at most 1e-6 per document and
+//! residual block), the tagger logits and the parser's token vectors. Bar: rel-L2 at most 1e-6 per document and
 //! layer (plan section 4.3); the run also prints the share of bit-identical values.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use ndarray::Array2;
+use ot_spacy_nn::parser_model::ParserModel;
+use ot_spacy_nn::tagger::Tagger;
 use ot_spacy_nn::thinc_bytes::ThincModel;
 use ot_spacy_nn::tok2vec::Tok2Vec;
 
@@ -65,6 +67,11 @@ fn every_layer_matches_thinc() -> TestResult {
     let dir = package_dir()?;
     let shared = tok2vec(&dir, "tok2vec")?;
     let ner_t2v = tok2vec(&dir, "ner")?;
+    let tagger = Tagger::from_files(
+        &std::fs::read(dir.join("tagger/model"))?,
+        &std::fs::read(dir.join("tagger/cfg"))?,
+    )?;
+    let parser = ParserModel::from_bytes(&std::fs::read(dir.join("parser/model"))?)?;
     let mut table = Table::default();
     for doc in goldens()? {
         let features = doc.features();
@@ -79,6 +86,11 @@ fn every_layer_matches_thinc() -> TestResult {
                 table.compare_matrix(&format!("{prefix}.{name}"), block, &oracle[&name])?;
             }
         }
+        let tokvecs = shared.forward(&features);
+        let scores = tagger.scores(tokvecs.view());
+        table.compare_matrix("tagger.scores", &scores, &doc.tagger_scores)?;
+        let parser_vecs = parser.token_vectors(tokvecs.view());
+        table.compare_matrix("parser.tokvecs", &parser_vecs, &doc.parser_tokvecs)?;
     }
     table.print_and_check();
     Ok(())

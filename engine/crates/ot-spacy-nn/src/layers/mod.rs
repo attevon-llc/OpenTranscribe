@@ -7,5 +7,6 @@
 pub mod gemm;
 pub mod hashembed;
 pub mod layernorm;
+pub mod linear;
 pub mod maxout;
 pub mod window;

@@ -36,6 +36,10 @@ pub struct Golden {
     #[serde(default)]
     pub tok2vec: BTreeMap<String, String>,
     #[serde(default)]
+    pub tagger_scores: String,
+    #[serde(default)]
+    pub parser_tokvecs: String,
+    #[serde(default)]
     pub ner_tok2vec: BTreeMap<String, String>,
 }
 

@@ -27,6 +27,8 @@ ot-engine-text.workspace = true
 base64.workspace = true
 clap.workspace = true
 reqwest.workspace = true
+# The CPU budget's niceness (src/cpu.rs): https://docs.rs/rustix/1.1.6/rustix/process/fn.setpriority_process.html
+rustix = { workspace = true, features = ["process"] }
 sha2.workspace = true
 toml.workspace = true
 toml_edit.workspace = true

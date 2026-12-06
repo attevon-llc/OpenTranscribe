@@ -36,6 +36,45 @@ pub struct EngineConfig {
     pub vad: VadConfig,
     /// The `Text` service: roles and admission.
     pub text: TextConfig,
+    /// The CPU the engine may take from the machine it shares.
+    pub cpu: CpuConfig,
+}
+
+/// The CPU budget: how much of the machine the engine's own threads take and at which
+/// priority. `profile` picks one of the two budgets; both are always written out, so an
+/// operator changes one number of one profile without restating the other.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CpuConfig {
+    /// Which budget applies.
+    pub profile: CpuProfile,
+    /// The budget of a dedicated host or a pod with its own CPU limit.
+    pub server: CpuBudgetConfig,
+    /// The budget of a laptop or workstation a person is using.
+    pub desktop: CpuBudgetConfig,
+}
+
+/// Which CPU budget applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CpuProfile {
+    /// `[cpu.server]`.
+    Server,
+    /// `[cpu.desktop]`.
+    Desktop,
+}
+
+/// One CPU budget.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CpuBudgetConfig {
+    /// Share of the cores the process may run on that its own CPU threads use (0 to 1).
+    pub cores_share: f64,
+    /// Scheduling niceness of every engine thread (0 normal to 19 lowest).
+    pub nice: u8,
+    /// Backfill calls each `Text` role runs at once, always; 0 throttles backfill only while
+    /// audio work is in flight.
+    pub backfill_max_running: u32,
 }
 
 /// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).

@@ -337,3 +337,30 @@ max_queue_delay_us = 2000
 idle_evict_s = 900
 # Threads of the CPU pool spaCy and the PII analyzer run on.
 cpu_threads = 4
+
+[cpu]
+# Who else uses this machine. "server": a dedicated host or a pod with its own CPU limit, where
+# the engine may take every core. "desktop": a laptop or workstation a person is using, where
+# the engine takes a share of the cores at a lower priority and background work trickles, so the
+# machine stays responsive (OT_ENGINE__CPU__PROFILE=desktop).
+profile = "server"
+
+[cpu.server]
+# Share of the cores the process may run on (std::thread::available_parallelism, which honours
+# the cgroup CPU quota and the affinity mask) that the engine's own CPU threads use: the async
+# runtime's workers, the Text CPU pool and diarization clustering. At least one thread.
+cores_share = 1.0
+# Scheduling niceness of every engine thread, 0 (normal) to 19 (lowest). Lowering priority needs
+# no privilege; the engine never raises it above what it started with.
+nice = 0
+# Backfill calls (indexing, toxicity, PII, re-embeds) each Text role runs at once, always.
+# 0: backfill is throttled to one call only while audio work is in flight.
+backfill_max_running = 0
+
+[cpu.desktop]
+# Share of the cores the engine's own CPU threads use (see cpu.server.cores_share).
+cores_share = 0.5
+# Niceness: the person's foreground work is scheduled first.
+nice = 10
+# One backfill call per Text role at a time, whether or not audio work is in flight.
+backfill_max_running = 1

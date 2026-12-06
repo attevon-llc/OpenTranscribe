@@ -6,6 +6,7 @@
 
 pub mod asr;
 pub mod card_rules;
+pub mod cpu;
 pub mod decode_settings;
 pub mod diar;
 pub mod gpu_glue;

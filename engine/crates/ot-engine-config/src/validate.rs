@@ -4,7 +4,8 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, EngineConfig, ParakeetModelConfig, Residency, TextRole,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, ParakeetModelConfig, Residency,
+    TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -144,6 +145,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     model_ranges(k, c);
     registry(k, c);
     text(k, c);
+    cpu(k, c);
     for (id, b) in [
         (
             "whisper-large-v3-turbo",
@@ -301,6 +303,30 @@ fn batching(k: &mut Checker<'_>, p: &str, b: &BatchingConfig) {
                 format!("each must be between 1 and max_batch ({max})"),
             );
         }
+    }
+}
+
+/// Both CPU budgets are in range, whichever one `cpu.profile` picks.
+fn cpu(k: &mut Checker<'_>, c: &EngineConfig) {
+    let budgets: [(&str, &CpuBudgetConfig); 2] = [
+        ("cpu.server", &c.cpu.server),
+        ("cpu.desktop", &c.cpu.desktop),
+    ];
+    for (table, b) in budgets {
+        if !(b.cores_share > 0.0 && b.cores_share <= 1.0) {
+            k.fail(
+                &format!("{table}.cores_share"),
+                b.cores_share,
+                "must be above 0 and at most 1",
+            );
+        }
+        k.range(&format!("{table}.nice"), b.nice.into(), 0, 19);
+        k.range(
+            &format!("{table}.backfill_max_running"),
+            b.backfill_max_running.into(),
+            0,
+            256,
+        );
     }
 }
 

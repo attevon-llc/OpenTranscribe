@@ -92,9 +92,8 @@ def _stub_cold_scenario(path: Path, marker: Path) -> None:
         "#!/bin/bash\n"
         f'echo "invoked $0 $*" >> {marker}\n'
         'mkdir -p "$TEST_ROOT"\n'
-        'printf "nltk\\n" > "$TEST_ROOT/groups-expected.txt"\n'
-        'printf "nltk\\t0\\t1\\n" > "$TEST_ROOT/groups.tsv"\n'
-        'printf "nltk\\tpass\\t\\n" > "$TEST_ROOT/artifacts.tsv"\n'
+        'printf "provision\\t0\\t1\\t0\\n" > "$TEST_ROOT/groups.tsv"\n'
+        'printf "engine\\tpass\\t\\nnltk\\tpass\\t\\n" > "$TEST_ROOT/artifacts.tsv"\n'
         'printf "pass\\tnamed pathsec\\n" > "$TEST_ROOT/hardlink.tsv"\n'
         'echo "verified stub" > "$TEST_ROOT/provenance.txt"\n'
         "exit 0\n"

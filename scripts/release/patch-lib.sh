@@ -146,9 +146,10 @@ declare -a PATCH_REHEARSAL_TRIGGERS=(
     'scripts/model_download/'
     # ...the data-dir permission repair the NLTK step runs inside the image before nltk.download.
     'backend/app/utils/nltk_offline.py'
-    # ...and the engine's own provisioning: the manifest of pinned sets and the code that pulls,
-    # converts, exports and verifies them (`ot-engine models`), run by download-models.sh.
+    # ...and the engine's own provisioning: the manifest of pinned sets that download-models.sh
+    # pulls, converts, exports and verifies.
     'engine/models/manifest.toml'
+    # ...and the code of `ot-engine models`, which runs inside the engine image under test.
     'engine/crates/ot-engine-server/src/models'
 )
 

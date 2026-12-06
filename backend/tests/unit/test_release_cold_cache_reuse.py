@@ -20,7 +20,7 @@ from tests.unit.test_release_cold_model_download import _scratch
 
 pytestmark = pytest.mark.unit
 
-PASS_EVIDENCE = _WRITE_EVIDENCE.format(pyannote_rc=0, rc=0)
+PASS_EVIDENCE = _WRITE_EVIDENCE.format(run_rc=0, rc=0)
 VERSION = "v9.9.9"
 
 
@@ -74,7 +74,7 @@ def test_cold_only_runs_d_alone_records_root_and_image_and_keeps_the_cache(tmp_p
 
 
 def test_cold_only_failure_leaves_no_reusable_evidence(tmp_path: Path):
-    repo, _ = _scratch(tmp_path, _WRITE_EVIDENCE.format(pyannote_rc=1, rc=1))
+    repo, _ = _scratch(tmp_path, _WRITE_EVIDENCE.format(run_rc=1, rc=1))
     _docker(repo, "sha256:abc", tmp_path / "docker.log")
     proc = _cold_only(repo, tmp_path)
     assert proc.returncode == 1
@@ -123,7 +123,7 @@ def test_early_evidence_that_no_longer_passes_the_oracle_is_not_reused(tmp_path:
     repo, markers = _scratch(tmp_path, PASS_EVIDENCE)
     _docker(repo, "sha256:abc", tmp_path / "docker.log")
     assert _cold_only(repo, tmp_path).returncode == 0
-    (tmp_path / "early" / "groups.tsv").write_text("whisperx\t0\t1\npyannote\t1\t1\n")
+    (tmp_path / "early" / "groups.tsv").write_text("provision\t1\t1\t0\n")
     _invoke(repo, [VERSION], {})
     assert (markers / "cold.log").read_text().count("ran") == 2
 

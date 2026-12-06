@@ -21,6 +21,17 @@ char_end]` with the end exclusive.
   search `<mark>` inside the segment does not matter.
 - `wordPick.ts` — click to seek: `caretPositionFromPoint` (fallback `caretRangeFromPoint`) to a segment
   text offset to a word. A non-collapsed selection never seeks. Words are not tab stops.
+- `followScroll.ts` — `createFollowScroll({container, mode})` for "jump to live" (`live`: bottom, within 48 px
+  counts as following, `newCount` of lines added while detached) and "resume auto-scroll" (`playback`: the
+  active segment one third down the viewport). Only a user action detaches (wheel, touch, scroll keys,
+  scrollbar drag, then the scroll it causes); the controller's own scrolling is ignored. `resume()` for the
+  pill and for a click on a word or segment, `pause()` for the Pause scrolling button (WCAG 2.2.2). Playback
+  scrolling is instant under `prefers-reduced-motion`.
+- `announcer.ts` — `createAnnouncer({minGapMs, categoryGapMs?})`: one visually hidden polite `role=status`
+  region plus a separate `role=alert` region. The first message goes out at once, then no two closer than
+  `minGapMs` (a category may have a longer gap, e.g. 5000 for status); same-category messages replace each
+  other, categories ready together are spoken as one. `alert()` is only for an error ending the session.
+  Whether to announce at all (partials never, committed lines opt-in) is the view's policy.
 
 ## Conventions / patterns
 

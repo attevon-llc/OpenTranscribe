@@ -62,6 +62,7 @@ export const sectionLoaders = {
   dataManagement: () => import('$components/settings/DataManagementSection.svelte'),
   retention: () => import('$components/settings/RetentionSettings.svelte'),
   cache: () => import('$components/settings/CacheSettings.svelte'),
+  playback: () => import('$components/settings/PlaybackSettings.svelte'),
   backup: () => import('$components/settings/BackupSettings.svelte'),
   // The shell opens on its Local tab; start that chunk with the shell instead of after it mounts,
   // so the two arrive together rather than one round trip apart.

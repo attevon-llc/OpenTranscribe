@@ -18,14 +18,27 @@ ot-engine-vad.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util.workspace = true
+# The native Whisper backend (feature `native`, WN plan section 5.11): the ot-whisper runtime,
+# the model's Hugging Face tokenizer, L2-C's model runner and batcher, and the CUDA runtime the
+# lane opens. Docs: https://docs.rs/tokenizers/0.23.2/tokenizers/tokenizer/struct.Tokenizer.html
+# (from_file, encode, decode, token_to_id).
+ot-engine-gpu = { workspace = true, optional = true }
+ot-whisper = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
+cudakit = { workspace = true, optional = true }
 # The fakes build their job contexts with a nil id (feature `test-fakes`).
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Turns on `test-fakes` for this crate's own tests, so `cargo test --workspace` runs them.
-ot-engine-asr = { path = ".", features = ["test-fakes"] }
+# Turns on `test-fakes` and `native` for this crate's own tests, so `cargo test --workspace`
+# runs them (the native backend's run on the host reference lane, tests/native_host.rs).
+ot-engine-asr = { path = ".", features = ["test-fakes", "native"] }
+# tests/native_host.rs exports the synthetic Whisper and sets the runner's batcher.
+ot-whisper.workspace = true
+ot-engine-gpu.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
 # The per-file example (examples/asr_file.rs): its CLI, WAV input, the Silero VAD and the
 # hypothesis's audio hash.
@@ -50,3 +63,7 @@ ct2 = []
 ct2-cuda = []
 # Fake backends and fake PCM for the tests of this crate and of the server.
 test-fakes = ["dep:uuid"]
+# Whisper on ot-whisper's decode lane (WN, LN-D). Builds without a GPU or toolkit; the CUDA
+# kernels are embedded by `native-kernels`.
+native = ["dep:ot-engine-gpu", "dep:ot-whisper", "dep:tokenizers", "dep:cudakit"]
+native-kernels = ["native", "ot-whisper/kernels"]

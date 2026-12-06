@@ -3,6 +3,7 @@
 //! section 5.9) produce an [`Alignment`] per window and hand it here, so words are assembled by
 //! one module whatever decoded them.
 //!
+//! - `native` (feature `native`): the native Whisper backend on `ot-whisper`'s decode lane.
 //! - [`plan`]: the batched pipeline's windows from the VAD stream (`get_speech_timestamps` with
 //!   the 30 s maximum, then `collect_chunks`).
 //! - [`post`]: v0.7.0's segment and word clean-up (`_collect_segments`).
@@ -12,6 +13,8 @@
 //!
 //! Ported from faster-whisper 1.2.1 (MIT; `NOTICE`), the engine v0.7.0 runs.
 
+#[cfg(feature = "native")]
+pub mod native;
 pub mod plan;
 pub mod post;
 pub mod speech_map;

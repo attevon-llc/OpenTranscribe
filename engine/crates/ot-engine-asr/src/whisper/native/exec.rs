@@ -1,0 +1,500 @@
+//! The executor on the model runner thread: windows of every job share one decode lane, admitted
+//! as rows free up and stepped between the runner's polls (`ot_engine_gpu::runner::Continuous`),
+//! so files decode together on one loaded model (continuous batching across jobs). Language
+//! detections run on a small lane of their own, because a lane shares its suppression rules.
+//!
+//! Results leave the lane in any order; [`Reorder`] puts each job's back in window order, and
+//! the job's [`FileTimeline`] turns them into segments in that order (the word timing carries
+//! state from window to window), which then go to the job's sink.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
+use std::time::{Duration, Instant};
+
+use ot_engine_gpu::batcher::Batch;
+use ot_engine_gpu::runner::Continuous;
+use ot_whisper::align::AlignMatrix;
+use ot_whisper::lane::{AlignRequest, LaneDevice, LaneError, LaneWindow, OpenGate, WhisperLane};
+use ot_whisper::lid::{language_code, probability};
+use ot_whisper::mel::{FRAMES, PadMode};
+use ot_whisper::pipeline::{Delivered, Reorder};
+use ot_whisper::reference::search::{WindowResult as LaneResult, WindowSearch};
+use tokio_util::sync::CancellationToken;
+
+use super::segments::{DecodedWindow, FileTimeline};
+use super::text::{Prompt, WhisperText};
+use crate::backend::{WindowFailure, WindowOutcome, WindowSink};
+use crate::calibration::finish_segments;
+use crate::error::AsrError;
+use crate::types::{LanguageScore, WindowResult, WindowStats};
+
+/// The batch key: transcription windows and language detections never share a batch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// A window to transcribe.
+    Transcribe,
+    /// A language detection.
+    Detect,
+}
+
+/// What a job's windows share.
+#[derive(Debug)]
+pub struct JobPlan {
+    /// Unique per submission.
+    pub id: u64,
+    /// Each window's `(offset, duration)` on the speech timeline, seconds.
+    pub windows: Vec<(f64, f64)>,
+    /// Every speech chunk of the file, `[start, end)` samples, in order.
+    pub chunks: Vec<[u64; 2]>,
+    /// Duration of the file, seconds.
+    pub audio_len_s: f64,
+    /// The decoder prompt.
+    pub prompt: Prompt,
+    /// The search.
+    pub search: WindowSearch,
+    /// The language the windows decode in.
+    pub language: LanguageScore,
+    /// The model's timing offset, ms.
+    pub offset_ms: i32,
+    /// Where results go.
+    pub sink: WindowSink,
+    /// The job's cancellation.
+    pub cancel: CancellationToken,
+}
+
+impl JobPlan {
+    fn last_index(&self) -> u32 {
+        u32::try_from(self.windows.len().saturating_sub(1)).unwrap_or(u32::MAX)
+    }
+}
+
+/// One unit of work on the runner.
+#[derive(Debug)]
+pub enum Work {
+    /// A transcription window.
+    Window {
+        /// Its job.
+        job: Arc<JobPlan>,
+        /// Its index in the job.
+        index: u32,
+        /// Its audio, s16 at 16 kHz, its spans laid end to end.
+        pcm: Vec<i16>,
+    },
+    /// A language detection over the first 30 s of a file's speech.
+    Detect {
+        /// The probe windows' audio.
+        pcm: Vec<Vec<i16>>,
+        /// Where the answer goes.
+        reply: SyncSender<Result<LanguageScore, AsrError>>,
+    },
+}
+
+impl Work {
+    /// The job of a window, `None` for a detection.
+    #[must_use]
+    pub fn job_id(&self) -> Option<u64> {
+        match self {
+            Self::Window { job, .. } => Some(job.id),
+            Self::Detect { .. } => None,
+        }
+    }
+}
+
+/// Log-mel features of windows of s16 audio: `[n_mels][3000]` each, faster-whisper's padding.
+pub trait Featurize {
+    /// Mel bins.
+    fn n_mels(&self) -> usize;
+    /// The features of `pcm`.
+    ///
+    /// # Errors
+    ///
+    /// The front end or the device failed.
+    fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError>;
+}
+
+/// What travels with a window through the lane.
+#[derive(Debug)]
+pub struct Tag {
+    job: Arc<JobPlan>,
+    index: u32,
+    admitted: Instant,
+    queued: Duration,
+    h2d_bytes: u64,
+}
+
+/// The decode lane (windows tagged with their job) and the detection lane.
+pub type Lanes<D, L> = (WhisperLane<D, Tag>, WhisperLane<L, ()>);
+
+/// The decode lane, the detection lane and the jobs in flight.
+pub struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
+    lane: WhisperLane<D, Tag>,
+    lid: WhisperLane<L, ()>,
+    lid_search: WindowSearch,
+    features: F,
+    text: Arc<WhisperText>,
+    reorder: Reorder<Tag>,
+    timelines: HashMap<u64, FileTimeline>,
+    in_flight: BTreeMap<(u64, u32), Arc<JobPlan>>,
+    broken: Option<String>,
+    on_fault: Box<dyn Fn(&str) + Send>,
+}
+
+/// The longest a detection may take, in lane advances.
+const MAX_DETECT_ADVANCES: usize = 64;
+
+impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
+    /// An executor over a decode lane and a detection lane. `on_fault` is told once when the
+    /// device fails; every later window then fails at once.
+    pub fn new(
+        (lane, lid): Lanes<D, L>,
+        lid_search: WindowSearch,
+        features: F,
+        text: Arc<WhisperText>,
+        on_fault: Box<dyn Fn(&str) + Send>,
+    ) -> Self {
+        Self {
+            lane,
+            lid,
+            lid_search,
+            features,
+            text,
+            reorder: Reorder::default(),
+            timelines: HashMap::new(),
+            in_flight: BTreeMap::new(),
+            broken: None,
+            on_fault,
+        }
+    }
+
+    fn fail(&mut self, job: &Arc<JobPlan>, index: u32, error: LaneError) {
+        let tag = Tag {
+            job: Arc::clone(job),
+            index,
+            admitted: Instant::now(),
+            queued: Duration::ZERO,
+            h2d_bytes: 0,
+        };
+        self.push(tag, index, Err(error), None);
+    }
+
+    fn push(
+        &mut self,
+        tag: Tag,
+        index: u32,
+        result: Result<LaneResult, LaneError>,
+        alignment: Option<AlignMatrix>,
+    ) {
+        let last = index == tag.job.last_index();
+        let job = tag.job.id;
+        self.in_flight.remove(&(job, index));
+        self.reorder.push(
+            Delivered {
+                job,
+                index,
+                tag,
+                result,
+                alignment,
+            },
+            last,
+        );
+    }
+
+    fn admit_windows(&mut self, items: Vec<(Work, Duration)>) {
+        let mut take = Vec::new();
+        for (work, queued) in items {
+            let Work::Window { job, index, pcm } = work else {
+                continue;
+            };
+            if let Some(reason) = self.broken.clone() {
+                self.fail(&job, index, LaneError::Device(reason));
+            } else if job.cancel.is_cancelled() {
+                self.fail(&job, index, LaneError::Fit("the job was cancelled".into()));
+            } else {
+                take.push((job, index, pcm, queued));
+            }
+        }
+        if take.is_empty() {
+            self.deliver();
+            return;
+        }
+        let pcm: Vec<Vec<i16>> = take.iter_mut().map(|t| std::mem::take(&mut t.2)).collect();
+        match self.features.features(&pcm) {
+            Ok(features) => {
+                for ((job, index, _, queued), (feats, audio)) in
+                    take.into_iter().zip(features.into_iter().zip(&pcm))
+                {
+                    self.admit_one((job, index), feats, audio.len(), queued);
+                }
+            }
+            Err(e) => {
+                for (job, index, _, _) in take {
+                    self.fail(&job, index, LaneError::Device(e.to_string()));
+                }
+            }
+        }
+        self.deliver();
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "int(ceil(duration) * 100) mel frames of a window of at most 30 s"
+    )]
+    fn admit_one(
+        &mut self,
+        (job, index): (Arc<JobPlan>, u32),
+        features: Vec<f32>,
+        samples: usize,
+        queued: Duration,
+    ) {
+        let duration = job.windows.get(index as usize).map_or(0.0, |w| w.1);
+        let h2d_bytes = (samples * 2 + features.len() * 2) as u64;
+        let window = LaneWindow {
+            features: Arc::from(features),
+            prompt: job.prompt.tokens.clone(),
+            search: job.search.clone(),
+            align: Some(AlignRequest {
+                start_sequence: job.prompt.start_sequence.clone(),
+                num_frames: (duration.ceil() * 100.0) as usize,
+            }),
+            tag: Tag {
+                job: Arc::clone(&job),
+                index,
+                admitted: Instant::now(),
+                queued,
+                h2d_bytes,
+            },
+        };
+        self.in_flight.insert((job.id, index), Arc::clone(&job));
+        if let Err(rejected) = self.lane.admit(window) {
+            let (tag, error) = (rejected.window.tag, rejected.error);
+            self.push(tag, index, Err(error), None);
+        }
+    }
+
+    /// Hands every result now in order to its job.
+    fn deliver(&mut self) {
+        for d in self.reorder.drain() {
+            let job = Arc::clone(&d.tag.job);
+            let outcome = self.outcome(&job, d);
+            if !job.cancel.is_cancelled() {
+                // The receiver is gone when the job ended; the result has no reader then.
+                let _ = job.sink.blocking_send(outcome);
+            }
+        }
+    }
+
+    fn outcome(&mut self, job: &Arc<JobPlan>, d: Delivered<Tag>) -> WindowOutcome {
+        let index = d.index;
+        let last = index == job.last_index();
+        let result = self.window_result(job, d);
+        if last {
+            self.timelines.remove(&job.id);
+        }
+        result.map_err(|error| WindowFailure { index, error })
+    }
+
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "token counts are far below 2^23"
+    )]
+    fn window_result(
+        &mut self,
+        job: &Arc<JobPlan>,
+        d: Delivered<Tag>,
+    ) -> Result<WindowResult, AsrError> {
+        let decoded = d.result.map_err(|e| AsrError::Backend(e.to_string()))?;
+        let alignment = d.alignment.ok_or_else(|| {
+            AsrError::Backend("the window came back without its alignment".into())
+        })?;
+        let best = decoded
+            .hypotheses
+            .first()
+            .ok_or_else(|| AsrError::Backend("the window has no hypothesis".into()))?;
+        let (offset_s, duration_s) = job
+            .windows
+            .get(d.index as usize)
+            .copied()
+            .unwrap_or_default();
+        let n = best.tokens.len() as f32;
+        // faster-whisper: cum_logprob = score * len ^ length_penalty, avg = cum / (len + 1).
+        let length_penalty = job.search.length_penalty;
+        let avg_logprob = best.score * n.powf(length_penalty) / (n + 1.0);
+        let timeline = self
+            .timelines
+            .entry(job.id)
+            .or_insert_with(|| FileTimeline::new(&job.chunks, job.audio_len_s));
+        let segments = timeline.window(
+            &self.text,
+            &job.language.code,
+            &DecodedWindow {
+                tokens: &best.tokens,
+                alignment: &alignment,
+                offset_s,
+                duration_s,
+                avg_logprob,
+                no_speech_prob: decoded.no_speech_prob,
+            },
+        )?;
+        let probs = &alignment.text_token_probs;
+        let mean_token_confidence = if probs.is_empty() {
+            0.0
+        } else {
+            probs.iter().sum::<f32>() / probs.len() as f32
+        };
+        let features_d2h = (self.features.n_mels() * FRAMES * 2) as u64;
+        Ok(WindowResult {
+            index: d.index,
+            segments: finish_segments(segments, job.offset_ms, job.audio_len_s)?,
+            language: Some(job.language.clone()),
+            mean_token_confidence,
+            stats: WindowStats {
+                queue_s: d.tag.queued.as_secs_f64(),
+                compute_s: d.tag.admitted.elapsed().as_secs_f64(),
+                h2d_bytes: d.tag.h2d_bytes,
+                d2h_bytes: features_d2h + alignment.d2h_bytes() as u64,
+            },
+        })
+    }
+
+    fn detect(&mut self, pcm: &[Vec<i16>]) -> Result<LanguageScore, AsrError> {
+        if let Some(reason) = &self.broken {
+            return Err(AsrError::Backend(reason.clone()));
+        }
+        let features = self.features.features(pcm)?;
+        let frames: Vec<usize> = pcm
+            .iter()
+            .map(|p| {
+                PadMode::FeaturesZero
+                    .frames(p.len())
+                    .map_or(0, |f| f.out_frames)
+            })
+            .collect();
+        let window = LaneWindow {
+            features: Arc::from(detection_features(
+                &features,
+                &frames,
+                self.features.n_mels(),
+            )),
+            prompt: ot_whisper::lid::language_prompt(self.text.manifest()),
+            search: self.lid_search.clone(),
+            align: None,
+            tag: (),
+        };
+        self.lid
+            .admit(window)
+            .map_err(|r| AsrError::Backend(r.error.to_string()))?;
+        for _ in 0..MAX_DETECT_ADVANCES {
+            let advance = self
+                .lid
+                .advance(&mut OpenGate)
+                .map_err(|e| AsrError::Backend(e.to_string()))?;
+            if let Some(done) = advance.finished.into_iter().next() {
+                let result = done.result.map_err(|e| AsrError::Backend(e.to_string()))?;
+                let best = result
+                    .hypotheses
+                    .first()
+                    .ok_or_else(|| AsrError::Backend("the detection has no hypothesis".into()))?;
+                let token = best.tokens.first().copied().unwrap_or(u32::MAX);
+                let code = language_code(self.text.manifest(), token).ok_or_else(|| {
+                    AsrError::Backend(format!("the detection chose token {token}, not a language"))
+                })?;
+                return Ok(LanguageScore {
+                    code: code.to_owned(),
+                    probability: probability(best.score),
+                });
+            }
+        }
+        Err(AsrError::Backend("the detection did not finish".into()))
+    }
+
+    fn device_failed(&mut self, error: &LaneError) {
+        let reason = format!("the native Whisper device failed: {error}");
+        (self.on_fault)(&reason);
+        self.broken = Some(reason.clone());
+        let stranded: Vec<((u64, u32), Arc<JobPlan>)> =
+            std::mem::take(&mut self.in_flight).into_iter().collect();
+        for ((_, index), job) in stranded {
+            self.fail(&job, index, LaneError::Device(reason.clone()));
+        }
+        self.deliver();
+    }
+}
+
+/// The detection input: each probe window's own frames laid end to end, the first 3000 kept,
+/// one frame of -1.5 after the last when they do not fill the window, zeros after that
+/// (`np.concatenate(features + [np.full((n_mels, 1), -1.5)])`, then `pad_or_trim`).
+#[must_use]
+pub fn detection_features(windows: &[Vec<f32>], frames: &[usize], n_mels: usize) -> Vec<f32> {
+    let mut out = vec![0.0_f32; n_mels * FRAMES];
+    let mut t = 0;
+    'windows: for (features, &valid) in windows.iter().zip(frames) {
+        for frame in 0..valid.min(FRAMES) {
+            if t == FRAMES {
+                break 'windows;
+            }
+            for m in 0..n_mels {
+                out[m * FRAMES + t] = features.get(m * FRAMES + frame).copied().unwrap_or(0.0);
+            }
+            t += 1;
+        }
+    }
+    if t < FRAMES {
+        for m in 0..n_mels {
+            out[m * FRAMES + t] = -1.5;
+        }
+    }
+    out
+}
+
+impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec<D, L, F> {
+    fn room(&self) -> u32 {
+        if self.broken.is_some() {
+            return u32::MAX;
+        }
+        u32::try_from(self.lane.free_groups()).unwrap_or(u32::MAX)
+    }
+
+    fn admit(&mut self, batch: Batch<Work, Kind>) {
+        match batch.key {
+            Kind::Transcribe => {
+                self.admit_windows(
+                    batch
+                        .items
+                        .into_iter()
+                        .map(|i| (i.item, i.queued))
+                        .collect(),
+                );
+            }
+            Kind::Detect => {
+                for item in batch.items {
+                    if let Work::Detect { pcm, reply } = item.item {
+                        // The caller may have given up waiting; the answer then has no reader.
+                        let _ = reply.send(self.detect(&pcm));
+                    }
+                }
+            }
+        }
+    }
+
+    fn step(&mut self) -> bool {
+        if self.broken.is_some() || self.lane.is_idle() {
+            return false;
+        }
+        match self.lane.advance(&mut OpenGate) {
+            Ok(advance) => {
+                for done in advance.finished {
+                    let index = done.tag.index;
+                    self.push(done.tag, index, done.result, done.alignment);
+                }
+                self.deliver();
+                !self.lane.is_idle()
+            }
+            Err(e) => {
+                self.device_failed(&e);
+                false
+            }
+        }
+    }
+}

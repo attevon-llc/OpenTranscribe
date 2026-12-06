@@ -1,0 +1,279 @@
+"""Oracle for ot-pii: v0.7.0's Presidio analyzer, restricted to the ported recognizers (CPU).
+
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
+        scripts/pii_oracle/dump_patterns.py [--sets pii300,adv,b3,b3v070,e21,nemo500]
+
+Builds the analyzer exactly as the app does (``pii_presidio._build_analyzer(use_gliner=False)``)
+and, for every 2,000-character chunk (``_MAX_CHARS``, cut as ``detect_pii`` cuts), records:
+
+* ``tokens``: ``[idx, len, lemma, filtered]`` per spaCy token, ``filtered`` being
+  ``vocab[lemma].is_stop or vocab[lemma].is_punct`` (what ``NlpArtifacts.set_keywords`` asks);
+  ``keywords``: Presidio's keyword list, which the Rust side recomputes and checks;
+* ``results``: ``[entity, start, end, score, recognizer, score bits]`` of the **full** analyzer, kept to the
+  ported recognizers' entities, in Presidio's order.
+
+**Scope proof.** A second analyzer with every non-ported recognizer removed runs on the same NLP
+artifacts; the script fails unless its output equals the filtered full output on every chunk.
+Duplicate removal is per entity type and the enhancer per result, so a dropped recognizer can
+only matter through an entity type it shares: ``SpacyRecognizer`` lists ``PHONE_NUMBER``, but
+``en_core_web_sm`` has no label that maps to it (recorded under ``scope`` in the summary).
+
+The email check calls ``tldextract.extract``, which fetches the live Public Suffix List when it
+can; it is pinned here to tldextract's bundled snapshot, the list ot-pii carries.
+
+In-house sets (``pii300``, ``adv``, and the single-function vectors) are written with their text
+to ``engine/crates/ot-pii/tests/fixtures/``. Third-party sets (``b3``, ``b3v070``, ``e21``,
+``nemo500``) go to ``<work>/pii-patterns/`` and only their sha256 is committed
+(``tests/fixtures/third_party.sha256``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import ipaddress
+import json
+import os
+import struct
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(REPO / 'scripts' / 'model_parity'))
+
+FIXTURES = REPO / 'engine' / 'crates' / 'ot-pii' / 'tests' / 'fixtures'
+PORTED = (
+    'CreditCardRecognizer',
+    'UsBankRecognizer',
+    'UsSsnRecognizer',
+    'EmailRecognizer',
+    'IbanRecognizer',
+    'IpRecognizer',
+    'PhoneRecognizer',
+    'PatternRecognizer',
+)
+IN_HOUSE = ('pii300', 'adv')
+V070_HYP = Path('benchmark') / 'results' / 'v080' / 'baseline3' / 'v070-app' / 'hyp'
+
+
+def _bootstrap() -> None:
+    import oracle_common as oc
+
+    oc.bootstrap_app()
+    import tldextract
+
+    snapshot_only = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+    tldextract.extract = snapshot_only  # the email recognizer calls tldextract.extract
+
+
+def _v070_turns() -> list[dict[str, str]]:
+    """Speaker turns of the v0.7.0 app's baseline-3 transcripts (words joined per speaker run)."""
+    from parity_common import main_checkout
+
+    hyp = main_checkout() / V070_HYP
+    if not hyp.is_dir():
+        raise SystemExit(f'{hyp} missing: the v0.7.0 baseline-3 run has not been recorded')
+    units = []
+    for path in sorted(hyp.glob('*.json')):
+        doc = json.loads(path.read_text(encoding='utf-8'))
+        run: list[str] = []
+        speaker = None
+        turn = 0
+        for word in doc['words'] + [{'w': '', 'speaker': None}]:
+            if word['speaker'] != speaker and run:
+                units.append({'id': f'b3v070-{path.stem}#{turn}', 'text': ''.join(run).strip()})
+                turn += 1
+                run = []
+            speaker = word['speaker']
+            run.append(word['w'])
+    return units
+
+
+def set_units(name: str) -> list[dict[str, str]]:
+    import adversarial
+
+    if name == 'adv':
+        return adversarial.texts()
+    if name == 'b3v070':
+        return _v070_turns()
+    import oracle_pii_units as units
+
+    return units.set_units(name)[1]
+
+
+def chunks(units: list[dict[str, str]], size: int) -> list[dict[str, Any]]:
+    import oracle_common as oc
+
+    return oc.chunked(units, size)
+
+
+def _row(result: Any) -> list[Any]:
+    """``[entity, start, end, score, recognizer, score bits]``; the IEEE bits make the score
+    comparison independent of any JSON float parser."""
+    meta = result.recognition_metadata or {}
+    score = float(result.score)
+    bits = struct.pack('>d', score).hex()
+    return [result.entity_type, result.start, result.end, score, meta.get('recognizer_name'), bits]
+
+
+def _tokens(nlp: Any, artifacts: Any) -> list[list[Any]]:
+    vocab = nlp.vocab
+    return [
+        [t.idx, len(t), lemma, bool(vocab[lemma].is_stop or vocab[lemma].is_punct)]
+        for t, lemma in zip(artifacts.tokens, artifacts.lemmas, strict=True)
+    ]
+
+
+def analyse(names: list[str]) -> dict[str, Any]:
+    from app.services.redaction.detectors import pii_presidio
+
+    full = pii_presidio._build_analyzer(use_gliner=False)
+    ported = pii_presidio._build_analyzer(use_gliner=False)
+    for rec in list(ported.registry.recognizers):
+        if rec.name not in PORTED:
+            ported.registry.remove_recognizer(rec.name)
+    kept_entities = {e for r in ported.registry.recognizers for e in r.supported_entities}
+    spacy_nlp = full.nlp_engine.nlp['en']
+    mapping = full.nlp_engine.ner_model_configuration.model_to_presidio_entity_mapping
+    labels = spacy_nlp.get_pipe('ner').labels
+    scope = {
+        'ported': [r.name for r in ported.registry.recognizers],
+        'kept_entities': sorted(kept_entities),
+        'spacy_labels_mapping_to_kept': sorted(
+            label for label in labels if mapping.get(label) in kept_entities
+        ),
+    }
+    if scope['spacy_labels_mapping_to_kept']:
+        raise SystemExit(f'spaCy NER can emit a ported entity: {scope}')
+    out: dict[str, Any] = {'scope': scope, 'sets': {}, 'timing': {}}
+    for name in names:
+        rows = []
+        seconds = 0.0
+        for chunk in chunks(set_units(name), pii_presidio._MAX_CHARS):
+            artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
+            got = [
+                _row(r)
+                for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
+            ]
+            got = [r for r in got if r[0] in kept_entities]
+            started = time.perf_counter()
+            alone = ported.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
+            seconds += time.perf_counter() - started
+            if [_row(r) for r in alone] != got:
+                raise SystemExit(f'scope proof failed on {chunk["id"]}')
+            rows.append(
+                {
+                    'id': chunk['id'],
+                    'text': chunk['text'],
+                    'tokens': _tokens(spacy_nlp, artifacts),
+                    'keywords': list(artifacts.keywords),
+                    'results': got,
+                }
+            )
+        out['sets'][name] = rows
+        out['timing'][name] = {
+            'chunks': len(rows),
+            'chars': sum(len(r['text']) for r in rows),
+            'seconds_ported_analyze': round(seconds, 4),
+        }
+    return out
+
+
+def validators() -> dict[str, Any]:
+    from presidio_analyzer.predefined_recognizers import (
+        CreditCardRecognizer,
+        EmailRecognizer,
+        IbanRecognizer,
+        UsSsnRecognizer,
+    )
+
+    def outcome(fn: Any, value: str) -> Any:
+        try:
+            return fn(value)
+        except ValueError:
+            return 'ValueError'
+
+    def ip_ok(value: str) -> bool:
+        try:
+            ipaddress.ip_interface(value)
+        except ValueError:
+            return False
+        return True
+
+    import adversarial
+
+    cc, ib, ss, em = CreditCardRecognizer(), IbanRecognizer(), UsSsnRecognizer(), EmailRecognizer()
+    inputs = adversarial.validator_inputs()
+    return {
+        'luhn': [[v, outcome(cc.validate_result, v)] for v in inputs['luhn']],
+        'iban': [[v, outcome(ib.validate_result, v)] for v in inputs['iban']],
+        'ssn_invalid': [[v, ss.invalidate_result(v)] for v in inputs['ssn']],
+        'ip_interface': [[v, ip_ok(v)] for v in inputs['ip']],
+        'email': [[v, em.validate_result(v)] for v in inputs['email']],
+    }
+
+
+def phones() -> list[dict[str, Any]]:
+    import adversarial
+    import phonenumbers
+
+    regions = ('US', 'GB', 'DE', 'FR', 'IL', 'IN', 'CA', 'BR')
+    out = []
+    for text in adversarial.phone_inputs():
+        out.append(
+            {
+                'text': text,
+                'matches': {
+                    region: [
+                        [m.start, m.end]
+                        for m in phonenumbers.PhoneNumberMatcher(text, region, leniency=1)
+                    ]
+                    for region in regions
+                },
+            }
+        )
+    return out
+
+
+def _write(path: Path, data: Any) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    blob = (json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
+    path.write_bytes(blob)
+    return hashlib.sha256(blob).hexdigest()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
+    parser.add_argument('--sets', default='pii300,adv,b3,b3v070,e21,nemo500')
+    parser.add_argument('--work', type=Path, default=None, help='third-party output directory')
+    args = parser.parse_args()
+    os.environ.setdefault('CUDA_VISIBLE_DEVICES', '')
+    _bootstrap()
+    import oracle_common as oc
+
+    work = args.work or (oc.work_dir() / 'pii-patterns')
+    names = [s for s in args.sets.split(',') if s]
+    result = analyse(names)
+    summary = {'scope': result['scope'], 'timing': result['timing'], 'versions': oc.versions()}
+    manifest = []
+    for name, rows in result['sets'].items():
+        if name in IN_HOUSE:
+            _write(FIXTURES / f'golden_{name}.json', rows)
+        else:
+            digest = _write(work / f'{name}.json', rows)
+            manifest.append(f'{digest}  {name}.json')
+    if manifest:
+        (FIXTURES / 'third_party.sha256').write_text('\n'.join(sorted(manifest)) + '\n')
+    _write(FIXTURES / 'validators.json', validators())
+    _write(FIXTURES / 'phone.json', phones())
+    _write(work / 'summary.json', summary)
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

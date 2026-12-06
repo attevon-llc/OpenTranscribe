@@ -939,3 +939,60 @@ def test_the_silero_target_fails_on_a_probability_or_a_region_that_moves(tmp_pat
     )
     moved = _vad_dir(tmp_path / "moved", [0.1, 0.9, 0.2], [[512, 1056]])
     assert not compare_targets.run("silero-vad", oracle, moved)[1]["ok"]
+
+
+# -- SX-1: the gender oracle over bank recording sets ---------------------------------------------
+
+
+def _bank_with_attributes(tmp_path: Path):
+    sys.path.insert(0, str(_REPO / "scripts"))
+    from gender_head import data as gender_data
+    from speaker_bank import attributes
+    from speaker_bank import store
+
+    layout = store.Layout(tmp_path / "bank")
+    rows = attributes.build_rows(
+        "ami", ["FAA001", "MAA002", "ZZZ999"], {"FAA001": "F", "MAA002": "M"}, "a" * 64
+    )
+    attributes.write(layout, "ami", rows)
+    paths = gender_data.BankPaths(layout, tmp_path / "bank.sha256", tmp_path / "keys.json")
+    store.append_manifest(layout, paths.manifest, paths.keys)
+    return paths, layout
+
+
+def _rttm(tmp_path: Path) -> Path:
+    path = tmp_path / "R1.rttm"
+    path.write_text(
+        "SPEAKER R1 1 0.000 2.000 <NA> <NA> FAA001 <NA> <NA>\n"
+        "SPEAKER R1 1 3.000 1.500 <NA> <NA> MAA002 <NA> <NA>\n"
+        "SPEAKER R1 1 5.000 1.000 <NA> <NA> ZZZ999 <NA> <NA>\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_gender_sets_build_oracle_inputs_with_sex_from_the_pinned_attributes(tmp_path) -> None:
+    import gender_sets
+    from speaker_bank.catalog import Recording
+
+    paths, _ = _bank_with_attributes(tmp_path)
+    rec = Recording("ami", "R1", "test", tmp_path / "R1.wav", "f" * 64, 6.0, _rttm(tmp_path))
+    out = gender_sets.build_inputs([rec], paths, tmp_path / "inputs")
+    assert [p.name for p in out] == ["ami_R1.json"]
+    doc = json.loads(out[0].read_text(encoding="utf-8"))
+    assert doc["name"] == "R1"
+    assert doc["audio"] == str(tmp_path / "R1.wav") and doc["audio_sha256"] == "f" * 64
+    assert doc["sex"] == {"FAA001": "female", "MAA002": "male"}  # ZZZ999 is excluded
+    assert {s["speaker"] for s in doc["rttm"]} == {"FAA001", "MAA002", "ZZZ999"}
+
+
+def test_gender_sets_refuse_attributes_that_are_not_pinned(tmp_path) -> None:
+    import gender_sets
+    from speaker_bank.catalog import Recording
+    from speaker_bank.errors import BankError
+
+    paths, layout = _bank_with_attributes(tmp_path)
+    paths.manifest.write_text("", encoding="utf-8")  # nothing pinned any more
+    rec = Recording("ami", "R1", "test", tmp_path / "R1.wav", "f" * 64, 6.0, _rttm(tmp_path))
+    with pytest.raises(BankError, match="not pinned"):
+        gender_sets.build_inputs([rec], paths, tmp_path / "inputs")

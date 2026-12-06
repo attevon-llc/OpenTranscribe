@@ -110,7 +110,11 @@ pub fn run(
 }
 
 /// Judges `agreement` with the tolerance of `kernel`.
-pub(crate) fn judge(
+///
+/// # Errors
+///
+/// [`LegError::Parity`] when `kernel` has no entry in the tolerance file.
+pub fn judge(
     kernel: &'static str,
     case: String,
     agreement: Agreement,
@@ -127,14 +131,18 @@ pub(crate) fn judge(
 
 /// Each value's magnitude as its own scale: the scale of a sum of positive terms, such as a
 /// softmax probability, where no cancellation can make the value smaller than its terms.
-pub(crate) fn magnitudes(values: &[f32]) -> Vec<f64> {
+pub fn magnitudes(values: &[f32]) -> Vec<f64> {
     values.iter().map(|v| f64::from(v.abs())).collect()
 }
 
 /// Judges FP16 device output against an FP32 reference rounded to FP16, each element's error
 /// scaled by `scale` (an accumulating kernel's per-element scale from `reference::scale`, or
 /// [`Scale::Plain`] for kernels judged in plain ulp).
-pub(crate) fn judge_f16(
+///
+/// # Errors
+///
+/// [`LegError::Parity`] for mismatched lengths or a kernel without a tolerance.
+pub fn judge_f16(
     kernel: &'static str,
     case: String,
     (device, reference): (&[u16], &[f32]),
@@ -164,11 +172,15 @@ pub fn fp16_values(len: usize, seed: u32, scale: f32, offset: f32) -> Vec<f32> {
 }
 
 /// FP16 bits of FP32 values that are already FP16.
-pub(crate) fn bits(values: &[f32]) -> Vec<u16> {
+pub fn bits(values: &[f32]) -> Vec<u16> {
     values.iter().map(|v| f16::from_f32(*v).to_bits()).collect()
 }
 
 /// Uploads FP16 values as bits.
-pub(crate) fn upload(stream: &Arc<CudaStream>, values: &[f32]) -> Result<CudaSlice<u16>, LegError> {
+///
+/// # Errors
+///
+/// The driver's error when the copy fails.
+pub fn upload(stream: &Arc<CudaStream>, values: &[f32]) -> Result<CudaSlice<u16>, LegError> {
     Ok(stream.clone_htod(&bits(values))?)
 }

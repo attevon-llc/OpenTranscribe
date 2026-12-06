@@ -8,7 +8,7 @@ use cudakit::cudarc::driver::{
 use cudakit::{Error, check_len, element_count};
 
 use super::launch::u32_of;
-use super::{WhisperKernels, WhisperRuntime};
+use super::{WhisperArea, WhisperKernels};
 use crate::reference::attn::EncAttention;
 
 /// The `wattn` entry points the host looks up.
@@ -43,20 +43,24 @@ pub struct EncoderAttention {
 
 impl EncoderAttention {
     /// Loads the `wattn` area for blocks of `warps` warps (1 to [`MAX_WARPS`]; mimizuku uses
-    /// 4), opting the kernel in to more than 48 KiB of shared memory when `warps` needs it.
+    /// 4), opting the kernel in to more than 48 KiB of shared memory when `warps` needs it,
+    /// through any runtime that carries the area ([`WhisperArea`]).
     ///
     /// # Errors
     ///
     /// [`Error::DimensionOverflow`] for a warp count out of range; cudakit's error when the area
     /// is not compiled in or the device is older than sm_80; the driver's when the opt-in fails.
-    pub fn load(runtime: &WhisperRuntime, warps: usize) -> Result<Self, Error> {
+    pub fn load<K: WhisperArea>(
+        runtime: &cudakit::Runtime<K>,
+        warps: usize,
+    ) -> Result<Self, Error> {
         if !(1..=MAX_WARPS).contains(&warps) {
             return Err(Error::DimensionOverflow {
                 context: "wattn warps per block (1 to 8)",
                 value: warps,
             });
         }
-        let kernels = runtime.load_embedded(WhisperKernels::Attn)?;
+        let kernels = runtime.load_embedded(K::whisper(WhisperKernels::Attn))?;
         let function = kernels.function(ENC_FLASH)?;
         let bytes = shared_bytes(warps);
         if bytes > DEFAULT_SHARED_LIMIT {

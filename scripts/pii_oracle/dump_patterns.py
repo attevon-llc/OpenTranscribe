@@ -47,6 +47,7 @@ import os
 import struct
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -161,6 +162,35 @@ def _ported(build: Any) -> tuple[Any, set[str]]:
     return ported, returned & set(pii_presidio._ENTITY_MAP)
 
 
+def _chunk_row(
+    full: Any,
+    ported: Any,
+    kept_entities: set[str],
+    chunk: dict[str, Any],
+    extra: Callable[[], dict[str, Any]] = dict,
+) -> dict[str, Any]:
+    """One chunk's record: the full analyzer's kept rows, checked against the ported-only
+    analyzer on the same NLP artifacts (the scope proof); ``extra()`` adds fields read after
+    the analysis, before ``results``."""
+    artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
+    got = [
+        _row(r) for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
+    ]
+    got = [r for r in got if r[0] in kept_entities]
+    alone = ported.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
+    if [r for r in map(_row, alone) if r[0] in kept_entities] != got:
+        raise SystemExit(f'scope proof failed on {chunk["id"]}')
+    return {
+        'id': chunk['id'],
+        'text': chunk['text'],
+        'tokens': _tokens(full.nlp_engine.nlp['en'], artifacts),
+        'keywords': list(artifacts.keywords),
+        'ents': _ents(artifacts),
+        **extra(),
+        'results': got,
+    }
+
+
 def analyse(names: list[str]) -> dict[str, Any]:
     from app.services.redaction.detectors import pii_presidio
 
@@ -182,7 +212,7 @@ def analyse(names: list[str]) -> dict[str, Any]:
     out: dict[str, Any] = {'scope': scope, 'sets': {}, 'timing': {}}
     for name in names:
         if name == 'gliner':
-            out['sets'][name], out['timing'][name] = analyse_gliner(spacy_nlp)
+            out['sets'][name], out['timing'][name] = analyse_gliner()
             continue
         rows = []
         app_seconds = 0.0
@@ -190,25 +220,7 @@ def analyse(names: list[str]) -> dict[str, Any]:
             started = time.perf_counter()
             full.analyze(text=chunk['text'], language='en')
             app_seconds += time.perf_counter() - started
-            artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
-            got = [
-                _row(r)
-                for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
-            ]
-            got = [r for r in got if r[0] in kept_entities]
-            alone = ported.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
-            if [r for r in map(_row, alone) if r[0] in kept_entities] != got:
-                raise SystemExit(f'scope proof failed on {chunk["id"]}')
-            rows.append(
-                {
-                    'id': chunk['id'],
-                    'text': chunk['text'],
-                    'tokens': _tokens(spacy_nlp, artifacts),
-                    'keywords': list(artifacts.keywords),
-                    'ents': _ents(artifacts),
-                    'results': got,
-                }
-            )
+            rows.append(_chunk_row(full, ported, kept_entities, chunk))
         out['sets'][name] = rows
         out['timing'][name] = {
             'chunks': len(rows),
@@ -218,7 +230,7 @@ def analyse(names: list[str]) -> dict[str, Any]:
     return out
 
 
-def analyse_gliner(spacy_nlp: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def analyse_gliner() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The ``gliner`` set: the app's analyzer with GLiNER on, the fake model in its place.
 
     ``GLiNERRecognizer`` asks the model for its mapping's labels plus every entity the analyzer
@@ -234,26 +246,9 @@ def analyse_gliner(spacy_nlp: Any) -> tuple[list[dict[str, Any]], dict[str, Any]
     ported, kept_entities = _ported(lambda: gliner_fake.analyzer()[0])
     rows = []
     for chunk in chunks(set_units('gliner'), pii_presidio._MAX_CHARS):
-        artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
         fake.labels.clear()
-        got = [
-            _row(r)
-            for r in full.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
-        ]
-        got = [r for r in got if r[0] in kept_entities]
-        alone = ported.analyze(text=chunk['text'], language='en', nlp_artifacts=artifacts)
-        if [r for r in map(_row, alone) if r[0] in kept_entities] != got:
-            raise SystemExit(f'scope proof failed on {chunk["id"]}')
         rows.append(
-            {
-                'id': chunk['id'],
-                'text': chunk['text'],
-                'tokens': _tokens(spacy_nlp, artifacts),
-                'keywords': list(artifacts.keywords),
-                'ents': _ents(artifacts),
-                'labels': sorted(fake.labels),
-                'results': got,
-            }
+            _chunk_row(full, ported, kept_entities, chunk, lambda: {'labels': sorted(fake.labels)})
         )
     if fake.options != gliner_fake.APP_OPTIONS:
         raise SystemExit(f'GLiNER was called with {fake.options}, not {gliner_fake.APP_OPTIONS}')

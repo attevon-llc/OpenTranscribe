@@ -36,6 +36,8 @@
     "format:check": "prettier --check --ignore-unknown .",
     "generate:api-types": "openapi-typescript ../backend/openapi.json -o src/lib/api/generated/openapi.d.ts",
     "check:api-types": "openapi-typescript ../backend/openapi.json -o src/lib/api/generated/openapi.d.ts --check",
+    "generate:live-types": "node scripts/generate-live-types.mjs",
+    "check:live-types": "node scripts/generate-live-types.mjs --check",
     "check:i18n": "node scripts/check-i18n-parity.mjs && node scripts/check-i18n-unused.mjs",
     "test:audit": "node scripts/audit-frontend-tests.mjs",
     "test:audit:selftest": "node scripts/audit-frontend-tests.mjs --selftest"
@@ -56,6 +58,7 @@
     "globals": "^17.14.0",
     "jscpd": "5.4.3",
     "jsdom": "^31.0.1",
+    "json-schema-to-typescript": "16.0.0",
     "knip": "^6.46.1",
     "madge": "^8.0.0",
     "openapi-typescript": "7.13.0",

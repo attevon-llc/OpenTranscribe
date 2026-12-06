@@ -149,7 +149,7 @@ repos:
         # stream, not TypeScript — its .ts extension makes pre-commit misclassify it as a
         # prettier `ts` file regardless of .prettierignore, which only applies when prettier
         # resolves ignores itself, not to files pre-commit passes explicitly).
-        exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/api/generated/)
+        exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/(api|live)/generated/)
         types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown]
         args: [--write, --ignore-unknown]
 
@@ -333,6 +333,19 @@ repos:
         language: system
         pass_filenames: false
         files: ^(backend/openapi\.json|frontend/(package\.json|src/lib/api/generated/.*))$
+        stages: [pre-push]
+
+  # frontend/src/lib/live/generated/protocol.d.ts is generated from the live WebSocket schema
+  # (`npm run generate:live-types`, json-schema-to-typescript), which engine/proto/ot_engine/live
+  # generates from the Rust serde types. Same drift gate and stage as api-types-current.
+  - repo: local
+    hooks:
+      - id: live-types-current
+        name: frontend live protocol types match live.schema.json
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && cd frontend && npm run --silent check:live-types'
+        language: system
+        pass_filenames: false
+        files: ^(engine/proto/ot_engine/live/v1/live\.schema\.json|frontend/(package\.json|scripts/generate-live-types\.mjs|src/lib/live/generated/.*))$
         stages: [pre-push]
 
   # Import-linter — enforce the cloud seam direction: the open-source core

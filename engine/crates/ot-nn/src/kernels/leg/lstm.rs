@@ -143,17 +143,18 @@ pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRo
             tolerances,
         )?);
     }
-    rows.push(layer_row(runtime, &layer, tolerances)?);
+    rows.extend(layer_row(runtime, &layer, tolerances)?);
     Ok(rows)
 }
 
 /// The whole layer: FP16 word representations through the projection plan and both
-/// recurrences, against the `f64` layer.
+/// recurrences, against the `f64` layer; then the same layer captured as one CUDA graph and
+/// replayed, against the eager bits.
 fn layer_row(
     runtime: &NnRuntime,
     layer: &BiLstm,
     tolerances: &ToleranceFile,
-) -> Result<LegRow, LegError> {
+) -> Result<[LegRow; 2], LegError> {
     let stream = runtime.stream();
     let lens = vec![100u32, 63];
     let shape = LstmShape {
@@ -188,11 +189,43 @@ fn layer_row(
     };
     layer.launch(runtime, inputs, &mut scratch, &mut out.as_view_mut())?;
     let want = bilstm(&x, &lens, shape, weights[0].view(), weights[1].view());
-    judge_f16(
+    let eager = stream.clone_dtoh(&out)?;
+    let first = judge_f16(
         "nlstm_bilstm",
         format!("input 768, {}", describe(&scratch, &lens)),
-        (&stream.clone_dtoh(&out)?, &want),
+        (&eager, &want),
         Scale::Plain,
         tolerances,
-    )
+    )?;
+    // RF-K2's open item: the same layer recorded as one CUDA graph (the projection, the
+    // side-stream fork and join, both cooperative recurrences) and replayed into a cleared
+    // output must give the eager bits.
+    stream.memset_zeros(&mut out)?;
+    // SAFETY: every buffer the capture touches (weights, x, lens, the scratch, out) is
+    // allocated above and outlives the graph, which is launched and dropped in this function;
+    // they are used on this runtime's stream (and the layer's own side stream it joins).
+    let graph = unsafe {
+        runtime.gpu().capture_nonempty(|| {
+            layer.launch(runtime, inputs, &mut scratch, &mut out.as_view_mut())
+        })
+    }?;
+    graph.launch()?;
+    let replayed = stream.clone_dtoh(&out)?;
+    let replay = judge_f16(
+        "nlstm_bilstm_graph",
+        format!(
+            "the layer captured as one graph and replayed, against the eager bits ({})",
+            describe(&scratch, &lens)
+        ),
+        (
+            &replayed,
+            &eager
+                .iter()
+                .map(|b| half::f16::from_bits(*b).to_f32())
+                .collect::<Vec<_>>(),
+        ),
+        Scale::Plain,
+        tolerances,
+    )?;
+    Ok([first, replay])
 }

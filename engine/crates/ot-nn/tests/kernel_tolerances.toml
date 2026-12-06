@@ -164,6 +164,12 @@ max_rel_l2 = 5.1e-5
 max_differing_fraction = 1.13e-2
 reason = "the projection GEMM's FP32 accumulation order over 768 inputs moves more outputs across an FP16 rounding boundary than the recurrence alone (measured 5.6e-3 differing, rel L2 2.5e-5 on sm_86)"
 
+# Not an entry point (RF-K2's open item, lane RF-E4): the same layer captured as one CUDA graph
+# (projection, side-stream fork and join, both cooperative recurrences) and replayed, against the
+# eager run's bits: a replay must be bit-equal.
+[kernels.nlstm_bilstm_graph]
+class = "exact"
+
 # GLiNER's span glue (lane RF-E4; GPU 1, RTX 3080 Ti, 2026-12-06, kernel built offline).
 
 # A row gather. E-1 and emulated: bit-equal (0 of 197,376).

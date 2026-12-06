@@ -18,7 +18,9 @@
 //!    product per text, `nhead_sigmoid` over them, and one read back.
 //!
 //! The head runs eagerly after the backbone's graph: its shapes follow each pass's words and
-//! labels, and it is about twenty launches. Its buffers are the model's own and grow to the
+//! labels, and it is about twenty launches. That is a shape choice, not a capture limit: the
+//! BiLSTM's cooperative launches capture into one graph and replay bit for bit
+//! (`nlstm_bilstm_graph` in the ot-nn kernel leg). Its buffers are the model's own and grow to the
 //! largest pass seen ([`CudaSpan::scratch_bytes`]); they are the head's lease beside the shared
 //! arena. Lock order: the head's scratch, then [`CudaEncoder`]'s (the arena first).
 

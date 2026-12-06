@@ -6,6 +6,8 @@
 * ``ot-parity-cluster-hyp/v1``: one clustering of bank vectors (``cluster_io.py``).
 * ``ot-speaker-bank-{key,rows,labels}/v1``: the speaker bank's three document kinds; the ids live
   here, the validators in ``scripts/speaker_bank/``.
+* ``ot-vendor-{timeline,cues,items}/v1``: the simulated meeting-vendor speaker timeline, its
+  cue-level transcript and the ``Embed`` items planned from it (``scripts/vendor_sim/``, SX-4).
 
 Reference word times may be ``null`` (untimed words); hypothesis word times may not. The loaders
 raise :class:`SchemaError` with the offending field named, so a malformed export fails loudly at
@@ -30,6 +32,10 @@ BANK_LABELS_SCHEMA = 'ot-speaker-bank-labels/v1'
 BANK_ATTRIBUTES_SCHEMA = 'ot-speaker-bank-attributes/v1'
 # A clustering of bank vectors: which cluster each (recording, row) was put in (scripts/parity/cluster_io.py).
 CLUSTER_HYP_SCHEMA = 'ot-parity-cluster-hyp/v1'
+# SX-4: a vendor's speaker timeline simulated from reference turns, with labels only (no audio).
+VENDOR_TIMELINE_SCHEMA = 'ot-vendor-timeline/v1'
+VENDOR_CUES_SCHEMA = 'ot-vendor-cues/v1'
+VENDOR_ITEMS_SCHEMA = 'ot-vendor-items/v1'
 
 
 class SchemaError(ValueError):

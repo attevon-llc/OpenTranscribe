@@ -74,10 +74,16 @@ service Jobs {
   rpc Forget(ForgetRequest) returns (ForgetReply);
 }
 
-// Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window).
+// Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+// the cross-file clustering of finished voiceprints (same role: speakers).
 service Embed {
   // One vector per item, in request order.
   rpc Embed(EmbedRequest) returns (EmbedReply);
+  // Clusters voiceprints across files by complete linkage at a raw-cosine threshold, with the
+  // flat clusters of v0.7.0's `compute_similarity_groups` (feature `speakers.cluster`). The
+  // call keeps nothing: no job-cache entry, no vector in a log. The first chunk carries the
+  // options; every chunk's `ids` and `vectors_f32le` are appended in order.
+  rpc Cluster(stream ClusterRequest) returns (ClusterResponse);
 }
 
 // Media rewriting (#1196 phase 2).
@@ -760,6 +766,76 @@ message EmbedVector {
   SkipReason skipped = 5;
   // The item's gender, when requested, a gender model is loaded and a window was long enough.
   optional Gender gender = 6;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Embed.Cluster
+// ---------------------------------------------------------------------------------------------
+
+// One message of a Cluster request stream. The stream is split so that no message exceeds
+// `server.max_message_bytes`.
+message ClusterRequest {
+  // How to cluster; the first chunk only (a later chunk's options are ignored).
+  ClusterOptions options = 1;
+  // Opaque row ids, 1 to 16 bytes each, unique over the whole stream. Labels follow the order
+  // of these ids across the stream; their byte order numbers the clusters.
+  repeated bytes ids = 2;
+  // `ids.len() * options.dim` little-endian f32 values, one row per id, in the same order.
+  bytes vectors_f32le = 3;
+}
+
+// How to cluster.
+message ClusterOptions {
+  // Floats per vector: 256 (the speaker embedding).
+  uint32 dim = 1;
+  // RAW cosine, in [-1, 1], at or above which two rows may share a cluster (the app's
+  // `CLUSTER_ASSIGNMENT_THRESHOLD`, 0.75). Never an OpenSearch score, which is `(1 + cos) / 2`.
+  double min_raw_cosine = 2;
+  // Admission class (a GPU pair pass runs as `backfill`); must be set.
+  Priority priority = 3;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 4;
+}
+
+// The flat clusters of a Cluster call.
+message ClusterResponse {
+  // The cluster of each row, in the order the ids were sent. Clusters are numbered 0, 1, ... by
+  // the byte order of their smallest id, so the numbering does not depend on row order.
+  repeated uint32 labels = 1;
+  // One entry per label, in label order.
+  repeated ClusterGeometry clusters = 2;
+  // What the call did.
+  ClusterDiagnostics diagnostics = 3;
+  // Rows (in the order sent) whose vector was zero or not finite. Each is its own cluster.
+  repeated uint32 invalid_rows = 4;
+}
+
+// What a cluster record stores.
+message ClusterGeometry {
+  // The cluster's label.
+  uint32 label = 1;
+  // Number of rows.
+  uint32 size = 2;
+  // Smallest pairwise cosine among the rows; 1.0 for a cluster of one.
+  double min_cosine = 3;
+  // Mean cosine of the rows to the L2-normalised mean of their unit vectors; 1.0 for one row.
+  double mean_cosine_to_centroid = 4;
+}
+
+// Counters of a Cluster call.
+message ClusterDiagnostics {
+  // Rows in the request.
+  uint32 vectors = 1;
+  // Connected components of the usable rows at the threshold, singletons included.
+  uint32 components = 2;
+  // Rows in the largest component.
+  uint32 largest_component = 3;
+  // Pairs the f32 pass could not decide and an f64 recheck did.
+  uint64 band_pairs = 4;
+  // Where the pair pass ran: `cpu`.
+  string backend = 5;
+  // Wall-clock seconds of the computation.
+  double seconds = 6;
 }
 
 // ---------------------------------------------------------------------------------------------

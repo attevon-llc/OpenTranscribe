@@ -650,6 +650,68 @@ class EmbedVector(_message.Message):
     gender: Gender
     def __init__(self, item_id: _Optional[str] = ..., vector: _Optional[_Iterable[float]] = ..., quality: _Optional[float] = ..., windows_used: _Optional[int] = ..., skipped: _Optional[_Union[SkipReason, str]] = ..., gender: _Optional[_Union[Gender, _Mapping]] = ...) -> None: ...
 
+class ClusterRequest(_message.Message):
+    __slots__ = ("options", "ids", "vectors_f32le")
+    OPTIONS_FIELD_NUMBER: _ClassVar[int]
+    IDS_FIELD_NUMBER: _ClassVar[int]
+    VECTORS_F32LE_FIELD_NUMBER: _ClassVar[int]
+    options: ClusterOptions
+    ids: _containers.RepeatedScalarFieldContainer[bytes]
+    vectors_f32le: bytes
+    def __init__(self, options: _Optional[_Union[ClusterOptions, _Mapping]] = ..., ids: _Optional[_Iterable[bytes]] = ..., vectors_f32le: _Optional[bytes] = ...) -> None: ...
+
+class ClusterOptions(_message.Message):
+    __slots__ = ("dim", "min_raw_cosine", "priority", "required_features")
+    DIM_FIELD_NUMBER: _ClassVar[int]
+    MIN_RAW_COSINE_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    dim: int
+    min_raw_cosine: float
+    priority: Priority
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, dim: _Optional[int] = ..., min_raw_cosine: _Optional[float] = ..., priority: _Optional[_Union[Priority, str]] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ClusterResponse(_message.Message):
+    __slots__ = ("labels", "clusters", "diagnostics", "invalid_rows")
+    LABELS_FIELD_NUMBER: _ClassVar[int]
+    CLUSTERS_FIELD_NUMBER: _ClassVar[int]
+    DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
+    INVALID_ROWS_FIELD_NUMBER: _ClassVar[int]
+    labels: _containers.RepeatedScalarFieldContainer[int]
+    clusters: _containers.RepeatedCompositeFieldContainer[ClusterGeometry]
+    diagnostics: ClusterDiagnostics
+    invalid_rows: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, labels: _Optional[_Iterable[int]] = ..., clusters: _Optional[_Iterable[_Union[ClusterGeometry, _Mapping]]] = ..., diagnostics: _Optional[_Union[ClusterDiagnostics, _Mapping]] = ..., invalid_rows: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class ClusterGeometry(_message.Message):
+    __slots__ = ("label", "size", "min_cosine", "mean_cosine_to_centroid")
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    SIZE_FIELD_NUMBER: _ClassVar[int]
+    MIN_COSINE_FIELD_NUMBER: _ClassVar[int]
+    MEAN_COSINE_TO_CENTROID_FIELD_NUMBER: _ClassVar[int]
+    label: int
+    size: int
+    min_cosine: float
+    mean_cosine_to_centroid: float
+    def __init__(self, label: _Optional[int] = ..., size: _Optional[int] = ..., min_cosine: _Optional[float] = ..., mean_cosine_to_centroid: _Optional[float] = ...) -> None: ...
+
+class ClusterDiagnostics(_message.Message):
+    __slots__ = ("vectors", "components", "largest_component", "band_pairs", "backend", "seconds")
+    VECTORS_FIELD_NUMBER: _ClassVar[int]
+    COMPONENTS_FIELD_NUMBER: _ClassVar[int]
+    LARGEST_COMPONENT_FIELD_NUMBER: _ClassVar[int]
+    BAND_PAIRS_FIELD_NUMBER: _ClassVar[int]
+    BACKEND_FIELD_NUMBER: _ClassVar[int]
+    SECONDS_FIELD_NUMBER: _ClassVar[int]
+    vectors: int
+    components: int
+    largest_component: int
+    band_pairs: int
+    backend: str
+    seconds: float
+    def __init__(self, vectors: _Optional[int] = ..., components: _Optional[int] = ..., largest_component: _Optional[int] = ..., band_pairs: _Optional[int] = ..., backend: _Optional[str] = ..., seconds: _Optional[float] = ...) -> None: ...
+
 class RedactRequest(_message.Message):
     __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "container_hint", "output", "priority", "fairness_key", "deadline_s", "required_features")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]

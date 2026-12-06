@@ -128,6 +128,11 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         None,
     ),
     **_same("EmbedItem", ("item_id", "windows"), None),
+    # Cluster: the stream's first chunk carries ClusterOptions, which is what gets stamped; the
+    # vectors themselves need nothing a v1 engine could miss.
+    **_same("ClusterRequest", ("options", "ids", "vectors_f32le"), None),
+    **_same("ClusterOptions", ("dim", "min_raw_cosine"), "speakers.cluster"),
+    **_same("ClusterOptions", ("priority", "required_features"), None),
     **_same(
         "RedactRequest",
         (
@@ -176,6 +181,8 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
 EngineRequest = (
     pb.JobRequest
     | pb.EmbedRequest
+    | pb.ClusterRequest
+    | pb.ClusterOptions
     | pb.RedactRequest
     | pb.ClassifyRequest
     | pb.RerankRequest

@@ -153,4 +153,13 @@ impl pb::embed_server::Embed for EmbedService {
             .map_err(|e| self.status(&e))?;
         Ok(Response::new(reply(done, self.embedder.provenance())))
     }
+
+    async fn cluster(
+        &self,
+        _request: Request<tonic::Streaming<pb::ClusterRequest>>,
+    ) -> Result<Response<pb::ClusterResponse>, Status> {
+        Err(Status::unimplemented(
+            "speakers.cluster is defined by the contract; the engine does not serve it yet",
+        ))
+    }
 }

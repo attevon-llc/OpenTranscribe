@@ -10,7 +10,7 @@
 
 use std::ffi::OsString;
 use std::io;
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd as _, BorrowedFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream as StdUnixStream;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::PathBuf;
@@ -18,6 +18,8 @@ use std::process::Stdio;
 use std::sync::{OnceLock, mpsc};
 use std::time::Duration;
 
+use rustix::fs::{Dir, Mode, OFlags};
+use rustix::io::{Errno, FdFlags, fcntl_getfd, fcntl_setfd};
 use rustix::process::{Pid, Signal, kill_process};
 use tokio::net::UnixStream;
 use tokio::process::{Child, Command};
@@ -100,6 +102,7 @@ pub struct Spawned {
 /// # Errors
 /// I/O errors from the socketpair or the spawn.
 pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
+    close_inherited_on_exec()?;
     let (parent_end, child_end) = StdUnixStream::pair()?;
     parent_end.set_nonblocking(true)?;
     let stdin = OwnedFd::from(child_end.try_clone()?);
@@ -118,6 +121,62 @@ pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
         channel: UnixStream::from_std(parent_end)?,
         child,
     })
+}
+
+/// Marks every descriptor above stderr close-on-exec, so a child gets only the descriptors its
+/// spawn hands it.
+///
+/// What this process opens itself is already close-on-exec (std and tokio open with `O_CLOEXEC`);
+/// what is not was inherited from whatever started the process: a `flock` wrapper's lock file, a
+/// supervisor's pipe. The decoder child refuses to run with any descriptor above 2
+/// (`sandbox::verify_descriptors`), so one stray inherited descriptor failed every decode (wave
+/// 6, where the gate ran under `flock`). Run before each spawn rather than once, so a descriptor
+/// a library opened without the flag since is caught too. A descriptor opened without the flag by
+/// another thread between this sweep and the fork can still leak; the child then refuses to run,
+/// which fails that decode with an error and never runs it unsandboxed.
+///
+/// # Errors
+/// I/O errors listing `/proc/self/fd` or changing a descriptor's flags.
+#[expect(
+    unsafe_code,
+    reason = "a descriptor known only by its number in /proc/self/fd is borrowed to set its flag"
+)]
+pub fn close_inherited_on_exec() -> io::Result<()> {
+    let dir = rustix::fs::openat(
+        rustix::fs::CWD,
+        "/proc/self/fd",
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let listing_fd = dir.as_raw_fd();
+    let mut stray: Vec<RawFd> = Vec::new();
+    for entry in Dir::new(dir)? {
+        let entry = entry?;
+        let Ok(fd) = entry.file_name().to_string_lossy().parse::<RawFd>() else {
+            continue; // `.` and `..`
+        };
+        if fd > 2 && fd != listing_fd {
+            stray.push(fd);
+        }
+    }
+    for fd in stray {
+        // SAFETY: `fd` was open in this process a moment ago and the borrow lives only for the
+        // two `fcntl` calls below, which neither read, write nor close it. If another thread
+        // closed it meanwhile the call fails with EBADF (skipped); if the number was reused, the
+        // new descriptor gets close-on-exec, which every descriptor this process opens has anyway.
+        let fd = unsafe { BorrowedFd::borrow_raw(fd) };
+        match fcntl_getfd(fd) {
+            Ok(flags) if !flags.contains(FdFlags::CLOEXEC) => {
+                match fcntl_setfd(fd, flags | FdFlags::CLOEXEC) {
+                    Ok(()) | Err(Errno::BADF) => {}
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            Ok(_) | Err(Errno::BADF) => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
 }
 
 /// Starts `command` from the dedicated spawner thread (see [`spawn`] for what the child gets).

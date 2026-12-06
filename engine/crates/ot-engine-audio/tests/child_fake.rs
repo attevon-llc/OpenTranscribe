@@ -357,6 +357,43 @@ async fn a_child_that_sandboxed_itself_passes_the_parents_check() {
     );
 }
 
+/// Wave 6: the gate ran cargo under `flock`, whose lock descriptor every process below it inherits
+/// without close-on-exec. The sandboxed child refused it (a descriptor above 2) and every decode
+/// failed. The parent must hand the child only its channel, whatever the engine inherited.
+#[tokio::test]
+async fn a_descriptor_the_engine_inherited_does_not_reach_the_child() {
+    let stray = std::fs::File::open("/dev/null").unwrap();
+    rustix::io::fcntl_setfd(&stray, rustix::io::FdFlags::empty()).unwrap();
+    let settings = ChildSettings {
+        require_sandbox: true,
+        ..settings()
+    };
+    let command = ChildCommand {
+        program: common::FAKE_CHILD.into(),
+        args: vec!["sandboxed".into(), "ok".into()],
+    };
+    let mut session = ChildDecoder::with(
+        command,
+        settings,
+        Arc::new(Recorder::default()),
+        Arc::new(ot_engine_audio::metrics::NoMetrics),
+    )
+    .start(
+        request(0, u64::MAX),
+        Arc::new(MemorySource(pattern(20_000))),
+    )
+    .unwrap();
+    let probe = (&mut session.probe).await.unwrap();
+    assert!(probe.is_ok(), "{probe:?}");
+    let (blocks, error) = drain(&mut session).await;
+    assert!(error.is_none(), "{error:?}");
+    assert_eq!(
+        blocks.iter().map(|b| b.samples.len()).sum::<usize>(),
+        20_000
+    );
+    drop(stray);
+}
+
 /// Wave 6, under load: a decode that failed before its probe ended the block stream cleanly, so a
 /// consumer that read only the blocks saw 0 samples and no error. Each case fails before or at
 /// the first frame; the block stream must end with the error, and the probe must carry it too.

@@ -11,6 +11,9 @@ const SIGSYS: i32 = 31;
 const SIGXCPU: i32 = 24;
 
 fn run(args: &[&str], stdin: &[u8]) -> (ExitStatus, Vec<u8>) {
+    // The probe refuses any descriptor above 2, and this test binary may have inherited one (a
+    // `flock` wrapper's lock file); the engine's spawn clears them the same way.
+    ot_engine_audio::child::close_inherited_on_exec().unwrap();
     let mut child = Command::new(PROBE)
         .args(args)
         .stdin(Stdio::piped())

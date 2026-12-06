@@ -21,6 +21,8 @@
 #                        baseline3/v070-app)
 #   --step-timeout-min N budget of each step in minutes (default 60)
 #   --only IDS           comma-separated recording ids of the manifest to run (default all three)
+#   --align-languages L  comma-separated ISO 639-1 codes whose words the engine re-times by CTC
+#                        forced alignment (RF-AL; needs a verified align-<code> set); default none
 #   -h, --help
 #
 # The engine is started here under `timeout` and stopped with SIGTERM (its documented drain) when
@@ -34,7 +36,7 @@ source "$here/leg-common.sh"
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-gpu="" bin="" opfile="" secret="" grpc="127.0.0.1:8711" out="" refs="" v070="" step_timeout=60 only=""
+gpu="" bin="" opfile="" secret="" grpc="127.0.0.1:8711" out="" refs="" v070="" step_timeout=60 only="" align=""
 while (($#)); do
     case "$1" in
         --gpu)
@@ -66,6 +68,9 @@ while (($#)); do
             ;;
         --only)
             only="${2:-}"; shift 2
+            ;;
+        --align-languages)
+            align="${2:-}"; shift 2
             ;;
         -h | --help)
             usage; exit 0
@@ -143,7 +148,7 @@ done
 pid="$(pgrep -P "$engine" -x ot-engine || echo "$engine")"
 
 leg_step "$step_timeout" "$py" "$here/engine_baseline3.py" run --grpc "$grpc" --secret-file "$secret" \
-    --gpu "$gpu" --engine-pid "$pid" "${audio_args[@]}" --out "$out"
+    --gpu "$gpu" --engine-pid "$pid" "${audio_args[@]}" --out "$out" --align-languages "$align"
 stop_engine
 # A non-zero exit here means a concurrent transcript differed from its solo run: still scored.
 leg_step "$step_timeout" "$py" "$here/engine_baseline3.py" hyp --out "$out" || echo "hyp: see $out/identity.json"

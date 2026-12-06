@@ -19,6 +19,7 @@ use ot_engine_asr::Descriptors;
 use ot_engine_asr::whisper::native::{
     Budget, LaneSizes, NativeConfig, NativeDevice, NativeWhisper, TOKENIZER_FILE,
 };
+use ot_engine_diar::GenderClassifier;
 use ot_engine_gpu::batcher::BatcherConfig;
 use ot_engine_proto::v1 as pb;
 use ot_engine_server::asr::{Recogniser, VadPool, VadSource};
@@ -28,7 +29,7 @@ use ot_whisper::export::{ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
 
 use crate::common::{Bearer, SECRET, events, new_id};
-use crate::harness::{DiarEngine, Options, start};
+use crate::harness::{CountingGender, DiarEngine, Options, start};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -104,6 +105,10 @@ struct Fixture {
 }
 
 async fn engine() -> Fixture {
+    engine_with_gender(None).await
+}
+
+async fn engine_with_gender(gender: Option<Arc<dyn GenderClassifier>>) -> Fixture {
     let dir = tempfile::tempdir().expect("tempdir");
     let wav = dir.path().join("sample_short.wav");
     std::fs::copy(
@@ -119,6 +124,7 @@ async fn engine() -> Fixture {
     let engine = start(Options {
         scratch: Some(dir.path().to_path_buf()),
         asr: Some(asr),
+        gender,
         ..Options::default()
     })
     .await;
@@ -225,6 +231,35 @@ async fn the_combined_job_returns_the_transcript_beside_the_diarization() {
     assert_eq!(p.diarization_provider, "ot-engine/speakrs");
     let t = r.stage_timings.as_ref().expect("timings");
     assert!(t.seconds.contains_key("diarization"), "{t:?}");
+    f.engine.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_combined_job_answers_request_gender_beside_the_transcript() {
+    let model = Arc::new(CountingGender::default());
+    let f = engine_with_gender(Some(model.clone())).await;
+    let mut req = whisper(&f.audio, true);
+    req.diarization
+        .as_mut()
+        .expect("diarization options")
+        .request_gender = true;
+    req.required_features.push("jobs.gender".into());
+    let r = result(&f.engine, req).await;
+    assert_transcript(&r);
+    assert!(!r.speaker_gender.is_empty(), "{r:?}");
+    for (label, g) in &r.speaker_gender {
+        assert!(
+            r.diarize_records.iter().any(|d| &d.speaker == label),
+            "{label} is a speaker of the records"
+        );
+        assert_eq!(g.label, "male", "{g:?}");
+    }
+    assert!(model.calls() > 0);
+
+    let calls = model.calls();
+    let r = result(&f.engine, whisper(&f.audio, true)).await;
+    assert!(r.speaker_gender.is_empty(), "{r:?}");
+    assert_eq!(model.calls(), calls, "not asked, not run");
     f.engine.stop().await;
 }
 

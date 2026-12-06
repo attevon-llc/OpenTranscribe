@@ -17,6 +17,7 @@ use super::convert::{class, wire_gender};
 use super::status::to_status;
 use crate::diar::{EmbedAudio, EmbedIn, Embedder};
 use crate::ingest::{f32le_samples, invalid};
+use crate::speakers::cluster::ClusterService;
 use crate::state::Features;
 
 /// The features an `Embed` request may require.
@@ -26,6 +27,7 @@ const SERVED: [&str; 2] = ["embed.windows", "embed.quality"];
 pub struct EmbedService {
     embedder: Arc<Embedder>,
     features: Features,
+    cluster: ClusterService,
 }
 
 /// The tonic server for `embedder`, with message sizes set from `server.max_message_bytes`.
@@ -40,9 +42,13 @@ pub fn service(
         .into_iter()
         .chain(embedder.serves_gender().then_some("embed.gender"));
     let features = Features::new(served).unwrap_or_default();
-    pb::embed_server::EmbedServer::new(EmbedService { embedder, features })
-        .max_decoding_message_size(max_message_bytes)
-        .max_encoding_message_size(max_message_bytes)
+    pb::embed_server::EmbedServer::new(EmbedService {
+        embedder,
+        features,
+        cluster: ClusterService::default(),
+    })
+    .max_decoding_message_size(max_message_bytes)
+    .max_encoding_message_size(max_message_bytes)
 }
 
 fn skip_reason(s: Skip) -> pb::SkipReason {
@@ -156,10 +162,9 @@ impl pb::embed_server::Embed for EmbedService {
 
     async fn cluster(
         &self,
-        _request: Request<tonic::Streaming<pb::ClusterRequest>>,
+        request: Request<tonic::Streaming<pb::ClusterRequest>>,
     ) -> Result<Response<pb::ClusterResponse>, Status> {
-        Err(Status::unimplemented(
-            "speakers.cluster is defined by the contract; the engine does not serve it yet",
-        ))
+        let reply = self.cluster.run(&mut request.into_inner()).await?;
+        Ok(Response::new(reply))
     }
 }

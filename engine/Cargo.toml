@@ -212,6 +212,7 @@ ot-spacy = { path = "crates/ot-spacy" }
 ot-pii = { path = "crates/ot-pii" }
 ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-engine-text = { path = "crates/ot-engine-text" }
+ot-cluster = { path = "crates/ot-cluster" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -2438,6 +2438,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "ot-cluster",
  "ot-engine-asr",
  "ot-engine-audio",
  "ot-engine-config",

@@ -233,6 +233,7 @@ test_videos/
 # (WN plan 3.1).
 !engine/crates/ot-whisper/tests/fixtures/**/*.safetensors
 !engine/crates/ot-whisper/tests/fixtures/**/*.bin
+!backend/tests/fixtures/speaker_bank/*.safetensors
 *.gguf
 
 # Media upload testing

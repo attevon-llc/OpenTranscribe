@@ -1,0 +1,21 @@
+{
+  "schema": "ot-speaker-bank-sets/v1",
+  "note": "Named recording sets of the speaker bank (docs/design/v080_rust_clustering_and_pull_in_plan.md A.4). A selector is {dataset, ids?, split?} or {set}. Ids and audio sha256 come from /mnt/nas/datasets/speech/MANIFEST.tsv and parity_karpathy.json; nothing is listed twice.",
+  "sets": {
+    "b3": [
+      {"dataset": "karpathy", "ids": ["karpathy_full"]},
+      {"dataset": "ami", "ids": ["ES2004a", "IS1009a"]}
+    ],
+    "xs8": [
+      {"dataset": "ami", "ids": ["ES2004a", "ES2004b", "ES2004c", "ES2004d", "IS1009a", "IS1009b", "IS1009c", "IS1009d"]}
+    ],
+    "small": [{"set": "b3"}, {"set": "xs8"}],
+    "ami-test16": [{"dataset": "ami", "split": "test"}],
+    "icsi-s8": [
+      {"dataset": "icsi", "ids": ["Bdb001", "Bed011", "Bmr003", "Bmr013", "Bmr023", "Bns001", "Bro011", "Bro021"]}
+    ],
+    "ami": [{"dataset": "ami"}],
+    "icsi": [{"dataset": "icsi"}],
+    "all": [{"set": "ami"}, {"set": "icsi"}, {"dataset": "karpathy", "ids": ["karpathy_full"]}]
+  }
+}

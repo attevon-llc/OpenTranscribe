@@ -4,6 +4,10 @@
 //! Presidio's `_MAX_CHARS` chunking stays in Python, so the engine never has to chunk a text
 //! differently from today; a call outside the bounds is refused with `INVALID_ARGUMENT`, never
 //! cut. Code points, not bytes: the limit is Python's `len(str)`.
+//!
+//! One role has a wider bound: a sentence splitter's input is a whole speaker turn, which the
+//! chunker cannot cut before it knows where the sentences end, so `Sentences` takes texts of up
+//! to [`MAX_DOCUMENT_CODE_POINTS`].
 
 use ot_engine_core::{EngineError, UserMessage};
 
@@ -13,8 +17,23 @@ pub const MAX_TEXTS: usize = 64;
 /// Unicode code points in one text.
 pub const MAX_CODE_POINTS: usize = 2_000;
 
+/// Unicode code points in one text of `Text.Sentences`: a speaker turn, not a model input. Four
+/// bytes each, a text is at most 4 MB on the wire, well inside `server.max_message_bytes`.
+pub const MAX_DOCUMENT_CODE_POINTS: usize = 1_000_000;
+
 fn invalid(message: String) -> EngineError {
     EngineError::InvalidArgument(UserMessage(message))
+}
+
+/// Checks one text against `max` and returns its length in code points.
+fn check_within(what: &str, text: &str, max: usize) -> Result<usize, EngineError> {
+    let n = text.chars().count();
+    if n > max {
+        return Err(invalid(format!(
+            "{what} has {n} code points; the limit is {max}"
+        )));
+    }
+    Ok(n)
 }
 
 /// Checks one text against [`MAX_CODE_POINTS`] and returns its length in code points.
@@ -23,13 +42,7 @@ fn invalid(message: String) -> EngineError {
 ///
 /// `INVALID_ARGUMENT` naming `what` when the text is longer than the bound.
 pub fn check_text(what: &str, text: &str) -> Result<usize, EngineError> {
-    let n = text.chars().count();
-    if n > MAX_CODE_POINTS {
-        return Err(invalid(format!(
-            "{what} has {n} code points; the limit is {MAX_CODE_POINTS}"
-        )));
-    }
-    Ok(n)
+    check_within(what, text, MAX_CODE_POINTS)
 }
 
 /// Checks a list against [`MAX_TEXTS`] and every item against [`MAX_CODE_POINTS`]; returns the
@@ -39,6 +52,19 @@ pub fn check_text(what: &str, text: &str) -> Result<usize, EngineError> {
 ///
 /// `INVALID_ARGUMENT` naming `what` and, for a long item, its index.
 pub fn check_texts(what: &str, texts: &[String]) -> Result<usize, EngineError> {
+    check_list(what, texts, MAX_CODE_POINTS)
+}
+
+/// [`check_texts`] with the bound of `Text.Sentences`, [`MAX_DOCUMENT_CODE_POINTS`] per text.
+///
+/// # Errors
+///
+/// `INVALID_ARGUMENT` naming `what` and, for a long item, its index.
+pub fn check_documents(what: &str, texts: &[String]) -> Result<usize, EngineError> {
+    check_list(what, texts, MAX_DOCUMENT_CODE_POINTS)
+}
+
+fn check_list(what: &str, texts: &[String], max: usize) -> Result<usize, EngineError> {
     if texts.len() > MAX_TEXTS {
         return Err(invalid(format!(
             "the request has {} {what}; the limit is {MAX_TEXTS}",
@@ -47,7 +73,7 @@ pub fn check_texts(what: &str, texts: &[String]) -> Result<usize, EngineError> {
     }
     let mut total = 0;
     for (i, text) in texts.iter().enumerate() {
-        total += check_text(&format!("{what}[{i}]"), text)?;
+        total += check_within(&format!("{what}[{i}]"), text, max)?;
     }
     Ok(total)
 }
@@ -70,6 +96,19 @@ mod tests {
         let e = check_texts("texts", &texts(65, 1)).unwrap_err();
         assert!(matches!(e, EngineError::InvalidArgument(_)), "{e:?}");
         assert!(e.to_string().contains("65 texts"), "{e}");
+    }
+
+    #[test]
+    fn a_document_may_be_a_million_code_points_and_no_more() {
+        let ok = vec!["a".repeat(MAX_DOCUMENT_CODE_POINTS)];
+        assert_eq!(check_documents("texts", &ok), Ok(MAX_DOCUMENT_CODE_POINTS));
+        let e = check_documents("texts", &[format!("{}a", ok[0])]).unwrap_err();
+        assert!(
+            e.to_string().contains("texts[0] has 1000001 code points"),
+            "{e}"
+        );
+        // The ordinary bound is unchanged for every other role.
+        assert!(check_texts("texts", &ok).is_err());
     }
 
     #[test]

@@ -49,9 +49,9 @@ from typing import Any
 import pytest
 
 from app.services.search import chunking_service
-from app.services.search import sentence_splitter
 from app.services.search.chunking_service import chunk_transcript_by_speaker_turns
-from tests import state_resets
+
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
 #: Metadata every call needs; none of it participates in boundary decisions.
 BASE_KWARGS: dict[str, Any] = {
@@ -65,45 +65,11 @@ BASE_KWARGS: dict[str, Any] = {
 }
 
 
-@pytest.fixture
-def sentence_splitter_state():
-    """Save/restore the module-level NLTK tokenizer cache and the failure latch.
-
-    ``sentence_splitter`` memoises punkt tokenizers in ``_nltk_tokenizers`` and latches
-    ``_nltk_load_failed`` once a load fails. Both are process-global, so a test that touches
-    either would otherwise leak its splitter choice into every later test in the worker.
-
-    The latch replaced a five-minute retry cooldown in issue #449: a cooldown meant the
-    splitter could change part-way through one re-index, so the same corpus was chunked
-    two different ways in a single pass. Restoring it here is what keeps that permanence
-    from making the suite order-dependent.
-    """
-    saved_tokenizers = dict(sentence_splitter._nltk_tokenizers)
-    saved_latch = sentence_splitter._nltk_load_failed
-    yield
-    sentence_splitter._nltk_tokenizers.clear()
-    sentence_splitter._nltk_tokenizers.update(saved_tokenizers)
-    sentence_splitter._nltk_load_failed = saved_latch
-
-
-def _force_regex_sentence_split() -> None:
-    """Pin the sentence splitter to the regex fallback.
-
-    Whether NLTK punkt data is present differs between the dev image, the host venv and
-    CI. Tests whose expected boundaries depend on sentence splitting force the fallback
-    so they assert one fixed set of boundaries everywhere. Requires the
-    ``sentence_splitter_state`` fixture.
-    """
-    sentence_splitter._nltk_tokenizers.clear()
-    sentence_splitter._nltk_load_failed = True
-
-
 def _monologue(sentence_count: int = 50, words_per_sentence: int = 10) -> str:
     """A monologue whose every token is unique, so coverage is decidable by set equality.
 
-    Sentences start with a capitalised token and end in a period, which the regex
-    fallback and NLTK punkt split identically — the fixture does not depend on which
-    splitter is active.
+    Sentences start with a capitalised token and end in a period, which every splitter cuts
+    the same way — the fixture does not depend on the splitter behind the engine.
     """
     sentences = []
     for i in range(sentence_count):
@@ -235,7 +201,7 @@ def test_no_word_is_lost_on_the_word_count_fallback_path():
 # ---------------------------------------------------------------------------
 
 
-def test_duplication_is_confined_to_the_overlap_seams(sentence_splitter_state):
+def test_duplication_is_confined_to_the_overlap_seams():
     """Repeated words are the deliberate overlap and nothing else.
 
     Three chunks means two seams. With ``overlap_words=40`` and a fixture of ten-word
@@ -244,7 +210,6 @@ def test_duplication_is_confined_to_the_overlap_seams(sentence_splitter_state):
     index, and (since the chunks are what chat retrieval feeds to the LLM) would send the
     same passage to the model several times over.
     """
-    _force_regex_sentence_split()
     text = _monologue()
     chunks = chunk_transcript_by_speaker_turns([_segment(text, "S1", 0.0, 500.0)], **BASE_KWARGS)
 
@@ -256,14 +221,13 @@ def test_duplication_is_confined_to_the_overlap_seams(sentence_splitter_state):
     assert set(repeated.values()) == {2}
 
 
-def test_consecutive_chunks_overlap_by_the_requested_word_budget(sentence_splitter_state):
+def test_consecutive_chunks_overlap_by_the_requested_word_budget():
     """The seam is a genuine shared suffix/prefix, not two unrelated repeats.
 
     Asserted on the chunk *text*: the tail of chunk N is the head of chunk N+1. A
     "overlap" implemented by re-emitting arbitrary words would satisfy the counting test
     above and fail this one.
     """
-    _force_regex_sentence_split()
     chunks = chunk_transcript_by_speaker_turns(_monologue_segments(), **BASE_KWARGS)
 
     assert len(chunks) == 3
@@ -344,14 +308,13 @@ def test_a_single_short_segment_becomes_exactly_one_chunk():
     }
 
 
-def test_a_turn_longer_than_the_target_splits_at_pinned_boundaries(sentence_splitter_state):
+def test_a_turn_longer_than_the_target_splits_at_pinned_boundaries():
     """Chunk count, indices and interpolated timestamps, all pinned exactly.
 
     500 words over 500 seconds is 1.0 s/word, so each expected timestamp is the word
     offset: chunk 1 starts at word 160 (``200 - 40`` overlap) and chunk 2 at word 320.
     The final chunk's end is snapped to the turn's own end rather than interpolated.
     """
-    _force_regex_sentence_split()
     chunks = chunk_transcript_by_speaker_turns(_monologue_segments(), **BASE_KWARGS)
 
     assert [chunk["chunk_index"] for chunk in chunks] == [0, 1, 2]
@@ -363,10 +326,9 @@ def test_a_turn_longer_than_the_target_splits_at_pinned_boundaries(sentence_spli
     assert chunks[-1]["end_time"] == 500.0
 
 
-def test_chunk_index_is_contiguous_from_zero_across_multiple_speakers(sentence_splitter_state):
+def test_chunk_index_is_contiguous_from_zero_across_multiple_speakers():
     """``chunk_index`` numbers the whole file, not each turn — a per-turn reset would
     collide document ids across speakers."""
-    _force_regex_sentence_split()
     segments = [
         _segment(_monologue(), "S1", 0.0, 500.0),
         _segment(
@@ -774,119 +736,3 @@ def test_a_cjk_transcript_is_split_into_many_chunks():
     # the reader sees and what the embedding model receives.
     for chunk in chunks:
         assert chunk["content"] in japanese, "chunk text is not a slice of the transcript"
-
-
-class _AbbreviationAwareTokenizer:
-    """Stand-in for punkt: splits on '. ' except after a known abbreviation.
-
-    Module level so both splitter tests share ONE definition. Injected rather than
-    depending on real NLTK data, which is present in the dev image but not
-    necessarily in CI or the host venv — a test that silently degraded to the regex
-    on both sides would assert that the splitters agree, which is the opposite of
-    what it is for.
-    """
-
-    _ABBREVIATIONS = ("Dr.", "Mr.", "p.m.", "U.S.", "e.g.")
-
-    def tokenize(self, raw: str) -> list[str]:
-        sentences: list[str] = []
-        current: list[str] = []
-        for token in raw.split():
-            current.append(token)
-            if token.endswith(".") and token not in self._ABBREVIATIONS:
-                sentences.append(" ".join(current))
-                current = []
-        if current:
-            sentences.append(" ".join(current))
-        return sentences
-
-
-def test_sentence_splitter_availability_changes_the_chunk_boundaries(sentence_splitter_state):
-    """The two splitters DO disagree — which is why the choice must be latched (#449).
-
-    ``split_into_sentences`` uses NLTK punkt when it can and a bare regex otherwise, and
-    the two disagree on abbreviations — punkt keeps ``Dr.`` and ``p.m.`` inside a
-    sentence, the regex splits on them. Sentence boundaries drive chunk boundaries, so a
-    worker with the punkt corpora and one without produce different documents from the
-    same transcript.
-
-    That cross-process difference is **not** fixed here and cannot be fixed by this
-    module alone: it is decided by whether the image has the corpora. What IS fixed is
-    the far worse version — the splitter changing *within a single re-index*, which
-    ``test_the_splitter_choice_is_latched_for_the_process`` now pins. This test remains
-    because it is the evidence that the latch matters: if the two splitters agreed, none
-    of it would be worth the machinery.
-
-    Hermetic — the "punkt" side uses an injected abbreviation-aware tokenizer, so the
-    result does not depend on whether NLTK data is present in this environment.
-    """
-    unit = (
-        "Dr. Smith met Mr. Jones at 3 p.m. in the U.S. office. "
-        "They reviewed the Q3 numbers e.g. revenue and churn carefully together. "
-    )
-    text = (unit * 12).strip()
-    segments = [_segment(text, "S1", 0.0, 300.0)]
-
-    _force_regex_sentence_split()
-    with_regex = chunk_transcript_by_speaker_turns(
-        segments, **BASE_KWARGS, target_words=40, overlap_words=8
-    )
-
-    sentence_splitter._nltk_load_failed = False
-    sentence_splitter._nltk_tokenizers["english"] = _AbbreviationAwareTokenizer()
-    with_punkt = chunk_transcript_by_speaker_turns(
-        segments, **BASE_KWARGS, target_words=40, overlap_words=8
-    )
-
-    assert len(with_regex) == 9
-    assert len(with_punkt) == 12
-    assert with_regex != with_punkt
-
-
-def test_the_splitter_choice_is_latched_for_the_process(sentence_splitter_state):
-    """Once punkt has failed to load, nothing switches the splitter back mid-run (#449).
-
-    The defect this replaces: a failed load set a five-minute
-    ``_nltk_unavailable_until`` cooldown, after which the module tried punkt again. A
-    re-index taking longer than five minutes therefore chunked its early files with the
-    regex and its later files with punkt — **the same corpus, chunked two ways, in one
-    pass**, with nothing recording which. That is issue #433's failure mode arriving by a
-    second route.
-
-    The latch is asserted through the module's own selection logic, not by reading the
-    flag: a tokenizer is made available AFTER the failure is latched, exactly as the
-    cooldown expiring used to make one available, and the output must not move.
-    """
-    unit = "Dr. Smith met Mr. Jones at 3 p.m. in the U.S. office. "
-    segments = [_segment((unit * 12).strip(), "S1", 0.0, 300.0)]
-
-    _force_regex_sentence_split()
-    before = chunk_transcript_by_speaker_turns(
-        segments, **BASE_KWARGS, target_words=40, overlap_words=8
-    )
-
-    # punkt becomes loadable. Under the cooldown this is precisely the moment the
-    # splitter flipped; under the latch it must be ignored for this process.
-    sentence_splitter._nltk_tokenizers["english"] = _AbbreviationAwareTokenizer()
-    after = chunk_transcript_by_speaker_turns(
-        segments, **BASE_KWARGS, target_words=40, overlap_words=8
-    )
-
-    assert after == before, (
-        "The sentence splitter changed part-way through a run: a tokenizer becoming "
-        "available after a failed load switched the boundaries. Chunk boundaries must "
-        "be stable for the life of the process."
-    )
-
-    # The control: clearing the latch — which only tests do — must let punkt back in,
-    # or the assertion above would hold for the trivial reason that the injected
-    # tokenizer is never consulted at all.
-    state_resets.reset_sentence_splitter_state()
-    sentence_splitter._nltk_tokenizers["english"] = _AbbreviationAwareTokenizer()
-    unlatched = chunk_transcript_by_speaker_turns(
-        segments, **BASE_KWARGS, target_words=40, overlap_words=8
-    )
-    assert unlatched != before, (
-        "Clearing the latch did not change the boundaries, so this test cannot "
-        "distinguish a working latch from an unused tokenizer."
-    )

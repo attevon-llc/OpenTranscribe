@@ -12,7 +12,9 @@ transcript became ONE chunk** — measured, not theorised — which means:
 This is a SEARCH defect, not only a RAG one: it breaks finding your own words in
 your own recordings, which works regardless of the English-only chat scope.
 
-Four compounding causes, each of which had to be fixed:
+Four compounding causes, each of which had to be fixed (the first two live in the engine's
+splitter now, and ``engine/crates/ot-engine-text/tests/sentences_goldens.rs`` holds every script
+below equal to NLTK there; this file keeps the chunker's side, with a scripted splitter):
 
 1. ``_PUNKT_LANG_MAP.get(language, "english")`` handed unmapped languages to the
    ENGLISH punkt model, which loads fine, runs fine, and returns Chinese as one
@@ -34,23 +36,8 @@ import pytest
 
 from app.services.search.chunking_service import chunk_transcript_by_speaker_turns
 from app.services.search.sentence_splitter import count_words
-from app.services.search.sentence_splitter import split_into_sentences
 
-
-@pytest.fixture(autouse=True, scope="module")
-def _ensure_punkt():
-    """`_split_into_sentences` falls back to a regex silently when punkt is
-    missing (chunking_service.py's own documented, deliberate degradation for
-    a worker that hasn't downloaded it yet) — and the regex disagrees with
-    punkt on abbreviations by design (`test_english_boundaries_are_unchanged`
-    exists to pin that difference). A clean CI checkout has no cached
-    nltk_data, so without this the "Dr. Chen" case silently exercises the
-    fallback instead of the smart path this file is meant to regression-test.
-    Same download call already used elsewhere in this codebase
-    (`app/utils/text_preprocessing.py`, `app/utils/segment_dedup.py`)."""
-    import nltk
-
-    nltk.download("punkt_tab", quiet=True)
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
 
 #: Three sentences each, in the script's own terminators.
@@ -78,43 +65,6 @@ def _chunk(text: str, language: str) -> list[dict]:
         upload_time="2026-01-01T00:00:00Z",
         language=language,
     )
-
-
-@pytest.mark.parametrize("language", sorted(THREE_SENTENCES))
-def test_three_sentences_split_into_three(language: str) -> None:
-    """Every supported script finds its own sentence boundaries.
-
-    ``zh``/``ja`` returned 1 before the fix (English punkt), and so did ``hi``
-    — Devanagari is written WITH spaces, so it cleared the scriptio-continua
-    check and was handed to punkt, which does not know the danda ``।``.
-    """
-    sentences = split_into_sentences(THREE_SENTENCES[language], language)
-    assert len(sentences) == 3, f"{language}: got {len(sentences)} sentences: {sentences}"
-
-
-@pytest.mark.parametrize(
-    ("text", "expected", "why"),
-    [
-        ("Pi is 3.14 and that matters. Next sentence here.", {2}, "a decimal point"),
-        # Whether punkt keeps "Dr." joined is a property of the punkt DATA
-        # revision, not of our splitter config: the cached punkt model keeps it
-        # (2 sentences) while the 2026-08 punkt_tab download splits it (3). CI
-        # downloads fresh data and local runs use the cache, so this case
-        # accepts both known behaviours — the whitespace requirement this test
-        # exists to pin is exercised by the other two cases either way.
-        ("Dr. Chen spoke first. Then Dana replied.", {2, 3}, "an abbreviation"),
-        ("What? Yes! Indeed.", {3}, "consecutive terminators"),
-    ],
-)
-def test_english_boundaries_are_unchanged(text: str, expected: set[int], why: str) -> None:
-    """The control: the fix must not make Latin splitting more eager.
-
-    The whitespace requirement after ``.``/``!``/``?`` is what prevents these,
-    and it is deliberately kept — only the CJK/Devanagari terminators had it
-    relaxed. Dropping it wholesale would split on {why} and quietly shred every
-    English transcript in the product.
-    """
-    assert len(split_into_sentences(text, "en")) in expected
 
 
 def test_word_count_sees_cjk_characters() -> None:

@@ -83,9 +83,8 @@ services:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never
     volumes:
-      # Offline: `reindex_transcripts` runs here and splits sentences with punkt.
-      # Derived, not guessed — tests/unit/test_compose_sentence_splitter_mounts.py
-      # walks the call graph from `split_into_sentences` to the queue that serves it.
+      # Offline: the NLTK corpora (stopwords). Sentence splitting for `reindex_transcripts`
+      # runs in ot-engine and needs no mount here.
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
     environment:
       # Offline mode for HuggingFace (prevents network calls)
@@ -135,7 +134,8 @@ services:
     volumes:
       # Offline: sentence-transformers model must be pre-cached
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
-      # Offline: `index_transcript_search` runs here and splits sentences with punkt.
+      # Offline: the NLTK corpora the remaining Python NLTK users read. `index_transcript_search`
+      # gets its sentences from ot-engine and needs no punkt.
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
     environment:
       # Offline mode for HuggingFace (prevents network calls)

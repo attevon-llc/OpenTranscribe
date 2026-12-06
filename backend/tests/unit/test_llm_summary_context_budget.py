@@ -14,9 +14,14 @@ No live stack needed -- LLMService's token-budget math is pure.
 
 from __future__ import annotations
 
+import pytest
+
 from app.services.llm_service import LLMService
 from app.services.llm_types import LLMConfig
 from app.services.llm_types import LLMProvider
+
+# The oversized-chunk cut asks the engine for sentence boundaries.
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
 
 def _service(max_tokens: int) -> LLMService:

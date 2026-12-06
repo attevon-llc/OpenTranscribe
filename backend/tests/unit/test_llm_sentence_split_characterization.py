@@ -12,21 +12,11 @@ import pytest
 from app.services.llm_service import LLMService
 from app.services.llm_types import LLMConfig
 from app.services.llm_types import LLMProvider
-from tests import state_resets
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
 
 ONE_PER_SUBCHUNK = 1
 EVERYTHING_FITS = 10_000
-
-
-@pytest.fixture(autouse=True)
-def _fresh_sentence_splitter():
-    # Another test may have latched the punkt-unavailable fallback for this process (#449);
-    # the sentence cuts below are only defined for the real splitter.
-    state_resets.reset_sentence_splitter_state()
-    yield
-    state_resets.reset_sentence_splitter_state()
 
 
 @pytest.fixture
@@ -37,7 +27,7 @@ def service() -> LLMService:
 
 def test_an_abbreviation_is_not_a_sentence_end(service):
     # Changed by D11: the bare `(?<=[.!?])\s+` regex cut after "Dr." too. The summarizer now
-    # uses the splitter the chunk index and the digest use (`split_into_sentences`, punkt).
+    # uses the splitter the chunk index and the digest use (`split_into_sentences`, in the engine).
     chunk = "SPEAKER_00: [00:01] Dr. Smith arrived. he sat down! Was it 3.5 hours? Yes."
 
     assert service._split_oversized_chunk_by_sentences(chunk, ONE_PER_SUBCHUNK) == [

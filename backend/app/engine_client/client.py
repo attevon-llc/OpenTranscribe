@@ -285,8 +285,15 @@ class EngineClient:
         reply: pb.RerankResponse = self._unary(stub.Rerank, request, timeout_s)
         return reply
 
+    def sentences(self, request: pb.SentencesRequest, *, timeout_s: float) -> pb.SentencesResponse:
+        """One ``Text.Sentences`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.SentencesResponse = self._unary(stub.Sentences, request, timeout_s)
+        return reply
+
     def _stamped(
-        self, request: pb.ClassifyRequest | pb.DetectPiiRequest | pb.RerankRequest
+        self,
+        request: pb.ClassifyRequest | pb.DetectPiiRequest | pb.RerankRequest | pb.SentencesRequest,
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:

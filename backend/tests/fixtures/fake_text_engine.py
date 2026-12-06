@@ -1,7 +1,7 @@
 """A fake engine ``Text`` service for the redaction tests: the client surface, no models.
 
-The redaction detectors run in the engine (``Text.DetectPii``, ``Text.Classify``) and reach it
-through ``app.engine_client.text``, which asks the process's ``EngineClient`` for capacity,
+The redaction detectors run in the engine (``Text.DetectPii``, ``Text.Classify``) and so does
+search chunking's sentence splitting (``Text.Sentences``); they reach it through ``app.engine_client.text``, which asks the process's ``EngineClient`` for capacity,
 served models and the two calls. :class:`FakeTextEngine` answers that same surface, so every
 test still exercises the real request building, model checks and reply mapping in
 ``engine_client.text`` and the real filtering in ``pii_engine`` / ``toxicity``. It is a test
@@ -12,6 +12,11 @@ emails, US phone numbers, SSNs, card numbers and a fixed list of names. It repro
 property tests rely on: ``en_core_web_sm`` reports a distinct ``PERSON`` **once per document**
 (per text of a call), which is why detection runs once per snippet / summary leaf. A batched
 caller loses the later mentions here exactly as it did against the real model.
+
+The scripted splitter cuts after ``.``, ``!``, ``?`` and the CJK and Devanagari terminators, and
+keeps the title abbreviations of :data:`ABBREVIATIONS` inside their sentence. It is a stand-in for
+the shape of the call, not for punkt: that the real splitter equals NLTK is proven by the Rust
+goldens (``engine/crates/ot-engine-text/tests/sentences_goldens.rs``).
 
 That the REAL analyzer finds real entities is proven against the engine itself, by the
 integration tests (``tests/integration/test_redaction_engine_live.py``).
@@ -43,6 +48,26 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str], float], ...] = (
 )
 
 Row = tuple[str, int, int, float]
+
+#: Abbreviations the scripted splitter does not cut after.
+ABBREVIATIONS = ("Dr.", "Mr.", "Mrs.", "Ms.", "Prof.", "St.")
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|(?<=[。！？…‥।॥])\s*")
+
+
+def scripted_sentences(text: str) -> list[tuple[int, int]]:
+    """Code point ranges of the sentences of ``text`` (see the module docstring)."""
+    spans: list[tuple[int, int]] = []
+    start = 0
+    for match in [*_SENTENCE_END.finditer(text), None]:
+        end = len(text) if match is None else match.start()
+        if match is not None and text[start:end].endswith(ABBREVIATIONS):
+            continue
+        if text[start:end].strip():
+            spans.append((start, end))
+        if match is not None:
+            start = match.end()
+    return spans
 
 
 def scripted_pii(text: str) -> list[Row]:
@@ -78,7 +103,9 @@ class FakeTextEngine:
 
     analyzer: Callable[[str], list[Row]] = scripted_pii
     classifier: Callable[[str, str], dict[str, float]] = benign_scores
-    features: set[str] = field(default_factory=lambda: {"text.pii", "text.classify"})
+    features: set[str] = field(
+        default_factory=lambda: {"text.pii", "text.classify", "text.sentences"}
+    )
     models: set[str] = field(
         default_factory=lambda: {
             redaction_defaults.REDACTION_TOXICITY_MODEL_EN,
@@ -86,8 +113,10 @@ class FakeTextEngine:
         }
     )
     unreachable: bool = False
+    splitter: Callable[[str], list[tuple[int, int]]] = scripted_sentences
     pii_requests: list[tuple[pb.DetectPiiRequest, float]] = field(default_factory=list)
     classify_requests: list[tuple[pb.ClassifyRequest, float]] = field(default_factory=list)
+    sentences_requests: list[tuple[pb.SentencesRequest, float]] = field(default_factory=list)
 
     def capacity(self) -> frozenset[str]:
         if self.unreachable:
@@ -125,6 +154,20 @@ class FakeTextEngine:
             raise errors.EngineInternalError(str(exc), status="INTERNAL") from exc
         return pb.ClassifyResponse(
             model_revision="fake", items=[pb.LabelScores(scores=s) for s in items]
+        )
+
+    def sentences(self, request: pb.SentencesRequest, *, timeout_s: float) -> pb.SentencesResponse:
+        self.sentences_requests.append((request, timeout_s))
+        try:
+            items = [self.splitter(text) for text in request.texts]
+        except Exception as exc:
+            raise errors.EngineInternalError(str(exc), status="INTERNAL") from exc
+        return pb.SentencesResponse(
+            splitter_revision="fake-punkt",
+            items=[
+                pb.TextSentences(sentences=[pb.CodePointRange(start=a, end=b) for a, b in spans])
+                for spans in items
+            ],
         )
 
     @property

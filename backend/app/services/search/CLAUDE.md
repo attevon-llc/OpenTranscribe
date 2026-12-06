@@ -68,13 +68,12 @@ The chunk plane in this package carries no voiceprint and is not gated.
     `split()` for Latin, so no existing boundary moves. Chunk text is sliced from the
     ORIGINAL string via `_word_spans`; `" ".join(...)` would put a space between every
     Chinese character.
-  - **The sentence-splitter choice is latched per process** (`_nltk_load_failed`, in `sentence_splitter.py` with `count_words`). It used
-    to be a 5-minute retry cooldown, which let a single re-index chunk its early files with
-    the regex and its later files with punkt — the two disagree on abbreviations, so that
-    is one corpus chunked two ways in one pass. Never reintroduce a retry here. Unmapped
-    languages also must NOT fall back to English punkt: it loads fine, runs fine, and
-    returns a Chinese transcript as one sentence, so the regex fallback was never reached.
-    `tests/state_resets.py::reset_sentence_splitter_state()` resets it for tests.
+  - **Sentences come from the engine, and only the engine** (`Text.Sentences` via
+    `sentence_splitter.split_into_sentences`; rule in `engine/crates/ot-engine-text/src/native/
+    punkt/`, held equal to NLTK by `tests/sentences_goldens.rs`). **No Python fallback, ever**: a
+    second splitter made the index depend on which worker ran (#433, #449); no engine raises
+    `TextUnavailableError`. Pass `language=None` when unknown, never `"en"` (#448: English punkt
+    returns Chinese as one sentence). Tests use `fake_text_engine`, a scripted stand-in.
 - `index_schema.py` (body, `_INDEX_VERSION`: bump logs a "full reindex" warning, never migrates), `index_admin.py`
   (create/recreate/additive steps), `pipelines.py`, `plane_queries.py`; `indexing_service.py` +
   `indexing/` = `TranscriptIndexingService` (per-plane mixins) — see `indexing/CLAUDE.md`.

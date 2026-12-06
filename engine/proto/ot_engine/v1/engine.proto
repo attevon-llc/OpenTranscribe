@@ -1139,9 +1139,13 @@ message TextSpan {
 
 // Split texts into sentences.
 message SentencesRequest {
-  // The texts.
+  // The texts: at most 64, each at most 1,000,000 Unicode code points (a speaker turn; the
+  // 2,000 of the other roles is a model input bound).
   repeated string texts = 1;
-  // The language, e.g. `en`.
+  // The ISO 639-1 language of the texts, e.g. `en`; empty when unknown. A language NLTK has a
+  // punkt model for is split by it; for any other, text in a script without spaces between
+  // words (CJK, Thai, Lao, Myanmar, Khmer) or with a terminator no model knows (danda, ellipsis
+  // characters) is split on its punctuation, and the rest by the English model.
   string language = 2;
   // Admission class.
   Priority priority = 3;

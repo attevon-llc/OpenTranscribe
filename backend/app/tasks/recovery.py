@@ -459,6 +459,17 @@ def _recover_incomplete_post_transcription(db: Session, summary: dict[str, Any])
         )
 
 
+def _redrive_engine_role_waiters(db: Session, summary: dict[str, Any]) -> None:
+    """Step 7: re-queue tasks parked as waiting on an engine role that now reports ready."""
+    from app.services.engine_roles.redrive import redrive_waiting
+    from app.tasks.engine_role_targets import redrive_targets
+
+    result = redrive_waiting(db, redrive_targets())
+    summary["engine_role_redriven"] = result["redriven"]
+    summary["engine_role_gave_up"] = result["gave_up"]
+    summary["engine_role_still_waiting"] = result["still_waiting"]
+
+
 def _log_health_check_summary(summary: dict[str, Any]) -> None:
     """Log the one-line summary of what the periodic health check did."""
     # Log summary
@@ -476,6 +487,9 @@ def _log_health_check_summary(summary: dict[str, Any]) -> None:
         f"Found {summary['stuck_llm_tasks_found']} stuck LLM tasks, marked {summary['stuck_llm_tasks_marked_failed']} as failed; "
         f"Found {summary['false_positive_tasks_found']} false-positive tasks, reset {summary['false_positive_tasks_reset']}; "
         f"Found {summary['incomplete_post_transcription_found']} incomplete post-transcription files, dispatched {summary['post_transcription_tasks_dispatched']} tasks"
+        f"; engine-role waiters re-queued {summary['engine_role_redriven']}, "
+        f"gave up {summary['engine_role_gave_up']}, "
+        f"still waiting {summary['engine_role_still_waiting']}"
         f"; OpenSearch indices repaired: {summary['opensearch_indices_repaired']}"
     )
 
@@ -529,6 +543,9 @@ def periodic_health_check_task(self: Any) -> dict[str, Any]:
         "false_positive_tasks_reset": 0,
         "incomplete_post_transcription_found": 0,
         "post_transcription_tasks_dispatched": 0,
+        "engine_role_redriven": 0,
+        "engine_role_gave_up": 0,
+        "engine_role_still_waiting": 0,
         "opensearch_indices_repaired": [],
     }
 
@@ -540,13 +557,14 @@ def periodic_health_check_task(self: Any) -> dict[str, Any]:
             _recover_oom_and_retriable_errors(db, summary)
             _recover_stale_pending_llm_and_false_positive(db, summary)
             _recover_incomplete_post_transcription(db, summary)
+            _redrive_engine_role_waiters(db, summary)
             _log_health_check_summary(summary)
 
     except Exception as e:
         logger.exception(f"Error in periodic health check: {str(e)}")
         summary["error"] = str(e)
 
-    # Step 7: Check and repair OpenSearch indices (corrupted HNSW vector segments)
+    # Step 8: Check and repair OpenSearch indices (corrupted HNSW vector segments)
     _check_opensearch_health(summary)
 
     return summary

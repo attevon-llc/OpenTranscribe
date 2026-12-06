@@ -27,6 +27,7 @@ from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3.exceptions import InvalidHeader
 from urllib3.util import Retry
 
 from app.core.config import settings
@@ -74,6 +75,20 @@ def _session(retries: int) -> requests.Session:
     session.mount("http://", adapter)
     session.mount("https://", adapter)
     return session
+
+
+def _retry_after(response: requests.Response) -> float | None:
+    """The response's ``Retry-After`` in seconds (both RFC 9110 forms), or None.
+
+    Parsed by urllib3's own ``Retry.parse_retry_after``, the parser the mounted adapter uses.
+    """
+    value = response.headers.get("Retry-After")
+    if not value:
+        return None
+    try:
+        return Retry().parse_retry_after(value)
+    except InvalidHeader:
+        return None
 
 
 def parse_urls(raw: str) -> list[str]:
@@ -166,6 +181,7 @@ class RemoteEmbeddingProvider:
             raise EmbeddingProviderError(
                 f"Embedding server answered {response.status_code}",
                 reason=f"http_{response.status_code}",
+                retry_after_s=_retry_after(response),
             )
         try:
             data = sorted(response.json()["data"], key=lambda item: item["index"])

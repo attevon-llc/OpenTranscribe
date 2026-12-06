@@ -184,7 +184,8 @@ class TaskDetectionPostTranscriptionMixin:
             .filter(
                 Task.media_file_id.in_(file_ids),
                 Task.task_type.in_(post_transcription_task_types),
-                Task.status.in_(["pending", "in_progress"]),
+                # A row waiting on an engine role is owned by engine_roles.redrive.
+                Task.status.in_(["pending", "in_progress", "waiting"]),
             )
             .all()
         )

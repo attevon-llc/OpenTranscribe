@@ -327,6 +327,13 @@ def index_transcript_search_task(
         logger.error(f"Search indexing failed for file {file_uuid}: {exc}")
         benchmark_timing.mark(pipeline_task_id, "search_index_chunks_end")
 
+        from app.services.engine_roles.roles import EngineRole
+        from app.services.engine_roles.unavailable import role_unavailable
+
+        unavailable = role_unavailable(exc, EngineRole.TEXT_EMBED)
+        if unavailable is not None:
+            return _wait_for_embedder(self, task_id, file_id, unavailable, exc)
+
         from app.services.search import index_retry
 
         max_attempts = index_retry.max_retry_attempts()
@@ -380,6 +387,53 @@ def index_transcript_search_task(
 
         index_retry.record_failure("terminal" if isinstance(exc, FileGoneError) else "exhausted")
         return {"status": "failed", "file_id": file_id, "error": str(exc)}
+
+
+def _wait_for_embedder(
+    task: Any, task_id: str, file_id: int, unavailable: Any, exc: Exception
+) -> dict[str, Any]:
+    """The embedder cannot serve: retry on the engine-role policy, then park as waiting.
+
+    Not the OpenSearch retry horizon above: that budget (hours) is for a cluster outage, and
+    spending it against an engine whose model failed to load retried for six hours and then
+    handed the file to the sweep, which started over. Here the retries are bounded by
+    ``RetryPolicy`` (full jitter, ``Retry-After`` honoured) and the row then waits, visibly,
+    until ``system.health_check`` sees ``text.embed`` ready and re-queues it.
+    """
+    from app.db.session_utils import session_scope
+    from app.services.engine_roles.backoff import DEFAULT_POLICY
+    from app.services.engine_roles.waiting import WaitingState
+    from app.services.engine_roles.waiting import mark_waiting
+    from app.services.engine_roles.waiting import waiting_message
+    from app.services.search import index_retry
+    from app.utils.task_utils import update_task_status
+
+    attempt = int(task.request.retries)
+    if DEFAULT_POLICY.can_retry(attempt):
+        countdown = DEFAULT_POLICY.delay(attempt, unavailable.retry_after_s)
+        state = WaitingState(unavailable.role, unavailable.reason)
+        logger.warning(
+            f"Search indexing for file {file_id} waits for {state.role.value} "
+            f"({state.reason.value}); retry {attempt + 1}/{DEFAULT_POLICY.max_retries} "
+            f"in {countdown}s"
+        )
+        try:
+            with session_scope() as db:
+                update_task_status(db, task_id, "pending", error_message=waiting_message(state))
+        except SQLAlchemyError:
+            logger.exception(f"Failed to update task status for {task_id}")
+        index_retry.record_failure("retrying")
+        index_retry.record_retry()
+        raise task.retry(
+            exc=exc,
+            countdown=countdown,
+            max_retries=DEFAULT_POLICY.max_retries,
+            priority=EmbeddingPriority.PIPELINE_RETRY,
+        ) from exc
+    with session_scope() as db:
+        state = mark_waiting(db, task_id, unavailable)
+    index_retry.record_failure("waiting")
+    return {"status": "waiting", "file_id": file_id, "waiting_for": state.role.value}
 
 
 @celery_app.task(

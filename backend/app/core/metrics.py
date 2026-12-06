@@ -422,7 +422,8 @@ def _register() -> None:
         "search_indexing_failures_total",
         "Search indexing attempts that raised, by reason: retrying (another attempt is "
         "scheduled), exhausted (retry horizon spent; the sweep takes over), terminal "
-        "(not retryable, e.g. the file was deleted).",
+        "(not retryable, e.g. the file was deleted), waiting (the embedder could not serve "
+        "after its bounded retries; re-queued when the engine reports it ready).",
         ["reason"],
     )
     search_indexing_retries_total = Counter(

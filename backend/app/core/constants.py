@@ -921,6 +921,24 @@ ENGINE_BUSY_MAX_RETRIES = 120
 ENGINE_BUSY_RETRY_CAP_S = 120.0
 ENGINE_BUSY_JITTER_S = 5.0
 
+# A post-transcript task whose engine role cannot serve (the model failed to load, the engine
+# answered 503, it is unreachable) retries on exponential backoff with full jitter, honouring
+# the engine's Retry-After, at most ENGINE_ROLE_MAX_RETRIES times; then its Task row is parked
+# as "waiting for <role>" and system.health_check re-queues it once the role reports ready
+# (app/services/engine_roles). Worst case before parking: every delay at the larger of its cap
+# and the Retry-After bound, 6 x 600 s = 1 h with these values.
+ENGINE_ROLE_RETRY_BASE_S = 10
+ENGINE_ROLE_RETRY_CAP_S = 300
+ENGINE_ROLE_MAX_RETRIES = 6
+#: A Retry-After longer than this is read as this: a broken header must not park a task for days.
+ENGINE_ROLE_RETRY_AFTER_MAX_S = 600
+#: Waiting rows re-queued per health-check pass, and the spacing between their dispatches.
+ENGINE_ROLE_REDRIVE_BATCH = 25
+ENGINE_ROLE_REDRIVE_SPACING_S = 2
+#: Re-drives of one task before it is failed for good: a role that reports ready but keeps
+#: failing must not cycle forever. The user's own retry still works afterwards.
+ENGINE_ROLE_MAX_REDRIVES = 3
+
 # Voiceprint upgrade (v0.8.0 Wave E, plan docs/design/v080_opt_waveE_plan.md section 1.7).
 # DB-backed SystemSettings with these coded defaults; both are RAW cosine, never an OpenSearch
 # score. Provisional until L0-G measures them (S4b same-speaker intra_cosine p1; S10's tau at

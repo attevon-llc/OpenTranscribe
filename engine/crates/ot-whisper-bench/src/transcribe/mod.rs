@@ -5,7 +5,9 @@
 //! Input is the oracle's window dump ([`dump`]); the bench builds no prompt and no window plan.
 //! Features are the f64 host log-mel in faster-whisper's padding mode. `--device cuda` decodes on
 //! `ot_whisper::cuda::CudaLane` (FP16, step graphs, CTranslate2's FP16 search arithmetic, as the
-//! GPU baseline runs); `--device host` on the FP32 host reference. Text is the `tokenizers`
+//! GPU baseline runs); `--device host` on the FP32 host reference. `--device-mel` computes the
+//! features with the `wmel` kernels instead (plan section 5.4), read back for the lane until LN-C5
+//! makes its input device-resident. Text is the `tokenizers`
 //! crate's decode of the text tokens (ids below `<|endoftext|>`, as faster-whisper's
 //! `Tokenizer.decode`), split on whitespace into words.
 //!
@@ -26,8 +28,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use ot_whisper::cuda::{CudaLane, DeviceError, DeviceModel, StepLaunch};
+use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{LaneDevice, LaneRules};
+use ot_whisper::mel::device::DeviceMel;
 use ot_whisper::parity::{Hypothesis, HypothesisWord};
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::Arithmetic;
@@ -66,6 +70,8 @@ pub struct Args {
     pub limit_windows: Option<usize>,
     /// The device.
     pub device: Device,
+    /// Log-mel on the device (`wmel`) instead of the f64 host reference; `cuda` only.
+    pub device_mel: bool,
     /// Output directory.
     pub out: PathBuf,
 }
@@ -79,6 +85,12 @@ pub enum TranscribeError {
     /// The model could not be put on the device or the lane not built.
     #[error(transparent)]
     Device(#[from] DeviceError),
+    /// The device log-mel failed.
+    #[error(transparent)]
+    Mel(#[from] crate::mel::MelBenchError),
+    /// The options do not go together.
+    #[error("{0}")]
+    Usage(&'static str),
     /// An input could not be read.
     #[error("{0}: {1}")]
     Input(PathBuf, String),
@@ -152,12 +164,16 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
     let dims = weights.manifest().dims;
     let shape = lane_shape(&dims, args.groups, args.beam);
     match args.device {
+        Device::Host if args.device_mel => Err(TranscribeError::Usage(
+            "--device-mel needs --device cuda: the log-mel kernels run on the GPU",
+        )),
         Device::Host => {
             let model = HostModel::new(&weights).map_err(|e| input(&args.model, e))?;
             let memo = Arc::new(EncodeMemo::default());
             let backend = Backend {
                 device: HOST_DEVICE,
                 arithmetic: Arithmetic::F32,
+                mel: None,
             };
             transcribe_all(args, &weights, backend, |rules| {
                 let stepper = ModelStepper::new(&model, shape.rows(), shape.positions)
@@ -168,9 +184,21 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
         Device::Cuda => {
             let runtime = crate::gpu::open_runtime()?;
             let model = DeviceModel::new(&runtime, &weights)?;
+            let mel = if args.device_mel {
+                let mel = DeviceMel::new(&runtime, dims.num_mel_bins)
+                    .map_err(crate::mel::MelBenchError::from)?;
+                Some((&runtime, mel))
+            } else {
+                None
+            };
             let backend = Backend {
-                device: CUDA_DEVICE,
+                device: if args.device_mel {
+                    CUDA_DEVICE_MEL
+                } else {
+                    CUDA_DEVICE
+                },
                 arithmetic: Arithmetic::F16,
+                mel: mel.as_ref().map(|(r, m)| (*r, m)),
             };
             transcribe_all(args, &weights, backend, |rules| {
                 Ok(CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?)
@@ -179,11 +207,16 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
     }
 }
 
-/// What a run decodes on: its report name and the search arithmetic it reproduces.
-#[derive(Debug, Clone, Copy)]
-struct Backend {
+/// The device label of a CUDA run whose log-mel ran on the device too.
+const CUDA_DEVICE_MEL: &str = "cuda-fp16-devmel";
+
+/// What a run decodes on: its report name, the search arithmetic it reproduces, and the device
+/// log-mel when the features are computed on the GPU.
+#[derive(Clone, Copy)]
+struct Backend<'a> {
     device: &'static str,
     arithmetic: Arithmetic,
+    mel: Option<(&'a WhisperRuntime, &'a DeviceMel)>,
 }
 
 /// Every recording through a lane device from `make`, built before each recording's clock
@@ -191,7 +224,7 @@ struct Backend {
 fn transcribe_all<D: LaneDevice>(
     args: &Args,
     weights: &ModelWeights,
-    backend: Backend,
+    backend: Backend<'_>,
     mut make: impl FnMut(&LaneRules) -> Result<D, TranscribeError>,
 ) -> Result<String, TranscribeError> {
     let manifest = weights.manifest();
@@ -219,12 +252,21 @@ fn transcribe_all<D: LaneDevice>(
         .map_err(|e| input(&args.model, e))?;
         let device = make(&LaneRules::of(&search.rules))?;
         let started = Instant::now();
-        let features: Vec<Arc<[f32]>> = file
-            .features(manifest.dims.num_mel_bins)
-            .map_err(|e| input(&dir, e))?
-            .into_iter()
-            .map(Arc::from)
-            .collect();
+        let features = match backend.mel {
+            Some((runtime, mel)) => {
+                let pcm: Vec<Vec<i16>> = file
+                    .doc
+                    .windows
+                    .iter()
+                    .map(|w| file.window_pcm(w))
+                    .collect();
+                crate::mel::device_features(runtime, mel, &pcm)?
+            }
+            None => file
+                .features(manifest.dims.num_mel_bins)
+                .map_err(|e| input(&dir, e))?,
+        };
+        let features: Vec<Arc<[f32]>> = features.into_iter().map(Arc::from).collect();
         let order: Vec<usize> = (0..features.len()).collect();
         let windows = Windows {
             features: &features,

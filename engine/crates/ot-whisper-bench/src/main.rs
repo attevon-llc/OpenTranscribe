@@ -157,6 +157,9 @@ struct TranscribeCli {
     /// never 0); host: the FP32 host reference
     #[arg(long, value_enum, default_value_t = LaneDevice::Cuda)]
     device: LaneDevice,
+    /// Log-mel on the device (the `wmel` kernels) instead of the f64 host reference; cuda only
+    #[arg(long)]
+    device_mel: bool,
     /// Output directory: `<system>/<recording>.json`, `timing.<system>.json`,
     /// `tokens.<system>.json`
     #[arg(long)]
@@ -178,6 +181,7 @@ impl TranscribeCli {
                 LaneDevice::Cuda => transcribe::Device::Cuda,
                 LaneDevice::Host => transcribe::Device::Host,
             },
+            device_mel: self.device_mel,
             out: self.out,
         }
     }

@@ -95,7 +95,7 @@ def roc(samples: Sequence[Sample], stat: str) -> dict[str, float | list[float]] 
     """The ROC of ``stat`` over the decidable samples, or ``None`` without both classes."""
     rows = _decidable(samples, stat)
     truth = np.array([s.multi for s in rows], dtype=int)
-    if truth.min(initial=1) == truth.max(initial=0):
+    if len(set(truth.tolist())) < 2:
         return None
     scores = np.array([SIGN[stat] * float(s.value(stat) or 0.0) for s in rows])
     fpr, tpr, thr = roc_curve(truth, scores, pos_label=1, drop_intermediate=False)

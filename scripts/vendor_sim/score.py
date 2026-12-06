@@ -4,6 +4,7 @@
     backend/venv/bin/python scripts/vendor_sim/score.py curve --set xs8 --turn-key d9afb5fdf1d8df9b \\
         --speaker-key 5d5e9edd98fa7e30 --out benchmark/results/v080/sx4/DATE/e9/
     backend/venv/bin/python scripts/vendor_sim/score.py check --set xs8 --vendor-key KEY=room:A+B ... --out DIR
+    backend/venv/bin/python scripts/vendor_sim/score.py proxy --set xs8 --turn-key d9afb5fdf1d8df9b --out DIR
     backend/venv/bin/python scripts/vendor_sim/score.py match --set xs8 --vendor-key KEY \\
         --baseline 7af9b7dc8fba0d96 --enrol-key 5d5e9edd98fa7e30 [--gender-head HEAD] --out DIR
     backend/venv/bin/python scripts/vendor_sim/score.py transcript --hyp HYP_DIR --ref REF_DIR --mode word --out DIR
@@ -81,6 +82,13 @@ def cmd_check(args: argparse.Namespace) -> int:
     layout, recs = _bank(args, list(keys))
     agg, detail = rows_bank.row_e4(layout, keys, recs, args.fpr_cap)
     _write(args.out, 'e4', score_document('voiceprint', 'sx4-e4', agg, {}, {}), detail)
+    return 0
+
+
+def cmd_proxy(args: argparse.Namespace) -> int:
+    layout, recs = _bank(args, [args.turn_key])
+    agg, detail = rows_bank.row_e4_proxy(layout, args.turn_key, recs, args.fpr_cap, args.probes)
+    _write(args.out, 'e4proxy', score_document('voiceprint', 'sx4-e4-proxy', agg, {}, {}), detail)
     return 0
 
 
@@ -204,6 +212,12 @@ def build_parser() -> argparse.ArgumentParser:
     check = command('check', cmd_check, 'E-4: multi-voice statistics, ROC and rule', True)
     check.add_argument('--vendor-key', nargs='+', required=True, help='KEY=recipe, one per recipe')
     check.add_argument('--fpr-cap', type=float, default=0.05)
+    proxy = command(
+        'proxy', cmd_proxy, 'E-4 proxy from the reference turn vectors (before SX-L4)', True
+    )
+    proxy.add_argument('--turn-key', required=True)
+    proxy.add_argument('--fpr-cap', type=float, default=0.05)
+    proxy.add_argument('--probes', type=int, default=12)
     match = command('match', cmd_match, 'E-1, E-2 and (with a head) E-3 for one vendor key', True)
     match.add_argument('--vendor-key', nargs=1, required=True)
     match.add_argument('--baseline', required=True, help='KEY[:pooling] of the full diarization')

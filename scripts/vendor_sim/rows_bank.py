@@ -6,6 +6,7 @@ objects, ``detail`` a JSON-able dict for the git-ignored ``benchmark/results``. 
 
 from __future__ import annotations
 
+import itertools
 from collections import defaultdict
 from collections.abc import Sequence
 from typing import Any
@@ -19,10 +20,11 @@ from speaker_bank.space import compare
 from speaker_bank.store import Layout
 
 from vendor_sim import matching, multivoice
-from vendor_sim.bankio import VendorVector, load_turns, load_vendor_key
+from vendor_sim.bankio import TurnVector, VendorVector, load_turn_spans, load_turns, load_vendor_key
 from vendor_sim.multivoice import Sample
 
 DURATIONS = (2.0, 5.0, 10.0, 20.0, 40.0)
+PROBE_MIN_S = 2.0  # the shortest window a probe item may be (items.py)
 
 
 def _label(seconds: float) -> str:
@@ -79,13 +81,10 @@ def _samples(vectors: Sequence[VendorVector], recipe: str) -> list[Sample]:
     return out
 
 
-def row_e4(
-    layout: Layout, keys: dict[str, str], recs: Sequence[Recording], fpr_cap: float
-) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
-    """E-4: ROC of the three spread statistics and of ``quality``, the rule, and its cross-validated rates."""
-    samples: list[Sample] = []
-    for key_id, recipe in keys.items():
-        samples += _samples(load_vendor_key(layout, key_id, recs), recipe)
+def summarize_e4(
+    samples: Sequence[Sample], fpr_cap: float, prefix: str = 'e4'
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """ROC of every statistic, the best rule and its cross-validated rates, over ``samples``."""
     agg: dict[str, Any] = {}
     detail: dict[str, Any] = {'n_samples': len(samples), 'roc': {}, 'rules': {}}
     best: tuple[float, float, str] | None = None
@@ -94,23 +93,26 @@ def row_e4(
         rule = multivoice.choose_rule(samples, stat, fpr_cap)
         rates = multivoice.evaluate(samples, rule)
         n = int(rates['n_pos'] or 0) + int(rates['n_neg'] or 0)
-        agg[f'e4.{stat}.auc'] = metric(curve['auc'] if curve else None, n)
-        agg[f'e4.{stat}.tpr'] = metric(rates['tpr'] if rule else None, int(rates['n_pos'] or 0))
-        agg[f'e4.{stat}.fpr'] = metric(rates['fpr'] if rule else None, int(rates['n_neg'] or 0))
+        agg[f'{prefix}.{stat}.auc'] = metric(curve['auc'] if curve else None, n)
+        agg[f'{prefix}.{stat}.tpr'] = metric(
+            rates['tpr'] if rule else None, int(rates['n_pos'] or 0)
+        )
+        agg[f'{prefix}.{stat}.fpr'] = metric(
+            rates['fpr'] if rule else None, int(rates['n_neg'] or 0)
+        )
         detail['roc'][stat] = curve
         detail['rules'][stat] = {'threshold': rule.threshold if rule else None, **rates}
         if rule and rates['tpr'] is not None:
             rank = (float(rates['tpr']), float(curve['auc']) if curve else 0.0, stat)
             best = max(best, rank) if best else rank
-    if best:
-        stat = best[2]
-        cv = multivoice.cross_validate(samples, stat, fpr_cap)
-        agg['e4.best.tpr'] = metric(cv['tpr'], int(cv['n_pos'] or 0))
-        agg['e4.best.fpr'] = metric(cv['fpr'], int(cv['n_neg'] or 0))
-        detail['best'] = {'stat': stat, 'cross_validated': cv, **detail['rules'][stat]}
     rule = multivoice.choose_rule(samples, best[2], fpr_cap) if best else None
+    if best:
+        cv = multivoice.cross_validate(samples, best[2], fpr_cap)
+        agg[f'{prefix}.best.tpr'] = metric(cv['tpr'], int(cv['n_pos'] or 0))
+        agg[f'{prefix}.best.fpr'] = metric(cv['fpr'], int(cv['n_neg'] or 0))
+        detail['best'] = {'stat': best[2], 'cross_validated': cv, **detail['rules'][best[2]]}
     singles = [s for s in samples if not s.multi]
-    agg['e4.cannot_tell_single'] = metric(
+    agg[f'{prefix}.cannot_tell_single'] = metric(
         sum(s.stats is None for s in singles) / len(singles) if singles else None, len(singles)
     )
     detail['misses'] = sorted(
@@ -119,6 +121,52 @@ def row_e4(
         if s.multi and rule and not multivoice.flagged(s, rule)
     )
     return agg, detail
+
+
+def row_e4(
+    layout: Layout, keys: dict[str, str], recs: Sequence[Recording], fpr_cap: float
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+    """E-4: ROC of the three spread statistics and of ``quality``, the rule, and its cross-validated rates."""
+    samples: list[Sample] = []
+    for key_id, recipe in keys.items():
+        samples += _samples(load_vendor_key(layout, key_id, recs), recipe)
+    return summarize_e4(samples, fpr_cap)
+
+
+def _spread(items: Sequence[Any], count: int) -> list[Any]:
+    """``count`` items evenly spread over ``items`` (all of them when there are fewer)."""
+    if len(items) <= count:
+        return list(items)
+    return [items[i] for i in np.unique(np.linspace(0, len(items) - 1, count).round().astype(int))]
+
+
+def row_e4_proxy(
+    layout: Layout, turn_key: str, recs: Sequence[Recording], fpr_cap: float, probes: int = 12
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+    """E-4 before leg SX-L4: the reference turn vectors of the bank stand in for probe windows.
+
+    A participant's probes are up to ``probes`` of its turns with 2 s or more of clean speech,
+    spread evenly over the recording; a shared device is every pair of participants of a recording,
+    their turns in time order. These are real embeddings of real turns, not of the windows the
+    engine would be given and without the voiceprint ``quality``: they show whether the statistics
+    separate one voice from two, and are never the E-4 result.
+    """
+    people: dict[str, dict[str, list[TurnVector]]] = defaultdict(dict)
+    for (recording, participant), turns in load_turn_spans(layout, turn_key, recs).items():
+        people[recording][participant] = [t for t in turns if t.speech_s >= PROBE_MIN_S]
+
+    def stats(turns: Sequence[TurnVector]) -> dict[str, float] | None:
+        chosen = _spread(sorted(turns, key=lambda t: t.start_s), probes)
+        return multivoice.probe_stats(np.stack([t.vector for t in chosen])) if chosen else None
+
+    samples: list[Sample] = []
+    for recording, group in sorted(people.items()):
+        samples += [
+            Sample(recording, who, False, stats(turns)) for who, turns in sorted(group.items())
+        ]
+        for a, b in itertools.combinations(sorted(group), 2):
+            samples.append(Sample(recording, f'{a}+{b}', True, stats([*group[a], *group[b]])))
+    return summarize_e4(samples, fpr_cap, prefix='e4proxy')
 
 
 def _voice_path(

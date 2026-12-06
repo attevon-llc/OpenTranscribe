@@ -381,11 +381,12 @@ def _publish(
     vectors: np.ndarray,
     quality: np.ndarray,
     rows: list[dict],
+    kind: str = "speaker",
 ) -> None:
     store.publish(layout, layout.key_json(doc["key_id"]), store.dump_json(doc))
     meta = store.rows_schema_header(doc["key_id"])
     full = [
-        {"kind": "speaker", "key_id": doc["key_id"], "dataset": "ami", "split": "test", "recording_id": rid,
+        {"kind": kind, "key_id": doc["key_id"], "dataset": "ami", "split": "test", "recording_id": rid,
          "recording_sha256": "f" * 64, "row": i, **row}
         for i, row in enumerate(rows)
     ]  # fmt: skip
@@ -669,3 +670,81 @@ def test_the_align_command_reports_the_offset_and_the_mapping(tmp_path: Path) ->
         "S0",
         "S1",
     }
+
+
+def _turn_key(
+    layout: store.Layout,
+    people: dict[str, np.ndarray],
+    recordings: list[str],
+    rng: np.random.Generator,
+) -> str:
+    identity = _identity("reference", "turn", {"kind": "reference-rttm", "labels": "x"})
+    identity["kind"] = "turn"
+    doc = keys.key_document(identity, stages_available=["vectors"], provenance={})
+    for rid in recordings:
+        vectors: list[np.ndarray] = []
+        rows: list[dict] = []
+        for who, center in people.items():
+            for t in range(10):
+                vectors.append(_near(rng, center, 1)[0])
+                rows.append(
+                    {
+                        "participant_id": who,
+                        "ref_speaker": who,
+                        "start_s": 10.0 * t + len(rows),
+                        "end_s": 10.0 * t + len(rows) + 6,
+                        "speech_s": 6.0,
+                        "flags": [],
+                    }
+                )
+        _publish(layout, doc, rid, np.stack(vectors), np.ones(len(vectors)), rows, kind="turn")
+    return str(doc["key_id"])
+
+
+def test_the_proxy_separates_one_voice_from_two_on_reference_turn_vectors(tmp_path: Path) -> None:
+    layout = store.Layout(tmp_path / "bank")
+    rng = np.random.default_rng(51)
+    people = {f"ami:P{i}": _unit(rng)[0] for i in range(4)}
+    turn_key = _turn_key(layout, people, ["R1", "R2", "R3"], rng)
+    recs = [_recording(r) for r in ("R1", "R2", "R3")]
+    agg, detail = rows_bank.row_e4_proxy(layout, turn_key, recs, 0.05)
+    assert detail["n_samples"] == 3 * (4 + 6)
+    assert agg["e4proxy.best.tpr"]["value"] == 1.0 and agg["e4proxy.best.fpr"]["value"] == 0.0
+    assert agg["e4proxy.quality.auc"]["value"] is None  # no voiceprint quality in the turn vectors
+
+
+def test_the_seconds_curve_reads_a_turn_key_against_a_speaker_key(tmp_path: Path) -> None:
+    layout = store.Layout(tmp_path / "bank")
+    rng = np.random.default_rng(52)
+    recordings = ["R1", "R2", "R3"]
+    people = {f"ami:P{i}": _unit(rng)[0] for i in range(3)}
+    turn_key = _turn_key(layout, people, recordings, rng)
+    enrol = _reference_key(
+        layout,
+        "speaker_reference",
+        "reference",
+        people,
+        recordings,
+        {"kind": "reference-rttm", "labels": "y"},
+    )
+    agg, detail = rows_bank.row_e9(
+        layout,
+        turn_key,
+        enrol,
+        [_recording(r) for r in recordings],
+        [2.0, 10.0, 40.0],
+        draws=2,
+        seed=1,
+    )
+    assert agg["e9.t40.top1"]["value"] == 1.0 and agg["e9.t40.top1"]["n"] == 18
+    assert agg["e9.min_speech_s"]["value"] == 2.0
+    assert detail["draws"] == 2
+
+
+def test_a_statistic_with_no_samples_has_no_curve() -> None:
+    samples = [
+        Sample("R", "P", False, {"spread": 0.1, "min_pair": 0.9, "gap": 0.0}),
+        Sample("R", "Q", True, {"spread": 0.8, "min_pair": 0.1, "gap": 0.7}),
+    ]
+    assert multivoice.roc(samples, "quality") is None
+    assert multivoice.choose_rule(samples, "quality") is None

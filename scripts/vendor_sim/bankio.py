@@ -3,7 +3,8 @@
 The key is a ``speaker`` kind written by the ``rust-embed`` producer from a ``vendor-sim:<recipe>``
 segmentation: one row per ``Embed`` item, ``item_kind`` ``voiceprint`` or ``probe``, with the
 participant's id and its voice count (``n_members``, the truth the multi-voice check is scored
-against). Nothing here writes to the bank.
+against). The reference ``turn`` key is read the same way for the rows that re-pool it (E-9) and for
+the E-4 proxy. Nothing here writes to the bank.
 """
 
 from __future__ import annotations
@@ -63,6 +64,35 @@ def load_vendor_key(
     return out
 
 
+@dataclass(frozen=True, slots=True)
+class TurnVector:
+    start_s: float
+    speech_s: float
+    vector: np.ndarray
+
+
+def load_turn_spans(
+    layout: Layout, key_id: str, recordings: Iterable[Recording]
+) -> dict[tuple[str, str], list[TurnVector]]:
+    """``{(recording key, participant): turn vectors with their start and clean speech}``."""
+    out: dict[tuple[str, str], list[TurnVector]] = {}
+    for rec in recordings:
+        base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
+        if not base.is_file():
+            raise MissingKeyData(f'{key_id}/{rec.key}: no file ({base})')
+        tensors, _ = read_tensors(base)
+        vectors = np.asarray(tensors['vectors'], dtype=np.float64)
+        rows = parse_jsonl(
+            layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rows.jsonl').read_bytes()
+        )
+        for row in rows:
+            speech = float(row.get('speech_s') or 0.0)
+            if speech > 0 and row.get('participant_id'):
+                turn = TurnVector(float(row['start_s']), speech, vectors[row['row']])
+                out.setdefault((rec.key, row['participant_id']), []).append(turn)
+    return out
+
+
 def verify_bank(
     layout: Layout, manifest: Path, keys: Path, key_ids: Iterable[str], datasets: Iterable[str]
 ) -> None:
@@ -77,20 +107,7 @@ def load_turns(
     layout: Layout, key_id: str, recordings: Iterable[Recording]
 ) -> dict[tuple[str, str], tuple[np.ndarray, list[float]]]:
     """``{(recording key, participant): (turn vectors, clean speech seconds)}`` of a ``turn`` key."""
-    out: dict[tuple[str, str], tuple[list[np.ndarray], list[float]]] = {}
-    for rec in recordings:
-        base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
-        if not base.is_file():
-            raise MissingKeyData(f'{key_id}/{rec.key}: no file ({base})')
-        tensors, _ = read_tensors(base)
-        vectors = np.asarray(tensors['vectors'], dtype=np.float64)
-        rows = parse_jsonl(
-            layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rows.jsonl').read_bytes()
-        )
-        for row in rows:
-            speech = float(row.get('speech_s') or 0.0)
-            if speech > 0 and row.get('participant_id'):
-                got = out.setdefault((rec.key, row['participant_id']), ([], []))
-                got[0].append(vectors[row['row']])
-                got[1].append(speech)
-    return {k: (np.stack(v[0]), v[1]) for k, v in out.items()}
+    return {
+        key: (np.stack([t.vector for t in turns]), [t.speech_s for t in turns])
+        for key, turns in load_turn_spans(layout, key_id, recordings).items()
+    }

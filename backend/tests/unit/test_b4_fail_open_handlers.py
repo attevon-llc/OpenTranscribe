@@ -123,7 +123,7 @@ def test_embedding_compat_opensearch_outage_logged_with_traceback(monkeypatch, c
             embeddings._should_use_native_embeddings({"native_speaker_embeddings": {"a": [0.0]}})
             is False
         )
-    assert _has_traceback(caplog, "embedding dimension compatibility")
+    assert _has_traceback(caplog, "Embedding dimension check failed")
 
 
 def test_embedding_compat_programming_error_propagates(monkeypatch):

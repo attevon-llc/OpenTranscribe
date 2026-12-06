@@ -27,6 +27,12 @@ export interface TaskDetail {
   formatted_processing_time?: string;
   whisper_model?: string | null;
   diarization_model?: string | null;
+  /** Engine role a waiting (or retrying) task needs, e.g. `text.embed` (`services/engine_roles`). */
+  waiting_for?: string | null;
+  /** Why the role could not serve: `not_ready`, `busy`, `unreachable`, `timeout`, `not_served`. */
+  waiting_reason?: string | null;
+  /** The server's English sentence, the fallback for a code this build has no key for. */
+  waiting_display?: string | null;
 }
 
 /** One row of `GET /tasks`: a task plus the media file it belongs to. */

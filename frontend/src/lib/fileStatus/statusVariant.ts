@@ -10,6 +10,7 @@ const WARNING = new Set([
   'unverified',
   'orphaned',
   'quarantined',
+  'waiting',
 ]);
 const ERROR = new Set(['error', 'failed', 'revoked', 'inactive', 'bad']);
 

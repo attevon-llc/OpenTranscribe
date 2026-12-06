@@ -22,6 +22,7 @@
   import RecoveryActionRow from '$components/settings/RecoveryActionRow.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import Badge from '$components/ui/Badge.svelte';
+  import EngineRoleHealthCard from '$components/settings/EngineRoleHealthCard.svelte';
   import '$components/settings/transcription/formLayout.css';
 
   const dispatch = createEventDispatcher<{ requestConfirm: ConfirmRequest }>();
@@ -69,7 +70,11 @@
     }
   }
 
+  // Bumped on refresh: the keyed block remounts the engine-role card, which reads the roles again.
+  let engineRolesRefresh = 0;
+
   async function refreshTaskHealth() {
+    engineRolesRefresh += 1;
     await loadTaskHealth();
   }
 
@@ -237,6 +242,9 @@
     <RetrySettings />
     <FairShareSettings />
     <YouTubePolicySettings />
+    {#key engineRolesRefresh}
+      <EngineRoleHealthCard />
+    {/key}
 
     {#if taskHealthLoading}
       <SettingsSkeleton variant="dashboard" label={$t('settings.taskHealth.loadingMessage')} />

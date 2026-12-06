@@ -1,5 +1,5 @@
 //! The seam between the backend and scriptrs: a scheduler that turns one slice of audio into
-//! tokens. The real one is [`scriptrs_glue`](super::scriptrs_glue) (feature `parakeet`); every
+//! tokens. The real one is `scriptrs_glue` (feature `parakeet`); every
 //! test of the rotation, the executor and the registry runs on a fake.
 
 use std::sync::Arc;

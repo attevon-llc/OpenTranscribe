@@ -8,10 +8,10 @@
 //!
 //! The backend (feature `parakeet-backend`):
 //!
-//! - [`scheduler`]: the seam to scriptrs' scheduler, faked in tests.
-//! - [`rotation`]: fairness between jobs, per-job backlogs and caps.
-//! - [`exec`]: the executor on L2-C's model runner and the waiter threads.
-//! - [`backend`]: [`ParakeetBackend`] over L2-C's registry.
+//! - `scheduler`: the seam to scriptrs' scheduler, faked in tests.
+//! - `rotation`: fairness between jobs, per-job backlogs and caps.
+//! - `exec`: the executor on L2-C's model runner and the waiter threads.
+//! - `backend`: `ParakeetBackend` over L2-C's registry.
 //!
 //! And scriptrs itself (feature `parakeet`, patched clone): `scriptrs_glue`.
 //!

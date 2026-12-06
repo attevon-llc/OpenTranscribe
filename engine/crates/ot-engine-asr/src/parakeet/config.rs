@@ -95,7 +95,7 @@ impl SchedulerSettings {
     }
 }
 
-/// Everything a [`ParakeetBackend`](super::ParakeetBackend) needs besides the model itself.
+/// Everything a `ParakeetBackend` needs besides the model itself.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParakeetConfig {
     /// The directory holding the pinned files: `model.safetensors` and the vocabulary

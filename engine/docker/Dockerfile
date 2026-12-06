@@ -43,6 +43,9 @@ FROM scratch AS speakrs-src
 
 FROM rust:1.97.1-slim-trixie@sha256:8e8cf8f7fd54a2d23d5a743b3a03f56e26b6c774276c33fa0595111704ebb15c AS build
 ARG ENGINE_FEATURES=cuda-rtx30,cpu
+# Parallel rustc jobs of the engine build; empty = cargo's default (every core). A shared host
+# caps it (`ENGINE_BUILD_JOBS=8 ./opentr.sh start dev --with-engine`).
+ARG ENGINE_BUILD_JOBS=""
 # git: `cargo xtask upstream vendor` applies the committed upstream patches with `git apply`.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
@@ -82,7 +85,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
       set -- "$@" --config "patch.crates-io.${crate}.path=\"${src}\""; patched="${patched} ${crate}"; \
     done; \
     if [ -z "${patched}" ]; then mode="--locked"; else mode="--offline"; fi; \
-    cargo build --release "${mode}" "$@" -p ot-engine-server --features "${ENGINE_FEATURES}"; \
+    cargo build --release "${mode}" ${ENGINE_BUILD_JOBS:+--jobs "${ENGINE_BUILD_JOBS}"} "$@" \
+      -p ot-engine-server --features "${ENGINE_FEATURES}"; \
     others() { awk -v drop="${patched} " 'BEGIN { RS = ""; ORS = "\n\n" } \
       { split($0, line, "\n"); name = line[2]; sub(/^name = "/, "", name); sub(/"$/, "", name); \
         if (index(drop, " " name " ") == 0) print }' "$1"; }; \

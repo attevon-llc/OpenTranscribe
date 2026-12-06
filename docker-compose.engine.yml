@@ -46,6 +46,9 @@ services:
     build:
       context: .
       dockerfile: engine/docker/Dockerfile
+      args:
+        # Caps the build's rustc jobs on a shared host; empty = every core.
+        ENGINE_BUILD_JOBS: ${ENGINE_BUILD_JOBS:-}
     # The image's own USER is 1000:999, the backend's identity, so the shared scratch volume and
     # the models directory are writable by both. CONTAINER_UID_GID follows the rest of the stack.
     user: "${CONTAINER_UID_GID:-1000:999}"

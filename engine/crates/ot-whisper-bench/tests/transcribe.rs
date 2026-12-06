@@ -224,13 +224,49 @@ fn transcribe_writes_hypotheses_with_the_reference_models_tokens() -> Res {
 }
 
 #[test]
-fn the_cuda_device_is_reported_as_not_built_with_its_own_exit_code() -> Res {
+fn the_cuda_device_refuses_gpu_0_before_any_driver_call() -> Res {
     let dir = tempfile::tempdir()?;
+    let model = export(dir.path())?;
+    let windows = dump(dir.path(), &[], "ot-wn-file-windows/v1")?;
+    let tokenizer = format!("{SYNTH}/model/tokenizer.json");
+    let out = dir.path().join("native");
+    let args = [
+        "transcribe",
+        "--model",
+        &model.to_string_lossy(),
+        "--windows",
+        &windows.to_string_lossy(),
+        "--tokenizer",
+        &tokenizer,
+        "--out",
+        &out.to_string_lossy(),
+    ];
+    let done = Command::new(env!("CARGO_BIN_EXE_ot-whisper-bench"))
+        .args(args)
+        .env("CUDA_VISIBLE_DEVICES", "0")
+        .output()?;
+    assert_eq!(done.status.code(), Some(1), "{}", text(&done.stderr));
+    assert!(
+        text(&done.stderr).contains("never GPU 0"),
+        "{}",
+        text(&done.stderr)
+    );
+    assert!(!out.exists(), "nothing is written");
+    Ok(())
+}
+
+#[test]
+fn the_device_log_mel_needs_the_cuda_device() -> Res {
+    let dir = tempfile::tempdir()?;
+    let model = export(dir.path())?;
     let out = dir.path().join("native");
     let done = bench(&[
         "transcribe",
+        "--device",
+        "host",
+        "--device-mel",
         "--model",
-        "/nonexistent",
+        &model.to_string_lossy(),
         "--windows",
         "/nonexistent",
         "--tokenizer",
@@ -238,8 +274,8 @@ fn the_cuda_device_is_reported_as_not_built_with_its_own_exit_code() -> Res {
         "--out",
         &out.to_string_lossy(),
     ])?;
-    assert_eq!(done.status.code(), Some(3), "{}", text(&done.stderr));
-    assert!(text(&done.stderr).contains("CUDA lane device is not built yet"));
+    assert_eq!(done.status.code(), Some(1), "{}", text(&done.stderr));
+    assert!(text(&done.stderr).contains("--device-mel needs --device cuda"));
     assert!(!out.exists(), "nothing is written");
     Ok(())
 }

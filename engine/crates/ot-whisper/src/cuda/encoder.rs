@@ -1,0 +1,352 @@
+//! The Whisper encoder on the device, and the cross K/V packing that ends it (WN plan section
+//! 5.6).
+//!
+//! One pass over `B` windows, in the order of the host reference
+//! ([`crate::reference::model::HostModel::encode`]), with the kernels' FP16 rounding points
+//! (WN-2): `wenc_im2col1`, conv1, GELU, `wenc_im2col2`, conv2, GELU, `wenc_add_pos`; per layer
+//! the fused QKV, `wattn_enc_flash_f16`, the output projection, `wenc_add_layernorm` into the MLP
+//! norm, fc1, GELU, fc2, and `wenc_add_layernorm` into the next layer's norm (the last one is the
+//! encoder's final norm). Each decoder layer's fused cross K/V product of the output is then
+//! packed into the windows' slots by `wenc_xkv_pack`.
+//!
+//! The scratch is four buffers reused across the pass (mimizuku `model.rs:545-625` keeps the same
+//! few): `wide` holds im2col operands, the QKV and the MLP's hidden layer, `mid` conv1's output,
+//! the attention output and each cross K/V product, `x` the residual stream and `dx` the branch.
+//! The pass runs eagerly; its launches are long, so a graph would save little (plan section 2.5
+//! puts a turbo window at about 70 ms), and layer segments (WN-12) are a later step.
+
+use cudakit::cudarc::driver::{CudaSlice, CudaView};
+use cudakit::element_count;
+
+use super::DeviceError;
+use super::gemm::Layer;
+use super::model::{DeviceModel, norm};
+use crate::kernels::WhisperRuntime;
+use crate::kernels::attn::EncoderAttention;
+use crate::kernels::enc::{Im2col, Positions, XkvPack};
+use crate::layout::{self, part};
+use crate::manifest::Dims;
+use crate::reference::attn::EncAttention;
+use crate::xkv::XkvLayout;
+
+/// Warps per block of the fused attention (mimizuku's 4: 46,080 bytes of shared memory).
+const ATTN_WARPS: usize = 4;
+
+/// Element counts of the encoder scratch for `batch` windows: `[mel, wide, mid, x]` (`dx` is
+/// the size of `x`).
+///
+/// # Errors
+///
+/// cudakit's `DimensionOverflow` when a size overflows.
+pub fn scratch_lens(dims: &Dims, batch: usize) -> Result<[usize; 4], cudakit::Error> {
+    let (d, frames, positions) = (dims.d_model, dims.input_frames(), dims.max_source_positions);
+    let n_mels = dims.num_mel_bins;
+    let ffn = dims.encoder_ffn_dim;
+    let wide = [
+        element_count("encoder im2col1", &[batch, frames, 3 * n_mels])?,
+        element_count("encoder im2col2", &[batch, positions, 3 * d])?,
+        element_count("encoder mlp", &[batch, positions, ffn])?,
+    ];
+    let mid = [
+        element_count("encoder conv1", &[batch, frames, d])?,
+        element_count("encoder cross kv", &[batch, positions, 2 * d])?,
+    ];
+    Ok([
+        element_count("encoder mel", &[batch, n_mels, frames])?,
+        wide.into_iter().max().unwrap_or(0),
+        mid.into_iter().max().unwrap_or(0),
+        element_count("encoder x", &[batch, positions, d])?,
+    ])
+}
+
+/// The cross K/V slots of a lane (plan section 5.0, `xkv`), FP16 in [`XkvLayout`].
+#[derive(Debug)]
+pub struct CrossSlots {
+    /// Their geometry.
+    pub layout: XkvLayout,
+    /// The slots.
+    pub kv: CudaSlice<u16>,
+}
+
+impl CrossSlots {
+    /// Zeroed slots of `layout`.
+    ///
+    /// # Errors
+    ///
+    /// The driver's error when the allocation fails.
+    pub fn new(runtime: &WhisperRuntime, layout: XkvLayout) -> Result<Self, DeviceError> {
+        let len = element_count("xkv slots", &[layout.slots, layout.slot_elements()])?;
+        Ok(Self {
+            layout,
+            kv: runtime.stream().alloc_zeros(len)?,
+        })
+    }
+}
+
+/// The device encoder of one model for batches of up to `max_batch` windows.
+#[derive(Debug)]
+pub struct DeviceEncoder {
+    attn: EncoderAttention,
+    max_batch: usize,
+    mel: CudaSlice<u16>,
+    wide: CudaSlice<u16>,
+    mid: CudaSlice<u16>,
+    x: CudaSlice<u16>,
+    dx: CudaSlice<u16>,
+    slots: CudaSlice<i32>,
+}
+
+/// One layer's `(weight, bias)` of encoder layer `layer`.
+fn enc_layer<'m>(
+    model: &'m DeviceModel<'_>,
+    layer: usize,
+    name: &str,
+) -> Result<(CudaView<'m, u16>, CudaView<'m, u16>), DeviceError> {
+    let w = model.weights();
+    Ok((
+        w.enc(layer, &format!("{name}.w"))?,
+        w.enc(layer, &format!("{name}.b"))?,
+    ))
+}
+
+/// A [`Layer`] with a bias.
+fn biased<'a>(pair: &'a (CudaView<'a, u16>, CudaView<'a, u16>)) -> Layer<'a> {
+    Layer {
+        w: &pair.0,
+        b: Some(&pair.1),
+    }
+}
+
+impl DeviceEncoder {
+    /// Loads the attention kernel and allocates the scratch of `max_batch` windows of `model`.
+    ///
+    /// # Errors
+    ///
+    /// cudakit's error when the area is not built for this device or an allocation fails.
+    pub fn new(model: &DeviceModel<'_>, max_batch: usize) -> Result<Self, DeviceError> {
+        let runtime = model.runtime();
+        let stream = runtime.stream();
+        let max_batch = max_batch.max(1);
+        let [mel, wide, mid, x] = scratch_lens(&model.dims(), max_batch)?;
+        Ok(Self {
+            attn: EncoderAttention::load(runtime, ATTN_WARPS)?,
+            max_batch,
+            mel: stream.alloc_zeros(mel)?,
+            wide: stream.alloc_zeros(wide)?,
+            mid: stream.alloc_zeros(mid)?,
+            x: stream.alloc_zeros(x)?,
+            dx: stream.alloc_zeros(x)?,
+            slots: stream.alloc_zeros(max_batch)?,
+        })
+    }
+
+    /// Windows one pass takes at most.
+    #[must_use]
+    pub fn max_batch(&self) -> usize {
+        self.max_batch
+    }
+
+    /// Encodes `features` (each `[n_mels][frames]` FP32, mel-major) and packs window `i`'s cross
+    /// K/V into slot `slots[i]` of `xkv`.
+    ///
+    /// # Errors
+    ///
+    /// [`DeviceError::Shape`] for more windows than the scratch holds, features of the wrong
+    /// size or a slot outside `xkv`; cudakit's error when a launch fails.
+    pub fn encode(
+        &mut self,
+        model: &DeviceModel<'_>,
+        features: &[&[f32]],
+        slots: &[usize],
+        xkv: &mut CrossSlots,
+    ) -> Result<(), DeviceError> {
+        let dims = model.dims();
+        let batch = features.len();
+        if batch == 0 {
+            return Ok(());
+        }
+        let per_window = dims.num_mel_bins * dims.input_frames();
+        if batch > self.max_batch
+            || slots.len() != batch
+            || slots.iter().any(|s| *s >= xkv.layout.slots)
+            || features.iter().any(|f| f.len() != per_window)
+        {
+            return Err(DeviceError::Shape(format!(
+                "{batch} windows of {per_window} features into slots {slots:?} of {} (at most {} \
+                 windows)",
+                xkv.layout.slots, self.max_batch
+            )));
+        }
+        let stream = model.runtime().stream();
+        let mel: Vec<u16> = features
+            .iter()
+            .flat_map(|f| f.iter().map(|v| half::f16::from_f32(*v).to_bits()))
+            .collect();
+        stream.memcpy_htod(&mel, &mut self.mel.slice_mut(..mel.len()))?;
+        let slot_ids: Vec<i32> = slots
+            .iter()
+            .map(|s| i32::try_from(*s).unwrap_or(-1))
+            .collect();
+        stream.memcpy_htod(&slot_ids, &mut self.slots.slice_mut(..batch))?;
+        self.stem(model, batch)?;
+        for layer in 0..dims.encoder_layers {
+            self.block(model, batch, layer)?;
+        }
+        self.pack(model, batch, xkv)
+    }
+
+    /// The convolutions, GELUs and positions into `x`, then the first layer's norm into `dx`.
+    fn stem(&mut self, model: &DeviceModel<'_>, batch: usize) -> Result<(), DeviceError> {
+        let stream = model.runtime().stream();
+        let (glue, gelu) = (model.glue(), model.gelu());
+        let dims = model.dims();
+        let (d, frames, positions) = (dims.d_model, dims.input_frames(), dims.max_source_positions);
+        let n_mels = dims.num_mel_bins;
+        let (rows1, rows) = (batch * frames, batch * positions);
+        let mel = self.mel.slice(..batch * n_mels * frames);
+        let mut col1 = self.wide.slice_mut(..rows1 * 3 * n_mels);
+        let shape1 = Im2col {
+            batch,
+            channels: n_mels,
+            frames,
+        };
+        glue.im2col1(stream, &mel, &mut col1, shape1)?;
+        let mut h1 = self.mid.slice_mut(..rows1 * d);
+        let conv1 = model.norm_tensors(layout::CONV1_W, layout::CONV1_B)?;
+        model.linear(rows1, &col1.as_view(), biased(&conv1), &mut h1)?;
+        gelu.launch(stream, &mut h1)?;
+        let mut col2 = self.wide.slice_mut(..rows * 3 * d);
+        let shape2 = Im2col {
+            batch,
+            channels: d,
+            frames,
+        };
+        glue.im2col2(stream, &h1.as_view(), &mut col2, shape2)?;
+        let mut x = self.x.slice_mut(..rows * d);
+        let conv2 = model.norm_tensors(layout::CONV2_W, layout::CONV2_B)?;
+        model.linear(rows, &col2.as_view(), biased(&conv2), &mut x)?;
+        gelu.launch(stream, &mut x)?;
+        let table = model.weights().get(layout::ENC_POS)?;
+        let positions_table = Positions {
+            table: &table,
+            d,
+            period: positions,
+        };
+        glue.add_pos(stream, &mut x, positions_table)?;
+        let ln = enc_layer(model, 0, "attn_ln")?;
+        let mut dx = self.dx.slice_mut(..rows * d);
+        glue.layernorm(stream, &x.as_view(), norm(&ln), &mut dx)?;
+        Ok(())
+    }
+
+    /// Encoder layer `layer`, with `dx` holding its attention norm on entry and the next norm on
+    /// exit.
+    fn block(
+        &mut self,
+        model: &DeviceModel<'_>,
+        batch: usize,
+        layer: usize,
+    ) -> Result<(), DeviceError> {
+        let stream = model.runtime().stream();
+        let (glue, gelu) = (model.glue(), model.gelu());
+        let dims = model.dims();
+        let (d, positions) = (dims.d_model, dims.max_source_positions);
+        let rows = batch * positions;
+        let mut x = self.x.slice_mut(..rows * d);
+        let mut dx = self.dx.slice_mut(..rows * d);
+
+        let mut qkv = self.wide.slice_mut(..rows * 3 * d);
+        let qkv_w = enc_layer(model, layer, "qkv")?;
+        model.linear(rows, &dx.as_view(), biased(&qkv_w), &mut qkv)?;
+        let mut att = self.mid.slice_mut(..rows * d);
+        let shape = EncAttention {
+            batch,
+            frames: positions,
+            d,
+        };
+        self.attn.launch(stream, &qkv.as_view(), &mut att, shape)?;
+        let out = enc_layer(model, layer, "out")?;
+        model.linear(rows, &att.as_view(), biased(&out), &mut dx)?;
+        let ln = enc_layer(model, layer, "mlp_ln")?;
+        glue.add_layernorm(stream, &mut x, &mut dx, norm(&ln))?;
+
+        let mut hidden = self.wide.slice_mut(..rows * dims.encoder_ffn_dim);
+        let fc1 = enc_layer(model, layer, "fc1")?;
+        model.linear(rows, &dx.as_view(), biased(&fc1), &mut hidden)?;
+        gelu.launch(stream, &mut hidden)?;
+        let fc2 = enc_layer(model, layer, "fc2")?;
+        model.linear(rows, &hidden.as_view(), biased(&fc2), &mut dx)?;
+        let ln = if layer + 1 < dims.encoder_layers {
+            enc_layer(model, layer + 1, "attn_ln")?
+        } else {
+            model.norm_tensors(layout::ENC_LN_W, layout::ENC_LN_B)?
+        };
+        glue.add_layernorm(stream, &mut x, &mut dx, norm(&ln))?;
+        Ok(())
+    }
+
+    /// Each decoder layer's cross K/V of the encoder output (`dx`) into the windows' slots.
+    fn pack(
+        &mut self,
+        model: &DeviceModel<'_>,
+        batch: usize,
+        xkv: &mut CrossSlots,
+    ) -> Result<(), DeviceError> {
+        let stream = model.runtime().stream();
+        let dims = model.dims();
+        let (d, positions) = (dims.d_model, dims.max_source_positions);
+        let rows = batch * positions;
+        let out = self.dx.slice(..rows * d);
+        let slots = self.slots.slice(..batch);
+        let layout = xkv.layout;
+        let mut slots_kv = xkv.kv.as_view_mut();
+        for layer in 0..dims.decoder_layers {
+            let kv_w = (
+                model.weights().dec(layer, part::XKV_W)?,
+                model.weights().dec(layer, part::XKV_B)?,
+            );
+            let mut kv = self.mid.slice_mut(..rows * 2 * d);
+            model.linear(rows, &out, biased(&kv_w), &mut kv)?;
+            let pack = XkvPack {
+                slots: &slots,
+                layout,
+                layer,
+            };
+            model
+                .glue()
+                .xkv_pack(stream, &kv.as_view(), &mut slots_kv, pack)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scratch_lens;
+    use crate::manifest::Dims;
+
+    #[test]
+    fn the_turbo_scratch_of_eight_windows_is_about_a_quarter_gigabyte() {
+        let turbo = Dims {
+            num_mel_bins: 128,
+            max_source_positions: 1500,
+            max_target_positions: 448,
+            d_model: 1280,
+            encoder_layers: 32,
+            decoder_layers: 4,
+            encoder_attention_heads: 20,
+            decoder_attention_heads: 20,
+            encoder_ffn_dim: 5120,
+            decoder_ffn_dim: 5120,
+            vocab_size: 51866,
+        };
+        let [mel, wide, mid, x] = scratch_lens(&turbo, 8).unwrap();
+        assert_eq!(mel, 8 * 128 * 3000);
+        // The MLP's hidden layer is the widest; conv1's output the largest of the middle ones.
+        assert_eq!(wide, 8 * 1500 * 5120);
+        assert_eq!(mid, 8 * 3000 * 1280);
+        assert_eq!(x, 8 * 1500 * 1280);
+        let bytes = 2 * (mel + wide + mid + 2 * x);
+        assert!((240e6..260e6).contains(&(bytes as f64)), "{bytes}");
+    }
+}

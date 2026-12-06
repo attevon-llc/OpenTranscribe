@@ -95,6 +95,21 @@ def test_segments_that_are_not_the_dumped_windows_are_refused(
         files.tokens_by_window(segments, _meta(0.5, 2.0))
 
 
+def test_a_word_aligned_segment_may_start_at_its_first_word_inside_the_window() -> None:
+    # faster-whisper 1.2.1 with word_timestamps=True: restore_speech_timestamps moves a
+    # segment's start to its first word; window 1 of karpathy_full opens 6 s before its first word.
+    meta = [
+        {"offset": 0.5, "duration": 1.0, "ranges": [[8000, 24000]]},
+        {"offset": 28.56, "duration": 10.0, "ranges": [[456960, 640000]]},
+    ]
+    got = files.tokens_by_window([(0.5, [1]), (34.54, [2])], meta)
+    assert got == [[1], [2]]
+    # A first word on the first sample, rounded down to 2 decimals (karpathy_full window 5).
+    assert files.tokens_by_window([(0.49, [1]), (34.54, [2])], meta) == [[1], [2]]
+    with pytest.raises(ValueError):
+        files.tokens_by_window([(0.5, [1]), (40.1, [2])], meta)  # past the window's last sample
+
+
 def test_side_files_merge_by_recording_outside_the_scored_directory(tmp_path: Path) -> None:
     files.merge_timing(tmp_path, "s", [{"recording_id": "b", "audio_s": 2.0, "wall_s": 1.0}])
     files.merge_tokens(tmp_path, "s", {"b": [[1]]})

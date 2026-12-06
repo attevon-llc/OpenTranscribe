@@ -18,7 +18,7 @@ and prints one row per recording and a total, each metric as ``faster-whisper | 
 WER, words starting within 100 ms of the reference, word match rate, real-time factor
 (wall / audio, lower is faster), windows whose tokens differ, and word differences between the
 two hypotheses. It writes the same numbers to ``RUN_DIR/summary.json``. A side that has not run
-(``ot-whisper-bench transcribe`` exits 3 until the CUDA lane device exists) shows ``-``.
+(``--native-device host`` stopped early, or a run directory filled by hand) shows ``-``.
 Standard library only.
 """
 

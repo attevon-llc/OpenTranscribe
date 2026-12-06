@@ -60,6 +60,7 @@
 // in, module by module, each with a reason and SAFETY notes.
 #![deny(unsafe_code)]
 
+pub mod cuda;
 pub mod encoder;
 pub mod export;
 pub mod kernels;

@@ -1,10 +1,9 @@
 //! `ot-whisper-bench`: the measurement binary of `ot-whisper` (WN plan section 3.4).
 //!
-//! The coordinator runs it in kernel and pipeline legs; lanes never run it on a GPU. Legs are
-//! added as subcommands by the lanes that own them. The subcommands here need no GPU;
-//! `determinism` and `transcribe --device host` run the decode lane on the FP32 host reference
-//! until the CUDA lane device lands, which makes them practical on the synthetic model (or a few
-//! windows of a real one) only.
+//! The coordinator runs it in kernel and pipeline legs. Legs are added as subcommands by the
+//! lanes that own them. `kernels`, `mel` and `transcribe --device cuda` need a GPU (never GPU 0);
+//! `determinism` and `transcribe --device host` run the decode lane on the FP32 host reference,
+//! practical on the synthetic model (or a few windows of a real one) only.
 
 #![forbid(unsafe_code)]
 
@@ -23,10 +22,6 @@ use ot_whisper::export::{ExportError, ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
 use ot_whisper::mel::PadMode;
 use ot_whisper::parity::{ParityError, ToleranceFile};
-
-/// Exit code of `transcribe --device cuda` while the CUDA lane device does not exist, so a
-/// leg can tell "not built yet" from a failure.
-const EXIT_DEVICE_UNAVAILABLE: u8 = 3;
 
 /// Measurement legs of the native Whisper runtime
 #[derive(Debug, Parser)]
@@ -108,8 +103,7 @@ enum Command {
         report: PathBuf,
     },
     /// Decode whole recordings on the faster-whisper oracle's windows and prompt and write
-    /// `ot-parity-hyp/v1` hypotheses (WN plan section 3.4, pipeline leg). Exits 3 when the
-    /// device is not built yet
+    /// `ot-parity-hyp/v1` hypotheses (WN plan section 3.4, pipeline leg)
     Transcribe(TranscribeCli),
     /// Device log-mel of windows of a raw s16 file, against the f64 host reference (GPU: set
     /// CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
@@ -163,6 +157,9 @@ struct TranscribeCli {
     /// never 0); host: the FP32 host reference
     #[arg(long, value_enum, default_value_t = LaneDevice::Cuda)]
     device: LaneDevice,
+    /// Log-mel on the device (the `wmel` kernels) instead of the f64 host reference; cuda only
+    #[arg(long)]
+    device_mel: bool,
     /// Output directory: `<system>/<recording>.json`, `timing.<system>.json`,
     /// `tokens.<system>.json`
     #[arg(long)]
@@ -184,6 +181,7 @@ impl TranscribeCli {
                 LaneDevice::Cuda => transcribe::Device::Cuda,
                 LaneDevice::Host => transcribe::Device::Host,
             },
+            device_mel: self.device_mel,
             out: self.out,
         }
     }
@@ -347,12 +345,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
-            match error {
-                BenchError::Transcribe(transcribe::TranscribeError::DeviceUnavailable) => {
-                    ExitCode::from(EXIT_DEVICE_UNAVAILABLE)
-                }
-                _ => ExitCode::from(1),
-            }
+            ExitCode::from(1)
         }
     }
 }

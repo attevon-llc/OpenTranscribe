@@ -516,18 +516,6 @@ create_env_file() {
         print_info "GPU support disabled (CPU mode)"
     fi
 
-    # Read WHISPER_MODEL from package manifest if available
-    local whisper_model="large-v2"
-    if [ -f "$SCRIPT_DIR/models/model_manifest.json" ]; then
-        # Extract whisper_model from JSON using grep and sed
-        local manifest_model
-        manifest_model=$(grep -o '"whisper_model"[[:space:]]*:[[:space:]]*"[^"]*"' "$SCRIPT_DIR/models/model_manifest.json" | sed 's/.*"whisper_model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')
-        if [ -n "$manifest_model" ]; then
-            whisper_model="$manifest_model"
-            print_info "Using Whisper model from package: $whisper_model"
-        fi
-    fi
-
     # Create .env file from template (robust to future .env.example changes)
     print_info "Creating .env configuration from .env.example template..."
 
@@ -584,7 +572,6 @@ create_env_file() {
     sed -i "s|TORCH_DEVICE=.*|TORCH_DEVICE=${torch_device}|g" "$INSTALL_DIR/.env"
     sed -i "s|COMPUTE_TYPE=.*|COMPUTE_TYPE=${compute_type}|g" "$INSTALL_DIR/.env"
     sed -i "s|GPU_DEVICE_ID=.*|GPU_DEVICE_ID=${gpu_device_id}|g" "$INSTALL_DIR/.env"
-    sed -i "s|WHISPER_MODEL=.*|WHISPER_MODEL=${whisper_model}|g" "$INSTALL_DIR/.env"
 
     # Update installation-specific paths
     sed -i "s|MODEL_CACHE_DIR=.*|MODEL_CACHE_DIR=${INSTALL_DIR}/models|g" "$INSTALL_DIR/.env"

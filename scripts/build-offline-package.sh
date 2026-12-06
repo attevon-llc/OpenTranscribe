@@ -203,8 +203,6 @@ setup_directories() {
 # AI MODELS
 #######################
 
-# select_whisper_model_for_offline() is provided by offline-common.sh
-
 download_models() {
     print_header "Provisioning AI Models"
 
@@ -517,7 +515,6 @@ main() {
     preflight_checks
     extract_docker_images
     setup_directories
-    select_whisper_model_for_offline
     pull_and_save_images
     download_models
     copy_configuration

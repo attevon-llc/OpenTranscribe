@@ -227,7 +227,7 @@ setup_directories() {
 
 # pull_and_save_images() is provided by offline-common.sh
 
-# select_whisper_model_for_offline(), pull_and_save_images() are provided by offline-common.sh
+# pull_and_save_images() is provided by offline-common.sh
 
 download_models() {
     print_header "Provisioning AI Models"
@@ -406,7 +406,6 @@ finalize_package() {
   "git_commit": "$(git rev-parse HEAD)",
   "git_branch": "$(git rev-parse --abbrev-ref HEAD)",
   "docker_images": ${#IMAGES[@]},
-  "whisper_model": "${WHISPER_MODEL}",
   "package_size_uncompressed": "$(get_dir_size "$PACKAGE_DIR")",
   "target_platform": "Windows 10/11 with Docker Desktop"
 }
@@ -435,7 +434,6 @@ main() {
     preflight_checks
     extract_docker_images
     setup_directories
-    select_whisper_model_for_offline
     pull_and_save_images
     download_models
     copy_configuration
@@ -460,7 +458,7 @@ main() {
 
     echo -e "Package contents:"
     echo -e "  - Docker images: ${#IMAGES[@]} images"
-    echo -e "  - AI models: ${WHISPER_MODEL} and supporting models"
+    echo -e "  - AI models: the engine's verified model sets and the NLTK corpora"
     echo -e "  - Configuration files and database schema"
     echo -e "  - Inno Setup script and batch files"
     echo -e "  - Complete documentation\n"

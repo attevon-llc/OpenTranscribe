@@ -245,6 +245,49 @@ check_huggingface_token() {
     exit 1
 }
 
+# Engine sets whose licence the operator must accept (a manifest entry with an [acceptance] table,
+# e.g. the NVIDIA streaming model, plan D15) are optional and never pulled by default. `models list
+# --gated` prints `name<TAB>token<TAB>accepted|pending`; a set is pulled when it is already
+# accepted, named in OT_ENGINE_OPTIONAL_SETS (comma list, or `all`), or the operator answers y on a
+# terminal. The licence text is then shown by `ot-engine models pull`, which takes the typed word
+# `accept` on a terminal and otherwise only a token listed in OT_ACCEPT_LICENCES (comma list of
+# `<licence id>@<12 hex>`): nothing is implied, and the record goes to <models>/engine/licences/.
+# Prints the names of the sets that were pulled (stdout), progress goes to stderr.
+pull_licensed_engine_sets() {
+    local image="$1" models_dir="$2" name token state pulled=""
+    local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine"
+        -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
+    local tty=() answer method="${OT_LICENCE_METHOD:-download_script}" gated
+    # stderr, not stdout: stdout is captured by the caller (the names of the pulled sets).
+    [ -t 0 ] && [ -t 2 ] && tty=(-it)
+    gated="$("${run[@]}" "$image" models list --gated)" || return 1
+    while IFS=$'\t' read -r name token state _; do
+        [ -n "$name" ] || continue
+        local chosen=false
+        if [ "$state" = accepted ]; then
+            chosen=true
+        elif [[ ",${OT_ENGINE_OPTIONAL_SETS:-}," == *",$name,"* || "${OT_ENGINE_OPTIONAL_SETS:-}" == all ]]; then
+            chosen=true
+        elif [ ${#tty[@]} -gt 0 ] && [ -z "${OPENTRANSCRIBE_UNATTENDED:-}" ]; then
+            read -r -p "Download the optional model set '$name' (licence ${token%@*}; you will be shown it)? [y/N] " answer </dev/tty
+            [[ "$answer" =~ ^[Yy]$ ]] && chosen=true
+        fi
+        if [ "$chosen" != true ]; then
+            print_info "Optional engine set '$name' not installed (set OT_ENGINE_OPTIONAL_SETS=$name to install it)" >&2
+            continue
+        fi
+        local flag=()
+        [[ ",${OT_ACCEPT_LICENCES:-}," == *",$token,"* ]] && flag=(--accept-licence "$token")
+        "${run[@]}" ${tty[@]+"${tty[@]}"} -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$name" \
+            --method "${method//_/-}" ${flag[@]+"${flag[@]}"} >&2 || {
+                print_error "Engine set '$name' needs its licence accepted: rerun on a terminal, or set OT_ACCEPT_LICENCES=$token" >&2
+                return 1
+            }
+        pulled="$pulled $name"
+    done <<<"$gated"
+    echo "$pulled"
+}
+
 # The engine's pinned model sets (engine/models/manifest.toml), pulled by `ot-engine models pull`
 # in one-shot containers of the engine image: the only code of the engine that touches the
 # network, and never run in the serving container. Every set the manifest lists is pulled
@@ -261,7 +304,7 @@ download_engine_models() {
         print_error "OT_ENGINE_MODELS=true but the engine image $image is not built (./opentr.sh build)"
         return 1
     fi
-    mkdir -p "$MODEL_CACHE_DIR/engine/tune" "$MODEL_CACHE_DIR/engine/cuda-cache"
+    mkdir -p "$MODEL_CACHE_DIR/engine/tune" "$MODEL_CACHE_DIR/engine/cuda-cache" "$MODEL_CACHE_DIR/engine/licences"
     print_info "Pulling the engine's pinned models with $image (licence and revision are printed)"
     local models_dir sets set
     models_dir="$(realpath "$MODEL_CACHE_DIR/engine")"
@@ -270,6 +313,7 @@ download_engine_models() {
     for set in $sets; do
         "${run[@]}" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || return 1
     done
+    sets="$sets $(pull_licensed_engine_sets "$image" "$models_dir")" || return 1
     for set in $sets; do
         case "$set" in
             *-native) "${run[@]}" "$image" models export-whisper --model "${set%-native}" || return 1 ;;

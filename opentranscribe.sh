@@ -273,7 +273,7 @@ fix_model_cache_permissions() {
     mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" \
         "$MODEL_CACHE_DIR/sentence-transformers" \
         "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/password-blocklist" \
-        "$MODEL_CACHE_DIR/engine" 2>/dev/null
+        "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/engine/licences" 2>/dev/null
 
     # Check ownership of parent AND all subdirectories — a subdirectory can be
     # root-owned even when the parent is correctly owned by UID 1000 (e.g. dockerd

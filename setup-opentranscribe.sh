@@ -2136,6 +2136,11 @@ print_model_download_summary() {
     echo "  • Whisper Model: $WHISPER_MODEL"
     echo "  • HuggingFace Token: $([[ -n "$HUGGINGFACE_TOKEN" ]] && echo "✓ Configured" || echo "✗ Not configured")"
     echo ""
+    echo "Models published under their own licence (for example the NVIDIA streaming model for"
+    echo "live transcription) are optional. After the base download you are asked whether to"
+    echo "install each one; its licence is shown and you must type 'accept'. The acceptance is"
+    echo "recorded under models/engine/licences/."
+    echo ""
 
     # If HuggingFace token not set, offer one more chance to enter it
 }
@@ -2204,7 +2209,7 @@ prepare_model_cache_dirs() {
     # scripts/download-models.sh's own mkdir block for why it is included here anyway:
     # `bash scripts/download-models.sh models` below runs the diar-native download group
     # too, and its bind-mount source must exist and be owned correctly before that runs.
-    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-synonyms models/diar-native models/password-blocklist models/engine
+    mkdir -p models/huggingface models/torch models/nltk_data models/sentence-transformers models/opensearch-synonyms models/diar-native models/password-blocklist models/engine models/engine/licences
 
     # Set ownership to prevent permission issues in non-root containers
     # Container runs as UID 1000, so we need to ensure host directories are accessible
@@ -2368,6 +2373,8 @@ download_ai_models() {
     export COMPUTE_TYPE
     export DETECTED_DEVICE
     export GPU_DEVICE_ID
+    # Recorded with each licence acceptance the download step takes (plan D15).
+    export OT_LICENCE_METHOD=setup_script
 
     prepare_model_cache_dirs
 
@@ -2806,6 +2813,10 @@ Environment variables:
                             pre-set variables (see the script header)
   OPENTRANSCRIBE_VERSION    Same as --version
   OPENTRANSCRIBE_BRANCH     Same as --branch
+
+Models under their own licence are never installed unattended. To install one later, run
+scripts/download-models.sh with OT_ENGINE_OPTIONAL_SETS=<set> and
+OT_ACCEPT_LICENCES=<licence id>@<12 hex> (printed by `ot-engine models list --gated`).
 EOF
 }
 

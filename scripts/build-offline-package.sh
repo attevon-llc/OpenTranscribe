@@ -315,6 +315,8 @@ download_models() {
     local engine_cache="${MODEL_CACHE_DIR:-./models}/engine"
     if [ -s "${engine_cache}/engine-provision.json" ]; then
         cp -r "${engine_cache}"/. "${PACKAGE_DIR}/models/engine/"
+        # The builder's licence acceptances are not the installing operator's (plan D15).
+        rm -rf "${PACKAGE_DIR}/models/engine/licences"
         print_info "  Copied verified engine models from ${engine_cache}"
     else
         print_warning "No verified engine models at ${engine_cache} (engine-provision.json missing)."

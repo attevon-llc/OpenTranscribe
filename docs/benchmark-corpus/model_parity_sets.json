@@ -59,6 +59,11 @@
     },
     {
       "convert": "none",
+      "fetch_only": [
+        "config.json",
+        "spm.model",
+        "tokenizer_config.json"
+      ],
       "hosting": "not-hosted",
       "id": "deberta-v3-small",
       "licence": "MIT",

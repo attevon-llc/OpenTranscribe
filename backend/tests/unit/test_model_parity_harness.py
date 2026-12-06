@@ -21,6 +21,9 @@ if str(_DIR) not in sys.path:
 
 import build_sets
 import e21
+import fetch_models
+import oracle_common
+import oracle_pii_units
 import parity_manifest as manifest_rules
 from parity_common import SEED
 from parity_common import seeded_sample
@@ -346,3 +349,90 @@ def test_the_fetcher_refuses_an_unknown_key_and_names_the_new_group() -> None:
         timeout=60,
     )
     assert result.returncode == 2 and "textdetox" in result.stdout
+
+
+# --- the oracles' shared plumbing --------------------------------------------------------------
+
+_HELPERS = {"oracle_common.py", "oracle_pii_units.py"}
+_ORACLES = sorted(p.name for p in _DIR.glob("oracle_*.py") if p.name not in _HELPERS)
+
+
+def test_every_oracle_prints_help_in_isolated_mode_without_loading_a_model() -> None:
+    assert len(_ORACLES) == 6
+    for name in _ORACLES:
+        result = subprocess.run(
+            [sys.executable, "-I", str(_DIR / name), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        assert result.returncode == 0, (name, result.stderr[-300:])
+        assert "--limit" in result.stdout, name
+
+
+def test_chunking_cuts_every_size_characters_and_skips_blanks() -> None:
+    units = [
+        {"id": "a", "text": "x" * 4500},
+        {"id": "b", "text": "  "},
+        {"id": "c", "text": "é" * 5},
+    ]
+    chunks = oracle_common.chunked(units, 2000)
+    assert [(c["id"], c["base"], len(c["text"])) for c in chunks] == [
+        ("a@0", 0, 2000),
+        ("a@2000", 2000, 2000),
+        ("a@4000", 4000, 500),
+        ("c@0", 0, 5),
+    ]
+
+
+def test_cache_key_follows_input_content_limit_and_model_revision(tmp_path: Path) -> None:
+    data = tmp_path / "in.json"
+    data.write_text("[1]")
+    script = tmp_path / "oracle.py"
+    script.write_text("# v1")
+    base = oracle_common.cache_key([data], None, str(script), {"limit": 0})
+    assert base == oracle_common.cache_key([data], None, str(script), {"limit": 0})
+    assert base != oracle_common.cache_key([data], None, str(script), {"limit": 3})
+    data.write_text("[2]")
+    assert base != oracle_common.cache_key([data], None, str(script), {"limit": 0})
+    with_model = oracle_common.cache_key([data], "gender", str(script), {"limit": 0})
+    assert with_model != oracle_common.cache_key([data], None, str(script), {"limit": 0})
+    script.write_text("# v2")
+    assert with_model != oracle_common.cache_key([data], "gender", str(script), {"limit": 0})
+
+
+def test_an_unknown_model_id_or_missing_snapshot_exits_with_the_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MODEL_PARITY_WORK", str(tmp_path))
+    with pytest.raises(SystemExit, match="unknown model id"):
+        oracle_common.model_entry("not-a-model")
+    with pytest.raises(SystemExit, match="fetch_models.py"):
+        oracle_common.snapshot("gender")
+
+
+def test_result_rows_carry_the_recognizer_name() -> None:
+    class Result:
+        entity_type, start, end, score = "EMAIL_ADDRESS", 3, 9, 1
+        recognition_metadata = {"recognizer_name": "EmailRecognizer"}
+
+    assert oracle_pii_units.result_row(Result()) == ["EMAIL_ADDRESS", 3, 9, 1.0, "EmailRecognizer"]
+
+
+def test_pii300_units_are_the_committed_sentences() -> None:
+    _, items = oracle_pii_units.set_units("pii300")
+    assert len(items) == 300 and items[0]["id"].startswith("pii-")
+
+
+def test_fetch_plan_reads_pickles_only_where_safetensors_are_missing() -> None:
+    models = {m["id"]: m for m in _doc()["models"]}
+    assert "*.bin" in fetch_models.snapshot_plan(models["toxicity-en"])["ignore_patterns"]
+    assert "*.bin" not in fetch_models.snapshot_plan(models["gliner-pii"])["ignore_patterns"]
+    assert "*.bin" not in fetch_models.snapshot_plan(models["toxicity-multi"])["ignore_patterns"]
+    assert fetch_models.snapshot_plan(models["deberta-v3-small"])["allow_patterns"] == [
+        "config.json",
+        "spm.model",
+        "tokenizer_config.json",
+    ]
+    assert fetch_models.snapshot_plan(models["gender"])["revision"] == models["gender"]["revision"]

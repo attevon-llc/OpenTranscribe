@@ -14,6 +14,9 @@ pub mod embed;
 pub mod error;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
+pub mod gender;
+#[cfg(feature = "gender")]
+pub mod gender_model;
 pub mod h2d;
 #[cfg(feature = "backend")]
 pub mod load;
@@ -26,6 +29,7 @@ pub mod types;
 
 pub use backend::{DiarBackend, DiarCapabilities, Finisher, HostPcm};
 pub use error::DiarError;
+pub use gender::{GenderClassifier, GenderError, GenderPolicy, SpeakerGender};
 pub use runner::{DiarRequest, Runner, RunnerConfig, RunnerHandle};
 pub use stage::{
     DiarDone, DiarJob, DiarizationStage, EmbedDone, EmbedItemResult, EmbedItemSpec, EmbedJob,

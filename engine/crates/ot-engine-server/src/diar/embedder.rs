@@ -11,7 +11,9 @@ use ot_engine_core::{
     StageName,
 };
 use ot_engine_diar::embed::WindowRule;
-use ot_engine_diar::{EmbedDone, EmbedItemSpec, EmbedJob, EmbedStage, HostPcm, RunnerHandle};
+use ot_engine_diar::{
+    EmbedDone, EmbedItemSpec, EmbedJob, EmbedStage, HostPcm, RunnerHandle, SpeakerGender,
+};
 use ot_engine_proto::v1 as pb;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -43,6 +45,8 @@ pub struct EmbedIn {
     pub audio: EmbedAudio,
     /// The items to embed.
     pub items: Vec<EmbedItemSpec>,
+    /// Classify each item's gender too (the caller's gates apply).
+    pub request_gender: bool,
 }
 
 struct EmbedIngest {
@@ -58,7 +62,11 @@ impl Stage for EmbedIngest {
     }
 
     async fn run(&self, ctx: &JobCtx, input: EmbedIn) -> Result<EmbedJob, StageError> {
-        let EmbedIn { audio, items } = input;
+        let EmbedIn {
+            audio,
+            items,
+            request_gender,
+        } = input;
         let pcm: Arc<dyn HostPcm> = match audio {
             EmbedAudio::Samples(pcm) => pcm,
             EmbedAudio::Source {
@@ -72,12 +80,16 @@ impl Stage for EmbedIngest {
                     .pcm
             }
         };
-        Ok(EmbedJob { pcm, items })
+        Ok(EmbedJob {
+            pcm,
+            items,
+            request_gender,
+        })
     }
 }
 
 /// How an [`Embedder`] cuts windows and what bounds it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct EmbedSetup {
     /// The window rule.
     pub rule: WindowRule,
@@ -85,6 +97,8 @@ pub struct EmbedSetup {
     pub limits: EmbedLimits,
     /// Pipeline capacities.
     pub sizes: PipelineSizes,
+    /// The gender model, when one is loaded.
+    pub gender: Option<SpeakerGender>,
 }
 
 /// Runs embed requests: one admission and one pipeline pass per request.
@@ -93,6 +107,7 @@ pub struct Embedder {
     pipeline: Pipeline<EmbedIn, EmbedDone>,
     rule: WindowRule,
     limits: EmbedLimits,
+    serves_gender: bool,
 }
 
 impl Embedder {
@@ -106,13 +121,18 @@ impl Embedder {
             rule,
             limits,
             sizes,
+            gender,
         } = setup;
-        let stage = EmbedStage::new(
+        let serves_gender = gender.is_some();
+        let mut stage = EmbedStage::new(
             runner.clone(),
             rule,
             limits.max_windows_per_unit,
             limits.max_windows_per_request,
         );
+        if let Some(g) = gender {
+            stage = stage.with_gender(g);
+        }
         let pipeline = Pipeline::builder(
             Arc::clone(&core.metrics),
             EmbedIngest { ingest },
@@ -126,7 +146,14 @@ impl Embedder {
             pipeline,
             rule,
             limits,
+            serves_gender,
         }
+    }
+
+    /// Whether a gender model is loaded, so `request_gender` is answered.
+    #[must_use]
+    pub const fn serves_gender(&self) -> bool {
+        self.serves_gender
     }
 
     /// The most windows one request may name.

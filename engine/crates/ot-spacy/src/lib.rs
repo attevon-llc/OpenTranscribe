@@ -2,8 +2,8 @@
 //!
 //! Plan: `docs/design/v080_rust_full_pipeline_plan.md` §4. Owner rule 2: spaCy is kept, it runs
 //! here with **exact** parity against Python spaCy 3.8.18, and there is no Python fallback. This
-//! crate reads the original package files (no Python export) and reproduces what spaCy computes
-//! before any model runs:
+//! crate reads the original package files (no Python export) and reproduces the tokenizer, the
+//! rule components and, through `ot-spacy-nn`, the model components:
 //!
 //! - [`package`]: the package directory or pinned wheel; `meta.json`, `config.cfg`
 //!   ([`config`]), the `tokenizer` file, the vocabulary tables, and every component's bytes for
@@ -15,16 +15,28 @@
 //! - [`regex_compat`]: Python `re` patterns on `fancy-regex` with Python's semantics.
 //! - [`unicode`]: CPython's Unicode predicates and `str.lower`, from recorded tables.
 //! - [`oracle`]: the token-table format the Python oracle writes.
+//! - [`matcher`], [`attribute_ruler`] and [`morphology`]: the attribute ruler (RF-S3), with the
+//!   token-pattern subset it uses and spaCy's normalized morphological analyses.
+//! - [`lemmatizer`]: the English rule lemmatizer.
+//! - [`language`]: the whole pipeline, `nlp(text)` and `nlp.pipe(texts)`, with the model
+//!   components of `ot-spacy-nn` ([`Language`], [`Document`]).
 //!
-//! Parity is proven against `scripts/spacy_oracle/dump_tokens.py` in `tests/parity.rs`: the
-//! committed in-house TOK-ADV goldens, and opt-in tests over Earnings-21 and baseline-3 data kept
-//! outside git and verified by sha256 (leg S-1).
+//! Parity is proven against `scripts/spacy_oracle/dump_tokens.py` in `tests/parity.rs` and,
+//! for the whole pipeline, `scripts/spacy_oracle/dump_pipeline.py` in `tests/pipeline.rs`: the
+//! committed in-house goldens, and opt-in tests over Earnings-21 and baseline-3 data kept
+//! outside git and verified by sha256 (legs S-1 / P-n).
 
 #![forbid(unsafe_code)]
 
+pub mod annotation;
+pub mod attribute_ruler;
 pub mod attrs;
 pub mod config;
+pub mod language;
+pub mod lemmatizer;
 pub mod lexeme;
+pub mod matcher;
+pub mod morphology;
 pub mod oracle;
 pub mod package;
 pub mod regex_compat;
@@ -32,7 +44,9 @@ pub mod strings;
 pub mod tokenizer;
 pub mod unicode;
 
+pub use annotation::Annotation;
 pub use attrs::Attr;
+pub use language::{Document, Entity, Language};
 pub use package::Package;
 pub use tokenizer::{Doc, Token, Tokenizer};
 
@@ -94,6 +108,31 @@ pub enum Error {
         pattern: String,
         /// What failed.
         detail: String,
+    },
+    /// A morphological analysis is not UD FEATS.
+    #[error("morphology {feats:?}: {detail}")]
+    Morph {
+        /// The FEATS string.
+        feats: String,
+        /// What is wrong.
+        detail: String,
+    },
+    /// An attribute-ruler rule is outside what this port supports, or does not apply.
+    #[error("attribute ruler: {0}")]
+    Pattern(String),
+    /// The package's pipeline or component settings are not en_core_web_sm 3.8.0's.
+    #[error("pipeline: {0}")]
+    Pipeline(String),
+    /// A model component failed to load (`ot-spacy-nn`).
+    #[error("model: {0}")]
+    Model(#[from] ot_spacy_nn::Error),
+    /// The text is longer than `Language.max_length` (spaCy's E088).
+    #[error("text of {length} characters exceeds max_length {max_length} (E088)")]
+    TooLong {
+        /// Length in code points.
+        length: usize,
+        /// The limit.
+        max_length: usize,
     },
     /// The package is not en_core_web_sm 3.8.0.
     #[error("only en_core_web_sm 3.8.0 is supported, found {found}")]

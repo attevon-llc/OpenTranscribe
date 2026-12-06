@@ -1,0 +1,238 @@
+//! The wav2vec2 FP32 host reference against `transformers` 5.10.4 FP32 on real audio
+//! (`scripts/encoder_oracle/wav2vec2_refs.py`), stage by stage.
+//!
+//! - A seeded tiny `Wav2Vec2ForSequenceClassification` (`tests/fixtures/tiny-wav2vec2`), exported
+//!   by the real exporter at FP32, on two slices of the repository's in-house
+//!   `backend/tests/fixtures/media/sample_short.wav` (read here, not copied into the fixture).
+//! - The pinned gender model on three 5 s baseline-3 clips, outside git and ignored by default:
+//!
+//! ```text
+//! OT_ENCODER_W2V_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \
+//!     cargo test --locked -p ot-encoder --test reference_wav2vec2 -- --ignored
+//! ```
+
+use std::path::{Path, PathBuf};
+
+use ot_encoder::Output;
+use ot_encoder::audio::AudioBatch;
+use ot_encoder::export::{ExportOptions, export_encoder};
+use ot_encoder::layout::w2v;
+use ot_encoder::manifest::WeightDtype;
+use ot_encoder::reference::Stages;
+use ot_encoder::reference::wav2vec2::HostWav2vec2;
+use ot_encoder::weights::TensorSource;
+use ot_whisper::layout::conv_tap_major;
+use ot_whisper::parity::compare_f32;
+use ot_whisper::st::MappedSafetensors;
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+/// The logits (relative L2), the brief's bound (plan RF-E5). Measured 2026-12-05: 6.7e-8 on the
+/// real model, 6.5e-8 on the tiny one.
+const REL_L2: f64 = 1e-5;
+/// Every intermediate stage: the measured worst case times two (plan section 3.1). The real
+/// model's middle layers drift furthest from PyTorch's FP32 summation order, 8.7e-6 at
+/// `c1.layer8` (the ES2004a clip), the convolutions 2.4e-6, the tiny model 4.1e-7; skipping the
+/// normalisation measures 7.6e-3 at the first convolution.
+const STAGE_REL_L2: f64 = 2e-5;
+/// Per-clip probability, plan section 3.1 row 6.
+const PROB_ABS: f64 = 2e-3;
+
+fn crate_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn check_manifest(root: &Path, listing: &Path) -> TestResult {
+    for line in std::fs::read_to_string(listing)?.lines() {
+        let (sha, path) = line.split_once("  ").ok_or("malformed manifest line")?;
+        let got: String = Sha256::digest(std::fs::read(root.join(path))?)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        if got != sha {
+            return Err(format!("{path}: sha256 {got}, the manifest says {sha}").into());
+        }
+    }
+    Ok(())
+}
+
+fn check(what: &str, ours: &[f32], want: &[f32], bound: f64) -> TestResult {
+    let agreement = compare_f32(ours, want)?;
+    eprintln!(
+        "{what:>16}: rel_l2 {:.3e}, max_abs {:.3e}",
+        agreement.rel_l2, agreement.max_abs
+    );
+    if agreement.rel_l2 > bound {
+        return Err(format!("{what}: relative L2 {:.3e} > {bound:e}", agreement.rel_l2).into());
+    }
+    Ok(())
+}
+
+/// Every recorded stage, then the logits and probabilities, against the oracle.
+fn compare(stages: &Stages, output: &Output, oracle: &MappedSafetensors) -> TestResult {
+    for (stage, ours) in stages {
+        check(stage, ours, &oracle.f32(stage)?.1, STAGE_REL_L2)?;
+    }
+    let Output::Scores { logits, scores, .. } = output else {
+        return Err("not a classifier".into());
+    };
+    let rows = logits.len() / 2;
+    for row in 0..rows {
+        let span = row * 2..(row + 1) * 2;
+        check(
+            &format!("c{row}.logits"),
+            &logits[span.clone()],
+            &oracle.f32(&format!("c{row}.logits"))?.1,
+            REL_L2,
+        )?;
+        let want = oracle.f32(&format!("c{row}.scores"))?.1;
+        let agreement = compare_f32(&scores[span], &want)?;
+        eprintln!(
+            "{:>16}: max |Δp| {:.3e}",
+            format!("c{row}.scores"),
+            agreement.max_abs
+        );
+        assert!(
+            agreement.max_abs <= PROB_ABS,
+            "c{row}: |Δp| {}",
+            agreement.max_abs
+        );
+    }
+    Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+struct TinyClip {
+    start: u32,
+    samples: usize,
+}
+
+#[derive(Debug, Deserialize)]
+struct TinyInputs {
+    wav: String,
+    clips: Vec<TinyClip>,
+}
+
+fn tiny_dir() -> PathBuf {
+    crate_dir().join("tests/fixtures/tiny-wav2vec2")
+}
+
+/// `samples` of a 16 kHz mono s16 WAV from `start`, as ffmpeg's `f32le` gives them.
+fn read_wav(path: &Path, start: u32, samples: usize) -> TestResult<Vec<f32>> {
+    let mut reader = hound::WavReader::open(path)?;
+    reader.seek(start)?;
+    let clip = reader
+        .samples::<i16>()
+        .take(samples)
+        .map(|s| s.map(|v| f32::from(v) / 32768.0))
+        .collect::<Result<Vec<f32>, _>>()?;
+    if clip.len() != samples {
+        return Err(format!("{}: {} samples at {start}", path.display(), clip.len()).into());
+    }
+    Ok(clip)
+}
+
+fn tiny_options() -> ExportOptions {
+    ExportOptions {
+        dtype: WeightDtype::F32,
+        repository: Some("ot-encoder-fixtures/w2v-cls".into()),
+        revision: Some("wav2vec2_refs.py".into()),
+        license: "Apache-2.0".into(),
+    }
+}
+
+#[test]
+fn tiny_fixtures_match_their_manifest() -> TestResult {
+    check_manifest(&tiny_dir(), &tiny_dir().join("MANIFEST.sha256"))
+}
+
+#[test]
+fn tiny_wav2vec2_matches_transformers_at_every_stage() -> TestResult {
+    let model = tiny_dir().join("w2v-cls");
+    let exported = export_encoder(&model, &tiny_options())?;
+    let host = HostWav2vec2::new(&exported)?;
+    let inputs: TinyInputs =
+        serde_json::from_str(&std::fs::read_to_string(model.join("oracle/inputs.json"))?)?;
+    let wav = crate_dir().join("../../..").join(&inputs.wav);
+    let clips = inputs
+        .clips
+        .iter()
+        .map(|c| read_wav(&wav, c.start, c.samples))
+        .collect::<TestResult<Vec<_>>>()?;
+    let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let oracle = MappedSafetensors::open(&model.join("oracle/activations.safetensors"))?;
+    let mut stages = Stages::new();
+    let output = host.run_with_stages(&AudioBatch::new(&refs), Some(&mut stages))?;
+    // input, 3 convolutions, proj, enc_in, 2 layers, pooled: 9 per clip
+    assert_eq!(stages.len(), 2 * 9, "{:?}", stages.keys());
+    compare(&stages, &output, &oracle)
+}
+
+#[test]
+fn the_folded_positional_weight_is_pytorchs() -> TestResult {
+    let model = tiny_dir().join("w2v-cls");
+    let exported = export_encoder(&model, &tiny_options())?;
+    let oracle = MappedSafetensors::open(&model.join("oracle/activations.safetensors"))?;
+    let (shape, weight) = oracle.f32("pos_conv_weight")?;
+    let [d, cg, k] = shape[..] else {
+        return Err(format!("pos_conv_weight shape {shape:?}").into());
+    };
+    let want = conv_tap_major(&weight, d, cg, k);
+    check(
+        "pos_conv_weight",
+        &exported.tensor_f32(w2v::POS_CONV_W)?,
+        &want,
+        1e-6,
+    )
+}
+
+#[derive(Debug, Deserialize)]
+struct RealInputs {
+    snapshot: PathBuf,
+    clips: Vec<serde_json::Value>,
+}
+
+#[test]
+#[ignore = "needs OT_ENCODER_W2V_DIR and the gender model cache (scripts/encoder_oracle/wav2vec2_refs.py real)"]
+fn gender_model_matches_the_speaker_attribute_service() -> TestResult {
+    let dir = PathBuf::from(
+        std::env::var_os("OT_ENCODER_W2V_DIR")
+            .ok_or("set OT_ENCODER_W2V_DIR to the wav2vec2_refs.py real output")?,
+    );
+    check_manifest(
+        &dir,
+        &crate_dir().join("tests/fixtures/real-wav2vec2/MANIFEST.sha256"),
+    )?;
+    let inputs: RealInputs =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
+    let options = ExportOptions {
+        dtype: WeightDtype::F32,
+        repository: None,
+        revision: None,
+        license: "Apache-2.0".into(),
+    };
+    let host = HostWav2vec2::new(&export_encoder(&inputs.snapshot, &options)?)?;
+    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let clips = (0..inputs.clips.len())
+        .map(|i| Ok(oracle.f32(&format!("c{i}.samples"))?.1))
+        .collect::<TestResult<Vec<_>>>()?;
+    let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let mut stages = Stages::new();
+    let output = host.run_with_stages(&AudioBatch::new(&refs), Some(&mut stages))?;
+    compare(&stages, &output, &oracle)?;
+    // Identical label per clip.
+    let Output::Scores { scores, .. } = &output else {
+        return Err("not a classifier".into());
+    };
+    for (i, row) in scores.chunks_exact(2).enumerate() {
+        let want = oracle.f32(&format!("c{i}.scores"))?.1;
+        assert_eq!(
+            row[1] > row[0],
+            want[1] > want[0],
+            "clip {i}: label differs"
+        );
+    }
+    Ok(())
+}

@@ -5,10 +5,13 @@ use std::time::Duration;
 
 use ot_engine_core::dag::Pipeline;
 use ot_engine_core::job::StageTimings;
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{
     Class, EngineError, FairnessKey, JobCtx, JobId, JobSpec, Stage, StageError, StageName,
 };
-use ot_engine_diar::{DiarDone, DiarJob, DiarOptions, DiarizationStage, RunnerHandle};
+use ot_engine_diar::{
+    DiarDone, DiarJob, DiarOptions, DiarizationStage, RunnerHandle, SpeakerGender,
+};
 use ot_engine_proto::v1 as pb;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -16,6 +19,20 @@ use tokio_util::sync::CancellationToken;
 use super::{Core, PipelineSizes};
 use crate::grpc::convert::DEFAULT_DEADLINE;
 use crate::ingest::{self, Ingest};
+
+/// The diarization stage over `runner`, answering `request_gender` when a gender model is
+/// loaded. Shared by `/diarize` and the job pipeline (`crate::jobs::work`).
+pub(crate) fn diarization_stage<X>(
+    runner: &RunnerHandle,
+    metrics: &Arc<EngineMetrics>,
+    gender: Option<SpeakerGender>,
+) -> DiarizationStage<X> {
+    let stage = DiarizationStage::new(runner.clone(), Arc::clone(metrics));
+    match gender {
+        Some(g) => stage.with_gender(g),
+        None => stage,
+    }
+}
 
 /// What `/diarize` asks of the pipeline.
 pub struct CompatDiarIn {
@@ -66,6 +83,7 @@ impl Diarizer {
         runner: &RunnerHandle,
         ingest: Option<Arc<dyn Ingest>>,
         sizes: PipelineSizes,
+        gender: Option<SpeakerGender>,
     ) -> Self {
         let pipeline = Pipeline::builder(
             Arc::clone(&core.metrics),
@@ -74,7 +92,7 @@ impl Diarizer {
             sizes.head,
         )
         .then(
-            DiarizationStage::<()>::new(runner.clone(), Arc::clone(&core.metrics)),
+            diarization_stage::<()>(runner, &core.metrics, gender),
             sizes.diar_workers,
             sizes.decode_diar,
         )

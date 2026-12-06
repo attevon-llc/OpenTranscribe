@@ -1,10 +1,12 @@
 //! The `Embed` service over gRPC.
 
+use std::sync::Arc;
+
 use ot_engine_proto::v1 as pb;
 use tonic::Code;
 
 use crate::common::{Bearer, SECRET};
-use crate::harness::{DiarEngine, Options, start};
+use crate::harness::{CountingGender, DiarEngine, Options, start};
 
 type Client = pb::embed_client::EmbedClient<
     tonic::service::interceptor::InterceptedService<tonic::transport::Channel, Bearer>,
@@ -204,5 +206,63 @@ async fn requests_coalesce_into_units_on_the_runner() {
         e.log.embeds().iter().all(|n| *n <= 32),
         "units stay within the unit bound"
     );
+    e.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_gender_classifies_each_item_from_its_windows_and_only_when_asked() {
+    let model = Arc::new(CountingGender::default());
+    let e = start(Options {
+        gender: Some(model.clone()),
+        ..Options::default()
+    })
+    .await;
+    let mut c = client(&e).await;
+    let items = || {
+        vec![
+            item("long", vec![span(0.0, 2.0)]),
+            item("short", vec![span(0.0, 0.4)]),
+            item("empty", vec![]),
+        ]
+    };
+    let mut asked = request(samples(6.0), items());
+    asked.request_gender = true;
+    asked.required_features.push("embed.gender".into());
+    let reply = c.embed(asked).await.expect("embed").into_inner();
+    let g = reply.vectors[0].gender.as_ref().expect("a verdict");
+    assert_eq!((g.label.as_str(), g.windows), ("male", 1));
+    assert!(
+        reply.vectors[1].gender.is_none(),
+        "0.4 s is too short to vote"
+    );
+    assert!(reply.vectors[2].gender.is_none());
+    assert_eq!(model.calls(), 1);
+
+    let plain = c
+        .embed(request(samples(6.0), items()))
+        .await
+        .expect("embed")
+        .into_inner();
+    assert!(plain.vectors.iter().all(|v| v.gender.is_none()));
+    assert_eq!(model.calls(), 1, "not asked, not run");
+    e.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_a_gender_model_embed_refuses_the_feature_and_answers_without_genders() {
+    let e = start(Options::default()).await;
+    let mut c = client(&e).await;
+    let mut listed = request(samples(3.0), vec![item("x", vec![span(0.0, 2.0)])]);
+    listed.request_gender = true;
+    listed.required_features.push("embed.gender".into());
+    assert_eq!(
+        c.embed(listed).await.expect_err("no model").code(),
+        Code::FailedPrecondition
+    );
+    let mut unlisted = request(samples(3.0), vec![item("x", vec![span(0.0, 2.0)])]);
+    unlisted.request_gender = true;
+    let reply = c.embed(unlisted).await.expect("embed").into_inner();
+    assert!(reply.vectors[0].gender.is_none());
+    assert_eq!(reply.vectors[0].windows_used, 1);
     e.stop().await;
 }

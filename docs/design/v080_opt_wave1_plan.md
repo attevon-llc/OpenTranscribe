@@ -203,9 +203,12 @@ engine/
                         plan docs/design/v080_rust_full_pipeline_plan.md section 3.3)
     ot-nn-ptx-sm75 / -sm80   generated nn kernel artifact crates             (RF-K0)
     ot-encoder          native encoder runtime (BERT family first): export, weights, FP32
-                        host reference, heads, backend trait; no engine crate
+                        host reference, heads, backend trait, the device pass as a
+                        program, its host emulation and the CUDA backend on ot-nn's
+                        kernels (graphs per batch class and length bucket, one shared
+                        arena); no engine crate
                         (docs/design/v080_rust_full_pipeline_plan.md §3.3)      (RF-E1; RF-E2..E6)
-    ot-encoder-bench    its export, reference and (RF-E2) stage/sweep binary       (RF-E1)
+    ot-encoder-bench    its export, reference, stages and run binary            (RF-E1, RF-E2)
     ot-spacy-nn         spaCy en_core_web_sm thinc layers, tagger, parser and NER
                         transition systems on the CPU; no internal deps, no CUDA (RF-S2)
     ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,
@@ -214,6 +217,10 @@ engine/
     ot-pii              Presidio-compatible PII pattern recognizers on the CPU: validators,
                         phone matcher, email suffix check, context enhancer, dedup; depends on
                         ot-spacy only, CUDA-banned (full-pipeline plan §3.1 row 9) (RF-P1, RF-P2)
+    ot-engine-text      the Text service glue: bounds, roles, class-queue admission,
+                        tokenizers, backend traits; the encoders, spaCy and Presidio
+                        ports behind them (docs/design/v080_rust_full_pipeline_plan.md
+                        §3.3, §3.4)                                      (RF-T1, RF-T2)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)
@@ -229,8 +236,8 @@ engine/
   `ot-engine-gpu` also depends on `ot-engine-config` (Wave 2 L2-C: the governor, registry and
   batchers read their `[registry]` and `[models.*]` tables through it; `tests/layering.rs`
   holds the edge).
-  `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`) and `ot-engine-gpu` (for
-  the ledger).
+  `ot-engine-diar` also depends on `ot-engine-audio` (for `PcmSpool`), `ot-engine-gpu` (for
+  the ledger) and, behind its `gender` feature, `ot-encoder` (the wav2vec2 gender model).
 - `ot-engine-vad` depends on `ot-engine-core` and `ot-engine-audio` (for `PcmRead`).
   `ot-engine-asr` depends on those two, on `ot-engine-vad` (its planners read `VadFrames`) and on
   `ot-engine-gpu` (leases, and the model runner and batcher the native Whisper backend runs on),
@@ -243,15 +250,17 @@ engine/
   module, LN-C4); no engine crate depends on the bench.
 - `ot-nn` depends on `ot-whisper` (the reused Whisper kernel areas, the parity metric and the
   reference primitives) and its own kernel artifact crates `ot-nn-ptx-sm75|sm80` only.
-- `ot-encoder` depends on `ot-whisper` only (its `st` mapping, `parity` metrics and
-  `reference::ops`; plan RF-E1), and on `ot-nn` once RF-E2 moves it onto the device; `ot-encoder-bench` depends on
-  `ot-encoder`.
+- `ot-encoder` depends on `ot-whisper` (its `st` mapping, `parity` metrics and
+  `reference::ops`; plan RF-E1) and `ot-nn` (the kernels it runs on and their host references;
+  RF-E2 for the BERT family, RF-E5 for wav2vec2) only; `ot-encoder-bench` depends on `ot-encoder`.
 - `ot-spacy-nn` depends on no internal crate and names no CUDA crate (cudarc, cudakit): the spaCy
   models run on the CPU (v0.8.0 full Rust pipeline plan, sections 3.1 and 3.3).
 - `ot-spacy` depends on no internal crate (it gains `ot-spacy-nn` in RF-S3) and on no CUDA crate
   (`tests/layering.rs` `CUDA_BANNED_CRATES`).
 - `ot-pii` depends on `ot-spacy` only (CPython's Unicode predicates and `str.lower`; RF-P2 adds
   its lemmas) and on no CUDA crate (`CUDA_BANNED_CRATES`).
+- `ot-engine-text` depends on `ot-engine-core` and `ot-engine-config`, and (RF-T2) on
+  `ot-engine-gpu`, `ot-encoder`, `ot-spacy` and `ot-pii`; it is not CUDA-banned.
 
 **Cargo features of `ot-engine-server`** (forwarded to the member crates):
 

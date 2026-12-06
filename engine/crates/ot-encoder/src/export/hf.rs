@@ -54,18 +54,25 @@ fn need(value: Option<usize>, name: &str) -> Result<usize, ExportError> {
 
 impl HfConfig {
     pub(super) fn family(&self) -> Result<Family, ExportError> {
-        Family::from_model_type(&self.model_type).ok_or_else(|| {
-            ExportError::Unsupported(format!(
-                "model_type `{}` (bert, roberta, xlm-roberta, distilbert)",
-                self.model_type
-            ))
-        })
+        Family::from_model_type(&self.model_type)
+            .filter(|f| !f.is_audio())
+            .ok_or_else(|| {
+                ExportError::Unsupported(format!(
+                    "model_type `{}` (bert, roberta, xlm-roberta, distilbert)",
+                    self.model_type
+                ))
+            })
     }
 
     pub(super) fn dims(&self, family: Family) -> Result<Dims, ExportError> {
         let act = match family {
             Family::Distilbert => self.activation.as_deref(),
             Family::Bert | Family::Roberta => self.hidden_act.as_deref(),
+            Family::Wav2vec2 => {
+                return Err(ExportError::Unsupported(
+                    "wav2vec2 exports in export::wav2vec2".into(),
+                ));
+            }
         };
         if act != Some("gelu") {
             return Err(ExportError::Unsupported(format!(
@@ -123,24 +130,11 @@ impl HfConfig {
                 self.architectures
             )));
         }
-        let mut ids: Vec<(usize, &String)> = self
-            .id2label
-            .iter()
-            .map(|(k, v)| {
-                k.parse::<usize>()
-                    .map(|i| (i, v))
-                    .map_err(|_| ExportError::Invalid(format!("id2label key `{k}`")))
-            })
-            .collect::<Result<_, _>>()?;
-        ids.sort();
-        if ids.iter().enumerate().any(|(i, (k, _))| i != *k) || ids.is_empty() {
-            return Err(ExportError::Invalid("id2label is not 0..num_labels".into()));
-        }
-        let labels: Vec<String> = ids.into_iter().map(|(_, v)| v.clone()).collect();
+        let labels = labels_of(&self.id2label)?;
         Ok(Head::Classify {
             pooler: match family {
                 Family::Distilbert => PoolerActivation::Relu,
-                Family::Bert | Family::Roberta => PoolerActivation::Tanh,
+                Family::Bert | Family::Roberta | Family::Wav2vec2 => PoolerActivation::Tanh,
             },
             activation: self.activation_fn(labels.len())?,
             labels,
@@ -172,6 +166,27 @@ impl HfConfig {
             _ => Activation::Softmax,
         })
     }
+}
+
+/// The labels of `id2label` in logit order.
+///
+/// # Errors
+///
+/// [`ExportError::Invalid`] when the keys are not exactly `0..num_labels`.
+pub(super) fn labels_of(id2label: &BTreeMap<String, String>) -> Result<Vec<String>, ExportError> {
+    let mut ids: Vec<(usize, &String)> = id2label
+        .iter()
+        .map(|(k, v)| {
+            k.parse::<usize>()
+                .map(|i| (i, v))
+                .map_err(|_| ExportError::Invalid(format!("id2label key `{k}`")))
+        })
+        .collect::<Result<_, _>>()?;
+    ids.sort();
+    if ids.iter().enumerate().any(|(i, (k, _))| i != *k) || ids.is_empty() {
+        return Err(ExportError::Invalid("id2label is not 0..num_labels".into()));
+    }
+    Ok(ids.into_iter().map(|(_, v)| v.clone()).collect())
 }
 
 /// One entry of `modules.json`.
@@ -350,6 +365,7 @@ pub(super) fn open_weights(dir: &Path, family: Family) -> Result<HfWeights, Expo
         Family::Bert => "bert.",
         Family::Roberta => "roberta.",
         Family::Distilbert => "distilbert.",
+        Family::Wav2vec2 => "wav2vec2.",
     };
     Ok(HfWeights::open(
         dir,

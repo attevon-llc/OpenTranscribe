@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use ot_engine_core::dag::Pipeline;
 use ot_engine_core::metrics::EngineMetrics;
-use ot_engine_diar::RunnerHandle;
+use ot_engine_diar::{RunnerHandle, SpeakerGender};
 use ot_engine_proto::v1 as pb;
 
 use crate::asr::Recogniser;
@@ -38,6 +38,9 @@ pub struct DiarPart {
     pub metrics: Arc<EngineMetrics>,
     /// `diarization_*`, `engine_version`, `kernel_tier` and the embedding fields.
     pub provenance: pb::Provenance,
+    /// The gender model, when one is loaded: a job with `request_gender` gets
+    /// `speaker_gender` (feature `jobs.gender`).
+    pub gender: Option<SpeakerGender>,
 }
 
 /// The recogniser's part.

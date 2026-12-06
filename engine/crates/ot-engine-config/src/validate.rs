@@ -3,7 +3,7 @@
 use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
-use crate::schema::{AsrRuntime, BatchingConfig, EngineConfig, Residency};
+use crate::schema::{AsrRuntime, BatchingConfig, EngineConfig, Residency, TextRole};
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -141,6 +141,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     );
     model_ranges(k, c);
     registry(k, c);
+    text(k, c);
     for (id, b) in [
         (
             "whisper-large-v3-turbo",
@@ -230,6 +231,25 @@ fn batching(k: &mut Checker<'_>, p: &str, b: &BatchingConfig) {
     }
 }
 
+/// `text.roles` names each role once and `all` alone; the lane sizes are bounded.
+fn text(k: &mut Checker<'_>, c: &EngineConfig) {
+    let t = &c.text;
+    for (i, role) in t.roles.iter().enumerate() {
+        if t.roles[..i].contains(role) {
+            k.fail("text.roles", format!("{role:?}"), "is listed twice");
+        }
+    }
+    if t.roles.len() > 1 && t.roles.contains(&TextRole::All) {
+        k.fail(
+            "text.roles",
+            format!("{:?}", t.roles),
+            "\"all\" must be listed alone",
+        );
+    }
+    k.range("text.queue_size", t.queue_size.into(), 1, 65_536);
+    k.range("text.workers", t.workers.into(), 1, 256);
+}
+
 /// `registry.min_residency_s` is bounded; `registry.load_order` names each model once, and only
 /// models the config has.
 fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
@@ -250,6 +270,14 @@ fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
 }
 
 fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
+    let g = c.models.gender.max_clip_seconds;
+    if !(2.0..=20.0).contains(&g) {
+        k.fail(
+            "models.gender.max_clip_seconds",
+            g,
+            "must be between 2 (the Python setting's floor) and 20 (the model's limit)",
+        );
+    }
     let m = &c.models.speakrs_community1;
     let p = "models.speakrs-community1";
     k.resolved_range(

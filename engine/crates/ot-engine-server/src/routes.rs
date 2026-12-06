@@ -64,12 +64,13 @@ pub struct Components {
 }
 
 /// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E);
-/// native Whisper speech recognition (LN-D).
+/// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1).
 ///
 /// # Errors
 ///
 /// The first registration that fails.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     crate::diar::register(ctx, components)?;
-    crate::asr::register(ctx, components)
+    crate::asr::register(ctx, components)?;
+    crate::text::register(ctx, components)
 }

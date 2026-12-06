@@ -132,7 +132,7 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
             "metadata format is {format:?}, expected {MANIFEST_FORMAT}"
         ));
     }
-    let expected = layout::tensor_shapes(manifest.family, &manifest.dims, &manifest.head);
+    let expected = layout::manifest_shapes(manifest);
     let listed: BTreeSet<&str> = manifest.tensors.keys().map(String::as_str).collect();
     let in_file: BTreeSet<&str> = parsed.names().into_iter().collect();
     let in_layout: BTreeSet<&str> = expected.iter().map(|(n, _)| n.as_str()).collect();

@@ -10,7 +10,9 @@
 
 pub mod attn;
 pub mod conv;
+pub mod deberta;
 pub mod embed;
 pub mod head;
 pub mod pool;
+pub mod relbias;
 pub mod scale;

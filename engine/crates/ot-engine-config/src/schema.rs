@@ -34,6 +34,8 @@ pub struct EngineConfig {
     pub models: ModelsConfig,
     /// The voice activity model every ASR job is windowed with.
     pub vad: VadConfig,
+    /// The `Text` service: roles and admission.
+    pub text: TextConfig,
 }
 
 /// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).
@@ -42,6 +44,45 @@ pub struct EngineConfig {
 pub struct VadConfig {
     /// faster-whisper 1.2.1's `silero_vad_v6.onnx`, checked by sha256 when it loads.
     pub model: String,
+}
+
+/// The `Text` service (full-pipeline plan sections 3.4 and 10.1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextConfig {
+    /// The capabilities this process serves: `["all"]` (every one the build has a backend for,
+    /// the single-host shape) or role names (a separately scaled service); empty serves none.
+    pub roles: Vec<TextRole>,
+    /// Calls each admission class may queue per role before `RESOURCE_EXHAUSTED`.
+    pub queue_size: u32,
+    /// Calls each role runs at once.
+    pub workers: u32,
+}
+
+/// A `Text` role, named by its contract feature, or `all`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum TextRole {
+    /// Every role the build has a backend for.
+    #[serde(rename = "all")]
+    All,
+    /// `Text.Classify`.
+    #[serde(rename = "text.classify")]
+    Classify,
+    /// `Text.Rerank`.
+    #[serde(rename = "text.rerank")]
+    Rerank,
+    /// `Text.EmbedText` and `POST /v1/embeddings`.
+    #[serde(rename = "text.embed")]
+    Embed,
+    /// `Text.Ner`.
+    #[serde(rename = "text.ner")]
+    Ner,
+    /// `Text.DetectPii`.
+    #[serde(rename = "text.pii")]
+    Pii,
+    /// `Text.Sentences`.
+    #[serde(rename = "text.sentences")]
+    Sentences,
 }
 
 /// The model registry (wave-2 plan section 3.2, rules 3 and 6).
@@ -231,6 +272,8 @@ pub struct ModelsConfig {
     /// The speakrs diarization and embedding models.
     #[serde(rename = "speakrs-community1")]
     pub speakrs_community1: SpeakrsConfig,
+    /// The speaker gender classifier (model set `gender`), run where speakrs runs.
+    pub gender: GenderModelConfig,
     /// Whisper large-v3-turbo (the default Whisper model).
     #[serde(rename = "whisper-large-v3-turbo")]
     pub whisper_large_v3_turbo: WhisperModelConfig,
@@ -433,6 +476,17 @@ pub struct SpeakrsConfig {
     pub diar: DiarBatching,
     /// Embedding batching.
     pub embed: EmbedBatching,
+}
+
+/// The speaker gender classifier (`models.gender`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GenderModelConfig {
+    /// Directory of the model set: `<models root>/gender/<revision>`. Gender is served only once
+    /// `ot-engine models verify --set gender` has verified the set there.
+    pub dir: String,
+    /// Longest clip of one speaker window the model sees, seconds (2 to 20).
+    pub max_clip_seconds: f64,
 }
 
 /// VRAM a pinned model holds; summed by the budget check.

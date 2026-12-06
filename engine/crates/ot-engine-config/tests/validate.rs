@@ -250,3 +250,34 @@ fn native_lane_shapes_and_runtimes_outside_the_supported_set_are_refused() {
         );
     }
 }
+
+#[test]
+fn text_roles_name_each_role_once_and_all_alone() {
+    let ok = operator("[text]\nroles = [\"text.embed\", \"text.rerank\"]\n");
+    assert!(check_file(ok.path()).is_ok());
+    let none = operator("[text]\nroles = []\n");
+    assert!(check_file(none.path()).is_ok());
+    let twice = operator("[text]\nroles = [\"text.pii\", \"text.pii\"]\n");
+    let err = check_file(twice.path()).unwrap_err().to_string();
+    assert!(
+        err.contains("text.roles") && err.contains("listed twice"),
+        "{err}"
+    );
+    let mixed = operator("[text]\nroles = [\"all\", \"text.pii\"]\n");
+    let err = check_file(mixed.path()).unwrap_err().to_string();
+    assert!(err.contains("must be listed alone"), "{err}");
+    let zero = operator("[text]\nworkers = 0\n");
+    let err = check_file(zero.path()).unwrap_err().to_string();
+    assert!(err.contains("text.workers"), "{err}");
+}
+
+#[test]
+fn a_gender_clip_cap_outside_two_to_twenty_seconds_is_rejected() {
+    for bad in ["1.5", "20.5"] {
+        let f = operator(&format!("[models.gender]\nmax_clip_seconds = {bad}\n"));
+        let err = check_file(f.path()).unwrap_err().to_string();
+        assert!(err.contains("models.gender.max_clip_seconds"), "{err}");
+    }
+    let f = operator("[models.gender]\nmax_clip_seconds = 2.0\n");
+    assert!(check_file(f.path()).is_ok());
+}

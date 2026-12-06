@@ -433,6 +433,8 @@ enum ErrorReason {
   ERROR_REASON_DURATION_LIMIT = 10;
   // A GPU fault; the device is being reset.
   ERROR_REASON_GPU_FAULT = 11;
+  // The engine serves the capability but not the requested model (`Text` calls).
+  ERROR_REASON_MODEL_NOT_SERVED = 12;
 }
 
 // Why a job failed after it was accepted.
@@ -711,6 +713,9 @@ message EmbedRequest {
   bytes fairness_key = 6;
   // The features this request's populated fields need (versioning rule 2).
   repeated string required_features = 7;
+  // Classify each item's gender from its windows (biometric data; the caller's privacy gates
+  // apply first). Needs `embed.gender`; an engine without a gender model returns no genders.
+  bool request_gender = 8;
 }
 
 // One vector to compute.
@@ -753,6 +758,8 @@ message EmbedVector {
   uint32 windows_used = 4;
   // Why there is no vector; UNSPECIFIED when there is one.
   SkipReason skipped = 5;
+  // The item's gender, when requested, a gender model is loaded and a window was long enough.
+  optional Gender gender = 6;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -858,4 +865,234 @@ message CapacityReply {
   repeated string loaded_models = 9;
   // Free live-session slots.
   uint32 live_slots_free = 10;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+// ---------------------------------------------------------------------------------------------
+
+// Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.
+//
+// Each RPC is one role, advertised by its feature. An engine serves every role its build has a
+// model for (`text.roles = ["all"]`, one process on one GPU) or only the roles it is started
+// with (`text.roles = ["text.embed"]`, a separately scaled service); a client sends each call to
+// an engine whose `Admin.Capacity` lists the call's feature. A call to a role the engine does
+// not serve is FAILED_PRECONDITION with reason UNKNOWN_FEATURE.
+//
+// Bounds: at most 64 texts (passages, labels) per call, each at most 2,000 Unicode code points;
+// beyond that INVALID_ARGUMENT, never a cut. Every offset is a Unicode code point offset (a
+// Python `str` index), never a UTF-8 byte offset. `model_id` is the model's Hugging Face
+// repository id and is required where it exists; a model this engine does not serve is
+// FAILED_PRECONDITION with reason MODEL_NOT_SERVED. Admission is per role and class: a full
+// class queue is RESOURCE_EXHAUSTED with reason QUEUE_FULL and a retry delay.
+service Text {
+  // Sequence classification, e.g. toxicity (feature `text.classify`).
+  rpc Classify(ClassifyRequest) returns (ClassifyReply);
+  // Cross-encoder scores of (query, passage) pairs (feature `text.rerank`).
+  rpc Rerank(RerankRequest) returns (RerankReply);
+  // Sentence embeddings (feature `text.embed`). The engine's HTTP listener also serves them as
+  // OpenAI-compatible `POST /v1/embeddings`, with TEI's `GET /info`.
+  rpc EmbedText(EmbedTextRequest) returns (EmbedTextReply);
+  // Span NER, GLiNER's `predict_entities` (feature `text.ner`).
+  rpc Ner(NerRequest) returns (NerReply);
+  // Presidio-compatible PII analysis (feature `text.pii`).
+  rpc DetectPii(PiiRequest) returns (PiiReply);
+  // Sentence splitting for search chunking (feature `text.sentences`).
+  rpc Sentences(SentencesRequest) returns (SentencesReply);
+}
+
+// Classify texts.
+message ClassifyRequest {
+  // The classification model.
+  string model_id = 1;
+  // The texts.
+  repeated string texts = 2;
+  // Admission class.
+  Priority priority = 3;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 4;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 5;
+}
+
+// Every label's score for each text, in request order.
+message ClassifyReply {
+  // The model revision.
+  string model_revision = 1;
+  // One entry per text.
+  repeated LabelScores items = 2;
+}
+
+// The scores of one text, after the model's own activation (sigmoid or softmax).
+message LabelScores {
+  // Score per label.
+  map<string, double> scores = 1;
+}
+
+// Score passages against a query.
+message RerankRequest {
+  // The cross-encoder model.
+  string model_id = 1;
+  // The query.
+  string query = 2;
+  // The passages.
+  repeated string passages = 3;
+  // Admission class.
+  Priority priority = 4;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 5;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 6;
+}
+
+// The raw logit of each (query, passage) pair, in passage order.
+message RerankReply {
+  // The model revision.
+  string model_revision = 1;
+  // One logit per passage.
+  repeated double logits = 2;
+}
+
+// Embed texts.
+message EmbedTextRequest {
+  // The embedding model.
+  string model_id = 1;
+  // The texts.
+  repeated string texts = 2;
+  // Admission class.
+  Priority priority = 3;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 4;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 5;
+}
+
+// One vector per text, in request order.
+message EmbedTextReply {
+  // The model revision.
+  string model_revision = 1;
+  // One vector per text.
+  repeated TextVector vectors = 2;
+  // Tokens the model read.
+  uint64 prompt_tokens = 3;
+}
+
+// One text's embedding.
+message TextVector {
+  // The vector, as the model's pooling (and normalisation, if it has one) produced it.
+  repeated float values = 1;
+}
+
+// Find entity spans.
+message NerRequest {
+  // The span model.
+  string model_id = 1;
+  // The texts.
+  repeated string texts = 2;
+  // The entity labels to look for; 1 to 64.
+  repeated string labels = 3;
+  // Lowest score returned, 0 to 1.
+  double threshold = 4;
+  // No overlapping spans.
+  bool flat_ner = 5;
+  // A span may carry more than one label.
+  bool multi_label = 6;
+  // Admission class.
+  Priority priority = 7;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 8;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 9;
+}
+
+// The spans of each text, in request order.
+message NerReply {
+  // The model revision.
+  string model_revision = 1;
+  // One entry per text.
+  repeated TextSpans items = 2;
+}
+
+// Find PII.
+message PiiRequest {
+  // The texts.
+  repeated string texts = 1;
+  // The analysis language, e.g. `en`.
+  string language = 2;
+  // Add the span model `ner_model_id` to the recognizers. The model must be loaded in the same
+  // engine as the PII analyzer.
+  bool use_ner = 3;
+  // The span model for `use_ner`.
+  string ner_model_id = 4;
+  // Admission class.
+  Priority priority = 5;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 6;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 7;
+}
+
+// Presidio's raw results for each text, in request order. Entities are Presidio's names
+// (`PERSON`, `EMAIL_ADDRESS`, ...); the mapping to the app's labels stays in Python.
+message PiiReply {
+  // The analyzer revision.
+  string pii_revision = 1;
+  // One entry per text.
+  repeated TextSpans items = 2;
+}
+
+// The spans of one text.
+message TextSpans {
+  // The spans.
+  repeated TextSpan spans = 1;
+}
+
+// One span of a text. `start` and `end` are code point offsets (Python `str` indices).
+message TextSpan {
+  // First code point.
+  uint32 start = 1;
+  // One past the last code point.
+  uint32 end = 2;
+  // The entity.
+  string entity = 3;
+  // Confidence, 0 to 1.
+  double score = 4;
+  // What produced it: a Presidio recognizer name, or the model id.
+  string recognizer = 5;
+}
+
+// Split texts into sentences.
+message SentencesRequest {
+  // The texts.
+  repeated string texts = 1;
+  // The language, e.g. `en`.
+  string language = 2;
+  // Admission class.
+  Priority priority = 3;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 4;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 5;
+}
+
+// The sentences of each text, in request order.
+message SentencesReply {
+  // The splitter revision.
+  string splitter_revision = 1;
+  // One entry per text.
+  repeated TextSentences items = 2;
+}
+
+// The sentences of one text.
+message TextSentences {
+  // Code point ranges, in text order.
+  repeated CodePointRange sentences = 1;
+}
+
+// A range of a text in code points.
+message CodePointRange {
+  // First code point.
+  uint32 start = 1;
+  // One past the last code point.
+  uint32 end = 2;
 }

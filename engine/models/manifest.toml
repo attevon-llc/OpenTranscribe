@@ -111,3 +111,314 @@ sha256 = "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd"
 name = "model.safetensors"
 size = 1617824864
 sha256 = "542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1"
+
+# The gender classifier (`prithivMLmods/Common-Voice-Gender-Detection`, a wav2vec2-base fine-tune,
+# Apache-2.0). No conversion: the engine's wav2vec2 encoder reads the safetensors and the
+# preprocessor config as published. The revision is pinned in docs/benchmark-corpus/
+# model_parity_sets.json (id `gender`) and a test keeps the two equal. This is the upstream
+# repository; the project mirror replaces it once the owner's Hugging Face organisation exists.
+# Locked like `diar`: `ot-engine models lock --set gender` after a pull.
+
+[sets.gender]
+repository = "prithivMLmods/Common-Voice-Gender-Detection"
+revision = "ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee"
+dir = "gender"
+license = "Apache-2.0"
+gated = false
+
+[[sets.gender.files]]
+name = "model.safetensors"
+size = 0
+sha256 = ""
+
+[[sets.gender.files]]
+name = "config.json"
+size = 0
+sha256 = ""
+
+[[sets.gender.files]]
+name = "preprocessor_config.json"
+size = 0
+sha256 = ""
+
+# spaCy en_core_web_sm 3.8.0 (plan docs/design/v080_rust_full_pipeline_plan.md section 4.2 item 1):
+# the original wheel, which ot-spacy reads natively (no conversion, nothing hosted by this
+# project; FD-4). Published by Explosion as a GitHub release asset, so the set is fetched by URL
+# and pinned by its size and sha256 (the same hash pip recorded in the backend venv's
+# en_core_web_sm-3.8.0.dist-info/direct_url.json). MIT; meta.json lists OntoNotes 5, the ClearNLP
+# conversion and WordNet 3.0 as sources (crates/ot-spacy/NOTICE).
+[sets.spacy]
+source = "url"
+repository = "explosion/spacy-models"
+revision = "en_core_web_sm-3.8.0"
+dir = "spacy"
+license = "MIT"
+gated = false
+
+[[sets.spacy.files]]
+name = "en_core_web_sm-3.8.0-py3-none-any.whl"
+url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+size = 12806118
+sha256 = "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
+
+# ---- Text models (RF-T1; docs/design/v080_rust_full_pipeline_plan.md sections 3.4 and 10.1) ----
+#
+# One set per model, named as in docs/benchmark-corpus/model_parity_sets.json, whose repository,
+# revision and licence a test (tests/models_cli.rs) keeps equal to these. All Apache-2.0 and
+# ungated; that file records each licence verdict and NOTICE (FD-4). Unlocked: RF-T2 wires the
+# backends and the coordinator locks each set after a pull. Where a set needs a conversion
+# (safetensors weights, tokenizer.json), the files listed are the upstream inputs the conversion
+# reads; FD-4 decides whether the set then points at the project's mirror of the converted files
+# or provisioning converts on the user's machine, with the same pinned sha256 either way.
+
+# Text.Classify, toxicity EN. No tokenizer.json upstream: provisioning writes it from vocab.txt
+# (scripts/model_parity/convert_for_mirror.py).
+[sets.toxicity-en]
+repository = "unitary/toxic-bert"
+revision = "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94"
+# Under the models root: toxicity-en/<revision>/.
+dir = "toxicity-en"
+license = "Apache-2.0"
+gated = false
+
+[[sets.toxicity-en.files]]
+name = "config.json"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-en.files]]
+name = "model.safetensors"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-en.files]]
+name = "special_tokens_map.json"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-en.files]]
+name = "tokenizer_config.json"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-en.files]]
+name = "vocab.txt"
+size = 0
+sha256 = ""
+
+# Text.Classify, toxicity multilingual. Provisioning converts pytorch_model.bin to
+# model.safetensors (weights_only load) and writes tokenizer.json.
+[sets.toxicity-multi]
+repository = "unitary/multilingual-toxic-xlm-roberta"
+revision = "4ad6f5c104d9ce813a1a2f33cac0c5b579ef6ee5"
+# Under the models root: toxicity-multi/<revision>/.
+dir = "toxicity-multi"
+license = "Apache-2.0"
+gated = false
+
+[[sets.toxicity-multi.files]]
+name = "config.json"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-multi.files]]
+name = "pytorch_model.bin"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-multi.files]]
+name = "sentencepiece.bpe.model"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-multi.files]]
+name = "special_tokens_map.json"
+size = 0
+sha256 = ""
+
+[[sets.toxicity-multi.files]]
+name = "tokenizer_config.json"
+size = 0
+sha256 = ""
+
+# Text.Ner and DetectPii's use_ner (GLiNER-PII). Provisioning converts pytorch_model.bin to
+# model.safetensors.
+[sets.gliner-pii]
+repository = "knowledgator/gliner-pii-base-v1.0"
+revision = "61726e0ad791dcab3e29339bbec3ad42ded65641"
+# Under the models root: gliner-pii/<revision>/.
+dir = "gliner-pii"
+license = "Apache-2.0"
+gated = false
+
+[[sets.gliner-pii.files]]
+name = "added_tokens.json"
+size = 0
+sha256 = ""
+
+[[sets.gliner-pii.files]]
+name = "gliner_config.json"
+size = 0
+sha256 = ""
+
+[[sets.gliner-pii.files]]
+name = "pytorch_model.bin"
+size = 0
+sha256 = ""
+
+[[sets.gliner-pii.files]]
+name = "special_tokens_map.json"
+size = 0
+sha256 = ""
+
+[[sets.gliner-pii.files]]
+name = "spm.model"
+size = 0
+sha256 = ""
+
+[[sets.gliner-pii.files]]
+name = "tokenizer.json"
+size = 0
+sha256 = ""
+
+[[sets.gliner-pii.files]]
+name = "tokenizer_config.json"
+size = 0
+sha256 = ""
+
+# Text.Rerank, the chat reranker (English). Read as published.
+[sets.rerank-en]
+repository = "cross-encoder/ms-marco-MiniLM-L6-v2"
+revision = "233902d25c440f23af6f7d6e94d2946bac0bee0a"
+# Under the models root: rerank-en/<revision>/.
+dir = "rerank-en"
+license = "Apache-2.0"
+gated = false
+
+[[sets.rerank-en.files]]
+name = "config.json"
+size = 0
+sha256 = ""
+
+[[sets.rerank-en.files]]
+name = "model.safetensors"
+size = 0
+sha256 = ""
+
+[[sets.rerank-en.files]]
+name = "special_tokens_map.json"
+size = 0
+sha256 = ""
+
+[[sets.rerank-en.files]]
+name = "tokenizer.json"
+size = 0
+sha256 = ""
+
+[[sets.rerank-en.files]]
+name = "tokenizer_config.json"
+size = 0
+sha256 = ""
+
+[[sets.rerank-en.files]]
+name = "vocab.txt"
+size = 0
+sha256 = ""
+
+# Text.Rerank, the multilingual reranker (opt-in). Read as published.
+[sets.rerank-multi]
+repository = "BAAI/bge-reranker-v2-m3"
+revision = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+# Under the models root: rerank-multi/<revision>/.
+dir = "rerank-multi"
+license = "Apache-2.0"
+gated = false
+
+[[sets.rerank-multi.files]]
+name = "config.json"
+size = 0
+sha256 = ""
+
+[[sets.rerank-multi.files]]
+name = "model.safetensors"
+size = 0
+sha256 = ""
+
+[[sets.rerank-multi.files]]
+name = "sentencepiece.bpe.model"
+size = 0
+sha256 = ""
+
+[[sets.rerank-multi.files]]
+name = "special_tokens_map.json"
+size = 0
+sha256 = ""
+
+[[sets.rerank-multi.files]]
+name = "tokenizer.json"
+size = 0
+sha256 = ""
+
+[[sets.rerank-multi.files]]
+name = "tokenizer_config.json"
+size = 0
+sha256 = ""
+
+# Text.EmbedText and /v1/embeddings, the default search embedder. Read as published.
+[sets.embed-minilm-l6]
+repository = "sentence-transformers/all-MiniLM-L6-v2"
+revision = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+# Under the models root: embed-minilm-l6/<revision>/.
+dir = "embed-minilm-l6"
+license = "Apache-2.0"
+gated = false
+
+[[sets.embed-minilm-l6.files]]
+name = "1_Pooling/config.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "config.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "config_sentence_transformers.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "model.safetensors"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "modules.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "sentence_bert_config.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "special_tokens_map.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "tokenizer.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "tokenizer_config.json"
+size = 0
+sha256 = ""
+
+[[sets.embed-minilm-l6.files]]
+name = "vocab.txt"
+size = 0
+sha256 = ""

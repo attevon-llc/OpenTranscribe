@@ -1,0 +1,160 @@
+//! The encoders on CUDA (plan section 7.3, RF-E2): the `nn` and Whisper kernels and cuBLASLt
+//! products assembled into an [`EncoderBackend`](crate::EncoderBackend).
+//!
+//! - [`EncoderDevice`]: one GPU's runtime, the loaded kernels, the product plans and the shared
+//!   activation arena ([`crate::arena`]), behind an `Arc` that every model on that GPU holds.
+//! - [`weights`]: a model's tensors on the device, FP16 except the few the heads keep in FP32.
+//! - [`exec`]: the [`Executor`](crate::program::Executor) that launches a program's operations
+//!   and records each pass shape as one CUDA graph.
+//! - [`backend`]: [`CudaEncoder`], the backend `ot-engine-text` holds per loaded model.
+//!
+//! The layout follows `ot-whisper`'s `cuda/` (`DeviceModel`, `DeviceEncoder`, the lane's graph
+//! capture), with the model's pass written once as a [`Program`](crate::program::Program).
+
+pub mod backend;
+#[expect(
+    unsafe_code,
+    reason = "the pass graphs' capture; its SAFETY note states the buffer contract"
+)]
+pub mod exec;
+pub mod weights;
+
+use std::sync::{Arc, Mutex};
+
+use cudakit::cudarc::driver::{CudaView, CudaViewMut};
+use cudakit::{Gpu, Library, MatmulCache, MatmulPlan, Options, Scale};
+use ot_nn::kernels::NnRuntime;
+use ot_nn::kernels::attn::LenFlashAttention;
+use ot_nn::kernels::embed::EmbedNorm;
+use ot_nn::kernels::head::HeadKernels;
+use ot_nn::kernels::pool::PoolKernels;
+use ot_whisper::kernels::enc::{EncoderGlue, Gelu};
+
+pub use backend::CudaEncoder;
+pub use exec::Launch;
+
+use crate::arena::DeviceArena;
+use crate::error::EncoderError;
+use crate::program::ArenaSizes;
+
+/// Warps per block of the length-masked attention (`ot-whisper`'s encoder uses 4).
+const ATTN_WARPS: usize = 4;
+
+/// A device failure as the backend's error.
+pub(crate) fn device_error(e: impl std::fmt::Display) -> EncoderError {
+    EncoderError::Device(e.to_string())
+}
+
+/// The operands of [`addmm_f16`]: `x`, the weight and the optional bias.
+pub(crate) type F16Operands<'v, 'a> = (
+    &'v CudaView<'a, u16>,
+    &'v CudaView<'a, u16>,
+    Option<&'v CudaView<'a, u16>>,
+);
+
+/// `y = round(x · wᵀ + b)` in FP16 under `plan`: the bias written into `y` first and the product
+/// accumulated onto it with β = 1 (PyTorch's `addmm` rounding, as `ot_whisper::cuda::gemm`), or
+/// the product alone when there is no bias. `outputs` is `y`'s row width. The one copy of this
+/// rule for every encoder device path (the BERT-family programs' `Op::Linear`, wav2vec2).
+///
+/// # Errors
+///
+/// [`EncoderError::Device`] when the fill or the product fails.
+pub(crate) fn addmm_f16(
+    (gpu, glue): (&Gpu, &EncoderGlue),
+    plan: &MatmulPlan,
+    (x, w, bias): F16Operands<'_, '_>,
+    y: &mut CudaViewMut<'_, u16>,
+    outputs: usize,
+) -> Result<(), EncoderError> {
+    match bias {
+        Some(bias) => {
+            glue.fill_bias(gpu.stream(), y, bias, outputs)?;
+            gpu.matmul(plan, Scale::ACCUMULATE, x, w, y)?;
+        }
+        None => gpu.matmul(plan, Scale::OVERWRITE, x, w, y)?,
+    }
+    Ok(())
+}
+
+/// Every kernel a BERT-family pass launches.
+#[derive(Debug)]
+pub struct Kernels {
+    pub(crate) glue: EncoderGlue,
+    pub(crate) gelu: Gelu,
+    pub(crate) embed: EmbedNorm,
+    pub(crate) attn: LenFlashAttention,
+    pub(crate) pool: PoolKernels,
+    pub(crate) head: HeadKernels,
+}
+
+/// One GPU for the encoders: its runtime, kernels, product plans and the shared arena.
+#[derive(Debug)]
+pub struct EncoderDevice {
+    pub(crate) runtime: NnRuntime,
+    pub(crate) kernels: Kernels,
+    pub(crate) plans: MatmulCache,
+    pub(crate) arena: Mutex<DeviceArena>,
+}
+
+impl EncoderDevice {
+    /// Opens visible device `ordinal`, loads the kernels and prepares cuBLASLt. The arena starts
+    /// empty and grows as models load.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Device`] when the device, a kernel area (not built, or a device older
+    /// than sm_80 for the attention) or the library cannot be loaded.
+    pub fn open(ordinal: usize) -> Result<Arc<Self>, EncoderError> {
+        let runtime = NnRuntime::open(ordinal, Options::default()).map_err(device_error)?;
+        runtime
+            .gpu()
+            .prepare(Library::CublasLt)
+            .map_err(device_error)?;
+        let kernels = Kernels {
+            glue: EncoderGlue::load(&runtime).map_err(device_error)?,
+            gelu: Gelu::load(&runtime).map_err(device_error)?,
+            embed: EmbedNorm::load(&runtime).map_err(device_error)?,
+            attn: LenFlashAttention::load(&runtime, ATTN_WARPS).map_err(device_error)?,
+            pool: PoolKernels::load(&runtime).map_err(device_error)?,
+            head: HeadKernels::load(&runtime).map_err(device_error)?,
+        };
+        let arena =
+            DeviceArena::new(runtime.stream(), ArenaSizes::default()).map_err(device_error)?;
+        Ok(Arc::new(Self {
+            runtime,
+            kernels,
+            plans: MatmulCache::new(None),
+            arena: Mutex::new(arena),
+        }))
+    }
+
+    /// Grows the shared arena to hold `need`.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Device`] when the allocation fails or a pass panicked holding the arena.
+    pub fn reserve(&self, need: ArenaSizes) -> Result<(), EncoderError> {
+        let mut arena = self
+            .arena
+            .lock()
+            .map_err(|_| EncoderError::Device("a pass panicked holding the arena".into()))?;
+        arena
+            .reserve(self.runtime.stream(), need)
+            .map_err(device_error)?;
+        Ok(())
+    }
+
+    /// Bytes of the shared arena.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::reserve`].
+    pub fn arena_bytes(&self) -> Result<usize, EncoderError> {
+        Ok(self
+            .arena
+            .lock()
+            .map_err(|_| EncoderError::Device("a pass panicked holding the arena".into()))?
+            .bytes())
+    }
+}

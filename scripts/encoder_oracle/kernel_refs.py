@@ -5,6 +5,7 @@
 #   "numpy==2.4.6",
 #   "safetensors==0.8.0",
 #   "torch==2.11.0",
+#   "transformers==5.10.4",
 # ]
 # ///
 """PyTorch CPU oracle of the ``nn`` kernels' host references (full-pipeline plan section 11.2).
@@ -263,6 +264,8 @@ def main() -> int:
         put(case, x=x, out=torch.softmax(x, dim=-1))
         cases[case] = {'rows': rows, 'n': n}
 
+    relative_attention_cases(put, cases, seed=SEED + 1)
+
     args.out.mkdir(parents=True, exist_ok=True)
     save_file(tensors, str(args.out / 'refs.safetensors'))
     meta = {
@@ -275,6 +278,200 @@ def main() -> int:
     write_manifest(args.out)
     print(f'wrote {len(cases)} cases, {len(tensors)} tensors to {args.out}')
     return 0
+
+
+def _keep_first(store, name, value):
+    """Stores the first ``value`` seen under ``name``; returns None, because a forward hook
+    that returns a value replaces the module's output."""
+    store.setdefault(name, value)
+
+
+def _redraw(model):
+    """Weights of order one, so scores and position terms are too: at the default init (std
+    0.02) every softmax is nearly uniform and a wrong bucket would hardly show."""
+    import torch
+
+    with torch.no_grad():
+        for module in model.modules():
+            if isinstance(module, torch.nn.Linear):
+                module.weight.normal_(0.0, 1.5 / module.in_features**0.5)
+                module.bias.normal_(0.0, 0.1)
+            elif isinstance(module, torch.nn.Embedding):
+                module.weight.normal_(0.0, 1.0)
+
+
+def _layer_cases(put, cases, prefix, model, attentions, *, ids, lens, extra, heads):
+    """Runs ``model`` once on ``ids`` and stores each layer's Q, K, V and context.
+
+    ``attentions`` holds per layer ``(q, k, v, context_hook)``: Q, K and V are the first output
+    of each projection (DeBERTa's shared keys call ``query_proj`` and ``key_proj`` again on the
+    relative rows); ``context_hook(store)`` registers a hook that stores the layer's context.
+    """
+    import torch
+
+    batch, seq = ids.shape
+    mask = torch.arange(seq)[None, :] < torch.tensor(lens)[:, None]
+    captured = [{} for _ in attentions]
+    hooks = []
+    for store, (q, k, v, context_hook) in zip(captured, attentions, strict=True):
+        for name, linear in (('q', q), ('k', k), ('v', v)):
+            hooks.append(
+                linear.register_forward_hook(
+                    lambda _m, _args, out, c=store, n=name: _keep_first(c, n, out)
+                )
+            )
+        hooks.append(context_hook(store))
+    with torch.no_grad():
+        model(input_ids=torch.where(mask, ids, 0), attention_mask=mask.long())
+    for hook in hooks:
+        hook.remove()
+    for layer, c in enumerate(captured):
+        case = f'{prefix}_l{layer}'
+        d = c['q'].shape[-1]
+        qkv = torch.cat([c['q'], c['k'], c['v']], dim=-1)
+        put(
+            case,
+            qkv=qkv.reshape(batch * seq, 3 * d),
+            out=c['context'].reshape(batch * seq, d),
+            **extra(layer),
+        )
+        cases[case] = {'batch': batch, 'seq': seq, 'd': d, 'head_dim': d // heads, 'lens': lens}
+
+
+def _mpnet_cases(put, cases, ids, *, d, heads):
+    """``mpnet_l*`` (``nattn_flash_relbias_h64``) and ``mpnet_buckets``."""
+    import torch
+    from transformers import MPNetConfig, MPNetModel
+
+    seq = ids.shape[1]
+    mpnet = MPNetModel(
+        MPNetConfig(
+            vocab_size=50,
+            hidden_size=d,
+            num_attention_heads=heads,
+            num_hidden_layers=2,
+            intermediate_size=256,
+            max_position_embeddings=seq + 2,
+            relative_attention_num_buckets=32,
+        ),
+        add_pooling_layer=False,
+    ).eval()
+    _redraw(mpnet)
+    table = mpnet.encoder.relative_attention_bias.weight.detach().t().contiguous()
+
+    def layer(block):
+        attn = block.attention.attn
+        # The context is the input of the output projection `o`.
+        return (
+            attn.q,
+            attn.k,
+            attn.v,
+            lambda store: attn.o.register_forward_hook(
+                lambda _m, args, _out: _keep_first(store, 'context', args[0])
+            ),
+        )
+
+    _layer_cases(
+        put,
+        cases,
+        'mpnet',
+        mpnet,
+        [layer(block) for block in mpnet.encoder.layer],
+        ids=ids,
+        lens=[72, 33],
+        extra=lambda _layer: {'table': table.clone()},
+        heads=heads,
+    )
+    rel = torch.arange(-600, 601)
+    put('mpnet_buckets', bucket=mpnet.encoder.relative_position_bucket(rel).to(torch.int32))
+    cases['mpnet_buckets'] = {'first': -600, 'buckets': 32, 'max_distance': 128}
+
+
+def _deberta_cases(put, cases, ids, *, d, heads):
+    """``deberta_l*`` (``nattn_deberta_rel`` and the unfused path) and ``deberta_buckets_*``."""
+    import torch
+    from transformers import DebertaV2Config, DebertaV2Model
+    from transformers.models.deberta_v2.modeling_deberta_v2 import make_log_bucket_position
+
+    buckets, positions = 16, 64
+    deberta = DebertaV2Model(
+        DebertaV2Config(
+            vocab_size=50,
+            hidden_size=d,
+            num_attention_heads=heads,
+            num_hidden_layers=2,
+            intermediate_size=256,
+            max_position_embeddings=128,
+            type_vocab_size=0,
+            position_biased_input=False,
+            relative_attention=True,
+            position_buckets=buckets,
+            max_relative_positions=positions,
+            pos_att_type=['p2c', 'c2p'],
+            share_att_key=True,
+            norm_rel_ebd='layer_norm',
+            layer_norm_eps=1e-7,
+        )
+    ).eval()
+    _redraw(deberta)
+    with torch.no_grad():
+        rel_embeddings = deberta.encoder.get_rel_embedding()[: 2 * buckets]
+
+    def layer(block):
+        attn = block.attention.self
+        # The context is the first output of DisentangledSelfAttention.
+        return (
+            attn.query_proj,
+            attn.key_proj,
+            attn.value_proj,
+            lambda store: attn.register_forward_hook(
+                lambda _m, _args, out: _keep_first(store, 'context', out[0])
+            ),
+        )
+
+    def extra(index):
+        attn = deberta.encoder.layer[index].attention.self
+        with torch.no_grad():
+            return {
+                'pos_q': attn.query_proj(rel_embeddings),
+                'pos_k': attn.key_proj(rel_embeddings),
+            }
+
+    _layer_cases(
+        put,
+        cases,
+        'deberta',
+        deberta,
+        [layer(block) for block in deberta.encoder.layer],
+        ids=ids,
+        lens=[72, 40],
+        extra=extra,
+        heads=heads,
+    )
+    for case in ('deberta_l0', 'deberta_l1'):
+        cases[case].update(position_buckets=buckets, max_relative_positions=positions)
+    for name, size, maximum in (('v3', 256, 512), ('tiny', buckets, positions)):
+        rel = torch.arange(-2047, 2048)
+        put(
+            f'deberta_buckets_{name}',
+            bucket=make_log_bucket_position(rel, size, maximum).to(torch.int32),
+        )
+        cases[f'deberta_buckets_{name}'] = {
+            'first': -2047,
+            'position_buckets': size,
+            'max_relative_positions': maximum,
+        }
+
+
+def relative_attention_cases(put, cases, *, seed):
+    """The MPNet and DeBERTa-v2 attention layers of tiny seeded models (2 items of 72
+    positions, width 128 in heads of 64), and their bucket tables."""
+    import torch
+
+    torch.manual_seed(seed)
+    ids = torch.randint(5, 50, (2, 72))
+    _mpnet_cases(put, cases, ids, d=128, heads=2)
+    _deberta_cases(put, cases, ids, d=128, heads=2)
 
 
 if __name__ == '__main__':

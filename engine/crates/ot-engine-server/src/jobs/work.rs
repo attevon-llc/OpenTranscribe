@@ -15,6 +15,7 @@ use ot_engine_proto::v1 as pb;
 use super::JobParts;
 use super::request::Planned;
 use crate::asr::{Recogniser, Transcript};
+use crate::diar::diarization_stage;
 
 /// The recording's work, done.
 pub struct Worked {
@@ -43,7 +44,7 @@ impl WorkStage {
             diarizer: parts
                 .diar
                 .as_ref()
-                .map(|d| DiarizationStage::new(d.runner.clone(), Arc::clone(&d.metrics))),
+                .map(|d| diarization_stage(&d.runner, &d.metrics, d.gender.clone())),
         }
     }
 }

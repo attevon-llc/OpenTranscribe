@@ -5,25 +5,12 @@ use ot_nn::reference::conv::{
     ChannelNorm, Conv1d, GroupedConv, grouped, grouped_scale, groupnorm_time, im2col1d,
 };
 use ot_nn::reference::scale;
+use ot_whisper::layout::conv_tap_major;
 use ot_whisper::parity::{Scale, compare_f32};
 use ot_whisper::reference::ops::linear;
 
 use crate::check_f16;
 use crate::fixtures::{case, f32s, int};
-
-/// A PyTorch `[out, c_in, k]` convolution weight in the tap-major order of the im2col operand,
-/// `[out, k · c_in]` (`ot_whisper::layout::conv_tap_major` is the same for `k = 3`).
-fn tap_major(weight: &[f32], outputs: usize, inputs: usize, k: usize) -> Vec<f32> {
-    let mut out = vec![0.0; weight.len()];
-    for o in 0..outputs {
-        for c in 0..inputs {
-            for j in 0..k {
-                out[(o * k + j) * inputs + c] = weight[(o * inputs + c) * k + j];
-            }
-        }
-    }
-    out
-}
 
 fn im2col(name: &str) {
     let params = case(name);
@@ -52,7 +39,7 @@ fn im2col(name: &str) {
     );
     // The operand times the tap-major weight is the convolution.
     let c_out = int(&params, "c_out");
-    let weight = tap_major(&f32s(&format!("{name}.weight")), c_out, shape.c_in, shape.k);
+    let weight = conv_tap_major(&f32s(&format!("{name}.weight")), c_out, shape.c_in, shape.k);
     let conv = linear(&cols, shape.k * shape.c_in, &weight, None);
     let agreement = compare_f32(&conv, &f32s(&format!("{name}.conv"))).unwrap();
     assert!(agreement.rel_l2 < 1e-6, "{name} conv: {agreement:?}");

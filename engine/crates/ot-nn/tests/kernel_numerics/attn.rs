@@ -19,10 +19,32 @@ enum Flaw {
     ScaleEighth,
 }
 
-/// The kernel's arithmetic: FP32 scores times the scale, online softmax over 64-key tiles of the
-/// item's valid keys (tiles past it skipped), probabilities rounded to FP16 into `P · V`, the
-/// output divided by the FP32 row sum and rounded once.
+/// The kernel's arithmetic with one of the planted flaws: [`tiled`] with every key valid
+/// ([`Flaw::LensIgnored`]) or Whisper's scale ([`Flaw::ScaleEighth`]).
 fn emulate(qkv: &[f32], lens: &[u32], shape: LenAttention, flaw: Flaw) -> Vec<f32> {
+    let lens = if flaw == Flaw::LensIgnored {
+        vec![shape.seq as u32; shape.batch]
+    } else {
+        lens.to_vec()
+    };
+    let scale = if flaw == Flaw::ScaleEighth {
+        0.125
+    } else {
+        shape.scale
+    };
+    tiled(qkv, &lens, LenAttention { scale, ..shape }, |_, _, _| 0.0)
+}
+
+/// The kernel's arithmetic: FP32 scores times the scale plus `bias(head, query, key)` in FP32,
+/// online softmax over 64-key tiles of the item's valid keys (tiles past it skipped),
+/// probabilities rounded to FP16 into `P · V`, the output divided by the FP32 row sum and
+/// rounded once. Shared with the relative-bias entry's emulation (`relattn.rs`).
+pub fn tiled(
+    qkv: &[f32],
+    lens: &[u32],
+    shape: LenAttention,
+    bias: impl Fn(usize, usize, usize) -> f32,
+) -> Vec<f32> {
     let LenAttention {
         batch,
         seq,
@@ -30,19 +52,10 @@ fn emulate(qkv: &[f32], lens: &[u32], shape: LenAttention, flaw: Flaw) -> Vec<f3
         head_dim,
         scale,
     } = shape;
-    let scale = if flaw == Flaw::ScaleEighth {
-        0.125
-    } else {
-        scale
-    };
     let row = |g: usize, t: usize| &qkv[(g * seq + t) * 3 * d..][..3 * d];
     let mut out = vec![0.0f32; batch * seq * d];
     for g in 0..batch {
-        let valid = if flaw == Flaw::LensIgnored {
-            seq
-        } else {
-            (lens[g] as usize).min(seq)
-        };
+        let valid = (lens[g] as usize).min(seq);
         if valid == 0 {
             continue;
         }
@@ -56,7 +69,10 @@ fn emulate(qkv: &[f32], lens: &[u32], shape: LenAttention, flaw: Flaw) -> Vec<f3
                     let keys = tile..(tile + KEY_TILE).min(valid);
                     let scores: Vec<f32> = keys
                         .clone()
-                        .map(|j| dot(q, &row(g, j)[d..2 * d][cols.clone()]) as f32 * scale)
+                        .map(|j| {
+                            dot(q, &row(g, j)[d..2 * d][cols.clone()]) as f32 * scale
+                                + bias(head, i, j)
+                        })
                         .collect();
                     let next = scores.iter().copied().fold(m, f32::max);
                     let correction = (m - next).exp();

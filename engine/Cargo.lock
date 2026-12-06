@@ -2105,7 +2105,10 @@ version = "0.8.0"
 name = "ot-encoder"
 version = "0.8.0"
 dependencies = [
+ "cudakit",
  "half",
+ "hound",
+ "ot-nn",
  "ot-whisper",
  "safetensors",
  "serde",
@@ -2226,11 +2229,13 @@ dependencies = [
  "cudakit",
  "futures-util",
  "hound",
+ "ot-encoder",
  "ot-engine-core",
  "ot-engine-diar",
  "ot-engine-gpu",
  "proptest",
  "safetensors",
+ "serde",
  "serde_json",
  "sha2 0.11.3",
  "speakrs",
@@ -2293,6 +2298,7 @@ dependencies = [
  "ot-engine-diar",
  "ot-engine-gpu",
  "ot-engine-proto",
+ "ot-engine-text",
  "ot-engine-vad",
  "ot-whisper",
  "prometheus-client",
@@ -2317,6 +2323,24 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "ot-engine-text"
+version = "0.8.0"
+dependencies = [
+ "ot-engine-config",
+ "ot-engine-core",
+ "ot-engine-text",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokenizers",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]
@@ -2393,6 +2417,7 @@ dependencies = [
  "fancy-regex 0.21.0",
  "flate2",
  "murmur2",
+ "ot-spacy-nn",
  "rmp-serde",
  "serde",
  "serde_json",

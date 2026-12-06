@@ -7,7 +7,7 @@ use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
 use super::work::Worked;
-use crate::grpc::convert::stage_timings;
+use crate::grpc::convert::{stage_timings, wire_gender};
 
 /// The last stage of the job pipeline.
 pub struct AssembleStage {
@@ -69,6 +69,16 @@ fn centroids(d: &Diarization) -> Vec<pb::Centroid> {
         .collect()
 }
 
+/// The verdicts of a result as the wire's `speaker_gender` map; empty unless the engine ran the
+/// model.
+fn speaker_gender(d: &Diarization) -> std::collections::HashMap<String, pb::Gender> {
+    d.gender
+        .iter()
+        .flatten()
+        .map(|(label, g)| (label.to_string(), wire_gender(g)))
+        .collect()
+}
+
 impl Stage for AssembleStage {
     type In = Worked;
     type Out = pb::JobResult;
@@ -104,6 +114,7 @@ impl Stage for AssembleStage {
             });
             result.diarize_records = records(&done.diarization);
             result.centroids = centroids(&done.diarization);
+            result.speaker_gender = speaker_gender(&done.diarization);
             result.centroids_normalised = true;
         }
         result.waveform = worked.waveform.into_iter().collect();

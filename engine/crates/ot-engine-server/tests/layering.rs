@@ -39,7 +39,15 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ),
         (
             "ot-engine-diar",
-            Some(&["ot-engine-core", "ot-engine-audio", "ot-engine-gpu"][..]),
+            // RF-E5 / int-f1: the gender model (`gender` feature) runs on ot-encoder's wav2vec2.
+            Some(
+                &[
+                    "ot-engine-core",
+                    "ot-engine-audio",
+                    "ot-engine-gpu",
+                    "ot-encoder",
+                ][..],
+            ),
         ),
         // Wave 2 (plan section 2.2): the VAD scan, the ASR traits and backends, post-processing.
         (
@@ -75,9 +83,10 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             Some(&["ot-whisper", "ot-engine-asr"][..]),
         ),
         // RF-E1 (docs/design/v080_rust_full_pipeline_plan.md section 3.3): the encoder runtime
-        // reuses ot-whisper's safetensors mapping, parity metrics and operation references; it
-        // depends on no engine crate. ot-nn joins this list when RF-E2 moves it onto the device.
-        ("ot-encoder", Some(&["ot-whisper"][..])),
+        // reuses ot-whisper's safetensors mapping, parity metrics and operation references, and
+        // ot-nn's kernels and their references (RF-E2's BERT-family and RF-E5's wav2vec2 device
+        // paths); it depends on no engine crate.
+        ("ot-encoder", Some(&["ot-whisper", "ot-nn"][..])),
         ("ot-encoder-bench", Some(&["ot-encoder"][..])),
         ("ot-ptx-sm75", Some(&[][..])),
         ("ot-ptx-sm80", Some(&[][..])),
@@ -94,8 +103,25 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-nn-ptx-sm80", Some(&[][..])),
         // RF-S2: spaCy's thinc layers, tagger and transition systems, CPU only.
         ("ot-spacy-nn", Some(&[][..])),
-        // RF-S1: the CPU spaCy port. It will depend on ot-spacy-nn (RF-S2) when RF-S3 joins them.
-        ("ot-spacy", Some(&[][..])),
+        // RF-S1 / RF-S3: the CPU spaCy port (package, tokenizer, attribute ruler, lemmatizer,
+        // the whole pipeline) on the model components of ot-spacy-nn. Both stay CUDA-banned.
+        ("ot-spacy", Some(&["ot-spacy-nn"][..])),
+        // RF-T1 (full-pipeline plan section 3.3): the Text service glue. It reaches the model
+        // runtimes (ot-encoder, ot-spacy, ot-pii) when RF-T2 wires them, and the governor's
+        // leases through ot-engine-gpu; it is not CUDA-banned, the device encoders run under it.
+        (
+            "ot-engine-text",
+            Some(
+                &[
+                    "ot-engine-core",
+                    "ot-engine-config",
+                    "ot-engine-gpu",
+                    "ot-encoder",
+                    "ot-spacy",
+                    "ot-pii",
+                ][..],
+            ),
+        ),
         // RF-P1: the Presidio pattern recognizers, CPU only. They read CPython's Unicode
         // predicates and `str.lower` from ot-spacy, which RF-P2 also wires in for the lemmas.
         ("ot-pii", Some(&["ot-spacy"][..])),

@@ -13,6 +13,7 @@ pub use ot_whisper::manifest::{Source, TensorEntry, WeightDtype};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::audio::AudioDims;
 use crate::config::{Dims, Family};
 use crate::head::Head;
 
@@ -60,8 +61,12 @@ pub struct Manifest {
     pub head: Head,
     /// The longest row the model takes, in tokens (the position table's limit, or
     /// sentence-transformers' `max_seq_length` when it is smaller). Truncation to it is the
-    /// tokenizer's job (`ot-engine-text`); the runtime refuses longer rows.
+    /// tokenizer's job (`ot-engine-text`); the runtime refuses longer rows. For an audio model
+    /// it is the longest clip in samples ([`crate::audio::MAX_CLIP_SECONDS`]); the caller crops.
     pub max_seq_length: usize,
+    /// The audio front end; present exactly for an audio family (wav2vec2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio: Option<AudioDims>,
     /// Provenance.
     pub source: Source,
     /// Storage type of every tensor.
@@ -108,6 +113,25 @@ impl Manifest {
         self.head
             .validate(self.dims.hidden_size)
             .map_err(ManifestError::Invalid)?;
+        let audio_head = matches!(self.head, Head::MeanClassify { .. });
+        match (&self.audio, self.family.is_audio(), audio_head) {
+            (Some(audio), true, true) => audio
+                .validate(self.dims.hidden_size)
+                .map_err(ManifestError::Invalid)?,
+            (None, false, false) => {}
+            _ => {
+                return Err(ManifestError::Invalid(format!(
+                    "family {:?}, an audio front end {} and head {:?} do not belong together",
+                    self.family,
+                    if self.audio.is_some() {
+                        "present"
+                    } else {
+                        "absent"
+                    },
+                    self.head
+                )));
+            }
+        }
         if self.max_seq_length == 0 || self.max_seq_length > self.dims.max_tokens(self.family) {
             return Err(ManifestError::Invalid(format!(
                 "max_seq_length {} is outside 1..={}",

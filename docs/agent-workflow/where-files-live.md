@@ -24,3 +24,7 @@ Rules of thumb:
   (SIGTERM) it prints. Incident 2026-12-05: two orphaned spike children spun at 96% CPU for 16.5 hours.
 - Large artifacts belong on `/mnt/nvm`, not the 480 GB root disk, and a Docker bind mount must point at a path that
   exists (a missing source creates empty root-owned folders in `/`).
+- A worktree borrows another checkout's frontend packages with `scripts/link-shared-node-modules.sh
+  <other>/frontend/node_modules` (one link per package, `$app` and the tool caches local), never by symlinking the
+  whole `node_modules`: SvelteKit 3 writes `node_modules/$app/tsconfig.json` with relative paths, so `$lib` and the
+  route types would resolve into the other checkout and svelte-check (guard-nuia) would judge the wrong tree.

@@ -1,0 +1,9 @@
+{
+  "object": "list",
+  "data": [
+    {"object": "embedding", "embedding": [35.0, 35.0, 0.0, 1.0], "index": 0},
+    {"object": "embedding", "embedding": [21.0, 18.0, 3.0, 1.0], "index": 1}
+  ],
+  "model": "fake/embed",
+  "usage": {"prompt_tokens": 10, "total_tokens": 10}
+}

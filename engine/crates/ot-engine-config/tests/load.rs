@@ -235,3 +235,16 @@ fn toml_syntax_errors_name_the_file() {
         issues(&load_with(Some(&f), &MapEnv::default()).unwrap_err()).contains("operator file")
     );
 }
+
+#[test]
+fn text_roles_default_to_all_and_take_a_role_list_from_the_environment() {
+    use ot_engine_config::TextRole;
+    let c = load_with(None, &MapEnv::default()).unwrap().config;
+    assert_eq!(c.text.roles, [TextRole::All]);
+    let env = MapEnv::new([("OT_ENGINE__TEXT__ROLES", "[\"text.embed\"]")]);
+    let c = load_with(None, &env).unwrap().config;
+    assert_eq!(c.text.roles, [TextRole::Embed]);
+    let env = MapEnv::new([("OT_ENGINE__TEXT__ROLES", "[\"text.embedder\"]")]);
+    let e = load_with(None, &env).unwrap_err();
+    assert!(issues(&e).contains("text.embedder"), "{}", issues(&e));
+}

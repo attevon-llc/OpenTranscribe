@@ -15,7 +15,10 @@ use ot_engine_asr::testing::FakePcm;
 use ot_engine_core::{AudioSeconds, EngineError, JobCtx, UserMessage};
 use ot_engine_diar::embed::WindowRule;
 use ot_engine_diar::fake::{FakeBackend, FakeLog, FakeScript};
-use ot_engine_diar::{DiarBackend, Runner, RunnerConfig};
+use ot_engine_diar::gender::Probabilities;
+use ot_engine_diar::{
+    DiarBackend, GenderClassifier, GenderError, GenderPolicy, Runner, RunnerConfig, SpeakerGender,
+};
 use ot_engine_proto::v1 as pb;
 use ot_engine_server::asr::{self, AsrWiring, Recogniser};
 use ot_engine_server::diar::{EmbedLimits, ModelInfo, PipelineSizes, Wiring, install};
@@ -64,6 +67,25 @@ impl Ingest for FakeIngest {
     }
 }
 
+/// A gender model that always answers male at 0.7 and counts the clips it was shown.
+#[derive(Default)]
+pub struct CountingGender {
+    calls: std::sync::atomic::AtomicUsize,
+}
+
+impl CountingGender {
+    pub fn calls(&self) -> usize {
+        self.calls.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl GenderClassifier for CountingGender {
+    fn classify(&self, _clip: &[f32]) -> Result<Probabilities, GenderError> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok([0.3, 0.7])
+    }
+}
+
 /// What a test chooses about its engine.
 pub struct Options {
     pub script: FakeScript,
@@ -73,6 +95,8 @@ pub struct Options {
     pub scratch: Option<std::path::PathBuf>,
     /// A recogniser to serve speech recognition with (`asr::install`).
     pub asr: Option<Arc<Recogniser>>,
+    /// Load this gender model; `None` is an engine without one.
+    pub gender: Option<Arc<dyn GenderClassifier>>,
 }
 
 impl Default for Options {
@@ -83,6 +107,7 @@ impl Default for Options {
             settings: |_| {},
             scratch: None,
             asr: None,
+            gender: None,
         }
     }
 }
@@ -114,6 +139,7 @@ pub async fn start(opts: Options) -> DiarEngine {
     }
     let scratch = opts.scratch.is_some();
     let recogniser = opts.asr.clone();
+    let gender = opts.gender.clone();
     let register_log = Arc::clone(&log);
     let register = move |ctx: &RouteCtx<'_>, c: &mut Components| -> Result<(), RouteError> {
         let backend = FakeBackend::new(opts.script, register_log);
@@ -174,6 +200,7 @@ pub async fn start(opts: Options) -> DiarEngine {
                 },
                 sizes,
                 card: None,
+                gender: gender.map(|model| SpeakerGender::new(model, GenderPolicy::default())),
             },
         )
     };

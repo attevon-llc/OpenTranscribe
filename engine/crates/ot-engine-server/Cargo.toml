@@ -32,7 +32,6 @@ futures-util.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["client", "http1"] }
 hyper-util = { workspace = true, features = ["tokio"] }
-prometheus-client.workspace = true
 prost.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -79,3 +78,8 @@ tonic = { workspace = true, features = ["channel"] }
 
 [lints]
 workspace = true
+
+# The two crates are named for the image feature flags above (`parakeet`, `ct2`, `vad-ort`,
+# `test-fakes` forward to them); the server's own code does not call into them yet.
+[package.metadata.cargo-shear]
+ignored = ["ot-engine-asr", "ot-engine-vad"]

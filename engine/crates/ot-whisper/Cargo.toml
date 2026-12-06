@@ -65,3 +65,7 @@ tempfile.workspace = true
 uuid.workspace = true
 # Python writes the shortest round-trip repr; parse it back to the same bits.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+# libz-sys is named only to bundle zlib for flate2 (see above); no source line uses it.
+[package.metadata.cargo-shear]
+ignored = ["libz-sys"]

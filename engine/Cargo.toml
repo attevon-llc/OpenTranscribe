@@ -175,12 +175,10 @@ ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
 ot-engine-core = { path = "crates/ot-engine-core" }
 ot-engine-audio = { path = "crates/ot-engine-audio" }
-ot-demux = { path = "crates/ot-demux" }
 ot-engine-gpu = { path = "crates/ot-engine-gpu" }
 ot-engine-diar = { path = "crates/ot-engine-diar" }
 ot-engine-vad = { path = "crates/ot-engine-vad" }
 ot-engine-asr = { path = "crates/ot-engine-asr" }
-ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-whisper = { path = "crates/ot-whisper" }
 ot-ptx-sm75 = { path = "crates/ot-ptx-sm75" }
 ot-ptx-sm80 = { path = "crates/ot-ptx-sm80" }
@@ -190,7 +188,6 @@ ot-whisper-ptx-sm80 = { path = "crates/ot-whisper-ptx-sm80" }
 ot-nn-ptx-sm75 = { path = "crates/ot-nn-ptx-sm75" }
 ot-nn-ptx-sm80 = { path = "crates/ot-nn-ptx-sm80" }
 ot-encoder = { path = "crates/ot-encoder" }
-ot-spacy-nn = { path = "crates/ot-spacy-nn" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

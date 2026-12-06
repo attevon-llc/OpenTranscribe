@@ -2226,7 +2226,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
- "tracing",
  "uuid",
 ]
 
@@ -2307,7 +2306,6 @@ dependencies = [
  "ot-engine-gpu",
  "ot-engine-proto",
  "ot-engine-vad",
- "prometheus-client",
  "prost",
  "reqwest",
  "serde",

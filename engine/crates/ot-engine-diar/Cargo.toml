@@ -27,12 +27,12 @@ tracing.workspace = true
 # the result mapping only, which is what the tests of everything above it use.
 speakrs = { workspace = true, optional = true }
 cudakit = { workspace = true, optional = true }
-futures-util = { workspace = true, features = ["alloc"] }
 
 [dev-dependencies]
 ot-engine-diar = { path = ".", features = ["test-support"] }
 cargo_metadata.workspace = true
 clap.workspace = true
+futures-util = { workspace = true, features = ["alloc"] }
 hound.workspace = true
 ot-engine-gpu = { path = "../ot-engine-gpu", features = ["test-support"] }
 proptest.workspace = true

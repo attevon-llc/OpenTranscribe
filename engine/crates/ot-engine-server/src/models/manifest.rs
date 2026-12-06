@@ -190,9 +190,21 @@ mod tests {
         assert!(m.set("nope").is_err());
     }
 
+    /// The first file of the shipped `diar` set: its pinned size and hash, as written.
+    fn first_pin() -> (String, String) {
+        let m = Manifest::embedded().unwrap();
+        let f = &m.set("diar").unwrap().files[0];
+        (
+            format!("size = {}", f.size),
+            format!("sha256 = \"{}\"", f.sha256),
+        )
+    }
+
     #[test]
     fn invalid_manifests_are_refused() {
         let ok = EMBEDDED;
+        let (_, hash) = first_pin();
+        let upper = hash.to_uppercase().replace("SHA256", "sha256");
         for (from, to, why) in [
             ("schema = 1", "schema = 2", "schema"),
             (
@@ -207,7 +219,7 @@ mod tests {
                 "not safe",
             ),
             ("dir = \"speakrs\"", "dir = \"a/b\"", "plain name"),
-            ("\nsha256 = \"\"", "\nsha256 = \"ABC\"", "lower-case hex"),
+            (hash.as_str(), upper.as_str(), "lower-case hex"),
         ] {
             let text = ok.replacen(from, to, 1);
             let err = Manifest::parse(&text).unwrap_err().to_string();
@@ -217,8 +229,9 @@ mod tests {
 
     #[test]
     fn a_hash_without_a_size_is_refused() {
-        let h = "a".repeat(64);
-        let text = EMBEDDED.replacen("\nsha256 = \"\"", &format!("\nsha256 = \"{h}\""), 1);
+        let (size, _) = first_pin();
+        let text = EMBEDDED.replacen(&size, "size = 0", 1);
+        assert_ne!(text, EMBEDDED);
         assert!(Manifest::parse(&text).is_err());
     }
 

@@ -1,0 +1,73 @@
+{
+  "aggregate": {
+    "pair_all_min_cosine": {
+      "n": 11,
+      "value": 0.967392
+    },
+    "pair_mean_cosine": {
+      "n": 9,
+      "value": 0.998754
+    },
+    "pair_min_cosine": {
+      "n": 9,
+      "value": 0.995847
+    },
+    "pair_p1_cosine": {
+      "n": 9,
+      "value": 0.995988
+    },
+    "pair_unpaired": {
+      "n": 11,
+      "value": 0
+    },
+    "sep_diff_max": {
+      "n": 72,
+      "value": 0.34698
+    },
+    "sep_margin": {
+      "n": 81,
+      "value": 0.648866
+    },
+    "sep_same_min": {
+      "n": 9,
+      "value": 0.995847
+    }
+  },
+  "kind": "voiceprint",
+  "n_recordings": 3,
+  "recordings": {
+    "ami:ES2004a": {
+      "pair_all_min_cosine": {
+        "n": 5,
+        "value": 0.967392
+      },
+      "pair_min_cosine": {
+        "n": 4,
+        "value": 0.997611
+      }
+    },
+    "ami:IS1009a": {
+      "pair_all_min_cosine": {
+        "n": 4,
+        "value": 0.993534
+      },
+      "pair_min_cosine": {
+        "n": 3,
+        "value": 0.995847
+      }
+    },
+    "karpathy:karpathy_full": {
+      "pair_all_min_cosine": {
+        "n": 2,
+        "value": 0.999729
+      },
+      "pair_min_cosine": {
+        "n": 2,
+        "value": 0.999729
+      }
+    }
+  },
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "S-2-var-v070-pyannote:a0851d95:pa-vs-v070-pyannote:a0851d95:pb_clean"
+}

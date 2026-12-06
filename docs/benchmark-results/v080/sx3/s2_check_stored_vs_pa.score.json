@@ -1,0 +1,73 @@
+{
+  "aggregate": {
+    "pair_all_min_cosine": {
+      "n": 11,
+      "value": 1.0
+    },
+    "pair_mean_cosine": {
+      "n": 9,
+      "value": 1.0
+    },
+    "pair_min_cosine": {
+      "n": 9,
+      "value": 1.0
+    },
+    "pair_p1_cosine": {
+      "n": 9,
+      "value": 1.0
+    },
+    "pair_unpaired": {
+      "n": 11,
+      "value": 0
+    },
+    "sep_diff_max": {
+      "n": 72,
+      "value": 0.337418
+    },
+    "sep_margin": {
+      "n": 81,
+      "value": 0.662582
+    },
+    "sep_same_min": {
+      "n": 9,
+      "value": 1.0
+    }
+  },
+  "kind": "voiceprint",
+  "n_recordings": 3,
+  "recordings": {
+    "ami:ES2004a": {
+      "pair_all_min_cosine": {
+        "n": 5,
+        "value": 1.0
+      },
+      "pair_min_cosine": {
+        "n": 4,
+        "value": 1.0
+      }
+    },
+    "ami:IS1009a": {
+      "pair_all_min_cosine": {
+        "n": 4,
+        "value": 1.0
+      },
+      "pair_min_cosine": {
+        "n": 3,
+        "value": 1.0
+      }
+    },
+    "karpathy:karpathy_full": {
+      "pair_all_min_cosine": {
+        "n": 2,
+        "value": 1.0
+      },
+      "pair_min_cosine": {
+        "n": 2,
+        "value": 1.0
+      }
+    }
+  },
+  "regions": {},
+  "schema": "ot-parity-score/v1",
+  "system": "S-2-check-v070-pyannote:a0851d95:stored-vs-v070-pyannote:a0851d95:pa"
+}

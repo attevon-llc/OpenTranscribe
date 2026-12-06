@@ -179,9 +179,7 @@ class MediaStagingMixin:
                     info,
                     int(request.user_id) if request.user_id is not None else 0,
                     file_id,
-                    downloaded.file_path,
-                    defer_fallback_generation=True,
-                    storage_path=storage_path,
+                    storage_path,
                 )
 
             return {

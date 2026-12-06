@@ -12,9 +12,15 @@ use std::time::{Duration, Instant};
 use ot_encoder::device::{CudaSpan, EncoderDevice, Launch};
 use ot_encoder::program::Precision;
 use ot_engine_core::Class;
+use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_gpu::fake::FakeProbe;
+use ot_engine_gpu::{EvictingGovernor, ModelRegistry, RegistrySettings, SystemClock, VramBudget};
 use ot_engine_text::backend::{PiiDetector, SpanNer, TextSpan};
 use ot_engine_text::native::placement::GLINER_PRECISION;
-use ot_engine_text::native::{CpuPool, PresidioPii, SpacyNlp};
+use ot_engine_text::native::{
+    CpuPool, CudaPlacement, EncoderPool, EncoderSpec, Placement, PoolSettings, PresidioPii,
+    SpacyNlp, SpanModel,
+};
 use ot_pii::{GlinerConfig, SpanOptions, SpanPrediction};
 
 use super::*;
@@ -109,6 +115,58 @@ fn device() -> Arc<EncoderDevice> {
     EncoderDevice::open(0).unwrap()
 }
 
+/// GLiNER-PII as the engine serves it: the pinned set registered with an [`EncoderPool`] on the
+/// card's [`CudaPlacement`] (governor leases, the shared arena, lazy load, the batching runner;
+/// a fake 12 GiB budget, the 3080 Ti's), with the text side around the [`SpanModel`].
+fn engine_model() -> Arc<GlinerModel> {
+    assert_eq!(
+        sha256(&Path::new(MIRROR).join("model.safetensors")),
+        WEIGHTS_SHA256
+    );
+    let budget = VramBudget {
+        vram_budget_mb: 12_288,
+        headroom_mb: 0,
+        reserved_external_mb: 0,
+        pcm_arena_mb: 0,
+    };
+    let bytes = 12u64 << 30;
+    let governor =
+        Arc::new(EvictingGovernor::new(budget, Arc::new(FakeProbe::new(bytes, bytes))).unwrap());
+    let registry = ModelRegistry::new(
+        Arc::clone(&governor),
+        Arc::new(SystemClock),
+        RegistrySettings {
+            min_residency: Duration::from_secs(120),
+            load_wait: Duration::from_secs(120),
+            load_order: Vec::new(),
+        },
+    );
+    let placement: Arc<dyn Placement> = Arc::new(CudaPlacement::new(0, governor.clone(), None));
+    let settings = PoolSettings {
+        max_batch: 16,
+        max_queue_delay: Duration::ZERO,
+        queue_size: 256,
+        backfill_min_share: 0.05,
+        idle_evict: None,
+    };
+    let pool = EncoderPool::new(
+        registry,
+        governor,
+        placement,
+        Arc::new(SystemClock),
+        (settings, Arc::new(EngineMetrics::default())),
+    );
+    let spec = EncoderSpec {
+        set: "gliner-pii".into(),
+        info: info(),
+        dir: PathBuf::from(MIRROR),
+        license: "Apache-2.0".into(),
+        class: Class::Backfill,
+    };
+    let span: SpanModel = pool.add_span(&spec).unwrap();
+    Arc::new(GlinerModel::on(Path::new(SNAPSHOT), info(), Box::new(span)).unwrap())
+}
+
 /// How the two span lists of one text compare.
 #[derive(Default)]
 struct Calls {
@@ -193,16 +251,16 @@ impl Calls {
 fn gliner_calls_and_the_analyzer_match_python_on_the_gpu() {
     let summary: Summary =
         serde_json::from_slice(&std::fs::read(real_dir().join("summary.json")).unwrap()).unwrap();
-    let device = device();
     let precision = precision();
     eprintln!("GLiNER backbone: {precision:?}");
-    let exported = weights(match precision {
-        Precision::Fp16 => WeightDtype::F16,
-        Precision::Fp32 => WeightDtype::F32,
-    });
-    let span = CudaSpan::with_precision(Arc::clone(&device), &exported, Launch::Graphs, precision)
-        .unwrap();
-    let model = Arc::new(GlinerModel::new(Path::new(SNAPSHOT), info(), Box::new(span)).unwrap());
+    let model = if precision == GLINER_PRECISION {
+        engine_model()
+    } else {
+        let exported = weights(WeightDtype::F16);
+        let span =
+            CudaSpan::with_precision(device(), &exported, Launch::Graphs, precision).unwrap();
+        Arc::new(GlinerModel::new(Path::new(SNAPSHOT), info(), Box::new(span)).unwrap())
+    };
     let options = GlinerConfig::app().options;
     let package = PathBuf::from(
         "/mnt/nvm/repos/transcribe-app/backend/venv/lib/python3.12/site-packages/\
@@ -245,7 +303,9 @@ fn calls(
     let started = Instant::now();
     for batch in all.chunks(64) {
         let texts: Vec<&str> = batch.iter().map(|(text, _)| text.as_str()).collect();
-        let got = model.predict_batch(&texts, labels, options).unwrap();
+        let got = model
+            .predict_batch(Class::Backfill, &texts, labels, options)
+            .unwrap();
         for ((text, want), got) in batch.iter().zip(&got) {
             t.add(text, want, got);
             for p in got {

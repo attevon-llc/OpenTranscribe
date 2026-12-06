@@ -71,6 +71,42 @@ impl SpanBatch {
         })
     }
 
+    /// The rows of `parts` in order, as one batch (what a batching runner runs as one pass).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`], for no rows at all.
+    pub fn concat(parts: &[&Self], pad: u32) -> Result<Self, EncoderError> {
+        let rows = parts
+            .iter()
+            .flat_map(|b| {
+                (0..b.len()).map(move |r| {
+                    let len = b.tokens.lengths()[r];
+                    (b.tokens.row_ids(r)[..len].to_vec(), b.words[r].clone())
+                })
+            })
+            .collect();
+        Self::new(rows, pad)
+    }
+
+    /// Rows in the batch.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.words.len()
+    }
+
+    /// Whether the batch has no rows (never, for a batch [`Self::new`] made).
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+
+    /// The longest row, in tokens.
+    #[must_use]
+    pub fn longest(&self) -> usize {
+        self.tokens.lengths().iter().copied().max().unwrap_or(0)
+    }
+
     /// The token ids.
     #[must_use]
     pub fn tokens(&self) -> &TokenBatch {
@@ -151,6 +187,26 @@ mod tests {
         assert!(SpanBatch::new(vec![(vec![1, 7, 2], vec![Some(2), Some(1)])], 0).is_err());
         assert!(SpanBatch::new(vec![(vec![1, 7, 2], vec![Some(3)])], 0).is_err());
         assert!(SpanBatch::new(vec![], 0).is_err());
+    }
+
+    #[test]
+    fn concatenated_batches_keep_every_row_and_its_words() {
+        let a = SpanBatch::new(vec![(vec![1, 7, 8, 2], vec![Some(1), None, Some(2)])], 0).unwrap();
+        let b = SpanBatch::new(
+            vec![(vec![1, 2], vec![]), (vec![1, 5, 6, 7, 2], vec![Some(3)])],
+            0,
+        )
+        .unwrap();
+        let both = SpanBatch::concat(&[&a, &b], 0).unwrap();
+        assert_eq!(both.len(), 3);
+        assert_eq!(both.longest(), 5);
+        assert_eq!(both.tokens().lengths(), &[4, 2, 5]);
+        assert_eq!(both.tokens().row_ids(2)[..5], [1, 5, 6, 7, 2]);
+        assert_eq!(
+            both.words(),
+            &[vec![Some(1), None, Some(2)], vec![], vec![Some(3)]]
+        );
+        assert!(SpanBatch::concat(&[], 0).is_err());
     }
 
     #[test]

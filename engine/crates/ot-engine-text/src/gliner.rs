@@ -21,7 +21,8 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use ot_encoder::span::{SpanBackend, SpanBatch, span_head};
+use ot_encoder::manifest::Manifest;
+use ot_encoder::span::{SpanBackend, SpanBatch, SpanScores, span_head};
 use ot_engine_core::{Class, EngineError};
 use ot_pii::gliner::decode::{SpanProbs, decode};
 use ot_pii::gliner::words::{Word, WordSplitter};
@@ -54,6 +55,9 @@ pub enum GlinerError {
     /// The span model failed.
     #[error("span model: {0}")]
     Model(#[from] ot_encoder::EncoderError),
+    /// The engine's runner refused or failed the call (queue full, model not loadable).
+    #[error("span model runner: {0}")]
+    Engine(EngineError),
     /// The word splitter's tables did not load.
     #[error("word splitter: {0}")]
     Words(#[from] PiiError),
@@ -83,6 +87,36 @@ pub struct EncodedText {
     pub words: Vec<Word>,
 }
 
+/// What [`GlinerModel`] runs its rows on: a [`SpanBackend`] called directly, or the engine's
+/// span model (`crate::native::span::SpanModel`: registered once per card, leased, batched
+/// with other calls in the call's admission class).
+pub trait SpanRunner: Send + Sync {
+    /// The span model's manifest.
+    fn manifest(&self) -> &Manifest;
+
+    /// The span probabilities of every row of `batch`, run in `class`.
+    ///
+    /// # Errors
+    ///
+    /// The status the caller should see.
+    fn scores(&self, class: Class, batch: SpanBatch) -> Result<Vec<SpanScores>, EngineError>;
+}
+
+/// A [`SpanBackend`] called on the caller's thread (tests, the parity legs).
+struct Direct(Box<dyn SpanBackend>);
+
+impl SpanRunner for Direct {
+    fn manifest(&self) -> &Manifest {
+        self.0.manifest()
+    }
+
+    fn scores(&self, _class: Class, batch: SpanBatch) -> Result<Vec<SpanScores>, EngineError> {
+        self.0
+            .scores(&batch)
+            .map_err(|e| EngineError::Internal(format!("GLiNER span model: {e}")))
+    }
+}
+
 /// GLiNER-PII: its tokenizer, word splitter and prompt tokens around a span backend.
 pub struct GlinerModel {
     info: ModelInfo,
@@ -92,7 +126,7 @@ pub struct GlinerModel {
     sep_token: String,
     pad_id: u32,
     max_width: usize,
-    backend: Box<dyn SpanBackend>,
+    backend: Box<dyn SpanRunner>,
 }
 
 impl std::fmt::Debug for GlinerModel {
@@ -142,6 +176,19 @@ impl GlinerModel {
         dir: &Path,
         info: ModelInfo,
         backend: Box<dyn SpanBackend>,
+    ) -> Result<Self, GlinerError> {
+        Self::on(dir, info, Box::new(Direct(backend)))
+    }
+
+    /// [`Self::new`] around any [`SpanRunner`]: the engine's batching span model.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn on(
+        dir: &Path,
+        info: ModelInfo,
+        backend: Box<dyn SpanRunner>,
     ) -> Result<Self, GlinerError> {
         let config_path = dir.join("gliner_config.json");
         let text =
@@ -272,14 +319,16 @@ impl GlinerModel {
     }
 
     /// `predict_entities` for every text of `texts` with the same labels and options, in one
-    /// batch through the backend.
+    /// batch through the backend, in admission class `class`.
     ///
     /// # Errors
     ///
-    /// [`GlinerError::Tokenize`] or [`GlinerError::Model`]; a row whose label count is not the
-    /// prompt's is a [`GlinerError::Unsupported`].
+    /// [`GlinerError::Tokenize`], [`GlinerError::Model`] or the runner's
+    /// [`GlinerError::Engine`]; a row whose label count is not the prompt's is a
+    /// [`GlinerError::Unsupported`].
     pub fn predict_batch(
         &self,
+        class: Class,
         texts: &[&str],
         labels: &[String],
         options: &SpanOptions,
@@ -298,7 +347,9 @@ impl GlinerModel {
         let mut scores = if rows.is_empty() {
             Vec::new()
         } else {
-            self.backend.scores(&SpanBatch::new(rows, self.pad_id)?)?
+            self.backend
+                .scores(class, SpanBatch::new(rows, self.pad_id)?)
+                .map_err(GlinerError::Engine)?
         }
         .into_iter();
         let mut out = Vec::with_capacity(texts.len());
@@ -352,11 +403,11 @@ impl SpanNer for GlinerModel {
         &self.info
     }
 
-    /// One batch for all of `texts`. The class does not change the result: the span model
-    /// holds its weights for its lifetime.
+    /// One batch for all of `texts`, queued in `class` on the engine's span model (the class
+    /// orders the call, it does not change the result).
     fn ner(
         &self,
-        _class: Class,
+        class: Class,
         texts: &[String],
         options: &NerOptions,
     ) -> Result<Vec<Vec<TextSpan>>, EngineError> {
@@ -366,8 +417,11 @@ impl SpanNer for GlinerModel {
             multi_label: options.multi_label,
         };
         let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
-        self.predict_batch(&texts, &options.labels, &span_options)
-            .map_err(|e| EngineError::Internal(format!("GLiNER: {e}")))?
+        self.predict_batch(class, &texts, &options.labels, &span_options)
+            .map_err(|e| match e {
+                GlinerError::Engine(e) => e,
+                other => EngineError::Internal(format!("GLiNER: {other}")),
+            })?
             .into_iter()
             .map(|spans| {
                 spans

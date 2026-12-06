@@ -12,11 +12,13 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ot_encoder::device::{CudaEncoder, EncoderDevice, Launch};
+use ot_encoder::device::{CudaEncoder, CudaSpan, EncoderDevice, Launch};
 use ot_encoder::export::Exported;
-use ot_encoder::manifest::WeightDtype;
+use ot_encoder::manifest::{Manifest, WeightDtype};
 use ot_encoder::program::{ArenaSizes, Precision};
 use ot_encoder::reference::bert::HostEncoder;
+use ot_encoder::reference::gliner::HostSpan;
+use ot_encoder::span::SpanBackend;
 use ot_encoder::{EncoderBackend, EncoderError};
 use ot_engine_gpu::{Governor, Lease, ModelId};
 
@@ -44,6 +46,24 @@ pub trait Placement: Send + Sync + 'static {
     /// (`Device` with "out of memory") or the device fails.
     fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError>;
 
+    /// The precision a span model's backbone runs in here (what its leases are sized for).
+    fn span_precision(&self) -> Precision {
+        Precision::Fp32
+    }
+
+    /// Opens the span model `src` (exported in FP32; a backend that runs FP16 rounds at upload).
+    ///
+    /// # Errors
+    ///
+    /// As [`Placement::open`].
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError>;
+
+    /// Device bytes a span model's head may hold beside the shared arena for its largest pass
+    /// (0 on the host, where it is RAM).
+    fn span_workspace(&self, _manifest: &Manifest) -> u64 {
+        0
+    }
+
     /// Called after every forward pass: the CUDA placement writes the product algorithms the
     /// pass planned, if any are new (persisted tuning per device).
     fn after_pass(&self) {}
@@ -63,6 +83,10 @@ impl Placement for HostPlacement {
 
     fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {
         Ok(Box::new(HostEncoder::new(src)?))
+    }
+
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError> {
+        Ok(Box::new(HostSpan::new(src)?))
     }
 }
 
@@ -156,6 +180,24 @@ impl Placement for CudaPlacement {
     fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {
         let device = self.device()?;
         Ok(Box::new(CudaEncoder::new(device, src, Launch::Graphs)?))
+    }
+
+    fn span_precision(&self) -> Precision {
+        GLINER_PRECISION
+    }
+
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError> {
+        let device = self.device()?;
+        Ok(Box::new(CudaSpan::with_precision(
+            device,
+            src,
+            Launch::Graphs,
+            GLINER_PRECISION,
+        )?))
+    }
+
+    fn span_workspace(&self, manifest: &Manifest) -> u64 {
+        CudaSpan::scratch_bound(manifest) as u64
     }
 
     fn after_pass(&self) {

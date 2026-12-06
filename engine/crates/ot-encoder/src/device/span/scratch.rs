@@ -198,6 +198,34 @@ impl SpanScratch {
     }
 }
 
+/// Device bytes of one BiLSTM call's gates at `n` texts of `w` word slots (hidden `d / 2`).
+pub(super) fn lstm_bytes(n: usize, w: usize, d: usize) -> usize {
+    n * w * 8 * (d / 2) * size_of::<f32>()
+}
+
+/// Device bytes [`SpanScratch::size`] allocates for `dims`, with one BiLSTM call's gates: the
+/// buffers mirror `size`, element for element.
+pub(super) fn bound(dims: Dims) -> usize {
+    let Dims {
+        n,
+        w,
+        c,
+        k,
+        d,
+        wide,
+    } = dims;
+    let (i32s, halves, floats) = (
+        n * w + n * c + n,
+        n * w * d + n * c * d + n * w * d + n * w.max(c) * wide + n * w * d,
+        2 * n * w * wide + n * c * d,
+    );
+    let group = dims.group();
+    i32s * 4
+        + (halves + group * w * k * wide) * 2
+        + (floats + group * w * k * d + n * w * k * c) * 4
+        + lstm_bytes(n, w, d)
+}
+
 impl SpanScratch {
     /// Grows every buffer to `dims` and uploads the pass's index tables.
     ///

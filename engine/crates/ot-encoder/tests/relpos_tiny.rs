@@ -209,3 +209,31 @@ fn the_span_model_matches_gliner_on_the_tiny_model() -> TestResult {
     );
     Ok(())
 }
+
+/// What the engine leases before a GLiNER set loads comes from `describe_encoder`, which reads
+/// `gliner_config.json` alone: it must describe the model the export then builds, and its FP32
+/// footprint must be every exported tensor at four bytes.
+#[test]
+fn describing_a_gliner_snapshot_gives_the_exports_model_and_footprint() -> TestResult {
+    let name = "deberta-gliner";
+    let exported = export_tiny(name)?;
+    let described = ot_encoder::export::describe_encoder(
+        &tiny_dir(name),
+        &common::options(name, ot_encoder::manifest::WeightDtype::F32),
+    )?;
+    let full = exported.manifest();
+    assert_eq!(
+        (described.family, &described.dims, &described.head),
+        (full.family, &full.dims, &full.head)
+    );
+    assert_eq!(described.max_seq_length, full.max_seq_length);
+    assert_eq!(described.relative, full.relative);
+    let fp = ot_encoder::runner::footprint_at(&described, ot_encoder::program::Precision::Fp32)?;
+    let stored: u64 = full
+        .tensors
+        .values()
+        .map(|t| 4 * t.shape.iter().product::<usize>() as u64)
+        .sum();
+    assert_eq!(fp.weights_bytes, stored);
+    Ok(())
+}

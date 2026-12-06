@@ -33,6 +33,7 @@ use ot_nn::kernels::lstm::{BiLstm, BiLstmScratch};
 use ot_nn::kernels::span::SpanKernels;
 use ot_nn::reference::lstm::LstmShape;
 
+use self::head::Dims;
 use self::scratch::{PassLayout, SpanScratch};
 use self::weights::HeadWeights;
 use super::backend::CudaEncoder;
@@ -50,8 +51,13 @@ use crate::weights::TensorSource;
 /// (48 MiB at d = 768).
 pub const SPAN_CHUNK: usize = 8192;
 
-/// BiLSTM call shapes kept with their scratch (each holds its `[batch · steps, 8H]` gates).
+/// BiLSTM call shapes kept with their scratch (each holds its `[batch · steps, 8H]` gates), as
+/// long as their gates together fit one call at the largest pass ([`CudaSpan::scratch_bound`]).
 const LSTM_SHAPES: usize = 4;
+
+/// Label slots per text the head's lease is sized for ([`CudaSpan::scratch_bound`]): the app
+/// prompts 26 labels; a pass with more grows the scratch past the lease.
+pub const LEASED_LABELS: usize = 32;
 
 /// GLiNER's span model on one GPU.
 #[derive(Debug)]
@@ -62,6 +68,8 @@ pub struct CudaSpan {
     scratch: Mutex<SpanScratch>,
     max_width: usize,
     class_token: u32,
+    /// Gates bytes the cached BiLSTM scratches may hold together: one call at the largest pass.
+    lstm_budget: usize,
     encoder: CudaEncoder,
 }
 
@@ -112,6 +120,14 @@ impl CudaSpan {
             scratch: Mutex::new(SpanScratch::new()),
             max_width,
             class_token,
+            lstm_budget: crate::graph::keys(src.manifest().max_seq_length)
+                .into_iter()
+                .map(|k| {
+                    let w = k.bucket.next_multiple_of(scratch::WORD_ROUND);
+                    scratch::lstm_bytes(k.class, w, src.manifest().dims.hidden_size)
+                })
+                .max()
+                .unwrap_or(0),
             encoder,
         };
         runtime.stream().synchronize()?;
@@ -134,7 +150,34 @@ impl CudaSpan {
         &self.encoder
     }
 
-    /// The BiLSTM scratch of `shape`, made on first use; the oldest of [`LSTM_SHAPES`] goes.
+    /// Device bytes the head's buffers reach at the model's largest pass with up to
+    /// [`LEASED_LABELS`] labels a text: what a registry leases for them beside the weights and
+    /// the shared arena. Every pass key of the model counts, each text's word slots at most its
+    /// tokens (a word has at least one, but for the rare word the tokenizer drops).
+    #[must_use]
+    pub fn scratch_bound(manifest: &Manifest) -> usize {
+        let (max_width, d) = match span_head(manifest) {
+            Ok((k, _)) => (k, manifest.dims.hidden_size),
+            Err(_) => return 0,
+        };
+        crate::graph::keys(manifest.max_seq_length)
+            .into_iter()
+            .map(|key| {
+                scratch::bound(Dims {
+                    n: key.class,
+                    w: key.bucket.next_multiple_of(scratch::WORD_ROUND),
+                    c: LEASED_LABELS,
+                    k: max_width,
+                    d,
+                    wide: 4 * d,
+                })
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// The BiLSTM scratch of `shape`, made on first use; the oldest go while there are
+    /// [`LSTM_SHAPES`] or their gates with the new one's pass [`Self::lstm_budget`].
     fn lstm_scratch<'s>(
         &self,
         cache: &'s mut std::collections::VecDeque<BiLstmScratch>,
@@ -144,7 +187,13 @@ impl CudaSpan {
         let at = match cache.iter().position(|s| s.shape() == shape) {
             Some(at) => at,
             None => {
-                if cache.len() >= LSTM_SHAPES {
+                let gates = |s: LstmShape| scratch::lstm_bytes(s.batch, s.steps, 2 * s.hidden);
+                let held = |c: &std::collections::VecDeque<BiLstmScratch>| {
+                    c.iter().map(|s| gates(s.shape())).sum::<usize>()
+                };
+                while !cache.is_empty()
+                    && (cache.len() >= LSTM_SHAPES || held(cache) + gates(shape) > self.lstm_budget)
+                {
                     cache.pop_front();
                 }
                 cache.push_back(self.lstm.scratch(runtime, shape).map_err(device_error)?);

@@ -4,7 +4,8 @@
 //!
 //! - each role's reply equals the model's own output for the same tokens;
 //! - concurrent calls share one loaded instance (one load) and one forward pass (one batch);
-//! - the registry's weights lease is the footprint `ot-encoder` computes before loading.
+//! - the registry's weights lease is the footprint `ot-encoder` computes before loading;
+//! - GLiNER's span model registered the same way (`native/span.rs`).
 
 #![expect(
     clippy::unwrap_used,
@@ -12,6 +13,8 @@
 )]
 
 mod common;
+#[path = "native/span.rs"]
+mod span;
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

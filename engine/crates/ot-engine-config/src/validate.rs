@@ -334,6 +334,7 @@ fn text(k: &mut Checker<'_>, c: &EngineConfig) {
         ("text.classify", &t.classify),
         ("text.rerank", &t.rerank),
         ("text.embed", &t.embed),
+        ("text.ner", &t.ner),
     ];
     for (i, (key, list)) in sets.iter().enumerate() {
         for (j, set) in list.iter().enumerate() {

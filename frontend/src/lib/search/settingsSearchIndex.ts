@@ -63,7 +63,7 @@ const SECTION_NAMESPACES: Partial<Record<SettingsSection, string[]>> = {
   retention: ['settings.retention', 'settings.cache'],
   backup: ['settings.backup'],
   'search-indexing': ['settings.searchIndexing', 'settings.search'],
-  'embedding-migration': ['settings.embeddingMigration', 'settings.embeddingConsistency'],
+  'embedding-migration': ['voiceprintUpgrade'],
   'admin-task-health': ['settings.taskHealth', 'settings.retry'],
   groups: ['groups'],
   profile: ['settings.profile', 'settings.security', 'settings.certificate', 'settings.language'],

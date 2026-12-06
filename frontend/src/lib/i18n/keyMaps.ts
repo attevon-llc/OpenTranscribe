@@ -19,6 +19,7 @@ import type { StoredNoticeType } from '$lib/api/takedownNotices';
 import type { WATCH_FILE_STATUSES } from '$lib/api/watchSourcesApi';
 import type { RecordingSettings } from '$lib/api/userSettings';
 import type { UploadType } from '$lib/services/upload/types';
+import type { ReviewAction, ReviewNote, ReviewReason } from '$lib/api/voiceprintUpgrade';
 import type {
   JobState,
   JobTaskKey,
@@ -392,4 +393,63 @@ export const UPLOAD_TYPE_KEYS: Record<UploadType, string> = {
 export const SEARCH_SUGGESTION_TYPE_KEYS: Record<string, string> = {
   recent: 'search.suggestion.recent',
   hint: 'search.suggestion.hint',
+};
+
+/** Why the voiceprint upgrade asks about a speaker (`ReviewReason` in the generated contract). */
+export const SPEAKER_REVIEW_REASON_KEYS: Record<ReviewReason, string> = {
+  rematch_disagrees: 'speakers.review.reason.rematch_disagrees',
+  low_confidence: 'speakers.review.reason.low_confidence',
+  outlier: 'speakers.review.reason.outlier',
+  low_quality: 'speakers.review.reason.low_quality',
+  media_missing: 'speakers.review.reason.media_missing',
+};
+
+/** The answers a review offers (`ReviewAction`). */
+export const SPEAKER_REVIEW_ACTION_KEYS: Record<ReviewAction, string> = {
+  keep: 'speakers.review.action.keep',
+  accept: 'speakers.review.action.accept',
+  unlink: 'speakers.review.action.unlink',
+  reembed: 'speakers.review.action.reembed',
+};
+
+/** Why a review shows the actions it shows (`ReviewNote`). */
+export const SPEAKER_REVIEW_NOTE_KEYS: Record<ReviewNote, string> = {
+  proposal: 'speakers.review.note.proposal',
+  single_window: 'speakers.review.note.single_window',
+  voiceprints_off: 'speakers.review.note.voiceprints_off',
+};
+
+/** The upgrade run's state (`VoiceprintUpgradeStatus.state`). */
+export const VOICEPRINT_UPGRADE_STATE_KEYS: Record<string, string> = {
+  none: 'voiceprintUpgrade.state.none',
+  running: 'voiceprintUpgrade.state.running',
+  paused: 'voiceprintUpgrade.state.paused',
+  stopped: 'voiceprintUpgrade.state.stopped',
+  verifying: 'voiceprintUpgrade.state.verifying',
+  complete: 'voiceprintUpgrade.state.complete',
+  failed: 'voiceprintUpgrade.state.failed',
+};
+
+/** The run's counters by item status; `total` is shown as the denominator. */
+export const VOICEPRINT_UPGRADE_COUNT_KEYS: Record<string, string> = {
+  done: 'voiceprintUpgrade.counts.done',
+  skipped_media_missing: 'voiceprintUpgrade.counts.skipped_media_missing',
+  skipped_privacy: 'voiceprintUpgrade.counts.skipped_privacy',
+  failed: 'voiceprintUpgrade.counts.failed',
+  review: 'voiceprintUpgrade.counts.review',
+};
+
+/** The item phases (1 = linked to a person, 2 = machine-made links, 3 = the rest). */
+export const VOICEPRINT_UPGRADE_PHASE_KEYS: Record<string, string> = {
+  '1': 'voiceprintUpgrade.phase.1',
+  '2': 'voiceprintUpgrade.phase.2',
+  '3': 'voiceprintUpgrade.phase.3',
+};
+
+/** Why a run waits for a person (`pause_reason`); an empty reason means an admin paused it. */
+export const VOICEPRINT_UPGRADE_PAUSE_REASON_KEYS: Record<string, string> = {
+  engine_model_changed: 'voiceprintUpgrade.pauseReason.engine_model_changed',
+  model_unpinned: 'voiceprintUpgrade.pauseReason.model_unpinned',
+  verify_mismatch: 'voiceprintUpgrade.pauseReason.verify_mismatch',
+  held_voiceprints_unmigrated: 'voiceprintUpgrade.pauseReason.held_voiceprints_unmigrated',
 };

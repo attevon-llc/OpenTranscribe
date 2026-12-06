@@ -180,7 +180,7 @@
                 {$t('settings.speakerIdentification.maintenance.embeddingLinkPath', {
                   settings: $t('common.settings'),
                   group: $t('settings.sections.system'),
-                  section: $t('settings.embeddingMigration.title')
+                  section: $t('voiceprintUpgrade.title')
                 })}
               </p>
             </div>

@@ -43,6 +43,9 @@ describe('frameKind', () => {
       'data_integrity_complete',
       'embedding_consistency_progress',
       'embedding_consistency_complete',
+      'voiceprint_upgrade_progress',
+      'voiceprint_upgrade_paused',
+      'voiceprint_upgrade_complete',
     ]) {
       expect(frameKind(type, {}), type).toBe('progress');
     }
@@ -148,6 +151,28 @@ describe('progressFields: step text', () => {
     expect(
       progressFields('embedding_consistency_complete', { repaired: 2 }, echo).currentStep
     ).toBe('notifications.progress.repairedComplete:{"count":2}');
+  });
+
+  it('files the three voiceprint upgrade frames on one aggregate card', () => {
+    for (const type of [
+      'voiceprint_upgrade_progress',
+      'voiceprint_upgrade_paused',
+      'voiceprint_upgrade_complete',
+    ]) {
+      expect(progressFields(type, {}, echo).progressId, type).toBe('admin_voiceprint_upgrade');
+    }
+    expect(progressFields('voiceprint_upgrade_complete', {}, echo)).toMatchObject({
+      status: 'completed',
+      currentStep: 'notifications.progress.voiceprintUpgradeComplete',
+    });
+    expect(
+      progressFields('voiceprint_upgrade_paused', { pause_reason: 'verify_mismatch' }, echo)
+        .currentStep
+    ).toBe('notifications.progress.voiceprintUpgradePaused');
+    expect(
+      progressFields('voiceprint_upgrade_progress', { totals: { done: 4, total: 10 } }, echo)
+        .currentStep
+    ).toBe('notifications.progress.voiceprintUpgradeProgress:{"count":4,"total":10}');
   });
 
   it('falls back to the generic processing text for a per-file task with no message', () => {

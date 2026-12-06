@@ -22,6 +22,8 @@ const PINNED_TITLES: [string, string][] = [
   ['erasure_notice', 'notifications.erasureNotice'],
   ['reindex_complete', 'notifications.searchReindexing'],
   ['migration_finalized', 'notifications.embeddingMigration'],
+  ['voiceprint_upgrade_complete', 'notifications.voiceprintUpgrade'],
+  ['voiceprint_upgrade_paused', 'notifications.voiceprintUpgrade'],
 ];
 
 describe('notificationTitle', () => {

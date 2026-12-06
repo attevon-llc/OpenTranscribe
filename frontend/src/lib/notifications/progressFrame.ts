@@ -30,6 +30,9 @@ export const ADMIN_TASK_PROGRESS_IDS: Record<string, string> = {
   data_integrity_complete: 'admin_data_integrity',
   embedding_consistency_progress: 'admin_embedding_consistency',
   embedding_consistency_complete: 'admin_embedding_consistency',
+  voiceprint_upgrade_progress: 'admin_voiceprint_upgrade',
+  voiceprint_upgrade_paused: 'admin_voiceprint_upgrade',
+  voiceprint_upgrade_complete: 'admin_voiceprint_upgrade',
 };
 
 // Admin task completion types
@@ -42,6 +45,7 @@ const ADMIN_COMPLETION_TYPES = new Set([
   'attribute_migration_complete',
   'data_integrity_complete',
   'embedding_consistency_complete',
+  'voiceprint_upgrade_complete',
 ]);
 
 // Per-file task frames that update one card per file (or per playlist).
@@ -174,6 +178,18 @@ const ADMIN_STEP_BUILDERS: ReadonlyArray<readonly [string, StepBuilder]> = [
       return completed
         ? translate('notifications.progress.checkedComplete', { count })
         : translate('notifications.progress.checkedProgress', { count, total });
+    },
+  ],
+  [
+    'voiceprint_upgrade',
+    (data, completed, translate) => {
+      if (completed) return translate('notifications.progress.voiceprintUpgradeComplete');
+      if (data.pause_reason) return translate('notifications.progress.voiceprintUpgradePaused');
+      const totals = (data.totals ?? {}) as { done?: number; total?: number };
+      return translate('notifications.progress.voiceprintUpgradeProgress', {
+        count: totals.done ?? 0,
+        total: totals.total ?? 0,
+      });
     },
   ],
   [

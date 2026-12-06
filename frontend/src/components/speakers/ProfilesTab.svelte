@@ -104,6 +104,9 @@
           {#if profile.description}
             <div class="profile-desc">{profile.description}</div>
           {/if}
+          {#if profile.voice_state === 'needs_sample'}
+            <div class="needs-sample-chip">{$t('speakers.profiles.needsSample')}</div>
+          {/if}
           <div class="profile-meta">
             <span class="meta-stat" title="{$t('speakers.profiles.instances')}">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
@@ -407,5 +410,16 @@
     .profile-meta {
       gap: var(--space-2);
     }
+  }
+
+  .needs-sample-chip {
+    align-self: flex-start;
+    margin-top: var(--space-1-5);
+    padding: var(--space-0-5) var(--space-2-5);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-3xl);
+    background: var(--hover-color);
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
   }
 </style>

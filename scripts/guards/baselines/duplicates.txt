@@ -227,13 +227,9 @@ frontend/src/components/settings/AuthMailDesignation.test.ts	1	pre-existing dupl
 frontend/src/components/settings/BackupSettings.svelte	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/ChatSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/ContentRedactionSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/DataIntegritySettings.svelte	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/DirectorySyncSettings.svelte	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/EmailConfigModal.svelte	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/EmbeddingConsistencySettings.svelte	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/EmbeddingMigrationSettings.locked.test.ts	3	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/EmbeddingMigrationSettings.policy.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/EngineSettings.dirty.test.ts	6	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
+frontend/src/components/settings/EngineSettings.dirty.test.ts	5	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/EngineSettings.requireSidecar.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/InstancePrivacyCard.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/IssueRow.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
@@ -268,7 +264,7 @@ frontend/src/components/settings/SearchSettings.reembed.test.ts	4	pre-existing d
 frontend/src/components/settings/SearchSettings.statusUnavailable.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SessionSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SpeakerAttributeBulkPanel.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/SpeakerAttributeSettings.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
+frontend/src/components/settings/SpeakerAttributeSettings.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SpeakerDetectionProviderCard.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SpeakerDetectionSettings.locks.test.ts	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SpeakerDetectionSettings.pipeline.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

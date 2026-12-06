@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import SpeakerInboxItem from '$components/speakers/SpeakerInboxItem.svelte';
+  import VoiceReviewSection from '$components/speakers/VoiceReviewSection.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ListRowSkeleton from '$components/ui/ListRowSkeleton.svelte';
   import type {
@@ -17,15 +18,17 @@
   export let inboxPages = 0;
 
   const dispatch = createEventDispatcher();
+  let voiceReviewCount = 0;
 </script>
 
 <div class="tab-content">
+  <VoiceReviewSection bind:count={voiceReviewCount} on:preview on:prefetch />
   <div class="inbox-hint">
     {$t('speakers.keyboard.hint')}
   </div>
   {#if loadingInbox}
     <ListRowSkeleton count={5} size="compact" />
-  {:else if inboxItems.length === 0}
+  {:else if inboxItems.length === 0 && voiceReviewCount === 0}
     <EmptyState title={$t('speakers.inbox.emptyTitle')} description={profiles.length > 0 ? $t('speakers.inbox.emptyAllVerified') : $t('speakers.inbox.emptyNoProfiles')} padding="60px 20px">
       <svelte:fragment slot="icon">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--success-text); opacity: 0.7;">
@@ -33,7 +36,7 @@
         </svg>
       </svelte:fragment>
     </EmptyState>
-  {:else}
+  {:else if inboxItems.length > 0}
     <div class="inbox-list">
       {#each inboxItems as item (item.speaker_uuid)}
         <SpeakerInboxItem

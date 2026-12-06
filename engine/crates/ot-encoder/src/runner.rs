@@ -6,9 +6,9 @@
 use crate::backend::Output;
 use crate::batch::TokenBatch;
 use crate::error::EncoderError;
-use crate::families::bert;
+use crate::families;
 use crate::graph::{self, PassKey};
-use crate::heads::device::{TailWeights, concat, finish};
+use crate::heads::device::{TailWeights, Used, concat, finish};
 use crate::manifest::Manifest;
 use crate::program::{ArenaSizes, Executor, PassInputs, Program, Readback};
 use crate::reference::Stages;
@@ -21,8 +21,8 @@ pub struct Programs {
 }
 
 impl Programs {
-    /// The programs of `manifest`. The CUDA backend checks [`bert::support`] first; the host
-    /// emulation runs any width.
+    /// The programs of `manifest`. The CUDA backend checks [`families::support`] first; the
+    /// host emulation runs any width.
     ///
     /// # Errors
     ///
@@ -51,7 +51,7 @@ impl Programs {
             Some(i) => i,
             None => {
                 let program =
-                    bert::program(&self.manifest, key).map_err(EncoderError::Unsupported)?;
+                    families::program(&self.manifest, key).map_err(EncoderError::Unsupported)?;
                 self.built.push(program);
                 self.built.len() - 1
             }
@@ -106,6 +106,9 @@ pub struct Footprint {
 
 /// The device footprint of `manifest`'s model. The manifest's tensor table may be empty
 /// ([`crate::export::describe_encoder`]): only the family, dimensions, head and row limit count.
+/// The position tables a relative-attention model (MPNet, DeBERTa-v2) derives at upload are
+/// not counted: they are known only from the weights. Every BERT, RoBERTa/XLM-R and DistilBERT
+/// model has none.
 ///
 /// # Errors
 ///
@@ -113,14 +116,13 @@ pub struct Footprint {
 pub fn footprint(manifest: &Manifest) -> Result<Footprint, EncoderError> {
     let mut programs = Programs::new(manifest)?;
     let keep_f32 = programs.f32_weights()?;
-    let weights_bytes =
-        crate::layout::tensor_shapes(manifest.family, &manifest.dims, &manifest.head)
-            .iter()
-            .map(|(name, shape)| {
-                let width = if keep_f32.contains(name) { 4 } else { 2 };
-                shape.iter().product::<usize>() as u64 * width
-            })
-            .sum();
+    let weights_bytes = crate::layout::manifest_shapes(manifest)
+        .iter()
+        .map(|(name, shape)| {
+            let width = if keep_f32.contains(name) { 4 } else { 2 };
+            shape.iter().product::<usize>() as u64 * width
+        })
+        .sum();
     Ok(Footprint {
         weights_bytes,
         arena: programs.arena_sizes()?,
@@ -157,14 +159,13 @@ fn pass<E: Executor + ?Sized>(
     let values = match &program.readback {
         Readback::Scores { logits, scores, .. } => (exec.read(*logits)?, Some(exec.read(*scores)?)),
         Readback::Embeddings { values, .. } => (exec.read(*values)?, None),
+        Readback::Tokens { x, .. } => (exec.read(*x)?, None),
     };
-    Ok(finish(
-        &manifest,
-        &program.readback,
-        values,
-        p.rows.len(),
-        tail,
-    ))
+    let used = Used {
+        lengths: batch.lengths().get(p.rows.clone()).unwrap_or(&[]),
+        bucket: p.key.bucket,
+    };
+    Ok(finish(&manifest, &program.readback, values, used, tail))
 }
 
 /// The model's output for `batch` on `exec`.

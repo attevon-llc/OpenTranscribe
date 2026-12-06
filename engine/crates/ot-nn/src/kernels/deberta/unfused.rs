@@ -23,12 +23,9 @@ pub struct DebertaScratch {
 }
 
 impl DebertaScratch {
-    /// Zeroed buffers for `shape`.
-    ///
-    /// # Errors
-    ///
-    /// The driver's allocation error.
-    pub fn new(stream: &Arc<CudaStream>, shape: DebertaAttention) -> Result<Self, Error> {
+    /// Elements `shape` needs: `[scores and probabilities, each of c2p and p2c]`.
+    #[must_use]
+    pub fn needs(shape: DebertaAttention) -> [usize; 2] {
         let RelScores {
             batch,
             heads,
@@ -37,13 +34,55 @@ impl DebertaScratch {
             ..
         } = shape.scores();
         let rows = batch * heads * seq;
-        Ok(Self {
+        [rows * row_stride(seq), rows * span2]
+    }
+
+    /// Zeroed buffers for `shape`.
+    ///
+    /// # Errors
+    ///
+    /// The driver's allocation error.
+    pub fn new(stream: &Arc<CudaStream>, shape: DebertaAttention) -> Result<Self, Error> {
+        Self::with_capacity(stream, Self::needs(shape), shape)
+    }
+
+    /// Zeroed buffers of `capacity` elements ([`Self::needs`]), for `shape` first and later for
+    /// any shape that fits ([`Self::reshape`]): one allocation serves every chunk of an
+    /// encoder's passes.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BufferLength`] when `shape` does not fit `capacity`; the driver's allocation
+    /// error.
+    pub fn with_capacity(
+        stream: &Arc<CudaStream>,
+        capacity: [usize; 2],
+        shape: DebertaAttention,
+    ) -> Result<Self, Error> {
+        let [scores, terms] = capacity.map(|n| n.max(1));
+        let mut scratch = Self {
             shape,
-            scores: stream.alloc_zeros(rows * row_stride(seq))?,
-            c2p: stream.alloc_zeros(rows * span2)?,
-            p2c: stream.alloc_zeros(rows * span2)?,
-            probs: stream.alloc_zeros(rows * row_stride(seq))?,
-        })
+            scores: stream.alloc_zeros(scores)?,
+            c2p: stream.alloc_zeros(terms)?,
+            p2c: stream.alloc_zeros(terms)?,
+            probs: stream.alloc_zeros(scores)?,
+        };
+        scratch.reshape(shape)?;
+        Ok(scratch)
+    }
+
+    /// Makes the buffers serve `shape` from the next [`DebertaUnfused::launch`] on; the
+    /// addresses do not change, so a captured graph of an earlier shape stays valid.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BufferLength`] when `shape` needs more than the buffers hold.
+    pub fn reshape(&mut self, shape: DebertaAttention) -> Result<(), Error> {
+        let [scores, terms] = Self::needs(shape);
+        check_len_at_most("deberta scratch scores", scores, self.scores.len())?;
+        check_len_at_most("deberta scratch terms", terms, self.c2p.len())?;
+        self.shape = shape;
+        Ok(())
     }
 
     /// The call shape these buffers are for.
@@ -58,6 +97,18 @@ impl DebertaScratch {
     pub fn probs(&self) -> &CudaSlice<u16> {
         &self.probs
     }
+}
+
+/// [`Error::BufferLength`] when `need` exceeds `held`.
+fn check_len_at_most(context: &'static str, need: usize, held: usize) -> Result<(), Error> {
+    if need > held {
+        return Err(Error::BufferLength {
+            context,
+            expected: need,
+            actual: held,
+        });
+    }
+    Ok(())
 }
 
 /// The FP16 inputs of the unfused path: the fused projection `qkv` `[batch · seq, 3d]`, the
@@ -183,18 +234,20 @@ impl DebertaUnfused {
                 gpu.matmul(&relative, Scale::OVERWRITE, &k, &pq, &mut p2c)?;
             }
         }
+        // The buffers may be larger than this shape (`reshape`): the kernel sees exactly its own.
+        let [n_scores, n_terms] = DebertaScratch::needs(shape);
         self.rel.launch(
             runtime.stream(),
             (
                 (
-                    &scratch.scores.as_view(),
-                    &scratch.c2p.as_view(),
-                    &scratch.p2c.as_view(),
+                    &scratch.scores.slice(..n_scores),
+                    &scratch.c2p.slice(..n_terms),
+                    &scratch.p2c.slice(..n_terms),
                 ),
                 inputs.index,
                 inputs.lens,
             ),
-            &mut scratch.probs.as_view_mut(),
+            &mut scratch.probs.slice_mut(..n_scores),
             rel,
         )?;
         for g in 0..batch {

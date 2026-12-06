@@ -1,6 +1,8 @@
 //! The backend traits (Wave 2 plan section 2.3): a backend plans windows from the VAD stream,
 //! accepts them without blocking, and hands results back on a bounded [`WindowSink`].
 
+use std::sync::Arc;
+
 use ot_engine_audio::spool::PcmRead;
 use ot_engine_core::JobCtx;
 use ot_engine_vad::VadFrames;
@@ -131,6 +133,26 @@ pub trait AsrBackend: Send + Sync {
         opts: &AsrOptions,
         work: Submission,
     ) -> Result<(), AsrError>;
+
+    /// As [`submit`](Self::submit), for a spool the job holds by `Arc`.
+    ///
+    /// A backend that reads the audio only as its windows reach the device (Parakeet reads one
+    /// slice of a few minutes at a time, so a four-hour file never sits in host memory whole)
+    /// keeps the handle and overrides this; every other backend reads inside the call, and the
+    /// default hands it the borrowed reader.
+    ///
+    /// # Errors
+    ///
+    /// As [`submit`](Self::submit).
+    fn submit_shared(
+        &self,
+        ctx: &JobCtx,
+        pcm: Arc<dyn PcmRead>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        self.submit(ctx, PcmSource::Host(&*pcm), opts, work)
+    }
 }
 
 /// Turns the VAD stream of one job into windows, as the stream grows.

@@ -39,15 +39,18 @@ pub fn row_cosines(ours: &[f32], expected: &[f32], dim: usize) -> Result<Vec<f64
 }
 
 /// How a model's output agrees with an expected one: the largest `|Δ|` of the logits and of
-/// the scores for a classifier, the smallest row cosine for an embedding model.
+/// the scores for a classifier, the smallest row cosine for an embedding model, the smallest
+/// token cosine and the relative L2 for a backbone's hidden states.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct HeadAgreement {
     /// Largest `|Δ|` of the logits.
     pub logits_abs: Option<f64>,
     /// Largest `|Δ|` of the activated scores.
     pub scores_abs: Option<f64>,
-    /// Smallest cosine over the rows.
+    /// Smallest cosine over the rows (over the tokens for hidden states).
     pub min_cosine: Option<f64>,
+    /// Relative L2 of the hidden states.
+    pub rel_l2: Option<f64>,
 }
 
 /// Compares two outputs of the same head.
@@ -68,6 +71,7 @@ pub fn compare_outputs(ours: &Output, want: &Output) -> Result<HeadAgreement, Pa
             logits_abs: Some(compare_f32(logits, l)?.max_abs),
             scores_abs: Some(compare_f32(scores, s)?.max_abs),
             min_cosine: None,
+            rel_l2: None,
         }),
         (Output::Embeddings { dim, values }, Output::Embeddings { values: v, .. }) => {
             let min = row_cosines(values, v, *dim)?
@@ -77,6 +81,18 @@ pub fn compare_outputs(ours: &Output, want: &Output) -> Result<HeadAgreement, Pa
                 logits_abs: None,
                 scores_abs: None,
                 min_cosine: Some(min),
+                rel_l2: None,
+            })
+        }
+        (Output::Tokens { dim, values }, Output::Tokens { values: v, .. }) => {
+            let min = row_cosines(values, v, *dim)?
+                .into_iter()
+                .fold(f64::INFINITY, f64::min);
+            Ok(HeadAgreement {
+                logits_abs: None,
+                scores_abs: None,
+                min_cosine: Some(min),
+                rel_l2: Some(compare_f32(values, v)?.rel_l2),
             })
         }
         _ => Err(ParityError::LengthMismatch {
@@ -87,12 +103,13 @@ pub fn compare_outputs(ours: &Output, want: &Output) -> Result<HeadAgreement, Pa
 }
 
 /// The Python oracle's output in `outputs.safetensors` (`scripts/encoder_oracle/real_refs.py`:
-/// `logits` and `scores`, or `embedding`), shaped like `like`.
+/// `logits` and `scores`, or `embedding`; `relpos_refs.py`: `hidden`, `[rows, seq, d]` padded,
+/// of which the valid tokens of `lengths` are kept), shaped like `like`.
 ///
 /// # Errors
 ///
-/// A message when the file or a tensor cannot be read.
-pub fn oracle_output(path: &Path, like: &Output) -> Result<Output, String> {
+/// A message when the file or a tensor cannot be read, or `hidden` is not `[rows, seq, d]`.
+pub fn oracle_output(path: &Path, like: &Output, lengths: &[usize]) -> Result<Output, String> {
     let file = MappedSafetensors::open(path).map_err(|e| e.to_string())?;
     let get = |name: &str| file.f32(name).map(|(_, v)| v).map_err(|e| e.to_string());
     Ok(match like {
@@ -105,6 +122,22 @@ pub fn oracle_output(path: &Path, like: &Output) -> Result<Output, String> {
             dim: *dim,
             values: get("embedding")?,
         },
+        Output::Tokens { dim, .. } => {
+            let (shape, values) = file.f32("hidden").map_err(|e| e.to_string())?;
+            let [rows, seq, d] = shape[..] else {
+                return Err(format!("hidden has shape {shape:?}, not [rows, seq, d]"));
+            };
+            if d != *dim || rows != lengths.len() {
+                return Err(format!(
+                    "hidden is {shape:?} for {} rows of width {dim}",
+                    lengths.len()
+                ));
+            }
+            Output::Tokens {
+                dim: d,
+                values: crate::runner::valid_tokens(&values, seq, lengths, d),
+            }
+        }
     })
 }
 

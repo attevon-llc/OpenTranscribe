@@ -521,11 +521,13 @@ fn execute(ctx: &ExecCtx, batch: Batch<Job, usize>) {
     match ran {
         Ok(output) => {
             ctx.metrics.batch(&facts, true);
-            let mut start = 0;
+            let (mut row, mut token) = (0, 0);
             for job in jobs {
                 let n = job.rows.len();
-                let _ = job.reply.send(Ok(slice(&output, start, n)));
-                start += n;
+                let t: usize = job.rows.iter().map(Vec::len).sum();
+                let _ = job.reply.send(Ok(slice(&output, (row, n), (token, t))));
+                row += n;
+                token += t;
             }
         }
         Err(e) => {
@@ -539,14 +541,16 @@ fn execute(ctx: &ExecCtx, batch: Batch<Job, usize>) {
     }
 }
 
-/// Rows `start..start + n` of a batch's output.
-fn slice(output: &Output, start: usize, n: usize) -> Output {
-    let rows = |values: &[f32], width: usize| {
+/// One call's part of a batch's output: rows `start..start + n`, or for a backbone's hidden
+/// states its tokens `tokens.0..tokens.0 + tokens.1`.
+fn slice(output: &Output, (start, n): (usize, usize), tokens: (usize, usize)) -> Output {
+    let part = |values: &[f32], width: usize, (from, count): (usize, usize)| {
         values
-            .get(start * width..(start + n) * width)
+            .get(from * width..(from + count) * width)
             .unwrap_or_default()
             .to_vec()
     };
+    let rows = |values: &[f32], width: usize| part(values, width, (start, n));
     match output {
         Output::Scores {
             labels,
@@ -560,6 +564,10 @@ fn slice(output: &Output, start: usize, n: usize) -> Output {
         Output::Embeddings { dim, values } => Output::Embeddings {
             dim: *dim,
             values: rows(values, *dim),
+        },
+        Output::Tokens { dim, values } => Output::Tokens {
+            dim: *dim,
+            values: part(values, *dim, tokens),
         },
     }
 }
@@ -576,7 +584,7 @@ mod tests {
             scores: vec![0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
         };
         assert_eq!(
-            slice(&out, 1, 2),
+            slice(&out, (1, 2), (0, 0)),
             Output::Scores {
                 labels: vec!["a".into(), "b".into()],
                 logits: vec![3.0, 4.0, 5.0, 6.0],
@@ -588,7 +596,7 @@ mod tests {
             values: (0..9).map(|v| v as f32).collect(),
         };
         assert_eq!(
-            slice(&emb, 2, 1),
+            slice(&emb, (2, 1), (0, 0)),
             Output::Embeddings {
                 dim: 3,
                 values: vec![6.0, 7.0, 8.0],

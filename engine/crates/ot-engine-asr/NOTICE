@@ -28,3 +28,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+dialogrs 0.1.1 (https://github.com/avencera/dialogrs, Apache-2.0)
+  src/words.rs (the token to word rule of src/parakeet/words.rs: a token that starts with a
+  space opens a word, every other token extends it)

@@ -3,8 +3,13 @@
 //! Every tensor is FP16, rounded to nearest even from the export (an FP16 export round-trips
 //! exactly, an FP32 one is rounded as `ot_whisper::cuda::weights` rounds Whisper's), except the
 //! ones the heads keep in FP32 ([`crate::program::Program::f32_weights`]: the classifier bias the
-//! FP32-output product adds, the `Dense` layer's FP32 product). Each tensor is its own
-//! allocation, so each starts on cuBLASLt's 16-byte boundary.
+//! FP32-output product adds, the `Dense` layer's FP32 product, MPNet's relative bias table).
+//! Each tensor is its own allocation, so each starts on cuBLASLt's 16-byte boundary.
+//!
+//! A DeBERTa-v2 model also gets what its passes read and the file does not store: each layer's
+//! projections of the relative embeddings ([`crate::reference::relative::derived`], FP16) and
+//! `nattn_deberta_rel`'s index table per length bucket
+//! (`RelPositions::index_table`, `u32`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -14,7 +19,9 @@ use half::f16;
 
 use super::device_error;
 use crate::error::EncoderError;
+use crate::graph;
 use crate::layout;
+use crate::reference::relative;
 use crate::weights::TensorSource;
 
 /// A model's tensors on the device, by [`layout`] name.
@@ -22,6 +29,8 @@ use crate::weights::TensorSource;
 pub struct DeviceWeights {
     half: HashMap<String, CudaSlice<u16>>,
     float: HashMap<String, CudaSlice<f32>>,
+    /// `nattn_deberta_rel`'s index table by length bucket.
+    index: HashMap<usize, CudaSlice<u32>>,
 }
 
 impl DeviceWeights {
@@ -38,8 +47,11 @@ impl DeviceWeights {
     ) -> Result<Self, EncoderError> {
         let m = src.manifest();
         let (mut half, mut float) = (HashMap::new(), HashMap::new());
-        for (name, _) in layout::tensor_shapes(m.family, &m.dims, &m.head) {
-            let values = src.tensor_f32(&name)?;
+        let stored = layout::manifest_shapes(m)
+            .into_iter()
+            .map(|(name, _)| src.tensor_f32(&name).map(|v| (name, v)));
+        for item in stored.chain(relative::derived(src)?.into_iter().map(Ok)) {
+            let (name, values) = item?;
             if keep_f32.contains(&name) {
                 float.insert(name, stream.clone_htod(&values).map_err(device_error)?);
             } else {
@@ -47,7 +59,28 @@ impl DeviceWeights {
                 half.insert(name, stream.clone_htod(&bits).map_err(device_error)?);
             }
         }
-        Ok(Self { half, float })
+        let mut index = HashMap::new();
+        if let Some(positions) = m.relative.and_then(relative::positions) {
+            for key in graph::keys(m.max_seq_length) {
+                if let std::collections::hash_map::Entry::Vacant(slot) = index.entry(key.bucket) {
+                    let table = positions.index_table(key.bucket);
+                    slot.insert(stream.clone_htod(&table).map_err(device_error)?);
+                }
+            }
+        }
+        Ok(Self { half, float, index })
+    }
+
+    /// `nattn_deberta_rel`'s index table for rows of `bucket` tokens.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Device`] for a bucket the model has no table for.
+    pub fn index(&self, bucket: usize) -> Result<CudaView<'_, u32>, EncoderError> {
+        self.index
+            .get(&bucket)
+            .map(CudaSlice::as_view)
+            .ok_or_else(|| EncoderError::Device(format!("no relative index table for {bucket}")))
     }
 
     /// The FP16 tensor `name`.
@@ -79,5 +112,6 @@ impl DeviceWeights {
     pub fn bytes(&self) -> usize {
         self.half.values().map(|t| 2 * t.len()).sum::<usize>()
             + self.float.values().map(|t| 4 * t.len()).sum::<usize>()
+            + self.index.values().map(|t| 4 * t.len()).sum::<usize>()
     }
 }

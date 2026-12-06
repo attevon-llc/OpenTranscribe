@@ -358,18 +358,19 @@ impl Recognizers {
         Ok(remove_duplicates(out))
     }
 
-    /// The context enhancer over every result, each with its own recognizer's words.
+    /// The context enhancer over every result, each with its own recognizer's words: the
+    /// pattern recognizer at that index, or none (spaCy's and GLiNER's results, whose
+    /// recognizers have no context words).
     pub(crate) fn enhance(
         &self,
         nlp: &NlpArtifacts,
-        results: Vec<(usize, RecognizerResult)>,
+        results: Vec<(Option<usize>, RecognizerResult)>,
     ) -> Result<Vec<RecognizerResult>, Error> {
         results
             .into_iter()
             .map(|(i, mut r)| {
-                let context: Vec<&str> = self
-                    .list
-                    .get(i)
+                let context: Vec<&str> = i
+                    .and_then(|i| self.list.get(i))
                     .map(|rec| rec.context.iter().map(String::as_str).collect())
                     .unwrap_or_default();
                 r.score = self.enhancer.enhance(nlp, r.start, r.score, &context)?;

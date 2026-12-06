@@ -187,6 +187,7 @@ project's built PTX, through `ot_nn::kernels::NnKernels::Whisper` (one compiled 
 | `nconv` | sm75 | `nconv_im2col1d` (any kernel, stride, padding), `nconv_groupnorm_time` (`GroupNorm(C, C)` over time), `nconv_grouped` (wav2vec2's grouped positional convolution) |
 | `npool` | sm75 | `npool_mean` (masked), `npool_cls_tanh`, `npool_l2norm` |
 | `nhead` | sm75 | `nhead_sigmoid`, `nhead_softmax` (rows of at most 64 logits) |
+| `nlstm` | sm75 | `nlstm_recurrence`: one cooperative, persistent launch per LSTM direction, hidden width a launch parameter (GLiNER's BiLSTM, 384), per-item lengths as `pack_padded_sequence`; `W_hh` staged in shared memory while it fits, read from global memory past that. `ot_nn::kernels::lstm::BiLstm` runs the layer: the input projection as one cuBLASLt plan for both directions, then the two recurrences, together on a side stream when both grids fit the device |
 
 Each kernel has a host reference in `ot-nn/src/reference/`, checked against PyTorch CPU outputs
 (`scripts/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);
@@ -202,4 +203,12 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_NN_REQUIRE_GPU=1 \
 # or, with a JSON report:
 CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
   cargo run -p ot-nn --features kernels --bin ot-nn-bench -- kernels --all --report <file>.json
+# time one BiLSTM layer (default: gliner-pii-base's input 768, hidden 384):
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
+  cargo run --release -p ot-nn --features kernels --bin ot-nn-bench -- lstm --batch 1 --steps 128
 ```
+
+LSTM parity has its own oracle, `scripts/encoder_oracle/lstm_refs.py` (fixtures in
+`ot-nn/tests/fixtures/lstm_refs/`): `torch.nn.LSTM` over packed lengths as GLiNER runs it, at a
+small width with stored weights and at width 384 with weights both sides draw from one integer
+hash.

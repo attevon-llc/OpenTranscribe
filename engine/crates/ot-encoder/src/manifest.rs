@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::audio::AudioDims;
-use crate::config::{Dims, Family};
+use crate::config::{Dims, Family, Relative};
 use crate::head::Head;
 
 /// The format string every manifest carries.
@@ -67,6 +67,9 @@ pub struct Manifest {
     /// The audio front end; present exactly for an audio family (wav2vec2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio: Option<AudioDims>,
+    /// The relative attention; present exactly for a relative family (MPNet, DeBERTa-v2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relative: Option<Relative>,
     /// Provenance.
     pub source: Source,
     /// Storage type of every tensor.
@@ -113,6 +116,7 @@ impl Manifest {
         self.head
             .validate(self.dims.hidden_size)
             .map_err(ManifestError::Invalid)?;
+        Relative::validate(self.relative, self.family).map_err(ManifestError::Invalid)?;
         let audio_head = matches!(self.head, Head::MeanClassify { .. });
         match (&self.audio, self.family.is_audio(), audio_head) {
             (Some(audio), true, true) => audio

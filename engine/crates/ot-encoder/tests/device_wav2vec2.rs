@@ -38,7 +38,7 @@ struct RealInputs {
 fn scores(output: &Output) -> TestResult<(&[f32], &[f32])> {
     match output {
         Output::Scores { logits, scores, .. } => Ok((logits, scores)),
-        Output::Embeddings { .. } => Err("not a classifier".into()),
+        Output::Embeddings { .. } | Output::Tokens { .. } => Err("not a classifier".into()),
     }
 }
 

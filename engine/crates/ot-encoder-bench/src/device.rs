@@ -109,6 +109,7 @@ fn head_json(a: &HeadAgreement) -> Value {
         "logits_max_abs": a.logits_abs,
         "scores_max_abs": a.scores_abs,
         "min_cosine": a.min_cosine,
+        "rel_l2": a.rel_l2,
     })
 }
 
@@ -147,7 +148,8 @@ pub(crate) fn stages(args: &StageArgs<'_>) -> Result<Value, BenchError> {
     eprintln!("head vs host reference: {vs_host:?}");
     let vs_oracle = match args.oracle {
         Some(path) => {
-            let oracle = oracle_output(path, &got_out).map_err(BenchError::Compare)?;
+            let oracle =
+                oracle_output(path, &got_out, batch.lengths()).map_err(BenchError::Compare)?;
             let a = compare_outputs(&got_out, &oracle)
                 .map_err(|e| BenchError::Compare(e.to_string()))?;
             eprintln!("head vs Python oracle: {a:?}");

@@ -1,6 +1,6 @@
 [package]
 name = "ot-pii"
-description = "Presidio-compatible PII pattern recognizers on the CPU in Rust: the recognizers, validators, context enhancer and duplicate removal of v0.7.0's Presidio 2.2.366 analyzer, with its exact output."
+description = "Presidio-compatible PII analysis on the CPU in Rust: the recognizers, validators, context enhancer, spaCy NER (on ot-spacy) and duplicate removal of v0.7.0's Presidio 2.2.366 analyzer, with its exact output."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -6,12 +6,14 @@
 //!
 //! What lives here:
 //!
-//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT, wav2vec2) and their
-//!   dimensions, read from a Hugging Face `config.json`.
+//! - [`config`]: the model families (BERT, RoBERTa/XLM-R, DistilBERT, MPNet, DeBERTa-v2,
+//!   wav2vec2), their dimensions and relative attention, read from a Hugging Face `config.json`
+//!   (or a GLiNER snapshot's `encoder_config`).
 //! - [`audio`]: wav2vec2's front end dimensions and [`audio::AudioBatch`], the unpadded clips an
 //!   audio model takes instead of token ids.
 //! - [`head`]: what a model computes on top of the encoder: a sequence classifier (toxicity),
-//!   a cross-encoder logit (reranker) or a sentence-transformers embedding (search).
+//!   a cross-encoder logit (reranker), a sentence-transformers embedding (search) or the hidden
+//!   states a head outside this crate reads (GLiNER's DeBERTa backbone).
 //! - [`layout`] and [`manifest`]: the exported tensor names and shapes (fused QKV `[3d, d]`, so
 //!   the flash kernels read one projection) and `ot-encoder-manifest/v1`, a sha256 per tensor.
 //! - [`export`]: a Hugging Face snapshot to that layout, the one exporter.

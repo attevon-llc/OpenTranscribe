@@ -247,6 +247,146 @@
    ]
   }
  ],
+ "ner": {
+  "name": "SpacyRecognizer",
+  "supported_entities": [
+   "AGE",
+   "DATE_TIME",
+   "EMAIL",
+   "ID",
+   "LOCATION",
+   "NRP",
+   "ORGANIZATION",
+   "PERSON",
+   "PHONE_NUMBER"
+  ],
+  "context": [],
+  "score_thresholds": {},
+  "default_score": 0.85,
+  "labels_to_ignore": [],
+  "mapping": [
+   [
+    "PER",
+    "PERSON"
+   ],
+   [
+    "PERSON",
+    "PERSON"
+   ],
+   [
+    "LOC",
+    "LOCATION"
+   ],
+   [
+    "LOCATION",
+    "LOCATION"
+   ],
+   [
+    "GPE",
+    "LOCATION"
+   ],
+   [
+    "ORG",
+    "ORGANIZATION"
+   ],
+   [
+    "DATE",
+    "DATE_TIME"
+   ],
+   [
+    "TIME",
+    "DATE_TIME"
+   ],
+   [
+    "NORP",
+    "NRP"
+   ],
+   [
+    "AGE",
+    "AGE"
+   ],
+   [
+    "ID",
+    "ID"
+   ],
+   [
+    "EMAIL",
+    "EMAIL"
+   ],
+   [
+    "PATIENT",
+    "PERSON"
+   ],
+   [
+    "STAFF",
+    "PERSON"
+   ],
+   [
+    "HOSP",
+    "ORGANIZATION"
+   ],
+   [
+    "PATORG",
+    "ORGANIZATION"
+   ],
+   [
+    "PHONE",
+    "PHONE_NUMBER"
+   ],
+   [
+    "HCW",
+    "PERSON"
+   ],
+   [
+    "HOSPITAL",
+    "ORGANIZATION"
+   ]
+  ],
+  "low_score_entity_names": [],
+  "low_confidence_score_multiplier": 0.4
+ },
+ "supported_entities": [
+  "AGE",
+  "CREDIT_CARD",
+  "CRYPTO",
+  "DATE_TIME",
+  "EMAIL",
+  "EMAIL_ADDRESS",
+  "IBAN_CODE",
+  "ID",
+  "IP_ADDRESS",
+  "LOCATION",
+  "MAC_ADDRESS",
+  "MEDICAL_LICENSE",
+  "NRP",
+  "ORGANIZATION",
+  "PERSON",
+  "PHONE_NUMBER",
+  "UK_NHS",
+  "URL",
+  "US_BANK_NUMBER",
+  "US_DRIVER_LICENSE",
+  "US_ITIN",
+  "US_PASSPORT",
+  "US_SSN",
+  "UUID"
+ ],
+ "app_entities": [
+  "ADDRESS",
+  "CREDIT_CARD",
+  "EMAIL_ADDRESS",
+  "GPE",
+  "IBAN_CODE",
+  "IP_ADDRESS",
+  "LOCATION",
+  "NRP",
+  "ORG",
+  "ORGANIZATION",
+  "PERSON",
+  "PHONE_NUMBER",
+  "US_BANK_NUMBER",
+  "US_SSN"
+ ],
  "enhancer": {
   "context_similarity_factor": 0.35,
   "min_score_with_context_similarity": 0.4,

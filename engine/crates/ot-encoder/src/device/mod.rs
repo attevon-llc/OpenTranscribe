@@ -26,6 +26,7 @@ use cudakit::cudarc::driver::{CudaView, CudaViewMut};
 use cudakit::{Gpu, Library, MatmulPlan, Options, Scale};
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::attn::LenFlashAttention;
+use ot_nn::kernels::deberta::DebertaUnfused;
 use ot_nn::kernels::embed::EmbedNorm;
 use ot_nn::kernels::head::HeadKernels;
 use ot_nn::kernels::pool::PoolKernels;
@@ -83,7 +84,7 @@ pub(crate) fn addmm_f16(
     Ok(())
 }
 
-/// Every kernel a BERT-family pass launches.
+/// Every kernel a token-family pass launches.
 #[derive(Debug)]
 pub struct Kernels {
     pub(crate) glue: EncoderGlue,
@@ -92,6 +93,8 @@ pub struct Kernels {
     pub(crate) attn: LenFlashAttention,
     pub(crate) pool: PoolKernels,
     pub(crate) head: HeadKernels,
+    /// DeBERTa-v2's unfused disentangled attention (its own GEMM plans and `nattn_deberta_rel`).
+    pub(crate) deberta: DebertaUnfused,
 }
 
 /// One GPU for the encoders: its runtime, kernels, product plans and the shared arena.
@@ -146,6 +149,7 @@ impl EncoderDevice {
             attn: LenFlashAttention::load(&runtime, ATTN_WARPS).map_err(device_error)?,
             pool: PoolKernels::load(&runtime).map_err(device_error)?,
             head: HeadKernels::load(&runtime).map_err(device_error)?,
+            deberta: DebertaUnfused::load(&runtime).map_err(device_error)?,
         };
         let arena =
             DeviceArena::new(runtime.stream(), ArenaSizes::default()).map_err(device_error)?;

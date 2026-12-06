@@ -33,7 +33,8 @@ them as they are.
 | U3 | speakrs | `v0.8.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
 | U4 | scriptrs | `v0.5.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
 
-U5–U11 are proposals with no patch yet. Each opens only on the trigger named in the proposals
+U5–U11 and U13 (scriptrs: per-request config on `submit`, a language in the result, a cancel
+handle; L2-A) are proposals with no patch yet. Each opens only on the trigger named in the proposals
 document, §15.5 of the Wave 1 plan.
 
 ## U1: how it was checked

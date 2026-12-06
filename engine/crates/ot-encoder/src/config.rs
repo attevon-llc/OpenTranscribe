@@ -24,6 +24,14 @@ pub enum Family {
     /// wav2vec2 with the post-LN encoder (`do_stable_layer_norm = false`): PCM in, no
     /// vocabulary, no position table (positions come from a convolution).
     Wav2vec2,
+    /// MPNet (`modeling_mpnet.py`): RoBERTa's positions (`padding_idx` 1), no token types, and
+    /// a relative position bias added to every layer's scores ([`Relative::Buckets`]).
+    Mpnet,
+    /// DeBERTa-v2/v3 (`modeling_deberta_v2.py`) as GLiNER's backbone: word embeddings only
+    /// (`position_biased_input = false`, no token types), the normalised rows zeroed at padding,
+    /// and disentangled attention with shared keys ([`Relative::Disentangled`]).
+    #[serde(rename = "deberta-v2")]
+    DebertaV2,
 }
 
 impl Family {
@@ -35,6 +43,8 @@ impl Family {
             "roberta" | "xlm-roberta" => Some(Self::Roberta),
             "distilbert" => Some(Self::Distilbert),
             "wav2vec2" => Some(Self::Wav2vec2),
+            "mpnet" => Some(Self::Mpnet),
+            "deberta-v2" => Some(Self::DebertaV2),
             _ => None,
         }
     }
@@ -43,6 +53,19 @@ impl Family {
     #[must_use]
     pub fn has_token_types(self) -> bool {
         matches!(self, Self::Bert | Self::Roberta)
+    }
+
+    /// Whether the embedding layer adds an absolute position row (DeBERTa-v3 has none: its
+    /// positions are relative, inside attention).
+    #[must_use]
+    pub fn has_position_table(self) -> bool {
+        !matches!(self, Self::DebertaV2 | Self::Wav2vec2)
+    }
+
+    /// Whether a model's own attention is relative: the family has a [`Relative`] setting.
+    #[must_use]
+    pub fn is_relative(self) -> bool {
+        matches!(self, Self::Mpnet | Self::DebertaV2)
     }
 
     /// Whether the model takes PCM rather than token ids.
@@ -88,10 +111,12 @@ impl Dims {
     #[must_use]
     pub fn max_tokens(&self, family: Family) -> usize {
         match family {
-            Family::Roberta => self
+            Family::Roberta | Family::Mpnet => self
                 .max_position_embeddings
                 .saturating_sub(self.pad_token_id as usize + 1),
-            Family::Bert | Family::Distilbert => self.max_position_embeddings,
+            // DeBERTa-v3 has no position table; `max_position_embeddings` is the length it was
+            // trained on and the relative span's default.
+            Family::Bert | Family::Distilbert | Family::DebertaV2 => self.max_position_embeddings,
             Family::Wav2vec2 => usize::MAX,
         }
     }
@@ -149,6 +174,78 @@ impl Dims {
     }
 }
 
+/// A model's relative attention, as its `config.json` sets it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Relative {
+    /// MPNet's T5-style bias: `key - query` bucketed (`relative_position_bucket`) and looked up
+    /// per head in `rel.bias` (`[heads][buckets]`), added to the scaled scores. Positions are
+    /// `0..seq`, padding included (`MPNetEncoder.compute_position_bias`).
+    Buckets {
+        /// Buckets (`relative_attention_num_buckets`; `compute_position_bias` uses 32).
+        buckets: usize,
+        /// Distance from which every pair shares the last bucket (`max_distance`, 128).
+        max_distance: usize,
+    },
+    /// DeBERTa-v2's disentangled attention with shared keys and `pos_att_type = [p2c, c2p]`:
+    /// the relative embeddings (`rel.emb`, `[2·span, d]`) layer-normalised (`norm_rel_ebd`)
+    /// and projected by each layer's own query and key projections.
+    Disentangled {
+        /// `position_buckets` (0: no log bucketing).
+        position_buckets: usize,
+        /// `max_relative_positions` (`max_position_embeddings` when the config's is below 1).
+        max_relative_positions: usize,
+    },
+}
+
+impl Relative {
+    /// MPNet's only setting (`compute_position_bias(num_buckets=32)`, `max_distance=128`).
+    pub const MPNET: Self = Self::Buckets {
+        buckets: 32,
+        max_distance: 128,
+    };
+
+    /// The relative embedding rows of a disentangled model (`2 · span`), 0 for buckets.
+    #[must_use]
+    pub fn rel_rows(self) -> usize {
+        match self {
+            Self::Buckets { .. } => 0,
+            Self::Disentangled {
+                position_buckets,
+                max_relative_positions,
+            } => {
+                2 * if position_buckets > 0 {
+                    position_buckets
+                } else {
+                    max_relative_positions
+                }
+            }
+        }
+    }
+
+    /// Checks the setting belongs to `family`.
+    ///
+    /// # Errors
+    ///
+    /// A message naming the mismatch.
+    pub fn validate(relative: Option<Self>, family: Family) -> Result<(), String> {
+        match (family, relative) {
+            (Family::Mpnet, Some(Self::Buckets { buckets, .. })) if buckets > 0 => Ok(()),
+            (
+                Family::DebertaV2,
+                Some(
+                    r @ Self::Disentangled {
+                        max_relative_positions,
+                        ..
+                    },
+                ),
+            ) if max_relative_positions > 0 && r.rel_rows() > 0 => Ok(()),
+            (f, None) if !f.is_relative() => Ok(()),
+            (f, r) => Err(format!("family {f:?} with relative attention {r:?}")),
+        }
+    }
+}
+
 /// Position ids of one right-padded row, as `transformers` computes them when none are passed.
 ///
 /// BERT and DistilBERT: `0..seq` (`BertEmbeddings.position_ids`). RoBERTa/XLM-R: a running count
@@ -157,8 +254,11 @@ impl Dims {
 #[must_use]
 pub fn position_ids(family: Family, ids: &[u32], pad: u32) -> Vec<usize> {
     match family {
-        Family::Bert | Family::Distilbert | Family::Wav2vec2 => (0..ids.len()).collect(),
-        Family::Roberta => {
+        Family::Bert | Family::Distilbert | Family::Wav2vec2 | Family::DebertaV2 => {
+            (0..ids.len()).collect()
+        }
+        // MPNet's `create_position_ids_from_input_ids` with its fixed `padding_idx` of 1.
+        Family::Roberta | Family::Mpnet => {
             let pad = pad as usize;
             let mut seen = 0usize;
             ids.iter()

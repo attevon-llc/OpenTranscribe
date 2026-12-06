@@ -13,7 +13,9 @@
 
 use std::sync::Arc;
 
-use cudakit::cudarc::driver::{CudaSlice, CudaStream, DriverError};
+use cudakit::cudarc::driver::{CudaSlice, CudaStream};
+use ot_nn::kernels::deberta::DebertaScratch;
+use ot_nn::reference::deberta::{DebertaAttention, RelPositions};
 
 use crate::program::{ArenaSizes, Buf};
 
@@ -32,14 +34,25 @@ pub struct DeviceArena {
     pub(crate) lens: CudaSlice<u32>,
     /// A length of 1 per row: CLS pooling through the masked mean.
     pub(crate) ones: CudaSlice<u32>,
+    /// DeBERTa-v2's disentangled scratch, when a loaded model needs it ([`ArenaSizes::rel`]).
+    pub(crate) rel: Option<DebertaScratch>,
 }
+
+/// The shape a fresh scratch is set to before its first chunk reshapes it: no rows.
+const NO_ROWS: DebertaAttention = DebertaAttention {
+    batch: 0,
+    seq: 0,
+    d: 0,
+    head_dim: 1,
+    positions: RelPositions::DEBERTA_V3,
+};
 
 /// `n` zeroed values, at least one (a zero-length allocation has no address to capture).
 fn zeros<T: cudakit::cudarc::driver::DeviceRepr + cudakit::cudarc::driver::ValidAsZeroBits>(
     stream: &Arc<CudaStream>,
     n: usize,
-) -> Result<CudaSlice<T>, DriverError> {
-    stream.alloc_zeros(n.max(1))
+) -> Result<CudaSlice<T>, cudakit::Error> {
+    Ok(stream.alloc_zeros(n.max(1))?)
 }
 
 impl DeviceArena {
@@ -47,8 +60,8 @@ impl DeviceArena {
     ///
     /// # Errors
     ///
-    /// The driver's error when an allocation or copy fails.
-    pub fn new(stream: &Arc<CudaStream>, sizes: ArenaSizes) -> Result<Self, DriverError> {
+    /// cudakit's error when an allocation or copy fails.
+    pub fn new(stream: &Arc<CudaStream>, sizes: ArenaSizes) -> Result<Self, cudakit::Error> {
         let [x, dx, mid, wide] = sizes.half;
         let [f0, f1] = sizes.float;
         let mut ones = zeros(stream, sizes.rows)?;
@@ -67,6 +80,11 @@ impl DeviceArena {
             types: zeros(stream, sizes.tokens)?,
             lens: zeros(stream, sizes.rows)?,
             ones,
+            rel: if sizes.rel == [0, 0] {
+                None
+            } else {
+                Some(DebertaScratch::with_capacity(stream, sizes.rel, NO_ROWS)?)
+            },
         })
     }
 
@@ -75,12 +93,12 @@ impl DeviceArena {
     ///
     /// # Errors
     ///
-    /// The driver's error when an allocation fails; the old buffers are kept then.
+    /// cudakit's error when an allocation fails; the old buffers are kept then.
     pub fn reserve(
         &mut self,
         stream: &Arc<CudaStream>,
         need: ArenaSizes,
-    ) -> Result<bool, DriverError> {
+    ) -> Result<bool, cudakit::Error> {
         if self.sizes.holds(&need) {
             return Ok(false);
         }
@@ -143,6 +161,7 @@ mod tests {
         // of the plan's BERT-family models (section 3.1, row 13).
         let tokens = crate::graph::MAX_PASS_TOKENS;
         let sizes = ArenaSizes {
+            rel: [0, 0],
             half: [tokens * 1024, tokens * 1024, tokens * 1024, tokens * 4096],
             float: [64 * 1024, 64 * 1024],
             tokens,

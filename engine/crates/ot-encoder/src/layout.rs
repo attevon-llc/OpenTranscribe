@@ -11,7 +11,7 @@
 //! on the [`Head`].
 
 use crate::audio::AudioDims;
-use crate::config::{Dims, Family};
+use crate::config::{Dims, Family, Relative};
 use crate::head::Head;
 use crate::manifest::Manifest;
 
@@ -41,6 +41,11 @@ pub mod part {
     pub const MLP_LN_W: &str = "mlp_ln.w";
     /// Post-MLP layer norm bias.
     pub const MLP_LN_B: &str = "mlp_ln.b";
+    /// DeBERTa-v2, **derived at load, never stored**: this layer's query projection of the
+    /// normalised relative embeddings, `[2·span, d]` (`query_proj(LayerNorm(rel_embeddings))`).
+    pub const POS_Q: &str = "pos_q";
+    /// DeBERTa-v2, derived at load: the key projection of the same rows, `[2·span, d]`.
+    pub const POS_K: &str = "pos_k";
 }
 
 /// Word embeddings, `[vocab, d]`.
@@ -63,6 +68,16 @@ pub const HEAD_CLS_W: &str = "head.cls.w";
 /// Classifier bias.
 pub const HEAD_CLS_B: &str = "head.cls.b";
 
+/// MPNet's relative attention bias, **transposed** against the checkpoint to `[heads][buckets]`
+/// (the `nattn_flash_relbias_h64` table; `relative_attention_bias.weight` is `[buckets, heads]`).
+pub const REL_BIAS: &str = "rel.bias";
+/// DeBERTa-v2's relative embeddings, `[2·span, d]` (`encoder.rel_embeddings`).
+pub const REL_EMB: &str = "rel.emb";
+/// The relative embeddings' layer norm weight (`encoder.LayerNorm`, `norm_rel_ebd = layer_norm`).
+pub const REL_LN_W: &str = "rel.ln.w";
+/// Its bias.
+pub const REL_LN_B: &str = "rel.ln.b";
+
 /// The name of a per-layer tensor.
 #[must_use]
 pub fn layer(index: usize, part: &str) -> String {
@@ -81,15 +96,20 @@ pub fn dense_b(k: usize) -> String {
     format!("head.dense.{k}.b")
 }
 
-/// Every tensor of a model, with its shape, in a fixed order.
+/// Every stored tensor of a model, with its shape, in a fixed order.
 #[must_use]
-pub fn tensor_shapes(family: Family, dims: &Dims, head: &Head) -> Vec<(String, Vec<usize>)> {
+pub fn tensor_shapes(
+    family: Family,
+    dims: &Dims,
+    head: &Head,
+    relative: Option<&Relative>,
+) -> Vec<(String, Vec<usize>)> {
     use part::*;
     let (d, ffn) = (dims.hidden_size, dims.intermediate_size);
-    let mut out: Vec<(String, Vec<usize>)> = vec![
-        (EMB_WORD.into(), vec![dims.vocab_size, d]),
-        (EMB_POS.into(), vec![dims.max_position_embeddings, d]),
-    ];
+    let mut out: Vec<(String, Vec<usize>)> = vec![(EMB_WORD.into(), vec![dims.vocab_size, d])];
+    if family.has_position_table() {
+        out.push((EMB_POS.into(), vec![dims.max_position_embeddings, d]));
+    }
     if family.has_token_types() {
         out.push((EMB_TYPE.into(), vec![dims.type_vocab_size, d]));
     }
@@ -113,7 +133,20 @@ pub fn tensor_shapes(family: Family, dims: &Dims, head: &Head) -> Vec<(String, V
             out.push((layer(i, p), shape));
         }
     }
+    match relative {
+        Some(Relative::Buckets { buckets, .. }) => {
+            out.push((REL_BIAS.into(), vec![dims.num_heads, *buckets]));
+        }
+        Some(r @ Relative::Disentangled { .. }) => {
+            out.push((REL_EMB.into(), vec![r.rel_rows(), d]));
+            out.push((REL_LN_W.into(), vec![d]));
+            out.push((REL_LN_B.into(), vec![d]));
+        }
+        None => {}
+    }
     match head {
+        // A backbone's head is someone else's (GLiNER, RF-E4): no tensors here.
+        Head::Tokens => {}
         Head::Classify { labels, .. } => {
             out.push((HEAD_POOL_W.into(), vec![d, d]));
             out.push((HEAD_POOL_B.into(), vec![d]));
@@ -191,7 +224,7 @@ pub fn wav2vec2_shapes(dims: &Dims, audio: &AudioDims, head: &Head) -> Vec<(Stri
         out.push((name.to_string(), shape));
     }
     out.extend(
-        tensor_shapes(Family::Wav2vec2, dims, head)
+        tensor_shapes(Family::Wav2vec2, dims, head, None)
             .into_iter()
             .filter(|(n, _)| n.starts_with("layer.")),
     );
@@ -204,14 +237,38 @@ pub fn wav2vec2_shapes(dims: &Dims, audio: &AudioDims, head: &Head) -> Vec<(Stri
     out
 }
 
-/// Every tensor a manifest's model has: [`wav2vec2_shapes`] for an audio model, else
+/// Every tensor a manifest's model stores: [`wav2vec2_shapes`] for an audio model, else
 /// [`tensor_shapes`].
 #[must_use]
 pub fn manifest_shapes(manifest: &Manifest) -> Vec<(String, Vec<usize>)> {
     match &manifest.audio {
         Some(audio) => wav2vec2_shapes(&manifest.dims, audio, &manifest.head),
-        None => tensor_shapes(manifest.family, &manifest.dims, &manifest.head),
+        None => tensor_shapes(
+            manifest.family,
+            &manifest.dims,
+            &manifest.head,
+            manifest.relative.as_ref(),
+        ),
     }
+}
+
+/// The tensors a device pass reads that the file does not store, computed once at load
+/// ([`crate::reference::relative::derived`]): DeBERTa-v2's per-layer [`part::POS_Q`] and
+/// [`part::POS_K`].
+#[must_use]
+pub fn derived_shapes(manifest: &Manifest) -> Vec<(String, Vec<usize>)> {
+    let Some(r @ Relative::Disentangled { .. }) = manifest.relative else {
+        return Vec::new();
+    };
+    let shape = vec![r.rel_rows(), manifest.dims.hidden_size];
+    (0..manifest.dims.num_layers)
+        .flat_map(|k| {
+            [
+                (layer(k, part::POS_Q), shape.clone()),
+                (layer(k, part::POS_K), shape.clone()),
+            ]
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -237,7 +294,7 @@ mod tests {
             labels: vec!["a".into(), "b".into()],
             activation: Activation::Softmax,
         };
-        let shapes = tensor_shapes(Family::Distilbert, &dims, &head);
+        let shapes = tensor_shapes(Family::Distilbert, &dims, &head, None);
         assert!(shapes.iter().all(|(n, _)| n != EMB_TYPE));
         assert!(shapes.contains(&(layer(0, part::QKV_W), vec![24, 8])));
         assert!(shapes.contains(&(HEAD_CLS_W.to_string(), vec![2, 8])));

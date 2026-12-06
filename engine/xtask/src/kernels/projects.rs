@@ -166,6 +166,7 @@ like engine/kernels/",
             Area::new("nconv", &[Tier::Sm75]),
             Area::new("npool", &[Tier::Sm75]),
             Area::new("nhead", &[Tier::Sm75]),
+            Area::new("nlstm", &[Tier::Sm75]),
         ],
         pins: PINS,
         cubin_arches: CUBIN_ARCHES,
@@ -276,7 +277,10 @@ mod tests {
             );
             names.push(area.name());
         }
-        assert_eq!(names, ["nembed", "nattn", "nconv", "npool", "nhead"]);
+        assert_eq!(
+            names,
+            ["nembed", "nattn", "nconv", "npool", "nhead", "nlstm"]
+        );
         assert!(names.contains(&NN.build.tier_crate.example_area));
         // No area name may collide with the Whisper areas `ot-nn` also loads.
         for whisper in WHISPER.build.areas {

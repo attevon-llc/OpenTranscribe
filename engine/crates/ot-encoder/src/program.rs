@@ -12,6 +12,9 @@
 //! Every region starts at its buffer's first element, so every product operand starts on the
 //! allocation's 16-byte boundary that cuBLASLt plans require (cudakit `MATMUL_ALIGNMENT`).
 
+use ot_nn::kernels::deberta::DebertaScratch;
+use ot_nn::reference::deberta::{DebertaAttention, RelPositions};
+
 use crate::batch::TokenBatch;
 use crate::error::EncoderError;
 use crate::graph::PassKey;
@@ -89,11 +92,15 @@ pub struct Gemm {
 /// One step of a pass.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
-    /// `nembed_ln` of the pass's ids into `out`: word (+ token type) + position rows, then the
-    /// embedding layer norm (`emb.*` tensors).
+    /// `nembed_ln` of the pass's ids into `out`: word (+ token type) (+ position) rows, then
+    /// the embedding layer norm (`emb.*` tensors).
     Embed {
         /// `[tokens][d]`.
         out: Region,
+        /// Whether the family adds an absolute position row (not DeBERTa-v3).
+        positions: bool,
+        /// Zero padded rows after the norm (DeBERTa-v2 multiplies by the mask).
+        mask_padded: bool,
         /// Position of a row's first token: 0, or RoBERTa's `pad_token_id + 1`.
         pos_offset: i32,
         /// The position padded tokens take (RoBERTa's `pad_token_id`), `None` to keep counting.
@@ -123,6 +130,44 @@ pub enum Op {
         head_dim: usize,
         /// Score scale.
         scale: f32,
+    },
+    /// `nattn_flash_relbias_h64`: [`Op::Attention`] at heads of 64 with MPNet's relative
+    /// position bias, the FP32 `[heads][32]` table `table`, added to each scaled score.
+    RelBiasAttention {
+        /// Fused `[tokens][3d]`.
+        qkv: Region,
+        /// `[tokens][d]`.
+        out: Region,
+        /// Model width.
+        d: usize,
+        /// Head width (the kernel takes 64; the host emulation any).
+        head_dim: usize,
+        /// Score scale, `1 / sqrt(head_dim)`.
+        scale: f32,
+        /// The bias table's layout name ([`crate::layout::REL_BIAS`]).
+        table: String,
+    },
+    /// DeBERTa-v2's unfused disentangled attention (`ot_nn::kernels::deberta`) of the pass's
+    /// rows `first..first + items`: their content, c2p and p2c scores against layer `layer`'s
+    /// `pos_q` / `pos_k`, `nattn_deberta_rel`, `P · V` into the same rows of `out`. A pass is
+    /// cut into such chunks so the scratch between the launches stays bounded.
+    Disentangled {
+        /// Fused `[tokens][3d]` of the whole pass.
+        qkv: Region,
+        /// `[tokens][d]` of the whole pass.
+        out: Region,
+        /// Model width.
+        d: usize,
+        /// Head width.
+        head_dim: usize,
+        /// The layer whose projections of the relative embeddings are used.
+        layer: usize,
+        /// The relative position settings.
+        positions: RelPositions,
+        /// First row of the chunk.
+        first: usize,
+        /// Rows in the chunk.
+        items: usize,
     },
     /// `wenc_add_layernorm`: `x = x + dx`, then `dx = LN(x)`.
     AddLayerNorm {
@@ -227,6 +272,14 @@ pub enum Readback {
         /// FP32 scores.
         scores: Region,
     },
+    /// A backbone's hidden states: the FP16 `[class][bucket][d]` the last layer left, of which
+    /// the host keeps the valid tokens.
+    Tokens {
+        /// The FP16 activations.
+        x: Region,
+        /// Model width.
+        d: usize,
+    },
     /// A sentence embedding: `[class][width]` FP32 values, then the host tail.
     Embeddings {
         /// The values.
@@ -252,6 +305,10 @@ pub struct Program {
 /// Elements of each arena buffer a program needs, and its input sizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ArenaSizes {
+    /// The disentangled attention's scratch (`ot_nn` `DebertaScratch::needs`): elements of the
+    /// scores (FP32) and probabilities (FP16), and of each of c2p and p2c (FP32); zero for a
+    /// family without it.
+    pub rel: [usize; 2],
     /// FP16 buffers, [`Buf::HALF`] order.
     pub half: [usize; 4],
     /// FP32 buffers, [`Buf::FLOAT`] order.
@@ -268,6 +325,7 @@ impl ArenaSizes {
     pub fn max(self, other: Self) -> Self {
         let pick = |a: usize, b: usize| a.max(b);
         Self {
+            rel: std::array::from_fn(|i| pick(self.rel[i], other.rel[i])),
             half: std::array::from_fn(|i| pick(self.half[i], other.half[i])),
             float: std::array::from_fn(|i| pick(self.float[i], other.float[i])),
             tokens: pick(self.tokens, other.tokens),
@@ -281,12 +339,15 @@ impl ArenaSizes {
         *self == self.max(*need)
     }
 
-    /// Bytes of the arena: two per FP16 value, four per FP32 value, id and length.
+    /// Bytes of the arena: two per FP16 value, four per FP32 value, id and length, and the
+    /// disentangled scratch (scores FP32 + probabilities FP16, c2p + p2c FP32).
     #[must_use]
     pub fn bytes(&self) -> usize {
         2 * self.half.iter().sum::<usize>()
             + 4 * self.float.iter().sum::<usize>()
             + 4 * (2 * self.tokens + self.rows)
+            + 6 * self.rel[0]
+            + 8 * self.rel[1]
     }
 
     fn grow(&mut self, r: Region) {
@@ -315,6 +376,23 @@ impl Program {
             for r in op.regions() {
                 s.grow(r);
             }
+            if let Op::Disentangled {
+                d,
+                head_dim,
+                positions,
+                items,
+                ..
+            } = op
+            {
+                let need = DebertaScratch::needs(DebertaAttention {
+                    batch: *items,
+                    seq: self.key.bucket,
+                    d: *d,
+                    head_dim: *head_dim,
+                    positions: *positions,
+                });
+                s.rel = std::array::from_fn(|i| s.rel[i].max(need[i]));
+            }
         }
         match &self.readback {
             Readback::Scores { logits, scores, .. } => {
@@ -322,17 +400,21 @@ impl Program {
                 s.grow(*scores);
             }
             Readback::Embeddings { values, .. } => s.grow(*values),
+            Readback::Tokens { x, .. } => s.grow(*x),
         }
         s
     }
 
-    /// The weights the device keeps in FP32 (the classifier bias, `Dense` layers); every other
-    /// tensor is FP16.
+    /// The weights the device keeps in FP32 (the classifier bias, `Dense` layers, MPNet's bias
+    /// table); every other tensor is FP16.
     #[must_use]
     pub fn f32_weights(&self) -> Vec<String> {
         let mut out = Vec::new();
         for op in &self.ops {
             match op {
+                Op::RelBiasAttention { table, .. } if !out.contains(table) => {
+                    out.push(table.clone());
+                }
                 Op::LinearF32(g) => out.extend(g.b.iter().cloned()),
                 Op::DenseF32(g) => {
                     out.push(g.w.clone());
@@ -354,7 +436,9 @@ impl Op {
             Self::Linear { gemm, .. } | Self::LinearF32(gemm) | Self::DenseF32(gemm) => {
                 vec![gemm.x, gemm.y]
             }
-            Self::Attention { qkv, out, .. } => vec![*qkv, *out],
+            Self::Attention { qkv, out, .. }
+            | Self::RelBiasAttention { qkv, out, .. }
+            | Self::Disentangled { qkv, out, .. } => vec![*qkv, *out],
             Self::AddLayerNorm { x, dx, .. } => vec![*x, *dx],
             Self::Gelu { x }
             | Self::Tanh { x }
@@ -455,10 +539,10 @@ pub trait Executor {
         stages: Option<&mut Stages>,
     ) -> Result<(), EncoderError>;
 
-    /// Reads an FP32 region back.
+    /// Reads a region back, widening FP16 to `f32`.
     ///
     /// # Errors
     ///
-    /// [`EncoderError`] when the region is not FP32 or the copy fails.
+    /// [`EncoderError`] when the copy fails.
     fn read(&mut self, region: Region) -> Result<Vec<f32>, EncoderError>;
 }

@@ -3,7 +3,8 @@
 //! sentence-transformers model `modules.json` with its module folders.
 //!
 //! Field references: the `transformers` 5.10.4 configuration classes (`BertConfig`,
-//! `XLMRobertaConfig`, `DistilBertConfig`), the `model.safetensors.index.json` weight map the Hub
+//! `XLMRobertaConfig`, `DistilBertConfig`, `MPNetConfig`, `DebertaV2Config`), GLiNER 0.2.30's
+//! `gliner_config.json` (the backbone's configuration under `encoder_config`), the `model.safetensors.index.json` weight map the Hub
 //! writes for sharded checkpoints, and sentence-transformers 5.7.0's module files
 //! (`modules.json`; `Pooling`'s `config.json` in both the current `pooling_mode` form and the
 //! legacy `pooling_mode_*_tokens` booleans; `Dense`'s `config.json` and `model.safetensors`).
@@ -15,7 +16,7 @@ use ot_whisper::export::snapshot::{HfWeights, read_json};
 use serde::Deserialize;
 
 use super::ExportError;
-use crate::config::{Dims, Family};
+use crate::config::{Dims, Family, Relative};
 use crate::head::{Activation, DenseActivation, DenseLayer, Head, PoolerActivation, Pooling};
 
 /// `config.json`, the fields the runtime reads, under both naming schemes.
@@ -23,8 +24,9 @@ use crate::head::{Activation, DenseActivation, DenseLayer, Head, PoolerActivatio
 pub(super) struct HfConfig {
     #[serde(default)]
     model_type: String,
+    // `null` in a GLiNER `encoder_config`.
     #[serde(default)]
-    architectures: Vec<String>,
+    architectures: Option<Vec<String>>,
     hidden_size: Option<usize>,
     dim: Option<usize>,
     num_hidden_layers: Option<usize>,
@@ -46,7 +48,29 @@ pub(super) struct HfConfig {
     problem_type: Option<String>,
     sbert_ce_default_activation_function: Option<String>,
     sentence_transformers: Option<HashMap<String, serde_json::Value>>,
+    // MPNet.
+    relative_attention_num_buckets: Option<usize>,
+    // DeBERTa-v2 (`DebertaV2Config`).
+    relative_attention: Option<bool>,
+    position_buckets: Option<i64>,
+    max_relative_positions: Option<i64>,
+    norm_rel_ebd: Option<String>,
+    share_att_key: Option<bool>,
+    pos_att_type: Option<serde_json::Value>,
+    position_biased_input: Option<bool>,
+    conv_kernel_size: Option<usize>,
+    embedding_size: Option<usize>,
+    attention_head_size: Option<usize>,
 }
+
+/// `gliner_config.json`: the backbone's configuration is `encoder_config`.
+#[derive(Debug, Deserialize)]
+pub(super) struct GlinerConfig {
+    pub(super) encoder_config: HfConfig,
+}
+
+/// Where GLiNER keeps its backbone's weights (`model.token_rep_layer.bert_layer.model`).
+pub(super) const GLINER_BACKBONE: &str = "token_rep_layer.bert_layer.model.";
 
 fn need(value: Option<usize>, name: &str) -> Result<usize, ExportError> {
     value.ok_or_else(|| ExportError::Invalid(format!("config.json has no `{name}`")))
@@ -58,7 +82,7 @@ impl HfConfig {
             .filter(|f| !f.is_audio())
             .ok_or_else(|| {
                 ExportError::Unsupported(format!(
-                    "model_type `{}` (bert, roberta, xlm-roberta, distilbert)",
+                    "model_type `{}` (bert, roberta, xlm-roberta, distilbert, mpnet, deberta-v2)",
                     self.model_type
                 ))
             })
@@ -67,7 +91,9 @@ impl HfConfig {
     pub(super) fn dims(&self, family: Family) -> Result<Dims, ExportError> {
         let act = match family {
             Family::Distilbert => self.activation.as_deref(),
-            Family::Bert | Family::Roberta => self.hidden_act.as_deref(),
+            Family::Bert | Family::Roberta | Family::Mpnet | Family::DebertaV2 => {
+                self.hidden_act.as_deref()
+            }
             Family::Wav2vec2 => {
                 return Err(ExportError::Unsupported(
                     "wav2vec2 exports in export::wav2vec2".into(),
@@ -109,13 +135,101 @@ impl HfConfig {
                 intermediate_size: need(self.intermediate_size, "intermediate_size")?,
                 vocab_size: self.vocab_size,
                 max_position_embeddings: self.max_position_embeddings,
-                type_vocab_size: need(self.type_vocab_size, "type_vocab_size")?,
+                type_vocab_size: match family {
+                    // MPNetConfig has no token types; DeBERTa-v3's are 0 (checked below).
+                    Family::Mpnet => 0,
+                    Family::DebertaV2 => self.type_vocab_size.unwrap_or(0),
+                    _ => need(self.type_vocab_size, "type_vocab_size")?,
+                },
                 layer_norm_eps: self.layer_norm_eps.unwrap_or(1e-12),
                 pad_token_id: self.pad_token_id.unwrap_or(0),
             }
         };
+        // `MPNetEmbeddings.padding_idx = 1` regardless of the config: positions and the mask
+        // follow id 1, so another pad id would disagree with the model.
+        if family == Family::Mpnet && dims.pad_token_id != 1 {
+            return Err(ExportError::Unsupported(format!(
+                "MPNet pad_token_id {} (the model hard-codes padding_idx 1)",
+                dims.pad_token_id
+            )));
+        }
         dims.validate(family).map_err(ExportError::Invalid)?;
         Ok(dims)
+    }
+
+    /// The relative attention of an MPNet or DeBERTa-v2 config, `None` for any other family.
+    ///
+    /// MPNet: `compute_position_bias` always buckets 32 to distance 128, so the table must have
+    /// 32 rows. DeBERTa-v2: the variant GLiNER's backbone is (relative attention with shared
+    /// keys, p2c and c2p, no absolute positions, normalised relative embeddings, no
+    /// convolution, no token types, no embedding projection); anything else is refused rather
+    /// than half-run.
+    pub(super) fn relative(&self, family: Family) -> Result<Option<Relative>, ExportError> {
+        let refuse = |what: String| Err(ExportError::Unsupported(what));
+        match family {
+            Family::Mpnet => match self.relative_attention_num_buckets.unwrap_or(32) {
+                32 => Ok(Some(Relative::MPNET)),
+                n => refuse(format!(
+                    "MPNet with {n} relative buckets (the model buckets 32)"
+                )),
+            },
+            Family::DebertaV2 => self.disentangled().map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    fn disentangled(&self) -> Result<Relative, ExportError> {
+        let refuse = |what: &str| Err(ExportError::Unsupported(format!("DeBERTa-v2 {what}")));
+        let kinds: Vec<String> = match &self.pos_att_type {
+            Some(serde_json::Value::String(s)) => {
+                s.split('|').map(|k| k.trim().to_lowercase()).collect()
+            }
+            Some(serde_json::Value::Array(a)) => a
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::to_lowercase)
+                .collect(),
+            _ => Vec::new(),
+        };
+        let both = kinds.len() == 2
+            && kinds.iter().any(|k| k == "p2c")
+            && kinds.iter().any(|k| k == "c2p");
+        let norm = self
+            .norm_rel_ebd
+            .as_deref()
+            .is_some_and(|n| n.split('|').any(|p| p.trim() == "layer_norm"));
+        if self.relative_attention != Some(true) {
+            return refuse("without relative attention");
+        }
+        if self.share_att_key != Some(true) || !both {
+            return refuse("attention other than shared keys with p2c and c2p");
+        }
+        if self.position_biased_input != Some(false) {
+            return refuse("with absolute positions in the input (position_biased_input)");
+        }
+        if !norm {
+            return refuse("without the relative embedding layer norm (norm_rel_ebd)");
+        }
+        if self.conv_kernel_size.unwrap_or(0) > 0 {
+            return refuse("with the first layer's convolution (conv_kernel_size)");
+        }
+        let hidden = self.hidden_size.unwrap_or(0);
+        if self.embedding_size.is_some_and(|e| e != hidden) {
+            return refuse("with an embedding projection (embedding_size)");
+        }
+        let heads = self.num_attention_heads.unwrap_or(1).max(1);
+        if self
+            .attention_head_size
+            .is_some_and(|h| h * heads != hidden)
+        {
+            return refuse("with attention_head_size apart from the width");
+        }
+        let positive = |v: Option<i64>| v.filter(|v| *v > 0).and_then(|v| usize::try_from(v).ok());
+        Ok(Relative::Disentangled {
+            position_buckets: positive(self.position_buckets).unwrap_or(0),
+            max_relative_positions: positive(self.max_relative_positions)
+                .unwrap_or(self.max_position_embeddings),
+        })
     }
 
     /// The classifier head of a `*ForSequenceClassification` checkpoint.
@@ -123,6 +237,7 @@ impl HfConfig {
         if !self
             .architectures
             .iter()
+            .flatten()
             .any(|a| a.ends_with("ForSequenceClassification"))
         {
             return Err(ExportError::Unsupported(format!(
@@ -134,7 +249,11 @@ impl HfConfig {
         Ok(Head::Classify {
             pooler: match family {
                 Family::Distilbert => PoolerActivation::Relu,
-                Family::Bert | Family::Roberta | Family::Wav2vec2 => PoolerActivation::Tanh,
+                Family::Bert
+                | Family::Roberta
+                | Family::Mpnet
+                | Family::DebertaV2
+                | Family::Wav2vec2 => PoolerActivation::Tanh,
             },
             activation: self.activation_fn(labels.len())?,
             labels,
@@ -352,24 +471,31 @@ pub(super) fn st_max_seq_length(dir: &Path) -> Result<Option<usize>, ExportError
     Ok(cfg.max_seq_length)
 }
 
-/// Opens the snapshot's weights through `ot_whisper`'s shared reader, with the base model's
-/// prefix of a task checkpoint (`bert.`, `roberta.`, `distilbert.`) or none for a bare model
-/// save. A folder with pickle weights only is refused here, before anything is mapped.
-pub(super) fn open_weights(dir: &Path, family: Family) -> Result<HfWeights, ExportError> {
+/// The base model's prefix in a task checkpoint of `family` (`bert.`, `roberta.`, ...).
+pub(super) fn base_prefix(family: Family) -> &'static str {
+    match family {
+        Family::Bert => "bert.",
+        Family::Roberta => "roberta.",
+        Family::Distilbert => "distilbert.",
+        Family::Wav2vec2 => "wav2vec2.",
+        Family::Mpnet => "mpnet.",
+        Family::DebertaV2 => "deberta.",
+    }
+}
+
+/// Opens the snapshot's weights through `ot_whisper`'s shared reader, the encoder's tensors
+/// under the first of `prefixes` that has them (a task checkpoint's base prefix, `""` for a
+/// bare model save, GLiNER's [`GLINER_BACKBONE`]). A folder with pickle weights only is refused
+/// here, before anything is mapped.
+pub(super) fn open_weights(dir: &Path, prefixes: &[&str]) -> Result<HfWeights, ExportError> {
     if !dir.join("model.safetensors").is_file()
         && !dir.join("model.safetensors.index.json").is_file()
     {
         return Err(no_safetensors(dir));
     }
-    let base = match family {
-        Family::Bert => "bert.",
-        Family::Roberta => "roberta.",
-        Family::Distilbert => "distilbert.",
-        Family::Wav2vec2 => "wav2vec2.",
-    };
     Ok(HfWeights::open(
         dir,
-        &[base, ""],
+        prefixes,
         "embeddings.word_embeddings.weight",
     )?)
 }

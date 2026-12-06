@@ -235,3 +235,40 @@ fn a_gender_clip_cap_outside_two_to_twenty_seconds_is_rejected() {
     let f = operator("[models.gender]\nmax_clip_seconds = 2.0\n");
     assert!(check_file(f.path()).is_ok());
 }
+
+#[test]
+fn parakeet_scriptrs_defaults_are_scriptrs_own_and_rows_must_hold_max_batch() {
+    let loaded = check_file(operator("").path()).unwrap();
+    let p = &loaded.config.models.parakeet_tdt_0_6b_v3;
+    assert_eq!(
+        (
+            p.scriptrs.decoder_rows,
+            p.scriptrs.frames_per_batch,
+            p.scriptrs.min_batch
+        ),
+        (64, 8192, 6)
+    );
+    assert_eq!((p.slices.min_s, p.slices.max_s), (240, 600));
+    assert!(
+        p.scriptrs
+            .dir
+            .ends_with("01ffcdb65d1e0087f4f12bbe87f5413f9b429626")
+    );
+    let err = check_file(
+        operator(
+            "[models.parakeet-tdt-0_6b-v3.batching]\nmax_batch = 32\n\
+             [models.parakeet-tdt-0_6b-v3.scriptrs]\ndecoder_rows = 16\n",
+        )
+        .path(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        err.contains("models.parakeet-tdt-0_6b-v3.scriptrs.decoder_rows"),
+        "{err}"
+    );
+    let err = check_file(operator("[models.parakeet-tdt-0_6b-v3.slices]\nmin_s = 700\n").path())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("models.parakeet-tdt-0_6b-v3.slices"), "{err}");
+}

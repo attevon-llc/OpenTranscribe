@@ -44,6 +44,7 @@ fn search(loaded: &Loaded, width: usize) -> TestResult<WindowSearch> {
         max_new_tokens: Some(80),
         max_initial_timestamp_index: 50,
         num_hypotheses: 1,
+        detect_language: false,
     })
 }
 

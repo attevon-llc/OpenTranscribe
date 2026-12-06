@@ -64,6 +64,7 @@ pub fn batched_search(
         max_new_tokens,
         max_initial_timestamp_index: 50,
         num_hypotheses: 1,
+        detect_language: false,
     })
 }
 

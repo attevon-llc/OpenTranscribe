@@ -61,6 +61,11 @@ pub struct WindowSearch {
     /// Hypotheses a beam search returns (faster-whisper asks for 1); sampling returns all
     /// `best_of` rows.
     pub num_hypotheses: usize,
+    /// The window is a language detection, CTranslate2's `detect_language` and not its
+    /// `generate`: the prompt is `<|startoftranscript|>` alone and the one token chosen after it
+    /// is the language, so the timestamp rules a prompt without `<|notimestamps|>` would turn
+    /// on are not applied ([`crate::lid`]).
+    pub detect_language: bool,
 }
 
 /// The decoded window.
@@ -156,7 +161,8 @@ impl Mode {
 /// `1..=round(beam_size * patience)`, or no sampled row.
 pub fn plan_window(prompt: &[u32], search: &WindowSearch) -> Result<WindowPlan, DecodeError> {
     let mut rules = search.rules.clone();
-    let layout = prompt_layout(prompt, &rules)?;
+    let mut layout = prompt_layout(prompt, &rules)?;
+    layout.timestamps &= !search.detect_language;
     rules.timestamps = layout
         .timestamps
         .then_some(search.max_initial_timestamp_index);

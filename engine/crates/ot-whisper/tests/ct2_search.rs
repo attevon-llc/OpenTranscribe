@@ -180,6 +180,7 @@ fn search(fixture: &Fixture, case: &Case) -> TestResult<WindowSearch> {
         max_new_tokens: max_new_tokens(case),
         max_initial_timestamp_index: o.max_initial_timestamp_index,
         num_hypotheses: o.num_hypotheses,
+        detect_language: false,
     })
 }
 

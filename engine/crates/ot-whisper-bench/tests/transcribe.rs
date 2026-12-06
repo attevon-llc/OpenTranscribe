@@ -291,25 +291,44 @@ fn the_cuda_device_refuses_gpu_0_before_any_driver_call() -> Res {
 
 #[test]
 fn the_device_log_mel_needs_the_cuda_device() -> Res {
+    refused_on_the_host(&["--device-mel"], "--device-mel needs --device cuda")
+}
+
+#[test]
+fn device_pcm_and_a_tune_file_need_the_cuda_device() -> Res {
+    refused_on_the_host(&["--device-pcm"], "--device-pcm needs --device cuda")?;
+    refused_on_the_host(
+        &["--tune-dir", "/nonexistent"],
+        "--tune-dir needs --device cuda",
+    )
+}
+
+/// `transcribe --device host` with `flags` exits 1 with `message` and writes nothing.
+fn refused_on_the_host(flags: &[&str], message: &str) -> Res {
     let dir = tempfile::tempdir()?;
     let model = export(dir.path())?;
     let out = dir.path().join("native");
-    let done = bench(&[
-        "transcribe",
-        "--device",
-        "host",
-        "--device-mel",
+    let mut args = vec!["transcribe", "--device", "host"];
+    args.extend_from_slice(flags);
+    let model = model.to_string_lossy().into_owned();
+    let out_arg = out.to_string_lossy().into_owned();
+    args.extend_from_slice(&[
         "--model",
-        &model.to_string_lossy(),
+        &model,
         "--windows",
         "/nonexistent",
         "--tokenizer",
         "/nonexistent",
         "--out",
-        &out.to_string_lossy(),
-    ])?;
+        &out_arg,
+    ]);
+    let done = bench(&args)?;
     assert_eq!(done.status.code(), Some(1), "{}", text(&done.stderr));
-    assert!(text(&done.stderr).contains("--device-mel needs --device cuda"));
+    assert!(
+        text(&done.stderr).contains(message),
+        "{}",
+        text(&done.stderr)
+    );
     assert!(!out.exists(), "nothing is written");
     Ok(())
 }

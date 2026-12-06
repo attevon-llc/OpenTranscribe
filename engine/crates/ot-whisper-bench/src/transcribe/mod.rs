@@ -177,11 +177,15 @@ pub fn run(args: &Args) -> Result<String, TranscribeError> {
     let heads = weights.manifest().alignment_heads.clone();
     let shape = aligning_shape(&dims, args.groups, args.beam, heads.len());
     match args.device {
-        Device::Host if args.device_mel || args.device_pcm || args.tune_dir.is_some() => {
-            Err(TranscribeError::Usage(
-                "--device-mel, --device-pcm and --tune-dir need --device cuda: they run on the GPU",
-            ))
-        }
+        Device::Host if args.device_mel => Err(TranscribeError::Usage(
+            "--device-mel needs --device cuda: the log-mel kernels run on the GPU",
+        )),
+        Device::Host if args.device_pcm => Err(TranscribeError::Usage(
+            "--device-pcm needs --device cuda: the device front end runs on the GPU",
+        )),
+        Device::Host if args.tune_dir.is_some() => Err(TranscribeError::Usage(
+            "--tune-dir needs --device cuda: the tuned algorithms are cuBLASLt's",
+        )),
         Device::Cuda if args.device_mel && args.device_pcm => Err(TranscribeError::Usage(
             "--device-pcm already computes the log-mel on the device; drop --device-mel",
         )),

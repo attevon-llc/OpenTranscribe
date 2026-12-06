@@ -2,7 +2,7 @@
 
 Static, for the reason ``test_nginx_websocket_origin_headers.py`` is: the dynamic proof needs a
 running prod or PKI stack. ``/engine/<engine id>/v1/live`` must exist in every shipped config,
-reach the engine through a variable and Docker's resolver (the optional-upstream rule of
+reach only the engines it lists, through a variable and Docker's resolver (the optional-upstream rule of
 ``frontend/CLAUDE.md``: nginx refuses to start on a literal host that does not resolve), upgrade
 the connection, forward the browser's ``Origin`` (the engine checks it against its allow-list),
 outlive the longest live session, and log with a format that never names the
@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
+import yaml
 
 pytestmark = pytest.mark.unit
 
@@ -77,9 +79,37 @@ def _config(relative: str) -> str:
 def test_the_upstream_is_a_variable_resolved_per_request(relative: str, index: int):
     assert re.search(r"\bresolver\s+127\.0\.0\.11\b", _config(relative)), "no Docker resolver"
     body = _location(relative, index)
-    assert re.search(r"\bset\s+\$live_upstream\s+\$eng:8710\s*;", body), body
+    assert not re.search(r"\bset\s+\$live_upstream\b", body), "the upstream comes from the map"
     # A literal host would stop nginx from starting when no engine is up.
     assert re.search(r"proxy_pass\s+http://\$live_upstream/v1/live\s*;", body), body
+
+
+def _engine_hosts() -> set[str]:
+    """The engine's host name on the compose network, as the API derives it (``engine_pick``)."""
+    compose = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    env = dict(e.split("=", 1) for e in compose["services"]["backend"]["environment"])
+    return {urlsplit(env["DIAR_NATIVE_URL"]).hostname or ""}
+
+
+def _allowlist(relative: str) -> dict[str, str]:
+    block = re.search(r"map\s+\$eng\s+\$live_upstream\s*\{([^}]*)\}", _config(relative))
+    assert block, f"{relative}: no map of the engines the socket may reach"
+    return dict(re.findall(r"^\s*(\S+)\s+(\S+?);", block.group(1), re.M))
+
+
+@pytest.mark.parametrize(("relative", "index"), LOCATIONS)
+def test_only_listed_engines_are_proxied_to(relative: str, index: int):
+    """The name in the URL is the client's: without an allow-list nginx would connect to any
+    compose host (the database, the cache) on the engine port."""
+    allowed = _allowlist(relative)
+    assert allowed.pop("default") == '""', "an unlisted name must get an empty upstream"
+    assert set(allowed) == _engine_hosts(), "the list is the engine host the API puts in tokens"
+    assert all(upstream == f"{host}:8710" for host, upstream in allowed.items())
+    body = _location(relative, index)
+    assert re.search(r'if\s*\(\$live_upstream\s*=\s*""\)\s*\{\s*return\s+404\s*;\s*\}', body), (
+        "an unlisted name must be refused before proxy_pass"
+    )
+    assert body.index("return 404") < body.index("proxy_pass")
 
 
 @pytest.mark.parametrize(("relative", "index"), LOCATIONS)

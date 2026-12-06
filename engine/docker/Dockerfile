@@ -7,8 +7,9 @@
 #   docker build -f engine/docker/Dockerfile --build-arg ENGINE_FEATURES=cpu .   # CPU-only
 #
 # The default features build the driver-only CUDA backend (speakrs `cuda-rtx30`, exact sm_86
-# cubins) beside the CPU one: no CUDA toolkit, cuDNN or cuBLAS is installed in any stage, the
-# GPU comes from the NVIDIA container runtime at run time. The portable `cuda` flavour and
+# cubins) beside the CPU one: no CUDA toolkit or cuDNN is installed in any stage, only the one
+# cuBLASLt library cudakit opens (stage 1b); the driver comes from the NVIDIA container runtime
+# at run time. The portable `cuda` flavour and
 # the CTranslate2 flavour are later lanes (plan section 3.4).
 #
 # Patched upstream crates (owner decision 2026-12-05: no published fork) are built from the
@@ -31,6 +32,30 @@ RUN apt-get update \
     && ot-ffmpeg install-build-packages \
     && rm -rf /var/lib/apt/lists/*
 RUN ot-ffmpeg build
+
+# -----------------------------------------------------------------------------
+# Stage 1b: cuBLASLt. Native Whisper and the encoders (gender, text) plan their GEMMs with
+# cuBLASLt, which cudakit opens at run time (libcublasLt.so.12 or .13 through the ldconfig
+# cache); speakrs and scriptrs do not need it. The image installs no CUDA toolkit, so the one
+# library comes from NVIDIA's own redistributable wheel (pypi.org/project/nvidia-cublas, the
+# CUDA 13 build the host toolkit's parity runs used, 13.10.0.20), pinned by sha256. It needs
+# nothing beyond glibc (readelf NEEDED: librt, libpthread, libdl, libm, libc). Licence: NVIDIA
+# CUDA EULA, which lists cuBLAS among the redistributable runtime files; its text travels with it.
+# -----------------------------------------------------------------------------
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS cublas
+ARG CUBLAS_WHEEL_URL=https://files.pythonhosted.org/packages/b4/12/16628161ed8c109c8c73b38167df50cbc630a8a6e6548e2534d461526c3c/nvidia_cublas-13.10.0.20-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl
+ARG CUBLAS_WHEEL_SHA256=dcc6d63884c53d07e267ce7e6feac17b2538cebaafec5db865736c3e28e4dc84
+# A failed download or checksum inside a pipe must fail the build (hadolint DL4006).
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL --retry 3 -o /tmp/cublas.whl "${CUBLAS_WHEEL_URL}" \
+    && echo "${CUBLAS_WHEEL_SHA256}  /tmp/cublas.whl" | sha256sum -c - \
+    && mkdir -p /opt/cublas/lib /opt/cublas/share/doc \
+    && unzip -q -j -d /opt/cublas/lib /tmp/cublas.whl 'nvidia/cu13/lib/libcublasLt.so.13' \
+    && unzip -q -j -d /opt/cublas/share/doc /tmp/cublas.whl '*/licenses/License.txt' \
+    && rm /tmp/cublas.whl
 
 # -----------------------------------------------------------------------------
 # Stage 2: build the binary.
@@ -117,6 +142,11 @@ COPY --from=ffmpeg /opt/ffmpeg/bin /opt/ffmpeg/bin
 COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/share/doc/ffmpeg /opt/ffmpeg/share/doc/ffmpeg
 RUN ot-ffmpeg register && ot-ffmpeg verify
+COPY --from=cublas /opt/cublas /opt/cublas
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN echo /opt/cublas/lib > /etc/ld.so.conf.d/ot-cublas.conf \
+    && ldconfig \
+    && ldconfig -p | grep -q 'libcublasLt.so.13 '
 
 # 1000:999, the same non-root identity as the backend image, so a shared volume is writable by
 # both (root CLAUDE.md, "Model Caching").

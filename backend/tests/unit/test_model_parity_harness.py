@@ -361,8 +361,22 @@ _HELPERS = {"oracle_common.py", "oracle_pii_units.py"}
 _ORACLES = sorted(p.name for p in _DIR.glob("oracle_*.py") if p.name not in _HELPERS)
 
 
+# Writes goldens from a corpus held in the file, so there is nothing to limit.
+_FIXED_CORPUS_ORACLES = {"oracle_tokenizer.py"}
+_EXPECTED_ORACLES = [
+    "oracle_embed.py",
+    "oracle_gender.py",
+    "oracle_gliner.py",
+    "oracle_presidio.py",
+    "oracle_rerank.py",
+    "oracle_tokenizer.py",
+    "oracle_toxicity.py",
+    "oracle_vad.py",
+]
+
+
 def test_every_oracle_prints_help_in_isolated_mode_without_loading_a_model() -> None:
-    assert len(_ORACLES) == 7
+    assert _ORACLES == _EXPECTED_ORACLES
     for name in _ORACLES:
         result = subprocess.run(
             [sys.executable, "-I", str(_DIR / name), "--help"],
@@ -372,7 +386,8 @@ def test_every_oracle_prints_help_in_isolated_mode_without_loading_a_model() -> 
             timeout=60,
         )
         assert result.returncode == 0, (name, result.stderr[-300:])
-        assert "--limit" in result.stdout, name
+        if name not in _FIXED_CORPUS_ORACLES:
+            assert "--limit" in result.stdout, name
 
 
 def test_chunking_cuts_every_size_characters_and_skips_blanks() -> None:

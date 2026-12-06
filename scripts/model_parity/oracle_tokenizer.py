@@ -17,8 +17,8 @@ every non-ASCII input below. The Rust test is
 
 from __future__ import annotations
 
+import argparse
 import json
-import sys
 from pathlib import Path
 
 from transformers import PreTrainedTokenizerFast
@@ -92,6 +92,8 @@ def main(fixture_dir: Path) -> None:
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    main(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument('fixture_dir', type=Path, help='directory holding tokenizer.json')
+    main(parser.parse_args().fixture_dir)

@@ -174,6 +174,12 @@ _VOICEPRINT_UPGRADE_REASON = (
     "xfail so the entry is deleted the moment the SPA calls the route."
 )
 
+_LIVE_REASON = (
+    "v0.8.0 issue #69 lane L4-A: the live session API ships before its UI, which is lane L4-F's "
+    "(docs/design/v080_opt_wave4_plan.md §3.2). Strict xfail so the entry is deleted the moment "
+    "the SPA calls the route."
+)
+
 _V3_V4_EMBEDDING_REASON = (
     "v0.8.0 Wave E: the voiceprint upgrade tab replaced EmbeddingMigrationSettings and "
     "EmbeddingConsistencySettings, and 1182d1bea deleted both panels, so these v3/v4 routes lost "
@@ -182,6 +188,11 @@ _V3_V4_EMBEDDING_REASON = (
 )
 
 _NOT_YET_VERIFIED: dict[str, str] = {
+    # --- live transcription (v0.8.0, issue #69): the session API, before lane L4-F's live view ---
+    "/api/live/engines": _LIVE_REASON,
+    "/api/live/sessions": _LIVE_REASON,
+    "/api/live/sessions/{session_uuid}": _LIVE_REASON,
+    "/api/live/sessions/{session_uuid}/token": _LIVE_REASON,
     # --- voiceprint upgrade (v0.8.0 Wave E): LE-C2's lib/api/voiceprintUpgrade.ts now calls
     # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
     # are gone. The CSV export is an href (UPGRADE_EXPORT_URLS), which this scanner cannot see.

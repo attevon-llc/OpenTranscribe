@@ -1,5 +1,5 @@
-//! The `Text` service in the engine server: the served roles and the gRPC service, over
-//! [`ot_engine_text::TextService`].
+//! The `Text` service in the engine server: the served roles, the gRPC service and the
+//! OpenAI-compatible embeddings route, over [`ot_engine_text::TextService`].
 //!
 //! Both deployment shapes come from `text.roles` (full-pipeline plan section 10.1): `["all"]`
 //! serves every capability this build has a backend for in this one process; a list of role
@@ -24,7 +24,7 @@ fn lane_config(ctx: &RouteCtx<'_>) -> LaneConfig {
 }
 
 /// Starts the `Text` service over `backends` with the configured roles and adds its gRPC
-/// service, its features and its models to `components`. A role named in
+/// service, its HTTP routes, its features and its models to `components`. A role named in
 /// `text.roles` without a backend leaves the engine not ready, naming the role.
 ///
 /// # Errors
@@ -62,6 +62,8 @@ pub fn install(
         Arc::clone(&service),
         ctx.settings.max_message_bytes,
     ));
+    components.http =
+        std::mem::take(&mut components.http).merge(crate::http::openai::router(service));
     Ok(())
 }
 

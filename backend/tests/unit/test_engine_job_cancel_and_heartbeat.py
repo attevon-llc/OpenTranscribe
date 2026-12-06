@@ -185,3 +185,37 @@ def test_the_lease_is_beaten_while_the_stream_is_open_and_not_after(task_seams, 
     assert engine_task.engine_job.run(context) == {"status": "ok"}
     assert beats_while_open[0] >= 4
     assert not beats.extra.wait(0.3), "the lease kept beating after the stream ended"
+
+
+def test_a_failure_in_this_task_cancels_the_engine_job(served):
+    """Anything but a worker shutdown that ends the stream early must not leave the job running.
+
+    The progress callback writes to the DB and the WebSocket; when it raised, the task marked the
+    file failed while the engine job kept its GPU lease.
+    """
+    engine = FakeEngine()
+    _running_job(engine, ends_on_cancel=False)
+    client = served(engine)
+
+    def broken_sink(*_args: object) -> None:
+        raise RuntimeError("progress write failed")
+
+    with pytest.raises(RuntimeError, match="progress write failed"):
+        engine_stream.consume_job(
+            client,
+            pb.JobRequest(job_id="job-1", file_ref="f"),
+            task_id="task-1",
+            throttle=ProgressThrottle(broken_sink),
+            timeout_s=30,
+            poll_s=POLL_S,
+            cancelled=lambda _t: False,
+            shutting_down=lambda: False,
+        )
+    assert engine.cancelled == ["job-1"]
+
+
+def test_a_finished_job_is_not_cancelled(served):
+    engine = FakeEngine(lambda r, c: iter([result_event(language="en", audio_duration_s=2.0)]))
+    client = served(engine)
+    _consume(client)
+    assert engine.cancelled == []

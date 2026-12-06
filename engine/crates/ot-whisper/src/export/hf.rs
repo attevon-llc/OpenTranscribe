@@ -238,16 +238,3 @@ pub(super) fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, 
         source,
     })
 }
-
-/// `(repository, revision)` from a Hub cache path `.../models--org--name/snapshots/<revision>`.
-#[must_use]
-pub fn snapshot_source(dir: &Path) -> Option<(String, String)> {
-    let revision = dir.file_name()?.to_str()?.to_string();
-    let snapshots = dir.parent()?;
-    if snapshots.file_name()? != "snapshots" {
-        return None;
-    }
-    let repo_dir = snapshots.parent()?.file_name()?.to_str()?;
-    let repository = repo_dir.strip_prefix("models--")?.replacen("--", "/", 1);
-    Some((repository, revision))
-}

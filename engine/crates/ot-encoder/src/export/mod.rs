@@ -8,8 +8,8 @@
 //! [`Exported::write`] or used in memory through [`TensorSource`]. Pickle-only checkpoints are
 //! refused with the conversion to run first (FD-4).
 //!
-//! It is `ot_whisper::export`'s pattern for this crate's layout; the option, provenance and hash
-//! helpers are `ot-whisper`'s.
+//! It is `ot_whisper::export`'s pattern for this crate's layout; the options, the provenance
+//! (`ot_whisper::export::snapshot`) and the hash helper are `ot-whisper`'s.
 
 mod convert;
 mod hf;
@@ -19,8 +19,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub use ot_whisper::export::ExportOptions;
-use ot_whisper::export::{hex, snapshot_source};
-use ot_whisper::manifest::{Source, TensorEntry, WeightDtype};
+use ot_whisper::export::{SnapshotError, hex, provenance};
+use ot_whisper::manifest::{TensorEntry, WeightDtype};
 use ot_whisper::st::StError;
 use safetensors::{Dtype, View};
 use sha2::{Digest, Sha256};
@@ -63,6 +63,14 @@ pub enum ExportError {
     /// The manifest the export would write is invalid.
     #[error(transparent)]
     Manifest(#[from] ManifestError),
+}
+
+impl From<SnapshotError> for ExportError {
+    fn from(e: SnapshotError) -> Self {
+        match e {
+            SnapshotError::Provenance(_) => Self::Invalid(e.to_string()),
+        }
+    }
 }
 
 /// One stored tensor: its little-endian bytes and the `f32` values they hold.
@@ -183,7 +191,7 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     };
     let limit = dims.max_tokens(family);
     let max_seq_length = hf::st_max_seq_length(model_dir)?.map_or(limit, |m| m.min(limit));
-    let source = source(model_dir, options)?;
+    let source = provenance(model_dir, options)?;
     let weights = hf::HfWeights::open(model_dir, family)?;
     let converted = convert::convert(family, &dims, &head, &weights, &dense_dirs)?;
 
@@ -212,24 +220,4 @@ pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Expor
     };
     manifest.validate()?;
     Ok(Exported { manifest, tensors })
-}
-
-fn source(model_dir: &Path, options: &ExportOptions) -> Result<Source, ExportError> {
-    let inferred = snapshot_source(model_dir);
-    let pick = |given: &Option<String>, from_path: Option<String>, what: &str| {
-        given.clone().or(from_path).ok_or_else(|| {
-            ExportError::Invalid(format!(
-                "{what} is not in the path (not a Hub cache snapshot); pass it explicitly"
-            ))
-        })
-    };
-    Ok(Source {
-        repository: pick(
-            &options.repository,
-            inferred.as_ref().map(|s| s.0.clone()),
-            "repository",
-        )?,
-        revision: pick(&options.revision, inferred.map(|s| s.1), "revision")?,
-        license: options.license.clone(),
-    })
 }

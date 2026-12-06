@@ -1,0 +1,3 @@
+# Only the parquet-reading sets of build_sets.py (TOX-1k, TOX-ML, NEMO-500) need this; the host venv has no pyarrow.
+# Install into a throwaway venv, e.g.  uv venv .claude/tmp/parity-datasets-venv && uv pip install -p .claude/tmp/parity-datasets-venv -r scripts/model_parity/requirements-datasets.txt
+pyarrow==26.0.1

@@ -1,6 +1,6 @@
 {
   "schema": "ot-parity-thresholds/v1",
-  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline.",
+  "note": "Single home of gate tolerances. Keys starting wn. are the native Whisper rows (family whisper), gated per group with parity_gate.py --key-prefix wn.<group>.; the fw/ and floors.json baselines are written by the WN legs (docs/benchmark-results/v080/wn/README.md). Seeded from the v0.8.0 optimization plan section 8.2 (provisional); L0-G finalises after M0. Fractions, not percent; timing in seconds. Key = <family>.<metric>; baseline = <scores file>#<metric> read from the file's aggregate. max_delta_abs is the allowed move in the bad direction against the baseline; bound is an absolute limit regardless of baseline. Keys starting mp. are the per-model Rust-versus-Python-oracle rows (family model), gated per target by scripts/model_parity/run-model-parity.sh with parity_gate.py --family model --key-prefix mp.<target>.; their tolerances equal the ones in scripts/model_parity/compare_targets.py (a unit test holds the two equal).",
   "metrics": {
     "whisper.wer": {
       "metric": "wer", "family": "whisper", "direction": "lower_is_better",
@@ -262,6 +262,221 @@
     "wn.live_cap.decode_group_ms": {
       "metric": "decode_group_ms", "family": "whisper", "direction": "lower_is_better",
       "bound": 40.0
+    },
+    "mp.toxicity-en.max_abs_delta": {
+      "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 0.002,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 7: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.toxicity-en.flag_disagreements": {
+      "metric": "flag_disagreements", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 7: flags that flip at 0.5, 0.7 or 0.9 away from a tie band against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.toxicity-en.missing_or_extra": {
+      "metric": "missing_or_extra", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 7: items present on one side only against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.toxicity-multi.max_abs_delta": {
+      "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 0.002,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 8: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.toxicity-multi.flag_disagreements": {
+      "metric": "flag_disagreements", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 8: flags that flip at 0.5, 0.7 or 0.9 away from a tie band against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.toxicity-multi.missing_or_extra": {
+      "metric": "missing_or_extra", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 8: items present on one side only against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.rerank-en.max_abs_delta": {
+      "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 0.02,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 12: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.rerank-en.order_violations": {
+      "metric": "order_violations", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 12: pairs the oracle separates by the gap that the Rust order swaps against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.rerank-multi.max_abs_delta": {
+      "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 0.02,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 13: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.rerank-multi.order_violations": {
+      "metric": "order_violations", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 13: pairs the oracle separates by the gap that the Rust order swaps against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-minilm-l6.min_cosine": {
+      "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
+      "bound": 0.9999,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-minilm-l6.rows_below_cosine": {
+      "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-minilm-l6.neighbour_mismatches": {
+      "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-minilm-l12.min_cosine": {
+      "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
+      "bound": 0.9999,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-minilm-l12.rows_below_cosine": {
+      "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-minilm-l12.neighbour_mismatches": {
+      "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-multiqa-minilm.min_cosine": {
+      "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
+      "bound": 0.9999,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-multiqa-minilm.rows_below_cosine": {
+      "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-multiqa-minilm.neighbour_mismatches": {
+      "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-paraphrase-multi.min_cosine": {
+      "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
+      "bound": 0.9999,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-paraphrase-multi.rows_below_cosine": {
+      "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-paraphrase-multi.neighbour_mismatches": {
+      "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-mpnet.min_cosine": {
+      "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
+      "bound": 0.9999,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-mpnet.rows_below_cosine": {
+      "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-mpnet.neighbour_mismatches": {
+      "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-distilroberta.min_cosine": {
+      "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
+      "bound": 0.9999,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-distilroberta.rows_below_cosine": {
+      "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-distilroberta.neighbour_mismatches": {
+      "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-distiluse.min_cosine": {
+      "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
+      "bound": 0.9999,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-distiluse.rows_below_cosine": {
+      "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.embed-distiluse.neighbour_mismatches": {
+      "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.gender.label_mismatches": {
+      "metric": "label_mismatches", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 6: speakers whose label differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.gender.max_prob_delta": {
+      "metric": "max_prob_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 0.002,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 6: largest per-clip probability difference against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.gliner-pii.missing_spans": {
+      "metric": "missing_spans", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 11: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.gliner-pii.extra_spans": {
+      "metric": "extra_spans", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 11: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.gliner-pii.max_score_delta": {
+      "metric": "max_score_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 0.002,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 11: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.presidio-patterns.missing_spans": {
+      "metric": "missing_spans", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.presidio-patterns.extra_spans": {
+      "metric": "extra_spans", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.presidio-patterns.max_score_delta": {
+      "metric": "max_score_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 1e-09,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.presidio-full.missing_spans": {
+      "metric": "missing_spans", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.presidio-full.extra_spans": {
+      "metric": "extra_spans", "family": "model", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.presidio-full.max_score_delta": {
+      "metric": "max_score_delta", "family": "model", "direction": "lower_is_better",
+      "bound": 1e-09,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+    },
+    "mp.spacy-nlp.equal": {
+      "metric": "equal", "family": "model", "direction": "higher_is_better",
+      "bound": 1,
+      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 10: structural equality of spaCy tokens, lemmas and entities against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     }
   }
 }

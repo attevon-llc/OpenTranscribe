@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Presidio oracle: the app's ``AnalyzerEngine`` (spaCy ``en_core_web_sm`` + recognizers), CPU.
+
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/model_parity/oracle_presidio.py \\
+        [--sets pii300,e21,b3,nemo500] [--nlp-sets pii300,b3] [--limit N]
+
+Builds the production analyzer with ``pii_presidio._build_analyzer(use_gliner=False)`` (the app's
+extra SSN recognizer included) and records, per 2,000-character chunk and before
+``_spans_from_raw``, the raw results ``[entity, start, end, score, recognizer]`` of
+
+- ``full``: the whole analyzer (spaCy NER and the pattern recognizers), and
+- ``patterns``: a second analyzer with ``SpacyRecognizer`` removed from its registry, the oracle for
+  the Rust pattern engine (plan LR-E); it shares the first analyzer's NLP artifacts through
+  ``analyze(nlp_artifacts=...)`` so spaCy runs once per chunk.
+
+For the sets named in ``--nlp-sets`` it also writes ``nlp.json``: per chunk the tokens, their
+character indices, lemmas, stop/punctuation flags and ``doc.ents``, the fields Presidio reads
+(``spacy_nlp_engine.py``). Offsets are code points of the chunk. Output ``outputs.json``:
+``sets: {set: [{id, full, patterns}]}`` plus ``analyzer`` (the recognizer names).
+"""
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import oracle_common as oc
+import oracle_pii_units as units
+
+
+def nlp_row(artifacts) -> dict:
+    doc = artifacts.tokens
+    return {
+        'tokens': [t.text for t in doc],
+        'idx': [t.idx for t in doc],
+        'lemmas': list(artifacts.lemmas),
+        'is_stop': [bool(t.is_stop) for t in doc],
+        'is_punct': [bool(t.is_punct) for t in doc],
+        'ents': [[e.label_, e.start_char, e.end_char] for e in doc.ents],
+    }
+
+
+def main() -> int:
+    parser = oc.base_parser(__doc__ or '')
+    parser.add_argument('--sets', default=','.join(units.ALL_SETS))
+    parser.add_argument('--nlp-sets', default='pii300,b3')
+    args = parser.parse_args()
+    wanted = [s for s in args.sets.split(',') if s]
+    nlp_wanted = set(args.nlp_sets.split(','))
+    loaded = {name: units.set_units(name) for name in wanted}
+    paths = sorted({p for ps, _ in loaded.values() for p in ps})
+
+    def compute():
+        oc.bootstrap_app()
+        from app.services.redaction.detectors import pii_presidio
+
+        oc.set_threads(args.threads)
+        full = pii_presidio._build_analyzer(use_gliner=False)
+        patterns = pii_presidio._build_analyzer(use_gliner=False)
+        patterns.registry.remove_recognizer('SpacyRecognizer')
+        started = time.perf_counter()
+        out: dict[str, list] = {}
+        nlp: dict[str, list] = {}
+        for name in wanted:
+            rows = []
+            nlp_rows = []
+            chunks = oc.limited(oc.chunked(loaded[name][1], pii_presidio._MAX_CHARS), args.limit)
+            for chunk in chunks:
+                artifacts = full.nlp_engine.process_text(chunk['text'], 'en')
+                full_results = full.analyze(
+                    text=chunk['text'], language='en', nlp_artifacts=artifacts
+                )
+                pattern_results = patterns.analyze(
+                    text=chunk['text'], language='en', nlp_artifacts=artifacts
+                )
+                rows.append(
+                    {
+                        'id': chunk['id'],
+                        'full': [units.result_row(r) for r in full_results],
+                        'patterns': [units.result_row(r) for r in pattern_results],
+                    }
+                )
+                if name in nlp_wanted:
+                    nlp_rows.append({'id': chunk['id'], **nlp_row(artifacts)})
+            out[name] = rows
+            if nlp_rows:
+                nlp[name] = nlp_rows
+        timing = {'seconds_inference': round(time.perf_counter() - started, 3)}
+        outputs = {
+            'sets': out,
+            'analyzer': sorted(r.name for r in full.registry.recognizers),
+            'patterns_analyzer': sorted(r.name for r in patterns.registry.recognizers),
+            'nlp': nlp,
+        }
+        return outputs, None, {'timings': timing, 'chunks': {k: len(v) for k, v in out.items()}}
+
+    oc.run_cached(
+        oracle='presidio', model_id='spacy-en-core-web-sm', inputs=paths, script=__file__,
+        args=args, compute=compute,
+    )  # fmt: skip
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

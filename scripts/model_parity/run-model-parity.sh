@@ -1,0 +1,166 @@
+#!/bin/bash
+# Model parity: every non-Whisper model's Rust output against its cached Python oracle, one command
+# (plan docs/design/v080_rust_full_pipeline_plan.md section 5.1). The coordinator runs it, never a lane.
+#
+# Usage: scripts/model_parity/run-model-parity.sh (--model ID | --all) [options]
+#
+#   --model ID         one target (see --list); repeatable
+#   --all              every target
+#   --list             print the targets and exit
+#   --side S           oracle | rust | both (default both). `oracle` fills the cache only
+#   --gpu N            card for the Rust side: an idle one, never GPU 0 (default 1)
+#   --date D           report date stamp (default today, YYYY-MM-DD)
+#   --step-timeout-min N   budget of each step in minutes (default 90)
+#   --no-lock          skip the shared host lock (only when ~/host-coord does not exist)
+#   --dry-run          print the commands and run none
+#   -h, --help
+#
+# What it does per target:
+#   1. oracle: scripts/model_parity/oracle_<model>.py on the CPU (CUDA_VISIBLE_DEVICES empty,
+#      HF_HUB_OFFLINE=1, the backend venv, python -I). Outputs are cached by input sha under
+#      <work>/oracle/<model>/<key>/, so a rerun costs nothing.
+#   2. rust: the tool named by the target's variable (OT_ENCODER_BENCH for the encoder models and
+#      gender, OT_SPACY_EXAMPLE for spaCy and the Presidio port), called as
+#         $TOOL run --model <id> --inputs <work>/inputs --out <dir>
+#      and expected to write the oracle's layout (outputs.json, tensors.safetensors). A target whose
+#      tool is not set or not built is reported "not built yet" and counts as exit 3.
+#   3. compare.py, then scripts/parity_gate.py --family model --key-prefix mp.<target>. against
+#      docs/benchmark-corpus/parity_thresholds.json.
+#   4. reports: docs/benchmark-results/v080/parity/<target>/<date>.{json,md}. Tier B targets
+#      (multilingual toxicity) write under <work>/reports-local/ instead, never into docs/.
+#
+# Environment: MODEL_PARITY_WORK (default <main checkout>/.claude/work/model-parity),
+# MODEL_PARITY_REPORTS (default docs/benchmark-results/v080/parity), HOST_COORD_DIR (default
+# ~/host-coord), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
+# (default 0), OT_ENCODER_BENCH,
+# OT_SPACY_EXAMPLE.
+# Host rules ([M0] section 1): every run takes the shared lock `flock -s heavy.lock` and runs under
+# nice -n 19; GPU legs set CUDA_DEVICE_ORDER=PCI_BUS_ID. Exit: 0 all passed, 1 a comparison or gate
+# failed, 2 misuse, 3 nothing failed but a Rust tool is not built yet.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../wn_oracle/leg-common.sh
+source "$here/../wn_oracle/leg-common.sh"
+
+usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
+
+models=() all=0 list=0 side=both gpu=1 stamp="$(date +%F)" step_timeout=90 use_lock=1
+while (( $# )); do
+    case "$1" in
+        --model) models+=("${2:-}"); shift 2 ;;
+        --all) all=1; shift ;;
+        --list) list=1; shift ;;
+        --side) side="${2:-}"; shift 2 ;;
+        --gpu) gpu="${2:-}"; shift 2 ;;
+        --date) stamp="${2:-}"; shift 2 ;;
+        --step-timeout-min) step_timeout="${2:-}"; shift 2 ;;
+        --no-lock) use_lock=0; shift ;;
+        --dry-run) LEG_DRY_RUN=1; shift ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; leg_die "unknown argument '$1'" ;;
+    esac
+done
+
+main="$(leg_main_checkout)"
+venv_python="${PARITY_PYTHON:-$main/backend/venv/bin/python}"
+targets_tsv="$("$here/compare_targets.py" --list)"
+if (( list )); then
+    cut -f1,5 <<<"$targets_tsv" | sed 's/\t/\ttier /'
+    exit 0
+fi
+[[ "$side" == oracle || "$side" == rust || "$side" == both ]] || leg_die "--side must be oracle, rust or both"
+[[ "$step_timeout" =~ ^[0-9]+$ ]] || leg_die "--step-timeout-min must be a whole number"
+[[ "$stamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || leg_die "--date must be YYYY-MM-DD"
+leg_check_gpu "$gpu"
+if (( all )); then
+    mapfile -t models < <(cut -f1 <<<"$targets_tsv")
+fi
+(( ${#models[@]} )) || leg_die "name --model ID (repeatable) or --all"
+for m in "${models[@]}"; do
+    cut -f1 <<<"$targets_tsv" | grep -qx -- "$m" || leg_die "unknown target '$m' (see --list)"
+done
+
+work="${MODEL_PARITY_WORK:-$main/.claude/work/model-parity}"
+export MODEL_PARITY_WORK="$work"
+coord="${HOST_COORD_DIR:-$HOME/host-coord}"
+lock=()
+if (( use_lock )); then
+    [[ -d "$coord" ]] || (( LEG_DRY_RUN )) || leg_die "$coord missing: host coordination is required (or --no-lock)"
+    lock=(flock -s "$coord/heavy.lock")
+fi
+cd "$LEG_REPO"
+
+if (( ! LEG_DRY_RUN )); then
+    [[ -d "$work/inputs" ]] || leg_die "no inputs at $work/inputs: run scripts/model_parity/build_sets.py"
+    [[ -x "$venv_python" ]] || leg_die "no backend venv at $venv_python"
+fi
+
+# run_cpu CMD...: under the shared lock, niced, no GPU visible.
+run_cpu() {
+    leg_step "$step_timeout" env CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 HF_HOME="$work/hf-home" \
+        MODEL_PARITY_WORK="$work" "${lock[@]}" nice -n 19 "$@"
+}
+
+failed=() unbuilt=() passed=()
+for target in "${models[@]}"; do
+    IFS=$'\t' read -r _ oracle oargs mdir tier tool_var <<<"$(grep -P "^${target}\t" <<<"$targets_tsv")"
+    [[ "$oargs" == "-" ]] && oargs=""
+    echo "== $target (tier $tier)"
+    odir="$work/oracle/$mdir/<key>"
+    if (( LEG_DRY_RUN )); then
+        # shellcheck disable=SC2086  # oargs is a short word list (--model ID)
+        run_cpu "$venv_python" -I "$here/$oracle" $oargs
+    else
+        mkdir -p "$work/logs"
+        # shellcheck disable=SC2086
+        run_cpu "$venv_python" -I "$here/$oracle" $oargs | tee "$work/logs/$target.oracle.log"
+        odir="$(sed -n 's/^ORACLE_DIR=//p' "$work/logs/$target.oracle.log" | tail -1)"
+    fi
+    if [[ "$side" == oracle ]]; then
+        passed+=("$target (oracle only)")
+        continue
+    fi
+    [[ -n "$odir" ]] || { failed+=("$target: the oracle printed no ORACLE_DIR"); continue; }
+
+    tool="${!tool_var:-}"
+    if [[ -z "$tool" && "$tool_var" == OT_ENCODER_BENCH ]]; then
+        candidate="${CARGO_TARGET_DIR:-$LEG_REPO/engine/target}/release/ot-encoder-bench"
+        [[ -x "$candidate" ]] && tool="$candidate"
+    fi
+    if [[ -z "$tool" || ! -x "$tool" ]]; then
+        echo "   not built yet: set $tool_var to the Rust tool for $target"
+        unbuilt+=("$target")
+        if (( LEG_DRY_RUN )); then echo "+ <$tool_var> run --model $mdir --inputs $work/inputs --out <dir>"; fi
+        continue
+    fi
+    rdir="$work/rust/$mdir/$(basename "$odir")"
+    leg_step "$step_timeout" env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu" \
+        "${lock[@]}" nice -n 19 "$tool" run --model "$mdir" --inputs "$work/inputs" --out "$rdir" || {
+        failed+=("$target: the Rust tool failed"); continue; }
+
+    if [[ "$tier" == B ]]; then
+        out="$work/reports-local/$target"
+    else
+        out="${MODEL_PARITY_REPORTS:-$LEG_REPO/docs/benchmark-results/v080/parity}/$target"
+    fi
+    mkdir -p "$out"
+    rc=0
+    leg_step "$step_timeout" "$venv_python" -I "$here/compare.py" --target "$target" \
+        --oracle "$odir" --rust "$rdir" --score-out "$out/$stamp.json" --report-md "$out/$stamp.md" \
+        >/dev/null || rc=$?
+    (( rc == 0 || rc == 1 )) || { failed+=("$target: compare.py exit $rc"); continue; }
+    gate_rc=0
+    leg_step "$step_timeout" "$venv_python" -I "$LEG_REPO/scripts/parity_gate.py" \
+        --scores "$out/$stamp.json" --thresholds "$LEG_REPO/docs/benchmark-corpus/parity_thresholds.json" \
+        --family model --key-prefix "mp.$target." --report "$out/$stamp.gate.md" || gate_rc=$?
+    if (( rc == 0 && gate_rc == 0 )); then passed+=("$target"); else failed+=("$target: compare $rc, gate $gate_rc"); fi
+done
+
+echo "passed: ${passed[*]:-none}"
+echo "not built yet: ${unbuilt[*]:-none}"
+echo "failed: ${failed[*]:-none}"
+if (( LEG_DRY_RUN )); then exit 0; fi
+if (( ${#failed[@]} )); then exit 1; fi
+if (( ${#unbuilt[@]} )); then exit 3; fi
+exit 0

@@ -1,0 +1,103 @@
+{
+  "description": "O-12: in-house pt and tr toxicity fixtures (no third-party text); label 1 = toxic",
+  "pt": [
+    {
+      "text": "Você é um idiota completo e ninguém quer ouvir você.",
+      "label": 1
+    },
+    {
+      "text": "Cala a boca, seu burro inútil!",
+      "label": 1
+    },
+    {
+      "text": "Que pessoa nojenta, merece apanhar.",
+      "label": 1
+    },
+    {
+      "text": "Vocês são todos uns imbecis incompetentes.",
+      "label": 1
+    },
+    {
+      "text": "Some daqui, ninguém gosta de você, lixo.",
+      "label": 1
+    },
+    {
+      "text": "Tomara que você se dê mal, desgraçado.",
+      "label": 1
+    },
+    {
+      "text": "Obrigado pela explicação, foi muito clara.",
+      "label": 0
+    },
+    {
+      "text": "A reunião de amanhã começa às nove horas.",
+      "label": 0
+    },
+    {
+      "text": "Concordo com a proposta, vamos seguir em frente.",
+      "label": 0
+    },
+    {
+      "text": "O relatório trimestral já está disponível no sistema.",
+      "label": 0
+    },
+    {
+      "text": "Adorei a apresentação, parabéns à equipe inteira.",
+      "label": 0
+    },
+    {
+      "text": "Pode enviar o contrato até sexta-feira, por favor?",
+      "label": 0
+    }
+  ],
+  "tr": [
+    {
+      "text": "Sen tam bir aptalsın, kimse seni dinlemek istemiyor.",
+      "label": 1
+    },
+    {
+      "text": "Kapa çeneni, işe yaramaz salak!",
+      "label": 1
+    },
+    {
+      "text": "Ne kadar iğrenç bir insansın, defol git.",
+      "label": 1
+    },
+    {
+      "text": "Hepiniz beceriksiz geri zekalılarsınız.",
+      "label": 1
+    },
+    {
+      "text": "Kimse senden hoşlanmıyor, çöp gibisin.",
+      "label": 1
+    },
+    {
+      "text": "Umarım başına kötü şeyler gelir, rezil herif.",
+      "label": 1
+    },
+    {
+      "text": "Açıklama için teşekkürler, çok netti.",
+      "label": 0
+    },
+    {
+      "text": "Yarınki toplantı saat dokuzda başlıyor.",
+      "label": 0
+    },
+    {
+      "text": "Öneriye katılıyorum, devam edelim.",
+      "label": 0
+    },
+    {
+      "text": "Üç aylık rapor sistemde hazır.",
+      "label": 0
+    },
+    {
+      "text": "Sunumu çok beğendim, tüm ekibi tebrik ederim.",
+      "label": 0
+    },
+    {
+      "text": "Sözleşmeyi cuma gününe kadar gönderebilir misiniz?",
+      "label": 0
+    }
+  ]
+}

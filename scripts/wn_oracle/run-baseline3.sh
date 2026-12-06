@@ -95,13 +95,13 @@ audio_root() {
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
 bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --features kernels --)
 plan="$(python3 "$here/baseline3.py" plan --manifest "$manifest")"
-ids=""
+recording_ids=""
 
 cd "$LEG_REPO"
 echo "baseline-3: model $model, beam $beam, gpu $gpu -> $out"
 while IFS=$'\t' read -r files root list; do
     [[ "$files" != refs ]] || continue
-    ids="${ids:+$ids,}$list"
+    recording_ids="${recording_ids:+$recording_ids,}$list"
     leg_step "$step_timeout" "$here/oracle_real_faster_whisper.py" hyp --files "$corpus/$files" \
         --audio-root "$(audio_root "$root")" --recordings "$list" --model "$fw_dir/$model" \
         --beam "$beam" --out "$out/fw"
@@ -110,7 +110,7 @@ done <<<"$plan"
 limit_args=()
 [[ -z "$limit" ]] || limit_args=(--limit-windows "$limit")
 leg_step "$step_timeout" "${bench[@]}" transcribe --model "$models_dir/$model" --windows "$out/fw/windows" \
-    --tokenizer "$fw_dir/$model/tokenizer.json" --recordings "$ids" --beam "$beam" \
+    --tokenizer "$fw_dir/$model/tokenizer.json" --recordings "$recording_ids" --beam "$beam" \
     --device "$device" "${limit_args[@]}" --out "$out/native"
 
 leg_step 1 mkdir -p "$out/refs"
@@ -121,6 +121,6 @@ done <<<"$plan"
 for side in fw native; do
     hyp_dir="$(leg_system_dir "$out/$side")"
     leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/score_asr_parity.py" --hyp "$hyp_dir" \
-        --ref "$out/refs" --recordings "$ids" --out "$out/scores.$side.json"
+        --ref "$out/refs" --recordings "$recording_ids" --out "$out/scores.$side.json"
 done
 leg_step 5 python3 "$here/baseline3.py" table --manifest "$manifest" --out "$out"

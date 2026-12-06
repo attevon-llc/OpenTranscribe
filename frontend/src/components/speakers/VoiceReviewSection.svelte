@@ -189,7 +189,7 @@
   }
 
   .preview.playing {
-    color: var(--primary-color);
+    color: var(--primary-on-surface);
   }
 
   .info {

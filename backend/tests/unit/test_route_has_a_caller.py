@@ -174,17 +174,30 @@ _VOICEPRINT_UPGRADE_REASON = (
     "xfail so the entry is deleted the moment the SPA calls the route."
 )
 
+_V3_V4_EMBEDDING_REASON = (
+    "v0.8.0 Wave E: the voiceprint upgrade tab replaced EmbeddingMigrationSettings and "
+    "EmbeddingConsistencySettings, and 1182d1bea deleted both panels, so these v3/v4 routes lost "
+    "their only caller. They are LE-E's to delete (docs/design/v080_opt_waveE_plan.md §10, "
+    "'Endpoints'); test_not_yet_verified_entries_are_real_routes then fails until this entry goes."
+)
+
 _NOT_YET_VERIFIED: dict[str, str] = {
-    # --- voiceprint upgrade (v0.8.0 Wave E LE-C1): backend lands first, LE-C2 follows ---
-    "/api/admin/voiceprint-upgrade": _VOICEPRINT_UPGRADE_REASON,
+    # --- voiceprint upgrade (v0.8.0 Wave E): LE-C2's lib/api/voiceprintUpgrade.ts now calls
+    # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
+    # are gone. The CSV export is an href (UPGRADE_EXPORT_URLS), which this scanner cannot see.
     "/api/admin/voiceprint-upgrade/export.csv": _VOICEPRINT_UPGRADE_REASON,
-    "/api/admin/voiceprint-upgrade/pause": _VOICEPRINT_UPGRADE_REASON,
-    "/api/admin/voiceprint-upgrade/resume": _VOICEPRINT_UPGRADE_REASON,
-    "/api/admin/voiceprint-upgrade/stop": _VOICEPRINT_UPGRADE_REASON,
-    "/api/admin/voiceprint-upgrade/throttle": _VOICEPRINT_UPGRADE_REASON,
-    "/api/voiceprint-upgrade/banner": _VOICEPRINT_UPGRADE_REASON,
-    "/api/speaker-reviews": _VOICEPRINT_UPGRADE_REASON,
-    "/api/speaker-reviews/{review_uuid}/resolve": _VOICEPRINT_UPGRADE_REASON,
+    # --- v3/v4 embedding migration + consistency: SPA panels deleted ahead of LE-E ---
+    "/api/admin/embedding-consistency/counts": _V3_V4_EMBEDDING_REASON,
+    "/api/admin/embedding-consistency/repair": _V3_V4_EMBEDDING_REASON,
+    "/api/admin/embedding-consistency/status": _V3_V4_EMBEDDING_REASON,
+    "/api/admin/embedding-consistency/stop": _V3_V4_EMBEDDING_REASON,
+    "/api/embeddings/migration/finalize": _V3_V4_EMBEDDING_REASON,
+    "/api/embeddings/migration/force-complete": _V3_V4_EMBEDDING_REASON,
+    "/api/embeddings/migration/progress": _V3_V4_EMBEDDING_REASON,
+    "/api/embeddings/migration/retry-failed": _V3_V4_EMBEDDING_REASON,
+    "/api/embeddings/migration/start": _V3_V4_EMBEDDING_REASON,
+    "/api/embeddings/migration/status": _V3_V4_EMBEDDING_REASON,
+    "/api/embeddings/migration/stop": _V3_V4_EMBEDDING_REASON,
     # --- versioned chunk-index rebuild (#1232 Lane A): backend lands first ---
     "/api/search/rebuild": _SEARCH_REBUILD_REASON,
     "/api/search/rebuild/cancel": _SEARCH_REBUILD_REASON,

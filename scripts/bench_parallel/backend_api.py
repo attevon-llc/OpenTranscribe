@@ -49,6 +49,21 @@ def get_valid_token() -> str:
     return token
 
 
+def get_app_identity(backend_url: str = BACKEND_URL) -> dict[str, str]:
+    """The version, commit and build time the measured backend reports (``GET /api/version``).
+
+    ``identity.commit`` is the harness checkout's; the stack under test can run other code, so
+    metrics.json also records what the application itself says it is. Raises when the backend
+    does not answer: a number must not be recorded against an unknown application.
+    """
+    resp = requests.get(f'{backend_url.rstrip("/")}/api/version', timeout=30)
+    resp.raise_for_status()
+    doc = resp.json()
+    if not isinstance(doc, dict) or not isinstance(doc.get('version'), str):
+        raise RuntimeError(f'/api/version returned no version: {doc!r:.120}')
+    return {k: str(doc.get(k, '')) for k in ('version', 'git_sha', 'build_time')}
+
+
 # ---------------------------------------------------------------------------
 # Database helpers (via docker exec psql)
 # ---------------------------------------------------------------------------

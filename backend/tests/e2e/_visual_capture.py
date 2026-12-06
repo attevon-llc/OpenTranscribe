@@ -46,6 +46,10 @@ def make_context(browser: Any, theme: str, locale: str | None = None) -> Any:
         reduced_motion="reduce",
     )
     script = f"window.localStorage.setItem('theme', '{theme}');"
+    # The voiceprint-upgrade notice shows while a run is open and for days after it completes, so
+    # whether it is on screen is a property of the stack's history, not of the UI under test. It
+    # is dismissed for the session the way a user dismisses it (VoiceprintUpgradeBanner.svelte).
+    script += "window.sessionStorage.setItem('voiceprintUpgradeBannerDismissed', '1');"
     if locale is not None:
         script += f"window.localStorage.setItem('locale', '{locale}');"
     context.add_init_script(script)

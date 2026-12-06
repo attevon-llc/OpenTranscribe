@@ -187,7 +187,7 @@
 <style>
   .trace-panel {
     position: fixed;
-    top: var(--navbar-height);
+    top: var(--content-top);
     inset-inline-end: 0;
     bottom: 0;
     z-index: calc(var(--z-sticky) + 15);

@@ -83,14 +83,20 @@ def test_shared_tsconfig_is_the_union_of_the_three_flags() -> None:
     assert not (root / "tsconfig.nuia.json").exists()
 
 
-def test_second_ratchet_replays_the_first_run_until_the_tree_changes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sc = guard.sc
+def _frontend_repo(tmp_path: Path) -> Path:
+    """A git repo holding a one-file ``frontend/``, the shape ``_tree_key`` lists."""
     frontend = tmp_path / "frontend"
     frontend.mkdir()
     (frontend / "a.ts").write_text("export const a = 1\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    return frontend
+
+
+def test_second_ratchet_replays_the_first_run_until_the_tree_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sc = guard.sc
+    frontend = _frontend_repo(tmp_path)
     runs: list[int] = []
 
     def fake(_frontend: Path, _tsconfig: str, _timeout: int) -> str:
@@ -105,3 +111,45 @@ def test_second_ratchet_replays_the_first_run_until_the_tree_changes(
     sc._run(tmp_path, sc.TSCONFIG, 5)
     assert len(runs) == 2  # a content change is a cache miss, never a stale replay
     assert len(list((frontend / ".cache" / "svelte-check").glob("*.txt"))) == 1
+
+
+_TYPES_MISSING_LINE = (
+    '1 {"type":"ERROR","filename":"src/routes/search/+page.ts","message":'
+    '"Cannot find module \'./$types\' or its corresponding type declarations.","code":2307}'
+)
+
+
+def test_a_run_that_cannot_see_the_route_types_fails_closed(tmp_path: Path) -> None:
+    """Missing ``./$types`` read as eight new unchecked-index errors in two worktrees."""
+    assert run(tmp_path, output(_TYPES_MISSING_LINE), "") == 2
+
+
+def test_a_run_that_cannot_see_the_route_types_is_never_cached(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sc = guard.sc
+    frontend = _frontend_repo(tmp_path)
+    runs: list[int] = []
+
+    def fake(_frontend: Path, _tsconfig: str, _timeout: int) -> str:
+        runs.append(1)
+        return output(_TYPES_MISSING_LINE)
+
+    monkeypatch.setattr(sc, "_run_uncached", fake)
+    sc._run(tmp_path, sc.TSCONFIG, 5)
+    sc._run(tmp_path, sc.TSCONFIG, 5)
+    assert len(runs) == 2  # nothing replayed: the broken run was not kept
+    assert not list((frontend / ".cache" / "svelte-check").glob("*.txt"))
+
+
+def test_the_cache_key_covers_the_installed_packages(tmp_path: Path) -> None:
+    sc = guard.sc
+    (tmp_path / ".gitignore").write_text("node_modules\n", encoding="utf-8")  # as in the repo
+    frontend = _frontend_repo(tmp_path)
+    (frontend / "node_modules").mkdir()
+    installed = frontend / "node_modules" / ".package-lock.json"
+    installed.write_text('{"packages": {"node_modules/svelte-check": "4.0.0"}}', encoding="utf-8")
+    before = sc._tree_key(frontend)
+    installed.write_text('{"packages": {"node_modules/svelte-check": "4.1.0"}}', encoding="utf-8")
+    assert before is not None
+    assert sc._tree_key(frontend) != before

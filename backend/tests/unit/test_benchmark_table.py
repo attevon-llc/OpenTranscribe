@@ -74,6 +74,23 @@ def test_redis_url_has_no_password_without_an_env_file_and_env_var_wins(
     assert common.load_redis_url(tmp_path / "missing") == "redis://override/1"
 
 
+def test_an_explicit_redis_url_without_credentials_gets_the_env_password(
+    common, tmp_path, monkeypatch
+):
+    """The stack's Redis requires a password: a bare BENCHMARK_REDIS_URL failed HELLO (baseline-3)."""
+    env = tmp_path / ".env"
+    env.write_text("REDIS_PASSWORD=p@ss/word\n")
+    monkeypatch.setenv("BENCHMARK_REDIS_URL", "redis://localhost:5277/0")
+    assert common.load_redis_url(env) == "redis://:p%40ss%2Fword@localhost:5277/0"
+
+
+def test_an_explicit_redis_url_with_credentials_is_kept(common, tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("REDIS_PASSWORD=from-env\n")
+    monkeypatch.setenv("BENCHMARK_REDIS_URL", "redis://:mine@localhost:5277/0")
+    assert common.load_redis_url(env) == "redis://:mine@localhost:5277/0"
+
+
 def test_redis_url_refuses_when_no_stack_publishes_a_port(common, tmp_path, monkeypatch):
     """No URL with an empty port (``redis://localhost:/0``) and no guessed stock port."""
     monkeypatch.delenv("BENCHMARK_REDIS_URL", raising=False)

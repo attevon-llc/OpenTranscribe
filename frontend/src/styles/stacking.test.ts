@@ -91,3 +91,37 @@ describe('layers pinned under the navbar', () => {
     expect(tier('--z-modal')).toBeGreaterThanOrEqual(navbar);
   });
 });
+
+/**
+ * A fixed layer under the navbar starts at `--content-top`, not at `--navbar-height`.
+ *
+ * The support, demo, erasure and voiceprint-upgrade banners are fixed under the navbar and publish
+ * their heights into `--content-top`. The chat trace panel started at `--navbar-height`, so the
+ * voiceprint-upgrade banner covered its header.
+ */
+const BARE_NAVBAR_TOP = /(?:^|;)\s*top:\s*var\(--navbar-height\)\s*(?:;|$)/;
+
+function navbarPinnedFixedLayers(files: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const [name, source] of Object.entries(files)) {
+    for (const rule of cssRules(styleOf(source))) {
+      if (/position:\s*fixed/.test(rule.body) && BARE_NAVBAR_TOP.test(rule.body))
+        out.push(`${name} ${rule.selector}`);
+    }
+  }
+  return out;
+}
+
+describe('fixed layers start below the banners', () => {
+  it('never pin to the bare navbar height', () => {
+    expect(navbarPinnedFixedLayers(tree)).toEqual([]);
+  });
+
+  it('flags a layer pinned to the navbar height (must fire)', () => {
+    expect(
+      navbarPinnedFixedLayers({
+        'x.svelte': '<style>.p { position: fixed; top: var(--navbar-height); }</style>',
+      })
+    ).toEqual(['x.svelte .p']);
+  });
+});

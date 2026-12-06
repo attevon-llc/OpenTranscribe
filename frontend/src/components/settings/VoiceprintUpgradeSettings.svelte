@@ -74,6 +74,9 @@
     window.location.assign(UPGRADE_EXPORT_URLS[kind]);
   }
 
+  // A DOM listener ignores what it returns; refresh() reports its own errors.
+  const onFrame = () => void refresh();
+
   function pollIfVisible() {
     if (document.visibilityState === 'visible') void refresh();
   }
@@ -82,13 +85,13 @@
     if (locked) return;
     void refresh();
     timer = setInterval(pollIfVisible, POLL_MS);
-    window.addEventListener(FRAME_EVENT, refresh);
+    window.addEventListener(FRAME_EVENT, onFrame);
     document.addEventListener('visibilitychange', pollIfVisible);
   });
   onDestroy(() => {
     clearInterval(timer);
     if (typeof window === 'undefined') return;
-    window.removeEventListener(FRAME_EVENT, refresh);
+    window.removeEventListener(FRAME_EVENT, onFrame);
     document.removeEventListener('visibilitychange', pollIfVisible);
   });
 

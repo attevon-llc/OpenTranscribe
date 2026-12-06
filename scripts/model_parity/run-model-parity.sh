@@ -78,7 +78,7 @@ if (( all )); then
 fi
 (( ${#models[@]} )) || leg_die "name --model ID (repeatable) or --all"
 for m in "${models[@]}"; do
-    cut -f1 <<<"$targets_tsv" | grep -qx -- "$m" || leg_die "unknown target '$m' (see --list)"
+    [ "$(cut -f1 <<<"$targets_tsv" | grep -cx -- "$m")" -gt 0 ] || leg_die "unknown target '$m' (see --list)"
 done
 
 work="${MODEL_PARITY_WORK:-$main/.claude/work/model-parity}"

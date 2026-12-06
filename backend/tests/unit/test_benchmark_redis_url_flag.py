@@ -25,7 +25,7 @@ class _ReachedRedisError(Exception):
 
 
 @pytest.fixture
-def no_stack(monkeypatch) -> ModuleType:
+def no_stack(monkeypatch, tmp_path) -> ModuleType:
     """Fresh imports of the benchmark modules with no stack, no exported port, no URL."""
     monkeypatch.syspath_prepend(str(_SCRIPTS))
     for name in list(sys.modules):
@@ -34,6 +34,8 @@ def no_stack(monkeypatch) -> ModuleType:
     monkeypatch.delenv("BENCHMARK_REDIS_URL", raising=False)
     monkeypatch.delenv("REDIS_PORT", raising=False)
     common = importlib.import_module("bench_common")
+    # The checkout's own .env would add its REDIS_PASSWORD to the URLs these tests compare.
+    monkeypatch.setattr(common, "REPO_ENV_FILE", tmp_path / "no.env")
     nothing = SimpleNamespace(observed_port=lambda _var: "", observed_container=lambda _svc: "")
     monkeypatch.setattr(common, "_stack_target", lambda: nothing)
     return common

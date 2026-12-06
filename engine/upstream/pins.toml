@@ -26,3 +26,23 @@ sha256 = "2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf"
 proposal = "U1"
 upstream_pr = ""
 fork_by = "wave-2"
+
+# cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
+# CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
+[[crate]]
+name = "cudakit"
+upstream_repo = "https://github.com/avencera/cudakit"
+upstream_tag = "v0.3.0"
+upstream_commit = "ba44686394c7a030f617b11e79a186a6844ff865"
+package_dir = "crates/cudakit"
+local_clone = "/mnt/nvm/repos/cudakit"
+local_branch = "ot/v080-int8-operands"
+fork_repo = ""
+fork_rev = ""
+
+[[crate.patch]]
+file = "patches/cudakit/0001-int8-operands.patch"
+sha256 = "c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2"
+proposal = "U14"
+upstream_pr = ""
+fork_by = "start of Wave 3"

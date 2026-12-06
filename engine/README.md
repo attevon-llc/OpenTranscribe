@@ -54,6 +54,9 @@ build time.
   already fetched (at the version and checksum `Cargo.lock` pins; run `cargo fetch --locked`
   first) to `<dir>/<crate>`, checks each patch file against its `pins.toml` sha256, refuses an
   unlisted one, and applies them in ledger order with `git apply`. No clone and no host path.
+  A crate that sits in a subdirectory of its repository (`package_dir`, such as cudakit's
+  `crates/cudakit`) gets only the changes under that directory; the rest of the patch (a
+  changelog, a guide) is upstream's and is not in the crates.io package.
 - **The image** (`engine/docker/Dockerfile`) does exactly that in its build stage, so a plain
   `docker build`, `scripts/engine-image-build.sh` and compose's `build:` (`./opentr.sh start dev
   --with-engine`) all build the patched crates reproducibly. A patched build runs `--offline`

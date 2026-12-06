@@ -388,6 +388,56 @@ our end-to-end build passes. No patch yet (the plan's id was U12; U12 is the fig
 
 ---
 
+## U14: cudakit, INT8 matmul operands with an exact INT32 output
+
+Held until our end-to-end build passes (owner rule of 2026-12-05), like every PR text here.
+
+- **Problem.** cudakit 0.3.0's `MatmulPlan` takes FP32, TF32, FP16 and BF16 operands only
+  (`crates/cudakit/src/matmul.rs:47`, `Operands`), and always creates the cuBLASLt descriptor
+  with an FP32 scale type. cuBLASLt's INT8 tensor-core (IMMA) products need
+  `CUBLAS_COMPUTE_32I`, `CUDA_R_8I` operands, a `CUDA_R_32I` output and a `CUDA_R_32I` scale
+  type, so a consumer cannot run them through a plan, its tuning or its graph-safe launch.
+- **Our measured need.** Native Whisper's encoder linears are 34.5 % of its GPU time and run at
+  about 56 TFLOP/s, 80-90 % of the RTX 3080 Ti's FP16-with-FP32-accumulate peak
+  (`docs/design/v080_quantization_plan.md` §1.1). GA102 runs INT8 at 4× that rate, so W8A8 is
+  the one lever left on that time (plan §5).
+- **Change** (local branch `ot/v080-int8-operands` in `/mnt/nvm/repos/cudakit`, commit
+  `7d99658`, on `v0.3.0`):
+  - `Operands::I8` (`i8` buffers, `CUBLAS_COMPUTE_32I`) and `Output::I32` (`i32` buffers): the
+    one INT8 row of "cublasLtMatmul()" Table 1 with an exact result (scaleType `CUDA_R_32I`,
+    Atype/Btype `CUDA_R_8I`, Ctype `CUDA_R_32I`, no epilogue);
+  - the descriptor takes the scale type that pairs with the compute type, and INT8 products
+    pass `alpha` and `beta` as `i32`; only 0 and 1 are accepted, the values the docs give for
+    that scale type;
+  - `Matmul::geometry` refuses an INT8 spec that breaks the IMMA rules for regular ordering
+    (in row-major terms: `b` stored transposed and `a` not, which is cuBLASLt's "TN" and a
+    `Linear`'s layout; `n`, `k` and every row stride a multiple of 4; no epilogue);
+  - an INT32 output allows every split-K reduction scheme (its partial sums are exact);
+  - tuning fills INT8 scratch with `cuMemsetD8Async`; `MatmulElement` covers `i8` and `i32`;
+  - guide section and changelog entry.
+- **Evidence.** Upstream's own gates on the branch: `cargo fmt --all --check`, `cargo clippy
+  --workspace --all-targets --all-features -D warnings`, the default-feature clippy, `cargo test
+  --workspace --all-features`, both `cargo doc` legs with `-D warnings`. GPU tests on an RTX
+  3080 Ti (sm_86, cuBLAS 13.10.0.20, `CUDAKIT_REQUIRE_GPU=1`):
+  `int8_products_are_exact_for_every_candidate` (every heuristic candidate equals an i64
+  reference at 48×96×256 and at 40×1280×5120 with sums of ±8.3e7, past FP32's exact
+  integers) and `int8_products_accumulate_and_refuse_other_scales`. Red first: with the FP32
+  scale type both GPU tests fail with `CUBLAS_STATUS_INVALID_VALUE`; without the spec checks
+  `int8_specs_follow_the_cublaslt_imma_rules` fails.
+- **Seen on the way, not part of the patch.** `every_candidate_matches_the_reference_for_each_operand_type`
+  fails at `v0.3.0` itself on this card and library: `matmul_plan(spec).algo()` differs from
+  `matmul_candidates(spec, 16)[0].algo` in word 4 of the opaque `cublasLtMatmulAlgo_t`,
+  differently on each run. The products are still correct (the reference checks pass); the
+  assertion compares state cuBLASLt does not promise to be stable between heuristic calls.
+  Worth a separate upstream issue.
+- **Upstream may prefer** INT8 output with an FP32 scale (Table 1's other INT8 row), per-row
+  alpha vectors (`CUBLASLT_POINTER_MODE_ALPHA_DEVICE_VECTOR_BETA_HOST`), or the COL32 orders.
+  None is needed for an exact product, and the COL32 orders exist only on Turing and Ampere.
+- **v0.8.0 without it.** The INT8 encoder falls back to our own IMMA kernel in the `wq8` area
+  (`mma.sync.m16n8k32`, quantization plan §5.3), which is more code to own.
+
+---
+
 ## Opening sequence, once the hold lifts (for the coordinator)
 
 All commands below need the owner's approval and must not run before our end-to-end build passes.

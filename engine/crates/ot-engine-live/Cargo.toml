@@ -12,10 +12,19 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+jsonwebtoken.workspace = true
+redis.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
+ed25519-dalek.workspace = true
 tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+uuid = { workspace = true, features = ["v4"] }

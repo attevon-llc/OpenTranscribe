@@ -2,7 +2,7 @@
 
 proto3 drops unknown fields silently (the diar-native ``device`` incident in
 ``app/transcription/CLAUDE.md``). These tests pin the two checks that close that hole: the major
-version from ``Admin.Capacity``, and ``required_features``, whose field table must cover every
+version from ``AdminService.Capacity``, and ``required_features``, whose field table must cover every
 request field (checked by walking the proto's own descriptor) and must only name features the
 contract defines (read from ``ot-engine-proto``'s ``FEATURES``).
 """
@@ -25,7 +25,7 @@ _PROTO_CRATE_LIB = (
     Path(__file__).resolve().parents[3] / "engine" / "crates" / "ot-engine-proto" / "src" / "lib.rs"
 )
 _REQUESTS = (
-    pb.JobRequest.DESCRIPTOR,
+    pb.SubmitRequest.DESCRIPTOR,
     pb.EmbedRequest.DESCRIPTOR,
     pb.ClusterRequest.DESCRIPTOR,
     pb.RedactRequest.DESCRIPTOR,
@@ -38,15 +38,15 @@ _REQUESTS = (
 )
 
 
-def _capacity(major: int, minor: int = 0, features: tuple[str, ...] = ()) -> pb.CapacityReply:
-    reply = pb.CapacityReply(features=list(features))
+def _capacity(major: int, minor: int = 0, features: tuple[str, ...] = ()) -> pb.CapacityResponse:
+    reply = pb.CapacityResponse(features=list(features))
     reply.contract_version.major = major
     reply.contract_version.minor = minor
     return reply
 
 
-def _diarize_only() -> pb.JobRequest:
-    request = pb.JobRequest(job_id="j", file_ref="f", priority=pb.PRIORITY_BULK)
+def _diarize_only() -> pb.SubmitRequest:
+    request = pb.SubmitRequest(job_id="j", file_ref="f", priority=pb.PRIORITY_BULK)
     request.source.s3.bucket = "media"
     request.source.s3.key = "k"
     request.asr.family = pb.ASR_FAMILY_EXTERNAL
@@ -63,7 +63,7 @@ def test_client_refuses_major_mismatch(major: int) -> None:
 
 def test_client_refuses_a_reply_without_a_version() -> None:
     with pytest.raises(contract.ContractMismatchError):
-        contract.check_capacity(pb.CapacityReply(features=["jobs.diarize"]))
+        contract.check_capacity(pb.CapacityResponse(features=["jobs.diarize"]))
 
 
 def test_client_accepts_a_newer_minor_and_returns_its_features() -> None:
@@ -156,7 +156,7 @@ def test_text_role_gate_blocks_an_engine_that_serves_another_role() -> None:
 
 def test_unmapped_field_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     table = dict(contract.FIELD_FEATURES)
-    del table["ot_engine.v1.JobRequest.return_waveform"]
+    del table["ot_engine.v1.SubmitRequest.return_waveform"]
     monkeypatch.setattr(contract, "FIELD_FEATURES", table)
     request = _diarize_only()
     request.return_waveform = True

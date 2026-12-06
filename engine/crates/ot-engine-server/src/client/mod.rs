@@ -15,7 +15,7 @@ use clap::Subcommand;
 /// `ot-engine client <command>`.
 #[derive(Debug, Subcommand)]
 pub(crate) enum ClientCommand {
-    /// Print `Admin.Capacity`.
+    /// Print `AdminService.Capacity`.
     Capacity(diar::Connection),
     /// Diarize a recording through a diarization-only job and time it.
     Diarize(diar::DiarizeArgs),

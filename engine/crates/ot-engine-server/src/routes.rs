@@ -35,19 +35,19 @@ pub struct RouteCtx<'a> {
 /// What the registrations contribute.
 #[derive(Default)]
 pub struct Components {
-    /// The pipeline `Jobs.Submit` runs. At most one; `None` serves no jobs.
-    pub job_pipeline: Option<Pipeline<pb::JobRequest, pb::JobResult>>,
+    /// The pipeline `JobsService.Submit` runs. At most one; `None` serves no jobs.
+    pub job_pipeline: Option<Pipeline<pb::SubmitRequest, pb::JobResult>>,
     /// Features advertised beyond the server's own (`admin.capacity`, `jobs.forget`, and
     /// `result.chunked` with a job pipeline).
     pub features: Vec<&'static str>,
-    /// Holders of per-file data that `Jobs.Forget` must clear.
+    /// Holders of per-file data that `JobsService.Forget` must clear.
     pub forgetters: Vec<Arc<dyn Forgettable>>,
     /// Additional gRPC services (`Embed`, later `Media`), behind the internal secret.
     pub grpc: tonic::service::Routes,
     /// Additional HTTP routes (the compatible routes), behind the secret when
     /// `auth.compat_routes_require_secret` is set.
     pub http: axum::Router,
-    /// Models loaded and ready, for `/healthz` and `Admin.Capacity`.
+    /// Models loaded and ready, for `/healthz` and `AdminService.Capacity`.
     pub loaded_models: Vec<String>,
     /// Fields merged into the `/healthz` body (the diar-native compatible fields the backend
     /// client reads). A field the server itself writes is never overwritten.

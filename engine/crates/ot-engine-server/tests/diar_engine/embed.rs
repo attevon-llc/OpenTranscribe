@@ -8,12 +8,15 @@ use tonic::Code;
 use crate::common::{Bearer, SECRET};
 use crate::harness::{CountingGender, DiarEngine, Options, start};
 
-type Client = pb::embed_client::EmbedClient<
+type Client = pb::embed_service_client::EmbedServiceClient<
     tonic::service::interceptor::InterceptedService<tonic::transport::Channel, Bearer>,
 >;
 
 async fn client(e: &DiarEngine) -> Client {
-    pb::embed_client::EmbedClient::with_interceptor(e.channel().await, Bearer(SECRET))
+    pb::embed_service_client::EmbedServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    )
 }
 
 /// Seconds of a ramp: the fake backend's vector depends on the first sample of a window.
@@ -173,7 +176,7 @@ async fn a_source_without_an_ingest_is_a_failed_precondition() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn call_without_the_secret_is_refused() {
     let e = start(Options::default()).await;
-    let mut bare = pb::embed_client::EmbedClient::new(e.channel().await);
+    let mut bare = pb::embed_service_client::EmbedServiceClient::new(e.channel().await);
     let req = request(samples(2.0), vec![item("x", vec![span(0.0, 1.0)])]);
     assert_eq!(
         bare.embed(req.clone()).await.expect_err("no secret").code(),

@@ -5,6 +5,7 @@ export interface VadDefaults {
   vad_min_silence_ms: number;
   vad_min_speech_ms: number;
   vad_speech_pad_ms: number;
+  verbatim_fillers: boolean;
 }
 
 export async function getVadDefaults(): Promise<VadDefaults> {

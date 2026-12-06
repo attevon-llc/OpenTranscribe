@@ -142,7 +142,7 @@ RULES: tuple[Rule, ...] = (
         # at the engine's admission (Wave E plan, section 4.5 item 13).
         'session-engine',
         frozenset({'embed_items', 'run_embed', 'engine_capacity', 'classify_speakers'}),
-        ('engine_client.', 'EmbedStub', 'JobsStub', 'AdminStub'),
+        ('engine_client.', 'EmbedServiceStub', 'JobsServiceStub', 'AdminServiceStub'),
     ),
     Rule(
         'session-smtp',

@@ -1,4 +1,4 @@
-//! The `Jobs` service: Submit (stream, idempotent on `job_id`), Cancel, Get (stream), Forget.
+//! The `JobsService`: Submit (stream, idempotent on `job_id`), Cancel, Get (stream), Forget.
 
 use std::collections::VecDeque;
 use std::pin::Pin;
@@ -14,10 +14,12 @@ use super::convert::{job_spec, uuid_field, wire_events};
 use super::status::{status_with_reason, to_status};
 use crate::state::{Jobs, Shared};
 
-/// A stream of job events.
-pub type EventStream = Pin<Box<dyn Stream<Item = Result<pb::JobEvent, Status>> + Send>>;
+/// The stream `JobsService.Submit` answers with.
+pub type SubmitEvents = Pin<Box<dyn Stream<Item = Result<pb::SubmitResponse, Status>> + Send>>;
+/// The stream `JobsService.Get` answers with.
+pub type GetEvents = Pin<Box<dyn Stream<Item = Result<pb::GetResponse, Status>> + Send>>;
 
-/// The `Jobs` service.
+/// The `JobsService`.
 #[derive(Clone)]
 pub struct JobsService {
     shared: Arc<Shared>,
@@ -54,12 +56,13 @@ impl JobsService {
 
 /// Streams a subscription as wire events. Dropping the stream (the client went away) drops the
 /// subscription only; the job keeps running and a later Submit reattaches.
-fn event_stream(sub: Subscription<pb::JobResult>, shared: Arc<Shared>) -> EventStream {
+fn event_stream(sub: Subscription<pb::JobResult>, shared: Arc<Shared>) -> SubmitEvents {
     Box::pin(futures_util::stream::unfold(
         (sub, VecDeque::new(), shared),
         |(mut sub, mut pending, shared)| async move {
             loop {
                 if let Some(e) = pending.pop_front() {
+                    let e = pb::SubmitResponse { event: Some(e) };
                     return Some((Ok(e), (sub, pending, shared)));
                 }
                 let ev = sub.next().await?;
@@ -74,14 +77,14 @@ fn event_stream(sub: Subscription<pb::JobResult>, shared: Arc<Shared>) -> EventS
 }
 
 #[tonic::async_trait]
-impl pb::jobs_server::Jobs for JobsService {
-    type SubmitStream = EventStream;
-    type GetStream = EventStream;
+impl pb::jobs_service_server::JobsService for JobsService {
+    type SubmitStream = SubmitEvents;
+    type GetStream = GetEvents;
 
     async fn submit(
         &self,
-        request: Request<pb::JobRequest>,
-    ) -> Result<Response<EventStream>, Status> {
+        request: Request<pb::SubmitRequest>,
+    ) -> Result<Response<SubmitEvents>, Status> {
         let req = request.into_inner();
         self.shared.features.require(&req.required_features)?;
         let spec = job_spec(&req).map_err(|e| self.status(&e))?;
@@ -94,14 +97,14 @@ impl pb::jobs_server::Jobs for JobsService {
     async fn cancel(
         &self,
         request: Request<pb::CancelRequest>,
-    ) -> Result<Response<pb::CancelReply>, Status> {
+    ) -> Result<Response<pb::CancelResponse>, Status> {
         let id = self.job_id(&request.get_ref().job_id)?;
         let found = self.shared.jobs.as_ref().is_some_and(|j| j.cancel(id));
         tracing::info!(job_id = %id, found, "cancel");
-        Ok(Response::new(pb::CancelReply { found }))
+        Ok(Response::new(pb::CancelResponse { found }))
     }
 
-    async fn get(&self, request: Request<pb::GetRequest>) -> Result<Response<EventStream>, Status> {
+    async fn get(&self, request: Request<pb::GetRequest>) -> Result<Response<GetEvents>, Status> {
         let id = self.job_id(&request.get_ref().job_id)?;
         let event: JobEvent<pb::JobResult> = self
             .jobs()?
@@ -113,14 +116,16 @@ impl pb::jobs_server::Jobs for JobsService {
             &self.shared.readiness.state(),
         );
         Ok(Response::new(Box::pin(futures_util::stream::iter(
-            events.into_iter().map(Ok),
+            events
+                .into_iter()
+                .map(|event| Ok(pb::GetResponse { event: Some(event) })),
         ))))
     }
 
     async fn forget(
         &self,
         request: Request<pb::ForgetRequest>,
-    ) -> Result<Response<pb::ForgetReply>, Status> {
+    ) -> Result<Response<pb::ForgetResponse>, Status> {
         let file_ref =
             uuid_field("file_ref", &request.get_ref().file_ref).map_err(|e| self.status(&e))?;
         let report = self
@@ -130,7 +135,7 @@ impl pb::jobs_server::Jobs for JobsService {
             .map(|j| j.forget(file_ref))
             .unwrap_or_default();
         tracing::info!(%file_ref, results = report.results_dropped, files = report.files_removed, "forget");
-        Ok(Response::new(pb::ForgetReply {
+        Ok(Response::new(pb::ForgetResponse {
             results_dropped: report.results_dropped,
             journal_entries_dropped: 0,
             spool_files_removed: report.files_removed,

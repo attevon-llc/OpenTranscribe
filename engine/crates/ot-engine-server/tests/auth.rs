@@ -10,10 +10,10 @@ use tonic::Code;
 #[tokio::test]
 async fn call_without_the_secret_is_refused() {
     let e = start(settings()).await;
-    let mut client = pb::admin_client::AdminClient::new(e.channel().await);
+    let mut client = pb::admin_service_client::AdminServiceClient::new(e.channel().await);
     let err = client.capacity(pb::CapacityRequest {}).await.unwrap_err();
     assert_eq!(err.code(), Code::Unauthenticated);
-    let mut jobs = pb::jobs_client::JobsClient::new(e.channel().await);
+    let mut jobs = pb::jobs_service_client::JobsServiceClient::new(e.channel().await);
     let err = jobs
         .forget(pb::ForgetRequest {
             file_ref: uuid::Uuid::nil().to_string(),
@@ -26,8 +26,10 @@ async fn call_without_the_secret_is_refused() {
 #[tokio::test]
 async fn wrong_secret_is_refused() {
     let e = start(settings()).await;
-    let mut client =
-        pb::admin_client::AdminClient::with_interceptor(e.channel().await, Bearer("not-it"));
+    let mut client = pb::admin_service_client::AdminServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer("not-it"),
+    );
     let err = client.capacity(pb::CapacityRequest {}).await.unwrap_err();
     assert_eq!(err.code(), Code::Unauthenticated);
     // The right one works.

@@ -1,7 +1,7 @@
 """``transcription.engine_job``: the thin Celery client of the engine (plan section 8).
 
 Celery keeps the job layer (heartbeat, cancel, retry, recovery); the engine does the work. This
-task holds a ``Jobs.Submit`` stream open and is I/O bound: it holds no GPU slot, opens no
+task holds a ``JobsService.Submit`` stream open and is I/O bound: it holds no GPU slot, opens no
 database session per progress frame and writes nothing to the transcript. It returns the
 engine's result in the ``RawInferenceResult`` shape; ``transcription.engine_save`` (CPU queue)
 finalizes and saves it with the same functions the GPU task uses.
@@ -53,6 +53,7 @@ from app.engine_client.request_builder import build_job_request
 from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.transcription_defaults import get_deployment_verbatim_fillers
 from app.transcription.engine.audio_loader import cleanup_shared_volume_wav
 from app.utils.task_utils import update_task_status
 
@@ -103,6 +104,7 @@ def _job_inputs(
     with session_scope() as db:
         media = db.query(MediaFile).filter(MediaFile.id == ctx.file_id).one()
         owner_uuid = str(db.query(User.uuid).filter(User.id == ctx.user_id).scalar())
+        verbatim_fillers = get_deployment_verbatim_fillers(db)
         return EngineJobInputs(
             job_id=ctx.task_id,
             file_ref=ctx.file_uuid,
@@ -120,6 +122,7 @@ def _job_inputs(
             # Peaks only when the file has none yet (a reprocess keeps its waveform).
             return_waveform=not media.waveform_data,
             scratch_path=preprocess_context.get("local_wav_path") or "",
+            verbatim_fillers=verbatim_fillers,
         )
 
 
@@ -202,7 +205,10 @@ def run_engine_job(
         provenance=_provenance(result),
     )
     raw = job_result_to_raw_inference(
-        result, task_id=ctx.task_id, config_snapshot=dict(inputs.snapshot)
+        result,
+        task_id=ctx.task_id,
+        config_snapshot=dict(inputs.snapshot),
+        verbatim_fillers=inputs.verbatim_fillers,
     )
     return {
         **preprocess_context,

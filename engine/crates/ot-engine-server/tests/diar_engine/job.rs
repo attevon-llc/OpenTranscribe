@@ -1,4 +1,4 @@
-//! The diarization-only job over `Jobs.Submit`.
+//! The diarization-only job over `JobsService.Submit`.
 
 #![expect(
     clippy::expect_used,
@@ -13,8 +13,8 @@ use ot_engine_proto::v1 as pb;
 use crate::common::{Bearer, SECRET, events, new_id};
 use crate::harness::{CountingGender, DiarEngine, Options, start};
 
-fn job(path: &str) -> pb::JobRequest {
-    pb::JobRequest {
+fn job(path: &str) -> pb::SubmitRequest {
+    pb::SubmitRequest {
         job_id: new_id(),
         file_ref: "0b9a3b44-1b8e-4d0f-a3c4-7a3e9b2f1c55".into(),
         source: Some(pb::Source {
@@ -37,8 +37,11 @@ fn job(path: &str) -> pb::JobRequest {
     }
 }
 
-async fn result_of(e: &DiarEngine, req: pb::JobRequest) -> Vec<pb::job_event::Kind> {
-    let mut c = pb::jobs_client::JobsClient::with_interceptor(e.channel().await, Bearer(SECRET));
+async fn result_of(e: &DiarEngine, req: pb::SubmitRequest) -> Vec<pb::job_event::Kind> {
+    let mut c = pb::jobs_service_client::JobsServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    );
     events(c.submit(req).await.expect("submit").into_inner()).await
 }
 
@@ -117,7 +120,7 @@ async fn centroids_and_overlap_are_only_returned_when_asked_for() {
     e.stop().await;
 }
 
-async fn refused(e: &DiarEngine, req: pb::JobRequest) -> pb::JobError {
+async fn refused(e: &DiarEngine, req: pb::SubmitRequest) -> pb::JobError {
     let ev = result_of(e, req).await;
     match ev.last() {
         Some(pb::job_event::Kind::Error(err)) => err.clone(),
@@ -192,7 +195,10 @@ async fn a_bad_request_is_invalid_and_undecodable_media_is_invalid() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn capacity_lists_what_the_wiring_serves() {
     let e = start(Options::default()).await;
-    let mut a = pb::admin_client::AdminClient::with_interceptor(e.channel().await, Bearer(SECRET));
+    let mut a = pb::admin_service_client::AdminServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    );
     let reply = a
         .capacity(pb::CapacityRequest {})
         .await

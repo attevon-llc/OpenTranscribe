@@ -83,7 +83,7 @@ pub struct DiarRequest {
 }
 
 type DiarReply = oneshot::Sender<Result<Diarization, DiarError>>;
-type EmbedReply = oneshot::Sender<Vec<Result<Vector, DiarError>>>;
+type EmbedResponse = oneshot::Sender<Vec<Result<Vector, DiarError>>>;
 
 struct Common {
     id: u64,
@@ -103,7 +103,7 @@ struct DiarWork {
 struct EmbedWork {
     common: Common,
     windows: Vec<Vec<f32>>,
-    reply: EmbedReply,
+    reply: EmbedResponse,
 }
 
 impl DiarWork {

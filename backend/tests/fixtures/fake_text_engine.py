@@ -70,7 +70,7 @@ class FakeTextEngine:
     Attributes:
         analyzer: Rows per text for ``DetectPii``; raising makes the call fail (INTERNAL).
         classifier: Scores per text for ``Classify``; raising makes the call fail (INTERNAL).
-        features: What ``Admin.Capacity`` advertises.
+        features: What ``AdminService.Capacity`` advertises.
         models: ``loaded_models``.
         unreachable: Capacity fails as an engine that is down does.
         pii_requests / classify_requests: Every call, with its deadline.

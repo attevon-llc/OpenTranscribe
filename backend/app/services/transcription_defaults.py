@@ -16,7 +16,10 @@ from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
 from app.core.constants import DEFAULT_VAD_MIN_SPEECH_MS
 from app.core.constants import DEFAULT_VAD_SPEECH_PAD_MS
 from app.core.constants import DEFAULT_VAD_THRESHOLD
+from app.core.constants import DEFAULT_VERBATIM_FILLERS
 from app.core.constants import VALID_ASR_FAMILIES
+from app.core.constants import VERBATIM_FILLERS_KEY
+from app.services.system_settings_service import get_setting_bool
 from app.services.system_settings_service import get_settings_map
 from app.services.system_settings_service import set_setting
 
@@ -110,3 +113,16 @@ def set_deployment_asr_family(db: Session, family: str) -> str:
 def effective_asr_family(stored: str | None, db: Session) -> str:
     """A user's stored preference when valid, else the deployment default."""
     return stored if stored in VALID_ASR_FAMILIES else get_deployment_asr_family(db)
+
+
+def get_deployment_verbatim_fillers(db: Session) -> bool:
+    """Whether Parakeet's hesitation sounds are kept (stored value, else filtered)."""
+    return get_setting_bool(db, VERBATIM_FILLERS_KEY, DEFAULT_VERBATIM_FILLERS)
+
+
+def set_deployment_verbatim_fillers(db: Session, verbatim: bool) -> bool:
+    """Store the deployment choice between a clean and a verbatim transcript."""
+    set_setting(
+        db, VERBATIM_FILLERS_KEY, verbatim, "Keep filler words (um, uh) in Parakeet results"
+    )
+    return get_deployment_verbatim_fillers(db)

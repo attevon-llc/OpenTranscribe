@@ -218,7 +218,7 @@ async fn mirror_health(
             ServingStatus::NotServing
         };
         if last != Some(status) {
-            for name in ["", "ot_engine.v1.Jobs", "ot_engine.v1.Admin"] {
+            for name in ["", "ot_engine.v1.JobsService", "ot_engine.v1.AdminService"] {
                 reporter.set_service_status(name, status).await;
             }
             last = Some(status);

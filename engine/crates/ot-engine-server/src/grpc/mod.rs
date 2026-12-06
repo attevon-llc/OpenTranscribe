@@ -81,12 +81,15 @@ pub async fn serve(
     stop: impl Future<Output = ()> + Send,
 ) -> Result<(), tonic::transport::Error> {
     let n = parts.max_message_bytes;
-    let jobs = pb::jobs_server::JobsServer::new(jobs::JobsService::new(Arc::clone(&parts.shared)))
-        .max_decoding_message_size(n)
-        .max_encoding_message_size(n);
-    let admin = pb::admin_server::AdminServer::new(admin::AdminService::new(parts.shared))
-        .max_decoding_message_size(n)
-        .max_encoding_message_size(n);
+    let jobs = pb::jobs_service_server::JobsServiceServer::new(jobs::JobsService::new(Arc::clone(
+        &parts.shared,
+    )))
+    .max_decoding_message_size(n)
+    .max_encoding_message_size(n);
+    let admin =
+        pb::admin_service_server::AdminServiceServer::new(admin::AdminService::new(parts.shared))
+            .max_decoding_message_size(n)
+            .max_encoding_message_size(n);
     let routes = parts
         .extra
         .add_service(parts.health)

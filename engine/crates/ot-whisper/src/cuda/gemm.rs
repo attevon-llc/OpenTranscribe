@@ -1,8 +1,9 @@
 //! The model's linear layers as cuBLASLt products (WN plan F7, cudakit guide section 5).
 //!
-//! The [`DeviceModel`]'s plans ([`super::tune::TunedPlans`]) hold a plan per distinct shape,
-//! built on first use: the tune file's algorithm, a tuned one, or the heuristic's first. The
-//! lane runs every shape eagerly before it captures, so no plan is built inside a capture.
+//! The [`DeviceModel`]'s plans ([`super::invariant::InvariantPlans`]) hold a plan per distinct
+//! shape, built on first use with the one algorithm of the product at its site, whatever its
+//! row count. The lane runs every shape eagerly before it captures, so no plan is tuned inside a
+//! capture.
 //!
 //! **Bias (plan section 5.6).** `wenc_fill_bias` writes the bias into the output and the product
 //! accumulates onto it with β = 1, as PyTorch's `addmm`: the FP32 accumulator gets the FP16 bias
@@ -15,6 +16,7 @@ use cudakit::{Matmul, Operands, Output, Scale};
 
 use super::DeviceError;
 use super::model::DeviceModel;
+use super::rows::Site;
 
 /// One linear layer: FP16 weight `[outputs][inputs]` and an optional FP16 bias `[outputs]`.
 #[derive(Debug, Clone, Copy)]
@@ -32,8 +34,8 @@ impl DeviceModel<'_> {
         self.plans.len()
     }
 
-    /// `y = round(x · wᵀ + b)` over `rows` rows: `x` `[rows][inputs]`, `y` `[rows][outputs]`,
-    /// FP16.
+    /// `y = round(x · wᵀ + b)` over `rows` rows at `site` (`(site, rows)`): `x` `[rows][inputs]`, `y`
+    /// `[rows][outputs]`, FP16.
     ///
     /// # Errors
     ///
@@ -41,7 +43,7 @@ impl DeviceModel<'_> {
     /// plan or a launch fails.
     pub fn linear(
         &self,
-        rows: usize,
+        (site, rows): (Site, usize),
         x: &CudaView<'_, u16>,
         layer: Layer<'_>,
         y: &mut CudaViewMut<'_, u16>,
@@ -49,7 +51,7 @@ impl DeviceModel<'_> {
         let gpu = self.runtime.gpu();
         let (outputs, inputs) = shape(rows, x.len(), layer.w.len(), y.len())?;
         let spec = Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(Output::F16);
-        let plan = self.plans.plan(gpu, spec)?;
+        let plan = self.plans.plan(gpu, site, spec)?;
         match layer.b {
             Some(bias) => {
                 self.glue.fill_bias(gpu.stream(), y, bias, outputs)?;
@@ -76,7 +78,7 @@ impl DeviceModel<'_> {
         let gpu = self.runtime.gpu();
         let (outputs, inputs) = shape(rows, x.len(), w.len(), y.len())?;
         let spec = Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(Output::F32);
-        let plan = self.plans.plan(gpu, spec)?;
+        let plan = self.plans.plan(gpu, Site::Logits, spec)?;
         gpu.matmul(&plan, Scale::OVERWRITE, x, w, y)?;
         Ok(())
     }

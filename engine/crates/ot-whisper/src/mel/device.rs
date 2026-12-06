@@ -15,15 +15,19 @@
 //! otherwise, plan section 2.4's fallback is an in-kernel FFT.
 //!
 //! The product runs with FP32 operands and FP32 compute (`Math::Fp32`): TF32 moves log-mel by up
-//! to 2.7 (WN-8). Its algorithm is the heuristic's first; LN-C5 persists it (WN-9).
+//! to 2.7 (WN-8). Its algorithm is one per product whatever the batch, so a window's features do
+//! not depend on its batch neighbours ([`crate::cuda::invariant`]); a log-mel made by
+//! [`crate::cuda::DeviceModel::device_mel`] shares the model's plans and its tune file.
 
 use std::sync::Arc;
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
-use cudakit::{Library, Math, Matmul, MatmulCache, MatmulPlan, Operands, Scale};
+use cudakit::{Library, Math, Matmul, MatmulPlan, Operands, Scale};
 
 use super::bank::{BASIS_ROWS, SparseMel, dft_basis};
 use super::{FRAMES, MelError, N_FFT, PadMode, ROWS_PER_WINDOW, check_mel_bins};
+use crate::cuda::invariant::InvariantPlans;
+use crate::cuda::rows::{RowSets, Site};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::mel::{
     FrameBatch, MelFilters, MelKernels, MelShape, MelTables, PcmPages, PlacedWindow, PowerInput,
@@ -57,7 +61,7 @@ pub struct DeviceMel {
     n_mels: usize,
     basis: CudaSlice<f32>,
     filters: MelFilters,
-    plans: MatmulCache,
+    plans: Arc<InvariantPlans>,
 }
 
 /// Device buffers for batches of up to `windows` windows over up to `pages` PCM pages; allocate
@@ -81,6 +85,20 @@ impl DeviceMel {
     /// [`MelError::MelBins`]; cudakit's error when the area is not built for this device or a
     /// library does not load.
     pub fn new(runtime: &WhisperRuntime, n_mels: usize) -> Result<Self, MelError> {
+        let plans = InvariantPlans::new(RowSets::mel(), None, None);
+        Self::with_plans(runtime, n_mels, Arc::new(plans))
+    }
+
+    /// [`Self::new`] planning its product through `plans`, as a model's log-mel does.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn with_plans(
+        runtime: &WhisperRuntime,
+        n_mels: usize,
+        plans: Arc<InvariantPlans>,
+    ) -> Result<Self, MelError> {
         check_mel_bins(n_mels)?;
         let kernels = MelKernels::load(runtime)?;
         runtime.gpu().prepare(Library::CublasLt)?;
@@ -91,7 +109,7 @@ impl DeviceMel {
             n_mels,
             basis: stream.clone_htod(&dft_basis())?,
             filters,
-            plans: MatmulCache::new(None),
+            plans,
         })
     }
 
@@ -223,6 +241,7 @@ impl DeviceMel {
         let gpu = runtime.gpu();
         let plan: Arc<MatmulPlan> = self.plans.plan(
             gpu,
+            Site::Mel,
             Matmul::linear(rows, BASIS_ROWS, N_FFT, Operands::F32(Math::Fp32)),
         )?;
         gpu.matmul(&plan, Scale::OVERWRITE, frames, &self.basis, spec)?;

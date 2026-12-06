@@ -22,6 +22,7 @@ use super::DeviceError;
 use super::gemm::Layer;
 use super::input::DeviceInput;
 use super::model::{DeviceModel, norm};
+use super::rows::Site;
 use crate::input::{InputRun, PcmWindow, WindowSource, runs};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::attn::EncoderAttention;
@@ -268,7 +269,12 @@ impl DeviceEncoder {
         glue.im2col1(stream, &mel, &mut col1, shape1)?;
         let mut h1 = self.mid.slice_mut(..rows1 * d);
         let conv1 = model.norm_tensors(layout::CONV1_W, layout::CONV1_B)?;
-        model.linear(rows1, &col1.as_view(), biased(&conv1), &mut h1)?;
+        model.linear(
+            (Site::Encoder, rows1),
+            &col1.as_view(),
+            biased(&conv1),
+            &mut h1,
+        )?;
         gelu.launch(stream, &mut h1)?;
         let mut col2 = self.wide.slice_mut(..rows * 3 * d);
         let shape2 = Im2col {
@@ -279,7 +285,12 @@ impl DeviceEncoder {
         glue.im2col2(stream, &h1.as_view(), &mut col2, shape2)?;
         let mut x = self.x.slice_mut(..rows * d);
         let conv2 = model.norm_tensors(layout::CONV2_W, layout::CONV2_B)?;
-        model.linear(rows, &col2.as_view(), biased(&conv2), &mut x)?;
+        model.linear(
+            (Site::Encoder, rows),
+            &col2.as_view(),
+            biased(&conv2),
+            &mut x,
+        )?;
         gelu.launch(stream, &mut x)?;
         let table = model.weights().get(layout::ENC_POS)?;
         let positions_table = Positions {
@@ -312,7 +323,12 @@ impl DeviceEncoder {
 
         let mut qkv = self.wide.slice_mut(..rows * 3 * d);
         let qkv_w = enc_layer(model, layer, "qkv")?;
-        model.linear(rows, &dx.as_view(), biased(&qkv_w), &mut qkv)?;
+        model.linear(
+            (Site::Encoder, rows),
+            &dx.as_view(),
+            biased(&qkv_w),
+            &mut qkv,
+        )?;
         let mut att = self.mid.slice_mut(..rows * d);
         let shape = EncAttention {
             batch,
@@ -321,16 +337,26 @@ impl DeviceEncoder {
         };
         self.attn.launch(stream, &qkv.as_view(), &mut att, shape)?;
         let out = enc_layer(model, layer, "out")?;
-        model.linear(rows, &att.as_view(), biased(&out), &mut dx)?;
+        model.linear((Site::Encoder, rows), &att.as_view(), biased(&out), &mut dx)?;
         let ln = enc_layer(model, layer, "mlp_ln")?;
         glue.add_layernorm(stream, &mut x, &mut dx, norm(&ln))?;
 
         let mut hidden = self.wide.slice_mut(..rows * dims.encoder_ffn_dim);
         let fc1 = enc_layer(model, layer, "fc1")?;
-        model.linear(rows, &dx.as_view(), biased(&fc1), &mut hidden)?;
+        model.linear(
+            (Site::Encoder, rows),
+            &dx.as_view(),
+            biased(&fc1),
+            &mut hidden,
+        )?;
         gelu.launch(stream, &mut hidden)?;
         let fc2 = enc_layer(model, layer, "fc2")?;
-        model.linear(rows, &hidden.as_view(), biased(&fc2), &mut dx)?;
+        model.linear(
+            (Site::Encoder, rows),
+            &hidden.as_view(),
+            biased(&fc2),
+            &mut dx,
+        )?;
         let ln = if layer + 1 < dims.encoder_layers {
             enc_layer(model, layer + 1, "attn_ln")?
         } else {
@@ -361,7 +387,7 @@ impl DeviceEncoder {
                 model.weights().dec(layer, part::XKV_B)?,
             );
             let mut kv = self.mid.slice_mut(..rows * 2 * d);
-            model.linear(rows, &out, biased(&kv_w), &mut kv)?;
+            model.linear((Site::Encoder, rows), &out, biased(&kv_w), &mut kv)?;
             let pack = XkvPack {
                 slots: &slots,
                 layout,

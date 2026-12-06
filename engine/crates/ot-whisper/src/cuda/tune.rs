@@ -1,4 +1,9 @@
-//! The model's product plans with persisted algorithms (WN-9; [`crate::tune`]).
+//! Product plans with persisted algorithms, one per full product spec (WN-9; [`crate::tune`]).
+//!
+//! Each row count of a product is planned on its own, so two row counts of one product can run
+//! different algorithms and differ in their last bits. A model whose result must not depend on
+//! its batch uses [`super::invariant::InvariantPlans`] instead; this is for the models that need
+//! not (the encoders of `ot-encoder`).
 //!
 //! A product seen for the first time takes the stored algorithm of the tune file when cuBLASLt
 //! accepts it (`Gpu::matmul_plan_with` checks it); otherwise it is tuned by timing
@@ -66,7 +71,7 @@ impl TunedPlans {
             .map(|t| t.lock().unwrap_or_else(PoisonError::into_inner));
         let stored = table
             .as_ref()
-            .and_then(|t| t.get(&spec))
+            .and_then(|t| t.get(&format!("{spec:?}")))
             .and_then(|algo| gpu.matmul_plan_with(spec, algo).ok());
         let plan = match stored {
             Some(plan) => plan,
@@ -76,7 +81,7 @@ impl TunedPlans {
                     None => gpu.matmul_plan(spec)?,
                 };
                 if let Some(table) = table.as_mut() {
-                    table.record(spec, plan.algo());
+                    table.record(format!("{spec:?}"), plan.algo());
                 }
                 plan
             }

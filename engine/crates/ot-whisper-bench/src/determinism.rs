@@ -3,8 +3,9 @@
 //! count, in window order, and once more at the largest count in reverse order (a different
 //! refill order); each run's tokens are compared with the first run's.
 //!
-//! The lane runs on the FP32 host reference device until the CUDA lane device lands (it plugs in
-//! behind `ot_whisper::lane::LaneDevice`); the report names the device it ran on.
+//! This leg runs the lane on the FP32 host reference device and compares tokens;
+//! [`crate::determinism_cuda`] runs the CUDA lane and compares tokens, scores and alignments bit
+//! for bit. The report names the device it ran on.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -43,6 +44,15 @@ pub(crate) enum DeterminismError {
     /// A file could not be read or parsed.
     #[error("{0}: {1}")]
     Input(PathBuf, String),
+    /// No GPU runtime was opened.
+    #[error(transparent)]
+    Gpu(#[from] crate::gpu::GpuError),
+    /// The model could not be put on the device or the lane not built.
+    #[error(transparent)]
+    Device(#[from] ot_whisper::cuda::DeviceError),
+    /// The window dump is not usable.
+    #[error(transparent)]
+    Dump(#[from] crate::transcribe::dump::DumpError),
     /// The lane failed.
     #[error(transparent)]
     Lane(#[from] ot_whisper::lane::LaneError),
@@ -92,6 +102,16 @@ pub(crate) struct Report {
     pub windows: usize,
     /// One row per run.
     pub rows: Vec<Row>,
+    /// Lowest share of windows identical to the first run's across the group counts (CUDA leg).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub g1_vs_g8_identity: Option<f64>,
+    /// Lowest share across the refill orders (CUDA leg).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refill_identity: Option<f64>,
+    /// The share when every window is featurised on the host, as when the PCM arena is full
+    /// (CUDA leg).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fallback_identity: Option<f64>,
 }
 
 fn input(path: &Path, e: impl std::fmt::Display) -> DeterminismError {
@@ -179,5 +199,8 @@ pub(crate) fn run(args: &Args) -> Result<Report, DeterminismError> {
         model: args.model.display().to_string(),
         windows: windows.len(),
         rows,
+        g1_vs_g8_identity: None,
+        refill_identity: None,
+        fallback_identity: None,
     })
 }

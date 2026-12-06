@@ -67,11 +67,13 @@ pub(crate) enum SearchError {
     Decode(#[from] DecodeError),
 }
 
-/// One window's decode: its best tokens and, when it was aligned, its alignment matrix.
+/// One window's decode: its best tokens and score and, when it was aligned, its alignment matrix.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Decoded {
     /// The best hypothesis's tokens.
     pub tokens: Vec<u32>,
+    /// Its score.
+    pub score: f32,
     /// The alignment matrix of those tokens.
     pub alignment: Option<AlignMatrix>,
 }
@@ -133,13 +135,10 @@ pub(crate) fn decode<D: LaneDevice>(
         let i = usize::try_from(d.job).unwrap_or(usize::MAX);
         match d.result {
             Ok(r) => {
+                let best = r.hypotheses.into_iter().next();
                 out[i] = Decoded {
-                    tokens: r
-                        .hypotheses
-                        .into_iter()
-                        .next()
-                        .map(|h| h.tokens)
-                        .unwrap_or_default(),
+                    score: best.as_ref().map_or(0.0, |h| h.score),
+                    tokens: best.map(|h| h.tokens).unwrap_or_default(),
                     alignment: d.alignment,
                 };
             }

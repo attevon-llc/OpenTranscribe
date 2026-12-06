@@ -25,6 +25,7 @@ use super::align::DeviceAligner;
 use super::encoder::CrossSlots;
 use super::gemm::Layer;
 use super::model::{DeviceModel, norm};
+use super::rows::Site;
 use super::state::LaneBuffers;
 use crate::kernels::dec::{
     Cache, CacheMut, Capture, Cross, CrossScratch, DecoderStep, Embedding, Rows, StepCall,
@@ -250,7 +251,12 @@ impl DeviceDecoder {
         for layer in 0..dims.decoder_layers {
             call.layer = layer;
             let qkv_w = dec_layer(model, layer, "qkv")?;
-            model.linear(rows, &dx.as_view(), biased(&qkv_w), &mut qkv)?;
+            model.linear(
+                (Site::Decoder, rows),
+                &dx.as_view(),
+                biased(&qkv_w),
+                &mut qkv,
+            )?;
             {
                 let (mut kc, mut vc, mut hist) =
                     (b.kc.as_view_mut(), b.vc.as_view_mut(), b.hist.as_view_mut());
@@ -271,13 +277,13 @@ impl DeviceDecoder {
             self.dec
                 .self_attn(stream, &call, (&qkv.as_view(), &cache), &mut att)?;
             let out = dec_layer(model, layer, "out")?;
-            model.linear(rows, &att.as_view(), biased(&out), &mut dx)?;
+            model.linear((Site::Decoder, rows), &att.as_view(), biased(&out), &mut dx)?;
             let ln = dec_layer(model, layer, "xattn_ln")?;
             glue.add_layernorm(stream, &mut x, &mut dx, norm(&ln))?;
 
             let xq = dec_layer(model, layer, "xq")?;
             let mut q = qkv.slice_mut(..rows * d);
-            model.linear(rows, &dx.as_view(), biased(&xq), &mut q)?;
+            model.linear((Site::Decoder, rows), &dx.as_view(), biased(&xq), &mut q)?;
             self.dec.cross_attn(
                 stream,
                 &call,
@@ -287,15 +293,30 @@ impl DeviceDecoder {
                 &mut att,
             )?;
             let xout = dec_layer(model, layer, "xout")?;
-            model.linear(rows, &att.as_view(), biased(&xout), &mut dx)?;
+            model.linear(
+                (Site::Decoder, rows),
+                &att.as_view(),
+                biased(&xout),
+                &mut dx,
+            )?;
             let ln = dec_layer(model, layer, "mlp_ln")?;
             glue.add_layernorm(stream, &mut x, &mut dx, norm(&ln))?;
 
             let fc1 = dec_layer(model, layer, "fc1")?;
-            model.linear(rows, &dx.as_view(), biased(&fc1), &mut hidden)?;
+            model.linear(
+                (Site::Decoder, rows),
+                &dx.as_view(),
+                biased(&fc1),
+                &mut hidden,
+            )?;
             gelu.launch(stream, &mut hidden)?;
             let fc2 = dec_layer(model, layer, "fc2")?;
-            model.linear(rows, &hidden.as_view(), biased(&fc2), &mut dx)?;
+            model.linear(
+                (Site::Decoder, rows),
+                &hidden.as_view(),
+                biased(&fc2),
+                &mut dx,
+            )?;
             let ln = if layer + 1 < dims.decoder_layers {
                 dec_layer(model, layer + 1, "attn_ln")?
             } else {

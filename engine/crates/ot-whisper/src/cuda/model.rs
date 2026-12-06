@@ -2,15 +2,18 @@
 
 use std::sync::Arc;
 
-use cudakit::Library;
 use cudakit::cudarc::driver::CudaView;
+use cudakit::{Library, Matmul, MatmulPlan};
 
 use super::DeviceError;
-use super::tune::TunedPlans;
+use super::invariant::InvariantPlans;
+use super::rows::{RowSets, Site};
 use super::weights::DeviceWeights;
 use crate::kernels::WhisperRuntime;
 use crate::kernels::enc::{EncoderGlue, Gelu, LN_EPS, Norm};
 use crate::manifest::Dims;
+use crate::mel::MelError;
+use crate::mel::device::DeviceMel;
 use crate::observe::{Direction, ModelObserver, NoObserver, TransferKind};
 use crate::tune::{Origin, TuneError, TuneKey, TuneTable};
 use crate::weights::ModelWeights;
@@ -21,7 +24,7 @@ use crate::weights::ModelWeights;
 pub struct DeviceModel<'r> {
     pub(super) runtime: &'r WhisperRuntime,
     pub(super) weights: DeviceWeights,
-    pub(super) plans: TunedPlans,
+    pub(super) plans: Arc<InvariantPlans>,
     pub(super) glue: EncoderGlue,
     pub(super) gelu: Gelu,
     pub(super) observer: Arc<dyn ModelObserver>,
@@ -77,15 +80,16 @@ impl<'r> DeviceModel<'r> {
     ) -> Result<Self, DeviceError> {
         let gpu = runtime.gpu();
         gpu.prepare(Library::CublasLt)?;
+        let rows = RowSets::bounded(&weights.manifest().dims);
         let plans = match &options.tune {
-            None => TunedPlans::heuristic(),
+            None => InvariantPlans::new(rows, None, None),
             Some(tune) => {
                 let key = TuneKey {
                     device: gpu.context().name()?,
                     cublaslt_version: gpu.cublaslt_version()?,
                     model: weights.digest().to_owned(),
                 };
-                TunedPlans::persisted(TuneTable::open(&tune.models, key), tune.tuning)
+                InvariantPlans::new(rows, Some(TuneTable::open(&tune.models, key)), tune.tuning)
             }
         };
         let device_weights = DeviceWeights::upload(runtime.stream(), weights)?;
@@ -96,7 +100,7 @@ impl<'r> DeviceModel<'r> {
         );
         let model = Self {
             weights: device_weights,
-            plans,
+            plans: Arc::new(plans),
             glue: EncoderGlue::load(runtime)?,
             gelu: Gelu::load(runtime)?,
             observer: options.observer,
@@ -104,6 +108,34 @@ impl<'r> DeviceModel<'r> {
         };
         runtime.stream().synchronize()?;
         Ok(model)
+    }
+
+    /// The device log-mel of this model's mel bin count, planning its product with the model's
+    /// plans: the algorithm of the mel product is the model's one, persisted in its tune file, and
+    /// a window's features come out the same from every log-mel built here.
+    ///
+    /// # Errors
+    ///
+    /// [`MelError`] when the `wmel` area is not built for this device or a library does not load.
+    pub fn device_mel(&self) -> Result<DeviceMel, MelError> {
+        DeviceMel::with_plans(
+            self.runtime,
+            self.dims().num_mel_bins,
+            Arc::clone(&self.plans),
+        )
+    }
+
+    /// The plan of a product at `site`, with the one algorithm its [`super::invariant::ProductKey`] runs everywhere.
+    ///
+    /// # Errors
+    ///
+    /// As [`InvariantPlans::plan`].
+    pub fn product_plan(
+        &self,
+        site: Site,
+        spec: Matmul,
+    ) -> Result<Arc<MatmulPlan>, cudakit::Error> {
+        self.plans.plan(self.runtime.gpu(), site, spec)
     }
 
     /// The runtime.

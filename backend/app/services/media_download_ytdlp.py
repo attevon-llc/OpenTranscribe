@@ -30,7 +30,6 @@ from app.services.protected_media_types import DownloadedMedia
 
 logger = logging.getLogger(__name__)
 
-_MAX_FILESIZE_BYTES = 15 * 1024 * 1024 * 1024  # matches the upload limit
 _MAX_VIDEO_SECONDS = 4 * 60 * 60  # longer media is fetched as audio only
 _AUDIO_ONLY_FORMAT = "bestaudio[ext=m4a]/bestaudio"
 # yt-dlp's in-progress files: a download that is still (or no longer) being written.
@@ -87,8 +86,12 @@ def download(
     directory: str,
     progress_callback: Callable[[int, str], None] | None = None,
     quality: DownloadOptions = DEFAULT_DOWNLOAD_OPTIONS,
+    *,
+    max_bytes: int | None = None,
 ) -> DownloadedMedia:
     """Download ``url`` into ``directory`` as MP4 (or M4A for audio only).
+
+    ``max_bytes`` is the tenant's byte ceiling, handed to yt-dlp as ``max_filesize``.
 
     The quality choice is refined after a metadata pass, so the requested quality cascades to the
     best format the media really offers. Media longer than four hours is fetched as audio only.
@@ -97,7 +100,7 @@ def download(
         InvalidInputError: If yt-dlp refuses the URL or the download.
         OperationFailedError: On any other failure.
     """
-    options = _download_options(directory, quality)
+    options = _download_options(directory, quality, max_bytes)
     if progress_callback:
         options["progress_hooks"] = [_progress_hook(progress_callback)]
     _apply_cookies(options)
@@ -138,7 +141,9 @@ def download(
         raise OperationFailedError("The media download failed.") from exc
 
 
-def _download_options(directory: str, quality: DownloadOptions) -> dict[str, Any]:
+def _download_options(
+    directory: str, quality: DownloadOptions, max_bytes: int | None
+) -> dict[str, Any]:
     options: dict[str, Any] = {
         **YT_DLP_BASE_OPTS,
         "format": _build_yt_dlp_format_string(
@@ -149,7 +154,6 @@ def _download_options(directory: str, quality: DownloadOptions) -> dict[str, Any
         "no_warnings": True,
         "ignoreerrors": False,
         "no_playlist": True,
-        "max_filesize": _MAX_FILESIZE_BYTES,
         "merge_output_format": "mp4",
         "cachedir": str(settings.TEMP_DIR / "yt-dlp-cache"),
         "paths": {"temp": directory},
@@ -157,6 +161,8 @@ def _download_options(directory: str, quality: DownloadOptions) -> dict[str, Any
         "http_headers": _BROWSER_HEADERS,
         "postprocessors": _VIDEO_POSTPROCESSORS,
     }
+    if max_bytes is not None:
+        options["max_filesize"] = max_bytes
     if quality.audio_only:
         options.update(_audio_only_options(format_spec=False))
     return options

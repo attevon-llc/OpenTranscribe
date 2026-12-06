@@ -65,7 +65,7 @@ def test_a_download_returns_the_file_it_found_with_its_metadata(fake_ydl, tmp_pa
 def test_video_options_remux_to_mp4_and_stay_within_the_size_limit(fake_ydl, tmp_path):
     _write(tmp_path)
 
-    ytdlp.download(URL, str(tmp_path))
+    ytdlp.download(URL, str(tmp_path), max_bytes=15 * 1024**3)
 
     options = fake_ydl.instances[-1].options
     assert options["merge_output_format"] == "mp4"

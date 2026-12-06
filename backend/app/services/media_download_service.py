@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import InvalidInputError
+from app.core.tenant_limits import effective_upload_ceiling
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services import media_download_ytdlp
@@ -107,7 +108,13 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin)
         provider = registry.provider_for(request)
         if provider is not None:
             return provider.download(request, directory, progress_callback)
-        return media_download_ytdlp.download(request.url, directory, progress_callback, quality)
+        return media_download_ytdlp.download(
+            request.url,
+            directory,
+            progress_callback,
+            quality,
+            max_bytes=effective_upload_ceiling(request.organization_id).max_bytes,
+        )
 
     def process_media_url_sync(
         self,
@@ -154,7 +161,12 @@ class MediaDownloadService(PlaylistMixin, MediaMetadataMixin, MediaStagingMixin)
         db.commit()
 
         staged = self._download_and_stage_media(
-            MediaRequest(url=url, user_id=user_id, credentials=credentials),
+            MediaRequest(
+                url=url,
+                user_id=user_id,
+                credentials=credentials,
+                organization_id=media_file.organization_id,
+            ),
             file_id=file_id,
             progress_callback=progress_callback,
             quality=quality,

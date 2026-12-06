@@ -8,10 +8,15 @@ import requests
 
 from app.services.minio_service import upload_file
 from app.services.thumbnail import generate_and_upload_thumbnail
+from app.utils.bounded_transfer import TransferBudget
+from app.utils.bounded_transfer import iter_bounded
 from app.utils.url_validation import pinned_requests_session
 from app.utils.url_validation import resolve_pinned_target
 
 logger = logging.getLogger(__name__)
+
+_MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024  # a cover image; the URL is remote metadata
+_THUMBNAIL_DEADLINE_SECONDS = 60.0
 
 
 def _resolve_thumbnail_url(media_info: dict[str, Any]) -> str | None:
@@ -112,18 +117,26 @@ def _download_media_thumbnail_sync(
             logger.warning("SSRF blocked: %s for thumbnail URL: %s", reason, thumbnail_url[:200])
             return None
 
-        with pinned_requests_session(target) as session:
-            response = session.get(
-                target.url, headers=target.headers, timeout=30, allow_redirects=False
-            )
-        if response.status_code != 200:
-            logger.warning(
-                "Thumbnail fetch returned HTTP %s for: %s",
-                response.status_code,
-                thumbnail_url[:200],
-            )
-            return None
-        thumbnail_data = response.content
+        budget = TransferBudget(_MAX_THUMBNAIL_BYTES, _THUMBNAIL_DEADLINE_SECONDS)
+        with (
+            pinned_requests_session(target) as session,
+            session.get(
+                target.url,
+                headers=target.headers,
+                timeout=30,
+                allow_redirects=False,
+                stream=True,
+            ) as response,
+        ):
+            if response.status_code != 200:
+                logger.warning(
+                    "Thumbnail fetch returned HTTP %s for: %s",
+                    response.status_code,
+                    thumbnail_url[:200],
+                )
+                return None
+            # The URL comes from remote metadata: bound what it can make us buffer.
+            thumbnail_data = b"".join(iter_bounded(response.iter_content(chunk_size=65536), budget))
 
         if not thumbnail_data:
             logger.warning("Empty thumbnail data received")

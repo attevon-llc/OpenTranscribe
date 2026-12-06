@@ -1,0 +1,258 @@
+{
+  "aggregate": {
+    "cpwer_pooled_minus_a0": {
+      "n": 19350,
+      "value": 0.0
+    },
+    "hallucination_rate_worst_file_minus_a0": {
+      "n": 3,
+      "value": 0.004028
+    },
+    "insertion_rate_worst_file_minus_a0": {
+      "n": 3,
+      "value": 0.004028
+    },
+    "missed_speech_pooled_minus_a0": {
+      "n": 19350,
+      "value": -0.003463
+    },
+    "start_median_abs_s_pooled_minus_a0": {
+      "n": 19350,
+      "value": 0.0
+    },
+    "start_within_100ms_pooled_minus_a0": {
+      "n": 19350,
+      "value": -0.005527
+    },
+    "wer_pooled_minus_a0": {
+      "n": 19350,
+      "value": 0.002997
+    },
+    "wer_worst_file_minus_a0": {
+      "n": 3,
+      "value": 0.010574
+    },
+    "wser_pooled_minus_a0": {
+      "n": 19350,
+      "value": 0.0
+    }
+  },
+  "kind": "asr",
+  "n_recordings": 3,
+  "recordings": {
+    "ES2004a": {
+      "a0.cpwer": {
+        "n": 2614,
+        "value": 1.0
+      },
+      "a0.hallucination_rate": {
+        "n": 2614,
+        "value": 0.0
+      },
+      "a0.insertion_rate": {
+        "n": 2614,
+        "value": 0.009946
+      },
+      "a0.missed_speech": {
+        "n": 2614,
+        "value": 0.026014
+      },
+      "a0.pct_start_within_100ms": {
+        "n": 2614,
+        "value": 0.743442
+      },
+      "a0.wer": {
+        "n": 2614,
+        "value": 0.281178
+      },
+      "a0.word_start_median_abs_s": {
+        "n": 2614,
+        "value": 0.05
+      },
+      "a0.wser": {
+        "n": 2614,
+        "value": 1.0
+      },
+      "arm.cpwer": {
+        "n": 2614,
+        "value": 1.0
+      },
+      "arm.hallucination_rate": {
+        "n": 2614,
+        "value": 0.0
+      },
+      "arm.insertion_rate": {
+        "n": 2614,
+        "value": 0.010712
+      },
+      "arm.missed_speech": {
+        "n": 2614,
+        "value": 0.006503
+      },
+      "arm.pct_start_within_100ms": {
+        "n": 2614,
+        "value": 0.730314
+      },
+      "arm.wer": {
+        "n": 2614,
+        "value": 0.267789
+      },
+      "arm.word_start_median_abs_s": {
+        "n": 2614,
+        "value": 0.05
+      },
+      "arm.wser": {
+        "n": 2614,
+        "value": 1.0
+      }
+    },
+    "IS1009a": {
+      "a0.cpwer": {
+        "n": 1986,
+        "value": 1.0
+      },
+      "a0.hallucination_rate": {
+        "n": 1986,
+        "value": 0.004532
+      },
+      "a0.insertion_rate": {
+        "n": 1986,
+        "value": 0.011581
+      },
+      "a0.missed_speech": {
+        "n": 1986,
+        "value": 0.009567
+      },
+      "a0.pct_start_within_100ms": {
+        "n": 1986,
+        "value": 0.692886
+      },
+      "a0.wer": {
+        "n": 1986,
+        "value": 0.274421
+      },
+      "a0.word_start_median_abs_s": {
+        "n": 1986,
+        "value": 0.05
+      },
+      "a0.wser": {
+        "n": 1986,
+        "value": 1.0
+      },
+      "arm.cpwer": {
+        "n": 1986,
+        "value": 1.0
+      },
+      "arm.hallucination_rate": {
+        "n": 1986,
+        "value": 0.00856
+      },
+      "arm.insertion_rate": {
+        "n": 1986,
+        "value": 0.015609
+      },
+      "arm.missed_speech": {
+        "n": 1986,
+        "value": 0.001007
+      },
+      "arm.pct_start_within_100ms": {
+        "n": 1986,
+        "value": 0.690131
+      },
+      "arm.wer": {
+        "n": 1986,
+        "value": 0.284995
+      },
+      "arm.word_start_median_abs_s": {
+        "n": 1986,
+        "value": 0.05
+      },
+      "arm.wser": {
+        "n": 1986,
+        "value": 1.0
+      }
+    },
+    "karpathy_full": {
+      "a0.cpwer": {
+        "n": 14750,
+        "value": 1.0
+      },
+      "a0.hallucination_rate": {
+        "n": 14750,
+        "value": 6.8e-05
+      },
+      "a0.insertion_rate": {
+        "n": 14750,
+        "value": 0.027525
+      },
+      "a0.missed_speech": {
+        "n": 14750,
+        "value": 0.0
+      },
+      "a0.pct_start_within_100ms": {
+        "n": 14750,
+        "value": 0.918865
+      },
+      "a0.wer": {
+        "n": 14750,
+        "value": 0.048203
+      },
+      "a0.word_start_median_abs_s": {
+        "n": 14750,
+        "value": 0.03
+      },
+      "a0.wser": {
+        "n": 14750,
+        "value": 1.0
+      },
+      "arm.cpwer": {
+        "n": 14750,
+        "value": 1.0
+      },
+      "arm.hallucination_rate": {
+        "n": 14750,
+        "value": 0.000203
+      },
+      "arm.insertion_rate": {
+        "n": 14750,
+        "value": 0.027254
+      },
+      "arm.missed_speech": {
+        "n": 14750,
+        "value": 6.8e-05
+      },
+      "arm.pct_start_within_100ms": {
+        "n": 14750,
+        "value": 0.914469
+      },
+      "arm.wer": {
+        "n": 14750,
+        "value": 0.053085
+      },
+      "arm.word_start_median_abs_s": {
+        "n": 14750,
+        "value": 0.04
+      },
+      "arm.wser": {
+        "n": 14750,
+        "value": 1.0
+      }
+    }
+  },
+  "regions": {
+    "ES2004a": [
+      0.0,
+      1049.354687
+    ],
+    "IS1009a": [
+      0.0,
+      838.833
+    ],
+    "karpathy_full": [
+      0.0,
+      3991.243
+    ]
+  },
+  "schema": "ot-parity-score/v1",
+  "system": "sx2-compare:A1-fw-vs-A0"
+}

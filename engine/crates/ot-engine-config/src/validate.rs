@@ -3,7 +3,7 @@
 use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
-use crate::schema::{BatchingConfig, EngineConfig, Residency};
+use crate::schema::{BatchingConfig, EngineConfig, ParakeetModelConfig, Residency};
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -141,11 +141,88 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     );
     model_ranges(k, c);
     registry(k, c);
-    for (id, m) in [
-        ("whisper-large-v3-turbo", &c.models.whisper_large_v3_turbo),
-        ("parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3),
+    for (id, b) in [
+        (
+            "whisper-large-v3-turbo",
+            &c.models.whisper_large_v3_turbo.batching,
+        ),
+        (
+            "parakeet-tdt-0_6b-v3",
+            &c.models.parakeet_tdt_0_6b_v3.batching,
+        ),
     ] {
-        batching(k, &format!("models.{id}.batching"), &m.batching);
+        batching(k, &format!("models.{id}.batching"), b);
+    }
+    parakeet(k, &c.models.parakeet_tdt_0_6b_v3);
+}
+
+/// scriptrs refuses `decoder_rows < max_batch` and `min_batch > max_batch` at its first request;
+/// here they fail at load. The slice bounds keep a slice's host `f32` and the cut window sane.
+fn parakeet(k: &mut Checker<'_>, m: &ParakeetModelConfig) {
+    let p = "models.parakeet-tdt-0_6b-v3";
+    let s = &m.scriptrs;
+    for (key, v) in [
+        ("decoder_rows", s.decoder_rows),
+        ("frames_per_batch", s.frames_per_batch),
+        ("min_batch", s.min_batch),
+        ("feature_workers", s.feature_workers),
+        ("max_requests", s.max_requests),
+        ("cache_budget_mb", s.cache_budget_mb),
+    ] {
+        k.at_least_one(&format!("{p}.scriptrs.{key}"), v.into());
+    }
+    if s.dir.trim().is_empty() {
+        k.fail(
+            &format!("{p}.scriptrs.dir"),
+            "",
+            "must name the pinned model directory",
+        );
+    }
+    if let Some(&max) = m.batching.max_batch.value() {
+        if s.decoder_rows < max {
+            k.fail(
+                &format!("{p}.scriptrs.decoder_rows"),
+                s.decoder_rows,
+                format!("must be at least batching.max_batch ({max}): scriptrs refuses fewer rows"),
+            );
+        }
+        if s.min_batch > max {
+            k.fail(
+                &format!("{p}.scriptrs.min_batch"),
+                s.min_batch,
+                format!("must not exceed batching.max_batch ({max})"),
+            );
+        }
+    }
+    let l = &m.slices;
+    if !(0 < l.min_s && l.min_s <= l.target_s && l.target_s <= l.max_s && l.max_s <= 1_800) {
+        k.fail(
+            &format!("{p}.slices"),
+            format!(
+                "min_s {} target_s {} max_s {}",
+                l.min_s, l.target_s, l.max_s
+            ),
+            "needs 0 < min_s <= target_s <= max_s <= 1800",
+        );
+    }
+    k.at_least_one(
+        &format!("{p}.slices.min_cut_silence_ms"),
+        l.min_cut_silence_ms.into(),
+    );
+    k.at_least_one(
+        &format!("{p}.slices.in_flight_per_job"),
+        l.in_flight_per_job.into(),
+    );
+    k.at_least_one(&format!("{p}.slices.max_in_flight"), l.max_in_flight.into());
+    if l.max_in_flight > s.max_requests {
+        k.fail(
+            &format!("{p}.slices.max_in_flight"),
+            l.max_in_flight,
+            format!(
+                "must not exceed scriptrs.max_requests ({}): a slice would wait on a full scheduler",
+                s.max_requests
+            ),
+        );
     }
 }
 

@@ -82,6 +82,40 @@ fn the_manifest_pins_the_repository_revision_and_files_the_speakrs_crate_loads()
     assert_eq!(have, want);
 }
 
+/// The Text model sets (RF-T1), named by their id in the parity manifest.
+const TEXT_SETS: [&str; 6] = [
+    "toxicity-en",
+    "toxicity-multi",
+    "gliner-pii",
+    "rerank-en",
+    "rerank-multi",
+    "embed-minilm-l6",
+];
+
+#[test]
+fn the_text_sets_pin_the_repository_revision_and_licence_the_parity_manifest_records() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../docs/benchmark-corpus/model_parity_sets.json");
+    let parity: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let models = parity["models"].as_array().unwrap();
+    let m = Manifest::embedded().unwrap();
+    for id in TEXT_SETS {
+        let set = m.set(id).unwrap();
+        let model = models.iter().find(|x| x["id"] == id).unwrap();
+        assert_eq!(set.repository, model["repo"].as_str().unwrap(), "{id}");
+        assert_eq!(set.revision, model["revision"].as_str().unwrap(), "{id}");
+        assert_eq!(set.license, model["licence"].as_str().unwrap(), "{id}");
+        assert_eq!(set.dir, id);
+        assert!(!set.gated, "{id}");
+        // Unlocked until the coordinator pulls and locks the set (RF-T2).
+        assert!(
+            set.files.iter().all(|f| f.size == 0 && f.sha256.is_empty()),
+            "{id}"
+        );
+    }
+}
+
 #[test]
 fn a_wrong_revision_in_the_manifest_is_caught_by_the_comparison() {
     let text = EMBEDDED.replacen(speakrs::models::MODEL_REVISION, &"0".repeat(40), 1);

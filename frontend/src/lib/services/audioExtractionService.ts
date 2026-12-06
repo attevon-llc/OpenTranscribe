@@ -529,7 +529,7 @@ class AudioExtractionService {
         originalLastModified: file.lastModified,
         originalFingerprint,
         extractedAudioSize: audioBlob.size,
-        extractedFileName: file.name.replace(/\.[^.]+$/, `.${finalConfig.outputFormat}`),
+        extractedFileName: file.name.replace(/\.[^.]+$/, `.${outputExtension}`),
         extractedFileType: audioBlob.type,
         compressionRatio,
         extractionDate: new Date().toISOString(),

@@ -241,7 +241,10 @@ describe('extractAudio — success path', () => {
     // "ffmpeg does not produce byte-identical audio twice" comment.
     expect(mockFingerprintFile).toHaveBeenCalledTimes(1);
     expect(result.blob).toBeInstanceOf(Blob);
-    expect(result.metadata.extractedFileName).toMatch(/\.mp3$/);
+    // AAC stream copy lands in an MP4 container, so the name must say so (the server
+    // rejects an .mp3 name whose bytes are not MPEG audio).
+    expect(result.metadata.extractedFileName).toBe('clip.m4a');
+    expect(result.filename).toBe('clip.m4a');
   });
 
   it('maps the first audio stream explicitly, as the server does (#1263)', async () => {

@@ -97,10 +97,6 @@ services:
   celery-redaction:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never
-    volumes:
-      # Offline: Redaction worker needs the GLiNER PII + toxicity model weights
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1

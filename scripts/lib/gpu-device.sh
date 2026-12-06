@@ -10,7 +10,6 @@
 # about the membership.
 GPU_DEVICE_VARS=(
   GPU_DEVICE_ID             # default GPU worker          (docker-compose.gpu.yml / .blackwell.yml)
-  REDACTION_GPU_DEVICE_ID   # redaction worker            (docker-compose.gpu.yml)
   GPU_SCALE_DEVICE_ID       # --gpu-scale workers         (docker-compose.gpu-scale.yml)
   GPU_TRANSCRIBE_DEVICE_ID  # --with-gpu-split transcribe (docker-compose.gpu-split.yml)
   GPU_DIARIZE_DEVICE_ID     # --with-gpu-split diarize    (docker-compose.gpu-split.yml)

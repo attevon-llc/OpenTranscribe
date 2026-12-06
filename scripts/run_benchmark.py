@@ -605,7 +605,6 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         env['GPU_DIARIZE_DEVICE_ID'] = str(phase.diarize_device_id)
         env['GPU_CONCURRENT_REQUESTS'] = str(conc)
         primary = phase.diarize_device_id
-    env['REDACTION_GPU_DEVICE_ID'] = str(primary)
     env['DIAR_NATIVE_GPU'] = str(primary)
     if DIAR_ENGINE == 'engine':
         # The engine runs on the diarize card too, and brings its own secret file and image.
@@ -638,7 +637,6 @@ _DEVICE_ENV_KEYS = (
     'GPU_SCALE_DEVICE_ID',
     'GPU_TRANSCRIBE_DEVICE_ID',
     'GPU_DIARIZE_DEVICE_ID',
-    'REDACTION_GPU_DEVICE_ID',
     'DIAR_NATIVE_GPU',
     'ENGINE_GPU_DEVICE_ID',
 )

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from functools import partial
 
 import pytest
 from fixtures.synthetic_corpus import write_fixture_corpus
@@ -37,6 +38,8 @@ from app.scripts.corpus_injection.adapters.synthetic import SyntheticAdapter
 from app.scripts.corpus_injection.injector import dispatch_indexing
 from app.scripts.corpus_injection.injector import inject_meeting
 from app.scripts.corpus_injection.purge import purge_injected
+from tests.fixtures.index_wait import task_error_reader
+from tests.fixtures.index_wait import wait_for_chunks
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -102,7 +105,7 @@ def adapter(tmp_path) -> SyntheticAdapter:
 
 
 @pytest.fixture
-def injected(session, owner_id, opensearch, adapter):
+def injected(engine, session, owner_id, opensearch, adapter):
     """Inject and index every fixture meeting; delete everything afterwards.
 
     Registered before anything is written and torn down unconditionally, so a
@@ -121,6 +124,12 @@ def injected(session, owner_id, opensearch, adapter):
             records[meeting_id] = record
             turns_by_file[record.file_uuid] = turn_rows
             dispatch_indexing(record, owner_id, mode="eager")
+            # Bounded, and fails at once with the indexing error: a failed indexing used to
+            # surface only as a 900 s test timeout.
+            wait_for_chunks(
+                partial(_count_chunks, opensearch, record.file_uuid),
+                task_error_reader(engine, record.media_file_id),
+            )
 
         yield records, turns_by_file
     finally:
@@ -132,6 +141,14 @@ def injected(session, owner_id, opensearch, adapter):
         opensearch.indices.refresh(index=settings.OPENSEARCH_CHUNKS_INDEX)
         report = purge_injected(session, owner_id, CORPUS, SEED)
         assert report.clean, f"injected corpus not cleanly purged: {report.failed}"
+
+
+def _count_chunks(client, file_uuid: str) -> int:
+    from app.core.config import settings
+
+    client.indices.refresh(index=settings.OPENSEARCH_CHUNKS_INDEX)
+    body = {"query": {"term": {"file_uuid": file_uuid}}}
+    return int(client.count(index=settings.OPENSEARCH_CHUNKS_INDEX, body=body)["count"])
 
 
 def _fetch_chunks(client, file_uuids):

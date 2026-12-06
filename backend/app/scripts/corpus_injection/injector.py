@@ -38,6 +38,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import delete
 from sqlalchemy import func
@@ -297,8 +298,36 @@ def dispatch_indexing(record: InjectionRecord, user_id: int, mode: str = "celery
 
     args = [record.media_file_id, record.file_uuid, user_id]
     if mode == "eager":
-        return str(index_transcript_search_task.apply(args=args).id)
+        return _run_eager(index_transcript_search_task, args)
     return str(index_transcript_search_task.delay(*args).id)
+
+
+def _run_eager(task: Any, args: list[Any]) -> str:
+    """Run the indexing task in this process, ONCE, and raise if it failed.
+
+    ``Task.apply`` runs a ``self.retry`` at once and in-process, so a failing dependency (an
+    engine that cannot embed) repeats for the whole retry horizon, and the caller meets the
+    failure as a timeout. ``retries=`` starts the attempt counter at the ceiling
+    (https://docs.celeryq.dev/en/stable/reference/celery.app.task.html#celery.app.task.Task.apply),
+    so the task's own budget check reports a terminal failure instead of retrying, and the
+    task's error text reaches the caller.
+
+    Raises:
+        IndexingFailedError: The task raised, or returned ``status: failed``.
+    """
+    from app.services.search import index_retry
+
+    result = task.apply(args=args, retries=index_retry.max_retry_attempts())
+    outcome = result.result
+    if result.failed():
+        raise IndexingFailedError(f"search indexing raised: {outcome}")
+    if isinstance(outcome, dict) and outcome.get("status") == "failed":
+        raise IndexingFailedError(f"search indexing failed: {outcome.get('error')}")
+    return str(result.id)
+
+
+class IndexingFailedError(RuntimeError):
+    """The eager indexing run failed; the message is the task's own error text."""
 
 
 def dispatch_redaction(

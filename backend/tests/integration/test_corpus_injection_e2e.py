@@ -45,6 +45,8 @@ from app.scripts.corpus_injection.model import MeetingDoc
 from app.scripts.corpus_injection.model import TimingInfo
 from app.scripts.corpus_injection.model import Turn
 from app.scripts.corpus_injection.model import Word
+from tests.fixtures.index_wait import task_error_reader
+from tests.fixtures.index_wait import wait_for_chunks
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -221,9 +223,17 @@ def _count_chunks(client, file_uuid: str) -> int:
     )
 
 
+def _chunks_after_indexing(engine, client, record) -> int:
+    """Chunks of an indexed file, failing at once with the indexing error if it failed."""
+    return wait_for_chunks(
+        lambda: _count_chunks(client, record.file_uuid),
+        task_error_reader(engine, record.media_file_id),
+    )
+
+
 class TestChunksActuallyLand:
     def test_injected_transcript_reaches_transcript_chunks(
-        self, session, owner_id, opensearch, cleanup
+        self, engine, session, owner_id, opensearch, cleanup
     ):
         meeting_id = "timed-001"
         cleanup(meeting_id)
@@ -238,7 +248,7 @@ class TestChunksActuallyLand:
         result = dispatch_indexing(record, owner_id, mode="eager")
         assert result is not None
 
-        assert _count_chunks(opensearch, file_uuid) > 0
+        assert _chunks_after_indexing(engine, opensearch, record) > 0
 
     def test_the_chunk_body_carries_the_injected_text_and_speakers(
         self, session, owner_id, opensearch, cleanup
@@ -295,7 +305,7 @@ class TestChunksActuallyLand:
         assert any("budget" in h["_source"]["content"].lower() for h in hits)
 
     def test_untimed_corpus_survives_the_duplicate_span_constraint(
-        self, session, owner_id, opensearch, cleanup
+        self, engine, session, owner_id, opensearch, cleanup
     ):
         """Two identical "Yeah ." turns at the same synthetic instant.
 
@@ -308,7 +318,7 @@ class TestChunksActuallyLand:
         assert record.segment_count == 4
         assert record.timing_source == "synthetic"
         dispatch_indexing(record, owner_id, mode="eager")
-        assert _count_chunks(opensearch, record.file_uuid) > 0
+        assert _chunks_after_indexing(engine, opensearch, record) > 0
 
 
 class TestIdempotency:
@@ -351,12 +361,14 @@ class TestIdempotency:
         assert len(second_turns) == len(first_turns) == 4
         assert second_turns == first_turns
 
-    def test_re_indexing_does_not_duplicate_chunks(self, session, owner_id, opensearch, cleanup):
+    def test_re_indexing_does_not_duplicate_chunks(
+        self, engine, session, owner_id, opensearch, cleanup
+    ):
         meeting_id = "idem-003"
         cleanup(meeting_id)
         record, _ = _inject(session, owner_id, _timed_meeting(meeting_id))
         dispatch_indexing(record, owner_id, mode="eager")
-        before = _count_chunks(opensearch, record.file_uuid)
+        before = _chunks_after_indexing(engine, opensearch, record)
 
         dispatch_indexing(record, owner_id, mode="eager")
         assert _count_chunks(opensearch, record.file_uuid) == before

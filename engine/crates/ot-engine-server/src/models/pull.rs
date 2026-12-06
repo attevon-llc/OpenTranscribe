@@ -82,7 +82,7 @@ pub async fn pull(
         .build()
         .map_err(|e| ModelsError::Download {
             url: options.endpoint.clone(),
-            message: e.to_string(),
+            message: with_causes(&e),
         })?;
     let mut out = Pulled {
         unlocked: !set.is_locked(),
@@ -118,6 +118,19 @@ pub async fn pull(
     Ok(out)
 }
 
+/// The error and every cause under it. reqwest's own message is only the kind ("builder error",
+/// "error sending request"); the reason, such as no CA certificates in the image, is a source.
+fn with_causes(error: &reqwest::Error) -> String {
+    let mut message = error.to_string();
+    let mut cause = std::error::Error::source(error);
+    while let Some(e) = cause {
+        message.push_str(": ");
+        message.push_str(&e.to_string());
+        cause = e.source();
+    }
+    message
+}
+
 async fn fetch(
     request: reqwest::RequestBuilder,
     address: &str,
@@ -127,7 +140,7 @@ async fn fetch(
         url: address.to_owned(),
         message,
     };
-    let mut response = request.send().await.map_err(|e| fail(e.to_string()))?;
+    let mut response = request.send().await.map_err(|e| fail(with_causes(&e)))?;
     if !response.status().is_success() {
         return Err(fail(format!("the server answered {}", response.status())));
     }
@@ -135,7 +148,7 @@ async fn fetch(
         .map_err(|e| ModelsError::io(format!("creating {}", partial.display()), e))?;
     let mut hasher = Sha256::new();
     let mut size = 0_u64;
-    while let Some(chunk) = response.chunk().await.map_err(|e| fail(e.to_string()))? {
+    while let Some(chunk) = response.chunk().await.map_err(|e| fail(with_causes(&e)))? {
         hasher.update(&chunk);
         size += chunk.len() as u64;
         file.write_all(&chunk)

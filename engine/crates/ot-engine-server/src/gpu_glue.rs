@@ -12,7 +12,7 @@ use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, 
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 use ot_engine_gpu::{
     CudaDevice, Direction, EvictingGovernor, Governor, GpuMetricsSink, GpuSample, ModelEvents,
-    ModelId, TransferSink, VramBudget, VramProbe,
+    ModelId, ModelRegistry, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
 };
 
 use crate::card_rules::CardRules;
@@ -26,6 +26,9 @@ pub struct CardLedger {
     pub device: Arc<CudaDevice>,
     /// The governor every model leases from.
     pub governor: Arc<EvictingGovernor>,
+    /// The one model registry over that governor: lazy models (the text encoders) load and are
+    /// evicted for each other through it (`[registry]`).
+    pub registry: ModelRegistry,
 }
 
 impl CardLedger {
@@ -53,9 +56,16 @@ impl CardLedger {
         let governor = EvictingGovernor::new(budget, probe)
             .map_err(|e| format!("the VRAM budget is not usable: {e}"))?
             .with_events(Arc::new(MetricsSink(Arc::clone(metrics))));
+        let governor = Arc::new(governor);
+        let registry = ModelRegistry::new(
+            Arc::clone(&governor),
+            Arc::new(SystemClock),
+            RegistrySettings::from_config(cfg),
+        );
         Ok(Self {
             device,
-            governor: Arc::new(governor),
+            governor,
+            registry,
         })
     }
 }

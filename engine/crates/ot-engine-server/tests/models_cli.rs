@@ -82,7 +82,7 @@ fn the_manifest_pins_the_repository_revision_and_files_the_speakrs_crate_loads()
     assert_eq!(have, want);
 }
 
-/// The Text model sets (RF-T1), named by their id in the parity manifest.
+/// The Text model sets (RF-T1; locked by RF-T2), named by their id in the parity manifest.
 const TEXT_SETS: [&str; 6] = [
     "toxicity-en",
     "toxicity-multi",
@@ -108,11 +108,8 @@ fn the_text_sets_pin_the_repository_revision_and_licence_the_parity_manifest_rec
         assert_eq!(set.license, model["licence"].as_str().unwrap(), "{id}");
         assert_eq!(set.dir, id);
         assert!(!set.gated, "{id}");
-        // Unlocked until the coordinator pulls and locks the set (RF-T2).
-        assert!(
-            set.files.iter().all(|f| f.size == 0 && f.sha256.is_empty()),
-            "{id}"
-        );
+        // Locked from a pull of the pinned revision (RF-T2): `pull` checks what it downloads.
+        assert!(set.is_locked(), "{id}");
     }
 }
 
@@ -376,7 +373,7 @@ async fn serve_fixture(
     }
     let hits = Arc::new(AtomicUsize::new(0));
     let app = Router::new()
-        .route("/acme/models/resolve/{rev}/{name}", get(handler))
+        .route("/acme/models/resolve/{rev}/{*name}", get(handler))
         .with_state(Shared(Arc::new(files), Arc::clone(&hits)));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -447,6 +444,25 @@ async fn pull_downloads_hashes_verifies_and_skips_what_is_already_there() {
         before,
         "no request"
     );
+}
+
+#[tokio::test]
+async fn pull_creates_the_folders_of_a_file_in_a_subdirectory() {
+    // A sentence-transformers set lists `1_Pooling/config.json`.
+    let nested: BTreeMap<&'static str, &'static [u8]> = BTreeMap::from([
+        ("a.bin", &b"alpha"[..]),
+        ("1_Pooling/config.json", &b"{}"[..]),
+    ]);
+    let (addr, _) = serve_fixture(nested.clone()).await;
+    let root = tempfile::tempdir().unwrap();
+    let mdir = tempfile::tempdir().unwrap();
+    let manifest = mdir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(&nested, true)).unwrap();
+
+    let out = pull_cli(&manifest, root.path(), addr).await;
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let parsed = Manifest::parse(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+    provision::verify(root.path(), &parsed, "fixture").unwrap();
 }
 
 #[tokio::test]

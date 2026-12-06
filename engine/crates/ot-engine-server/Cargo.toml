@@ -65,8 +65,8 @@ ct2 = ["ot-engine-asr/ct2"]
 ct2-cuda = ["ot-engine-asr/ct2-cuda"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench` (plan section 9), and the native
-# Whisper backend whose kernels are embedded the same way.
-kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper"]
+# Whisper backend and the text encoders, whose kernels are embedded the same way.
+kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper", "ot-engine-text/kernels"]
 # Whisper on the engine's own runtime (LN-D): the backend, its embedded kernels, and
 # `models export-whisper`.
 native-whisper = ["dep:ot-whisper", "ot-engine-asr/native-kernels"]

@@ -26,6 +26,7 @@ SCORE_SCHEMA = 'ot-parity-score/v1'
 BANK_KEY_SCHEMA = 'ot-speaker-bank-key/v1'
 BANK_ROWS_SCHEMA = 'ot-speaker-bank-rows/v1'
 BANK_LABELS_SCHEMA = 'ot-speaker-bank-labels/v1'
+BANK_ATTRIBUTES_SCHEMA = 'ot-speaker-bank-attributes/v1'
 
 
 class SchemaError(ValueError):

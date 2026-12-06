@@ -444,3 +444,50 @@ fn idle_eviction_unloads_only_idle_lazy_models_past_the_limit() {
     assert_eq!(w.reg.evict_idle(SECOND), [ModelId::new("busy")]);
     assert_eq!(w.state("pinned"), Some(ModelState::Ready));
 }
+
+#[test]
+fn a_waiting_acquire_asks_again_until_the_model_is_ready() {
+    let w = World::new(&[]).unwrap();
+    w.model("a", Residency::Lazy, 6_000, 1);
+    w.model("c", Residency::Lazy, 6_000, 1);
+    w.load("a").unwrap();
+    w.clock.advance(300 * SECOND);
+    // "a" is past its minimum residency but busy: "c" waits until the item has finished and
+    // "a" is idle for its minimum residency again (a finished item marks it used).
+    let busy = w.reg.work(&ModelId::new("a")).unwrap();
+    let since = w.reg.now();
+    assert_eq!(since, w.clock.now(), "the registry's clock");
+    let clock = Arc::clone(&w.clock);
+    let handle = std::thread::scope(|s| {
+        s.spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            drop(busy);
+            clock.advance(121 * SECOND);
+        });
+        w.reg
+            .acquire_waiting(&ModelId::new("c"), since, Duration::from_millis(5))
+    })
+    .unwrap();
+    assert_eq!(handle.id(), &ModelId::new("c"));
+    assert_eq!(w.state("a"), Some(ModelState::Absent));
+    assert_eq!(w.state("c"), Some(ModelState::Ready));
+}
+
+#[test]
+fn a_waiting_acquire_ends_at_the_load_wait() {
+    let w = World::new(&[]).unwrap();
+    w.model("a", Residency::Lazy, 6_000, 1);
+    w.model("c", Residency::Lazy, 6_000, 1);
+    w.load("a").unwrap();
+    let since = w.clock.now();
+    w.clock.advance(30 * SECOND);
+    // "a" is inside its minimum residency and the request has waited admission.load_wait_s.
+    let answer = w
+        .reg
+        .acquire_waiting(&ModelId::new("c"), since, Duration::from_millis(5));
+    assert!(
+        matches!(answer, Err(RegistryError::ResourceExhausted { .. })),
+        "{answer:?}"
+    );
+    assert_eq!(w.state("a"), Some(ModelState::Ready));
+}

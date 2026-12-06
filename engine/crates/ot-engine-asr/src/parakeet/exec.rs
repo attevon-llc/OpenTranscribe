@@ -234,15 +234,9 @@ impl Executor {
     /// The model, loading it if it is absent; a load that has to wait is asked again after the
     /// registry's hint until the registry gives up (`admission.load_wait_s`).
     fn acquire(&self, waiting_since: Instant) -> Result<ModelHandle, AsrError> {
-        loop {
-            match self.registry.acquire(&self.model, waiting_since) {
-                Ok(handle) => return Ok(handle),
-                Err(RegistryError::Wait { retry_after, .. }) => {
-                    std::thread::sleep(retry_after.min(LOAD_RETRY_CAP));
-                }
-                Err(other) => return Err(registry_error(other)),
-            }
-        }
+        self.registry
+            .acquire_waiting(&self.model, waiting_since, LOAD_RETRY_CAP)
+            .map_err(registry_error)
     }
 }
 

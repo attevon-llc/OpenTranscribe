@@ -32,13 +32,12 @@ import numpy as np
 
 from app.core.embedding_models import SPEAKER_EMBEDDING_DIMENSION
 from app.core.embedding_models import SPEAKER_EMBEDDING_MODEL
-from app.engine_client.http_auth import engine_secret
-from app.engine_client.request_builder import fairness_key
 from app.models.live_session import CONTROL_STATES
 from app.services.live import claims_policy
 from app.services.live import profile_scope_queries as queries
 from app.services.live import session_queries as q
 from app.services.live.tokens import LiveTokenError
+from app.services.live.voiceprint_events import hmac_of
 from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.profile_reads import MGET_BATCH
 from app.services.opensearch_service.profile_reads import get_profile_embeddings_batch
@@ -111,11 +110,15 @@ def owner_key(claims: LiveTokenClaims) -> str:
 
 
 def org_key(org_uuid: str) -> str:
-    """The HMAC of an organisation uuid under the deployment secret (events carry the same)."""
-    secret = engine_secret()
-    if secret is None:
+    """The HMAC of an organisation uuid under the deployment secret (events carry the same).
+
+    Raises:
+        ProfileScopeUnavailableError: No internal secret is configured.
+    """
+    key = hmac_of(org_uuid)
+    if key is None:
         raise ProfileScopeUnavailableError("no internal secret is configured")
-    return fairness_key(secret, org_uuid).hex()
+    return key
 
 
 def model_pin() -> ModelPin:

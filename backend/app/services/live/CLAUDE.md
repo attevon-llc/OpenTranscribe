@@ -14,6 +14,7 @@ the row that says whether the session is alive.
 | Which engine kind, from `AdminService.Capacity` (`live_slots_free`, `live.<kind>` features); the session is bound to the engine's HOST NAME (`DIAR_NATIVE_URL`), never `CapacityResponse.engine_id` (a per-process uuid nginx cannot route) | `engine_pick.py` |
 | The engine selector's rows | `engine_catalog.py` |
 | `vp`, `idp`, `txt`, `max_s` claims | `claims_policy.py` |
+| `voiceprint_changes` (Redis pub/sub, no vectors): `upsert` / `delete` / `scope_changed`, the HMACs that name an owner or org | `voiceprint_events.py` |
 | The match bands sent to the engine (raw cosine; batch thresholds + `LIVE_SPEAKER_BAND_*`) | `bands.py` |
 | Which voiceprints a session may match against: scope, `scope_version`, the rows; SQL in `profile_scope_queries.py`; vectors by `mget` in `opensearch_service/profile_reads.py` | `profile_scope.py` |
 | All SQL for `live_session` | `session_queries.py` |
@@ -40,6 +41,15 @@ the row that says whether the session is alive.
   embedding); the user, tenant and file come from the session row the token names, never from
   the request. `vp` is checked twice (the claim and a fresh policy read). Vectors are read by
   `mget` (real time, no query to plan), normalised, and a corrupt vector is dropped, never sent.
+- **Voiceprint change events** are published after the OpenSearch write has succeeded, from the
+  choke points: `store_profile_embedding(_v4)` (upsert), `remove_profile_embedding` and the
+  erasure paths (delete), `delete_speaker_docs_by_query` (scope_changed for everyone, because a
+  query cannot name its profiles). `tests/unit/test_voiceprint_change_publishers.py` scans
+  `app/` and fails on a writer of profile documents that is neither publishing nor reviewed.
+  `owner` equals the token's `fk`; delete events name nobody. A publish never raises. The
+  Postgres row (`last_embedding_update`, `voice_state`) is committed just after the OpenSearch
+  write, so an engine that fetches on an `upsert` in that millisecond can see `not_visible`; the
+  60 s re-validation heals it.
 - The private key is read from `OT_LIVE_TOKEN_KEY_FILE` (API container only). Public halves sit in
   `live-keys/<kid>.pub.pem` for the engine; `scripts/lib/live_keys.sh` makes both.
 - A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session

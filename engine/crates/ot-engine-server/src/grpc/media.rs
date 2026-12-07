@@ -1,37 +1,65 @@
-//! The `Media` service over the shared media child: `Probe`, `Thumbnail`, `Render`.
+//! The `Media` service over the shared media child: `Probe`, `Thumbnail`, `Render`, and `Align`.
 //!
 //! Each RPC checks `required_features`, waits for the ffmpeg check, opens the source the way a
 //! job does (scratch path or presigned URL, through the URL fence), and runs one recipe in the
 //! sandboxed child. Failures map like a decode's (`ot_engine_audio::stage::engine_error`): a
-//! broken file is `INVALID_ARGUMENT` with the v0.7.0 sentence. `Redact` and `Align` are not served yet.
+//! broken file is `INVALID_ARGUMENT` with the v0.7.0 sentence. `Align` decodes only its span and
+//! re-times the text with the alignment model the jobs share (`crate::align_span`); a language
+//! with no model is `FAILED_PRECONDITION` / `MODEL_NOT_SERVED`. `Redact` is not served yet.
 
 use std::pin::Pin;
 use std::sync::Arc;
 
 use futures_util::Stream;
 use ot_engine_audio::errors::DecodeError;
-use ot_engine_audio::ffmpeg::args::{RenditionSpec, ThumbnailSpec};
+use ot_engine_audio::ffmpeg::args::{RenditionSpec, SpanSpec, ThumbnailSpec};
 use ot_engine_audio::ffmpeg::log::StreamKind;
 use ot_engine_audio::ffmpeg::media;
+use ot_engine_audio::ffmpeg::runner::Limits;
 use ot_engine_audio::ingest::IngestError;
+use ot_engine_audio::source::MediaSource;
 use ot_engine_audio::stage::engine_error;
-use ot_engine_core::{EngineError, Readiness};
+use ot_engine_core::{
+    Admission, AudioSeconds, EngineError, FairnessKey, JobId, JobSpec, Readiness,
+};
 use ot_engine_proto::v1 as pb;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
 use tonic::{Request, Response, Status};
 
-use super::status::to_status;
+use super::convert::class;
+use super::status::{status_with_reason, to_status};
+use crate::align::Alignment;
+use crate::align_span::{self, align_span};
 use crate::ingest::audio::AudioIngest;
 use crate::ingest::invalid;
+use crate::media::{ALIGN_FEATURE, FEATURES};
 use crate::state::Features;
 
 /// Largest rendition, bytes (a 24-hour recording at 320 kb/s).
 const MAX_RENDITION_BYTES: u64 = 4 << 30;
+/// Hard stop of one `Align` call, from its start: a span is seconds, so this is generous.
+const ALIGN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
+/// What admission charges at least, seconds of audio.
+const MIN_CHARGE_S: f64 = 0.1;
+
+/// What the service is made of.
+pub struct Parts {
+    /// The shared media child.
+    pub ingest: Arc<AudioIngest>,
+    /// The alignment models the jobs loaded; `Align` shares them, it loads none.
+    pub alignment: Arc<Alignment>,
+    /// The admission controller `Align` is admitted by.
+    pub admission: Admission,
+    /// Readiness, for the reason of an `UNAVAILABLE`.
+    pub readiness: Readiness,
+}
 
 /// The service.
 pub struct MediaGrpc {
     ingest: Arc<AudioIngest>,
+    alignment: Arc<Alignment>,
+    admission: Admission,
     readiness: Readiness,
     features: Features,
     chunk_bytes: usize,
@@ -40,17 +68,21 @@ pub struct MediaGrpc {
 /// The tonic server, with message sizes set from `server.max_message_bytes`.
 #[must_use]
 pub fn service(
-    ingest: Arc<AudioIngest>,
-    readiness: Readiness,
+    parts: Parts,
     max_message_bytes: usize,
     chunk_bytes: usize,
 ) -> pb::media_service_server::MediaServiceServer<MediaGrpc> {
     // The served names are contract features, so this cannot fail; an empty set would refuse
     // every request that lists a feature, the safe direction.
-    let features = Features::new(crate::media::FEATURES).unwrap_or_default();
+    let served = FEATURES
+        .into_iter()
+        .chain((!parts.alignment.is_empty()).then_some(ALIGN_FEATURE));
+    let features = Features::new(served).unwrap_or_default();
     pb::media_service_server::MediaServiceServer::new(MediaGrpc {
-        ingest,
-        readiness,
+        ingest: parts.ingest,
+        alignment: parts.alignment,
+        admission: parts.admission,
+        readiness: parts.readiness,
         features,
         chunk_bytes: chunk_bytes.max(1),
     })
@@ -73,26 +105,93 @@ impl MediaGrpc {
         required: &[String],
         source: Option<&pb::Source>,
         deadline_s: u32,
-    ) -> Result<
-        (
-            Arc<dyn ot_engine_audio::source::MediaSource>,
-            ot_engine_audio::ffmpeg::runner::Limits,
-        ),
-        Status,
-    > {
+    ) -> Result<(Arc<dyn MediaSource>, Limits), Status> {
         self.features.require(required)?;
+        self.open(source, crate::grpc::convert::deadline(deadline_s))
+            .await
+    }
+
+    /// Waits for the ffmpeg check and opens the source.
+    async fn open(
+        &self,
+        source: Option<&pb::Source>,
+        deadline: std::time::Duration,
+    ) -> Result<(Arc<dyn MediaSource>, Limits), Status> {
         self.ingest
             .ensure_verified()
             .await
             .map_err(|e| self.status(&e))?;
         let source = source.ok_or_else(|| self.status(&invalid("source is required")))?;
-        let deadline = crate::grpc::convert::deadline(deadline_s);
         let opened = self
             .ingest
             .open(source, deadline)
             .await
             .map_err(|e| self.status(&e))?;
         Ok((opened, self.ingest.limits(deadline)))
+    }
+
+    /// `Align`: the words of one span, re-timed.
+    async fn align_words(&self, r: pb::AlignRequest) -> Result<pb::AlignResponse, Status> {
+        self.features.require(&r.required_features)?;
+        let span = align_span::check(r.span.as_ref(), &r.text).map_err(|e| self.status(&e))?;
+        let language = r.language.to_ascii_lowercase();
+        let (aligner, word_timing) = self.alignment.get(&language).ok_or_else(|| {
+            status_with_reason(
+                tonic::Code::FailedPrecondition,
+                &format!("no alignment model is served for language {language:?}"),
+                pb::ErrorReason::ModelNotServed,
+                None,
+            )
+        })?;
+        let spec = JobSpec {
+            id: JobId(uuid::Uuid::new_v4()),
+            file_ref: uuid::Uuid::nil(),
+            class: class(r.priority()).map_err(|e| self.status(&e))?,
+            fairness: FairnessKey::from_wire(&r.fairness_key)
+                .ok_or_else(|| self.status(&invalid("fairness_key must be empty or 16 bytes")))?,
+            declared_duration: Some(AudioSeconds((span.end_s - span.start_s).max(MIN_CHARGE_S))),
+            deadline: ALIGN_DEADLINE,
+            device_bytes: 0,
+        };
+        let permit = self
+            .admission
+            .try_admit(&spec)
+            .map_err(|e| self.status(&e.into()))?;
+        let (source, limits) = self.open(r.source.as_ref(), ALIGN_DEADLINE).await?;
+        let pcm = media::decode_span(
+            self.ingest.runner(),
+            source,
+            &SpanSpec {
+                audio_stream: r.audio_stream_index.unwrap_or(0),
+                start_s: span.start_s,
+                duration_s: span.end_s - span.start_s,
+            },
+            limits,
+        )
+        .await
+        .map_err(|e| self.decode_status(e))?;
+        // The model run cannot be interrupted once started: the budget is held until it ends,
+        // even if the caller goes away.
+        let hold = permit.defer_release();
+        let words = tokio::task::spawn_blocking(move || {
+            let _hold = hold;
+            align_span(&*aligner, &pcm, &span)
+        })
+        .await
+        .map_err(|e| {
+            self.status(&EngineError::Internal(format!(
+                "the alignment task failed: {e}"
+            )))
+        })?
+        .map_err(|e| self.status(&e))?;
+        permit.mark_completed();
+        Ok(pb::AlignResponse {
+            words,
+            provenance: Some(pb::Provenance {
+                word_timing,
+                ..pb::Provenance::default()
+            }),
+        })
     }
 }
 
@@ -195,11 +294,11 @@ impl pb::media_service_server::MediaService for MediaGrpc {
 
     async fn align(
         &self,
-        _request: Request<pb::AlignRequest>,
+        request: Request<pb::AlignRequest>,
     ) -> Result<Response<pb::AlignResponse>, Status> {
-        Err(Status::unimplemented(
-            "media.align is not served by this engine",
-        ))
+        self.align_words(request.into_inner())
+            .await
+            .map(Response::new)
     }
 
     async fn probe(

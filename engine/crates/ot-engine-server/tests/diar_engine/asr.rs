@@ -113,9 +113,26 @@ async fn engine_with_gender(gender: Option<Arc<dyn GenderClassifier>>) -> Fixtur
     engine_with(gender, None).await
 }
 
+/// The decoder slots the defaults leave pending, and the pinned ffmpeg a host without
+/// `/opt/ffmpeg` names in `OT_ENGINE_TEST_FFMPEG`.
+fn decode_settings(settings: &mut ot_engine_server::settings::Settings) {
+    settings.config.decode.concurrency = ot_engine_config::Resolvable::Value(2);
+    if let Ok(path) = std::env::var("OT_ENGINE_TEST_FFMPEG") {
+        settings.config.decode.ffmpeg_path = path;
+    }
+}
+
 async fn engine_with(
     gender: Option<Arc<dyn GenderClassifier>>,
     align_en: Option<PathBuf>,
+) -> Fixture {
+    engine_serving(gender, align_en, false).await
+}
+
+async fn engine_serving(
+    gender: Option<Arc<dyn GenderClassifier>>,
+    align_en: Option<PathBuf>,
+    media: bool,
 ) -> Fixture {
     let dir = tempfile::tempdir().expect("tempdir");
     let wav = dir.path().join("sample_short.wav");
@@ -134,6 +151,8 @@ async fn engine_with(
         asr: Some(asr),
         gender,
         align_en,
+        media,
+        settings: decode_settings,
         ..Options::default()
     })
     .await;
@@ -412,5 +431,94 @@ async fn listed_languages_are_retimed_by_the_aligner_and_others_keep_whisper_tim
             );
         }
     }
+    f.engine.stop().await;
+}
+
+/// Lane ALN-E: `Media.Align` decodes only the span of a scratch WAV and re-times the text with
+/// the alignment model the jobs share (the tiny CTC fixture on the host reference: its times
+/// mean nothing, the contract does). The words are the text's tokens, in order, inside the span,
+/// on the recording's timeline, stamped with the model.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn align_retimes_one_span_of_a_scratch_wav_on_the_recordings_timeline() {
+    let ctc = repo().join("engine/crates/ot-encoder/tests/fixtures/tiny-wav2vec2/w2v-ctc");
+    let f = engine_serving(None, Some(ctc), true).await;
+    let mut media = pb::media_service_client::MediaServiceClient::with_interceptor(
+        f.engine.channel().await,
+        Bearer(SECRET),
+    );
+    let request = |language: &str, start_s: f64, end_s: f64| pb::AlignRequest {
+        source: Some(pb::Source {
+            location: Some(pb::source::Location::ScratchPath(f.audio.clone())),
+        }),
+        span: Some(pb::TimeSpan { start_s, end_s }),
+        text: "hello again world".into(),
+        language: language.into(),
+        priority: pb::Priority::Interactive.into(),
+        required_features: vec!["media.align".into()],
+        ..pb::AlignRequest::default()
+    };
+    let reply = media
+        .align(request("en", 2.0, 6.0))
+        .await
+        .expect("align")
+        .into_inner();
+    let spoken: Vec<&str> = reply.words.iter().map(|w| w.word.as_str()).collect();
+    assert_eq!(spoken, ["hello", "again", "world"]);
+    let mut at = 2.0;
+    for w in &reply.words {
+        assert!(
+            w.start_s < w.end_s && w.start_s >= at - 1e-9 && w.end_s <= 6.0 + 1e-9,
+            "{w:?}"
+        );
+        at = w.start_s;
+    }
+    assert_eq!(
+        reply.provenance.expect("provenance").word_timing,
+        "ctc-align:fixture"
+    );
+
+    let refused = |e: tonic::Status| (e.code(), e.message().to_owned());
+    let no_model = media
+        .align(request("de", 2.0, 6.0))
+        .await
+        .expect_err("no model");
+    assert_eq!(refused(no_model).0, tonic::Code::FailedPrecondition);
+    let bad_span = media
+        .align(request("en", 6.0, 2.0))
+        .await
+        .expect_err("bad span");
+    assert_eq!(refused(bad_span).0, tonic::Code::InvalidArgument);
+    f.engine.stop().await;
+}
+
+/// An engine with no alignment model does not advertise `media.align` and refuses a request that
+/// requires it, before reading any audio.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_an_alignment_model_media_align_is_not_advertised() {
+    let f = engine_serving(None, None, true).await;
+    let mut admin = pb::admin_service_client::AdminServiceClient::with_interceptor(
+        f.engine.channel().await,
+        Bearer(SECRET),
+    );
+    let features = admin
+        .capacity(pb::CapacityRequest {})
+        .await
+        .expect("capacity")
+        .into_inner()
+        .features;
+    assert!(!features.iter().any(|x| x == "media.align"), "{features:?}");
+    assert!(features.iter().any(|x| x == "media.probe"), "{features:?}");
+    let mut media = pb::media_service_client::MediaServiceClient::with_interceptor(
+        f.engine.channel().await,
+        Bearer(SECRET),
+    );
+    let error = media
+        .align(pb::AlignRequest {
+            required_features: vec!["media.align".into()],
+            ..pb::AlignRequest::default()
+        })
+        .await
+        .expect_err("not served");
+    assert_eq!(error.code(), tonic::Code::FailedPrecondition);
     f.engine.stop().await;
 }

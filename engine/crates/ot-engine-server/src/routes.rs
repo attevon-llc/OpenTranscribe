@@ -66,9 +66,10 @@ pub struct Components {
     pub media: Option<Arc<crate::ingest::audio::AudioIngest>>,
 }
 
-/// The engine's registrations: the media child and the `Media` service (L1-D); speakrs
-/// diarization, `Embed` and the compatible routes (L1-E);
-/// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1).
+/// The engine's registrations: the media child (L1-D); speakrs diarization, `Embed` and the
+/// compatible routes (L1-E); native Whisper speech recognition and its alignment models (LN-D);
+/// the `Text` service by role (RF-T1); and last the `Media` service, which shares the alignment
+/// models.
 ///
 /// # Errors
 ///
@@ -77,5 +78,6 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
     crate::media::register(ctx, components)?;
     crate::diar::register(ctx, components)?;
     crate::asr::register(ctx, components)?;
-    crate::text::register(ctx, components)
+    crate::text::register(ctx, components)?;
+    crate::media::register_service(ctx, components)
 }

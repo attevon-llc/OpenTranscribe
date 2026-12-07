@@ -1,5 +1,6 @@
 //! The `Media` service's registration: the shared media child, its startup check against the
-//! pinned ffmpeg, and the service itself (`grpc::media`).
+//! pinned ffmpeg, and the service itself (`grpc::media`), added once the recogniser's
+//! registration has loaded the alignment models `Align` shares.
 //!
 //! One [`AudioIngest`] per process serves decoding (diarization, `Embed` with a source, jobs) and
 //! the `Media` RPCs, so they share one runner and its `decode.concurrency` slots. A wrong ffmpeg
@@ -13,12 +14,15 @@ use ot_engine_audio::ffmpeg::verify::PINNED_VERSION;
 use crate::ingest::audio::AudioIngest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
-/// The features the `Media` service serves (besides `media.redact`, which it does not yet).
+/// The features the `Media` service always serves (`media.redact` it does not yet, and
+/// `media.align` only with an alignment model: [`ALIGN_FEATURE`]).
 pub const FEATURES: [&str; 3] = ["media.probe", "media.rendition", "media.thumbnail"];
 
-/// Builds the shared media child and registers the `Media` service. A spool directory or a
-/// `[decode]` value the child cannot use leaves the engine serving but not ready, with the
-/// reason.
+/// Served when an alignment model is loaded.
+pub const ALIGN_FEATURE: &str = "media.align";
+
+/// Builds the shared media child. A spool directory or a `[decode]` value the child cannot use
+/// leaves the engine serving but not ready, with the reason.
 ///
 /// # Errors
 ///
@@ -52,13 +56,40 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
         serde_json::Value::from(PINNED_VERSION),
     );
     components.features.extend(FEATURES);
+    components.media = Some(ingest);
+    Ok(())
+}
+
+/// Registers the `Media` service over the shared media child, with the alignment models the
+/// recogniser's registration loaded (none: `Align` is not advertised). A no-op when the child
+/// could not be set up.
+///
+/// # Errors
+///
+/// None today; the signature is the registrations'.
+pub fn register_service(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+    let Some(ingest) = components.media.clone() else {
+        return Ok(());
+    };
+    let alignment = components
+        .jobs
+        .asr
+        .as_ref()
+        .map(|asr| Arc::clone(&asr.align))
+        .unwrap_or_default();
+    if !alignment.is_empty() {
+        components.features.push(ALIGN_FEATURE);
+    }
     components.grpc =
         std::mem::take(&mut components.grpc).add_service(crate::grpc::media::service(
-            Arc::clone(&ingest),
-            ctx.readiness.clone(),
+            crate::grpc::media::Parts {
+                ingest,
+                alignment,
+                admission: ctx.admission.clone(),
+                readiness: ctx.readiness.clone(),
+            },
             ctx.settings.max_message_bytes,
             ctx.settings.result_chunk_bytes,
         ));
-    components.media = Some(ingest);
     Ok(())
 }

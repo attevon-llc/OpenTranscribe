@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod align;
+pub mod align_span;
 pub mod asr;
 pub mod card_rules;
 pub mod decode_settings;

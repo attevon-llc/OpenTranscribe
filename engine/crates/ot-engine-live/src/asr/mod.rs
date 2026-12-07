@@ -8,6 +8,7 @@
 
 pub mod agreement;
 pub mod decoder;
+pub mod oldest;
 
 use std::sync::Arc;
 

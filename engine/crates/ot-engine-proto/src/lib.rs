@@ -43,6 +43,7 @@ pub const FEATURES: &[&str] = &[
     "jobs.forget",
     "jobs.gender",
     "media.redact",
+    "playback.v1",
     "result.chunked",
     "result.waveform",
     "speakers.cluster",

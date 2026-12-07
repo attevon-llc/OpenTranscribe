@@ -212,6 +212,12 @@ def test_feature_table_uses_contract_vocabulary() -> None:
     assert named - vocabulary == set()
 
 
+def test_the_playback_feature_is_part_of_the_contract_vocabulary() -> None:
+    """``playback.v1`` is advertised by the engine, so it must be a name `Features::new` accepts."""
+    assert contract.PLAYBACK_FEATURE == "playback.v1"
+    assert contract.PLAYBACK_FEATURE in _contract_features()
+
+
 def test_supported_major_equals_the_rust_contract_version() -> None:
     source = _PROTO_CRATE_LIB.read_text()
     match = re.search(r"CONTRACT_VERSION: \(u32, u32\) = \((\d+), (\d+)\)", source)

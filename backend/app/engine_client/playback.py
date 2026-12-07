@@ -22,6 +22,7 @@ from typing import Final
 import httpx
 
 from app.core import constants
+from app.engine_client import contract
 from app.engine_client.client import EngineError
 from app.engine_client.client import engine_registered
 from app.engine_client.client import get_client
@@ -31,8 +32,7 @@ from app.engine_client.http_auth import engine_http_base_url
 
 logger = logging.getLogger(__name__)
 
-#: ``AdminService.Capacity`` feature of an engine that serves ``/v1/playback/*``.
-PLAYBACK_FEATURE: Final = "playback.v1"
+PLAYBACK_FEATURE: Final = contract.PLAYBACK_FEATURE
 
 _CONTROL_TIMEOUT: Final = httpx.Timeout(10.0, connect=2.0)
 #: ``code`` of the engine's refusal at ``playback.max_sessions``.

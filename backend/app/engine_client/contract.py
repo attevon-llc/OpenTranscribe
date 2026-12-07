@@ -28,6 +28,11 @@ from app.engine_client._gen import engine_pb2 as pb
 
 SUPPORTED_MAJOR: Final = 1
 
+#: Advertised in ``CapacityResponse.features`` by an engine that serves ``/v1/playback/*`` (on-demand
+#: HLS). It is not tied to a request field, so it is not in ``FIELD_FEATURES``; it is still a name
+#: of ``ot-engine-proto``'s ``FEATURES``, which the engine refuses to advertise otherwise.
+PLAYBACK_FEATURE: Final = "playback.v1"
+
 #: A feature name, ``None`` for a field every v1 engine understands, or, for an enum field,
 #: one of those per enum value name.
 FeatureEntry = str | None | dict[str, str | None]

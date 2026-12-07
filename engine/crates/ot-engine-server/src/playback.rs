@@ -18,7 +18,10 @@ use crate::routes::{Components, RouteCtx, RouteError};
 /// sees no playback routes (`/stream-url` then answers `playback: unavailable`).
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) {
     match build(ctx) {
-        Ok(routes) => components.http = std::mem::take(&mut components.http).merge(routes),
+        Ok(routes) => {
+            components.http = std::mem::take(&mut components.http).merge(routes);
+            components.features.push("playback.v1");
+        }
         Err(e) => tracing::error!(error = %e, "on-demand playback is not served"),
     }
 }

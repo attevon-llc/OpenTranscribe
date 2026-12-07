@@ -14,7 +14,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt as _;
-use ot_engine_playback::argv::JobArgs;
+use ot_engine_audio::ffmpeg::args::PlaybackSpec;
 use ot_engine_playback::backend::{BackendError, ChildOutput, JobLimits, MediaBackend, Probe};
 use ot_engine_playback::service::Playback;
 use ot_engine_server::http::playback::{router, settings};
@@ -49,12 +49,16 @@ impl MediaBackend for Fake {
     async fn start(
         &self,
         _: &Path,
-        _: &JobArgs,
+        _: &PlaybackSpec,
         _: JobLimits,
     ) -> Result<ChildOutput, BackendError> {
         let (reader, mut writer) = tokio::io::duplex(64 << 10);
         tokio::spawn(async move { writer.write_all(VIDEO).await });
         Ok(Box::new(reader))
+    }
+
+    async fn scan_keyframes(&self, _: &Path, _: JobLimits) -> Result<ChildOutput, BackendError> {
+        Err(BackendError::Start("no scan in this test".into()))
     }
 }
 
@@ -68,9 +72,7 @@ async fn app(dir: &Path, max_sessions: u32) -> Router {
     config.cache_dir = dir.to_string_lossy().into_owned();
     config.segment_s = 2;
     config.max_sessions = max_sessions;
-    let playback = Playback::new(settings(&config), Arc::new(Fake))
-        .await
-        .unwrap();
+    let playback = Playback::new(settings(&config), Arc::new(Fake)).unwrap();
     router(
         Arc::new(playback),
         Secret::from_bytes(SECRET.as_bytes()).unwrap(),

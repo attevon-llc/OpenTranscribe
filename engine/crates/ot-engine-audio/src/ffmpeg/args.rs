@@ -1,0 +1,602 @@
+//! Typed ffmpeg command lines. Nothing here takes a string from a caller: every value is a number,
+//! an enum or a path the runner chose.
+
+use std::ffi::OsString;
+use std::path::Path;
+
+/// Where the child's output goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputKind {
+    /// No output: the child only reads the input and prints its header (a probe).
+    None,
+    /// Streamed to stdout (`pipe:1`), read by the parent.
+    Stdout,
+    /// One file the runner creates in its output directory, at most `max_bytes`.
+    File {
+        /// `RLIMIT_FSIZE` of the child.
+        max_bytes: u64,
+    },
+}
+
+/// The thumbnail choices (v0.7.0's `THUMBNAIL_*` constants, sent by the caller).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ThumbnailSpec {
+    /// Input seek, seconds.
+    pub seek_s: f64,
+    /// Candidate frames sampled per second.
+    pub sample_fps: u32,
+    /// Frames handed to the `thumbnail` filter.
+    pub candidates: u32,
+    /// A frame at least this % black is not a candidate.
+    pub black_percent: u32,
+    /// Longest edge, pixels (never upscaled).
+    pub max_dimension: u32,
+    /// WebP quality, 0-100.
+    pub quality: u32,
+}
+
+/// The rendition choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RenditionSpec {
+    /// Audio track (`-map 0:a:N?`).
+    pub audio_stream: u32,
+    /// AAC bitrate, kb/s.
+    pub bitrate_kbps: u32,
+    /// `-ac 2` (the source has more than two channels).
+    pub downmix_to_stereo: bool,
+    /// `-ar 48000` (the source is above 48 kHz).
+    pub resample_to_48k: bool,
+    /// Largest output, bytes (`RLIMIT_FSIZE` of the child).
+    pub max_bytes: u64,
+}
+
+/// Where every playback run's timeline starts: `tfdt` of playlist position `x` is `x + 1 s`
+/// ([`Recipe::playback`]).
+pub const PLAYBACK_TIMELINE_ORIGIN_S: u64 = 1;
+
+/// Bumped whenever [`Recipe::playback`] changes, so a playback cache key never names the bytes of
+/// another command line.
+pub const PLAYBACK_RECIPE_VERSION: u32 = 1;
+
+/// How far before a copy job's first keyframe it seeks: demuxers seek to the last keyframe at or
+/// before the target, and a keyframe's own time is only known to a tick of its timescale.
+const COPY_SEEK_MARGIN_MS: u64 = 10;
+
+/// One fragment per keyframe (`frag_keyframe`); `skip_trailer`: no `mfra` index, whose offsets
+/// mean nothing once the stream is cut; `frag_discont`: each track's first `tfdt` comes from its
+/// packets, not 0.
+const PLAYBACK_VIDEO_MOVFLAGS: &str =
+    "+frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont";
+
+/// No subtitles, data, metadata or chapters in a playback stream.
+const CLEAN_STREAMS: [&str; 6] = ["-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"];
+
+/// What encodes the video of a playback job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackEncoder {
+    /// libx264 on the CPU.
+    X264,
+    /// NVENC (`h264_nvenc`); decode and scale stay on the CPU.
+    Nvenc,
+}
+
+/// What a playback job does with the source's video.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackVideo {
+    /// No video: AAC only.
+    None,
+    /// Decode, scale to at most `max_height` lines (never up) and encode H.264 High.
+    Encode {
+        /// Largest output height, lines.
+        max_height: u32,
+        /// The encoder.
+        encoder: PlaybackEncoder,
+    },
+    /// Keep the source's packets (`-c:v copy`); the job is cut at the source's keyframes.
+    Copy {
+        /// Where a restarted job seeks to, milliseconds on the source's own timeline (the
+        /// keyframe it starts at); `None` reads from the start.
+        seek_ms: Option<u64>,
+        /// The sample-entry tag the MP4 muxer needs (`hvc1` for HEVC).
+        tag: Option<&'static str>,
+    },
+}
+
+/// One on-demand HLS playback job (docs/design/v080_media_playback_plan.md section 3.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlaybackSpec {
+    /// What happens to the video.
+    pub video: PlaybackVideo,
+    /// Audio track (`-map 0:a:N?`).
+    pub audio_stream: u32,
+    /// Length of one HLS segment, seconds (an encoded rendition's keyframe grid).
+    pub segment_seconds: u32,
+    /// The segment the job starts at (input seek `start_segment x segment_seconds` for an
+    /// encoded rendition).
+    pub start_segment: u32,
+    /// Decoder and encoder threads.
+    pub threads: u32,
+}
+
+/// What to run, without the input and output locations (the runner supplies those).
+#[derive(Debug, Clone)]
+pub struct Recipe {
+    pub(crate) input_options: Vec<OsString>,
+    pub(crate) output_options: Vec<OsString>,
+    pub(crate) output: OutputKind,
+}
+
+fn strings(items: &[&str]) -> Vec<OsString> {
+    items.iter().map(OsString::from).collect()
+}
+
+/// The video encode of a playback job: scale to `max_height`, forced keyframes on the segment
+/// grid (Jellyfin's `GetHlsVideoKeyFrameArguments`), H.264 High level 4.1.
+fn encode_video(out: &mut Vec<OsString>, max_height: u32, encoder: PlaybackEncoder, seg: u32) {
+    let scale = format!("scale=-2:'min({},ih)':flags=bicubic", max_height.max(2));
+    let keyframes = format!("expr:gte(t,n_forced*{seg})");
+    match encoder {
+        PlaybackEncoder::X264 => {
+            out.extend(strings(&[
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            ]));
+        }
+        // NVIDIA's constant-quality mode (-rc vbr -cq N -b:v 0); -forced-idr makes a forced
+        // keyframe an IDR frame (ffmpeg-codecs, NVENC options).
+        PlaybackEncoder::Nvenc => out.extend(strings(&[
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p4",
+            "-tune",
+            "hq",
+            "-rc",
+            "vbr",
+            "-cq",
+            "26",
+            "-b:v",
+            "0",
+            "-forced-idr",
+            "1",
+        ])),
+    }
+    out.extend(strings(&[
+        "-profile:v",
+        "high",
+        "-level:v",
+        "4.1",
+        "-pix_fmt",
+        "yuv420p",
+    ]));
+    out.extend(strings(&["-vf", &scale, "-fps_mode", "cfr"]));
+    out.extend(strings(&["-force_key_frames", &keyframes]));
+    if encoder == PlaybackEncoder::X264 {
+        // libx264 only: no extra keyframe at a scene cut (NVENC has none without lookahead).
+        out.extend(strings(&["-sc_threshold", "0"]));
+    }
+}
+
+impl Recipe {
+    /// Decodes audio stream `audio_stream` (`-map 0:a:N`, the numbering `audio_processor` used) to
+    /// s16le 16 kHz mono on stdout. Video, subtitle and data streams are discarded at the demuxer
+    /// (`-vn -sn -dn` as input options) and never mapped, so no decoder but the one audio
+    /// decoder is opened (plan §3.11.2).
+    pub fn audio_decode(audio_stream: u32) -> Self {
+        let mut output_options = strings(&["-map"]);
+        output_options.push(format!("0:a:{audio_stream}").into());
+        output_options.extend(strings(&[
+            "-vn",
+            "-sn",
+            "-dn",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            "s16le",
+        ]));
+        Self {
+            input_options: strings(&["-vn", "-sn", "-dn"]),
+            output_options,
+            output: OutputKind::Stdout,
+        }
+    }
+
+    /// Reads the input's header and stops (ffmpeg then exits with "At least one output file
+    /// must be specified"; the caller reads the log).
+    pub fn probe() -> Self {
+        Self {
+            input_options: Vec::new(),
+            output_options: Vec::new(),
+            output: OutputKind::None,
+        }
+    }
+
+    /// One thumbnail as WebP on stdout: the filter chain of v0.7.0's `services/thumbnail.py`
+    /// (sample at `fps`, optionally drop frames at least `black_percent` % black, take the most
+    /// representative of `candidates` frames, scale the longest edge down to `max_dimension`,
+    /// never up), from `seek_s` seconds in.
+    pub fn thumbnail(spec: &ThumbnailSpec, skip_black: bool) -> Self {
+        let mut chain = format!("fps={}", spec.sample_fps);
+        if skip_black {
+            chain.push_str(&format!(
+                ",blackframe=amount=0:thresh=32,metadata=mode=select:key=lavfi.blackframe.pblack:value={}:function=less",
+                spec.black_percent
+            ));
+        }
+        chain.push_str(&format!(
+            ",thumbnail=n={},scale=min({}\\,iw):-1",
+            spec.candidates, spec.max_dimension
+        ));
+        let mut input_options = strings(&["-ss"]);
+        input_options.push(format!("{:.3}", spec.seek_s.max(0.0)).into());
+        input_options.extend(strings(&["-an", "-sn", "-dn"]));
+        let mut output_options = strings(&["-vf"]);
+        output_options.push(chain.into());
+        output_options.extend(strings(&["-frames:v", "1", "-f", "webp", "-q:v"]));
+        output_options.push(spec.quality.to_string().into());
+        Self {
+            input_options,
+            output_options,
+            output: OutputKind::Stdout,
+        }
+    }
+
+    /// An AAC/M4A playback rendition of one audio track, as v0.7.0's
+    /// `playback_rendition.build_encode_command` wrote it: `-aac_coder fast` at `bitrate_kbps`,
+    /// stereo when the source has more channels, 48 kHz when it is above, `+faststart`.
+    pub fn rendition(spec: &RenditionSpec) -> Self {
+        let mut output_options = strings(&["-map"]);
+        output_options.push(format!("0:a:{}?", spec.audio_stream).into());
+        output_options.extend(strings(&[
+            "-vn",
+            "-sn",
+            "-dn",
+            "-c:a",
+            "aac",
+            "-aac_coder",
+            "fast",
+            "-b:a",
+        ]));
+        output_options.push(format!("{}k", spec.bitrate_kbps).into());
+        if spec.downmix_to_stereo {
+            output_options.extend(strings(&["-ac", "2"]));
+        }
+        if spec.resample_to_48k {
+            output_options.extend(strings(&["-ar", "48000"]));
+        }
+        output_options.extend(strings(&["-movflags", "+faststart", "-f", "ipod"]));
+        Self {
+            input_options: Vec::new(),
+            output_options,
+            output: OutputKind::File {
+                max_bytes: spec.max_bytes,
+            },
+        }
+    }
+
+    /// One playback job: a single fragmented-MP4 stream on stdout, which the playback service
+    /// cuts into HLS segments by fragment start time.
+    ///
+    /// A seek restarts the job with input `-ss T`, `T = start_segment x seg`. ffmpeg's accurate
+    /// input seek makes the first output frame the one at `T`, and the encoder sees timestamps
+    /// from 0, so libx264's `-force_key_frames expr:gte(t,n_forced*seg)` with `-sc_threshold 0`
+    /// (Jellyfin's `GetHlsVideoKeyFrameArguments`) puts keyframes at `T + k x seg`.
+    ///
+    /// Every run then shares one timeline, `tfdt = ORIGIN + playlist position` (measured with the
+    /// pinned ffmpeg 8.1.4 by ot-engine-playback's `tests/invariant.rs`). `-output_ts_offset T`
+    /// alone does not do it: the mp4 muxer rebases every fragmented track to 0. Together:
+    /// - `+frag_discont` (Jellyfin's `-hls_segment_options movflags=+frag_discont`), so the muxer
+    ///   writes each track's first `tfdt` from its packets;
+    /// - `-avoid_negative_ts disabled`, so the run is not shifted to start at 0;
+    /// - `-output_ts_offset ORIGIN + T` with [`PLAYBACK_TIMELINE_ORIGIN_S`]: AAC priming puts the
+    ///   first audio packet 1024 samples before the first frame, a negative `tfdt` in a run from
+    ///   0 otherwise. Players place fragments relative to the first one they load (hls.js
+    ///   `initPTS`), so the origin is invisible to them.
+    ///
+    /// Jellyfin's `-copyts` variant was not taken: the encoder then sees `t` from `T` and
+    /// `force_key_frames` keys every frame until `n_forced` catches up.
+    ///
+    /// Video fragments are one GOP (`frag_keyframe`). Audio-only fragments are cut by time at
+    /// 80 ms (4 AAC frames): a segment boundary falls on the first fragment after it, so where a
+    /// run from 0 meets a restarted run the hole is at most one fragment, under hls.js's default
+    /// `maxBufferHole` of 0.1 s. `skip_trailer`: no `mfra` index, whose offsets mean nothing once
+    /// the stream is cut.
+    ///
+    /// Docs: <https://ffmpeg.org/ffmpeg.html> (`-ss`, `-output_ts_offset`, `-avoid_negative_ts`,
+    /// `-force_key_frames`, `-fps_mode`), <https://ffmpeg.org/ffmpeg-formats.html#mov_002c-mp4_002c-ismv>.
+    pub fn playback(spec: &PlaybackSpec) -> Self {
+        let start = u64::from(spec.start_segment) * u64::from(spec.segment_seconds);
+        let threads = spec.threads.max(1).to_string();
+        let mut input_options = strings(&["-threads", &threads]);
+        let audio_map = format!("0:a:{}?", spec.audio_stream);
+        let mut out = Vec::new();
+        match spec.video {
+            PlaybackVideo::None => {
+                if start > 0 {
+                    input_options.extend(strings(&["-ss", &start.to_string()]));
+                }
+                out.extend(strings(&["-vn", "-map", &audio_map]));
+                out.extend(CLEAN_STREAMS.map(OsString::from));
+            }
+            PlaybackVideo::Encode {
+                max_height,
+                encoder,
+            } => {
+                if start > 0 {
+                    input_options.extend(strings(&["-ss", &start.to_string()]));
+                }
+                out.extend(strings(&["-map", "0:v:0", "-map", &audio_map]));
+                out.extend(CLEAN_STREAMS.map(OsString::from));
+                encode_video(&mut out, max_height, encoder, spec.segment_seconds);
+            }
+            PlaybackVideo::Copy { seek_ms, tag } => {
+                input_options.extend(strings(&["-copyts"]));
+                if let Some(ms) = seek_ms {
+                    let seek = format!(
+                        "{:.3}",
+                        ms.saturating_sub(COPY_SEEK_MARGIN_MS) as f64 / 1000.0
+                    );
+                    input_options.extend(strings(&["-seek_timestamp", "1", "-ss", &seek]));
+                }
+                out.extend(strings(&["-map", "0:v:0", "-map", &audio_map]));
+                out.extend(CLEAN_STREAMS.map(OsString::from));
+                out.extend(strings(&["-c:v", "copy"]));
+                if let Some(tag) = tag {
+                    out.extend(strings(&["-tag:v", tag]));
+                }
+            }
+        }
+        out.extend(strings(&["-threads", &threads]));
+        out.extend(strings(&[
+            "-c:a",
+            "aac",
+            "-aac_coder",
+            "fast",
+            "-b:a",
+            "128k",
+        ]));
+        out.extend(strings(&["-ac", "2", "-ar", "48000"]));
+        match spec.video {
+            // Encoded runs write the timeline themselves: the origin plus the playlist position.
+            PlaybackVideo::None | PlaybackVideo::Encode { .. } => {
+                let offset = (start + PLAYBACK_TIMELINE_ORIGIN_S).to_string();
+                out.extend(strings(&[
+                    "-avoid_negative_ts",
+                    "disabled",
+                    "-output_ts_offset",
+                    &offset,
+                ]));
+            }
+            // A copy keeps the source's times; the splitter moves them onto the plan's timeline.
+            PlaybackVideo::Copy { .. } => {
+                out.extend(strings(&["-avoid_negative_ts", "disabled"]));
+            }
+        }
+        let movflags = if spec.video == PlaybackVideo::None {
+            out.extend(strings(&["-frag_duration", "80000"]));
+            "+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
+        } else {
+            PLAYBACK_VIDEO_MOVFLAGS
+        };
+        out.extend(strings(&["-f", "mp4", "-movflags", movflags]));
+        Self {
+            input_options,
+            output_options: out,
+            output: OutputKind::Stdout,
+        }
+    }
+
+    /// The keyframe scan of a copy rendition: the video packets only, copied, as fragmented MP4
+    /// with one fragment per keyframe, on the absolute timeline a copy job writes, so each
+    /// fragment's `tfdt` is a keyframe time. Demux and mux only, no decode.
+    pub fn keyframe_scan() -> Self {
+        let mut out = strings(&["-map", "0:v:0", "-c:v", "copy", "-an", "-sn", "-dn"]);
+        out.extend(strings(&["-avoid_negative_ts", "disabled", "-f", "mp4"]));
+        out.extend(strings(&["-movflags", PLAYBACK_VIDEO_MOVFLAGS]));
+        Self {
+            input_options: strings(&["-copyts"]),
+            output_options: out,
+            output: OutputKind::Stdout,
+        }
+    }
+
+    /// The output kind.
+    pub fn output(&self) -> OutputKind {
+        self.output
+    }
+
+    /// The full argument list for `input` (`None`: stdin) and `output` (`None`: stdout).
+    pub(crate) fn command_line(
+        &self,
+        input: Option<&Path>,
+        output: Option<&Path>,
+    ) -> Vec<OsString> {
+        let mut args = strings(&[
+            "-hide_banner",
+            "-nostdin",
+            "-nostats",
+            "-loglevel",
+            "info",
+            "-threads",
+            "1",
+        ]);
+        args.extend(self.input_options.iter().cloned());
+        args.push("-i".into());
+        args.push(input.map_or_else(|| OsString::from("pipe:0"), |p| p.as_os_str().to_owned()));
+        args.extend(self.output_options.iter().cloned());
+        match (self.output, output) {
+            (OutputKind::None, _) => {}
+            (_, None) => args.push("pipe:1".into()),
+            (_, Some(path)) => {
+                args.push("-y".into());
+                args.push(path.as_os_str().to_owned());
+            }
+        }
+        args
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_decode_maps_one_audio_stream_and_discards_the_rest() {
+        let line = Recipe::audio_decode(2).command_line(None, None);
+        let line: Vec<String> = line
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        let input = line.iter().position(|a| a == "-i").unwrap_or(0);
+        assert_eq!(line[input + 1], "pipe:0");
+        assert!(line[..input].windows(3).any(|w| w == ["-vn", "-sn", "-dn"]));
+        assert!(line.windows(2).any(|w| w == ["-map", "0:a:2"]));
+        assert_eq!(line.last().map(String::as_str), Some("pipe:1"));
+    }
+
+    #[test]
+    fn the_thumbnail_chain_is_the_python_one() {
+        let spec = ThumbnailSpec {
+            seek_s: 1.0,
+            sample_fps: 2,
+            candidates: 20,
+            black_percent: 98,
+            max_dimension: 1280,
+            quality: 75,
+        };
+        let line: Vec<String> = Recipe::thumbnail(&spec, true)
+            .command_line(None, None)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        let vf = line.iter().position(|a| a == "-vf").unwrap_or(0);
+        assert_eq!(
+            line[vf + 1],
+            "fps=2,blackframe=amount=0:thresh=32,metadata=mode=select:key=lavfi.blackframe.pblack:value=98:function=less,thumbnail=n=20,scale=min(1280\\,iw):-1"
+        );
+        assert!(line.windows(2).any(|w| w == ["-ss", "1.000"]));
+        assert!(line.windows(2).any(|w| w == ["-q:v", "75"]));
+        let plain = Recipe::thumbnail(&spec, false).command_line(None, None);
+        assert!(!format!("{plain:?}").contains("blackframe"));
+    }
+    fn line_of(recipe: &Recipe) -> String {
+        recipe
+            .command_line(Some(Path::new("/c/source")), None)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    fn playback_line(video: bool, start_segment: u32) -> String {
+        let spec = PlaybackSpec {
+            video: if video {
+                PlaybackVideo::Encode {
+                    max_height: 720,
+                    encoder: PlaybackEncoder::X264,
+                }
+            } else {
+                PlaybackVideo::None
+            },
+            audio_stream: u32::from(video),
+            segment_seconds: 6,
+            start_segment,
+            threads: 2,
+        };
+        Recipe::playback(&spec)
+            .command_line(Some(Path::new("/c/source")), None)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn the_playback_video_line_is_the_plan_s_with_the_measured_seek_flags() {
+        assert_eq!(
+            playback_line(true, 5),
+            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 -ss 30 \
+-i /c/source -map 0:v:0 -map 0:a:1? -sn -dn -map_metadata -1 -map_chapters -1 \
+-c:v libx264 -preset veryfast -crf 23 -profile:v high -level:v 4.1 -pix_fmt yuv420p \
+-vf scale=-2:'min(720,ih)':flags=bicubic -fps_mode cfr \
+-force_key_frames expr:gte(t,n_forced*6) -sc_threshold 0 -threads 2 \
+-c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
+-avoid_negative_ts disabled -output_ts_offset 31 \
+-f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
+        );
+    }
+
+    #[test]
+    fn the_playback_audio_line_has_short_fragments_and_no_seek_at_zero() {
+        assert_eq!(
+            playback_line(false, 0),
+            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 \
+-i /c/source -vn -map 0:a:0? -sn -dn -map_metadata -1 -map_chapters -1 -threads 2 \
+-c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
+-avoid_negative_ts disabled -output_ts_offset 1 -frag_duration 80000 \
+-f mp4 -movflags +empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
+        );
+    }
+
+    #[test]
+    fn the_nvenc_line_forces_idr_keyframes_on_the_segment_grid_and_keeps_the_cpu_filters() {
+        let spec = PlaybackSpec {
+            video: PlaybackVideo::Encode {
+                max_height: 720,
+                encoder: PlaybackEncoder::Nvenc,
+            },
+            audio_stream: 0,
+            segment_seconds: 6,
+            start_segment: 5,
+            threads: 2,
+        };
+        assert_eq!(
+            line_of(&Recipe::playback(&spec)),
+            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 -ss 30 \
+-i /c/source -map 0:v:0 -map 0:a:0? -sn -dn -map_metadata -1 -map_chapters -1 \
+-c:v h264_nvenc -preset p4 -tune hq -rc vbr -cq 26 -b:v 0 -forced-idr 1 \
+-profile:v high -level:v 4.1 -pix_fmt yuv420p \
+-vf scale=-2:'min(720,ih)':flags=bicubic -fps_mode cfr \
+-force_key_frames expr:gte(t,n_forced*6) -threads 2 \
+-c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
+-avoid_negative_ts disabled -output_ts_offset 31 \
+-f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
+        );
+    }
+
+    #[test]
+    fn the_copy_line_keeps_the_video_seeks_by_timestamp_and_tags_hevc() {
+        let copy = |seek_ms, tag| PlaybackSpec {
+            video: PlaybackVideo::Copy { seek_ms, tag },
+            audio_stream: 1,
+            segment_seconds: 6,
+            start_segment: 1,
+            threads: 2,
+        };
+        assert_eq!(
+            line_of(&Recipe::playback(&copy(Some(13_700), Some("hvc1")))),
+            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 -copyts \
+-seek_timestamp 1 -ss 13.690 \
+-i /c/source -map 0:v:0 -map 0:a:1? -sn -dn -map_metadata -1 -map_chapters -1 \
+-c:v copy -tag:v hvc1 -threads 2 -c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
+-avoid_negative_ts disabled \
+-f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
+        );
+        let from_start = line_of(&Recipe::playback(&copy(None, None)));
+        assert!(from_start.contains("-copyts -i /c/source") && !from_start.contains("-ss"));
+        assert!(!from_start.contains("-tag:v"));
+    }
+
+    #[test]
+    fn the_keyframe_scan_copies_video_packets_on_the_absolute_timeline() {
+        assert_eq!(
+            line_of(&Recipe::keyframe_scan()),
+            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -copyts -i /c/source \
+-map 0:v:0 -c:v copy -an -sn -dn -avoid_negative_ts disabled -f mp4 \
+-movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
+        );
+    }
+}

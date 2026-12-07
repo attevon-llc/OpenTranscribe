@@ -77,6 +77,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY engine/ engine/
+# ot-engine-audio's build script reads the pinned FFmpeg version from here.
+COPY backend/docker/ffmpeg.sh backend/docker/ffmpeg.sh
 WORKDIR /src/engine
 # The registry and git caches are BuildKit cache mounts: they speed a rebuild and never enter
 # an image layer. The target dir is a cache mount too, so the binary is copied out in the same

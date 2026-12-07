@@ -11,8 +11,9 @@
 //! - `init + the segments of run 0 before the restart + the restart's segments` decodes with no
 //!   error.
 //!
-//! ffmpeg is run here directly, unsandboxed, as a test harness only. The binary comes from
-//! `OT_ENGINE_TEST_FFMPEG` (default `/opt/ffmpeg/bin/ffmpeg`); a missing binary fails the test.
+//! The scan and every job run through the engine's own backend, the sandboxed ffmpeg child; only
+//! the sources are made by a plain ffmpeg. The binary comes from `OT_ENGINE_TEST_FFMPEG`
+//! (default `/opt/ffmpeg/bin/ffmpeg`); a missing binary fails the test.
 
 #![expect(
     clippy::unwrap_used,
@@ -22,12 +23,21 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::time::Duration;
 
 use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov};
-use ot_engine_playback::argv::{Encoder, Rendition, Route, TIMELINE_ORIGIN_S, job_args, scan_args};
+use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
+use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
+use ot_engine_audio::source::HttpTimeouts;
+use ot_engine_audio::ssrf::SsrfPolicy;
+use ot_engine_playback::backend::{ChildOutput, JobLimits, MediaBackend as _};
+use ot_engine_playback::child::ChildBackend;
 use ot_engine_playback::keyframes::KeyframeScan;
 use ot_engine_playback::playlist::SegmentPlan;
+use ot_engine_playback::rendition::{Encoder, Rendition, Route};
 use ot_engine_playback::splitter::{Init, Piece, SplitLimits, Splitter};
+use tokio::io::AsyncReadExt as _;
 
 const DURATION: f64 = 40.0;
 const TARGET_S: f64 = 3.0;
@@ -121,25 +131,44 @@ fn make_source(dir: &Path, name: &str, extra: &[&str]) -> PathBuf {
     path
 }
 
-fn with_job(source: &Path, a: &ot_engine_playback::argv::JobArgs) -> Vec<u8> {
-    let mut args: Vec<String> = a
-        .input_options
-        .iter()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect();
-    args.push("-i".into());
-    args.push(source.to_string_lossy().into_owned());
-    args.extend(
-        a.output_options
-            .iter()
-            .map(|s| s.to_string_lossy().into_owned()),
-    );
-    args.push("pipe:1".into());
-    run(&args)
+/// The backend the engine serves with: the pinned ffmpeg in the sandbox.
+fn backend(dir: &Path) -> ChildBackend {
+    let runner = Runner::new(RunnerSettings {
+        ffmpeg: ffmpeg(),
+        input_spool_dir: dir.join("input"),
+        input_spool_max_bytes: 1 << 30,
+        output_dir: dir.join("output"),
+        read_chunk_bytes: 1 << 20,
+        reap_grace: Duration::from_secs(2),
+        max_concurrent: 2,
+    });
+    let http = HttpTimeouts {
+        connect: Duration::from_secs(1),
+        read: Duration::from_secs(1),
+        total: Duration::from_secs(1),
+        max_retries: 0,
+    };
+    ChildBackend::new(
+        Arc::new(runner),
+        Arc::new(SsrfPolicy::new(Vec::<String>::new(), false)),
+        http,
+    )
 }
 
-fn scan(source: &Path) -> SegmentPlan {
-    let stream = with_job(source, &scan_args());
+const JOB_LIMITS: JobLimits = JobLimits {
+    cpu_seconds: 120,
+    address_space_mib: 3072,
+};
+
+async fn read_all(mut output: ChildOutput) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    output.read_to_end(&mut bytes).await.unwrap();
+    bytes
+}
+
+async fn scan(source: &Path) -> SegmentPlan {
+    let backend = backend(source.parent().unwrap());
+    let stream = read_all(backend.scan_keyframes(source, JOB_LIMITS).await.unwrap()).await;
     let mut s = KeyframeScan::new(TARGET_S, LIMITS.max_box_bytes);
     for chunk in stream.chunks(4096) {
         s.push(chunk).unwrap();
@@ -147,14 +176,16 @@ fn scan(source: &Path) -> SegmentPlan {
     SegmentPlan::from_keyframes(DURATION, &s.finish().unwrap(), None).unwrap()
 }
 
-fn job(source: &Path, plan: &SegmentPlan, start: u32) -> Vec<Piece> {
+async fn job(source: &Path, plan: &SegmentPlan, start: u32) -> Vec<Piece> {
+    let backend = backend(source.parent().unwrap());
     let rendition = Rendition {
         route: Route::Copy,
         audio_stream: 0,
         max_height: 360,
         encoder: Encoder::Cpu,
     };
-    let stream = with_job(source, &job_args(&rendition, plan, start, 2));
+    let spec = rendition.job(plan, start, 2);
+    let stream = read_all(backend.start(source, &spec, JOB_LIMITS).await.unwrap()).await;
     let mut s = Splitter::new(plan.clone(), LIMITS, start);
     let mut pieces = Vec::new();
     for chunk in stream.chunks(65536) {
@@ -261,10 +292,10 @@ fn check_start(plan: &SegmentPlan, tracks: &[Track], n: u32, bytes: &[u8], run: 
     );
 }
 
-fn check(source: &Path, dir: &Path) {
-    let plan = scan(source);
+async fn check(source: &Path, dir: &Path) {
+    let plan = scan(source).await;
     assert!(plan.count() >= 5, "plan of {} segments", plan.count());
-    let from0 = job(source, &plan, 0);
+    let from0 = job(source, &plan, 0).await;
     let tracks = tracks(&init_of(&from0).bytes);
     let seg0 = segments(&from0);
     assert_eq!(
@@ -275,7 +306,7 @@ fn check(source: &Path, dir: &Path) {
         check_start(&plan, &tracks, *n, bytes, "run 0");
     }
     for restart in 1..plan.count() {
-        let run = job(source, &plan, restart);
+        let run = job(source, &plan, restart).await;
         assert_eq!(
             init_of(&run).sample_descriptions,
             init_of(&from0).sample_descriptions,
@@ -303,34 +334,34 @@ fn check(source: &Path, dir: &Path) {
     }
 }
 
-#[test]
-fn mp4_copy_segments_splice_after_a_restart() {
+#[tokio::test]
+async fn mp4_copy_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(dir.path(), "master.mp4", &[]);
-    check(&src, dir.path());
+    check(&src, dir.path()).await;
 }
 
-#[test]
-fn matroska_copy_segments_splice_after_a_restart() {
+#[tokio::test]
+async fn matroska_copy_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(dir.path(), "source.mkv", &[]);
-    check(&src, dir.path());
+    check(&src, dir.path()).await;
 }
 
-#[test]
-fn mpegts_copy_segments_splice_after_a_restart() {
+#[tokio::test]
+async fn mpegts_copy_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(dir.path(), "source.ts", &["-f", "mpegts"]);
-    check(&src, dir.path());
+    check(&src, dir.path()).await;
 }
 
-#[test]
-fn a_transport_stream_that_starts_at_ten_seconds_splices_after_a_restart() {
+#[tokio::test]
+async fn a_transport_stream_that_starts_at_ten_seconds_splices_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(
         dir.path(),
         "late.ts",
         &["-output_ts_offset", "10", "-f", "mpegts"],
     );
-    check(&src, dir.path());
+    check(&src, dir.path()).await;
 }

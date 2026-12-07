@@ -268,8 +268,6 @@ pub struct EdgesConfig {
 pub struct DecodeConfig {
     /// Decoder children running at once.
     pub concurrency: Resolvable<u32>,
-    /// Read-ahead of a source, MiB.
-    pub read_ahead_mib: u64,
     /// Size of one read, MiB.
     pub read_chunk_mib: u64,
     /// Time to the first decoded audio before the child is abandoned.
@@ -278,6 +276,10 @@ pub struct DecodeConfig {
     pub min_rt_factor: f64,
     /// Address-space limit of the child, MiB.
     pub address_space_mib: u64,
+    /// The ffmpeg CLI the sandboxed child runs (DR-4).
+    pub ffmpeg_path: String,
+    /// Largest source copied to scratch for a container that needs seeking, MiB.
+    pub input_spool_max_mib: u64,
     /// Hosts a presigned URL may point at; empty refuses URLs.
     pub allowed_hosts: Vec<String>,
     /// Whether a host on the allow-list may resolve to a loopback, private or shared address.

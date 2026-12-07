@@ -7,20 +7,19 @@
     reason = "test helpers outside #[test] fns: any failure must fail the test"
 )]
 
-use std::ffi::OsString;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ot_engine_playback::argv::{
-    Encoder, EncoderPolicy, JobArgs, Rendition, Route, job_args, scan_args,
-};
+use ot_engine_audio::ffmpeg::args::{PlaybackEncoder, PlaybackSpec, PlaybackVideo};
 use ot_engine_playback::backend::{
     BackendError, ChildOutput, JobLimits, MediaBackend, Probe, VideoCodec,
 };
 use ot_engine_playback::cache::FileKey;
 use ot_engine_playback::keyframes::KeyframeScan;
 use ot_engine_playback::playlist::SegmentPlan;
+use ot_engine_playback::rendition::{Encoder, EncoderPolicy, Rendition, Route};
 use ot_engine_playback::service::{OpenRequest, Playback};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
@@ -28,13 +27,6 @@ use tokio::io::AsyncWriteExt as _;
 /// 11 s, one fragment per 2 s from 1 s on (`tests/splitter.rs` says how it was recorded).
 const VIDEO: &[u8] = include_bytes!("fixtures/video_seg2_11s.mp4");
 const FILE: &str = "0b9e9c1c-6f3e-4c43-9a43-5b1f8d1d0a01";
-
-fn strings(items: &[OsString]) -> Vec<String> {
-    items
-        .iter()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect()
-}
 
 fn scan(target_s: f64) -> Vec<f64> {
     let mut s = KeyframeScan::new(target_s, 64 << 20);
@@ -128,61 +120,12 @@ seg/1.m4s\n\
     assert_eq!(plan.render(), expected);
 }
 
-#[test]
-fn the_scan_argv_copies_video_packets_on_the_absolute_timeline() {
-    let a = scan_args();
-    assert_eq!(strings(&a.input_options), ["-threads", "1", "-copyts"]);
-    assert_eq!(
-        strings(&a.output_options).join(" "),
-        "-map 0:v:0 -c:v copy -an -sn -dn -avoid_negative_ts disabled \
--f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
-    );
-}
-
-#[test]
-fn the_copy_argv_keeps_the_video_seeks_by_timestamp_and_tags_hevc() {
-    let plan = SegmentPlan::from_keyframes(20.0, &[10.5, 13.7, 25.0], Some("hvc1")).unwrap();
-    let r = Rendition {
-        route: Route::Copy,
-        audio_stream: 1,
-        max_height: 720,
-        encoder: Encoder::Cpu,
-    };
-    let from_start = job_args(&r, &plan, 0, 2);
-    assert_eq!(
-        strings(&from_start.input_options),
-        ["-threads", "2", "-copyts"]
-    );
-    let restart = job_args(&r, &plan, 1, 2);
-    assert_eq!(
-        strings(&restart.input_options),
-        [
-            "-threads",
-            "2",
-            "-copyts",
-            "-seek_timestamp",
-            "1",
-            "-ss",
-            "13.690"
-        ],
-        "a hundredth before the keyframe, in the source's own time"
-    );
-    assert_eq!(
-        strings(&restart.output_options).join(" "),
-        "-map 0:v:0 -map 0:a:1? -sn -dn -map_metadata -1 -map_chapters -1 \
--c:v copy -tag:v hvc1 -threads 2 -c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled \
--f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
-    );
-    let untagged = SegmentPlan::from_keyframes(20.0, &[10.5, 13.7], None).unwrap();
-    assert!(!strings(&job_args(&r, &untagged, 1, 2).output_options).contains(&"-tag:v".into()));
-}
-
 /// A child that replays the fixture at once, whatever it was asked: the scan and a job read the
 /// same recorded stream, whose fragments sit on a 2 s grid starting at 1 s.
 struct Fake {
     codec: Option<VideoCodec>,
-    args: Mutex<Vec<JobArgs>>,
+    specs: Mutex<Vec<PlaybackSpec>>,
+    scans: AtomicUsize,
 }
 
 #[async_trait::async_trait]
@@ -204,10 +147,17 @@ impl MediaBackend for Fake {
     async fn start(
         &self,
         _: &Path,
-        args: &JobArgs,
+        spec: &PlaybackSpec,
         _: JobLimits,
     ) -> Result<ChildOutput, BackendError> {
-        self.args.lock().unwrap().push(args.clone());
+        self.specs.lock().unwrap().push(*spec);
+        let (reader, mut writer) = tokio::io::duplex(VIDEO.len() + 1);
+        writer.write_all(VIDEO).await.unwrap();
+        Ok(Box::new(reader))
+    }
+
+    async fn scan_keyframes(&self, _: &Path, _: JobLimits) -> Result<ChildOutput, BackendError> {
+        self.scans.fetch_add(1, Ordering::SeqCst);
         let (reader, mut writer) = tokio::io::duplex(VIDEO.len() + 1);
         writer.write_all(VIDEO).await.unwrap();
         Ok(Box::new(reader))
@@ -245,15 +195,12 @@ async fn service(
 ) -> (Arc<Playback>, Arc<Fake>) {
     let fake = Arc::new(Fake {
         codec,
-        args: Mutex::new(Vec::new()),
+        specs: Mutex::new(Vec::new()),
+        scans: AtomicUsize::new(0),
     });
     let backend: Arc<dyn MediaBackend> = fake.clone();
     (
-        Arc::new(
-            Playback::new(settings(dir, copy_max_segment_s), backend)
-                .await
-                .unwrap(),
-        ),
+        Arc::new(Playback::new(settings(dir, copy_max_segment_s), backend).unwrap()),
         fake,
     )
 }
@@ -273,12 +220,8 @@ fn copy_request() -> OpenRequest {
     }
 }
 
-fn started_with(fake: &Fake, option: &str) -> bool {
-    fake.args
-        .lock()
-        .unwrap()
-        .iter()
-        .any(|a| strings(&a.output_options).iter().any(|o| o == option))
+fn last_video(fake: &Fake) -> PlaybackVideo {
+    fake.specs.lock().unwrap().last().unwrap().video
 }
 
 #[tokio::test]
@@ -290,9 +233,13 @@ async fn a_copy_session_scans_then_serves_the_sources_own_gops() {
     assert!(playlist.contains("seg/5.m4s") && !playlist.contains("seg/6.m4s"));
     let segment = pb.segment("s1", 2).await.unwrap();
     assert_eq!(&std::fs::read(segment).unwrap()[4..8], b"moof");
-    assert!(started_with(&fake, "-an"), "the keyframe scan ran");
+    assert_eq!(
+        fake.scans.load(Ordering::SeqCst),
+        1,
+        "the keyframe scan ran once"
+    );
     assert!(
-        started_with(&fake, "copy") && !started_with(&fake, "libx264"),
+        matches!(last_video(&fake), PlaybackVideo::Copy { .. }),
         "the job copies the picture"
     );
 }
@@ -306,11 +253,18 @@ async fn a_codec_that_cannot_be_copied_is_transcoded_under_the_same_session() {
     let playlist = pb.playlist("s1").await.unwrap();
     assert!(playlist.contains("#EXT-X-TARGETDURATION:2") && playlist.contains("seg/5.m4s"));
     pb.segment("s1", 0).await.unwrap();
-    assert!(
-        !started_with(&fake, "-an"),
+    assert_eq!(
+        fake.scans.load(Ordering::SeqCst),
+        0,
         "no scan for a codec that cannot be copied"
     );
-    assert!(started_with(&fake, "libx264"));
+    assert!(matches!(
+        last_video(&fake),
+        PlaybackVideo::Encode {
+            encoder: PlaybackEncoder::X264,
+            ..
+        }
+    ));
     pb.open("s1", request).unwrap();
 }
 
@@ -322,6 +276,10 @@ async fn keyframes_further_apart_than_the_cap_are_transcoded() {
     pb.open("s1", copy_request()).unwrap();
     pb.playlist("s1").await.unwrap();
     pb.segment("s1", 0).await.unwrap();
-    assert!(started_with(&fake, "-an"), "the scan ran and was refused");
-    assert!(started_with(&fake, "libx264"));
+    assert_eq!(
+        fake.scans.load(Ordering::SeqCst),
+        1,
+        "the scan ran and was refused"
+    );
+    assert!(matches!(last_video(&fake), PlaybackVideo::Encode { .. }));
 }

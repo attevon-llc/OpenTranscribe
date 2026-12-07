@@ -63,14 +63,15 @@ impl Cache {
     ///
     /// # Errors
     /// The I/O error of the wipe.
-    pub async fn open(root: PathBuf, max_bytes: u64, idle_ttl: Duration) -> io::Result<Self> {
-        tokio::fs::create_dir_all(&root).await?;
-        let mut entries = tokio::fs::read_dir(&root).await?;
-        while let Some(entry) = entries.next_entry().await? {
-            if entry.file_type().await?.is_dir() {
-                tokio::fs::remove_dir_all(entry.path()).await?;
+    /// Runs once at engine start, before any request, so it uses blocking file calls.
+    pub fn open(root: PathBuf, max_bytes: u64, idle_ttl: Duration) -> io::Result<Self> {
+        std::fs::create_dir_all(&root)?;
+        for entry in std::fs::read_dir(&root)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                std::fs::remove_dir_all(entry.path())?;
             } else {
-                tokio::fs::remove_file(entry.path()).await?;
+                std::fs::remove_file(entry.path())?;
             }
         }
         Ok(Self {

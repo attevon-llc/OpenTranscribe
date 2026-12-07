@@ -10,7 +10,7 @@
 //!
 //! Where that time is measured from depends on the route:
 //! - an encoded rendition writes `ORIGIN + position` itself (`-output_ts_offset`,
-//!   [`crate::argv::TIMELINE_ORIGIN_S`]), so the splitter only subtracts the origin;
+//!   [`ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S`]), so the splitter only subtracts the origin;
 //! - a copy rendition ([`crate::playlist::SegmentPlan::is_copy`]) writes the source's own times
 //!   (`-copyts`). The splitter moves every fragment onto the plan's timeline, `ORIGIN + (t -
 //!   shift)`, and drops the fragments before the job's first segment: the job seeks a little
@@ -21,10 +21,10 @@
 
 use mp4_atom::{FourCC, Stsd};
 
-use crate::argv::TIMELINE_ORIGIN_S;
 pub use crate::boxes::SplitError;
 use crate::boxes::{BoxStream, InitInfo, MOOF, fragment_start_s, parse_init, shift_fragment};
 use crate::playlist::SegmentPlan;
+use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
 
 /// A fragment this far before the job's first segment is still that segment's (timescale
 /// rounding of its keyframe).

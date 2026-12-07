@@ -16,14 +16,14 @@ use tokio::io::AsyncReadExt as _;
 use tokio::sync::{OnceCell, watch};
 use tokio::time::{Instant, timeout_at};
 
-use crate::argv::{
-    Encoder, EncoderPolicy, PIPELINE_VERSION, Rendition, Route, job_args, scan_args,
-};
+use ot_engine_audio::ffmpeg::args::PLAYBACK_RECIPE_VERSION;
+
 use crate::backend::{BackendError, EncoderLease, JobLimits, MediaBackend, Probe};
 use crate::cache::{Cache, FileKey};
 use crate::job::{Job, JobContext, JobEnd, RenditionFiles};
 use crate::keyframes::KeyframeScan;
 use crate::playlist::SegmentPlan;
+use crate::rendition::{Encoder, EncoderPolicy, Rendition, Route};
 use crate::rules::{Action, decide};
 use crate::settings::PlaybackSettings;
 use crate::splitter::SplitLimits;
@@ -159,12 +159,12 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The rendition key: `hex(sha256(file, route, audio, height, encoder, PIPELINE_VERSION))[:16]`.
+/// The rendition key: `hex(sha256(file, route, audio, height, encoder, PLAYBACK_RECIPE_VERSION))[:16]`.
 #[must_use]
 pub fn rendition_key(file: &FileKey, r: &Rendition) -> String {
     let mut h = Sha256::new();
     let text = format!(
-        "{}\0{}\0{}\0{}\0{}\0{PIPELINE_VERSION}",
+        "{}\0{}\0{}\0{}\0{}\0{PLAYBACK_RECIPE_VERSION}",
         file.as_str(),
         r.route.as_str(),
         r.audio_stream,
@@ -184,7 +184,7 @@ impl Playback {
     ///
     /// # Errors
     /// The I/O error of the cache wipe.
-    pub async fn new(
+    pub fn new(
         settings: PlaybackSettings,
         backend: Arc<dyn MediaBackend>,
     ) -> std::io::Result<Self> {
@@ -192,8 +192,7 @@ impl Playback {
             settings.cache_dir.clone(),
             settings.cache_max_bytes,
             settings.cache_idle_ttl,
-        )
-        .await?;
+        )?;
         Ok(Self {
             settings,
             backend,
@@ -357,7 +356,7 @@ impl Playback {
         let wall = std::time::Duration::from_secs(u64::from(limits.cpu_seconds));
         let mut output = self
             .backend
-            .start(source, &scan_args(), limits)
+            .scan_keyframes(source, limits)
             .await
             .map_err(|e| e.to_string())?;
         let mut scan = KeyframeScan::new(
@@ -579,12 +578,12 @@ impl Playback {
             s.job = None;
             (s.rendition, Arc::clone(&s.files), s.file.clone(), s.render)
         };
-        let args = job_args(&rendition, &plan, n, self.settings.threads_per_session);
+        let spec = rendition.job(&plan, n, self.settings.threads_per_session);
         let limits = self.job_limits((plan.duration_s() - plan.start_s(n)).max(0.0));
         let source = self.cache.source_path(&file);
         let output = self
             .backend
-            .start(&source, &args, limits)
+            .start(&source, &spec, limits)
             .await
             .map_err(backend_error)?;
         let ctx = JobContext {

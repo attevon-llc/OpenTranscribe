@@ -1,12 +1,12 @@
-//! What the playback service needs from the media child, as a trait the server implements over
-//! `ot-engine-audio`'s sandboxed ffmpeg runner (DR-4 design (b)). The crate never starts a
-//! process: a second child runner is exactly what the plan forbids.
+//! What the playback service needs from the media child, as a trait: [`crate::child`]
+//! implements it over `ot-engine-audio`'s sandboxed ffmpeg runner (DR-4 design (b)), and the
+//! tests replay recorded streams through it.
 
 use std::path::Path;
 
 use tokio::io::AsyncRead;
 
-use crate::argv::JobArgs;
+use ot_engine_audio::ffmpeg::args::PlaybackSpec;
 
 /// The video codecs of the source that matter to a copy rendition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +79,12 @@ pub type ChildOutput = Box<dyn AsyncRead + Send + Unpin>;
 /// VRAM lease); dropping it gives both back.
 pub type EncoderLease = Box<dyn Send + Sync>;
 
+/// Where hardware encoder sessions come from; the server implements it over the VRAM governor.
+pub trait EncoderLeases: Send + Sync + 'static {
+    /// A lease on one hardware encoder session, or `None` when there is no free one.
+    fn acquire(&self) -> Option<EncoderLease>;
+}
+
 /// A backend call that failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BackendError {
@@ -120,14 +126,25 @@ pub trait MediaBackend: Send + Sync + 'static {
         None
     }
 
-    /// Starts a job's child over `source` with `args`, writing fragmented MP4 to its stdout.
+    /// Starts a job's child over `source`, writing `spec`'s fragmented MP4 to its stdout.
     ///
     /// # Errors
     /// [`BackendError::Start`].
     async fn start(
         &self,
         source: &Path,
-        args: &JobArgs,
+        spec: &PlaybackSpec,
+        limits: JobLimits,
+    ) -> Result<ChildOutput, BackendError>;
+
+    /// Starts the keyframe scan of a copy rendition over `source` (`Recipe::keyframe_scan`): the
+    /// video packets as fragmented MP4 on the child's stdout, read by [`crate::keyframes`].
+    ///
+    /// # Errors
+    /// [`BackendError::Start`].
+    async fn scan_keyframes(
+        &self,
+        source: &Path,
         limits: JobLimits,
     ) -> Result<ChildOutput, BackendError>;
 }

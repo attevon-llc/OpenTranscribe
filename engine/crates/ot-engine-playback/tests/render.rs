@@ -11,11 +11,12 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ot_engine_playback::argv::{Encoder, EncoderPolicy, JobArgs, Rendition, Route};
+use ot_engine_audio::ffmpeg::args::PlaybackSpec;
 use ot_engine_playback::backend::{
     BackendError, ChildOutput, JobLimits, MediaBackend, Probe, VideoCodec,
 };
 use ot_engine_playback::cache::FileKey;
+use ot_engine_playback::rendition::{Encoder, EncoderPolicy, Rendition, Route};
 use ot_engine_playback::service::{OpenRequest, Playback, RenderStatus};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
@@ -49,7 +50,7 @@ impl MediaBackend for Fake {
     async fn start(
         &self,
         _: &Path,
-        _: &JobArgs,
+        _: &PlaybackSpec,
         _: JobLimits,
     ) -> Result<ChildOutput, BackendError> {
         let (reader, mut writer) = tokio::io::duplex(VIDEO.len() + 1);
@@ -63,6 +64,10 @@ impl MediaBackend for Fake {
             writer.write_all(VIDEO).await.unwrap();
         }
         Ok(Box::new(reader))
+    }
+
+    async fn scan_keyframes(&self, _: &Path, _: JobLimits) -> Result<ChildOutput, BackendError> {
+        Err(BackendError::Start("no scan in this test".into()))
     }
 }
 
@@ -93,7 +98,7 @@ fn settings(dir: &Path) -> PlaybackSettings {
 
 async fn service(dir: &Path, stall: bool) -> Arc<Playback> {
     let backend: Arc<dyn MediaBackend> = Arc::new(Fake { stall });
-    Arc::new(Playback::new(settings(dir), backend).await.unwrap())
+    Arc::new(Playback::new(settings(dir), backend).unwrap())
 }
 
 fn request(file: &str, render: bool) -> OpenRequest {

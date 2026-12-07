@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ot_engine_gpu::{EvictingGovernor, ExternalLease, GpuError, MemoryProbe, ModelId, Pressure};
-use ot_engine_playback::backend::EncoderLease;
+use ot_engine_playback::backend::{EncoderLease, EncoderLeases};
 
 /// The governor model name every playback encoder session leases under.
 pub const NVENC_MODEL: &str = "nvenc-playback";
@@ -92,5 +92,11 @@ impl NvencGate {
                 .ok()?,
         );
         Some(Box::new(held))
+    }
+}
+
+impl EncoderLeases for NvencGate {
+    fn acquire(&self) -> Option<EncoderLease> {
+        self.try_acquire()
     }
 }

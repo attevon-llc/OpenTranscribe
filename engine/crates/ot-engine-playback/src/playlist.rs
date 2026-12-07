@@ -147,6 +147,18 @@ impl SegmentPlan {
         (n > 0).then(|| copy.shift_s + copy.starts.get(n as usize).copied().unwrap_or_default())
     }
 
+    /// [`Self::copy_seek_s`] in whole milliseconds, as a job spec carries it.
+    #[must_use]
+    pub fn copy_seek_ms(&self, n: u32) -> Option<u64> {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a positive time of at most days, in milliseconds"
+        )]
+        self.copy_seek_s(n)
+            .map(|s| (s * 1000.0).round().max(0.0) as u64)
+    }
+
     /// For a copy plan: seconds to subtract from the source's timeline to get the plan's.
     #[must_use]
     pub fn copy_shift_s(&self) -> Option<f64> {

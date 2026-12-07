@@ -2547,10 +2547,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ot-demux"
-version = "0.8.0"
-
-[[package]]
 name = "ot-encoder"
 version = "0.8.0"
 dependencies = [
@@ -2623,7 +2619,6 @@ dependencies = [
  "bytes",
  "cap-fs-ext",
  "cap-std",
- "futures-util",
  "hound",
  "landlock",
  "libc",
@@ -2723,6 +2718,7 @@ dependencies = [
  "async-trait",
  "m3u8-rs",
  "mp4-atom",
+ "ot-engine-audio",
  "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",

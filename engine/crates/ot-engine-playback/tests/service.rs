@@ -12,9 +12,10 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ot_engine_playback::argv::{Encoder, EncoderPolicy, JobArgs, Rendition, Route};
+use ot_engine_audio::ffmpeg::args::PlaybackSpec;
 use ot_engine_playback::backend::{BackendError, ChildOutput, JobLimits, MediaBackend, Probe};
 use ot_engine_playback::cache::FileKey;
+use ot_engine_playback::rendition::{Encoder, EncoderPolicy, Rendition, Route};
 use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError, SessionState};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
@@ -32,7 +33,7 @@ struct Fake {
     starts: AtomicUsize,
     written: Arc<AtomicU64>,
     alive: Arc<AtomicUsize>,
-    args: Mutex<Vec<JobArgs>>,
+    specs: Mutex<Vec<PlaybackSpec>>,
 }
 
 struct AliveGuard(Arc<AtomicUsize>);
@@ -65,11 +66,11 @@ impl MediaBackend for Fake {
     async fn start(
         &self,
         _: &Path,
-        args: &JobArgs,
+        spec: &PlaybackSpec,
         _: JobLimits,
     ) -> Result<ChildOutput, BackendError> {
         self.starts.fetch_add(1, Ordering::SeqCst);
-        self.args.lock().unwrap().push(args.clone());
+        self.specs.lock().unwrap().push(*spec);
         let (reader, mut writer) = tokio::io::duplex(4096);
         let written = Arc::clone(&self.written);
         written.store(0, Ordering::SeqCst);
@@ -85,6 +86,10 @@ impl MediaBackend for Fake {
             }
         });
         Ok(Box::new(reader))
+    }
+
+    async fn scan_keyframes(&self, _: &Path, _: JobLimits) -> Result<ChildOutput, BackendError> {
+        Err(BackendError::Start("no scan in this test".into()))
     }
 }
 
@@ -131,7 +136,7 @@ async fn service(dir: &Path) -> (Arc<Playback>, Arc<Fake>) {
     let fake = Arc::new(Fake::default());
     let backend: Arc<dyn MediaBackend> = fake.clone();
     (
-        Arc::new(Playback::new(settings(dir), backend).await.unwrap()),
+        Arc::new(Playback::new(settings(dir), backend).unwrap()),
         fake,
     )
 }
@@ -217,13 +222,12 @@ async fn a_seek_past_the_gap_restarts_the_job_at_the_segment() {
     // The fake replays from 0, so the restarted job files its first fragments at its start.
     let _ = pb.segment("s1", 5).await;
     assert_eq!(fake.starts.load(Ordering::SeqCst), 2);
-    let last = fake.args.lock().unwrap().last().cloned().unwrap();
-    let input: Vec<String> = last
-        .input_options
-        .iter()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect();
-    assert!(input.windows(2).any(|w| w == ["-ss", "10"]), "{input:?}");
+    let last = *fake.specs.lock().unwrap().last().unwrap();
+    assert_eq!(last.start_segment, 5, "restarted at the requested segment");
+    assert!(matches!(
+        last.video,
+        ot_engine_audio::ffmpeg::args::PlaybackVideo::Encode { .. }
+    ));
 }
 
 #[tokio::test]

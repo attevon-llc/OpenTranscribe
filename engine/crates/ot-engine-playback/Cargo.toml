@@ -9,6 +9,7 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+ot-engine-audio.workspace = true
 async-trait.workspace = true
 m3u8-rs.workspace = true
 mp4-atom.workspace = true

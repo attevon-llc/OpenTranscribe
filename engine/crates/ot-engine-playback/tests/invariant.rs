@@ -1,20 +1,20 @@
 //! The seek invariant of plan section 3.4, against the pinned ffmpeg (plan section 9, "engine
 //! invariant"): a job restarted at segment `n` with input `-ss n·seg` and `-output_ts_offset n·seg`
 //! must produce segments that splice onto a run from 0. (The plan's flags alone failed this test:
-//! the restarted run's `tfdt` started at 0 again; `argv.rs` says what fixed it.)
+//! the restarted run's `tfdt` started at 0 again; `Recipe::playback` says what fixed it.)
 //!
 //! For an H.264 MP4, an MPEG-4 Part 2 AVI and an audio-only file, a run from 0 and a run from
 //! segment 5 are cut by the [`Splitter`]; then
 //! - the first fragment of segment `n` starts at `n·seg` within one frame (video) or one audio
-//!   fragment (85 ms, see `argv.rs`);
+//!   fragment (85 ms, see `Recipe::playback`);
 //! - every video segment starts on a sync sample;
 //! - the restarted run's init has the same sample descriptions as the first run's;
 //! - `init + segments 0..4 of run 0 + segments 5.. of run 5` decodes with no error;
 //! - audio and video of a run's first segment start within 50 ms of each other (within 0.1 s,
 //!   hls.js's `maxBufferHole`, for every other segment).
 //!
-//! ffmpeg is run here directly, unsandboxed, as a test harness only: the engine starts it through
-//! `ot-engine-audio`'s runner. The binary comes from `OT_ENGINE_TEST_FFMPEG` (default
+//! Every job and probe runs through [`ChildBackend`], the pinned ffmpeg in `ot-engine-audio`'s
+//! sandbox, as the engine runs it; only the fixtures and the final decode check run ffmpeg directly. The binary comes from `OT_ENGINE_TEST_FFMPEG` (default
 //! `/opt/ffmpeg/bin/ffmpeg`, the image's), as in `ot-engine-audio`'s tests; a missing binary
 //! fails the test rather than skipping it.
 
@@ -26,11 +26,20 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::time::Duration;
 
 use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov};
-use ot_engine_playback::argv::{Encoder, Rendition, Route, TIMELINE_ORIGIN_S, job_args};
+use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
+use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
+use ot_engine_audio::source::HttpTimeouts;
+use ot_engine_audio::ssrf::SsrfPolicy;
+use ot_engine_playback::backend::{JobLimits, MediaBackend as _};
+use ot_engine_playback::child::ChildBackend;
 use ot_engine_playback::playlist::SegmentPlan;
+use ot_engine_playback::rendition::{Encoder, Rendition, Route};
 use ot_engine_playback::splitter::{Piece, SplitLimits, Splitter};
+use tokio::io::AsyncReadExt as _;
 
 const SEG: u32 = 2;
 const RESTART: u32 = 5;
@@ -95,31 +104,51 @@ fn make_source(dir: &Path, name: &str, video: Option<&str>, codecs: &[&str]) -> 
     path
 }
 
-/// One job's stdout from `start`, cut into pieces.
-fn job(source: &Path, route: Route, start: u32) -> Vec<Piece> {
-    let r = Rendition {
+/// The backend the engine serves with: the pinned ffmpeg in the sandbox.
+fn backend(dir: &Path) -> ChildBackend {
+    let runner = Runner::new(RunnerSettings {
+        ffmpeg: ffmpeg(),
+        input_spool_dir: dir.join("input"),
+        input_spool_max_bytes: 1 << 30,
+        output_dir: dir.join("output"),
+        read_chunk_bytes: 1 << 20,
+        reap_grace: Duration::from_secs(2),
+        max_concurrent: 2,
+    });
+    let http = HttpTimeouts {
+        connect: Duration::from_secs(1),
+        read: Duration::from_secs(1),
+        total: Duration::from_secs(1),
+        max_retries: 0,
+    };
+    ChildBackend::new(
+        Arc::new(runner),
+        Arc::new(SsrfPolicy::new(Vec::<String>::new(), false)),
+        http,
+    )
+}
+
+/// One job's stdout from `start`, through the sandboxed child, cut into pieces.
+async fn job(source: &Path, route: Route, start: u32) -> Vec<Piece> {
+    let dir = source.parent().unwrap();
+    let backend = backend(dir);
+    let probe = backend.probe(source).await.unwrap();
+    assert!((probe.duration_s - DURATION).abs() < 0.2, "{probe:?}");
+    let rendition = Rendition {
         route,
         audio_stream: 0,
         max_height: 360,
         encoder: Encoder::Cpu,
     };
     let plan = SegmentPlan::new(DURATION, SEG).unwrap();
-    let a = job_args(&r, &plan, start, 2);
-    let mut args: Vec<String> = a
-        .input_options
-        .iter()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect();
-    args.push("-i".into());
-    args.push(source.to_string_lossy().into_owned());
-    args.extend(
-        a.output_options
-            .iter()
-            .map(|s| s.to_string_lossy().into_owned()),
-    );
-    args.push("pipe:1".into());
-    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let stream = run(&refs);
+    let spec = rendition.job(&plan, start, 2);
+    let limits = JobLimits {
+        cpu_seconds: 300,
+        address_space_mib: 3072,
+    };
+    let mut output = backend.start(source, &spec, limits).await.unwrap();
+    let mut stream = Vec::new();
+    output.read_to_end(&mut stream).await.unwrap();
     let limits = SplitLimits {
         max_box_bytes: 64 << 20,
         max_segment_bytes: 64 << 20,
@@ -213,9 +242,9 @@ fn decodes_cleanly(dir: &Path, name: &str, bytes: &[u8]) {
     );
 }
 
-fn check(source: &Path, route: Route, frame_s: f64, dir: &Path) {
-    let from0 = job(source, route, 0);
-    let from5 = job(source, route, RESTART);
+async fn check(source: &Path, route: Route, frame_s: f64, dir: &Path) {
+    let from0 = job(source, route, 0).await;
+    let from5 = job(source, route, RESTART).await;
     let tracks = tracks(&init_of(&from0).bytes);
     assert_eq!(
         init_of(&from0).sample_descriptions,
@@ -288,8 +317,8 @@ fn check(source: &Path, route: Route, frame_s: f64, dir: &Path) {
     decodes_cleanly(dir, "spliced.mp4", &spliced);
 }
 
-#[test]
-fn h264_mp4_segments_splice_after_a_restart() {
+#[tokio::test]
+async fn h264_mp4_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(
         dir.path(),
@@ -306,11 +335,11 @@ fn h264_mp4_segments_splice_after_a_restart() {
             "aac",
         ],
     );
-    check(&src, Route::Video, 1.0 / 30.0, dir.path());
+    check(&src, Route::Video, 1.0 / 30.0, dir.path()).await;
 }
 
-#[test]
-fn mpeg4_avi_segments_splice_after_a_restart() {
+#[tokio::test]
+async fn mpeg4_avi_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(
         dir.path(),
@@ -318,12 +347,12 @@ fn mpeg4_avi_segments_splice_after_a_restart() {
         Some("size=320x240:rate=25"),
         &["-c:v", "mpeg4", "-q:v", "8", "-c:a", "mp2"],
     );
-    check(&src, Route::Video, 1.0 / 25.0, dir.path());
+    check(&src, Route::Video, 1.0 / 25.0, dir.path()).await;
 }
 
-#[test]
-fn audio_only_segments_splice_after_a_restart() {
+#[tokio::test]
+async fn audio_only_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(dir.path(), "audio.m4a", None, &["-c:a", "aac"]);
-    check(&src, Route::Audio, 1024.0 / 48000.0, dir.path());
+    check(&src, Route::Audio, 1024.0 / 48000.0, dir.path()).await;
 }

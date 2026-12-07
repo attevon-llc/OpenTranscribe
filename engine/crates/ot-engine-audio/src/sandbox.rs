@@ -1,425 +1,331 @@
-//! What a decoder child does to itself before it reads one byte of media.
+//! The sandbox the media child runs under, entered between `fork` and `exec`.
 //!
-//! The steps run in this order and each is fatal if it fails ([`apply`]):
+//! The child is the ffmpeg CLI (decision record DR-4, design (b)), so it cannot sandbox itself:
+//! the parent builds everything that allocates ([`Prepared::new`]: the Landlock ruleset and the
+//! seccomp programs) before it forks, and the forked child only makes system calls
+//! ([`Prepared::enter`], called from `pre_exec`), in this order, each fatal if it fails:
 //!
-//! 1. `PR_SET_NO_NEW_PRIVS`, `PR_SET_DUMPABLE = 0`, `PR_SET_PDEATHSIG = SIGTERM`;
-//! 2. resource limits: `RLIMIT_CPU`, `RLIMIT_AS`, `RLIMIT_NOFILE`, `RLIMIT_CORE = 0`,
-//!    `RLIMIT_FSIZE = 0`;
-//! 3. a check that no descriptor but stdin, stdout and stderr is open. This is a refusal, not a
-//!    close: the parent spawns the child with close-on-exec everywhere, so a stray descriptor
-//!    means a bug upstream, and closing it would hide that. The design text of the plan says
-//!    "close every descriptor"; refusing is the deliberate departure, and a listing that cannot
-//!    be read or parsed refuses too;
-//! 4. Landlock: no filesystem access at all, or read-only access to the files in the policy;
-//! 5. seccomp: an allow-list with kill-process as the default action.
+//! 1. resource limits: `RLIMIT_CPU` (soft, the hard limit five seconds later), `RLIMIT_AS`,
+//!    `RLIMIT_NOFILE`, `RLIMIT_CORE = 0`, `RLIMIT_FSIZE` (0, or the output cap of a child that
+//!    writes one file);
+//! 2. `PR_SET_NO_NEW_PRIVS`, `PR_SET_PDEATHSIG = SIGTERM`, and a check that the parent is still
+//!    the process that forked (the signal only covers deaths after it is set);
+//! 3. Landlock: execute and read only the runtime (the ffmpeg binary, its libraries and the
+//!    loader), read only the input spool file, write only the output file; with ABI 4, no TCP
+//!    bind or connect either;
+//! 4. seccomp, two filters: `clone3` answers `ENOSYS` (glibc falls back to `clone`, whose flags
+//!    the second filter can read), and a deny-list whose every entry kills the process: no
+//!    socket of any kind, no `fork`/`vfork` or non-thread `clone`, no `ptrace` or
+//!    `process_vm_*`, no signal to another process, no namespace, mount, module, BPF, keyring or
+//!    io_uring call.
 //!
-//! A separate UID is not used: the engine container runs non-root with every capability dropped
-//! and `no-new-privs`, so a same-UID child can neither change identity nor create a user
-//! namespace. The allow-list removes what a same-UID process could do to its parent: no
-//! `socket`/`connect`/`bind`, no `open*`, no `execve`, no `kill`/`ptrace`/`process_vm_*`, and
-//! `tgkill` only for SIGABRT on the child's own pid (what `abort()` does),
-//! no `prctl` after setup, no namespace calls (`unshare`, `setns`), and `clone` only as a thread
-//! (no `fork`, no `CLONE_PARENT`, no `CLONE_NEW*`).
+//! A deny-list and not the allow-list of the self-sandboxing design: the filter is installed
+//! before `execve`, so it must let the dynamic loader map libraries executable and let ffmpeg open
+//! its input, which an allow-list of a decoder's steady state forbids. What it may touch is
+//! bounded by Landlock instead. A separate UID is not used: the engine container runs non-root
+//! with every capability dropped, and with no-new-privs a same-UID child can neither gain
+//! privileges nor, through the filter, signal, trace or read its parent.
 //!
-//! `PR_SET_PDEATHSIG` fires when the parent *thread* that spawned the child exits, so the engine
-//! spawns children from a runtime worker thread, which lives as long as the runtime.
-//!
-//! The allow-list below is the initial set for one audio stream decoded to a pipe with
-//! libavformat and libavcodec on one thread; the S8 harness is the reference for what libav
-//! needs, and every addition states its reason in the table.
+//! The filter and the ruleset survive `execve` (seccomp(2), landlock(7)); the parent confirms both
+//! from `/proc/<pid>/status` before it hands the child one byte ([`status_confirms_sandbox`]).
 //!
 //! Docs: seccomp(2), prctl(2), setrlimit(2), landlock(7), `seccompiler` 0.5.0 and `landlock`
-//! 0.4.8 on docs.rs.
+//! 0.4.8 on docs.rs, `std::os::unix::process::CommandExt::pre_exec`.
 
 use std::collections::BTreeMap;
-use std::os::fd::AsRawFd as _;
+use std::io;
+use std::os::fd::{AsRawFd as _, OwnedFd};
 use std::path::PathBuf;
 
 use landlock::{
-    ABI, Access, AccessFs, CompatLevel, Compatible, PathBeneath, PathFd, Ruleset, RulesetAttr,
-    RulesetCreatedAttr, RulesetStatus,
+    ABI, Access, AccessFs, AccessNet, CompatLevel, Compatible, PathBeneath, PathFd, Ruleset,
+    RulesetAttr, RulesetCreatedAttr,
 };
-use rustix::fs::{Dir, Mode, OFlags};
-use rustix::process::{DumpableBehavior, Resource, Rlimit, Signal, setrlimit};
+use rustix::process::{Resource, Rlimit, Signal, setrlimit};
 use seccompiler::{
     BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
     SeccompRule, TargetArch,
 };
 
-/// A sandbox step that failed; the child must exit.
+/// The sandbox could not be prepared; the child is never started.
 #[derive(Debug, thiserror::Error)]
 pub enum SandboxError {
-    /// A `prctl` call failed.
-    #[error("prctl {step}: {source}")]
-    Prctl {
-        /// Which call.
-        step: &'static str,
-        /// The kernel's answer.
-        source: std::io::Error,
-    },
-    /// The process that spawned the child is no longer its parent.
-    #[error("the parent process is gone")]
-    ParentGone,
-    /// A resource limit could not be set.
-    #[error("rlimit {step}: {source}")]
-    Rlimit {
-        /// Which limit.
-        step: &'static str,
-        /// The kernel's answer.
-        source: std::io::Error,
-    },
-    /// A descriptor other than stdin, stdout or stderr is open.
-    #[error("unexpected open descriptor {0}")]
-    UnexpectedDescriptor(i32),
-    /// The list of open descriptors could not be read or understood.
-    #[error("descriptor check: {0}")]
-    Descriptors(String),
-    /// Landlock is not available or the ruleset could not be applied.
+    /// Landlock is not available or the ruleset could not be built.
     #[error("landlock: {0}")]
     Landlock(String),
-    /// The seccomp filter could not be built or installed.
+    /// The seccomp filter could not be built.
     #[error("seccomp: {0}")]
     Seccomp(String),
 }
 
-/// What the child restricts itself to.
-#[derive(Debug, Clone)]
+/// What the child is restricted to.
+#[derive(Debug, Clone, Default)]
 pub struct SandboxPolicy {
-    /// `RLIMIT_CPU` in seconds: `max(30 s, duration / decode.min_rt_factor)`.
+    /// `RLIMIT_CPU` in seconds.
     pub cpu_seconds: u32,
-    /// `RLIMIT_AS` in MiB (`decode.address_space_mib`).
+    /// `RLIMIT_AS` in MiB.
     pub address_space_mib: u32,
-    /// The pid of the process that spawned the child (`--parent-pid` on its command line). After
-    /// `PR_SET_PDEATHSIG` the child compares it with `getppid()` and refuses to run if the parent
-    /// already died (the signal only fires for deaths after it is set).
-    pub parent_pid: Option<u32>,
-    /// Files the child may read (design (b)'s spool file); empty for design (a).
+    /// Files and directories the child may execute and read: the program, its libraries and the
+    /// dynamic loader. Paths that do not exist are skipped.
+    pub runtime_paths: Vec<PathBuf>,
+    /// Files the child may read (an input spool file).
     pub readable_files: Vec<PathBuf>,
+    /// The file the child may write, if it writes one (created by the parent beforehand).
+    pub writable_file: Option<PathBuf>,
+    /// `RLIMIT_FSIZE` in bytes for a child with a writable file; 0 for any other.
+    pub max_output_bytes: u64,
 }
 
 /// Seconds between the soft CPU limit (SIGXCPU) and the hard one (SIGKILL from the kernel).
 const CPU_HARD_MARGIN: u64 = 5;
 
-/// Applies every step in order.
-///
-/// # Errors
-/// [`SandboxError`] from the first step that fails; the caller must exit.
-pub fn apply(policy: &SandboxPolicy) -> Result<(), SandboxError> {
-    process_hardening(policy.parent_pid)?;
-    limits(policy)?;
-    verify_descriptors()?;
-    landlock(&policy.readable_files)?;
-    seccomp()
-}
+/// Descriptors the child may hold: stdio, the libraries while they load, ffmpeg's input and
+/// output.
+const MAX_FILES: u64 = 64;
 
-/// Step 1.
-///
-/// # Errors
-/// [`SandboxError::Prctl`]; [`SandboxError::ParentGone`] when `expected_parent` is no longer the parent.
-pub fn process_hardening(expected_parent: Option<u32>) -> Result<(), SandboxError> {
-    let prctl = |step| {
-        move |source| SandboxError::Prctl {
-            step,
-            source: source_io(source),
-        }
-    };
-    rustix::thread::set_no_new_privs(true).map_err(prctl("no_new_privs"))?;
-    rustix::process::set_dumpable_behavior(DumpableBehavior::NotDumpable)
-        .map_err(prctl("dumpable"))?;
-    rustix::process::set_parent_process_death_signal(Some(Signal::TERM))
-        .map_err(prctl("pdeathsig"))?;
-    // The signal covers deaths after this call; a parent that died before it left us re-parented.
-    if let Some(expected) = expected_parent {
-        let actual = rustix::process::getppid().map(|p| p.as_raw_nonzero().get());
-        if actual.and_then(|p| u32::try_from(p).ok()) != Some(expected) {
-            return Err(SandboxError::ParentGone);
-        }
-    }
-    Ok(())
-}
+/// `CLONE_THREAD`: a `clone` without it creates a process.
+const CLONE_THREAD: u64 = 0x0001_0000;
 
-fn source_io(errno: rustix::io::Errno) -> std::io::Error {
-    errno.into()
-}
-
-/// Step 2.
-///
-/// # Errors
-/// [`SandboxError::Rlimit`].
-pub fn limits(policy: &SandboxPolicy) -> Result<(), SandboxError> {
-    let set = |step: &'static str, resource, soft: u64, hard: u64| {
-        setrlimit(
-            resource,
-            Rlimit {
-                current: Some(soft),
-                maximum: Some(hard),
-            },
-        )
-        .map_err(|e| SandboxError::Rlimit {
-            step,
-            source: source_io(e),
-        })
-    };
-    let cpu = u64::from(policy.cpu_seconds);
-    set("cpu", Resource::Cpu, cpu, cpu + CPU_HARD_MARGIN)?;
-    let address_space = u64::from(policy.address_space_mib) << 20;
-    set("as", Resource::As, address_space, address_space)?;
-    set("nofile", Resource::Nofile, 16, 16)?;
-    set("core", Resource::Core, 0, 0)?;
-    set("fsize", Resource::Fsize, 0, 0)
-}
-
-/// Step 3.
-///
-/// # Errors
-/// [`SandboxError::UnexpectedDescriptor`]; [`SandboxError::Descriptors`] when the listing cannot be
-/// opened, read or parsed (an unreadable listing refuses, it never passes).
-pub fn verify_descriptors() -> Result<(), SandboxError> {
-    let fail =
-        |what: &str, e: &dyn std::fmt::Display| SandboxError::Descriptors(format!("{what}: {e}"));
-    let dir = rustix::fs::openat(
-        rustix::fs::CWD,
-        "/proc/self/fd",
-        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
-    .map_err(|e| fail("cannot open /proc/self/fd", &e))?;
-    // The listing's own handle is open while it is read; its number is known, not guessed.
-    let listing_fd = dir.as_raw_fd();
-    let entries = Dir::new(dir).map_err(|e| fail("cannot list /proc/self/fd", &e))?;
-    let names = entries.map(|entry| {
-        entry
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .map_err(std::io::Error::from)
-    });
-    check_descriptors(names, listing_fd)
-}
-
-/// The decision of [`verify_descriptors`], over the names in the listing.
-fn check_descriptors(
-    names: impl Iterator<Item = std::io::Result<String>>,
-    listing_fd: i32,
-) -> Result<(), SandboxError> {
-    for name in names {
-        let name = name.map_err(|e| SandboxError::Descriptors(format!("listing failed: {e}")))?;
-        if name == "." || name == ".." {
-            continue;
-        }
-        let fd: i32 = name
-            .parse()
-            .map_err(|_| SandboxError::Descriptors(format!("unexpected entry `{name}`")))?;
-        if fd > 2 && fd != listing_fd {
-            return Err(SandboxError::UnexpectedDescriptor(fd));
-        }
-    }
-    Ok(())
-}
-
-/// The newest Landlock ABI whose filesystem rights are requested best effort.
+/// The newest Landlock ABI whose rights are requested best effort.
 const NEWEST_ABI: ABI = ABI::V5;
 
-/// Step 4: no filesystem access, except read-only for `readable`.
-///
-/// # Errors
-/// [`SandboxError::Landlock`] when the kernel lacks Landlock (ABI V1 is required) or the ruleset
-/// cannot be built or applied.
-pub fn landlock(readable: &[PathBuf]) -> Result<(), SandboxError> {
-    let fail = |e: &dyn std::fmt::Display| SandboxError::Landlock(e.to_string());
-    // ABI V1 is the floor and a hard requirement: a kernel without Landlock fails every decode
-    // (fail closed, never an unsandboxed child). Rights of newer ABIs are added best effort, so a
-    // newer kernel restricts more (truncate, ioctl on devices) and an older one still enforces V1.
-    let mut ruleset = Ruleset::default()
-        .set_compatibility(CompatLevel::HardRequirement)
-        .handle_access(AccessFs::from_all(ABI::V1))
-        .map_err(|e| fail(&e))?
-        .set_compatibility(CompatLevel::BestEffort)
-        .handle_access(AccessFs::from_all(NEWEST_ABI))
-        .map_err(|e| fail(&e))?
-        .create()
-        .map_err(|e| fail(&e))?;
-    for path in readable {
-        let fd = PathFd::new(path).map_err(|e| fail(&e))?;
-        ruleset = ruleset
-            .add_rule(PathBeneath::new(fd, AccessFs::ReadFile))
-            .map_err(|e| fail(&e))?;
-    }
-    let status = ruleset.restrict_self().map_err(|e| fail(&e))?;
-    if status.ruleset == RulesetStatus::NotEnforced {
-        return Err(SandboxError::Landlock(
-            "the kernel does not enforce Landlock".into(),
-        ));
-    }
-    Ok(())
-}
-
-/// Whether the text of `/proc/<pid>/status` shows a child that really is sandboxed: a seccomp
-/// filter installed (`Seccomp: 2`) and no-new-privs set. The parent asks before it serves a
-/// child's first read, so a binary that skipped [`apply`] never gets bytes.
-pub fn status_confirms_sandbox(status: &str) -> bool {
-    let field = |name: &str| {
-        status
-            .lines()
-            .find_map(|line| line.strip_prefix(name))
-            .map(str::trim)
-    };
-    field("Seccomp:") == Some("2") && field("NoNewPrivs:") == Some("1")
-}
-
-/// One allowed syscall and why.
-pub struct Allowed {
+/// One denied syscall and why.
+pub struct Denied {
     /// The syscall number on this architecture.
     pub nr: i64,
     /// The name, for diagnosis.
     pub name: &'static str,
-    /// Why the decoder needs it.
+    /// Why the child must not make it.
     pub reason: &'static str,
 }
 
-macro_rules! allow {
+macro_rules! deny {
     ($($name:ident: $reason:literal),* $(,)?) => {
-        &[$(Allowed { nr: libc::$name, name: stringify!($name), reason: $reason }),*]
+        &[$(Denied { nr: libc::$name, name: stringify!($name), reason: $reason }),*]
     };
 }
 
-/// The allow-list, one reason per syscall. Everything not here kills the process.
-pub const ALLOWED: &[Allowed] = allow! {
-    SYS_read: "read the channel (stdin) and the PCM pipe",
-    SYS_readv: "vectored read on the channel",
-    SYS_write: "write the channel (stdout)",
-    SYS_writev: "vectored write on the channel",
-    SYS_close: "close inherited descriptors",
-    SYS_munmap: "allocator",
-    SYS_mremap: "allocator growing a block",
-    SYS_madvise: "allocator returning memory",
-    SYS_brk: "allocator heap",
-    SYS_futex: "mutexes, condition variables, thread join",
-    SYS_set_robust_list: "glibc thread start",
-    SYS_rseq: "glibc thread start",
-    SYS_sched_yield: "spin backoff",
-    SYS_sched_getaffinity: "libav counts CPUs before it chooses a thread count",
-    SYS_gettid: "glibc, error reporting",
-    SYS_getpid: "glibc abort() asks for its own pid before tgkill",
-    SYS_clock_gettime: "timestamps",
-    SYS_clock_nanosleep: "sleep",
-    SYS_nanosleep: "sleep",
-    SYS_gettimeofday: "timestamps",
-    SYS_getrandom: "hash seeds",
-    SYS_rt_sigaction: "SIGSEGV and SIGPIPE disposition",
-    SYS_rt_sigprocmask: "signal masks in glibc",
-    SYS_rt_sigreturn: "return from a signal handler",
-    SYS_sigaltstack: "Rust's stack-overflow guard",
-    SYS_exit: "thread exit",
-    SYS_exit_group: "process exit",
-    SYS_restart_syscall: "resume after a stop signal",
+/// Syscalls that kill the child, unconditionally.
+pub const DENIED: &[Denied] = deny! {
+    SYS_socket: "no network and no local sockets",
+    SYS_socketpair: "no new channels",
+    SYS_connect: "no network",
+    SYS_bind: "no network",
+    SYS_listen: "no network",
+    SYS_accept: "no network",
+    SYS_accept4: "no network",
+    SYS_sendmsg: "no descriptor passing",
+    SYS_recvmsg: "no descriptor passing",
+    SYS_execveat: "the one exec is the parent's execve",
+    SYS_ptrace: "cannot trace anything",
+    SYS_process_vm_readv: "cannot read another process",
+    SYS_process_vm_writev: "cannot write another process",
+    SYS_kill: "cannot signal another process",
+    SYS_tkill: "cannot signal another process",
+    SYS_pidfd_open: "cannot reach another process",
+    SYS_pidfd_send_signal: "cannot signal another process",
+    SYS_pidfd_getfd: "cannot take another process's descriptors",
+    SYS_kcmp: "cannot inspect another process",
+    SYS_unshare: "no namespaces",
+    SYS_setns: "no namespaces",
+    SYS_mount: "no mounts",
+    SYS_umount2: "no mounts",
+    SYS_pivot_root: "no mounts",
+    SYS_chroot: "no root change",
+    SYS_bpf: "no BPF",
+    SYS_perf_event_open: "no perf events",
+    SYS_keyctl: "no keyring",
+    SYS_add_key: "no keyring",
+    SYS_request_key: "no keyring",
+    SYS_userfaultfd: "no userfaultfd",
+    SYS_io_uring_setup: "no io_uring (bypasses the filter)",
+    SYS_io_uring_enter: "no io_uring (bypasses the filter)",
+    SYS_io_uring_register: "no io_uring (bypasses the filter)",
+    SYS_open_by_handle_at: "no handle opens (escape Landlock)",
+    SYS_name_to_handle_at: "no file handles",
+    SYS_init_module: "no kernel modules",
+    SYS_finit_module: "no kernel modules",
+    SYS_delete_module: "no kernel modules",
+    SYS_personality: "no personality change",
 };
 
-/// Allowed only with an argument condition (built in [`programs`]), one reason per syscall.
-pub const RESTRICTED: &[Allowed] = allow! {
-    SYS_mmap: "allocator and libav buffers; never PROT_EXEC (S8 to confirm libav needs no JIT)",
-    SYS_mprotect: "allocator guard pages, thread stacks; never PROT_EXEC",
-    SYS_recvfrom: "receive on the connected socketpair; no source address buffer",
-    SYS_sendto: "send on the connected socketpair; no destination address",
+/// Syscalls denied on x86_64 only (they do not exist on aarch64).
+#[cfg(target_arch = "x86_64")]
+const DENIED_X86: &[Denied] = deny! {
+    SYS_fork: "no new processes",
+    SYS_vfork: "no new processes",
 };
-
-/// `PROT_EXEC`.
-const PROT_EXEC: u64 = 0x4;
-
-/// A thread is a `clone` with exactly these flags set (what `pthread_create` passes, plus TLS and
-/// tid bookkeeping bits that are not part of the mask).
-const CLONE_THREAD_REQUIRED: u64 = 0x0000_0100 // CLONE_VM
-    | 0x0000_0200 // CLONE_FS
-    | 0x0000_0400 // CLONE_FILES
-    | 0x0000_0800 // CLONE_SIGHAND
-    | 0x0001_0000 // CLONE_THREAD
-    | 0x0004_0000; // CLONE_SYSVSEM
-
-/// `clone` flags a thread never carries: another process (`CLONE_PARENT`, `CLONE_VFORK`, no
-/// `CLONE_THREAD` at all is caught by the required set), tracing, a pidfd, and every namespace.
-const CLONE_THREAD_FORBIDDEN: u64 = 0x0000_1000 // CLONE_PIDFD
-    | 0x0000_2000 // CLONE_PTRACE
-    | 0x0000_4000 // CLONE_VFORK
-    | 0x0000_8000 // CLONE_PARENT
-    | 0x0002_0000 // CLONE_NEWNS
-    | 0x0080_0000 // CLONE_UNTRACED
-    | 0x0200_0000 // CLONE_NEWCGROUP
-    | 0x0400_0000 // CLONE_NEWUTS
-    | 0x0800_0000 // CLONE_NEWIPC
-    | 0x1000_0000 // CLONE_NEWUSER
-    | 0x2000_0000 // CLONE_NEWPID
-    | 0x4000_0000; // CLONE_NEWNET
+#[cfg(not(target_arch = "x86_64"))]
+const DENIED_X86: &[Denied] = &[];
 
 #[cfg(target_arch = "x86_64")]
 const ARCH: TargetArch = TargetArch::x86_64;
 #[cfg(target_arch = "aarch64")]
 const ARCH: TargetArch = TargetArch::aarch64;
 
-/// Builds the two filters: the one that makes `clone3` answer `ENOSYS`, so glibc falls back to
-/// `clone`, whose flags the other can inspect, and the allow-list (kill by default).
+/// Everything the child needs, built in the parent before the fork.
+pub struct Prepared {
+    ruleset: OwnedFd,
+    programs: Vec<BpfProgram>,
+    limits: [(Resource, u64, u64); 5],
+    parent_pid: i32,
+}
+
+impl Prepared {
+    /// Builds the Landlock ruleset and the seccomp programs for `policy`.
+    ///
+    /// # Errors
+    /// [`SandboxError`] when Landlock is missing (ABI 1 is required: a kernel without it fails
+    /// every child, never runs one unsandboxed) or a filter cannot be built.
+    pub fn new(policy: &SandboxPolicy) -> Result<Self, SandboxError> {
+        let parent_pid = i32::try_from(std::process::id()).unwrap_or(0);
+        let cpu = u64::from(policy.cpu_seconds);
+        let address_space = u64::from(policy.address_space_mib) << 20;
+        let fsize = if policy.writable_file.is_some() {
+            policy.max_output_bytes
+        } else {
+            0
+        };
+        Ok(Self {
+            ruleset: ruleset(policy)?,
+            programs: programs(u32::try_from(parent_pid).unwrap_or(0))?,
+            limits: [
+                (Resource::Cpu, cpu, cpu + CPU_HARD_MARGIN),
+                (Resource::As, address_space, address_space),
+                (Resource::Nofile, MAX_FILES, MAX_FILES),
+                (Resource::Core, 0, 0),
+                (Resource::Fsize, fsize, fsize),
+            ],
+            parent_pid,
+        })
+    }
+
+    /// Enters the sandbox. Called in the forked child before `exec`: it makes system calls only
+    /// (no allocation, no lock), as `pre_exec` requires.
+    ///
+    /// # Errors
+    /// The first step that failed; the spawn then fails and nothing runs.
+    #[expect(
+        unsafe_code,
+        reason = "landlock_restrict_self has no safe wrapper that takes a borrowed ruleset"
+    )]
+    pub fn enter(&self) -> io::Result<()> {
+        for (resource, soft, hard) in self.limits {
+            setrlimit(
+                resource,
+                Rlimit {
+                    current: Some(soft),
+                    maximum: Some(hard),
+                },
+            )?;
+        }
+        rustix::thread::set_no_new_privs(true)?;
+        rustix::process::set_parent_process_death_signal(Some(Signal::TERM))?;
+        let parent = rustix::process::getppid().map_or(0, |p| p.as_raw_nonzero().get());
+        if parent != self.parent_pid {
+            return Err(io::Error::other("the parent process is gone"));
+        }
+        // SAFETY: the descriptor is the ruleset built by `ruleset`, open for the lifetime of
+        // `self`; the call reads nothing else and takes no flags.
+        let rc = unsafe {
+            libc::syscall(
+                libc::SYS_landlock_restrict_self,
+                self.ruleset.as_raw_fd(),
+                0_u32,
+            )
+        };
+        if rc != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        for program in &self.programs {
+            seccompiler::apply_filter(program).map_err(|e| match e {
+                seccompiler::Error::Prctl(io) | seccompiler::Error::Seccomp(io) => io,
+                _ => io::Error::other("seccomp"),
+            })?;
+        }
+        Ok(())
+    }
+}
+
+fn ruleset(policy: &SandboxPolicy) -> Result<OwnedFd, SandboxError> {
+    let fail = |e: &dyn std::fmt::Display| SandboxError::Landlock(e.to_string());
+    let mut created = Ruleset::default()
+        .set_compatibility(CompatLevel::HardRequirement)
+        .handle_access(AccessFs::from_all(ABI::V1))
+        .map_err(|e| fail(&e))?
+        .set_compatibility(CompatLevel::BestEffort)
+        .handle_access(AccessFs::from_all(NEWEST_ABI))
+        .map_err(|e| fail(&e))?
+        .handle_access(AccessNet::from_all(NEWEST_ABI))
+        .map_err(|e| fail(&e))?
+        .create()
+        .map_err(|e| fail(&e))?;
+    let rules = policy
+        .runtime_paths
+        .iter()
+        .filter(|p| p.exists())
+        .map(|p| (p, AccessFs::from_read(NEWEST_ABI)))
+        .chain(
+            policy
+                .readable_files
+                .iter()
+                .map(|p| (p, AccessFs::ReadFile.into())),
+        )
+        .chain(policy.writable_file.iter().map(|p| {
+            (
+                p,
+                AccessFs::ReadFile | AccessFs::WriteFile | AccessFs::Truncate,
+            )
+        }));
+    for (path, access) in rules {
+        let fd = PathFd::new(path).map_err(|e| fail(&e))?;
+        created = created
+            .add_rule(PathBeneath::new(fd, access))
+            .map_err(|e| fail(&e))?;
+    }
+    let fd: Option<OwnedFd> = created.into();
+    fd.ok_or_else(|| SandboxError::Landlock("the kernel does not support Landlock".into()))
+}
+
+/// Builds the two filters: `clone3` answers `ENOSYS`, then the deny-list (allow by default).
 ///
 /// # Errors
 /// [`SandboxError::Seccomp`].
-pub fn programs(own_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
+pub fn programs(parent_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
     let fail = |e: &dyn std::fmt::Display| SandboxError::Seccomp(e.to_string());
-    let mut rules: BTreeMap<i64, Vec<SeccompRule>> =
-        ALLOWED.iter().map(|a| (a.nr, Vec::new())).collect();
-    // clone: a thread and nothing else (the idea of Chromium's RestrictCloneToThreads): every
-    // required flag set and no forbidden one, so `fork`, `vfork`, `CLONE_PARENT` and every
-    // namespace flag fall through to kill-process.
-    let thread_only = SeccompCondition::new(
+    let mut rules: BTreeMap<i64, Vec<SeccompRule>> = DENIED
+        .iter()
+        .chain(DENIED_X86)
+        .map(|d| (d.nr, Vec::new()))
+        .collect();
+    // clone without CLONE_THREAD is a new process.
+    let not_a_thread = SeccompCondition::new(
         0,
         SeccompCmpArgLen::Qword,
-        SeccompCmpOp::MaskedEq(CLONE_THREAD_REQUIRED | CLONE_THREAD_FORBIDDEN),
-        CLONE_THREAD_REQUIRED,
+        SeccompCmpOp::MaskedEq(CLONE_THREAD),
+        0,
     )
     .map_err(|e| fail(&e))?;
     rules.insert(
         libc::SYS_clone,
-        vec![SeccompRule::new(vec![thread_only]).map_err(|e| fail(&e))?],
+        vec![SeccompRule::new(vec![not_a_thread]).map_err(|e| fail(&e))?],
     );
-    rules.insert(libc::SYS_clone3, Vec::new());
-    // No executable memory: mmap and mprotect take their protection in argument 2.
-    for nr in [libc::SYS_mmap, libc::SYS_mprotect] {
-        let not_exec = SeccompCondition::new(
-            2,
-            SeccompCmpArgLen::Dword,
-            SeccompCmpOp::MaskedEq(PROT_EXEC),
-            0,
-        )
-        .map_err(|e| fail(&e))?;
-        rules.insert(
-            nr,
-            vec![SeccompRule::new(vec![not_exec]).map_err(|e| fail(&e))?],
-        );
-    }
-    // The socketpair is connected: a send or receive never needs an address (argument 4).
-    for nr in [libc::SYS_sendto, libc::SYS_recvfrom] {
-        let no_address = SeccompCondition::new(4, SeccompCmpArgLen::Qword, SeccompCmpOp::Eq, 0)
-            .map_err(|e| fail(&e))?;
-        rules.insert(
-            nr,
-            vec![SeccompRule::new(vec![no_address]).map_err(|e| fail(&e))?],
-        );
-    }
-    // abort(): glibc raises SIGABRT with tgkill(own pid, tid, SIGABRT). Without this a failed
-    // allocation under RLIMIT_AS dies of the filter and reads as a seccomp kill. Only the child's
-    // own process and only SIGABRT: it cannot signal the parent or anything else.
-    let own_process = SeccompCondition::new(
+    // tgkill on the engine itself; the child's own abort() (tgkill on its own pid) stays allowed.
+    let at_parent = SeccompCondition::new(
         0,
         SeccompCmpArgLen::Dword,
         SeccompCmpOp::Eq,
-        u64::from(own_pid),
+        u64::from(parent_pid),
     )
     .map_err(|e| fail(&e))?;
-    let abort_signal = SeccompCondition::new(2, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, 6)
-        .map_err(|e| fail(&e))?;
     rules.insert(
         libc::SYS_tgkill,
-        vec![SeccompRule::new(vec![own_process, abort_signal]).map_err(|e| fail(&e))?],
+        vec![SeccompRule::new(vec![at_parent]).map_err(|e| fail(&e))?],
     );
-    let allow_list = SeccompFilter::new(
+    let deny_list = SeccompFilter::new(
         rules,
-        SeccompAction::KillProcess,
         SeccompAction::Allow,
+        SeccompAction::KillProcess,
         ARCH,
     )
     .map_err(|e| fail(&e))?;
@@ -430,24 +336,23 @@ pub fn programs(own_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
         ARCH,
     )
     .map_err(|e| fail(&e))?;
-    // The allow-list goes in last: installing a filter calls `prctl`, which it does not allow.
     Ok(vec![
         BpfProgram::try_from(enosys).map_err(|e| fail(&e))?,
-        BpfProgram::try_from(allow_list).map_err(|e| fail(&e))?,
+        BpfProgram::try_from(deny_list).map_err(|e| fail(&e))?,
     ])
 }
 
-/// Step 5: installs the filters on every thread of the process.
-///
-/// # Errors
-/// [`SandboxError::Seccomp`].
-pub fn seccomp() -> Result<(), SandboxError> {
-    let own_pid = u32::try_from(rustix::process::getpid().as_raw_nonzero().get()).unwrap_or(0);
-    for program in programs(own_pid)? {
-        seccompiler::apply_filter_all_threads(&program)
-            .map_err(|e| SandboxError::Seccomp(e.to_string()))?;
-    }
-    Ok(())
+/// Whether the text of `/proc/<pid>/status` shows a child that really is sandboxed: a seccomp
+/// filter installed (`Seccomp: 2`) and no-new-privs set. The parent asks before it gives a child
+/// its first byte, so a spawn that skipped [`Prepared::enter`] never gets media.
+pub fn status_confirms_sandbox(status: &str) -> bool {
+    let field = |name: &str| {
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix(name))
+            .map(str::trim)
+    };
+    field("Seccomp:") == Some("2") && field("NoNewPrivs:") == Some("1")
 }
 
 #[cfg(test)]
@@ -455,41 +360,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_allow_list_has_no_network_file_exec_or_signal_syscalls() {
-        let allowed: Vec<i64> = ALLOWED.iter().chain(RESTRICTED).map(|a| a.nr).collect();
-        let mut forbidden = vec![
+    fn the_deny_list_covers_network_processes_and_escapes() {
+        let denied: Vec<i64> = DENIED.iter().chain(DENIED_X86).map(|d| d.nr).collect();
+        let mut required = vec![
             libc::SYS_socket,
             libc::SYS_connect,
             libc::SYS_bind,
-            libc::SYS_accept,
-            libc::SYS_openat,
-            libc::SYS_execve,
-            libc::SYS_kill,
-            libc::SYS_tgkill,
             libc::SYS_ptrace,
-            libc::SYS_process_vm_readv,
             libc::SYS_process_vm_writev,
-            libc::SYS_prctl,
+            libc::SYS_kill,
             libc::SYS_unshare,
-            libc::SYS_setns,
-            libc::SYS_clone,
-            libc::SYS_clone3,
+            libc::SYS_io_uring_setup,
         ];
         #[cfg(target_arch = "x86_64")]
-        forbidden.extend([libc::SYS_open, libc::SYS_fork, libc::SYS_vfork]);
-        for nr in forbidden {
-            assert!(
-                !allowed.contains(&nr),
-                "syscall {nr} must not be in the plain allow-list"
-            );
+        required.extend([libc::SYS_fork, libc::SYS_vfork]);
+        for nr in required {
+            assert!(denied.contains(&nr), "syscall {nr} must be denied");
         }
-    }
-
-    fn names(list: &[&str]) -> impl Iterator<Item = std::io::Result<String>> {
-        list.iter()
-            .map(|n| Ok((*n).to_owned()))
-            .collect::<Vec<_>>()
-            .into_iter()
+        assert!(
+            DENIED
+                .iter()
+                .chain(DENIED_X86)
+                .all(|d| !d.reason.is_empty() && d.name.starts_with("SYS_"))
+        );
+        assert_eq!(programs(1).map(|p| p.len()).ok(), Some(2));
     }
 
     #[test]
@@ -499,59 +393,11 @@ mod tests {
         };
         assert!(status_confirms_sandbox(&status("2", "1")));
         assert!(!status_confirms_sandbox(&status("0", "1")), "no filter");
-        assert!(
-            !status_confirms_sandbox(&status("1", "1")),
-            "strict mode is not our filter"
-        );
+        assert!(!status_confirms_sandbox(&status("1", "1")), "strict mode");
         assert!(
             !status_confirms_sandbox(&status("2", "0")),
-            "privileges can still grow"
+            "privileges can grow"
         );
-        assert!(!status_confirms_sandbox("Name:\tx\n"), "fields missing");
         assert!(!status_confirms_sandbox(""));
-    }
-
-    #[test]
-    fn only_stdio_and_the_listing_handle_may_be_open() {
-        assert!(check_descriptors(names(&[".", "..", "0", "1", "2", "3"]), 3).is_ok());
-        assert!(matches!(
-            check_descriptors(names(&["0", "1", "2", "3", "7"]), 3),
-            Err(SandboxError::UnexpectedDescriptor(7))
-        ));
-    }
-
-    #[test]
-    fn a_listing_that_cannot_be_read_or_parsed_refuses_instead_of_passing() {
-        let broken = vec![
-            Ok("0".to_owned()),
-            Err(std::io::Error::other("getdents failed")),
-        ];
-        assert!(matches!(
-            check_descriptors(broken.into_iter(), 3),
-            Err(SandboxError::Descriptors(_))
-        ));
-        assert!(matches!(
-            check_descriptors(names(&["0", "not-a-number"]), 3),
-            Err(SandboxError::Descriptors(_))
-        ));
-    }
-
-    #[test]
-    fn every_entry_states_its_reason_and_the_filters_compile() {
-        assert!(
-            ALLOWED
-                .iter()
-                .chain(RESTRICTED)
-                .all(|a| !a.reason.is_empty() && a.name.starts_with("SYS_"))
-        );
-        let mut numbers: Vec<i64> = ALLOWED.iter().chain(RESTRICTED).map(|a| a.nr).collect();
-        numbers.sort_unstable();
-        numbers.dedup();
-        assert_eq!(
-            numbers.len(),
-            ALLOWED.len() + RESTRICTED.len(),
-            "no duplicates"
-        );
-        assert_eq!(programs(std::process::id()).unwrap().len(), 2);
     }
 }

@@ -15,6 +15,7 @@ from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import Text
 from sqlalchemy import UniqueConstraint
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped
@@ -74,6 +75,11 @@ class UserLLMSettings(Base):
 
     # Status tracking
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    #: v495. A disabled connection is never resolved for a task or as the default, and cannot be
+    #: made the default; ``is_active`` (the exclusive "default" mirror) is a different thing.
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
     last_tested: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     test_status: Mapped[str | None] = mapped_column(
         String(20), nullable=True

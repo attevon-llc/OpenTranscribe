@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task, v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token, and v490-v492's per-task LLM assignment, connection health and per-connection usage, v493's note-template columns and v494's media file origin.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task, v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token, and v490-v492's per-task LLM assignment, connection health and per-connection usage, v493's note-template columns, v494's media file origin and v495's connection enabled flag.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -56,6 +56,7 @@ class DataSafetyFacts:
     has_usage_event_llm_config: bool
     has_summary_prompt_template_fields: bool
     has_media_file_source_kind: bool
+    has_llm_connection_is_enabled: bool
 
 
 def _has_speaker_count_inputs(cat: Catalog, tables: list[str]) -> bool:
@@ -162,6 +163,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v494: ``media_file.source_kind``, keyed on its CHECK (created last). The partial index is
         # built after the upgrade and is never probed.
         has_media_file_source_kind=cat.has_constraint("ck_media_file_source_kind"),
+        # v495: ``user_llm_settings.is_enabled`` (NOT NULL DEFAULT true). Nothing else comes with
+        # it, so the column itself is the marker.
+        has_llm_connection_is_enabled=cat.has_column("user_llm_settings", "is_enabled"),
     )
 
 
@@ -288,7 +292,13 @@ def matches_v494(f: SchemaFacts) -> bool:
     return matches_v493(f) and f.data_safety.has_media_file_source_kind
 
 
+def matches_v495(f: SchemaFacts) -> bool:
+    """v494 plus the connection's enabled flag."""
+    return matches_v494(f) and f.data_safety.has_llm_connection_is_enabled
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v495, "v495_add_llm_connection_is_enabled"),
     (matches_v494, "v494_add_media_file_source_kind"),
     (matches_v493, "v493_add_summary_prompt_template_fields"),
     (matches_v492, "v492_add_usage_event_llm_config"),

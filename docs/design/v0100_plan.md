@@ -598,9 +598,12 @@ detection), shared/owner info (existing), and actions in a menu:
 - **Edit** (opens the stepper at step 2 with values, key masked).
 - **Replace key** (write-only field; saving re-runs the test).
 - **Test now**.
-- **Disable / Enable** (`is_active`; a disabled connection is skipped by the resolver, its
-  task assignments fall back to the default, and the card says so). Verify that
-  `_resolve_user_llm_settings` refuses a disabled row; add the red test if it does not.
+- **Disable / Enable** (`is_enabled`, v495; `is_active` is the exclusive default mirror). A
+  disabled connection is skipped by the resolver, its task assignments fall back to the default,
+  and the card says so. A disabled connection cannot be made the default (409
+  `llm_connection_disabled`) and the default cannot be disabled (409
+  `llm_default_connection_cannot_be_disabled`); a disabled default of someone using a shared
+  connection is refused like a deleted one, never replaced by the system provider.
 - **Delete** with a confirmation dialog that names the tasks that will fall back to the default
   ("Chat and Summary use this connection. They will use <default> after deletion."); typed
   confirmation is not needed.
@@ -976,7 +979,7 @@ confidence would show.
 | **W3** | L-UI, L-IMP2, (L-IMP3) | + import e2e (SRT, VTT, OT-JSON v2 round trip), file page no-media e2e, settings e2e, i18n parity, frontend build/check/test, visual review of L-UI screenshots |
 | **W4** | L-DOCS, reds from W3 | full `scripts/run-dev-tests.sh --full`, opt-in live provider tests if keys are provided (§16.6), one real local-model quality run for the template seeds (GPU 1 vLLM, or GPU 2 if idle per root `CLAUDE.md`) |
 
-Release through `./scripts/release.sh` (never by hand). The upgrade rehearsal covers v490-v494.
+Release through `./scripts/release.sh` (never by hand). The upgrade rehearsal covers v490-v495.
 
 ---
 
@@ -997,6 +1000,7 @@ using `assert_detected_at_or_after`, the ladder test counts. Procedure:
 | `v492_add_usage_event_llm_config` | L-TASK | `usage_event.llm_config_id int NULL FK user_llm_settings ON DELETE SET NULL` | `ix_usage_event_llm_config_time (llm_config_id, created_at) WHERE llm_config_id IS NOT NULL` serves 30-day per-connection totals | per-connection sum uses the partial index |
 | `v493_add_summary_prompt_template_fields` | L-TPL1 | `summary_prompt`: `envelope_version smallint NULL`, `prompt_text_sha256 char(64) NULL` (backfill sha for existing rows in the migration) | none new: lookups by `uuid` (existing unique) and by `content_type` (existing index) | browse-by-type uses the existing index |
 | `v494_add_media_file_source_kind` | L-IMP2 | `media_file.source_kind varchar(20) NULL` (`NULL` ⇒ upload), `CHECK (source_kind IS NULL OR source_kind IN ('upload','import','url','watch'))` | `ix_media_file_user_source_kind (user_id, source_kind) WHERE source_kind IS NOT NULL` serves "my imported transcripts" filter | filter uses the partial index |
+| `v495_add_llm_connection_is_enabled` | coordinator (§9.3 Disable/Enable) | `user_llm_settings.is_enabled boolean NOT NULL DEFAULT true` (`is_active` stays the exclusive default mirror) | none: connections are read by primary key, uuid or user_id | resolver skips a disabled connection; a disabled one cannot be the default; the default cannot be disabled |
 
 `usage_event` is a large table: adding a nullable column without a default is a catalog-only
 change in Postgres; build the index `CONCURRENTLY` (outside a transaction, the pattern other

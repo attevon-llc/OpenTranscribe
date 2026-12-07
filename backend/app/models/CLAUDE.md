@@ -68,6 +68,7 @@ authority. See `backend/app/db/CLAUDE.md`.
   SQL only in `services/llm_task_queries.py`. `user_llm_settings` also carries runtime health
   (`last_used_at`, `last_error_at`, `last_error_code`, a closed `LLMErrorCode` set) and the non-secret
   `provider_options` JSONB (`v491`); `usage_event.llm_config_id` (`v492`, `SET NULL`) says which connection served an LLM event.
+- `user_llm_settings.py` `UserLLMSettings.is_enabled` (`v495`, NOT NULL, default true): the connection's on/off switch, distinct from `is_active` (the exclusive default mirror, #607). A disabled connection is skipped by the per-task resolver (an assignment to it falls back to the default), is refused as the default (`NOT_FOUND`, never a system fallback) and as a conversation pin, and cannot be made the default (409) nor be switched off while it is the default (409).
 - `media.py` `MediaFile.source_kind` (`v494`): `NULL` = an upload, `import` = a transcript with no media (`core/media_origin.py` holds the values, the `no-media/` storage sentinel and the content type). Imported files are refused by the reprocess, waveform, download and playback surfaces and by the storage seam.
 - `organization.py`, `usage_event.py` — cloud-edition seam tables; empty in self-host.
   Authorization reads `OrganizationMembership`, never the token's org claim alone.

@@ -570,6 +570,10 @@ _MODERN_CHAIN: list[Step] = [
         "v494_add_media_file_source_kind",
         markers={("constraint", "ck_media_file_source_kind")},
     ),
+    step(
+        "v495_add_llm_connection_is_enabled",
+        markers={col("user_llm_settings", "is_enabled")},
+    ),
 ]
 
 
@@ -670,8 +674,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 90
-    assert len(pinned) == 134
+    assert len(_MODERN_CHAIN) == 91
+    assert len(pinned) == 135
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -791,7 +795,8 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_user_llm_settings_provider_options", None, False),  # v491
         ("has_constraint", "fk_usage_event_llm_config", None, False),  # v492
         ("has_constraint", "ck_summary_prompt_text_sha256", None, False),  # v493
-        ("has_constraint", "ck_media_file_source_kind", None, False),  # v494, the last probe
+        ("has_constraint", "ck_media_file_source_kind", None, False),  # v494
+        ("has_column", "user_llm_settings", "is_enabled"),  # v495, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

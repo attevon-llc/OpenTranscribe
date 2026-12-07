@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.services import multipart_upload
+from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.minio_service import delete_file
 from app.services.minio_service import object_exists_and_size
 
 logger = logging.getLogger(__name__)
@@ -81,3 +83,17 @@ def complete_or_abort(object_key: str) -> RecoveredArchive:
     if size is None:
         return NO_ARCHIVE
     return RecoveredArchive(object_key, size)
+
+
+def discard_engine_archive(file_uuid: str) -> None:
+    """Abort the engine's unfinished upload and delete its object (the browser's copy replaced it).
+
+    Best effort: a failure is logged and the leftover is the erasure receipt's to count
+    (``live/<file uuid>/`` is under its object prefixes).
+    """
+    key = archive_key(file_uuid)
+    try:
+        multipart_upload.abort_uploads_for_object(key)
+        delete_file(key)
+    except STORAGE_UNAVAILABLE_ERRORS:  # cleanup never fails the recovery that already succeeded
+        logger.warning("Could not discard the engine archive %s", key, exc_info=True)

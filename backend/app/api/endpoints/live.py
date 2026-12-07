@@ -1,7 +1,8 @@
 """Live transcription sessions: start, re-issue a token, read, list engines (issue #69).
 
 The browser sends audio straight to the engine with the token minted here; these routes never
-carry audio. ``POST /live/sessions/{uuid}/recover`` is added by the persistence lane.
+carry audio, except ``POST /live/sessions/{uuid}/recover``, which takes the browser's own backup
+recording of a session the engine could not finish.
 
 Routes declare no service-token scope, so a service token gets 403 on every one of them (routes
 are closed to service tokens by default; ``auth/notes/service-tokens.md``).
@@ -14,9 +15,11 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import File
 from fastapi import HTTPException
 from fastapi import Request
 from fastapi import Response
+from fastapi import UploadFile
 from fastapi import status
 from sqlalchemy.orm import Session
 
@@ -34,10 +37,12 @@ from app.schemas.live import LiveSessionCreated
 from app.schemas.live import LiveSessionStatus
 from app.schemas.live import LiveTokenResponse
 from app.services.live import engine_catalog
+from app.services.live import recovery
 from app.services.live import session_queries
 from app.services.live import sessions as service
 from app.services.live.errors import LiveSessionError
 from app.services.live.errors import SessionNotFoundError
+from app.tasks.live_handoff import PORTS
 
 router = APIRouter()
 
@@ -125,3 +130,66 @@ def list_engines(
 ) -> list[LiveEngineInfo]:
     """The engine selector's catalog: what is installed, how fast, how many slots are free."""
     return engine_catalog.list_engines()
+
+
+def _store_backup(db: Session, ctx: RequestContext, session_uuid: UUID, file: UploadFile) -> None:
+    """Validate the backup, put it in object storage, then end the session with it."""
+    from app.api.endpoints.files.upload import upload_file_to_storage
+    from app.api.endpoints.files.upload import validate_file_size_for_tenant
+    from app.api.endpoints.files.upload import validate_file_type
+    from app.core.config import settings
+    from app.services.minio_service import remove_object_reported
+    from app.utils.file_validation import HEADER_READ_SIZE
+    from app.utils.file_validation import validate_uploaded_file
+    from app.utils.media_types import normalize_media_content_type
+
+    try:
+        target = recovery.prepare(
+            db, int(ctx.user.id), str(session_uuid), file.filename or "live.webm"
+        )
+    except LiveSessionError as error:
+        _refuse(error)
+    validate_file_type(file)
+    content_type = normalize_media_content_type(file.content_type) or "application/octet-stream"
+    spool = file.file
+    head = spool.read(HEADER_READ_SIZE)
+    valid, detail = validate_uploaded_file(head, content_type, file.filename)
+    if not valid:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    spool.seek(0, 2)
+    size = spool.tell()
+    validate_file_size_for_tenant(size, ctx.org_id)
+    upload_file_to_storage(spool, size, target.storage_path, content_type)
+    try:
+        recovery.finish(
+            db,
+            int(ctx.user.id),
+            str(session_uuid),
+            recovery.StoredBackup(target.storage_path, size, content_type),
+            PORTS,
+        )
+    except LiveSessionError as error:
+        remove_object_reported(settings.MEDIA_BUCKET_NAME, target.storage_path)
+        _refuse(error)
+
+
+@router.post("/sessions/{session_uuid}/recover", response_model=LiveSessionStatus)
+@limiter.limit(get_auth_rate_limit(), key_func=user_or_ip_key)
+def recover_session(
+    request: Request,
+    session_uuid: UUID,
+    response: Response,  # required by slowapi
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+    _grant: RequestContext = Depends(refuse_under_support_grant),
+) -> LiveSessionStatus:
+    """End a session the engine could not finish, with the browser's backup recording.
+
+    The backup is stored as the file's recording, the engine's archive is discarded, and the
+    batch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to
+    recover (not opened yet) or already has its own recording.
+    """
+    _pass_gates(db, ctx)
+    _store_backup(db, ctx, session_uuid, file)
+    return get_session(session_uuid, db, ctx)

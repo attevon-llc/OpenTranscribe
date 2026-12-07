@@ -48,6 +48,7 @@ class SessionEnd:
     tail: tuple[draft_mod.DraftSegment, ...]
     asr_provider: str
     asr_model: str
+    content_type: str = "audio/wav"
 
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ def _store_recording(db: Session, file_id: int, ended: SessionEnd) -> str:
     if ended.object_key:
         media_file.storage_path = ended.object_key
         media_file.file_size = ended.size_bytes
-        media_file.content_type = "audio/wav"
+        media_file.content_type = ended.content_type
     media_file.duration = ended.duration_s
     db.flush()
     return str(media_file.uuid)

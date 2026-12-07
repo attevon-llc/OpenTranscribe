@@ -98,6 +98,7 @@ def _session_count(db: Session) -> int:
         ("post", SESSIONS),
         ("post", f"{SESSIONS}/0190c9a2-0000-7000-8000-0000000000aa/token"),
         ("get", f"{SESSIONS}/0190c9a2-0000-7000-8000-0000000000aa"),
+        ("post", f"{SESSIONS}/0190c9a2-0000-7000-8000-0000000000aa/recover"),
         ("get", "/api/live/engines"),
     ],
 )
@@ -397,3 +398,185 @@ def test_a_session_ends_once_and_only_from_minted_or_open(client, auth_headers, 
     assert sessions.mark_open(db_session, row.uuid) is False, "an ending session never reopens"
     db_session.refresh(row)
     assert (row.state, row.end_reason) == ("ending", "stop")
+
+
+# --- recover from the browser's backup ----------------------------------------------------
+
+
+def _wav() -> bytes:
+    import io
+    import wave
+
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(8000)
+        out.writeframes(b"\x00\x00" * 8000)
+    return buffer.getvalue()
+
+
+class _Backup:
+    """The object store and the batch dispatch the recovery route reaches."""
+
+    def __init__(self) -> None:
+        self.stored: list[str] = []
+        self.removed: list[str] = []
+        self.discarded: list[str] = []
+        self.dispatched: list[str] = []
+        self.on_store = lambda: None
+
+
+@pytest.fixture
+def backup(monkeypatch) -> _Backup:
+    from app.api.endpoints import live as live_endpoint
+    from app.api.endpoints.files import upload as upload_module
+    from app.services import minio_service
+    from app.services.live import archive_recovery
+    from app.services.live import finalise
+
+    fake = _Backup()
+
+    def store(spool, size, path, content_type):
+        fake.stored.append(path)
+        fake.on_store()
+
+    monkeypatch.setattr(upload_module, "upload_file_to_storage", store)
+    monkeypatch.setattr(
+        minio_service,
+        "remove_object_reported",
+        lambda bucket, key: fake.removed.append(key),
+    )
+    monkeypatch.setattr(archive_recovery, "discard_engine_archive", fake.discarded.append)
+
+    def dispatch(file_uuid: str) -> str:
+        fake.dispatched.append(file_uuid)
+        return "task"
+
+    monkeypatch.setattr(
+        live_endpoint, "PORTS", finalise.Ports(live_endpoint.PORTS.save_draft, dispatch)
+    )
+    return fake
+
+
+def _recover(client, auth_headers, session_uuid, content=None, name="backup.wav", mime="audio/wav"):
+    body = _wav() if content is None else content
+    return client.post(
+        f"{SESSIONS}/{session_uuid}/recover",
+        files={"file": (name, body, mime)},
+        headers=auth_headers,
+    )
+
+
+def _open_with_text(client, auth_headers, db_session, engine, state="open"):
+    created = _start(client, auth_headers).json()
+    row = db_session.execute(select(LiveSession)).scalar_one()
+    row.state = state
+    db_session.flush()
+    from app.services.live import checkpoints
+    from app.services.live.draft import DraftSegment
+
+    checkpoints.record_checkpoint(
+        db_session,
+        created["session_uuid"],
+        checkpoints.Checkpoint(
+            seq=1,
+            duration_s=30.0,
+            segments=(DraftSegment("kept words", 0.0, 2.0, speaker=0),),
+            archive=None,
+        ),
+    )
+    row.state = state
+    db_session.flush()
+    return created, row
+
+
+def test_an_open_session_is_recovered_from_the_browsers_backup(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row = _open_with_text(client, auth_headers, db_session, engine)
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "recovered"
+    db_session.refresh(row)
+    media = db_session.get(MediaFile, row.media_file_id)
+    assert media.storage_path == backup.stored[0]
+    assert media.storage_path.startswith(f"user_{media.user_id}/file_{media.id}/")
+    assert media.content_type == "audio/wav"
+    assert backup.dispatched == [str(media.uuid)]
+    assert backup.discarded == [str(media.uuid)]
+    assert backup.removed == []
+
+
+def test_a_session_that_never_opened_has_nothing_to_recover(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created = _start(client, auth_headers).json()
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409
+    assert backup.stored == [] and backup.dispatched == []
+
+
+def test_a_strangers_session_is_a_404_on_recover(
+    client, db_session, other_user_auth_headers, auth_headers, engine, backup
+) -> None:
+    created = _start(client, auth_headers).json()
+    db_session.execute(select(LiveSession)).scalar_one().state = "open"
+    db_session.flush()
+
+    response = _recover(client, other_user_auth_headers, created["session_uuid"])
+
+    assert response.status_code == 404
+    assert backup.stored == []
+
+
+def test_a_file_that_is_not_audio_is_refused_before_it_is_stored(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row = _open_with_text(client, auth_headers, db_session, engine)
+
+    response = _recover(client, auth_headers, created["session_uuid"], b"not audio at all", "x.wav")
+
+    assert response.status_code == 400
+    assert backup.stored == []
+    db_session.refresh(row)
+    assert row.state == "open"
+
+
+def test_a_session_ended_by_someone_else_meanwhile_leaves_no_stored_backup(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row = _open_with_text(client, auth_headers, db_session, engine)
+
+    def sweeper_wins() -> None:
+        media = db_session.get(MediaFile, row.media_file_id)
+        media.storage_path = "live/x/audio.wav"
+        row.state = "abandoned"
+        db_session.flush()
+
+    backup.on_store = sweeper_wins
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409
+    assert backup.removed == backup.stored
+    assert backup.dispatched == []
+
+
+def test_a_session_that_ended_with_no_audio_takes_the_backup_as_its_recording(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row = _open_with_text(client, auth_headers, db_session, engine, state="ended")
+    assert db_session.get(MediaFile, row.media_file_id).storage_path == ""
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 200, response.text
+    db_session.refresh(row)
+    media = db_session.get(MediaFile, row.media_file_id)
+    assert (row.state, media.storage_path) == ("recovered", backup.stored[0])
+    assert backup.dispatched == [str(media.uuid)]

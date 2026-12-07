@@ -67,5 +67,6 @@ the row that says whether the session is alive.
   a profile) are stashed before the draft is replaced and given to the batch speaker with most
   overlap (at least half of its own speech inside the confirmed spans, one each). Suggestions are
   never stashed; a draft row left with no speech is deleted; a deleted profile has no `profile_id` to carry.
+- **`POST /live/sessions/{uuid}/recover`** takes the browser's `MediaRecorder` backup of a session the engine could not finish (`recovery.py`: `prepare` -> the handler stores the bytes at `user_<uid>/file_<fid>/` -> `finish`). Allowed for `open`/`ending` (ended with `final_state=recovered`, draft from the checkpoints) and for `ended`/`abandoned` with no recording (the backup is attached and the batch pass starts); `minted`, a session with its own recording, and a stranger's session are 409/404. The engine's archive is aborted and deleted afterwards. A session someone else ended meanwhile is 409 and the stored backup is removed.
 - A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session
   ends (persistence lane); recovery selectors AND in `exclude_open_live_files()`.

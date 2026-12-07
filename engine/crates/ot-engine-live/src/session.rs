@@ -191,6 +191,87 @@ fn parse_start(text: &str) -> Option<Start> {
     })
 }
 
+/// The `ready` event: what the session runs on and how it was resolved.
+fn ready_event(
+    claims: &LiveClaims,
+    engine: Option<LiveEngineKind>,
+    why: &str,
+    info: Option<&asr::AsrInfo>,
+    voiceprints: bool,
+) -> ServerEvent {
+    ServerEvent::Ready {
+        session_uuid: claims.sid.clone(),
+        engine,
+        engine_reason: why.to_owned(),
+        model: info.map_or_else(String::new, |i| i.model.clone()),
+        tick_ms: info.map_or(0, |i| i.tick_ms),
+        commit_policy: info.map_or(CommitPolicy::None, |i| i.commit_policy),
+        latency_class: info.map_or(LatencyClass::High, |i| i.latency_class),
+        voiceprints: if voiceprints {
+            VoiceprintState::Loading
+        } else {
+            VoiceprintState::Off
+        },
+        identity_display: claims.idp,
+        captions: claims.txt,
+        limits: Limits {
+            max_s: claims.max_s,
+            max_frame_ms: MAX_FRAME_MS,
+            send_buffer_ms: SEND_BUFFER_MS,
+        },
+    }
+}
+
+/// The engine the session runs on: the one asked for, or the `auto` table's pick.
+fn resolve_engine(
+    svc: &LiveService,
+    claims: &LiveClaims,
+    start: &Start,
+) -> Result<(LiveEngineKind, &'static str), asr::ResolveError> {
+    let serves = |k: LiveEngineKind| {
+        svc.parts
+            .asr
+            .iter()
+            .any(|a| a.kind() == k && a.serves(&start.language))
+    };
+    let has_slot = |k: LiveEngineKind| svc.slots.free(k) > 0;
+    match asr::resolve(
+        start.engine,
+        &start.language,
+        &claims.engs,
+        serves,
+        has_slot,
+    ) {
+        // No engine serves the language: the session still runs, diarization only, on a slot
+        // of the first engine kind the token allows.
+        Err(asr::ResolveError::NoEngine) => claims
+            .engs
+            .iter()
+            .copied()
+            .find(|k| has_slot(*k))
+            .map(|k| (k, "no_engine_for_language"))
+            .ok_or(asr::ResolveError::NoSlot),
+        resolved => resolved,
+    }
+}
+
+/// An engine asked for that cannot serve the language is refused, never swapped for another.
+fn refuse_engine_language(sink: &EventSink) -> Ending {
+    sink.emit(
+        ServerEvent::Error {
+            code: "engine_language".to_owned(),
+            message: "the engine asked for cannot serve the session language".to_owned(),
+            fatal: true,
+        },
+        SessionTime::default(),
+    );
+    Ending::new(
+        EndReason::ClientLost,
+        CloseCode::Protocol,
+        "engine cannot serve the language",
+    )
+}
+
 /// Resolves the engine, reserves its slot, opens the parts and sends `ready`.
 fn open_session(
     svc: &LiveService,
@@ -211,9 +292,10 @@ fn open_session(
         );
         Ending::new(EndReason::ClientLost, CloseCode::Busy, "busy")
     };
-    let Some((kind, why)) = asr::resolve(start.engine, &claims.engs, |k| svc.slots.free(k) > 0)
-    else {
-        return Err(busy(BusyReason::LiveSlots));
+    let (kind, why) = match resolve_engine(svc, claims, start) {
+        Ok(found) => found,
+        Err(asr::ResolveError::EngineLanguage) => return Err(refuse_engine_language(sink)),
+        Err(_) => return Err(busy(BusyReason::LiveSlots)),
     };
     let lease = svc
         .slots
@@ -247,31 +329,13 @@ fn open_session(
     });
     let ident = open_ident(svc, claims, token, sink);
     let archive = open_archive(svc, claims, token);
-    let ready = ServerEvent::Ready {
-        session_uuid: claims.sid.clone(),
-        engine: asr.as_ref().map(|_| kind),
-        engine_reason: why.to_owned(),
-        model: info.as_ref().map_or_else(String::new, |i| i.model.clone()),
-        tick_ms: info.as_ref().map_or(0, |i| i.tick_ms),
-        commit_policy: info
-            .as_ref()
-            .map_or(CommitPolicy::None, |i| i.commit_policy),
-        latency_class: info
-            .as_ref()
-            .map_or(LatencyClass::High, |i| i.latency_class),
-        voiceprints: if ident.is_some() {
-            VoiceprintState::Loading
-        } else {
-            VoiceprintState::Off
-        },
-        identity_display: claims.idp,
-        captions: claims.txt,
-        limits: Limits {
-            max_s: claims.max_s,
-            max_frame_ms: MAX_FRAME_MS,
-            send_buffer_ms: SEND_BUFFER_MS,
-        },
-    };
+    let ready = ready_event(
+        claims,
+        asr.as_ref().map(|_| kind),
+        why,
+        info.as_ref(),
+        ident.is_some(),
+    );
     sink.emit(ready, SessionTime::default());
     if asr.is_none() {
         sink.emit(

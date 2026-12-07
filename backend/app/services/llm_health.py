@@ -3,16 +3,15 @@
 import logging
 from urllib.parse import quote
 
+from app.core.llm_providers import ConnectionTest
+from app.core.llm_providers import ModelsProbe
+from app.core.llm_providers import spec
 from app.services.bedrock_settings import resolve_region
 from app.services.llm_types import PROVIDERS_REQUIRING_API_KEY
 from app.services.llm_types import SDK_PROVIDERS
 from app.services.llm_types import LLMHost
-from app.services.llm_types import LLMProvider
 
 logger = logging.getLogger(__name__)
-
-#: Providers whose models endpoint is probed per model (retrieve), not by listing.
-_MODEL_RETRIEVE_PROVIDERS = frozenset({LLMProvider.CLAUDE, LLMProvider.ANTHROPIC})
 
 
 class LLMHealthMixin(LLMHost):
@@ -42,7 +41,8 @@ class LLMHealthMixin(LLMHost):
                 "Add one in Settings before testing the connection."
             )
 
-        if self.config.provider == LLMProvider.BEDROCK:
+        provider_spec = spec(self.config.provider)
+        if provider_spec.connection_test is ConnectionTest.SDK:
             # An SDK call with its own failure modes (credentials, model access, region);
             # answered with fixed sentences, never exception text.
             from app.services.llm_bedrock import check_connection
@@ -58,10 +58,7 @@ class LLMHealthMixin(LLMHost):
 
             # Claude/Anthropic have no models endpoint to probe, so both test with a simple
             # request instead, exercising the exact code path a real chat turn would take.
-            if self.config.provider in [
-                LLMProvider.CLAUDE,
-                LLMProvider.ANTHROPIC,
-            ]:
+            if provider_spec.connection_test is ConnectionTest.CHAT_PING:
                 # No local guard here: this branch reaches the network through
                 # `chat_completion`, which now validates and PINS the URL it actually
                 # POSTs to (`_endpoint_session`). The `is_safe_url(base_url)` check that
@@ -202,7 +199,7 @@ class LLMHealthMixin(LLMHost):
             logger.info(f"Health check response status: {response.status_code}")
 
             if response.status_code == 200:
-                if self.config.provider in _MODEL_RETRIEVE_PROVIDERS:
+                if spec(self.config.provider).models_probe is ModelsProbe.RETRIEVE:
                     # A 200 from the retrieve endpoint is the model itself answering.
                     return True
                 # Optionally verify our model is in the list
@@ -242,7 +239,7 @@ class LLMHealthMixin(LLMHost):
         chat_endpoint = self.endpoints.get(self.config.provider)
         if not chat_endpoint:
             return None
-        if self.config.provider in _MODEL_RETRIEVE_PROVIDERS:
+        if spec(self.config.provider).models_probe is ModelsProbe.RETRIEVE:
             base = chat_endpoint.rsplit("/messages", 1)[0]
             return f"{base}/models/{quote(self.config.model, safe='')}"
         if "/chat/completions" in chat_endpoint:

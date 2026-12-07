@@ -18,28 +18,25 @@ from typing import Any
 from typing import Protocol
 
 from app.core.enums import LLMProvider
+from app.core.llm_providers import StreamDialect
+from app.core.llm_providers import providers_where
 from app.services.bedrock_settings import BedrockConnection
 
 if TYPE_CHECKING:
     from app.services.llm_stream import LLMStreamEvent
 
 #: Providers that cannot authenticate without an API key, so a blank one is refused locally
-#: rather than sent as `Authorization: Bearer ` for the remote to reject. VLLM, OLLAMA, BEDROCK
-#: and CUSTOM are excluded deliberately: the first two are self-hosted, BEDROCK uses the IAM
-#: credential chain, and CUSTOM may front an unauthenticated gateway.
-PROVIDERS_REQUIRING_API_KEY: frozenset[LLMProvider] = frozenset(
-    {
-        LLMProvider.OPENAI,
-        LLMProvider.ANTHROPIC,
-        LLMProvider.CLAUDE,
-        LLMProvider.OPENROUTER,
-    }
+#: rather than sent as `Authorization: Bearer ` for the remote to reject. Derived from the
+#: registry (``ProviderSpec.requires_api_key``); add a provider there, never here.
+PROVIDERS_REQUIRING_API_KEY: frozenset[LLMProvider] = providers_where(lambda s: s.requires_api_key)
+
+
+#: Providers reached through a vendor SDK rather than an HTTP endpoint we POST to. They skip
+#: the endpoint-map validation and the shared requests.Session machinery. Derived from the
+#: registry (``StreamDialect.SDK``).
+SDK_PROVIDERS: frozenset[LLMProvider] = providers_where(
+    lambda s: s.stream_dialect is StreamDialect.SDK
 )
-
-
-# Providers reached through a vendor SDK rather than an HTTP endpoint we POST to.
-# They skip the endpoint-map validation and the shared requests.Session machinery.
-SDK_PROVIDERS = frozenset({LLMProvider.BEDROCK})
 
 
 @dataclass

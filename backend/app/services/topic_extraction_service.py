@@ -29,6 +29,8 @@ from app.core.enums import PostProcessingTask
 from app.core.exceptions import LLMServiceError
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.languages import LLM_OUTPUT_LANGUAGES
+from app.core.llm_providers import StreamDialect
+from app.core.llm_providers import spec
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
@@ -557,8 +559,6 @@ IMPORTANT GUIDELINES:
         Returns:
             Parsed LLM response or None
         """
-        from app.services.llm_types import LLMProvider
-
         # Build language instruction for non-English output
         output_language_name = self._get_language_name(output_language)
         if output_language_name != "English":
@@ -615,14 +615,11 @@ IMPORTANT GUIDELINES:
         # Provider-specific optimizations
         kwargs: dict[str, Any] = {"temperature": 0.1}
 
-        if llm_service.config.provider in [LLMProvider.CLAUDE, LLMProvider.ANTHROPIC]:
-            # Claude: Use response prefilling to force structured output
+        # Ollama gets no `format` parameter: some models (like gpt-oss) don't support it well,
+        # and the prompt already asks for JSON in <answer> tags.
+        if spec(llm_service.config.provider).stream_dialect is StreamDialect.ANTHROPIC_SSE:
+            # Anthropic Messages API: use response prefilling to force structured output
             messages.append({"role": "assistant", "content": "<thinking>"})
-        elif llm_service.config.provider == LLMProvider.OLLAMA:
-            # Ollama: Don't use format parameter - some models (like gpt-oss) don't support it well
-            # Instead rely on prompt engineering and normal JSON extraction
-            # The prompt already instructs the model to return JSON in <answer> tags
-            pass
 
         try:
             # Call LLM with provider-specific parameters

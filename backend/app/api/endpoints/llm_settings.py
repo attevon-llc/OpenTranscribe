@@ -27,6 +27,7 @@ from app.api.endpoints.llm_config_helpers import _enrich_with_owner
 from app.api.endpoints.llm_config_helpers import _get_accessible_config
 from app.api.endpoints.llm_config_helpers import _set_active_configuration
 from app.api.endpoints.llm_endpoint_safety import _assert_safe_llm_endpoint
+from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
 from app.services import llm_reasoning
 from app.services.llm_config_queries import count_own_llm_configs
@@ -189,7 +190,7 @@ def create_user_llm_configuration(
         raise HTTPException(status_code=500, detail="Encryption system is not working properly")
 
     encrypted_api_key = None
-    if settings_in.provider == schemas.LLMProvider.BEDROCK:
+    if uses_aws_credentials(settings_in.provider):
         # Bedrock keeps its region and AWS credentials in one encrypted blob in this column.
         encrypted_api_key = _encrypt_bedrock_fields(settings_in, existing=None)
     elif settings_in.api_key:

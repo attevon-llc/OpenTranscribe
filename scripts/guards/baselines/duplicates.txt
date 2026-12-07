@@ -7,9 +7,8 @@ backend/app/db/schema_detect/ingest_tenancy.py	2	pre-existing duplicated blocks 
 backend/app/models/chat.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/models/invitation.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/models/password_reset.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/app/models/user_asr_settings.py	3	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
+backend/app/models/user_asr_settings.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/models/user_diarization_settings.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/app/models/user_llm_settings.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/models/user_media_source.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/services/gdpr_erasure_steps.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/services/llm_reasoning.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

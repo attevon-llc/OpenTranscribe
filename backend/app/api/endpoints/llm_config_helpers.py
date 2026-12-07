@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app import schemas
+from app.core.llm_providers import uses_aws_credentials
 from app.services.bedrock_settings import BedrockConnection
 from app.services.bedrock_settings import connection_from_encrypted
 from app.services.bedrock_settings import merge_stored
@@ -186,13 +187,12 @@ def _apply_credential_update(
     The two never carry across a provider change, and an empty API key removes the stored one.
     """
     effective_provider = str(update_data.get("provider", user_config.provider))
-    if effective_provider != str(user_config.provider) and "bedrock" in (
-        effective_provider,
-        str(user_config.provider),
+    if effective_provider != str(user_config.provider) and (
+        uses_aws_credentials(effective_provider) or uses_aws_credentials(user_config.provider)
     ):
         update_data["api_key"] = None
 
-    if effective_provider == "bedrock":
+    if uses_aws_credentials(effective_provider):
         touched = settings_in.model_fields_set & {*_AWS_FIELDS, "clear_aws_credentials"}
         if touched or "api_key" in update_data:
             update_data["api_key"] = _encrypt_bedrock_fields(

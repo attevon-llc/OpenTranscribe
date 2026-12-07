@@ -28,8 +28,11 @@ from app.services.llm_payloads import LLMPayloadMixin
 from app.services.llm_speaker_id import LLMSpeakerIdMixin
 from app.services.llm_summarization import LLMSummarizationMixin
 from app.services.llm_transport import LLMTransportMixin
+from app.services.llm_types import SDK_PROVIDERS
 from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+
+# Re-exported: callers import the provider enum from here.
+from app.services.llm_types import LLMProvider as LLMProvider
 from app.services.llm_types import LLMResponse
 
 if TYPE_CHECKING:
@@ -179,7 +182,7 @@ class LLMService(
                 deliberately excludes Bedrock already.
             Exception: Any non-200 response or unparseable body.
         """
-        if self.config.provider == LLMProvider.BEDROCK:
+        if self.config.provider in SDK_PROVIDERS:
             raise ValueError(
                 "chat_completion_raw is not supported for the Bedrock provider: "
                 "there is no provider JSON body to return unshaped for an SDK call."
@@ -192,7 +195,7 @@ class LLMService(
         self, messages: list[dict[str, str]], call: "CallUsage", **kwargs: Any
     ) -> LLMResponse:
         """Provider dispatch for :meth:`chat_completion`; fills ``call`` with reported usage."""
-        if self.config.provider == LLMProvider.BEDROCK:
+        if self.config.provider in SDK_PROVIDERS:
             return self._bedrock_chat_completion(messages, call=call, **kwargs)
 
         url = self._resolve_endpoint()

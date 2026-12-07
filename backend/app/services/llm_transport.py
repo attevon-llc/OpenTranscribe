@@ -17,8 +17,9 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from app.core.config import settings
 from app.core.exceptions import LLMResponseError
+from app.core.llm_providers import PROVIDERS
+from app.core.llm_providers import spec
 from app.services.llm_types import SDK_PROVIDERS
 from app.services.llm_types import LLMHost
 from app.services.llm_types import LLMProvider
@@ -51,46 +52,12 @@ class LLMTransportMixin(LLMHost):
 
     @staticmethod
     def _build_endpoints(base_url: str | None) -> dict[LLMProvider, str | None]:
-        """Provider -> chat endpoint for ``base_url``; ``None`` where one cannot be derived."""
+        """Provider -> chat endpoint for ``base_url``; ``None`` where one cannot be derived.
 
-        def build_endpoint(url: str) -> str:
-            """Build chat completions endpoint"""
-            clean_url = url.strip().rstrip("/")
-            if clean_url.endswith("/v1"):
-                return f"{clean_url}/chat/completions"
-            else:
-                return f"{clean_url}/v1/chat/completions"
-
-        def build_ollama_endpoint(url: str) -> str:
-            """Build Ollama chat endpoint using native API"""
-            clean_url = url.strip().rstrip("/")
-            # Remove /v1 suffix if present since we're using native API
-            if clean_url.endswith("/v1"):
-                clean_url = clean_url[:-3]
-            return f"{clean_url}/api/chat"
-
-        return {
-            # Dynamic endpoints - respect custom base_url for OpenAI-compatible servers (vLLM, etc.)
-            LLMProvider.OPENAI: build_endpoint(base_url)
-            if base_url
-            else "https://api.openai.com/v1/chat/completions",
-            LLMProvider.VLLM: build_endpoint(base_url) if base_url else None,
-            LLMProvider.OLLAMA: build_ollama_endpoint(base_url)
-            if base_url
-            else "http://localhost:11434/api/chat",
-            LLMProvider.CUSTOM: build_endpoint(base_url) if base_url else None,
-            LLMProvider.OPENROUTER: build_endpoint(base_url)
-            if base_url
-            else "https://openrouter.ai/api/v1/chat/completions",
-            # Fixed endpoints - these providers don't support custom base URLs
-            LLMProvider.CLAUDE: "https://api.anthropic.com/v1/messages",
-            LLMProvider.ANTHROPIC: "https://api.anthropic.com/v1/messages",
-            # Not a real HTTP endpoint — boto3 resolves it from the region. This entry
-            # exists only so `self.endpoints[...]` (validate_connection, the
-            # /llm-settings/test endpoint) has something descriptive to read instead of
-            # raising KeyError or logging a bare "None".
-            LLMProvider.BEDROCK: "boto3 bedrock-runtime",
-        }
+        Read from the registry (``ProviderSpec.chat_url``): a provider with a URL builder
+        honours ``base_url``, one without has a fixed endpoint.
+        """
+        return {provider: entry.chat_url(base_url) for provider, entry in PROVIDERS.items()}
 
     @staticmethod
     def _endpoint_resolves(provider: LLMProvider, base_url: str | None) -> bool:
@@ -104,43 +71,16 @@ class LLMTransportMixin(LLMHost):
         return bool(LLMTransportMixin._build_endpoints(base_url).get(provider))
 
     def _get_headers(self) -> dict[str, str]:
+        """HTTP headers for a request to the configured provider.
+
+        The auth header comes from the provider's :class:`~app.core.llm_providers.AuthScheme`
+        (bearer, Anthropic ``x-api-key`` plus ``anthropic-version``, or none), with any
+        attribution headers (OpenRouter) beside it. A blank key builds no auth header.
         """
-        Get headers for API request based on provider.
-
-        Constructs the appropriate HTTP headers for API requests, including
-        authentication headers specific to each LLM provider.
-
-        Returns:
-            Dictionary containing HTTP headers for the request
-
-        Note:
-            - OpenAI: Uses Bearer token authorization
-            - Claude/Anthropic: Uses x-api-key header with anthropic-version
-            - OpenRouter: Uses Bearer token with referrer headers
-            - vLLM/Ollama: May or may not require authentication
-        """
-        headers = {"Content-Type": "application/json"}
-
-        if self.config.provider == LLMProvider.OPENAI and self.config.api_key:
-            headers["Authorization"] = f"Bearer {self.config.api_key}"
-        elif self.config.provider == LLMProvider.VLLM:
-            if self.config.api_key:
-                headers["Authorization"] = f"Bearer {self.config.api_key}"
-        elif self.config.provider == LLMProvider.OLLAMA:
-            pass  # Ollama typically doesn't require auth
-        elif self.config.provider in [LLMProvider.CLAUDE, LLMProvider.ANTHROPIC]:
-            if self.config.api_key:
-                headers["x-api-key"] = self.config.api_key
-                headers["anthropic-version"] = "2023-06-01"
-        elif self.config.provider == LLMProvider.OPENROUTER and self.config.api_key:
-            headers["Authorization"] = f"Bearer {self.config.api_key}"
-            if settings.OPENROUTER_HTTP_REFERER:
-                headers["HTTP-Referer"] = settings.OPENROUTER_HTTP_REFERER
-            headers["X-Title"] = "OpenTranscribe"
-        elif self.config.provider == LLMProvider.CUSTOM and self.config.api_key:
-            headers["Authorization"] = f"Bearer {self.config.api_key}"
-
-        return headers
+        return {
+            "Content-Type": "application/json",
+            **spec(self.config.provider).auth_headers(self.config.api_key),
+        }
 
     def _endpoint_session(self, url: str) -> tuple[requests.Session, "PinnedTarget"]:
         """Validate *url*, pin it, and return the session to send it with.

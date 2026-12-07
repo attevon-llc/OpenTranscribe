@@ -25,6 +25,7 @@ from app.api.rate_limit import get_llm_outbound_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.core.exceptions import ServiceUnavailableError
+from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
 from app.services import llm_context_window
 from app.services import llm_reasoning
@@ -57,7 +58,7 @@ def _bedrock_for_test(
     stored = None
     if test_request.config_id:
         row = find_own_llm_config_by_uuid(db, test_request.config_id, current_user.id)
-        if row is not None and row.api_key and str(row.provider) == "bedrock":
+        if row is not None and row.api_key and uses_aws_credentials(row.provider):
             stored = connection_from_encrypted(str(row.api_key))
     return merge_stored(
         stored or BedrockConnection(),
@@ -115,7 +116,7 @@ def _run_connection_test(
                     config = find_own_llm_config_by_uuid(
                         db, test_request.config_id, current_user.id
                     )
-                if config and config.api_key and str(config.provider) != "bedrock":
+                if config and config.api_key and not uses_aws_credentials(config.provider):
                     # Decrypt the stored API key
                     effective_api_key = decrypt_api_key(str(config.api_key))
             except SecretDecryptionError:
@@ -135,7 +136,7 @@ def _run_connection_test(
         service_provider = ServiceLLMProvider(test_request.provider.value)
 
         bedrock = None
-        if service_provider == ServiceLLMProvider.BEDROCK:
+        if uses_aws_credentials(service_provider):
             effective_api_key = None
             bedrock = _bedrock_for_test(db, test_request, current_user)
 

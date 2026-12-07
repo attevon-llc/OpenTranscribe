@@ -343,9 +343,9 @@ detect_nvidia_runtime() {
 }
 
 # Fallback definitions: the canonical host_architecture()/effective_deployment_mode() live in
-# scripts/common.sh (resolve_backend_image() needs them too); this script is sometimes run
+# scripts/common.sh; this script is sometimes run
 # without common.sh (see the sourcing note at the top), so keep identical bodies here.
-# Parity is pinned by backend/tests/unit/test_backend_image_resolution.py.
+# Parity is pinned by backend/tests/unit/test_opentranscribe_fallbacks_match_common.py.
 if ! declare -F host_architecture >/dev/null 2>&1; then
     host_architecture() {
         local machine

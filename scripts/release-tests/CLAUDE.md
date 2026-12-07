@@ -14,21 +14,20 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   `OPENTRANSCRIBE_UNATTENDED=1` (the installer then skips `download_ai_models`) and seed a warm
   cache. Provisioning is engine-only now: D runs this checkout's `download-models.sh` once (the
   engine image's `models pull | convert | export-whisper | verify` for every manifest set, then the
-  NLTK corpora), CPU-only, against the backend and engine images under test; every `docker run` it
+  `punkt_tab` data), CPU-only, against the backend and engine images under test; every `docker run` it
   makes goes through a labelling shim on PATH so a deadline stops exactly those containers.
   `lib/cold-model-download.py verify` checks the cache independently (pinned sizes, the converted
-  GLiNER-PII safetensors, the native Whisper export, a marker entry per set, the NLTK resources),
-  and a `cp -al` nltk leg requires a loud failure or a loadable corpus. A passing D exports
+  GLiNER-PII safetensors, the native Whisper export, a marker entry per set, `punkt_tab`).
+  A passing D exports
   `OT_COLD_CACHE_SEED` and Scenario A seeds from it. Needs no token; with `DOWNLOADER_IMAGE=`,
   `OT_ENGINE_IMAGE=`, `DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=` it can fail but
   never pass. It replaced `scripts/test-model-download.sh` (`:latest`, `--gpus all`, wired into
   nothing), which was deleted. Tests: `backend/tests/unit/test_release_cold_model_download.py`.
   Do not "speed it up" by seeding the cache: an empty cache is the whole measurement. It
-  refuses a non-empty root, bounds the run (`OT_COLD_CACHE_{PROVISION,PROBE}_TIMEOUT_S`,
-  `OT_COLD_CACHE_DEADLINE_S`; a deadline is rc 124 or missing, never a pass), hardlinks a COPY
-  of nltk_data (never the cache A seeds from), and `--purge-cache` removes the cache with the
+  refuses a non-empty root, bounds the run (`OT_COLD_CACHE_PROVISION_TIMEOUT_S`,
+  `OT_COLD_CACHE_DEADLINE_S`; a deadline is rc 124 or missing, never a pass), and `--purge-cache` removes the cache with the
   image under test by ID. `rehearse` runs it BEFORE stopping the live stack and seeds A only when
-  all three D criteria pass. CPU-only: a GPU-only downloader regression is not covered.
+  both D criteria pass. CPU-only: a GPU-only downloader regression is not covered.
 
   **Where the rehearsal's wall clock actually goes, and why it is near its floor.** Measured on
   a green run: **~30 min total — fresh ~2 min, upgrade ~24 min, lite ~3 min.** So the upgrade
@@ -64,20 +63,12 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   function against a fake `docker` and counts probes — a grep for the TTL variable would pass
   against a version that defines it and never reads it.
 
-  ⚠️ **NEVER hardlink `nltk_data` when seeding the model cache — seed through
-  `lib/model-cache.sh`.** Both scenarios used `rsync -a --link-dest=<src> <src> <dst>`, which
-  hardlinks every file. That is correct and free for the HuggingFace/torch/sentence-transformers
-  trees and **fatal** for `nltk_data`: nltk >=3.10's pathsec hardening (CWE-59) refuses any
-  corpus file with `st_nlink > 1`, so all 130 files were poisoned — the shared cache plus one
-  link per test run — and **every transcription in both scenarios failed**. It is why the ledger
-  read `rehearse=failed`, which was mistaken for staleness. `mc_seed_cache` hardlinks the big
-  trees, real-copies the pathsec-sensitive one, and `mc_assert_no_hardlinks` fails at SEED time
-  naming the cause; `MC_PATHSEC_SUBDIRS` is a list so a second hardened library joins nltk there
-  rather than forking the code. `.seeded-from-live` means "seeded", not "seeded correctly", so a
-  cache built by an older revision is repaired on reuse. Verified by
-  `backend/tests/unit/test_release_model_cache_pathsec.py`, which builds real hardlinked trees —
-  a grep would pass against a helper that does nothing. The app-side half of this (an unreadable
-  corpus must degrade, not fail the job) is in `backend/app/utils/CLAUDE.md`.
+  **Seed model caches through `lib/model-cache.sh`.** `mc_seed_cache` hardlinks the big trees
+  (free, nothing rewrites them) and real-copies the ones a consumer rewrites in place
+  (`MC_NO_HARDLINK_SUBDIRS`: `engine`). `.seeded-from-live` means "seeded", not "seeded
+  completely", so `mc_topup_from_live` fills what a cache from an older revision lacks. (The
+  NLTK library is gone, so hardlinked `nltk_data` is harmless: the engine reads `punkt_tab` as
+  plain data.)
 
   ⚠️ **A pipeline failure must dump diagnostics BEFORE teardown.** The report used to say only
   `file <uuid> ended in status=error`; the real cause lived in `media_file.last_error_message`

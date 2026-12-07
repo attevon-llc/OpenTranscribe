@@ -8,7 +8,7 @@ download outright, and every scenario then seeded its model cache from a warm sh
 command a real `curl | bash` user runs had never executed under any release gate.
 
 Provisioning is engine-only now (`scripts/download-models.sh`: `ot-engine models pull | convert |
-export-whisper | verify` for every set of engine/models/manifest.toml, plus the NLTK corpora), and
+export-whisper | verify` for every set of engine/models/manifest.toml, plus the punkt_tab data), and
 the scenario runs that script from an empty cache. This file is the part that has to be RIGHT
 rather than merely run, so it is plain Python with unit tests
 (backend/tests/unit/test_release_cold_model_download.py). Stdlib only: it runs on the release
@@ -19,7 +19,7 @@ Subcommands:
                                 independent artifact check per unit, one TSV row each
                                 (unit, pass|fail, detail). Exit 0 all pass, 1 any fail,
                                 3 could not check (no cache dir, unknown unit).
-  outcome --root DIR --criterion download|weights|nltk-hardlink
+  outcome --root DIR --criterion download|weights
                                 turn the scenario's TSVs into `outcome<TAB>detail` for
                                 65-rehearse.sh's `record`. A missing TSV is `not-measured`,
                                 never a pass.
@@ -27,7 +27,7 @@ Subcommands:
 Why artifacts are checked independently of the exit code: `models verify` and the marker are the
 engine's own opinion of itself. This reads the files the manifest pins from the cache directory
 (every pulled file at its pinned size, every converted output, the exported native layout, a
-marker entry per set at the pinned revision) and the NLTK resources the app opens.
+marker entry per set at the pinned revision) and the punkt_tab data the engine opens.
 """
 
 from __future__ import annotations
@@ -45,14 +45,9 @@ NATIVE_DIR = 'whisper-native'
 #: The files of an exported native layout (ot-engine-server src/models/export.rs).
 NATIVE_FILES = ('manifest.json', 'weights.safetensors', 'tokenizer.json')
 
-#: NLTK resources the app opens. Directory OR the zip nltk.download leaves beside it.
-NLTK_RESOURCES = (
-    'tokenizers/punkt_tab',
-    'corpora/stopwords',
-    'corpora/words',
-    'taggers/averaged_perceptron_tagger_eng',
-    'chunkers/maxent_ne_chunker_tab',
-)
+#: The one NLTK data package left: punkt_tab, plain data the engine's Punkt port reads
+#: (scripts/model_download/nltk.py unpacks it; the stemmers and stopwords are in the engine).
+NLTK_RESOURCES = ('tokenizers/punkt_tab',)
 
 #: The units the artifact check knows. The scenario's `provision` run produces all of them.
 KNOWN_UNITS = frozenset({'engine', 'nltk'})
@@ -102,11 +97,6 @@ def _nltk_check(cache: Path) -> list[str]:
             directory.with_suffix('.zip').is_file()
         ):
             problems.append(f'nltk_data/{res} missing')
-    # nltk >= 3.10 pathsec refuses a multiply-linked corpus file (CWE-59); a downloader that
-    # left one would hand the app a corpus it cannot open.
-    linked = [f for f in root.rglob('*') if f.is_file() and f.stat().st_nlink > 1]
-    if linked:
-        problems.append(f'{len(linked)} multiply-linked file(s) under nltk_data, e.g. {linked[0]}')
     return problems
 
 
@@ -156,18 +146,13 @@ def _read_tsv(path: Path) -> list[list[str]]:
 
 
 def _raw_outcome(root: Path, criterion: str) -> tuple[str, str]:
-    name = {'download': 'groups.tsv', 'weights': 'artifacts.tsv', 'nltk-hardlink': 'hardlink.tsv'}
+    name = {'download': 'groups.tsv', 'weights': 'artifacts.tsv'}
     path = root / name[criterion]
     if not path.is_file():
         return 'not-measured', f'{path.name} not written (scenario did not reach this check)'
     rows = _read_tsv(path)
     if not rows:
         return 'not-measured', f'{path.name} is empty'
-    if criterion == 'nltk-hardlink':
-        verdict = rows[0]
-        word = verdict[0] if verdict[0] in ('pass', 'fail', 'not-measured') else 'not-measured'
-        return word, verdict[1] if len(verdict) > 1 else ''
-
     if criterion == 'download':
         # Column 4 is the number of `[ERROR]` lines the run printed: an exit status of 0 with
         # errors logged is a failure here, not a pass.
@@ -224,9 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     p_verify.add_argument('--units', required=True)
     p_out = sub.add_parser('outcome')
     p_out.add_argument('--root', required=True)
-    p_out.add_argument(
-        '--criterion', required=True, choices=('download', 'weights', 'nltk-hardlink')
-    )
+    p_out.add_argument('--criterion', required=True, choices=('download', 'weights'))
     args = parser.parse_args(argv)
 
     if args.cmd == 'verify':

@@ -793,9 +793,7 @@ phase_03_prepare_v033_compose() {
     # One-time seed from live production cache if we haven't already. Check
     # for the sentinel file ".seeded-from-live" to avoid re-copying on every
     # run. mc_seed_cache hardlinks the big trees (cheap, no data duplication)
-    # but makes a REAL copy of nltk_data — nltk >=3.10 pathsec refuses
-    # multiply-linked files, and a hardlinked nltk_data fails every
-    # transcription in the run — and of engine, which the engine rewrites in
+    # but makes a REAL copy of engine, which the engine rewrites in
     # place (see lib/model-cache.sh's MC_NO_HARDLINK_SUBDIRS header).
     if [[ ! -f "$model_cache/.seeded-from-live" ]]; then
         if [[ -d "$live_cache/huggingface" ]]; then
@@ -810,11 +808,6 @@ phase_03_prepare_v033_compose() {
         fi
     else
         gr_ok "reusing persistent shared model cache at $shared_cache"
-        # A cache seeded by an OLDER revision of this script may still be
-        # hardlinked. The sentinel means "seeded", not "seeded correctly", so
-        # re-assert the invariant on every reuse rather than trusting it.
-        mc_break_hardlinks "$model_cache/nltk_data"
-
         # The sentinel means "seeded", not "seeded COMPLETELY": a cache written by an older
         # revision of this harness is missing every subdir added since. Top up incrementally
         # rather than requiring an operator to blow away a multi-GB cache to pick up one new
@@ -823,11 +816,6 @@ phase_03_prepare_v033_compose() {
         mc_topup_from_live "$live_cache" "$model_cache" \
             huggingface nltk_data engine
     fi
-
-    # Gate: whichever branch ran above, the pathsec invariant must hold before
-    # a single container starts, so a regression fails here rather than as an
-    # opaque transcription error ten minutes later.
-    mc_assert_no_hardlinks "$model_cache/nltk_data" "shared model cache"
 
     docker run --rm -v "$model_cache:/models" busybox:latest \
         sh -c "chown -R 1000:999 /models && chmod -R 755 /models" >/dev/null 2>&1 \

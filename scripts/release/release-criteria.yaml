@@ -337,19 +337,8 @@ stages:
           An independent check of what that run left on disk: every pulled file
           of every engine set at its pinned size, the converted GLiNER-PII
           safetensors, the exported native Whisper layout, a verified marker
-          entry per set at the pinned revision, and the NLTK corpora with no
-          multiply-linked file. The engine's own `verify` is its own opinion of
+          entry per set at the pinned revision, and the punkt_tab data. The engine's own `verify` is its own opinion of
           itself; this is a second one.
-        severity: blocking
-
-      - id: cold-cache-nltk-hardlinks-fail-loudly
-        description: >-
-          The NLTK downloader run against a `cp -al` hardlink-seeded nltk_data
-          either exits non-zero NAMING the pathsec refusal, or exits 0 leaving a
-          corpus nltk opens. Exit 0 over multiply-linked files (which nltk >=
-          3.10 refuses at runtime) is the silent shape that once failed every
-          rehearsal transcription with the cause visible only in a torn-down
-          database.
         severity: blocking
 
       - id: arm64-web-legs-run

@@ -32,11 +32,7 @@ It pulls the images, provisions the models with `scripts/download-models.sh`, an
 - The compose files, `.env.example`, helper scripts and `docker-compose.offline.yml`.
 
 :::warning[Do not assemble the model cache by hand]
-Fetching only the engine's weights yourself **omits the NLTK corpora** that the sentence splitter and topic extraction load at runtime. On an airgapped host those fetches do not fail fast, so transcripts are chunked by a regex fallback and keyword extraction keeps common words. Run `./scripts/download-models.sh` instead: it does both.
-:::
-
-:::warning[Copy `nltk_data` as real files, never as hardlinks]
-NLTK 3.10 and later refuse to read any corpus file with more than one hardlink (`Security Violation [pathsec.open]: refusing multiply-linked file`), so a cache seeded with `cp -al`, `rsync --link-dest` or a deduplicating copy breaks the NLTK corpora (the engine's `models/engine` tree is rewritten in place, so copy it too). `download-models.py` and `./opentr.sh start` give each linked file its own copy. On a read-only directory, the NLTK step fails and prints the command to run. Restart the backend and workers afterwards.
+Fetching only the engine's weights yourself **omits `punkt_tab`**, the sentence-boundary data the engine's sentence splitter loads at runtime. Without it transcripts are chunked by a regex fallback. Run `./scripts/download-models.sh` instead: it does both.
 :::
 
 ### Including the engine

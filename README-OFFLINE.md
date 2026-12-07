@@ -22,9 +22,9 @@ The OpenTranscribe offline package provides a complete, self-contained deploymen
 - Pre-downloaded AI models (~40GB)
   - The engine's pinned model sets (transcription, speaker diarization, search embeddings,
     chat reranking, content redaction), verified by `ot-engine models verify`
-  - NLTK corpora (sentence splitting + topic-extraction stopwords). Fetched at
-    runtime if absent, which an airgapped host cannot do — `download-models.sh`
-    is what puts them in the package (issue #491)
+  - `punkt_tab` sentence-boundary data for the engine's sentence splitter, which an
+    airgapped host cannot fetch later — `download-models.sh` is what puts it in the
+    package (issue #491)
 - Configuration files and templates
 - Installation and management scripts
 - Complete documentation

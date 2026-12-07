@@ -31,6 +31,11 @@ export const notificationsPanelMock = () => ({
   toggleNotificationsPanel: vi.fn(),
 });
 
+/** The `page` behind a mocked `$app/state`; a test sets `url` before it renders. */
+export const pageState = { url: new URL('http://localhost/') };
+
+export const appStateMock = () => ({ page: pageState });
+
 /** The one availability flag behind the mocked `$stores/liveAvailability`; tests drive it directly. */
 export const liveAvailableFlag = writable(false);
 
@@ -60,4 +65,5 @@ export const resetNavbarState = (edition: 'cloud' | 'community') => {
   });
   supportGate.set({ active: false, readOnly: false });
   liveAvailableFlag.set(false);
+  pageState.url = new URL('http://localhost/');
 };

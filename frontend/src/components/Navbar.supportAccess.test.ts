@@ -1,8 +1,10 @@
 /**
- * While a support session is active the navbar must not offer search, chat or the speaker
- * manager: the backend refuses all of them under a grant (issue #1122), so the entries are
- * hidden instead of failing. The control (no session) proves the links are normally there,
- * which keeps the "absent" assertions from passing on a navbar that never rendered them.
+ * Which navbar entries show. While a support session is active the navbar must not offer
+ * search, chat, the speaker manager or live transcription: the backend refuses all of them under
+ * a grant (issue #1122), so the entries are hidden instead of failing. Live transcription shows
+ * only when an engine can serve a session. The controls (no session, flag on) prove the links are
+ * normally there, which keeps the "absent" assertions from passing on a navbar that never
+ * rendered them.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
@@ -10,7 +12,7 @@ import { render, screen } from '@testing-library/svelte';
 vi.mock('$stores/supportSession', async () =>
   (await import('$testMocks/navbarMocks')).supportSessionMock()
 );
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
+vi.mock('$app/state', async () => (await import('$testMocks/navbarMocks')).appStateMock());
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$stores/auth', async () => (await import('$testMocks/navbarMocks')).authMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
@@ -35,7 +37,12 @@ vi.mock('$components/navbar/UserDropdown.svelte', async () => ({
 }));
 
 import Navbar from './Navbar.svelte';
-import { resetNavbarState, supportGate } from '$testMocks/navbarMocks';
+import {
+  liveAvailableFlag,
+  pageState,
+  resetNavbarState,
+  supportGate,
+} from '$testMocks/navbarMocks';
 
 beforeEach(() => {
   resetNavbarState('community');
@@ -70,5 +77,28 @@ describe('Navbar destinations (issue #1243)', () => {
     expect(container.querySelector('a[href="/file-status"]')).toBeNull();
     expect(screen.queryByText('nav.fileStatus')).toBeNull();
     expect(screen.queryByText('nav.allFiles')).toBeNull();
+  });
+});
+
+describe('Navbar live transcription entry', () => {
+  it('is absent while no engine can serve a session', () => {
+    render(Navbar);
+    expect(screen.queryByTestId('nav-live')).toBeNull();
+  });
+
+  it('links to /live, marked current there, once an engine is available', () => {
+    liveAvailableFlag.set(true);
+    pageState.url = new URL('http://localhost/live');
+    render(Navbar);
+    const link = screen.getByTestId('nav-live');
+    expect(link.getAttribute('href')).toBe('/live');
+    expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('is hidden during a support session, which the backend refuses', () => {
+    liveAvailableFlag.set(true);
+    supportGate.set({ active: true, readOnly: true });
+    render(Navbar);
+    expect(screen.queryByTestId('nav-live')).toBeNull();
   });
 });

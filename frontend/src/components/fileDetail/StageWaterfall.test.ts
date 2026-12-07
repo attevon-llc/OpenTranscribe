@@ -48,8 +48,8 @@ describe('buildWaterfall', () => {
       ['asr', 1, false, false],
       ['asr', 2, true, false],
     ]);
-    expect(rows[1].startOffsetMs).toBe(5000);
-    expect(rows[1].leftPct).toBeCloseTo(45.45, 1);
+    expect(rows[1]?.startOffsetMs).toBe(5000);
+    expect(rows[1]?.leftPct).toBeCloseTo(45.45, 1);
   });
 
   it('formats milliseconds, seconds and minutes', () => {
@@ -80,10 +80,10 @@ describe('StageWaterfall', () => {
     expect(queue.textContent).toContain('Queue wait');
     expect(queue.textContent).toContain('waiting');
     const asr = container.querySelectorAll('[data-stage="asr"]');
-    expect(asr[0].textContent).toContain('running');
-    expect(asr[0].textContent).toContain('GPU');
-    expect(asr[1].textContent).toContain('Failed');
-    expect(asr[1].textContent).toContain('Attempt 2');
+    expect(asr[0]?.textContent).toContain('running');
+    expect(asr[0]?.textContent).toContain('GPU');
+    expect(asr[1]?.textContent).toContain('Failed');
+    expect(asr[1]?.textContent).toContain('Attempt 2');
     expect(container.querySelectorAll('.bar-cell[aria-hidden="true"]').length).toBe(3);
   });
 

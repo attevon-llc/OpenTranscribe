@@ -24,14 +24,14 @@ export const MIN_BAR_PCT = 0.5;
 
 export function buildWaterfall(records: StageRecord[]): { rows: WaterfallRow[]; totalMs: number } {
   if (!records.length) return { rows: [], totalMs: 0 };
-  const starts = records.map((r) => Date.parse(r.started_at));
-  const origin = Math.min(...starts);
-  const totalMs = Math.max(...records.map((r, i) => starts[i] - origin + r.duration_ms), 1);
+  const timed = records.map((r) => ({ r, start: Date.parse(r.started_at) }));
+  const origin = Math.min(...timed.map((t) => t.start));
+  const totalMs = Math.max(...timed.map(({ r, start }) => start - origin + r.duration_ms), 1);
   const seen = new Map<string, number>();
-  const rows = records.map((r, i): WaterfallRow => {
+  const rows = timed.map(({ r, start }): WaterfallRow => {
     const attempt = (seen.get(r.stage) ?? 0) + 1;
     seen.set(r.stage, attempt);
-    const startOffsetMs = starts[i] - origin;
+    const startOffsetMs = start - origin;
     return {
       uuid: r.uuid,
       stage: r.stage,
@@ -56,6 +56,8 @@ export function formatStageMs(ms: number): string {
   return `${Math.floor(total / 60)}m ${total % 60}s`;
 }
 
+const OTHER_STAGE_LABEL_KEY = 'fileProcessing.waterfall.stage.other';
+
 export const STAGE_LABEL_KEYS: Record<string, string> = {
   queue: 'fileProcessing.waterfall.stage.queue',
   fetch: 'fileProcessing.waterfall.stage.fetch',
@@ -72,11 +74,11 @@ export const STAGE_LABEL_KEYS: Record<string, string> = {
   speaker_embedding: 'fileProcessing.waterfall.stage.speaker_embedding',
   postprocess: 'fileProcessing.waterfall.stage.postprocess',
   search_indexing: 'fileProcessing.waterfall.stage.search_indexing',
-  other: 'fileProcessing.waterfall.stage.other',
+  other: OTHER_STAGE_LABEL_KEY,
 };
 
 export function stageLabelKey(stage: string): string {
-  return STAGE_LABEL_KEYS[stage] ?? STAGE_LABEL_KEYS.other;
+  return STAGE_LABEL_KEYS[stage] ?? OTHER_STAGE_LABEL_KEY;
 }
 
 /** The device a stage ran on (`pipeline_stage_record.device`, CHECK `cpu`/`gpu`). */

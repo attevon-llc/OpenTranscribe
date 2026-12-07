@@ -72,10 +72,9 @@ describe('English source copy (#1220)', () => {
     ];
     for (const key of prose) {
       expect(EN[key]).not.toMatch(
-        /ENGINE_DIARIZER_BACKEND|ENV VAR|DEFAULT|diar-native|fast path|GPU-split/
+        /ENGINE_DIARIZER_BACKEND|sidecar|ENV VAR|DEFAULT|diar-native|fast path|GPU-split/
       );
     }
-    expect(EN['settings.engineSettings.intro.overrideAdmin']).toContain('ENGINE_DIARIZER_BACKEND');
   });
 
   it('uses one vocabulary for quarantine', () => {

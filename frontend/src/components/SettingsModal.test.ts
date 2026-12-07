@@ -330,12 +330,11 @@ async function openAs(role: 'user' | 'admin' | 'super_admin', section: SettingsS
     data:
       url === '/admin/engine-settings'
         ? {
-            diarizer_backend: engineValue('native'),
-            diarizer_require_sidecar: engineValue(false),
             boundary_smoothing_enabled: engineValue(true),
             boundary_acoustic_recheck_enabled: engineValue(false),
             boundary_acoustic_cosine_margin: engineValue(0.05),
             boundary_acoustic_max_word_dur: engineValue(1.0),
+            engine_families: engineValue(['external', 'parakeet', 'whisper']),
           }
         : url === '/embeddings/migration/status'
           ? { current_mode: 'v4', migration_needed: false }

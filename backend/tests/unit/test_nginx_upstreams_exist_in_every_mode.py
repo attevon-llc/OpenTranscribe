@@ -55,6 +55,8 @@ CONFIGS = {FRONTEND_CONF: "frontend", FRONTEND_PKI_CONF: "frontend", SITE_TEMPLA
 _REPLICA_DEFAULT = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*:-(\d+)\}")
 _PROXY_PASS = re.compile(r"\bproxy_pass\s+([^;]+);")
 _SET = re.compile(r"\bset\s+\$(\w+)\s+([^;]+);")
+_MAP = re.compile(r"\bmap\s+\$\w+\s+\$(\w+)\s*\{([^}]*)\}")
+_MAP_ENTRY = re.compile(r"^\s*(?!default\b)\S+\s+([^\s;]+)\s*;", re.MULTILINE)
 _RESOLVER = re.compile(r"\bresolver\s+([^;]+);")
 _TARGET = re.compile(r"^https?://(?P<var>\$\w+)?(?P<host>[A-Za-z0-9._-]*)")
 
@@ -111,16 +113,27 @@ def _top_level(body: str) -> str:
     return "".join(out)
 
 
+def _mapped_hosts(text: str) -> dict[str, list[str]]:
+    """Per ``map`` target variable, the hosts its entries name (``default`` is the refusal)."""
+    return {
+        var: [value.split(":", 1)[0] for value in _MAP_ENTRY.findall(body)]
+        for var, body in _MAP.findall(text)
+    }
+
+
 def parse_servers(text: str) -> list[Server]:
     text = _strip_comments(text)
+    mapped = _mapped_hosts(text)
     servers = []
     for body in _blocks(text, r"(?m)^\s*server\s*\{"):
         variables = {name: value.strip() for name, value in _SET.findall(body)}
-        upstreams = []
+        upstreams: list[Upstream] = []
         for target in _PROXY_PASS.findall(body):
             match = _TARGET.match(target.strip())
             assert match, f"unrecognised proxy_pass target {target!r}"
-            if match["var"]:
+            if match["var"] and match["var"][1:] in mapped:
+                upstreams.extend(Upstream(host, literal=False) for host in mapped[match["var"][1:]])
+            elif match["var"]:
                 value = variables.get(match["var"][1:], "")
                 upstreams.append(Upstream(value.split(":", 1)[0], literal=False))
             else:
@@ -387,6 +400,29 @@ def test_checker_fires_on_an_unknown_service_name():
     )
 
     assert found == ["server #1 upstream 'dsah': no compose service of that name"]
+
+
+_MAPPED = """
+map $eng $live_up {
+    default "";
+    ghost ghost:8710;
+}
+server {
+    resolver 127.0.0.11;
+    location ~ ^/e/(?<eng>[a-z]+)$ {
+        if ($live_up = "") { return 404; }
+        proxy_pass http://$live_up/x;
+    }
+}
+"""
+
+
+def test_checker_reads_every_host_a_map_allows_as_an_upstream():
+    assert _check(_MAPPED) == ["server #1 upstream 'ghost': no compose service of that name"]
+    assert _check(_MAPPED, {"ghost": {}}) == []
+    assert _check(_MAPPED.replace("resolver 127.0.0.11;", ""), {"ghost": {}}) == [
+        "server #1 upstream 'ghost': variable proxy_pass with no server-level resolver"
+    ]
 
 
 def test_checker_stays_clean_on_a_dependency_literal_and_a_resolved_variable():

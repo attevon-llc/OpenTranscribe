@@ -41,7 +41,9 @@ def summarization_inputs(monkeypatch, db_session):
         yield db_session
 
     monkeypatch.setattr(summarization_inputs, "session_scope", scope)
-    monkeypatch.setattr(summarization_inputs, "resolve_llm_masking", lambda db, media_file: None)
+    monkeypatch.setattr(
+        summarization_inputs, "resolve_llm_masking", lambda db, media_file, egress: None
+    )
 
     def load(world) -> dict:
         return summarization_inputs._load_summarization_inputs(

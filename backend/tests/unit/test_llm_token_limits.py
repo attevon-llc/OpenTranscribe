@@ -186,6 +186,7 @@ def _summary(mf: MediaFile, svc: LLMService) -> str | None:
         "output_language": "en",
         "organization_context": "",
         "source_fingerprint": "fp",
+        "llm_egress": "remote",
     }
     with (
         patch.object(LLMService, "create_from_user_settings", return_value=svc),
@@ -211,6 +212,7 @@ def _speaker_id(mf: MediaFile, svc: LLMService) -> str | None:
             "SPEAKER_00: I am Alice",
             [{"speaker": "SPEAKER_00", "text": "I am Alice"}],
             [],
+            llm_egress="remote",
         )
     assert predictions is not None
     code = predictions.get("error_code")
@@ -236,7 +238,7 @@ def _topics(mf: MediaFile, svc: LLMService) -> str | None:
         ),
         patch.object(te, "_record_task_start"),
         patch.object(te, "announce_started"),
-        patch.object(te, "_resolve_masking", return_value=None),
+        patch.object(te, "_resolve_masking", return_value=(None, "remote")),
         patch.object(te, "send_topic_extraction_notification"),
         patch.object(te, "_mark_task_status") as mark,
         patch("app.services.post_processing_status.resolve_file", return_value=None),

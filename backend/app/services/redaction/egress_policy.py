@@ -14,6 +14,8 @@ import dataclasses
 from typing import Any
 from typing import cast
 
+from app.core import redaction_defaults
+
 
 def egress_style[Cfg](cfg: Cfg) -> Cfg:
     """Force a non-revealing masking style for provider-bound text.
@@ -61,3 +63,44 @@ def egress_style[Cfg](cfg: Cfg) -> Cfg:
     clone: Any = copy.copy(cfg)
     clone.style = "label"
     return cast("Cfg", clone)
+
+
+def for_remote_llm[Cfg](cfg: Cfg) -> Cfg:
+    """The policy for text bound for a REMOTE LLM provider: ``cfg`` with the PII floor applied.
+
+    Owner decision D1 (v0.10.0 plan §6.3, option b). Masking used to need the owner's own
+    ``enabled and redact_before_llm``, so a user who turned redaction off sent their
+    transcripts to OpenAI, Gemini or any other third party verbatim. With the admin setting
+    ``redaction.mask_pii_for_remote_llm`` on (the coded default), a remote call is masked as
+    if the policy were ``enabled=True, redact_before_llm=True`` with ``pii`` among its
+    categories and detectors and at least the default PII entities. Everything the policy
+    already masked stays masked: the floor only adds.
+
+    Only the provider-bound copy changes. What a person sees, and the stored preference, are
+    untouched, and a LOCAL provider never reaches this function: the caller decides locality
+    with ``llm_guard.is_local_provider``, which fails closed (unknown reads remote).
+
+    Args:
+        cfg: The resolved policy (a dataclass, or a duck-typed test double).
+
+    Returns:
+        ``cfg`` itself when the admin switched the floor off, otherwise a copy with the floor
+        applied. A config that does not say reads as floor ON. The caller's object is never
+        mutated.
+    """
+    if not getattr(cfg, "mask_pii_for_remote_llm", True):
+        return cfg
+    floored = {
+        "enabled": True,
+        "redact_before_llm": True,
+        "enabled_categories": set(getattr(cfg, "enabled_categories", None) or set()) | {"pii"},
+        "detectors": set(getattr(cfg, "detectors", None) or set()) | {"pii"},
+        "pii_entities": set(getattr(cfg, "pii_entities", None) or set())
+        | set(redaction_defaults.DEFAULT_REDACTION_PII_ENTITIES),
+    }
+    if dataclasses.is_dataclass(cfg) and not isinstance(cfg, type):
+        return dataclasses.replace(cfg, **floored)
+    clone = copy.copy(cfg)
+    for name, value in floored.items():
+        setattr(clone, name, value)
+    return clone

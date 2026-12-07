@@ -79,7 +79,7 @@ def test_the_batch_egress_config_never_reveals_the_original(style):
         "app.services.redaction.llm_guard.resolve_effective_config",
         return_value=_owner_policy(style),
     ):
-        cfg = resolve_llm_masking(MagicMock(), _scanned_file())
+        cfg = resolve_llm_masking(MagicMock(), _scanned_file(), egress="local")
 
     prompt = build_full_transcript([_segment()], cfg)
     rows = build_speaker_segments([_segment()], redaction_cfg=cfg)
@@ -94,6 +94,6 @@ def test_the_owners_display_preference_is_left_alone():
     """Forcing ``label`` is for the provider-bound copy only, never the stored preference."""
     policy = _owner_policy("blur")
     with patch("app.services.redaction.llm_guard.resolve_effective_config", return_value=policy):
-        resolve_llm_masking(MagicMock(), _scanned_file())
+        resolve_llm_masking(MagicMock(), _scanned_file(), egress="local")
 
     assert policy.style == "blur"

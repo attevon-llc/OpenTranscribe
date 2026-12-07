@@ -18,6 +18,7 @@ from app.models.media import TranscriptSegment
 from app.services.ingest_artifacts.service import source_fingerprint
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.redaction.llm_guard import RedactionNotReadyError
+from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
 from app.utils.transcript_builders import build_transcript_and_stats
 from app.utils.transcript_builders import get_speaker_name
@@ -258,8 +259,11 @@ def _load_summarization_inputs(
         # owner's (or admin-forced) policy requires it (don't leak to third parties).
         # Errors are NOT swallowed: an unresolvable policy or missing detection
         # spans must defer or abort, never fall through to sending raw text.
+        # Masking is keyed by WHERE the text goes: a remote provider gets the
+        # remote-LLM floor (decision D1). Phase 2 re-checks the provider it builds.
+        llm_egress = planned_llm_egress(db, user_id)
         try:
-            redaction_cfg = resolve_llm_masking(db, media_file)
+            redaction_cfg = resolve_llm_masking(db, media_file, egress=llm_egress)
         except RedactionNotReadyError:
             # Detection hasn't cached spans yet, so masking would be a no-op.
             # The caller defers — ``defer_for_redaction`` needs the bound task and
@@ -304,4 +308,5 @@ def _load_summarization_inputs(
         "output_language": output_language,
         "organization_context": organization_context,
         "source_fingerprint": source_fingerprint,
+        "llm_egress": llm_egress,
     }

@@ -104,6 +104,13 @@ DEFAULT_REDACTION_STYLE = "label"
 DEFAULT_REDACTION_TOXICITY_THRESHOLD = 0.5
 DEFAULT_REDACTION_REDACT_BEFORE_LLM = True
 DEFAULT_REDACTION_DEFAULT_EXPORT_REDACTED = True
+# The remote-LLM floor (v0.10.0 decision D1, option b): text bound for a REMOTE provider is
+# masked for PII whatever the owner's own redaction settings say, so turning redaction off
+# never sends a transcript's PII to a third party. A LOCAL model is untouched (the text never
+# leaves the machine; ``llm_guard.is_local_provider`` decides, failing closed). An admin may
+# switch it off in Settings -> Redaction Policy (SystemSettings
+# ``redaction.mask_pii_for_remote_llm``); there is no environment variable.
+DEFAULT_REDACTION_MASK_PII_FOR_REMOTE_LLM = True
 
 # Audio masking (#1196 phase 2): the recording itself, not only its text. Opt-in; an admin may
 # force it (``redaction.force_mask_audio``).

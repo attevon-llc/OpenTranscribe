@@ -160,7 +160,7 @@ def test_policy_off_returns_none():
         "app.services.redaction.llm_guard.resolve_effective_config",
         return_value=_cfg(redact_before_llm=False),
     ):
-        assert resolve_llm_masking(MagicMock(), _media_file(status=None)) is None
+        assert resolve_llm_masking(MagicMock(), _media_file(status=None), egress="local") is None
 
 
 def test_redaction_disabled_returns_none():
@@ -168,14 +168,16 @@ def test_redaction_disabled_returns_none():
         "app.services.redaction.llm_guard.resolve_effective_config",
         return_value=_cfg(enabled=False),
     ):
-        assert resolve_llm_masking(MagicMock(), _media_file(status=None)) is None
+        assert resolve_llm_masking(MagicMock(), _media_file(status=None), egress="local") is None
 
 
 def test_done_status_returns_the_config():
     cfg = _cfg()
     with patch("app.services.redaction.llm_guard.resolve_effective_config", return_value=cfg):
         got = resolve_llm_masking(
-            MagicMock(), _media_file(status=redaction_defaults.REDACTION_STATUS_DONE)
+            MagicMock(),
+            _media_file(status=redaction_defaults.REDACTION_STATUS_DONE),
+            egress="local",
         )
     assert got is cfg
 
@@ -198,7 +200,7 @@ def test_detection_still_running_defers_rather_than_sending(status):
     """
     with patch("app.services.redaction.llm_guard.resolve_effective_config", return_value=_cfg()):
         with pytest.raises(RedactionNotReadyError) as err:
-            resolve_llm_masking(MagicMock(), _media_file(status=status))
+            resolve_llm_masking(MagicMock(), _media_file(status=status), egress="local")
 
     assert err.value.retryable is True
 
@@ -208,7 +210,9 @@ def test_failed_detection_is_not_retryable():
     with patch("app.services.redaction.llm_guard.resolve_effective_config", return_value=_cfg()):
         with pytest.raises(RedactionNotReadyError) as err:
             resolve_llm_masking(
-                MagicMock(), _media_file(status=redaction_defaults.REDACTION_STATUS_FAILED)
+                MagicMock(),
+                _media_file(status=redaction_defaults.REDACTION_STATUS_FAILED),
+                egress="local",
             )
 
     assert err.value.retryable is False
@@ -222,7 +226,9 @@ def test_unresolvable_policy_propagates_rather_than_defaulting_to_none():
     ):
         with pytest.raises(RuntimeError):
             resolve_llm_masking(
-                MagicMock(), _media_file(status=redaction_defaults.REDACTION_STATUS_DONE)
+                MagicMock(),
+                _media_file(status=redaction_defaults.REDACTION_STATUS_DONE),
+                egress="local",
             )
 
 
@@ -272,7 +278,7 @@ def test_deferrals_are_bounded():
 def test_null_status_marks_detection_as_never_started():
     with patch("app.services.redaction.llm_guard.resolve_effective_config", return_value=_cfg()):
         with pytest.raises(RedactionNotReadyError) as err:
-            resolve_llm_masking(MagicMock(), _media_file(status=None))
+            resolve_llm_masking(MagicMock(), _media_file(status=None), egress="local")
 
     assert err.value.never_started is True
     assert err.value.file_id == 5
@@ -286,7 +292,7 @@ def test_in_flight_detection_is_not_marked_never_started(status):
     """Something is already scanning — re-dispatching would duplicate the work."""
     with patch("app.services.redaction.llm_guard.resolve_effective_config", return_value=_cfg()):
         with pytest.raises(RedactionNotReadyError) as err:
-            resolve_llm_masking(MagicMock(), _media_file(status=status))
+            resolve_llm_masking(MagicMock(), _media_file(status=status), egress="local")
 
     assert err.value.never_started is False
 

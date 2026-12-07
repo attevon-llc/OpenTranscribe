@@ -45,6 +45,7 @@ from app.services.llm_service import LLMEndpointBlockedError
 from app.services.llm_service import LLMService
 from app.services.llm_types import LLMProvider
 from app.services.redaction.config import EffectiveRedactionConfig
+from app.services.redaction.llm_guard import ensure_prepared_for
 from app.utils.llm_log_safety import describe_llm_text
 from app.utils.llm_log_safety import log_llm_text_excerpt
 
@@ -347,6 +348,7 @@ IMPORTANT GUIDELINES:
         force_regenerate: bool = False,
         progress_callback: Callable[[str], None] | None = None,
         redaction_cfg: EffectiveRedactionConfig | None = None,
+        llm_egress: str | None = None,
     ) -> TopicExtractionResult | None:
         """
         Extract tag and collection suggestions from a transcript using LLM
@@ -371,6 +373,10 @@ IMPORTANT GUIDELINES:
                 the owner's policy does not require pre-LLM masking. Resolved by the
                 caller, not here: deciding what to do when spans are missing means
                 deferring a Celery task, which is not a service's concern.
+            llm_egress: Where ``redaction_cfg`` was resolved for
+                (``llm_guard.planned_llm_egress``). Text prepared for a local model, or for
+                none, is never sent to a remote provider: ``ensure_prepared_for`` raises
+                ``RedactionNotReadyError`` (retryable) and the caller re-prepares.
 
         Returns:
             A plain :class:`TopicExtractionResult`, or None when there was nothing
@@ -396,6 +402,11 @@ IMPORTANT GUIDELINES:
         if not llm_service:
             logger.warning(f"LLM not configured for user {inputs['user_id']}")
             return None
+        try:
+            ensure_prepared_for(llm_egress, llm_service.config, file_id=media_file_id)
+        except Exception:
+            llm_service.close()
+            raise
 
         # Notify: Building AI prompt
         if progress_callback:

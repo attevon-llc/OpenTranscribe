@@ -93,7 +93,9 @@ def summarization_env(db_session, monkeypatch):
     recorded: dict = {}
     monkeypatch.setattr(summ, "session_scope", tracker.scope)
     monkeypatch.setattr("app.tasks.summarization_inputs.session_scope", tracker.scope)
-    monkeypatch.setattr("app.tasks.summarization_inputs.resolve_llm_masking", lambda *a: None)
+    monkeypatch.setattr("app.tasks.summarization_inputs.resolve_llm_masking", lambda *a, **k: None)
+    # The fake service below stands for a remote provider; phase 1 plans for one.
+    monkeypatch.setattr("app.tasks.summarization_inputs.planned_llm_egress", lambda *a: "remote")
     monkeypatch.setattr(
         summ,
         "send_summary_notification",
@@ -204,7 +206,8 @@ def identification_env(db_session, monkeypatch):
     recorded: dict = {}
 
     monkeypatch.setattr(sid, "session_scope", tracker.scope)
-    monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file: None)
+    monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file, egress: None)
+    monkeypatch.setattr(sid, "planned_llm_egress", lambda *a: "remote")
     # The post-processing status report resolves the file and the quarantine check
     # through their OWN session_scope() on a real connection, which cannot see this
     # test's savepoint-isolated MediaFile — stub the report rather than bridge a second
@@ -359,7 +362,8 @@ def topic_extraction_env(db_session, monkeypatch):
     # phases. Patching only the task would let a service-side scope go unseen.
     monkeypatch.setattr(tex, "session_scope", tracker.scope)
     monkeypatch.setattr(tes, "session_scope", tracker.scope)
-    monkeypatch.setattr(tex, "resolve_llm_masking", lambda db, media_file: None)
+    monkeypatch.setattr(tex, "resolve_llm_masking", lambda db, media_file, egress: None)
+    monkeypatch.setattr(tex, "planned_llm_egress", lambda *a: "remote")
     monkeypatch.setattr(
         tex,
         "send_topic_extraction_notification",
@@ -481,7 +485,7 @@ def test_topic_extraction_defers_for_redaction_with_no_session_open(
     tracker = topic_extraction_env
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
 
-    def _not_ready(db, mf):
+    def _not_ready(db, mf, egress):
         raise RedactionNotReadyError("spans pending", retryable=True, file_id=int(mf.id))
 
     monkeypatch.setattr(tex, "resolve_llm_masking", _not_ready)

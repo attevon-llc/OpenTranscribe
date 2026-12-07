@@ -35,14 +35,17 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.exceptions import ResourceNotFoundError
 from app.core.queues import NLPPriority
+from app.core.redaction_config import EffectiveRedactionConfig
 from app.db.session_utils import session_scope
 from app.services.llm_budget import notification_extra
 from app.services.llm_budget import refusal_of
 from app.services.llm_usage import llm_usage_run
 from app.services.post_processing_status import announce_started
 from app.services.post_processing_status import tracks_post_processing
+from app.services.redaction.llm_guard import LLMEgress
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
+from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
 from app.services.topic_extraction_service import TopicExtractionService
 from app.tasks.hold_skip import SKIPPED_LEGAL_HOLD
@@ -126,8 +129,12 @@ def _record_task_start(task_id: str, user_id: int, file_id: int) -> None:
         update_task_status(db, task_id, "in_progress", progress=0.1)
 
 
-def _resolve_masking(file_uuid: str):
+def _resolve_masking(file_uuid: str) -> tuple[EffectiveRedactionConfig | None, LLMEgress]:
     """Phase 1b — the pre-LLM masking policy (short session, Postgres only).
+
+    Returns ``(config, egress)``: the masking config, and where it was resolved for
+    (``llm_guard.planned_llm_egress``), which phase 2 checks against the provider it
+    builds before sending.
 
     Topic extraction posts the transcript to a third-party provider, so it honours
     ``redact_before_llm`` the same way summarization and speaker ID do. The config
@@ -145,7 +152,8 @@ def _resolve_masking(file_uuid: str):
         media_file = get_file_by_uuid(db, file_uuid)
         if not media_file:
             raise ValueError(f"Media file with UUID {file_uuid} not found")
-        return resolve_llm_masking(db, media_file)
+        egress = planned_llm_egress(db, int(media_file.user_id))
+        return resolve_llm_masking(db, media_file, egress=egress), egress
 
 
 def _trigger_batch_grouping(user_id: int, upload_batch_id: int | None) -> None:
@@ -348,7 +356,7 @@ def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
 
         # Phase 1b — read (DB session open, Postgres only).
         try:
-            redaction_cfg = _resolve_masking(file_uuid)
+            redaction_cfg, llm_egress = _resolve_masking(file_uuid)
         except RedactionNotReadyError as not_ready:
             defer_for_redaction(self, not_ready)
             raise  # unreachable — defer_for_redaction always raises
@@ -381,13 +389,19 @@ def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
         # Phase 2 — the slow phase. NO DB session is held here: the service opens
         # a short read scope for the transcript, calls the provider with nothing
         # held, then reopens a short write scope for the TopicSuggestion row.
-        with llm_usage_run("topics", file_id=file_id):
-            result = extraction_service.extract_topics(
-                media_file_id=file_id,
-                force_regenerate=force_regenerate,
-                progress_callback=notify_progress,
-                redaction_cfg=redaction_cfg,
-            )
+        try:
+            with llm_usage_run("topics", file_id=file_id):
+                result = extraction_service.extract_topics(
+                    media_file_id=file_id,
+                    force_regenerate=force_regenerate,
+                    progress_callback=notify_progress,
+                    redaction_cfg=redaction_cfg,
+                    llm_egress=llm_egress,
+                )
+        except RedactionNotReadyError as not_ready:
+            # The connection turned remote after phase 1b masked for local (or none).
+            defer_for_redaction(self, not_ready)
+            raise  # unreachable — defer_for_redaction always raises
 
         if not result:
             logger.error(f"{_EXTRACTION_FAILED} for file {file_id}")

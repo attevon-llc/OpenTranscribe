@@ -23,7 +23,7 @@ def identification_task(db_session, monkeypatch):
 
     tracker = ScopeTracker(db_session)
     monkeypatch.setattr(sid, "session_scope", tracker.scope)
-    monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file: None)
+    monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file, egress: None)
     # The status report and the takedown check open their own sessions, which cannot see
     # this test's savepoint-isolated rows.
     monkeypatch.setattr("app.services.post_processing_status.report", lambda *a, **kw: False)

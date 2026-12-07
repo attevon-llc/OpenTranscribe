@@ -113,7 +113,7 @@ def world(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url
 
     monkeypatch.setattr(summ, "session_scope", tracker.scope)
     monkeypatch.setattr("app.tasks.summarization_inputs.session_scope", tracker.scope)
-    monkeypatch.setattr("app.tasks.summarization_inputs.resolve_llm_masking", lambda *a: None)
+    monkeypatch.setattr("app.tasks.summarization_inputs.resolve_llm_masking", lambda *a, **k: None)
     # The usage ledger opens its own scope; give it the test session rather than a second one.
     monkeypatch.setattr("app.db.session_utils.session_scope", tracker.scope)
 

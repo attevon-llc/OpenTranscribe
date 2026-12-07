@@ -49,7 +49,7 @@ def identify(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_
     model = {"name": "mock-speakers-json"}
 
     monkeypatch.setattr(sid, "session_scope", tracker.scope)
-    monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file: None)
+    monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file, egress: None)
     # The usage ledger opens its own scope; give it the test session rather than a second one.
     monkeypatch.setattr("app.db.session_utils.session_scope", tracker.scope)
     # The status report and quarantine check resolve the file through their OWN session, which

@@ -423,7 +423,7 @@ def test_topics_record_their_llm(db_session, media, scope_of):
             return_value=LLMSuggestionResponse(suggested_collections=[], suggested_tags=[]),
         ),
     ):
-        result = service.extract_topics(media.id)
+        result = service.extract_topics(media.id, llm_egress="remote")
 
     assert result is not None
     topics = _steps(db_session, media.id)["topics"]
@@ -448,6 +448,7 @@ def test_speaker_name_suggestions_record_their_llm(db_session, media, scope_of):
         "known_speakers": [],
         "metadata_context": "",
         "output_language": "en",
+        "llm_egress": "remote",
     }
     with (
         patch.object(mod, "session_scope", scope_of),

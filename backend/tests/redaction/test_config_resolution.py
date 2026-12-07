@@ -43,6 +43,7 @@ _EMPTY_ADMIN = {
     "force_export_redacted": False,
     "force_redact_before_llm": False,
     "force_mask_audio": False,
+    "mask_pii_for_remote_llm": True,
 }
 
 

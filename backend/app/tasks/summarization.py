@@ -52,6 +52,7 @@ from app.services.post_processing_status import report as report_post_processing
 from app.services.post_processing_status import tracks_post_processing
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
+from app.services.redaction.llm_guard import ensure_prepared_for
 from app.tasks.summarization_inputs import _load_summarization_inputs
 from app.utils.task_utils import task_error_text
 
@@ -259,6 +260,10 @@ def _generate_llm_summary(
     spans the provider round trip.
 
     Returns the summary payload, or ``None`` when no LLM provider is configured.
+
+    Raises:
+        RedactionNotReadyError: the provider is remote but phase 1 masked the transcript
+            for ``inputs["llm_egress"]`` local or none; the task defers and re-prepares.
     """
     start_time = time.time()
     llm_provider: str | None = None
@@ -290,6 +295,12 @@ def _generate_llm_summary(
 
     if not llm_service:
         return None  # Signal that no LLM is configured
+    try:
+        # The transcript was masked for the provider phase 1 planned; never send it elsewhere.
+        ensure_prepared_for(inputs.get("llm_egress"), llm_service.config, file_id=file_id)
+    except RedactionNotReadyError:
+        llm_service.close()
+        raise
 
     llm_provider = llm_service.config.provider
     llm_model = llm_service.config.model

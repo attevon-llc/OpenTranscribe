@@ -125,13 +125,14 @@ _ADMIN_POLICY_KEYS = (
     "redaction.force_export_redacted",
     "redaction.force_redact_before_llm",
     "redaction.force_mask_audio",
+    "redaction.mask_pii_for_remote_llm",
 )
 
 
 def _load_admin_policy(db: Session) -> dict:
     """Load the admin-forced governance floor from SystemSettings.
 
-    Reads all nine policy keys in a single SELECT (via ``get_settings_map``)
+    Reads every policy key in a single SELECT (via ``get_settings_map``)
     instead of one round-trip per key.
     """
     from app.services.system_settings_service import get_settings_map
@@ -160,6 +161,10 @@ def _load_admin_policy(db: Session) -> dict:
         "force_export_redacted": parse_bool(g("redaction.force_export_redacted"), False),
         "force_redact_before_llm": parse_bool(g("redaction.force_redact_before_llm"), False),
         "force_mask_audio": parse_bool(g("redaction.force_mask_audio"), False),
+        "mask_pii_for_remote_llm": parse_bool(
+            g("redaction.mask_pii_for_remote_llm"),
+            redaction_defaults.DEFAULT_REDACTION_MASK_PII_FOR_REMOTE_LLM,
+        ),
     }
 
 
@@ -301,6 +306,7 @@ def resolve_effective_config(
         or admin["force_mask_audio"],
         audio_mask_style=_audio_mask_style(prefs.get("redaction_audio_mask_style")),
         mask_audio_locked=admin["force_mask_audio"],
+        mask_pii_for_remote_llm=admin["mask_pii_for_remote_llm"],
     )
 
 
@@ -370,6 +376,7 @@ def most_restrictive_config() -> EffectiveRedactionConfig:
         redact_before_llm_locked=True,
         export_redacted=True,
         export_locked=True,
+        mask_pii_for_remote_llm=True,
     )
 
 
@@ -405,6 +412,8 @@ def union_effective_config(
       is normally a no-op; it is unioned anyway so a caller handed two policies from
       different sources (e.g. one already a fail-closed stand-in) never loses the
       lock by construction.
+    * ``mask_pii_for_remote_llm`` — OR, for the same reason: it is a deployment-wide
+      admin setting, and a stand-in policy must never shed it.
 
     Args:
         a: One resolved policy (either subject).
@@ -477,6 +486,10 @@ def union_effective_config(
     export_locked = bool(getattr(a, "export_locked", False)) or bool(
         getattr(b, "export_locked", False)
     )
+    # A missing attribute reads ON: the floor is the safe side of an unknown.
+    mask_pii_for_remote_llm = bool(getattr(a, "mask_pii_for_remote_llm", True)) or bool(
+        getattr(b, "mask_pii_for_remote_llm", True)
+    )
 
     return EffectiveRedactionConfig(
         enabled=enabled,
@@ -492,6 +505,7 @@ def union_effective_config(
         redact_before_llm_locked=redact_before_llm_locked,
         export_redacted=export_redacted,
         export_locked=export_locked,
+        mask_pii_for_remote_llm=mask_pii_for_remote_llm,
     )
 
 

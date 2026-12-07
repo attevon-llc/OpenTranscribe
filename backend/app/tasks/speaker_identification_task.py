@@ -45,6 +45,8 @@ from app.services.permission_service import org_scope_pred
 from app.services.post_processing_status import tracks_post_processing
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
+from app.services.redaction.llm_guard import ensure_prepared_for
+from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
 from app.utils.speaker_identity_detail import llm_detail
 from app.utils.speaker_identity_source import record_suggestion
@@ -537,8 +539,10 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
         # `force_redact_before_llm` floor) had no effect on speaker
         # identification. Defer if spans aren't cached; fail closed if the
         # policy cannot be resolved at all.
+        # Keyed by WHERE the text goes: a remote provider gets the remote-LLM floor (D1).
+        llm_egress = planned_llm_egress(db, user_id)
         try:
-            redaction_cfg = resolve_llm_masking(db, media_file)
+            redaction_cfg = resolve_llm_masking(db, media_file, egress=llm_egress)
         except RedactionNotReadyError:
             # ``defer_for_redaction`` needs the bound task and must not run with
             # this session open — the caller handles it.
@@ -580,6 +584,7 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
         "metadata_context": metadata_context,
         "gender_context": gender_context,
         "output_language": output_language,
+        "llm_egress": llm_egress,
     }
 
 
@@ -645,6 +650,7 @@ def identify_speakers_llm_task(self, file_uuid: str):
             inputs["metadata_context"],
             inputs["output_language"],
             gender_context=inputs.get("gender_context", ""),
+            llm_egress=inputs.get("llm_egress"),
         )
 
         if predictions is None:
@@ -710,6 +716,7 @@ def _generate_predictions(
     metadata_context: str = "",
     output_language: str = DEFAULT_LLM_OUTPUT_LANGUAGE,
     gender_context: str = "",
+    llm_egress: str | None = None,
 ) -> dict[str, Any] | None:
     """Phase 2 — run the LLM. **No DB session is held here.**
 
@@ -726,6 +733,9 @@ def _generate_predictions(
     Raises:
         SQLAlchemyError: the LLM settings could not be read. Outside the ``try`` so the
             task records a failure, not a success with no predictions.
+        RedactionNotReadyError: the provider is remote but phase 1 masked for
+            ``llm_egress`` local or none (``llm_guard.ensure_prepared_for``); the task
+            defers and the next attempt re-prepares.
     """
     llm_service = _create_llm_service(user_id)
     if llm_service is None:
@@ -734,6 +744,12 @@ def _generate_predictions(
             f"for file {file_id}"
         )
         return None
+    try:
+        # Phase 1 masked for ``llm_egress``; text prepared for a local model never goes remote.
+        ensure_prepared_for(llm_egress, llm_service.config, file_id=file_id)
+    except RedactionNotReadyError:
+        llm_service.close()
+        raise
 
     try:
         logger.info(f"Starting LLM speaker identification for file {file_id}")

@@ -2,7 +2,7 @@
 //! job's PCM on the blocking pool, from a small pool of loaded models (a model is built once and
 //! reused across jobs, its state reset between recordings).
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ot_engine_audio::spool::PcmRead;
 use ot_engine_core::EngineError;
@@ -57,6 +57,38 @@ impl VadPool {
         })
     }
 
+    /// Lends a model for the length of a live session.
+    ///
+    /// # Errors
+    ///
+    /// The load's error when the pool is empty and the model cannot be built.
+    pub fn lease(self: &Arc<Self>) -> Result<LeasedVad, VadError> {
+        let model = self.take()?;
+        Ok(LeasedVad {
+            model: Some(model),
+            pool: Arc::clone(self),
+        })
+    }
+
+    fn take(&self) -> Result<Box<dyn VadModel>, VadError> {
+        let pooled = self
+            .idle
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop();
+        match pooled {
+            Some(m) => Ok(m),
+            None => self.source.load(),
+        }
+    }
+
+    fn give_back(&self, model: Box<dyn VadModel>) {
+        let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
+        if idle.len() < self.max_idle {
+            idle.push(model);
+        }
+    }
+
     /// Scans the whole of a finished recording. Blocking: run it on the blocking pool.
     ///
     /// # Errors
@@ -67,15 +99,7 @@ impl VadPool {
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
     ) -> Result<VadFrames, EngineError> {
-        let pooled = self
-            .idle
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .pop();
-        let model = match pooled {
-            Some(m) => m,
-            None => self.source.load().map_err(vad_error)?,
-        };
+        let model = self.take().map_err(vad_error)?;
         let mut scan = VadScan::new(model, DEFAULT_BLOCK_FRAMES);
         while !scan.is_finished() {
             if cancel.is_cancelled() {
@@ -88,11 +112,39 @@ impl VadPool {
             }
         }
         let (frames, model) = scan.into_parts();
-        let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
-        if idle.len() < self.max_idle {
-            idle.push(model);
-        }
+        self.give_back(model);
         Ok(frames)
+    }
+}
+
+/// A model on loan from a [`VadPool`] for one live session; it goes back (state reset) when the
+/// session ends, so a session costs a model load only when the pool is empty.
+pub struct LeasedVad {
+    model: Option<Box<dyn VadModel>>,
+    pool: Arc<VadPool>,
+}
+
+impl VadModel for LeasedVad {
+    fn push(&mut self, pcm: &[f32]) -> Result<&[f32], VadError> {
+        match self.model.as_mut() {
+            Some(m) => m.push(pcm),
+            None => Err(VadError::Runtime("the leased model is gone".to_owned())),
+        }
+    }
+
+    fn reset(&mut self) {
+        if let Some(m) = self.model.as_mut() {
+            m.reset();
+        }
+    }
+}
+
+impl Drop for LeasedVad {
+    fn drop(&mut self) {
+        if let Some(mut m) = self.model.take() {
+            m.reset();
+            self.pool.give_back(m);
+        }
     }
 }
 

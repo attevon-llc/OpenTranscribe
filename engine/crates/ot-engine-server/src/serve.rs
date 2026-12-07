@@ -143,16 +143,19 @@ pub async fn bind(
         not_ready,
         jobs: _,
         card,
+        live_asr,
     } = components;
-    let live = crate::live::mount(&settings.config.live, &metrics, &secret, card.as_ref());
-    let mut served = vec!["admin.capacity", "jobs.forget"];
-    if job_pipeline.is_some() {
-        served.push("result.chunked");
-    }
-    served.extend(features);
-    if let Some(m) = &live {
-        served.extend(m.features());
-    }
+    let live = crate::live::mount(
+        &settings.config,
+        &metrics,
+        &secret,
+        card.as_ref(),
+        crate::live_asr::LiveAsrDeps {
+            admission: &admission,
+            sources: &live_asr,
+        },
+    );
+    let served = served_features(job_pipeline.is_some(), features, live.as_ref());
     let jobs = job_pipeline.map(|pipeline| {
         JobRegistry::start(
             settings.registry.clone(),
@@ -203,6 +206,23 @@ pub async fn bind(
         secret,
         live,
     })
+}
+
+/// The features this engine advertises: the server's own, the registrations', and live's.
+fn served_features(
+    has_jobs: bool,
+    registered: Vec<&'static str>,
+    live: Option<&crate::live::LiveMount>,
+) -> Vec<&'static str> {
+    let mut served = vec!["admin.capacity", "jobs.forget"];
+    if has_jobs {
+        served.push("result.chunked");
+    }
+    served.extend(registered);
+    if let Some(m) = live {
+        served.extend(m.features());
+    }
+    served
 }
 
 /// How often the degraded check is re-read; readiness itself is mirrored on every change.

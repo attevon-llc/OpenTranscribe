@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use ot_engine_audio::source::{S3Config, s3_store};
-use ot_engine_config::LiveConfig;
+use ot_engine_config::{EngineConfig, LiveConfig};
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{KeySet, RedisJtiStore};
 use ot_engine_live::control::{ControlError, LiveControl, SessionEnd};
@@ -37,6 +37,7 @@ use ot_engine_gpu::Governor;
 use ot_engine_live::service::SessionAdmission;
 
 use crate::gpu_glue::CardLedger;
+use crate::live_asr::LiveAsrDeps;
 use crate::live_cap::CardCap;
 use crate::secret::Secret;
 
@@ -50,12 +51,13 @@ const REDIS_TIMEOUT: Duration = Duration::from_secs(2);
 const CONTROL_CONNECT: Duration = Duration::from_secs(2);
 
 /// The parts this engine builds sessions from. Each Wave 4 lane adds its part here: the ASR
-/// engines (L4-B1, L4-B2), the diarizer (L4-C), the matcher (L4-G). The archive is mounted only
-/// when `[live.archive]` names a store; without one, or when the store cannot be built, sessions
-/// run with no archive and `SessionEnded` says so.
-fn parts(cfg: &LiveConfig) -> LiveParts {
+/// engines (L4-B1, L4-B2 in [`crate::live_asr`]), the diarizer (L4-C), the matcher (L4-G). The
+/// archive is mounted only when `[live.archive]` names a store; without one, or when the store
+/// cannot be built, sessions run with no archive and `SessionEnded` says so.
+fn parts(config: &EngineConfig, asr: LiveAsrDeps<'_>) -> LiveParts {
     LiveParts {
-        archive: archive(cfg),
+        asr: crate::live_asr::engines(config, asr),
+        archive: archive(&config.live),
         ..LiveParts::default()
     }
 }
@@ -95,15 +97,16 @@ pub(crate) struct LiveMount {
 
 /// Builds the live service from `[live]`; `None` when no slot is configured or it cannot start.
 pub(crate) fn mount(
-    cfg: &LiveConfig,
+    config: &EngineConfig,
     metrics: &Arc<EngineMetrics>,
     secret: &Secret,
     card: Option<&CardLedger>,
+    asr: LiveAsrDeps<'_>,
 ) -> Option<LiveMount> {
-    if !cfg.enabled() {
+    if !config.live.enabled() {
         return None;
     }
-    match build(cfg, metrics, secret, card) {
+    match build(config, metrics, secret, card, asr) {
         Ok(m) => Some(m),
         Err(e) => {
             tracing::error!(error = %e, "live sessions are off");
@@ -113,11 +116,13 @@ pub(crate) fn mount(
 }
 
 fn build(
-    cfg: &LiveConfig,
+    config: &EngineConfig,
     metrics: &Arc<EngineMetrics>,
     secret: &Secret,
     card: Option<&CardLedger>,
+    asr: LiveAsrDeps<'_>,
 ) -> Result<LiveMount, String> {
+    let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
     let control = TonicLiveControl::new(&cfg.control_url, secret)?;
@@ -147,7 +152,7 @@ fn build(
         admission: cap
             .as_ref()
             .map(|c| Arc::clone(c) as Arc<dyn SessionAdmission>),
-        parts: parts(cfg),
+        parts: parts(config, asr),
         control: Arc::new(control),
         revocations: Revocations::default(),
         metrics: Arc::clone(metrics),

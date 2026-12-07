@@ -37,5 +37,6 @@ key, the corpus-record date) stay in `scripts/corpus_injection/eval_rows.py`; `C
 - **`Name:` prefixes in SRT/SBV are a heuristic**, applied only when the caller sets
   `ParseHints.speaker_prefix_names`; a WebVTT `<v Name>` span is a declared speaker and always used.
 - Imported text is untrusted RAG input: data, never instructions (masking rules unchanged).
-- `ot_json` reads schema **v1** (the current export). v2 arrives with L-IMP2 and shares its Pydantic
-  model with the exporter.
+- `ot_json` reads schema **v1** (the current export). v2 arrives with L-IMP2: the model is
+  `schemas/transcript_export_v2.TranscriptExportV2` (the exporter builds it; it ignores unknown fields).
+  A v2 file already parses with the v1 reader (`filename`, `segments[].speaker/text/times` are kept).

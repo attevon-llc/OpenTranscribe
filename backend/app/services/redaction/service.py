@@ -18,6 +18,9 @@ from app.core.config import settings
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
+from app.services.engine_roles.roles import EngineRole
+from app.services.engine_roles.unavailable import RoleUnavailable
+from app.services.engine_roles.unavailable import role_unavailable
 from app.services.llm_budget import LLMBudgetExceededError
 from app.services.llm_usage import llm_usage_run
 from app.services.redaction.config import detection_config_for_all
@@ -25,6 +28,7 @@ from app.services.redaction.config import detector_language_support
 from app.services.redaction.config import normalize_language
 from app.services.redaction.detectors import DetectorUnavailableError
 from app.services.redaction.detectors import wordlist
+from app.services.redaction.engine_waiting import RedactionEngineWaitingError
 from app.services.redaction.rescan_coordination import SCAN_COMING
 from app.services.redaction.rescan_coordination import finish_scan
 from app.services.redaction.rescan_coordination import lock_redaction_status
@@ -81,12 +85,14 @@ class RedactionService:
         return pii_count
 
     @staticmethod
-    def _batch_pii(segments, det_cfg, run_pii, file_id, failures, unavailable):
+    def _batch_pii(segments, det_cfg, run_pii, file_id, failures, unavailable, transient):
         """Analyse every segment's PII in the engine, 64 chunks per call, at the bulk class.
 
         Returns ``(spans_per_segment, run_pii)``. A ``None`` batch means PII did not run: the
         engine could not run it (``unavailable``) or a call failed (``failures`` only), and
-        ``run_pii`` comes back ``False`` so no segment is re-analysed one by one.
+        ``run_pii`` comes back ``False`` so no segment is re-analysed one by one. ``transient``
+        receives ``"pii"`` -> the role's unavailability when the failure says the role is not
+        serving right now.
         """
         if not run_pii:
             return None, run_pii
@@ -100,9 +106,10 @@ class RedactionService:
             failures.append("pii")
             unavailable.append("pii")
             return None, False
-        except Exception:  # per-detector isolation: recorded in `failures`, file marked FAILED
+        except Exception as exc:  # per-detector isolation: recorded in `failures`
             logger.warning("PII detection failed for file %s", file_id, exc_info=True)
             failures.append("pii")
+            transient["pii"] = role_unavailable(exc, EngineRole.TEXT_PII)
             return None, False
 
     @staticmethod
@@ -224,6 +231,56 @@ class RedactionService:
         )
 
     @staticmethod
+    def _raise_if_waiting(waiting_on: RoleUnavailable | None) -> None:
+        """Stop the task on a scan left pending for an engine role, so it retries and waits."""
+        if waiting_on is not None:
+            raise RedactionEngineWaitingError(waiting_on)
+
+    @staticmethod
+    def _waiting_role(
+        hard_failures: list[str], transient: dict[str, RoleUnavailable | None]
+    ) -> RoleUnavailable | None:
+        """The role to wait for when EVERY failed detector failed because its role is not serving."""
+        roles = [transient.get(name) for name in hard_failures]
+        first = roles[0] if roles else None
+        return first if all(roles) else None
+
+    @staticmethod
+    def _degraded_outcome(
+        file_id: int, hard_failures: list[str], waiting_on: RoleUnavailable | None
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The ``(terminal values, result)`` of a scan whose detectors raised.
+
+        A role that is not serving right now (``waiting_on``) is not a verdict on the
+        transcript: the scan goes back to PENDING (``llm_guard`` defers on it and retries) and
+        the task waits for the role. Anything else is FAILED, because detection runs once and
+        marking a degraded pass DONE would record "no PII found" for a transcript nobody
+        finished scanning (issue #324). FAILED keeps the file eligible for re-detection and the
+        spans that DID succeed are kept; no reader trusts a pending or failed file.
+        """
+        if waiting_on is not None:
+            logger.warning(
+                "Redaction detection for file %s is waiting for engine role(s) %s; left pending",
+                file_id,
+                hard_failures,
+            )
+            return (
+                {"redaction_status": redaction_defaults.REDACTION_STATUS_PENDING},
+                {"status": "waiting", "detectors": hard_failures},
+            )
+        logger.error(
+            "Redaction detection for file %s completed with failed detectors %s; "
+            "marking FAILED so it is re-run rather than caching an incomplete "
+            "result as clean. Partial spans found so far were kept.",
+            file_id,
+            hard_failures,
+        )
+        return (
+            {"redaction_status": redaction_defaults.REDACTION_STATUS_FAILED},
+            {"status": "failed", "reason": "detector_failure", "detectors": hard_failures},
+        )
+
+    @staticmethod
     def detect_and_store(db: Session, file_id: int) -> dict:
         """Detect + cache redaction spans for every segment of a file. Idempotent."""
         media = db.query(MediaFile).filter(MediaFile.id == file_id).first()
@@ -286,6 +343,10 @@ class RedactionService:
         # install a missing dependency. See DetectorUnavailableError for why that
         # distinction is load-bearing rather than cosmetic.
         detector_unavailable: list[str] = []
+        # Of the detectors that raised, the ones whose engine role is merely not serving RIGHT
+        # NOW (loading, draining, busy, unreachable): the value is None for any other failure.
+        # Such a scan waits for the role instead of being marked FAILED (see below).
+        transient_failures: dict[str, RoleUnavailable | None] = {}
 
         # Did the LLM detector actually EXAMINE the text? `detect_with_llm` returns `{}` both
         # when a working model found nothing and when the provider raised, so this sink is the
@@ -309,6 +370,9 @@ class RedactionService:
                 detector_unavailable.append("llm")
 
         pii_count = 0
+        waiting_on: RoleUnavailable | None = None
+        terminal: dict[str, Any]
+        result: dict[str, Any]
         try:
             # Batch toxicity scoring across all segments in one model pass (much
             # faster than per-segment). Skipped for unsupported languages.
@@ -328,13 +392,20 @@ class RedactionService:
                     logger.warning("Toxicity detector unavailable for file %s: %s", file_id, exc)
                     detector_failures.append("toxicity")
                     detector_unavailable.append("toxicity")
-                except Exception:  # per-detector isolation: recorded in detector_failures
+                except Exception as exc:  # per-detector isolation: recorded in detector_failures
                     # It ran and threw. Worth re-running, so this one IS a failure.
                     logger.warning("Batch toxicity failed for file %s", file_id, exc_info=True)
                     detector_failures.append("toxicity")
+                    transient_failures["toxicity"] = role_unavailable(exc, EngineRole.TEXT_CLASSIFY)
 
             pii_batch, run_pii = RedactionService._batch_pii(
-                segments, det_cfg, run_pii, file_id, detector_failures, detector_unavailable
+                segments,
+                det_cfg,
+                run_pii,
+                file_id,
+                detector_failures,
+                detector_unavailable,
+                transient_failures,
             )
 
             pii_count += RedactionService._apply_segment_spans(
@@ -366,29 +437,10 @@ class RedactionService:
 
             hard_failures = sorted(set(detector_failures) - set(unavailable))
             if hard_failures:
-                # Do NOT cache a degraded pass as DONE. Detection runs once and is
-                # never re-run, so marking this complete would permanently record
-                # "no PII found" for a transcript nobody actually finished scanning
-                # (issue #324). FAILED keeps the file eligible for re-detection.
-                #
-                # The spans that DID succeed are committed — they are real findings
-                # and dropping them would be strictly worse — but the status makes
-                # clear the result is partial.
-                logger.error(
-                    "Redaction detection for file %s completed with failed detectors %s; "
-                    "marking FAILED so it is re-run rather than caching an incomplete "
-                    "result as clean. Partial spans found so far were kept.",
-                    file_id,
-                    hard_failures,
+                waiting_on = RedactionService._waiting_role(hard_failures, transient_failures)
+                terminal, result = RedactionService._degraded_outcome(
+                    file_id, hard_failures, waiting_on
                 )
-                terminal: dict[str, Any] = {
-                    "redaction_status": redaction_defaults.REDACTION_STATUS_FAILED
-                }
-                result: dict[str, Any] = {
-                    "status": "failed",
-                    "reason": "detector_failure",
-                    "detectors": hard_failures,
-                }
             else:
                 # WHICH detectors this scan's spans reflect (v392). Written in the same
                 # commit as DONE, because the whole point is that the two must never be
@@ -426,6 +478,7 @@ class RedactionService:
             result = {"status": "failed", "error": str(exc)}
 
         if finish_scan(db, file_id, terminal):
+            RedactionService._raise_if_waiting(waiting_on)
             return result
         # An edit re-marked the file ``pending`` while this scan read the old text. The spans
         # just committed address that old text, so the file stays withheld and one more scan

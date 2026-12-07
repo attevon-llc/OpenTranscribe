@@ -188,7 +188,8 @@ class TestLLMSharingVisibility:
 
 
 class TestLLMSharingAPIKeySecurity:
-    """API keys must NEVER be exposed to non-owners."""
+    """A shared config says it has a key and never carries it (no route serves a stored key:
+    ``tests/api/test_secrets_are_write_only.py``)."""
 
     def test_shared_config_has_no_api_key_in_list(
         self, client, db_session, normal_user, other_user, other_user_auth_headers
@@ -202,25 +203,6 @@ class TestLLMSharingAPIKeySecurity:
         cfg = shared[0]
         assert cfg["has_api_key"] is True
         assert "api_key" not in cfg
-
-    def test_non_owner_cannot_get_api_key(
-        self, client, db_session, normal_user, other_user, other_user_auth_headers
-    ):
-        """Non-owner requesting GET /config/{uuid}/api-key should get 403."""
-        cfg = _create_llm_config(db_session, normal_user, shared=True)
-        resp = client.get(
-            f"/api/llm-settings/config/{cfg.uuid}/api-key", headers=other_user_auth_headers
-        )
-        assert resp.status_code == 403
-
-    def test_owner_can_get_api_key(self, client, db_session, normal_user, user_token_headers):
-        """Owner requesting GET /config/{uuid}/api-key should succeed."""
-        cfg = _create_llm_config(db_session, normal_user, shared=True, api_key="sk-owner-key")
-        resp = client.get(
-            f"/api/llm-settings/config/{cfg.uuid}/api-key", headers=user_token_headers
-        )
-        assert resp.status_code == 200
-        assert resp.json()["api_key"] is not None
 
 
 class TestLLMSharingAccessControl:

@@ -632,7 +632,6 @@ services:
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
       - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
-      - CPU_WORKER_CONCURRENCY=${CPU_WORKER_CONCURRENCY:-8}
       # Internal Docker network settings (same as backend)
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
@@ -1070,7 +1069,6 @@ services:
       # a connection; tests/unit/test_db_connection_budget.py counts it against max_connections.
       - DB_POOL_SIZE=4
       - DB_MAX_OVERFLOW=0
-      - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
       - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}

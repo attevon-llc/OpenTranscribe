@@ -234,8 +234,22 @@ def test_a_render_needs_the_feature_of_its_kind_not_its_neighbours() -> None:
         bitrate_kbps=128,
     )
 
+    export = pb.RenderRequest(
+        source=pb.Source(presigned_url="http://minio/a"),
+        kind=pb.RENDER_KIND_AUDIO_EXPORT,
+        audio_format=pb.AUDIO_EXPORT_FORMAT_MP3,
+    )
+    mux = pb.RenderRequest(
+        source=pb.Source(presigned_url="http://minio/a"),
+        kind=pb.RENDER_KIND_SUBTITLE_MUX,
+        subtitle_container=pb.SUBTITLE_CONTAINER_MKV,
+        subtitles=b"1\n",
+    )
+
     assert contract.required_features(wav) == ["media.wav"]
     assert contract.required_features(aac) == ["media.rendition"]
+    assert contract.required_features(export) == ["media.audio_export"]
+    assert contract.required_features(mux) == ["media.subtitle_mux"]
 
 
 def test_a_stitch_and_a_waveform_each_need_their_own_feature() -> None:

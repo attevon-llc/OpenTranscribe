@@ -14,10 +14,12 @@ use crate::ingest::audio::AudioIngest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The features the `MediaService` serves (besides `media.redact`, which it does not yet).
-pub const FEATURES: [&str; 6] = [
+pub const FEATURES: [&str; 8] = [
+    "media.audio_export",
     "media.probe",
     "media.rendition",
     "media.stitch",
+    "media.subtitle_mux",
     "media.thumbnail",
     "media.waveform",
     "media.wav",

@@ -16,11 +16,23 @@ use crate::child::{reap, spawn_child};
 pub const PINNED_VERSION: &str = env!("OT_FFMPEG_PINNED_VERSION");
 
 /// Encoders the engine uses: PCM for decode, AAC for renditions, WebP for thumbnails, H.264 for
-/// the playback lanes.
-pub const REQUIRED_ENCODERS: &[&str] = &["pcm_s16le", "aac", "libwebp", "libx264"];
+/// the playback lanes and stitches, MP3 for audio exports, and the `mov_text` and SRT subtitle
+/// tracks of a subtitle mux.
+pub const REQUIRED_ENCODERS: &[&str] = &[
+    "pcm_s16le",
+    "aac",
+    "libwebp",
+    "libx264",
+    "libmp3lame",
+    "mov_text",
+    "srt",
+];
 
-/// Muxers the engine uses: raw PCM and WAV, MP4/M4A, WebP, and HLS/segment for the playback lanes.
-pub const REQUIRED_MUXERS: &[&str] = &["s16le", "wav", "mp4", "ipod", "webp", "hls", "segment"];
+/// Muxers the engine uses: raw PCM and WAV, MP4/M4A, MP3 and Matroska (audio exports and subtitle
+/// muxes), WebP, and HLS/segment for the playback lanes.
+pub const REQUIRED_MUXERS: &[&str] = &[
+    "s16le", "wav", "mp4", "ipod", "mp3", "matroska", "webp", "hls", "segment",
+];
 
 /// Demuxers the engine names (the rest are picked by probing): the concat list a stitch reads.
 pub const REQUIRED_DEMUXERS: &[&str] = &["concat"];

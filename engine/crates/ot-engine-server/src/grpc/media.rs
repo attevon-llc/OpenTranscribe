@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use futures_util::{Stream, StreamExt as _};
 use ot_engine_audio::errors::DecodeError;
-use ot_engine_audio::ffmpeg::args::{RenditionSpec, StitchSpec, ThumbnailSpec};
+use ot_engine_audio::ffmpeg::args::{
+    RenditionSpec, StitchSpec, SubtitleMuxSpec, SubtitleTarget, ThumbnailSpec,
+};
 use ot_engine_audio::ffmpeg::ffprobe::StreamInfo;
 use ot_engine_audio::ffmpeg::log::StreamKind;
 use ot_engine_audio::ffmpeg::media;
@@ -31,6 +33,12 @@ use crate::state::Features;
 /// Largest rendition or WAV, bytes (a 24-hour recording at 320 kb/s; 16 kHz mono s16 is 2.8 GB
 /// a day).
 const MAX_RENDITION_BYTES: u64 = 4 << 30;
+
+/// Largest audio export, bytes (an `original` copy of a long recording, or its WAV).
+const MAX_EXPORT_BYTES: u64 = 16 << 30;
+
+/// Largest SRT text of a subtitle mux, bytes.
+const MAX_SUBTITLE_BYTES: usize = 16 << 20;
 
 /// Largest stitched file, bytes.
 const MAX_STITCH_BYTES: u64 = 64 << 30;
@@ -151,7 +159,11 @@ type RedactStream = Pin<Box<dyn Stream<Item = Result<pb::RedactResponse, Status>
 
 /// Streams the rendition file in chunks; the last chunk carries its size and SHA-256. The file
 /// is removed when the stream ends or is dropped.
-fn rendition_stream<P>(path: P, chunk_bytes: usize) -> RenditionStream
+fn rendition_stream<P>(
+    path: P,
+    chunk_bytes: usize,
+    chosen: Option<(&'static str, &'static str)>,
+) -> RenditionStream
 where
     P: AsRef<std::path::Path> + Send + Sync + 'static,
 {
@@ -198,6 +210,8 @@ where
                         last: true,
                         bytes: s.total,
                         sha256: hash.iter().map(|b| format!("{b:02x}")).collect(),
+                        extension: chosen.map(|(e, _)| e.to_owned()).unwrap_or_default(),
+                        content_type: chosen.map(|(_, t)| t.to_owned()).unwrap_or_default(),
                     };
                     Some((Ok(last), s))
                 }
@@ -225,7 +239,7 @@ fn stitch_stream<P>(path: P, chunk_bytes: usize) -> StitchStream
 where
     P: AsRef<std::path::Path> + Send + Sync + 'static,
 {
-    Box::pin(rendition_stream(path, chunk_bytes).map(|item| {
+    Box::pin(rendition_stream(path, chunk_bytes, None).map(|item| {
         item.map(|c| pb::StitchResponse {
             data: c.data,
             last: c.last,
@@ -309,39 +323,87 @@ impl pb::media_service_server::MediaService for MediaGrpc {
         if kind == pb::RenderKind::PlaybackAac && (r.bitrate_kbps == 0 || r.bitrate_kbps > 512) {
             return Err(self.status(&invalid("bitrate_kbps must be 1..=512")));
         }
+        if kind == pb::RenderKind::AudioExport
+            && r.audio_format() == pb::AudioExportFormat::Unspecified
+        {
+            return Err(self.status(&invalid("audio_format is required")));
+        }
+        if kind == pb::RenderKind::SubtitleMux
+            && (r.subtitle_container() == pb::SubtitleContainer::Unspecified
+                || r.subtitles.is_empty()
+                || r.subtitles.len() > MAX_SUBTITLE_BYTES)
+        {
+            return Err(self.status(&invalid(
+                "subtitle_container and 1 B to 16 MiB of subtitles are required",
+            )));
+        }
         let (source, limits) = self
             .prepare(&r.required_features, r.source.as_ref(), r.deadline_s)
             .await?;
         let track = r.audio_stream_index.unwrap_or(0);
-        let path = if kind == pb::RenderKind::Wav16kMono {
-            media::wav(
-                self.ingest.runner(),
-                source,
-                track,
-                MAX_RENDITION_BYTES,
-                limits,
-            )
-            .await
-        } else {
-            // The probe decides what v0.7.0 decided from ffprobe: stereo above two channels,
-            // 48 kHz above 48 kHz.
-            let info = media::probe(self.ingest.runner(), Arc::clone(&source), limits)
-                .await
-                .map_err(|e| self.decode_status(e))?;
-            let audio = info.audio(track);
-            let spec = RenditionSpec {
-                audio_stream: track,
-                bitrate_kbps: r.bitrate_kbps,
-                downmix_to_stereo: audio.and_then(|a| a.channels).is_some_and(|c| c > 2),
-                resample_to_48k: audio
-                    .and_then(|a| a.sample_rate)
-                    .is_some_and(|s| s > 48_000),
-                max_bytes: MAX_RENDITION_BYTES,
-            };
-            media::render(self.ingest.runner(), source, &spec, limits).await
-        }
-        .map_err(|e| self.decode_status(e))?;
-        Ok(Response::new(rendition_stream(path, self.chunk_bytes)))
+        let runner = self.ingest.runner();
+        let (path, chosen) = match kind {
+            pb::RenderKind::Wav16kMono => (
+                media::wav(runner, source, track, MAX_RENDITION_BYTES, limits).await,
+                None,
+            ),
+            pb::RenderKind::AudioExport => {
+                let format = match r.audio_format() {
+                    pb::AudioExportFormat::Mp3 => media::ExportFormat::Mp3,
+                    pb::AudioExportFormat::Wav => media::ExportFormat::Wav,
+                    _ => media::ExportFormat::Original,
+                };
+                let asked = media::ExportRequest {
+                    format,
+                    audio_stream: track,
+                    max_bytes: MAX_EXPORT_BYTES,
+                };
+                match media::audio_export(runner, source, asked, limits).await {
+                    Ok(export) => (
+                        Ok(export.path),
+                        Some((export.extension, export.content_type)),
+                    ),
+                    Err(e) => (Err(e), None),
+                }
+            }
+            pb::RenderKind::SubtitleMux => {
+                let spec = SubtitleMuxSpec {
+                    target: match r.subtitle_container() {
+                        pb::SubtitleContainer::Mkv => SubtitleTarget::Mkv,
+                        _ => SubtitleTarget::Mp4,
+                    },
+                    max_bytes: MAX_STITCH_BYTES,
+                };
+                (
+                    media::subtitle_mux(runner, source, &r.subtitles, &spec, limits).await,
+                    None,
+                )
+            }
+            _ => {
+                // The probe decides what v0.7.0 decided from ffprobe: stereo above two channels,
+                // 48 kHz above 48 kHz.
+                let info = media::probe(runner, Arc::clone(&source), limits)
+                    .await
+                    .map_err(|e| self.decode_status(e))?;
+                let audio = info.audio(track);
+                let spec = RenditionSpec {
+                    audio_stream: track,
+                    bitrate_kbps: r.bitrate_kbps,
+                    downmix_to_stereo: audio.and_then(|a| a.channels).is_some_and(|c| c > 2),
+                    resample_to_48k: audio
+                        .and_then(|a| a.sample_rate)
+                        .is_some_and(|s| s > 48_000),
+                    max_bytes: MAX_RENDITION_BYTES,
+                };
+                (media::render(runner, source, &spec, limits).await, None)
+            }
+        };
+        let path = path.map_err(|e| self.decode_status(e))?;
+        Ok(Response::new(rendition_stream(
+            path,
+            self.chunk_bytes,
+            chosen,
+        )))
     }
 
     async fn stitch(

@@ -100,6 +100,21 @@ class RenderKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RENDER_KIND_UNSPECIFIED: _ClassVar[RenderKind]
     RENDER_KIND_PLAYBACK_AAC: _ClassVar[RenderKind]
     RENDER_KIND_WAV_16K_MONO: _ClassVar[RenderKind]
+    RENDER_KIND_AUDIO_EXPORT: _ClassVar[RenderKind]
+    RENDER_KIND_SUBTITLE_MUX: _ClassVar[RenderKind]
+
+class AudioExportFormat(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    AUDIO_EXPORT_FORMAT_UNSPECIFIED: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_MP3: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_WAV: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_ORIGINAL: _ClassVar[AudioExportFormat]
+
+class SubtitleContainer(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SUBTITLE_CONTAINER_UNSPECIFIED: _ClassVar[SubtitleContainer]
+    SUBTITLE_CONTAINER_MP4: _ClassVar[SubtitleContainer]
+    SUBTITLE_CONTAINER_MKV: _ClassVar[SubtitleContainer]
 PRIORITY_UNSPECIFIED: Priority
 PRIORITY_INTERACTIVE: Priority
 PRIORITY_BULK: Priority
@@ -158,6 +173,15 @@ MEDIA_STREAM_KIND_SUBTITLE: MediaStreamKind
 RENDER_KIND_UNSPECIFIED: RenderKind
 RENDER_KIND_PLAYBACK_AAC: RenderKind
 RENDER_KIND_WAV_16K_MONO: RenderKind
+RENDER_KIND_AUDIO_EXPORT: RenderKind
+RENDER_KIND_SUBTITLE_MUX: RenderKind
+AUDIO_EXPORT_FORMAT_UNSPECIFIED: AudioExportFormat
+AUDIO_EXPORT_FORMAT_MP3: AudioExportFormat
+AUDIO_EXPORT_FORMAT_WAV: AudioExportFormat
+AUDIO_EXPORT_FORMAT_ORIGINAL: AudioExportFormat
+SUBTITLE_CONTAINER_UNSPECIFIED: SubtitleContainer
+SUBTITLE_CONTAINER_MP4: SubtitleContainer
+SUBTITLE_CONTAINER_MKV: SubtitleContainer
 
 class S3Object(_message.Message):
     __slots__ = ("bucket", "key", "version_id")
@@ -889,7 +913,7 @@ class ThumbnailResponse(_message.Message):
     def __init__(self, webp: _Optional[bytes] = ...) -> None: ...
 
 class RenderRequest(_message.Message):
-    __slots__ = ("file_ref", "source", "audio_stream_index", "bitrate_kbps", "deadline_s", "required_features", "kind")
+    __slots__ = ("file_ref", "source", "audio_stream_index", "bitrate_kbps", "deadline_s", "required_features", "kind", "audio_format", "subtitle_container", "subtitles")
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
@@ -897,6 +921,9 @@ class RenderRequest(_message.Message):
     DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_FORMAT_FIELD_NUMBER: _ClassVar[int]
+    SUBTITLE_CONTAINER_FIELD_NUMBER: _ClassVar[int]
+    SUBTITLES_FIELD_NUMBER: _ClassVar[int]
     file_ref: str
     source: Source
     audio_stream_index: int
@@ -904,7 +931,10 @@ class RenderRequest(_message.Message):
     deadline_s: int
     required_features: _containers.RepeatedScalarFieldContainer[str]
     kind: RenderKind
-    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., bitrate_kbps: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., kind: _Optional[_Union[RenderKind, str]] = ...) -> None: ...
+    audio_format: AudioExportFormat
+    subtitle_container: SubtitleContainer
+    subtitles: bytes
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., bitrate_kbps: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., kind: _Optional[_Union[RenderKind, str]] = ..., audio_format: _Optional[_Union[AudioExportFormat, str]] = ..., subtitle_container: _Optional[_Union[SubtitleContainer, str]] = ..., subtitles: _Optional[bytes] = ...) -> None: ...
 
 class StitchRequest(_message.Message):
     __slots__ = ("parts", "extension", "deadline_s", "required_features")
@@ -948,16 +978,20 @@ class WaveformResponse(_message.Message):
     def __init__(self, waveform: _Optional[_Mapping[str, WaveformResolution]] = ..., audio_duration_s: _Optional[float] = ...) -> None: ...
 
 class RenderResponse(_message.Message):
-    __slots__ = ("data", "last", "bytes", "sha256")
+    __slots__ = ("data", "last", "bytes", "sha256", "extension", "content_type")
     DATA_FIELD_NUMBER: _ClassVar[int]
     LAST_FIELD_NUMBER: _ClassVar[int]
     BYTES_FIELD_NUMBER: _ClassVar[int]
     SHA256_FIELD_NUMBER: _ClassVar[int]
+    EXTENSION_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_TYPE_FIELD_NUMBER: _ClassVar[int]
     data: bytes
     last: bool
     bytes: int
     sha256: str
-    def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ...) -> None: ...
+    extension: str
+    content_type: str
+    def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., extension: _Optional[str] = ..., content_type: _Optional[str] = ...) -> None: ...
 
 class StitchResponse(_message.Message):
     __slots__ = ("data", "last", "bytes", "sha256")

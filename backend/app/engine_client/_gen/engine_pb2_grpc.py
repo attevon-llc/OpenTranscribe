@@ -440,8 +440,9 @@ class MediaServiceServicer:
     def Render(self, request, context):
         """One file the engine writes from one audio track, streamed in chunks of at most
         `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. `kind` picks the
-        file: an AAC/M4A playback rendition (feature `media.rendition`) or a 16 kHz mono WAV
-        (feature `media.wav`).
+        file: an AAC/M4A playback rendition (feature `media.rendition`), a 16 kHz mono WAV
+        (feature `media.wav`), an audio export (feature `media.audio_export`) or a video with a
+        subtitle track muxed in (feature `media.subtitle_mux`).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

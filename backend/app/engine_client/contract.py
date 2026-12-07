@@ -184,10 +184,15 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     # A render's kind names its feature; the fields every kind shares need none of their own.
     **_same("RenderRequest", ("file_ref", "source", "audio_stream_index"), None),
     f"{_PKG}.RenderRequest.bitrate_kbps": "media.rendition",
+    f"{_PKG}.RenderRequest.audio_format": "media.audio_export",
+    f"{_PKG}.RenderRequest.subtitle_container": "media.subtitle_mux",
+    f"{_PKG}.RenderRequest.subtitles": "media.subtitle_mux",
     f"{_PKG}.RenderRequest.kind": {
         "RENDER_KIND_UNSPECIFIED": None,
         "RENDER_KIND_PLAYBACK_AAC": "media.rendition",
         "RENDER_KIND_WAV_16K_MONO": "media.wav",
+        "RENDER_KIND_AUDIO_EXPORT": "media.audio_export",
+        "RENDER_KIND_SUBTITLE_MUX": "media.subtitle_mux",
     },
     **_same("StitchRequest", ("parts", "extension"), "media.stitch"),
     **_same("WaveformRequest", ("file_ref", "source", "audio_stream_index"), "media.waveform"),

@@ -91,6 +91,57 @@ impl StitchSpec {
     }
 }
 
+/// How an audio export is encoded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportCodec {
+    /// MP3 by libmp3lame, VBR quality 2.
+    Mp3,
+    /// 16-bit PCM in a WAV file.
+    Wav,
+    /// The source's codec copied into the container the extension names (`m4a`, `flac`, ...).
+    Copy(&'static str),
+}
+
+impl ExportCodec {
+    /// The extension of the file, without its dot.
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Mp3 => "mp3",
+            Self::Wav => "wav",
+            Self::Copy(extension) => extension,
+        }
+    }
+}
+
+/// The audio export choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioExportSpec {
+    /// Audio track (`-map 0:a:N?`).
+    pub audio_stream: u32,
+    /// How the track is written.
+    pub codec: ExportCodec,
+    /// Largest output, bytes (`RLIMIT_FSIZE` of the child).
+    pub max_bytes: u64,
+}
+
+/// The container of a subtitle mux.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubtitleTarget {
+    /// MP4 with a `mov_text` track.
+    Mp4,
+    /// Matroska with an SRT track.
+    Mkv,
+}
+
+/// A subtitle mux: the video's streams copied, an SRT track added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SubtitleMuxSpec {
+    /// The container of the result.
+    pub target: SubtitleTarget,
+    /// Largest output, bytes (`RLIMIT_FSIZE` of the child).
+    pub max_bytes: u64,
+}
+
 /// What to run, without the input and output locations (the runner supplies those).
 #[derive(Debug, Clone)]
 pub struct Recipe {
@@ -183,6 +234,69 @@ impl Recipe {
             OutputKind::File { max_bytes },
         );
         recipe.output_suffix = ".wav".into();
+        recipe
+    }
+
+    /// One audio track as an audio-only file (v0.7.0's `audio_extraction`): `-map 0:a:N?`, video,
+    /// subtitles and data dropped, and the muxer chosen by the output's extension.
+    pub fn audio_export(spec: &AudioExportSpec) -> Self {
+        let mut output_options = strings(&["-map"]);
+        output_options.push(format!("0:a:{}?", spec.audio_stream).into());
+        output_options.extend(strings(&["-vn", "-sn", "-dn"]));
+        output_options.extend(match spec.codec {
+            ExportCodec::Mp3 => strings(&["-c:a", "libmp3lame", "-q:a", "2"]),
+            ExportCodec::Wav => strings(&["-c:a", "pcm_s16le"]),
+            ExportCodec::Copy(_) => strings(&["-c:a", "copy"]),
+        });
+        let mut recipe = Self::ffmpeg(
+            Vec::new(),
+            output_options,
+            OutputKind::File {
+                max_bytes: spec.max_bytes,
+            },
+        );
+        recipe.output_suffix = format!(".{}", spec.codec.extension());
+        recipe
+    }
+
+    /// The video's video and audio streams copied and the SRT file at `subtitles` added as a
+    /// default English track (v0.7.0's `embed_subtitles_in_video`). `subtitles` is a second input
+    /// the runner wrote and lets the child read.
+    pub fn subtitle_mux(spec: &SubtitleMuxSpec, subtitles: &Path) -> Self {
+        let (codec, suffix) = match spec.target {
+            SubtitleTarget::Mp4 => ("mov_text", ".mp4"),
+            SubtitleTarget::Mkv => ("srt", ".mkv"),
+        };
+        let mut output_options = strings(&["-i"]);
+        output_options.push(subtitles.as_os_str().to_owned());
+        output_options.extend(strings(&[
+            "-map",
+            "0:v",
+            "-map",
+            "0:a",
+            "-map",
+            "1:0",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "copy",
+            "-c:s",
+            codec,
+            "-disposition:s:0",
+            "default",
+            "-metadata:s:s:0",
+            "language=eng",
+            "-metadata:s:s:0",
+            "title=English (Auto-generated)",
+        ]));
+        let mut recipe = Self::ffmpeg(
+            Vec::new(),
+            output_options,
+            OutputKind::File {
+                max_bytes: spec.max_bytes,
+            },
+        );
+        recipe.output_suffix = suffix.into();
         recipe
     }
 
@@ -466,5 +580,61 @@ mod tests {
             assert!(StitchSpec::new(bad, true, 1).is_none(), "{bad:?}");
         }
         assert!(StitchSpec::new("m4v", true, 1).is_some());
+    }
+
+    #[test]
+    fn an_audio_export_maps_one_track_and_names_its_extension() {
+        let line = |codec| {
+            let spec = AudioExportSpec {
+                audio_stream: 1,
+                codec,
+                max_bytes: 1 << 20,
+            };
+            let recipe = Recipe::audio_export(&spec);
+            (
+                text(recipe.command_line(None, Some(Path::new("/out/audio")))),
+                recipe.output_suffix().to_owned(),
+            )
+        };
+        let (mp3, suffix) = line(ExportCodec::Mp3);
+        assert_eq!(suffix, ".mp3");
+        assert!(mp3.windows(2).any(|w| w == ["-map", "0:a:1?"]));
+        assert!(
+            mp3.windows(4)
+                .any(|w| w == ["-c:a", "libmp3lame", "-q:a", "2"])
+        );
+        assert!(mp3.contains(&"-vn".to_owned()));
+        let (wav, suffix) = line(ExportCodec::Wav);
+        assert_eq!(suffix, ".wav");
+        assert!(wav.windows(2).any(|w| w == ["-c:a", "pcm_s16le"]));
+        let (copy, suffix) = line(ExportCodec::Copy("m4a"));
+        assert_eq!(suffix, ".m4a");
+        assert!(copy.windows(2).any(|w| w == ["-c:a", "copy"]));
+    }
+
+    #[test]
+    fn a_subtitle_mux_reads_the_runner_written_file_as_its_second_input() {
+        let spec = SubtitleMuxSpec {
+            target: SubtitleTarget::Mkv,
+            max_bytes: 1 << 20,
+        };
+        let recipe = Recipe::subtitle_mux(&spec, Path::new("/spool/subtitles-1.srt"));
+        assert_eq!(recipe.output_suffix(), ".mkv");
+        let line = text(recipe.command_line(None, Some(Path::new("/out/x.mkv"))));
+        let inputs: Vec<&String> = line
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| *a == "-i")
+            .map(|(i, _)| &line[i + 1])
+            .collect();
+        assert_eq!(inputs, ["pipe:0", "/spool/subtitles-1.srt"]);
+        assert!(line.windows(2).any(|w| w == ["-c:s", "srt"]));
+        assert!(line.windows(2).any(|w| w == ["-map", "1:0"]));
+        let mp4 = SubtitleMuxSpec {
+            target: SubtitleTarget::Mp4,
+            ..spec
+        };
+        let line = text(Recipe::subtitle_mux(&mp4, Path::new("/s.srt")).command_line(None, None));
+        assert!(line.windows(2).any(|w| w == ["-c:s", "mov_text"]));
     }
 }

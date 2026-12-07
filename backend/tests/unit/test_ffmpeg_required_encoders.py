@@ -7,7 +7,8 @@ the test suite and the scans all passed because a missing thumbnail is logged, n
 demo seeder was what caught it. ``ffmpeg.sh verify`` now fails the image build when an entry of
 REQUIRED_ENCODERS is missing; this test keeps that list complete against the code.
 
-Thumbnails are drawn by the engine since v0.8.0 (DR-4): its startup check
+Every ffmpeg command line is the engine's since v0.8.0 (DR-4), so the code scanned here is its
+recipe file (``ot-engine-audio/src/ffmpeg/args.rs``). Thumbnails are drawn by the engine: its startup check
 (``ot-engine-audio/src/ffmpeg/verify.rs``, ``REQUIRED_ENCODERS``) refuses an ffmpeg without
 libwebp, so this file no longer maps thumbnail formats.
 """
@@ -19,11 +20,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 FFMPEG_SH = ROOT / "backend" / "docker" / "ffmpeg.sh"
-APP = ROOT / "backend" / "app"
+ARGS_RS = ROOT / "engine" / "crates" / "ot-engine-audio" / "src" / "ffmpeg" / "args.rs"
 
-_CODEC_ARG = re.compile(
-    r'"-(?:c|codec):[av]",\s*"(?P<flag>[^"]+)"|(?:acodec|vcodec)="(?P<kwarg>[^"]+)"'
-)
+_CODEC_ARG = re.compile(r'"-(?:c|codec):[av]",\s*"(?P<flag>[^"]+)"')
 
 
 def _required_encoders() -> set[str]:
@@ -34,16 +33,15 @@ def _required_encoders() -> set[str]:
 
 def _encoders_named_in_code() -> set[str]:
     named: set[str] = set()
-    for path in APP.rglob("*.py"):
-        for found in _CODEC_ARG.finditer(path.read_text(encoding="utf-8")):
-            named.add(found.group("flag") or found.group("kwarg"))
+    for found in _CODEC_ARG.finditer(ARGS_RS.read_text(encoding="utf-8")):
+        named.add(found.group("flag"))
     named.discard("copy")
     return named
 
 
 def test_the_scan_finds_the_encoders_it_is_meant_to_find():
     """Guard the guard: an empty scan would make the comparison below vacuous."""
-    assert {"libmp3lame", "pcm_s16le", "libx264", "aac"} <= _encoders_named_in_code()
+    assert {"libmp3lame", "pcm_s16le", "libx264", "aac", "libwebp"} <= _encoders_named_in_code()
 
 
 def test_every_encoder_named_in_the_code_is_required_by_the_build():

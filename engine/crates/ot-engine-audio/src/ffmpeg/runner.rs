@@ -21,7 +21,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot, watch};
 use tokio::time::Instant;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use super::args::{OutputKind, Recipe, Tool};
+use super::args::{OutputKind, Recipe, SubtitleMuxSpec, Tool};
 use super::input::{InputError, feed, needs_seeking, spool};
 use super::log::{Header, LogParser};
 use crate::child::{ChildCommand, ExitKind, OsSupervisor, Spawned, Supervisor, reap, spawn_child};
@@ -76,6 +76,14 @@ pub struct Limits {
 struct Files {
     input: Option<PathBuf>,
     also_readable: Vec<PathBuf>,
+}
+
+/// How the input of one child is prepared: always from a seekable copy, and with a second input
+/// file the child may read (the SRT of a subtitle mux).
+#[derive(Default)]
+struct InputPlan {
+    force_copy: bool,
+    extra_input: Option<tempfile::NamedTempFile>,
 }
 
 /// Why a child could not be started.
@@ -286,7 +294,8 @@ impl Runner {
         source: Arc<dyn MediaSource>,
         limits: Limits,
     ) -> Result<Running, StartError> {
-        self.start_input(recipe, source, limits, false).await
+        self.start_input(recipe, source, limits, InputPlan::default())
+            .await
     }
 
     /// As [`Runner::start`], but the child always reads a seekable copy: for a question a pipe
@@ -301,7 +310,49 @@ impl Runner {
         source: Arc<dyn MediaSource>,
         limits: Limits,
     ) -> Result<Running, StartError> {
-        self.start_input(recipe, source, limits, true).await
+        self.start_input(
+            recipe,
+            source,
+            limits,
+            InputPlan {
+                force_copy: true,
+                extra_input: None,
+            },
+        )
+        .await
+    }
+
+    /// Starts a subtitle mux over `source` with the SRT text `subtitles` as a second input: the
+    /// text is written to a file here, so no caller text reaches a command line, and the child is
+    /// let read it.
+    ///
+    /// # Errors
+    /// [`StartError`]; nothing is left running.
+    pub async fn start_subtitle_mux(
+        &self,
+        spec: &SubtitleMuxSpec,
+        source: Arc<dyn MediaSource>,
+        subtitles: &[u8],
+        limits: Limits,
+    ) -> Result<Running, StartError> {
+        std::fs::create_dir_all(&self.settings.input_spool_dir).map_err(StartError::Spawn)?;
+        let mut srt = tempfile::Builder::new()
+            .prefix("subtitles-")
+            .suffix(".srt")
+            .tempfile_in(&self.settings.input_spool_dir)
+            .map_err(StartError::Spawn)?;
+        std::io::Write::write_all(&mut srt, subtitles).map_err(StartError::Spawn)?;
+        let recipe = Recipe::subtitle_mux(spec, srt.path());
+        self.start_input(
+            &recipe,
+            source,
+            limits,
+            InputPlan {
+                force_copy: false,
+                extra_input: Some(srt),
+            },
+        )
+        .await
     }
 
     async fn start_input(
@@ -309,8 +360,12 @@ impl Runner {
         recipe: &Recipe,
         source: Arc<dyn MediaSource>,
         limits: Limits,
-        force_copy: bool,
+        plan: InputPlan,
     ) -> Result<Running, StartError> {
+        let InputPlan {
+            force_copy,
+            extra_input,
+        } = plan;
         let deadline = Instant::now() + limits.wall_clock;
         let permit = self.slot(deadline).await?;
         let copy = force_copy || needs_seeking(&*source).await.map_err(InputError::from)?;
@@ -329,7 +384,10 @@ impl Runner {
         };
         let files = Files {
             input: spooled.as_ref().map(|file| file.path().to_owned()),
-            also_readable: Vec::new(),
+            also_readable: extra_input
+                .iter()
+                .map(|file| file.path().to_owned())
+                .collect(),
         };
         let feeder = spooled
             .is_none()
@@ -338,7 +396,7 @@ impl Runner {
             recipe,
             &files,
             feeder,
-            Box::new(spooled),
+            Box::new((spooled, extra_input)),
             limits,
             deadline,
             permit,

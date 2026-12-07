@@ -105,8 +105,9 @@ service MediaService {
   rpc Thumbnail(ThumbnailRequest) returns (ThumbnailResponse);
   // One file the engine writes from one audio track, streamed in chunks of at most
   // `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. `kind` picks the
-  // file: an AAC/M4A playback rendition (feature `media.rendition`) or a 16 kHz mono WAV
-  // (feature `media.wav`).
+  // file: an AAC/M4A playback rendition (feature `media.rendition`), a 16 kHz mono WAV
+  // (feature `media.wav`), an audio export (feature `media.audio_export`) or a video with a
+  // subtitle track muxed in (feature `media.subtitle_mux`).
   rpc Render(RenderRequest) returns (stream RenderResponse);
   // Recordings joined in order into one file, by the concat demuxer: stream-copied when the
   // parts share their codecs, else re-encoded to H.264/AAC. Streamed as `Render` is. Feature
@@ -1042,6 +1043,33 @@ enum RenderKind {
   RENDER_KIND_PLAYBACK_AAC = 1;
   // A 16 kHz mono signed 16-bit WAV (feature `media.wav`).
   RENDER_KIND_WAV_16K_MONO = 2;
+  // The audio track alone, in the format `audio_format` names (feature `media.audio_export`).
+  RENDER_KIND_AUDIO_EXPORT = 3;
+  // The video with a subtitle track muxed in, every other stream copied (feature
+  // `media.subtitle_mux`).
+  RENDER_KIND_SUBTITLE_MUX = 4;
+}
+
+// The format of an audio export.
+enum AudioExportFormat {
+  // Refused with INVALID_ARGUMENT for `RENDER_KIND_AUDIO_EXPORT`.
+  AUDIO_EXPORT_FORMAT_UNSPECIFIED = 0;
+  // MP3 by libmp3lame at VBR quality 2.
+  AUDIO_EXPORT_FORMAT_MP3 = 1;
+  // 16-bit PCM in a WAV file, at the source's rate and channels.
+  AUDIO_EXPORT_FORMAT_WAV = 2;
+  // The source's own codec copied into a matching container; a codec without one becomes MP3.
+  AUDIO_EXPORT_FORMAT_ORIGINAL = 3;
+}
+
+// The container of a subtitle mux.
+enum SubtitleContainer {
+  // Refused with INVALID_ARGUMENT for `RENDER_KIND_SUBTITLE_MUX`.
+  SUBTITLE_CONTAINER_UNSPECIFIED = 0;
+  // MP4 with a `mov_text` subtitle track.
+  SUBTITLE_CONTAINER_MP4 = 1;
+  // Matroska with an SRT subtitle track.
+  SUBTITLE_CONTAINER_MKV = 2;
 }
 
 // What `MediaService.Render` writes.
@@ -1060,6 +1088,12 @@ message RenderRequest {
   repeated string required_features = 6;
   // Which file to write.
   RenderKind kind = 7;
+  // The format of the file; only for `RENDER_KIND_AUDIO_EXPORT`.
+  AudioExportFormat audio_format = 8;
+  // The container of the file; only for `RENDER_KIND_SUBTITLE_MUX`.
+  SubtitleContainer subtitle_container = 9;
+  // The subtitles as SRT text, at most 16 MiB; only for `RENDER_KIND_SUBTITLE_MUX`.
+  bytes subtitles = 10;
 }
 
 // What `MediaService.Stitch` joins.
@@ -1108,6 +1142,11 @@ message RenderResponse {
   uint64 bytes = 3;
   // Hex SHA-256 of the whole file (last chunk only).
   string sha256 = 4;
+  // The file's extension without its dot, when the engine chose it (an audio export; last chunk
+  // only).
+  string extension = 5;
+  // The file's MIME type, when the engine chose it (an audio export; last chunk only).
+  string content_type = 6;
 }
 
 // One chunk of the file `MediaService.Stitch` wrote, in order.

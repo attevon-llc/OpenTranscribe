@@ -9,7 +9,9 @@ use std::sync::Arc;
 
 use tokio::io::AsyncReadExt as _;
 
-use super::args::{Recipe, RenditionSpec, StitchSpec, ThumbnailSpec};
+use super::args::{
+    AudioExportSpec, ExportCodec, Recipe, RenditionSpec, StitchSpec, SubtitleMuxSpec, ThumbnailSpec,
+};
 use super::decode::classify;
 use super::ffprobe::parse;
 pub use super::ffprobe::{MediaInfo, StreamInfo};
@@ -257,6 +259,145 @@ pub async fn stitch(
 ) -> Result<tempfile::TempPath, DecodeError> {
     let running = runner
         .start_concat(&Recipe::stitch(spec), parts, limits)
+        .await
+        .map_err(start_error)?;
+    finish_file(running, 0).await
+}
+
+/// What an audio export is asked to write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportFormat {
+    /// MP3.
+    Mp3,
+    /// 16-bit PCM WAV.
+    Wav,
+    /// The source's codec copied into a matching container; MP3 for a codec without one.
+    Original,
+}
+
+/// What an audio export is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExportRequest {
+    /// The format of the file.
+    pub format: ExportFormat,
+    /// Audio track (`0:a:N`).
+    pub audio_stream: u32,
+    /// Largest output, bytes.
+    pub max_bytes: u64,
+}
+
+/// An audio export: the file, and the name and type the engine chose for it.
+#[derive(Debug)]
+pub struct AudioExport {
+    /// The file under the runner's output directory; dropping it removes it.
+    pub path: tempfile::TempPath,
+    /// Its extension, without the dot.
+    pub extension: &'static str,
+    /// Its MIME type.
+    pub content_type: &'static str,
+}
+
+/// Source audio codec to the extension and MIME type of the container it is copied into
+/// (v0.7.0's `_AUDIO_COPY_CONTAINERS`).
+const COPY_CONTAINERS: &[(&str, &str, &str)] = &[
+    ("aac", "m4a", "audio/mp4"),
+    ("alac", "m4a", "audio/mp4"),
+    ("mp3", "mp3", "audio/mpeg"),
+    ("opus", "opus", "audio/opus"),
+    ("vorbis", "ogg", "audio/ogg"),
+    ("flac", "flac", "audio/flac"),
+    ("ac3", "ac3", "audio/ac3"),
+    ("eac3", "eac3", "audio/eac3"),
+    ("pcm_s16le", "wav", "audio/wav"),
+    ("pcm_s24le", "wav", "audio/wav"),
+];
+
+fn content_type_of(extension: &str) -> &'static str {
+    match extension {
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        other => COPY_CONTAINERS
+            .iter()
+            .find(|(_, ext, _)| *ext == other)
+            .map_or("audio/mpeg", |(_, _, content_type)| content_type),
+    }
+}
+
+/// Audio stream `audio_stream` as an audio-only file in `format`.
+///
+/// For [`ExportFormat::Original`] the first step is a probe: the source codec picks the
+/// container, and a source with no such audio stream is `NoAudioStream` before any encode starts.
+///
+/// # Errors
+/// [`DecodeError`] as [`render`]: `NoAudioStream` and `TrackOutOfRange` name a missing track.
+pub async fn audio_export(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    request: ExportRequest,
+    limits: Limits,
+) -> Result<AudioExport, DecodeError> {
+    let ExportRequest {
+        format,
+        audio_stream,
+        max_bytes,
+    } = request;
+    let codec = match format {
+        ExportFormat::Mp3 => ExportCodec::Mp3,
+        ExportFormat::Wav => ExportCodec::Wav,
+        ExportFormat::Original => {
+            let info = probe(runner, Arc::clone(&source), limits).await?;
+            let audio = info.audio(audio_stream).ok_or(if info.audio(0).is_none() {
+                DecodeError::NoAudioStream
+            } else {
+                DecodeError::TrackOutOfRange {
+                    requested: audio_stream,
+                }
+            })?;
+            COPY_CONTAINERS
+                .iter()
+                .find(|(name, _, _)| *name == audio.codec)
+                .map_or(ExportCodec::Mp3, |(_, extension, _)| {
+                    ExportCodec::Copy(extension)
+                })
+        }
+    };
+    let spec = AudioExportSpec {
+        audio_stream,
+        codec,
+        max_bytes,
+    };
+    let path = to_file(
+        runner,
+        source,
+        &Recipe::audio_export(&spec),
+        audio_stream,
+        limits,
+    )
+    .await?;
+    let extension = codec.extension();
+    Ok(AudioExport {
+        path,
+        extension,
+        content_type: content_type_of(extension),
+    })
+}
+
+/// `source`'s video and audio streams with the SRT text `subtitles` muxed in as a subtitle
+/// track, in a file under the runner's output directory.
+///
+/// # Errors
+/// [`DecodeError`] as [`render`]; a source with no video or no audio stream fails as the
+/// child's log says.
+pub async fn subtitle_mux(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    subtitles: &[u8],
+    spec: &SubtitleMuxSpec,
+    limits: Limits,
+) -> Result<tempfile::TempPath, DecodeError> {
+    check_size(&*source)?;
+    let running = runner
+        .start_subtitle_mux(spec, source, subtitles, limits)
         .await
         .map_err(start_error)?;
     finish_file(running, 0).await

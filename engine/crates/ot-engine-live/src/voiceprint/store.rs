@@ -5,7 +5,7 @@
 //! (`max_indexes`); when a new index does not fit, the least recently used index **without an
 //! open session** is evicted, and an index with an open session never is. A session that still
 //! cannot get an index runs without identification (`voiceprints: off`); it is never refused.
-//! The log of recent deletions ([`DeleteLog`]) is bounded too, and fails closed when it
+//! The log of recent deletions (`DeleteLog`) is bounded too, and fails closed when it
 //! overflows.
 //!
 //! **Why a delete log.** A load or a one-profile fetch is in flight when a `delete` event

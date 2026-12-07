@@ -125,7 +125,7 @@ class _FinalizeStage:
             )
 
             if tc.enable_dedup:
-                from app.utils.segment_dedup import clean_segments
+                from app.transcription.segment_dedup import clean_segments
 
                 transcript["segments"] = clean_segments(transcript["segments"])
 
@@ -146,7 +146,7 @@ class _FinalizeStage:
                     result.get("segments", []), raw.word_speaker_overrides
                 )
         else:
-            from app.utils.segment_dedup import clean_segments
+            from app.transcription.segment_dedup import clean_segments
 
             transcript["segments"] = clean_segments(transcript["segments"])
             for seg in transcript.get("segments", []):

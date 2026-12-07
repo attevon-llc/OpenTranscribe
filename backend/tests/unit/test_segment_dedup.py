@@ -1,4 +1,4 @@
-"""Tests for ``app/utils/segment_dedup.py``.
+"""Tests for ``app/transcription/segment_dedup.py``.
 
 This module is WhisperX's segment cleanup pass: it merges the coarse VAD-chunked
 segments a batched transcription run also emits alongside their fine-grained
@@ -64,12 +64,16 @@ from __future__ import annotations
 import itertools
 from typing import Any
 
-from app.utils.segment_dedup import _EXACT_DUPLICATE_MAX_GAP_S
-from app.utils.segment_dedup import _assign_words_to_sentences
-from app.utils.segment_dedup import _clamp_overlapping_timestamps
-from app.utils.segment_dedup import clean_segments
-from app.utils.segment_dedup import deduplicate_segments
-from app.utils.segment_dedup import split_sentences_nltk
+import pytest
+
+from app.transcription.segment_dedup import _EXACT_DUPLICATE_MAX_GAP_S
+from app.transcription.segment_dedup import _assign_words_to_sentences
+from app.transcription.segment_dedup import _clamp_overlapping_timestamps
+from app.transcription.segment_dedup import clean_segments
+from app.transcription.segment_dedup import deduplicate_segments
+from app.transcription.segment_dedup import split_sentences
+
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
 
 def _segment(start: float, end: float, text: str, **extra: Any) -> dict[str, Any]:
@@ -383,9 +387,9 @@ def test_assign_words_keeps_words_with_no_text():
     assert [[w["word"] for w in g] for g in groups] == [["One.", " "], ["Two."]]
 
 
-def test_split_sentences_nltk_keeps_every_word_and_its_sentence_timing():
+def test_split_sentences_keeps_every_word_and_its_sentence_timing():
     """The unmatched word no longer truncates the first sentence or blanks the second."""
-    result = split_sentences_nltk([_unmatched_word_segment()])
+    result = split_sentences([_unmatched_word_segment()])
 
     assert [s["text"] for s in result] == [
         "Hello world foo bar.",
@@ -396,7 +400,7 @@ def test_split_sentences_nltk_keeps_every_word_and_its_sentence_timing():
     assert [w["word"] for s in result for w in s["words"]] == [w["word"] for w in _UNMATCHED_WORDS]
 
 
-def test_split_sentences_nltk_loses_no_word_for_any_mismatch_position():
+def test_split_sentences_loses_no_word_for_any_mismatch_position():
     """Property: with any one word renamed to something no sentence has, every word is kept once."""
     text = "Dr. Smith went home. He slept soundly. Then he woke up."
     names = text.replace(".", "").split()
@@ -408,7 +412,7 @@ def test_split_sentences_nltk_loses_no_word_for_any_mismatch_position():
         ]
         seg = _segment(0.0, float(len(names)), text, words=words)
 
-        result = split_sentences_nltk([seg])
+        result = split_sentences([seg])
 
         kept = [w["start"] for s in result for w in s["words"]]
         if len(result) < 2 or kept != [w["start"] for w in words]:
@@ -554,7 +558,7 @@ def test_split_carries_the_parents_speaker_with_and_without_word_times():
     )
     untimed = _segment(10.0, 14.0, text, speaker="SPEAKER_03", words=[])
 
-    result = split_sentences_nltk([timed, untimed])
+    result = split_sentences([timed, untimed])
 
     assert len(result) == 4
     assert [s.get("speaker") for s in result] == ["SPEAKER_03"] * 4

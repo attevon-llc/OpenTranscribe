@@ -197,7 +197,6 @@ _TRIGGER_SAMPLE_PATHS: dict[str, str] = {
     "release-manifest.txt": "release-manifest.txt",
     "download-models": "scripts/download-models.py",
     "scripts/model_download/": "scripts/model_download/nltk.py",
-    "backend/app/utils/nltk_offline.py": "backend/app/utils/nltk_offline.py",
     "engine/models/manifest.toml": "engine/models/manifest.toml",
     "engine/crates/ot-engine-server/src/models": "engine/crates/ot-engine-server/src/models/convert.rs",
 }

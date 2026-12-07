@@ -293,9 +293,37 @@ class EngineClient:
         reply: pb.SentencesResponse = self._unary(stub.Sentences, request, timeout_s)
         return reply
 
+    def stem(self, request: pb.StemRequest, *, timeout_s: float) -> pb.StemResponse:
+        """One ``Text.Stem`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.StemResponse = self._unary(stub.Stem, request, timeout_s)
+        return reply
+
+    def stopwords(self, request: pb.StopwordsRequest, *, timeout_s: float) -> pb.StopwordsResponse:
+        """One ``Text.Stopwords`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.StopwordsResponse = self._unary(stub.Stopwords, request, timeout_s)
+        return reply
+
+    def word_tokens(
+        self, request: pb.WordTokensRequest, *, timeout_s: float
+    ) -> pb.WordTokensResponse:
+        """One ``Text.WordTokens`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.WordTokensResponse = self._unary(stub.WordTokens, request, timeout_s)
+        return reply
+
     def _stamped(
         self,
-        request: pb.ClassifyRequest | pb.DetectPiiRequest | pb.RerankRequest | pb.SentencesRequest,
+        request: (
+            pb.ClassifyRequest
+            | pb.DetectPiiRequest
+            | pb.RerankRequest
+            | pb.SentencesRequest
+            | pb.StemRequest
+            | pb.StopwordsRequest
+            | pb.WordTokensRequest
+        ),
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:

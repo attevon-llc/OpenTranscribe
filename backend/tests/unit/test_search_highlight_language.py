@@ -34,6 +34,8 @@ from app.services.search.highlighting import _get_word_stem
 from app.services.search.highlighting import snowball_language_for
 from tests.fixtures.space_handles import original_space
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 
 @pytest.mark.parametrize(
     ("code", "expected"),

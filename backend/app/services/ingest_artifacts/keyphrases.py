@@ -1,7 +1,7 @@
 """Keyphrase extraction — stopword-bounded candidates, degree/frequency scored.
 
-Deterministic, dependency-free (nltk stopwords + the Snowball stemmer already in the
-image), and — like everything else in this package — no LLM and no network.
+Deterministic, with no model (NLTK's stopwords and the Snowball stemmer, run by the engine's
+lexical tools), and — like everything else in this package — no LLM and no network.
 
 **Deviation from the plan text, recorded deliberately.** #383 Phase 2 specifies
 "corpus-relative tf-idf … scored against a document-frequency table from OpenSearch".

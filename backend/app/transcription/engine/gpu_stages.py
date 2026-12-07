@@ -280,7 +280,7 @@ class _GpuStage:
         # Step 5: Segment dedup BEFORE speaker assignment
         if tc.enable_dedup:
             step_start = time.perf_counter()
-            from app.utils.segment_dedup import clean_segments
+            from app.transcription.segment_dedup import clean_segments
 
             original_count = len(transcript.get("segments", []))
             transcript["segments"] = clean_segments(transcript["segments"])
@@ -343,7 +343,7 @@ class _GpuStage:
 
     @staticmethod
     def _skip_diarization(transcript: dict, tc: TranscriptionConfig) -> tuple[dict, None]:
-        from app.utils.segment_dedup import clean_segments
+        from app.transcription.segment_dedup import clean_segments
 
         logger.info("Diarization disabled — assigning SPEAKER_00 to all segments")
         transcript["segments"] = clean_segments(transcript["segments"])

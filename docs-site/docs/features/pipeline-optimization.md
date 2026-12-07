@@ -98,7 +98,7 @@ This optimization was contributed upstream as a pull request to the WhisperX rep
 
 ### Vectorized Segment Deduplication
 
-The transcription pipeline produces both coarse VAD-chunked segments and fine-grained subsegments for the same time ranges. The deduplication module (`backend/app/utils/segment_dedup.py`) handles this using vectorized NumPy operations:
+The transcription pipeline produces both coarse VAD-chunked segments and fine-grained subsegments for the same time ranges. The deduplication module (`backend/app/transcription/segment_dedup.py`) handles this using vectorized NumPy operations:
 
 1. NLTK punkt sentence splitting (takes over the sentence splitting the removed WAV2VEC2 alignment step used to provide)
 2. Containment detection -- removes coarse "parent" segments covered by finer children

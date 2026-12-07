@@ -77,7 +77,6 @@ EXEMPT.update(
         'backend/app/services/asr/google_provider.py': f'{_HANDOFF}: GOOGLE_APPLICATION_CREDENTIALS is the google-cloud client interface',
         'backend/app/transcription/native_provision.py': f'{_HANDOFF}: environment passed to the diar-native provisioning subprocess',
         'backend/app/transcription/engine/engine.py': f'{_HANDOFF}: extends PYTORCH_CUDA_ALLOC_CONF before torch initialises CUDA',
-        'backend/app/utils/nltk_offline.py': f'{_HANDOFF}: NLTK_OFFLINE/NLTK_DATA are the nltk library interface',
         'backend/app/scripts/build_password_blocklist.py': f'{_CLI}: operator build script',
         'backend/app/scripts/corpus_injection/adapters/passage.py': f'{_CLI}: corpus tooling',
         'backend/app/scripts/corpus_injection/env.py': f'{_CLI}: corpus tooling .env loader',

@@ -265,7 +265,7 @@ class _DiarizerOnlyStage:
 
         segments = copy.deepcopy(transcript.raw_segments)
         if tc.enable_dedup:
-            from app.utils.segment_dedup import clean_segments
+            from app.transcription.segment_dedup import clean_segments
 
             segments = clean_segments(segments)
         try:

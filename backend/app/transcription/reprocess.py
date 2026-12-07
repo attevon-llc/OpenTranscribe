@@ -66,8 +66,8 @@ def reprocess(
     enable_dedup: bool = True,
 ) -> dict:
     """Run post-processing on saved intermediate data."""
+    from app.transcription.segment_dedup import clean_segments
     from app.transcription.speaker_assigner import assign_speakers
-    from app.utils.segment_dedup import clean_segments
 
     result: dict[str, Any] = {
         "segments": list(transcript["segments"]),

@@ -903,7 +903,7 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `run-integration-tests.sh` | The pre-merge gate: unit/API suite, FIPS pass, integration and gpu markers, schema drift, dependency parity and more, against the live stack. |
 | `run-dev-tests.sh` | Chained dev-cycle runner (backend gate, e2e, frontend) with one report; manages test overlays. |
 | `run-backend-tests.sh` | Runs the backend suite once and keeps the artifacts; `--summary` only re-reports the last run (no tests run). |
-| `run-diarization-gpu-tests.sh` | Runs the container-only `-m gpu` diarization suites on real GPU hardware. |
+| `run-diarization-gpu-tests.sh` | Runs the engine's real-GPU diarization tests (`real_device`, `models_cuda`, `models_cpu`) on one idle card; `--smoke` and `--parity` add the running-stack checks. |
 | `run-mutation-tests.sh` | Opt-in mutation testing of the security-critical modules; `--check-baseline` reads results. |
 | `test-matrix.sh` | Dispatcher for the full local deployment-mode test matrix. |
 | `validate-deployments.sh` | Checks that every documented deployment permutation yields a valid compose config. |

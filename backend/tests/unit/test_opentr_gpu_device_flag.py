@@ -92,10 +92,9 @@ def _declared_device_vars() -> list[str]:
 def _composed_overlays() -> set[Path]:
     """Compose files opentr.sh can put into a start/reset chain.
 
-    Scoping matters: `docker-compose.benchmark.yml` also reserves a GPU
-    (`DIARIZATION_PROBE_GPU`), but it is a one-shot probe run by hand and never
-    appears in a `COMPOSE_FILES=` assignment, so `--gpu-device` has nothing to say
-    about it. Only *which files* comes from opentr.sh — which device ids those
+    Scoping matters: a one-shot compose file run by hand never appears in a
+    `COMPOSE_FILES=` assignment, so `--gpu-device` has nothing to say about it.
+    Only *which files* comes from opentr.sh — which device ids those
     files reserve, the part that actually drifts, still comes from the files.
     """
     names: set[str] = set()
@@ -126,9 +125,6 @@ def test_the_compose_scan_finds_the_device_ids_at_all():
     """Guard the guard: an empty scan would make the contract test vacuous."""
     overlays = {path.name for path in _composed_overlays()}
     assert "docker-compose.gpu.yml" in overlays, overlays
-    assert "docker-compose.benchmark.yml" not in overlays, (
-        "the hand-run benchmark probe is not part of a start/reset chain"
-    )
     interpolated = _interpolated_device_vars()
     assert "GPU_DEVICE_ID" in interpolated, interpolated
     assert len(interpolated) >= 3, interpolated

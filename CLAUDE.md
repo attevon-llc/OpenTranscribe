@@ -36,7 +36,7 @@ Instead:
   ⚠️ Treating this host as single-GPU is a documented cost, not a safe default: it left #711's
   cross-card verification unrun for weeks and made #713 record a *hardware* blocker for
   something that only needed an idle card. `--gpu-scale`, `-m gpu`,
-  `run-diarization-gpu-tests.sh` and the `--with-llm-test` legs all belong on GPU 1 + GPU 2.
+  `run-diarization-gpu-tests.sh` (the engine's cargo GPU tests) and the `--with-llm-test` legs all belong on GPU 1 + GPU 2.
 
 ## ⚠️ CRITICAL: Local Code vs Docker Hub Images
 

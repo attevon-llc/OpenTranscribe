@@ -61,18 +61,13 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   variable name over the whole file and every one of those files still mentions its dead
   variable in a comment — a guard that could not fail, in the file written to prevent tests
   that cannot fail.
-- **GPU diarization suites** — `run-diarization-gpu-tests.sh` (issue #577). The gate's `-m gpu`
-  phase (venv, or the gate container: `scripts/notes/dev-test-gate.md`) has no benchmark fixture
-  mounts, so the three diarization suites SKIP there; this is the only thing that executes them. It builds `opentranscribe-backend-test:latest` from
-  `backend/Dockerfile.test` (prod image + `requirements-test.txt`) and runs the
-  `diarization-tests` service in its own compose project, so it can neither re-tag nor recreate
-  anything the live dev stack is using. **Never `pip install` pytest into the prod image at run
-  time with `--user root`** — user-site is `$HOME`-derived, so root gets `/root/.local` and the
-  entire app dependency tree (fastapi, meeteval, torch) falls off `sys.path`; that is the whole
-  of #577's "fastapi missing" and "meeteval wheel won't build" report, one cause with two faces.
-  It hard-fails when the base image, the gitignored `benchmark/test_audio/*.wav` fixtures, or the
-  `-o addopts= -m gpu` selector are missing, because each of those makes the run exit 0 having
-  measured nothing.
+- **Engine GPU diarization tests** — `run-diarization-gpu-tests.sh`. The v0.8.0 engine diarizes, so
+  this runs its `#[ignore]`d real-hardware cargo tests (`real_device`, `models_cuda`, `models_cpu`)
+  with `--include-ignored` on one idle card (never GPU 0; `--gpu`, else `ENGINE_GPU_DEVICE_ID`, else
+  1) and the speakrs models under `MODEL_CACHE_DIR`. It exits 3 (nothing measured) when models or
+  `nvidia-smi` are missing, so a green run always measured something. `--smoke` runs
+  `engine-smoke.sh` against the stack; `--parity RUN_DIR DB` runs `./opentr.sh bench parity --family diar`.
+  `backend/Dockerfile.test` now only builds the `gate` target (`lib/gate-container.sh`).
 - **E2E** — `e2e/run-e2e.sh` (two phases: non-visual in parallel, then visual serially) and `e2e/run-e2e-smoke.sh`. Phase behaviour, exit codes and the zero-collected rules: `scripts/e2e/CLAUDE.md`.
 - **Test-suite quality tooling** (issue #431) — `audit-tests.py` (21 AST detectors, allowlist-gated, `--selftest`), `analyze-test-timing.py`, `run-mutation-tests.sh` and the other auditors. Every detector, allowlist rule, selftest and the mutation-harness traps: `scripts/audit_tests/CLAUDE.md`. **Speed (measured 2026-11-12):** `audit-tests.py` memoizes `ast.walk` per node (`audit_tests/cli.py`) and scans files in a `concurrent.futures` process pool (`OT_AUDIT_WORKERS`, default `min(8, cpus)`, `1` = serial): whole `backend/tests` 128 s -> 45 s serial -> 6 s at 8 workers, findings byte-identical (`test_audit_tests_parallel_parity.py`). `check_scripts_mypy.py` / `check_hidden_mypy.py` keep a per-checkout mypy cache (and, for hidden-mypy, the stripped tree, rewritten only when a file changed) under the git-ignored `.cache/ot-guards/<guard>/`, serialised by a flock: scripts-mypy 135 s -> 111 s cold -> 4 s warm, hidden-mypy 202 s -> 177 s cold -> 12 s warm, same findings. Deleting `.cache/ot-guards/` is always safe (cold run).
 - **Summary-merge quality gate** — `run-summary-eval.sh --fresh NAME --arm old=@module --arm new=<file>`

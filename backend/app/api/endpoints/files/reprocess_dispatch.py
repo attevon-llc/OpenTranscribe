@@ -1,10 +1,13 @@
 """Dispatching the Celery work a reprocess starts (full pipeline or selected stages)."""
 
 import logging
+from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
 from app.core.env import env_bool
+from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
+from app.core.pipeline_stages import ReprocessStage
 from app.services.file_route_queries import get_file_by_public_uuid
 
 logger = logging.getLogger(__name__)
@@ -61,69 +64,103 @@ def start_reprocessing_task(
         logger.info("Skipping Celery task in test environment")
 
 
+def _owner_ids(file_uuid: str, file_id: int | None, user_id: int | None) -> tuple[int, int]:
+    """Internal file id and owner id, read from the DB only for the one that is missing."""
+    if file_id is not None and user_id is not None:
+        return file_id, user_id
+
+    from app.db.session_utils import session_scope
+    from app.services.uuid_helpers import get_file_by_uuid
+
+    with session_scope() as db:
+        media_file = get_file_by_uuid(db, file_uuid)
+        return (
+            file_id if file_id is not None else int(media_file.id),
+            user_id if user_id is not None else int(media_file.user_id),
+        )
+
+
+def _dispatch_search_indexing(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+    from app.tasks.search_indexing_task import index_transcript_search_task
+
+    file_id, user_id = _owner_ids(file_uuid, file_id, user_id)
+    index_transcript_search_task.delay(file_id=file_id, file_uuid=file_uuid, user_id=user_id)
+
+
+def _dispatch_analytics(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+    from app.tasks.analytics import analyze_transcript_task
+
+    analyze_transcript_task.delay(file_uuid=file_uuid)
+
+
+def _dispatch_speaker_llm(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+    from app.tasks.speaker_tasks import identify_speakers_llm_task
+
+    identify_speakers_llm_task.delay(file_uuid=file_uuid)
+
+
+def _dispatch_summarization(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+    from app.tasks.summarization import summarize_transcript_task
+
+    summarize_transcript_task.delay(file_uuid=file_uuid)
+
+
+def _dispatch_topic_extraction(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+    from app.tasks.topic_extraction import extract_topics_task
+
+    extract_topics_task.delay(file_uuid=file_uuid, force_regenerate=True)
+
+
+def _dispatch_speaker_clustering(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+    from app.tasks.speaker_clustering import cluster_speakers_for_file
+
+    _, owner_id = _owner_ids(file_uuid, file_id, user_id)
+    cluster_speakers_for_file.delay(file_uuid, owner_id)
+
+
+_StageDispatcher = Callable[[str, int | None, int | None], None]
+
+#: The task each downstream stage runs on its own. Every ``ReprocessStage`` is here or in
+#: ``MEDIA_REQUIRING_STAGES`` (``transcription`` and ``rediarize`` start through
+#: ``dispatch_selected_stages``); ``tests/unit/test_reprocess_stage_registry.py`` fails otherwise.
+STAGE_DISPATCHERS: dict[ReprocessStage, _StageDispatcher] = {
+    ReprocessStage.SEARCH_INDEXING: _dispatch_search_indexing,
+    ReprocessStage.ANALYTICS: _dispatch_analytics,
+    ReprocessStage.SPEAKER_LLM: _dispatch_speaker_llm,
+    ReprocessStage.SUMMARIZATION: _dispatch_summarization,
+    ReprocessStage.TOPIC_EXTRACTION: _dispatch_topic_extraction,
+    ReprocessStage.SPEAKER_CLUSTERING: _dispatch_speaker_clustering,
+}
+
+
 def dispatch_task_by_name(
     stage: str,
     file_uuid: str,
     file_id: int | None = None,
     user_id: int | None = None,
 ) -> None:
-    """Dispatch a single pipeline task by stage name.
+    """Dispatch a single downstream pipeline task by stage name.
 
     Args:
-        stage: Pipeline stage name.
+        stage: A ``ReprocessStage`` value with a standalone task (see ``STAGE_DISPATCHERS``).
         file_uuid: File UUID string.
-        file_id: Internal file ID (required for search_indexing).
-        user_id: Owner user ID (required for search_indexing).
+        file_id: Internal file ID (read from the DB when a stage needs it and it is None).
+        user_id: Owner user ID (read from the DB when a stage needs it and it is None).
+
+    Raises:
+        ValueError: ``stage`` is not a downstream stage. The API only admits registered
+            stages, so this is a caller bug and fails loudly rather than doing nothing.
     """
+    try:
+        dispatcher = STAGE_DISPATCHERS[ReprocessStage(stage)]
+    except (KeyError, ValueError):
+        raise ValueError(f"No standalone task for pipeline stage {stage!r}") from None
 
     if env_bool("SKIP_CELERY"):
         logger.info("Skipping Celery task in test environment")
         return
 
-    if stage == "search_indexing":
-        from app.tasks.search_indexing_task import index_transcript_search_task
-
-        # Resolve file_id and user_id from DB if not provided
-        if file_id is None or user_id is None:
-            from app.db.session_utils import session_scope
-            from app.services.uuid_helpers import get_file_by_uuid
-
-            with session_scope() as db:
-                media_file = get_file_by_uuid(db, file_uuid)
-                file_id = media_file.id
-                user_id = int(media_file.user_id)
-
-        index_transcript_search_task.delay(file_id=file_id, file_uuid=file_uuid, user_id=user_id)
-    elif stage == "analytics":
-        from app.tasks.analytics import analyze_transcript_task
-
-        analyze_transcript_task.delay(file_uuid=file_uuid)
-    elif stage == "speaker_llm":
-        from app.tasks.speaker_tasks import identify_speakers_llm_task
-
-        identify_speakers_llm_task.delay(file_uuid=file_uuid)
-    elif stage == "summarization":
-        from app.tasks.summarization import summarize_transcript_task
-
-        summarize_transcript_task.delay(file_uuid=file_uuid)
-    elif stage == "topic_extraction":
-        from app.tasks.topic_extraction import extract_topics_task
-
-        extract_topics_task.delay(file_uuid=file_uuid, force_regenerate=True)
-    elif stage == "speaker_clustering":
-        if user_id is None:
-            from app.db.session_utils import session_scope
-            from app.services.uuid_helpers import get_file_by_uuid
-
-            with session_scope() as db:
-                media_file = get_file_by_uuid(db, file_uuid)
-                user_id = int(media_file.user_id)
-
-        from app.tasks.speaker_clustering import cluster_speakers_for_file
-
-        cluster_speakers_for_file.delay(file_uuid, user_id)
-    else:
-        logger.warning(f"Unknown stage '{stage}' for dispatch")
+    dispatcher(file_uuid, file_id, user_id)
 
 
 def _dispatch_manual_rediarize(
@@ -208,9 +245,9 @@ def dispatch_selective_tasks(
         logger.info("Skipping Celery tasks in test environment")
         return
 
-    if "transcription" in stages:
+    if ReprocessStage.TRANSCRIPTION in stages:
         # Transcription subsumes rediarize
-        downstream = [s for s in stages if s not in ("transcription", "rediarize")]
+        downstream = [s for s in stages if s not in MEDIA_REQUIRING_STAGES]
         start_reprocessing_task(
             file_uuid,
             min_speakers=min_speakers,
@@ -222,8 +259,8 @@ def dispatch_selective_tasks(
             disable_diarization=disable_diarization,
             source_language=source_language,
         )
-    elif "rediarize" in stages:
-        other_stages = [s for s in stages if s != "rediarize"]
+    elif ReprocessStage.REDIARIZE in stages:
+        other_stages = [s for s in stages if s != ReprocessStage.REDIARIZE]
         if owner_id is None:
             raise ValueError("re-diarizing needs the file owner's id")
         _dispatch_manual_rediarize(

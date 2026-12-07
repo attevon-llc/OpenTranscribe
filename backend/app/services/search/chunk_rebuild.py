@@ -46,6 +46,7 @@ from app.services.search.chunk_rebuild_run import RUN_KIND_REBUILD
 from app.services.search.chunk_rebuild_run import RebuildConflictError
 from app.services.search.chunk_rebuild_run import RebuildRun
 from app.services.search.chunk_rebuild_run import RebuildState
+from app.services.search.chunking_provenance import current_chunking
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +162,8 @@ def begin_rebuild(
         ),
         triggered_by=triggered_by,
         kind=kind,
+        # A copy moves the chunks as they are, so it chunks nothing.
+        chunking=None if kind == RUN_KIND_COPY else current_chunking(),
     )
     # The durable INSERT is the claim (one active run, enforced by a unique index), taken
     # before anything is created in the cluster.

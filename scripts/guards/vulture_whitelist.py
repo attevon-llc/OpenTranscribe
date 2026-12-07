@@ -132,6 +132,8 @@ WHITELIST = (
     _.UserRow,
     # [extension-seam] The read side of the persisted stage records (issue #1171, plan docs/design/v080_opt_wave1_plan.md section 11): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
     _.stage_waterfall_page,
+    # [extension-seam] The timing reader media redaction (L3-A, engine `Media.Redact`) must call before muting audio: it refuses word timings an edit made stale (E-2, `spans.StaleWordTimingsError`). Its tests pin the refusal cases; delete this entry when L3-A calls it.
+    _.strict_word_offsets,
     # [framework-dispatch] The fake GLiNER model of scripts/pii_oracle/gliner_fake.py: Presidio's
     # GLiNERRecognizer calls self.gliner.predict_entities by name, never this module.
     _.predict_entities,

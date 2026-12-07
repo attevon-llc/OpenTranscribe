@@ -352,3 +352,12 @@ A bare `{"term": {"file_uuid": ...}}` returned **8 chunks and 1 digest**, and th
 bare `FAILED` and the passing `assert hits` above it was read as the failure. Use
 `chunk_plane_query` — the same rule the product follows — and assert `hits` non-empty on its own
 line so "nothing indexed" can never again be confused with "wrong plane".
+
+## Chunking provenance on the run record (#1384)
+
+A rebuild or tenant move re-chunks every transcript from Postgres with the settings in force, so it stores
+`{splitter, target_words, overlap_words}` with the source of each value (`default` or `environment`, from
+`Settings.model_fields_set`) in the run's `spec["chunking"]` (`chunking_provenance.current_chunking`). A copy moves
+chunks as they are and records none. `GET /search/reindex/status` returns `chunking`: `current`, `built_with` (the newest
+swapped or retired `rebuild` run that recorded one) and `differs`; no record means no claim of a difference. Bump
+`chunking_service.CHUNKER_ID` when the splitting method changes.

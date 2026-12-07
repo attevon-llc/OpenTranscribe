@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.models.media import MediaFile
 from app.utils.audio_stream import effective_audio_index
 from app.utils.audio_stream import validate_audio_stream_index
@@ -27,7 +28,7 @@ def validate_audio_track_request(
     """422 when *requested* names no stored track, or the stages cannot use a track."""
     if requested is None:
         return
-    if stages and not {"transcription", "rediarize"}.intersection(stages):
+    if stages and not MEDIA_REQUIRING_STAGES.intersection(stages):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(

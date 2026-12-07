@@ -20,6 +20,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core import redaction_defaults
+from app.core.redaction_config import EffectiveRedactionConfig
 from app.schemas.transcript import TranscriptSegmentUpdate
 from app.services.redaction.service import RedactionService
 
@@ -45,6 +46,7 @@ def edit(monkeypatch):
     """Run one edit against a file in ``status``; returns ``(log, media)``."""
     from app.api import hold_refusal
     from app.api.endpoints.files import crud
+    from app.api.endpoints.files import segment_edit_guard
     from app.services.search import reindex_dispatch
     from app.tasks import analytics_dispatch
     from app.tasks import redaction_task
@@ -66,6 +68,13 @@ def edit(monkeypatch):
         analytics_dispatch, "dispatch_analytics", lambda _u: log.append("analytics")
     )
     monkeypatch.setattr(hold_refusal, "refuse_if_frozen", lambda *_a, **_kw: None)
+    # The mask-echo guard resolves the editor's policy from the session; this test counts
+    # commits on a session that cannot answer, and redaction is off for the editor here.
+    monkeypatch.setattr(
+        segment_edit_guard,
+        "_resolve_redaction_for_request",
+        lambda *_a, **_kw: (EffectiveRedactionConfig(enabled=False), set()),
+    )
 
     def _cold_detectors(_text, _words, _cfg, failures=None):
         # The engine could not run the PII detector for this request.

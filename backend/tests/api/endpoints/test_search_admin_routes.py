@@ -669,6 +669,24 @@ def test_reindex_status_reports_an_idle_empty_account(client, user_token_headers
     assert isinstance(body["current_dimension"], int)
 
 
+def test_reindex_status_reports_the_chunking_in_force_and_what_the_index_was_built_with(
+    client, user_token_headers, standin_redis
+):
+    """#1384: the settings page shows the chunk values, where each came from, and any gap.
+
+    No rebuild has run in the test database, so nothing is recorded about the live index and
+    no difference is claimed (a missing record is not a mismatch).
+    """
+    body = client.get(REINDEX_STATUS, headers=user_token_headers).json()
+
+    chunking = body["chunking"]
+    assert chunking["current"]["target_words"]["value"] == settings.SEARCH_CHUNK_TARGET_WORDS
+    assert chunking["current"]["overlap_words"]["value"] == settings.SEARCH_CHUNK_OVERLAP_WORDS
+    assert chunking["current"]["target_words"]["source"] in {"default", "environment"}
+    assert chunking["built_with"] is None
+    assert chunking["differs"] == []
+
+
 def test_reindex_status_reflects_a_held_lock_and_a_pending_stop(
     client, user_token_headers, normal_user, standin_redis
 ):

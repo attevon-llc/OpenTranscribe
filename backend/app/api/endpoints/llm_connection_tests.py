@@ -20,6 +20,7 @@ from app import schemas
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.llm_config_helpers import _get_accessible_config
+from app.api.endpoints.llm_config_helpers import assert_provider_allowed
 from app.api.endpoints.llm_endpoint_safety import _assert_safe_llm_endpoint
 from app.api.rate_limit import get_llm_outbound_rate_limit
 from app.api.rate_limit import limiter
@@ -105,6 +106,7 @@ def _run_connection_test(
     Shared by every test route so no route handler calls another: a rate-limited
     handler needs the ``request``/``response`` objects only the framework supplies.
     """
+    assert_provider_allowed(current_user, test_request.provider)
     _assert_safe_llm_endpoint(test_request.base_url, "LLM test-connection")
     start_time = time.time()
 

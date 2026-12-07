@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app import schemas
+from app.core.llm_providers import requires_admin
 from app.core.llm_providers import uses_adc_credentials
 from app.core.llm_providers import uses_aws_credentials
 from app.core.llm_providers import validate_options
@@ -34,6 +35,23 @@ _AWS_FIELDS = (
     "aws_secret_access_key",
     "aws_session_token",
 )
+
+
+ADMIN_ONLY_PROVIDER_CODE = "llm_provider_admin_only"
+ADMIN_ONLY_PROVIDER_MESSAGE = "This provider can only be configured or tested by an administrator."
+
+
+def assert_provider_allowed(user: models.User, *providers: object) -> None:
+    """Refuse a non-admin any provider whose spec says ``requires_admin`` (403, fixed body).
+
+    The body never names a project or says whether one exists. Using a connection an admin
+    shared is not gated: only configuring and testing are.
+    """
+    if not user.is_admin and any(requires_admin(p) for p in providers):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": ADMIN_ONLY_PROVIDER_CODE, "message": ADMIN_ONLY_PROVIDER_MESSAGE},
+        )
 
 
 def _encrypt_bedrock_fields(

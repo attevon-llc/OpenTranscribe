@@ -16641,6 +16641,11 @@
             "title": "Rejected Params",
             "type": "array"
           },
+          "requires_admin": {
+            "default": false,
+            "title": "Requires Admin",
+            "type": "boolean"
+          },
           "requires_api_key": {
             "default": true,
             "title": "Requires Api Key",

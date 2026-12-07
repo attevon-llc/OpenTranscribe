@@ -394,6 +394,8 @@ class ProviderDefaults(BaseModel):
     discovery: LLMModelDiscovery
     #: What the base-URL field expects: ``local`` server, ``cloud`` endpoint, or ``none``.
     base_url_hint: LLMBaseUrlHint
+    #: Signs in with the server's own identity: only an admin may configure or test it.
+    requires_admin: bool = False
     #: i18n keys of provider notes the settings UI renders.
     note_keys: list[str] = []
     #: Request parameters the vendor answers with a 400 (informational; the server never sends

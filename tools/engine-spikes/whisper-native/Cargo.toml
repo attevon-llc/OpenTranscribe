@@ -35,7 +35,7 @@ cudakit = { version = "=0.3.0", optional = true }
 half = "=2.7.1"
 safetensors = "=0.8.0"
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 sha2 = "=0.11.3"
 thiserror = "=2.0.21"
 # fancy-regex instead of the default onig keeps the build free of C; decode and the

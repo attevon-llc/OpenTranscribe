@@ -1,4 +1,5 @@
-//! Where an encoder runs: the host (FP32 reference) or one card (FP16 on the engine's kernels;
+//! Where an encoder runs: the host CPU (FP32 on the native CPU backend, RF-E6) or one card (FP16
+//! on the engine's kernels;
 //! GLiNER's span model in the FP32 mode by default, [`GLINER_PRECISION`]).
 //!
 //! A [`Placement`] opens a model's exported weights into an [`EncoderBackend`]. The CUDA one
@@ -12,6 +13,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use ot_encoder::cpu::Cpu;
 use ot_encoder::device::{CudaEncoder, CudaSpan, EncoderDevice, Launch};
 use ot_encoder::export::Exported;
 use ot_encoder::manifest::{Manifest, WeightDtype};
@@ -69,8 +71,50 @@ pub trait Placement: Send + Sync + 'static {
     fn after_pass(&self) {}
 }
 
-/// The host: the FP32 reference (`ot_encoder::reference::bert::HostEncoder`). Tests, and any
-/// deployment without a card until the native CPU backend (RF-E6) replaces it.
+/// The host CPU: the native CPU backend (`ot_encoder::cpu`, owner answer FD-3), FP32 weights, one
+/// thread pool shared by every model it opens. The lite image and every host without a card run
+/// on it.
+#[derive(Debug, Clone)]
+pub struct CpuPlacement {
+    cpu: Cpu,
+}
+
+impl CpuPlacement {
+    /// A placement over `cpu`, whose pool the `[cpu]` budget sized.
+    #[must_use]
+    pub fn new(cpu: Cpu) -> Self {
+        Self { cpu }
+    }
+
+    /// A placement over a new pool of `threads` threads.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError`] when the pool cannot start.
+    pub fn with_threads(threads: usize) -> Result<Self, EncoderError> {
+        Ok(Self::new(Cpu::with_threads(threads)?))
+    }
+}
+
+impl Placement for CpuPlacement {
+    fn dtype(&self) -> WeightDtype {
+        WeightDtype::F32
+    }
+
+    fn plan(&self, _arena: ArenaSizes) {}
+
+    fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {
+        Ok(Box::new(self.cpu.encoder(src)?))
+    }
+
+    fn open_span(&self, src: &Exported) -> Result<Box<dyn SpanBackend>, EncoderError> {
+        Ok(Box::new(self.cpu.span(src)?))
+    }
+}
+
+/// The exact host reference (`ot_encoder::reference`, `f64` accumulation): the oracle the
+/// service-level tests compare the service's output with bit for bit. Deployments run
+/// [`CpuPlacement`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HostPlacement;
 

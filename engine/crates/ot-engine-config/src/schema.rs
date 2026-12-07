@@ -132,7 +132,8 @@ pub struct TextConfig {
     /// An encoder unused this long gives its memory back, in seconds; 0 keeps it until another
     /// model needs the room.
     pub idle_evict_s: u64,
-    /// Threads of the CPU pool spaCy and the PII analyzer run on.
+    /// Threads of the CPU pool spaCy and the PII analyzer run on, and of the encoders' pool when
+    /// `device` is `cpu`.
     pub cpu_threads: u32,
 }
 
@@ -142,7 +143,7 @@ pub enum TextDevice {
     /// The card the process sees as ordinal 0, FP16 weights on the engine's kernels.
     #[serde(rename = "cuda")]
     Cuda,
-    /// The host, FP32 weights.
+    /// The host, FP32 weights, on the native CPU backend.
     #[serde(rename = "cpu")]
     Cpu,
 }

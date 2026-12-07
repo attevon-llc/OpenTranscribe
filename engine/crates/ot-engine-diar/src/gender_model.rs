@@ -5,8 +5,8 @@
 //! `preprocessor_config.json`); `ot-encoder`'s exporter reads it in memory at load, so nothing is
 //! converted on disk. Two backends implement [`AudioBackend`] with the same contract:
 //!
-//! - [`GenderDevice::Host`]: [`HostWav2vec2`], the FP32 reference, on FP32 weights (the lite image
-//!   and any CPU deployment);
+//! - [`GenderDevice::Cpu`]: the native CPU backend ([`ot_encoder::cpu::Cpu`]), FP32 weights on
+//!   `f32` products across a bounded thread pool (the lite image and any CPU deployment);
 //! - [`GenderDevice::Cuda`]: [`DeviceWav2vec2`], FP16 storage and FP32 accumulation on the `nn`
 //!   kernels (needs the `kernels` feature's embedded artifacts and an sm_80 card for the fused
 //!   attention).
@@ -18,11 +18,11 @@
 use std::path::Path;
 
 use ot_encoder::audio::{AudioBatch, MAX_CLIP_SECONDS};
+use ot_encoder::cpu::Cpu;
 use ot_encoder::export::{ExportOptions, export_encoder};
 use ot_encoder::families::wav2vec2::DeviceWav2vec2;
 use ot_encoder::head::{Activation, Head};
 use ot_encoder::manifest::WeightDtype;
-use ot_encoder::reference::wav2vec2::HostWav2vec2;
 use ot_encoder::{AudioBackend, EncoderError, Output};
 
 use crate::gender::{
@@ -32,8 +32,11 @@ use crate::gender::{
 /// Where the gender model runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GenderDevice {
-    /// The FP32 host reference.
-    Host,
+    /// The native CPU backend, FP32, on a pool of `threads` threads (the `[cpu]` budget's).
+    Cpu {
+        /// Threads of the model's pool.
+        threads: usize,
+    },
     /// The CUDA path on visible device `ordinal`.
     Cuda {
         /// The visible device (`CUDA_VISIBLE_DEVICES` decides which host card it is).
@@ -134,7 +137,7 @@ impl Wav2vec2Gender {
     ) -> Result<Self, GenderError> {
         let options = ExportOptions {
             dtype: match device {
-                GenderDevice::Host => WeightDtype::F32,
+                GenderDevice::Cpu { .. } => WeightDtype::F32,
                 GenderDevice::Cuda { .. } => WeightDtype::F16,
             },
             repository: Some(provenance.repository.clone()),
@@ -144,8 +147,9 @@ impl Wav2vec2Gender {
         let exported = export_encoder(dir, &options)
             .map_err(|e| config(format!("gender model {}: {e}", dir.display())))?;
         let backend: Box<dyn AudioBackend> = match device {
-            GenderDevice::Host => Box::new(
-                HostWav2vec2::new(&exported)
+            GenderDevice::Cpu { threads } => Box::new(
+                Cpu::with_threads(threads)
+                    .and_then(|cpu| Ok(cpu.audio(&exported)?))
                     .map_err(|e| config(format!("gender model {}: {e}", dir.display())))?,
             ),
             GenderDevice::Cuda { ordinal } => Box::new(

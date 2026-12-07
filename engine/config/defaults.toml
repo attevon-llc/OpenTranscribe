@@ -337,7 +337,8 @@ spacy = "spacy"
 # NLTK's punkt_tab directory (a directory per language; `english` is required), which Sentences
 # reads ("" for none).
 punkt_dir = "/models/nltk_data/tokenizers/punkt_tab"
-# "cuda": the card the process sees as ordinal 0, FP16; "cpu": the host, FP32.
+# "cuda": the card the process sees as ordinal 0, FP16; "cpu": the host, FP32, on the native CPU
+# backend (the `cpu` profile sets it, so the lite image and a host without a card need no override).
 device = "cuda"
 # Calls one encoder forward pass may join.
 max_batch = 16
@@ -345,7 +346,8 @@ max_batch = 16
 max_queue_delay_us = 2000
 # An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room.
 idle_evict_s = 900
-# Threads of the CPU pool spaCy and the PII analyzer run on.
+# Threads of the CPU pool spaCy and the PII analyzer run on, and of the encoders' pool when
+# device = "cpu" (capped by the [cpu] budget).
 cpu_threads = 4
 
 [cpu]

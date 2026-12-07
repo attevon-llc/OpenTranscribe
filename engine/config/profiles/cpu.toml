@@ -7,6 +7,11 @@ vram_budget_mb = 0
 headroom_mb = 0
 reserved_external_mb = 0
 
+[text]
+# No card: the Text encoders (toxicity, rerank, embeddings, GLiNER) run on the native CPU backend
+# (FP32, `ot-cpu`'s products on a pool the [cpu] budget bounds), the gender model with them.
+device = "cpu"
+
 [models.speakrs-community1]
 mode = "cpu"
 # TF32 is a GPU mode; the CPU path is fp32.

@@ -181,7 +181,7 @@ fn close(got: Probabilities, want: &[f32], bound: f32) -> bool {
 
 #[test]
 fn the_loaded_set_answers_as_transformers_does() -> TestResult {
-    let model = Wav2vec2Gender::load(&tiny_dir(), &provenance(), GenderDevice::Host)?;
+    let model = Wav2vec2Gender::load(&tiny_dir(), &provenance(), GenderDevice::Cpu { threads: 2 })?;
     for (i, clip) in oracle_clips()?.iter().enumerate() {
         let got = model.classify(clip)?;
         let want = oracle_scores(i)?;
@@ -273,8 +273,10 @@ fn a_head_without_both_labels_is_refused() -> TestResult {
 fn a_cap_longer_than_the_model_takes_is_refused() {
     let dir: &Path = &tiny_dir();
     assert!(matches!(
-        load_speaker_gender(dir, &provenance(), GenderDevice::Host, 30.0),
+        load_speaker_gender(dir, &provenance(), GenderDevice::Cpu { threads: 2 }, 30.0),
         Err(GenderError::Config(_))
     ));
-    assert!(load_speaker_gender(dir, &provenance(), GenderDevice::Host, 20.0).is_ok());
+    assert!(
+        load_speaker_gender(dir, &provenance(), GenderDevice::Cpu { threads: 2 }, 20.0).is_ok()
+    );
 }

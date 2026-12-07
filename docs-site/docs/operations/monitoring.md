@@ -427,27 +427,6 @@ watch -n 1 nvidia-smi
 nvidia-smi --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits
 ```
 
-### VRAM Profiling
-
-OpenTranscribe includes built-in VRAM profiling that uses NVML (not PyTorch) for accurate device-level memory tracking. This captures memory used by CTranslate2, which is invisible to `torch.cuda.memory_allocated()`.
-
-Enable profiling:
-
-```bash
-# In .env
-ENABLE_VRAM_PROFILING=true
-```
-
-View profiling results:
-
-```bash
-# Via Admin API
-curl http://localhost:5174/api/admin/gpu-profiles
-
-# Via profiling test script
-./scripts/gpu-profile-test.sh --results
-```
-
 ### Key GPU Metrics
 
 | Metric | Normal Range | Warning Threshold |

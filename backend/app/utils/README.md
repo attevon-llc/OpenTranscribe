@@ -55,8 +55,6 @@ utils/
 │   ├── media_origin.py                            # MediaCMS host identity, same-origin URLs, request pinning
 │   └── csv_safe.py                                # Spreadsheet-formula neutralization for CSV exports
 ├── Hardware and models
-│   ├── hardware_detection.py   # CUDA/MPS/CPU authority; resolve_cuda_device_index
-│   ├── vram_profiler.py, nvml_monitor.py          # VRAM profiling (ENABLE_VRAM_PROFILING), NVML monitor
 │   ├── hf_hub_offline.py, nltk_offline.py         # Bounded/offline model loading; NLTK corpus availability
 │   └── benchmark_timing.py                        # Wall-clock timing (ENABLE_BENCHMARK_TIMING)
 └── Misc

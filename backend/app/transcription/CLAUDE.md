@@ -183,8 +183,8 @@ emulated run exercises the wrong path); the aarch64 numbers above came from real
 `*.rawinfer.json` inference and never runs the diarizer, so it cannot see an inference-time BLAS
 regression. Guards: `tests/unit/test_diar_native_openblas_bundled.py` (build wiring) and
 `tests/integration/test_diar_native_openblas_runtime.py` (`/proc/<pid>/maps` — a COPY the
-loader ignores looks exactly like success). Harness + full numbers:
-`scripts/diar-openblas-der-ab.py`, `docs/diarization-openblas-der/README.md`.
+loader ignores looks exactly like success). Full numbers:
+`docs/diarization-openblas-der/README.md`.
 
 ### PyAnnote fallback specifics
 

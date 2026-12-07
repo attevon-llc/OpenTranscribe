@@ -124,7 +124,7 @@ Scrape targets for a homelab dashboard or an operator shell. All read-only.
 
 `GET /admin/stats` (psutil + DB aggregates + recent tasks) · `GET /admin/timing`,
 `/admin/timing/{task_id}` (merges live Redis with the persisted row), `/admin/timing-summary/recent` ·
-`GET /admin/gpu-profiles` (Redis profile history) · `GET /admin/engine-settings/metrics`
+`GET /admin/engine-settings/metrics`
 (per-worker queue depth; **super_admin**, unlike its admin-gated `/admin/*` siblings — a plain
 admin gets 403 here and 200 on `/admin/stats`) · `GET /admin/auth-config/status` (super_admin,
 per-method enabled flags) · `GET /speaker-clusters/stats` (`get_current_active_user`, self-scoped

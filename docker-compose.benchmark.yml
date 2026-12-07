@@ -1,25 +1,20 @@
-# Hand-run, one-shot GPU services for the diarization pipeline.
+# Hand-run, one-shot GPU service for the diarization suites.
 #
-#   diarization-probe  — VRAM/throughput characterization (scripts/vram-probe-diarization.py)
 #   diarization-tests  — the @pytest.mark.gpu diarization suites (issue #577)
 #
-# Neither appears in any `COMPOSE_FILES=` chain in opentr.sh: they are started by hand
+# It does not appear in any `COMPOSE_FILES=` chain in opentr.sh: it is started by hand
 # with `docker compose run --rm`, never by `./opentr.sh start`. See
 # backend/tests/unit/test_opentr_gpu_device_flag.py for why that scoping matters.
 
-# Everything both services share EXCEPT volumes. Volumes are listed per service on
-# purpose — they differ by one entry and a YAML merge key cannot append to a sequence,
-# so an anchor here would silently give both services the same mounts.
+# The service's shared settings, kept in an anchor so a second one-shot service can reuse them.
 x-diarization-gpu-common: &diarization-gpu-common
   env_file:
     - path: .env
       required: false
   environment:
     - OPENTRANSCRIBE_IN_CONTAINER=1
-    - HUGGINGFACE_TOKEN=${HUGGINGFACE_TOKEN}
     - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-0}
     # Third-party telemetry / update checks OFF by default (see app/core/privacy_env.py).
-    - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
     - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
     - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
     - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
@@ -40,36 +35,6 @@ x-diarization-gpu-common: &diarization-gpu-common
   restart: "no"
 
 services:
-  diarization-probe:
-    <<: *diarization-gpu-common
-    image: opentranscribe-backend:latest
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.prod
-    volumes:
-      # Source code (same as dev celery-worker) — gives access to app.* modules
-      - ./backend:/app
-      # Scripts, audio fixtures, docs output — scoped to benchmarking paths only
-      - ./scripts:/app/scripts:ro
-      # Audio fixtures read-only; results subdir writable for new report JSONs
-      - ./benchmark/test_audio:/app/benchmark/test_audio:ro
-      - ./benchmark/results:/app/benchmark/results
-      - ./docs:/app/docs
-      # Bind-mount the local pyannote-audio fork over site-packages so Phase A
-      # characterization patches (e.g. PYANNOTE_FORCE_EMBEDDING_BATCH_SIZE) apply
-      # without rebuilding the image.
-      #
-      # ⚠️ Hard-coded host path. If that checkout is absent, Docker creates an EMPTY
-      # directory and mounts it over pyannote.audio, breaking every import with no
-      # error message about the mount. That is why diarization-tests below does not
-      # inherit this mount — a regression gate must run against the pyannote the image
-      # ships, not against whatever is checked out beside it.
-      - /mnt/nvm/repos/pyannote-audio-fork/src/pyannote/audio:/home/appuser/.local/lib/python3.13/site-packages/pyannote/audio:ro
-      # Model cache — same mounts as the production worker so no re-downloads
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-    command: ["python", "scripts/vram-probe-diarization.py", "--help"]
-
   # The GPU diarization test runner (issue #577).
   #
   # Separate image, NOT `opentranscribe-backend:latest`: building the probe rebuilds and

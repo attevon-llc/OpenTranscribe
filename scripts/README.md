@@ -955,9 +955,6 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `download-password-blocklist.sh` | Builds the breached-password list under `<model_cache_dir>/password-blocklist/`. |
 | `diagnose-file-integrity.sh` | Diagnostic for files stuck or inconsistent in the database. |
 | `bulk-processing-cheatsheet.sh` | Cheatsheet of commands for monitoring large batch imports. |
-| `apply-pyannote-patch.sh` | Apply/revert PyAnnote optimization patches inside the GPU worker container. |
-| `compare-patch-results.sh` | Compare diarization output before and after a patch. |
-| `gpu-profile-test.sh` | Reprocesses videos of varied length to record per-stage VRAM (readable via `GET /api/admin/gpu-profiles`). |
 | `gpu-device-order-probe.py` | Prints the CUDA ordinal to physical card mapping without touching a GPU. |
 | `inject-eval-corpus.sh`, `fetch-rag-eval-data.sh`, `reindex_eval_corpus.py`, `verify-eval-corpus-settled.py`, `rag-eval-manifests/` | RAG evaluation corpus fetch, injection (no ASR), reindex and settle-wait, with corpus manifests. |
 | `lib/env_reader.py` | python-dotenv `.env` reader shared by the shell scripts. Dev/CI only; not shipped in the install manifest. |
@@ -984,11 +981,8 @@ orchestrator. They upload files to the live stack and generally do not delete th
 | Script | Purpose |
 |--------|---------|
 | `run_benchmark.py`, `collate_benchmark.py`, `compare_baseline.py` | Engine-optimization benchmark orchestrator, master-table collation, and the upload-speed A/B comparison. `run_benchmark.py` runs `docker compose down -v` on project `otbench` only (its legacy `transcribe-app` cleanup was removed). |
-| `benchmark_e2e.py`, `benchmark_parallel.py`, `benchmark_concurrency_sweep.sh`, `benchmark_concurrent_uploads.py`, `benchmark_upload_baseline.py`, `benchmark_upload_matrix.py`, `benchmark_transcription.sh`, `benchmark-thorough.py`, `benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
+| `benchmark_e2e.py`, `benchmark_parallel.py`, `benchmark_concurrency_sweep.sh`, `benchmark_concurrent_uploads.py`, `benchmark_upload_baseline.py`, `benchmark_upload_matrix.py`, `benchmark_transcription.sh`, `benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
 | `benchmark_engine_compare.py`, `benchmark_engine_queue.py`, `benchmark_engine_single.py` | Engine-vs-pipeline regression gate and Engine throughput/latency benchmarks. |
-| `benchmark-diarization.py`, `benchmark-pyannote-direct.py`, `benchmark-pyannote-mps.py`, `mps-speaker-compare.py`, `profile-mps-ops.py`, `diarization-der.py`, `diarization-der-compare.py`, `diar-native-handoff-ab.py`, `diar-openblas-der-ab.py` | Diarization timing and accuracy (DER) measurements, including Apple Silicon (MPS) variants. |
-| `vram-probe-diarization.py`, `vram-probe-diarization-cpu.py`, `vram-probe-diarization-mps.py`, `whole-stack-vram-probe.py` | VRAM characterization harnesses. |
-| `onnx_benchmark_providers.py`, `preconvert-onnx-models.py`, `spike-onnx-export-v2.py`, `spike-onnx-seg-der-impact.py` | ONNX conversion and execution-provider experiments. |
 | `benchmark_rag.py`, `benchmark_router.py`, `probe_chat_rag.py`, `judge_chat_answers.py`, `compare_probe_arms.py`, `rag_corpus_agreement.py`, `overview_content_oracle.py`, `build_probe_question_set.py`, `build-elitr-question-set.py`, `measure_embedding_window.py`, `verify-embedding-models.py` | RAG retrieval and chat-quality evaluation tooling. |
 | `bench-transcript-document.py` | Times DOCX/PDF transcript rendering on a synthetic recording (manual only). |
 | `soak_seed_audio.py` | Seeds `benchmark/test_audio/` with a tier-distributed subset of production audio. |

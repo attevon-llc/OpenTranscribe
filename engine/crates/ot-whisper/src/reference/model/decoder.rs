@@ -17,6 +17,19 @@ pub struct CrossKv {
     v: Vec<Vec<f32>>,
 }
 
+impl CrossKv {
+    /// Cross K/V from each decoder layer's keys and values, `[max_source_positions][d]`: what
+    /// the CPU backend ([`crate::cpu`]) computes with its own products.
+    pub(crate) fn from_layers(k: Vec<Vec<f32>>, v: Vec<Vec<f32>>) -> Self {
+        Self { k, v }
+    }
+
+    /// Keys and values of decoder layer `layer`.
+    pub(crate) fn layer(&self, layer: usize) -> Option<(&[f32], &[f32])> {
+        Some((self.k.get(layer)?, self.v.get(layer)?))
+    }
+}
+
 /// One row's self-attention cache: per decoder layer, keys and values `[positions][d]`.
 #[derive(Debug, Clone, Default)]
 pub struct DecoderCache {

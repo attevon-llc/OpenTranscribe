@@ -73,10 +73,11 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-engine-server", None),
         // WN-10: the native Whisper runtime stands alone so it can be measured and handed
         // upstream without the engine.
-        // Its only internal dependencies are its own generated kernel artifact crates (WN-11).
+        // Its internal dependencies are its own generated kernel artifact crates (WN-11) and,
+        // for its CPU backend (lane CPU-W), the engine's CPU products and pool.
         (
             "ot-whisper",
-            Some(&["ot-whisper-ptx-sm75", "ot-whisper-ptx-sm80"][..]),
+            Some(&["ot-whisper-ptx-sm75", "ot-whisper-ptx-sm80", "ot-cpu"][..]),
         ),
         // The bench is a leaf tool: it also uses the shared Whisper word module in ot-engine-asr
         // (WN plan section 2.6, LN-C4) to turn native alignments into word timestamps.

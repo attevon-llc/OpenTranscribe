@@ -29,7 +29,7 @@ use ot_whisper::export::{ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
 
 use crate::common::{Bearer, SECRET, events, new_id};
-use crate::harness::{CountingGender, DiarEngine, Options, start};
+use crate::harness::{CountingGender, DiarEngine, Options, decode_settings, start};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -111,15 +111,6 @@ async fn engine() -> Fixture {
 
 async fn engine_with_gender(gender: Option<Arc<dyn GenderClassifier>>) -> Fixture {
     engine_with(gender, None).await
-}
-
-/// The decoder slots the defaults leave pending, and the pinned ffmpeg a host without
-/// `/opt/ffmpeg` names in `OT_ENGINE_TEST_FFMPEG`.
-fn decode_settings(settings: &mut ot_engine_server::settings::Settings) {
-    settings.config.decode.concurrency = ot_engine_config::Resolvable::Value(2);
-    if let Ok(path) = std::env::var("OT_ENGINE_TEST_FFMPEG") {
-        settings.config.decode.ffmpeg_path = path;
-    }
 }
 
 async fn engine_with(

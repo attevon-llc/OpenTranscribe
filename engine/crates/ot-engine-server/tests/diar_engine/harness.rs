@@ -140,8 +140,20 @@ const SIZES: PipelineSizes = PipelineSizes {
     ingest_workers: 4,
 };
 
-/// Points every directory the engine writes under `dir`, so a test needs no system path.
+/// The decoder slots the defaults leave pending (measurement row S8; the real ingest and the
+/// media runner refuse to build without them), and the pinned ffmpeg a host without
+/// `/opt/ffmpeg` names in `OT_ENGINE_TEST_FFMPEG`.
+pub(crate) fn decode_settings(settings: &mut Settings) {
+    settings.config.decode.concurrency = ot_engine_config::Resolvable::Value(2);
+    if let Ok(path) = std::env::var("OT_ENGINE_TEST_FFMPEG") {
+        settings.config.decode.ffmpeg_path = path;
+    }
+}
+
+/// Points every directory the engine writes under `dir`, so a test needs no system path, and
+/// gives the real ingest its decoder settings.
 fn use_scratch(settings: &mut Settings, dir: &Path) {
+    decode_settings(settings);
     settings.config.scratch.root = dir.display().to_string();
     settings.config.scratch.spool_dir = dir.join("spool").display().to_string();
     settings.config.openai.upload_dir = dir.join("uploads").display().to_string();

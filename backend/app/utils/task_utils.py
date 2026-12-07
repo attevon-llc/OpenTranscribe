@@ -28,8 +28,19 @@ TASK_STATUS_FAILED = "failed"
 #: dispatch was caught mid-flight). Distinct from COMPLETED so the Tasks UI can
 #: tell "did the work" apart from "correctly decided not to" — see issue #622.
 TASK_STATUS_SKIPPED = "skipped"
+#: Parked because the engine role the task needs could not serve after its bounded retries;
+#: ``system.health_check`` re-queues it when the role reports ready
+#: (``app/services/engine_roles``). Not active: the re-driven run opens a new row.
+TASK_STATUS_WAITING = "waiting"
 
 _ACTIVE_TASK_STATUSES = (TASK_STATUS_PENDING, TASK_STATUS_IN_PROGRESS)
+#: Statuses after which nothing runs for the row any more, so the file's active-task fields clear.
+_ROW_SETTLED_STATUSES = (
+    TASK_STATUS_COMPLETED,
+    TASK_STATUS_FAILED,
+    TASK_STATUS_SKIPPED,
+    TASK_STATUS_WAITING,
+)
 #: Task types whose row is fenced by run id: a replacement run always gets a NEW Task row, so a
 #: terminal row of this type never legitimately becomes active again (issue #1178). Other
 #: types (search indexing, speaker clustering) mark their row failed and then ``self.retry()``
@@ -235,7 +246,7 @@ def update_task_status_with_duration(
             # failed, or skipped. Leaving this set after a skip would misreport
             # the file as still busy to `is_file_safe_to_delete` and friends,
             # even though nothing is running any more (issue #622).
-            if status in [TASK_STATUS_COMPLETED, TASK_STATUS_FAILED, TASK_STATUS_SKIPPED]:
+            if status in _ROW_SETTLED_STATUSES:
                 if task.completed_at is not None and media_file.task_started_at is not None:
                     duration_seconds = (
                         task.completed_at - media_file.task_started_at

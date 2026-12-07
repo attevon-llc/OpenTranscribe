@@ -112,9 +112,14 @@
     else performSeek(time);
   }
 
-  /** Seek with 0.5 s of lead-in, for context. */
-  export function seekToTime(time: number) {
-    seekOrQueue(Math.max(0, time - 0.5));
+  /** The media element, for the per-frame word clock. */
+  export function getMedia(): HTMLMediaElement | null {
+    return videoPlayerComponent?.getMedia?.() ?? null;
+  }
+
+  /** Seek with 0.5 s of lead-in, for context; `exact` (a clicked word) lands on the time itself. */
+  export function seekToTime(time: number, exact = false) {
+    seekOrQueue(exact ? time : Math.max(0, time - 0.5));
   }
 
   /** Re-fetch the server-built caption track. */

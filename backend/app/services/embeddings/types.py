@@ -51,6 +51,8 @@ class EmbeddingProviderError(SearchIndexError):
     sweep path (#495) instead of writing documents without vectors.
     """
 
-    def __init__(self, message: str, *, reason: str) -> None:
+    def __init__(self, message: str, *, reason: str, retry_after_s: float | None = None) -> None:
         super().__init__(message)
         self.reason = reason
+        #: The server's ``Retry-After`` in seconds, when it named one (RFC 9110 section 10.2.3).
+        self.retry_after_s = retry_after_s

@@ -8,6 +8,7 @@
     taskProgressPercent,
   } from '$lib/utils/formatting';
   import { translateFileStatus } from '$lib/fileStatus/statusLabel';
+  import { waitingText } from '$lib/fileStatus/waiting';
   import ProcessingProvenance from '$components/ProcessingProvenance.svelte';
   import type { DetailedFileStatus } from '$lib/types/fileStatus';
   import BaseModal from '$components/ui/BaseModal.svelte';
@@ -182,7 +183,12 @@
                       </div>
                     {/if}
                   </div>
-                  {#if task.error_message}
+                  {#if waitingText($t, task)}
+                    <div class="task-waiting-details">
+                      <span class="metadata-label">{$t('fileStatus.waiting')}</span>
+                      <div class="task-waiting">{waitingText($t, task)}</div>
+                    </div>
+                  {:else if task.error_message}
                     <div class="task-error-details">
                       <span class="metadata-label">{$t('fileStatus.errorLabel')}</span>
                       <div class="task-error">{task.error_message}</div>
@@ -298,6 +304,24 @@
     background: rgba(var(--error-color-rgb), 0.05);
     border-radius: var(--radius-sm);
     border: 1px solid rgba(var(--error-color-rgb), 0.2);
+  }
+
+  .task-waiting-details {
+    margin-block-start: var(--space-4);
+    padding: var(--space-3);
+    background: var(--warning-background);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--warning-border);
+  }
+
+  .task-waiting-details .metadata-label,
+  .task-waiting {
+    color: var(--warning-text);
+  }
+
+  .task-waiting {
+    margin-block-start: var(--space-2);
+    font-size: var(--font-size-md);
   }
 
   .task-error-details .metadata-label {

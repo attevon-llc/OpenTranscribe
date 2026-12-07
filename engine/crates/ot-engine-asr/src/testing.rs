@@ -266,7 +266,18 @@ impl FakeBackend {
     /// before each batch.
     #[must_use]
     pub fn new(script: Arc<Script>, capacity: usize, delay: Duration) -> Self {
-        let descriptor = fake_descriptor();
+        Self::named(fake_descriptor(), script, capacity, delay)
+    }
+
+    /// As [`new`](Self::new), for the model `descriptor` names (a real catalog entry, so a test
+    /// can route between families by their language sets).
+    #[must_use]
+    pub fn named(
+        descriptor: ModelDescriptor,
+        script: Arc<Script>,
+        capacity: usize,
+        delay: Duration,
+    ) -> Self {
         let capacity = capacity.max(1);
         let (work, rx) = mpsc::sync_channel::<Batch>(capacity);
         let inflight = Arc::new(AtomicUsize::new(0));

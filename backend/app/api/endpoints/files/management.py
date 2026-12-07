@@ -33,6 +33,7 @@ from app.tasks.transcription import dispatch_transcription_pipeline
 from app.utils.file_retry import is_file_safe_to_delete
 from app.utils.file_retry import reset_file_for_retry
 from app.utils.stuck_file_recovery import check_for_stuck_files
+from app.utils.stuck_file_recovery import is_file_stuck
 from app.utils.stuck_file_recovery import recover_stuck_file
 from app.utils.task_cancel import cancel_active_task
 
@@ -85,9 +86,8 @@ def get_file_status_detail(
 
         is_safe, delete_reason = is_file_safe_to_delete(db, file_id)
 
-        # Determine if file is stuck
-        stuck_files = check_for_stuck_files(db, stuck_threshold_hours=1)
-        is_stuck = file_id in stuck_files
+        # This one file, read-only: the deployment-wide scan (which commits) is the sweep's job.
+        is_stuck = is_file_stuck(db, file_id, stuck_threshold_hours=1)
 
         # Determine available actions
         actions = []

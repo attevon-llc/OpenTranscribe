@@ -62,8 +62,8 @@ indexing → WebSocket notification.
 - `search_indexing_task.py` + `search_index_sweep_task.py` — a completed transcript must never
   silently miss the search index (#1182). The indexing task retries over
   `SEARCH_INDEX_RETRY_HORIZON_S` (exponential, capped, jittered; `services/search/index_retry.py`)
-  at `EmbeddingPriority.PIPELINE_RETRY`, and keeps its `search_indexing` row `pending` (not
-  `failed`) while retries remain. The beat sweep re-dispatches files whose latest row is `failed`
+  at `EmbeddingPriority.PIPELINE_RETRY`, and keeps its `search_indexing` row `pending` while retries remain, then parks as
+  `waiting` (`services/engine_roles/CLAUDE.md`). The beat sweep re-dispatches files whose latest row is `failed`
   or missing. Indexing writes go through `opensearch_service.client.call_idempotent_write` (own
   timeout + timeout retry; only for writes with an explicit `_id`) — never raise the client-wide
   timeout, which would also slow searches.

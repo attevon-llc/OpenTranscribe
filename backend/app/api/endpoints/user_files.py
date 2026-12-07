@@ -28,6 +28,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services import system_settings_service
+from app.services.engine_roles.waiting import task_display_fields
 from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.file_availability import unavailable_list_exempt
 from app.services.file_provenance_view import build_processing_steps
@@ -251,6 +252,11 @@ def get_file_detailed_status(
                 ),
                 "status_display": task.status.title(),
             }
+            waiting = task_display_fields(task.error_message)
+            if waiting is not None:
+                # A fixed sentence of ours, not an exception: shown as written (engine_roles).
+                task_detail.update(waiting)
+                task_detail["error_message"] = waiting["waiting_display"]
             # Include model tracking info from the media file for transcription tasks
             if task.task_type == "transcription":
                 task_detail["whisper_model"] = media_file.whisper_model

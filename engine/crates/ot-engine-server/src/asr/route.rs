@@ -1,60 +1,35 @@
-//! A request's `AsrOptions` to the model this engine serves and the options it decodes with.
+//! A request's `AsrOptions` as what the recogniser is asked ([`Want`]) and the options it decodes
+//! with.
 //!
-//! The engine serves one recogniser (the native Whisper model of the configuration). A request
-//! for it, for its family's default or for `AUTO` runs it. A request for anything else is
-//! refused, or, with `ON_UNSUPPORTED_REROUTE`, runs it with the reason in
-//! `Provenance.asr_routing_reason` (contract `AsrFamily` and `OnUnsupported`). Field mapping
-//! follows v0.7.0's transcriber: hotwords joined with `", "`, an empty language detected, the
-//! model's beam when none is given.
+//! Which model runs is not decided here: that needs the models this engine loaded and, for
+//! Parakeet, the language of the audio (`family`). Field mapping follows v0.7.0's transcriber:
+//! hotwords joined with `", "`, an empty language detected, the model's beam when none is given.
 
-use ot_engine_asr::{AsrOptions, ModelDescriptor, Task, VadOptions};
+use ot_engine_asr::{AsrOptions, Task, VadOptions};
 use ot_engine_core::EngineError;
 use ot_engine_proto::v1 as pb;
 
+use super::family::{Asked, Want};
 use crate::ingest;
 
-/// What a routed request runs.
+/// What a request asks: the decode options and the family and model wanted.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Routed {
+pub(super) struct Ask {
     /// The decode options.
-    pub opts: AsrOptions,
-    /// Why the model differs from the one asked for; empty when it does not.
-    pub reason: String,
+    pub(super) opts: AsrOptions,
+    /// The family and model, the language setting, the task and whether to reroute.
+    pub(super) want: Want,
 }
 
-fn not_served(what: &str, served: &ModelDescriptor, reroute: bool) -> Result<String, EngineError> {
-    if reroute {
-        Ok(format!(
-            "{what} is not served by this engine; ran {}",
-            served.engine_id
-        ))
-    } else {
-        Err(EngineError::FailedPrecondition(format!(
-            "{what} is not served by this engine (it serves {})",
-            served.engine_id
-        )))
-    }
-}
-
-/// The routing reason, or the refusal, of the family and model asked for.
-fn model(
-    req: &pb::AsrOptions,
-    served: &ModelDescriptor,
-    reroute: bool,
-) -> Result<String, EngineError> {
+fn asked(req: &pb::AsrOptions) -> Result<Asked, EngineError> {
     match req.family() {
         pb::AsrFamily::Unspecified => Err(ingest::invalid("asr.family is unspecified")),
         pb::AsrFamily::External => Err(ingest::invalid(
             "asr.family EXTERNAL has no recogniser to route to",
         )),
-        pb::AsrFamily::Parakeet => not_served("Parakeet", served, reroute),
-        pb::AsrFamily::Whisper | pb::AsrFamily::Auto => {
-            if req.model.is_empty() || req.model == served.engine_id {
-                Ok(String::new())
-            } else {
-                not_served(&format!("model {:?}", req.model), served, reroute)
-            }
-        }
+        pb::AsrFamily::Auto => Ok(Asked::Auto),
+        pb::AsrFamily::Parakeet => Ok(Asked::Parakeet),
+        pb::AsrFamily::Whisper => Ok(Asked::Whisper),
     }
 }
 
@@ -97,18 +72,16 @@ fn hotwords(terms: &[String]) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(", "))
 }
 
-/// Routes `req` to `served`.
+/// Reads what `req` asks.
 ///
 /// # Errors
 ///
-/// `INVALID_ARGUMENT` for an unspecified family or policy, a task the model does not do, or
-/// options out of range; `FAILED_PRECONDITION` for a model this engine does not serve when the
-/// request does not allow a reroute.
+/// `INVALID_ARGUMENT` for an unspecified family or policy, or options out of range.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "thresholds and penalties are small; the decoder takes them as f32"
 )]
-pub fn route(req: &pb::AsrOptions, served: &ModelDescriptor) -> Result<Routed, EngineError> {
+pub(super) fn ask(req: &pb::AsrOptions) -> Result<Ask, EngineError> {
     let reroute = match req.on_unsupported() {
         pb::OnUnsupported::Unspecified => {
             return Err(ingest::invalid("asr.on_unsupported is unspecified"));
@@ -116,17 +89,11 @@ pub fn route(req: &pb::AsrOptions, served: &ModelDescriptor) -> Result<Routed, E
         pb::OnUnsupported::Reroute => true,
         pb::OnUnsupported::Fail => false,
     };
-    let reason = model(req, served, reroute)?;
+    let family = asked(req)?;
     let task = match req.task() {
         pb::AsrTask::Translate => Task::Translate,
         pb::AsrTask::Transcribe | pb::AsrTask::Unspecified => Task::Transcribe,
     };
-    if !served.supports(task) {
-        return Err(ingest::invalid(&format!(
-            "{} does not translate, and this engine serves no model that does",
-            served.engine_id
-        )));
-    }
     let defaults = AsrOptions::default();
     let opts = AsrOptions {
         language: (!req.language.is_empty()).then(|| req.language.clone()),
@@ -147,22 +114,21 @@ pub fn route(req: &pb::AsrOptions, served: &ModelDescriptor) -> Result<Routed, E
         word_timestamps: req.word_timestamps,
     };
     opts.validate().map_err(EngineError::from)?;
-    Ok(Routed { opts, reason })
+    let want = Want {
+        asked: family,
+        model: req.model.clone(),
+        reroute,
+        language: opts.language.clone(),
+        task,
+    };
+    Ok(Ask { opts, want })
 }
 
 #[cfg(test)]
 mod tests {
-    use ot_engine_asr::Descriptors;
-
     use super::*;
 
     type Res = Result<(), Box<dyn std::error::Error>>;
-
-    fn turbo() -> Result<ModelDescriptor, Box<dyn std::error::Error>> {
-        Ok(Descriptors::embedded()?
-            .by_engine_id("whisper-large-v3-turbo")?
-            .clone())
-    }
 
     /// What v0.7.0's request builder sends for a Whisper job.
     fn app_request() -> pb::AsrOptions {
@@ -186,10 +152,9 @@ mod tests {
     }
 
     #[test]
-    fn the_served_model_runs_with_v070s_options() -> Res {
-        let routed = route(&app_request(), &turbo()?)?;
-        assert_eq!(routed.reason, "");
-        let o = routed.opts;
+    fn a_request_reads_as_v070s_options_and_the_family_wanted() -> Res {
+        let got = ask(&app_request())?;
+        let o = got.opts;
         assert_eq!(o.language, None, "an empty language is detected");
         assert_eq!(o.beam, 5, "beam 0 takes the model's default");
         assert_eq!(o.hotwords.as_deref(), Some("Karpathy, nanoGPT"));
@@ -205,49 +170,46 @@ mod tests {
                 speech_pad_ms: 400,
             }
         );
+        assert_eq!(
+            got.want,
+            Want {
+                asked: Asked::Whisper,
+                model: "whisper-large-v3-turbo".into(),
+                reroute: false,
+                language: None,
+                task: Task::Transcribe,
+            }
+        );
         let auto = pb::AsrOptions {
             family: pb::AsrFamily::Auto.into(),
             model: String::new(),
+            on_unsupported: pb::OnUnsupported::Reroute.into(),
+            language: "de".into(),
+            task: pb::AsrTask::Translate.into(),
             ..app_request()
         };
-        assert_eq!(route(&auto, &turbo()?)?.reason, "");
+        let want = ask(&auto)?.want;
+        assert_eq!(
+            (
+                want.asked,
+                want.reroute,
+                want.language.as_deref(),
+                want.task
+            ),
+            (Asked::Auto, true, Some("de"), Task::Translate)
+        );
         Ok(())
     }
 
     #[test]
-    fn another_model_is_rerouted_with_a_reason_or_refused() -> Res {
-        let served = turbo()?;
-        for (family, model) in [
-            (pb::AsrFamily::Parakeet, "parakeet-tdt-0.6b-v3"),
-            (pb::AsrFamily::Whisper, "whisper-large-v3"),
-        ] {
-            let ask = |policy: pb::OnUnsupported| pb::AsrOptions {
-                family: family.into(),
-                model: model.into(),
-                on_unsupported: policy.into(),
-                ..app_request()
-            };
-            let routed = route(&ask(pb::OnUnsupported::Reroute), &served)?;
-            assert!(
-                routed.reason.ends_with("ran whisper-large-v3-turbo"),
-                "{}",
-                routed.reason
-            );
-            let refused = route(&ask(pb::OnUnsupported::Fail), &served);
-            assert!(
-                matches!(refused, Err(EngineError::FailedPrecondition(_))),
-                "{refused:?}"
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn what_cannot_be_decoded_is_invalid() -> Res {
-        let served = turbo()?;
+    fn what_cannot_be_decoded_is_invalid() {
         let mut cases = vec![
             pb::AsrOptions {
                 family: pb::AsrFamily::Unspecified.into(),
+                ..app_request()
+            },
+            pb::AsrOptions {
+                family: pb::AsrFamily::External.into(),
                 ..app_request()
             },
             pb::AsrOptions {
@@ -276,12 +238,11 @@ mod tests {
             });
         }
         for case in cases {
-            let refused = route(&case, &served);
+            let refused = ask(&case);
             assert!(
                 matches!(refused, Err(EngineError::InvalidArgument(_))),
                 "{case:?}: {refused:?}"
             );
         }
-        Ok(())
     }
 }

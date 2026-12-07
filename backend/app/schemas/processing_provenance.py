@@ -12,6 +12,7 @@ responses reach every viewer the file is shared with.
 
 from datetime import datetime
 from typing import Literal
+from typing import get_args
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -23,6 +24,19 @@ StepName = Literal[
 ]
 Where = Literal["server", "cloud"]
 Timing = Literal["word", "segment", "none"]
+#: Why the engine ran the family it ran (``Provenance.asr_routing_reason``). A closed set, so
+#: free text (a "model X is not served" sentence) never reaches the stored document.
+RoutingReason = Literal[
+    "user_choice",
+    "auto_speed",
+    "auto_task_translate",
+    "auto_language_not_supported",
+    "lid_unsupported_language",
+    "lid_low_confidence",
+    "lid_recheck",
+    "parakeet_not_served",
+]
+ROUTING_REASONS: tuple[str, ...] = get_args(RoutingReason)
 
 #: Processing order, which is also the order the UI lists the steps in.
 STEP_ORDER: tuple[StepName, ...] = (
@@ -48,6 +62,8 @@ class ProvenanceEntry(BaseModel):
     timing: Timing | None = None
     #: Speaker detection: the granularity speaker turns were merged into the text at.
     merge: Timing | None = None
+    #: Transcription: why the engine ran this model family (the engine path only).
+    routing: RoutingReason | None = None
     dims: int | None = Field(default=None, ge=1, le=8192)
     completed_at: datetime | None = None
 
@@ -90,4 +106,11 @@ class ProcessingStepOut(BaseModel):
     )
     timing: Timing | None = Field(
         default=None, description="Transcription only: timestamp granularity of the text"
+    )
+    routing: RoutingReason | None = Field(
+        default=None,
+        description=(
+            "Transcription only, on the engine path: why this model family ran "
+            "(for example lid_unsupported_language: the language is not Parakeet's, so Whisper)"
+        ),
     )

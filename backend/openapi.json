@@ -6964,6 +6964,73 @@
         "title": "EmailVerificationResendRequest",
         "type": "object"
       },
+      "EngineRoleStatus": {
+        "description": "One engine role as the admin sees it.\n\n``label`` and ``state_display`` are English display text; the SPA translates by ``role``\nand ``state`` and falls back to them. ``detail`` is the engine's own reason, operators only.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "state_display": {
+            "title": "State Display",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "role",
+          "label",
+          "ready",
+          "state",
+          "state_display",
+          "waiting"
+        ],
+        "title": "EngineRoleStatus",
+        "type": "object"
+      },
+      "EngineRolesResponse": {
+        "description": "Every role, in the engine contract's order.",
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/EngineRoleStatus"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "title": "EngineRolesResponse",
+        "type": "object"
+      },
       "EngineSettingValue": {
         "description": "One engine setting's effective value and where it came from.",
         "properties": {
@@ -15695,6 +15762,28 @@
             ],
             "title": "Recorded",
             "type": "string"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "user_choice",
+                  "auto_speed",
+                  "auto_task_translate",
+                  "auto_language_not_supported",
+                  "lid_unsupported_language",
+                  "lid_low_confidence",
+                  "lid_recheck",
+                  "parakeet_not_served"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transcription only, on the engine path: why this model family ran (for example lid_unsupported_language: the language is not Parakeet's, so Whisper)",
+            "title": "Routing"
           },
           "status": {
             "description": "done: the step ran (see provider/model/where); off: skipped by choice; not_run: recorded run, this step has not completed; not_recorded: the file was processed before this was tracked",
@@ -31408,6 +31497,33 @@
           }
         ],
         "summary": "Stop Embedding Consistency Repair",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/engine-roles": {
+      "get": {
+        "description": "Each engine role's health and how many tasks wait on it.",
+        "operationId": "get_engine_roles_api_admin_engine_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineRolesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Engine Roles",
         "tags": [
           "admin"
         ]

@@ -19,9 +19,15 @@ from app.core.celery import celery_app
 from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
 from app.engine_client.errors import EngineError
-from app.engine_client.errors import Outcome
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.services.engine_roles.backoff import DEFAULT_POLICY
+from app.services.engine_roles.roles import EngineRole
+from app.services.engine_roles.unavailable import RoleUnavailable
+from app.services.engine_roles.unavailable import role_unavailable
+from app.services.engine_roles.waiting import WaitingState
+from app.services.engine_roles.waiting import mark_waiting
+from app.services.engine_roles.waiting import waiting_message
 from app.services.file_provenance import record_stage
 from app.services.file_provenance import voiceprint_facts
 from app.services.opensearch_service import speaker_space
@@ -320,8 +326,6 @@ def _skip_stage(
 
 #: First retry delay after the voiceprint index could not answer; doubles per attempt.
 _INDEX_RETRY_COUNTDOWN_S = 30
-#: Engine failures worth another attempt (busy, draining, a deadline); the rest fail the stage.
-_ENGINE_RETRY_OUTCOMES = frozenset({Outcome.RETRY_LATER, Outcome.REQUEUE_INFRA, Outcome.RETRY_ONCE})
 
 
 @celery_app.task(
@@ -441,16 +445,60 @@ def extract_speaker_embeddings_task(
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, e)
     except EngineError as e:
         # The engine's own text can quote the object key: only its status is kept.
-        if e.outcome in _ENGINE_RETRY_OUTCOMES and self.request.retries < self.max_retries:
-            countdown = e.retry_after_s or _INDEX_RETRY_COUNTDOWN_S * 2**self.request.retries
-            logger.warning(f"Voiceprint engine {e.status} for {file_uuid}; retry in {countdown}s")
-            raise self.retry(exc=e, countdown=countdown) from e
+        unavailable = role_unavailable(e, EngineRole.VOICEPRINT_EMBED)
+        if unavailable is not None:
+            return _wait_for_voiceprint_engine(
+                self, file_uuid, task_id, pipeline_task_id, close_id, unavailable, e
+            )
         logger.error("Voiceprint engine call for %s failed (%s)", file_uuid, e.status)
         failure = RuntimeError(f"voiceprint engine call failed ({e.status or 'unknown'})")
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, failure)
     except Exception as e:
         logger.error(f"Error in speaker embedding task for {file_uuid}: {str(e)}", exc_info=True)
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, e)
+
+
+def _wait_for_voiceprint_engine(
+    task: Any,
+    file_uuid: str,
+    task_id: str,
+    pipeline_task_id: str | None,
+    close_id: str | None,
+    unavailable: RoleUnavailable,
+    e: EngineError,
+) -> dict:
+    """The engine cannot embed voices now: bounded retries, then park the stage as waiting.
+
+    Busy, draining, unloaded or past its deadline all mean "the role is not serving", never
+    "this file is bad". Retries follow ``engine_roles.backoff.DEFAULT_POLICY`` (full jitter,
+    ``Retry-After`` honoured). Once spent, the stage row waits for ``embed.windows`` and
+    ``system.health_check`` re-queues it when the role is ready; the transcription run is
+    closed as completed meanwhile (its transcript is saved, only the voiceprints are late).
+    The engine reads the media object itself, so the re-run needs no temp audio.
+    """
+    from app.services.minio_service import cleanup_temp_audio
+    from app.utils.task_utils import update_task_status
+
+    attempt = int(task.request.retries)
+    state = WaitingState(unavailable.role, unavailable.reason)
+    if DEFAULT_POLICY.can_retry(attempt):
+        countdown = DEFAULT_POLICY.delay(attempt, unavailable.retry_after_s)
+        logger.warning(
+            f"Voiceprint engine {e.status} for {file_uuid}; retry "
+            f"{attempt + 1}/{DEFAULT_POLICY.max_retries} in {countdown}s"
+        )
+        with contextlib.suppress(Exception), session_scope() as db:
+            update_task_status(db, task_id, "pending", error_message=waiting_message(state))
+        raise task.retry(exc=e, countdown=countdown, max_retries=DEFAULT_POLICY.max_retries) from e
+    with session_scope() as db:
+        mark_waiting(db, task_id, unavailable)
+    benchmark_timing.mark(pipeline_task_id, "speaker_upsert_end")
+    try:
+        cleanup_temp_audio(file_uuid)
+    except OSError as cleanup_err:
+        logger.warning(f"Temp audio cleanup while waiting failed: {cleanup_err}", exc_info=True)
+    _close_pipeline_task(close_id)
+    return {"status": "waiting", "waiting_for": state.role.value}
 
 
 def _fail_embedding_task(

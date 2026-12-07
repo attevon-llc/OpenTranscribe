@@ -269,6 +269,27 @@ python3 scripts/perf/load/sampler.py --fresh perf1337 --out "$RUN" --gpus 1     
 python3 scripts/perf/load/summarize.py "$RUN"                                     # exit 1 = a limit broken
 ```
 
+### Engine faults under load (`--faults`)
+
+`--faults` runs `fault_inject.py` beside Locust: every 180 s, three times, it restarts the stack's
+`ot-engine` container (`docker restart -t 120`, the engine drains and then reloads its models,
+answering 503 meanwhile) or stops it for 60 s (connection refused), alternating. Graceful stops
+only, never a signal to a process. It proves the engine-role self-healing
+(`backend/app/services/engine_roles/`): retries stay bounded, work the engine cannot serve parks as
+a visible `waiting` task row, and `system.health_check` re-drives it once the role is ready.
+
+```bash
+scripts/perf/load/run.sh --fresh perf1337 --profile soak --mix mixed-gpu --faults
+python3 scripts/perf/load/fault_inject.py --fresh perf1337 --out "$RUN" --rounds 2 --every 300
+```
+
+Use a profile that uploads (`--mix mixed-gpu` or `pipeline`) and lasts longer than the rounds, so
+the faults land on indexing and voiceprint work in flight. After the last fault it samples until
+no `search_indexing` / `speaker_embedding` row waits, at most 25 minutes (two re-drive passes).
+`faults.csv` holds the waiting / pending / in-progress counts over time, `faults.json` the verdict
+(`healed`, the most rows seen waiting, seconds from the last fault to healed), `faults.log` its output and any error.
+`run.sh` exits 1 when the stack did not heal, even if every latency limit held.
+
 ## What a run directory holds
 
 | File | What |

@@ -71,7 +71,7 @@ def max_retry_attempts() -> int:
 
 
 def record_failure(reason: str) -> None:
-    """Count a failed indexing attempt. ``reason``: retrying | exhausted | terminal."""
+    """Count a failed indexing attempt. ``reason``: retrying | exhausted | terminal | waiting."""
     from app.core.metrics import search_indexing_failures_total
 
     search_indexing_failures_total.labels(reason=reason).inc()
@@ -171,7 +171,8 @@ def find_files_awaiting_reindex(db: Session, *, limit: int) -> list[tuple[int, s
     """Completed files whose search indexing failed for good or never ran.
 
     A file with a row still ``pending`` / ``in_progress`` is owned by a live attempt (or by
-    task recovery if its worker died) and is left alone.
+    task recovery if its worker died) and is left alone; so is one ``waiting`` for the
+    embedder, which ``engine_roles.redrive`` re-queues once the role is ready.
 
     Returns:
         ``(file_id, file_uuid, user_id)`` tuples, oldest file first, at most ``limit``.
@@ -190,7 +191,10 @@ def find_files_awaiting_reindex(db: Session, *, limit: int) -> list[tuple[int, s
 
 
 def count_files_awaiting_index(db: Session) -> int:
-    """How many completed files are not (yet) searchable: failed, retrying, or never indexed."""
+    """How many completed files are not (yet) searchable.
+
+    Failed, retrying, waiting for the embedder, or never indexed.
+    """
     from app.models.media import MediaFile
 
     latest = _latest_index_status()
@@ -198,7 +202,7 @@ def count_files_awaiting_index(db: Session) -> int:
         _completed_with_transcript(db, latest, func.count(MediaFile.id))
         .filter(
             or_(
-                latest.c.status.in_(("failed", "pending", "in_progress")),
+                latest.c.status.in_(("failed", "pending", "in_progress", "waiting")),
                 _never_attempted(latest.c.status),
             )
         )

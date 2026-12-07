@@ -27,6 +27,7 @@ from datetime import datetime
 from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import true
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -137,10 +138,15 @@ def _fail_if_still_active(db: Session, task_id: str, superseded_by: str) -> bool
     return bool(getattr(result, "rowcount", 0))
 
 
-def reopen_if_slot_free(db: Session, task: Task, values: dict[str, object]) -> bool:
+def reopen_if_slot_free(
+    db: Session, task: Task, values: dict[str, object], *, only_from: str | None = None
+) -> bool:
     """Reopen a finished row as active, unless that would be wrong or pointless.
 
     One conditional ``UPDATE`` that refuses when
+
+    * ``only_from`` is given and the row's status is no longer it (a second claim of the same
+      row loses, which makes a re-drive idempotent), or
 
     * another active row of the row's file and step holds the slot (a retry that finds a newer
       run already active is dropped instead of tripping the one-active-row index, ``v448``), or
@@ -180,6 +186,7 @@ def reopen_if_slot_free(db: Session, task: Task, values: dict[str, object]) -> b
         result = db.execute(
             update(Task)
             .where(Task.id == task.id, ~slot_taken, ~superseded)
+            .where(Task.status == only_from if only_from is not None else true())
             .values(**values)
             .execution_options(synchronize_session=False)
         )

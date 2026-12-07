@@ -33,6 +33,13 @@ def run_search_index_sweep(db: Session) -> dict[str, Any]:
     """One sweep pass over ``db``. Returns ``{"status", "found", "dispatched"}``."""
     if not settings.OPENSEARCH_ENABLED:
         return {"status": "skipped", "reason": "opensearch_disabled"}
+    from app.services.engine_roles.roles import EngineRole
+    from app.services.engine_roles.targets import embedder_ready
+
+    # Re-dispatching while the embedder cannot serve only spends every file's retries again
+    # and parks it as waiting; the files stay failed and the next pass after recovery takes them.
+    if not embedder_ready(EngineRole.TEXT_EMBED):
+        return {"status": "skipped", "reason": "embedder_not_ready"}
 
     from app.core.redis import get_redis
     from app.services.search.index_retry import find_files_awaiting_reindex

@@ -74,7 +74,8 @@ def submit_import(
     except UnknownFormatError as exc:
         raise UnprocessableInputError("That transcript format is not supported.") from exc
     except TranscriptParseError as exc:
-        raise UnprocessableInputError(str(exc)) from exc
+        logger.info("Transcript import %s rejected: %s", import_uuid, exc)
+        raise UnprocessableInputError("The file is not a valid transcript of that format.") from exc
 
     try:
         staging.stage(str(import_uuid), data)

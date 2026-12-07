@@ -17,5 +17,6 @@ mod redecode;
 mod ring;
 mod sink;
 mod slots;
+mod speech;
 mod whisper;
 mod ws;

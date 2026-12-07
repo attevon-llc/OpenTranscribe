@@ -12,6 +12,7 @@ pub mod decoder;
 pub mod oldest;
 pub mod parakeet;
 pub mod redecode;
+pub mod speech;
 pub mod whisper;
 pub mod window;
 

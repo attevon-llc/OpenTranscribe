@@ -33,8 +33,9 @@ pub trait SpeechSource: Send {
     fn poll(&mut self, ring: &PcmRing, now: SessionTime) -> SpeechPoll;
 }
 
-/// Makes one [`SpeechSource`] per session.
-pub type SpeechFactory = Arc<dyn Fn() -> Box<dyn SpeechSource> + Send + Sync>;
+/// Makes one [`SpeechSource`] per session; it fails when the session's voice activity model
+/// cannot be had, and the session then runs without captions.
+pub type SpeechFactory = Arc<dyn Fn() -> Result<Box<dyn SpeechSource>, LiveError> + Send + Sync>;
 
 struct Job {
     session: Arc<Shared>,
@@ -283,7 +284,7 @@ impl LiveAsr for RedecodeEngine {
         });
         Ok(Box::new(Session {
             shared,
-            speech: (self.speech)(),
+            speech: (self.speech)()?,
         }))
     }
 }

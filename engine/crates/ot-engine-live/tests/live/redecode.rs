@@ -70,7 +70,7 @@ struct Rig {
 fn rig() -> Rig {
     let voice = Voice::default();
     let factory_voice = voice.clone();
-    let speech: SpeechFactory = Arc::new(move || Box::new(factory_voice.clone()));
+    let speech: SpeechFactory = Arc::new(move || Ok(Box::new(factory_voice.clone())));
     let engine = RedecodeEngine::start(
         Arc::new(Counting),
         RedecodeConfig::default(),
@@ -242,7 +242,7 @@ impl FamilyDecoder for Watching {
 #[test]
 fn a_session_that_is_released_tells_the_decoder_once() {
     let watching = Watching::default();
-    let speech: SpeechFactory = Arc::new(|| Box::new(Voice::default()));
+    let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Voice::default())));
     let engine = RedecodeEngine::start(
         Arc::new(watching.clone()),
         RedecodeConfig::default(),

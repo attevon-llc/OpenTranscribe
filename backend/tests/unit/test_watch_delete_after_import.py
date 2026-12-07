@@ -25,7 +25,7 @@ def _fake_session():
 def _import(client, source_type: str) -> str | None:
     info = RemoteFileInfo(path="/watch/a.mp3", name="a.mp3", size=10)
     with (
-        patch.object(processing, "_claim_import", return_value=(1, source_type, True)),
+        patch.object(processing, "_claim_import", return_value=(1, source_type, True, None)),
         patch.object(processing, "session_scope", _fake_session),
         patch.object(
             processing, "ingest_prepared_file", return_value=SimpleNamespace(status="imported")

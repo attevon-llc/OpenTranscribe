@@ -41,13 +41,10 @@ from app.services.user_setting_queries import find_user_setting
 from app.services.user_setting_queries import users_by_id
 from app.services.uuid_helpers import get_llm_config_by_uuid
 from app.services.uuid_helpers import require_resource_owner
-from app.utils.encryption import SecretDecryptionError
-from app.utils.encryption import decrypt_api_key
 from app.utils.encryption import encrypt_api_key
 from app.utils.encryption import test_encryption
 
 _config_router = APIRouter()
-_api_key_router = APIRouter()
 _encryption_router = APIRouter()
 
 
@@ -440,42 +437,6 @@ def delete_all_user_configurations(
     }
 
 
-@_api_key_router.get("/config/{config_uuid}/api-key")
-def get_config_api_key(
-    config_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_active_user),
-) -> Any:
-    """
-    Get the decrypted API key for a specific configuration.
-    Only the owner can access their own API keys.
-    """
-    user_config = get_llm_config_by_uuid(db, config_uuid)
-
-    require_resource_owner(
-        user_config,
-        current_user,
-        forbidden_detail="Not authorized to access this configuration",
-    )
-
-    # A Bedrock row's column holds its credentials blob, which no endpoint ever reveals.
-    if not user_config.api_key or str(user_config.provider) == "bedrock":
-        return {"api_key": None}
-
-    # Decrypt API key
-    try:
-        api_key = decrypt_api_key(str(user_config.api_key))
-    except SecretDecryptionError:
-        raise HTTPException(
-            status_code=409,
-            detail="The stored API key cannot be decrypted. Re-enter it.",
-        ) from None
-    if not api_key:
-        raise HTTPException(status_code=500, detail="Failed to decrypt stored API key")
-
-    return {"api_key": api_key}
-
-
 @_encryption_router.get("/encryption-test")
 def test_encryption_endpoint(
     current_user: models.User = Depends(get_current_active_user),
@@ -491,7 +452,7 @@ def test_encryption_endpoint(
 
 # The composed router. Registration order is the pre-split route table's order exactly
 # (route resolution and the OpenAPI document are order-sensitive), which is why the
-# api-key and encryption-test routes sit in their own fragments between the sibling
+# encryption-test route sits in its own fragment between the sibling
 # modules' routers. Routes are spliced rather than ``include_router``-ed because FastAPI
 # refuses to nest a router whose path is empty (``POST ""``) under an empty prefix.
 router = APIRouter()
@@ -500,7 +461,6 @@ for _fragment in (
     llm_provider_catalog.router,
     _config_router,
     llm_connection_tests.router,
-    _api_key_router,
     llm_model_discovery.router,
     _encryption_router,
 ):

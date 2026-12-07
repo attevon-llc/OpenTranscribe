@@ -7795,27 +7795,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/llm-settings/config/{config_uuid}/api-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Config Api Key
-         * @description Get the decrypted API key for a specific configuration.
-         *     Only the owner can access their own API keys.
-         */
-        get: operations["get_config_api_key_api_llm_settings_config__config_uuid__api_key_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/llm-settings/config/{config_uuid}/context-window": {
         parameters: {
             query?: never;
@@ -19127,9 +19106,15 @@ export interface components {
         };
         /**
          * MediaSource
-         * @description A single protected media source configuration.
+         * @description A protected media source as the API returns it: the password is write-only.
          */
         MediaSource: {
+            /**
+             * Has Password
+             * @description Whether a password is stored (it is never returned)
+             * @default false
+             */
+            has_password: boolean;
             /**
              * Hostname
              * @description Address: host[:port], or http(s)://host[:port] (default https)
@@ -19146,12 +19131,6 @@ export interface components {
              * @default
              */
             label: string;
-            /**
-             * Password
-             * @description Default password for this source
-             * @default
-             */
-            password: string;
             /**
              * Provider Type
              * @description Provider plugin type (mediacms, etc.)
@@ -37308,37 +37287,6 @@ export interface operations {
         };
     };
     delete_user_llm_configuration_api_llm_settings_config__config_uuid__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                config_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_config_api_key_api_llm_settings_config__config_uuid__api_key_get: {
         parameters: {
             query?: never;
             header?: never;

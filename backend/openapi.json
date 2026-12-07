@@ -12747,8 +12747,14 @@
         "type": "object"
       },
       "MediaSource": {
-        "description": "A single protected media source configuration.",
+        "description": "A protected media source as the API returns it: the password is write-only.",
         "properties": {
+          "has_password": {
+            "default": false,
+            "description": "Whether a password is stored (it is never returned)",
+            "title": "Has Password",
+            "type": "boolean"
+          },
           "hostname": {
             "description": "Address: host[:port], or http(s)://host[:port] (default https)",
             "minLength": 1,
@@ -12764,12 +12770,6 @@
             "default": "",
             "description": "Optional display label",
             "title": "Label",
-            "type": "string"
-          },
-          "password": {
-            "default": "",
-            "description": "Default password for this source",
-            "title": "Password",
             "type": "string"
           },
           "provider_type": {
@@ -47555,54 +47555,6 @@
           }
         ],
         "summary": "Update User Llm Configuration",
-        "tags": [
-          "llm-settings"
-        ]
-      }
-    },
-    "/api/llm-settings/config/{config_uuid}/api-key": {
-      "get": {
-        "description": "Get the decrypted API key for a specific configuration.\nOnly the owner can access their own API keys.",
-        "operationId": "get_config_api_key_api_llm_settings_config__config_uuid__api_key_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "config_uuid",
-            "required": true,
-            "schema": {
-              "title": "Config Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Get Config Api Key Api Llm Settings Config  Config Uuid  Api Key Get"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Config Api Key",
         "tags": [
           "llm-settings"
         ]

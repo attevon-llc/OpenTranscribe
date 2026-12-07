@@ -51,6 +51,10 @@ pub struct LiveConfig {
     pub engine_name: String,
     /// Sequence slots of the NVIDIA streaming model.
     pub max_streams: u32,
+    /// Device memory one live session holds (its streaming state), MiB. Each admitted session
+    /// leases this from the VRAM governor; about 15 MiB per stream at FP16 (scriptrs, Wave 4
+    /// prior-art plan S10).
+    pub stream_vram_mb: u64,
     /// Sequence slots of the re-decode engines.
     pub max_redecode_sessions: RedecodeSessions,
     /// No audio from the socket for this long ends the session `idle` and frees its slot.

@@ -10,7 +10,7 @@ use ot_engine_live::clock::SessionTime;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::parts::LiveParts;
 use ot_engine_live::protocol::{
-    AudioHeader, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
+    AudioHeader, BusyReason, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
 };
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
@@ -22,7 +22,9 @@ use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-use crate::common::{Harness, ORIGIN, claims, serve, settings};
+use ot_engine_live::service::SessionAdmission;
+
+use crate::common::{Harness, ORIGIN, claims, serve, serve_with, settings};
 
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -240,6 +242,34 @@ async fn with_every_slot_held_a_session_gets_busy_then_1013_and_the_slot_frees_o
     let (code, events) = close_code(&mut first).await;
     assert_eq!(code, Some(1000));
     assert_eq!(events.last().unwrap()["reason"], "client_stop");
+    assert_eq!(h.svc.slots.free(LiveEngineKind::Parakeet), 1);
+}
+
+/// Refuses every session for want of VRAM.
+struct NoVram;
+
+impl SessionAdmission for NoVram {
+    fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason> {
+        Err(BusyReason::Vram)
+    }
+}
+
+#[tokio::test]
+async fn a_session_the_vram_cap_refuses_gets_busy_vram_and_holds_no_slot() {
+    let h = serve_with(
+        1,
+        LiveParts::default(),
+        settings(),
+        false,
+        Some(Arc::new(NoVram)),
+    )
+    .await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(START.into())).await.unwrap();
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(1013));
+    assert_eq!(events[0]["type"], "busy");
+    assert_eq!(events[0]["reason"], "vram");
     assert_eq!(h.svc.slots.free(LiveEngineKind::Parakeet), 1);
 }
 

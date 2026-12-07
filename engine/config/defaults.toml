@@ -349,6 +349,10 @@ engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
 # told `busy`). The GPU profiles set their measured capacity (G0 rows S6 and S6b).
 max_streams = 0
+# Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
+# session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
+# streaming state at FP16, S10 in docs/design/v080_live_prior_art_plan.md); S7 re-measures it.
+stream_vram_mb = 15
 # Re-decode sessions per engine (Parakeet, Whisper).
 max_redecode_sessions = { parakeet = 0, whisper = 0 }
 # No audio from the socket for this long ends the session `idle` and frees its slot.

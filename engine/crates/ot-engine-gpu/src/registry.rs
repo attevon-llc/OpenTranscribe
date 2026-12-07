@@ -366,6 +366,11 @@ impl ModelRegistry {
         }))
     }
 
+    /// The live gate of this registry's card: each model's runner is spawned with it.
+    pub fn live_gate(&self) -> Arc<crate::runner::Gate> {
+        self.0.gov.live_gate()
+    }
+
     /// Register a model serving the `bulk` class; it starts [`ModelState::Absent`].
     ///
     /// # Errors

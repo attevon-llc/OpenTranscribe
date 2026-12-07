@@ -115,7 +115,6 @@ pub async fn bind(
         config_sha256: settings.config_sha256.clone(),
         engine_version: env!("CARGO_PKG_VERSION").to_owned(),
     }));
-    let live = crate::live::mount(&settings.config.live, &metrics, &secret);
     let readiness = Readiness::new();
     let admission = Admission::new(
         settings.admission,
@@ -143,8 +142,9 @@ pub async fn bind(
         health,
         not_ready,
         jobs: _,
-        card: _,
+        card,
     } = components;
+    let live = crate::live::mount(&settings.config.live, &metrics, &secret, card.as_ref());
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if job_pipeline.is_some() {
         served.push("result.chunked");

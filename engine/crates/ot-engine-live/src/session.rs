@@ -86,6 +86,8 @@ struct Open {
     ident: Option<Box<dyn IdSession>>,
     archive: Option<Box<dyn ArchiveSession>>,
     lease: SlotLease<LiveEngineKind>,
+    /// The VRAM cap's permit, returned with the slot when the session ends.
+    _permit: Option<Box<dyn Send + Sync>>,
     ring: Arc<PcmRing>,
 }
 
@@ -191,6 +193,37 @@ fn parse_start(text: &str) -> Option<Start> {
     })
 }
 
+/// The `ready` event of a session whose parts are open.
+fn ready_event(
+    claims: &LiveClaims,
+    (kind, why): (LiveEngineKind, &str),
+    has_asr: bool,
+    info: Option<&asr::AsrInfo>,
+    has_ident: bool,
+) -> ServerEvent {
+    ServerEvent::Ready {
+        session_uuid: claims.sid.clone(),
+        engine: has_asr.then_some(kind),
+        engine_reason: why.to_owned(),
+        model: info.map_or_else(String::new, |i| i.model.clone()),
+        tick_ms: info.map_or(0, |i| i.tick_ms),
+        commit_policy: info.map_or(CommitPolicy::None, |i| i.commit_policy),
+        latency_class: info.map_or(LatencyClass::High, |i| i.latency_class),
+        voiceprints: if has_ident {
+            VoiceprintState::Loading
+        } else {
+            VoiceprintState::Off
+        },
+        identity_display: claims.idp,
+        captions: claims.txt,
+        limits: Limits {
+            max_s: claims.max_s,
+            max_frame_ms: MAX_FRAME_MS,
+            send_buffer_ms: SEND_BUFFER_MS,
+        },
+    }
+}
+
 /// Resolves the engine, reserves its slot, opens the parts and sends `ready`.
 fn open_session(
     svc: &LiveService,
@@ -220,6 +253,12 @@ fn open_session(
         .reserve(kind, &claims.sid, Instant::now())
         .map_err(|_| busy(BusyReason::LiveSlots))?;
     svc.publish_slots();
+    let permit = svc
+        .admission
+        .as_ref()
+        .map(|a| a.admit())
+        .transpose()
+        .map_err(&busy)?;
     let ring = Arc::new(PcmRing::new(svc.settings.ring_samples));
     let cfg = AsrSessionCfg {
         session_uuid: claims.sid.clone(),
@@ -247,31 +286,13 @@ fn open_session(
     });
     let ident = open_ident(svc, claims, token, sink);
     let archive = open_archive(svc, claims, token);
-    let ready = ServerEvent::Ready {
-        session_uuid: claims.sid.clone(),
-        engine: asr.as_ref().map(|_| kind),
-        engine_reason: why.to_owned(),
-        model: info.as_ref().map_or_else(String::new, |i| i.model.clone()),
-        tick_ms: info.as_ref().map_or(0, |i| i.tick_ms),
-        commit_policy: info
-            .as_ref()
-            .map_or(CommitPolicy::None, |i| i.commit_policy),
-        latency_class: info
-            .as_ref()
-            .map_or(LatencyClass::High, |i| i.latency_class),
-        voiceprints: if ident.is_some() {
-            VoiceprintState::Loading
-        } else {
-            VoiceprintState::Off
-        },
-        identity_display: claims.idp,
-        captions: claims.txt,
-        limits: Limits {
-            max_s: claims.max_s,
-            max_frame_ms: MAX_FRAME_MS,
-            send_buffer_ms: SEND_BUFFER_MS,
-        },
-    };
+    let ready = ready_event(
+        claims,
+        (kind, why),
+        asr.is_some(),
+        info.as_ref(),
+        ident.is_some(),
+    );
     sink.emit(ready, SessionTime::default());
     if asr.is_none() {
         sink.emit(
@@ -296,6 +317,7 @@ fn open_session(
         ident,
         archive,
         lease,
+        _permit: permit,
         ring,
     })
 }

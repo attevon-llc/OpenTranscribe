@@ -152,6 +152,8 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     ),
     # W33-W35 recover / retry.
     _r("files/management.py::recover_file"): (_r("files/management.py::recover_file"),),
+    # A live session's recovery attaches the browser's backup and starts the batch pass.
+    _r("live.py::recover_session"): (_r("live.py::_store_backup"),),
     _r("tasks_file_repair.py::retry_file_processing"): (
         _r("tasks_file_repair.py::retry_file_processing"),
     ),

@@ -48,6 +48,7 @@ class Target:
 
     storage_path: str
     file_uuid: str
+    file_id: int
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,11 @@ def prepare(db: Session, user_id: int, session_uuid: str, filename: str) -> Targ
     media = q.get_file(db, int(row.media_file_id))
     if not _recoverable(row, str(media.storage_path)):
         raise SessionStateError("This live session cannot be recovered.")
-    target = Target(get_safe_storage_filename(filename, user_id, int(media.id)), str(media.uuid))
+    target = Target(
+        get_safe_storage_filename(filename, user_id, int(media.id)),
+        str(media.uuid),
+        int(media.id),
+    )
     db.commit()  # ends the read transaction before the bytes move
     return target
 

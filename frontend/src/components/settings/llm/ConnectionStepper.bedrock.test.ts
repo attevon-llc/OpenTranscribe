@@ -13,32 +13,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { tick } from 'svelte';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { BEDROCK, CATALOG, savedConnection } from '$testMocks/llmCatalog';
-import { button, chooseProvider, copy, next, typeId } from '$testMocks/llmStepper';
+import {
+  authUser,
+  llmApi as api,
+  button,
+  chooseProvider,
+  copy,
+  next,
+  typeId,
+} from '$testMocks/llmStepper';
 import en from '$lib/i18n/locales/en.json';
 
-const api = vi.hoisted(() => ({
-  getLocalEndpoints: vi.fn(),
-  getBedrockServerCredentials: vi.fn(),
-  createSettings: vi.fn(),
-  updateSettings: vi.fn(),
-  testConnection: vi.fn(),
-  testConfiguration: vi.fn(),
-}));
-vi.mock('$lib/api/llmSettings', async () => {
-  const actual =
-    await vi.importActual<typeof import('$lib/api/llmSettings')>('$lib/api/llmSettings');
-  return { ...actual, LLMSettingsApi: { ...actual.LLMSettingsApi, ...api } };
-});
-vi.mock('$stores/toast', () => ({
-  toastStore: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
-}));
-const auth = vi.hoisted(() => ({ store: null as null | { set: (v: { role: string }) => void } }));
-vi.mock('$stores/auth', async () => {
-  const { writable } = await import('svelte/store');
-  const store = writable({ role: 'user' });
-  auth.store = store;
-  return { user: store };
-});
+vi.mock('$lib/api/llmSettings', async () =>
+  (await import('$testMocks/llmStepper')).llmSettingsApiMock()
+);
+vi.mock('$stores/toast', async () => (await import('$testMocks/llmStepper')).toastModule());
+vi.mock('$stores/auth', async () => (await import('$testMocks/llmStepper')).authModule());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import ConnectionStepper from './ConnectionStepper.svelte';
@@ -76,7 +66,7 @@ const label = (key: string) => copy(key);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.store?.set({ role: 'user' });
+  authUser.set({ role: 'user' });
   api.getLocalEndpoints.mockResolvedValue({ endpoints: [], private_endpoints_allowed: true });
   api.getBedrockServerCredentials.mockResolvedValue({
     found: true,
@@ -136,7 +126,7 @@ describe('Bedrock account fields', () => {
   });
 
   it('an admin also sees whether the server credentials resolve, and from what kind of source', async () => {
-    auth.store?.set({ role: 'admin' });
+    authUser.set({ role: 'admin' });
     await newBedrock();
     await waitFor(() =>
       expect(screen.getByTestId('bedrock-credential-status')).toHaveTextContent('instance role')
@@ -145,7 +135,7 @@ describe('Bedrock account fields', () => {
 
   it('an admin is told when the server has no credentials', async () => {
     api.getBedrockServerCredentials.mockResolvedValue({ found: false, source: null, region: null });
-    auth.store?.set({ role: 'super_admin' });
+    authUser.set({ role: 'super_admin' });
     await newBedrock();
     await waitFor(() =>
       expect(screen.getByTestId('bedrock-credential-status')).toHaveTextContent(

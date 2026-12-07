@@ -18,48 +18,26 @@ import {
   savedConnection,
 } from '$testMocks/llmCatalog';
 import {
+  authUser,
   back,
   button,
   chooseProvider,
   copy,
+  llmApi as api,
   next,
   stepHeading,
+  toast,
   typeId,
   typeInto,
 } from '$testMocks/llmStepper';
 
-const api = vi.hoisted(() => ({
-  getLocalEndpoints: vi.fn(),
-  getOpenAICompatibleModels: vi.fn(),
-  getOllamaModels: vi.fn(),
-  createSettings: vi.fn(),
-  updateSettings: vi.fn(),
-  testConnection: vi.fn(),
-  testConfiguration: vi.fn(),
-  setActiveConfiguration: vi.fn(),
-  getBedrockServerCredentials: vi.fn(),
-}));
-vi.mock('$lib/api/llmSettings', async () => {
-  const actual =
-    await vi.importActual<typeof import('$lib/api/llmSettings')>('$lib/api/llmSettings');
-  return { ...actual, LLMSettingsApi: { ...actual.LLMSettingsApi, ...api } };
-});
+vi.mock('$lib/api/llmSettings', async () =>
+  (await import('$testMocks/llmStepper')).llmSettingsApiMock()
+);
 
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/llmStepper')).toastModule());
 
-const auth = vi.hoisted(() => ({ store: null as null | { set: (v: { role: string }) => void } }));
-vi.mock('$stores/auth', async () => {
-  const { writable } = await import('svelte/store');
-  const store = writable({ role: 'user' });
-  auth.store = store;
-  return { user: store };
-});
+vi.mock('$stores/auth', async () => (await import('$testMocks/llmStepper')).authModule());
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
@@ -89,7 +67,7 @@ async function open(props: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.store?.set({ role: 'user' });
+  authUser.set({ role: 'user' });
   api.getLocalEndpoints.mockResolvedValue({ endpoints: [], private_endpoints_allowed: true });
   api.getOpenAICompatibleModels.mockResolvedValue({
     success: true,
@@ -194,7 +172,7 @@ describe('provider step', () => {
   });
 
   it('lets an administrator choose it', async () => {
-    auth.store?.set({ role: 'admin' });
+    authUser.set({ role: 'admin' });
     await open();
     const radio = await screen.findByRole('radio', { name: /vertex/i });
     expect(radio).toBeEnabled();
@@ -279,7 +257,7 @@ describe('connect step reads the catalog', () => {
     ['server-side Google credentials', ADC_PROVIDER, { key: false, url: false, aws: false }],
     ['a provider no build knows', FUTURE_PROVIDER, { key: true, url: true, aws: false }],
   ])('draws the fields of a catalog entry: %s', async (_name, provider, expected) => {
-    auth.store?.set({ role: 'admin' });
+    authUser.set({ role: 'admin' });
     await open({ supportedProviders: [provider] });
     await fireEvent.click(await screen.findByRole('radio'));
     await next();
@@ -289,7 +267,7 @@ describe('connect step reads the catalog', () => {
   });
 
   it('renders a provider note, and the catalog options with their server-named labels', async () => {
-    auth.store?.set({ role: 'admin' });
+    authUser.set({ role: 'admin' });
     await open({ supportedProviders: [ADC_PROVIDER] });
     await fireEvent.click(await screen.findByRole('radio'));
     await next();

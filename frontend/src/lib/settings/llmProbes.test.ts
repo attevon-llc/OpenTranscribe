@@ -5,25 +5,15 @@ import type {
   UserLLMSettings,
 } from '$lib/api/llmSettings';
 
-const api = vi.hoisted(() => ({
-  testConfiguration: vi.fn(),
-  probeReasoningCapability: vi.fn(),
-  probeContextWindow: vi.fn(),
-}));
-vi.mock('$lib/api/llmSettings', async () => {
-  const actual =
-    await vi.importActual<typeof import('$lib/api/llmSettings')>('$lib/api/llmSettings');
-  return { ...actual, LLMSettingsApi: { ...actual.LLMSettingsApi, ...api } };
-});
+vi.mock('$lib/api/llmSettings', async () =>
+  (await import('$testMocks/llmStepper')).llmSettingsApiMock()
+);
 
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
+vi.mock('$stores/toast', async () => ({
+  toastStore: (await import('$testMocks/llmStepper')).toast,
 }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
+import { llmApi as api, toast } from '$testMocks/llmStepper';
 import {
   contextWindowToast,
   reasoningProbeToast,

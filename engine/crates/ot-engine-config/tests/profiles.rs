@@ -192,6 +192,28 @@ fn every_3080ti_value_cites_its_row_date_and_command() {
     }
 }
 
+/// Live runs out of the box on every card the engine ships a profile for: each GPU profile has
+/// re-decode slots for both engines (with 0 everywhere no stack can open a live session). The CPU profile serves none: a re-decode window every second is GPU work. No
+/// profile has NVIDIA streaming slots, because this build has no streaming backend and the
+/// manifest no streaming model set (`backend/tests/unit/test_engine_provision_manifest.py`).
+#[test]
+fn every_gpu_profile_serves_live_re_decode_and_the_cpu_profile_none() {
+    for name in known_profiles() {
+        // Defaults, then the profile, loaded the way `config check` loads a file naming it.
+        let mut f = tempfile::NamedTempFile::new().unwrap();
+        std::io::Write::write_all(&mut f, format!("[gpu]\nprofile = \"{name}\"\n").as_bytes())
+            .unwrap();
+        let live = check_file(f.path()).unwrap().config.live;
+        assert_eq!(live.max_streams, 0, "{name}: no streaming backend is built");
+        let r = live.max_redecode_sessions;
+        if name == "cpu" {
+            assert!(!live.enabled(), "{name}: {r:?}");
+        } else {
+            assert!(r.parakeet > 0 && r.whisper > 0, "{name}: {r:?}");
+        }
+    }
+}
+
 #[test]
 fn defaults_document_every_field() {
     let mut previous = "";

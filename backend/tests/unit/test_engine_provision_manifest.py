@@ -114,3 +114,47 @@ def test_the_licence_is_recorded_and_the_set_is_ungated():
     assert diar["gated"] is False
     notice = (ENGINE.parent / "NOTICE").read_text(encoding="utf-8")
     assert diar["repository"] in notice and diar["revision"] in notice
+
+
+# The model set each live re-decode engine runs on (it re-decodes on the batch model already
+# loaded), plus what every live session needs: the VAD for endpointing, speakrs for diarization.
+LIVE_ENGINE_SETS = {
+    "parakeet": "parakeet-tdt-0_6b-v3",
+    "whisper": "whisper-large-v3-turbo-native",
+}
+LIVE_SESSION_SETS = ("vad", "diar")
+
+
+def _live_slots() -> dict[str, Any]:
+    """The `[live]` table of the built-in defaults: the slots of every GPU profile that sets none."""
+    config = tomllib.loads((ENGINE / "config" / "defaults.toml").read_text(encoding="utf-8"))
+    live: dict[str, Any] = config["live"]
+    return live
+
+
+def test_the_live_engines_with_slots_are_served_by_sets_provisioning_pulls():
+    """A config that gives live no slots, or slots on a model nobody pulls, runs no live session. Live must work on the models a default install
+    pulls, so every engine the defaults give slots to runs on a set `models list` names, which is
+    every set without an `[acceptance]` table (scripts/download-models.sh pulls exactly those)."""
+    live = _live_slots()
+    sets = _manifest()["sets"]
+    served = [e for e, n in live["max_redecode_sessions"].items() if n > 0]
+    assert sorted(served) == sorted(LIVE_ENGINE_SETS), (
+        f"the defaults serve live on {served}; a GPU install must serve every re-decode engine"
+    )
+    for name in [LIVE_ENGINE_SETS[e] for e in served] + list(LIVE_SESSION_SETS):
+        assert name in sets, f"live needs model set {name}, which the manifest does not have"
+        assert "acceptance" not in sets[name], f"{name} is gated: a default install never pulls it"
+
+
+def test_no_shipped_config_gives_slots_to_a_streaming_model_nobody_can_install():
+    """`max_streams` is the NVIDIA streaming engine's; this build has no streaming backend and the
+    manifest no streaming set, so a slot there would advertise nothing and admit nothing."""
+    names = " ".join(_manifest()["sets"])
+    assert "nemotron" not in names and "streaming" not in names, (
+        "a streaming set exists now: give it slots and drop this guard"
+    )
+    assert _live_slots()["max_streams"] == 0
+    for profile in sorted((ENGINE / "config" / "profiles").glob("*.toml")):
+        text = tomllib.loads(profile.read_text(encoding="utf-8"))
+        assert text.get("live", {}).get("max_streams", 0) == 0, profile.name

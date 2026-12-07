@@ -116,6 +116,30 @@ The in-network MinIO is a private address, which the engine's URL fence refuses 
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows
 exactly `minio:9000`; link-local addresses (the cloud metadata address) stay refused.
 
+## Live sessions
+
+Live transcription runs in the engine: the browser streams audio to `/engine/<engine>/v1/live`
+(nginx in production, the Vite proxy in development) and the engine re-decodes it on the
+Parakeet and Whisper models it already loaded for batch jobs. Nothing extra is installed:
+`./scripts/download-models.sh` pulls those sets (`parakeet-tdt-0_6b-v3`,
+`whisper-large-v3-turbo-native`), the VAD and the speakrs models for every install. The API's
+`/api/live/engines` reports an engine **Not installed** until the engine advertises it.
+
+| Setting | Shipped value | Notes |
+|---|---|---|
+| `live.max_redecode_sessions` | `{ parakeet = 2, whisper = 1 }` on every GPU profile, `0` on `cpu` | Sessions open at once per engine; one more is told `busy`. **Provisional, not measured:** the per-card capacity run (G0 row S6b) has not been made, so these are conservative figures derived from the batch measurements of the `rtx3080ti-12g` profile (the derivation is in `engine/config/defaults.toml`). Raise them with `OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET=<n>` (and `__WHISPER`) or the operator file. |
+| `live.max_streams` | `0` | The NVIDIA streaming engine. This build has no streaming backend and no streaming model set, so it is never offered. |
+| `live.allowed_origins` | the API's `CORS_ORIGINS` (empty when unset) | The page's own origin is always allowed, so a same-origin deployment on any host or port needs nothing. List a page only when the SPA is served from another origin, in `CORS_ORIGINS`: the API and the engine read the same list. |
+| `live.enabled` (admin setting) | on | The user-facing switch, stored in the database. |
+
+The token key pair is created by the launcher next to the engine secret
+(`scripts/lib/live_keys.sh`): the private key mounts into the API, the public halves into the
+engine. A launcher that does not create it leaves live sessions answering 503 and everything else
+running.
+
+The shipped compose sets no `[live.archive]` store, so the engine does not archive a session's
+audio: the session's transcript is kept, but no recording is stored and no batch pass follows.
+
 ## Check it
 
 ```bash

@@ -561,21 +561,37 @@ nice = 10
 # compose network, which the API reads from OT_ENGINE_URL and nginx resolves.
 engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
-# told `busy`). The GPU profiles set their measured capacity (G0 rows S6 and S6b).
+# told `busy`). NVIDIA streaming (G0 row S6): 0 in every shipped config, because this build has no
+# streaming backend and engine/models/manifest.toml no streaming model set, so a slot here would
+# advertise nothing and admit nothing (backend/tests/unit/test_engine_provision_manifest.py).
 max_streams = 0
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
 # streaming state at FP16, S10 in docs/design/v080_live_prior_art_plan.md); S7 re-measures it.
 stream_vram_mb = 15
-# Re-decode sessions per engine (Parakeet, Whisper).
-max_redecode_sessions = { parakeet = 0, whisper = 0 }
+# Re-decode sessions per engine (Parakeet, Whisper): live out of the box on every GPU profile,
+# which inherits this row (the cpu profile sets 0). PROVISIONAL, NOT MEASURED: G0 row S6b
+# (`spike-redecode`, docs/design/v080_opt_wave4_plan.md section 2) has not run, so no card has a
+# measured capacity yet, and the plan's provisional 8 and 4 are not used. Conservative instead, from
+# the batch rows of rtx3080ti-12g: each session re-decodes one window of up to ~15 s
+# (`redecode.trim_buffer_s`) every `redecode.hop_ms` (1 s), one window per launch
+# (`live_open_max_batch = 1`). A Parakeet window costs ~56 ms per 5 s at batch 1 (S14), so ~170 ms
+# for 15 s: 2 sessions take about a third of the card and leave the rest to batch jobs; Whisper
+# turbo pads every window to 30 s (~0.3-0.8 s each: S14, docs/benchmark-results/v080/preliminary-speed.md), so 1. A slower card
+# (T4) still keeps up at these counts; more sessions than this are told `busy`. S6b replaces both
+# per profile.
+max_redecode_sessions = { parakeet = 2, whisper = 1 }
 # No audio from the socket for this long ends the session `idle` and frees its slot.
 max_session_idle_ms = 30000
 # Seconds of audio in each session's PCM ring; a consumer further behind skips the oldest span
 # for ASR and diarization only (the archive keeps every sample).
 ring_s = 30
-# Origins allowed to open a live socket; the SPA's own origin. Exact match.
-allowed_origins = ["http://localhost:5173"]
+# Further origins allowed to open a live socket, besides the page's own (always allowed: the
+# Origin whose host is the Host nginx or the Vite proxy forwards, so any same-origin deployment,
+# on any port, needs nothing here). Compared like the API's /api/ws check: case and a trailing /
+# ignored, never a wildcard. The shipped compose sets it from the API's CORS_ORIGINS
+# (comma-separated or a JSON list), the one list of cross-origin pages a deployment keeps.
+allowed_origins = []
 # The API's Ed25519 public keys, one <kid>.pub.pem each, mounted read-only (scripts/lib/live_keys.sh).
 keys_dir = "/run/live-keys"
 # The API's internal LiveControl endpoint (internal network only).

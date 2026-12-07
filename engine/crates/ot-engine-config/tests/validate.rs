@@ -529,16 +529,19 @@ fn live_slots_without_a_key_directory_are_rejected() {
         .find(|i| i.key_path == "live.keys_dir")
         .unwrap_or_else(|| panic!("{err}"));
     assert!(issue.layer.contains("operator file"), "{issue}");
-    // With no slot configured the same empty directory is fine: live is off.
-    check_file(operator("[live]\nkeys_dir = \"\"\n").path()).unwrap();
+    // With no slot configured the same empty directory is fine: live is off. (The defaults give
+    // re-decode slots to every GPU profile, so "no slot" is spelled out.)
+    check_file(
+        operator(
+            "[live]\nkeys_dir = \"\"\nmax_redecode_sessions = { parakeet = 0, whisper = 0 }\n",
+        )
+        .path(),
+    )
+    .unwrap();
     for (text, key) in [
         (
             "[live]\nmax_redecode_sessions = { parakeet = 2, whisper = 0 }\nengine_name = \"Engine_1\"\n",
             "live.engine_name",
-        ),
-        (
-            "[live]\nmax_streams = 1\nallowed_origins = []\n",
-            "live.allowed_origins",
         ),
         ("[live]\nmax_streams = 1\nring_s = 1\n", "live.ring_s"),
         (
@@ -552,6 +555,69 @@ fn live_slots_without_a_key_directory_are_rejected() {
             "{key}: {err}"
         );
     }
+}
+
+/// An empty list is a working deployment, not an error: the page's own origin is always allowed
+/// (`ot-engine-live` `origin_allowed`), so a same-origin SPA (nginx, the Vite proxy, any port)
+/// needs no entry; a hard-coded dev port as the only entry serves one development setup.
+#[test]
+fn live_slots_with_no_listed_origin_pass() {
+    check_file(operator("[live]\nmax_streams = 1\nallowed_origins = []\n").path()).unwrap();
+}
+
+/// One engine's slot count can be raised from the environment without restating the other
+/// (docs-site operations/engine-preview.md, "Live sessions").
+#[test]
+fn one_re_decode_slot_count_is_set_from_the_environment() {
+    let env = MapEnv::new([("OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET", "6")]);
+    let base = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::default(),
+        gpu: None,
+    })
+    .unwrap();
+    let loaded = load(&LoadInputs {
+        operator_file: None,
+        env: &env,
+        gpu: None,
+    })
+    .unwrap();
+    let r = loaded.config.live.max_redecode_sessions;
+    assert_eq!(r.parakeet, 6);
+    assert_eq!(r.whisper, base.config.live.max_redecode_sessions.whisper);
+}
+
+/// The shipped compose passes the API's `CORS_ORIGINS` as `OT_ENGINE__LIVE__ALLOWED_ORIGINS`, so
+/// the engine accepts every form that setting takes (`.env.example`: comma-separated or a JSON
+/// list), including the JSON list after `opentr.sh` sources `.env` (bash strips its quotes), and
+/// unset (empty). Entries are compared as the API compares them: case and a trailing `/` ignored.
+#[test]
+fn live_allowed_origins_take_every_form_of_cors_origins() {
+    let a = "https://a.example";
+    let b = "https://b.example:8443";
+    for (value, want) in [
+        ("", vec![]),
+        ("https://a.example", vec![a]),
+        ("https://A.example/, https://b.example:8443", vec![a, b]),
+        (
+            r#"["https://a.example","https://b.example:8443"]"#,
+            vec![a, b],
+        ),
+        ("[https://a.example,https://b.example:8443]", vec![a, b]),
+    ] {
+        let env = MapEnv::new([("OT_ENGINE__LIVE__ALLOWED_ORIGINS", value)]);
+        let loaded = load(&LoadInputs {
+            operator_file: None,
+            env: &env,
+            gpu: None,
+        })
+        .unwrap_or_else(|e| panic!("{value:?}: {e}"));
+        assert_eq!(loaded.config.live.allowed_origins, want, "{value:?}");
+    }
+    let listed =
+        check_file(operator("[live]\nallowed_origins = [\"HTTPS://C.example/\"]\n").path())
+            .unwrap();
+    assert_eq!(listed.config.live.allowed_origins, ["https://c.example"]);
 }
 
 #[test]

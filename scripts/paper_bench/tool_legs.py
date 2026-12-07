@@ -21,22 +21,23 @@ from __future__ import annotations
 
 import copy
 import json
-import subprocess
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from bench_identity import extended_identity
-from bench_parallel import gpu_telemetry as gt
+from paper_bench import plan, run, schedule
+from paper_bench.steps import Context, Step
+from paper_bench.systems import CORPUS_DIR, NAS_ROOT, REPO
+from paper_bench.tool_session import (
+    ENGINE_GRPC_PORT,
+    ToolPlan,
+    Where,
+    mint_flags,
+    run_tool_session,
+    stack_files,
+)
 
-from paper_bench import aux_record, hostcheck, plan, run, schedule
-from paper_bench.steps import Context, Runner, Step, StepError
-from paper_bench.systems import CORPUS_DIR, NAS_ROOT, REPO, SYSTEMS, SystemSpec, main_checkout
-
-ENGINE_HTTP_PORT = 8710
-ENGINE_GRPC_PORT = 8711
 LIVE_MANIFEST = 'parity_ami_test16.json'
 LIVE_ENGINES = 'nvidia_streaming,parakeet,whisper'
 LIVE_SESSIONS = 12
@@ -51,25 +52,6 @@ LOAD_GRACE_S = 120
 PLAYBACK_SESSIONS = 2
 PLAYBACK_TRANSCRIBE = NAS_ROOT / 'ami' / 'audio' / 'ES2004a.Mix-Headset.wav'
 PLAYBACK_VIDEO_ROW = 'load_long.avi'
-
-
-@dataclass(frozen=True, slots=True)
-class Where:
-    """The system and the directories a tool leg works with."""
-
-    spec: SystemSpec
-    worktree: Path
-    raw: Path
-    bin_dir: Path
-
-
-@dataclass(slots=True)
-class ToolPlan:
-    """What one tool leg runs and what it leaves behind."""
-
-    steps: list[Step] = field(default_factory=list)
-    #: ``(name, raw path, copy the aggregate into git)`` of each output.
-    outputs: list[tuple[str, Path, bool]] = field(default_factory=list)
 
 
 def scaled_mix(
@@ -95,78 +77,13 @@ def _write_mix(path: Path, factor: float) -> Step:
     return Step(f'write-mix-{path.stem}', call=write)
 
 
-def _bin_check(bin_dir: Path, names: tuple[str, ...]) -> Step:
-    def check(_: Context) -> None:
-        missing = [n for n in names if not (bin_dir / n).is_file()]
-        if missing:
-            raise StepError(
-                f'{", ".join(missing)} not found in {bin_dir}: build them outside the window with '
-                '`cargo build --release -p ot-engine-bench` in <paper-v080>/engine '
-                '(CARGO_TARGET_DIR per lane; --engine-bin-dir names the directory)'
-            )
-
-    return Step('engine-bench-binaries', call=check)
-
-
-def container_ip(container: str, run: Callable[..., Any] = subprocess.run) -> str:
-    """The address of a container on its compose network (reachable from the host on Linux)."""
-    done = run(
-        [
-            'docker',
-            'inspect',
-            '-f',
-            '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}',
-            container,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=True,
-    )
-    address = done.stdout.strip()
-    if not address:
-        raise StepError(f'{container} has no address on a compose network')
-    return address
-
-
-def _engine_ip(ctx: Context) -> None:
-    ctx['engine_ip'] = container_ip(ctx['engine_container'])
-
-
-def _engine_address_steps(spec: SystemSpec) -> list[Step]:
-    """Capture the engine container, its address on the compose network and the backend URL."""
-    cli = (sys.executable, str(plan.SCRIPTS / 'paper_benchmark.py'))
-    return [
-        plan.engine_container_step(spec),
-        Step('engine-address', call=_engine_ip),
-        Step(
-            'api-url', (*cli, 'api-url'), env=plan.stack_env(spec), capture='api_url', timeout_s=120
-        ),
-    ]
-
-
-def _stack_files(worktree: Path, spec: SystemSpec) -> tuple[Path, Path]:
-    """``(internal secret, live private key)`` of the fresh stack (``opentr.sh`` writes both)."""
-    base = worktree / '.fresh' / spec.fresh_name / 'engine'
-    return base / 'ot_engine_internal_secret', base / 'ot_live_token_key'
-
-
-def _mint_flags(key: Path) -> tuple[str, ...]:
-    return (
-        '--mint',
-        'local',
-        '--key',
-        str(key),
-        '--ws-url',
-        f'ws://{{engine_ip}}:{ENGINE_HTTP_PORT}/v1/live',
-    )
-
-
 def live_plan(where: Where) -> ToolPlan:
     """F3-5: first-word latency of simulated live streams, scored by ``score_live_latency.py``."""
-    _, key = _stack_files(where.worktree, where.spec)
+    _, key = stack_files(where.worktree, where.spec)
     run_log, report = where.raw / 'live-run.jsonl', where.raw / 'live-latency.json'
     return ToolPlan(
+        binaries=('ot-live-sim',),
+        engine_address=True,
         steps=[
             Step(
                 'live-sim',
@@ -185,7 +102,7 @@ def live_plan(where: Where) -> ToolPlan:
                     str(LIVE_STAGGER_S),
                     '--engines',
                     LIVE_ENGINES,
-                    *_mint_flags(key),
+                    *mint_flags(key),
                     '--max-seconds',
                     str(LIVE_MAX_SECONDS),
                     '--out',
@@ -213,8 +130,8 @@ def live_plan(where: Where) -> ToolPlan:
 
 def load_plan(where: Where) -> ToolPlan:
     """F3-6: the g5 mix at a quarter, a half and all of its live sessions, a batch job beside them."""
-    secret, key = _stack_files(where.worktree, where.spec)
-    result = ToolPlan()
+    secret, key = stack_files(where.worktree, where.spec)
+    result = ToolPlan(binaries=('ot-engine-bench',), engine_address=True)
     for factor in LOAD_STEPS:
         tag = f'x{factor:g}'
         mix, report = where.raw / f'mix-{tag}.json', where.raw / f'load-{tag}.json'
@@ -236,7 +153,7 @@ def load_plan(where: Where) -> ToolPlan:
                     f'{{engine_ip}}:{ENGINE_GRPC_PORT}',
                     '--secret-file',
                     str(secret),
-                    *_mint_flags(key),
+                    *mint_flags(key),
                     '--out',
                     str(report),
                 ),
@@ -255,6 +172,7 @@ def playback_plan(where: Where) -> ToolPlan:
     spec = where.spec
     video = media / PLAYBACK_VIDEO_ROW
     return ToolPlan(
+        engine_address=True,
         steps=[
             Step(
                 'playback-video',
@@ -301,104 +219,13 @@ BUILDERS: dict[str, Callable[[Where], ToolPlan]] = {
     'L-load': load_plan,
     'L-playback': playback_plan,
 }
-#: Binaries each leg needs from the engine's bench crate.
-BINARIES = {'L-live': ('ot-live-sim',), 'L-load': ('ot-engine-bench',), 'L-playback': ()}
-
-
-def _record_step(
-    spec: SystemSpec,
-    leg: str,
-    tool: ToolPlan,
-    opts: run.Options,
-    runner: Runner,
-    shared: dict[str, Any],
-    docs: Path,
-    worktree: Path,
-) -> Step:
-    """Write ``ot-paper-aux/v1`` (first in the teardown, so a failed tool is recorded too)."""
-
-    def write(_: Context) -> None:
-        samples = sorted(
-            (s for sampler in runner.samplers for s in sampler.samples), key=lambda s: s.timestamp
-        )
-        telemetry = (
-            gt.summarize_window(samples, samples[0].timestamp, samples[-1].timestamp)
-            if samples
-            else {}
-        )
-        identity = extended_identity(opts.gpu, spec.project)
-        commands = [
-            {'name': s.name, 'argv': list(s.argv), 'exit_code': runner.exit_codes.get(s.name)}
-            for s in tool.steps
-            if s.argv
-        ]
-        doc = {
-            'schema': aux_record.AUX_SCHEMA,
-            'leg': leg,
-            'window_id': opts.window_id,
-            'system': {
-                'id': spec.id,
-                'code_commit': run.code_commit(worktree, False),
-                'freeze_tag': opts.freeze_tag,
-                'images': identity['stack'].get('images', {}),
-            },
-            'identity': identity,
-            'gpu': {
-                'index': opts.gpu,
-                'pci_bus_id': identity['gpu']['pci_bus_id'],
-                'budget_cap_mb': None,
-                'emulated': False,
-            },
-            'preflight': shared.get('preflight'),
-            'start_utc': shared.get('start_utc', run.now()),
-            'end_utc': run.now(),
-            'commands': commands,
-            'outputs': [
-                aux_record.output(name, path, docs if committed else None)
-                for name, path, committed in tool.outputs
-            ],
-            'telemetry': {k: v for k, v in telemetry.items() if k != 'cpu_s'},
-        }
-        aux_record.write_aux(docs / 'aux-0.json', doc)
-
-    return Step('write-aux', call=write)
 
 
 def tool_session(
-    _window: str,
+    window: str,
     session: schedule.Session,
     opts: run.Options,
     out: Callable[[str], None] = print,
 ) -> int:
     """One tool leg: stack up, the tool, its scorer, the aux record, stack down."""
-    spec = SYSTEMS[session.system]
-    main = main_checkout()
-    worktree = run.worktree_of(opts, spec, main)
-    leg = session.leg
-    raw = (
-        (opts.raw_root or main / 'benchmark' / 'results' / 'v080' / 'paper') / leg / opts.window_id
-    )
-    docs = (
-        (opts.docs_root or REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper')
-        / leg
-        / opts.window_id
-    )
-    bin_dir = opts.bin_dir or worktree / 'engine' / 'target' / 'release'
-    tool = BUILDERS[leg](Where(spec, worktree, raw, bin_dir))
-    runner = Runner(opts.dry_run, out, run.sampler_factory(opts, spec))
-    shared: dict[str, Any] = {}
-    body = [
-        *run.prepare_steps(spec, worktree, main, opts),
-        run.preflight_step(opts, hostcheck.TIMING, shared),
-        Step('session-start', call=lambda _: shared.__setitem__('start_utc', run.now())),
-        _bin_check(bin_dir, BINARIES[leg]),
-        *plan.stack_up_steps(spec, worktree, opts.gpu),
-        *_engine_address_steps(spec),
-        *tool.steps,
-    ]
-    teardown = [
-        _record_step(spec, leg, tool, opts, runner, shared, docs, worktree),
-        *plan.stack_down_steps(spec, worktree),
-        run.leftover_step(opts),
-    ]
-    return run.execute(runner, body, teardown, out)
+    return run_tool_session(window, session, opts, out, BUILDERS)

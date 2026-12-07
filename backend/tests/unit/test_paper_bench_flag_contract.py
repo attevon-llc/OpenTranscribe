@@ -7,8 +7,10 @@ each step the driver would execute, and checks each ``--flag`` against the tool 
 * Python scripts: the flag appears in the script's own ``--help`` (so argparse accepts it);
 * ``./opentr.sh``: the flag appears literally in ``opentr.sh`` or ``scripts/lib/*.sh``, and, for a
   v0.7.0 system, in the same files at the pinned commit ``b4df535d1`` that stack is started from;
-* the engine's Rust tools (``ot-live-sim``, ``ot-engine-bench``): a clap ``#[arg]`` field of that
-  name exists in the crate source (no binary is built here).
+* shell scripts of the repo (``run-pipeline-leg.sh``): the flag appears in the script;
+* the Rust tools (``ot-live-sim``, ``ot-engine-bench``, ``ot-whisper-bench``,
+  ``spike-speakrs-diarize``): a clap ``#[arg]`` field of that name exists in the crate source (no binary
+  is built here; a flag of another binary of the same crate would also pass).
 """
 
 from __future__ import annotations
@@ -38,6 +40,8 @@ _FLAG = re.compile(r"(?<![\w-])--[A-Za-z0-9][\w-]*")
 _RUST_SOURCES = {
     "ot-live-sim": [_REPO / "engine/crates/ot-engine-bench/src"],
     "ot-engine-bench": [_REPO / "engine/crates/ot-engine-bench/src"],
+    "ot-whisper-bench": [_REPO / "engine/crates/ot-whisper-bench/src"],
+    "spike-speakrs-diarize": [_REPO / "tools/engine-spikes/crates/spike-diar/src"],
 }
 
 
@@ -120,6 +124,9 @@ def _check(step: steps.Step) -> list[str]:
         text = _shell_text(commit)
         return [f"{step.name}: opentr.sh has no {f}" for f in flags if f not in text]
     tool = Path(argv[0]).name
+    if tool.endswith(".sh"):
+        text = Path(argv[0]).read_text(encoding="utf-8")
+        return [f"{step.name}: {tool} has no {f}" for f in flags if f not in text]
     if tool in _RUST_SOURCES:
         known = _clap_flags(tool)
         return [f"{step.name}: {tool} has no {f}" for f in flags if f not in known]

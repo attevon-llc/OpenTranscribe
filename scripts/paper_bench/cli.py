@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 from datetime import UTC, datetime
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from paper_bench import (
     admin,
+    coldstart,
     collect,
     figures,
     hostcheck,
@@ -44,6 +46,10 @@ def _options(args: argparse.Namespace) -> run.Options:
         worktree_root=args.worktree_root,
         env_source=args.env_source,
         bin_dir=args.engine_bin_dir,
+        spike_bin_dir=args.spike_bin_dir,
+        det_model=args.det_model,
+        det_windows=args.det_windows,
+        det_recording=args.det_recording,
         forced_alignment=tuple(x for x in (args.forced_alignment or '').split(',') if x),
     )
 
@@ -229,6 +235,27 @@ def _cmd_api_url(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cold_start(args: argparse.Namespace) -> int:
+    """One cold-start round of the engine or of the v0.7.0 GPU worker; writes its JSON."""
+    if args.kind == 'worker' and not (args.fresh and args.cwd):
+        print('cold-start worker needs --fresh and --cwd', file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        if args.kind == 'engine':
+            doc = coldstart.engine_round(
+                args.container, args.models_dir, wipe_kernels=args.wipe_kernel_cache
+            )
+        else:
+            doc = coldstart.worker_round(args.fresh, args.cwd, args.container, args.models_dir)
+    except (coldstart.ColdStartError, OSError, subprocess.SubprocessError) as exc:
+        print(f'cold-start: {exc}', file=sys.stderr)
+        return 1
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(doc, indent=2) + '\n', encoding='utf-8')
+    print(json.dumps(doc))
+    return 0
+
+
 def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--dry-run', action='store_true', help='print every step, run none')
     p.add_argument('--only', help='comma-separated recording ids (a small selection)')
@@ -249,6 +276,10 @@ def _add_run_flags(p: argparse.ArgumentParser) -> None:
         type=Path,
         help='holds ot-live-sim and ot-engine-bench (default: <paper-v080>/engine/target/release)',
     )
+    p.add_argument('--spike-bin-dir', type=Path, help='holds spike-speakrs-diarize (leg U)')
+    p.add_argument('--det-model', type=Path, help='leg B-1: exported Whisper model directory')
+    p.add_argument('--det-windows', type=Path, help="leg B-1: the oracle's windows/ directory")
+    p.add_argument('--det-recording', help='leg B-1: the recording to decode')
     p.add_argument(
         '--forced-alignment',
         metavar='LANGS',
@@ -285,6 +316,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--window', choices=sorted(schedule.WINDOWS), required=True)
     p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED)
     p.set_defaults(func=_cmd_schedule)
+    p = sub.add_parser(
+        'cold-start', help='one cold-start round (stop or restart, evict, start, time)'
+    )
+    p.add_argument('kind', choices=('engine', 'worker'))
+    p.add_argument('--container', required=True)
+    p.add_argument('--models-dir', type=Path, required=True)
+    p.add_argument(
+        '--wipe-kernel-cache', action='store_true', help='engine: also empty the CUDA JIT cache'
+    )
+    p.add_argument('--fresh', help='worker: the fresh stack to restart the GPU worker of')
+    p.add_argument('--cwd', type=Path, help='worker: the stack worktree to run opentr.sh from')
+    p.add_argument('--out', type=Path, required=True)
+    p.set_defaults(func=_cmd_cold_start)
     p = sub.add_parser('list', help='the legs and the 13 windows with their sessions')
     p.set_defaults(func=_cmd_list)
     p = sub.add_parser('manifest', help='model table from engine/models/manifest.toml')

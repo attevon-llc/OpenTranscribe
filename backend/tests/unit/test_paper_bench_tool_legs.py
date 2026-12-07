@@ -18,6 +18,7 @@ from paper_bench import cli
 from paper_bench import run
 from paper_bench import schedule
 from paper_bench import tool_legs
+from paper_bench import tool_session
 from paper_bench.steps import Runner
 from paper_bench.steps import StepError
 
@@ -91,13 +92,13 @@ def test_the_container_address_is_read_from_the_compose_network_or_refused():
         assert cmd[:2] == ["docker", "inspect"] and "{{range" in cmd[3]
         return SimpleNamespace(stdout="172.20.0.7\n")
 
-    assert tool_legs.container_ip("ot-engine-1", ok) == "172.20.0.7"
+    assert tool_session.container_ip("ot-engine-1", ok) == "172.20.0.7"
     with pytest.raises(StepError, match="no address"):
-        tool_legs.container_ip("x", lambda *_a, **_k: SimpleNamespace(stdout="\n"))
+        tool_session.container_ip("x", lambda *_a, **_k: SimpleNamespace(stdout="\n"))
 
 
 def test_missing_binaries_stop_the_leg_with_the_build_command(tmp_path):
-    step = tool_legs._bin_check(tmp_path, ("ot-live-sim",))
+    step = tool_session.bin_check(tmp_path, ("ot-live-sim",))
     with pytest.raises(StepError, match="cargo build --release -p ot-engine-bench"):
         step.call({})
     (tmp_path / "ot-live-sim").write_text("")

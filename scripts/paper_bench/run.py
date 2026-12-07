@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -55,6 +56,12 @@ class Options:
     env_source: Path | None = None
     #: Directory of the engine's Rust bench binaries (live, load).
     bin_dir: Path | None = None
+    #: Directory of ``spike-speakrs-diarize`` (leg U).
+    spike_bin_dir: Path | None = None
+    #: Leg B-1 inputs: the exported model, the oracle's windows directory and the recording.
+    det_model: Path | None = None
+    det_windows: Path | None = None
+    det_recording: str | None = None
     freeze_tag: str | None = None
     #: Timed passes per level; ``None`` takes the window's own number.
     timed_passes: int | None = None
@@ -125,6 +132,19 @@ def leftover_step(opts: Options) -> Step:
         print(f'compute processes left on GPU {opts.gpu}: {left or "none"}')
 
     return Step('leftover-check', call=show)
+
+
+@contextmanager
+def shared_overlap(opts: Options, label: str) -> Iterator[None]:
+    """Declare a shared job in ``overlap.owner`` for its duration (never in a dry-run)."""
+    line = hostcheck.overlap_line(label, opts.cores, now())
+    if not opts.dry_run:
+        hostcheck.add_overlap(line)
+    try:
+        yield
+    finally:
+        if not opts.dry_run:
+            hostcheck.remove_overlap(line)
 
 
 def sampler_factory(opts: Options, spec: SystemSpec) -> Callable[[], Any]:
@@ -417,16 +437,8 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
         )
     )
     teardown = [*align_off, *plan.stack_down_steps(spec, worktree), leftover_step(opts)]
-    line = hostcheck.overlap_line(
-        f'paper {leg_id}: accuracy leg on GPU {opts.gpu}', opts.cores, now()
-    )
-    if not opts.dry_run:
-        hostcheck.add_overlap(line)
-    try:
+    with shared_overlap(opts, f'paper {leg_id}: accuracy leg on GPU {opts.gpu}'):
         return execute(runner, body, teardown, out)
-    finally:
-        if not opts.dry_run:
-            hostcheck.remove_overlap(line)
 
 
 def timing_session(
@@ -476,7 +488,7 @@ def timing_session(
     body: list[Step] = [
         *prepare_steps(spec, worktree, main, opts),
         *([link_step] if link_step else []),
-        preflight_step(opts, hostcheck.TIMING, shared),
+        preflight_step(opts, hostcheck.SHARED if session.shared else hostcheck.TIMING, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu, cap_env),
         *identity_steps(spec, shared),
         *_cap_steps(spec, session.cap_mb, worktree, shared),
@@ -534,12 +546,11 @@ def timing_session(
                 cap_mb=session.cap_mb,
             )
         )
-    return execute(
-        runner,
-        body,
-        [*align_off, *plan.stack_down_steps(spec, worktree), leftover_step(opts)],
-        out,
-    )
+    teardown = [*align_off, *plan.stack_down_steps(spec, worktree), leftover_step(opts)]
+    if not session.shared:
+        return execute(runner, body, teardown, out)
+    with shared_overlap(opts, f'paper {leg_id}: shared leg on GPU {opts.gpu}'):
+        return execute(runner, body, teardown, out)
 
 
 def execute(

@@ -36,6 +36,8 @@ class Session:
     align: tuple[str, ...] = ()
     #: Minutes budgeted for a session whose length is not a function of the audio.
     budget_min: float | None = None
+    #: A shared-lock leg (host rules of a shared job, declared in ``overlap.owner``), not a window.
+    shared: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +145,15 @@ WINDOWS: dict[str, Window] = {
             Session('component', 'C', 'U', budget_min=25),
         ),
     ),
+}
+#: Shared-lock legs outside the 13 windows (plan 11.2): the 8 GB correctness check and the CUDA
+#: determinism check. ``(window whose set and seed they use, session)``.
+EXTRA_LEGS: dict[str, tuple[str, Session]] = {
+    'M-1': (
+        'W12',
+        Session('timing', 'C', 'M-1', levels=(1, 4), cap_mb=EMULATED_8G_MB, shared=True),
+    ),
+    'B-1': ('W13', Session('component', 'C', 'B-1', shared=True, budget_min=15)),
 }
 DEFAULT_SEED = 20261206
 TIMED_PASSES = 2

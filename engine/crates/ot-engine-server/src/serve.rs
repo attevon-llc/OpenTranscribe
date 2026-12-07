@@ -129,6 +129,18 @@ pub async fn bind(
     };
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;
+    let live = crate::live::mount(
+        &settings.config,
+        &metrics,
+        &secret,
+        crate::live::LiveDeps {
+            card: components.card.as_ref(),
+            admission: &admission,
+            sources: &components.live_asr,
+            jti: components.live_jti.take(),
+            speaker_model: components.speaker_model.take(),
+        },
+    );
     let Components {
         job_pipeline,
         features,
@@ -138,25 +150,11 @@ pub async fn bind(
         loaded_models,
         health,
         not_ready,
-        jobs: _,
         transcription_models,
         embedding_models,
         oip,
-        card,
-        live_asr,
-        live_jti,
+        ..
     } = components;
-    let live = crate::live::mount(
-        &settings.config,
-        &metrics,
-        &secret,
-        crate::live::LiveDeps {
-            card: card.as_ref(),
-            admission: &admission,
-            sources: &live_asr,
-            jti: live_jti,
-        },
-    );
     let served = served_features(job_pipeline.is_some(), features, live.as_ref());
     let jobs = job_pipeline.map(|pipeline| {
         JobRegistry::start(

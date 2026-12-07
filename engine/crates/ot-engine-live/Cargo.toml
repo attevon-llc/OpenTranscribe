@@ -21,6 +21,7 @@ bytes.workspace = true
 axum = { workspace = true, features = ["tokio", "http1", "ws", "query"] }
 futures-util = { workspace = true, features = ["sink"] }
 jsonwebtoken.workspace = true
+ndarray.workspace = true
 object_store.workspace = true
 redis.workspace = true
 schemars.workspace = true
@@ -31,6 +32,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
+uuid.workspace = true
 base64 = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 
@@ -44,6 +46,9 @@ test-support = ["dep:base64", "dep:ed25519-dalek"]
 # features into its test builds), as ot-engine-gpu does.
 ot-engine-live = { path = ".", features = ["test-support"] }
 ot-engine-asr = { workspace = true, features = ["test-fakes"] }
+# The oracle the host selection of the voiceprint index is tested against (a dev-dependency: the
+# layering map does not let this crate depend on ot-engine-gpu).
+ot-engine-gpu.workspace = true
 ot-engine-vad = { workspace = true, features = ["test-fakes"] }
 base64.workspace = true
 proptest.workspace = true

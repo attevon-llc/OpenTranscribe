@@ -340,16 +340,18 @@ trivy image davidamacey/opentranscribe-frontend:latest
 docker scout cves davidamacey/opentranscribe-backend:latest
 ```
 
-#### Findings recorded as fixed (VEX)
+#### Findings recorded as fixed or not affected (VEX)
 
-The backend images build FFmpeg from the upstream release (`backend/docker/ffmpeg.sh`). Some
-FFmpeg fixes are backported to the release branch we build, while the NVD version range for the
-CVE only names the later major release, so a scanner that matches by version reports them anyway.
-`security/vex/ffmpeg.openvex.json` is an [OpenVEX](https://github.com/openvex/spec) document that
-marks each such CVE `fixed` for exactly the FFmpeg version we ship (`pkg:generic/ffmpeg@<version>`,
-the identifier grype assigns the libraries in `/opt/ffmpeg/lib`) and cites the upstream Changelog
-lines and commits. Today it covers CVE-2026-135736 (vf_deband) and CVE-2026-135743
-(af_dynaudnorm) in FFmpeg 8.1.4.
+The images build FFmpeg from the upstream release (`backend/docker/ffmpeg.sh`). A fix can be
+backported to the release branch we build while the NVD version range for the CVE only names the
+later major release, and a scanner that matches by version reports it anyway; a CVE can also sit
+in a component our build does not compile (it enables only the encoders, muxers, filters and
+protocols the app uses). `security/vex/ffmpeg.openvex.json` is an [OpenVEX](https://github.com/openvex/spec)
+document that records each such CVE as `fixed` or `not_affected` for exactly the FFmpeg version we
+ship (`pkg:generic/ffmpeg@<version>`, the identifier grype assigns the libraries in
+`/opt/ffmpeg/lib`), with the upstream evidence. Today it records CVE-2026-135736 (vf_deband) and
+CVE-2026-135743 (af_dynaudnorm) as `not_affected` in FFmpeg 9.1: neither filter is compiled in,
+and both fixes are in 9.1 anyway.
 
 `scripts/security-scan.sh` passes every `security/vex/*.openvex.json` to grype with `--vex`, so the
 release scan applies it; grype still lists the finding under `ignoredMatches` in its JSON report.

@@ -173,9 +173,16 @@ backend startup via `app/db/migrations.py`.
 - The GPU worker, CPU worker, and `celery-redaction` worker load different models. Don't import
   a model-loading module into a task that runs on the wrong queue.
 - **FFmpeg is not a Debian package in these images.** `docker/ffmpeg.sh` builds the signed
-  upstream release into `/opt/ffmpeg` for all three Dockerfiles and holds the version, sha256,
-  configure flags and runtime package list (the backend has no PyAV; a test fails if an image
-  installs one). To bump: change
-  `FFMPEG_VERSION`, run `backend/docker/ffmpeg.sh check-signature` (needs gpg), pin the sha256
-  it prints. A new external library goes in `CONFIGURE_FLAGS` and its runtime package in
-  `RUNTIME_PACKAGES`; `ffmpeg.sh verify` fails the build if a library does not resolve.
+  upstream release into `/opt/ffmpeg` for the two backend Dockerfiles (profile `backend`)
+  and the engine image (profile `engine`: no network, file/pipe only, no OpenSSL) and holds the
+  version, sha256s, configure flags and package lists (the backend has no PyAV; a test fails if an
+  image installs one). **Only the
+  encoders, muxers, filters and protocols on its `REQUIRED_*` lists are built** (every decoder,
+  demuxer, parser and bitstream filter stays). Naming a new one in code (`-c:a x`, `-f x`,
+  `.filter("x")`, a new output or upload extension) fails
+  `tests/unit/test_ffmpeg_required_components.py` until it is added there, and `ffmpeg.sh verify`
+  fails the image build if the binary lacks a listed one. To bump: change `FFMPEG_VERSION`, run
+  `backend/docker/ffmpeg.sh check-signature` (needs gpg and git), pin the sha256 it prints. A
+  new external library goes in `COMMON_FLAGS` and its packages in the `COMMON_*_PACKAGES` lists.
+  NVENC (`h264_nvenc`) is built into every image; it needs an NVIDIA driver >= 570 and the
+  container capability `video` at run time.

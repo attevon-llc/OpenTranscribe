@@ -1,6 +1,6 @@
 """security/vex/*.openvex.json: what grype is told is fixed, and that it is told every time.
 
-The FFmpeg 8.1.4 the backend images build carries backported fixes that NVD's version range
+The FFmpeg the images build can carry backported fixes that NVD's version range
 (``< 9.1``) cannot see, so grype reports them as CRITICAL. The OpenVEX document records each
 one as ``fixed`` with its upstream evidence, scoped to the purl grype assigns the libraries
 (``pkg:generic/ffmpeg@<version>``). A statement that outlived the version it was written for

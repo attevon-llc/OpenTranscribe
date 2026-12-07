@@ -429,3 +429,66 @@ describe('files/[id]/+page — the comment form is always available', () => {
     await waitFor(() => expect(mountedFileIds()).toEqual(['file-1']));
   });
 });
+
+describe('files/[id]/+page — narrow-screen layout (plan F-f)', () => {
+  // Below 1024 px the two columns dissolve and the blocks reorder as siblings:
+  // header, player (sticky), actions, transcript, panels, comments.
+  const BLOCKS = [
+    'video-header',
+    'player-block',
+    'actions-block',
+    'transcript-block',
+    'panels-block',
+    'comments-block',
+  ];
+
+  it('renders each block as its own element so the narrow order can address them', async () => {
+    const responses: Record<string, unknown> = {
+      '/files/file-1': completeFileResponse(),
+      '/speakers': { data: [] },
+    };
+    mockAxios.get.mockImplementation((url: string) =>
+      Promise.resolve(responses[url] ?? { data: {} })
+    );
+
+    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
+    await waitFor(() => expect(document.title).toBe('meeting-notes.mp4'));
+
+    const video = container.querySelector('.video-column');
+    const transcript = container.querySelector('.transcript-column');
+    const directChildren = (el: Element | null) =>
+      Array.from(el?.children ?? []).map((c) => c.classList[0]);
+    expect(directChildren(video)).toEqual(
+      expect.arrayContaining(['video-header', 'player-block', 'actions-block', 'panels-block'])
+    );
+    expect(directChildren(transcript)).toEqual(['transcript-block', 'comments-block']);
+  });
+
+  it('orders the blocks player, transcript, panels in the narrow media query', async () => {
+    const source = (await import('./+page.svelte?raw')).default as string;
+    const narrow = source.slice(source.indexOf('@media (max-width: 1024px)'));
+    const block = narrow.slice(0, narrow.indexOf('@media (max-width: 768px)'));
+    const orderOf = (cls: string) => {
+      const rule = new RegExp(`\\.${cls}\\s*\\{([^}]*)\\}`).exec(block);
+      return Number(/order:\s*(\d+)/.exec(rule?.[1] ?? '')?.[1]);
+    };
+    const orders = BLOCKS.map(orderOf);
+    expect(orders).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(/\.player-block\s*\{[^}]*position:\s*sticky/.test(block)).toBe(true);
+    expect(/\.player-block\s*\{[^}]*max-block-size:\s*40vh/.test(block)).toBe(true);
+    expect(/\.video-column,\s*\.transcript-column\s*\{[^}]*display:\s*contents/.test(block)).toBe(
+      true
+    );
+  });
+});
+
+describe('files/[id]/+page — focus mode (plan F-h)', () => {
+  it('lays out the player at 60% and the transcript at 40% and hides the panels', async () => {
+    const source = (await import('./+page.svelte?raw')).default as string;
+    const rule = (selector: string) =>
+      new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(source)?.[1] ?? '';
+    expect(rule('.focus-mode .player-block')).toMatch(/flex:\s*6 1 0/);
+    expect(rule('.focus-mode .transcript-block')).toMatch(/flex:\s*4 1 0/);
+    expect(rule('.focus-mode .comments-block')).toMatch(/display:\s*none/);
+  });
+});

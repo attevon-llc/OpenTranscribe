@@ -3,7 +3,7 @@
   import { supportSessionGate } from '$stores/supportSession';
   import type { Speaker } from '$lib/types/speaker';
   import { resolveGroupedSegments } from '$lib/transcript/resolveGroupedSegments';
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
   import TranscriptSearch from './TranscriptSearch.svelte';
   import FileMatchList from '$components/search/FileMatchList.svelte';
   import TranscriptSegmentList from './transcript/TranscriptSegmentList.svelte';
@@ -12,6 +12,8 @@
   import { toastStore } from '$stores/toast';
   import { type SearchMatch } from '$lib/utils/searchHighlight';
   import { updateSegmentSpeaker } from '$lib/api/transcripts';
+  import { fetchWordTimings, type WordTimings } from '$lib/fileDetail/segmentWords';
+  import { highlightWords } from '$lib/fileDetail/transcriptPrefs';
   import { patchSegmentInFile } from '$lib/fileDetail/segmentSync';
   import {
     assignmentPatch,
@@ -38,6 +40,12 @@
   export let speakerList: Speaker[] = [];
   export let currentTime: number = 0;
   export let diarizationDisabled: boolean = false;
+  /** The page's media element, for the active-word highlight. */
+  export let media: HTMLMediaElement | null = null;
+  /** The reader shows the unmasked transcript, so word offsets are fetched for that text. */
+  export let showOriginal: boolean = false;
+  /** Fill the height the parent gives (focus mode) instead of the list's own 600px cap. */
+  export let fill: boolean = false;
 
   // Pagination props
   export let totalSegments: number = 0;
@@ -64,6 +72,37 @@
   let searchQuery = '';
 
   let segmentListComponent: TranscriptSegmentList;
+  let following = true;
+
+  // Word timings (plan F-a/F-b) load once per file view, and again when the reader flips between
+  // the masked and the original transcript. A segment edited later simply stops matching its words.
+  let wordTimings: WordTimings | null = null;
+  let wordsKey = '';
+  let wordsRequest: AbortController | null = null;
+  $: void loadWords(file?.uuid, showOriginal, $highlightWords);
+
+  async function loadWords(uuid: string | undefined, original: boolean, wanted: boolean) {
+    const key = uuid && wanted ? `${uuid}|${original}` : '';
+    if (key === wordsKey) return;
+    wordsKey = key;
+    wordsRequest?.abort();
+    wordTimings = null;
+    if (!uuid || !wanted) return;
+    const request = new AbortController();
+    wordsRequest = request;
+    try {
+      const timings = await fetchWordTimings({
+        fileId: String(uuid),
+        showOriginal: original,
+        signal: request.signal,
+      });
+      if (!request.signal.aborted) wordTimings = timings;
+    } catch (error) {
+      if (!request.signal.aborted) console.warn('Word timings are unavailable:', error);
+    }
+  }
+
+  onDestroy(() => wordsRequest?.abort());
 
   function handleSegmentClick(startTime: number) {
     dispatch('segmentClick', { startTime });
@@ -184,7 +223,7 @@
   }
 </script>
 
-<section class="transcript-column">
+<section class="transcript-column" class:fill>
   {#if initialSearchQuery.trim() && file?.uuid}
     <!-- "Show all matches in this file" (#1076 SQ-P): every match, paged by cursor; keyed so a
          new file or query is a new list. -->
@@ -214,7 +253,7 @@
          handleJumpToPlayhead's comment for why it must never re-seek the player. -->
     <button
       type="button"
-      class="jump-to-playhead-button"
+      class="header-icon-button jump-to-playhead-button"
       on:click={handleJumpToPlayhead}
       disabled={!file?.transcript_segments?.length}
       title={$t('transcriptSearch.jumpToPlayheadTitle')}
@@ -229,6 +268,38 @@
         <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
       </svg>
     </button>
+    <!-- WCAG 2.2.2: a visible way to stop and restart the auto-scroll for people who cannot
+         scroll the region themselves. -->
+    <button
+      type="button"
+      class="header-icon-button"
+      aria-pressed={following}
+      title={$t('transcriptView.followPlayback')}
+      aria-label={$t('transcriptView.followPlayback')}
+      on:click={() => (following ? segmentListComponent?.pauseFollow() : segmentListComponent?.resumeFollow())}
+      disabled={!file?.transcript_segments?.length}
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 4v12"></path>
+        <path d="m7 11 5 5 5-5"></path>
+        <path d="M5 20h14"></path>
+      </svg>
+    </button>
+    <button
+      type="button"
+      class="header-icon-button"
+      aria-pressed={$highlightWords}
+      title={$t('transcriptView.highlightWords')}
+      aria-label={$t('transcriptView.highlightWords')}
+      on:click={() => highlightWords.set(!$highlightWords)}
+      disabled={!file?.transcript_segments?.length}
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 16 12 4l7 12"></path>
+        <path d="M8 12h8"></path>
+        <path d="M4 20h16"></path>
+      </svg>
+    </button>
   </div>
 
   {#if $frozen}
@@ -238,6 +309,12 @@
     <TranscriptSegmentList
       bind:this={segmentListComponent}
       {file}
+      {fill}
+      {currentTime}
+      bind:following
+      {media}
+      {wordTimings}
+      highlightWords={$highlightWords}
       {groupedTranscriptSegments}
       {speakerList}
       {diarizationDisabled}
@@ -277,6 +354,13 @@
     position: relative; /* Enable positioning for external indicator */
   }
 
+  .transcript-column.fill {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
   .transcript-header {
     display: flex;
     justify-content: space-between;
@@ -291,7 +375,7 @@
     min-width: 0;
   }
 
-  .jump-to-playhead-button {
+  .header-icon-button {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -309,12 +393,17 @@
       color var(--duration-fast) ease;
   }
 
-  .jump-to-playhead-button:disabled {
+  .header-icon-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
 
-  .jump-to-playhead-button:hover:not(:disabled) {
+  .header-icon-button[aria-pressed='true']:not(:disabled) {
+    border-color: var(--primary-color);
+    color: var(--primary-on-surface);
+  }
+
+  .header-icon-button:hover:not(:disabled) {
     background: var(--button-hover);
     color: var(--text-color);
   }

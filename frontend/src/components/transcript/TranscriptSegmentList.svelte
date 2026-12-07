@@ -6,6 +6,8 @@
   import type { Speaker } from '$lib/types/speaker';
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import SegmentSpeakerDropdown from '$components/SegmentSpeakerDropdown.svelte';
+  import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
+  import { ordinalsByFirstAppearance } from '$lib/transcriptCore/speakerPalette';
   import Spinner from '$components/ui/Spinner.svelte';
   import { highlightTextWithMatches, type SearchMatch } from '$lib/utils/searchHighlight';
   import { highlightClassifiedText, type MatchClassificationType } from '$lib/transcript/matchClassification';
@@ -15,6 +17,11 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { demoMode } from '$stores/demo';
+  import { createFollowScroll, type FollowScroll } from '$lib/transcriptCore/followScroll';
+  import { createWordHighlighter, type WordHighlighter } from '$lib/transcriptCore/wordHighlight';
+  import { wordIndexAtPoint } from '$lib/transcriptCore/wordPick';
+  import type { WordTimings } from '$lib/fileDetail/segmentWords';
+  import { createWordSync, type WordSync } from '$lib/fileDetail/wordSync';
 
   export let file: TranscriptSourceFile | null = null;
   export let groupedTranscriptSegments: GroupedSegmentView[] = [];
@@ -29,6 +36,8 @@
   // set it is read-only rather than editable (page.test.ts pins this default-deny
   // shape for the sibling FileActionButtons component).
   export let editable: boolean = false;
+  /** Grow into the height the parent gives (focus mode) instead of the 600px cap. */
+  export let fill: boolean = false;
   // A held file's segments are frozen (legal-hold plan, Lane D): Edit stays visible, disabled,
   // pointing at the note above the transcript that says why.
   const frozen = fileFrozen();
@@ -86,6 +95,18 @@
       currentIdx
     );
   }
+
+  /** The page's media element: the active word follows it frame by frame. */
+  export let media: HTMLMediaElement | null = null;
+  /** Word timings for the loaded segments; null until fetched (segment-level highlight only). */
+  export let wordTimings: WordTimings | null = null;
+  /** The "Highlight words" toggle. */
+  export let highlightWords: boolean = true;
+
+  /** The playhead. The list scrolls to the active row when it changes, while `following`. */
+  export let currentTime: number = 0;
+  /** Whether the list is following playback; bind it to drive the header toggle. */
+  export let following: boolean = true;
 
   // Pagination props
   export let totalSegments: number = 0;
@@ -206,7 +227,68 @@
     }
   });
 
+  // Active word (plan F-a): one Range over the existing text, moved every frame. It yields to a
+  // search (its own highlight wins) and to an open editor.
+  let highlighter: WordHighlighter | null = null;
+  let wordSync: WordSync | null = null;
+
+  $: if (media && transcriptDisplayElement && !wordSync) startWordSync(media, transcriptDisplayElement);
+  $: wordSync?.refresh(highlightWords, searchQuery, editingSegmentId, wordTimings);
+
+  function startWordSync(mediaElement: HTMLMediaElement, container: HTMLElement) {
+    highlighter ??= createWordHighlighter();
+    wordSync = createWordSync({
+      media: mediaElement,
+      container,
+      segments: () => file?.transcript_segments ?? [],
+      timings: () => wordTimings,
+      enabled: () => highlightWords && !searchQuery.trim() && editingSegmentId === null,
+      highlighter,
+    });
+  }
+
+  // Follow playback (plan 2.5): the active row sits one third down the list, a wheel, touch, key
+  // or scrollbar drag detaches, and the resume pill (or a click on a row) attaches again.
+  let follow: FollowScroll | null = null;
+  let stopFollowState: (() => void) | null = null;
+  let lastFollowed: HTMLElement | null = null;
+
+  const activeSegmentElement = () =>
+    transcriptDisplayElement?.querySelector<HTMLElement>('.active-segment') ?? null;
+
+  $: if (transcriptDisplayElement && !follow) {
+    follow = createFollowScroll({
+      container: transcriptDisplayElement,
+      mode: 'playback',
+      getTarget: activeSegmentElement,
+    });
+    stopFollowState = follow.state.subscribe((state) => (following = state.following));
+  }
+
+  // The playhead moved: follow only when the active row changed, and never while the reader is
+  // searching (the search scrolls) or editing a row.
+  $: if (follow && !searchQuery.trim() && editingSegmentId === null) followPlayback(currentTime);
+
+  function followPlayback(_time: number) {
+    const row = activeSegmentElement();
+    if (!row || row === lastFollowed) return;
+    lastFollowed = row;
+    follow?.follow(row);
+  }
+
+  export function resumeFollow(): void {
+    follow?.resume();
+  }
+
+  export function pauseFollow(): void {
+    follow?.pause();
+  }
+
   onDestroy(() => {
+    follow?.destroy();
+    stopFollowState?.();
+    wordSync?.destroy();
+    highlighter?.destroy();
     if (infiniteScrollObserver) {
       infiniteScrollObserver.disconnect();
       infiniteScrollObserver = null;
@@ -233,6 +315,16 @@
     });
     return map;
   })();
+
+  // Speaker colour is the ORDINAL of first appearance, never a hash of the name, so a rename
+  // keeps the colour. The loaded segments are a prefix of the transcript in start order, so their
+  // first-appearance order is the server's `speaker-timeline` ordinal for every speaker seen so far.
+  const speakerKey = (s: TranscriptSegment) => s.speaker?.uuid ?? s.speaker_id ?? s.speaker_label ?? null;
+  $: speakerOrdinals = ordinalsByFirstAppearance(
+    (file?.transcript_segments ?? []).map((s: TranscriptSegment) => speakerKey(s))
+  );
+  const ordinalOf = (s: TranscriptSegment, ordinals: Map<string, number>) =>
+    ordinals.get(speakerKey(s) ?? '') ?? 1;
 
   // Helper to get original segment index for search highlighting
   function getOriginalSegmentIndex(segment: TranscriptSegment): number {
@@ -277,13 +369,34 @@
   export function scrollToCurrentSegment(uuid: string): void {
     const segmentElement = document.querySelector(`[data-segment-id="${uuid}"]`);
     if (!segmentElement) return;
-    segmentElement.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    follow?.resume();
+    // Between two segments there is no active row to go to, so the nearest one is shown.
+    if (!activeSegmentElement()) {
+      segmentElement.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    }
     segmentElement.classList.add('highlight-flash');
     setTimeout(() => segmentElement.classList.remove('highlight-flash'), 1500);
   }
 
-  function handleSegmentClick(startTime: number) {
-    dispatch('segmentClick', { startTime });
+  /** The start of the word under a click inside the segment text, or null (segment-level seek). */
+  function clickedWordStart(segment: TranscriptSegment, event?: MouseEvent): number | null {
+    const root = (event?.target as Element | undefined)?.closest?.('.segment-text');
+    const index = root && wordTimings?.indexFor(String(segment.uuid), segment.text);
+    if (!root || !index || !event) return null;
+    const word = wordIndexAtPoint(root, index, event.clientX, event.clientY);
+    return word < 0 ? null : (index.starts[word] ?? null);
+  }
+
+  function handleSegmentClick(segment: TranscriptSegment, event?: MouseEvent) {
+    const wordStart = clickedWordStart(segment, event);
+    dispatch(
+      'segmentClick',
+      wordStart === null
+        ? { startTime: segment.start_time }
+        : { startTime: wordStart, exact: true }
+    );
+    // The seek has already moved the active row (synchronously); go there and keep following.
+    follow?.resume();
   }
 
   function editSegment(segment: TranscriptSegment) {
@@ -315,7 +428,7 @@
   }
 </script>
 
-<div class="transcript-display-container">
+<div class="transcript-display-container" class:fill>
   <!-- Reading progress bar at top -->
   {#if totalSegments > 0}
     <div class="reading-progress-bar">
@@ -339,7 +452,13 @@
           class="segment-speaker"
           class:search-match={speakerMatch.highlighted && !speakerMatch.isCurrent}
           class:current-match={speakerMatch.isCurrent}
-        >{translateSpeakerLabel(segment.speaker?.display_name || segment.speaker?.name || segment.speaker_label || $t('fileDetail.unknownSpeaker'))}</div>
+        >
+          <SpeakerBadge
+            ordinal={ordinalOf(segment, speakerOrdinals)}
+            label={translateSpeakerLabel(segment.speaker?.display_name || segment.speaker?.name || segment.speaker_label || $t('fileDetail.unknownSpeaker'))}
+            size="sm"
+          />
+        </div>
         {/if}
         <div class="segment-edit-input">
           <textarea bind:value={editingSegmentText} rows="3" class="segment-textarea"></textarea>
@@ -364,8 +483,8 @@
       <div class="segment-row">
         <button
           class="segment-content{diarizationDisabled ? ' monologue' : ''}"
-          on:click={() => handleSegmentClick(segment.start_time)}
-          on:keydown={(e) => e.key === 'Enter' && handleSegmentClick(segment.start_time)}
+          on:click={(e) => handleSegmentClick(segment, e)}
+          on:keydown={(e) => e.key === 'Enter' && handleSegmentClick(segment)}
           title={$t('transcript.jumpToSegment')}
         >
           <div class="segment-time">{segment.display_timestamp || segment.formatted_timestamp || formatClock(segment.start_time)}</div>
@@ -384,6 +503,7 @@
               highlighted={speakerMatch.highlighted}
               isCurrentMatch={speakerMatch.isCurrent}
               readOnly={!editable}
+              ordinal={ordinalOf(segment, speakerOrdinals)}
               on:change={handleSegmentSpeakerChange}
               on:speakerCreated={handleSpeakerCreated}
               on:speakerUpdate={handleSpeakerUpdate}
@@ -486,6 +606,12 @@
   {/if}
   </div>
 
+  {#if !following}
+    <button type="button" class="resume-follow" on:click={resumeFollow}>
+      {$t('transcriptView.resumeFollow')}
+    </button>
+  {/if}
+
   <!-- Segments loaded info -->
   {#if totalSegments > 0 && loadedSegments < totalSegments}
     <div class="segments-loaded-info">
@@ -568,10 +694,46 @@
     background: var(--surface-color);
   }
 
+  /* The pill sits over the bottom edge of the list, where live view puts "Jump to live". */
+  .resume-follow {
+    position: absolute;
+    inset-block-end: var(--space-3);
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: fit-content;
+    padding: var(--space-1-5) var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--surface-color);
+    box-shadow: var(--shadow-md);
+    color: var(--primary-on-surface);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    z-index: var(--z-sticky);
+  }
+
+  .resume-follow:hover {
+    background: var(--surface-secondary);
+  }
+
   .transcript-display {
     max-height: 600px;
     overflow: hidden auto;
     position: relative;
+  }
+
+  .transcript-display-container.fill {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .fill .transcript-display {
+    flex: 1;
+    max-height: none;
+    min-block-size: 0;
   }
 
   .transcript-segment {
@@ -644,25 +806,20 @@
   }
 
   .segment-speaker {
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    padding: var(--space-0-5) var(--space-2);
-    border-radius: var(--radius-2xl);
-    white-space: nowrap;
-    min-width: fit-content;
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    border: 1px solid;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    transition: all var(--duration-base) ease;
-    color: var(--speaker-light);
+    display: inline-flex;
+    min-inline-size: fit-content;
+    max-inline-size: 150px;
+    border-radius: var(--radius-sm);
   }
 
-  /* Dark mode speaker colors */
-  :global([data-theme='dark']) .segment-speaker {
-    color: var(--speaker-dark);
+  /* A search match on the speaker rings the badge; the global highlight background would
+     only tint the gap around it. */
+  .segment-speaker.search-match {
+    outline: 2px solid var(--highlight-search-ring);
+  }
+
+  .segment-speaker.current-match {
+    outline: 2px solid var(--highlight-current-ring);
   }
 
   .segment-text {
@@ -879,12 +1036,7 @@
     }
 
     .segment-speaker {
-      font-size: var(--font-size-2xs);
-      padding: 1px var(--space-1-5);
-      white-space: normal;
-      max-width: none;
-      text-align: center;
-      line-height: 1.3;
+      max-inline-size: none;
     }
 
     /* Text spans full width on row 2 */

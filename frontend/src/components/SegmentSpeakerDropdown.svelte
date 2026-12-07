@@ -2,7 +2,7 @@
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
   import { lockScroll, unlockScroll } from '$lib/scrollLock';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
-  import { getSpeakerColor } from '$lib/utils/speakerColors';
+  import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
   import { buildSpeakerMenu, renderProfileMatches } from '$lib/speakers/speakerMenuDom';
   import type { Speaker } from '$lib/types/speaker';
   import type { TranscriptSegment } from '$lib/types/media';
@@ -33,6 +33,8 @@
   // #755): renders the same chip, but the dropdown never opens and no mutation is
   // possible. Those surfaces may be opened by a viewer-only user.
   export let readOnly: boolean = false;
+  /** Order of first appearance (1-based): picks the badge colour, so a rename never recolours. */
+  export let ordinal: number = 1;
 
   const dispatch = createEventDispatcher();
   let triggerButton: HTMLButtonElement;
@@ -519,14 +521,13 @@
     aria-disabled={readOnly}
     title={readOnly ? triggerLabel : $t('speaker.clickToChangeSpeaker')}
   >
-    <div
+    <span
       class="segment-speaker"
       class:search-match={highlighted && !isCurrentMatch}
       class:current-match={isCurrentMatch}
-      style="background-color: {getSpeakerColor(segment.speaker?.name || segment.speaker_label || 'Unknown').bg}; border-color: {getSpeakerColor(segment.speaker?.name || segment.speaker_label || 'Unknown').border}; --speaker-light: {getSpeakerColor(segment.speaker?.name || segment.speaker_label || 'Unknown').textLight}; --speaker-dark: {getSpeakerColor(segment.speaker?.name || segment.speaker_label || 'Unknown').textDark};"
     >
-      {triggerLabel}
-    </div>
+      <SpeakerBadge {ordinal} label={triggerLabel} state={confirmedName ? 'confirmed' : 'generic'} size="sm" />
+    </span>
     {#if pendingSuggestion && !readOnly}
       <!-- The suggestion exists but is unconfirmed: a marker, not a name. -->
       <span class="suggestion-marker" title={$t('speaker.unconfirmedSuggestion')} aria-hidden="true">
@@ -587,36 +588,14 @@
   }
 
   .segment-speaker {
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    padding: var(--space-0-5) var(--space-2);
-    border-radius: var(--radius-2xl);
-    /* A confirmed name is shown in full: it wraps inside the pill instead of being cut to
-       "UNKNOWN (NOT …" (#1149). `overflow-wrap: anywhere` also breaks an unbroken token. */
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.25;
-    max-width: 180px;
-    /* Pairs with the flex parent: `max-width` alone caps growth but a flex item's
-       automatic minimum size is its content, so the pill still refused to shrink
-       and the arrow was pushed out of the row. */
-    min-width: 0;
-    border: 1px solid;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    transition: all var(--duration-base) ease;
-    color: var(--speaker-light);
+    display: inline-flex;
+    max-inline-size: 180px;
+    min-inline-size: 0;
+    border-radius: var(--radius-sm);
   }
 
-  /* Per-speaker colour pair set inline from getSpeakerColor(); not a theme token. */
-  :global([data-theme='dark']) .segment-speaker {
-    color: var(--speaker-dark);
-  }
-
-  /* Issue #837 — the chip's own inline background-color (speaker colour) would win
-     over .search-match/.current-match's background (src/styles/search.css), since an
-     inline style always beats a class selector. A ring is layered on top instead so
-     the highlight is visible without fighting the speaker colour. */
+  /* Issue #837 — a ring is layered on the badge so a search match shows without fighting the
+     speaker colour (src/styles/search.css's background would lose to the badge's own). */
   .segment-speaker.search-match {
     box-shadow: 0 0 0 2px var(--highlight-search-ring);
   }

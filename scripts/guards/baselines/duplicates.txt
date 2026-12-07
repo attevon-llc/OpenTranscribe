@@ -280,8 +280,6 @@ frontend/src/components/speakers/ClustersTab.svelte	1	pre-existing duplicated bl
 frontend/src/components/speakers/InboxTab.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/supportAccess/ApproveGrantModal.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/supportAccess/BreakGlassModal.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/transcript/SpeakerEditorPanel.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/transcript/TranscriptSegmentList.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/ui/ConnectionStatusBanner.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/users/PasswordResetModal.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/lib/services/uploadService.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

@@ -568,6 +568,9 @@ impl NativeWhisper {
                 probability: 1.0,
             });
         }
+        if ctx.cancel.is_cancelled() {
+            return Err(AsrError::Cancelled);
+        }
         let read = host(pcm)?;
         let mut audio = Vec::new();
         let mut frames = 0;
@@ -585,6 +588,7 @@ impl NativeWhisper {
         let detect = Work::Detect {
             pcm: audio,
             reply,
+            cancel: ctx.cancel.clone(),
             work: self.work()?,
         };
         self.queue(ctx, 30.0, Kind::Detect, detect)?;

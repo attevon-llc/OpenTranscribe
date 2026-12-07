@@ -211,9 +211,14 @@ pub trait WindowPlanner: Send {
 pub trait LanguageIdentifier: Send + Sync {
     /// Scores for each probe, in descending probability.
     ///
+    /// The call blocks, so it must return by `ctx.deadline` (with an error when the model has
+    /// not answered by then), and work for a cancelled `ctx` is not started: a live window's
+    /// identification relies on both, as a decode relies on its stream's deadline.
+    ///
     /// # Errors
     ///
-    /// As [`AsrBackend::submit`], and [`AsrError::Backend`] when the model call fails.
+    /// As [`AsrBackend::submit`] ([`AsrError::Cancelled`] for a cancelled job), and
+    /// [`AsrError::Backend`] when the model call fails or does not answer by the deadline.
     fn detect(
         &self,
         ctx: &JobCtx,

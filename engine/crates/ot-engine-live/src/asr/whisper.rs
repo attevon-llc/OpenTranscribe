@@ -125,15 +125,17 @@ impl WhisperDecoder {
         Ok(code)
     }
 
-    /// Identifies the language of one window.
+    /// Identifies the language of one window, as a job of its own bounded by the window deadline
+    /// as a decode is: the identifier answers by the job's deadline ([`LanguageIdentifier`]), and
+    /// once it has returned the job is cancelled, so a detection still queued on the card when the
+    /// identifier gave up is dropped instead of run for nobody.
     fn identify(&self, samples: &[i16]) -> Result<String, LiveError> {
         let ctx = (self.jobs)(seconds_of(samples))?;
         let pcm = WindowPcm::new(samples);
         let spec = pcm.spec();
-        let scores = self
-            .identifier
-            .detect(&ctx, PcmSource::Host(&pcm), &[spec])
-            .map_err(|e| failed(&e))?;
+        let detected = self.identifier.detect(&ctx, PcmSource::Host(&pcm), &[spec]);
+        ctx.cancel.cancel();
+        let scores = detected.map_err(|e| failed(&e))?;
         scores
             .into_iter()
             .next()

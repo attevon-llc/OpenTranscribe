@@ -119,6 +119,8 @@ pub enum Work {
         pcm: Vec<Vec<i16>>,
         /// Where the answer goes.
         reply: SyncSender<Result<LanguageScore, AsrError>>,
+        /// The job's cancellation: a detection cancelled while it waited is not run.
+        cancel: CancellationToken,
         /// Counts the detection as work of the model in the card's registry (as
         /// [`JobPlan::work`]).
         work: Option<WorkGuard>,
@@ -605,9 +607,18 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
             }
             Kind::Detect => {
                 for item in batch.items {
-                    if let Work::Detect { pcm, reply, .. } = item.item {
+                    if let Work::Detect {
+                        pcm, reply, cancel, ..
+                    } = item.item
+                    {
+                        // The caller gave up (its window passed its deadline): nobody reads it.
+                        let answer = if cancel.is_cancelled() {
+                            Err(AsrError::Cancelled)
+                        } else {
+                            self.detect(&pcm)
+                        };
                         // The caller may have given up waiting; the answer then has no reader.
-                        let _ = reply.send(self.detect(&pcm));
+                        let _ = reply.send(answer);
                     }
                 }
             }

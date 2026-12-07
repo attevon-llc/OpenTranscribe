@@ -40,7 +40,7 @@ from bench_parallel.runner import run_batch
 
 
 def _selection_and_identity(parser: argparse.ArgumentParser, args: argparse.Namespace):
-    """The requested backend and the commit and card this run is recorded against."""
+    """The requested ASR selection and the commit and card this run is recorded against."""
     try:
         return selection_from(args), run_identity(None if args.dry_run else args.gpu_id)
     except (SelectionError, IdentityError) as exc:
@@ -49,14 +49,12 @@ def _selection_and_identity(parser: argparse.ArgumentParser, args: argparse.Name
 
 def _apply_selection_or_exit(selection, token: str) -> None:
     """Write the engine settings the run asked for; exit 1 when the stack refuses them."""
-    if not selection.engine:
-        return
     try:
         apply_selection(selection, token, BACKEND_URL)
     except SelectionError as exc:
         print(f'ERROR: {exc}', file=sys.stderr)
         sys.exit(1)
-    print(f'Pipeline backend: {selection.record()}')
+    print(f'Engine selection: {selection.record()}')
 
 
 def _write_run_reports(args, all_batches, files, selection, identity) -> str:
@@ -81,7 +79,7 @@ def _write_run_reports(args, all_batches, files, selection, identity) -> str:
 
 
 def _exit_on_fallback(verdict: str, selection) -> None:
-    """Exit ``EXIT_FALLBACK`` when the Python path served a file the engine was asked to serve."""
+    """Exit ``EXIT_FALLBACK`` when a file was not served by the engine runtime that was asked for."""
     if verdict != 'yes':
         print(
             f'FALLBACK: a file was not served by the requested engine runtime {selection.record()}',

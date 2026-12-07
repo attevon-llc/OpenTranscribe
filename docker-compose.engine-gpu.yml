@@ -34,7 +34,9 @@ services:
       - OT_ENGINE__GPU__FORBIDDEN
       - SPEAKRS_CUDA_TUNE_FILE=/models/engine/tune/speakrs.json
       - CUDA_CACHE_PATH=/models/engine/cuda-cache
-      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      # `video` mounts libnvidia-encode and libnvcuvid, which playback's NVENC and NVDEC need
+      # (NVIDIA Container Toolkit, "Driver capabilities"); the media child opens the card itself.
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
     deploy:
       resources:
         reservations:

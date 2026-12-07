@@ -523,6 +523,7 @@
   "fileDetail.shortcuts.action.loop": "Repetición activada o desactivada",
   "fileDetail.focus.toggle": "Modo de enfoque",
   "transcriptView.highlightWords": "Resaltar palabras",
+  "transcriptView.showUncertainWords": "Mostrar palabras dudosas",
   "transcriptView.followPlayback": "Seguir la reproducción",
   "transcriptView.resumeFollow": "Reanudar el desplazamiento automático",
   "fileDetail.invalidFileId": "ID de archivo inválido",

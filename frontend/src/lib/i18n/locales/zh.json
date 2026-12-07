@@ -2466,6 +2466,7 @@
   "fileDetail.shortcuts.action.loop": "开启或关闭循环",
   "fileDetail.focus.toggle": "专注模式",
   "transcriptView.highlightWords": "高亮单词",
+  "transcriptView.showUncertainWords": "显示不确定的词",
   "transcriptView.followPlayback": "跟随播放",
   "transcriptView.resumeFollow": "恢复自动滚动",
   "fileDetail.noTranscript": "此文件没有可用的转录。",

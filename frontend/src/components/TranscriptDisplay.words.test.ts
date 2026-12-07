@@ -4,7 +4,8 @@
  * transcript as it was.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { fireEvent, render } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { tick } from 'svelte';
 
 const axiosGet = vi.hoisted(() => vi.fn());
@@ -12,7 +13,7 @@ vi.mock('$lib/axios', () => ({ default: { get: axiosGet }, isRequestCancelled: (
 
 import TranscriptDisplay from './TranscriptDisplay.svelte';
 import { StubIntersectionObserver, oneSegmentFile } from '$testMocks/transcriptDisplayFixtures';
-import { highlightWords } from '$lib/fileDetail/transcriptPrefs';
+import { highlightWords, showUncertainWords } from '$lib/fileDetail/transcriptPrefs';
 
 const file = oneSegmentFile;
 
@@ -62,6 +63,28 @@ describe('TranscriptDisplay word timings', () => {
     render(TranscriptDisplay, { props: { file, totalSegments: 1, speakerList: [] } });
     await settle();
     expect(wordRequests()).toHaveLength(0);
+  });
+
+  it('asks for the words when only "Show uncertain words" is on', async () => {
+    highlightWords.set(false);
+    showUncertainWords.set(true);
+    render(TranscriptDisplay, { props: { file, totalSegments: 1, speakerList: [] } });
+    await settle();
+    expect(wordRequests()).toHaveLength(1);
+    showUncertainWords.set(false);
+  });
+
+  it('the header button flips "Show uncertain words" and reports it pressed', async () => {
+    const { getByRole } = render(TranscriptDisplay, {
+      props: { file, totalSegments: 1, speakerList: [] },
+    });
+    await settle();
+    const button = getByRole('button', { name: 'transcriptView.showUncertainWords' });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    await fireEvent.click(button);
+    expect(get(showUncertainWords)).toBe(true);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    showUncertainWords.set(false);
   });
 
   it('keeps the transcript when the request fails', async () => {

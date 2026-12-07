@@ -64,6 +64,9 @@ viewing/editing/export UI and dispatch intent back up.
   fetch has no words (segment-level highlight only). A click on a word seeks exactly to it
   (`transcriptCore/wordPick`); segment click and Enter keep the 0.5 s lead-in. The "Highlight words" toggle
   is `$lib/fileDetail/transcriptPrefs`. The transcript header buttons share `.header-icon-button`.
+  **Show uncertain words** (plan F-k, off by default, same prefs file): `$lib/fileDetail/uncertainWords` puts
+  one `::highlight(ot-low-conf)` Range on every rendered word the recogniser scored below 0.5 (the fifth
+  element of a wire word), drawn as a dotted underline, so no span is added; it also loads the word timings.
 
 - **Follow playback** (plan F-c): the list drives `transcriptCore/followScroll` in `playback` mode. When
   `currentTime` moves into a new `.active-segment` row the row is scrolled to one third of the list;

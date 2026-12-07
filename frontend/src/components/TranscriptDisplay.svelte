@@ -13,7 +13,7 @@
   import { type SearchMatch } from '$lib/utils/searchHighlight';
   import { updateSegmentSpeaker } from '$lib/api/transcripts';
   import { fetchWordTimings, type WordTimings } from '$lib/fileDetail/segmentWords';
-  import { highlightWords } from '$lib/fileDetail/transcriptPrefs';
+  import { highlightWords, showUncertainWords } from '$lib/fileDetail/transcriptPrefs';
   import { patchSegmentInFile } from '$lib/fileDetail/segmentSync';
   import {
     assignmentPatch,
@@ -79,7 +79,7 @@
   let wordTimings: WordTimings | null = null;
   let wordsKey = '';
   let wordsRequest: AbortController | null = null;
-  $: void loadWords(file?.uuid, showOriginal, $highlightWords);
+  $: void loadWords(file?.uuid, showOriginal, $highlightWords || $showUncertainWords);
 
   async function loadWords(uuid: string | undefined, original: boolean, wanted: boolean) {
     const key = uuid && wanted ? `${uuid}|${original}` : '';
@@ -300,6 +300,20 @@
         <path d="M4 20h16"></path>
       </svg>
     </button>
+    <button
+      type="button"
+      class="header-icon-button"
+      aria-pressed={$showUncertainWords}
+      title={$t('transcriptView.showUncertainWords')}
+      aria-label={$t('transcriptView.showUncertainWords')}
+      on:click={() => showUncertainWords.set(!$showUncertainWords)}
+      disabled={!file?.transcript_segments?.length}
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 16 12 4l7 12"></path>
+        <path d="M4 20h16" stroke-dasharray="1 4"></path>
+      </svg>
+    </button>
   </div>
 
   {#if $frozen}
@@ -315,6 +329,7 @@
       {media}
       {wordTimings}
       highlightWords={$highlightWords}
+      showUncertainWords={$showUncertainWords}
       {groupedTranscriptSegments}
       {speakerList}
       {diarizationDisabled}

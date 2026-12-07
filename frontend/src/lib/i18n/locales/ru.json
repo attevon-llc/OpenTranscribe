@@ -2630,6 +2630,7 @@
   "fileDetail.shortcuts.action.loop": "Повтор включён или выключен",
   "fileDetail.focus.toggle": "Режим фокуса",
   "transcriptView.highlightWords": "Подсвечивать слова",
+  "transcriptView.showUncertainWords": "Показывать неуверенные слова",
   "transcriptView.followPlayback": "Следовать за воспроизведением",
   "transcriptView.resumeFollow": "Возобновить автопрокрутку",
   "fileDetail.noTranscript": "Для этого файла нет расшифровки.",

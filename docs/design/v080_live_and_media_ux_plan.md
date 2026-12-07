@@ -126,7 +126,7 @@ each with a `CLAUDE.md`. Every file here is pure or presentational and makes no 
 ### 2.3 Word index and highlight: `wordIndex.ts`, `wordHighlight.ts`
 
 - **`buildWordIndex(text, words)` → `{starts: Float64Array, ends, c0: Uint32Array, c1}`**
-  - `words` is `[start_s, end_s, char_start, char_end][]`. The server sends it for recorded files
+  - `words` is `[start_s, end_s, char_start, char_end, score][]` (`score`: the recogniser's 0-1 confidence, null when none was stored). The server sends it for recorded files
     (§5.3). The live view builds it from `final` and `partial` words.
   - The function checks that the offsets are monotonic and lie inside `text`. If they do not, it
     returns `null`, and the caller falls back to segment-level highlight (fail-safe, never wrong).

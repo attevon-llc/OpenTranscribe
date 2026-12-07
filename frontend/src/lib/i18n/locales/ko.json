@@ -2495,6 +2495,7 @@
   "fileDetail.shortcuts.action.loop": "반복 켜기 또는 끄기",
   "fileDetail.focus.toggle": "집중 모드",
   "transcriptView.highlightWords": "단어 강조",
+  "transcriptView.showUncertainWords": "불확실한 단어 표시",
   "transcriptView.followPlayback": "재생 따라가기",
   "transcriptView.resumeFollow": "자동 스크롤 다시 시작",
   "fileDetail.noTranscript": "이 파일에는 사용 가능한 전사 결과가 없습니다.",

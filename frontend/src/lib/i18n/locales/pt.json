@@ -2556,6 +2556,7 @@
   "fileDetail.shortcuts.action.loop": "Repetição ativada ou desativada",
   "fileDetail.focus.toggle": "Modo de foco",
   "transcriptView.highlightWords": "Destacar palavras",
+  "transcriptView.showUncertainWords": "Mostrar palavras incertas",
   "transcriptView.followPlayback": "Acompanhar a reprodução",
   "transcriptView.resumeFollow": "Retomar a rolagem automática",
   "fileDetail.noTranscript": "Nenhuma transcrição disponível para este arquivo.",

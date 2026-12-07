@@ -2540,6 +2540,7 @@
   "fileDetail.shortcuts.action.loop": "Loop on or off",
   "fileDetail.focus.toggle": "Focus mode",
   "transcriptView.highlightWords": "Highlight words",
+  "transcriptView.showUncertainWords": "Show uncertain words",
   "transcriptView.followPlayback": "Follow playback",
   "transcriptView.resumeFollow": "Resume auto-scroll",
   "fileDetail.noTranscript": "No transcript available for this file.",

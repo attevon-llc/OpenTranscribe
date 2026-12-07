@@ -13,9 +13,10 @@ except where a file says so.
 - `wordIndex.ts` — `buildWordIndex(text, words)` (typed arrays; `null` on any malformed, overlapping or
   out-of-order offset, so the caller falls back to segment-level highlight), `wordAt(index, t)` and
   `wordAtOffset(index, charOffset)` (binary search, -1 for none). Words are `[start_s, end_s, char_start,
-char_end]` with the end exclusive.
+char_end, score?]` with the end exclusive; `scores` holds the confidence (1 when none was stored).
 - `wordHighlight.ts` — the CSS Custom Highlight API (`CSS.highlights`) as `createWordHighlighter(name)`:
-  a `Range` over the existing text, no span per word. A no-op without the API (`supported: false`).
+  a `Range` over the existing text, no span per word (`createRangesHighlighter(name)` is the many-range
+  sibling for marks that stay, such as the uncertain-word underline). A no-op without the API (`supported: false`).
   Imports `styles/word-highlight.css` (`::highlight(ot-active-word)`, `--highlight-word-bg`), so only the
   routes that highlight words load it. `rangeForOffsets(root, c0, c1)` counts across text nodes, so a
   search `<mark>` inside the segment does not matter.

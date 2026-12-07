@@ -523,6 +523,7 @@
   "fileDetail.shortcuts.action.loop": "Lecture en boucle activée ou désactivée",
   "fileDetail.focus.toggle": "Mode focus",
   "transcriptView.highlightWords": "Surligner les mots",
+  "transcriptView.showUncertainWords": "Afficher les mots incertains",
   "transcriptView.followPlayback": "Suivre la lecture",
   "transcriptView.resumeFollow": "Reprendre le défilement automatique",
   "fileDetail.invalidFileId": "ID de fichier invalide",

@@ -2540,6 +2540,7 @@
   "fileDetail.shortcuts.action.loop": "Herhalen aan of uit",
   "fileDetail.focus.toggle": "Focusmodus",
   "transcriptView.highlightWords": "Woorden markeren",
+  "transcriptView.showUncertainWords": "Onzekere woorden tonen",
   "transcriptView.followPlayback": "De weergave volgen",
   "transcriptView.resumeFollow": "Automatisch scrollen hervatten",
   "fileDetail.noTranscript": "Geen transcript beschikbaar voor dit bestand.",

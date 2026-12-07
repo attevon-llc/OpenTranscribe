@@ -518,6 +518,7 @@
   "fileDetail.shortcuts.action.loop": "Wiederholung ein oder aus",
   "fileDetail.focus.toggle": "Fokusmodus",
   "transcriptView.highlightWords": "Wörter hervorheben",
+  "transcriptView.showUncertainWords": "Unsichere Wörter anzeigen",
   "transcriptView.followPlayback": "Der Wiedergabe folgen",
   "transcriptView.resumeFollow": "Automatisches Scrollen fortsetzen",
   "fileDetail.invalidFileId": "Ungültige Datei-ID",

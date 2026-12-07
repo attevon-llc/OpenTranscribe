@@ -53,6 +53,42 @@ export interface WordHighlighter {
   destroy(): void;
 }
 
+export interface RangesHighlighter {
+  /** False when the browser lacks the API; every method is then a no-op. */
+  readonly supported: boolean;
+  /** Highlight exactly these ranges (replacing any before). */
+  showAll(ranges: readonly Range[]): void;
+  clear(): void;
+  destroy(): void;
+}
+
+/**
+ * A highlight of many ranges under one name, for marks that stay (the uncertain-word underline),
+ * where `createWordHighlighter` follows one moving word. Same registry rule: one per name per page.
+ */
+export function createRangesHighlighter(name: string): RangesHighlighter {
+  if (!highlightsSupported()) {
+    const noop = () => {};
+    return { supported: false, showAll: noop, clear: noop, destroy: noop };
+  }
+  const highlight = new Highlight();
+  CSS.highlights.set(name, highlight);
+  return {
+    supported: true,
+    showAll(ranges) {
+      highlight.clear();
+      for (const range of ranges) highlight.add(range);
+    },
+    clear() {
+      highlight.clear();
+    },
+    destroy() {
+      highlight.clear();
+      if (CSS.highlights.get(name) === highlight) CSS.highlights.delete(name);
+    },
+  };
+}
+
 /**
  * One highlighter per highlight name per page: the registry is global, so a second highlighter of
  * the same name replaces the first.

@@ -109,11 +109,6 @@ REMOVED_DISTRIBUTIONS = frozenset(
 #: normalised distribution name; the value names the lane and the rule. Never "for comparison".
 #: Dated 2026-12-06 (RF-X).
 PENDING_LANE: dict[str, str] = {
-    "faster_whisper": "CPU-W: CPU Whisper runs in the engine; remove on merge",
-    "ctranslate2": "CPU-W: remove on merge",
-    "av": "CPU-W: remove on merge",
-    "onnxruntime": "CPU-W: faster-whisper's Silero VAD; remove on merge",
-    "faster-whisper": "CPU-W: remove on merge",
     "ffmpeg": "L1D-M: ffmpeg-python goes with the engine's thumbnail and rendition calls; remove on merge",
     "ffmpeg-python": "L1D-M: remove on merge",
 }
@@ -122,7 +117,6 @@ PENDING_LANE: dict[str, str] = {
 RUNTIME_REQUIREMENTS = (
     "requirements.txt",
     "requirements-lite.txt",
-    "requirements-nodeps.txt",
     "requirements-ci.txt",
 )
 
@@ -205,7 +199,7 @@ def test_detector_fires_and_stays_clean(source: str, expected: list[tuple[int, s
         ("nvidia-cudnn-cu12==9.1  # via torch\n", ["nvidia-cudnn-cu12"]),
         ("onnxruntime-gpu==1.32.0; sys_platform == 'linux'\n", ["onnxruntime-gpu"]),
         ("# torch==2.11.0\n--extra-index-url https://x\nnumpy==2.4.6\n", []),
-        ("onnxruntime==1.32.0\ntokenizers==0.22.2\n", []),
+        ("onnxruntime==1.32.0\ntokenizers==0.22.2\n", ["onnxruntime"]),
     ],
 )
 def test_pin_detector_fires_and_stays_clean(text: str, expected: list[str]) -> None:
@@ -256,5 +250,5 @@ def test_a_pending_lane_exemption_is_still_needed() -> None:
 def test_every_pending_lane_exemption_names_its_lane_and_removal() -> None:
     for key, reason in PENDING_LANE.items():
         assert key in REMOVED_MODULES or key in REMOVED_DISTRIBUTIONS, key
-        assert reason.split(":", 1)[0] in {"CPU-W", "L1D-M"}, (key, reason)
+        assert reason.split(":", 1)[0] in {"L1D-M"}, (key, reason)
         assert "remove on merge" in reason, (key, reason)

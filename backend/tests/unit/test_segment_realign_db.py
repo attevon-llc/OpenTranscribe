@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from sqlalchemy import null
+from sqlalchemy import text
+
 from app.models.media import TranscriptSegment
 from app.services.transcript_realign import repository
 from tests.fixtures.tag_world import make_file
@@ -30,6 +33,30 @@ def test_the_target_carries_the_audio_location_and_whether_the_words_are_cleared
     assert (target.text, target.start_s, target.end_s) == ("Hi", 1.0, 2.0)
     assert target.storage_path == media.storage_path and target.language == "en"
     assert repository.read_target(db_session, "00000000-0000-0000-0000-000000000000") is None
+
+
+def test_a_sql_null_and_a_json_null_both_read_as_cleared_and_an_empty_list_does_not(
+    db_session,
+):
+    # The edit route clears through the ORM, which stores JSON null; older writers left SQL NULL.
+    sql_null, _ = _segment(db_session, words=null())
+    json_null, _ = _segment(db_session, words=None)
+    not_realigned, _ = _segment(db_session, words=[])
+    assert (
+        db_session.execute(
+            text("SELECT words IS NULL FROM transcript_segment WHERE id = :id"),
+            {"id": json_null.id},
+        ).scalar_one()
+        is False
+    ), "the ORM stores JSON null here; this test relies on it"
+
+    for row, cleared in ((sql_null, True), (json_null, True), (not_realigned, False)):
+        target = repository.read_target(db_session, str(row.uuid))
+        assert target is not None
+        assert target.words_cleared is cleared
+    target = repository.read_target(db_session, str(sql_null.uuid))
+    assert target is not None
+    assert repository.write_words(db_session, target, WORDS) is True
 
 
 def test_words_are_written_only_while_the_text_is_unchanged_and_no_words_exist(db_session):

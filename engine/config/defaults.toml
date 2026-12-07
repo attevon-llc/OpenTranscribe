@@ -370,3 +370,23 @@ control_url = "http://internal-rpc:8720"
 redis_url = "redis://redis:6379/0"
 # File holding the Redis password ("" for none).
 redis_password_file = ""
+
+[live.archive]
+# The S3-compatible store each session's audio is archived in, as live/<file_uuid>/audio.wav.
+# Empty endpoint: no archive (fail closed). SessionEnded then reports none and the browser's
+# backup is the only copy.
+endpoint = ""
+# Bucket name.
+bucket = ""
+# Region; MinIO accepts any value.
+region = "us-east-1"
+# File holding the access key id (credentials are read from files, never the environment).
+access_key_file = ""
+# File holding the secret access key.
+secret_key_file = ""
+# Plain http (the in-network MinIO).
+allow_http = true
+# One request, including a part body, seconds.
+request_timeout_s = 60
+# Retries object_store makes per request.
+max_retries = 3

@@ -11,7 +11,7 @@ use base64::Engine as _;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{JtiStore, KeySet, LiveClaims, TOKEN_TYPE};
-use ot_engine_live::control::{ControlError, LiveControl};
+use ot_engine_live::control::{ControlError, LiveControl, SessionEnd};
 use ot_engine_live::parts::LiveParts;
 use ot_engine_live::protocol::{Captions, IdentityDisplay, LiveEngineKind};
 use ot_engine_live::revoke::Revocations;
@@ -140,6 +140,7 @@ impl JtiStore for MemJti {
 pub(crate) struct FakeControl {
     pub(crate) refuse: bool,
     pub(crate) beats: Mutex<u32>,
+    pub(crate) ended: Mutex<Vec<(String, SessionEnd)>>,
 }
 
 #[async_trait]
@@ -149,6 +150,14 @@ impl LiveControl for FakeControl {
         if self.refuse {
             return Err(ControlError::Refused("session ended".to_owned()));
         }
+        Ok(())
+    }
+
+    async fn session_ended(&self, token: &str, ended: &SessionEnd) -> Result<(), ControlError> {
+        self.ended
+            .lock()
+            .unwrap()
+            .push((token.to_owned(), ended.clone()));
         Ok(())
     }
 }
@@ -194,6 +203,7 @@ pub(crate) async fn serve_with(
     let control = Arc::new(FakeControl {
         refuse,
         beats: Mutex::new(0),
+        ended: Mutex::new(Vec::new()),
     });
     let svc = Arc::new(LiveService {
         settings: settings.clone(),

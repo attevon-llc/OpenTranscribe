@@ -1,0 +1,331 @@
+//! The session archive: every sample the socket delivered, as one WAV object (plan W4 §13.3).
+//!
+//! `live/<file_uuid>/audio.wav` is written by multipart upload while the session runs, so a
+//! session of any length needs no more than two parts in memory. [`object_store::WriteMultipart`]
+//! is the part buffer: it never uploads a part below the chunk size (5 MiB on S3) except the
+//! last, and keeps uploads in flight concurrently. This file adds what it does not know: the WAV
+//! header, the SHA-256 of what was written, and the rule that the socket reader is never held up.
+//!
+//! The header carries a placeholder data length of `0xFFFFFFFF` (the plan's named fallback; the
+//! engine's decoder reads to the end of file). Re-uploading part 1 with the true length is L4-E2's,
+//! after the wave's MinIO test proves part overwrite.
+//!
+//! Docs: <https://docs.rs/object_store/0.14.2/object_store/struct.WriteMultipart.html>,
+//! S3 multipart limits <https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html>.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use bytes::Bytes;
+use object_store::path::Path as ObjectPath;
+use object_store::{MultipartUpload, ObjectStore, ObjectStoreExt as _, WriteMultipart};
+use sha2::{Digest, Sha256};
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+
+use crate::error::LiveError;
+use crate::parts::{Archive, ArchiveCfg, ArchiveOutcome, ArchiveSession};
+use crate::protocol::SAMPLE_RATE;
+
+/// S3's minimum size of every part but the last.
+pub const PART_SIZE: usize = 5 * 1024 * 1024;
+/// Frames queued between the socket reader and the uploader; a full queue loses audio, never time.
+const QUEUE_FRAMES: usize = 256;
+/// Parts uploading at once; with the part being filled, about two parts of audio are in memory.
+const PARTS_IN_FLIGHT: usize = 2;
+/// Bytes of the WAV header.
+const HEADER_LEN: usize = 44;
+
+/// Writes sessions' audio to an object store.
+#[derive(Debug, Clone)]
+pub struct LiveArchive {
+    store: Arc<dyn ObjectStore>,
+    part_size: usize,
+}
+
+impl LiveArchive {
+    /// An archive in `store` with S3-sized parts.
+    #[must_use]
+    pub fn new(store: Arc<dyn ObjectStore>) -> Self {
+        Self::with_part_size(store, PART_SIZE)
+    }
+
+    /// An archive with parts of `part_size` bytes (tests use small ones).
+    #[must_use]
+    pub fn with_part_size(store: Arc<dyn ObjectStore>, part_size: usize) -> Self {
+        Self { store, part_size }
+    }
+}
+
+impl Archive for LiveArchive {
+    fn open(&self, cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError> {
+        let key = format!("live/{}/audio.wav", cfg.file_uuid);
+        let path = ObjectPath::parse(&key).map_err(|e| LiveError::Failed(e.to_string()))?;
+        let (tx, rx) = mpsc::channel(QUEUE_FRAMES);
+        let lost = Arc::new(AtomicBool::new(false));
+        let store = Arc::clone(&self.store);
+        let part_size = self.part_size;
+        let task = tokio::spawn({
+            let lost = Arc::clone(&lost);
+            async move {
+                let upload = store.put_multipart(&path).await;
+                pump(upload, part_size, rx, &lost, key).await
+            }
+        });
+        Ok(Box::new(Session {
+            tx,
+            task,
+            lost,
+            next_sample: 0,
+        }))
+    }
+}
+
+struct Session {
+    tx: mpsc::Sender<Bytes>,
+    task: JoinHandle<ArchiveOutcome>,
+    lost: Arc<AtomicBool>,
+    next_sample: u64,
+}
+
+impl ArchiveSession for Session {
+    fn on_frame(&mut self, first_sample: u64, samples: &[i16]) {
+        let end = first_sample + samples.len() as u64;
+        if end <= self.next_sample {
+            return;
+        }
+        let skip = usize::try_from(self.next_sample.saturating_sub(first_sample)).unwrap_or(0);
+        let mut pcm = Vec::with_capacity((samples.len() - skip) * 2);
+        // Audio the ring never received (a gap) keeps its place in time as silence.
+        if first_sample > self.next_sample {
+            let gap = usize::try_from(first_sample - self.next_sample).unwrap_or(usize::MAX);
+            pcm.resize(gap.saturating_mul(2).min(MAX_GAP_BYTES), 0);
+        }
+        for s in &samples[skip..] {
+            pcm.extend_from_slice(&s.to_le_bytes());
+        }
+        self.next_sample = end;
+        if self.tx.try_send(Bytes::from(pcm)).is_err() {
+            self.lost.store(true, Ordering::Relaxed);
+        }
+    }
+
+    fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
+        let Self { tx, task, .. } = *self;
+        Box::pin(async move {
+            drop(tx);
+            task.await.unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "live archive task failed");
+                ArchiveOutcome::none()
+            })
+        })
+    }
+}
+
+/// A gap longer than this many bytes of silence is not filled (a protocol error ends the session
+/// first; this only bounds memory).
+const MAX_GAP_BYTES: usize = 16 * 1024 * 1024;
+
+/// The WAV header of 16 kHz mono PCM16 with an open-ended data chunk.
+fn header() -> [u8; HEADER_LEN] {
+    let mut h = [0_u8; HEADER_LEN];
+    let rate = SAMPLE_RATE;
+    h[0..4].copy_from_slice(b"RIFF");
+    h[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    h[8..16].copy_from_slice(b"WAVEfmt ");
+    h[16..20].copy_from_slice(&16_u32.to_le_bytes());
+    h[20..22].copy_from_slice(&1_u16.to_le_bytes());
+    h[22..24].copy_from_slice(&1_u16.to_le_bytes());
+    h[24..28].copy_from_slice(&rate.to_le_bytes());
+    h[28..32].copy_from_slice(&(rate * 2).to_le_bytes());
+    h[32..34].copy_from_slice(&2_u16.to_le_bytes());
+    h[34..36].copy_from_slice(&16_u16.to_le_bytes());
+    h[36..40].copy_from_slice(b"data");
+    h[40..44].copy_from_slice(&u32::MAX.to_le_bytes());
+    h
+}
+
+/// Uploads the header and every queued frame, then completes the upload.
+pub(crate) async fn pump(
+    upload: object_store::Result<Box<dyn MultipartUpload>>,
+    part_size: usize,
+    mut rx: mpsc::Receiver<Bytes>,
+    lost: &AtomicBool,
+    key: String,
+) -> ArchiveOutcome {
+    let upload = match upload {
+        Ok(u) => u,
+        Err(e) => {
+            tracing::warn!(error = %e, "live archive upload refused; the browser backup is the copy");
+            return ArchiveOutcome::none();
+        }
+    };
+    let mut writer = WriteMultipart::new_with_chunk_size(upload, part_size);
+    let mut hash = Sha256::new();
+    let mut bytes = 0_u64;
+    let head = header();
+    writer.write(&head);
+    hash.update(head);
+    bytes += HEADER_LEN as u64;
+    while let Some(frame) = rx.recv().await {
+        if let Err(e) = writer.wait_for_capacity(PARTS_IN_FLIGHT).await {
+            tracing::warn!(error = %e, "live archive part failed; aborting the upload");
+            drop(writer.abort().await);
+            return ArchiveOutcome::none();
+        }
+        hash.update(&frame);
+        bytes += frame.len() as u64;
+        writer.put(frame);
+    }
+    match writer.finish().await {
+        Ok(_) => ArchiveOutcome {
+            object_key: key,
+            bytes,
+            sha256: hash.finalize().iter().map(|b| format!("{b:02x}")).collect(),
+            complete: !lost.load(Ordering::Relaxed),
+        },
+        Err(e) => {
+            tracing::warn!(error = %e, "live archive could not be completed");
+            ArchiveOutcome::none()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use object_store::ObjectStoreExt as _;
+    use object_store::memory::InMemory;
+    use object_store::{PutPayload, PutResult, UploadPart};
+
+    use super::*;
+
+    #[derive(Debug, Default, Clone)]
+    struct Recorded(Arc<Mutex<Vec<usize>>>);
+
+    #[derive(Debug)]
+    struct RecordingUpload(Recorded, Box<dyn MultipartUpload>);
+
+    #[async_trait::async_trait]
+    impl MultipartUpload for RecordingUpload {
+        fn put_part(&mut self, data: PutPayload) -> UploadPart {
+            if let Ok(mut sizes) = self.0.0.lock() {
+                sizes.push(data.content_length());
+            }
+            self.1.put_part(data)
+        }
+
+        async fn complete(&mut self) -> object_store::Result<PutResult> {
+            self.1.complete().await
+        }
+
+        async fn abort(&mut self) -> object_store::Result<()> {
+            self.1.abort().await
+        }
+    }
+
+    fn cfg() -> ArchiveCfg {
+        ArchiveCfg {
+            session_uuid: "s".to_owned(),
+            file_uuid: "f".to_owned(),
+            session_token: "t".to_owned(),
+        }
+    }
+
+    #[tokio::test]
+    async fn no_part_is_smaller_than_the_chunk_except_the_last() {
+        let sizes = Recorded::default();
+        let inner = InMemory::new()
+            .put_multipart(&ObjectPath::from("k"))
+            .await
+            .expect("inner upload");
+        let (tx, rx) = mpsc::channel(8);
+        for _ in 0..3 {
+            tx.send(Bytes::from(vec![1_u8; 1000]))
+                .await
+                .unwrap_or_default();
+        }
+        drop(tx);
+        let lost = AtomicBool::new(false);
+        let out = pump(
+            Ok(Box::new(RecordingUpload(sizes.clone(), inner))),
+            1024,
+            rx,
+            &lost,
+            "k".to_owned(),
+        )
+        .await;
+        let sizes = sizes.0.lock().map(|s| s.clone()).unwrap_or_default();
+        assert_eq!(out.bytes, 44 + 3000);
+        assert_eq!(sizes.iter().sum::<usize>(), 3044);
+        let (last, rest) = sizes.split_last().expect("at least one part");
+        assert!(rest.iter().all(|s| *s >= 1024), "{sizes:?}");
+        assert!(*last <= 1024 + 1024, "{sizes:?}");
+    }
+
+    #[tokio::test]
+    async fn the_object_is_the_header_then_the_audio_and_the_hash_matches() {
+        let store = Arc::new(InMemory::new());
+        let archive = LiveArchive::with_part_size(store.clone(), 64);
+        let mut s = archive.open(&cfg()).expect("open");
+        s.on_frame(0, &[1, 2, 3]);
+        s.on_frame(3, &[4, 5]);
+        let out = s.finish().await;
+        assert!(out.complete);
+        assert_eq!(out.object_key, "live/f/audio.wav");
+        let body = store
+            .get(&ObjectPath::from("live/f/audio.wav"))
+            .await
+            .expect("object")
+            .bytes()
+            .await
+            .expect("bytes");
+        assert_eq!(body.len() as u64, out.bytes);
+        assert_eq!(&body[..4], b"RIFF");
+        assert_eq!(&body[40..44], &u32::MAX.to_le_bytes());
+        assert_eq!(&body[44..], &[1, 0, 2, 0, 3, 0, 4, 0, 5, 0]);
+        let want: String = Sha256::digest(&body)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(out.sha256, want);
+    }
+
+    #[tokio::test]
+    async fn a_repeated_span_is_skipped_and_a_gap_keeps_its_time() {
+        let store = Arc::new(InMemory::new());
+        let archive = LiveArchive::with_part_size(store.clone(), 64);
+        let mut s = archive.open(&cfg()).expect("open");
+        s.on_frame(0, &[1, 2]);
+        s.on_frame(1, &[2, 3]);
+        s.on_frame(5, &[9]);
+        drop(s.finish().await);
+        let body = store
+            .get(&ObjectPath::from("live/f/audio.wav"))
+            .await
+            .expect("object")
+            .bytes()
+            .await
+            .expect("bytes");
+        assert_eq!(&body[44..], &[1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 9, 0]);
+    }
+
+    #[tokio::test]
+    async fn a_full_queue_loses_audio_without_blocking_the_reader() {
+        let (tx, _rx) = mpsc::channel(1);
+        let lost = Arc::new(AtomicBool::new(false));
+        let mut s = Session {
+            tx,
+            task: tokio::spawn(async { ArchiveOutcome::none() }),
+            lost: Arc::clone(&lost),
+            next_sample: 0,
+        };
+        s.on_frame(0, &[1]);
+        assert!(!lost.load(Ordering::Relaxed));
+        s.on_frame(1, &[2]);
+        assert!(lost.load(Ordering::Relaxed));
+    }
+}

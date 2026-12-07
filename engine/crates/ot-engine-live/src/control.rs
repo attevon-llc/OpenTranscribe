@@ -14,6 +14,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
+use crate::parts::ArchiveOutcome;
+use crate::protocol::EndReason;
+use crate::segments::FinalSegment;
+
 /// Why a `LiveControl` call failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ControlError {
@@ -25,6 +29,25 @@ pub enum ControlError {
     Unavailable(String),
 }
 
+/// What `SessionEnded` carries (plan W4 §3.5).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionEnd {
+    /// Why the session ended.
+    pub reason: EndReason,
+    /// Session length, seconds.
+    pub duration_s: f64,
+    /// The archive; [`ArchiveOutcome::none`] when there is none.
+    pub archive: ArchiveOutcome,
+    /// Every final segment of the session (no checkpoint has carried any yet).
+    pub tail: Vec<FinalSegment>,
+    /// The ASR provider, e.g. `ot-engine/live`.
+    pub asr_provider: String,
+    /// The ASR model that served the session; empty with none.
+    pub asr_model: String,
+    /// The engine's version.
+    pub engine_version: String,
+}
+
 /// The engine → Python calls the session loop makes. L4-E and L4-G add theirs.
 #[async_trait]
 pub trait LiveControl: Send + Sync {
@@ -34,6 +57,17 @@ pub trait LiveControl: Send + Sync {
     ///
     /// [`ControlError`].
     async fn heartbeat(&self, session_token: &str, duration_s: f64) -> Result<(), ControlError>;
+
+    /// `SessionEnded`: the session is over. Idempotent on the API's side, so a retry is safe.
+    ///
+    /// # Errors
+    ///
+    /// [`ControlError`].
+    async fn session_ended(
+        &self,
+        session_token: &str,
+        ended: &SessionEnd,
+    ) -> Result<(), ControlError>;
 }
 
 /// Timeout and retry of one call.

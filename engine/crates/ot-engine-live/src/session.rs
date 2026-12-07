@@ -12,6 +12,8 @@
 //! cancellation safe: `StreamExt::next`, `Interval::tick`, `Sleep`, `WaitForCancellationFuture`,
 //! a `JoinHandle`), <https://docs.rs/tokio/1.54.1/tokio/time/enum.MissedTickBehavior.html>.
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,9 +29,10 @@ use tokio_util::sync::CancellationToken;
 use crate::asr::{self, AsrSession, AsrSessionCfg};
 use crate::auth::LiveClaims;
 use crate::clock::{ClockEstimator, SessionTime};
-use crate::control::{ControlError, RetryPolicy, with_retry};
+use crate::control::{ControlError, RetryPolicy, SessionEnd, with_retry};
 use crate::parts::{
-    ArchiveCfg, ArchiveSession, DiarSession, DiarSessionCfg, IdSession, IdSessionCfg,
+    ArchiveCfg, ArchiveOutcome, ArchiveSession, DiarSession, DiarSessionCfg, IdSession,
+    IdSessionCfg,
 };
 use crate::protocol::{
     AudioFormat, AudioHeader, BusyReason, ClientMsg, CloseCode, CommitPolicy, DegradedWhat,
@@ -37,6 +40,7 @@ use crate::protocol::{
     VoiceprintState,
 };
 use crate::ring::PcmRing;
+use crate::segments::FinalSegment;
 use crate::service::LiveService;
 use crate::sink::EventSink;
 use crate::slots::SlotLease;
@@ -89,7 +93,27 @@ struct Open {
     /// The VRAM cap's permit, returned with the slot when the session ends.
     _permit: Option<Box<dyn Send + Sync>>,
     ring: Arc<PcmRing>,
+    /// The ASR model serving the session; empty with none.
+    model: String,
 }
+
+/// What `SessionEnded` is built from once the archive has settled.
+struct EndReport {
+    reason: EndReason,
+    duration_s: f64,
+    tail: Vec<FinalSegment>,
+    model: String,
+    archive: Option<Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>>,
+}
+
+/// The ASR provider recorded on a session's draft.
+const ASR_PROVIDER: &str = "ot-engine/live";
+/// `SessionEnded` is retried for about a minute; the API's sweeper covers a miss.
+const END_RETRY: RetryPolicy = RetryPolicy {
+    timeout: Duration::from_secs(10),
+    attempts: 6,
+    backoff: Duration::from_millis(500),
+};
 
 /// Runs a session on an upgraded socket whose token was verified and burnt.
 pub(crate) async fn run(
@@ -109,12 +133,13 @@ pub(crate) async fn run(
         () = registration.cancelled() => Err(Ending::new(EndReason::Revoked, CloseCode::Revoked, "revoked")),
         s = await_start(&mut rx, svc.settings.start_timeout) => s,
     };
+    let mut report = None;
     let ending = match start {
         Ok(start) => match open_session(&svc, &claims, &token, &start, &sink) {
             Ok(open) => {
                 let mut running = Running::new(&svc, &claims, &token, sink.clone(), open);
                 let ending = running.run(&mut rx, &ctl_tx, &registration).await;
-                running.finish(ending);
+                report = Some(running.finish(ending));
                 ending
             }
             Err(ending) => ending,
@@ -122,6 +147,9 @@ pub(crate) async fn run(
         Err(ending) => ending,
     };
     sink.close();
+    if let Some(report) = report {
+        tokio::spawn(report_end(Arc::clone(&svc), token.clone(), report));
+    }
     if ending.abandon {
         stop_writer.cancel();
     } else if ctl_tx
@@ -370,6 +398,7 @@ fn open_session(
         lease,
         _permit: permit,
         ring,
+        model: info.as_ref().map_or_else(String::new, |i| i.model.clone()),
     })
 }
 
@@ -627,8 +656,8 @@ impl<'a> Running<'a> {
         (idle || !self.open.lease.is_held()).then(|| Ending::normal(EndReason::Idle))
     }
 
-    /// `Stopping → Ended`: flush the parts, then `ended`.
-    fn finish(&mut self, ending: Ending) {
+    /// `Stopping → Ended`: flush the parts, then `ended`. Returns what `SessionEnded` needs.
+    fn finish(&mut self, ending: Ending) -> EndReport {
         if let Some(h) = self.heartbeat.take() {
             h.abort();
         }
@@ -642,9 +671,7 @@ impl<'a> Running<'a> {
         if let Some(i) = self.open.ident.as_mut() {
             i.on_stop();
         }
-        if let Some(a) = self.open.archive.as_mut() {
-            a.on_end(ending.reason, now);
-        }
+        let archive = self.open.archive.take().map(|a| a.finish());
         self.sink.emit(
             ServerEvent::Ended {
                 reason: ending.reason,
@@ -654,6 +681,36 @@ impl<'a> Running<'a> {
             },
             now,
         );
+        EndReport {
+            reason: ending.reason,
+            duration_s: now.seconds(),
+            tail: self.sink.final_segments(),
+            model: std::mem::take(&mut self.open.model),
+            archive,
+        }
+    }
+}
+
+/// Settles the archive, then tells the API the session is over.
+async fn report_end(svc: Arc<LiveService>, token: String, report: EndReport) {
+    let archive = match report.archive {
+        Some(done) => done.await,
+        None => ArchiveOutcome::none(),
+    };
+    let ended = SessionEnd {
+        reason: report.reason,
+        duration_s: report.duration_s,
+        archive,
+        tail: report.tail,
+        asr_provider: ASR_PROVIDER.to_owned(),
+        asr_model: report.model,
+        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
+    };
+    match with_retry(END_RETRY, || svc.control.session_ended(&token, &ended)).await {
+        Ok(()) => tracing::debug!("live session end recorded"),
+        Err(e) => {
+            tracing::warn!(error = %e, "SessionEnded not delivered; the API's sweeper finalises it")
+        }
     }
 }
 

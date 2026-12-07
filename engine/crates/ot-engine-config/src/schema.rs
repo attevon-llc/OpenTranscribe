@@ -71,6 +71,40 @@ pub struct LiveConfig {
     pub redis_url: String,
     /// File holding the Redis password; empty for none.
     pub redis_password_file: String,
+    /// Where each session's audio is archived.
+    pub archive: LiveArchiveConfig,
+}
+
+/// The S3-compatible store sessions' audio is archived in (`live/<file_uuid>/audio.wav`). With
+/// an empty `endpoint` there is no archive: sessions run, `SessionEnded` reports no archive and
+/// the browser's backup is the only copy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveArchiveConfig {
+    /// Endpoint URL, for example the MinIO service; empty turns the archive off.
+    pub endpoint: String,
+    /// Bucket name.
+    pub bucket: String,
+    /// Region; MinIO accepts any value.
+    pub region: String,
+    /// File holding the access key id.
+    pub access_key_file: String,
+    /// File holding the secret access key.
+    pub secret_key_file: String,
+    /// Plain `http` endpoints (the in-network MinIO) need this.
+    pub allow_http: bool,
+    /// Timeout of one request, seconds.
+    pub request_timeout_s: u64,
+    /// Retries `object_store` makes before it gives up.
+    pub max_retries: u32,
+}
+
+impl LiveArchiveConfig {
+    /// Whether an archive store is configured.
+    #[must_use]
+    pub const fn enabled(&self) -> bool {
+        !self.endpoint.is_empty()
+    }
 }
 
 impl LiveConfig {

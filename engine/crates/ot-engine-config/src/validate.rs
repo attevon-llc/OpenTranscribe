@@ -4,7 +4,8 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, EngineConfig, LiveConfig, ParakeetModelConfig, Residency, TextRole,
+    AsrRuntime, BatchingConfig, EngineConfig, LiveArchiveConfig, LiveConfig, ParakeetModelConfig,
+    Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -79,6 +80,28 @@ pub fn validate(
     }
 }
 
+fn live_archive(k: &mut Checker<'_>, a: &LiveArchiveConfig) {
+    if !a.enabled() {
+        return;
+    }
+    for (key, value) in [
+        ("live.archive.bucket", &a.bucket),
+        ("live.archive.access_key_file", &a.access_key_file),
+        ("live.archive.secret_key_file", &a.secret_key_file),
+    ] {
+        if value.is_empty() {
+            k.fail(key, value, "must be set when live.archive.endpoint is");
+        }
+    }
+    k.range(
+        "live.archive.request_timeout_s",
+        a.request_timeout_s,
+        1,
+        600,
+    );
+    k.range("live.archive.max_retries", a.max_retries.into(), 0, 10);
+}
+
 fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     k.range("live.max_streams", l.max_streams.into(), 0, 1024);
     k.range("live.stream_vram_mb", l.stream_vram_mb, 1, 1024);
@@ -115,6 +138,7 @@ fn live(k: &mut Checker<'_>, l: &LiveConfig) {
             k.fail(key, value, "must be set while live slots are configured");
         }
     }
+    live_archive(k, &l.archive);
     let routable = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     if !l.engine_name.chars().all(routable) {
         k.fail(

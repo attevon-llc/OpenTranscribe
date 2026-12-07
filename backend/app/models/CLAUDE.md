@@ -54,6 +54,10 @@ authority. See `backend/app/db/CLAUDE.md`.
   are `services/voiceprint_upgrade/vocab.py`. `confidence` and `quality` are **raw cosine**.
   `SpeakerProfile.voice_state` (`ok` | `needs_sample`) is written only by
   `profile_embedding_service.update_profile_embedding`.
+- `live_session.py` — `LiveSession`, `LiveSessionCheckpoint` (`v480`, issue #69): one row per live
+  transcription session, one `media_file` per session (`media_file.live`). `state` is the lifecycle
+  of `docs/design/v080_opt_wave4_plan.md` 3.1 (`STATES`; the row, not the token's `exp`, says whether
+  a session is alive). All SQL is `services/live/session_queries.py`.
 - `organization.py`, `usage_event.py` — cloud-edition seam tables; empty in self-host.
   Authorization reads `OrganizationMembership`, never the token's org claim alone.
 - `chat.py` — `ChatProject`, `ChatConversation`, `ChatMessage`. `ChatConversation.project_id`

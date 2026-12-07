@@ -356,3 +356,21 @@ fn live_slots_without_a_key_directory_are_rejected() {
         );
     }
 }
+
+#[test]
+fn a_live_archive_endpoint_needs_its_bucket_and_credentials() {
+    let f = operator("[live]\nmax_streams = 1\n[live.archive]\nendpoint = \"http://minio:9000\"\n");
+    let err = check_file(f.path()).unwrap_err();
+    for key in [
+        "live.archive.bucket",
+        "live.archive.access_key_file",
+        "live.archive.secret_key_file",
+    ] {
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    // No endpoint: the archive is off and nothing else is asked of it.
+    check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+}

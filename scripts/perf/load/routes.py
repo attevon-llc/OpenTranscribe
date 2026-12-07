@@ -411,6 +411,7 @@ EXCLUDED_GROUPS: dict[str, str] = {
     'support-access': 'support-access grants are a hosted-edition operator workflow',
     'takedown-notices': 'per-user takedown list, rate limited per person and empty on the seed',
     'watch-sources': 'needs a watched folder, S3 bucket or SMB share to exist',
+    'live': 'a live session needs a microphone stream and an engine with a free live slot, which the load harness for live (lane L4-J) drives with simulated streams',
     'voiceprint-upgrade': 'the upgrade banner answers state none on a seed with no upgrade run; LE-C2 adds the page-boot fetch, and a persona with it',
 }
 

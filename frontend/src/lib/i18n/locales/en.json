@@ -6624,5 +6624,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "Speaker {{n}}",
-  "live.speaker.chipAsking": "Voice match waiting to be confirmed"
+  "live.speaker.chipAsking": "Voice match waiting to be confirmed",
+  "live.captions.open": "Captions view",
+  "live.captions.exit": "Exit captions",
+  "live.captions.label": "Live captions",
+  "live.captions.smaller": "Smaller text",
+  "live.captions.larger": "Larger text"
 }

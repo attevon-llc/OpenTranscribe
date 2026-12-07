@@ -6715,5 +6715,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "Hablante {{n}}",
-  "live.speaker.chipAsking": "Coincidencia de voz pendiente de confirmar"
+  "live.speaker.chipAsking": "Coincidencia de voz pendiente de confirmar",
+  "live.captions.open": "Vista de subtítulos",
+  "live.captions.exit": "Salir de los subtítulos",
+  "live.captions.label": "Subtítulos en directo",
+  "live.captions.smaller": "Texto más pequeño",
+  "live.captions.larger": "Texto más grande"
 }

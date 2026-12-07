@@ -6533,5 +6533,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "화자 {{n}}",
-  "live.speaker.chipAsking": "확인을 기다리는 음성 일치"
+  "live.speaker.chipAsking": "확인을 기다리는 음성 일치",
+  "live.captions.open": "자막 보기",
+  "live.captions.exit": "자막 닫기",
+  "live.captions.label": "실시간 자막",
+  "live.captions.smaller": "글자 작게",
+  "live.captions.larger": "글자 크게"
 }

@@ -6988,5 +6988,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}، {{time}}",
   "speakerTimeline.speakerN": "المتحدث {{n}}",
-  "live.speaker.chipAsking": "تطابق صوتي بانتظار تأكيدك"
+  "live.speaker.chipAsking": "تطابق صوتي بانتظار تأكيدك",
+  "live.captions.open": "عرض التسميات التوضيحية",
+  "live.captions.exit": "إغلاق التسميات التوضيحية",
+  "live.captions.label": "التسميات التوضيحية المباشرة",
+  "live.captions.smaller": "نص أصغر",
+  "live.captions.larger": "نص أكبر"
 }

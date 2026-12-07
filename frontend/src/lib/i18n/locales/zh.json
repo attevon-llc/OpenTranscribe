@@ -6533,5 +6533,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}，{{time}}",
   "speakerTimeline.speakerN": "发言人 {{n}}",
-  "live.speaker.chipAsking": "声音匹配等待确认"
+  "live.speaker.chipAsking": "声音匹配等待确认",
+  "live.captions.open": "字幕视图",
+  "live.captions.exit": "退出字幕",
+  "live.captions.label": "实时字幕",
+  "live.captions.smaller": "较小文字",
+  "live.captions.larger": "较大文字"
 }

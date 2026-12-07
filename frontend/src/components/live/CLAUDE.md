@@ -11,9 +11,11 @@ Route `/live` (`routes/live/+page.svelte`, route-scoped: nothing here is in the 
   `LiveSpeakerRail` / `LiveSpeakerCard` (Confirm / Dismiss; a suggestion never appears in a label). From 1024 px the rail
   lists cards; narrower, it lists `LiveSpeakerChip`s (`$lib/live/railLayout` watches the width) and a pressed chip opens
   that speaker's card under the strip, one at a time.
+- `LiveCaptionStage` — the large-text caption overlay (plan §4), loaded with a dynamic `import()` from the status bar's
+  Captions view button: dark tokens on a black stage, two rolling lines (`$lib/live/captionLines`), the speaker label in
+  its tone, size in three steps remembered in `localStorage` (`$lib/live/captionPrefs`), Escape or Exit returns focus.
 - `LiveNotice` (busy countdown, refusals), `LiveEndCard` (no automatic navigation after Stop), `LiveRecoverDialog`
   (upload or download the browser's backup after a lost socket).
 
-Open: the caption stage (§4), the announcer (read new lines aloud, five-minute warning, suggestion announcements) once
-`$lib/transcriptCore/announcer` is on the branch, and applying confirmed identities through `PUT /api/speakers/{uuid}`
-once the draft exists (`liveSession.pendingIdentities` holds them).
+Open: applying confirmed identities through `PUT /api/speakers/{uuid}` once the draft exists
+(`liveSession.pendingIdentities` holds them).

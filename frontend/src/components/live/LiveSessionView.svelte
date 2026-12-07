@@ -54,6 +54,9 @@
   let spoken = { key: '', length: 0 };
   const announcedSuggestions = new Set<number>();
   let blocks: TurnBlock[] = [];
+  // The stage is loaded on first use: most sessions never open it.
+  let CaptionStage: typeof import('$components/live/LiveCaptionStage.svelte').default | null = null;
+  let captionsOpen = false;
   let frameHandle = 0;
   let names = new Map<string, string>();
   let namesRequested = false;
@@ -64,6 +67,7 @@
   $: state = $liveSession;
   $: phase = state.phase;
   $: running = RUNNING.includes(phase);
+  $: if (!running) captionsOpen = false;
   $: afterSession = state.ready?.captions === 'after_session' || state.session?.captions === 'after_session';
   $: joiner = NO_SPACE_LANGUAGES.has(lastRequest?.language ?? '') ? '' : ' ';
   $: chips = Object.values(state.transcript.speakers);
@@ -179,6 +183,11 @@
     if (state.backup) downloadBackup(state.backup, 'live-session-backup.webm');
   }
 
+  async function openCaptions() {
+    CaptionStage ??= (await import('$components/live/LiveCaptionStage.svelte')).default;
+    captionsOpen = true;
+  }
+
   function toggleFollow() {
     if (following) follow?.pause();
     else follow?.resume();
@@ -258,6 +267,7 @@
         {readAloud}
         on:stop={() => void stopLive()}
         on:togglefollow={toggleFollow}
+        on:opencaptions={() => void openCaptions()}
         on:togglereadaloud={() => {
           readAloud = !readAloud;
           spoken = { key: blocks.filter((b) => b.settled).at(-1)?.key ?? '', length: blocks.filter((b) => b.settled).at(-1)?.committed.length ?? 0 };
@@ -312,6 +322,17 @@
         on:dismiss={(e) => dismissSpeakerSuggestion(e.detail.speaker, e.detail.profileUuid)}
       />
     </div>
+  {/if}
+
+  {#if captionsOpen && CaptionStage}
+    <svelte:component
+      this={CaptionStage}
+      {blocks}
+      {displays}
+      {generic}
+      {joiner}
+      on:close={() => (captionsOpen = false)}
+    />
   {/if}
 
   {#if showRecover}

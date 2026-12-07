@@ -6533,5 +6533,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}、{{time}}",
   "speakerTimeline.speakerN": "話者 {{n}}",
-  "live.speaker.chipAsking": "確認待ちの声の一致"
+  "live.speaker.chipAsking": "確認待ちの声の一致",
+  "live.captions.open": "字幕表示",
+  "live.captions.exit": "字幕表示を閉じる",
+  "live.captions.label": "ライブ字幕",
+  "live.captions.smaller": "文字を小さく",
+  "live.captions.larger": "文字を大きく"
 }

@@ -6715,5 +6715,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "Intervenant {{n}}",
-  "live.speaker.chipAsking": "Correspondance vocale à confirmer"
+  "live.speaker.chipAsking": "Correspondance vocale à confirmer",
+  "live.captions.open": "Vue des sous-titres",
+  "live.captions.exit": "Quitter les sous-titres",
+  "live.captions.label": "Sous-titres en direct",
+  "live.captions.smaller": "Texte plus petit",
+  "live.captions.larger": "Texte plus grand"
 }

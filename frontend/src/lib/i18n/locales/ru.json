@@ -6806,5 +6806,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "Спикер {{n}}",
-  "live.speaker.chipAsking": "Совпадение голоса ожидает подтверждения"
+  "live.speaker.chipAsking": "Совпадение голоса ожидает подтверждения",
+  "live.captions.open": "Режим субтитров",
+  "live.captions.exit": "Закрыть субтитры",
+  "live.captions.label": "Субтитры в реальном времени",
+  "live.captions.smaller": "Меньший текст",
+  "live.captions.larger": "Больший текст"
 }

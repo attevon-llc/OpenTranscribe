@@ -6715,5 +6715,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "Falante {{n}}",
-  "live.speaker.chipAsking": "Correspondência de voz por confirmar"
+  "live.speaker.chipAsking": "Correspondência de voz por confirmar",
+  "live.captions.open": "Vista de legendas",
+  "live.captions.exit": "Sair das legendas",
+  "live.captions.label": "Legendas ao vivo",
+  "live.captions.smaller": "Texto menor",
+  "live.captions.larger": "Texto maior"
 }

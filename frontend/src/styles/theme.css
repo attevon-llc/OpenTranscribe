@@ -431,6 +431,10 @@
   --font-size-lg: 1.0625rem; /* 17px — result titles, prose h3 */
   --font-size-xl: 1.25rem; /* 20px — section headings, empty-state titles */
   --font-size-2xl: 1.5rem; /* 24px — page titles */
+  /* Live caption stage text (plan section 4), in three steps: about 4, 5.5 and 7 vw, clamped. */
+  --caption-stage-size-1: clamp(1.5rem, 4vw, 3.5rem);
+  --caption-stage-size-2: clamp(2rem, 5.5vw, 5rem);
+  --caption-stage-size-3: clamp(2.5rem, 7vw, 6.5rem);
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600; /* the heaviest weight in the UI — never 700 */

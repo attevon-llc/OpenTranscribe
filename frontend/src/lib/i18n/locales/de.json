@@ -6624,5 +6624,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "Sprecher {{n}}",
-  "live.speaker.chipAsking": "Stimmabgleich wartet auf Bestätigung"
+  "live.speaker.chipAsking": "Stimmabgleich wartet auf Bestätigung",
+  "live.captions.open": "Untertitelansicht",
+  "live.captions.exit": "Untertitel schließen",
+  "live.captions.label": "Live-Untertitel",
+  "live.captions.smaller": "Kleinerer Text",
+  "live.captions.larger": "Größerer Text"
 }

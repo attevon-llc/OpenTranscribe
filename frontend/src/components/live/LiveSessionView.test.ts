@@ -219,6 +219,25 @@ describe('LiveSessionView', () => {
     });
   });
 
+  describe('caption stage', () => {
+    it('opens from the status bar and closes from Exit captions', async () => {
+      render(LiveSessionView);
+      toLive();
+      await fireEvent.click(await screen.findByTestId('live-captions-open'));
+      expect(await screen.findByTestId('live-caption-stage')).toBeInTheDocument();
+      await fireEvent.click(screen.getByTestId('live-captions-exit'));
+      expect(screen.queryByTestId('live-caption-stage')).toBeNull();
+    });
+
+    it('is not offered when the transcript comes after the session', async () => {
+      render(LiveSessionView);
+      toLive();
+      liveSession.update((s) => ({ ...s, ready: { ...ready, captions: 'after_session' } }));
+      await screen.findByTestId('live-after-session');
+      expect(screen.queryByTestId('live-captions-open')).toBeNull();
+    });
+  });
+
   it('offers the browser backup after a lost connection', async () => {
     render(LiveSessionView);
     toLive();

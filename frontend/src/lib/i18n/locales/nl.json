@@ -6624,5 +6624,10 @@
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
   "speakerTimeline.speakerN": "Spreker {{n}}",
-  "live.speaker.chipAsking": "Stemovereenkomst wacht op bevestiging"
+  "live.speaker.chipAsking": "Stemovereenkomst wacht op bevestiging",
+  "live.captions.open": "Ondertitelweergave",
+  "live.captions.exit": "Ondertitels sluiten",
+  "live.captions.label": "Live-ondertitels",
+  "live.captions.smaller": "Kleinere tekst",
+  "live.captions.larger": "Grotere tekst"
 }

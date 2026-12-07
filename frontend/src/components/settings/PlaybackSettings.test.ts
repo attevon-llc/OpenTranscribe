@@ -1,7 +1,8 @@
 /**
  * Settings > Data & Storage > Media cache > Media playback: the admin controls for
- * `playback.video_transcode` and `playback.max_height`, read and written through
- * `GET`/`PUT /admin/settings/playback`.
+ * `playback.video_transcode`, `playback.max_height`, `playback.video_encoder` and
+ * `playback.storage_mode`, read and written through `GET`/`PUT /admin/settings/playback`, and the
+ * backfill that stores a render of every existing video (`POST /admin/playback/pre-render`).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
@@ -9,14 +10,23 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-const api = vi.hoisted(() => ({ getPlaybackConfig: vi.fn(), updatePlaybackConfig: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getPlaybackConfig: vi.fn(),
+  updatePlaybackConfig: vi.fn(),
+  startPreRenderBackfill: vi.fn(),
+}));
 vi.mock('$lib/api/adminSettings', () => ({ AdminSettingsApi: api }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import PlaybackSettings from './PlaybackSettings.svelte';
 
-const CONFIG = { video_transcode: 'auto', max_height: 720, video_encoder: 'auto' };
+const CONFIG = {
+  video_transcode: 'auto',
+  max_height: 720,
+  video_encoder: 'auto',
+  storage_mode: 'on_demand',
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -84,6 +94,59 @@ describe('PlaybackSettings', () => {
     await waitFor(() =>
       expect(api.updatePlaybackConfig).toHaveBeenCalledWith({ video_encoder: 'cpu' })
     );
+  });
+
+  it('saves the storage mode on its own', async () => {
+    api.updatePlaybackConfig.mockResolvedValue({ ...CONFIG, storage_mode: 'pre_render' });
+    const { view, save } = await loaded();
+    const mode = view.getByLabelText('settings.playback.storageModeLabel') as HTMLSelectElement;
+    expect([...mode.options].map((o) => o.value)).toEqual(['on_demand', 'pre_render']);
+
+    await fireEvent.change(mode, { target: { value: 'pre_render' } });
+    await fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(api.updatePlaybackConfig).toHaveBeenCalledWith({ storage_mode: 'pre_render' })
+    );
+  });
+
+  describe('converting the existing videos', () => {
+    it('is off while the stored mode is on-demand, even when pre-render is picked but unsaved', async () => {
+      const { view } = await loaded();
+      const run = view.getByRole('button', { name: 'settings.playback.backfillRun' });
+      expect(run).toBeDisabled();
+
+      const mode = view.getByLabelText('settings.playback.storageModeLabel');
+      await fireEvent.change(mode, { target: { value: 'pre_render' } });
+
+      expect(run).toBeDisabled();
+    });
+
+    it('queues one pass once pre-render is stored', async () => {
+      api.getPlaybackConfig.mockResolvedValue({ ...CONFIG, storage_mode: 'pre_render' });
+      api.startPreRenderBackfill.mockResolvedValue({ status: 'queued' });
+      const { view } = await loaded();
+      const run = view.getByRole('button', { name: 'settings.playback.backfillRun' });
+      expect(run).toBeEnabled();
+
+      await fireEvent.click(run);
+
+      await waitFor(() => expect(api.startPreRenderBackfill).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('settings.playback.backfillQueued')
+      );
+      expect(run).toBeEnabled();
+    });
+
+    it('reports a failed start', async () => {
+      api.getPlaybackConfig.mockResolvedValue({ ...CONFIG, storage_mode: 'pre_render' });
+      api.startPreRenderBackfill.mockRejectedValue(new Error('boom'));
+      const { view } = await loaded();
+
+      await fireEvent.click(view.getByRole('button', { name: 'settings.playback.backfillRun' }));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    });
   });
 
   it('reports a failed save and keeps the edit', async () => {

@@ -45,6 +45,23 @@ pub enum EncoderError {
     Weights(#[from] WeightsError),
 }
 
+impl EncoderError {
+    /// Whether the device ran out of memory: a caller that holds a lease may free memory and try
+    /// once more, where any other device error is a fault.
+    #[must_use]
+    pub fn is_out_of_memory(&self) -> bool {
+        matches!(self, Self::Device(m) if out_of_memory(m))
+    }
+}
+
+/// Whether a device error's text is an allocation the device refused: the driver's
+/// `CUDA_ERROR_OUT_OF_MEMORY` as cudarc prints it, or an allocator's "out of memory".
+#[must_use]
+pub fn out_of_memory(message: &str) -> bool {
+    let m = message.to_ascii_lowercase();
+    m.contains("out_of_memory") || m.contains("out of memory")
+}
+
 impl From<cudakit::Error> for EncoderError {
     fn from(e: cudakit::Error) -> Self {
         Self::Device(e.to_string())

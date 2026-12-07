@@ -114,6 +114,40 @@ pub fn scratch_lens(manifest: &Manifest, audio: &AudioDims, samples: usize) -> [
     [wave, wide, mid, frames * d]
 }
 
+/// Device bytes [`DeviceWav2vec2::new`] allocates for `manifest`: every weight in FP16 (the first
+/// convolution at [`padded_kernel`] taps) and the scratch of the manifest's longest clip. What
+/// the driver and libraries add (the context, the kernel modules, cuBLASLt's workspace) is not
+/// in it: it is the part the model's own shapes decide.
+///
+/// # Errors
+///
+/// [`EncoderError::Shape`] for a manifest that is not an audio model.
+pub fn device_bytes(manifest: &Manifest) -> Result<u64, EncoderError> {
+    let audio = manifest
+        .audio
+        .as_ref()
+        .ok_or_else(|| EncoderError::Shape("not an audio model".into()))?;
+    let first = w2v::conv_w(0);
+    let weights: usize = layout::manifest_shapes(manifest)
+        .iter()
+        .map(|(name, shape)| match (name == &first, audio.conv.first()) {
+            (true, Some(c)) => shape[0] * padded_kernel(c.kernel),
+            _ => shape.iter().product(),
+        })
+        .sum();
+    let [wave, wide, mid, x] = scratch_lens(manifest, audio, manifest.max_seq_length);
+    let halves = [wave, wide, mid, mid, x, x]
+        .map(|n| n.max(1))
+        .iter()
+        .sum::<usize>();
+    let proj = match &manifest.head {
+        Head::MeanClassify { proj, .. } => *proj,
+        _ => 0,
+    };
+    let bytes = 2 * (weights + halves) + 4 + 4 * proj.max(1);
+    Ok(bytes as u64)
+}
+
 /// The scratch of one pass.
 #[derive(Debug)]
 struct Scratch {

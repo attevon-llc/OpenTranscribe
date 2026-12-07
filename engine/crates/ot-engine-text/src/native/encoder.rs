@@ -176,7 +176,7 @@ impl ModelLoader for EncoderLoader {
         let exported = export_encoder(&self.dir, &self.options)
             .map_err(|e| LoadError::Failed(format!("{}: {e}", self.dir.display())))?;
         let backend = self.placement.open(&exported).map_err(|e| match e {
-            EncoderError::Device(m) if is_oom(&m) => LoadError::OutOfMemory,
+            e if e.is_out_of_memory() => LoadError::OutOfMemory,
             other => LoadError::Failed(other.to_string()),
         })?;
         Ok(Arc::new(LoadedEncoder(backend)))
@@ -185,11 +185,6 @@ impl ModelLoader for EncoderLoader {
     fn unload(&self, model: Arc<dyn LoadedModel>) {
         drop(model);
     }
-}
-
-pub(super) fn is_oom(message: &str) -> bool {
-    let m = message.to_ascii_lowercase();
-    m.contains("out_of_memory") || m.contains("out of memory")
 }
 
 /// One queued call.
@@ -473,7 +468,7 @@ pub(super) fn acquire(ctx: &ExecCtx, since: Instant) -> Result<ModelHandle, Engi
 
 pub(super) fn unit_error(e: EncoderError) -> UnitError<String> {
     match e {
-        EncoderError::Device(m) if is_oom(&m) => UnitError::OutOfMemory,
+        e if e.is_out_of_memory() => UnitError::OutOfMemory,
         other => UnitError::Failed(other.to_string()),
     }
 }

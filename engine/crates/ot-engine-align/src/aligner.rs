@@ -58,6 +58,15 @@ pub enum AlignError {
     Device(String),
 }
 
+impl AlignError {
+    /// Whether the device refused an allocation: a load that may succeed once other models give
+    /// memory back, where any other device error is a fault.
+    #[must_use]
+    pub fn is_out_of_memory(&self) -> bool {
+        matches!(self, Self::Device(m) if ot_encoder::error::out_of_memory(m))
+    }
+}
+
 /// A loaded CTC model and the chunk limit.
 pub struct Aligner {
     backend: Box<dyn AudioBackend>,

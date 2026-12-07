@@ -5,7 +5,7 @@
 //! beyond `max_box_bytes`). Everything before the first `moof` is the init segment and must hold
 //! `ftyp` and `moov`. Each `moof` starts at `tfdt.baseMediaDecodeTime / mdhd.timescale` of the
 //! primary track (the first `trak`: the video when there is one), less the timeline origin
-//! ([`crate::argv::TIMELINE_ORIGIN_S`]); it and the boxes after it (its `mdat`) go to segment
+//! (`ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S`); it and the boxes after it (its `mdat`) go to segment
 //! `floor(t / seg + ε)`. A segment is complete when a fragment of a later
 //! segment arrives, or at the end of the stream.
 //!
@@ -14,8 +14,8 @@
 
 use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov, Stsd};
 
-use crate::argv::TIMELINE_ORIGIN_S;
 use crate::playlist::SegmentPlan;
+use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S;
 
 /// Why the stream could not be cut.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -252,7 +252,7 @@ impl Splitter {
         )]
         let t = tfdt.base_media_decode_time as f64 / f64::from(timescale);
         #[expect(clippy::cast_precision_loss, reason = "a constant of one second")]
-        let position = t - TIMELINE_ORIGIN_S as f64;
+        let position = t - PLAYBACK_TIMELINE_ORIGIN_S as f64;
         Ok(self.plan.bin_of(position).max(self.start_segment))
     }
 }

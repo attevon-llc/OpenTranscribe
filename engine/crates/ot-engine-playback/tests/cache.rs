@@ -48,9 +48,7 @@ async fn opening_the_cache_wipes_what_a_previous_process_left() {
     std::fs::create_dir_all(dir.path().join(A).join("r")).unwrap();
     std::fs::write(dir.path().join(A).join("source"), b"old").unwrap();
     std::fs::write(dir.path().join("stray"), b"x").unwrap();
-    let cache = Cache::open(dir.path().to_owned(), 1 << 20, Duration::from_secs(60))
-        .await
-        .unwrap();
+    let cache = Cache::open(dir.path().to_owned(), 1 << 20, Duration::from_secs(60)).unwrap();
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     assert_eq!(cache.bytes(), 0);
 }
@@ -58,9 +56,7 @@ async fn opening_the_cache_wipes_what_a_previous_process_left() {
 #[tokio::test]
 async fn a_segment_is_written_once_and_never_seen_half_written() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = Cache::open(dir.path().to_owned(), 1 << 20, Duration::from_secs(60))
-        .await
-        .unwrap();
+    let cache = Cache::open(dir.path().to_owned(), 1 << 20, Duration::from_secs(60)).unwrap();
     let file = key(A);
     let path = cache.rendition_dir(&file, "r").join("seg-0.m4s");
     assert!(cache.write_atomic(&file, &path, b"first").await.unwrap());
@@ -73,9 +69,7 @@ async fn a_segment_is_written_once_and_never_seen_half_written() {
 #[tokio::test(start_paused = true)]
 async fn the_least_recently_used_file_goes_first_when_over_the_cap() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = Cache::open(dir.path().to_owned(), 1000, Duration::from_secs(3600))
-        .await
-        .unwrap();
+    let cache = Cache::open(dir.path().to_owned(), 1000, Duration::from_secs(3600)).unwrap();
     let (a, b, c) = (key(A), key(B), key(C));
     put(&cache, &a, 400).await;
     tokio::time::advance(Duration::from_secs(1)).await;
@@ -99,9 +93,7 @@ async fn the_least_recently_used_file_goes_first_when_over_the_cap() {
 #[tokio::test(start_paused = true)]
 async fn an_idle_file_expires_and_a_pinned_one_never_does() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = Cache::open(dir.path().to_owned(), 1 << 30, Duration::from_secs(60))
-        .await
-        .unwrap();
+    let cache = Cache::open(dir.path().to_owned(), 1 << 30, Duration::from_secs(60)).unwrap();
     let (a, b) = (key(A), key(B));
     put(&cache, &a, 10).await;
     put(&cache, &b, 10).await;
@@ -118,9 +110,7 @@ async fn an_idle_file_expires_and_a_pinned_one_never_does() {
 #[tokio::test]
 async fn a_purge_removes_the_file_and_tolerates_an_absent_one() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = Cache::open(dir.path().to_owned(), 1 << 20, Duration::from_secs(60))
-        .await
-        .unwrap();
+    let cache = Cache::open(dir.path().to_owned(), 1 << 20, Duration::from_secs(60)).unwrap();
     let a = key(A);
     put(&cache, &a, 10).await;
     cache.purge(&a).await.unwrap();

@@ -130,9 +130,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // ot-engine-server (the Cluster RPC) depends on it.
         ("ot-cluster", Some(&[][..])),
         // PB-E: on-demand HLS playback (docs/design/v080_media_playback_plan.md section 3). It
-        // reaches the sandboxed media child through a trait the server implements, so it
-        // depends on no engine crate.
-        ("ot-engine-playback", Some(&[][..])),
+        // runs its probes and jobs on ot-engine-audio's sandboxed ffmpeg runner.
+        ("ot-engine-playback", Some(&["ot-engine-audio"][..])),
         ("xtask", Some(&[][..])),
     ])
 }

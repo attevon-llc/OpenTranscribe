@@ -4,6 +4,7 @@
 //! classifies (`decode::classify`), so a user sees the same sentence whichever operation met the
 //! broken file.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use tokio::io::AsyncReadExt as _;
@@ -11,7 +12,7 @@ use tokio::io::AsyncReadExt as _;
 use super::args::{Recipe, RenditionSpec, ThumbnailSpec};
 use super::decode::classify;
 use super::log::{Header, StreamKind};
-use super::runner::{Ended, Limits, Runner, StartError};
+use super::runner::{Ended, Limits, Runner, Running, StartError};
 use crate::errors::DecodeError;
 use crate::metrics::FailureReason;
 use crate::source::MediaSource;
@@ -76,6 +77,27 @@ pub async fn probe(
         .start(&Recipe::probe(), source, limits)
         .await
         .map_err(start_error)?;
+    probed(running).await
+}
+
+/// [`probe`] of a local file read in place ([`Runner::start_file`]).
+///
+/// # Errors
+/// [`DecodeError`]: `Corrupt` when ffmpeg cannot open the input at all.
+pub async fn probe_file(
+    runner: &Runner,
+    path: &Path,
+    limits: Limits,
+) -> Result<MediaInfo, DecodeError> {
+    let running = runner
+        .start_file(&Recipe::probe(), path, limits)
+        .await
+        .map_err(start_error)?;
+    probed(running).await
+}
+
+/// The header a finished probe child printed.
+async fn probed(running: Running) -> Result<MediaInfo, DecodeError> {
     let finished = running.finish().await;
     if finished.ended != Ended::Exited {
         return Err(classify(&finished, 0));

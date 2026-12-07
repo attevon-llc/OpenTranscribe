@@ -1,4 +1,4 @@
-//! Playlist math, the argv of each route and the Jellyfin restart rules (plan section 9,
+//! Playlist math, the route names and the Jellyfin restart rules (plan section 9,
 //! "engine unit").
 
 #![expect(
@@ -6,8 +6,8 @@
     reason = "test helpers outside #[test] fns: any failure must fail the test"
 )]
 
-use ot_engine_playback::argv::{Rendition, Route, job_args};
 use ot_engine_playback::playlist::SegmentPlan;
+use ot_engine_playback::rendition::Route;
 use ot_engine_playback::rules::{Action, decide};
 
 fn plan(duration: f64, seg: u32) -> SegmentPlan {
@@ -76,51 +76,6 @@ fn the_target_duration_covers_every_rounded_extinf() {
     assert!(max <= 6.0);
     assert_eq!(text.matches("#EXTINF:").count(), 601);
     assert_eq!(text.matches("#EXT-X-MAP").count(), 1);
-}
-
-fn strings(args: &[std::ffi::OsString]) -> Vec<String> {
-    args.iter()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect()
-}
-
-#[test]
-fn the_video_argv_is_the_plan_s() {
-    let r = Rendition {
-        route: Route::HlsVideo,
-        audio_stream: 1,
-        max_height: 720,
-    };
-    let a = job_args(&r, 5, 6, 2);
-    assert_eq!(strings(&a.input_options), ["-threads", "2", "-ss", "30"]);
-    assert_eq!(
-        strings(&a.output_options).join(" "),
-        "-map 0:v:0 -map 0:a:1? -sn -dn -map_metadata -1 -map_chapters -1 \
--c:v libx264 -preset veryfast -crf 23 -profile:v high -level:v 4.1 -pix_fmt yuv420p \
--vf scale=-2:'min(720,ih)':flags=bicubic -fps_mode cfr \
--force_key_frames expr:gte(t,n_forced*6) -sc_threshold 0 -threads 2 \
--c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled -output_ts_offset 31 \
--f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
-    );
-}
-
-#[test]
-fn the_audio_argv_has_short_fragments_and_no_video() {
-    let r = Rendition {
-        route: Route::HlsAudio,
-        audio_stream: 0,
-        max_height: 720,
-    };
-    let a = job_args(&r, 0, 6, 1);
-    assert_eq!(strings(&a.input_options), ["-threads", "1"], "no seek at 0");
-    assert_eq!(
-        strings(&a.output_options).join(" "),
-        "-vn -map 0:a:0? -sn -dn -map_metadata -1 -map_chapters -1 -threads 1 \
--c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled -output_ts_offset 1 -frag_duration 80000 \
--f mp4 -movflags +empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
-    );
 }
 
 #[test]

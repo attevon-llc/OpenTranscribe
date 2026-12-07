@@ -30,6 +30,9 @@ pub struct RouteCtx<'a> {
     pub readiness: &'a Readiness,
     /// The transfer meter for every copy site.
     pub transfer: TransferMeter,
+    /// The internal secret, for routes that require it whatever
+    /// `auth.compat_routes_require_secret` says (playback).
+    pub secret: &'a crate::secret::Secret,
 }
 
 /// What the registrations contribute.
@@ -64,7 +67,8 @@ pub struct Components {
 }
 
 /// The engine's registrations: speakrs diarization, `Embed` and the compatible routes (L1-E);
-/// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1).
+/// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1); on-demand
+/// HLS playback (PB-E).
 ///
 /// # Errors
 ///
@@ -72,5 +76,7 @@ pub struct Components {
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     crate::diar::register(ctx, components)?;
     crate::asr::register(ctx, components)?;
-    crate::text::register(ctx, components)
+    crate::text::register(ctx, components)?;
+    crate::playback::register(ctx, components);
+    Ok(())
 }

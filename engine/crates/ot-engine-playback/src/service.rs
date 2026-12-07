@@ -15,11 +15,13 @@ use sha2::{Digest as _, Sha256};
 use tokio::sync::{OnceCell, watch};
 use tokio::time::{Instant, timeout_at};
 
-use crate::argv::{PIPELINE_VERSION, Rendition, Route, job_args};
+use ot_engine_audio::ffmpeg::args::PLAYBACK_RECIPE_VERSION;
+
 use crate::backend::{BackendError, JobLimits, MediaBackend, Probe};
 use crate::cache::{Cache, FileKey};
 use crate::job::{Job, JobContext, JobEnd, RenditionFiles};
 use crate::playlist::SegmentPlan;
+use crate::rendition::Rendition;
 use crate::rules::{Action, decide};
 use crate::settings::PlaybackSettings;
 use crate::splitter::SplitLimits;
@@ -118,12 +120,12 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The rendition key: `hex(sha256(file, route, audio, height, encoder, PIPELINE_VERSION))[:16]`.
+/// The rendition key: `hex(sha256(file, route, audio, height, encoder, PLAYBACK_RECIPE_VERSION))[:16]`.
 #[must_use]
 pub fn rendition_key(file: &FileKey, r: &Rendition) -> String {
     let mut h = Sha256::new();
     let text = format!(
-        "{}\0{}\0{}\0{}\0cpu\0{PIPELINE_VERSION}",
+        "{}\0{}\0{}\0{}\0cpu\0{PLAYBACK_RECIPE_VERSION}",
         file.as_str(),
         r.route.as_str(),
         r.audio_stream,
@@ -142,7 +144,7 @@ impl Playback {
     ///
     /// # Errors
     /// The I/O error of the cache wipe.
-    pub async fn new(
+    pub fn new(
         settings: PlaybackSettings,
         backend: Arc<dyn MediaBackend>,
     ) -> std::io::Result<Self> {
@@ -150,8 +152,7 @@ impl Playback {
             settings.cache_dir.clone(),
             settings.cache_max_bytes,
             settings.cache_idle_ttl,
-        )
-        .await?;
+        )?;
         Ok(Self {
             settings,
             backend,
@@ -373,12 +374,8 @@ impl Playback {
             s.job = None;
             (s.rendition, Arc::clone(&s.files), s.file.clone())
         };
-        let mut rendition = rendition;
-        if !probe.has_video {
-            rendition.route = Route::HlsAudio;
-        }
-        let args = job_args(
-            &rendition,
+        let spec = rendition.job(
+            probe.has_video,
             n,
             plan.segment_seconds(),
             self.settings.threads_per_session,
@@ -397,7 +394,7 @@ impl Playback {
         let source = self.cache.source_path(&file);
         let output = self
             .backend
-            .start(&source, &args, limits)
+            .start(&source, &spec, limits)
             .await
             .map_err(backend_error)?;
         let ctx = JobContext {

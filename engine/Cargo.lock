@@ -2718,6 +2718,7 @@ dependencies = [
  "async-trait",
  "m3u8-rs",
  "mp4-atom",
+ "ot-engine-audio",
  "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",

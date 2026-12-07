@@ -156,6 +156,27 @@ impl Running {
     }
 }
 
+/// Where a child reads its input.
+enum Input {
+    /// Piped from the source to stdin.
+    Pipe(Arc<dyn MediaSource>),
+    /// A capped copy of the source, removed with the child.
+    Copy(tempfile::NamedTempFile),
+    /// A file the caller owns, read in place.
+    File(PathBuf),
+}
+
+impl Input {
+    /// The path the child opens; `None` for stdin.
+    fn path(&self) -> Option<&Path> {
+        match self {
+            Self::Pipe(_) => None,
+            Self::Copy(copy) => Some(copy.path()),
+            Self::File(path) => Some(path),
+        }
+    }
+}
+
 /// Starts ffmpeg children.
 pub struct Runner {
     settings: RunnerSettings,
@@ -262,13 +283,9 @@ impl Runner {
         source: Arc<dyn MediaSource>,
         limits: Limits,
     ) -> Result<Running, StartError> {
-        let deadline = Instant::now() + limits.wall_clock;
-        let permit = tokio::time::timeout_at(deadline, Arc::clone(&self.slots).acquire_owned())
-            .await
-            .map_err(|_| StartError::NoSlot)?
-            .map_err(|_| StartError::NoSlot)?;
-        let spooled = if needs_seeking(&*source).await.map_err(InputError::from)? {
-            Some(
+        let slot = self.slot(limits).await?;
+        let input = if needs_seeking(&*source).await.map_err(InputError::from)? {
+            Input::Copy(
                 spool(
                     &*source,
                     &self.settings.input_spool_dir,
@@ -278,15 +295,52 @@ impl Runner {
                 .await?,
             )
         } else {
-            None
+            Input::Pipe(source)
         };
+        self.launch(recipe, input, slot, limits).await
+    }
+
+    /// Starts `recipe` over a local file the caller owns, read in place (Landlock grants it
+    /// read-only): for a caller that keeps its own copy of the source, as the playback cache does,
+    /// so that a restart never copies or re-pipes it.
+    ///
+    /// # Errors
+    /// [`StartError`]; nothing is left running.
+    pub async fn start_file(
+        &self,
+        recipe: &Recipe,
+        path: &Path,
+        limits: Limits,
+    ) -> Result<Running, StartError> {
+        let slot = self.slot(limits).await?;
+        self.launch(recipe, Input::File(path.to_owned()), slot, limits)
+            .await
+    }
+
+    /// Waits for a slot until the wall clock of `limits`.
+    async fn slot(&self, limits: Limits) -> Result<(OwnedSemaphorePermit, Instant), StartError> {
+        let deadline = Instant::now() + limits.wall_clock;
+        let permit = tokio::time::timeout_at(deadline, Arc::clone(&self.slots).acquire_owned())
+            .await
+            .map_err(|_| StartError::NoSlot)?
+            .map_err(|_| StartError::NoSlot)?;
+        Ok((permit, deadline))
+    }
+
+    async fn launch(
+        &self,
+        recipe: &Recipe,
+        input: Input,
+        (permit, deadline): (OwnedSemaphorePermit, Instant),
+        limits: Limits,
+    ) -> Result<Running, StartError> {
         let output = match recipe.output() {
             OutputKind::Stdout | OutputKind::None => None,
             OutputKind::File { .. } => Some(self.output_file()?),
         };
         let command = self.command(
             recipe,
-            spooled.as_ref().map(tempfile::NamedTempFile::path),
+            input.path(),
             output.as_ref().map(tempfile::TempPath::as_ref),
             limits,
         );
@@ -311,16 +365,16 @@ impl Runner {
             cancel: cancel.clone(),
             deadline,
         };
-        let feeder = if spooled.is_none() {
-            let chunk = self.settings.read_chunk_bytes;
-            Some((source, stdin, chunk))
-        } else {
-            drop(stdin);
-            None
+        let (feeder, kept) = match input {
+            Input::Pipe(source) => (Some((source, stdin, self.settings.read_chunk_bytes)), None),
+            other => {
+                drop(stdin);
+                (None, Some(other))
+            }
         };
         tokio::spawn(async move {
-            // The input copy lives as long as the child.
-            let _spooled = spooled;
+            // An input copy lives as long as the child.
+            let _kept = kept;
             let io = ChildIo {
                 feeder,
                 stderr,

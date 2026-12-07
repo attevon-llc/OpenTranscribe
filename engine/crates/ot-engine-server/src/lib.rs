@@ -17,6 +17,7 @@ pub mod jobs;
 pub mod logging;
 pub mod models;
 pub mod parakeet;
+pub mod playback;
 pub mod routes;
 pub mod secret;
 pub mod selftest;

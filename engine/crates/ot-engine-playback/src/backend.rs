@@ -1,12 +1,12 @@
-//! What the playback service needs from the media child, as a trait the server implements over
-//! `ot-engine-audio`'s sandboxed ffmpeg runner (DR-4 design (b)). The crate never starts a
-//! process: a second child runner is exactly what the plan forbids.
+//! What the playback service needs from the media child, as a trait: [`crate::child`]
+//! implements it over `ot-engine-audio`'s sandboxed ffmpeg runner (DR-4 design (b)), and the
+//! tests replay recorded streams through it.
 
 use std::path::Path;
 
 use tokio::io::AsyncRead;
 
-use crate::argv::JobArgs;
+use ot_engine_audio::ffmpeg::args::PlaybackSpec;
 
 /// What a probe of the spooled source found.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -66,14 +66,14 @@ pub trait MediaBackend: Send + Sync + 'static {
     /// [`BackendError::Probe`].
     async fn probe(&self, source: &Path) -> Result<Probe, BackendError>;
 
-    /// Starts a job's child over `source` with `args`, writing fragmented MP4 to its stdout.
+    /// Starts a job's child over `source`, writing `spec`'s fragmented MP4 to its stdout.
     ///
     /// # Errors
     /// [`BackendError::Start`].
     async fn start(
         &self,
         source: &Path,
-        args: &JobArgs,
+        spec: &PlaybackSpec,
         limits: JobLimits,
     ) -> Result<ChildOutput, BackendError>;
 }

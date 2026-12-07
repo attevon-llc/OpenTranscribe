@@ -34,7 +34,7 @@ use super::{BoxFuture, Ingest, Ingested};
 use crate::grpc::convert::DEFAULT_DEADLINE;
 
 /// HTTP bounds of a presigned-URL fetch (not configurable yet; the job's deadline still ends it).
-const HTTP: HttpTimeouts = HttpTimeouts {
+pub(crate) const HTTP: HttpTimeouts = HttpTimeouts {
     connect: Duration::from_secs(5),
     read: Duration::from_secs(30),
     total: Duration::from_secs(900),

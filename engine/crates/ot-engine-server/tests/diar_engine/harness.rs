@@ -106,6 +106,9 @@ pub(crate) struct Options {
     /// Serve the `MediaService` over the shared media child (`media::register`), which needs
     /// the real ingest's scratch directory and ffmpeg.
     pub media: bool,
+    /// Configure this path as `decode.ffmpeg_path` instead of the pinned test ffmpeg, to make a
+    /// decoder child that cannot run (needs `scratch`).
+    pub ffmpeg: Option<std::path::PathBuf>,
 }
 
 impl Default for Options {
@@ -119,6 +122,7 @@ impl Default for Options {
             gender: None,
             align_en: None,
             media: false,
+            ffmpeg: None,
         }
     }
 }
@@ -194,6 +198,9 @@ pub(crate) async fn start(opts: Options) -> DiarEngine {
     (opts.settings)(&mut settings);
     if let Some(dir) = &opts.scratch {
         use_scratch(&mut settings, dir);
+    }
+    if let Some(path) = &opts.ffmpeg {
+        settings.config.decode.ffmpeg_path = path.display().to_string();
     }
     let scratch = opts.scratch.is_some();
     let recogniser = opts.asr.clone();

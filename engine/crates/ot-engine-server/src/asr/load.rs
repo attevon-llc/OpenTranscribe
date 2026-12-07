@@ -1,17 +1,19 @@
 //! Loading the native Whisper backend and its VAD from the engine configuration.
 //!
 //! `backend = "native"` runs the model on `ot-whisper` (`device = "cuda"`: the card the process
-//! sees as ordinal 0, host card 0 refused by the card rules as for speakrs; `"cpu"`: the FP32
-//! host reference). `backend = "ct2"` is not served: the CTranslate2 bridge is not built into
+//! sees as ordinal 0, host card 0 refused by the card rules as for speakrs; `"cpu"`: the native
+//! CPU backend on a pool of the `[cpu]` budget's threads, lane CPU-W). A build with
+//! `whisper-cpu` and without `native-whisper` (the CPU-only image) has no Whisper kernels and
+//! refuses `"cuda"`. `backend = "ct2"` is not served: the CTranslate2 bridge is not built into
 //! this engine. On CUDA the model is a model of the card's registry, like every other one
 //! (plan `v080_whisper_loader_and_batch_invariance` section 6.2): `residency = "pinned"` loads it
 //! at start, `"lazy"` on its first window, and the registry may evict it once idle. On the CPU it
 //! loads at start and stays.
 
-#[cfg(not(feature = "native-whisper"))]
+#[cfg(not(feature = "whisper-cpu"))]
 pub use none::load_from_config;
 
-#[cfg(not(feature = "native-whisper"))]
+#[cfg(not(feature = "whisper-cpu"))]
 mod none {
     use super::super::Recogniser;
     use crate::gpu_glue::CardLedger;
@@ -28,16 +30,16 @@ mod none {
     ) -> Result<(Recogniser, String, Option<CardLedger>), String> {
         Err(
             "this build has no native Whisper backend: build ot-engine-server with the \
-             native-whisper feature (cuda-rtx30 and cuda have it)"
+             whisper-cpu feature (cpu, cuda-rtx30 and cuda have it)"
                 .into(),
         )
     }
 }
 
-#[cfg(feature = "native-whisper")]
+#[cfg(feature = "whisper-cpu")]
 pub use real::load_from_config;
 
-#[cfg(feature = "native-whisper")]
+#[cfg(feature = "whisper-cpu")]
 mod real {
     use std::path::PathBuf;
     use std::sync::Arc;
@@ -55,6 +57,7 @@ mod real {
     use ot_engine_gpu::registry::residency;
 
     use super::super::{ENGINE_ID, Recogniser, SileroFile, VadPool};
+    use crate::cpu::CpuBudget;
     use crate::gpu_glue::CardLedger;
     use crate::routes::RouteCtx;
 
@@ -70,7 +73,12 @@ mod real {
         let cfg = &ctx.settings.config;
         let n = &cfg.models.whisper_large_v3_turbo.native;
         match n.device {
-            CfgDevice::Cpu => Ok((NativeDevice::Host, card)),
+            CfgDevice::Cpu => Ok((cpu_device(&ctx.settings.cpu), card)),
+            CfgDevice::Cuda if !cfg!(feature = "native-whisper") => Err(
+                "native.device = \"cuda\": this build has no Whisper CUDA kernels (the CPU-only \
+                 image); set native.device = \"cpu\""
+                    .into(),
+            ),
             CfgDevice::Cuda => {
                 let card = match card {
                     Some(c) => c,
@@ -78,6 +86,13 @@ mod real {
                 };
                 Ok((NativeDevice::Cuda { graphs: n.graphs }, Some(card)))
             }
+        }
+    }
+
+    /// The CPU backend on every thread of the `[cpu]` budget.
+    pub(super) fn cpu_device(budget: &CpuBudget) -> NativeDevice {
+        NativeDevice::Cpu {
+            threads: budget.cores,
         }
     }
 
@@ -173,11 +188,14 @@ mod real {
     }
 }
 
-#[cfg(all(test, feature = "native-whisper"))]
+#[cfg(all(test, feature = "whisper-cpu"))]
 mod tests {
+    use std::num::NonZeroUsize;
+
     use ot_engine_asr::whisper::native::NativeDevice;
 
-    use super::real::pcm_arena;
+    use super::real::{cpu_device, pcm_arena};
+    use crate::cpu::CpuBudget;
 
     #[test]
     fn the_cuda_lane_gets_an_arena_of_the_configured_size_and_the_host_lane_none() {
@@ -186,5 +204,34 @@ mod tests {
         assert_eq!(arena.map(|a| a.capacity_pages()), Some(559));
         assert!(pcm_arena(0, cuda).is_none());
         assert!(pcm_arena(512, NativeDevice::Host).is_none());
+        assert!(pcm_arena(512, cpu_device(&budget(3))).is_none());
+    }
+
+    fn budget(cores: usize) -> CpuBudget {
+        let config = ot_engine_config::CpuConfig {
+            profile: ot_engine_config::CpuProfile::Desktop,
+            server: ot_engine_config::CpuBudgetConfig {
+                cores_share: 1.0,
+                nice: 0,
+                backfill_max_running: 0,
+            },
+            desktop: ot_engine_config::CpuBudgetConfig {
+                cores_share: 0.5,
+                nice: 10,
+                backfill_max_running: 1,
+            },
+        };
+        CpuBudget::from_config(&config, NonZeroUsize::MIN.saturating_add(cores * 2 - 1))
+    }
+
+    #[test]
+    fn the_cpu_device_is_the_native_cpu_backend_on_the_budgets_threads() {
+        assert_eq!(
+            cpu_device(&budget(3)),
+            NativeDevice::Cpu {
+                threads: NonZeroUsize::new(3).unwrap()
+            },
+            "device = \"cpu\" serves the CPU backend, not the host reference"
+        );
     }
 }

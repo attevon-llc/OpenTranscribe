@@ -23,7 +23,8 @@ ot-engine-vad.workspace = true
 ot-engine-asr.workspace = true
 # Word re-timing by wav2vec2 CTC forced alignment (src/align.rs, lane RF-AL).
 ot-engine-align.workspace = true
-# The native Whisper runtime's exporter (feature `native-whisper`, `models export-whisper`).
+# The native Whisper runtime: its CPU backend and exporter (feature `whisper-cpu`, `models
+# export-whisper`), and its CUDA kernels (feature `native-whisper`).
 ot-whisper = { workspace = true, optional = true }
 ot-engine-text.workspace = true
 ot-cluster.workspace = true
@@ -68,7 +69,7 @@ zip.workspace = true
 # check` fails when one is missing.
 [features]
 default = []
-cpu = ["ot-engine-diar/cpu", "gender"]
+cpu = ["ot-engine-diar/cpu", "gender", "whisper-cpu"]
 cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "gender", "ot-engine-diar/kernels"]
 cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "gender", "ot-engine-diar/kernels"]
 # Wave 2 (plan section 2.2). The VAD has no feature: it is native and in every image. Parakeet comes
@@ -80,9 +81,13 @@ test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench` (plan section 9), and the native
 # Whisper backend and the text encoders, whose kernels are embedded the same way.
 kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper", "ot-engine-text/kernels"]
-# Whisper on the engine's own runtime (LN-D): the backend, its embedded kernels, and
-# `models export-whisper`.
-native-whisper = ["dep:ot-whisper", "ot-engine-asr/native-kernels"]
+# Whisper on the engine's own runtime without CUDA kernels (lane CPU-W): the backend on the native
+# CPU path (`native.device = "cpu"`) and `models export-whisper`; the CPU-only image's `cpu`
+# feature has it (docs/design/v080_cpu_whisper_plan.md section 3.4).
+whisper-cpu = ["dep:ot-whisper", "ot-engine-asr/native"]
+# Whisper on the engine's own runtime with its embedded CUDA kernels (LN-D), and everything of
+# `whisper-cpu`.
+native-whisper = ["whisper-cpu", "ot-engine-asr/native-kernels"]
 gender = ["ot-engine-diar/gender"]
 
 [dev-dependencies]

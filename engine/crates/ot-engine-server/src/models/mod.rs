@@ -4,7 +4,7 @@
 //! - [`manifest`]: `engine/models/manifest.toml`, compiled in, parsed strictly.
 //! - [`pull`]: `ot-engine models pull`, the only code of the engine that touches the network. It
 //!   runs from the model-download step in a one-shot container, never in the serving container.
-//! - `export` (feature `native-whisper`): `ot-engine models export-whisper`, a pulled Whisper set
+//! - `export` (feature `whisper-cpu`): `ot-engine models export-whisper`, a pulled Whisper set
 //!   converted into the native runtime's layout.
 //! - [`convert`]: `ot-engine models convert`, the files a set makes at provisioning from pulled
 //!   ones (a PyTorch pickle to safetensors), written only as the manifest's pinned bytes.
@@ -12,7 +12,7 @@
 //!   the cheap read the serving process does at start.
 
 pub mod convert;
-#[cfg(feature = "native-whisper")]
+#[cfg(feature = "whisper-cpu")]
 pub mod export;
 pub mod manifest;
 pub mod provision;

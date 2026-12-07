@@ -3,8 +3,11 @@
 //! - [`NativeDevice::Cuda`]: `ot_whisper`'s CUDA lane on ordinal 0 of the visible cards (FP16
 //!   storage, FP32 accumulation, CTranslate2's FP16 search arithmetic, as the GPU baseline
 //!   runs), its features from the device log-mel (D16).
+//! - [`NativeDevice::Cpu`]: the native CPU backend (`ot_whisper::cpu`, lane CPU-W): the
+//!   reference's graph and weights on `ot-cpu` with a pool of the `[cpu]` budget's threads, on the
+//!   host decode lane, with the f64 host log-mel. What CPU-only hosts and the lite image serve.
 //! - [`NativeDevice::Host`]: the FP32 host reference lane and the f64 host log-mel. Exact and
-//!   slow; for tests and checks without a GPU.
+//!   slow; the oracle the CPU backend is judged against, for tests and checks.
 //!
 //! Everything here lives on the device thread (`resident`): the CUDA runtime, the
 //! model's device weights and both lanes borrow one another, so they are built in one stack frame
@@ -12,11 +15,13 @@
 //! thread: every job's windows share these weights and this lane.
 
 use std::cell::RefCell;
+use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
 use ot_engine_gpu::pcm::PcmArena;
+use ot_whisper::cpu::{CpuModel, CpuStepper};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::cuda::footprint::LaneFootprint;
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
@@ -51,6 +56,11 @@ pub enum NativeDevice {
     Cuda {
         /// Steps launched as captured graphs (`true`) or kernel by kernel.
         graphs: bool,
+    },
+    /// The native CPU backend.
+    Cpu {
+        /// Threads of the model's pool.
+        threads: NonZeroUsize,
     },
     /// The FP32 host reference.
     Host,
@@ -246,6 +256,7 @@ impl Device for WhisperDevice {
     ) -> Result<Exit, String> {
         match self.setup.device {
             NativeDevice::Cuda { graphs } => cuda(&self.setup, graphs, budget, serve),
+            NativeDevice::Cpu { threads } => cpu(&self.setup, threads, serve),
             NativeDevice::Host => host(&self.setup, serve),
         }
     }
@@ -446,6 +457,34 @@ fn host(setup: &Setup, serve: &mut dyn FnMut(&mut dyn Resident) -> Exit) -> Resu
     .with_alignment_heads(heads);
     let detect = HostLane::new(
         ModelStepper::new(&model, lid_shape.rows(), lid_shape.positions),
+        lid_shape,
+        setup.lid_rules.clone(),
+    );
+    let lanes = lanes(setup, decode, detect)?;
+    let mut exec = exec(setup, lanes, HostFeatures { n_mels });
+    Ok(serve(&mut exec))
+}
+
+/// The CPU frame: one model and one pool, shared by the decode and detection lanes.
+fn cpu(
+    setup: &Setup,
+    threads: NonZeroUsize,
+    serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
+) -> Result<Exit, String> {
+    let model =
+        HostModel::new(&setup.weights).map_err(|e| format!("the CPU model did not load: {e}"))?;
+    let model = CpuModel::with_threads(model, threads).map_err(|e| e.to_string())?;
+    let (shape, lid_shape) = shapes(setup);
+    let heads = setup.weights.manifest().alignment_heads.clone();
+    let n_mels = setup.weights.manifest().dims.num_mel_bins;
+    let decode = HostLane::new(
+        CpuStepper::new(&model, shape.rows(), shape.positions),
+        shape,
+        setup.rules.clone(),
+    )
+    .with_alignment_heads(heads);
+    let detect = HostLane::new(
+        CpuStepper::new(&model, lid_shape.rows(), lid_shape.positions),
         lid_shape,
         setup.lid_rules.clone(),
     );

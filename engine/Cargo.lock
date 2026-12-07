@@ -2266,6 +2266,7 @@ dependencies = [
 name = "ot-engine-align"
 version = "0.8.0"
 dependencies = [
+ "clap",
  "hound",
  "ot-encoder",
  "serde",

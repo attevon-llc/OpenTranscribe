@@ -48,6 +48,7 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.coverage import describe_gap
 from app.services.redaction.coverage import uncovered_detectors
+from app.services.redaction.egress_policy import egress_style
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
@@ -106,7 +107,9 @@ def resolve_llm_masking(db: Session, media_file: MediaFile) -> EffectiveRedactio
 
     Returns:
         The config to pass to the transcript builders, or ``None`` when the
-        owner's policy does not require pre-LLM masking (send text as-is).
+        owner's policy does not require pre-LLM masking (send text as-is). Its
+        ``style`` is always ``label`` (``egress_policy.egress_style``): a revealing
+        display style such as ``blur`` would put the original text in the prompt.
 
     Raises:
         RedactionNotReadyError: Masking is required but cached spans are missing,
@@ -129,7 +132,8 @@ def resolve_llm_masking(db: Session, media_file: MediaFile) -> EffectiveRedactio
         # caller has every reason to believe masked it.
         gap = uncovered_detectors(media_file, cfg)
         if not gap:
-            return cfg
+            # ``style`` is the owner's DISPLAY choice; ``blur`` wraps the original text.
+            return egress_style(cfg)
         # NOT retryable, for the same reason ``detect_and_store`` records unavailability
         # as a skip rather than a failure: re-running the scan does not install the
         # missing dependency, so deferring would only burn ten attempts and arrive at

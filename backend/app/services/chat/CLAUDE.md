@@ -32,7 +32,7 @@ Each stage is its own module so the two security-critical ones (`redactor.py`,
 | `reranker_probe.py` | Asks the engine at API startup whether it serves the reranker; ERROR when not — see below |
 | `query_rewriter.py` | Follow-up → standalone query; every failure returns the original |
 | `retrieval_cache.py` | Redis exact-query cache, keyed by user+org+query+scope+settings-rev |
-| `redactor.py` + siblings | **Re-masks retrieved chunks before the LLM** (the *egress* control). `redactor` = the masking half (`mask_chunks`, `mask_digests`, `_gather`, `_mask_inline`, `_egress_style`); `redactor_chunk_plans` / `redactor_digest_plans` = phase A, the Postgres gather that returns plain-data plans (the strictest-wins `_effective_cfg_for_owner` lives in the former) |
+| `redactor.py` + siblings | **Re-masks retrieved chunks before the LLM** (the *egress* control). `redactor` = the masking half (`mask_chunks`, `mask_digests`, `_gather`, `_mask_inline`; the egress style comes from `redaction/egress_policy.egress_style`); `redactor_chunk_plans` / `redactor_digest_plans` = phase A, the Postgres gather that returns plain-data plans (the strictest-wins `_effective_cfg_for_owner` lives in the former) |
 | `output_redactor.py` | **Re-masks what the MODEL WRITES, sentence by sentence** (the *display* control) |
 | `prompting.py` + siblings | Layered system prompt, concatenation only; `prompt_blocks` = delimited excerpts and counted/recurrence/synthesis blocks; `prompt_sanitize` = the injection boundary (`_sanitize_body_text`/`_sanitize_attribute`) |
 | `citations.py` | Structured citations; `[n]` markers only SELECT, never construct |

@@ -64,7 +64,7 @@ this one: everything :func:`mask_chunks`/:func:`mask_digests` return is placed
 directly into an LLM prompt and sent to a provider, which is neither. Both public
 maskers force the style to ``label`` at the one seam where masked text is
 actually produced (:func:`_mask_inline`, :func:`_mask_from_spans` — see
-:func:`_egress_style` beside them) rather than trusting ``cfg.style`` through
+``redaction/egress_policy.egress_style``) rather than trusting ``cfg.style`` through
 unchanged, so a chunk masked via the cached-span path and one that fell back to
 inline detection get the same treatment and a future third masking path added
 here inherits it for free.
@@ -73,8 +73,6 @@ here inherits it for free.
 from __future__ import annotations
 
 import contextlib
-import copy
-import dataclasses
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -91,6 +89,7 @@ from app.services.chat.redactor_chunk_plans import _gather_chunk_plans
 from app.services.chat.redactor_chunk_plans import _SegmentSpans
 from app.services.chat.redactor_digest_plans import _DigestPlan
 from app.services.chat.redactor_digest_plans import _gather_digest_plans
+from app.services.redaction.egress_policy import egress_style
 from app.services.search.chunk_retrieval import ChunkHit
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -236,54 +235,6 @@ def _gather(
         return inputs
 
 
-def _egress_style(cfg: Any) -> Any:
-    """Force a non-revealing masking style for provider-bound text.
-
-    Called at the two places this module actually produces masked text
-    (:func:`_mask_inline`, :func:`_mask_from_spans`) — never sprinkled at each
-    caller, so a new masking path added later inherits this for free instead of
-    reintroducing the bug this function fixes.
-
-    ``blur`` is the confirmed leak: ``spans.py::placeholder`` embeds the
-    ORIGINAL text inside the emitted ``<span>`` markup so the UI can blur it via
-    CSS and reveal it on hover for an authorized viewer. Sent to an LLM
-    provider, that markup is not blurred at all — it's the plaintext, with tags
-    around it.
-
-    ``first_letter`` is forced too, deliberately, even though it is a smaller
-    leak: it exists to let a *display* reader recognize which entity was there
-    (``J*** ****``) without full disclosure, which is a display-only
-    justification that does not apply to a provider — there is no reader on the
-    other end who benefits from a recognizable fragment, only a smaller version
-    of the same disclosure. A short secret (a 4-digit PIN, a short name) can be
-    fully identified from one revealed character plus context.
-
-    ``asterisks`` reveals no original characters — only a span's length — so it
-    is arguably already egress-safe. It is forced to ``label`` anyway, for
-    consistency with the one existing precedent for this exact problem,
-    ``redaction/summary_redaction.py::resolve_summary_leaf_policy``, which forces
-    every non-``label`` style for a rendered-prose egress-adjacent surface
-    without carving out an exception for it either. Consistency here means a
-    reviewer checking one call site never has to re-derive which styles are
-    safe from first principles.
-
-    Fails closed by construction: this must be forced HERE, in the module that
-    actually builds provider-bound text, rather than trusted from ``cfg`` — a
-    caller passing a reveal-style config through unchanged is exactly how the
-    bug this function fixes shipped (``cfg`` flows in from the requester's own
-    stored preference, unvalidated, at every call site above).
-    """
-    if getattr(cfg, "style", "label") == "label":
-        return cfg
-    if dataclasses.is_dataclass(cfg) and not isinstance(cfg, type):
-        return dataclasses.replace(cfg, style="label")
-    # Defensive fallback for a duck-typed config (e.g. a test double) that is
-    # not a real dataclass instance — copy rather than mutate the caller's cfg.
-    clone = copy.copy(cfg)
-    clone.style = "label"
-    return clone
-
-
 def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
     """Detect and mask on the fly — for files whose cached spans aren't ready.
 
@@ -322,7 +273,7 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
         if blocking:
             raise RuntimeError(f"detectors unavailable for enabled categories: {sorted(blocking)}")
         masked, _applied = RedactionService.mask_segment(
-            text, spans, None, _egress_style(cfg), set()
+            text, spans, None, egress_style(cfg), set()
         )
         return masked
     except Exception:  # per-chunk fail-closed boundary: detectors raise arbitrary library errors
@@ -336,7 +287,7 @@ def _mask_from_spans(segments: list[_SegmentSpans], cfg: EffectiveRedactionConfi
     from app.services.redaction.service import RedactionService
 
     parts = []
-    egress_cfg = _egress_style(cfg)
+    egress_cfg = egress_style(cfg)
     for segment in segments:
         if not segment.text:
             continue

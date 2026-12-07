@@ -58,7 +58,7 @@ def _cfg(style: str) -> EffectiveRedactionConfig:
 
 
 # --------------------------------------------------------------------------- #
-# _egress_style itself
+# egress_style itself
 #
 # Imported INSIDE each test, deliberately, rather than at module scope: this
 # helper is new in this fix and does not exist on pre-fix HEAD. A module-level
@@ -71,32 +71,32 @@ def _cfg(style: str) -> EffectiveRedactionConfig:
 
 
 def test_egress_style_leaves_an_already_label_config_untouched():
-    from app.services.chat.redactor import _egress_style
+    from app.services.redaction.egress_policy import egress_style
 
     cfg = _cfg("label")
-    assert _egress_style(cfg) is cfg
+    assert egress_style(cfg) is cfg
 
 
 @pytest.mark.parametrize("style", ["blur", "first_letter", "asterisks"])
 def test_egress_style_forces_every_revealing_style_to_label(style):
-    from app.services.chat.redactor import _egress_style
+    from app.services.redaction.egress_policy import egress_style
 
-    forced = _egress_style(_cfg(style))
+    forced = egress_style(_cfg(style))
     assert forced.style == "label"
 
 
 def test_egress_style_tolerates_a_duck_typed_config_without_dataclasses_replace():
-    """A test double (e.g. ``SimpleNamespace``) must not crash ``_egress_style``.
+    """A test double (e.g. ``SimpleNamespace``) must not crash ``egress_style``.
 
     ``dataclasses.replace`` raises on a non-dataclass instance; the fallback
     branch copies and overrides instead, so a caller passing a duck-typed cfg
     (as several tests in this package's sibling files do) is not itself proof
     the forcing "worked" here — just that it degrades safely.
     """
-    from app.services.chat.redactor import _egress_style
+    from app.services.redaction.egress_policy import egress_style
 
     double = SimpleNamespace(style="blur", enabled=True)
-    forced = _egress_style(double)
+    forced = egress_style(double)
     assert forced.style == "label"
     assert double.style == "blur", "the caller's own object must not be mutated"
 

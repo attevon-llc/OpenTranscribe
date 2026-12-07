@@ -7,10 +7,12 @@
 //! model runners as class `Live`, above every batch class.
 
 pub mod agreement;
+pub mod backend_windows;
 pub mod decoder;
 pub mod oldest;
 pub mod parakeet;
 pub mod redecode;
+pub mod whisper;
 pub mod window;
 
 use std::sync::Arc;

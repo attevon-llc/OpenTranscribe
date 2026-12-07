@@ -72,6 +72,13 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+impl Drop for Shared {
+    /// The last holder (the session, or a window still queued) is gone: no more windows.
+    fn drop(&mut self) {
+        self.engine.decoder.end_session(&self.uuid);
+    }
+}
+
 impl Shared {
     /// Sends a step's events and queues its window.
     fn run(self: &Arc<Self>, step: Step) {

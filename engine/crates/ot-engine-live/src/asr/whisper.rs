@@ -1,0 +1,190 @@
+//! [`WhisperDecoder`]: re-decode windows on the engine's Whisper backend.
+//!
+//! The same weights and the same runtime as batch transcription (`ot-whisper`, behind
+//! `ot_engine_asr::AsrBackend`): each window is one job of class `Live`, so live shares the model
+//! copy, the word assembly and the model runner's class order with batch.
+//!
+//! Three things are Whisper's own:
+//!
+//! - **Prompt.** The committed text that precedes the buffer conditions each decode
+//!   (`initial_prompt`), at most [`MAX_PROMPT_CHARS`] characters, the newest kept
+//!   (whisper_streaming's `prompt()`, `whisper_online.py`: characters, not words).
+//! - **Words** carry their leading space, as Whisper writes them, so the word separator is
+//!   empty and the commit policy compares them exactly as the reference does.
+//! - **Language.** Whisper identifies the language itself, but only a session whose language is
+//!   `auto` needs it, and once: the first window's identification is locked for the session
+//!   (keyed by the session uuid) and every later window decodes in it. Re-identifying each
+//!   re-decode would let the language flip between two answers the commit policy compares.
+//!   [`FamilyDecoder::end_session`] drops the lock.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use ot_engine_asr::{AsrBackend, AsrOptions, Family, LanguageIdentifier, PcmSource, VadOptions};
+
+use super::backend_windows::{
+    JobSource, WindowJob, WindowPcm, decoded, failed, primary_language, run_windows,
+};
+use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
+use crate::error::LiveError;
+use crate::protocol::LiveEngineKind;
+
+/// The longest prompt, in characters (`prompt_chars = 200`, plan section 2.4, B2-4).
+pub const MAX_PROMPT_CHARS: usize = 200;
+
+/// The beam of a live decode: whisper_streaming's `beam_size=5` at its pin. T6 measures it
+/// against greedy; the backend's lane is as wide as batch needs, so it is always available.
+const LIVE_BEAM: u32 = 5;
+
+/// Whisper on the engine's Whisper backend.
+pub struct WhisperDecoder {
+    backend: Arc<dyn AsrBackend>,
+    identifier: Arc<dyn LanguageIdentifier>,
+    jobs: JobSource,
+    model: String,
+    max_batch: usize,
+    locked: Mutex<HashMap<String, String>>,
+}
+
+impl WhisperDecoder {
+    /// Wraps `backend`; `identifier` is the same model's language identification and
+    /// `max_batch` the most windows one `decode` takes (the family's `live_open_max_batch`).
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Failed`] when the backend is not a Whisper model.
+    pub fn new(
+        backend: Arc<dyn AsrBackend>,
+        identifier: Arc<dyn LanguageIdentifier>,
+        jobs: JobSource,
+        max_batch: usize,
+    ) -> Result<Self, LiveError> {
+        let d = backend.descriptor();
+        if d.family != Family::Whisper {
+            return Err(LiveError::Failed(format!(
+                "{} is not a Whisper model",
+                d.engine_id
+            )));
+        }
+        let model = d.engine_id.clone();
+        Ok(Self {
+            backend,
+            identifier,
+            jobs,
+            model,
+            max_batch: max_batch.max(1),
+            locked: Mutex::default(),
+        })
+    }
+
+    fn locked(&self) -> MutexGuard<'_, HashMap<String, String>> {
+        self.locked.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The language the session decodes in: the one it asked for, or for `auto` the one locked
+    /// by the session's first identification.
+    fn language(&self, req: &DecodeRequest<'_>) -> Result<String, LiveError> {
+        if req.language != "auto" {
+            return Ok(primary_language(req.language));
+        }
+        if let Some(code) = self.locked().get(req.session_uuid) {
+            return Ok(code.clone());
+        }
+        let code = self.identify(req.samples)?;
+        self.locked()
+            .insert(req.session_uuid.to_owned(), code.clone());
+        Ok(code)
+    }
+
+    /// Identifies the language of one window.
+    fn identify(&self, samples: &[i16]) -> Result<String, LiveError> {
+        let ctx = (self.jobs)()?;
+        let pcm = WindowPcm::new(samples);
+        let spec = pcm.spec();
+        let scores = self
+            .identifier
+            .detect(&ctx, PcmSource::Host(&pcm), &[spec])
+            .map_err(|e| failed(&e))?;
+        scores
+            .into_iter()
+            .next()
+            .and_then(|s| s.into_iter().next())
+            .map(|s| s.code)
+            .ok_or_else(|| LiveError::Failed("the language identification had no answer".into()))
+    }
+
+    fn options(language: String, prompt: &str) -> AsrOptions {
+        let prompt = bounded_prompt(prompt);
+        AsrOptions {
+            language: Some(language),
+            beam: LIVE_BEAM,
+            // The endpointer already decided what is speech; the window is decoded whole.
+            vad: VadOptions {
+                enabled: false,
+                ..VadOptions::default()
+            },
+            initial_prompt: (!prompt.is_empty()).then(|| prompt.to_owned()),
+            ..AsrOptions::default()
+        }
+    }
+}
+
+/// The newest [`MAX_PROMPT_CHARS`] characters of `prompt`. The cut may fall inside a word: a
+/// language written without spaces has no word boundary to cut at, and the model reads a partial
+/// first token as it reads any other.
+fn bounded_prompt(prompt: &str) -> &str {
+    let chars = prompt.chars().count();
+    let start = chars.saturating_sub(MAX_PROMPT_CHARS);
+    prompt
+        .char_indices()
+        .nth(start)
+        .map_or("", |(at, _)| &prompt[at..])
+}
+
+impl FamilyDecoder for WhisperDecoder {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Whisper
+    }
+
+    fn model(&self) -> &str {
+        &self.model
+    }
+
+    fn word_separator(&self) -> &'static str {
+        ""
+    }
+
+    fn max_batch(&self) -> usize {
+        self.max_batch
+    }
+
+    fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>> {
+        let mut answers: Vec<Result<Decoded, LiveError>> = batch
+            .iter()
+            .map(|_| Err(LiveError::Failed("the window was not decoded".to_owned())))
+            .collect();
+        let mut windows = Vec::with_capacity(batch.len());
+        let mut at = Vec::with_capacity(batch.len());
+        for (i, req) in batch.iter().enumerate() {
+            match self.language(req) {
+                Ok(language) => {
+                    windows.push(WindowJob {
+                        samples: req.samples,
+                        opts: Self::options(language, req.prompt),
+                    });
+                    at.push(i);
+                }
+                Err(e) => answers[i] = Err(e),
+            }
+        }
+        let results = run_windows(&*self.backend, &self.jobs, &windows);
+        for (i, result) in at.into_iter().zip(results) {
+            answers[i] = result.map(|r| decoded(r.segments.as_slice(), str::to_owned));
+        }
+        answers
+    }
+
+    fn end_session(&self, session_uuid: &str) {
+        self.locked().remove(session_uuid);
+    }
+}

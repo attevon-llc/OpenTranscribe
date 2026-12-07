@@ -16,8 +16,8 @@
 //!   is waiting for device memory to load (the registry is evicting idle models for it, or every
 //!   other model is busy) is 503 `model_loading` with `Retry-After` from the registry's hint; a
 //!   model that failed to load, or a starting or draining engine, is 503 `unavailable` with
-//!   `Retry-After: 1`; a request still unanswered at [`TIMEOUT`] is 503 with `Retry-After` too (a
-//!   load can take most of it), never a bare 408; a model this engine does not serve 404
+//!   `Retry-After: 1`; a request still unanswered at the 30 s request timeout (the private
+//!   `TIMEOUT`) is 503 with `Retry-After` too (a load can take most of it), never a bare 408; a model this engine does not serve 404
 //!   `model_not_found`. Every 503 and 429 is retryable, and the client should honour the header.
 //!
 //! The admission class comes from `x-ot-priority` (`interactive`, the default, `bulk` or

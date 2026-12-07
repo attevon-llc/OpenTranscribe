@@ -11,7 +11,7 @@
 //!   (`stopwords/README.md` has the source and licence). A list is NLTK's `words()`: the file's
 //!   lines, blank ones dropped.
 //! - **Word tokens** are Punkt's English sentences (`ot-engine-assemble`) cut by the Treebank
-//!   rules of [`ptb`], NLTK's `word_tokenize`.
+//!   rules of the private `ptb` module, NLTK's `word_tokenize`.
 //!
 //! Every output is held equal to NLTK's by `tests/lexical_goldens.rs`.
 

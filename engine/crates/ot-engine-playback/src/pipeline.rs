@@ -22,10 +22,10 @@
 //! `Gpu` is only chosen for what every supported card decodes (not AV1).
 //!
 //! NVDEC also has a picture size range per codec (same guide, table "NVDEC Capabilities"), which
-//! [`nvdec_size_ok`] checks against the probe's resolution: H.264 decodes 48x16 up to 4096x4096
-//! (Blackwell adds 8192x8192, which the chooser does not assume), HEVC 144x144 up to 8192x8192,
-//! VP9 and AV1 128x128 up to 8192x8192, VP8 4096x4096, MPEG-2 4080x4080, VC-1 and MPEG-4 up to
-//! 2048x1024 or 1024x2048. A source outside it, or one whose size the probe did not name, is
+//! the private `nvdec_size_ok` checks against the probe's resolution: H.264 decodes 48x16 up to
+//! 4096x4096 (Blackwell adds 8192x8192, which the chooser does not assume), HEVC 144x144 up to
+//! 8192x8192, VP9 and AV1 128x128 up to 8192x8192, VP8 4096x4096, MPEG-2 4080x4080, VC-1 and
+//! MPEG-4 up to 2048x1024 or 1024x2048. A source outside it, or one whose size the probe did not name, is
 //! decoded on the CPU, as one whose pixel format is not trusted to NVDEC is; a refusal that still
 //! happens in the job is caught by the job's own fallback to the CPU pipeline.
 //!

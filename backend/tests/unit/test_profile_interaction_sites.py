@@ -33,6 +33,10 @@ EXEMPT: dict[str, str] = {
         "user already unassigned (maintenance), and human callers that stamp themselves "
         "(detach_from_cluster, the verify reject path)"
     ),
+    "services/live/identity_carry.py::_clear": (
+        "takes a name the live draft's numbering put on the wrong batch row back off it; the "
+        "person's link is re-applied to the right row by _give, which stamps"
+    ),
     "api/endpoints/speaker_profiles.py::delete_speaker_profile": (
         "the profile row is deleted; there is nothing left to stamp"
     ),

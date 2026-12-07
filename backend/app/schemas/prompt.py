@@ -9,6 +9,8 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import field_validator
 
+from app.core.prompt_content_types import ALLOWED_CONTENT_TYPES
+from app.core.prompt_content_types import CONTENT_TYPE_FIELD_DESCRIPTION
 from app.schemas.base import UUIDBaseSchema
 
 
@@ -22,7 +24,7 @@ class SummaryPromptBase(BaseModel):
     prompt_text: str = Field(..., description="The actual prompt content")
     content_type: str | None = Field(
         None,
-        description="Content type: meeting, interview, podcast, documentary, general, qa_panel",
+        description=CONTENT_TYPE_FIELD_DESCRIPTION,
     )
     is_active: bool = Field(True, description="Whether the prompt is available for use")
     is_shared: bool = Field(False, description="Whether this prompt is shared with all users")
@@ -31,19 +33,8 @@ class SummaryPromptBase(BaseModel):
     @field_validator("content_type")
     @classmethod
     def validate_content_type(cls, v: str | None) -> str | None:
-        if v is not None:
-            valid_types = {
-                "meeting",
-                "interview",
-                "podcast",
-                "documentary",
-                "general",
-                "speaker_identification",
-                # The community Q&A-panel extractor seeded in initial_data (#136).
-                "qa_panel",
-            }
-            if v not in valid_types:
-                raise ValueError(f"content_type must be one of: {valid_types}")
+        if v is not None and v not in ALLOWED_CONTENT_TYPES:
+            raise ValueError(f"content_type must be one of: {sorted(ALLOWED_CONTENT_TYPES)}")
         return v
 
     @field_validator("tags")
@@ -79,19 +70,8 @@ class SummaryPromptUpdate(BaseModel):
     @field_validator("content_type")
     @classmethod
     def validate_content_type(cls, v: str | None) -> str | None:
-        if v is not None:
-            valid_types = {
-                "meeting",
-                "interview",
-                "podcast",
-                "documentary",
-                "general",
-                "speaker_identification",
-                # The community Q&A-panel extractor seeded in initial_data (#136).
-                "qa_panel",
-            }
-            if v not in valid_types:
-                raise ValueError(f"content_type must be one of: {valid_types}")
+        if v is not None and v not in ALLOWED_CONTENT_TYPES:
+            raise ValueError(f"content_type must be one of: {sorted(ALLOWED_CONTENT_TYPES)}")
         return v
 
     @field_validator("tags")

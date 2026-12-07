@@ -14,6 +14,7 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
 - `ConfirmationModal.svelte` — state for it comes from `createConfirmDialog()` in
   `$lib/confirmDialog` (`request(title, message, onConfirm)`; bind the stores), never a native
   `confirm()` and not hand-rolled `isOpen` + pending-target variables.
+- `SummaryDisplay.svelte` — draws a summary section by section in `$lib/utils/summarySections` order: dedicated blocks for the six envelope keys (plus `major_topics`), one generic recursive block for every other key, so a note template's own sections (Q&A `Questions`, stand-up `participant_updates`) appear. Views are built once per query/summary in page order, so search match indices follow reading order. It shows the template name from `metadata.template` and, when the summary endpoint says `template_outdated`, a notice (never an automatic regeneration). `SummaryActions.svelte`'s template picker is disabled, not hidden, with the AI-unavailable explanation when no LLM is configured. Order, titles and the Q&A render are held by `SummaryDisplay.sections.test.ts` against `backend/tests/fixtures/summary_shapes/`.
 - `RetrievalQualityNotice.svelte` — the honest "results may be imperfect" note, shared by chat,
   search, and (issue #756) the speakers page. **The `surface` prop is not cosmetic**: the
   cross-encoder reranker runs only on the chat retrieval path, so the chat copy names it and the

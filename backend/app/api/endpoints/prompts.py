@@ -37,6 +37,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit import request_org_id
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.core.prompt_content_types import SELECTABLE_CONTENT_TYPES
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.services.request_context import RequestContext
@@ -123,8 +124,8 @@ def get_prompts(
         current_user: Current authenticated user
         skip: Number of prompts to skip for pagination (default: 0)
         limit: Maximum number of prompts to return (default: 100, max: 1000)
-        content_type: Optional filter by content type ('meeting', 'interview',
-                     'podcast', 'documentary', 'general')
+        content_type: Optional filter by content type (any of
+                     ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)
         include_system: Whether to include system-provided default prompts
         include_user: Whether to include user's custom prompts
 
@@ -201,15 +202,12 @@ def get_prompts_by_content_type(
         HTTPException: If content_type is invalid or database query fails
     """
     current_user = ctx.user
-    # Validate content type
-    # "qa_panel" is the community Q&A-panel extractor seeded in initial_data (#136).
-    # "speaker_identification" is deliberately ABSENT: it is a system prompt for an
+    # SELECTABLE_CONTENT_TYPES leaves out "speaker_identification": a system prompt for an
     # internal pipeline step, not a summarization style a user picks per file.
-    valid_types = {"meeting", "interview", "podcast", "documentary", "general", "qa_panel"}
-    if content_type not in valid_types:
+    if content_type not in SELECTABLE_CONTENT_TYPES:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid content type. Must be one of: {valid_types}",
+            detail=f"Invalid content type. Must be one of: {sorted(SELECTABLE_CONTENT_TYPES)}",
         )
 
     system_prompts = prompts_for_content_type(

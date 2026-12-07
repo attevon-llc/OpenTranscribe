@@ -8992,8 +8992,8 @@ export interface paths {
          *         current_user: Current authenticated user
          *         skip: Number of prompts to skip for pagination (default: 0)
          *         limit: Maximum number of prompts to return (default: 100, max: 1000)
-         *         content_type: Optional filter by content type ('meeting', 'interview',
-         *                      'podcast', 'documentary', 'general')
+         *         content_type: Optional filter by content type (any of
+         *                      ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)
          *         include_system: Whether to include system-provided default prompts
          *         include_user: Whether to include user's custom prompts
          *
@@ -23352,7 +23352,7 @@ export interface components {
             author_role?: string | null;
             /**
              * Content Type
-             * @description Content type: meeting, interview, podcast, documentary, general, qa_panel
+             * @description Content type: documentary, general, interview, meeting, one_on_one, podcast, qa_panel, speaker_identification, standup
              */
             content_type?: string | null;
             /**
@@ -23436,7 +23436,7 @@ export interface components {
         SummaryPromptCreate: {
             /**
              * Content Type
-             * @description Content type: meeting, interview, podcast, documentary, general, qa_panel
+             * @description Content type: documentary, general, interview, meeting, one_on_one, podcast, qa_panel, speaker_identification, standup
              */
             content_type?: string | null;
             /**
@@ -23524,7 +23524,7 @@ export interface components {
             author_role?: string | null;
             /**
              * Content Type
-             * @description Content type: meeting, interview, podcast, documentary, general, qa_panel
+             * @description Content type: documentary, general, interview, meeting, one_on_one, podcast, qa_panel, speaker_identification, standup
              */
             content_type?: string | null;
             /**
@@ -23633,6 +23633,11 @@ export interface components {
              * @description 1: the model's JSON as written; 2: a curated note template's envelope (the six known keys are always present). The template that made the summary is summary_data.metadata.template.
              */
             summary_schema_version?: number | null;
+            /**
+             * Template Outdated
+             * @description True when the template that made this summary has been edited since; false when it has not; null when that cannot be said (no template recorded, or it was deleted). Nothing is regenerated automatically.
+             */
+            template_outdated?: boolean | null;
         };
         /** SummaryTaskRequest */
         SummaryTaskRequest: {

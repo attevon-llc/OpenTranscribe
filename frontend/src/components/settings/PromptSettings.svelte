@@ -76,6 +76,8 @@
   $: contentTypes = [
     { value: 'general', label: $t('prompts.contentTypeGeneral') },
     { value: 'meeting', label: $t('prompts.contentTypeMeeting') },
+    { value: 'standup', label: $t('prompts.contentTypeStandup') },
+    { value: 'one_on_one', label: $t('prompts.contentTypeOneOnOne') },
     { value: 'interview', label: $t('prompts.contentTypeInterview') },
     { value: 'podcast', label: $t('prompts.contentTypePodcast') },
     { value: 'documentary', label: $t('prompts.contentTypeDocumentary') },

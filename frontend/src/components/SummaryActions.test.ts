@@ -17,7 +17,7 @@
  * strings without needing real translations loaded.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 
 const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
@@ -126,14 +126,10 @@ describe('SummaryActions action selection', () => {
       expectHidden: ['summary.generateSummary', 'summary.retrySummaryGeneration'],
     },
     {
-      name: 'summary present, llm unavailable: shows nothing (no prompt picker, no action buttons)',
+      name: 'summary present, llm unavailable: the template picker stays, disabled, with the explanation',
       props: baseProps({ summary: { text: 'done' }, llmAvailable: false }),
-      expectShown: [],
-      expectHidden: [
-        'summary.generateSummary',
-        'summary.retrySummaryGeneration',
-        'summary.regenerateWithPrompt',
-      ],
+      expectShown: ['summary.useActivePrompt', 'llm.featuresUnavailable'],
+      expectHidden: ['summary.generateSummary', 'summary.retrySummaryGeneration'],
     },
   ])('$name', async ({ props, expectShown, expectHidden }) => {
     const { container } = render(SummaryActions, { props: props as never });
@@ -202,6 +198,38 @@ describe('SummaryActions: AI features unavailable', () => {
     await fireEvent.click(screen.getByTestId('open-ai-settings'));
 
     expect(modal.open).toHaveBeenCalledWith('llm-provider');
+  });
+
+  it('shows the template picker disabled, with the reason, when a summary exists and no AI provider is configured', async () => {
+    const { container } = render(SummaryActions, {
+      props: baseProps({ summary: { text: 'done' }, llmAvailable: false }) as never,
+    });
+
+    expect((container.querySelector('.prompt-select') as HTMLSelectElement).disabled).toBe(true);
+    expect(
+      (container.querySelector('.action-button.regenerate') as HTMLButtonElement).disabled
+    ).toBe(true);
+    const hint = screen.getByTestId('template-picker-needs-llm');
+    expect(hint.textContent).toContain('llm.featuresUnavailable');
+    // The select names the explanation, so a screen reader hears why it is disabled.
+    expect(container.querySelector('.prompt-select')?.getAttribute('aria-describedby')).toBe(
+      hint.id
+    );
+
+    await fireEvent.click(screen.getByTestId('open-ai-settings-from-picker'));
+    expect(modal.open).toHaveBeenCalledWith('llm-provider');
+  });
+
+  it('enables the template picker and shows no explanation when AI features are available', async () => {
+    const { container } = render(SummaryActions, {
+      props: baseProps({ summary: { text: 'done' }, llmAvailable: true }) as never,
+    });
+
+    // The select is disabled while the prompt list loads.
+    await waitFor(() =>
+      expect((container.querySelector('.prompt-select') as HTMLSelectElement).disabled).toBe(false)
+    );
+    expect(screen.queryByTestId('template-picker-needs-llm')).toBeNull();
   });
 
   it('does not offer it when AI features are available', () => {

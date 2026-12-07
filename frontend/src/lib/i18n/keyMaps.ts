@@ -372,6 +372,8 @@ export const API_ERROR_CODE_KEYS: Record<string, string> = {
   ...LEGAL_REFUSAL_KEYS,
   invitation_invalid: 'auth.acceptInvite.invalidLink',
   verification_link_invalid: 'auth.verifyEmail.failed',
+  // POST /files/{uuid}/summarize while a summary is already queued or running (#562).
+  summary_in_progress: 'summary.alreadyInProgress',
 };
 
 /** `recording_quality` user setting: the stored code, shown with its sample rate and bitrate. */

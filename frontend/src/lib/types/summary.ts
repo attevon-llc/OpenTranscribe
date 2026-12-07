@@ -49,6 +49,14 @@ interface ActionItem {
   context?: string;
 }
 
+/** Which note template made the summary (`metadata.template`, stamped by the summarization task). */
+export interface SummaryTemplateStamp {
+  uuid: string;
+  name: string;
+  content_type: string | null;
+  prompt_text_sha256: string;
+}
+
 interface SummaryMetadata {
   provider: string;
   model: string;
@@ -58,6 +66,7 @@ interface SummaryMetadata {
   confidence_score?: number;
   language?: string;
   error?: string;
+  template?: SummaryTemplateStamp;
 }
 
 /**
@@ -92,6 +101,8 @@ export interface SummaryData {
 export interface SummaryResponse {
   file_id: string; // UUID
   summary_data: SummaryData; // Flexible structure
+  // The note template was edited since this summary was made; null when that cannot be said.
+  template_outdated?: boolean | null;
 }
 
 // `SummarySearchHit` / `SummarySearchResponse` described `POST /api/files/search`,

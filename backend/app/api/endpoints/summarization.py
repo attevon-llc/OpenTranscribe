@@ -61,6 +61,10 @@ from app.services.request_context import RequestContext
 from app.services.summary_export_service import VALID_SUMMARY_EXPORT_FORMATS
 from app.services.summary_export_service import SummaryExportLabels
 from app.services.summary_export_service import build_summary_export
+from app.services.summary_in_flight import mark_summary_dispatch_failed
+from app.services.summary_in_flight import mark_summary_queued
+from app.services.summary_in_flight import summary_in_flight
+from app.services.summary_template_resolution import template_is_outdated
 from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.tasks.speaker_tasks import identify_speakers_llm_task
 from app.tasks.summarization import summarize_transcript_task
@@ -175,6 +179,17 @@ def _summarize_preconditions(
                 ),
             )
 
+    # One summary run per file at a time. Refused before anything is reset or dispatched, so a
+    # repeated click costs no tokens and cannot clear the summary the first run is writing.
+    if summary_in_flight(file_id):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "summary_in_progress",
+                "message": "A summary is already being generated for this file.",
+            },
+        )
+
     # Per-file disabled status: manual trigger resets it (explicit user intent)
     if str(media_file.summary_status) == "disabled":
         media_file.summary_status = "pending"
@@ -198,12 +213,18 @@ def _start_summarization(
 ) -> dict[str, Any]:
     """Queue the summary (and its topic companion) and report what was started."""
     try:
-        # Start summarization task
-        task = summarize_transcript_task.delay(
-            file_uuid=file_uuid,
-            force_regenerate=request.force_regenerate,
-            prompt_uuid=request.prompt_uuid,
-        )
+        # Declared before the dispatch: a request that arrives next must already see it.
+        mark_summary_queued(file_id)
+        try:
+            task = summarize_transcript_task.delay(
+                file_uuid=file_uuid,
+                force_regenerate=request.force_regenerate,
+                prompt_uuid=request.prompt_uuid,
+            )
+        except Exception:
+            # Without this the file would read as "summary queued" and refuse every retry.
+            mark_summary_dispatch_failed(file_id)
+            raise
 
         logger.info(
             f"Started summarization task {task.id} for file {file_id} (force_regenerate={request.force_regenerate})"
@@ -326,6 +347,7 @@ def get_file_summary(
             bypass=ctx.bypass,
         ),
         summary_schema_version=media_file.summary_schema_version,
+        template_outdated=template_is_outdated(db, media_file.summary_data),
     )
 
 

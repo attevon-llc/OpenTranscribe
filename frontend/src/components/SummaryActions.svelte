@@ -142,12 +142,14 @@
     <span class="admin-hint">{$t('summary.retryUnavailableHint')}</span>
   {/if}
 
-  {#if summary && llmAvailable}
+  <!-- Shown disabled, never hidden, when no AI provider is configured (plan decision D11). -->
+  {#if summary}
     <div class="prompt-picker">
       <select
         class="prompt-select"
         bind:value={selectedPromptUuid}
-        disabled={generating || loadingPrompts || $frozen}
+        disabled={generating || loadingPrompts || $frozen || !llmAvailable}
+        aria-describedby={llmAvailable ? undefined : 'summary-template-needs-llm'}
         title={$t('summary.selectPromptTooltip')}
       >
         <option value={null}>{$t('summary.useActivePrompt')}</option>
@@ -160,7 +162,7 @@
       <button
         class="action-button regenerate"
         on:click={handleRegenerateWithPrompt}
-        disabled={generating || $frozen}
+        disabled={generating || $frozen || !llmAvailable}
         aria-describedby={$frozen ? 'summary-frozen-note' : undefined}
         title={$t('summary.regenerateWithPromptTooltip')}
       >
@@ -175,6 +177,19 @@
           {$t('summary.regenerateWithPrompt')}
         {/if}
       </button>
+      {#if !llmAvailable}
+        <span class="admin-hint" id="summary-template-needs-llm" data-testid="template-picker-needs-llm">
+          {$t('llm.featuresUnavailable')}
+        </span>
+        <button
+          type="button"
+          class="hint-link"
+          data-testid="open-ai-settings-from-picker"
+          on:click={openAiSettings}
+        >
+          {$t('chat.setup.openSettings')}
+        </button>
+      {/if}
     </div>
   {/if}
 </div>
@@ -238,6 +253,7 @@
 
   .prompt-picker {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     flex: 1;

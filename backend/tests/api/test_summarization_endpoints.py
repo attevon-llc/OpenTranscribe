@@ -26,12 +26,14 @@ from __future__ import annotations
 
 import uuid
 from unittest.mock import AsyncMock
+from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from fastapi import status
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
+from app.models.prompt import SummaryPrompt
 from app.models.speaker import Speaker
 
 
@@ -118,6 +120,76 @@ def test_summarize_llm_configured_dispatches(client, user_token_headers, normal_
     assert "task_id" in body
 
 
+def test_summarize_refused_409_before_dispatch_when_one_is_in_flight(
+    client, user_token_headers, normal_user, db_session
+):
+    """A second request while one is queued or running costs nothing: 409, nothing dispatched.
+
+    The refusal precedes the LLM probe, the per-file status reset and the Celery dispatch, so it
+    is asserted on all three, not only on the status code.
+    """
+    mf = _make_file(db_session, normal_user, with_transcript=True)
+    mf.summary_status = "disabled"
+    db_session.commit()
+    with (
+        patch("app.api.endpoints.summarization.summary_in_flight", return_value=True),
+        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
+        patch("app.api.endpoints.summarization.mark_summary_queued") as queued,
+        _llm(True),
+    ):
+        response = client.post(f"/api/files/{mf.uuid}/summarize", headers=user_token_headers)
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json()["detail"]["code"] == "summary_in_progress"
+    task.delay.assert_not_called()
+    queued.assert_not_called()
+    db_session.refresh(mf)
+    assert mf.summary_status == "disabled", "a refused request must not reset the file's status"
+
+
+def test_summarize_declares_the_summary_queued_before_it_dispatches(
+    client, user_token_headers, normal_user, db_session
+):
+    """The next request must already see the mark, so it is written first."""
+    mf = _make_file(db_session, normal_user, with_transcript=True)
+    order: list[str] = []
+
+    def queued(_file_id: int) -> None:
+        order.append("queued")
+
+    def dispatch(**_kwargs: object) -> MagicMock:
+        order.append("dispatch")
+        return MagicMock(id="t")
+
+    with (
+        patch("app.api.endpoints.summarization.summary_in_flight", return_value=False),
+        patch("app.api.endpoints.summarization.mark_summary_queued", side_effect=queued),
+        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
+        _llm(True),
+    ):
+        task.delay.side_effect = dispatch
+        response = client.post(f"/api/files/{mf.uuid}/summarize", headers=user_token_headers)
+    assert response.status_code == status.HTTP_200_OK
+    assert order == ["queued", "dispatch"]
+
+
+def test_a_failed_dispatch_clears_the_queued_mark(
+    client, user_token_headers, normal_user, db_session
+):
+    """Otherwise the file would read as queued and refuse every retry."""
+    mf = _make_file(db_session, normal_user, with_transcript=True)
+    with (
+        patch("app.api.endpoints.summarization.summary_in_flight", return_value=False),
+        patch("app.api.endpoints.summarization.mark_summary_queued"),
+        patch("app.api.endpoints.summarization.mark_summary_dispatch_failed") as failed,
+        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
+        _llm(True),
+    ):
+        task.delay.side_effect = RuntimeError("broker down")
+        response = client.post(f"/api/files/{mf.uuid}/summarize", headers=user_token_headers)
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    failed.assert_called_once()
+
+
 # ---------------------------------------------------------------------------
 # GET /{uuid}/summary
 # ---------------------------------------------------------------------------
@@ -167,6 +239,79 @@ def test_get_summary_reads_the_postgres_column(client, user_token_headers, norma
     body = response.json()
     assert body["file_id"] == str(mf.uuid)
     assert body["summary_data"]["bluf"] == "A short summary."
+
+
+def _template(db_session, text: str) -> SummaryPrompt:
+    prompt = SummaryPrompt(
+        name=f"T {uuid.uuid4()}",
+        prompt_text=text,
+        is_system_default=False,
+        content_type="meeting",
+        is_active=True,
+        envelope_version=1,
+    )
+    db_session.add(prompt)
+    db_session.commit()
+    db_session.refresh(prompt)
+    return prompt
+
+
+def _stamped_summary(prompt: SummaryPrompt, digest: str | None = None) -> dict:
+    return {
+        "bluf": "b",
+        "metadata": {
+            "template": {
+                "uuid": str(prompt.uuid),
+                "name": prompt.name,
+                "content_type": "meeting",
+                "prompt_text_sha256": digest or prompt.prompt_text_sha256,
+            }
+        },
+    }
+
+
+def test_get_summary_reports_a_template_edited_since_as_outdated(
+    client, user_token_headers, normal_user, db_session
+):
+    """Decision D10: the summary says its template changed; nothing regenerates."""
+    prompt = _template(db_session, "original text {transcript} {speaker_data}")
+    mf = _make_file(db_session, normal_user)
+    mf.summary_data = _stamped_summary(prompt)
+    db_session.commit()
+
+    fresh = client.get(f"/api/files/{mf.uuid}/summary", headers=user_token_headers)
+    assert fresh.json()["template_outdated"] is False
+
+    prompt.prompt_text = "edited text {transcript} {speaker_data}"
+    db_session.commit()
+    edited = client.get(f"/api/files/{mf.uuid}/summary", headers=user_token_headers)
+    assert edited.json()["template_outdated"] is True
+
+
+def test_get_summary_template_outdated_is_null_when_it_cannot_be_said(
+    client, user_token_headers, normal_user, db_session
+):
+    """No stamp (a user prompt, or a summary from before stamps) and a deleted template."""
+    mf = _make_file(db_session, normal_user)
+    mf.summary_data = {"bluf": "unstamped"}
+    db_session.commit()
+    assert (
+        client.get(f"/api/files/{mf.uuid}/summary", headers=user_token_headers).json()[
+            "template_outdated"
+        ]
+        is None
+    )
+
+    gone = _template(db_session, "x {transcript} {speaker_data}")
+    mf.summary_data = _stamped_summary(gone)
+    db_session.delete(gone)
+    db_session.commit()
+    assert (
+        client.get(f"/api/files/{mf.uuid}/summary", headers=user_token_headers).json()[
+            "template_outdated"
+        ]
+        is None
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -243,65 +243,45 @@ def _ensure_default_tags(db: Session) -> None:
 
 
 def _ensure_system_prompts(db: Session) -> None:
-    """Create system default prompts if they don't exist."""
-    from app.core.default_prompts import QA_PANEL_DESCRIPTION
-    from app.core.default_prompts import QA_PANEL_NAME
-    from app.core.default_prompts import QA_PANEL_PROMPT
-    from app.core.default_prompts import SPEAKER_IDENTIFICATION_DESCRIPTION
-    from app.core.default_prompts import SPEAKER_IDENTIFICATION_NAME
-    from app.core.default_prompts import SPEAKER_IDENTIFICATION_PROMPT
-    from app.core.default_prompts import UNIVERSAL_CONTENT_ANALYZER_DESCRIPTION
-    from app.core.default_prompts import UNIVERSAL_CONTENT_ANALYZER_NAME
-    from app.core.default_prompts import UNIVERSAL_CONTENT_ANALYZER_PROMPT
+    """Create the system default prompts that are missing and mark curated ones as templates.
 
-    prompts = [
-        {
-            "name": UNIVERSAL_CONTENT_ANALYZER_NAME,
-            "description": UNIVERSAL_CONTENT_ANALYZER_DESCRIPTION,
-            "prompt_text": UNIVERSAL_CONTENT_ANALYZER_PROMPT,
-            "content_type": "general",
-        },
-        {
-            "name": SPEAKER_IDENTIFICATION_NAME,
-            "description": SPEAKER_IDENTIFICATION_DESCRIPTION,
-            "prompt_text": SPEAKER_IDENTIFICATION_PROMPT,
-            "content_type": "speaker_identification",
-        },
-        {
-            "name": QA_PANEL_NAME,
-            "description": QA_PANEL_DESCRIPTION,
-            "prompt_text": QA_PANEL_PROMPT,
-            "content_type": "qa_panel",
-        },
-    ]
+    A row that exists keeps its text (an admin may have edited it); only a missing
+    ``envelope_version`` is filled in, which is how a prompt seeded before the envelope existed
+    becomes a note template on upgrade.
+    """
+    from app.core.prompt_seeds import SYSTEM_PROMPT_SEEDS
 
-    for prompt_data in prompts:
+    for seed in SYSTEM_PROMPT_SEEDS:
         existing = (
             db.query(SummaryPrompt)
             .filter(
                 SummaryPrompt.is_system_default.is_(True),
-                SummaryPrompt.content_type == prompt_data["content_type"],
+                SummaryPrompt.content_type == seed.content_type,
             )
             .first()
         )
-        if not existing:
-            try:
-                prompt = SummaryPrompt(
-                    name=prompt_data["name"],
-                    description=prompt_data["description"],
-                    prompt_text=prompt_data["prompt_text"],
+        if existing:
+            if existing.envelope_version is None and seed.envelope_version is not None:
+                existing.envelope_version = seed.envelope_version
+                logger.info(f"Marked system prompt as a note template: {seed.name}")
+            continue
+        try:
+            db.add(
+                SummaryPrompt(
+                    name=seed.name,
+                    description=seed.description,
+                    prompt_text=seed.prompt_text,
                     is_system_default=True,
-                    content_type=prompt_data["content_type"],
+                    content_type=seed.content_type,
+                    envelope_version=seed.envelope_version,
                     is_active=True,
                 )
-                db.add(prompt)
-                db.flush()
-                logger.info(f"Created system prompt: {prompt_data['name']}")
-            except IntegrityError:
-                db.rollback()
-                logger.debug(
-                    f"System prompt '{prompt_data['name']}' already exists (concurrent creation)"
-                )
+            )
+            db.flush()
+            logger.info(f"Created system prompt: {seed.name}")
+        except IntegrityError:
+            db.rollback()
+            logger.debug(f"System prompt '{seed.name}' already exists (concurrent creation)")
 
     db.commit()
 

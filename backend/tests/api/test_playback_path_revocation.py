@@ -27,6 +27,10 @@ class FakeStore:
     def delete_file(self, object_name: str) -> None:
         self.objects.discard(object_name)
 
+    def delete_prefix(self, prefix: str) -> None:
+        """A stored pre-render is a prefix (``pre_render_storage.delete_playback_artifact``)."""
+        self.objects -= {key for key in self.objects if key.startswith(prefix)}
+
     def write_object_quarantine_tag(self, object_name, quarantined, **_kw):
         from app.services.minio_service import QuarantineTagWrite
 
@@ -40,6 +44,7 @@ def store(monkeypatch) -> FakeStore:
 
     fake = FakeStore()
     monkeypatch.setattr(minio_service, "delete_file", fake.delete_file)
+    monkeypatch.setattr(minio_service, "delete_prefix", fake.delete_prefix)
     monkeypatch.setattr(
         minio_service, "write_object_quarantine_tag", fake.write_object_quarantine_tag
     )

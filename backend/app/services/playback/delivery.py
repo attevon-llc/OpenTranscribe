@@ -2,7 +2,8 @@
 
 ``resolve_delivery`` is the one place that turns a file's stored profile, the admin settings and
 the engine's availability into an answer, for ``/stream-url``, ``POST /playback-session`` and the
-speaker preview. The decision itself is ``decision.classify`` (run at preprocess); here it is only
+speaker preview. A stored pre-render made for the current settings plays from object storage
+without the engine; any other HLS route opens an engine session. The decision itself is ``decision.classify`` (run at preprocess); here it is only
 read, and a file the client says it cannot play is demoted from ``direct`` to HLS.
 """
 
@@ -20,6 +21,7 @@ from app.engine_client.errors import EngineError
 from app.models.media import MediaFile
 from app.services.minio_service import get_file_url
 from app.services.minio_service import get_internal_presigned_url
+from app.services.playback import pre_render_storage
 from app.services.playback import queries
 from app.services.playback import session_service
 from app.services.playback.decision import PlaybackRoute
@@ -182,6 +184,9 @@ def resolve_delivery(
     if route is PlaybackRoute.DIRECT or not profile:
         return _original(media_file, profile, ORIGINAL, ttl_seconds)
 
+    stored = _stored_render(media_file, profile, route, settings, viewer_id, ttl_seconds)
+    if stored is not None:
+        return _hls(stored, route, profile, ttl_seconds)
     if not engine_playback.playback_available():
         return _original(media_file, profile, UNAVAILABLE, ttl_seconds)
     try:
@@ -201,6 +206,45 @@ def resolve_delivery(
     except engine_playback.PlaybackUnavailableError:
         logger.warning("Engine playback unavailable for file %s", media_file.id, exc_info=True)
         return _original(media_file, profile, UNAVAILABLE, ttl_seconds)
+    return _hls(url, route, profile, ttl_seconds)
+
+
+def _stored_render(
+    media_file: MediaFile,
+    profile: dict[str, Any],
+    route: PlaybackRoute,
+    settings: PlaybackSettings,
+    viewer_id: int,
+    ttl_seconds: int,
+) -> str | None:
+    """The playlist URL of the file's stored pre-render when it fits this request, else ``None``.
+
+    A render made for another route, track or (a transcode) ``max_height`` is stale and never
+    served: the engine transcodes on demand until the backfill renders it again.
+    """
+    segments = pre_render_storage.fresh_segments(
+        profile,
+        media_file.playback_path,
+        route=route,
+        max_height=settings.max_height,
+        audio_stream_index=media_file.audio_stream_index,
+    )
+    if segments is None:
+        return None
+    return session_service.open_stored(
+        file_uuid=str(media_file.uuid),
+        viewer_id=viewer_id,
+        owner_id=int(media_file.user_id),
+        org_id=None if media_file.organization_id is None else int(media_file.organization_id),
+        route=route,
+        audio_stream_index=media_file.audio_stream_index,
+        max_height=settings.max_height,
+        segments=segments,
+        ttl_seconds=ttl_seconds,
+    )
+
+
+def _hls(url: str, route: PlaybackRoute, profile: dict[str, Any], ttl_seconds: int) -> Delivery:
     return Delivery(
         url=url,
         content_type=HLS_CONTENT_TYPE,

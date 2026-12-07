@@ -26,6 +26,9 @@ from dataclasses import dataclass
 from app.core.config import settings
 
 _DOMAIN = b"opentranscribe/playback/v1"
+SOURCE_ENGINE = "engine"
+SOURCE_STORED = "stored"
+_SOURCES = frozenset({SOURCE_ENGINE, SOURCE_STORED})
 _SIGNATURE_HEX = 32
 #: A token is a path segment; anything longer is not one of ours.
 MAX_TOKEN_CHARS = 1024
@@ -52,6 +55,9 @@ class PlaybackToken:
     #: ``playback.video_encoder`` when the session opened: a session the engine lost is
     #: registered again with the same choice.
     video_encoder: str = "cpu"
+    #: Where the HLS objects come from: ``engine`` (an on-demand session) or ``stored`` (the
+    #: file's stored pre-render, read from object storage; the engine is not asked).
+    source: str = SOURCE_ENGINE
 
 
 def _key() -> bytes:
@@ -85,6 +91,7 @@ def issue(token: PlaybackToken) -> str:
             "e": token.expires_at,
             "n": token.segment_count,
             "d": token.video_encoder,
+            "r": token.source,
         },
         separators=(",", ":"),
     ).encode()
@@ -116,8 +123,11 @@ def verify(raw: str, *, now: float | None = None) -> PlaybackToken | None:
             expires_at=int(data["e"]),
             segment_count=int(data["n"]),
             video_encoder=str(data.get("d") or "cpu"),
+            source=str(data.get("r") or SOURCE_ENGINE),
         )
     except (ValueError, KeyError, TypeError):
+        return None
+    if token.source not in _SOURCES:
         return None
     if token.expires_at <= (time.time() if now is None else now):
         return None

@@ -2,8 +2,9 @@
 
 DEFECT THIS CATCHES: a stored render that is linked before every object is in the bucket (a player
 would 404 half-way), one that outlives its file (objects nobody can delete), a task that sleeps a
-worker for hours on the engine instead of retrying, and a backfill that renders what needs no
-conversion or walks the library by OFFSET. Needs Postgres; the engine and object storage are faked
+worker for hours on the engine instead of retrying, a backfill that renders what needs no
+conversion or walks the library by OFFSET, and a render made at an old ``max_height`` that is
+kept (and served) after the admin changed it. Needs Postgres; the engine and object storage are faked
 at their module boundary.
 """
 
@@ -23,12 +24,20 @@ from app.services import system_settings_service
 from app.services.playback import pre_render_service as service
 from app.services.playback import pre_render_storage as storage
 from app.services.playback import settings as playback_settings
+from app.services.playback.decision import PlaybackRoute
 from app.tasks import playback_pre_render as tasks
 
 pytestmark = pytest.mark.unit
 
 _HLS_PROFILE = {"v": 1, "route": "hls_video", "route_no_video": "hls_audio"}
 _DIRECT_PROFILE = {"v": 1, "route": "direct"}
+_HEIGHT = constants.DEFAULT_PLAYBACK_MAX_HEIGHT
+
+
+def _rendered(route="hls_video", max_height=_HEIGHT, track=1, segments=3) -> dict:
+    """A profile whose stored render was made for ``route`` at ``max_height`` on ``track``."""
+    record = storage.render_record(PlaybackRoute(route), max_height, track, segments)
+    return {**_HLS_PROFILE, "render": record}
 
 
 class Engine:
@@ -150,6 +159,25 @@ def test_a_stored_render_is_named_by_its_playlist_and_a_legacy_object_is_not():
     assert not storage.is_stored_render(None)
 
 
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ("bytes=2-5", (2, 4)),
+        ("bytes=8-", (8, 2)),
+        ("bytes=-3", (7, 3)),
+        ("bytes=4-400", (4, 6)),
+        ("bytes=10-", None),
+        ("bytes=5-2", None),
+        ("bytes=-", None),
+        ("items=0-1", None),
+        (None, None),
+    ],
+)
+def test_a_stored_part_honours_one_satisfiable_range_and_ignores_the_rest(header, expected):
+    """RFC 9110 section 14.2: a Range the server cannot use is ignored, the whole object sent."""
+    assert storage._byte_range(header, 10) == expected
+
+
 def test_deleting_the_artifact_of_a_stored_render_removes_the_whole_prefix(bucket):
     storage.delete_playback_artifact("user_1/abc/clip.avi.hls/main.m3u8")
     storage.delete_playback_artifact("user_1/abc/clip.playback.m4a")
@@ -198,15 +226,67 @@ def test_a_finished_render_is_stored_playlist_last_then_linked(
     ]
     db_session.refresh(row)
     assert row.playback_path == f"{prefix}main.m3u8"
+    assert row.playback_profile["render"] == {
+        "route": "hls_video",
+        "max_height": _HEIGHT,
+        "audio_stream_index": 1,
+        "segments": 3,
+    }
+    assert row.playback_profile["route"] == "hls_video", "the decision itself is kept"
     assert engine.closed == [str(row.uuid)]
 
 
-def test_a_file_that_already_has_a_stored_render_costs_the_engine_nothing(
+def test_a_file_that_already_has_a_fresh_stored_render_costs_the_engine_nothing(
     db_session, normal_user, engine, bucket, own_session
 ):
-    done = _file(db_session, normal_user, playback_path="user_1/x/clip.avi.hls/main.m3u8")
+    done = _file(
+        db_session,
+        normal_user,
+        profile=_rendered(),
+        playback_path="user_1/x/clip.avi.hls/main.m3u8",
+    )
 
     assert service.advance(str(done.uuid)).step is service.Step.ALREADY
+    assert engine.registered == []
+    assert bucket.deleted_prefixes == []
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [
+        pytest.param(_rendered(max_height=1080), id="made-at-another-height"),
+        pytest.param(_rendered(route="hls_audio"), id="made-for-another-route"),
+        pytest.param(_rendered(track=0), id="made-for-another-track"),
+        pytest.param(_HLS_PROFILE, id="made-before-records-existed"),
+    ],
+)
+def test_a_stale_stored_render_is_retired_and_rendered_again(
+    profile, db_session, normal_user, engine, bucket, own_session
+):
+    stale = _file(db_session, normal_user, profile=profile)
+    stale.playback_path = storage.playlist_key(str(stale.storage_path))
+    db_session.commit()
+
+    outcome = service.advance(str(stale.uuid))
+
+    assert outcome.step is service.Step.PENDING
+    assert bucket.deleted_prefixes == [storage.prefix_of(str(stale.storage_path))]
+    db_session.refresh(stale)
+    assert stale.playback_path is None
+    assert "render" not in stale.playback_profile
+    ((_sid, spec),) = engine.registered
+    assert spec.max_height == _HEIGHT
+
+
+def test_a_stored_render_of_a_file_that_now_plays_direct_is_retired(
+    db_session, normal_user, engine, bucket, own_session
+):
+    plain = _file(db_session, normal_user, profile={**_DIRECT_PROFILE, "render": {}})
+    plain.playback_path = storage.playlist_key(str(plain.storage_path))
+    db_session.commit()
+
+    assert service.advance(str(plain.uuid)).step is service.Step.NOT_NEEDED
+    assert bucket.deleted_prefixes == [storage.prefix_of(str(plain.storage_path))]
     assert engine.registered == []
 
 
@@ -314,7 +394,7 @@ def test_the_task_reports_a_stored_render(row, engine, bucket, own_session):
 # ------------------------------------------------------------------------------- the backfill
 
 
-def test_the_backfill_queues_only_files_that_need_a_render_and_have_none(
+def test_the_backfill_queues_only_files_without_a_render_for_the_current_settings(
     db_session, normal_user, own_session, sent
 ):
     system_settings_service.set_setting(
@@ -322,14 +402,29 @@ def test_the_backfill_queues_only_files_that_need_a_render_and_have_none(
     )
     needs = _file(db_session, normal_user)
     _file(db_session, normal_user, profile=_DIRECT_PROFILE)
-    _file(db_session, normal_user, playback_path="user_1/x/clip.avi.hls/main.m3u8")
+    _file(
+        db_session,
+        normal_user,
+        profile=_rendered(),
+        playback_path="user_1/x/clip.avi.hls/main.m3u8",
+    )
+    stale = _file(
+        db_session,
+        normal_user,
+        profile=_rendered(max_height=1080),
+        playback_path="user_1/y/clip.avi.hls/main.m3u8",
+    )
     _file(db_session, normal_user, profile=None)
 
     result = tasks.backfill_pre_render_playback.run(batch_size=100)
 
-    # The browser-playable file is visited and skipped; the one without a profile is not visited.
-    assert result == {"found": 2, "queued": 1}
-    assert [(name, args) for name, args, _ in sent] == [(service.RENDER_TASK, (str(needs.uuid),))]
+    # The browser-playable and the fresh file are visited and skipped; the one without a profile
+    # is not visited; the one rendered at another height is rendered again.
+    assert result == {"found": 4, "queued": 2}
+    assert [(name, args) for name, args, _ in sent] == [
+        (service.RENDER_TASK, (str(needs.uuid),)),
+        (service.RENDER_TASK, (str(stale.uuid),)),
+    ]
 
 
 def test_the_backfill_pages_by_id_cursor_and_chains_a_full_batch(
@@ -382,6 +477,40 @@ def test_the_admin_backfill_needs_the_pre_render_mode(client, admin_token_header
     response = client.post(_BACKFILL_URL, headers=admin_token_headers)
 
     assert response.status_code == 409
+    assert sent == []
+
+
+@pytest.mark.parametrize(
+    ("change", "queued"),
+    [
+        ({"max_height": 1080}, True),
+        ({"video_transcode": "off"}, True),
+        ({"video_encoder": "auto"}, False),
+        ({"max_height": _HEIGHT}, False),
+    ],
+)
+def test_a_change_that_makes_stored_renders_stale_queues_their_re_render(
+    change, queued, client, admin_token_headers, sent
+):
+    client.put(
+        "/api/admin/settings/playback",
+        json={"storage_mode": "pre_render"},
+        headers=admin_token_headers,
+    )
+    sent.clear()
+
+    response = client.put("/api/admin/settings/playback", json=change, headers=admin_token_headers)
+
+    assert response.status_code == 200
+    assert [name for name, _, _ in sent] == ([service.BACKFILL_TASK] if queued else [])
+
+
+def test_a_height_change_in_on_demand_mode_queues_nothing(client, admin_token_headers, sent):
+    response = client.put(
+        "/api/admin/settings/playback", json={"max_height": 1080}, headers=admin_token_headers
+    )
+
+    assert response.status_code == 200
     assert sent == []
 
 

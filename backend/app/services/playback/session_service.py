@@ -4,7 +4,9 @@ The engine prepares the session (it spools the original, probes it, builds the p
 registration; the viewer's URL is ``<api>/files/{uuid}/hls/{token}/main.m3u8``, served by
 ``api/endpoints/files/playback.py``. Everything the engine needs to re-create a session it lost in
 a restart is in the token, so the proxy can register it again from the token alone
-(:func:`reregister`).
+(:func:`reregister`). A file whose stored pre-render fits the request gets a ``stored`` token
+instead (:func:`open_stored`): the proxy reads that render from object storage and the engine is
+never asked.
 """
 
 from __future__ import annotations
@@ -83,7 +85,44 @@ def open_session(
         video_encoder=video_encoder,
     )
     engine_playback.register_session(token.session_id, _spec(token, storage_path))
+    return _url(file_uuid, token)
+
+
+def _url(file_uuid: str, token: tokens.PlaybackToken) -> str:
     return f"{settings.API_PREFIX}/files/{file_uuid}/hls/{tokens.issue(token)}/main.m3u8"
+
+
+def open_stored(
+    *,
+    file_uuid: str,
+    viewer_id: int,
+    owner_id: int,
+    org_id: int | None,
+    route: PlaybackRoute,
+    audio_stream_index: int | None,
+    max_height: int,
+    segments: int,
+    ttl_seconds: int,
+) -> str:
+    """The viewer's playlist URL for the file's stored pre-render (``segments`` of them).
+
+    Nothing is registered anywhere: the token carries ``source = stored`` and the render's exact
+    segment count.
+    """
+    token = tokens.PlaybackToken(
+        file_uuid=file_uuid,
+        user_id=viewer_id,
+        owner_id=owner_id,
+        org_id=org_id,
+        session_id=str(uuid.uuid4()),
+        route=route.value,
+        audio_stream_index=audio_stream_index,
+        max_height=max_height,
+        expires_at=int(time.time()) + ttl_seconds,
+        segment_count=segments,
+        source=tokens.SOURCE_STORED,
+    )
+    return _url(file_uuid, token)
 
 
 def reregister(token: tokens.PlaybackToken, storage_path: str) -> None:

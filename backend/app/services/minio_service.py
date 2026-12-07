@@ -6,8 +6,10 @@ import functools
 import io
 import logging
 import os
+from collections.abc import Iterator
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import BinaryIO
 from typing import Literal
 
@@ -759,6 +761,41 @@ def object_exists_and_size(object_name: str) -> int | None:
             return None
         logger.error(f"Error checking object existence for {object_name}: {e}")
         raise
+
+
+def open_object_stream(
+    object_name: str, *, offset: int = 0, length: int = 0, chunk_bytes: int = 64 * 1024
+) -> Iterator[bytes]:
+    """Open a media-bucket object (or ``length`` bytes of it from ``offset``) for streaming.
+
+    The GET is sent here, so a missing object or an outage raises before a response starts;
+    the returned iterator reads the body in ``chunk_bytes`` pieces and releases the connection
+    when it ends or is closed (urllib3 ``HTTPResponse.stream``). Stays on the ROOT client like
+    :func:`download_file`: a server-side read the caller has already authorised.
+
+    Raises:
+        FileNotFoundError: The object does not exist.
+        StorageError: The store answered with an error, or could not be reached.
+    """
+    try:
+        response = minio_client.get_object(
+            settings.MEDIA_BUCKET_NAME, object_name, offset=offset, length=length
+        )
+    except S3Error as e:
+        if e.code == "NoSuchKey":
+            raise FileNotFoundError(f"Object not found in storage: {object_name}") from e
+        raise storage_failure("reading an object", e) from e
+    except STORAGE_UNAVAILABLE_ERRORS as e:
+        raise storage_failure("reading an object", e) from e
+    return _drain(response, chunk_bytes)
+
+
+def _drain(response: Any, chunk_bytes: int) -> Iterator[bytes]:
+    try:
+        yield from response.stream(chunk_bytes)
+    finally:
+        response.close()
+        response.release_conn()
 
 
 def range_read(object_name: str, offset: int, length: int) -> bytes:

@@ -47,7 +47,12 @@ def update_playback_settings(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> PlaybackSettingsResponse:
-    """Change how undecodable media plays; an omitted field keeps its value (admin only)."""
+    """Change how undecodable media plays; an omitted field keeps its value (admin only).
+
+    Under ``pre_render``, a change that makes stored renders stale (height, transcode) queues
+    their re-render.
+    """
+    before = playback_settings.get_settings(db)
     saved = playback_settings.update_settings(
         db,
         video_transcode=update.video_transcode,
@@ -55,6 +60,7 @@ def update_playback_settings(
         video_encoder=update.video_encoder,
         storage_mode=update.storage_mode,
     )
+    pre_render_service.rerender_after_change(before, saved)
     return PlaybackSettingsResponse(
         video_transcode=saved.video_transcode,
         max_height=saved.max_height,
@@ -75,8 +81,9 @@ def start_pre_render_backfill(
 ) -> PreRenderBackfillResponse:
     """Queue a stored render of every existing video that needs one (admin only).
 
-    The pass runs in the background at maintenance priority and is safe to run again: a file with a
-    stored render is skipped.
+    The pass runs in the background at maintenance priority and is safe to run again: a file whose
+    stored render was made for the current settings is skipped; one made for another height or
+    route is rendered again.
     """
     if playback_settings.get_settings(db).storage_mode != "pre_render":
         raise HTTPException(

@@ -23,6 +23,7 @@ from fastapi import status
 
 from app.engine_client import playback as engine_playback
 from app.models.media import MediaFile
+from app.services.playback import decision
 from app.services.playback import delivery
 from app.services.playback import session_service
 from app.services.playback import tokens
@@ -592,3 +593,161 @@ def test_playback_urls_carry_cors_headers_for_an_allowed_origin(client, playing)
     response = client.get(f"{base}/main.m3u8", headers={"Origin": origin})
 
     assert response.headers["access-control-allow-origin"] == origin
+
+
+# ---------------------------------------------------------------- a stored pre-render plays from storage
+
+
+class FakeBucket:
+    """The stored render's objects, read through ``minio_service`` as the proxy reads them."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+        self.reads: list[tuple[str, int, int]] = []
+
+    def size(self, key: str) -> int | None:
+        data = self.objects.get(key)
+        return None if data is None else len(data)
+
+    def stream(self, key: str, *, offset: int = 0, length: int = 0):
+        self.reads.append((key, offset, length))
+        if key not in self.objects:
+            raise FileNotFoundError(key)
+        return iter([self.objects[key][offset : offset + length]])
+
+
+@pytest.fixture
+def bucket(monkeypatch) -> FakeBucket:
+    from app.services import minio_service
+
+    fake = FakeBucket()
+    monkeypatch.setattr(minio_service, "object_exists_and_size", fake.size)
+    monkeypatch.setattr(minio_service, "open_object_stream", fake.stream)
+    return fake
+
+
+def _source_of(url: str) -> str:
+    token = tokens.verify(_token_of(url))
+    assert token is not None, url
+    return token.source
+
+
+def _stored(db, owner, bucket, profile, *, route, max_height=720, segments=3):
+    from app.services.playback import pre_render_storage
+
+    record = pre_render_storage.render_record(
+        decision.PlaybackRoute(route), max_height, None, segments
+    )
+    row = _file(db, owner, {**profile, "render": record})
+    prefix = pre_render_storage.prefix_of(str(row.storage_path))
+    row.playback_path = pre_render_storage.playlist_key(str(row.storage_path))
+    db.commit()
+    bucket.objects = {
+        f"{prefix}main.m3u8": b'#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n',
+        f"{prefix}init.mp4": b"init-bytes",
+        **{f"{prefix}seg/{n}.m4s": f"segment-{n}-bytes".encode() for n in range(segments)},
+    }
+    return row, prefix
+
+
+def test_a_fresh_stored_render_plays_from_storage_and_the_engine_is_never_asked(
+    client, user_token_headers, normal_user, db_session, engine, bucket
+):
+    row, prefix = _stored(db_session, normal_user, bucket, _PROFILE_VIDEO, route="hls_video")
+
+    body = _open(client, user_token_headers, row).json()
+    base = _base(body["url"])
+    playlist = client.get(body["url"])
+    segment = client.get(f"{base}/seg/1.m4s")
+
+    assert (body["delivery"], body["playback"]) == ("hls", "transcoded")
+    assert _source_of(body["url"]) == tokens.SOURCE_STORED
+    assert playlist.status_code == status.HTTP_200_OK
+    assert playlist.content.startswith(b"#EXTM3U")
+    assert playlist.headers["content-type"] == "application/vnd.apple.mpegurl"
+    assert segment.content == b"segment-1-bytes"
+    assert segment.headers["cache-control"] == "private, max-age=3600"
+    assert engine.registered == {} and engine.requests == []
+    assert [key for key, _, _ in bucket.reads] == [f"{prefix}main.m3u8", f"{prefix}seg/1.m4s"]
+
+
+def test_a_stored_render_plays_while_the_engine_is_down(
+    client, user_token_headers, normal_user, db_session, engine, bucket, monkeypatch
+):
+    monkeypatch.setattr(engine_playback, "playback_available", lambda: False)
+    row, _ = _stored(db_session, normal_user, bucket, _PROFILE_COPY, route="hls_copy")
+
+    body = _open(client, user_token_headers, row).json()
+
+    assert (body["delivery"], body["playback"]) == ("hls", "remuxed")
+    assert client.get(body["url"]).status_code == status.HTTP_200_OK
+
+
+def test_a_range_of_a_stored_segment_is_answered_206(
+    client, user_token_headers, normal_user, db_session, engine, bucket
+):
+    row, prefix = _stored(db_session, normal_user, bucket, _PROFILE_VIDEO, route="hls_video")
+    base = _base(_open(client, user_token_headers, row).json()["url"])
+
+    response = client.get(f"{base}/seg/0.m4s", headers={"Range": "bytes=2-5"})
+
+    assert response.status_code == status.HTTP_206_PARTIAL_CONTENT
+    assert response.content == b"gmen"
+    assert response.headers["content-range"] == "bytes 2-5/15"
+    assert bucket.reads[-1] == (f"{prefix}seg/0.m4s", 2, 4)
+
+
+def test_a_segment_past_the_stored_count_and_a_retired_render_are_the_uniform_404(
+    client, user_token_headers, normal_user, db_session, engine, bucket
+):
+    row, _ = _stored(db_session, normal_user, bucket, _PROFILE_VIDEO, route="hls_video")
+    base = _base(_open(client, user_token_headers, row).json()["url"])
+
+    past = client.get(f"{base}/seg/3.m4s")
+    bucket.objects = {}
+    retired = client.get(f"{base}/main.m3u8")
+
+    assert past.status_code == retired.status_code == status.HTTP_404_NOT_FOUND
+    assert past.json() == retired.json() == _NOT_FOUND
+
+
+def test_a_render_made_at_another_height_is_stale_and_the_engine_transcodes(
+    client, user_token_headers, normal_user, db_session, engine, bucket
+):
+    """DEFECT: an admin's new ``max_height`` kept serving renders made at the old one."""
+    row, _ = _stored(
+        db_session, normal_user, bucket, _PROFILE_VIDEO, route="hls_video", max_height=1080
+    )
+
+    body = _open(client, user_token_headers, row).json()
+
+    assert _source_of(body["url"]) == tokens.SOURCE_ENGINE
+    ((_sid, spec),) = engine.registered.items()
+    assert spec["max_height"] == 720
+    assert bucket.reads == []
+
+
+def test_a_height_change_does_not_stale_a_render_with_no_picture_to_scale(
+    client, user_token_headers, normal_user, db_session, engine, bucket
+):
+    """CONTROL: an audio rendition (and a copied picture) has no height to be stale about."""
+    row, _ = _stored(
+        db_session, normal_user, bucket, _PROFILE_AUDIO, route="hls_audio", max_height=1080
+    )
+
+    body = _open(client, user_token_headers, row).json()
+
+    assert _source_of(body["url"]) == tokens.SOURCE_STORED
+    assert engine.registered == {}
+
+
+def test_a_client_that_cannot_decode_the_copied_picture_never_gets_the_stored_copy(
+    client, user_token_headers, normal_user, db_session, engine, bucket
+):
+    """The transcode it asks for is another route than the stored copy rendition."""
+    row, _ = _stored(db_session, normal_user, bucket, _PROFILE_COPY, route="hls_copy")
+
+    body = _open(client, user_token_headers, row, "client_codec").json()
+
+    assert body["playback"] == "transcoded"
+    assert _source_of(body["url"]) == tokens.SOURCE_ENGINE

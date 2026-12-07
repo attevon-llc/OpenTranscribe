@@ -4,8 +4,10 @@
   request: one SELECT by ``media_file.uuid`` (unique index), filtered by the one availability
   rule, so a trashed, quarantined or deleted file stops playing before its token expires.
 * :func:`store_profile` is the one writer of ``media_file.playback_profile``.
-* :func:`pre_render_row`, :func:`pre_render_page` and :func:`set_pre_render_path` serve the
-  ``pre_render`` storage mode (the page walks the primary key, as the migration pages do).
+* :func:`pre_render_row`, :func:`pre_render_page`, :func:`set_pre_render_path` and
+  :func:`retire_stored_render` serve the ``pre_render`` storage mode (the page walks the primary
+  key, as the migration pages do). A stored render's record lives in the profile document
+  (``pre_render_storage.RENDER_KEY``), written and removed in the same UPDATE as its path.
 * :func:`legacy_rendition_page` and :func:`profileless_page` page the one-time migration by
   ``media_file.id`` cursor (primary key; the first also by the partial index
   ``uq_media_file_playback_path``), never ``OFFSET``.
@@ -27,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.services.file_availability import available_pred
+from app.services.playback.pre_render_storage import RENDER_KEY
 
 #: Suffix of the stored AAC/M4A renditions v0.8.0 retires (plan section 7).
 LEGACY_RENDITION_SUFFIX = ".playback.m4a"
@@ -110,12 +113,15 @@ def file_uuid_of(db: Session, file_id: int) -> str | None:
 
 
 def pre_render_page(db: Session, after_id: int, limit: int) -> list[PreRenderRow]:
-    """Available files with an original and a profile but no stored rendition, by id cursor."""
+    """Available files with an original and a profile, stored render or not, by id cursor.
+
+    Whether a file still needs a render (none, or one made for other settings) is decided from
+    the row (``pre_render_storage.fresh_segments``), not in SQL.
+    """
     rows = (
         db.query(*_PRE_RENDER_COLUMNS)
         .filter(
             MediaFile.playback_profile.is_not(None),
-            MediaFile.playback_path.is_(None),
             MediaFile.storage_path.is_not(None),
             MediaFile.storage_path != "",
             available_pred(),
@@ -128,12 +134,37 @@ def pre_render_page(db: Session, after_id: int, limit: int) -> list[PreRenderRow
     return _pre_render_rows(rows)
 
 
-def set_pre_render_path(db: Session, file_id: int, path: str) -> bool:
-    """Point a file at its stored rendition, only while it has none. Does not commit."""
+def _profile_or_empty() -> Any:
+    return func.coalesce(MediaFile.playback_profile, literal({}, type_=JSONB))
+
+
+def set_pre_render_path(db: Session, file_id: int, path: str, record: dict[str, Any]) -> bool:
+    """Point a file at its stored render and record what it was made for, only while it has none.
+
+    Does not commit.
+    """
     result = db.execute(
         update(MediaFile)
         .where(MediaFile.id == file_id, MediaFile.playback_path.is_(None))
-        .values(playback_path=path)
+        .values(
+            playback_path=path,
+            playback_profile=_profile_or_empty().op("||")(
+                literal({RENDER_KEY: record}, type_=JSONB)
+            ),
+        )
+    )
+    return bool(cast(CursorResult[Any], result).rowcount)
+
+
+def retire_stored_render(db: Session, file_id: int, path: str) -> bool:
+    """Unlink a stale stored render (its path and its record), only while ``path`` is still it.
+
+    Does not commit; the caller deletes the objects after the commit.
+    """
+    result = db.execute(
+        update(MediaFile)
+        .where(MediaFile.id == file_id, MediaFile.playback_path == path)
+        .values(playback_path=None, playback_profile=_profile_or_empty().op("-")(RENDER_KEY))
     )
     return bool(cast(CursorResult[Any], result).rowcount)
 

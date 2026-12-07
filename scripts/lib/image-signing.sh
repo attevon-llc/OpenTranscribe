@@ -251,7 +251,6 @@ imgsign_verify_attestation() { _imgsign_verify_with_keyring verify-attestation "
 
 # One line per published leg tag: `<component>\t<repo>:<vX.Y.Z>-<cap>-<arch>`.
 # Args: $1 version · $2 repos_tsv (component<TAB>repo) · $3 list-platforms output.
-# `blackwell` never carries :vX.Y.Z and is skipped, exactly as 80-publish.sh does.
 imgsign_leg_refs() {
     local version="$1" repos_tsv="$2" platform_tsv="$3"
     local -A repo_of=()
@@ -260,7 +259,7 @@ imgsign_leg_refs() {
         [[ -n "$component" ]] && repo_of["$component"]="$repo"
     done <<<"$repos_tsv"
     while IFS=$'\t' read -r component capability platforms; do
-        [[ -n "$component" && "$component" != "blackwell" && -n "${repo_of[$component]:-}" ]] || continue
+        [[ -n "$component" && -n "${repo_of[$component]:-}" ]] || continue
         local -a plats
         IFS=',' read -r -a plats <<<"$platforms"
         for plat in "${plats[@]}"; do

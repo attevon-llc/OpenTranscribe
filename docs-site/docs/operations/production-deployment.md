@@ -186,7 +186,7 @@ OpenTranscribe uses a layered Docker Compose pattern. Production deployments com
 The base `docker-compose.yml` is combined with `docker-compose.prod.yml` (Docker Hub images and pull
 policies) and, when `NGINX_SERVER_NAME` is set, `docker-compose.nginx.yml` (the HTTPS reverse proxy).
 The one-shot `migrate` service applies database migrations before `backend` and the workers start.
-Hardware overlays (GPU, CPU-only, lite, offline, GPU split, NAS, database roles, monitoring, PKI) are
+Hardware overlays (GPU, CPU-only, lite, offline, NAS, database roles, monitoring, PKI) are
 added by the scripts when their conditions hold; the full table is in
 [Deployment configuration](./deployment-configuration.md), and
 `./opentranscribe.sh compose-files` prints the exact chain your install resolved.

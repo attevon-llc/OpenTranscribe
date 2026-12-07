@@ -1,9 +1,8 @@
 """`opentranscribe.sh`'s compose-overlay selection, exercised without GPU hardware.
 
-`get_compose_files()` decides which of `docker-compose.gpu.yml`,
-`docker-compose.blackwell.yml`, the nginx overlay and the scheduled-backup overlay a
-deployment runs. It is the single most consequential branch in the shipped script:
-picking the wrong one means the app runs on the wrong image (Blackwell), or on the CPU
+`get_compose_files()` decides which of `docker-compose.gpu.yml`, the nginx overlay and the
+scheduled-backup overlay a deployment runs. It is the single most consequential branch in
+the shipped script: picking the wrong one means the app runs on the CPU
 when a GPU is present, or without the reverse proxy the operator configured.
 
 Nothing tested it. The release rehearsal that was supposed to
@@ -13,7 +12,7 @@ layer was dead code at rehearsal time — see
 half of the fix; the rehearsal now drives the real command for the slow half.
 
 They run the REAL script through its `compose-files` arm with `docker` and `nvidia-smi`
-stubbed on `PATH`, so every branch — including Blackwell, which no machine here has —
+stubbed on `PATH`, so every branch
 is reachable in milliseconds with no daemon and no card. Same convention as
 `test_install_upgrade_scripts.py` (pytest + subprocess + stubs); this repo has no
 `.bats` harness and does not need one for this.
@@ -47,11 +46,9 @@ pytestmark = pytest.mark.skipif(
 BASE = "docker-compose.yml"
 PROD = "docker-compose.prod.yml"
 GPU = "docker-compose.gpu.yml"
-BLACKWELL = "docker-compose.blackwell.yml"
 NGINX = "docker-compose.nginx.yml"
 BACKUP = "docker-compose.backup.yml"
 ENGINE_GPU = "docker-compose.engine-gpu.yml"
-GPU_SPLIT = "docker-compose.gpu-split.yml"
 LITE = "docker-compose.lite.yml"
 DB_ROLES = "docker-compose.db-roles.yml"
 
@@ -61,11 +58,9 @@ ALL_OVERLAYS = (
     BASE,
     PROD,
     GPU,
-    BLACKWELL,
     NGINX,
     BACKUP,
     ENGINE_GPU,
-    GPU_SPLIT,
     LITE,
     DB_ROLES,
     DEMO,
@@ -101,8 +96,8 @@ def _make_deployment(
 def _make_stubs(tmp_path: Path, *, nvidia_runtime: bool, compute_cap: str) -> Path:
     """`docker` and `nvidia-smi` stand-ins, so every GPU branch is reachable on any host.
 
-    `detect_nvidia_runtime` greps `docker info` for `Runtimes.*nvidia`; `is_blackwell_gpu`
-    reads `nvidia-smi --query-gpu=compute_cap`. Nothing else in this arm shells out.
+    `detect_nvidia_runtime` greps `docker info` for `Runtimes.*nvidia`. `nvidia-smi` is stubbed
+    too so nothing in this arm can reach the host's real card.
     """
     bin_dir = tmp_path / "stubbin"
     bin_dir.mkdir()
@@ -174,40 +169,6 @@ def test_ordinary_nvidia_gpu_selects_the_generic_overlay(tmp_path: Path):
     chain, stderr = _resolve(tmp_path, nvidia_runtime=True, compute_cap="8.6")
     assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU], chain
     assert "GPU acceleration enabled" in stderr, stderr
-
-
-def test_blackwell_gpu_selects_the_blackwell_overlay_not_the_generic_one(tmp_path: Path):
-    """SM_12x (DGX Spark / GB10) needs its own image; the generic one does not work there.
-
-    This is the branch no machine in this project can reach, which is exactly why it
-    needs a stub test: the release rehearsal ran on 8.6 hardware and could never have
-    exercised it.
-    """
-    chain, stderr = _resolve(tmp_path, nvidia_runtime=True, compute_cap="12.1")
-    assert _files(chain) == [BASE, PROD, BLACKWELL, ENGINE_GPU], chain
-    assert GPU not in chain, f"generic GPU overlay must NOT be added alongside Blackwell: {chain}"
-    assert "Blackwell GPU overlay enabled" in stderr, stderr
-
-
-def test_blackwell_host_falls_back_silently_when_the_overlay_was_never_downloaded(
-    tmp_path: Path,
-):
-    """The regression release-manifest.txt's header documents, reproduced deliberately.
-
-    `[ -f docker-compose.blackwell.yml ]` turns a missing overlay into a *silent*
-    fallback to the generic GPU overlay — i.e. the wrong image, with no error. This
-    test pins that behaviour so the next test (the manifest coupling) is visibly the
-    only thing standing between a user and it.
-    """
-    chain, _ = _resolve(
-        tmp_path,
-        nvidia_runtime=True,
-        compute_cap="12.1",
-        overlays=(BASE, PROD, GPU, NGINX, BACKUP),
-    )
-    assert _files(chain) == [BASE, PROD, GPU], (
-        f"expected the documented silent fallback to the generic overlay, got: {chain}"
-    )
 
 
 def test_no_nvidia_runtime_selects_no_gpu_overlay(tmp_path: Path):
@@ -342,7 +303,7 @@ def test_engine_gpu_reservation_is_omitted_for_a_lite_deployment(tmp_path: Path)
 
 
 def test_a_release_that_predates_the_overlay_file_resolves_without_it(tmp_path: Path):
-    chain, _ = _resolve(tmp_path, overlays=(BASE, PROD, GPU, BLACKWELL, NGINX, BACKUP))
+    chain, _ = _resolve(tmp_path, overlays=(BASE, PROD, GPU, NGINX, BACKUP))
     assert _files(chain) == [BASE, PROD, GPU], chain
 
 
@@ -369,107 +330,6 @@ def test_base_compose_always_comes_first_and_prod_second(tmp_path: Path):
 def test_a_deployment_without_the_prod_overlay_still_resolves(tmp_path: Path):
     chain, _ = _resolve(tmp_path, nvidia_runtime=False, compute_cap="", overlays=(BASE,))
     assert _files(chain) == [BASE], chain
-
-
-# --------------------------------------------------------------------------- #
-# GPU split overlay (issue #708): opentranscribe.sh had ZERO references to
-# gpu-split before this — `rg 'gpu-split|GPU_SPLIT' opentranscribe.sh` returned
-# nothing, so a self-hosted install had no way to select the overlay even once
-# it was added to release-manifest.txt. gpu_split_active() is the single gate,
-# keyed on the SAME ENGINE_GPU_SPLIT variable dispatch.py's gpu_split_enabled()
-# reads to route work onto the split queues — one operator-facing switch for
-# both halves.
-# --------------------------------------------------------------------------- #
-
-
-def test_gpu_split_overlay_is_not_selected_by_default(tmp_path: Path):
-    """.env.example ships ENGINE_GPU_SPLIT=false, so a plain install must not load it."""
-    chain, _ = _resolve(tmp_path, nvidia_runtime=True, compute_cap="8.6")
-    assert GPU_SPLIT not in _files(chain), chain
-
-
-def test_gpu_split_overlay_needs_the_dedicated_toggle_not_just_device_ids(tmp_path: Path):
-    """GPU_TRANSCRIBE_DEVICE_ID / GPU_DIARIZE_DEVICE_ID ship set in .env.example too
-    (0 and 1) — keying selection off their presence would enable the overlay for
-    every install, the same trap issue #616 already caught for the backup overlay."""
-    chain, _ = _resolve(
-        tmp_path,
-        nvidia_runtime=True,
-        compute_cap="8.6",
-        env_lines=("GPU_TRANSCRIBE_DEVICE_ID=0", "GPU_DIARIZE_DEVICE_ID=1"),
-    )
-    assert GPU_SPLIT not in _files(chain), chain
-
-
-def test_gpu_split_overlay_loads_when_engine_gpu_split_is_true(tmp_path: Path):
-    chain, stderr = _resolve(
-        tmp_path,
-        nvidia_runtime=True,
-        compute_cap="8.6",
-        env_lines=("ENGINE_GPU_SPLIT=true",),
-    )
-    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU, GPU_SPLIT], chain
-    assert "GPU split overlay enabled" in stderr, stderr
-
-
-def test_gpu_split_overlay_is_case_insensitive_on_the_toggle(tmp_path: Path):
-    """The app-side gpu_split_enabled() normalises case; this script's gate must match
-    it exactly, or the two halves of the single switch can disagree."""
-    chain, _ = _resolve(
-        tmp_path,
-        nvidia_runtime=True,
-        compute_cap="8.6",
-        env_lines=("ENGINE_GPU_SPLIT=True",),
-    )
-    assert GPU_SPLIT in _files(chain), chain
-
-
-def test_gpu_split_overlay_is_skipped_without_an_nvidia_runtime(tmp_path: Path):
-    """A GPU-reservation overlay cannot load on a host with no GPU at all."""
-    chain, _ = _resolve(
-        tmp_path,
-        nvidia_runtime=False,
-        compute_cap="",
-        env_lines=("ENGINE_GPU_SPLIT=true",),
-    )
-    assert GPU_SPLIT not in _files(chain), chain
-
-
-def test_gpu_split_overlay_is_skipped_under_force_cpu_mode(tmp_path: Path):
-    """FORCE_CPU_MODE is the authoritative opt-out even with an nvidia runtime present
-    (WSL2 can advertise the runtime with no working adapter passthrough)."""
-    chain, _ = _resolve(
-        tmp_path,
-        nvidia_runtime=True,
-        compute_cap="8.6",
-        env_lines=("ENGINE_GPU_SPLIT=true", "FORCE_CPU_MODE=true"),
-    )
-    assert GPU_SPLIT not in _files(chain), chain
-
-
-def test_gpu_split_toggle_without_the_overlay_file_falls_back_silently(tmp_path: Path):
-    """Same `[ -f ... ]` fallthrough shape as the Blackwell overlay: an install predating
-    the manifest entry, or one whose download 404'd, must not crash — it just runs
-    without the split (i.e. every job stays on the shared 'gpu' queue)."""
-    chain, _ = _resolve(
-        tmp_path,
-        nvidia_runtime=True,
-        compute_cap="8.6",
-        overlays=(BASE, PROD, GPU, NGINX, BACKUP),  # no GPU_SPLIT on disk
-        env_lines=("ENGINE_GPU_SPLIT=true",),
-    )
-    assert _files(chain) == [BASE, PROD, GPU], chain
-
-
-def test_gpu_split_combines_with_the_engine_gpu_reservation(tmp_path: Path):
-    """The two overlays are independent selections; neither suppresses the other."""
-    chain, _ = _resolve(
-        tmp_path,
-        nvidia_runtime=True,
-        compute_cap="8.6",
-        env_lines=("ENGINE_GPU_SPLIT=true",),
-    )
-    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU, GPU_SPLIT], chain
 
 
 # --------------------------------------------------------------------------- #
@@ -662,7 +522,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
     uncovered = []
     for name in sorted(full_image_services):
         if (base_services.get(name) or {}).get("profiles"):
-            continue  # gpu-scale / gpu-split: not started by a lite deployment
+            continue  # gpu-scale: not started by a lite deployment
         override = lite_services.get(name) or {}
         if override.get("image") or _replicas(override) == 0:
             continue

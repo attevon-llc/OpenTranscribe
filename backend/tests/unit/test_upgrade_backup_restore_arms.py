@@ -418,7 +418,7 @@ restore_database
 
 
 def test_arms_handle_a_long_compose_chain(tmp_path: Path):
-    """A 6-pair `-f` chain (base + prod + nginx + gpu + blackwell + local) must survive
+    """A 6-pair `-f` chain (base + prod + nginx + gpu + engine-gpu + local) must survive
     intact through every layer: the arm's call into restore_database, restore_database's
     own `local compose_files="$1"`, and every `docker compose $compose_files ...` call site
     inside it (including the restart_services array build) — all the way to a completed
@@ -433,7 +433,7 @@ def test_arms_handle_a_long_compose_chain(tmp_path: Path):
     dump.write_text(_FAKE_DUMP)
     chain = (
         "-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.nginx.yml "
-        "-f docker-compose.gpu.yml -f docker-compose.blackwell.yml -f docker-compose.local.yml"
+        "-f docker-compose.gpu.yml -f docker-compose.engine-gpu.yml -f docker-compose.local.yml"
     )
     body = _backup_restore_arm()
     snippet = f"""

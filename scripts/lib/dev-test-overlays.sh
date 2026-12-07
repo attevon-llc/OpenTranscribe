@@ -163,7 +163,6 @@ declare -A OVERLAY_TEARDOWN_EXEMPT=(
 declare -A EXEMPT_WITH_FLAGS=(
     [authentik-test]="verified (Opus investigation behind issue #630): no e2e test in this repo actually exercises the running Authentik container — only Authentik-shaped string fixtures against pure functions"
     [backup]="binds a live host directory, declares no container_name or port; nothing this script drives needs it"
-    [gpu-split]="a distinct GPU-worker-topology change like --gpu-scale, not a container overlay; no test selector this script drives needs it"
     [llm-test]="reserves a real GPU for minutes at a time, so it is handled by run-dev-tests.sh's own --with-pipeline-smoke / --with-summary-eval block directly (bring-up/health-wait/teardown), not by this table's generic auto-detected tiers — opt-in only, never auto-started under --full/--all-overlays"
     [engine-sweep]="mounts SWEEP-ONLY, NOT MEASURED configuration values into the engine; only the wave sweep may ask for it, never an automatic gate"
     [embeddings]="optional TEI sidecar for the remote search embedding provider; the default gate runs the opensearch provider, so it is exercised only by the search-embeddings wave (parity, throughput) that starts it explicitly, never auto-started under --full/--all-overlays"

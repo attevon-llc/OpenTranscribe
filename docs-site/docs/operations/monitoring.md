@@ -361,7 +361,7 @@ The frontend container reads `FLOWER_USER` and `FLOWER_PASSWORD` when it starts 
 ### Queue Architecture
 
 Each workload type has its own queue and worker (`gpu`, `download`, `cpu`, `redaction`, `cloud-asr`,
-`nlp`, `embedding`, and `gpu-transcribe` / `gpu-diarize` with the GPU-split overlay). The queue-to-worker
+`nlp`, and `embedding`). The queue-to-worker
 table with default concurrency is in
 [Performance Tuning: Worker Configuration](./performance-tuning.md#worker-configuration).
 

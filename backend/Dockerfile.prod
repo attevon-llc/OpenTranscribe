@@ -237,13 +237,12 @@ ENV PATH=/home/appuser/.local/bin:$PATH \
     HF_HOME=/home/appuser/.cache/huggingface \
     NLTK_DATA=/home/appuser/.cache/nltk_data
 
-# No third-party telemetry or update checks from a running container: pyannote's OTLP
-# metrics to otel.pyannote.ai, huggingface_hub telemetry, DO_NOT_TRACK for any library
-# honoring it, and deno's daily dl.deno.land release check. Evidence per switch:
+# No third-party telemetry or update checks from a running container:
+# huggingface_hub telemetry, DO_NOT_TRACK for any library honoring it, and deno's daily
+# dl.deno.land release check. Evidence per switch:
 # app/core/privacy_env.py (the in-code backstop); guarded by
 # tests/unit/test_telemetry_disabled.py.
-ENV PYANNOTE_METRICS_ENABLED=false \
-    HF_HUB_DISABLE_TELEMETRY=1 \
+ENV HF_HUB_DISABLE_TELEMETRY=1 \
     DO_NOT_TRACK=1 \
     DENO_NO_UPDATE_CHECK=1
 
@@ -270,17 +269,6 @@ COPY --chown=appuser:appuser . .
 # position affects is cache reuse.
 ARG APP_VERSION=unknown
 ENV APP_VERSION=${APP_VERSION}
-
-# Make CUDA ordinals match nvidia-smi, NVML and Docker's `device_ids` (issue #719).
-# CUDA's default FASTEST_FIRST ordering does NOT match nvidia-smi on multi-GPU hosts
-# (measured: nvidia-smi 0=A6000/1=RTX3080Ti/2=A6000 vs CUDA 0=A6000/1=A6000/2=RTX3080Ti),
-# so an ordinal derived from GPU_DEVICE_ID could select a card the deployment does not own.
-# Set as image ENV, not compose `environment:`, for two reasons: it must be in place before
-# the process starts (there is no safe point to set it after the first CUDA call), and the
-# API and every Celery worker run from this one image with only
-# their CMD replaced — a per-service compose entry would have to be repeated on a dozen
-# services and would silently miss the next one added.
-ENV CUDA_DEVICE_ORDER=PCI_BUS_ID
 
 # Reserve the pipeline's shared-volume mount point. A named volume inherits the image
 # directory's ownership at creation, so without this it lands root-owned and the non-root

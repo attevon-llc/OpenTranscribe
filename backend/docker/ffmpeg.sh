@@ -1,6 +1,6 @@
 #!/bin/bash
-# Build, install and check the FFmpeg every backend image ships (Dockerfile.prod, .lite and
-# .blackwell all call this; it is the only place the version, checksum and configure flags live).
+# Build, install and check the FFmpeg every backend image ships (Dockerfile.prod and
+# .lite call this; it is the only place the version, checksum and configure flags live).
 #
 # Why from source: Debian's ffmpeg carries CVEs Debian will not fix, and its dependency chain
 # (libxml2, libbluray, librsvg, ...) carries more. This builds the signed upstream release with
@@ -51,7 +51,7 @@ CONFIGURE_FLAGS=(
     --enable-iconv
 )
 
-# Package names are identical on Debian trixie and Ubuntu 24.04 (the Blackwell base).
+# Package names are Debian trixie's.
 BUILD_PACKAGES=(
     build-essential ca-certificates curl nasm pkg-config xz-utils
     libx264-dev libmp3lame-dev libdav1d-dev libwebp-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev

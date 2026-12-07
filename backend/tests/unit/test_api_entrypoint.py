@@ -20,7 +20,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "backend" / "scripts" / "api-start.sh"
-DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite", "Dockerfile.blackwell")
+DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite")
 
 #: Variables a production chain refuses to render without; values are placeholders.
 _RENDER_ENV = {"FLOWER_PASSWORD": "x", "POSTGRES_PASSWORD": "x"}

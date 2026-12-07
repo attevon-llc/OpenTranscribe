@@ -37,8 +37,7 @@ step: if a package is only ever installed inside the image, it belongs in one of
 service from `Dockerfile.prod`, bind-mounts `./backend:/app` over it, and runs
 `uvicorn --reload`. So dev and prod share one dependency set — pinning `requirements.txt` aligns
 the dev containers, the prod containers and the venv in a single move. (Only the *frontend* has a
-`Dockerfile.dev`, for Vite HMR.) `Dockerfile.blackwell` installs the same
-`requirements.txt` too; `Dockerfile.lite` installs `requirements-lite.txt` (table below).
+`Dockerfile.dev`, for Vite HMR.) `Dockerfile.lite` installs `requirements-lite.txt` (table below).
 
 ⚠️ **Interpreter parity is NOT guaranteed, only package parity.** `Dockerfile.prod` is
 `python:3.13-slim-trixie`; this host ships 3.11 and 3.12, so `backend/venv` currently runs
@@ -101,12 +100,6 @@ image 3.10.3, and 3.10 refuses multiply-linked files, so `split_sentences_nltk` 
 call in the backend and both transcription workers **while the host suite passed**. The gate was
 structurally incapable of seeing it.
 
-⚠️ **A branch name is a revision and still not a pin.** `pyannote.audio` is our own fork and was
-installed from `@gpu-optimizations` — which *looks* specific, and is worse than a `>=` floor for
-exactly that reason: two builds a week apart ship different diarization code from an identical
-requirements file. It is pinned to a commit SHA in `requirements.txt` **and** in
-`Dockerfile.blackwell`, which installs the same fork separately. Update both together.
-
 To change a dependency: edit the `==` version, rebuild, run the suite. To refresh the whole tree,
 resolve it with `pip-compile` (pip-tools) in a container matching the image's Python and copy the
 versions back — do it deliberately, in its own commit, so a dependency bump is visible in a PR
@@ -117,7 +110,7 @@ One file per environment, all fully pinned:
 
 | File | Installed by |
 |---|---|
-| `requirements.txt` | `Dockerfile.prod`, `Dockerfile.blackwell`, the dev venv |
+| `requirements.txt` | `Dockerfile.prod`, the dev venv |
 | `requirements-nodeps.txt` | the same, as a second `--no-deps` step |
 | `requirements-lite.txt` | `Dockerfile.lite` (CPU-only image) |
 | `requirements-ci.txt` | GitHub Actions (CPU-only) |
@@ -150,8 +143,7 @@ it, so the pins cannot drift between the venv and that image.
 ⚠️ **A model or dataset the app cannot run without belongs in a requirements file, not in a
 `RUN` line.** `en_core_web_sm` — the spaCy pipeline Presidio tokenizes with — was installed by
 `RUN python -m spacy download` in `Dockerfile.prod` alone. That resolved a version at BUILD time
-(unpinned), and `Dockerfile.blackwell` had no such step at all, so that image shipped PII
-redaction with no pipeline to tokenize with. It was then pinned by release URL in
+(unpinned). It was then pinned by release URL in
 `requirements.txt` (spaCy models are not published to PyPI). Since v0.8.0 (RF-R1) the backend
 has no spaCy at all: the engine reads the same `en_core_web_sm` 3.8.0 wheel through its own
 model manifest (`engine/models/manifest.toml`).

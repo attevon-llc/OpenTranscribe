@@ -12,7 +12,6 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   | `opentranscribe-backend` | `cuda` | `vX.Y.Z-cuda-amd64` | `vX.Y.Z` | digest-copy of the index |
   | `opentranscribe-backend-lite` | `cpu` | `vX.Y.Z-cpu-amd64`, `vX.Y.Z-cpu-arm64` | `vX.Y.Z` | digest-copy |
   | `opentranscribe-frontend` / `-docs` | `multiarch` | (no cap legs) | `vX.Y.Z` | digest-copy |
-  | `opentranscribe-backend` (`:blackwell`) | `blackwell` | `vX.Y.Z-blackwell-arm64` | — | `:blackwell` |
 
   `vX.Y.Z-cuda-arm64` is **reserved and not built**: no aarch64 CUDA torch wheel at the pinned
   version, `onnxruntime-gpu` has zero aarch64 wheels, and diar-native publishes no CUDA arm64
@@ -31,8 +30,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   It hard-exits if the `opentranscribe-multiarch` builder is missing (`setup-remote-builder.sh setup`).
 - `SKIP_SECURITY_SCAN=true` for quick iteration; `$0 lite` / `$0 backend` for one component;
   `$0 auto` builds only git-changed components (`backend` changes build **both** backend and lite,
-  since both come from `backend/`). `blackwell` is built **only on request** — never by
-  `all`/`auto`, and never published.
+  since both come from `backend/`).
 - ⚠️ **"Scanned, findings tolerable" and "never scanned" are DIFFERENT outcomes and must stay
   that way** (issue #681). `security-scan.sh` exits **1** for findings and **2** for could-not-scan
   (unknown component, image unobtainable, a sub-scan that died without recording a verdict);
@@ -122,7 +120,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   component→repo map from). `docker-build-push.sh` validates `BUILT_COMPONENTS` against that
   before pulling anything, and both its pull dispatches have a failing `*)`. Adding a component
   means adding it there; forgetting is loud instead of a green run over an unscanned published
-  image. `lite` and `blackwell` are in it as of #680. **The platform table's key set must EQUAL
+  image. `lite` is in it as of #680. **The platform table's key set must EQUAL
   that list** — `assert_platform_table_matches_scan_components` checks it on every run, because
   a component in one table and not the other is either unscanned or built with an empty platform
   list. Guarded by `scripts/tests/test-scan-not-a-pass.sh` (prints its own pass count) and
@@ -138,8 +136,8 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   contain **zero** `package.json` files (`find / -name package.json` → 0 in both published
   v0.5.0 images), so those manifests' `license` fields never reach a scan; syft catalogues
   **nothing at all** from a `pyproject.toml` — a control with `[project] name/version/license`
-  produced an empty artifact list as a `dir:` scan *and* inside an image — so the backend/lite/
-  blackwell images cannot be fixed that way even in principle (and `backend/pyproject.toml` is
+  produced an empty artifact list as a `dir:` scan *and* inside an image — so the backend/lite
+  images cannot be fixed that way even in principle (and `backend/pyproject.toml` is
   not copied into the image anyway); and `syft config` exposes `source.name`/`version`/
   `supplier` and **no licence field**, so syft cannot write CycloneDX's own
   `metadata.component.licenses`. What works is `org.opencontainers.image.licenses` on the

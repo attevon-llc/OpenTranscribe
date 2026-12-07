@@ -51,7 +51,7 @@ gr_die()  { echo -e "${GR_RED}${GR_BOLD}[guardrails] ✗ FATAL:${GR_NC} $*" >&2;
 #
 # ⚠️ An interpolated entry is RESOLVED to its default, not skipped. The three
 # `${COMPOSE_PROJECT_NAME:-opentranscribe}-celery-worker-gpu-*` services default to the
-# stock project, so a leftover `--gpu-scale` / `--gpu-split` worker is named exactly what a
+# stock project, so a leftover `--gpu-scale` worker is named exactly what a
 # stock install would create and DOES collide — dropping those entries (the first version
 # of this function) left the guard blind to three of the nineteen names it must cover.
 # An entry with no resolvable default (`${FOO}`) is dropped: nothing here can know its value,

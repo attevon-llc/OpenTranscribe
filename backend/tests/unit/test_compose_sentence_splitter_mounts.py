@@ -52,10 +52,9 @@ OVERLAYS = ("docker-compose.prod.yml", "docker-compose.offline.yml")
 
 #: The mount every splitter-dependent worker needs, by container SUFFIX.
 #:
-#: Matched on the tail rather than the full path: the images do not agree on the
-#: home directory — `Dockerfile.blackwell` runs as `user`, so its cache is
-#: `/home/user/.cache/nltk_data` — and hardcoding `/home/appuser` made every
-#: Blackwell mount invisible to this test while looking thorough.
+#: Matched on the tail rather than the full path: an image whose user is not
+#: `appuser` has its cache under another home (`/home/user/.cache/nltk_data`), and
+#: hardcoding `/home/appuser` made such a mount invisible to this test while looking thorough.
 NLTK_CACHE_SUFFIX = ".cache/nltk_data"
 
 #: Seed of the call-graph walk: the only sentence splitter in the app.
@@ -364,13 +363,13 @@ def test_the_source_check_can_actually_fail() -> None:
 
 
 def test_the_mount_suffix_predicate_matches_a_non_appuser_home() -> None:
-    """``Dockerfile.blackwell`` runs as ``user``, not ``appuser``.
+    """An image that runs as ``user``, not ``appuser``, still has its mount seen.
 
-    Hardcoding ``/home/appuser`` made every Blackwell mount invisible to this
-    module while it looked thorough (issue #491 item 11).
+    Hardcoding ``/home/appuser`` made such a mount invisible to this module while it
+    looked thorough (issue #491 item 11).
     """
-    blackwell = {"volumes": ["${MODEL_CACHE_DIR:-./models}/nltk_data:/home/user/.cache/nltk_data"]}
-    assert any(t.endswith(NLTK_CACHE_SUFFIX) for t in _mount_targets(blackwell))
+    other_home = {"volumes": ["${MODEL_CACHE_DIR:-./models}/nltk_data:/home/user/.cache/nltk_data"]}
+    assert any(t.endswith(NLTK_CACHE_SUFFIX) for t in _mount_targets(other_home))
 
     without = {"volumes": ["${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch"]}
     assert not any(t.endswith(NLTK_CACHE_SUFFIX) for t in _mount_targets(without))

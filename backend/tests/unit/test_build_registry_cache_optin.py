@@ -110,8 +110,7 @@ def test_every_release_built_component_passes_cache_args_to_buildx() -> None:
     """A helper nothing calls is a setting that silently does nothing.
 
     Checked structurally rather than by running a build: the four buildx invocations live in
-    build_one_leg (backend + lite), build_frontend and build_docs. `blackwell` is excluded on
-    purpose — it is never built by `all`/`auto` and never published.
+    build_one_leg (backend + lite), build_frontend and build_docs.
     """
     text = PUSH_SH.read_text(encoding="utf-8")
     for func in ("build_one_leg", "build_frontend", "build_docs"):

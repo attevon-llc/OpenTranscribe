@@ -200,13 +200,6 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
-    ignore:
-      # nvcr.io/nvidia/pytorch major/minor bumps change the bundled CUDA toolkit and the exact
-      # torch/torchaudio/torchvision build that backend/Dockerfile.blackwell's capture/restore
-      # step preserves. Only real Blackwell (SM_121/GB10) hardware can validate that, not a CI
-      # runner. Bump by hand, alongside a hardware validation pass.
-      # Docs: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#ignore--
-      - dependency-name: "nvidia/pytorch"
 
   # Root compose files: the `image:` pins in docker-compose*.yml (postgres, the object
   # store, redis, opensearch, the HTTPS proxy's nginx, prometheus/grafana, test IdPs).

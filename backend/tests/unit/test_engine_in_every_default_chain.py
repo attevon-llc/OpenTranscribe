@@ -44,7 +44,6 @@ CHAINS: dict[str, tuple[tuple[str, ...], bool]] = {
     "prod-build": (("prod", "--build"), True),
     "lite": (("prod", "--lite"), True),
     "gpu-scale": (("dev", "--gpu-scale", "--gpu-device", "1"), True),
-    "gpu-split": (("dev", "--with-gpu-split", "--gpu-device", "1"), True),
     "fresh": (("dev", "--fresh", "enginedefault", "--port-offset", "800"), True),
 }
 

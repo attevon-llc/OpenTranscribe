@@ -4,11 +4,6 @@ A self-hosted install must send nothing to third parties on its own. Several dep
 phone home by default and read their opt-out switch from the environment at IMPORT time, so
 the switch only works if it is set before the library is first imported:
 
-* ``pyannote.audio`` (the pinned fork) builds an OTLP exporter to ``otel.pyannote.ai`` when
-  ``pyannote.audio.telemetry`` is imported, and if ``PYANNOTE_METRICS_ENABLED`` is unset it
-  writes ``"true"`` into the environment from its bundled ``config.yaml`` — after which a
-  ``setdefault`` here would be a no-op. Model/pipeline loads and every diarization run are
-  then reported (model origin, file duration, speaker counts, a per-process session id).
 * ``huggingface_hub`` snapshots ``HF_HUB_DISABLE_TELEMETRY`` / ``DO_NOT_TRACK`` into module
   constants at import; they control ``send_telemetry`` and the library/torch versions it
   appends to the User-Agent of model downloads.
@@ -25,7 +20,6 @@ import of every process entry point (``app.main``, ``app.core.celery``) —
 import os
 
 TELEMETRY_OFF_DEFAULTS: dict[str, str] = {
-    "PYANNOTE_METRICS_ENABLED": "false",
     "HF_HUB_DISABLE_TELEMETRY": "1",
     "DO_NOT_TRACK": "1",
     "DENO_NO_UPDATE_CHECK": "1",

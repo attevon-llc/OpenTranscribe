@@ -81,20 +81,6 @@ services:
       POSTGRES_PASSWORD: ""
       MIGRATION_DATABASE_URL: ""
 
-  celery-worker-gpu-transcribe:
-    environment:
-      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-}
-      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
-      POSTGRES_PASSWORD: ""
-      MIGRATION_DATABASE_URL: ""
-
-  celery-worker-gpu-diarize:
-    environment:
-      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-}
-      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
-      POSTGRES_PASSWORD: ""
-      MIGRATION_DATABASE_URL: ""
-
   celery-worker-gpu-scaled:
     environment:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-}

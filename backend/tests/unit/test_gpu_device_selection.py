@@ -2,46 +2,14 @@
 
 The test-harness half of #719 (PR #730) stopped *pytest* opening CUDA contexts on cards this
 project does not own. This file covers the static facts the runtime half still rests on: the
-backend images pin PCI-bus ordering (Docker's `device_ids: ['N']` uses the nvidia-smi / PCI
-index, and a naive `CUDA_VISIBLE_DEVICES=<host index>` makes CUDA vanish), the generated
-release-test `.env` never sets it, and the NVML monitor reports the card it was asked about.
+generated release-test `.env` never sets it, and the NVML monitor reports the card it was asked about.
 The Python-side device resolver went with the in-process models; `ot-engine` owns the card.
 """
 
 import re
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-# --- CUDA_DEVICE_ORDER must be pinned in the images ---------------------------
-
-DOCKERFILES = [
-    "backend/Dockerfile.prod",
-    "backend/Dockerfile.lite",
-    "backend/Dockerfile.blackwell",
-    "backend/Dockerfile.test",
-]
-
-
-@pytest.mark.parametrize("dockerfile", DOCKERFILES)
-def test_every_backend_image_pins_pci_bus_id_ordering(dockerfile):
-    """Ordinals must agree with nvidia-smi, NVML and Docker `device_ids`.
-
-    Set as image ENV rather than compose `environment:` because it must hold before
-    the process starts (there is no safe point to set it after the first CUDA call)
-    and because the API, every Celery worker and the diar-native sidecar all run from
-    this one image with only their CMD replaced — a per-service compose entry would
-    have to be repeated on a dozen services and would silently miss the next one.
-    """
-    path = REPO_ROOT / dockerfile
-    assert path.exists(), f"{dockerfile} missing — update this list if it was renamed"
-    text = path.read_text()
-    assert re.search(r"^ENV\s+CUDA_DEVICE_ORDER=PCI_BUS_ID\s*$", text, re.MULTILINE), (
-        f"{dockerfile} does not pin CUDA_DEVICE_ORDER=PCI_BUS_ID"
-    )
 
 
 # --- the generated release-test .env must not kill CUDA -----------------------

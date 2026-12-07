@@ -6,10 +6,10 @@
 # Both scenarios used to hand-build `-f docker-compose.yml -f docker-compose.prod.yml
 # [-f docker-compose.gpu.yml]` from their own TEST_USE_GPU variable. That is a second
 # implementation of `opentranscribe.sh:get_compose_files()`, and it meant the shipped
-# selector — GPU vs Blackwell vs CPU-only, nginx, scheduled backup — was never
-# exercised by a release gate. release-manifest.txt's own header records what that
-# costs: a fresh install on a Blackwell card silently fell back to the generic GPU
-# overlay (i.e. the wrong image), and no rehearsal could have seen it.
+# selector — GPU vs CPU-only, nginx, scheduled backup — was never exercised by a release
+# gate. release-manifest.txt's own header records what that costs: a fresh install
+# silently fell back to a different overlay than an upgraded one, and no rehearsal could
+# have seen it.
 #
 # The scenarios now bring stacks up with `./opentranscribe.sh start`, so the selector
 # runs for real. These helpers are the other half: they READ BACK what it chose and
@@ -56,9 +56,8 @@ cc_chain_files() {
 #   Honors the `optional` flag exactly as test-upgrade.sh's _replay_release_manifest
 #   does: an optional entry this SOURCE TREE does not actually carry is skipped, not
 #   reported. Both readers of release-manifest.txt used to disagree here — this one
-#   ignored `optional` outright — which is currently harmless (docker-compose.
-#   blackwell.yml and docker-compose.backup.yml, the only two optional entries, both
-#   exist in this checkout) but would silently produce a false FAIL in
+#   ignored `optional` outright — which is currently harmless (the optional
+#   overlays, such as docker-compose.backup.yml, all exist in this checkout) but would silently produce a false FAIL in
 #   cc_assert_chain's "every compose overlay ... was downloaded" check the day either
 #   one is genuinely absent from a release's source tree.
 cc_manifest_compose_overlays() {
@@ -79,10 +78,9 @@ cc_manifest_compose_overlays() {
 }
 
 # cc_expected_gpu_overlay INSTALL_DIR
-#   Echo the GPU overlay this HOST should get: "docker-compose.blackwell.yml",
-#   "docker-compose.gpu.yml", or "" for none. Derived from three facts, not from
-#   get_compose_files(): the operator's opt-out, docker's advertised runtimes, and the
-#   card's compute capability.
+#   Echo the GPU overlay this HOST should get: "docker-compose.gpu.yml", or "" for none.
+#   Derived from two facts, not from get_compose_files(): the operator's opt-out and
+#   docker's advertised runtimes.
 cc_expected_gpu_overlay() {
     local dir="$1"
 
@@ -115,11 +113,6 @@ cc_expected_gpu_overlay() {
         echo ""; return 0
     fi
 
-    local cap=""
-    cap="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d '[:space:]' || true)"
-    if [[ "$cap" == 12.* && -f "$dir/docker-compose.blackwell.yml" ]]; then
-        echo "docker-compose.blackwell.yml"; return 0
-    fi
     if [[ -f "$dir/docker-compose.gpu.yml" ]]; then
         echo "docker-compose.gpu.yml"; return 0
     fi
@@ -196,7 +189,7 @@ cc_assert_chain() {
     as_assert "$label: every file in the chain exists in the install" '(( ${#missing[@]} == 0 ))'
     ((${#missing[@]} == 0)) || cc_log "MISSING from $dir: ${missing[*]}"
 
-    # THE ASSERTION THAT WOULD HAVE CAUGHT THE BLACKWELL REGRESSION, on any host.
+    # THE ASSERTION THAT WOULD HAVE CAUGHT A MISSING-OVERLAY REGRESSION, on any host.
     # Every compose overlay release-manifest.txt promises must actually be on disk —
     # otherwise `[ -f ]` turns "selectable" into "silently skipped" for whichever
     # hardware needs it, and only that hardware ever finds out.
@@ -218,7 +211,7 @@ cc_assert_chain() {
     local got_gpu="" got_nginx="" got_backup=""
     for f in "${files[@]}"; do
         case "$f" in
-            docker-compose.gpu.yml | docker-compose.blackwell.yml) got_gpu="$f" ;;
+            docker-compose.gpu.yml) got_gpu="$f" ;;
             docker-compose.nginx.yml) got_nginx="$f" ;;
             docker-compose.backup.yml) got_backup="$f" ;;
         esac

@@ -2,12 +2,6 @@
 
 Every switch asserted here was verified against the shipped dependency, not assumed:
 
-* ``PYANNOTE_METRICS_ENABLED`` — the pinned pyannote.audio fork ships
-  ``telemetry/config.yaml`` with ``metrics_enabled: true`` and an OTLP exporter to
-  ``https://otel.pyannote.ai/v1/metrics``. Probed in the built image with HTTP intercepted:
-  unset (the old default) POSTed to otel.pyannote.ai; ``false`` made zero requests, including
-  on flush/shutdown. If unset at import, the module writes ``"true"`` into ``os.environ``
-  itself, so the code-level default must run BEFORE pyannote is imported.
 * ``HF_HUB_DISABLE_TELEMETRY`` / ``DO_NOT_TRACK`` — huggingface_hub reads them into module
   constants at import (``send_telemetry`` and the User-Agent version fingerprint).
   ``DO_NOT_TRACK=1`` also keeps OpenTranscribe's own opt-in usage report off (#1019), so an
@@ -45,7 +39,6 @@ REPO_ROOT = BACKEND_DIR.parent
 #: Env every backend-image container (API, every celery worker, beat, flower, sidecars)
 #: must get, with the value that turns the third-party call OFF.
 BACKEND_TELEMETRY_OFF = {
-    "PYANNOTE_METRICS_ENABLED": "false",
     "HF_HUB_DISABLE_TELEMETRY": "1",
     "DO_NOT_TRACK": "1",
     "DENO_NO_UPDATE_CHECK": "1",
@@ -62,10 +55,6 @@ DO_NOT_TRACK_READERS = {
 
 #: Values that would switch one of the above back ON if an overlay set them.
 _ENABLING = {"true", "1", "yes", "on"}
-_DISABLING_FOR = {
-    "PYANNOTE_METRICS_ENABLED": {"false", "0", "no", "off"},
-}
-
 #: Third-party images with their own phone-home, keyed by service name.
 THIRD_PARTY_OFF: dict[str, dict[str, str]] = {
     "minio": {"MINIO_UPDATE": "off", "MINIO_CALLHOME_ENABLE": "off"},
@@ -93,7 +82,7 @@ THIRD_PARTY_OFF: dict[str, dict[str, str]] = {
 
 #: Backend Dockerfiles whose images run the API/workers directly. Dockerfile.test builds
 #: FROM the prod image and inherits its ENV.
-BACKEND_DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite", "Dockerfile.blackwell")
+BACKEND_DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite")
 
 _INTERP = re.compile(r"^\$\{(?P<name>[A-Z0-9_]+)(?::?-(?P<default>[^}]*))?\}$")
 
@@ -200,7 +189,7 @@ def test_no_overlay_reenables_telemetry() -> None:
                     continue
                 checked += 1
                 value = (_effective_default(env[var]) or "").lower()
-                if value not in _DISABLING_FOR.get(var, _ENABLING):
+                if value not in _ENABLING:
                     violations.append(f"{compose_file.name}:{name}: {var}={value!r}")
     assert checked >= len(BACKEND_TELEMETRY_OFF), "no telemetry switch found in any compose file"
     assert violations == [], f"compose files re-enable telemetry: {violations}"
@@ -299,8 +288,8 @@ def test_npm_update_notifier_off_in_build_stages(dockerfile: str) -> None:
 
 # --- Real merge: what each deployment shape actually resolves to -----------------------
 
-#: Profile-gated services (gpu-scale, gpu-split) are resolved too via ``--profile *``, except
-#: for offline, whose overlay does not give the gpu-split services an image.
+#: Profile-gated services (gpu-scale) are resolved too via ``--profile *``, except for
+#: offline, whose overlay does not give them an image.
 COMBOS: dict[str, tuple[str, ...]] = {
     "dev": ("docker-compose.yml", "docker-compose.override.yml"),
     "prod": ("docker-compose.yml", "docker-compose.prod.yml"),
@@ -353,7 +342,7 @@ def test_resolved_config_has_telemetry_off(combo: str, tmp_path: Path) -> None:
     assert checked, f"{combo}: no backend-image service resolved"
 
 
-# --- Code-level backstop: set before pyannote / huggingface_hub can be imported ---------
+# --- Code-level backstop: set before huggingface_hub can be imported ---------
 
 _ENTRY_POINTS = ("app/main.py", "app/core/celery.py")
 _PRIVACY_MODULE = "app.core.privacy_env"
@@ -375,56 +364,19 @@ def _first_import(path: Path) -> str | None:
 def test_entry_point_imports_privacy_env_first(entry_point: str) -> None:
     assert _first_import(BACKEND_DIR / entry_point) == _PRIVACY_MODULE, (
         f"{entry_point}: `from app.core import privacy_env` must be its first import so the telemetry "
-        "opt-outs are in os.environ before anything can import pyannote/huggingface_hub"
+        "opt-outs are in os.environ before anything can import huggingface_hub"
     )
-
-
-def _modules_importing(prefixes: tuple[str, ...]) -> list[Path]:
-    hits = []
-    for path in sorted((BACKEND_DIR / "app").rglob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text())):
-            names = []
-            if isinstance(node, ast.Import):
-                names = [a.name for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module]
-            if any(n == p or n.startswith(p + ".") for n in names for p in prefixes):
-                hits.append(path)
-                break
-    return hits
-
-
-def test_pyannote_import_sites_import_privacy_env() -> None:
-    """Any module that imports pyannote.audio also pulls the backstop in at module level.
-
-    Covers a process that reaches pyannote through a path other than the two entry points
-    (a script, a REPL, a future entry point).
-    """
-    sites = _modules_importing(("pyannote.audio", "whisperx"))
-    assert sites, "expected at least the diarizer to import pyannote.audio"
-    missing = [
-        str(p.relative_to(BACKEND_DIR))
-        for p in sites
-        if _PRIVACY_MODULE
-        not in {
-            f"{n.module}.{n.names[0].name}"
-            for n in ast.parse(p.read_text()).body
-            if isinstance(n, ast.ImportFrom)
-        }
-    ]
-    assert not missing, f"must `from app.core import privacy_env` at module level: {missing}"
 
 
 _ORDER_PROBE = textwrap.dedent(
     """
     import importlib.abc, os, sys
-    WATCH = ("pyannote", "huggingface_hub", "transformers", "whisperx", "sentence_transformers")
+    WATCH = ("huggingface_hub", "transformers", "sentence_transformers")
     seen = []
     class Recorder(importlib.abc.MetaPathFinder):
         def find_spec(self, name, path=None, target=None):
             if name == "app.core.privacy_env" or name.split(".")[0] in WATCH:
-                seen.append((name, os.environ.get("PYANNOTE_METRICS_ENABLED"),
-                             os.environ.get("HF_HUB_DISABLE_TELEMETRY")))
+                seen.append((name, os.environ.get("HF_HUB_DISABLE_TELEMETRY")))
             return None
     sys.meta_path.insert(0, Recorder())
     import importlib
@@ -456,19 +408,19 @@ def test_privacy_env_runs_before_any_watched_import(entry_module: str) -> None:
     assert seen and seen[0][0] == _PRIVACY_MODULE, (
         f"{entry_module}: first watched import was {seen[:1]}, not {_PRIVACY_MODULE}"
     )
-    for name, pyannote_flag, hf_flag in seen[1:]:
-        assert (pyannote_flag, hf_flag) == ("false", "1"), f"{name} imported with telemetry on"
+    for name, hf_flag in seen[1:]:
+        assert hf_flag == "1", f"{name} imported with telemetry on"
     assert ast.literal_eval(env_line) == BACKEND_TELEMETRY_OFF
 
 
 def test_privacy_env_respects_operator_choice() -> None:
     """setdefault, not overwrite: an operator who opts in keeps their choice."""
     env = {k: v for k, v in os.environ.items() if k not in BACKEND_TELEMETRY_OFF}
-    env["PYANNOTE_METRICS_ENABLED"] = "true"
+    env["HF_HUB_DISABLE_TELEMETRY"] = "0"
     env["PYTHONPATH"] = str(BACKEND_DIR)
     code = (
         "import os, app.core.privacy_env;"
-        "print(os.environ['PYANNOTE_METRICS_ENABLED'], os.environ['HF_HUB_DISABLE_TELEMETRY'])"
+        "print(os.environ['HF_HUB_DISABLE_TELEMETRY'], os.environ['DO_NOT_TRACK'])"
     )
     out = subprocess.run(
         [sys.executable, "-c", code],
@@ -478,7 +430,7 @@ def test_privacy_env_respects_operator_choice() -> None:
         text=True,
         check=True,
     ).stdout.split()
-    assert out == ["true", "1"]
+    assert out == ["0", "1"]
 
 
 # --- OpenTranscribe's own opt-in usage report (issue #1019) ------------------------------

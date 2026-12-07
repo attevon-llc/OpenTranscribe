@@ -60,7 +60,6 @@ GPU_SCALE_FILES = (
     + ['docker-compose.gpu-scale.yml', 'docker-compose.bench-gpu.yml']
     + _ENGINE_GPU_FILES
 )
-GPU_SPLIT_FILES = _CORE_FILES + ['docker-compose.bench-gpu.yml'] + _ENGINE_GPU_FILES
 ALL_FILES = GPU_SCALE_FILES
 
 # VRAM ceilings (MB) used to pick the best stable concurrency per card.
@@ -78,7 +77,7 @@ MIN_FREE_GB = 30
 EXPECTED_PROVIDER = 'ot-engine/speakrs'
 
 
-#: The --pipeline-backend / --asr-* flags passed through to every benchmark_parallel run.
+#: The --asr-* flags passed through to every benchmark_parallel run.
 PIPELINE_ARGS: list[str] = []
 
 
@@ -100,18 +99,15 @@ FORBIDDEN_GPUS = forbidden_gpus_from_env(os.environ)
 @dataclass
 class Phase:
     name: str
-    mode: str  # solo | gpu-scale | gpu-split
+    mode: str  # solo | gpu-scale
     profile: str
-    gpu_device: int = 1  # host GPU to monitor + run on (solo); the scaled/transcribe card otherwise
+    gpu_device: int = 1  # host GPU to monitor + run on (solo); the scaled card otherwise
     sweep: list[int] = field(default_factory=list)  # solo concurrency sweep
     shuffle: bool = False
     sequential: bool = False
     # gpu-scale: scaled workers on scale_device_id, the default worker on default_device_id.
     scale_device_id: int = 2
     default_device_id: int = 1
-    # gpu-split: transcribe on one card, diarize on the other.
-    transcribe_device_id: int = 2
-    diarize_device_id: int = 1
     # default_run=False -> only runs when explicitly named in --phases (GPU 2 is usable only
     # when nvidia-smi shows it idle, so it must never run in a plain --full sweep).
     default_run: bool = True
@@ -129,7 +125,6 @@ PHASES: list[Phase] = [
     ),
     Phase('ti_solo', 'solo', 'by_duration', gpu_device=1, sweep=[1, 2, 3, 4]),
     Phase('dual_gpu_scale', 'gpu-scale', 'mixed', gpu_device=2, shuffle=True, default_run=False),
-    Phase('gpu_split', 'gpu-split', 'mixed', gpu_device=2, shuffle=True, default_run=False),
     Phase('duration_curve', 'solo', 'by_duration', gpu_device=1, sequential=True),
 ]
 
@@ -532,9 +527,8 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         'ENABLE_VRAM_PROFILING': 'true',
         'GPU_SCALE_ENABLED': 'false',
         'GPU_SCALE_DEFAULT_WORKER': '0',
-        'ENGINE_GPU_SPLIT': 'false',
     }
-    # The engine is pinned to the phase's primary card (the diarize card for gpu-split) so it
+    # The engine is pinned to the phase's primary card so it
     # never falls back to its compose default.
     primary = phase.gpu_device
     if phase.mode == 'solo':
@@ -550,12 +544,6 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         env['GPU_DEVICE_ID'] = str(phase.default_device_id)
         env['GPU_CONCURRENT_REQUESTS'] = str(dual_ti)
         primary = phase.default_device_id
-    elif phase.mode == 'gpu-split':
-        env['ENGINE_GPU_SPLIT'] = 'true'
-        env['GPU_TRANSCRIBE_DEVICE_ID'] = str(phase.transcribe_device_id)
-        env['GPU_DIARIZE_DEVICE_ID'] = str(phase.diarize_device_id)
-        env['GPU_CONCURRENT_REQUESTS'] = str(conc)
-        primary = phase.diarize_device_id
     env['ENGINE_GPU_DEVICE_ID'] = str(primary)
     env['OT_ENGINE_SECRET_FILE'] = str(engine_secret_path())
     return env
@@ -587,8 +575,6 @@ def ensure_engine_secret() -> None:
 _DEVICE_ENV_KEYS = (
     'GPU_DEVICE_ID',
     'GPU_SCALE_DEVICE_ID',
-    'GPU_TRANSCRIBE_DEVICE_ID',
-    'GPU_DIARIZE_DEVICE_ID',
     'ENGINE_GPU_DEVICE_ID',
 )
 
@@ -618,16 +604,12 @@ def check_forbidden(selected: list[Phase]) -> None:
 def files_and_profile(mode: str) -> tuple[list[str], str]:
     if mode == 'gpu-scale':
         return GPU_SCALE_FILES, 'gpu-scale'
-    if mode == 'gpu-split':
-        return GPU_SPLIT_FILES, 'gpu-split'
     return BASE_FILES, ''
 
 
 def gpu_workers_for(mode: str) -> list[str]:
     if mode == 'gpu-scale':
         return [f'{PROJECT}-celery-worker-gpu-scaled', f'{PROJECT}-celery-worker']
-    if mode == 'gpu-split':
-        return [f'{PROJECT}-celery-worker-gpu-transcribe', f'{PROJECT}-celery-worker-gpu-diarize']
     return [f'{PROJECT}-celery-worker']
 
 
@@ -760,7 +742,7 @@ def run_level(
         sampler.stop()  # idempotent; stop sampling before the post-run bookkeeping
 
         stable = 'oom' if oom_detected(workers) else 'yes'
-        asr_fallback = rc == EXIT_FALLBACK  # benchmark_parallel: a file ran on the Python path
+        asr_fallback = rc == EXIT_FALLBACK  # benchmark_parallel: a file ran on another runtime
         if rc not in (0, EXIT_FALLBACK):
             log(f'ABORT: benchmark_parallel exited {rc} for {label} — not recording.')
             return None
@@ -886,8 +868,8 @@ def main() -> None:
     )
     add_arguments(ap)
     args = ap.parse_args()
-    if args.pipeline_backend == 'engine' and os.environ.get('CUDA_DEVICE_ORDER') != 'PCI_BUS_ID':
-        sys.exit('--pipeline-backend engine needs CUDA_DEVICE_ORDER=PCI_BUS_ID (issue #719).')
+    if os.environ.get('CUDA_DEVICE_ORDER') != 'PCI_BUS_ID':
+        sys.exit('the engine benchmark needs CUDA_DEVICE_ORDER=PCI_BUS_ID (issue #719).')
     PIPELINE_ARGS[:] = cli_args(args)
 
     tier_name = 'smoke' if args.smoke else 'full' if args.full else 'quick'
@@ -922,14 +904,10 @@ def main() -> None:
                 if r and r.get('stable') == 'oom':
                     log(f'{phase.name}: OOM at conc={conc} — stopping sweep.')
                     break
-        elif phase.mode in ('gpu-scale', 'gpu-split'):
+        elif phase.mode == 'gpu-scale':
             a6 = 2 if tier_name == 'smoke' else best_conc('a6000_solo', A6000_VRAM_CEILING, 8)
             ti = 2 if tier_name == 'smoke' else best_conc('ti_solo', TI_VRAM_CEILING, 2)
-            if phase.mode == 'gpu-scale':
-                run_level(phase, ti, corpus_path, n_files, a6, ti)
-            else:  # gpu-split
-                conc = 2 if tier_name == 'smoke' else a6
-                run_level(phase, conc, corpus_path, n_files, a6, ti)
+            run_level(phase, ti, corpus_path, n_files, a6, ti)
         else:  # solo sequential (duration curve)
             run_level(phase, 1, corpus_path, n_files, 0, 0)
 

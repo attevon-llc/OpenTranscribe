@@ -18,10 +18,10 @@ installer's own `prompt_start()` runs. They do **not** hand-build
 `release-manifest.txt`; no curl install has it).
 
 That matters because `opentranscribe.sh:get_compose_files()` is the single owner of
-overlay selection — GPU vs Blackwell vs CPU-only, nginx, scheduled backup. While the
+overlay selection — GPU vs CPU-only, nginx, scheduled backup. While the
 scenarios built their own chains, that whole layer was **dead code at rehearsal time**,
-and `release-manifest.txt`'s header records what it cost: a fresh install on a Blackwell
-card silently ran the wrong image. Both scenarios now read the resolved chain back
+and `release-manifest.txt`'s header records what it cost: a fresh install silently ran a
+different overlay set. Both scenarios now read the resolved chain back
 (`./opentranscribe.sh compose-files`) and assert it, including that every overlay the
 manifest promises was actually downloaded. Rationale and the full finding list:
 [`REHEARSAL_ALIGNMENT_PLAN.md`](REHEARSAL_ALIGNMENT_PLAN.md).

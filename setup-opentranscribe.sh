@@ -730,13 +730,10 @@ resolve_default_branch() {
 # Download every artifact listed in release-manifest.txt, at the resolved install ref.
 #
 # The file list lives in release-manifest.txt, NOT in this script. This installer used to
-# keep its own hardcoded list, and the two drifted: docker-compose.blackwell.yml and
-# docker-compose.backup.yml were listed in the manifest and downloaded by
-# `opentranscribe.sh update-full`, but never by a fresh install. Because
-# get_compose_files() guards overlay selection with `[ -f ... ]`, the miss was SILENT —
-# a fresh install on a Blackwell (SM_121) card fell back to the generic GPU overlay and
-# then crashed in NVRTC on the first transcription, which is the app's core function
-# (see docs/BLACKWELL_SETUP.md, issue #640).
+# keep its own hardcoded list, and the two drifted: docker-compose.backup.yml was
+# listed in the manifest and downloaded by `opentranscribe.sh update-full`, but never by a
+# fresh install. Because get_compose_files() guards overlay selection with `[ -f ... ]`, the
+# miss was SILENT (issue #640).
 #
 # Mirrors the replay loop in opentranscribe.sh's update-full arm, with the same
 # optional/exec/preserve flag semantics, plus this script's retry-and-timeout behaviour.

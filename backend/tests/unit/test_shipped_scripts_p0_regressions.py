@@ -159,7 +159,7 @@ read_env_value {key} {env_file}
     [
         ("  ENGINE_DIARIZER_BACKEND=pyannote\n", "ENGINE_DIARIZER_BACKEND", "pyannote"),
         ("\tENGINE_DIARIZER_BACKEND=pyannote\n", "ENGINE_DIARIZER_BACKEND", "pyannote"),
-        ("export OT_BLACKWELL_IMAGE_TAG=v0.5.0\n", "OT_BLACKWELL_IMAGE_TAG", "v0.5.0"),
+        ("export OT_IMAGE_TAG=v0.5.0\n", "OT_IMAGE_TAG", "v0.5.0"),
         ("  export DEPLOYMENT_MODE=lite\n", "DEPLOYMENT_MODE", "lite"),
         ("NORMAL=value\n", "NORMAL", "value"),  # must-stay-clean: unaffected by the fix
     ],
@@ -186,9 +186,7 @@ def test_read_env_value_control_the_old_anchor_misses_these_spellings(tmp_path: 
     export stripping) misses both spellings that docker compose itself honours.
     """
     env_file = tmp_path / "dotenv"
-    env_file.write_text(
-        "  ENGINE_DIARIZER_BACKEND=pyannote\nexport OT_BLACKWELL_IMAGE_TAG=v0.5.0\n"
-    )
+    env_file.write_text("  ENGINE_DIARIZER_BACKEND=pyannote\nexport OT_IMAGE_TAG=v0.5.0\n")
     old_regex_snippet = f"""
 grep -E "^ENGINE_DIARIZER_BACKEND=" {env_file} | head -1 | cut -d= -f2-
 """

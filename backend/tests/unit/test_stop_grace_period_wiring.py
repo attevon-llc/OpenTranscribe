@@ -55,11 +55,11 @@ COMPOSE_YML = REPO_ROOT / "docker-compose.yml"
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 COMMON_SH = REPO_ROOT / "scripts" / "common.sh"
 
-#: The six CUDA-holding services declared in base docker-compose.yml (issue #782 B3).
+#: The four CUDA-holding services declared in base docker-compose.yml (issue #782 B3).
 #: celery-worker (GPU transcription+diarization), celery-cpu-worker (`count: all` GPU
 #: reservation), celery-redaction (no CUDA since v0.8.0 RF-R1, kept on the same grace so an
-#: in-flight engine call ends), and the three
-#: gpu-split/gpu-scale profile-gated workers. ot-engine is EXCLUDED on purpose: its grace is
+#: in-flight engine call ends), and the
+#: gpu-scale profile-gated worker. ot-engine is EXCLUDED on purpose: its grace is
 #: a fixed value tied to its own drain window — see
 #: `test_the_engine_grace_is_fixed_and_outlasts_its_drain` below.
 CUDA_HOLDING_SERVICES = frozenset(
@@ -67,22 +67,18 @@ CUDA_HOLDING_SERVICES = frozenset(
         "celery-worker",
         "celery-cpu-worker",
         "celery-redaction",
-        "celery-worker-gpu-transcribe",
-        "celery-worker-gpu-diarize",
         "celery-worker-gpu-scaled",
     }
 )
 
 #: Every compose overlay that could, in principle, redefine a service key for one of the
-#: six above. None may set `stop_grace_period` -- the base file is the single source, and
+#: four above. None may set `stop_grace_period` -- the base file is the single source, and
 #: a per-overlay override would defeat the drift guard for whichever deployment shape
 #: loads that overlay.
 OVERLAY_FILES = (
     "docker-compose.override.yml",
     "docker-compose.gpu.yml",
-    "docker-compose.blackwell.yml",
     "docker-compose.gpu-scale.yml",
-    "docker-compose.gpu-split.yml",
     "docker-compose.prod.yml",
     "docker-compose.local.yml",
     "docker-compose.lite.yml",

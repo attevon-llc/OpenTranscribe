@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -130,14 +131,14 @@ def test_the_compose_scan_finds_the_device_ids_at_all():
     )
     interpolated = _interpolated_device_vars()
     assert "GPU_DEVICE_ID" in interpolated, interpolated
-    assert len(interpolated) >= 5, interpolated
+    assert len(interpolated) >= 3, interpolated
 
 
 def test_every_worker_device_id_compose_interpolates_is_moved():
     """--gpu-device moves all of them, or it is a trap.
 
     Fails both ways on purpose: a new worker overlay whose device id is not in
-    GPU_DEVICE_VARS (the "moves one worker, leaves five behind" bug), and a
+    GPU_DEVICE_VARS (the "moves one worker, leaves the others behind" bug), and a
     variable listed in GPU_DEVICE_VARS that no compose file actually reads (dead
     configuration that reads as coverage).
     """
@@ -219,12 +220,14 @@ def sandbox(tmp_path):
     whole point of the flag is not to touch it.
     """
     checkout = tmp_path / "checkout"
-    (checkout / "scripts").mkdir(parents=True)
+    checkout.mkdir()
     (checkout / "opentr.sh").write_text(_script())
-    (checkout / "scripts" / "common.sh").write_text(COMMON.read_text(encoding="utf-8"))
-    (checkout / "scripts" / "lib").mkdir()
-    (checkout / "scripts" / "lib" / "gpu-device.sh").write_text(
-        GPU_DEVICE_LIB.read_text(encoding="utf-8")
+    # opentr.sh sources its whole library set at the top; copy it so the script runs as shipped.
+    shutil.copytree(
+        COMMON.parent,
+        checkout / "scripts",
+        ignore=shutil.ignore_patterns("__pycache__", "*.py", "*.md"),
+        dirs_exist_ok=True,
     )
     (checkout / "VERSION").write_text("0.0.0-test\n")
     # Only the overlays start_app probes with `[ -f ... ]` need to exist.
@@ -340,22 +343,6 @@ def test_an_out_of_range_device_is_rejected_against_the_real_gpu_list(sandbox):
     proc, output = _run(sandbox, "start", "dev", "--no-nas", "--dry-run", "--gpu-device", "3")
     assert proc.returncode != 0, output
     assert "this host has 3 GPU(s)" in output, output
-
-
-def test_gpu_split_is_warned_about_rather_than_silently_collapsed(sandbox):
-    """--with-gpu-split exists to use two cards; --gpu-device collapses it to one."""
-    proc, output = _run(
-        sandbox,
-        "start",
-        "dev",
-        "--no-nas",
-        "--dry-run",
-        "--with-gpu-split",
-        "--gpu-device",
-        "1",
-    )
-    assert proc.returncode == 0, output
-    assert "collapses both onto GPU 1" in output, output
 
 
 # ---------------------------------------------------------------------------

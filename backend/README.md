@@ -98,8 +98,6 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 | `MIN_SPEAKERS` | Minimum number of speakers to detect | `1` |
 | `MAX_SPEAKERS` | Maximum number of speakers to detect (can be 50+ for large events) | `20` |
 | `NUM_SPEAKERS` | Force an exact speaker count, overriding the min/max range | (empty) |
-| `ENGINE_DIARIZER_BACKEND` | `native` (diar-native sidecar) or `pyannote` (in-process fork) | `native` |
-| `ENGINE_DIARIZER_REQUIRE_SIDECAR` | Strict mode: fail a diarization task instead of falling back to in-process PyAnnote when the sidecar cannot serve | `false` |
 | `MODEL_CACHE_DIR` | Host directory to cache downloaded models | `./models` |
 | `DEPLOYMENT_MODE` | `full` or `lite` (`lite` = GPU-free, cloud ASR) | `full` |
 
@@ -166,7 +164,7 @@ backend/
 ├── third_party/               # Vendored assets (bundled fonts)
 ├── openapi.json               # Generated API snapshot (CI checks it is current)
 ├── requirements*.txt          # Pinned dependency sets (see CLAUDE.md for which image uses which)
-├── Dockerfile.prod            # Production image (multi-stage, non-root); also .lite, .blackwell, .test
+├── Dockerfile.prod            # Production image (multi-stage, non-root); also .lite, .test
 └── README.md                  # This file
 ```
 

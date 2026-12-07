@@ -752,7 +752,6 @@ publish images.
 | `backend` | full/CUDA backend (`opentranscribe-backend`) |
 | `lite` | CPU backend (`opentranscribe-backend-lite`) |
 | `frontend` / `docs` | frontend / docs image |
-| `blackwell` | Blackwell arm64 backend; only on request, never by `all`/`auto` |
 | `auto` | only components whose files changed in git (a `backend` change builds backend and lite) |
 | `scan` | security scan only (pulls the published images; no build) |
 | `cleanup` | delete old partial version tags (`vX`, `vX.X`) from Docker Hub |

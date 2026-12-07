@@ -17,12 +17,9 @@
 #     file that had no such service and started the container with the image's
 #     default CMD instead of the redaction worker. Silently.
 #
-#   * setup-opentranscribe.sh never downloaded docker-compose.blackwell.yml, but
-#     opentranscribe.sh's get_compose_files() selects it when it detects an SM_12x
-#     GPU. The selection is guarded by `[ -f ... ]`, so a fresh install on a
-#     Blackwell card silently fell back to the generic GPU overlay — i.e. ran
-#     :latest instead of the :blackwell image that exists precisely because the
-#     generic one does not work on that hardware.
+#   * setup-opentranscribe.sh never downloaded an overlay that opentranscribe.sh's
+#     get_compose_files() selects behind a `[ -f ... ]` guard, so a fresh install
+#     silently fell back to a different overlay than an upgraded one.
 #
 # Both are the same bug class: a deployment file list maintained in more than one
 # place. Adding a file to a deployment is now a one-line change here.
@@ -42,22 +39,11 @@ docker-compose.yml
 docker-compose.prod.yml
 docker-compose.gpu.yml
 docker-compose.gpu-scale.yml
-# Optional overlay for multi-GPU SPLIT: transcription and diarization on separate host
-# GPUs, gated on ENGINE_GPU_SPLIT=true (opentranscribe.sh's gpu_split_active(), issue
-# #708). `optional` because it only benefits a 2+ GPU host and most installs never set
-# the gating var — unlike docker-compose.gpu-scale.yml above, which every single-GPU
-# install can benefit from and is therefore required. Before this entry, a self-hosted
-# install could never download this file at all: get_compose_files() had no reference
-# to gpu-split, so setting ENGINE_GPU_SPLIT=true routed dispatch onto queues nothing
-# consumed (issues #703/#705 fix what happens there; this is what makes their fix
-# reachable outside `opentr.sh` dev).
-docker-compose.gpu-split.yml	optional
-docker-compose.blackwell.yml	optional
 docker-compose.nginx.yml
 docker-compose.backup.yml	optional
 # The engine's GPU reservation. The engine itself (`ot-engine`) is a service of
 # docker-compose.yml and runs in every stack; this file adds the device reservation and is
-# loaded by opentranscribe.sh next to docker-compose.gpu.yml / docker-compose.blackwell.yml,
+# loaded by opentranscribe.sh next to docker-compose.gpu.yml,
 # never on a lite or --cpu install. Required, not optional: the engine is the only
 # processing path, and a 404 during `update-full` would leave a GPU host on the CPU profile.
 docker-compose.engine-gpu.yml

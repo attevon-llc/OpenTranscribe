@@ -219,7 +219,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Runtime-Tunable Engine Settings**: Super admins adjust runtime-safe transcription/diarization engine settings — boundary-correction toggles and knobs, transcriber/diarizer backend selection — via Settings → Speaker Identification → Speaker Engine with no container restart
 
 ### ⚡ **Performance & Scaling**
-- **Multi-GPU Worker Scaling**: Optional parallel processing on dedicated GPUs for high-throughput systems, including an optional ASR/diarization **GPU split** (`--with-gpu-split`) that runs transcription and diarization on separate GPUs
+- **Multi-GPU Worker Scaling**: Optional parallel processing on dedicated GPUs for high-throughput systems
 - **Hybrid Mode**: Automatic CPU transcription + GPU diarization for small-VRAM GPUs (Linux/WSL2 with an NVIDIA GPU only — a containerized deployment on Apple Silicon has no Docker Metal passthrough and runs CPU-only via the `--lite` image, not MPS)
 - **Combined Transcription Engine**: Unified, backend-pluggable engine with admin-tunable runtime settings and per-worker metrics
 - **Fast Uploads**: Presigned direct-to-MinIO uploads (the default path; the API-proxied route is a fallback that `API_MEDIATED_UPLOAD_ENABLED=false` removes) with content-hash (imohash) deduplication, and a shared-volume WAV handoff that removes redundant downloads from the processing pipeline
@@ -232,7 +232,6 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Accurate GPU Monitoring**: nvidia-smi integration for real-time system-wide memory tracking
 - **VRAM-Aware GPU Admission**: Each GPU stage reserves its estimated VRAM and waits when it does not fit, GPU concurrency is capped by host memory, and a CUDA out-of-memory error retries with a smaller batch; files held by a worker that died are recovered rather than stranded
 - **Data Integrity Tools**: Settings → Data & Storage → Data Integrity finds and removes orphaned search documents and stored files, and a delete leaves nothing behind in any store
-- **Blackwell GPU Support**: NVIDIA GB10x/GB20x (DGX Spark) detected automatically (compute capability 12.x) and run on the dedicated `:blackwell` image; build it with `scripts/docker-build-push.sh --blackwell backend`
 
 ### 📱 **Enhanced User Experience**
 - **Installable Web App**: Add to home screen via the web app manifest. OpenTranscribe needs the server for every screen, so there is no offline mode and it ships no service worker
@@ -439,9 +438,9 @@ The `opentr.sh` script provides comprehensive management for all application ope
 
 ### **Multi-GPU Options (Optional)**
 
-Two independent scaling modes are available — choose based on your hardware and workload:
+Multi-GPU scaling runs multiple parallel pipelines on one GPU:
 
-**Option A — GPU Scale** (multiple parallel pipelines on one GPU):
+**GPU Scale** (multiple parallel pipelines on one GPU):
 ```bash
 # The --gpu-scale flag is what enables scaling — GPU_SCALE_ENABLED in .env does
 # NOT turn it on (it only affects which GPU the system-stats display queries).
@@ -456,20 +455,7 @@ GPU_SCALE_WORKERS=4         # Number of parallel workers (unset = derived from D
 ```
 **Best for:** High file throughput — processes `GPU_SCALE_WORKERS` videos simultaneously on one GPU. Keep it at or below `DIAR_NATIVE_MAX_INFLIGHT` (the engine's concurrent diarization requests), or the extra jobs just queue on the engine.
 
-**Option B — GPU Split** (transcription and diarization on separate GPUs):
-```bash
-# Configure in .env
-GPU_TRANSCRIBE_DEVICE_ID=0   # GPU for WhisperX (transcription)
-GPU_DIARIZE_DEVICE_ID=1      # GPU for PyAnnote (diarization)
-ENGINE_SHARED_VOLUME_PATH=/scratch/opentranscribe/engine  # per-task handoff dir on the pipeline_scratch volume
-
-# Start with GPU split
-./opentr.sh start dev --with-gpu-split
-./opentr.sh reset dev --with-gpu-split
-```
-**Best for:** Two-GPU setups where you want dedicated VRAM per model — one GPU purely for Whisper, one purely for PyAnnote.
-
-> 📖 **Deployment reference:** For a full table of every deployment type and its exact `./opentr.sh` command — plus the first-init healthcheck model, the cross-worker scratch-volume contract, all three GPU modes, the security posture (loopback infra ports, `no-new-privileges`, secret generation), and the NAS/NVMe storage overlay — see the [Deployment Configuration](docs-site/docs/operations/deployment-configuration.md) operations guide.
+> 📖 **Deployment reference:** For a full table of every deployment type and its exact `./opentr.sh` command — plus the first-init healthcheck model, the cross-worker scratch-volume contract, both GPU modes, the security posture (loopback infra ports, `no-new-privileges`, secret generation), and the NAS/NVMe storage overlay — see the [Deployment Configuration](docs-site/docs/operations/deployment-configuration.md) operations guide.
 
 ### **Watch Sources (Auto-Import)**
 ```bash

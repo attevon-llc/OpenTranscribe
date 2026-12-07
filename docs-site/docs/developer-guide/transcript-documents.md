@@ -63,7 +63,7 @@ slower because each line goes through the text-shaping engine; Latin lines skip 
 ## Fonts and licences
 
 PDF output needs fonts that cover the transcript's scripts. The backend images (`Dockerfile.prod`,
-`Dockerfile.lite`, `Dockerfile.blackwell`) copy a pinned set of **Noto** fonts from the Debian
+`Dockerfile.lite`) copy a pinned set of **Noto** fonts from the Debian
 packages `fonts-noto-core` and `fonts-noto-cjk` into `/usr/share/fonts/opentranscribe/`, checked
 against SHA-256 sums (`backend/third_party/fonts/SHA256SUMS`) at build time. A PDF loads only the
 faces its text needs and embeds only the glyphs it uses. A missing font is a loud

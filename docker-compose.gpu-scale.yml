@@ -71,9 +71,6 @@ services:
       # Setting this to the host device ID (e.g., 2) would fail because the container
       # only sees one GPU at index 0.
       - CUDA_VISIBLE_DEVICES=0
-      # Tell TranscriptionConfig how many concurrent tasks share GPU weights
-      - GPU_CONCURRENT_REQUESTS=${GPU_SCALE_WORKERS:-${DIAR_NATIVE_MAX_INFLIGHT:-2}}
-      - PRELOAD_GPU_MODELS=true
     healthcheck:
       # Pool-aware healthcheck. This worker DEFAULTS to --pool=threads, for which
       # this script degrades to exactly what `inspect ping` proved (MainProcess

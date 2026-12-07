@@ -47,7 +47,7 @@ OT_STOP_GRACE_GPU="${OT_STOP_GRACE_GPU:-30}"
 # Scoped to the CUDA-holding SERVICES ONLY — deliberately never a global `down -t N`,
 # which would also hand OpenSearch/Postgres/MinIO N seconds to hang in and make an IDLE
 # stop slower (issue #782 AC#3). `COMPOSE_PROFILES="*"` so a chain that does not happen to
-# activate the gpu-scale/gpu-split profile for THIS invocation still reaches a service
+# activate the gpu-scale profile for THIS invocation still reaches a service
 # defined under it — the same reasoning `fresh_destroy()`'s `down` call already uses.
 #
 # $1 is a pre-split "-f a.yml -f b.yml" compose-files chain, unquoted at the call site on
@@ -58,7 +58,7 @@ ot_drain_gpu_workers() {
   local chain="$1"
   # shellcheck disable=SC2086
   COMPOSE_PROFILES="*" docker compose $chain stop -t "$OT_STOP_GRACE_GPU" \
-    celery-worker celery-worker-gpu-transcribe celery-worker-gpu-diarize \
+    celery-worker \
     celery-worker-gpu-scaled celery-redaction celery-cpu-worker \
     2>/dev/null || true
 }
@@ -124,9 +124,9 @@ check_docker() {
 #   parser used to miss (verified with `docker compose config` against a real compose file):
 #   leading whitespace before the key (`  KEY=value`) and an `export ` prefix (`export
 #   KEY=value`). Missing either meant the CONTAINER got the value while this function read
-#   back empty — e.g. a leading-space `ENGINE_DIARIZER_BACKEND=pyannote` ran pyannote in the
-#   container while every gate here still saw "" and defaulted to native, starting/guarding
-#   for an engine nothing was using. Stripped ONCE up front so `^${key}=` keeps anchoring on
+#   back empty — e.g. a leading-space `GPU_DEVICE_ID=1` ran on card 1 in the
+#   container while every gate here still saw "" and defaulted to card 0, starting/guarding
+#   for a device nothing was using. Stripped ONCE up front so `^${key}=` keeps anchoring on
 #   the bare key, rather than growing a second regex per caller.
 read_env_value() {
   local key="$1" env_file="${2:-.env}"
@@ -558,8 +558,7 @@ ensure_nltk_corpora() {
   mkdir -p "$nltk_dir"
 
   # NLTK_DATA is passed explicitly and the downloader honours it, so the corpora
-  # land in the mounted directory whatever the image's $HOME happens to be —
-  # Dockerfile.blackwell runs as `user`, not `appuser`.
+  # land in the mounted directory whatever the image's $HOME happens to be.
   local _nltk_rc=0
   docker run --rm \
       -e NLTK_DATA=/nltk_data \

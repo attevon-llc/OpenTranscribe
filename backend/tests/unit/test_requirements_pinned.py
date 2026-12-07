@@ -32,7 +32,7 @@ BACKEND = REPO_ROOT / "backend"
 #: Every requirements file, and what installs it. A new one must be added here —
 #: an unpinned file that nothing checks is exactly how this regressed.
 REQUIREMENTS = {
-    "requirements.txt": "Dockerfile.prod, Dockerfile.blackwell, the dev venv",
+    "requirements.txt": "Dockerfile.prod, the dev venv",
     "requirements-nodeps.txt": "the same, as a second --no-deps step",
     "requirements-lite.txt": "Dockerfile.lite (CPU-only image)",
     "requirements-ci.txt": "GitHub Actions (CPU-only)",
@@ -143,15 +143,6 @@ def test_no_dockerfile_installs_packages_outside_a_requirements_file(dockerfile:
     that exists in the image and not in a developer's venv — which is the whole
     class of bug this module exists to prevent.
 
-    ⚠️ ``Dockerfile.blackwell`` is deliberately EXCLUDED, and the reason is written
-    down rather than assumed. It builds on ``nvcr.io/nvidia/pytorch``, whose torch
-    stack it must force-reinstall from a manifest baked into the base image — a
-    version list that exists only inside that image and therefore cannot live in a
-    requirements file. Its other inline pins (``huggingface_hub==0.23.5``) are
-    Blackwell-specific compatibility shims its own comments explain. It is an
-    optional GPU variant, not the dev or prod path; giving it a reproducible
-    requirements file is real remaining work, not something to fake by loosening
-    this rule.
     """
     path = BACKEND / dockerfile
     if not path.is_file():
@@ -176,16 +167,10 @@ def test_no_dockerfile_installs_packages_outside_a_requirements_file(dockerfile:
 def test_no_dockerfile_reinstalls_a_package_at_a_different_version() -> None:
     """An inline `pip install pkg==X` after `-r requirements.txt` is a silent override.
 
-    `Dockerfile.blackwell` ran ``pip install "huggingface_hub==0.23.5"`` *after*
-    installing requirements.txt, to work around NVIDIA base-image libraries that
-    passed the `use_auth_token` parameter removed in >=0.24.
-
-    That downgrade **broke the image outright**, and nothing caught it, because pip
-    reports a version conflict as a *warning* and exits 0. `transformers==4.57.6`
-    declares ``huggingface-hub<1.0,>=0.34.0`` and enforces it AT IMPORT, so the
-    Blackwell image could not ``import transformers`` at all — taking whisperx,
-    sentence-transformers and detoxify with it. Reproduced 2026-08-18 by applying
-    the downgrade to a prod image built from the same requirements.txt.
+    An image that ran ``pip install "huggingface_hub==0.23.5"`` *after* installing
+    requirements.txt **broke outright**, and nothing caught it, because pip reports a
+    version conflict as a *warning* and exits 0 while a dependent package enforces its
+    own pin AT IMPORT.
 
     The general rule this encodes: a Dockerfile may not name a version for a package
     that requirements.txt already pins. If the image needs a different version, the

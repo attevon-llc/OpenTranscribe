@@ -107,7 +107,7 @@ Tool choice, rotation and the rollout order: `docs/design/update_signing_plan.md
 `40-build.sh` writes `.release/<v>/legs.tsv` (`component, repo, platform, leg tag, local image
 ID`; block `leg-image-ids`, criterion `leg-image-ids-recorded`, which also reads the
 architecture back). `80-publish.sh` (block `push-built-legs`) then: (1) requires every
-non-blackwell leg of `list-platforms` in that file and its CURRENT local ID equal to the recorded
+leg of `list-platforms` in that file and its CURRENT local ID equal to the recorded
 one, for ALL legs before ANY push (`built-legs-match-ledger`; missing file = exit 3
 not-measured, mismatch = exit 1 naming the leg); (2) `docker push <leg tag>` per leg, parsing
 the digest the push reports; (3) `imagetools create --tag repo:vX.Y.Z repo@<pushed digests>`

@@ -61,7 +61,7 @@ a new one before using it). The default `addopts` deselect `integration` and `gp
 
 `slow`, `unit`, `pki`, `e2e`, `integration` (needs the running dev environment), `gpu`,
 `models` (needs ML weights), `ddl_exclusive` (schema DDL; put it on the test, never the module),
-`multi_gpu` (needs a `--gpu-scale`/`--gpu-split` worker topology), `export_capability`,
+`multi_gpu` (needs a `--gpu-scale` worker topology), `export_capability`,
 `opt_in_gate` (behind its own `RUN_*` variable).
 
 The `e2e/` markers live in `e2e/pytest.ini`, a separate rootdir config.

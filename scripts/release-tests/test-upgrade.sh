@@ -908,7 +908,7 @@ phase_04_start_from_stack() {
     #
     #   * a hand-built `-f docker-compose.yml -f docker-compose.prod.yml [-f
     #     docker-compose.gpu.yml]` chain keyed on the harness's own TEST_USE_GPU, which
-    #     left FROM's get_compose_files() — GPU vs Blackwell vs CPU-only, nginx — never
+    #     left FROM's get_compose_files() — GPU vs CPU-only, nginx — never
     #     executed by a release gate; and
     #   * an explicit `compose pull`. Phase 03 sets pull_policy: always on the FROM prod
     #     overlay, so `up` performs the real Docker Hub pull on its own. That is also
@@ -1302,7 +1302,7 @@ phase_06b_pre_upgrade_backup() {
 #   maintained, alongside the installer, update-full, and the release-validate workflow —
 #   the exact duplication release-manifest.txt was created to end, and its header records
 #   the two production bugs the earlier duplicates caused. Concretely, the old list left
-#   the after-stack with no blackwell overlay, no nginx overlay, no backup overlay and
+#   the after-stack with no nginx overlay, no backup overlay and
 #   none of scripts/, so `get_compose_files()` could not have selected them and
 #   `fix_model_cache_permissions`' remedy hint pointed at a file that was not there.
 #
@@ -1527,8 +1527,7 @@ phase_08_start_new() {
 
     # What did the TO release's selector choose for the upgraded stack? Asserted so that
     # "the upgrade exited 0" is no longer the whole verdict — a `get_compose_files()`
-    # regression that dropped the GPU overlay, or picked Blackwell on non-Blackwell
-    # hardware, would otherwise show up only as unexplained slowness weeks later.
+    # regression that dropped the GPU overlay would otherwise show up only as unexplained slowness weeks later.
     cc_assert_chain "after upgrade to ${LOCAL_IMAGE_TAG}" "$stage_after" "$REPO_ROOT"
 
     # Honest scoping, recorded rather than left implicit: the one documented upgrade

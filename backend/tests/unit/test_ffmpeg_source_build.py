@@ -20,8 +20,8 @@ pytestmark = pytest.mark.unit
 
 BACKEND = Path(__file__).resolve().parents[2]
 SCRIPT = BACKEND / "docker" / "ffmpeg.sh"
-DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite", "Dockerfile.blackwell"]
-PYAV_IMAGES = ["Dockerfile.prod", "Dockerfile.blackwell"]
+DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
+PYAV_IMAGES = ["Dockerfile.prod"]
 
 
 @cache

@@ -70,8 +70,8 @@ what it appears to. A green one from the wrong schema is worse.
   the phase's skip total toward `run-integration-tests.sh`'s ceiling, and once the phase trips
   that ceiling it reports NOT MEASURED — so a permanently-skipping test does not merely prove
   nothing itself, it buries the skips that mean something. Two markers exist for this:
-  - **`multi_gpu`** — needs a multi-*worker* GPU topology (`--gpu-scale` / `--gpu-split`, i.e. a
-    running `celery-worker-gpu-scaled` or `celery-worker-gpu-diarize`), **not merely a second
+  - **`multi_gpu`** — needs a multi-*worker* GPU topology (`--gpu-scale`, i.e. a
+    running `celery-worker-gpu-scaled`), **not merely a second
     card**. The gate DETECTS that topology and selects these back in when it is up, so this
     hides no coverage on a host that can run them — which matters, because root `CLAUDE.md` is
     explicit that GPU 2 is usable and that treating this host as single-GPU is a documented cost.

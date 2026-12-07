@@ -201,16 +201,14 @@ show_help() {
   echo "  --build              - Build prod images locally (test before push)"
   echo "  --pull               - Force pull prod images from Docker Hub"
   echo "  --gpu-scale          - Enable multi-GPU worker scaling (multiple workers on one GPU)"
-  echo "  --with-gpu-split     - Enable GPU split: separate gpu-transcribe / gpu-diarize workers"
   echo "  --gpu-scale-default-worker 0|1 - With --gpu-scale: keep (1) or drop (0) the default celery-worker,"
   echo "                         applied AFTER .env (a pre-exported GPU_SCALE_DEFAULT_WORKER loses to .env)"
   echo "  --gpu-device N       - Run this stack's AI work on host GPU N, overriding .env AFTER it"
   echo "                         is sourced (a pre-exported GPU_DEVICE_ID cannot win — .env clobbers"
   echo "                         it — and editing .env moves the LIVE stack too)."
-  echo "                         Moves ALL FIVE device ids together, because a flag that"
-  echo "                         repoints one worker and leaves four behind just makes two stacks"
+  echo "                         Moves ALL THREE device ids together, because a flag that"
+  echo "                         repoints one worker and leaves two behind just makes two stacks"
   echo "                         fight over one card: GPU_DEVICE_ID, GPU_SCALE_DEVICE_ID,"
-  echo "                         GPU_TRANSCRIBE_DEVICE_ID, GPU_DIARIZE_DEVICE_ID,"
   echo "                         ENGINE_GPU_DEVICE_ID (the engine)."
   echo "                         Does NOT move LLM_TEST_GPU_DEVICE_ID (--with-llm-test keeps its own"
   echo "                         card on purpose — co-locating a multi-GB LLM with transcription is"
@@ -333,7 +331,6 @@ show_help() {
   echo "  ./opentr.sh start                            # Start in development mode"
   echo "  ./opentr.sh start dev --gpu-scale            # Dev with multi-GPU scaling (parallel workers)"
   echo "  ./opentr.sh start dev --gpu-scale --nas      # Multi-GPU + NAS/NVMe storage"
-  echo "  ./opentr.sh start dev --with-gpu-split       # Split transcribe/diarize across two GPUs"
   echo "  ./opentr.sh start dev --fresh t1 --gpu-device 2   # Isolated stack on GPU 2, .env untouched"
   echo "  ./opentr.sh start dev --lite                 # Cloud-only ASR mode (no GPU)"
   echo "  ./opentr.sh start dev --cpu                  # Local transcription on the CPU, no GPU overlay"
@@ -467,17 +464,6 @@ detect_and_configure_hardware() {
     toolkit_rc=$?
     if [ "$toolkit_rc" -eq 0 ]; then
       echo "✅ NVIDIA Container Toolkit available"
-
-      # Detect Blackwell architecture (compute capability 12.x)
-      local compute_cap
-      compute_cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null \
-        | head -1 | tr -d '[:space:]')
-      if [[ "$compute_cap" == 12.* ]]; then
-        export IS_BLACKWELL_GPU="true"
-        echo "✅ Blackwell GPU detected (SM_${compute_cap//./_})"
-      else
-        export IS_BLACKWELL_GPU=""
-      fi
     else
       # "could not check" and "checked, no toolkit" are DIFFERENT outcomes and must
       # read differently — collapsing them is what made a transient daemon hiccup
@@ -539,21 +525,14 @@ apply_compute_mode() {
   export USE_GPU="false"
 }
 
-# Add GPU compose overlay(s) to COMPOSE_FILES.
-# Handles Blackwell detection — must be called after detect_environment().
+# Add the GPU compose overlay to COMPOSE_FILES. Must be called after detect_environment().
 # Usage: add_gpu_overlay
 add_gpu_overlay() {
   if [ "$DOCKER_RUNTIME" != "nvidia" ]; then
     return
   fi
 
-  if [ -n "$IS_BLACKWELL_GPU" ] && [ -f "docker-compose.blackwell.yml" ]; then
-    # Blackwell overlay includes GPU resources AND image override — no need
-    # for docker-compose.gpu.yml on top.
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.blackwell.yml"
-    echo "🎯 Adding Blackwell GPU overlay (SM_12x detected)"
-
-  elif [ -f "docker-compose.gpu.yml" ]; then
+  if [ -f "docker-compose.gpu.yml" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu.yml"
     echo "🎯 Adding GPU overlay (docker-compose.gpu.yml) for NVIDIA acceleration"
   fi
@@ -787,8 +766,8 @@ FRESH_OVERLAY_DIR=".fresh"
 
 # Services in docker-compose.yml that hard-code a container_name. These must be
 # re-pinned in fresh mode so `docker exec opentranscribe-postgres` can't hit the
-# wrong container and teardown stays deterministic. The gpu-split/gpu-scale
-# workers already use ${COMPOSE_PROJECT_NAME}-* in the base file, so the project
+# wrong container and teardown stays deterministic. The gpu-scale
+# worker already uses ${COMPOSE_PROJECT_NAME}-* in the base file, so the project
 # name namespaces those automatically — they're intentionally omitted here.
 FRESH_NAMED_SERVICES=(
   postgres minio redis opensearch migrate backend
@@ -947,14 +926,14 @@ fresh_generate_overlay() {
 # Services docker-compose.override.yml bind-mounts ./backend:/app into for
 # hot-reload (issue #55). --no-bindmount replaces each one's volumes so the
 # fresh stack runs the built image instead of whatever is on disk.
-# celery-worker-gpu-* are profile-gated (gpu-scale/gpu-split) and simply won't
+# celery-worker-gpu-scaled is profile-gated (gpu-scale) and simply won't
 # appear in `docker compose config` when their flag wasn't passed — no special
 # casing needed here for that.
 FRESH_BAKED_SERVICES=(
   migrate backend
   celery-worker celery-download-worker celery-cpu-worker celery-redaction
   celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat
-  celery-worker-gpu-scaled celery-worker-gpu-transcribe celery-worker-gpu-diarize
+  celery-worker-gpu-scaled
 )
 
 # Generate (idempotently) the "baked image" overlay for `--no-bindmount` and
@@ -1012,7 +991,7 @@ fresh_generate_baked_overlay() {
     local svc vols has_reload
     for svc in "${FRESH_BAKED_SERVICES[@]}"; do
       if ! jq -e --arg svc "$svc" '.services[$svc] != null' >/dev/null 2>&1 <<<"$resolved"; then
-        continue # not part of this deployment (e.g. a gpu-scale/gpu-split worker that's off)
+        continue # not part of this deployment (e.g. the gpu-scale worker when it's off)
       fi
       echo "  ${svc}:"
       vols="$(jq -r --arg svc "$svc" '
@@ -1709,7 +1688,7 @@ fresh_destroy() {
   # COMPOSE_PROFILES="*" (supported since Compose v2.24) is load-bearing here, not
   # cosmetic: `docker compose down` only tears down services whose profile is ACTIVE
   # for THIS invocation, not services that merely exist in the project. A --fresh
-  # deployment started with --gpu-scale (or --with-gpu-split / any other
+  # deployment started with --gpu-scale (or any other
   # `profiles:`-gated service, e.g. celery-worker-gpu-scaled) leaves that container
   # AND its named volumes running after a `fresh-destroy` that printed success —
   # reproduced live 2026-09-05: `otfresh-xcard711-celery-worker-gpu-scaled` stayed
@@ -1831,7 +1810,6 @@ parse_stack_options() {
   shift
   BUILD_FLAG=""
   GPU_SCALE_FLAG=""
-  GPU_SPLIT_FLAG=""
   GPU_DEVICE_OVERRIDE=""
   GPU_SCALE_DEFAULT_WORKER_OVERRIDE=""
   NAS_FLAG=""
@@ -1886,10 +1864,6 @@ parse_stack_options() {
         ;;
       --gpu-scale)
         GPU_SCALE_FLAG="--gpu-scale"
-        shift
-        ;;
-      --with-gpu-split)
-        GPU_SPLIT_FLAG="--with-gpu-split"
         shift
         ;;
       --gpu-scale-default-worker)
@@ -2236,12 +2210,8 @@ start_app() {
     export OT_DEV_IMAGE_TAG="latest"
   fi
 
-  if [ -n "$GPU_SCALE_FLAG" ] && [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-scale,gpu-split"
-  elif [ -n "$GPU_SCALE_FLAG" ]; then
+  if [ -n "$GPU_SCALE_FLAG" ]; then
     export COMPOSE_PROFILES="gpu-scale"
-  elif [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-split"
   fi
 
   echo "🚀 Starting OpenTranscribe in ${ENVIRONMENT} mode..."
@@ -2256,10 +2226,6 @@ start_app() {
 
   if [ -n "$GPU_SCALE_FLAG" ]; then
     echo "🎯 Multi-GPU scaling enabled"
-  fi
-
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    echo "🔀 GPU split enabled (transcribe → GPU_TRANSCRIBE_DEVICE_ID=${GPU_TRANSCRIBE_DEVICE_ID:-0}, diarize → GPU_DIARIZE_DEVICE_ID=${GPU_DIARIZE_DEVICE_ID:-1})"
   fi
 
   if [ -n "$LITE_FLAG" ]; then
@@ -2280,7 +2246,7 @@ start_app() {
   # backend image when the cache is cold, which a validation loop must never do.
   # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only
   # and exports DOCKER_RUNTIME, which add_gpu_overlay() below uses to decide whether
-  # docker-compose.gpu.yml (and its Blackwell variant) gets added to COMPOSE_FILES —
+  # docker-compose.gpu.yml gets added to COMPOSE_FILES —
   # skipping it would validate a different overlay set than we run.
   if [ -z "$DRY_RUN_FLAG" ]; then
     # See require_env_file_or_die's own comment: a real (non-dry) start is
@@ -2357,13 +2323,6 @@ start_app() {
   if [ -n "$GPU_SCALE_FLAG" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-scale.yml"
     echo "🎯 Adding GPU scaling overlay (docker-compose.gpu-scale.yml)"
-  fi
-  # gpu-split workers (celery-worker-gpu-transcribe / celery-worker-gpu-diarize) are defined
-  # in docker-compose.yml with profiles: [gpu-split] and activated via COMPOSE_PROFILES above.
-  # The gpu-split overlay grants each worker its dedicated GPU reservation.
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-split.yml"
-    echo "🔀 Adding GPU split overlay (docker-compose.gpu-split.yml)"
   fi
 
   # Add NAS/NVMe storage overlay if requested via --nas flag
@@ -2715,9 +2674,6 @@ start_app() {
   echo "- Frontend logs: docker compose logs -f frontend"
   if [ -n "$GPU_SCALE_FLAG" ]; then
     echo "- GPU scaled workers: docker compose logs -f celery-worker-gpu-scaled"
-  elif [ -n "$GPU_SPLIT_FLAG" ]; then
-    echo "- GPU transcribe worker: docker compose logs -f celery-worker-gpu-transcribe"
-    echo "- GPU diarize worker: docker compose logs -f celery-worker-gpu-diarize"
   elif [ -n "$LITE_FLAG" ]; then
     echo "- Cloud ASR worker logs: docker compose logs -f celery-cloud-asr-worker"
   else
@@ -2753,12 +2709,8 @@ reset_and_init() {
   parse_stack_options reset "$@"
 
 
-  if [ -n "$GPU_SCALE_FLAG" ] && [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-scale,gpu-split"
-  elif [ -n "$GPU_SCALE_FLAG" ]; then
+  if [ -n "$GPU_SCALE_FLAG" ]; then
     export COMPOSE_PROFILES="gpu-scale"
-  elif [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-split"
   fi
 
   echo "🔄 Running reset and initialize for OpenTranscribe in ${ENVIRONMENT} mode..."
@@ -2773,10 +2725,6 @@ reset_and_init() {
 
   if [ -n "$GPU_SCALE_FLAG" ]; then
     echo "🎯 Multi-GPU scaling enabled"
-  fi
-
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    echo "🔀 GPU split enabled (transcribe → GPU_TRANSCRIBE_DEVICE_ID=${GPU_TRANSCRIBE_DEVICE_ID:-0}, diarize → GPU_DIARIZE_DEVICE_ID=${GPU_DIARIZE_DEVICE_ID:-1})"
   fi
 
   if [ -n "$LITE_FLAG" ]; then
@@ -2836,13 +2784,6 @@ reset_and_init() {
   if [ -n "$GPU_SCALE_FLAG" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-scale.yml"
     echo "🎯 Adding GPU scaling overlay (docker-compose.gpu-scale.yml)"
-  fi
-  # gpu-split workers (celery-worker-gpu-transcribe / celery-worker-gpu-diarize) are defined
-  # in docker-compose.yml with profiles: [gpu-split] and activated via COMPOSE_PROFILES above.
-  # The gpu-split overlay grants each worker its dedicated GPU reservation.
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-split.yml"
-    echo "🔀 Adding GPU split overlay (docker-compose.gpu-split.yml)"
   fi
 
   # Add NAS/NVMe storage overlay if requested via --nas flag
@@ -3178,7 +3119,7 @@ restart_all() {
 # match previously stopped-and-removed an unrelated container ("opentranscribe-homepage",
 # a dashboard app from a different compose project sharing the name prefix by
 # coincidence) on this host. Matches by NAME SUBSTRING, not prefix, so it also reaches
-# gpu-scale's celery-worker-gpu-scaled, gpu-split's celery-worker-gpu-{transcribe,diarize},
+# gpu-scale's celery-worker-gpu-scaled,
 # a --fresh project's otfresh-<name>-celery-worker, and the engine's default
 # project-prefixed name (e.g. transcribe-app-ot-engine-1) -- none of which carry the
 # bare "opentranscribe-celery-worker" name a literal match would assume. Backgrounded +
@@ -3229,15 +3170,14 @@ stop_all_containers() {
   # container-driven rather than chain-driven here specifically.
   ot_drain_gpu_workers_by_container
 
-  # Dev compose chain. -f docker-compose.gpu-split.yml and COMPOSE_PROFILES="*" close
-  # issue #782's N5 finding: without them, this chain never named the services gpu-split
-  # defines, so celery-worker-gpu-{transcribe,diarize} and -gpu-scaled were reachable only by
-  # the straggler loop below
+  # Dev compose chain. COMPOSE_PROFILES="*" closes issue #782's N5 finding: without it, this
+  # chain never named the services a profile gates, so celery-worker-gpu-scaled was reachable
+  # only by the straggler loop below
   # (same fix shape fresh_destroy() already uses for the identical class of profile leak).
   # shellcheck disable=SC2086
   local dev_chain="-f docker-compose.yml -f docker-compose.override.yml \
-    -f docker-compose.gpu.yml -f docker-compose.blackwell.yml \
-    -f docker-compose.gpu-scale.yml -f docker-compose.gpu-split.yml \
+    -f docker-compose.gpu.yml \
+    -f docker-compose.gpu-scale.yml \
     -f docker-compose.nas.yml"
   ot_rm_anonymous_volumes "$1" $dev_chain
   COMPOSE_PROFILES="*" docker compose $dev_chain "$@" 2>/dev/null || true
@@ -3246,8 +3186,7 @@ stop_all_containers() {
   # shellcheck disable=SC2086
   local prod_chain="-f docker-compose.yml -f docker-compose.prod.yml \
     -f docker-compose.local.yml -f docker-compose.gpu.yml \
-    -f docker-compose.blackwell.yml -f docker-compose.gpu-scale.yml \
-    -f docker-compose.gpu-split.yml \
+    -f docker-compose.gpu-scale.yml \
     -f docker-compose.nas.yml \
     -f docker-compose.nginx.yml -f docker-compose.pki.yml"
   ot_rm_anonymous_volumes "$1" $prod_chain
@@ -3660,25 +3599,21 @@ case "$1" in
       exit 1
     fi
 
-    # celery-worker-gpu-scaled (profile gpu-scale) and celery-worker-gpu-transcribe/
-    # -diarize (profile gpu-split) share the same image too, but are scale:0 /
-    # profile-gated -- only rebuild them if they're actually running, so a plain
+    # celery-worker-gpu-scaled (profile gpu-scale) shares the same image too, but is scale:0 /
+    # profile-gated -- only rebuild it if it is actually running, so a plain
     # rebuild-backend never starts a GPU worker profile nobody activated.
-    for gpu_entry in "celery-worker-gpu-scaled:gpu-scale" "celery-worker-gpu-transcribe:gpu-split" "celery-worker-gpu-diarize:gpu-split"; do
-      gpu_service="${gpu_entry%%:*}"
-      gpu_profile="${gpu_entry##*:}"
-      container="${COMPOSE_PROJECT_NAME:-opentranscribe}-${gpu_service}"
-      # `-q` already emits ids only, so a non-empty capture IS the test — no grep, and
-      # therefore no `grep -q`/pipefail inversion (docker_runtime_has_nvidia's header).
-      if [ -n "$(docker ps --filter "name=^${container}$" --filter "status=running" -q)" ]; then
-        echo "🎯 ${gpu_service} is active — rebuilding it too"
-        # shellcheck disable=SC2086
-        if ! COMPOSE_PROFILES="$gpu_profile" docker compose $COMPOSE_FILES up -d --build --no-deps "$gpu_service"; then
-          echo "❌ Rebuild of ${gpu_service} failed -- it is still running the OLD image. See the output above."
-          exit 1
-        fi
+    gpu_service="celery-worker-gpu-scaled"
+    container="${COMPOSE_PROJECT_NAME:-opentranscribe}-${gpu_service}"
+    # `-q` already emits ids only, so a non-empty capture IS the test — no grep, and
+    # therefore no `grep -q`/pipefail inversion (docker_runtime_has_nvidia's header).
+    if [ -n "$(docker ps --filter "name=^${container}$" --filter "status=running" -q)" ]; then
+      echo "🎯 ${gpu_service} is active — rebuilding it too"
+      # shellcheck disable=SC2086
+      if ! COMPOSE_PROFILES="gpu-scale" docker compose $COMPOSE_FILES up -d --build --no-deps "$gpu_service"; then
+        echo "❌ Rebuild of ${gpu_service} failed -- it is still running the OLD image. See the output above."
+        exit 1
       fi
-    done
+    fi
 
     # Fix pipeline_scratch volume permissions in case it was recreated.
     fix_pipeline_scratch_permissions
@@ -4117,7 +4052,7 @@ case "$1" in
         echo "  bench status                             - Show bench containers, GPU state, volumes"
         echo "  bench compare <master.csv> <branch.csv>  - Print side-by-side speedup table"
         echo ""
-        echo "  Phases: a6000_solo, ti_solo, dual_gpu_scale, gpu_split, duration_curve"
+        echo "  Phases: a6000_solo, ti_solo, dual_gpu_scale, duration_curve"
         echo "  Tiers:  --smoke (validate, minutes) -> --quick (~10-15h) -> --full (~58h, paper)"
         echo "  Add --fresh to wipe prior results for a clean run; resume is automatic otherwise."
         ;;

@@ -459,21 +459,6 @@ VALID_SPEAKER_PROMPT_BEHAVIORS = ["always_prompt", "use_defaults", "use_custom"]
 VALID_DIARIZATION_SOURCES = ("provider", "local", "pyannote", "asr_config", "off")
 DEFAULT_DIARIZATION_SOURCE = "provider"
 
-# Native diarizer (diar-native sidecar) model provisioning.
-#
-# The ONNX/PLDA set is exported locally from the gated pyannote weights — see
-# app/transcription/native_provision.py for why it cannot be shipped. These are coded
-# defaults so a deployment needs no .env entry to work; the matching DIAR_NATIVE_*
-# variables in .env.example only exist to override them.
-#
-# `fast` carries the batch-64 graphs; `small` is the laptop tier (issue #511).
-VALID_DIAR_NATIVE_MODEL_SETS = ("fast", "small")
-DEFAULT_DIAR_NATIVE_MODEL_SET = "fast"
-# A cold export writes ~484 MB and measured 137 s in this image. The budget is wide
-# because most of the wall clock is a HuggingFace download that a slow link can stretch;
-# it exists to bound a hang, not to pace a healthy run.
-DEFAULT_DIAR_NATIVE_PROVISION_TIMEOUT_S = 1800
-
 # Per-request /diarize timeout, DURATION-SCALED (issue #656 Step 4). A flat bound is wrong in
 # both directions: DIAR_NATIVE_TIMEOUT_S (env, ceiling only) is meaningless for a 30-second
 # memo and would fail a genuine multi-hour recording if raised naively. The real per-request
@@ -661,7 +646,7 @@ DOCUMENT_EXPORT_MAX_LINES = 60_000
 #: Celery soft time limit of one document render, in seconds. Never retried.
 DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S = 300
 #: Where the images carry the pinned Noto fonts the PDF renderer embeds (see the ``fonts``
-#: stage of ``Dockerfile.prod``/``Dockerfile.lite``/``Dockerfile.blackwell``).
+#: stage of ``Dockerfile.prod``/``Dockerfile.lite``).
 DOCUMENT_FONT_DIR = "/usr/share/fonts/opentranscribe"
 #: Expiry of the Redis guard that collapses a repeated identical export request onto one job.
 DOCUMENT_EXPORT_GUARD_TTL_S = 300

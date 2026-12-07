@@ -35,7 +35,7 @@ CHECKER="$REPO_ROOT/scripts/lib/manifest_platform_check.py"
 # not select every entry — AND if this array omits a path the script actually reads.
 #
 # Why it exists: the hook's `files:` pattern went stale. The suite grew sections asserting on
-# 90-promote.sh, 95-finish.sh, published-repos.sh, Dockerfile.blackwell, setup-opentranscribe.sh
+# 90-promote.sh, 95-finish.sh, published-repos.sh, Dockerfile.prod, setup-opentranscribe.sh
 # and asr/factory.py while the pattern still listed only the original six paths, so a commit
 # touching ONLY 95-finish.sh — the file whose hardcoded repo list let a release publish :latest
 # with no lite image on Docker Hub — would not have run this suite at all. A guard that does
@@ -44,7 +44,6 @@ SUBJECT_FILES=(
     setup-opentranscribe.sh
     backend/Dockerfile.prod
     backend/Dockerfile.lite
-    backend/Dockerfile.blackwell
     backend/app/services/asr/factory.py
     scripts/docker-build-push.sh
     scripts/security-scan.sh
@@ -90,9 +89,9 @@ else
     ok "RED confirmed: list-platforms has no entry for a nonexistent component"
 fi
 # GREEN: every declared component has a non-empty capability field; backend/lite/
-# frontend/docs/blackwell must all be present.
+# frontend/docs must all be present.
 missing_cap=0
-for comp in backend lite frontend docs blackwell; do
+for comp in backend lite frontend docs; do
     line="$(echo "$plat_out" | awk -F'\t' -v c="$comp" '$1==c')"
     if [ -z "$line" ]; then
         bad "list-platforms is missing component '$comp'"
@@ -280,7 +279,7 @@ red_out="$(
     # global associative array by name after being sourced above — shellcheck
     # cannot see that cross-function use.
     # shellcheck disable=SC2034
-    COMPONENT_PLATFORMS=([backend]="linux/amd64") # drop lite/frontend/docs/blackwell
+    COMPONENT_PLATFORMS=([backend]="linux/amd64") # drop lite/frontend/docs
     assert_platform_table_matches_scan_components
 )"
 red_rc=$?
@@ -495,8 +494,8 @@ echo "== 20. every Dockerfile handed the identity build args DECLARES all three 
 # build_backend_identity_args() passes --build-arg APP_VERSION / GIT_SHA / BUILD_TIME to
 # every capability-bearing backend component. A Dockerfile that does not declare an ARG
 # still BUILDS — buildx only warns — so the failure is silent and shows up as a running
-# container reporting GIT_SHA=unknown from GET /version. Dockerfile.lite and
-# Dockerfile.blackwell each declared APP_VERSION alone until #667.
+# container reporting GIT_SHA=unknown from GET /version. Dockerfile.lite
+# declared APP_VERSION alone until #667.
 #
 # Derived from the script, not transcribed: the arg names come out of the real function
 # body, so adding a fourth identity arg without declaring it anywhere fails here.
@@ -506,7 +505,7 @@ if [ -z "$identity_args" ]; then
     bad "could not extract the identity build args from docker-build-push.sh (cannot check)"
 else
     ok "extracted identity build args from the real function: $(echo "$identity_args" | tr '\n' ' ')"
-    for df in Dockerfile.prod Dockerfile.lite Dockerfile.blackwell; do
+    for df in Dockerfile.prod Dockerfile.lite; do
         undeclared=""
         for a in $identity_args; do
             grep -qE "^ARG[[:space:]]+${a}(=|$)" "$REPO_ROOT/backend/$df" || undeclared="$undeclared $a"
@@ -536,7 +535,7 @@ echo "== 21. the identity ARGs sit AFTER the expensive layers, not at the top of
 # its stage, so declaring these above `COPY --from=builder`/`COPY . .` re-runs apt, the
 # useradd and a ~GB dependency copy on every build. Dockerfile.prod documents this; the
 # fix for #667 must not reintroduce it in the other two. Assert on ORDER, not presence.
-for df in Dockerfile.prod Dockerfile.lite Dockerfile.blackwell; do
+for df in Dockerfile.prod Dockerfile.lite; do
     bt_line="$(grep -nE '^ARG[[:space:]]+BUILD_TIME' "$REPO_ROOT/backend/$df" | head -1 | cut -d: -f1)"
     copy_line="$(grep -nE '^COPY (--chown=[^ ]+ )?\. \.' "$REPO_ROOT/backend/$df" | head -1 | cut -d: -f1)"
     if [ -z "$bt_line" ] || [ -z "$copy_line" ]; then
@@ -627,17 +626,12 @@ for stage in 90-promote.sh 95-finish.sh; do
         bad "$stage does not source published-repos.sh — its list is not derived"
     fi
 done
-# The derivation must actually yield lite, and must NOT yield blackwell.
+# The derivation must actually yield lite.
 derived="$(cd "$REPO_ROOT" && source ./scripts/release/published-repos.sh && release_published_repos)"
 if [ "$(echo "$derived" | grep -cE '^lite	.*opentranscribe-backend-lite$')" -gt 0 ]; then
     ok "the derived list includes lite -> opentranscribe-backend-lite"
 else
     bad "the derived list does not include the lite repo — finish would pass with no lite image published"
-fi
-if [ "$(echo "$derived" | grep -c '^blackwell	')" -gt 0 ]; then
-    bad "the derived list includes blackwell, which publishes no :vX.Y.Z tag — every release would fail"
-else
-    ok "blackwell is excluded (it publishes a :blackwell tag, not a versioned one)"
 fi
 # MUST-FIRE: an empty derivation is CANNOT-CHECK (exit 3), never a silent zero-iteration pass.
 (

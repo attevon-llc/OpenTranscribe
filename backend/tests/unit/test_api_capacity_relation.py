@@ -62,7 +62,7 @@ def test_the_engine_uses_the_configured_pool_timeout():
 
 @pytest.mark.parametrize(
     "dockerfile",
-    ["backend/Dockerfile.prod", "backend/Dockerfile.lite", "backend/Dockerfile.blackwell"],
+    ["backend/Dockerfile.prod", "backend/Dockerfile.lite"],
 )
 def test_every_image_ships_the_same_limit(dockerfile):
     text = (REPO / dockerfile).read_text()

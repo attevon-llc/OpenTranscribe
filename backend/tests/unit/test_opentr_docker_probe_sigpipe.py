@@ -111,7 +111,7 @@ def _stub_dir(tmp_path: Path, docker_body: str) -> Path:
     stubs.mkdir(exist_ok=True)
     _write_stub(stubs / "docker", docker_body)
     # detect_and_configure_hardware needs nvidia-smi to succeed (that is the branch
-    # under test) and to answer the Blackwell compute-cap query with a non-12.x value.
+    # under test) and to answer a compute-cap query with a stock value.
     _write_stub(
         stubs / "nvidia-smi",
         "case \"$*\" in\n  *compute_cap*) echo '8.6' ;;\nesac\nexit 0",

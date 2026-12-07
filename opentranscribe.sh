@@ -67,7 +67,7 @@ if ! declare -F ot_drain_gpu_workers >/dev/null 2>&1; then
         local -a chain
         read -r -a chain <<< "$1"
         COMPOSE_PROFILES="*" docker compose "${chain[@]}" stop -t "$OT_STOP_GRACE_GPU" \
-            celery-worker celery-worker-gpu-transcribe celery-worker-gpu-diarize \
+            celery-worker \
             celery-worker-gpu-scaled celery-redaction celery-cpu-worker \
             2>/dev/null || true
     }
@@ -342,14 +342,6 @@ detect_nvidia_runtime() {
     fi
 }
 
-is_blackwell_gpu() {
-    # Detect Blackwell architecture (compute capability 12.x)
-    # DGX Spark / GB10 GPUs report compute_cap=12.1 via nvidia-smi
-    local compute_cap
-    compute_cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d '[:space:]')
-    [[ "$compute_cap" == 12.* ]]
-}
-
 # Fallback definitions: the canonical host_architecture()/effective_deployment_mode() live in
 # scripts/common.sh (resolve_backend_image() needs them too); this script is sometimes run
 # without common.sh (see the sourcing note at the top), so keep identical bodies here.
@@ -508,48 +500,6 @@ warn_engine_models_missing() {
 
 # ===== deployment pins =====
 
-# Whether this deployment should run GPU split — celery-worker-gpu-transcribe /
-# celery-worker-gpu-diarize on separate host GPUs (issue #708).
-#
-# Gated on the SAME variable app/core/queues.py's gpu_split_enabled() reads to route
-# dispatch onto those two queues. One operator-facing switch for both halves: set
-# ENGINE_GPU_SPLIT=true in .env and the app routes to the split queues AND this script
-# loads the overlay that gives those queues a consumer at all. Before this function
-# existed, opentranscribe.sh had no reference to gpu-split whatsoever — an operator who
-# set ENGINE_GPU_SPLIT=true got the app-side routing with nothing to receive it (the
-# exact silent-misconfiguration issue #703's live-consumer check now falls back safely
-# from, but the fallback is "process on the shared gpu queue", not "actually split").
-#
-# Also requires nvidia_gpu_offer_available() — the single home for "is a GPU path
-# actually on offer here", covering the nvidia runtime, FORCE_CPU_MODE, lite mode and
-# arm64 — since a GPU-reservation overlay cannot load on a deployment that decided not
-# to use its GPU at all, and enumerating a subset of those reasons here is how the
-# GPU-reservation gate drifted (#680).
-gpu_split_active() {
-    [ -f docker-compose.gpu-split.yml ] || return 1
-    local split_enabled
-    split_enabled=$(read_env_value ENGINE_GPU_SPLIT | tr '[:upper:]' '[:lower:]')
-    [ "$split_enabled" = "true" ] || return 1
-    nvidia_gpu_offer_available || return 1
-    return 0
-}
-
-# Same calling contract as every pin here: MUST be
-# called as a plain statement, before `compose_files=$(get_compose_files)`, never
-# through `$(...)`. An `export COMPOSE_PROFILES=...` made inside a function invoked via
-# command substitution dies with that subshell before the `docker compose` command that
-# needs it ever runs — the same subshell reasoning applies to every pin.
-#
-# docker-compose.yml gates celery-worker-gpu-transcribe / celery-worker-gpu-diarize
-# behind `profiles: [gpu-split]`, so appending docker-compose.gpu-split.yml to the `-f`
-# chain (in get_compose_files(), below) is not enough on its own to bring them up —
-# COMPOSE_PROFILES has to name that profile too.
-pin_gpu_split_profile() {
-    if gpu_split_active; then
-        export COMPOSE_PROFILES="gpu-split"
-    fi
-}
-
 # Whether get_compose_files() loads the HTTPS overlay: server name in .env, overlay and both
 # certificates present. Shared with show_access_info() and pin_frontend_bind_host().
 nginx_overlay_ready() {
@@ -567,8 +517,8 @@ pin_frontend_bind_host() {
 }
 
 # Single entry point for the calls every case arm below needs before it resolves
-# the compose chain and calls `docker compose` — the arm64 preflight, then the GPU-split
-# and frontend-bind exports. `get_compose_files()` is always invoked as
+# the compose chain and calls `docker compose` — the arm64 preflight, then the
+# frontend-bind export. `get_compose_files()` is always invoked as
 # `compose_files=$(get_compose_files)`, a command substitution, so the preflight's
 # `export DEPLOYMENT_MODE=lite` made inside it dies with that subshell before the
 # `docker compose` invocation that needs it (issue #896). arm64_deployment_preflight
@@ -579,7 +529,6 @@ pin_frontend_bind_host() {
 # invocation in the SAME calling shell ever runs.
 apply_deployment_pins() {
     arm64_deployment_preflight
-    pin_gpu_split_profile
     pin_frontend_bind_host
 }
 
@@ -631,10 +580,7 @@ compose_overlay_gpu() {
         return 0
     fi
 
-    if is_blackwell_gpu && [ -f docker-compose.blackwell.yml ]; then
-        printf ' -f %s' docker-compose.blackwell.yml
-        echo -e "${BLUE}Blackwell GPU overlay enabled (SM_12x detected)${NC}" >&2
-    elif [ -f docker-compose.gpu.yml ]; then
+    if [ -f docker-compose.gpu.yml ]; then
         printf ' -f %s' docker-compose.gpu.yml
         echo -e "${BLUE}GPU acceleration enabled (NVIDIA Container Toolkit detected)${NC}" >&2
     fi
@@ -697,21 +643,6 @@ compose_overlay_backup() {
     return 0
 }
 
-    # GPU split overlay (issue #708): separate GPUs for transcription vs diarization.
-    # gpu_split_active() is the single gate; pin_gpu_split_profile() (called earlier, as
-    # a plain statement, by every arm that reaches here) already exported
-    # COMPOSE_PROFILES=gpu-split so the profile-gated services in docker-compose.yml
-    # actually come up alongside this overlay's GPU reservations for them.
-compose_overlay_gpu_split() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
-    if gpu_split_active; then
-        printf ' -f %s' docker-compose.gpu-split.yml
-        echo -e "${BLUE}🔀 GPU split overlay enabled (ENGINE_GPU_SPLIT=true) — transcription and diarization run on separate GPUs${NC}" >&2
-        echo -e "${BLUE}   GPU_TRANSCRIBE_DEVICE_ID / GPU_DIARIZE_DEVICE_ID default to 0/1 — set both in .env if that is wrong for this host.${NC}" >&2
-    fi
-    return 0
-}
-
 compose_overlay_demo() {
     set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local compose_files="$1"
@@ -762,7 +693,6 @@ get_compose_files() {
     compose_files="$compose_files$(compose_overlay_db_roles)"
     compose_files="$compose_files$(compose_overlay_nginx)"
     compose_files="$compose_files$(compose_overlay_backup)"
-    compose_files="$compose_files$(compose_overlay_gpu_split)"
     # #628: last, so its refusals win over every overlay above
     compose_files="$compose_files$(compose_overlay_demo "$compose_files")"
     # Test seam, after everything: extra `-f FILE` arguments, e.g. the container-name renames that
@@ -1296,7 +1226,7 @@ cmd_compose_files() {
     # Print the resolved `-f` chain on stdout, and nothing else.
     #
     # get_compose_files() is the SINGLE owner of overlay selection — GPU vs
-    # Blackwell vs CPU-only, nginx, scheduled backup — but every other arm
+    # CPU-only, nginx, scheduled backup — but every other arm
     # consumed it internally, so there was no way to ASK what it chose. Two
     # consequences this arm exists to remove:
     #
@@ -1566,7 +1496,7 @@ cmd_update() {
 # The artifact list comes from release-manifest.txt, not from a list
 # hardcoded here. See that file's header for the two silent-breakage bugs
 # the old duplicated lists caused (missing docker-compose.yml on upgrade,
-# missing blackwell overlay on fresh install).
+# missing optional overlay on fresh install).
 # Releases published before release-manifest.txt existed have no list to read, and
 # following the pin means we now ask them for one. Borrow the list from the
 # default branch in that case — the ARTIFACTS still come from $GITHUB_RAW, i.e. the

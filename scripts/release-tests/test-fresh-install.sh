@@ -569,10 +569,10 @@ phase_04_start_stack() {
     #
     # It is also deliberately NOT a hand-built `docker compose -f ... up -d`. That is
     # what this used to be, and it made `get_compose_files()` — the shipped selector for
-    # GPU vs Blackwell vs CPU-only, nginx and the scheduled-backup overlay — dead code
+    # GPU vs CPU-only, nginx and the scheduled-backup overlay — dead code
     # at rehearsal time, along with `fix_model_cache_permissions` and the first-run MinIO
     # KMS guard that `start` also runs. release-manifest.txt's header records what that
-    # costs: a Blackwell fresh install silently ran the wrong image and no rehearsal
+    # costs: a fresh install silently ran a different overlay set and no rehearsal
     # could have seen it. Full write-up: REHEARSAL_ALIGNMENT_PLAN.md finding A.
     #
     # Rehearsal-specific setup (image-tag pin, pull_policy, labels, seeded model cache)

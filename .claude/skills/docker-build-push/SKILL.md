@@ -16,7 +16,6 @@ Current output (re-derive it, do not trust this paste):
 
 ```
 backend     cuda        linux/amd64
-blackwell   blackwell   linux/arm64
 docs        multiarch   linux/amd64,linux/arm64
 frontend    multiarch   linux/amd64,linux/arm64
 lite        cpu         linux/amd64,linux/arm64
@@ -35,8 +34,6 @@ in the tag**:
   → index `vX.Y.Z` → `:latest` digest-copy. **This is the arm64 image** — `opentranscribe.sh`
   defaults an arm64 host to it.
 - `frontend` / `docs`: no capability legs, one multi-platform build under `vX.Y.Z`.
-- `blackwell`: `vX.Y.Z-blackwell-arm64` + `:blackwell`. Built **only on request**, never by
-  `all`/`auto`, and not published by the release pipeline.
 
 Legs are pushed individually and the index is assembled with `buildx imagetools create`, so the
 index provably contains exactly those legs — that is what `scripts/release/80-publish.sh` then
@@ -56,7 +53,6 @@ USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh backend      # full/CUDA 
 USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh lite         # CPU backend only (amd64 + arm64)
 ./scripts/docker-build-push.sh frontend|docs                        # one service
 ./scripts/docker-build-push.sh auto                                 # only git-changed components
-./scripts/docker-build-push.sh blackwell                            # on request only, never in `all`
 SKIP_SECURITY_SCAN=true ./scripts/docker-build-push.sh backend      # quick iteration
 BUILD_MODE=local ./scripts/docker-build-push.sh all                 # build + --load, push NOTHING
 ```

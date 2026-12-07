@@ -88,7 +88,7 @@ flower==2.2.0
 # security patches through the existing apt-get upgrade step; psycopg2-binary's vendored
 # copy gets neither that upgrade nor a new PyPI release on its own schedule. Needs
 # libpq-dev at BUILD time in every Dockerfile that installs this file (Dockerfile.prod,
-# Dockerfile.lite, Dockerfile.blackwell) and in CI (release-validate.yml, pre-commit.yml);
+# Dockerfile.lite) and in CI (release-validate.yml, pre-commit.yml);
 # the runtime libpq5 is already pulled in transitively by postgresql-client.
 psycopg2==2.9.13
 minio==7.2.20

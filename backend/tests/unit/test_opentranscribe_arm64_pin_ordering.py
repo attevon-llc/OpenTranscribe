@@ -9,8 +9,8 @@ inside a `compose_files=$(get_compose_files)` command substitution — a subshel
 ${BACKEND_LITE_IMAGE} itself) ever sees it. Only the `start)` arm additionally called
 `arm64_deployment_preflight` as a plain statement, so it alone worked.
 
-The fix is a single `apply_deployment_pins()` wrapper (arm64 preflight, then the gpu-split
-profile pin and the frontend bind host) called once by every arm. This file pins that the
+The fix is a single `apply_deployment_pins()` wrapper (arm64 preflight, then the
+frontend bind host) called once by every arm. This file pins that the
 preflight's export reaches `docker compose` on every arm and that the wrapper runs it first.
 
 Runs the REAL shipped `opentranscribe.sh` through `subprocess`, with `docker`/`nvidia-smi`/
@@ -106,8 +106,8 @@ def _make_arm64_install(
     docker_bin.write_text(docker_script, encoding="utf-8")
     docker_bin.chmod(0o755)
 
-    # No card at all: is_blackwell_gpu must fail closed. Not reached on these hosts
-    # (nvidia runtime is reported absent above), but stubbed for safety.
+    # No card at all. Not reached on these hosts (nvidia runtime is reported absent above),
+    # but stubbed for safety.
     nvidia_smi = bin_dir / "nvidia-smi"
     nvidia_smi.write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")
     nvidia_smi.chmod(0o755)
@@ -298,7 +298,7 @@ def test_apply_deployment_pins_runs_the_arm64_preflight_first():
     fn = _extract_function(MANAGER, "apply_deployment_pins")
     order = [
         "arm64_deployment_preflight",
-        "pin_gpu_split_profile",
+        "pin_frontend_bind_host",
     ]
     indices = [fn.index(call) for call in order]
     assert indices == sorted(indices), (

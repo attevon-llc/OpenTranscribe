@@ -12,7 +12,7 @@ containers then get the right database, storage, network, and environment.
 
 :::tip[Which script?]
 An installed deployment uses `./opentranscribe.sh`. It picks the overlays itself (GPU, CPU-only,
-lite, NGINX, backup, GPU split) from your `.env` and the files next to the base compose file, and
+lite, NGINX, backup) from your `.env` and the files next to the base compose file, and
 `./opentranscribe.sh compose-files` prints the chain it chose. The `--with-*`, `--nas`, `--fresh`
 and other flags in the table below belong to `./opentr.sh`, the script of a git checkout; the
 **Notes** column says what to set in `.env` for the installed equivalent where there is one.
@@ -33,7 +33,6 @@ This table is about launch commands and overlays. For what each image can do (lo
 | **CPU-only** | `./opentr.sh start dev --cpu` | Full image, local transcription on CPU; skips the GPU overlay. Speaker detection is not switched off by this mode: when a user's speaker-detection choice puts it on this server, it runs on the CPU. To skip it, choose Off in Settings (the old `ENABLE_DIARIZATION` variable is gone; see [Environment Variables](../configuration/environment-variables.md)). |
 | **Lite (cloud only)** | `./opentr.sh start dev --lite` | No GPU. Transcription and speaker detection are done by cloud providers you configure; lite has no local Whisper and no local speaker detection (choosing either is refused with a clear message, issue #1228). Voiceprints for cross-file speaker identification are still computed on this server's CPU, by the engine's CPU build; that is why the lite image still ships `pyannote.audio` and a CPU `torch`. Which image each variant uses and what it can run: [Deployment Variants](../installation/deployment-variants.md). |
 | **GPU scale (dual-GPU)** | `./opentr.sh start dev --gpu-scale` | N parallel workers on `GPU_SCALE_DEVICE_ID`; keeps the default worker too when `GPU_SCALE_DEFAULT_WORKER=1`. |
-| **GPU split** | `./opentr.sh start dev --with-gpu-split` | Transcription and diarization on **separate** GPUs. Needs `ENGINE_GPU_SPLIT=true`. On a production install, set `ENGINE_GPU_SPLIT=true` in `.env` and run `./opentranscribe.sh start` — that single variable is both the app-side routing switch and (as of issue #708) what `opentranscribe.sh` gates the `docker-compose.gpu-split.yml` overlay on; there is no separate `--with-*` flag (`./opentranscribe.sh` has none). |
 | **Engine** | included in every `./opentr.sh start` | The Rust `ot-engine` service is the only processing path in every stack; there is no flag to turn it on or off and no fallback (a missing or unready engine fails jobs visibly). Provision its models with `./scripts/download-models.sh`, check it with `./opentr.sh engine healthcheck --ready`. GPU, secret and models: [Engine](./engine-preview.md). |
 | **TEI embedding server** | `./opentr.sh start dev --with-embeddings[=<slots>]` | Optional [text-embeddings-inference](https://huggingface.co/docs/text-embeddings-inference) sidecar for the `remote` search embedding provider. One container per model slot (a, b, c). Sets `SEARCH_EMBEDDING_PROVIDER=remote` and `SEARCH_EMBEDDING_REMOTE_URLS` (one `http://text-embeddings-<slot>:8080` per slot) on the backend and indexing workers; without the flag nothing changes (default provider `opensearch`). CPU by default, with a RAM/VRAM budget check; `=a,b:gpu` puts a slot on the CUDA image (Ampere, sm_86) on `EMBEDDINGS_GPU_DEVICE_ID` (default 1, never 0; not moved by `--gpu-device`). Details: [TEI embedding server](./embeddings-server.md). |
 | **NAS / NVMe storage** | `./opentr.sh start dev --nas` | Bind-mounts custom host paths for media/DB/search. Auto-detected from `.env`; `--no-nas` suppresses it. |
@@ -123,7 +122,7 @@ GPU side, same-host workers hand the WAV off through a **shared named volume**,
 `pipeline_scratch:/scratch/opentranscribe`**. If a worker is missing the mount it
 can't see the staged WAV and silently falls back to re-downloading each file from
 MinIO — correct, but much slower. This mount is now present on the default GPU
-worker, the scaled GPU worker, and both GPU-split workers across the dev, prod,
+worker and the scaled GPU worker across the dev, prod,
 and offline overlays.
 
 ### Multi-node deployments: turn the handoff off
@@ -189,52 +188,6 @@ GPU_SCALE_DEFAULT_WORKER=1 # 1 = keep the default worker too (dual-GPU); 0 = sca
 `GPU_SCALE_DEFAULT_WORKER=1` is the dual-GPU toggle: it keeps the default worker
 on `GPU_DEVICE_ID` alongside the scaled workers on `GPU_SCALE_DEVICE_ID`. Set it
 to `0` to dedicate the default GPU to other work.
-
-### Split GPU (transcription on one card, diarization on another)
-
-Run the WhisperX transcription stage and the local speaker-detection stage on
-**separate** GPUs for higher throughput on a 2+ GPU host:
-
-```bash
-ENGINE_GPU_SPLIT=true
-GPU_TRANSCRIBE_DEVICE_ID=0   # host GPU for the gpu-transcribe worker
-GPU_DIARIZE_DEVICE_ID=1      # host GPU for the gpu-diarize worker
-./opentr.sh start dev --with-gpu-split
-```
-
-On a **production / self-hosted** install (`opentranscribe.sh`), there is no
-`--with-gpu-split` flag — set the same `.env` variables and just `start`:
-
-```bash
-ENGINE_GPU_SPLIT=true
-GPU_TRANSCRIBE_DEVICE_ID=0
-GPU_DIARIZE_DEVICE_ID=1
-./opentranscribe.sh start
-```
-
-`ENGINE_GPU_SPLIT=true` is the one switch: `app/core/queues.py`'s
-`gpu_split_enabled()` reads it to route dispatch onto the `gpu-transcribe` /
-`gpu-diarize` queues, and `opentranscribe.sh`'s `gpu_split_active()` reads the
-identical value to decide whether to add `docker-compose.gpu-split.yml` to the
-compose chain (issue #708) — so the two halves can't drift out of sync the way
-they could before this overlay had any code path to it in the shipped script.
-
-Either front end loads `docker-compose.gpu-split.yml`, which activates the
-`gpu-transcribe` / `gpu-diarize` worker services (defined in the base compose
-under the `gpu-split` profile) and grants each a **dedicated GPU reservation**.
-The two device IDs must be **different** for the split to help — if they're
-equal, both stages share one card with no benefit.
-
-#### Device reservation → `cuda:0` mapping
-
-When a container reserves exactly one GPU via Docker's `device_ids`, Docker
-**remaps that reserved card to index 0 inside the container**. So although the
-host might assign GPU 1 to the diarize worker, inside that container the card is
-`cuda:0`. For this reason both split workers (and the scaled workers) set
-`CUDA_VISIBLE_DEVICES=0` — the in-container index — rather than the host index.
-The host-to-container assignment is controlled entirely by the
-`device_ids: ["${GPU_TRANSCRIBE_DEVICE_ID}"]` / `["${GPU_DIARIZE_DEVICE_ID}"]`
-reservations in `docker-compose.gpu-split.yml`.
 
 ## Security posture
 

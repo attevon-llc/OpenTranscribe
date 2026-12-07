@@ -24,10 +24,7 @@ longer be refreshed still reads as a measurement**. The guard is therefore not "
 recent" (unknowable from a file) but the falsifiable half: *could the current scanner have
 produced this filename at all?*
 
-⚠️ **`blackwell` is deliberately never scanned** and must not be "fixed" into this set.
-``scripts/release/50-scan.sh`` excludes it explicitly because it is not part of
-``docker-build-push.sh all``; it is a component of the scanner's map but never a published
-report. Likewise ``backend`` is **amd64-only** (``list-platforms`` reports ``backend cuda
+⚠️ ``backend`` is **amd64-only** (``list-platforms`` reports ``backend cuda
 linux/amd64``; ``cuda-arm64`` is reserved-but-unbuilt), so a ``backend-arm64-*`` report would be
 just as wrong as a bare ``backend-*`` one — this test does not demand every combination exist,
 only that whatever IS committed is a name the scanner could write.
@@ -44,13 +41,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REPORTS = REPO_ROOT / "security-reports"
 SCANNER = REPO_ROOT / "scripts" / "security-scan.sh"
-
-#: Components the scanner knows but that are never published as reports, with the reason.
-NEVER_PUBLISHED = {
-    "blackwell": (
-        "not part of `docker-build-push.sh all`; scripts/release/50-scan.sh skips it explicitly"
-    ),
-}
 
 #: Architecture suffixes the multi-arch legs use (issue #667).
 ARCHES = {"amd64", "arm64"}
@@ -142,12 +132,7 @@ def _is_a_name_the_scanner_could_write(name: str, components: set[str]) -> bool:
     if len(parts) != 3:
         return False
     component, arch, tool = parts
-    return (
-        component in components
-        and component not in NEVER_PUBLISHED
-        and arch in ARCHES
-        and ext in TOOL_EXTENSIONS.get(tool, set())
-    )
+    return component in components and arch in ARCHES and ext in TOOL_EXTENSIONS.get(tool, set())
 
 
 # ------------------------------------------------------------------ the guard
@@ -159,10 +144,6 @@ def test_the_component_map_is_readable():
     assert components, "parsed no components out of security-scan.sh"
     assert "backend" in components and "lite" in components, (
         f"the component parse looks wrong: {sorted(components)}"
-    )
-    assert NEVER_PUBLISHED.keys() <= components, (
-        "a component listed here as never-published is not in the scanner's map at all — "
-        "the exemption is stale and would hide a real name mismatch"
     )
 
 
@@ -199,17 +180,6 @@ def test_the_machine_json_stays_out_of_git():
         )
 
 
-def test_a_never_published_component_is_not_committed():
-    """`blackwell` is built by nothing in the release path; a report for it would be a fiction."""
-    committed = _tracked_report_files()
-    for component, reason in NEVER_PUBLISHED.items():
-        offenders = [n for n in committed if n.startswith(f"{component}-")]
-        assert not offenders, (
-            f"a {component!r} report is committed, but {reason}. A published scan of an image "
-            f"the release never builds describes nothing: {offenders}"
-        )
-
-
 # ------------------------------------------------------------------ guard the guards
 
 
@@ -234,7 +204,7 @@ def test_a_never_published_component_is_not_committed():
         ("lite-arm64-sbom.json", False),
         # a component the scanner does not know
         ("nosuch-amd64-trivy.json", False),
-        # a real component that is never published
+        # a component that was retired
         ("blackwell-amd64-trivy.json", False),
         # an arch that does not exist
         ("backend-riscv64-trivy.json", False),

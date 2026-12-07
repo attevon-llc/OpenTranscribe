@@ -104,9 +104,6 @@ build_leg() {
 host_legs=()
 remote_legs=()
 while IFS=$'\t' read -r component _capability platforms; do
-    # blackwell is never part of a release build (built only on request, publishes no
-    # versioned tag) -- same exclusion 50-scan.sh applies.
-    [[ "$component" == "blackwell" ]] && continue
     IFS=',' read -r -a plats <<<"$platforms"
     for platform in "${plats[@]}"; do
         [[ -n "$platform" ]] || continue
@@ -267,7 +264,6 @@ echo -e "${GREEN}built ${legs_built} architecture leg(s)${NC}" >&2
 declare -A ALL_REPO_FOR_COMPONENT=()
 while IFS=$'\t' read -r component repo; do
     [[ -n "$component" && -n "$repo" ]] || continue
-    [[ "$component" == "blackwell" ]] && continue # publishes :blackwell, never :vX.Y.Z
     ALL_REPO_FOR_COMPONENT["$component"]="$repo"
 done < <(./scripts/security-scan.sh list-repos)
 
@@ -276,7 +272,6 @@ bare_retagged=0
 bare_wrong=()
 bare_no_host_leg=()
 while IFS=$'\t' read -r component capability platforms; do
-    [[ "$component" == "blackwell" ]] && continue
     repo="${ALL_REPO_FOR_COMPONENT[${component}]:-}"
     [[ -n "$repo" ]] || continue
     if [[ ",${platforms}," != *",${HOST_PLATFORM},"* ]]; then
@@ -338,7 +333,6 @@ LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
 leg_rows=()
 leg_problems=()
 while IFS=$'\t' read -r component capability platforms; do
-    [[ "$component" == "blackwell" ]] && continue
     leg_repo="${ALL_REPO_FOR_COMPONENT[${component}]:-}"
     if [[ -z "$leg_repo" ]]; then
         leg_problems+=("${component}: no repository in security-scan.sh list-repos")

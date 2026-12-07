@@ -6,7 +6,7 @@ indistinguishable from a gate that ran and passed.
 
 This is not hypothetical. `publish-platforms-not-a-pass` scoped `test-publish-platforms.sh` to
 six paths. The suite then grew sections asserting on `scripts/release/90-promote.sh`,
-`95-finish.sh`, `published-repos.sh`, `backend/Dockerfile.blackwell`, `setup-opentranscribe.sh`
+`95-finish.sh`, `published-repos.sh`, `backend/Dockerfile.prod`, `setup-opentranscribe.sh`
 and `backend/app/services/asr/factory.py` — none of which the pattern selected. A commit
 touching only `95-finish.sh` (the file whose hardcoded repo list would let a release publish
 `:latest` with no lite image on Docker Hub) ran nothing.

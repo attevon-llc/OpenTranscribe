@@ -91,7 +91,7 @@ done
 chmod +x opentranscribe.sh
 ```
 
-`opentranscribe.sh` also layers optional overlays (GPU, Blackwell, lite, engine GPU, NGINX, backup) when it finds them next to the base file, along with the helper scripts under `scripts/`. The full file list is `release-manifest.txt` in the repository; the one-line installer downloads all of it, which is why it is the recommended route.
+`opentranscribe.sh` also layers optional overlays (GPU, lite, engine GPU, NGINX, backup) when it finds them next to the base file, along with the helper scripts under `scripts/`. The full file list is `release-manifest.txt` in the repository; the one-line installer downloads all of it, which is why it is the recommended route.
 
 ### Step 3: Configure Environment
 
@@ -222,7 +222,7 @@ OpenTranscribe uses a base + override pattern. The main overlays:
 docker-compose.yml          # Base configuration (all environments)
 docker-compose.override.yml # Development overrides (auto-loaded; source checkout only)
 docker-compose.prod.yml     # Production overrides (Docker Hub images)
-docker-compose.gpu.yml      # NVIDIA GPU reservation (docker-compose.blackwell.yml for SM_12x cards)
+docker-compose.gpu.yml      # NVIDIA GPU reservation
 docker-compose.lite.yml     # Lite (CPU-only, cloud ASR) images
 docker-compose.engine-gpu.yml # GPU reservation for the ot-engine service (loaded when an NVIDIA runtime is present)
 docker-compose.nginx.yml    # NGINX reverse proxy / HTTPS
@@ -230,7 +230,6 @@ docker-compose.offline.yml  # Offline/airgapped overrides
 docker-compose.watch.yml    # Watch sources (see Watch Sources)
 docker-compose.monitoring.yml # Prometheus and Grafana
 docker-compose.gpu-scale.yml # Multi-GPU scaling overrides
-docker-compose.gpu-split.yml # Transcription and diarization on separate GPUs
 docker-compose.backup.yml   # Scheduled in-app backups
 ```
 
@@ -313,7 +312,7 @@ All workers run the backend image and differ by the queues they consume.
 - **celery-beat** - scheduled tasks
 - **ot-engine** - the Rust engine, the only processing path (diarization, embeddings); defined in `docker-compose.yml`, GPU reservation from `docker-compose.engine-gpu.yml`. Its internal secret file (`./secrets/ot_engine_internal_secret`) is created by `opentranscribe.sh` before `up`
 
-The multi-GPU profiles add `celery-worker-gpu-scaled` (`--gpu-scale`) or `celery-worker-gpu-transcribe` / `celery-worker-gpu-diarize` (GPU split).
+The multi-GPU profile adds `celery-worker-gpu-scaled` (`--gpu-scale`).
 
 **flower** (Celery monitoring)
 - Industry-standard task monitoring with persistent history

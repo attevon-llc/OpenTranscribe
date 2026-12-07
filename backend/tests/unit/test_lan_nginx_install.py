@@ -197,7 +197,7 @@ def _dev_enables_nginx_claim(text: str) -> str | None:
     ``start dev`` skips the nginx overlay (``opentr.sh``: "skipped in dev mode"), so any
     run of lines that tells the reader to set NGINX_SERVER_NAME and then ``start dev`` is wrong.
     Keyed on ``NGINX_SERVER_NAME`` / "HTTPS enabled" so unrelated "auto-detects" prose (the
-    Blackwell GPU overlay) is not a claim.
+    GPU overlay) is not a claim.
     A window that says "skip" is the correct explanation and is not a claim.
     """
     lines = text.splitlines()

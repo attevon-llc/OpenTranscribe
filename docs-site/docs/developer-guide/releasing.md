@@ -571,10 +571,6 @@ architecture list:
 | `opentranscribe-frontend` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 | `opentranscribe-docs` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 
-A fifth table row, `blackwell` (arm64, GPU-generation-gated), appears in `list-platforms` but is
-built only by an explicit `docker-build-push.sh blackwell`; `build` and `publish` skip it, so a
-release never publishes it and it never carries `:vX.Y.Z` or `:latest`.
-
 `vX.Y.Z-cuda-arm64` is **reserved in the grammar but not built**: there is no aarch64 CUDA
 torch wheel at the pinned version, `onnxruntime-gpu` publishes no aarch64 wheels at all, and
 the engine ships no CUDA arm64 build. So the full image is **amd64-only**, and

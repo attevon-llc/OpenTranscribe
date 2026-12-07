@@ -63,7 +63,7 @@ services:
   migrate:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
     # Keeps `build:` (identical to backend's): test_compose_migrate_service.py requires migrate to
-    # track backend's image/build/pull_policy in every overlay chain (blackwell, pki-dev). W5 drops
+    # track backend's image/build/pull_policy in every overlay chain (gpu, pki-dev). W5 drops
     # the other twelve builders.
     build:
       <<: *backend-build
@@ -297,33 +297,6 @@ services:
 
   # GPU Scaled Worker - Development build (only active with --gpu-scale flag)
   celery-worker-gpu-scaled:
-    image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
-    environment:
-      <<: *dev-environment
-    volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - pipeline_scratch:/scratch/opentranscribe
-
-  # GPU Split Workers - Development build (only active with COMPOSE_PROFILES=gpu-split)
-  # Base provides command/env/healthcheck via the gpu-split profile; these blocks
-  # only supply the local image/build/volumes (mirrors celery-worker-gpu-scaled).
-  celery-worker-gpu-transcribe:
-    image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
-    environment:
-      <<: *dev-environment
-    volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - pipeline_scratch:/scratch/opentranscribe
-
-  celery-worker-gpu-diarize:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
     pull_policy: never  # built once by the `backend` service (W5)
     environment:

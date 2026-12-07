@@ -71,7 +71,6 @@ def _script_rows(*argv: str) -> list[list[str]]:
 
 _IMAGE_ROLE = {
     'backend': 'Backend, Full (GPU) and CPU-only',
-    'blackwell': 'Backend, Full (GPU) on Blackwell arm64 (DGX Spark); built on request only',
     'lite': 'Backend, Lite (cloud-only)',
     'frontend': 'Web app (every variant)',
     'docs': 'This documentation site',
@@ -84,8 +83,6 @@ def _tags(capability: str, platforms: list[str]) -> str:
         return '`vX.Y.Z`, `latest`'
     arches = [p.removeprefix('linux/') for p in platforms]
     legs = ', '.join(f'`vX.Y.Z-{capability}-{a}`' for a in arches)
-    if capability == 'blackwell':
-        return f'`blackwell`, {legs}'
     return f'`vX.Y.Z`, `latest` (index over {legs})'
 
 

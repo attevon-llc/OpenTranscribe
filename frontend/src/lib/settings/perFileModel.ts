@@ -15,7 +15,7 @@ import {
 } from '$lib/api/asrSettings';
 import { modelCapability, type ModelCapability } from './asrCapabilities';
 
-/** The one model the Fast option requests (the server routes it to the CPU worker). */
+/** The one model the Fast option requests; it runs on this server's engine like any other. */
 export const FAST_MODEL = 'base';
 
 export interface PerFileFacts {
@@ -77,6 +77,12 @@ function defaultTarget(
   };
 }
 
+/** The catalog says the Fast model's files are not downloaded: the engine cannot run it. */
+function fastModelMissing(providers: ASRProviderInfo[]): boolean {
+  const local = providers.find((p) => p.id === 'local');
+  return local?.models.find((m) => m.id === FAST_MODEL)?.downloaded === false;
+}
+
 /** The downloaded local models of the engine path, except the one the first option already runs. */
 function engineLocalOptions(
   facts: PerFileFacts | null,
@@ -103,7 +109,8 @@ function engineLocalOptions(
 
 /**
  * The options in display order. Lite transcribes in the cloud only, so it has no Fast option
- * (the server refuses a per-file model there). Where the engine serves transcription every
+ * (the server refuses a per-file model there), and the Fast option is left out while its model
+ * is not downloaded (the engine cannot run it and the server refuses the choice). Where the engine serves transcription every
  * downloaded local model is offered after them, so a Parakeet or a larger Whisper model can be
  * chosen for one file; the Python path can only run its pinned model.
  */
@@ -123,7 +130,7 @@ export function perFileOptions(facts: PerFileFacts | null, adminModel: string): 
       capability: facts ? modelCapability(providers, providerId, model) : null,
     },
   ];
-  if (status?.deployment_mode !== 'lite') {
+  if (status?.deployment_mode !== 'lite' && !fastModelMissing(providers)) {
     options.push({
       value: FAST_MODEL,
       kind: 'fast',

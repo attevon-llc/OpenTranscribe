@@ -9,9 +9,8 @@ Covered, per ecosystem:
 
 * python: every tracked ``requirements*.txt`` (and anything they pull in with ``-r`` / ``-c``):
   markers kept (``name;marker`` is its own entry), ``--extra-index-url`` and other options, local
-  versions such as ``+cu128``, git/URL pins, and the ``--no-deps`` role of
-  ``requirements-nodeps.txt``. With ``--resolved-base`` / ``--resolved-head`` (directories of the
-  pip reports ``check-requirements-resolve.py --report-dir`` writes) the transitive closure is
+  versions such as ``+cu128``, git/URL pins, and a file's install role (``--no-deps``). With
+  ``--resolved-base`` / ``--resolved-head`` (directories of the pip reports ``check-requirements-resolve.py --report-dir`` writes) the transitive closure is
   diffed too: direct = pinned in a requirements file, transitive = only in the pip report.
 * npm: each ``package.json`` (declared ranges) and ``package-lock.json`` (lockfile v1/v2/v3).
   Direct = a key in that directory's ``package.json``; prod vs dev from the lockfile ``dev`` flag.

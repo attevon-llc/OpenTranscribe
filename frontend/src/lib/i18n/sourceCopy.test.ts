@@ -31,17 +31,12 @@ describe('English source copy (#1220)', () => {
     expect(EN['uploader.fastProcessingOption']).toBeTruthy();
   });
 
-  it('does not say the Fast model has no speaker detection, because it detects them afterwards', () => {
-    for (const key of [
-      'uploader.fastProcessingOption',
-      'uploader.fastProcessingHint',
-      'uploader.reviewSpeakersFast',
-    ]) {
-      expect(EN[key]).toMatch(/after transcription/);
-      expect(EN[key]).not.toMatch(/no speaker|not available|does not detect/i);
+  it('describes the Fast model as an engine model, not a CPU worker that detects speakers later', () => {
+    for (const key of ['uploader.fastProcessingOption', 'uploader.fastProcessingHint']) {
+      expect(EN[key]).not.toMatch(/CPU|after transcription|no speaker|not available/i);
     }
     // The German copy is a real translation of the same claim, not the English string.
-    expect(DE['uploader.fastProcessingOption']).toMatch(/nach der Transkription/);
+    expect(DE['uploader.fastProcessingOption']).toMatch(/Schnelle Verarbeitung/);
   });
 
   it('never interpolates a level name into a break-glass sentence', () => {
@@ -193,6 +188,8 @@ describe('capability and billing copy (#1243)', () => {
       expect(messages['settings.speakerIdentification.source.asrConfigNote']).toBeUndefined();
       expect(messages['uploader.highQuality']).toBeUndefined();
       expect(messages['uploader.fastProcessing']).toBeUndefined();
+      expect(messages['uploader.reviewSpeakersFast']).toBeUndefined();
+      expect(messages['settings.pipeline.engine.local_cpu']).toBeUndefined();
     }
   });
 });

@@ -142,7 +142,7 @@ def load_plan_inputs(
         db: An open session (reads only).
         user_id: Whose settings.
         request: The HTTP request, for capability resolution; ``None`` in a task.
-        whisper_model: A per-file model; a lightweight one means CPU transcription.
+        whisper_model: A per-file model; a lightweight one transcribes on this server.
         disable_diarization: The per-file "skip speaker detection".
         diarization_source: Plan as if this source were stored (the settings PUT).
         diarization_asr_config_uuid: Plan as if this diarizer config were stored.
@@ -227,7 +227,7 @@ def load_plan_inputs(
         has_pyannote_key=has_key,
         pyannote_model=pyannote_model,
         diarization_config=diarizer_config,
-        cpu_whisper_model=whisper_model if whisper_model in LIGHTWEIGHT_MODELS else None,
+        per_file_local_model=whisper_model if whisper_model in LIGHTWEIGHT_MODELS else None,
         asr_provider_allowed=asr_allowed,
         diarizer_provider_allowed=diarizer_allowed,
         voiceprints_allowed=voiceprints_allowed,

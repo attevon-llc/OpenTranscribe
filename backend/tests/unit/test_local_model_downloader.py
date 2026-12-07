@@ -89,19 +89,14 @@ def test_download_produces_a_layout_the_cache_calls_complete(hub):
 
 
 def test_a_download_pinned_to_a_commit_still_points_refs_main_at_it(hub):
-    """faster-whisper resolves an offline model through refs/main, so it must exist."""
-    fw_utils = pytest.importorskip("faster_whisper.utils")
+    """An offline load resolves a model through refs/main (the huggingface_hub cache layout), so
+    it must exist and name the downloaded snapshot."""
     plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
     snapshot = downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
 
     ref = cache.repo_dir(TINY.repo_id) / "refs" / "main"
     assert ref.read_text(encoding="utf-8") == COMMIT
-    requests_before = len(hub.requests)
-    found = fw_utils.download_model(
-        "tiny", local_files_only=True, cache_dir=str(cache.hub_cache_dir())
-    )
-    assert Path(found) == Path(snapshot)
-    assert len(hub.requests) == requests_before
+    assert (cache.repo_dir(TINY.repo_id) / "snapshots" / COMMIT) == Path(snapshot)
 
 
 def test_bytes_on_disk_counts_a_partial_file_while_it_downloads(hub):

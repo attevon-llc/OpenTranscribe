@@ -1,7 +1,6 @@
-"""Job dataclasses: spec, result, and the engine-result handoff.
+"""Job dataclasses: the result and the engine-result handoff.
 
-JobSpec → Engine.process() → JobResult              (CPU Whisper task)
-ot-engine JobResult → EngineResult → JobResult      (engine path; the engine assigned the speakers)
+ot-engine JobResult → EngineResult → JobResult   (the engine assembled the transcript and assigned speakers)
 """
 
 from __future__ import annotations
@@ -13,18 +12,8 @@ from typing import Any
 
 
 @dataclass
-class JobSpec:
-    """Input spec for a single transcription job."""
-
-    audio_path: str
-    task_id: str
-    file_id: int = 0
-    user_id: int = 0
-
-
-@dataclass
 class JobResult:
-    """Final output of a transcription: ``Engine.process()`` or an ``EngineResult``.
+    """Final output of a transcription, built by ``EngineResult.to_job_result``.
 
     Shape is a superset of what TranscriptionPipeline.process() returns,
     so to_pipeline_dict() can be used as a drop-in replacement.

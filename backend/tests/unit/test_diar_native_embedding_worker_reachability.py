@@ -39,7 +39,7 @@ QUEUE_FLAG_RE = re.compile(r"-Q\s+(\S+)")
 DNS_REACHABLE: dict[str, str] = {
     "celery-cpu-worker": (
         "extract_speaker_embeddings routes to CeleryQueues.CPU, served by "
-        "celery-cpu-worker (`-Q cpu,utility,cpu-transcribe`). It reaches the "
+        "celery-cpu-worker (`-Q cpu,utility,voiceprint-upgrade`). It reaches the "
         "engine through docker-compose.yml's DIAR_NATIVE_URL=http://ot-engine:8710 "
         "and the internal secret, like every worker. Under --lite this is the "
         "ONLY speaker-embedding-capable worker (issue #660); the gpu queue "

@@ -313,3 +313,17 @@ def test_a_local_whisperx_code_still_reaches_the_column(db_session, normal_user)
     db_session.refresh(media)
 
     assert media.language == "es"
+
+
+def test_the_language_table_is_the_whisper_tokenizers_hundred_codes() -> None:
+    """The static table equals faster-whisper 1.2.1's ``tokenizer._LANGUAGE_CODES`` (100 codes).
+
+    Replaces the import-time cross-check against the ``faster_whisper`` package, which the
+    backend no longer installs: the table is the app's own, so a code added or dropped by hand
+    fails here by name.
+    """
+    from app.core.languages import WHISPER_LANGUAGES
+
+    codes = set(WHISPER_LANGUAGES) - {"auto"}
+    assert len(codes) == 100
+    assert {"en", "zh", "haw", "yue", "jw", "no", "nn"} <= codes

@@ -117,24 +117,9 @@ qrcode[pil]==8.2
 # separate, measured bump (and dependabot.yml's ignore: goes with it).
 numpy==2.4.6
 
-# =============================================================================
-# CPU Whisper (the lightweight-model path, `tasks/transcription/cpu_task.py`): faster-whisper
-# is installed --no-deps from requirements-nodeps.txt, so its dependencies are pinned here.
-# It stays until the engine's native CPU Whisper lands (plan FD-3); no GPU, no CUDA.
-# =============================================================================
-ctranslate2==4.8.4
-# av held on 18.x, below 19: PyAV 19 removed the `metadata_errors` argument of
-# av.open() (PyAV 19.0.0 changelog, "Removals"), and faster-whisper 1.2.1's
-# decode_audio (the newest release) still passes it, so every transcription fails
-# with "Unable to load audio content". Enforced by
-# tests/unit/test_av_hold_matches_faster_whisper.py; lift (here, in
-# requirements-ci.txt and .github/dependabot.yml) once faster-whisper drops it.
-av==18.1.1
-# Also imported by app/services/embeddings/truncation.py (token counting).
+# Imported by app/services/embeddings/truncation.py (token counting).
 tokenizers==0.22.2
-tqdm==4.70.1
-# faster-whisper's Silero VAD runs on ONNX Runtime; the CPU build is all it needs.
-onnxruntime==1.32.0
+tqdm==4.70.1  # via huggingface-hub
 # huggingface-hub is held at 1.17.0, the last release that downloads into the shared
 # `<etag>.incomplete` blob. 1.18+ downloads into a process-unique `<etag>.<rand>.incomplete`
 # and deletes it on failure: no resume, and services/local_models/downloader.bytes_on_disk

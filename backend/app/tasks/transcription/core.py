@@ -2,14 +2,13 @@
 
 ``transcription.gpu_transcribe`` (the name predates the engine and is kept so queued
 messages and the routing tables stay valid) runs a cloud ASR provider on the ``cloud-asr``
-queue. Local GPU transcription is an ``ot-engine`` job (``engine_task.py``); a lightweight
-CPU model is ``cpu_task.py``. This module stays the import surface ``dispatch.py``,
+queue. Local transcription, GPU or CPU, is an ``ot-engine`` job (``engine_task.py``). This module stays the import surface ``dispatch.py``,
 ``postprocess.py``, ``enrich.py``, ``engine_save.py`` and the Celery ``include=`` list use,
 so the symbols they import are re-exported below.
 
 Where the rest of the pipeline lives: :mod:`context`, :mod:`user_settings`,
 :mod:`pipelines`, :mod:`cloud_asr`, :mod:`embeddings`, :mod:`finalize`,
-:mod:`downstream`, :mod:`cpu_task`, :mod:`engine_task`.
+:mod:`downstream`, :mod:`engine_task`.
 """
 
 from __future__ import annotations
@@ -46,7 +45,6 @@ from .context import is_cancelled
 from .context import plan_of
 from .context import requeue_after_abort
 from .context import retry_on_asr_rate_limit
-from .cpu_task import transcribe_cpu_task
 from .downstream import trigger_automatic_summarization
 from .embeddings import _process_speaker_embeddings_native
 from .embeddings import _should_use_native_embeddings
@@ -71,7 +69,6 @@ __all__ = [
     "_process_speaker_embeddings_native",
     "_should_use_native_embeddings",
     "_store_native_centroids_in_v4_staging",
-    "transcribe_cpu_task",
     "transcribe_gpu_task",
     "trigger_automatic_summarization",
 ]

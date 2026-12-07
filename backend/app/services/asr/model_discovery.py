@@ -16,8 +16,9 @@ from app.services.local_models import cache
 logger = logging.getLogger(__name__)
 
 # Mapping from faster-whisper short name → HuggingFace repo id.
-# Mirrors faster_whisper.utils._MODELS but kept here to avoid importing
-# the full faster_whisper package in non-GPU contexts (e.g. API server).
+# The built-in names equal the keys and repos of ``_MODELS`` in faster-whisper 1.2.1's
+# ``faster_whisper/utils.py`` (the package is not installed in the backend; this is the static
+# copy). The two CrisperWhisper aliases at the end are ours.
 #
 # This is NOT an allow-list. It exists so models already present in the cache under a legacy
 # name (``distil-*``, ``large``, ``turbo``) are still recognised and resolved. What a deployment
@@ -49,6 +50,10 @@ _SHORT_NAME_TO_REPO: dict[str, str] = {
     "crisperwhisper": "nyrahealth/faster_CrisperWhisper",
     "faster_crisperwhisper": "nyrahealth/faster_CrisperWhisper",
 }
+
+#: The short names that are ours, not faster-whisper's: the only ones
+#: ``resolve_loadable_model_name`` rewrites.
+_CUSTOM_SHORT_NAMES = frozenset({"crisperwhisper", "faster_crisperwhisper"})
 
 # Full repo ids that faster-whisper CANNOT load (PyTorch/transformers checkpoints),
 # remapped to their loadable CTranslate2 equivalent. Applied even when the name already
@@ -114,37 +119,26 @@ def discover_local_models() -> list[dict]:
 
 
 def resolve_loadable_model_name(model_name: str) -> str:
-    """Translate a custom short name to a HuggingFace repo id loadable by faster-whisper.
+    """Translate one of our custom short names to the HuggingFace repo id the engine loads.
 
-    faster-whisper's ``WhisperModel`` accepts either one of its built-in short names
-    (``large-v3``, ``tiny``, …) or a full ``org/repo`` id. Our catalog adds short names
-    that faster-whisper does not recognize (e.g. ``crisperwhisper``); passing those
-    straight to ``WhisperModel`` raises ``ValueError``. This helper maps such names to
-    their CTranslate2 repo id via ``_SHORT_NAME_TO_REPO``.
+    The Whisper loaders accept either a built-in short name (``large-v3``, ``tiny``, …) or a
+    full ``org/repo`` id. Our catalog adds short names the built-in list does not have (e.g.
+    ``crisperwhisper``); this helper maps such names to their CTranslate2 repo id via
+    ``_SHORT_NAME_TO_REPO``.
 
-    Names already containing ``/`` (repo ids) and faster-whisper's own built-in short
-    names are returned unchanged so we never override a name the loader understands.
+    Every other name, the repo ids and faster-whisper's own built-in short names, is returned
+    unchanged so we never override a name the loader understands.
 
     Args:
         model_name: The configured/admin-set model name (short name or repo id).
 
     Returns:
-        A model name that ``WhisperModel`` can load directly.
+        A model name the engine can load directly.
     """
     if not model_name:
         return model_name
     if model_name in _NONLOADABLE_REPO_REMAP:
         return _NONLOADABLE_REPO_REMAP[model_name]
-    if "/" in model_name:
-        return model_name
-
-    try:
-        from faster_whisper.utils import _MODELS as _FW_MODELS
-
-        if model_name in _FW_MODELS:
-            return model_name
-    except ImportError:
-        # faster_whisper not importable (e.g. API server context) — fall through to map.
-        pass
-
-    return _SHORT_NAME_TO_REPO.get(model_name, model_name)
+    if model_name in _CUSTOM_SHORT_NAMES:
+        return _SHORT_NAME_TO_REPO[model_name]
+    return model_name

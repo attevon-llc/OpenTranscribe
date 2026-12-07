@@ -51,9 +51,8 @@ def _plan_for_dispatch(
     """The file's pipeline plan, or a refusal recorded on the file (issue #1225).
 
     Computed ONCE per run, here, and carried to every stage in the task context. The plan
-    names the transcription queue (``cloud-asr`` for a vendor, ``cpu-transcribe`` for a
-    per-file lightweight model, ``engine`` for a local GPU model) and every
-    later step. A plan with a blocking issue is refused exactly like the #865 refusal it
+    names the transcription queue (``cloud-asr`` for a vendor, ``engine`` for any local
+    model, GPU or CPU) and every later step. A plan with a blocking issue is refused exactly like the #865 refusal it
     generalises: the file is marked ERROR with the issue's fixed sentence (classified as a
     permanent configuration failure, so nothing retries it) and no task record is created.
 
@@ -384,10 +383,9 @@ def _transcribe_stages(
 ) -> list[Signature]:
     """The chain's transcription links: the engine's two, or the plan's one.
 
-    A local GPU run is ``engine_job`` on the I/O-bound ``engine`` queue (it holds no GPU slot)
-    then ``engine_save`` on the CPU queue. A lightweight CPU model runs
-    ``transcription.cpu_transcribe`` on ``cpu-transcribe``; a cloud provider runs
-    ``transcription.gpu_transcribe`` (the cloud-ASR body) on ``cloud-asr``.
+    A local run, on the engine's GPU or its CPU threads, is ``engine_job`` on the I/O-bound
+    ``engine`` queue (it holds no GPU slot) then ``engine_save`` on the CPU queue. A cloud
+    provider runs ``transcription.gpu_transcribe`` (the cloud-ASR body) on ``cloud-asr``.
     """
     if route is not None:
         from .engine_save import engine_save
@@ -397,14 +395,9 @@ def _transcribe_stages(
             engine_job.s().set(queue=CeleryQueues.ENGINE, priority=cpu_priority),
             engine_save.s().set(queue=CeleryQueues.CPU, priority=cpu_priority),
         ]
-    from .core import transcribe_cpu_task
     from .core import transcribe_gpu_task
 
-    queue = plan.transcription.queue
-    if plan.transcription.engine == "local_cpu":
-        logger.info(f"Routing to CPU transcription (model={plan.transcription.model})")
-        return [transcribe_cpu_task.s().set(queue=queue, priority=cpu_priority)]
-    return [transcribe_gpu_task.s().set(queue=queue, priority=gpu_priority)]
+    return [transcribe_gpu_task.s().set(queue=plan.transcription.queue, priority=gpu_priority)]
 
 
 def dispatch_batch_transcription(

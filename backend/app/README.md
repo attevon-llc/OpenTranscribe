@@ -190,7 +190,6 @@ transcription/
 ├── core.py              # Stage 2 (transcription.gpu_transcribe): Whisper transcription (+ inline diarization when planned)
 ├── postprocess.py       # Stage 3 (transcription.postprocess): save, index, notify, dispatch enrichment
 ├── diarize_task.py      # Stage 2b: diarization only (gpu-split mode, gpu-diarize queue)
-├── cpu_task.py          # Stage 2 alternative: CPU Whisper (full image only)
 ├── cloud_asr.py         # Stage 2 alternative: cloud ASR provider pipeline
 ├── dispatch.py          # Plan -> Celery chain orchestration
 ├── finalize.py, downstream.py, embeddings.py, speaker_processor.py  # Result persistence, speaker work, follow-on tasks

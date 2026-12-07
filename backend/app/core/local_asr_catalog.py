@@ -20,8 +20,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-# The Whisper/CT2 file allow-list, equal to the ``allow_patterns`` of ``faster_whisper.utils.download_model``; a unit test reads
-# that function's source so a faster-whisper bump that changes the set fails by name.
+# The Whisper/CT2 file allow-list, equal to the ``allow_patterns`` of faster-whisper 1.2.1's
+# ``faster_whisper.utils.download_model`` (the package is not installed in the backend).
 WHISPER_CT2_FILES: tuple[str, ...] = (
     "config.json",
     "preprocessor_config.json",

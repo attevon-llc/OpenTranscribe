@@ -34,13 +34,14 @@ ASR = {
         "asr_speaker_hints": ALL,
         "asr_timing": "word",
     },
-    "local_cpu": {
-        "asr_provider": "local",
-        "asr_model": "large-v3-turbo",
-        "asr_returns_speakers": True,
-        "asr_speaker_hints": ALL,
+    # A cloud default with a per-file lightweight model: transcribed on this server's engine.
+    "fast_model": {
+        "asr_provider": "deepgram",
+        "asr_model": "nova-3",
+        "asr_returns_speakers": False,
+        "asr_speaker_hints": frozenset(),
         "asr_timing": "word",
-        "cpu_whisper_model": "tiny",
+        "per_file_local_model": "tiny",
     },
     "cloud_speakers": {
         "asr_provider": "deepgram",
@@ -111,11 +112,11 @@ FULL = {
     ("local_gpu", "pyannote"): ("pyannote_ai", "post_stage_cloud", "cloud", set()),
     ("local_gpu", "asr_config"): ("asr_config", "post_stage_cloud", "cloud", set()),
     ("local_gpu", "off"): ("off", "none", None, set()),
-    ("local_cpu", "provider"): ("local", "post_stage_local", "server", set()),
-    ("local_cpu", "local"): ("local", "post_stage_local", "server", set()),
-    ("local_cpu", "pyannote"): ("pyannote_ai", "post_stage_cloud", "cloud", set()),
-    ("local_cpu", "asr_config"): ("asr_config", "post_stage_cloud", "cloud", set()),
-    ("local_cpu", "off"): ("off", "none", None, set()),
+    ("fast_model", "provider"): ("local", "inline_local", "server", set()),
+    ("fast_model", "local"): ("local", "inline_local", "server", set()),
+    ("fast_model", "pyannote"): ("pyannote_ai", "post_stage_cloud", "cloud", set()),
+    ("fast_model", "asr_config"): ("asr_config", "post_stage_cloud", "cloud", set()),
+    ("fast_model", "off"): ("off", "none", None, set()),
     ("cloud_speakers", "provider"): ("asr", "inline_asr", "cloud", set()),
     ("cloud_speakers", "local"): ("local", "post_stage_local", "server", set()),
     ("cloud_speakers", "pyannote"): ("pyannote_ai", "parallel_cloud", "cloud", set()),
@@ -144,11 +145,11 @@ LITE = {
     ("local_gpu", "pyannote"): ("pyannote_ai", "post_stage_cloud", "cloud", {LOCAL_ASR}),
     ("local_gpu", "asr_config"): ("asr_config", "post_stage_cloud", "cloud", {LOCAL_ASR}),
     ("local_gpu", "off"): ("off", "none", None, {LOCAL_ASR}),
-    ("local_cpu", "provider"): ("local", "none", "server", {LOCAL_ASR}),
-    ("local_cpu", "local"): ("local", "none", "server", {LOCAL_ASR, LOCAL_DIAR}),
-    ("local_cpu", "pyannote"): ("pyannote_ai", "post_stage_cloud", "cloud", {LOCAL_ASR}),
-    ("local_cpu", "asr_config"): ("asr_config", "post_stage_cloud", "cloud", {LOCAL_ASR}),
-    ("local_cpu", "off"): ("off", "none", None, {LOCAL_ASR}),
+    ("fast_model", "provider"): ("local", "none", "server", {LOCAL_ASR}),
+    ("fast_model", "local"): ("local", "none", "server", {LOCAL_ASR, LOCAL_DIAR}),
+    ("fast_model", "pyannote"): ("pyannote_ai", "post_stage_cloud", "cloud", {LOCAL_ASR}),
+    ("fast_model", "asr_config"): ("asr_config", "post_stage_cloud", "cloud", {LOCAL_ASR}),
+    ("fast_model", "off"): ("off", "none", None, {LOCAL_ASR}),
     ("cloud_speakers", "provider"): ("asr", "inline_asr", "cloud", set()),
     ("cloud_speakers", "local"): ("local", "none", "server", {LOCAL_DIAR}),
     ("cloud_speakers", "pyannote"): ("pyannote_ai", "parallel_cloud", "cloud", set()),
@@ -334,8 +335,8 @@ def test_queues_per_transcription_engine():
         == CeleryQueues.ENGINE
     )
     assert (
-        resolve_pipeline_plan(_inputs("local_cpu", "off")).transcription.queue
-        == CeleryQueues.CPU_TRANSCRIBE
+        resolve_pipeline_plan(_inputs("fast_model", "off")).transcription.queue
+        == CeleryQueues.ENGINE
     )
     assert (
         resolve_pipeline_plan(_inputs("cloud_speakers", "off")).transcription.queue

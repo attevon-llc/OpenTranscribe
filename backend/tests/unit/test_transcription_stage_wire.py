@@ -11,17 +11,15 @@ bands. The backend now sends the stage itself, from ONE vocabulary
      ``"preprocess"`` vocabulary is gone, so nothing has to translate it).
   3. The stage reaches the wire payload, and is omitted when there is none.
   4. ``adapt_legacy`` forwards the engine's stage to a stage-aware callback and still
-     drives a plain ``(progress, message)`` one; the task-layer closures forward it.
+     drives a plain ``(progress, message)`` one.
   5. The backend's stage values equal the frontend's step keys, in order.
 """
 
 from __future__ import annotations
 
 import ast
-import contextlib
 import re
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -60,23 +58,12 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
     ("tasks/transcription/preprocess.py", "_preprocess_audio", "Processing audio file"): (
         "PREPARE"
     ),
-    # CPU / cloud transcription (the engine chain below reports its own frames)
+    # cloud transcription (the engine chain below reports its own frames)
     (
         "tasks/transcription/core.py",
         "_transcribe_with_cloud_provider",
         "Starting AI transcription",
     ): ("TRANSCRIBE"),
-    (
-        "tasks/transcription/cpu_task.py",
-        "_run_cpu_transcription",
-        "Running fast CPU transcription",
-    ): "TRANSCRIBE",
-    ("tasks/transcription/cpu_task.py", "progress_callback", _FORWARDED): "stage",
-    (
-        "tasks/transcription/cpu_task.py",
-        "transcribe_cpu_task",
-        "Starting fast CPU transcription",
-    ): "TRANSCRIBE",
     (
         "tasks/transcription/cloud_asr.py",
         "_run_cloud_asr_pipeline",
@@ -134,11 +121,8 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
     ): "PREPARE",
 }
 
-# Engine emits: message -> stage. "Loading audio" happens inside the CPU stage, after the
-# task layer announced transcription, so it is TRANSCRIBE (a finished step must not reopen).
+# Engine emits: message -> stage.
 _EXPECTED_ENGINE_EMITS: dict[str, str] = {
-    "Loading audio": "TRANSCRIBE",
-    "Running AI transcription": "TRANSCRIBE",
     "Assigning speakers to transcript": "FINALIZE",
 }
 
@@ -216,29 +200,6 @@ def test_every_progress_call_site_names_its_expected_stage():
     assert not counts, f"call-site multiplicity changed; add a row or update the count: {counts}"
     wrong = {k: v for k, v in found.items() if any(s != _EXPECTED_CALL_SITES[k] for s in v)}
     assert not wrong, f"call sites with the wrong stage (found): {wrong}"
-
-
-def test_forwarding_callbacks_default_to_their_own_stage():
-    """A closure the engine drives defaults to its task's stage for a stage-less caller."""
-    expected = {
-        ("tasks/transcription/cpu_task.py", "progress_callback"): "TRANSCRIBE",
-    }
-    seen: dict[tuple[str, str], set[str]] = {}
-    for rel, func in expected:
-        tree = ast.parse((_APP / rel).read_text())
-        for node in ast.walk(tree):
-            if isinstance(node, ast.FunctionDef) and node.name == func:
-                params = node.args.args
-                defaults = dict(
-                    zip(
-                        [a.arg for a in params[-len(node.args.defaults) :]],
-                        node.args.defaults,
-                        strict=True,
-                    )
-                )
-                assert "stage" in defaults, f"{rel}:{func} does not take a stage"
-                seen.setdefault((rel, func), set()).add(ast.unparse(defaults["stage"]))
-    assert seen == {k: {f"TranscriptionStage.{v}"} for k, v in expected.items()}
 
 
 def test_every_engine_emit_names_a_canonical_stage():
@@ -347,47 +308,6 @@ def test_adapt_legacy_still_drives_a_two_argument_callback():
 
 def test_adapt_legacy_none_stays_none():
     assert adapt_legacy(None) is None
-
-
-def test_the_cpu_task_closure_forwards_the_engine_stage(monkeypatch, db_session):
-    """The real task-layer closure carries the engine's stage onto the wire call.
-
-    Settings and task-status reads run against the real session; only the engine (which
-    would load Whisper) and the WebSocket send are replaced.
-    """
-    from app.tasks.transcription import cpu_task
-
-    sent: list[tuple] = []
-
-    @contextlib.contextmanager
-    def _scope():
-        yield db_session
-
-    class _Engine:
-        def __init__(self, config):
-            pass
-
-        def process(self, job, progress_callback=None):
-            # DIARIZE is not the closure's default, so only a real forward can produce it.
-            emit(adapt_legacy(progress_callback), 0.55, "probe", TranscriptionStage.DIARIZE)
-            return MagicMock(to_pipeline_dict=dict)
-
-    monkeypatch.setattr(cpu_task, "session_scope", _scope)
-    monkeypatch.setattr(
-        cpu_task,
-        "send_progress_notification",
-        lambda uid, fid, p, m, stage=None: sent.append((p, m, stage)),
-    )
-    monkeypatch.setattr("app.transcription.Engine", _Engine)
-
-    cpu_task._run_cpu_transcription(
-        MagicMock(task_id="t", file_id=1, user_id=1), "/scratch/a.wav", whisper_model="tiny"
-    )
-
-    assert sent == [
-        (0.40, "Running fast CPU transcription", TranscriptionStage.TRANSCRIBE),
-        (0.55, "probe", TranscriptionStage.DIARIZE),
-    ]
 
 
 # ---------------------------------------------------------------- frontend parity

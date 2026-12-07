@@ -45,7 +45,6 @@ _STAGE_MODULES = (
     "app.tasks.transcription.run_ownership",
     "app.tasks.transcription.preprocess",
     "app.tasks.transcription.core",
-    "app.tasks.transcription.cpu_task",
     "app.tasks.transcription.postprocess",
 )
 
@@ -270,22 +269,6 @@ class TestEachStage:
             _cancel_then_raise(db_session, media_file, task_id, "model inference failed"),
         ):
             result = core.transcribe_gpu_task.run(_context(media_file, task_id))
-
-        assert_cancelled_payload(result, media_file, task_id)
-        assert_cancelled(db_session, media_file, task_id, notices)
-
-    def test_cpu_transcription_fetch_failure_after_a_cancel(
-        self, db_session, normal_user, fake_redis, notices
-    ):
-        from app.tasks.transcription import cpu_task
-
-        media_file, task_id = _run(db_session, normal_user)
-
-        with patch(
-            "app.services.minio_service.download_temp_audio",
-            _cancel_then_raise(db_session, media_file, task_id),
-        ):
-            result = cpu_task.transcribe_cpu_task.run(_context(media_file, task_id))
 
         assert_cancelled_payload(result, media_file, task_id)
         assert_cancelled(db_session, media_file, task_id, notices)

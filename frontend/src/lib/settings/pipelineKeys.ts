@@ -41,7 +41,6 @@ export const POLICY_REFUSAL_KEYS = {
 /** Step engine ids that have a sentence of their own (the rest print the provider name). */
 export const PIPELINE_ENGINE_KEYS = {
   local_gpu: 'settings.pipeline.engine.local_gpu',
-  local_cpu: 'settings.pipeline.engine.local_cpu',
   asr: 'settings.pipeline.engine.asr',
   native: 'settings.pipeline.engine.native',
   pyannote: 'settings.pipeline.engine.pyannote',

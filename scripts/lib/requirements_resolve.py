@@ -18,11 +18,10 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[2] / 'backend'
 
 #: ``(file, extra pip args)`` in install order. ``requirements.txt`` must stay first: the
-#: drift check uses it as the reference. The extra args are also the file's ROLE:
-#: ``requirements-nodeps.txt`` is installed ``--no-deps``, so its pins are its whole closure.
+#: drift check uses it as the reference. The extra args are also the file's ROLE (a file
+#: installed ``--no-deps`` carries its whole closure in its own pins).
 STEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('requirements.txt', ()),
-    ('requirements-nodeps.txt', ('--no-deps',)),
     ('requirements-dev.txt', ()),
     ('requirements-lite.txt', ()),
     ('requirements-ci.txt', ()),

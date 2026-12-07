@@ -52,7 +52,6 @@ QUEUES = (
     'embedding',
     'utility',
     'cloud-asr',
-    'cpu-transcribe',
     'redaction',
     'engine',
     'voiceprint-upgrade',

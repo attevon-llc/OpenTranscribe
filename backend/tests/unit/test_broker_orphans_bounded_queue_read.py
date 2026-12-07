@@ -81,7 +81,7 @@ def test_a_backlog_within_budget_is_still_read_completely(local_model_redis, que
     """The control: the bound changes nothing for an ordinary queue."""
     client = local_model_redis
     client.lpush(_key(queue, 0), _message("transcription.gpu_transcribe", "run-1"))
-    client.lpush(_key(queue, 4), _message("transcription.cpu_transcribe", "run-2"))
+    client.lpush(_key(queue, 4), _message("transcription.preprocess", "run-2"))
     client.lpush(_key(queue, 9), _message("speaker_embedding_consistency_repair_batch", None))
 
     assert broker_orphans.read_queued_run_ids(client, queues=[queue]) == {"run-1", "run-2"}
@@ -107,7 +107,7 @@ def test_the_reaper_judges_no_run_lost_when_the_queues_cannot_be_read(
     monkeypatch.setattr(transcription_retry, "recover_lost_runs", _record)
     monkeypatch.setattr(broker_orphans, "QUEUE_SCAN_MAX_ENTRIES", 5, raising=False)
     key = _key(CeleryQueues.CPU, 2)
-    msg = _message("transcription.cpu_transcribe", "run-first-in-line")
+    msg = _message("transcription.preprocess", "run-first-in-line")
     local_model_redis.lpush(key, *([msg] * 6))
     try:
         summary = broker_orphans.reclaim_orphaned_deliveries(connection=_Conn(local_model_redis))

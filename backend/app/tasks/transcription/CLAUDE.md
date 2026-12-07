@@ -3,10 +3,10 @@
 Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/transcription/CLAUDE.md`.
 
 - `transcription/` — the 3-stage chain: `preprocess.py` (CPU: download, ffmpeg, MinIO temp)
-  → `core.py` / `cpu_task.py` (transcription + inline speakers + DB save) → `postprocess.py`
+  → `core.py` (cloud) / `engine_task.py` + `engine_save.py` (local: transcription + inline speakers + DB save) → `postprocess.py`
   (CPU: voiceprints, indexing, downstream dispatch). `dispatch.py` orchestrates the chain and
-  routes `transcription.gpu_transcribe` / `cpu_transcribe` **at call time** — that's why
-  they're deliberately absent from `task_routes`. The legacy single-task
+  routes `transcription.gpu_transcribe` (the cloud-ASR body) **at call time** — that's why
+  it's deliberately absent from `task_routes`. The legacy single-task
   `transcription.process_file` path (`legacy_task.py`, `background.py`) is deleted (#1225).
 - **Every stage runs from the pipeline plan (#1225).** `dispatch._plan_for_dispatch` resolves
   `services/pipeline_plan` ONCE (`plan_for_user`), refuses a blocking issue before any publish

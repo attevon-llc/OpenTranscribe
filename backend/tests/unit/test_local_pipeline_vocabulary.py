@@ -1,9 +1,9 @@
-"""Custom vocabulary reaches the local Whisper decode on every local path (issue #1117).
+"""Custom vocabulary reaches the local Whisper decode (issue #1117).
 
-The vocabulary used to be loaded for cloud ASR providers only; the local pipelines built
-their config without it, so a user's (or their organization's) terms never reached
-faster-whisper. Each builder must resolve the file's vocabulary per task and carry it to the
-decode, through the cross-stage snapshot where the GPU stage rebuilds its config.
+The vocabulary used to be loaded for cloud ASR providers only; the local pipeline built its
+config without it, so a user's (or their organization's) terms never reached the decode. The
+engine job's builder must resolve the file's vocabulary per task and carry it to the decode,
+through the snapshot the job is sent with.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.tasks.transcription import cpu_task
 from app.tasks.transcription import pipelines
 from app.transcription import config as tconfig
 from app.transcription.config import TranscriptionConfig
@@ -32,12 +31,8 @@ USER_SETTINGS = {
 }
 
 
-class _StopError(Exception):
-    """Raised by the fakes once the config under test has been captured."""
-
-
 def _build(**overrides) -> TranscriptionConfig:
-    tc = TranscriptionConfig(device="cpu")
+    tc = TranscriptionConfig()
     for key, value in overrides.items():
         if hasattr(tc, key):
             setattr(tc, key, value)
@@ -61,35 +56,18 @@ def vocab_calls(monkeypatch):
     def _scope():
         yield MagicMock()
 
-    for mod in (pipelines, cpu_task):
-        monkeypatch.setattr(mod, "session_scope", _scope)
-        monkeypatch.setattr(mod, "_resolve_language_settings", lambda c, s, t: ("es", True))
+    monkeypatch.setattr(pipelines, "session_scope", _scope)
+    monkeypatch.setattr(pipelines, "_resolve_language_settings", lambda c, s, t: ("es", True))
     monkeypatch.setattr(
         pipelines, "_get_user_transcription_settings", lambda db, uid: USER_SETTINGS
     )
-    monkeypatch.setattr(cpu_task, "_get_user_transcription_settings", lambda db, uid: USER_SETTINGS)
-    monkeypatch.setattr(cpu_task, "update_task_status", lambda *a, **k: None)
-    monkeypatch.setattr(cpu_task, "send_progress_notification", lambda *a, **k: None)
     monkeypatch.setattr(pipelines, "load_vocabulary_terms", _load)
     monkeypatch.setattr(tconfig.TranscriptionConfig, "from_environment", classmethod(_from_env))
-    monkeypatch.setattr(tconfig.TranscriptionConfig, "for_cpu_lightweight", classmethod(_from_env))
     return calls
 
 
 def _from_env(cls, **overrides):
     return _build(**overrides)
-
-
-def _capture_cpu_engine(monkeypatch) -> list[EngineConfig]:
-    seen: list[EngineConfig] = []
-
-    class _Engine:
-        def __init__(self, config):
-            seen.append(config)
-            raise _StopError
-
-    monkeypatch.setattr("app.transcription.Engine", _Engine)
-    return seen
 
 
 def _job_snapshot(ctx, plan: dict) -> dict:
@@ -102,14 +80,6 @@ def _assert_task_settings(tc: TranscriptionConfig) -> None:
     assert tc.vocabulary == ("term-for-file-7", "Kubernetes")
     assert tc.source_language == "es"
     assert tc.translate_to_english is True
-
-
-def test_cpu_pipeline_carries_the_files_vocabulary(ctx, vocab_calls, monkeypatch):
-    seen = _capture_cpu_engine(monkeypatch)
-    with pytest.raises(_StopError):
-        cpu_task._run_cpu_transcription(ctx, "/scratch/a.wav")
-    _assert_task_settings(seen[0].transcription_config)
-    assert vocab_calls == [(3, 7)]
 
 
 def test_the_engine_job_carries_the_files_settings_through_the_snapshot(

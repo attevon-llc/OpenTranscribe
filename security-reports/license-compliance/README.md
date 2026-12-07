@@ -48,7 +48,7 @@ The script writes its `.csv`, `.md` and `SBOM-SUMMARY.md` files to this director
 ## Pinned-requirements inventory (offline-regenerable)
 
 `pinned-requirements-licenses.csv` is the licence class of every package in the resolved closure of
-`backend/requirements.txt`, `requirements-nodeps.txt` and `requirements-lite.txt`, plus the production
+`backend/requirements.txt` and `requirements-lite.txt`, plus the production
 entries of `frontend/package-lock.json`. Unlike the image scans below it needs no built image, and
 `backend/tests/unit/test_license_report_covers_pins.py` fails when a pin or lockfile entry is missing
 from it (so a changed pin forces a regeneration). It is not part of `scripts/release/50-scan.sh`:

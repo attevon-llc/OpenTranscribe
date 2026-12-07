@@ -1,7 +1,7 @@
 """Tunables shared by several audio/ASR/task modules, each defined exactly once.
 
 Every constant here used to be an independent per-module copy. Dependency-free on
-purpose so the lightest modules (``transcription/crisperwhisper_normalize``) can import it.
+purpose so the lightest modules can import it.
 """
 
 #: Sample rate (Hz) of the mono audio every decode path hands to the models.

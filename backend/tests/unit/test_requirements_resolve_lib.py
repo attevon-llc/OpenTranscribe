@@ -124,13 +124,13 @@ def test_resolve_runs_pip_for_the_given_backend_and_keeps_the_report(
     fake = _FakePip()
     monkeypatch.setattr(rr.subprocess, "run", fake)
     backend = tmp_path / "other" / "backend"
-    outcome = rr.resolve("requirements-nodeps.txt", ("--no-deps",), tmp_path, backend)
+    outcome = rr.resolve("requirements.txt", ("--no-deps",), tmp_path, backend)
     ((command, kwargs),) = fake.calls
-    assert outcome == rr.Outcome("requirements-nodeps.txt", True, {"requests": "2.0.0"}, "")
+    assert outcome == rr.Outcome("requirements.txt", True, {"requests": "2.0.0"}, "")
     assert "--no-deps" in command and "--dry-run" in command
-    assert command[-2:] == ["-r", str(backend / "requirements-nodeps.txt")]
+    assert command[-2:] == ["-r", str(backend / "requirements.txt")]
     assert kwargs["cwd"] == backend
-    assert (tmp_path / "requirements-nodeps.txt.json").is_file()
+    assert (tmp_path / "requirements.txt.json").is_file()
 
 
 def test_resolve_failure_returns_the_conflict_block(
@@ -145,9 +145,8 @@ def test_resolve_failure_returns_the_conflict_block(
     assert "line 3" not in outcome.detail
 
 
-def test_steps_keep_the_reference_first_and_nodeps_role() -> None:
+def test_steps_keep_the_reference_first() -> None:
     assert rr.STEPS[0] == ("requirements.txt", ())
-    assert dict(rr.STEPS)["requirements-nodeps.txt"] == ("--no-deps",)
 
 
 # --- the script that now imports it ----------------------------------------------------------
@@ -176,7 +175,7 @@ def test_report_dir_keeps_the_pip_reports_and_backend_dir_is_forwarded(
     code = check.main(
         [
             "--only",
-            "requirements-nodeps.txt",
+            "requirements.txt",
             "--report-dir",
             str(reports),
             "--backend-dir",
@@ -184,8 +183,8 @@ def test_report_dir_keeps_the_pip_reports_and_backend_dir_is_forwarded(
         ]
     )
     assert code == 0, capsys.readouterr().out
-    assert seen == [("requirements-nodeps.txt", ("--no-deps",), reports, backend)]
-    assert (reports / "requirements-nodeps.txt.json").is_file()
+    assert seen == [("requirements.txt", (), reports, backend)]
+    assert (reports / "requirements.txt.json").is_file()
 
 
 def test_without_report_dir_the_reports_do_not_outlive_the_run(
@@ -200,7 +199,7 @@ def test_without_report_dir_the_reports_do_not_outlive_the_run(
         return rr.Outcome(name, True, {}, "")
 
     monkeypatch.setattr(check, "resolve", fake_resolve)
-    assert check.main(["--only", "requirements-nodeps.txt"]) == 0
+    assert check.main(["--only", "requirements.txt"]) == 0
     assert kept and not kept[0].exists()
 
 
@@ -257,7 +256,7 @@ def test_script_works_with_relative_report_dir_and_backend_dir_from_another_cwd(
     monkeypatch.setattr(rr.subprocess, "run", fake)
     scratch = tmp_path / "scratch"
     (scratch / "wt" / "backend").mkdir(parents=True)
-    for name in ("requirements.txt", "requirements-nodeps.txt"):
+    for name in ("requirements.txt", "requirements-lite.txt"):
         (scratch / "wt" / "backend" / name).write_text("a==1\n")
     monkeypatch.chdir(scratch)
     code = check.main(
@@ -265,7 +264,7 @@ def test_script_works_with_relative_report_dir_and_backend_dir_from_another_cwd(
             "--only",
             "requirements.txt",
             "--only",
-            "requirements-nodeps.txt",
+            "requirements-lite.txt",
             "--report-dir",
             "pipreports",
             "--backend-dir",
@@ -273,7 +272,7 @@ def test_script_works_with_relative_report_dir_and_backend_dir_from_another_cwd(
         ]
     )
     assert code == 0, capsys.readouterr().out
-    for name in ("requirements.txt", "requirements-nodeps.txt"):
+    for name in ("requirements.txt", "requirements-lite.txt"):
         assert (scratch / "pipreports" / f"{name}.json").is_file()
     assert not (scratch / "wt" / "backend" / "pipreports").exists()
 

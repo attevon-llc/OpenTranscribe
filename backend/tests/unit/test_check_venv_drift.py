@@ -80,17 +80,13 @@ def test_real_requirements_have_no_drift() -> None:
     """The interpreter running the suite matches the pins of the environment it is.
 
     The venv installs all three files. The gate runs this suite in the backend image, which
-    ships ``requirements.txt`` and ``requirements-nodeps.txt`` and, by design, only a handful
+    ships ``requirements.txt`` and, by design, only a handful
     of ``requirements-dev.txt`` pins (Dockerfile.test's ``gate`` stage): there the check is that
     the SHIPPED packages match their pins, not that the image carries a developer's linters.
     """
     if os.environ.get("OPENTRANSCRIBE_GATE_IMAGE") == "1":
         backend = SCRIPT.parents[1] / "backend"
-        result = _run(
-            "--requirements",
-            str(backend / "requirements.txt"),
-            str(backend / "requirements-nodeps.txt"),
-        )
+        result = _run("--requirements", str(backend / "requirements.txt"))
     else:
         result = _run()
     assert result.returncode == 0, result.stdout

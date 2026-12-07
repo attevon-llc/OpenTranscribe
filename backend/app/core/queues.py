@@ -30,7 +30,6 @@ class CeleryQueues:
     EMBEDDING = "embedding"
     UTILITY = "utility"
     CLOUD_ASR = "cloud-asr"  # Dynamic: cloud ASR providers (CPU worker consumes)
-    CPU_TRANSCRIBE = "cpu-transcribe"  # Dynamic: lightweight CPU transcription
     REDACTION = "redaction"  # Content redaction detection (dedicated CPU service)
     # I/O-bound: ``transcription.engine_job`` holds a gRPC stream open and uses no GPU slot.
     # Consumed by the cloud-asr worker, which every deployment shape runs.
@@ -48,7 +47,6 @@ class CeleryQueues:
         EMBEDDING,
         UTILITY,
         CLOUD_ASR,
-        CPU_TRANSCRIBE,
         REDACTION,
         ENGINE,
         VOICEPRINT_UPGRADE,
@@ -73,11 +71,9 @@ def gpu_preferred_queue(deployment_mode: str | None = None) -> str:
     publish one of these tasks. Read at call time, never cached, so a test can
     flip the mode per-case.
 
-    The reroute costs only speed: the lite image ships the whole CPU inference
-    stack these tasks need (``torch==...+cpu``, ``torchaudio``, ``pyannote.audio``,
-    ``onnxruntime`` — see ``requirements-lite.txt``, which keeps them deliberately,
-    per issue #660), and a lite deployment has no faster option by definition. It
-    is the same argument issue #584 already accepted for
+    The reroute costs only speed: the model work of these tasks runs in the engine
+    (on its CPU threads where there is no GPU, issue #660), and a lite deployment has no
+    faster option by definition. It is the same argument issue #584 already accepted for
     ``extract_speaker_embeddings``, generalised to the rest of the family.
 
     ⚠️ Deliberately **not** a live consumer probe. ``inspect().active_queues()`` costs a

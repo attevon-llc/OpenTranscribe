@@ -2,12 +2,12 @@
 
 The settings list, the provider catalog, the per-file validator, the ``/local-model/set``
 allow-list and ``scripts/download-models.py`` all read ``core/local_asr_catalog``. These tests
-pin that they agree with it and that the catalog agrees with faster-whisper's own tables.
+pin that they agree with it and that the catalog agrees with faster-whisper 1.2.1's model table
+(recorded below: the backend does not install faster-whisper).
 """
 
 from __future__ import annotations
 
-import inspect
 import re
 
 import pytest
@@ -116,24 +116,31 @@ def test_exactly_one_default_and_it_is_turbo():
     assert defaults == ["large-v3-turbo"]
 
 
+#: ``_MODELS`` of faster-whisper 1.2.1 (``faster_whisper/utils.py``), the short ids the catalog
+#: lists, recorded from the pinned release.
+FASTER_WHISPER_1_2_1_REPOS = {
+    "tiny.en": "Systran/faster-whisper-tiny.en",
+    "tiny": "Systran/faster-whisper-tiny",
+    "base.en": "Systran/faster-whisper-base.en",
+    "base": "Systran/faster-whisper-base",
+    "small.en": "Systran/faster-whisper-small.en",
+    "small": "Systran/faster-whisper-small",
+    "medium.en": "Systran/faster-whisper-medium.en",
+    "medium": "Systran/faster-whisper-medium",
+    "large-v1": "Systran/faster-whisper-large-v1",
+    "large-v2": "Systran/faster-whisper-large-v2",
+    "large-v3": "Systran/faster-whisper-large-v3",
+    "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+}
+
+
 def test_short_ids_map_to_the_repo_faster_whisper_uses():
-    fw_utils = pytest.importorskip("faster_whisper.utils")
-    checked = 0
-    for m in catalog.LOCAL_ASR_MODELS:
-        if "/" in m.id or m.family != "whisper":
-            continue
-        assert fw_utils._MODELS[m.id] == m.repo_id, m.id
-        checked += 1
-    assert checked == 12
-
-
-def test_allow_patterns_equal_faster_whispers_download_patterns():
-    fw_utils = pytest.importorskip("faster_whisper.utils")
-    source = inspect.getsource(fw_utils.download_model)
-    match = re.search(r"allow_patterns\s*=\s*\[(.*?)\]", source, re.S)
-    assert match, "faster_whisper.utils.download_model no longer lists allow_patterns"
-    in_fw = tuple(re.findall(r'"([^"]+)"', match.group(1)))
-    assert in_fw == catalog.WHISPER_CT2_FILES
+    short_ids = {
+        m.id: m.repo_id
+        for m in catalog.LOCAL_ASR_MODELS
+        if "/" not in m.id and m.family == "whisper"
+    }
+    assert short_ids == FASTER_WHISPER_1_2_1_REPOS
 
 
 def test_provider_catalog_local_models_are_the_catalog_in_order():

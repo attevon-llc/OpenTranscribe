@@ -185,10 +185,9 @@ backend/
    python3.13 -m venv venv || python3.12 -m venv venv
    source venv/bin/activate
    pip install -r requirements.txt
-   pip install --no-deps -r requirements-nodeps.txt   # whisperx / faster-whisper / gliner
    pip install -r requirements-dev.txt
    ```
-   See `backend/CLAUDE.md` for why the two-step install and the pinning rules matter.
+   See `backend/CLAUDE.md` for why the pinning rules matter.
 
 ### Development Workflow
 
@@ -316,7 +315,7 @@ python scripts/db_inspect.py       # Debug dump of the tag tables (scripts/READM
 ### Task System
 - **Celery** with a Redis broker; queues are declared once in `CeleryQueues` (`app/core/queues.py`) and routed in `app/core/celery.py`
 - **Flower** monitoring at http://localhost:5175/flower
-- **Composed transcription pipeline**: a per-file plan (`app/services/pipeline_plan.py`) chains the stage tasks in `app/tasks/transcription/` (`transcription.preprocess` -> `transcription.gpu_transcribe` / `transcription.diarize_gpu` / `transcription.cpu_transcribe` or a cloud-ASR task -> `transcription.postprocess`), so a file only visits the stages and queues its settings require
+- **Composed transcription pipeline**: a per-file plan (`app/services/pipeline_plan.py`) chains the stage tasks in `app/tasks/transcription/` (`transcription.preprocess` -> `transcription.gpu_transcribe` / `transcription.diarize_gpu` or a cloud-ASR task -> `transcription.postprocess`), so a file only visits the stages and queues its settings require
 - Enrichment (embeddings, indexing, summaries, redaction, ...) is dispatched asynchronously after postprocess, so it does not hold the GPU
 
 ### Worker Services
@@ -326,7 +325,7 @@ Defined in `docker-compose.yml` (queue lists are the `-Q` arguments there; which
 |---|---|---|
 | `celery-worker` | `gpu` | Local GPU transcription and diarization |
 | `celery-download-worker` | `download` | Media/URL download (yt-dlp) |
-| `celery-cpu-worker` | `cpu`, `utility`, `cpu-transcribe` | CPU transcription, analytics, speaker embeddings, search maintenance, cleanup |
+| `celery-cpu-worker` | `cpu`, `utility`, `voiceprint-upgrade` | Analytics, speaker embeddings, search maintenance, cleanup |
 | `celery-cloud-asr-worker` | `cloud-asr` | Cloud ASR provider calls |
 | `celery-nlp-worker` | `nlp`, `celery` | LLM work: summarization, topic extraction, speaker identification, auto-labeling |
 | `celery-embedding-worker` | `embedding` | Transcript search indexing (embedding generation) |

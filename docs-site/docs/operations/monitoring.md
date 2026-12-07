@@ -185,8 +185,7 @@ label set is fixed. No file, user or task id is ever a label.
 | `stage` | Runs on | What it covers |
 |---|---|---|
 | `preprocess` | CPU worker | fetch the media, extract 16 kHz audio, stage it for the GPU task |
-| `vad` | GPU (or CPU) worker | voice-activity detection and feature extraction before the first decoded batch |
-| `asr` | GPU (or CPU) worker | Whisper decoding, or the cloud ASR provider call |
+| `asr` | cloud-asr worker | the cloud ASR provider call |
 | `diarization` | GPU worker | speaker diarization; when it overlaps with ASR, the time still spent waiting for it |
 | `speaker_assignment` | GPU worker | assigning diarized speakers to transcript words |
 | `finalize` | GPU worker | resegment/merge and writing segments and speakers to the database |

@@ -20,7 +20,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 REPORT = ROOT / "security-reports" / "license-compliance" / "pinned-requirements-licenses.csv"
-SHIPPED = ("requirements.txt", "requirements-nodeps.txt", "requirements-lite.txt")
+SHIPPED = ("requirements.txt", "requirements-lite.txt")
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)")
 
 #: Packages the owner asked to see named, with the class the policy must give them.

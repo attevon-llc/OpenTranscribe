@@ -3,8 +3,8 @@
 The engine is the only local GPU runtime. Four things are pinned: by default every family is
 enabled and a local GPU file goes ``engine_job`` (queue ``engine``) then ``engine_save`` (cpu);
 a family that is not enabled, or a deployment with no engine, is refused with 409
-``asr_family_unavailable`` rather than run elsewhere (never ``None`` for a local GPU run); a CPU
-model and a cloud provider keep their own links; and an explicit Parakeet model while Parakeet
+``asr_family_unavailable`` rather than run elsewhere (never ``None`` for a local GPU run); a cloud
+provider keeps its own link and a lightweight CPU model takes the engine route like any other; and an explicit Parakeet model while Parakeet
 is off is refused rather than run on Whisper.
 """
 
@@ -79,10 +79,16 @@ def test_a_listed_family_routes_to_the_engine(settings_map):
     assert route == EngineRoute(family="whisper", explicit_model=False)
 
 
-def test_a_cpu_model_and_a_cloud_provider_keep_their_own_links(settings_map):
-    cpu = dispatch._transcribe_stages(make_plan("local_cpu"), None, 2, 3)
-    assert _names(cpu) == ["transcription.cpu_transcribe"]
-    assert cpu[0].options["queue"] == CeleryQueues.CPU_TRANSCRIBE
+def test_a_lightweight_model_takes_the_engine_route_like_any_local_model(settings_map):
+    plan = make_plan("fast_model")
+    assert plan.transcription.queue == CeleryQueues.ENGINE
+    route = resolve_engine_route(_DB, plan, whisper_model="tiny")
+    assert route == EngineRoute(family="whisper", explicit_model=True)
+    stages = dispatch._transcribe_stages(plan, route, 2, 3)
+    assert _names(stages) == ["transcription.engine_job", "transcription.engine_save"]
+
+
+def test_a_cloud_provider_keeps_its_own_link(settings_map):
     cloud_plan = make_plan("cloud_speakers")
     cloud = dispatch._transcribe_stages(cloud_plan, None, 2, 3)
     assert _names(cloud) == ["transcription.gpu_transcribe"]
@@ -124,8 +130,8 @@ def test_a_deployment_without_an_engine_is_refused_not_run_elsewhere(settings_ma
     assert detail["code"] == ASR_FAMILY_UNAVAILABLE
 
 
-@pytest.mark.parametrize("transcription", ["local_cpu", "cloud_speakers", "cloud_text_word"])
-def test_cpu_models_and_cloud_providers_keep_their_own_links(settings_map, transcription):
+@pytest.mark.parametrize("transcription", ["cloud_speakers", "cloud_text_word"])
+def test_cloud_providers_are_not_routed_to_the_engine(settings_map, transcription):
     settings_map.update({"engine.engine_families": "whisper,parakeet,external"})
     assert resolve_engine_route(_DB, make_plan(transcription), whisper_model=None) is None
 

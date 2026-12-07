@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Report packages whose installed version differs from the exact pin in the requirements files.
 
-Reads ``name==version`` pins from ``backend/requirements.txt``, ``requirements-dev.txt`` and
-``requirements-nodeps.txt`` (or the files given with ``--requirements``) and compares each with
+Reads ``name==version`` pins from ``backend/requirements.txt`` and ``requirements-dev.txt``
+(or the files given with ``--requirements``) and compares each with
 the version installed in the interpreter running this script, so run it with the venv's python.
 
 Exit codes: 0 no drift, 1 drift found, 2 a requirements file is unreadable.
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent / 'backend'
-DEFAULT_FILES = ('requirements.txt', 'requirements-dev.txt', 'requirements-nodeps.txt')
+DEFAULT_FILES = ('requirements.txt', 'requirements-dev.txt')
 
 _PIN = re.compile(r'^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)\s*(;.*)?$')
 

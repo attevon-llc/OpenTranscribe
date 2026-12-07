@@ -1,16 +1,16 @@
 # =============================================================================
 # OpenTranscribe Backend - Lite Dockerfile (API-only, no GPU required)
-# Multi-stage build for cloud-only ASR deployments: no faster-whisper, no CUDA. Since v0.8.0
-# the backend carries no Python ML runtime at all (speaker detection, voiceprints, redaction
-# and search embeddings run in the engine), so this image differs from Dockerfile.prod only by
-# leaving out the CPU Whisper path. Size: measured per release in
+# Multi-stage build for cloud-only ASR deployments: no CUDA. Since v0.8.0
+# the backend carries no Python ML runtime at all (transcription, speaker detection, voiceprints,
+# redaction and search embeddings run in the engine), so this image differs from Dockerfile.prod
+# only by deployment mode and the requirements-lite.txt pin set. Size: measured per release in
 # docs/benchmark-results/v080/images.md, never a budget written here.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
 # FFmpeg from the signed upstream source release — see Dockerfile.prod's ffmpeg-build stage.
-# docker/ffmpeg.sh holds the version, sha256, configure flags and runtime package list. Lite
-# has no PyAV, so only the runtime stage consumes /opt/ffmpeg. Built natively per TARGETARCH.
+# docker/ffmpeg.sh holds the version, sha256, configure flags and runtime package list. Only the
+# runtime stage consumes /opt/ffmpeg. Built natively per TARGETARCH.
 # -----------------------------------------------------------------------------
 FROM python:3.13-slim-trixie AS ffmpeg-build
 COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg

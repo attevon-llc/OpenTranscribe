@@ -32,7 +32,6 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.tasks.transcription import core as core_module
-from app.tasks.transcription import cpu_task as cpu_task_module
 from app.tasks.transcription import postprocess as postprocess_module
 from app.tasks.transcription import preprocess as preprocess_module
 from app.tasks.transcription import run_ownership
@@ -211,20 +210,6 @@ def test_preprocess_stands_down_for_a_superseded_run(
         result = preprocess_module.preprocess_for_transcription.run(
             file_uuid=str(media_file.uuid), task_id=failed.id, pipeline_plan=plan_context()
         )
-
-    assert result["status"] == "superseded"
-
-
-def test_cpu_transcription_stands_down_for_a_superseded_run(
-    db_session, normal_user, fake_redis, ownership_reads_test_session
-):
-    media_file = _file(db_session, normal_user)
-    failed = _run(
-        db_session, normal_user, media_file, status="failed", created_ago=timedelta(hours=2)
-    )
-
-    with patch.object(cpu_task_module, "update_task_status", side_effect=_PipelineReachedError):
-        result = cpu_task_module.transcribe_cpu_task.run(_context(failed, media_file))
 
     assert result["status"] == "superseded"
 

@@ -4,16 +4,15 @@
 which already has coverage and is used here only as the out-of-scope heavy
 dependency).
 
-Follows the ``unit/test_dispatch.py`` / ``unit/test_cpu_task.py`` fix-shape
+Follows the ``unit/test_dispatch.py`` fix-shape
 (``backend/tests/CLAUDE.md``): real ``MediaFile`` rows, asserted on after the
 call, with only genuinely out-of-process seams patched -- ``session_scope``
 (this module opens its own, twice: once in ``generate_waveform_data_task``
 and once inside ``_generate_waveform_for_file``) and MinIO
 (``download_file``). ``WaveformGenerator`` itself does real ffmpeg
-subprocess work to decode audio, which is exactly the heavy/out-of-scope
-work ``TranscriptionPipeline`` plays in ``test_cpu_task.py`` -- it is faked
-here so these tests assert THIS module's query filtering, counting, and
-DB-write behaviour rather than ffmpeg's.
+subprocess work to decode audio, which is heavy and out of scope here -- it is faked so
+these tests assert THIS module's query filtering, counting, and DB-write behaviour rather
+than ffmpeg's.
 """
 
 from __future__ import annotations

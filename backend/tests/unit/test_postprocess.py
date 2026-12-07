@@ -185,7 +185,7 @@ class TestSpeakerEmbeddingQueueRouting:
         Lite mode (docker-compose.lite.yml) scales celery-worker (the sole 'gpu'
         consumer) to replicas: 0, so a task pinned to that queue never runs —
         the file's voiceprints silently never materialize. The CPU worker
-        (-Q cpu,utility,cpu-transcribe) is what stays up in lite mode.
+        (-Q cpu,utility,voiceprint-upgrade) is what stays up in lite mode.
         """
         from app.core.queues import CeleryQueues
         from app.tasks.transcription.postprocess import finalize_transcription

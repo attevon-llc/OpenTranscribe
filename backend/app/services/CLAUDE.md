@@ -319,7 +319,7 @@ to the upload/reprocess requests is a separate decision.
 Transcription and speaker detection are chosen independently, each local or cloud.
 `pipeline_plan.resolve_pipeline_plan(PlanInputs) -> PipelinePlan` is a **pure** function
 (constants only, no DB) that decides, for every combination of transcription engine
-(`local_gpu` / `local_cpu` / `cloud`), stored speaker-detection source, deployment (full /
+(`local_gpu`, this server's engine on its GPU or CPU threads, / `cloud`), stored speaker-detection source, deployment (full /
 lite) and the model's timestamp granularity: which detector runs (`asr` / `local` /
 `pyannote_ai` / `asr_config` / `off`), how (`inline_asr`, `inline_local`, `parallel_cloud`,
 `post_stage_local`, `post_stage_cloud`), where, on which queue, how turns are merged

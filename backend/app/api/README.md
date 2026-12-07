@@ -340,7 +340,6 @@ Endpoints raise `fastapi.HTTPException` (directly or via the helpers below, whic
 from app.api.error_handlers import ErrorHandler
 
 raise ErrorHandler.not_found_error("File")
-raise ErrorHandler.validation_error("Invalid email format")
 raise ErrorHandler.unauthorized_error("Access denied")
 ```
 

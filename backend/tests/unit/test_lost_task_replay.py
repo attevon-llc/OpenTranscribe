@@ -103,9 +103,7 @@ def test_a_finished_task_leaves_nothing_to_replay(fake_redis):
     assert fake_redis.get(tr.HEARTBEAT_KEY.format(task_id="t-2")) is None
 
 
-@pytest.mark.parametrize(
-    "name", ["transcription.gpu_transcribe", "transcription.cpu_transcribe", "cleanup.deep_cleanup"]
-)
+@pytest.mark.parametrize("name", ["transcription.gpu_transcribe", "cleanup.deep_cleanup"])
 def test_unlisted_and_transcription_tasks_are_never_recorded(fake_redis, name):
     tr.on_task_start(_task(name, queue="gpu"), "t-3", [], {})
     assert fake_redis.hgetall(tr.REPLAY_HASH) == {}

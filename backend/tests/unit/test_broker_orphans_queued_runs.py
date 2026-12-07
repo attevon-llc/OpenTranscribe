@@ -82,7 +82,7 @@ def _priority_key(queue: str, priority: int) -> str:
 
 
 def test_a_stage_message_on_a_queue_list_names_its_run():
-    raw = _message("transcription.cpu_transcribe", run_id="run-1")
+    raw = _message("transcription.preprocess", run_id="run-1")
     assert broker_orphans.queued_run_id(raw) == "run-1"
 
 
@@ -102,7 +102,7 @@ def test_queued_runs_are_read_from_every_queue_and_priority_list():
     client = _Client(
         {
             _priority_key(CeleryQueues.CPU, 2): [
-                _message("transcription.cpu_transcribe", run_id="run-cpu")
+                _message("transcription.preprocess", run_id="run-cpu")
             ],
             _priority_key(CeleryQueues.CLOUD_ASR, 0): [
                 _message("transcription.gpu_transcribe", run_id="run-cloud"),
@@ -127,7 +127,7 @@ def test_the_reaper_does_not_treat_a_run_first_in_line_as_lost(monkeypatch):
     client = _Client(
         {
             _priority_key(CeleryQueues.CPU, 2): [
-                _message("transcription.cpu_transcribe", run_id="run-queued")
+                _message("transcription.preprocess", run_id="run-queued")
             ]
         }
     )
@@ -144,7 +144,6 @@ def test_the_reaper_does_not_treat_a_run_first_in_line_as_lost(monkeypatch):
 def test_only_the_queues_a_transcription_stage_can_wait_on_are_read():
     assert set(broker_orphans.transcription_stage_queues()) == {
         CeleryQueues.CPU,
-        CeleryQueues.CPU_TRANSCRIBE,
         CeleryQueues.CLOUD_ASR,
         CeleryQueues.ENGINE,
     }
@@ -206,7 +205,7 @@ def test_a_stage_restored_between_the_two_reads_is_still_seen(monkeypatch):
 
     monkeypatch.setattr(transcription_retry, "recover_lost_runs", _record)
     client = _MovingClient(
-        _message("transcription.cpu_transcribe", run_id="run-moving"),
+        _message("transcription.preprocess", run_id="run-moving"),
         _priority_key(CeleryQueues.CPU, 2),
     )
 

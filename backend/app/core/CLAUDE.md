@@ -70,18 +70,12 @@ should import `app.api` or `app.services` at module scope.
   message` in a worker's logs proves nothing.** It is armed from `on_process_up` via
   `hub.call_later`, so the initial pool population predates it and a hub blocked in a long
   callback cannot fire it. `preload_models` runs on `worker_ready` in that same MainProcess
-  main thread — which is why its model loads are bounded
-  (`_CPU_WHISPER_PRELOAD_TIMEOUT_S`, `hf_hub_offline.load_with_timeout`): nothing on the Hub
-  path sets a timeout, so an unbounded `WhisperModel(...)` freezes the loop for however long
-  that particular fault happens to take, and the storm detection goes down with it.
-  ⚠️ **Measured, so quote it rather than "it hangs forever":** against a blackholed
-  `huggingface.co` in the prod image the unbounded call returned by itself after **140.0 s**
-  and the bounded one after **125.7 s**. The bound's worth is that it is *declared* — a TCP
-  blackhole terminates, an endpoint that accepts and never replies does not. 120 s is
-  `celery-cpu-worker`'s `start_period`, i.e. the window in which a frozen MainProcess is
-  invisible; outside it, a worker that cannot answer `inspect stats` already fails the
-  healthcheck. Read `init_worker_process`'s `fork init started`/`finished` pairs when the
-  `asynpool` line is missing — those come from the child.
+  main thread, so any call added there must be bounded (`hf_hub_offline.load_with_timeout`
+  for a Hub load): an unbounded one freezes the loop for however long that fault takes, and the
+  storm detection goes down with it. It loads no model today (the CPU Whisper warm-up went with
+  the Python CPU path; transcription runs in `ot-engine`). Read `init_worker_process`'s `fork
+  init started`/`finished` pairs when the `asynpool` line is missing — those come from the
+  child.
   ⚠️ **Redis socket settings are what let a worker survive a SILENT broker drop (issue #1144).**
   kombu passes `socket_keepalive=None`, which turns redis-py's keepalive OFF, and on a
   connection error `Channel.close()` drains the in-flight BRPOP with a blocking `recv()` — with

@@ -19756,7 +19756,7 @@ export interface components {
             enabled: boolean;
             /**
              * Engine
-             * @description Stable id: local_gpu|local_cpu|cloud (transcription), asr|local|pyannote_ai|asr_config|off (diarization), inline_native|embedding_stage|none (speaker_id), llm|off (llm)
+             * @description Stable id: local_gpu|cloud (transcription), asr|local|pyannote_ai|asr_config|off (diarization), inline_native|embedding_stage|none (speaker_id), llm|off (llm)
              */
             engine: string;
             /**

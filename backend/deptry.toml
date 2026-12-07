@@ -4,7 +4,7 @@
 # Run: scripts/guards/check_deptry.py   (push-stage pre-commit hook `guard-deptry`).
 [tool.deptry]
 known_first_party = ["app", "alembic", "tests"]
-requirements_files = ["requirements.txt", "requirements-nodeps.txt"]
+requirements_files = ["requirements.txt"]
 requirements_files_dev = ["requirements-dev.txt", "requirements-test.txt"]
 extend_exclude = ["venv", "tests"]
 
@@ -46,7 +46,6 @@ DEP002 = [
   "bcrypt",  # passlib bcrypt backend, selected by scheme name at runtime; pinned <5 (see requirements.txt)
   "email-validator",  # pydantic EmailStr backend, imported by pydantic itself
   "flower",  # Celery monitoring UI started as `celery flower` by the compose flower service
-  "onnxruntime",  # faster-whisper's Silero VAD (faster-whisper is installed --no-deps)
   "brotli",  # yt-dlp[default] extra (content-encoding decode)
   "pycryptodomex",  # yt-dlp[default] extra (HLS AES decryption)
   "httptools",  # uvicorn[standard] extra, picked by uvicorn at startup
@@ -55,10 +54,7 @@ DEP002 = [
   # transitive version pins (issue #492); `Required-by` shown
   "websockets",  # via rb=[assemblyai, deepgram-sdk
   "amqp",  # via rb=[kombu
-  "ctranslate2",  # via rb=[faster-whisper
-  "av",  # via rb=[faster-whisper
-  "tokenizers",  # via rb=[faster-whisper
-  "tqdm",  # via rb=[faster-whisper, huggingface_hub
+  "tqdm",  # via rb=[huggingface_hub
   "filelock",  # via rb=[huggingface_hub, python-discovery, virtualenv
   "fsspec",  # via rb=[huggingface_hub
   "multidict",  # via rb=[aiohttp, yarl

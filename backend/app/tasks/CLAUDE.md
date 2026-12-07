@@ -11,7 +11,7 @@ indexing → WebSocket notification.
 
 ## Key files
 
-- `transcription/` — the 3-stage chain (`preprocess.py` CPU, `core.py` / `cpu_task.py` transcription with inline speakers, `postprocess.py` CPU) run from the pipeline plan (#1225); `dispatch.py` routes `gpu_transcribe` / `cpu_transcribe` at call time, which is why they are absent from `task_routes`; the legal processing gate runs FIRST in `dispatch._run_pre_dispatch_gate`; voiceprint and gender stages are gated by the privacy policy (#1280) in three tiers; `hooks.py` is the cloud seam (exceptions are swallowed, hangs are not). Stage-by-stage detail: `backend/app/tasks/transcription/CLAUDE.md`.
+- `transcription/` — the 3-stage chain (`preprocess.py` CPU, `core.py` cloud transcription, `engine_task.py` / `engine_save.py` local transcription with inline speakers, `postprocess.py` CPU) run from the pipeline plan (#1225); `dispatch.py` routes `gpu_transcribe` (the cloud-ASR body) at call time, which is why it is absent from `task_routes`; every local file, a lightweight tiny/base model included, is an engine job (the Python CPU Whisper task and its `cpu-transcribe` queue are gone); the legal processing gate runs FIRST in `dispatch._run_pre_dispatch_gate`; voiceprint and gender stages are gated by the privacy policy (#1280) in three tiers; `hooks.py` is the cloud seam (exceptions are swallowed, hangs are not). Stage-by-stage detail: `backend/app/tasks/transcription/CLAUDE.md`.
 - `speaker_tasks.py` — a **re-export shim, NOT dead code**. Keeps legacy task-name routing
   alive; must stay in `celery_app`'s `include=` list.
 - `rename_propagation_task.py` — `propagate_speaker_rename` / `propagate_title_rename` (+ `rename_digest_task.py`: `regenerate_rename_digests`)
@@ -203,7 +203,7 @@ indexing → WebSocket notification.
   open, because a long PDF takes about a minute. Result delivery rides the existing bulk-export SSE
   channel; the object lands under `bulk/` (1-day lifecycle).
 - Queues (`core/queues.py:CeleryQueues`): `gpu`, `cpu`, `download`, `nlp`, `embedding`,
-  `utility`, `redaction`, plus dynamic `cloud-asr`, `cpu-transcribe`, `engine`.
+  `utility`, `redaction`, plus dynamic `cloud-asr`, `engine`.
   **`task_create_missing_queues=False`** — a queue-name typo raises at
   dispatch instead of creating a phantom queue. **Every registered task needs a
   `task_routes` entry**, or an entry in `celery_routing.py:INTENTIONALLY_UNROUTED_TASKS` with a
@@ -227,8 +227,7 @@ indexing → WebSocket notification.
   `post_stage_local` there (a stored local choice plans `execution: none` with its blocking
   issue), dispatch refuses it with the fixed sentence before any task row, `post_stage_queue`
   refuses this server's engine instead of resolving to `cpu` (the old rediarize-on-CPU
-  route), and `rediarize_task(engine="local")` / `transcription.cpu_transcribe` refuse at
-  their top as defence in depth. Voiceprints still run on `cpu` (`embedding_stage`) after
+  route), and `rediarize_task(engine="local")` refuses at its top as defence in depth. Voiceprints still run on `cpu` (`embedding_stage`) after
   every cloud detector. `rediarize` runs on the `engine` queue (it calls the engine and holds no
   GPU slot, like `transcription.engine_job`); it is no longer in `GPU_PREFERRED_TASKS`.
   `tests/unit/test_lite_dispatch_refusals.py` pins the dispatch half.
@@ -276,8 +275,8 @@ indexing → WebSocket notification.
   the worker has a hub: the children forked when the pool is **first populated** predate it, and
   a hub blocked inside a long callback cannot fire it either. Anything slow on `worker_ready`
   runs in the MainProcess main thread and blocks exactly that loop — which is why
-  `preload_models`' model loads are bounded (`_CPU_WHISPER_PRELOAD_TIMEOUT_S`, and the
-  `hf_hub_offline.load_with_timeout` wrappers), not just for tidiness. When a worker looks
+  `preload_models`' calls are bounded (`hf_hub_offline.load_with_timeout` for a Hub load),
+  not just for tidiness. When a worker looks
   wedged with **no** such line in its logs, read `init_worker_process`'s `fork init
   started`/`fork init finished` pairs instead — those are emitted from the child and do not
   depend on the parent's loop.

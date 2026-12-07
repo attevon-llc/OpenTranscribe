@@ -73,7 +73,6 @@ const SEVERITY_ORDER: Record<PipelineSeverity, number> = { error: 0, warning: 1,
 
 const SELF_DESCRIBING_ENGINES: ReadonlySet<string> = new Set([
   'local_gpu',
-  'local_cpu',
   'asr',
   'inline_native',
   'embedding_stage',

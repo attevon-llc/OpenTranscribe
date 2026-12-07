@@ -21,7 +21,6 @@ pytestmark = pytest.mark.unit
 BACKEND = Path(__file__).resolve().parents[2]
 SCRIPT = BACKEND / "docker" / "ffmpeg.sh"
 DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
-PYAV_IMAGES = ["Dockerfile.prod"]
 
 
 @cache
@@ -129,13 +128,16 @@ def test_the_runtime_stage_installs_neither_ffmpeg_nor_curl(name: str) -> None:
     )
 
 
-@pytest.mark.parametrize("name", PYAV_IMAGES)
-def test_pyav_is_compiled_against_the_built_ffmpeg(name: str) -> None:
-    runs = [i for stage in _stages(name) for i in stage if "--no-binary av" in i]
-    assert runs, f"{name}: PyAV is installed from the binary wheel (it bundles its own FFmpeg)"
-    run = runs[0]
-    assert "PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig" in run
-    assert "--no-cache-dir" in run or (
-        '--cache-dir "/root/.cache/pip/pyav-ffmpeg-$(ot-ffmpeg version)"' in run
-    ), "a cached wheel built against an older FFmpeg could be reused"
-    assert "grep -oE '^av==" in run, "the PyAV version must come from the requirements.txt pin"
+def test_no_backend_image_installs_pyav() -> None:
+    """The backend decodes through the ``ffmpeg`` binary only; PyAV would bundle a second FFmpeg."""
+    for name in DOCKERFILES:
+        text = (BACKEND / name).read_text(encoding="utf-8")
+        assert "--no-binary av" not in text, f"{name} builds PyAV"
+        assert "AV_PIN" not in text, f"{name} reads a PyAV pin"
+    for requirements in BACKEND.glob("requirements*.txt"):
+        pinned = [
+            line
+            for line in requirements.read_text(encoding="utf-8").splitlines()
+            if re.match(r"^av\s*[=<>~]", line)
+        ]
+        assert not pinned, f"{requirements.name} pins PyAV: {pinned}"

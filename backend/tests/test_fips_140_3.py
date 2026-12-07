@@ -846,9 +846,8 @@ class TestFIPSSafeNonSecurityHashes:
     who wrote them judged "not security" correctly and stopped one step short: that
     judgement is exactly what ``usedforsecurity=False`` encodes to the runtime.
 
-    Consequence of leaving them: every thumbnail fetch 500s
-    (``api/endpoints/files/streaming.py``) and every transcription task raises at model
-    load (``transcription/config.py``). An availability defect, not a security one.
+    Consequence of leaving one: every thumbnail fetch 500s
+    (``api/endpoints/files/streaming.py``). An availability defect, not a security one.
     """
 
     def test_every_md5_call_in_the_app_declares_usedforsecurity_false(self):
@@ -892,33 +891,6 @@ class TestFIPSSafeNonSecurityHashes:
             "hashlib.md5() without usedforsecurity=False raises on a FIPS-enforcing "
             f"OpenSSL: {offenders}"
         )
-
-    def test_config_hash_survives_a_fips_enforcing_hashlib(self, monkeypatch):
-        """Behavioural half, with the FIPS refusal SIMULATED.
-
-        No FIPS-enforcing OpenSSL is available in this environment, so the raise is
-        modelled rather than observed: CPython's ``_hashlib`` surfaces the provider's
-        refusal as ``ValueError('[digital envelope routines] unsupported')`` when MD5
-        is requested with ``usedforsecurity`` still set. The stub reproduces that
-        contract; what the test proves is that the production call clears the flag.
-        """
-        from app.transcription import config as transcription_config
-
-        real_md5 = hashlib.md5
-
-        class FipsEnforcingHashlib:
-            @staticmethod
-            def md5(data=b"", *, usedforsecurity=True):
-                if usedforsecurity:
-                    raise ValueError("[digital envelope routines] unsupported")
-                return real_md5(data, usedforsecurity=False)
-
-        monkeypatch.setattr(transcription_config, "hashlib", FipsEnforcingHashlib)
-
-        digest = transcription_config.TranscriptionConfig().config_hash()
-
-        assert len(digest) == 12
-        assert digest == transcription_config.TranscriptionConfig().config_hash()
 
 
 class TestFIPS140_3Constants:

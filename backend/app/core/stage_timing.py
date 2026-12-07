@@ -24,10 +24,8 @@ The stages, in pipeline order (see ``docs-site/docs/operations/monitoring.md``):
 
 =====================  ===============================================================
 ``preprocess``         CPU task: fetch the media, extract 16 kHz audio, stage it
-``vad``                voice-activity detection and feature extraction, up to the first
-                       decoded batch (faster-whisper's batched pipeline does both
-                       before decoding)
-``asr``                decoding (local Whisper), or the cloud ASR provider call
+``asr``                the cloud ASR provider call (local decoding is the engine's own
+                       ``asr`` stage timing, :data:`ENGINE_STAGES`)
 ``diarization``        speaker diarization; with diarization overlapped with ASR, the
                        time the pipeline still waited for it
 ``speaker_assignment`` assigning diarized speakers to transcript words
@@ -69,7 +67,6 @@ logger = logging.getLogger(__name__)
 
 STAGES: tuple[str, ...] = (
     "preprocess",
-    "vad",
     "asr",
     "diarization",
     "speaker_assignment",

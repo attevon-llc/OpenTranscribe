@@ -1,11 +1,9 @@
-"""Transcription configuration: the per-job settings both local routes read.
+"""Transcription configuration: the per-job settings an ``ot-engine`` job is sent with.
 
-``from_environment`` builds the frozen snapshot an ``ot-engine`` job is sent with (model,
-language, VAD, accuracy, speaker range, privacy switches); ``for_cpu_lightweight`` builds the
-config of the CPU Whisper task (faster-whisper int8 on CPU, no speaker detection).
+``from_environment`` builds the config whose snapshot (``EngineConfig.to_snapshot``) the job
+carries: model, language, VAD, accuracy, speaker range and privacy switches.
 """
 
-import hashlib
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -16,12 +14,11 @@ from app.core.config import settings
 from app.core.env import env_bool
 from app.core.env import env_float
 from app.core.env import env_int
-from app.core.env import env_str
 
 logger = logging.getLogger(__name__)
 
-# Models small enough to run efficiently on CPU (int8).
-# These are routed to the CPU worker instead of the engine.
+# The per-file "Fast" models. Choosing one runs the file on this server's engine whatever the
+# user's transcription provider is (see ``pipeline_plan_inputs.load_plan_inputs``).
 LIGHTWEIGHT_MODELS = frozenset({"tiny", "tiny.en", "base", "base.en"})
 
 
@@ -29,18 +26,12 @@ LIGHTWEIGHT_MODELS = frozenset({"tiny", "tiny.en", "base", "base.en"})
 class TranscriptionConfig:
     """Configuration for one transcription job.
 
-    Only ``config_hash()``'s fields (model, compute type, device) are load-time for the CPU
-    task's cached Whisper model; everything the decode reads (language, translate, beam and
-    batch size, VAD, accuracy settings, vocabulary) belongs to the task and is passed per call
-    as ``Transcriber.transcribe(audio, options=tc)``. The engine reads the same fields from the
-    job's snapshot (``EngineConfig.to_snapshot``).
+    The engine reads these fields from the job's snapshot (``EngineConfig.to_snapshot``):
+    model, language, translate, beam size, VAD, accuracy settings and vocabulary.
     """
 
     model_name: str = "large-v3-turbo"
-    compute_type: str = "int8"
     beam_size: int = 5
-    batch_size: int = 4
-    device: str = "cpu"
     source_language: str = "auto"
     translate_to_english: bool = False
     enable_dedup: bool = True
@@ -69,16 +60,6 @@ class TranscriptionConfig:
     # Custom vocabulary for this file (owner + tenant + instance-wide terms), passed to the
     # decode as ``hotwords``. Resolved per task, never at preload.
     vocabulary: tuple[str, ...] | None = None
-
-    def config_hash(self) -> str:
-        """Hash of model-loading-relevant config for cache invalidation.
-
-        MD5 is a cache key, never a security control — which is exactly why
-        ``usedforsecurity=False`` is required and not merely tidy: without it this call
-        RAISES on a host whose OpenSSL enforces FIPS.
-        """
-        key = f"{self.model_name}:{self.compute_type}:{self.device}"
-        return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()[:12]
 
     @classmethod
     def from_environment(cls, **overrides: Any) -> "TranscriptionConfig":
@@ -110,32 +91,6 @@ class TranscriptionConfig:
         return config
 
     @classmethod
-    def for_cpu_lightweight(cls, **overrides: Any) -> "TranscriptionConfig":
-        """Config for CPU-based lightweight transcription (base/tiny models, int8).
-
-        Speaker detection never runs in this stage: a post stage on the engine does it.
-        """
-        config = cls(
-            model_name=env_str("WHISPER_LIGHTWEIGHT_MODEL", "base"),
-            enable_diarization=False,
-            enable_native_embeddings=False,
-            enable_overlap_detection=False,
-        )
-        for key, value in overrides.items():
-            if hasattr(config, key):
-                setattr(config, key, value)
-
-        logger.info(
-            "TranscriptionConfig (CPU lightweight): model=%s, compute_type=%s, "
-            "batch_size=%d, language=%s",
-            config.model_name,
-            config.compute_type,
-            config.batch_size,
-            config.source_language,
-        )
-        return config
-
-    @classmethod
     def _resolve_model_name(cls) -> str:
         """Resolve the deployment's Whisper model name: DB -> env -> default.
 
@@ -146,7 +101,7 @@ class TranscriptionConfig:
 
         The resolved name is passed through ``resolve_loadable_model_name`` so custom
         short names (e.g. ``crisperwhisper``) become the HuggingFace repo id the engine's
-        catalog and faster-whisper both know.
+        catalog knows.
         """
         raw = settings.WHISPER_MODEL
 

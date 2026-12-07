@@ -426,14 +426,13 @@ def test_unknown_ref_exits_two(repo: Repo) -> None:
 # --- end to end: python ----------------------------------------------------------------------
 
 
-def test_python_requirements_pins_markers_includes_index_and_nodeps(repo: Repo) -> None:
+def test_python_requirements_pins_markers_includes_and_index(repo: Repo) -> None:
     base = repo.commit(
         {
             "backend/requirements.txt": "fastapi==0.136.0\ntorch==2.10.0+cu128\n"
             "--extra-index-url https://download.pytorch.org/whl/cu128\n"
             "onnxruntime==1.0; sys_platform == 'darwin'\n",
             "backend/requirements-dev.txt": "-r requirements.txt\npytest==9.0.0\n",
-            "backend/requirements-nodeps.txt": "whisperx==3.8.5\n",
         }
     )
     head = repo.commit(
@@ -443,7 +442,6 @@ def test_python_requirements_pins_markers_includes_index_and_nodeps(repo: Repo) 
             "onnxruntime==1.0; sys_platform == 'darwin'\n"
             "onnxruntime==2.0; sys_platform == 'linux'\n",
             "backend/requirements-dev.txt": "-r requirements.txt\npytest==10.0.0\nruff==0.16.7\n",
-            "backend/requirements-nodeps.txt": "whisperx==3.8.6\n",
         }
     )
     code, _, data = repo.run(base, head)
@@ -462,8 +460,6 @@ def test_python_requirements_pins_markers_includes_index_and_nodeps(repo: Repo) 
     assert dev["pytest"]["flags"] == ["MAJOR"]
     assert dev["ruff"]["flags"] == ["NEW"] and dev["ruff"]["direct"] is True
     assert "-r requirements.txt" not in dev, "an unchanged include is not a change"
-    nodeps = _by_name(_rows(data, "backend/requirements-nodeps.txt"))
-    assert nodeps["whisperx"]["scope"] == "--no-deps"
 
 
 def test_marker_duplicate_change_is_attributed_to_the_right_marker(repo: Repo) -> None:
@@ -650,19 +646,15 @@ def test_file_without_a_report_at_both_refs_is_named_as_not_compared(
 
 
 def test_real_repo_manifests_all_parse_and_cover_the_expected_files() -> None:
-    inventory = inv.collect(
-        model.WorktreeSource(ROOT), {"backend/requirements-nodeps.txt": ("--no-deps",)}
-    )
+    inventory = inv.collect(model.WorktreeSource(ROOT))
     paths = set(inventory.manifests)
-    assert len([p for p in paths if p.startswith("backend/requirements")]) == 8
+    assert len([p for p in paths if p.startswith("backend/requirements")]) == 7
     for lock in ("package-lock.json", "frontend/package-lock.json", "docs-site/package-lock.json"):
         assert lock in paths
         assert lock.replace("package-lock", "package") in paths
     assert "backend/Dockerfile.prod" in paths and "docker-compose.yml" in paths
-    nodeps = inventory.manifests["backend/requirements-nodeps.txt"].deps
-    assert {d.scope for d in nodeps.values()} == {"--no-deps"}
-    torch = inventory.manifests["backend/requirements-lite.txt"].deps["torch"]
-    assert torch.version.endswith("+cpu")
+    lite = inventory.manifests["backend/requirements-lite.txt"].deps
+    assert lite["fastapi"].version and lite["fastapi"].direct
     frontend = inventory.manifests["frontend/package-lock.json"].deps
     assert any(d.direct for d in frontend.values()) and any(not d.direct for d in frontend.values())
     assert any(d.scope == "dev" for d in frontend.values())

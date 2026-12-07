@@ -7,7 +7,7 @@
 # The services `restart-backend` restarts when --only is not given (order is the compose order).
 restart_backend_services() {
     echo "backend celery-worker celery-download-worker celery-cpu-worker celery-redaction" \
-        "celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat flower" \
+        "celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat flower internal-rpc" \
         "celery-worker-gpu-scaled"
 }
 

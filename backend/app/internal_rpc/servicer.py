@@ -1,0 +1,130 @@
+"""The ``LiveControlService`` the engine calls during a live session (issue #69).
+
+Thin handlers: check the token, open one database session, call a service, map the outcome to a
+gRPC status. The blocking SQLAlchemy work runs on a bounded thread pool so the event loop never
+waits on the database, and every call has a deadline. Methods this lane does not serve answer
+``UNIMPLEMENTED`` (the generated base class), which the engine treats as retryable.
+
+Status mapping, one for every refusal so a caller learns nothing about which check failed:
+
+* ``PERMISSION_DENIED``: the token is invalid, names another engine, or its session is over, or
+  the session may not go on. The engine ends the session ``revoked``.
+* ``DEADLINE_EXCEEDED``: the work outran the server's own bound.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager
+from typing import TYPE_CHECKING
+from typing import TypeVar
+from typing import override
+
+import grpc
+from grpc import aio
+
+from app.db.session_utils import session_scope
+from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client._gen import engine_pb2_grpc as pb_grpc
+from app.internal_rpc import auth
+from app.internal_rpc.live_control import handle_session_ended
+from app.models.live_session import CONTROL_STATES
+from app.services.live import heartbeat as heartbeat_service
+from app.services.live import session_queries as q
+from app.services.live.tokens import LiveTokenError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
+
+HEARTBEAT_TIMEOUT_S = 5.0
+#: Finalising writes the draft and hands the recording to the pipeline.
+SESSION_ENDED_TIMEOUT_S = 60.0
+#: ``SessionEnded`` is idempotent, so a retry after the session is over is answered, not refused.
+ENDED_OK_STATES = (*CONTROL_STATES, "ended")
+
+
+class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
+    """The engine's calls into the API: ``Heartbeat`` and ``SessionEnded``."""
+
+    def __init__(
+        self,
+        engine_id: str,
+        executor: ThreadPoolExecutor,
+        session_factory: Callable[[], AbstractContextManager[Session]] = session_scope,
+    ) -> None:
+        """Bind the servicer to the engine it serves.
+
+        Args:
+            engine_id: The engine this API serves; the only ``eng`` a token may carry.
+            executor: The bounded pool the database work runs on.
+            session_factory: Opens one database session per call (commits on success).
+        """
+        self._engine_id = engine_id
+        self._executor = executor
+        self._session_factory = session_factory
+
+    async def _run(self, work: Callable[[Session], T], timeout_s: float) -> T:
+        """Run ``work`` with one session on the pool, bounded by ``timeout_s``."""
+
+        def call() -> T:
+            with self._session_factory() as db:
+                return work(db)
+
+        loop = asyncio.get_running_loop()
+        return await asyncio.wait_for(loop.run_in_executor(self._executor, call), timeout_s)
+
+    @override
+    async def Heartbeat(
+        self, request: pb.HeartbeatRequest, context: aio.ServicerContext
+    ) -> pb.HeartbeatResponse:
+        """The session is open: touch it, or refuse so the engine ends it."""
+
+        def work(db: Session) -> str | None:
+            claims = auth.require_session(db, request.session_token, self._engine_id)
+            refusal = heartbeat_service.record_heartbeat(db, claims, request.duration_s)
+            if refusal is not None:
+                db.commit()  # keep the move to ``ending``; the scope would roll back on raise
+            return refusal
+
+        refusal = await self._guarded(work, HEARTBEAT_TIMEOUT_S, context)
+        if refusal is not None:
+            await context.abort(grpc.StatusCode.PERMISSION_DENIED, refusal)
+        return pb.HeartbeatResponse()
+
+    @override
+    async def SessionEnded(
+        self, request: pb.SessionEndedRequest, context: aio.ServicerContext
+    ) -> pb.SessionEndedResponse:
+        """The engine reports the session over; finalise it once."""
+
+        def work(db: Session) -> None:
+            claims = auth.require_session(
+                db, request.session_token, self._engine_id, ENDED_OK_STATES
+            )
+            row = q.get_session_by_uuid_in_states(db, claims.sid, ENDED_OK_STATES)
+            if row is None:
+                raise LiveTokenError("live session vanished")
+            handle_session_ended(db, row, request)
+
+        await self._guarded(work, SESSION_ENDED_TIMEOUT_S, context)
+        return pb.SessionEndedResponse()
+
+    async def _guarded(
+        self, work: Callable[[Session], T], timeout_s: float, context: aio.ServicerContext
+    ) -> T:
+        """:meth:`_run` with the token and deadline failures mapped to statuses."""
+        try:
+            return await self._run(work, timeout_s)
+        except LiveTokenError:
+            await context.abort(grpc.StatusCode.PERMISSION_DENIED, auth.REFUSAL_DETAIL)
+        except TimeoutError:
+            await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "the API took too long")
+        raise AssertionError("unreachable: abort raises")  # pragma: no cover

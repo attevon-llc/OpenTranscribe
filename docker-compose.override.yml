@@ -232,6 +232,13 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
 
+  internal-rpc:
+    image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
+    pull_policy: never  # built once by the `backend` service (W5)
+    volumes:
+      - ./backend:/app  # Mount source code for development
+      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+
   celery-embedding-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
     pull_policy: never  # built once by the `backend` service (W5)

@@ -128,6 +128,10 @@ services:
       # rather than hanging on a socket timeout (issue #491).
       - NLTK_OFFLINE=1
 
+  internal-rpc:
+    image: davidamacey/opentranscribe-backend:latest
+    pull_policy: never
+
   celery-embedding-worker:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never

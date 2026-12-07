@@ -1028,7 +1028,7 @@ FRESH_BAKED_SERVICES=(
   migrate backend
   celery-worker celery-download-worker celery-cpu-worker celery-redaction
   celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat
-  celery-worker-gpu-scaled celery-worker-gpu-transcribe celery-worker-gpu-diarize
+  celery-worker-gpu-scaled celery-worker-gpu-transcribe celery-worker-gpu-diarize internal-rpc
 )
 
 # Generate (idempotently) the "baked image" overlay for `--no-bindmount` and
@@ -3768,7 +3768,7 @@ case "$1" in
     if ! docker compose $COMPOSE_FILES up -d --build --no-deps \
       backend celery-worker celery-download-worker celery-cpu-worker \
       celery-redaction celery-cloud-asr-worker celery-nlp-worker \
-      celery-embedding-worker celery-beat flower; then
+      celery-embedding-worker celery-beat flower internal-rpc; then
       echo "❌ Backend rebuild failed (docker compose build/up exited non-zero) -- see the output above."
       exit 1
     fi

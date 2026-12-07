@@ -1261,6 +1261,57 @@ services:
       redis:
         condition: service_healthy
 
+  # The engine's control calls into the API during a live session (issue #69): Heartbeat and
+  # SessionEnded over gRPC, port 8720, on the compose network only (no `ports:`, nothing outside
+  # the stack can reach it). The backend image, its own process, so a slow database never sits in
+  # the API's request path. Every call needs the internal secret and a live token the API signed
+  # (backend/app/internal_rpc/CLAUDE.md). It holds the live token key to verify tokens offline.
+  internal-rpc:
+    restart: always
+    env_file:
+      - path: .env
+        required: false
+    security_opt:
+      - no-new-privileges:true
+    command: python -m app.internal_rpc
+    secrets:
+      - ot_engine_internal_secret
+      - ot_live_token_key
+    environment:
+      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      - OT_LIVE_TOKEN_KEY_FILE=/run/secrets/ot_live_token_key
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - MINIO_HOST=minio
+      - MINIO_PORT=9000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+      - TEMP_DIR=/app/temp
+      # One pooled connection per database thread (server.DB_THREADS), so a call never waits for
+      # a connection; tests/unit/test_db_connection_budget.py counts it against max_connections.
+      - DB_POOL_SIZE=4
+      - DB_MAX_OVERFLOW=0
+      - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
+      - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
+      - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
+    healthcheck:
+      # The gRPC port accepts a connection. (A gRPC health service needs grpcio-health-checking,
+      # which is not a pinned dependency; a TCP connect is what the engine's own client needs.)
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8720), 3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
   # The v0.8.0 Rust engine: the ONLY media and ML processing path (owner decision 2026-12-06).
   # Every default stack runs it; there is no flag to turn it off and no Python fallback. A stack
   # whose engine is missing or not ready fails its jobs visibly.

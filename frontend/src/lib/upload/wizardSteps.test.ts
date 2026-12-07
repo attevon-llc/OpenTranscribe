@@ -9,6 +9,8 @@ import {
   type TranscriptionChoices,
 } from './wizardSteps';
 
+import { DEFAULT_EXTRACTION_CONFIG } from '$lib/types/audioExtraction';
+
 const video = (mb: number) => {
   const f = new File(['x'], 'v.mp4', { type: 'video/mp4' });
   Object.defineProperty(f, 'size', { value: mb * 1024 * 1024 });
@@ -42,6 +44,12 @@ describe('wizard steps', () => {
     ).toBe(false);
     expect(shouldOfferExtraction(new File(['x'], 'a.mp3', { type: 'audio/mpeg' }), on)).toBe(false);
     expect(shouldOfferExtraction(video(150), null)).toBe(true);
+  });
+
+  it('does not offer extraction above the size the in-browser extractor accepts', () => {
+    const capMb = DEFAULT_EXTRACTION_CONFIG.maxFileSize / (1024 * 1024);
+    expect(shouldOfferExtraction(video(capMb), null)).toBe(true);
+    expect(shouldOfferExtraction(video(capMb + 1), null)).toBe(false);
   });
 
   it('drops speaker values the server would discard and gates consent', () => {

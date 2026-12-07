@@ -27,6 +27,16 @@ import { fingerprintFile } from '$lib/services/fileFingerprint';
 import { t } from '$stores/locale';
 import { generateId } from '$lib/utils/ids';
 
+// A stream-copy of even a 2 GB video finishes in well under this; it only bounds a wedged run.
+const EXEC_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** Options for the metadata pass of an extraction. */
+interface MetadataOptions {
+  /** A copy of the file already in the FFmpeg filesystem, so it is not written a second time. */
+  inputFileName?: string;
+  signal?: AbortSignal;
+}
+
 /**
  * Audio Extraction Service Class
  *
@@ -131,6 +141,9 @@ class AudioExtractionService {
       console.log('[AudioExtractionService] FFmpeg loaded successfully');
     } catch (error) {
       console.error('[AudioExtractionService] Failed to load FFmpeg:', error);
+      // A retry builds a new FFmpeg; the half-loaded one's worker must not be orphaned.
+      this.ffmpeg?.terminate();
+      this.ffmpeg = null;
       throw new Error(
         get(t)('extraction.errorFfmpegLoadFailed', {
           error: error instanceof Error ? error.message : String(error),
@@ -177,7 +190,7 @@ class AudioExtractionService {
   /**
    * Extract metadata from video file using FFmpeg
    */
-  public async extractMetadata(file: File): Promise<VideoMetadata> {
+  public async extractMetadata(file: File, options: MetadataOptions = {}): Promise<VideoMetadata> {
     if (!this.isSupported()) {
       throw new Error(get(t)('extraction.errorFfmpegUnsupported'));
     }
@@ -240,11 +253,14 @@ class AudioExtractionService {
       // Temporarily add log handler
       this.ffmpeg.on('log', logHandler);
 
-      // Write file to FFmpeg filesystem temporarily to trigger metadata reading
-      const tempFileName = `metadata_${Date.now()}${this.getFileExtension(file.name)}`;
+      // Write file to FFmpeg filesystem temporarily to trigger metadata reading, unless the
+      // caller already wrote it: a video is read into wasm memory once, not once per pass.
+      const ownsTempFile = options.inputFileName === undefined;
+      const tempFileName =
+        options.inputFileName ?? `metadata_${Date.now()}${this.getFileExtension(file.name)}`;
 
       try {
-        await this.ffmpeg.writeFile(tempFileName, await fetchFile(file));
+        if (ownsTempFile) await this.ffmpeg.writeFile(tempFileName, await fetchFile(file));
 
         // Run ffmpeg to read metadata (very fast, doesn't process the whole file)
         // Use -c copy to avoid decoding, just read container metadata. -vn drops the video
@@ -257,16 +273,11 @@ class AudioExtractionService {
         // contract as the main extraction exec() below) — without this check a failed
         // metadata read falls through silently and returns partial/corrupted metadata
         // instead of the documented fallback below.
-        const exitCode = await this.ffmpeg.exec([
-          '-i',
-          tempFileName,
-          '-vn',
-          '-c',
-          'copy',
-          '-f',
-          'null',
-          '-',
-        ]);
+        const exitCode = await this.ffmpeg.exec(
+          ['-i', tempFileName, '-vn', '-c', 'copy', '-f', 'null', '-'],
+          EXEC_TIMEOUT_MS,
+          { signal: options.signal }
+        );
         if (exitCode !== 0) {
           throw new Error(`ffmpeg metadata read exited with code ${exitCode}`);
         }
@@ -275,10 +286,12 @@ class AudioExtractionService {
         // stays registered on the shared FFmpeg log emitter (leaking memory and mutating
         // metadataFromFFmpeg for whatever runs next) and tempFileName leaks in MEMFS.
         this.ffmpeg.off('log', logHandler);
-        try {
-          await this.ffmpeg.deleteFile(tempFileName);
-        } catch {
-          // Best effort — file may never have been written.
+        if (ownsTempFile) {
+          try {
+            await this.ffmpeg.deleteFile(tempFileName);
+          } catch {
+            // Best effort — file may never have been written.
+          }
         }
       }
 
@@ -362,6 +375,9 @@ class AudioExtractionService {
     }
 
     this.isProcessing = false;
+    // Every queued extraction is done: free the worker and the wasm heap (the heap never
+    // shrinks), which a large video would otherwise hold until the tab closes.
+    this.cleanup();
   }
 
   private assertExtractable(file: File, finalConfig: AudioExtractionConfig): void {
@@ -456,22 +472,24 @@ class AudioExtractionService {
 
       const originalFingerprint = await fingerprintFile(file);
 
-      // Extract metadata first
-      const metadata = await this.extractMetadata(file);
-
-      // Detect audio codec to determine output extension
-      const audioCodec = metadata.RawMetadata?.audio_codec || 'aac';
-      const outputExtension = this.getAudioExtension(audioCodec);
-
-      // Write input file to FFmpeg virtual filesystem
+      // Write the input into the FFmpeg virtual filesystem once; the metadata pass and the
+      // extraction both read it from there.
       this.emitStage('extracting', 15, 'extraction.progressLoadingVideo', extractionId, fileName);
 
       // Use unique filenames based on extractionId to support concurrent extractions
       const uniqueId = extractionId.split('-')[1]; // Use timestamp portion for shorter name
       inputFileName = `input_${uniqueId}${this.getFileExtension(file.name)}`;
-      outputFileName = `output_${uniqueId}.${outputExtension}`;
-
       await this.ffmpeg.writeFile(inputFileName, await fetchFile(file));
+
+      const metadata = await this.extractMetadata(file, {
+        inputFileName,
+        signal: finalConfig.signal,
+      });
+
+      // Detect audio codec to determine output extension
+      const audioCodec = metadata.RawMetadata?.audio_codec || 'aac';
+      const outputExtension = this.getAudioExtension(audioCodec);
+      outputFileName = `output_${uniqueId}.${outputExtension}`;
 
       // Build FFmpeg command for audio extraction
       this.emitStage('extracting', 20, 'extraction.progressExtracting', extractionId, fileName);
@@ -495,7 +513,9 @@ class AudioExtractionService {
       // unmappable codec (e.g. wmav2, which getAudioExtension falls back to 'm4a' for)
       // fails to mux into the target container and would otherwise read back as a
       // silently empty blob instead of a visible error.
-      const exitCode = await this.ffmpeg.exec(ffmpegArgs);
+      const exitCode = await this.ffmpeg.exec(ffmpegArgs, EXEC_TIMEOUT_MS, {
+        signal: finalConfig.signal,
+      });
       if (exitCode !== 0) {
         throw new Error(
           `ffmpeg exited with code ${exitCode} (codec '${audioCodec}' likely unsupported in '.${outputExtension}')`
@@ -529,7 +549,7 @@ class AudioExtractionService {
         originalLastModified: file.lastModified,
         originalFingerprint,
         extractedAudioSize: audioBlob.size,
-        extractedFileName: file.name.replace(/\.[^.]+$/, `.${finalConfig.outputFormat}`),
+        extractedFileName: file.name.replace(/\.[^.]+$/, `.${outputExtension}`),
         extractedFileType: audioBlob.type,
         compressionRatio,
         extractionDate: new Date().toISOString(),
@@ -633,7 +653,7 @@ class AudioExtractionService {
    */
   public cleanup(): void {
     if (this.ffmpeg) {
-      // FFmpeg.wasm doesn't have explicit cleanup, but we can reset state
+      this.ffmpeg.terminate();
       this.ffmpeg = null;
       this.isLoaded = false;
       this.isLoading = false;

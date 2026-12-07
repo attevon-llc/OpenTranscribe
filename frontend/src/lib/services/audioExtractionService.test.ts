@@ -13,6 +13,8 @@ class FakeFFmpeg {
   handlers: Record<string, Array<(payload: { message: string }) => void>> = {};
   files: Record<string, unknown> = {};
   execImpl: (args: string[]) => number | Promise<number> = () => 0;
+  execCalls: Array<{ timeout?: number; signal?: AbortSignal }> = [];
+  terminate = vi.fn();
 
   on(event: string, handler: (payload: { message: string }) => void) {
     (this.handlers[event] ||= []).push(handler);
@@ -33,7 +35,8 @@ class FakeFFmpeg {
   async deleteFile(name: string) {
     delete this.files[name];
   }
-  async exec(args: string[]) {
+  async exec(args: string[], timeout?: number, options?: { signal?: AbortSignal }) {
+    this.execCalls.push({ timeout, signal: options?.signal });
     return this.execImpl(args);
   }
 }
@@ -241,7 +244,10 @@ describe('extractAudio — success path', () => {
     // "ffmpeg does not produce byte-identical audio twice" comment.
     expect(mockFingerprintFile).toHaveBeenCalledTimes(1);
     expect(result.blob).toBeInstanceOf(Blob);
-    expect(result.metadata.extractedFileName).toMatch(/\.mp3$/);
+    // AAC stream copy lands in an MP4 container, so the name must say so (the server
+    // rejects an .mp3 name whose bytes are not MPEG audio).
+    expect(result.metadata.extractedFileName).toBe('clip.m4a');
+    expect(result.filename).toBe('clip.m4a');
   });
 
   it('maps the first audio stream explicitly, as the server does (#1263)', async () => {
@@ -344,5 +350,56 @@ describe('cleanup', () => {
     // rather than `load()` short-circuiting on a stale `isLoaded` flag.
     expect(vi.mocked(FFmpeg)).toHaveBeenCalledTimes(2);
     expect(metadata.FileName).toBe('reload.mp4');
+  });
+});
+
+describe('extractAudio — FFmpeg.wasm resources (U-8)', () => {
+  const succeed = () => {
+    fake.execImpl = (args) => {
+      if (args.includes('-f')) emitRealisticMetadataLog(fake);
+      return 0;
+    };
+  };
+
+  it('reads the video into wasm memory once, not once per pass', async () => {
+    succeed();
+    const { fetchFile } = await import('@ffmpeg/util');
+    vi.mocked(fetchFile).mockClear();
+
+    await new AudioExtractionService().extractAudio(videoFile('clip.mp4', 1000));
+
+    expect(fetchFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('terminates the ffmpeg worker once the queue drains', async () => {
+    succeed();
+    const service = new AudioExtractionService();
+
+    await service.extractAudio(videoFile('clip.mp4', 1000));
+
+    expect(fake.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('terminates the worker after a failed extraction too', async () => {
+    fake.execImpl = (args) => (args.includes('-f') ? 0 : 1);
+
+    await expect(new AudioExtractionService().extractAudio(videoFile())).rejects.toBeDefined();
+
+    expect(fake.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('bounds every ffmpeg command with a timeout and the caller abort signal', async () => {
+    succeed();
+    const controller = new AbortController();
+
+    await new AudioExtractionService().extractAudio(videoFile('clip.mp4', 1000), {
+      signal: controller.signal,
+    });
+
+    expect(fake.execCalls.length).toBeGreaterThanOrEqual(2);
+    for (const call of fake.execCalls) {
+      expect(call.timeout).toBeGreaterThan(0);
+      expect(call.signal).toBe(controller.signal);
+    }
   });
 });

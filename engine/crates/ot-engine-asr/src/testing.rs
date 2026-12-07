@@ -259,6 +259,8 @@ pub struct FakeBackend {
     submitted: Arc<Mutex<Vec<u32>>>,
     work: Option<SyncSender<Batch>>,
     worker: Option<JoinHandle<()>>,
+    /// Why admission refuses, when it does ([`FakeBackend::refusing_admission`]).
+    admission: Option<String>,
 }
 
 impl FakeBackend {
@@ -314,7 +316,15 @@ impl FakeBackend {
             submitted: Arc::default(),
             work: Some(work),
             worker: Some(worker),
+            admission: None,
         }
+    }
+
+    /// The same backend, refusing admission with `detail` as a model that no budget can hold.
+    #[must_use]
+    pub fn refusing_admission(mut self, detail: &str) -> Self {
+        self.admission = Some(detail.to_owned());
+        self
     }
 
     /// Window indexes in the order `submit` accepted them.
@@ -378,6 +388,16 @@ impl AsrBackend for FakeBackend {
 
     fn capabilities(&self) -> &AsrCapabilities {
         &self.capabilities
+    }
+
+    fn admit(&self) -> Result<(), AsrError> {
+        match &self.admission {
+            Some(detail) => Err(AsrError::NoRoom {
+                retry_after_ms: 60_000,
+                detail: detail.clone(),
+            }),
+            None => Ok(()),
+        }
     }
 
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {

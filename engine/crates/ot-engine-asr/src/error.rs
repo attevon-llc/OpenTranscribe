@@ -14,6 +14,15 @@ pub enum AsrError {
         /// When a retry may succeed.
         retry_after_ms: u64,
     },
+    /// The model cannot be put on the card: the VRAM budget has no room for it (now, or at all).
+    /// The detail names what it needs and what the budget holds.
+    #[error("no VRAM for the model; retry after {retry_after_ms} ms: {detail}")]
+    NoRoom {
+        /// When a retry may succeed.
+        retry_after_ms: u64,
+        /// The registry's figures.
+        detail: String,
+    },
     /// The job was cancelled before or while the window ran.
     #[error("cancelled")]
     Cancelled,
@@ -45,6 +54,10 @@ impl From<AsrError> for EngineError {
                 reason: RejectReason::QueueFull,
                 retry_after: Duration::from_millis(retry_after_ms),
             },
+            AsrError::NoRoom { retry_after_ms, .. } => Self::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after: Duration::from_millis(retry_after_ms),
+            },
             AsrError::Cancelled => Self::Cancelled,
             AsrError::Unsupported(what) => Self::InvalidArgument(UserMessage(what)),
             AsrError::ModelMissing(what) => Self::FailedPrecondition(what),
@@ -56,17 +69,28 @@ impl From<AsrError> for EngineError {
     }
 }
 
+/// The retry hint of a model that can never fit: nothing changes by itself within a minute.
+#[cfg(any(feature = "native", feature = "parakeet-backend"))]
+const NO_ROOM_RETRY_MS: u64 = 60_000;
+
 /// What a registry refusal means to a window: a wait past `admission.load_wait_s` is
-/// [`AsrError::Busy`] with the registry's retry hint, a load that failed is
+/// [`AsrError::NoRoom`] with the registry's figures, a load that failed is
 /// [`AsrError::ModelMissing`], memory that ran out is [`AsrError::Oom`].
 #[cfg(any(feature = "native", feature = "parakeet-backend"))]
 impl From<ot_engine_gpu::RegistryError> for AsrError {
     fn from(e: ot_engine_gpu::RegistryError) -> Self {
         use ot_engine_gpu::RegistryError;
         match e {
-            RegistryError::ResourceExhausted { retry_after, .. }
-            | RegistryError::Wait { retry_after, .. } => Self::Busy {
+            RegistryError::Wait { retry_after, .. } => Self::Busy {
                 retry_after_ms: u64::try_from(retry_after.as_millis()).unwrap_or(u64::MAX),
+            },
+            RegistryError::ResourceExhausted { retry_after, .. } => Self::NoRoom {
+                retry_after_ms: u64::try_from(retry_after.as_millis()).unwrap_or(u64::MAX),
+                detail: e.to_string(),
+            },
+            RegistryError::NoRoom { .. } => Self::NoRoom {
+                retry_after_ms: NO_ROOM_RETRY_MS,
+                detail: e.to_string(),
             },
             RegistryError::UnitOutOfMemory { .. } | RegistryError::Shrink { .. } => {
                 Self::Oom(e.to_string())

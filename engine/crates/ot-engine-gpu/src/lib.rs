@@ -52,8 +52,8 @@ pub use device::{CopySpan, CopyToken, DeviceBackend, Direction};
 pub use error::GpuError;
 pub use governor::{
     EvictingGovernor, ExternalLease, Governor, Lease, LeaseInfo, LeaseKind, MemoryProbe,
-    ModelEvents, ModelId, NoEvents, Overrun, Pressure, Residency, VramBudget, VramError, VramProbe,
-    VramSnapshot,
+    ModelEvents, ModelId, NoEvents, Overrun, Pressure, Residency, Room, VramBudget, VramError,
+    VramProbe, VramSnapshot,
 };
 pub use nvml::{GpuIdentity, GpuMetricsSink, GpuSample, NvmlLib, NvmlSampler, NvmlSource};
 pub use pcm::{ConsumerId, DevicePcm, PcmArena, PcmView};

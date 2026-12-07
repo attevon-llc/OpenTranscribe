@@ -292,3 +292,32 @@ async fn parakeet_asked_for_decodes_in_the_identified_language() -> Res {
     );
     Ok(())
 }
+
+/// A Whisper model no VRAM budget can hold is refused when the request is read, before the job
+/// decodes or diarizes anything (GPUM: the file was diarized, then refused as `queue_full` after
+/// the 30 s load wait, and the diarization was thrown away).
+#[test]
+fn a_whisper_model_that_no_budget_can_hold_is_refused_when_the_request_is_read() -> Res {
+    let descriptor = Descriptors::embedded()?
+        .by_engine_id("whisper-large-v3-turbo")?
+        .clone();
+    let whisper = Arc::new(
+        FakeBackend::named(descriptor, Arc::new(word_per_second), 64, Duration::ZERO)
+            .refusing_admission("it needs 3167 MiB of VRAM; the budget for leases is 2597 MiB"),
+    );
+    let vad = Arc::new(VadPool::new(Box::new(Speech(1)), 1)?);
+    let recogniser = Recogniser::new(whisper.clone(), ScriptedLid::new(&[("en", 0.9)]), vad);
+    let refused = recogniser.accept(&reroute(pb::AsrFamily::Auto, ""));
+    assert!(
+        matches!(
+            refused,
+            Err(EngineError::ResourceExhausted {
+                reason: ot_engine_core::RejectReason::DeviceBytes,
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
+    assert!(whisper.submitted().is_empty());
+    Ok(())
+}

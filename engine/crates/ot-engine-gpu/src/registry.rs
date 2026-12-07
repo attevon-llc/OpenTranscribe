@@ -56,7 +56,7 @@ use ot_engine_config::{EngineConfig, Residency as CfgResidency};
 use ot_engine_core::{Class, EngineError, RejectReason};
 
 use crate::clock::Clock;
-use crate::governor::{EvictingGovernor, Governor, Lease, ModelId, Pressure, Residency};
+use crate::governor::{EvictingGovernor, Governor, Lease, ModelId, Pressure, Residency, Room};
 
 pub use health::{FailureReason, LoadFailure, ModelHealth};
 
@@ -188,12 +188,23 @@ pub enum RegistryError {
         retry_after: Duration,
     },
     /// The request waited `admission.load_wait_s` for its model.
-    #[error("model {model} could not be loaded within admission.load_wait_s")]
+    #[error("model {model} could not be loaded within admission.load_wait_s: {room}")]
     ResourceExhausted {
         /// The model asked for.
         model: ModelId,
         /// When a retry may succeed.
         retry_after: Duration,
+        /// The books when it gave up.
+        room: Room,
+    },
+    /// The model cannot be held under this budget, whatever else is evicted: waiting would not
+    /// help, only a bigger `gpu.vram_budget_mb` or fewer pinned models would.
+    #[error("model {model} can never be loaded under this VRAM budget: {room}")]
+    NoRoom {
+        /// The model asked for.
+        model: ModelId,
+        /// The books.
+        room: Room,
     },
     /// `registry.load_order` forbids loading this model while a later one is pinned on the card.
     #[error("registry.load_order puts {model} before {loaded_after}, which is pinned and loaded")]
@@ -239,6 +250,10 @@ impl From<RegistryError> for EngineError {
             | RegistryError::ResourceExhausted { retry_after, .. } => Self::ResourceExhausted {
                 reason: RejectReason::DeviceBytes,
                 retry_after,
+            },
+            RegistryError::NoRoom { .. } => Self::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after: policy::NO_ROOM_RETRY,
             },
             RegistryError::Shrink { .. } => Self::ResourceExhausted {
                 reason: RejectReason::DeviceBytes,
@@ -617,6 +632,42 @@ impl ModelRegistry {
                 answer => return answer,
             }
         }
+    }
+
+    /// Whether `id` could be loaded under this budget at all, from the books alone and without
+    /// waiting: a model that is on the card or loading is admitted, and so is one that fits now,
+    /// fits after eviction or waits only for another process's memory. A model that cannot be
+    /// held even with every evictable lease given back is refused with the figures, logged once
+    /// per call, so work that needs it is turned away before any of it is done.
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Unknown`] for an unregistered id; [`RegistryError::NoRoom`] when the
+    /// model can never fit.
+    pub fn admit(&self, id: &ModelId) -> Result<(), RegistryError> {
+        let entries = self.0.lock();
+        let e = entries
+            .get(id)
+            .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
+        if e.state != ModelState::Absent {
+            return Ok(());
+        }
+        let room = self.0.gov.room(policy::load_need(e));
+        if !room.never_fits() {
+            return Ok(());
+        }
+        tracing::warn!(
+            model = %id,
+            need_bytes = room.need_bytes,
+            budget_bytes = room.budget_bytes,
+            leased_bytes = room.leased_bytes,
+            evictable_bytes = room.evictable_bytes,
+            "a model cannot be held under the VRAM budget: raise gpu.vram_budget_mb or unpin models"
+        );
+        Err(RegistryError::NoRoom {
+            model: id.clone(),
+            room,
+        })
     }
 
     /// Every registered model's health, by id.

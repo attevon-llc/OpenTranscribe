@@ -226,17 +226,26 @@ def test_the_runtime_image_has_the_ca_store_models_pull_verifies_tls_with() -> N
     )
 
 
-def test_the_runtime_image_carries_a_pinned_cublaslt_where_the_loader_finds_it() -> None:
-    """Whisper and the encoders plan their GEMMs with cuBLASLt, which cudakit opens at run time
-    (libcublasLt.so.12/.13 through the ldconfig cache). The image installs no CUDA toolkit, so
-    without this every such model faulted at load: "could not load the cuBLASLt shared library"."""
+def test_the_runtime_image_carries_a_pinned_cublas_and_cublaslt_where_the_loader_finds_them() -> (
+    None
+):
+    """cudakit opens libcublas.so.12/.13 AND libcublasLt.so.12/.13 through the ldconfig cache. The
+    image installs no CUDA toolkit, so without libcublas every device text role (embeddings,
+    rerank, toxicity, PII) faulted at load, "could not load the cuBLAS shared library", while
+    the image build, which only looked for cuBLASLt, passed."""
     dockerfile = (ROOT / "engine" / "docker" / "Dockerfile").read_text(encoding="utf-8")
     code = "\n".join(line for line in dockerfile.splitlines() if not line.lstrip().startswith("#"))
     assert re.search(r"CUBLAS_WHEEL_SHA256=[0-9a-f]{64}\b", code), "the wheel is pinned by sha256"
     assert "sha256sum -c" in code
+    extract = code[code.index(" AS cublas") : code.index("FROM scratch AS scriptrs-src")]
+    for lib in ("libcublas.so.13", "libcublasLt.so.13"):
+        assert f"'nvidia/cu13/lib/{lib}'" in extract, f"the cublas stage does not extract {lib}"
     runtime = code[code.index(" AS runtime") :]
-    assert "libcublasLt.so.13" in runtime
     assert re.search(r"ld\.so\.conf\.d/[^\s]*cublas[^\n]*\n?.*ldconfig", runtime, re.S)
+    check = runtime[runtime.index("ldconfig") :]
+    for lib in ("libcublas.so.13", "libcublasLt.so.13"):
+        assert lib in check, f"the image build does not check that {lib} resolves"
+    assert "ldd /opt/cublas/lib/libcublas.so.13" in check, "libcublas's own NEEDED entries"
 
 
 # ---- opentr.sh --------------------------------------------------------------------------

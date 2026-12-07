@@ -51,13 +51,17 @@ FROM scratch AS ffmpeg-test-export
 COPY --from=ffmpeg-test /opt/ffmpeg /
 
 # -----------------------------------------------------------------------------
-# Stage 1b: cuBLASLt. Native Whisper and the encoders (gender, text) plan their GEMMs with
-# cuBLASLt, which cudakit opens at run time (libcublasLt.so.12 or .13 through the ldconfig
-# cache); speakrs and scriptrs do not need it. The image installs no CUDA toolkit, so the one
-# library comes from NVIDIA's own redistributable wheel (pypi.org/project/nvidia-cublas, the
-# CUDA 13 build the host toolkit's parity runs used, 13.10.0.20), pinned by sha256. It needs
-# nothing beyond glibc (readelf NEEDED: librt, libpthread, libdl, libm, libc). Licence: NVIDIA
-# CUDA EULA, which lists cuBLAS among the redistributable runtime files; its text travels with it.
+# Stage 1b: cuBLAS. Native Whisper and the encoders (gender, text) run their GEMMs through
+# cudakit, which opens BOTH libraries at run time through the ldconfig cache: libcublas.so.12 or
+# .13 (the classic handle API: every device text role, embeddings, rerank, toxicity and PII, fails
+# to load without it: "could not load the cuBLAS shared library") and libcublasLt.so.12 or .13
+# (the planner; libcublas.so.13 itself needs it); speakrs and scriptrs need neither. The image
+# installs no CUDA toolkit, so both come from NVIDIA's own redistributable wheel
+# (pypi.org/project/nvidia-cublas, the CUDA 13 build the host toolkit's parity runs used,
+# 13.10.0.20), pinned by sha256. They need nothing beyond glibc (readelf NEEDED: librt, libpthread,
+# libdl, libm, libc, plus each other; RPATH $ORIGIN). Licence: NVIDIA CUDA EULA, which lists cuBLAS
+# among the redistributable runtime files; its text travels with it. The runtime stage fails the
+# build unless both resolve.
 # -----------------------------------------------------------------------------
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS cublas
 ARG CUBLAS_WHEEL_URL=https://files.pythonhosted.org/packages/b4/12/16628161ed8c109c8c73b38167df50cbc630a8a6e6548e2534d461526c3c/nvidia_cublas-13.10.0.20-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl
@@ -70,7 +74,8 @@ RUN apt-get update \
 RUN curl -fsSL --retry 3 -o /tmp/cublas.whl "${CUBLAS_WHEEL_URL}" \
     && echo "${CUBLAS_WHEEL_SHA256}  /tmp/cublas.whl" | sha256sum -c - \
     && mkdir -p /opt/cublas/lib /opt/cublas/share/doc \
-    && unzip -q -j -d /opt/cublas/lib /tmp/cublas.whl 'nvidia/cu13/lib/libcublasLt.so.13' \
+    && unzip -q -j -d /opt/cublas/lib /tmp/cublas.whl \
+        'nvidia/cu13/lib/libcublas.so.13' 'nvidia/cu13/lib/libcublasLt.so.13' \
     && unzip -q -j -d /opt/cublas/share/doc /tmp/cublas.whl '*/licenses/License.txt' \
     && rm /tmp/cublas.whl
 
@@ -181,7 +186,10 @@ COPY --from=cublas /opt/cublas /opt/cublas
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN echo /opt/cublas/lib > /etc/ld.so.conf.d/ot-cublas.conf \
     && ldconfig \
-    && ldconfig -p | grep -q 'libcublasLt.so.13 '
+    && for lib in libcublas.so.13 libcublasLt.so.13; do \
+         ldconfig -p | grep -q "${lib} " || { echo "${lib} is not in the ldconfig cache" >&2; exit 1; }; \
+       done \
+    && ! ldd /opt/cublas/lib/libcublas.so.13 | grep -q 'not found'
 
 # 1000:999, the same non-root identity as the backend image, so a shared volume is writable by
 # both (root CLAUDE.md, "Model Caching").

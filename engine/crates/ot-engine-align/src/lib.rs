@@ -21,4 +21,4 @@ pub mod load;
 pub mod text;
 
 pub use aligner::{AlignError, AlignReport, AlignSegment, AlignWord, Aligner, MAX_CHUNK_SECONDS};
-pub use load::{AlignDevice, AlignProvenance, load_aligner};
+pub use load::{AlignDevice, AlignProvenance, device_bytes, load_aligner};

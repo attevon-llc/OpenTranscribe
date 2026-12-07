@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use ot_encoder::export::{ExportOptions, export_encoder};
-use ot_encoder::families::wav2vec2::DeviceWav2vec2;
+use ot_encoder::export::{ExportOptions, describe_encoder, export_encoder};
+use ot_encoder::families::wav2vec2::{self, DeviceWav2vec2};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::reference::wav2vec2::HostWav2vec2;
 use ot_encoder::{AudioBackend, EncoderError};
@@ -35,6 +35,33 @@ pub struct AlignProvenance {
     pub license: String,
 }
 
+fn options(provenance: &AlignProvenance, device: AlignDevice) -> ExportOptions {
+    ExportOptions {
+        dtype: match device {
+            AlignDevice::Host => WeightDtype::F32,
+            AlignDevice::Cuda { .. } => WeightDtype::F16,
+        },
+        repository: Some(provenance.repository.clone()),
+        revision: Some(provenance.revision.clone()),
+        license: provenance.license.clone(),
+    }
+}
+
+/// Device bytes the set in `dir` takes on a card, from its JSON files alone (the weights are not
+/// read): what the engine leases for the model before it loads it. It counts what the model's
+/// shapes decide ([`device_bytes`](ot_encoder::families::wav2vec2::device_bytes)); the driver's
+/// and libraries' own memory is not in it.
+///
+/// # Errors
+///
+/// [`AlignError::Model`] for a set whose files cannot be read or describe no wav2vec2 model.
+pub fn device_bytes(dir: &Path, provenance: &AlignProvenance) -> Result<u64, AlignError> {
+    let model = |e: &dyn std::fmt::Display| AlignError::Model(format!("{}: {e}", dir.display()));
+    let manifest = describe_encoder(dir, &options(provenance, AlignDevice::Cuda { ordinal: 0 }))
+        .map_err(|e| model(&e))?;
+    wav2vec2::device_bytes(&manifest).map_err(|e| model(&e))
+}
+
 /// The aligner over the set in `dir` on `device`, with chunks of at most `max_chunk_s`.
 ///
 /// # Errors
@@ -48,16 +75,7 @@ pub fn load_aligner(
     max_chunk_s: f64,
 ) -> Result<Aligner, AlignError> {
     let model = |e: &dyn std::fmt::Display| AlignError::Model(format!("{}: {e}", dir.display()));
-    let options = ExportOptions {
-        dtype: match device {
-            AlignDevice::Host => WeightDtype::F32,
-            AlignDevice::Cuda { .. } => WeightDtype::F16,
-        },
-        repository: Some(provenance.repository.clone()),
-        revision: Some(provenance.revision.clone()),
-        license: provenance.license.clone(),
-    };
-    let exported = export_encoder(dir, &options).map_err(|e| model(&e))?;
+    let exported = export_encoder(dir, &options(provenance, device)).map_err(|e| model(&e))?;
     let backend: Box<dyn AudioBackend> = match device {
         AlignDevice::Host => Box::new(HostWav2vec2::new(&exported).map_err(|e| model(&e))?),
         AlignDevice::Cuda { ordinal } => Box::new(

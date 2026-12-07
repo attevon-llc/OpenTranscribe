@@ -8,7 +8,8 @@
 use std::path::PathBuf;
 
 use ot_engine_align::{
-    AlignDevice, AlignProvenance, AlignReport, AlignSegment, AlignWord, load_aligner,
+    AlignDevice, AlignError, AlignProvenance, AlignReport, AlignSegment, AlignWord, device_bytes,
+    load_aligner,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -26,19 +27,44 @@ fn pcm() -> Result<Vec<f32>, Box<dyn std::error::Error>> {
         .collect::<Result<_, _>>()?)
 }
 
-fn aligner(max_chunk_s: f64) -> Result<ot_engine_align::Aligner, Box<dyn std::error::Error>> {
-    let dir = root().join("engine/crates/ot-encoder/tests/fixtures/tiny-wav2vec2/w2v-ctc");
-    let provenance = AlignProvenance {
+fn tiny_dir() -> PathBuf {
+    root().join("engine/crates/ot-encoder/tests/fixtures/tiny-wav2vec2/w2v-ctc")
+}
+
+fn provenance() -> AlignProvenance {
+    AlignProvenance {
         repository: "ot-encoder-fixtures/w2v-ctc".into(),
         revision: "wav2vec2_refs.py".into(),
         license: "Apache-2.0".into(),
-    };
+    }
+}
+
+fn aligner(max_chunk_s: f64) -> Result<ot_engine_align::Aligner, Box<dyn std::error::Error>> {
     Ok(load_aligner(
-        &dir,
-        &provenance,
+        &tiny_dir(),
+        &provenance(),
         AlignDevice::Host,
         max_chunk_s,
     )?)
+}
+
+/// ALIGN-VRAM: the engine's VRAM registry leases the model before it loads it, so its size comes
+/// from the set's JSON files; a load the device refuses for memory is told apart from a fault.
+#[test]
+fn the_lease_is_known_before_the_load_and_an_oom_is_told_apart() -> TestResult {
+    let bytes = device_bytes(&tiny_dir(), &provenance())?;
+    assert!(bytes > 0);
+    assert!(matches!(
+        device_bytes(&root().join("no-such-set"), &provenance()),
+        Err(AlignError::Model(_))
+    ));
+    assert!(
+        AlignError::Device("DriverError(CUDA_ERROR_OUT_OF_MEMORY, \"out of memory\")".into())
+            .is_out_of_memory()
+    );
+    assert!(!AlignError::Device("launch failed".into()).is_out_of_memory());
+    assert!(!AlignError::Model("out of memory".into()).is_out_of_memory());
+    Ok(())
 }
 
 fn word(text: &str, start_s: f64, end_s: f64) -> AlignWord {

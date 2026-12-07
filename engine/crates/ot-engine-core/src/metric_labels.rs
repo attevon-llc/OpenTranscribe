@@ -127,6 +127,8 @@ label_enum!(
         JobsAsr => "jobs.asr",
         /// Diarization in jobs.
         JobsDiarize => "jobs.diarize",
+        /// Word re-timing by forced alignment: in jobs and `MediaService.Align`.
+        JobsAlign => "jobs.align",
     }
 );
 

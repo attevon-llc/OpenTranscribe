@@ -190,11 +190,13 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
         .and_then(|(recogniser, model, card)| Ok((recogniser, model, card, sizes(cfg)?)));
     match loaded {
         Ok((recogniser, model, card, sizes)) => {
-            // A verified alignment set that does not load is a fault, not a missing option.
-            let align = crate::align::load_from_config(cfg)?;
             if components.card.is_none() {
                 components.card = card;
             }
+            // A verified alignment set that cannot be served is a fault, not a missing option.
+            let align =
+                crate::align::load_from_config(cfg, components.card.as_ref().map(|c| &c.registry))?;
+            align.report_roles(&mut components.roles);
             let recogniser = with_parakeet(recogniser, cfg, components);
             components.roles.served_by(RoleLabel::JobsAsr, ENGINE_ID);
             let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_some() {

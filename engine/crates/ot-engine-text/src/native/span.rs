@@ -25,8 +25,8 @@ use ot_encoder::export::{ExportOptions, describe_encoder, export_encoder};
 use ot_encoder::graph::{LENGTH_BUCKETS, length_bucket};
 use ot_encoder::manifest::{Manifest, WeightDtype};
 use ot_encoder::runner::footprint_at;
+use ot_encoder::span;
 use ot_encoder::span::{SpanBackend, SpanBatch, SpanScores};
-use ot_encoder::{EncoderError, span};
 use ot_engine_core::{AudioSeconds, Class, EngineError, FairnessKey, RejectReason};
 use ot_engine_gpu::batcher::{Batch, BatcherCore, Submission};
 use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
@@ -36,7 +36,7 @@ use ot_engine_gpu::{
 };
 
 use super::encoder::{
-    EncoderPool, EncoderSpec, ExecCtx, NativeError, Reaper, acquire, is_oom, label, unit_error,
+    EncoderPool, EncoderSpec, ExecCtx, NativeError, Reaper, acquire, label, unit_error,
 };
 use super::metrics::{BatchFacts, ModelMetrics};
 use super::placement::Placement;
@@ -79,7 +79,7 @@ impl ModelLoader for SpanLoader {
         let exported = export_encoder(&self.dir, &self.options)
             .map_err(|e| LoadError::Failed(format!("{}: {e}", self.dir.display())))?;
         let backend = self.placement.open_span(&exported).map_err(|e| match e {
-            EncoderError::Device(m) if is_oom(&m) => LoadError::OutOfMemory,
+            e if e.is_out_of_memory() => LoadError::OutOfMemory,
             other => LoadError::Failed(other.to_string()),
         })?;
         Ok(Arc::new(LoadedSpan(backend)))

@@ -198,20 +198,24 @@ impl TensorSource for Exported {
     }
 }
 
-/// The manifest [`export_encoder`] would write for the BERT-family or GLiNER snapshot in `model_dir`, with
-/// no tensors: family, dimensions, head and row limit, from the JSON files alone. A caller that
+/// The manifest [`export_encoder`] would write for the snapshot in `model_dir`, with no tensors:
+/// family, dimensions, head and row (or clip) limit, from the JSON files alone. A caller that
 /// must know a model's size before it loads it (the engine's VRAM leases, its tokenizer's
 /// `max_length`) reads this instead of converting the weights.
 ///
 /// # Errors
 ///
-/// [`ExportError`] naming the file that failed; [`ExportError::Unsupported`] for wav2vec2, whose
-/// dimensions come from its weights.
+/// [`ExportError`] naming the file that failed.
 pub fn describe_encoder(
     model_dir: &Path,
     options: &ExportOptions,
 ) -> Result<Manifest, ExportError> {
-    let (identity, max_seq_length, _) = describe_text(model_dir)?;
+    let (identity, max_seq_length) = if is_wav2vec2(model_dir)? {
+        audio_identity(wav2vec2::describe(model_dir)?)
+    } else {
+        let (identity, max_seq_length, _) = describe_text(model_dir)?;
+        (identity, max_seq_length)
+    };
     Ok(finish(
         identity,
         max_seq_length,
@@ -222,9 +226,37 @@ pub fn describe_encoder(
     .manifest)
 }
 
+/// A wav2vec2 snapshot's identity and clip limit.
+fn audio_identity(d: wav2vec2::Described) -> (Identity, usize) {
+    (
+        Identity {
+            family: Family::Wav2vec2,
+            dims: d.dims,
+            head: d.head,
+            audio: Some(d.audio),
+            relative: None,
+        },
+        d.max_seq_length,
+    )
+}
+
 /// Whether `model_dir` is a GLiNER snapshot: `gliner_config.json` and no `config.json`.
 fn is_gliner(model_dir: &Path) -> bool {
     !model_dir.join("config.json").is_file() && model_dir.join("gliner_config.json").is_file()
+}
+
+/// Whether `model_dir` is a wav2vec2 snapshot: its `config.json` names the `wav2vec2` model type.
+fn is_wav2vec2(model_dir: &Path) -> Result<bool, ExportError> {
+    #[derive(serde::Deserialize)]
+    struct ModelType {
+        #[serde(default)]
+        model_type: String,
+    }
+    if is_gliner(model_dir) {
+        return Ok(false);
+    }
+    let kind: ModelType = read_json(&model_dir.join("config.json"))?;
+    Ok(Family::from_model_type(&kind.model_type) == Some(Family::Wav2vec2))
 }
 
 /// A GLiNER snapshot's identity and row limit, from `gliner_config.json`.
@@ -254,7 +286,7 @@ fn describe_text(model_dir: &Path) -> Result<(Identity, usize, Vec<PathBuf>), Ex
     let family = config.family()?;
     if family.is_audio() {
         return Err(ExportError::Unsupported(
-            "wav2vec2 is described by its weights; export it".into(),
+            "wav2vec2 is not a text snapshot".into(),
         ));
     }
     let dims = config.dims(family)?;
@@ -281,31 +313,14 @@ fn describe_text(model_dir: &Path) -> Result<(Identity, usize, Vec<PathBuf>), Ex
 ///
 /// [`ExportError`] naming the file or tensor that failed.
 pub fn export_encoder(model_dir: &Path, options: &ExportOptions) -> Result<Exported, ExportError> {
-    #[derive(serde::Deserialize)]
-    struct ModelType {
-        #[serde(default)]
-        model_type: String,
-    }
     if is_gliner(model_dir) {
         return export_gliner(model_dir, options);
     }
-    let kind: ModelType = read_json(&model_dir.join("config.json"))?;
-    if Family::from_model_type(&kind.model_type) == Some(Family::Wav2vec2) {
+    if is_wav2vec2(model_dir)? {
         let w = wav2vec2::export(model_dir)?;
         let source = provenance(model_dir, options)?;
-        return finish(
-            Identity {
-                family: Family::Wav2vec2,
-                dims: w.dims,
-                head: w.head,
-                audio: Some(w.audio),
-                relative: None,
-            },
-            w.max_seq_length,
-            source,
-            options,
-            w.tensors,
-        );
+        let (identity, max_seq_length) = audio_identity(w.described);
+        return finish(identity, max_seq_length, source, options, w.tensors);
     }
     let (identity, max_seq_length, dense_dirs) = describe_text(model_dir)?;
     let source = provenance(model_dir, options)?;

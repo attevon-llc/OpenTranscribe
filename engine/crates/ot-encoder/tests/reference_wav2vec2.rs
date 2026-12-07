@@ -19,7 +19,8 @@ use std::path::{Path, PathBuf};
 use ot_encoder::Output;
 use ot_encoder::audio::AudioBatch;
 use ot_encoder::cpu::Cpu;
-use ot_encoder::export::{ExportOptions, export_encoder};
+use ot_encoder::export::{ExportOptions, describe_encoder, export_encoder};
+use ot_encoder::families::wav2vec2::{device_bytes, padded_kernel, scratch_lens};
 use ot_encoder::head::Head;
 use ot_encoder::layout::w2v;
 use ot_encoder::manifest::WeightDtype;
@@ -300,6 +301,56 @@ fn tiny_ctc_matches_transformers(run: Run<'_>) -> TestResult {
         .sum();
     assert_eq!((*width, logits.len()), (8, frames * 8));
     compare(run, (&stages, &output), &oracle, CLASSIFIER)
+}
+
+/// What the engine leases before an alignment model loads (ALIGN-VRAM) comes from the JSON
+/// files alone: the description is the export's manifest without its tensors, and the device
+/// bytes cover every exported tensor at two bytes a value (the first convolution padded to
+/// `padded_kernel` taps, as the upload pads it) plus the scratch of the longest clip.
+#[test]
+fn the_description_and_device_bytes_match_the_export() -> TestResult {
+    for name in ["w2v-cls", "w2v-ctc"] {
+        let dir = tiny_dir().join(name);
+        let opts = ExportOptions {
+            dtype: WeightDtype::F16,
+            ..tiny_options()
+        };
+        let described = describe_encoder(&dir, &opts)?;
+        let mut exported = export_encoder(&dir, &opts)?.manifest().clone();
+        let audio = exported.audio.clone().ok_or("no audio dims")?;
+        let k = audio.conv[0].kernel;
+        let weights: usize = exported
+            .tensors
+            .iter()
+            .map(|(n, t)| {
+                let count: usize = t.shape.iter().product();
+                if *n == w2v::conv_w(0) {
+                    count / k * padded_kernel(k)
+                } else {
+                    count
+                }
+            })
+            .sum();
+        let [wave, wide, mid, x] = scratch_lens(&exported, &audio, exported.max_seq_length);
+        let proj = match &exported.head {
+            Head::MeanClassify { proj, .. } => *proj,
+            _ => 0,
+        };
+        let halves: usize = [wave, wide, mid, mid, x, x]
+            .iter()
+            .map(|n| (*n).max(1))
+            .sum();
+        let want = 2 * (weights + halves) + 4 + 4 * proj.max(1);
+        assert_eq!(device_bytes(&described)?, want as u64, "{name}");
+        assert!(
+            !exported.tensors.is_empty(),
+            "{name}: the export has tensors"
+        );
+        assert!(described.tensors.is_empty(), "{name}: no tensors described");
+        exported.tensors.clear();
+        assert_eq!(described, exported, "{name}");
+    }
+    Ok(())
 }
 
 #[test]

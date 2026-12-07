@@ -86,12 +86,18 @@ fn one() -> usize {
     1
 }
 
-/// What [`export`] hands back to the shared exporter.
-pub(super) struct Converted {
+/// What the snapshot's JSON files say: everything of the manifest but the tensors.
+pub(super) struct Described {
     pub(super) dims: Dims,
     pub(super) audio: AudioDims,
     pub(super) head: Head,
     pub(super) max_seq_length: usize,
+    task: Task,
+}
+
+/// What [`export`] hands back to the shared exporter.
+pub(super) struct Converted {
+    pub(super) described: Described,
     pub(super) tensors: Vec<Tensor>,
 }
 
@@ -183,8 +189,9 @@ impl W2vConfig {
     }
 }
 
-/// Converts the snapshot in `dir`.
-pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
+/// The snapshot in `dir` from `config.json`, `preprocessor_config.json` and (CTC) `vocab.json`,
+/// without reading the weights: what the engine leases for the model is known before it loads.
+pub(super) fn describe(dir: &Path) -> Result<Described, ExportError> {
     let config: W2vConfig = read_json(&dir.join("config.json"))?;
     let task = config.task()?;
     config.check()?;
@@ -214,6 +221,21 @@ pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
         },
         Task::Ctc => ctc_head(dir, &config)?,
     };
+    Ok(Described {
+        max_seq_length: MAX_CLIP_SECONDS * pre.sampling_rate as usize,
+        dims,
+        audio,
+        head,
+        task,
+    })
+}
+
+/// Converts the snapshot in `dir`.
+pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
+    let described = describe(dir)?;
+    let Described {
+        dims, audio, task, ..
+    } = &described;
     if !dir.join("model.safetensors").is_file()
         && !dir.join("model.safetensors.index.json").is_file()
     {
@@ -224,8 +246,8 @@ pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
         &["wav2vec2.", ""],
         "feature_extractor.conv_layers.0.conv.weight",
     )?;
-    let mut tensors = front_tensors(&audio, &weights)?;
-    tensors.extend(layer_tensors(&dims, &weights)?);
+    let mut tensors = front_tensors(audio, &weights)?;
+    tensors.extend(layer_tensors(dims, &weights)?);
     let head_tensors: &[(&str, &str)] = match task {
         Task::Classify => &[
             (layout::HEAD_POOL_W, "projector.weight"),
@@ -242,13 +264,7 @@ pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
         let (shape, values) = weights.f32_full(src)?;
         tensors.push((dst.to_string(), shape, values));
     }
-    Ok(Converted {
-        max_seq_length: MAX_CLIP_SECONDS * pre.sampling_rate as usize,
-        dims,
-        audio,
-        head,
-        tensors,
-    })
+    Ok(Converted { described, tensors })
 }
 
 /// A CTC model's head: `vocab.json` (token → id) inverted into id order, checked against

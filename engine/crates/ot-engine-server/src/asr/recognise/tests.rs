@@ -1,0 +1,294 @@
+//! The recogniser's routing end to end over fake backends: which model transcribes a file, why,
+//! and that a language Parakeet lacks never reaches it. Whisper and Parakeet are
+//! `FakeBackend`s with the real catalog descriptors (so the language sets are the real ones).
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use ot_engine_asr::testing::{FakeBackend, FakePcm, job_ctx, word_per_second};
+use ot_engine_asr::{
+    AsrError, Descriptors, LanguageIdentifier, LanguageScore, PcmSource, WindowSpec,
+};
+use ot_engine_core::JobCtx;
+use ot_engine_proto::v1 as pb;
+use ot_engine_vad::testing::ScriptedVad;
+use ot_engine_vad::{VadError, VadModel};
+use tokio_util::sync::CancellationToken;
+
+use super::*;
+use crate::asr::vad::VadSource;
+use crate::ingest::JobPcm;
+
+type Res = Result<(), Box<dyn std::error::Error>>;
+
+struct Speech(usize);
+
+impl VadSource for Speech {
+    fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
+        Ok(Box::new(ScriptedVad::new(vec![0.9; self.0])))
+    }
+}
+
+/// Answers the languages it is given in order, the last one for every call after.
+struct ScriptedLid {
+    answers: Mutex<VecDeque<LanguageScore>>,
+    calls: Mutex<u32>,
+}
+
+impl ScriptedLid {
+    fn new(answers: &[(&str, f32)]) -> Arc<Self> {
+        Arc::new(Self {
+            answers: Mutex::new(
+                answers
+                    .iter()
+                    .map(|&(code, probability)| LanguageScore {
+                        code: code.to_owned(),
+                        probability,
+                    })
+                    .collect(),
+            ),
+            calls: Mutex::new(0),
+        })
+    }
+
+    fn calls(&self) -> u32 {
+        *self.calls.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl LanguageIdentifier for ScriptedLid {
+    fn detect(
+        &self,
+        _ctx: &JobCtx,
+        _pcm: PcmSource<'_>,
+        _probes: &[WindowSpec],
+    ) -> Result<Vec<Vec<LanguageScore>>, AsrError> {
+        *self.calls.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
+        let next = if answers.len() > 1 {
+            answers.pop_front()
+        } else {
+            answers.front().cloned()
+        };
+        Ok(vec![next.into_iter().collect()])
+    }
+}
+
+struct Rig {
+    recogniser: Recogniser,
+    whisper: Arc<FakeBackend>,
+    v3: Arc<FakeBackend>,
+    lid: Arc<ScriptedLid>,
+}
+
+fn backend(engine_id: &str) -> Result<Arc<FakeBackend>, Box<dyn std::error::Error>> {
+    let descriptor = Descriptors::embedded()?.by_engine_id(engine_id)?.clone();
+    Ok(Arc::new(FakeBackend::named(
+        descriptor,
+        Arc::new(word_per_second),
+        64,
+        Duration::ZERO,
+    )))
+}
+
+const SECONDS: usize = 200;
+
+fn rig(lid: &[(&str, f32)]) -> Result<Rig, Box<dyn std::error::Error>> {
+    let (whisper, v3) = (
+        backend("whisper-large-v3-turbo")?,
+        backend("parakeet-tdt-0_6b-v3")?,
+    );
+    let lid = ScriptedLid::new(lid);
+    let frames = SECONDS * 16_000 / 512 + 1;
+    let vad = Arc::new(VadPool::new(Box::new(Speech(frames)), 1)?);
+    let recogniser = Recogniser::new(whisper.clone(), lid.clone(), vad).with_parakeet(
+        vec![ParakeetModel::new(
+            v3.clone(),
+            Served {
+                provider: "ot-engine/scriptrs".into(),
+                model: "parakeet-tdt-0_6b-v3@test".into(),
+            },
+        )],
+        LidSettings::default(),
+    );
+    Ok(Rig {
+        recogniser,
+        whisper,
+        v3,
+        lid,
+    })
+}
+
+fn request(family: pb::AsrFamily, language: &str, policy: pb::OnUnsupported) -> pb::AsrOptions {
+    pb::AsrOptions {
+        family: family.into(),
+        on_unsupported: policy.into(),
+        language: language.into(),
+        task: pb::AsrTask::Transcribe.into(),
+        vad: Some(pb::Vad {
+            enabled: true,
+            ..Default::default()
+        }),
+        word_timestamps: true,
+        ..Default::default()
+    }
+}
+
+async fn run(rig: &Rig, req: &pb::AsrOptions) -> Result<Transcript, EngineError> {
+    let (ctx, _permit) =
+        job_ctx(CancellationToken::new()).map_err(|e| EngineError::Internal(e.to_string()))?;
+    let pcm: Arc<dyn JobPcm> = Arc::new(FakePcm::complete(vec![0.1; SECONDS * 16_000]));
+    let accepted = rig.recogniser.accept(req)?;
+    rig.recogniser.run(&ctx, pcm, accepted).await
+}
+
+fn reroute(family: pb::AsrFamily, language: &str) -> pb::AsrOptions {
+    request(family, language, pb::OnUnsupported::Reroute)
+}
+
+#[tokio::test]
+async fn auto_runs_parakeet_for_a_language_it_has() -> Res {
+    let rig = rig(&[("de", 0.9)])?;
+    let t = run(&rig, &reroute(pb::AsrFamily::Auto, "")).await?;
+    assert_eq!(
+        (t.reason.as_str(), t.language.as_str()),
+        ("auto_speed", "de")
+    );
+    assert_eq!(
+        t.served.map(|s| s.model).as_deref(),
+        Some("parakeet-tdt-0_6b-v3@test")
+    );
+    assert!(rig.whisper.submitted().is_empty(), "Whisper ran no window");
+    assert!(!rig.v3.submitted().is_empty());
+    assert!(!t.segments.is_empty() && t.segments.iter().all(|s| !s.words.is_empty()));
+    Ok(())
+}
+
+/// The rule the whole lane exists for: whichever way Parakeet is asked for, a confident
+/// language outside its 25 never reaches it, and Whisper decodes in that language.
+#[tokio::test]
+async fn a_language_parakeet_lacks_goes_to_whisper_whether_auto_or_parakeet_was_asked() -> Res {
+    for family in [pb::AsrFamily::Auto, pb::AsrFamily::Parakeet] {
+        for code in ["ja", "zh", "ar", "hi", "ko"] {
+            let rig = rig(&[(code, 0.95)])?;
+            let t = run(&rig, &reroute(family, "")).await?;
+            assert_eq!(t.reason, "lid_unsupported_language", "{family:?} {code}");
+            assert_eq!(t.language, code);
+            assert!(t.served.is_none(), "Whisper's provenance");
+            assert!(
+                rig.v3.submitted().is_empty(),
+                "{family:?} {code} reached Parakeet"
+            );
+            assert!(!rig.whisper.submitted().is_empty());
+            assert_eq!(rig.lid.calls(), 1, "one identification, reused by Whisper");
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_fail_policy_refuses_instead_of_rerouting() -> Res {
+    let rig = rig(&[("ja", 0.95)])?;
+    let req = request(pb::AsrFamily::Parakeet, "", pb::OnUnsupported::Fail);
+    let refused = run(&rig, &req).await;
+    assert!(
+        matches!(refused, Err(EngineError::InvalidArgument(_))),
+        "{refused:?}"
+    );
+    assert!(rig.v3.submitted().is_empty() && rig.whisper.submitted().is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_language_the_request_names_and_parakeet_lacks_is_not_even_probed() -> Res {
+    let rig = rig(&[("de", 1.0)])?;
+    let t = run(&rig, &reroute(pb::AsrFamily::Auto, "ja")).await?;
+    assert_eq!(t.reason, "auto_language_not_supported");
+    assert_eq!(t.language, "ja");
+    assert_eq!(rig.lid.calls(), 0);
+    assert!(rig.v3.submitted().is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn whisper_asked_for_never_identifies_a_language_it_was_told() -> Res {
+    let rig = rig(&[("de", 1.0)])?;
+    let t = run(&rig, &reroute(pb::AsrFamily::Whisper, "en")).await?;
+    assert_eq!(
+        (t.reason.as_str(), t.language.as_str()),
+        ("user_choice", "en")
+    );
+    assert_eq!(rig.lid.calls(), 0);
+    assert!(rig.v3.submitted().is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unsure_identification_goes_to_whisper() -> Res {
+    let rig = rig(&[("de", 0.2)])?;
+    let t = run(&rig, &reroute(pb::AsrFamily::Auto, "")).await?;
+    assert_eq!(t.reason, "lid_low_confidence");
+    assert!(t.served.is_none() && rig.v3.submitted().is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn probes_spread_over_the_recording_overturn_a_route_to_parakeet_once() -> Res {
+    // English at the start, then Japanese at 25 % and 50 %, English at 75 %.
+    let rig = rig(&[("en", 0.9), ("ja", 0.9), ("ja", 0.9), ("en", 0.9)])?;
+    let t = run(&rig, &reroute(pb::AsrFamily::Auto, "")).await?;
+    assert_eq!(t.reason, "lid_recheck");
+    assert!(t.served.is_none());
+    assert!(
+        rig.v3.submitted().is_empty(),
+        "nothing was decoded on Parakeet"
+    );
+    assert_eq!(rig.lid.calls(), 4, "probe 0 and three verify probes");
+
+    let quiet = rig_with_probes(&[("en", 0.9), ("ja", 0.9), ("en", 0.9), ("en", 0.9)], 3)?;
+    let t = run(&quiet, &reroute(pb::AsrFamily::Auto, "")).await?;
+    assert_eq!(t.reason, "auto_speed", "one probe of three is not most");
+    Ok(())
+}
+
+fn rig_with_probes(
+    lid: &[(&str, f32)],
+    verify_probes: u32,
+) -> Result<Rig, Box<dyn std::error::Error>> {
+    let mut r = rig(lid)?;
+    r.recogniser = r.recogniser.with_parakeet(
+        vec![ParakeetModel::new(
+            r.v3.clone(),
+            Served {
+                provider: "ot-engine/scriptrs".into(),
+                model: "parakeet-tdt-0_6b-v3@test".into(),
+            },
+        )],
+        LidSettings {
+            verify_probes,
+            ..LidSettings::default()
+        },
+    );
+    Ok(r)
+}
+
+#[tokio::test]
+async fn no_verify_probes_means_one_identification() -> Res {
+    let rig = rig_with_probes(&[("en", 0.9), ("ja", 0.9)], 0)?;
+    let t = run(&rig, &reroute(pb::AsrFamily::Auto, "")).await?;
+    assert_eq!(t.reason, "auto_speed");
+    assert_eq!(rig.lid.calls(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn parakeet_asked_for_decodes_in_the_identified_language() -> Res {
+    let rig = rig(&[("fr", 0.9)])?;
+    let t = run(&rig, &reroute(pb::AsrFamily::Parakeet, "")).await?;
+    assert_eq!(
+        (t.language.as_str(), t.reason.as_str()),
+        ("fr", "user_choice")
+    );
+    Ok(())
+}

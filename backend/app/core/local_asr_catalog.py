@@ -391,7 +391,7 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         "01ffcdb65d1e0087f4f12bbe87f5413f9b429626",
         PARAKEET_V3_LANGUAGES,
         PARAKEET_V3_FILES,
-        # The engine serves v3 on scriptrs (models.parakeet-tdt-0_6b-v3); v2 has no engine config.
+        # The engine serves both on scriptrs (models.parakeet-tdt-0_6b-v{3,2}).
         engine_served=True,
     ),
     _parakeet(
@@ -400,6 +400,7 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         "ff259a9006fcd3fe19077ec5b76165c7703a7245",
         ("en",),
         PARAKEET_V2_FILES,
+        engine_served=True,
     ),
 )
 

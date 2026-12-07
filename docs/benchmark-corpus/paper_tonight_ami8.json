@@ -1,0 +1,129 @@
+{
+  "version": "parity-2026-12-04",
+  "name": "Paper run, AMI test subset (8 meetings)",
+  "gate_tier": "P",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 4.23,
+  "files": [
+    {
+      "uuid": "8cc48f82-9c37-5b8f-b6df-ccc1fd2952c6",
+      "recording_id": "EN2002a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/EN2002a.Mix-Headset.wav",
+      "duration_s": 2142.709,
+      "size_mb": 65,
+      "sha256": "a15017d0d3c871866971ee178052a0ce3a7e44d6fbf89fc23dcab326511b65f5",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/EN2002a.rttm",
+      "reference_txt": "ami/references/EN2002a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "ec571eda-b3b8-5e02-9fe9-563ace7c5617",
+      "recording_id": "EN2002c",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/EN2002c.Mix-Headset.wav",
+      "duration_s": 2972.256,
+      "size_mb": 91,
+      "sha256": "a057708b3adb553f709fcde97d2af8e0455076bc3f88c250975227433d6e0270",
+      "n_speakers": 3,
+      "reference_rttm": "ami/references/EN2002c.rttm",
+      "reference_txt": "ami/references/EN2002c.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "7bb6270a-0344-5b44-b3ff-fb795f406c32",
+      "recording_id": "ES2004a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/ES2004a.Mix-Headset.wav",
+      "duration_s": 1049.355,
+      "size_mb": 32,
+      "sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/ES2004a.rttm",
+      "reference_txt": "ami/references/ES2004a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "69d10e6e-1631-5aa3-8048-80450efc7711",
+      "recording_id": "ES2004c",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/ES2004c.Mix-Headset.wav",
+      "duration_s": 2334.368,
+      "size_mb": 71,
+      "sha256": "47dc9bd2e3b1d174842091ae9e1fe765218f0c87658b17d6469c404e03ec2ac5",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/ES2004c.rttm",
+      "reference_txt": "ami/references/ES2004c.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "fb6cf07d-d8b3-5e7b-a844-115a8c4e6f02",
+      "recording_id": "IS1009a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/IS1009a.Mix-Headset.wav",
+      "duration_s": 838.833,
+      "size_mb": 26,
+      "sha256": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/IS1009a.rttm",
+      "reference_txt": "ami/references/IS1009a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "15493d65-535f-5c03-852c-b4a3a9fd41a4",
+      "recording_id": "IS1009c",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/IS1009c.Mix-Headset.wav",
+      "duration_s": 1820.833,
+      "size_mb": 56,
+      "sha256": "f317910070db0f2649315decbb34686d648bbe9dc3f7576710184f4d572bdbcc",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/IS1009c.rttm",
+      "reference_txt": "ami/references/IS1009c.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "4ca66d8f-3153-5657-bad8-932efb2c0796",
+      "recording_id": "TS3003a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/TS3003a.Mix-Headset.wav",
+      "duration_s": 1505.643,
+      "size_mb": 46,
+      "sha256": "b6ce59ff735c234afdd94b13744aa26f6785af746170543fd03b33160e920a6d",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/TS3003a.rttm",
+      "reference_txt": "ami/references/TS3003a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "713932aa-9bf3-5b53-961c-54cc9a88ebd6",
+      "recording_id": "TS3003c",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/TS3003c.Mix-Headset.wav",
+      "duration_s": 2570.0,
+      "size_mb": 78,
+      "sha256": "b9f455870e8cb0ba765523a1767cc366775ab7e5e3eabf37d9c91289e5a1a70a",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/TS3003c.rttm",
+      "reference_txt": "ami/references/TS3003c.txt",
+      "tier": 1
+    }
+  ],
+  "rule": "sorted by recording_id, every other one starting at index 0",
+  "licence": "CC BY 4.0",
+  "citation": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); full references in /mnt/nas/datasets/speech/README.md."
+}

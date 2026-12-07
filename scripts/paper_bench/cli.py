@@ -1,0 +1,229 @@
+"""Command line of ``scripts/paper_benchmark.py``: one command per leg, plus the analysis steps."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+from paper_bench import collect, figures, hostcheck, manifest, numbers, plan, run, schedule
+from paper_bench.systems import ACCURACY_LEGS, REPO, TIMING_LEGS, TIMING_SET
+
+EXIT_USAGE = 2
+
+
+def _window_id() -> str:
+    return datetime.now(UTC).strftime('%Y%m%dT%H%M')
+
+
+def _options(args: argparse.Namespace) -> run.Options:
+    return run.Options(
+        dry_run=args.dry_run,
+        window_id=args.window_id or ('dry-run' if args.dry_run else _window_id()),
+        only=tuple(x for x in (args.only or '').split(',') if x),
+        sets=tuple(x for x in (args.set or '').split(',') if x),
+        whisper_spelling=args.whisper_spelling,
+        freeze_tag=args.freeze_tag,
+        timed_passes=args.timed_passes,
+        schedule_seed=args.seed,
+        skip_preflight=args.dry_run,
+        worktree_root=args.worktree_root,
+    )
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    opts = _options(args)
+    if args.leg in ACCURACY_LEGS:
+        return run.accuracy_leg(args.leg, opts)
+    if args.leg in TIMING_LEGS:
+        if not args.window:
+            print('a timing leg needs --window W1 or W2', file=sys.stderr)
+            return EXIT_USAGE
+        return run.timing_session(args.window, TIMING_LEGS[args.leg], opts)
+    print(
+        f'unknown leg {args.leg!r}; known: {sorted([*ACCURACY_LEGS, *TIMING_LEGS])}',
+        file=sys.stderr,
+    )
+    return EXIT_USAGE
+
+
+def _cmd_window(args: argparse.Namespace) -> int:
+    """A whole exclusive window as one command: sessions in order, each only if it still fits."""
+    groups = plan.groups_of(TIMING_SET, tuple(x for x in (args.only or '').split(',') if x))
+    total = sum(e['duration_s'] for g in groups for e in g.entries)
+    n_files = sum(len(g.entries) for g in groups)
+    estimates = schedule.window_plan(args.window, total, n_files, timed=args.timed_passes)
+    print(f'window {args.window}: ' + ', '.join(f'{s} ~{m:.0f} min' for s, m in estimates))
+    deadline = time.monotonic() + args.window_minutes * 60
+    window_id = args.window_id or ('dry-run' if args.dry_run else _window_id())
+    if not args.dry_run:
+        hostcheck.write_owner(
+            f'opentranscribe | paper timing window {args.window} | since {_window_id()}'
+        )
+    try:
+        for system, estimate in estimates:
+            left = (deadline - time.monotonic()) / 60 if not args.dry_run else args.window_minutes
+            if not schedule.session_fits(left, estimate):
+                print(
+                    f'SKIP session {system}: needs ~{estimate:.0f} min, {left:.0f} left in the window'
+                )
+                continue
+            args.window_id = window_id
+            code = run.timing_session(args.window, system, _options(args))
+            if code:
+                return code
+    finally:
+        if not args.dry_run:
+            hostcheck.clear_owner()
+    return 0
+
+
+def _cmd_schedule(args: argparse.Namespace) -> int:
+    groups = plan.groups_of(TIMING_SET)
+    ids = plan.all_recordings(groups)
+    total = sum(e['duration_s'] for g in groups for e in g.entries)
+    doc = {
+        'window': args.window,
+        'seed': args.seed,
+        'sessions': [
+            {
+                'system': system,
+                'estimate_min': round(minutes, 1),
+                'passes': [
+                    {'index': p.index, 'kind': p.kind, 'seed': p.seed, 'order': list(p.order)}
+                    for p in schedule.session_passes(
+                        args.window, system, ids, schedule_seed=args.seed
+                    )
+                ],
+            }
+            for system, minutes in schedule.window_plan(args.window, total, len(ids))
+        ],
+    }
+    print(json.dumps(doc, indent=2))
+    return 0
+
+
+def _cmd_manifest(args: argparse.Namespace) -> int:
+    rows = manifest.model_table(args.engine_manifest)
+    print(manifest.latex_rows(rows) if args.latex else json.dumps(rows, indent=2))
+    return 0
+
+
+def _cmd_stats(args: argparse.Namespace) -> int:
+    doc = collect.build_stats(
+        args.docs_root, args.thresholds, n_resamples=args.resamples, seed=args.seed
+    )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(doc, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    print(f'wrote {args.out}')
+    return 0
+
+
+def _cmd_numbers(args: argparse.Namespace) -> int:
+    doc = json.loads(args.stats.read_text(encoding='utf-8'))
+    args.out.write_text(numbers.tex_numbers(doc), encoding='utf-8')
+    print(f'wrote {args.out}')
+    return 0
+
+
+def _cmd_figures(args: argparse.Namespace) -> int:
+    doc = json.loads(args.stats.read_text(encoding='utf-8'))
+    written = [
+        figures.accuracy_figure(doc, args.out_dir / 'accuracy.pdf'),
+        figures.speed_figure(doc, args.out_dir / 'speed.pdf'),
+    ]
+    names = ', '.join(str(p) for p in written if p)
+    print(f'wrote {names}' if names else 'no figure (no data)')
+    return 0
+
+
+def _cmd_cleanup_uploads(args: argparse.Namespace) -> int:
+    """Delete a pass's uploads (the stack is addressed through ``COMPOSE_PROJECT_NAME``)."""
+    from bench_parallel.backend_api import delete_uploaded_files, get_valid_token
+
+    metrics = json.loads(args.metrics.read_text(encoding='utf-8'))
+    uuids = [f['uuid'] for f in metrics.get('files', []) if f.get('uuid')]
+    left = delete_uploaded_files(get_valid_token(), uuids)
+    print(f'deleted {len(uuids) - left} of {len(uuids)} uploads')
+    return 1 if left else 0
+
+
+def _add_run_flags(p: argparse.ArgumentParser) -> None:
+    p.add_argument('--dry-run', action='store_true', help='print every step, run none')
+    p.add_argument('--only', help='comma-separated recording ids (a small selection)')
+    p.add_argument('--window-id', help='label of this run (default: UTC timestamp)')
+    p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED, help='schedule seed')
+    p.add_argument('--timed-passes', type=int, default=schedule.TIMED_PASSES)
+    p.add_argument('--whisper-spelling', type=Path, help='english.json of the Whisper normaliser')
+    p.add_argument('--freeze-tag', help='annotated tag of the engine freeze (system C)')
+    p.add_argument('--worktree-root', type=Path, help='holds paper-v070 and paper-v080')
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The argument parser with one sub-command per step of the paper run."""
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest='command', required=True)
+    p = sub.add_parser(
+        'run', help='one leg: A-C A-B A-A A-Bfp16 (accuracy) or T-<system> (a session)'
+    )
+    p.add_argument('--leg', required=True)
+    p.add_argument('--set', help='comma-separated manifests instead of the leg default')
+    p.add_argument('--window', choices=sorted(schedule.WINDOWS), help='for a T-<system> leg')
+    _add_run_flags(p)
+    p.set_defaults(func=_cmd_run)
+    p = sub.add_parser('window', help='a whole exclusive timing window: its sessions in order')
+    p.add_argument('--window', choices=sorted(schedule.WINDOWS), required=True)
+    p.add_argument('--window-minutes', type=float, default=60.0)
+    p.set_defaults(set=None)
+    _add_run_flags(p)
+    p.set_defaults(func=_cmd_window)
+    p = sub.add_parser('schedule', help='print the seeded pass orders and estimates of a window')
+    p.add_argument('--window', choices=sorted(schedule.WINDOWS), required=True)
+    p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED)
+    p.set_defaults(func=_cmd_schedule)
+    p = sub.add_parser('manifest', help='model table from engine/models/manifest.toml')
+    p.add_argument(
+        '--engine-manifest', type=Path, default=REPO / 'engine' / 'models' / 'manifest.toml'
+    )
+    p.add_argument('--latex', action='store_true')
+    p.set_defaults(func=_cmd_manifest)
+    p = sub.add_parser('stats', help='ot-paper-stats/v1 from the committed score and run files')
+    p.add_argument(
+        '--docs-root', type=Path, default=REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper'
+    )
+    p.add_argument(
+        '--thresholds',
+        type=Path,
+        default=REPO / 'docs' / 'benchmark-corpus' / 'parity_thresholds.json',
+    )
+    p.add_argument(
+        '--out',
+        type=Path,
+        default=REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper' / 'stats.json',
+    )
+    p.add_argument('--resamples', type=int, default=10_000)
+    p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED)
+    p.set_defaults(func=_cmd_stats)
+    p = sub.add_parser('numbers', help='numbers.tex from a stats file')
+    p.add_argument('--stats', type=Path, required=True)
+    p.add_argument('--out', type=Path, default=REPO / 'docs' / 'whitepaper' / 'numbers.tex')
+    p.set_defaults(func=_cmd_numbers)
+    p = sub.add_parser('figures', help='figure PDFs from a stats file')
+    p.add_argument('--stats', type=Path, required=True)
+    p.add_argument('--out-dir', type=Path, default=REPO / 'docs' / 'whitepaper' / 'figures')
+    p.set_defaults(func=_cmd_figures)
+    p = sub.add_parser(
+        'cleanup-uploads', help='delete the uploads a pass kept (stack via COMPOSE_PROJECT_NAME)'
+    )
+    p.add_argument('--metrics', type=Path, required=True)
+    p.set_defaults(func=_cmd_cleanup_uploads)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point: parse ``argv`` and run the chosen sub-command; returns the exit code."""
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))

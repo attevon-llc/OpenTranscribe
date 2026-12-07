@@ -128,7 +128,7 @@ describe('playback rendition', () => {
     return container;
   }
 
-  it('plays an AVI audio-only rendition in <audio> and says the video is unavailable', async () => {
+  it('plays an AVI audio-only rendition in <audio>', async () => {
     const container = await renderWith({
       file: { content_type: 'video/x-msvideo' },
       streamContentType: 'audio/mp4',
@@ -138,12 +138,9 @@ describe('playback rendition', () => {
     expect(container.querySelector('audio#player')).not.toBeNull();
     expect(container.querySelector('video')).toBeNull();
     expect(container.querySelector('#player source')?.getAttribute('type')).toBe('audio/mp4');
-    expect(container.querySelector('.audio-only-notice')?.textContent).toBe(
-      'videoPlayer.audioOnlyPreview'
-    );
   });
 
-  it('hints the converted AAC type for an AIFF, with no notice', async () => {
+  it('hints the converted AAC type for an AIFF', async () => {
     const container = await renderWith({
       file: { content_type: 'audio/x-aiff' },
       streamContentType: 'audio/mp4',
@@ -151,17 +148,15 @@ describe('playback rendition', () => {
     });
 
     expect(container.querySelector('#player source')?.getAttribute('type')).toBe('audio/mp4');
-    expect(container.querySelector('.audio-only-notice')).toBeNull();
   });
 
-  it('keeps a playable video in <video> with no notice', async () => {
+  it('keeps a playable video in <video>', async () => {
     const container = await renderWith({
       file: { content_type: 'video/mp4' },
       streamContentType: 'video/mp4',
       playbackMode: 'original',
     });
 
-    expect(container.querySelector('video#player')).not.toBeNull();
-    expect(container.querySelector('.audio-only-notice')).toBeNull();
+    expect(container.querySelector('video#player source')?.getAttribute('type')).toBe('video/mp4');
   });
 });

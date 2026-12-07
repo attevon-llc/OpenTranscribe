@@ -7,35 +7,56 @@ use std::time::Duration;
 
 use ot_engine_asr::parakeet::config::{ParakeetConfig, SchedulerSettings};
 use ot_engine_asr::parakeet::slices::SliceRules;
-use ot_engine_config::{EngineConfig, Resolvable};
+use ot_engine_config::{EngineConfig, ParakeetModelConfig, Resolvable};
 
-const KEY: &str = "models.parakeet-tdt-0_6b-v3";
+/// The Parakeet models this engine can serve, the default first: the default is the family's
+/// answer for a request that names no model (v3 speaks 25 languages, v2 only English).
+pub const MODELS: [&str; 2] = ["parakeet-tdt-0_6b-v3", "parakeet-tdt-0_6b-v2"];
 
-fn known<T: Copy>(key: &str, v: &Resolvable<T>) -> Result<T, String> {
+fn known<T: Copy>(id: &str, key: &str, v: &Resolvable<T>) -> Result<T, String> {
     match v {
         Resolvable::Value(v) => Ok(*v),
-        Resolvable::Pending(row) => Err(format!("{KEY}.{key} is pending ({row})")),
+        Resolvable::Pending(row) => Err(format!("models.{id}.{key} is pending ({row})")),
     }
 }
 
-/// The configuration of the Parakeet backend: `batching.max_batch` and `max_queue_delay_us` are
+/// The configuration table of a Parakeet model id.
+///
+/// # Errors
+///
+/// An id that is not one of [`MODELS`].
+pub fn model_table<'a>(cfg: &'a EngineConfig, id: &str) -> Result<&'a ParakeetModelConfig, String> {
+    match id {
+        "parakeet-tdt-0_6b-v3" => Ok(&cfg.models.parakeet_tdt_0_6b_v3),
+        "parakeet-tdt-0_6b-v2" => Ok(&cfg.models.parakeet_tdt_0_6b_v2),
+        other => Err(format!("{other} is not a Parakeet model")),
+    }
+}
+
+/// The configuration of the Parakeet backend of model `id`: `batching.max_batch` and `max_queue_delay_us` are
 /// scriptrs' `max_batch` and `batch_wait`, `vram.weights_mb` sizes the weights lease and
 /// `scriptrs.cache_budget_mb` the workspace lease. `stage_dir` is where scriptrs' expected
 /// layout is staged as symlinks.
 ///
 /// # Errors
 ///
-/// A value that is still pending, named by its key and the row that will supply it.
-pub fn parakeet_config(cfg: &EngineConfig, stage_dir: PathBuf) -> Result<ParakeetConfig, String> {
-    let m = &cfg.models.parakeet_tdt_0_6b_v3;
+/// An id that is not a Parakeet model, or a value that is still pending, named by its key and
+/// the row that will supply it.
+pub fn parakeet_config(
+    cfg: &EngineConfig,
+    id: &str,
+    stage_dir: PathBuf,
+) -> Result<ParakeetConfig, String> {
+    let m = model_table(cfg, id)?;
     let (s, l) = (&m.scriptrs, &m.slices);
     Ok(ParakeetConfig {
         model_dir: PathBuf::from(&s.dir),
         stage_dir,
         scheduler: SchedulerSettings {
-            max_batch: known("batching.max_batch", &m.batching.max_batch)?,
+            max_batch: known(id, "batching.max_batch", &m.batching.max_batch)?,
             batch_wait: Duration::from_micros(
                 known(
+                    id,
                     "batching.max_queue_delay_us",
                     &m.batching.max_queue_delay_us,
                 )?
@@ -58,7 +79,7 @@ pub fn parakeet_config(cfg: &EngineConfig, stage_dir: PathBuf) -> Result<Parakee
         slices_in_flight_per_job: l.in_flight_per_job,
         max_slices_in_flight: l.max_in_flight,
         max_queue_size: m.batching.max_queue_size,
-        weights_mb: known("vram.weights_mb", &m.vram.weights_mb)?,
+        weights_mb: known(id, "vram.weights_mb", &m.vram.weights_mb)?,
         backfill_min_share: cfg.admission.backfill_min_share,
     })
 }

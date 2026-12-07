@@ -9,10 +9,13 @@ use std::error::Error;
 
 const PROTO_ROOT: &str = "../../proto";
 const PROTO_FILE: &str = "ot_engine/v1/engine.proto";
+/// KServe's Open Inference Protocol v2, vendored (package `inference`).
+const OIP_FILE: &str = "kserve/grpc_predict_v2.proto";
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={PROTO_ROOT}/{PROTO_FILE}");
-    let descriptors = protox::compile([PROTO_FILE], [PROTO_ROOT])?;
+    println!("cargo:rerun-if-changed={PROTO_ROOT}/{OIP_FILE}");
+    let descriptors = protox::compile([PROTO_FILE, OIP_FILE], [PROTO_ROOT])?;
     tonic_prost_build::configure()
         // The server crate builds its own channels and listeners with explicit timeouts and
         // message limits; the generated `connect` helper would bypass both.

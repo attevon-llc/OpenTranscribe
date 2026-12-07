@@ -1,0 +1,59 @@
+{
+  "version": "parity-2026-12-04",
+  "name": "Paper run, timing set T3 (3 recordings)",
+  "gate_tier": "P",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 1.15,
+  "files": [
+    {
+      "uuid": "fb6cf07d-d8b3-5e7b-a844-115a8c4e6f02",
+      "recording_id": "IS1009a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/IS1009a.Mix-Headset.wav",
+      "duration_s": 838.833,
+      "size_mb": 26,
+      "sha256": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/IS1009a.rttm",
+      "reference_txt": "ami/references/IS1009a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "7bb6270a-0344-5b44-b3ff-fb795f406c32",
+      "recording_id": "ES2004a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/ES2004a.Mix-Headset.wav",
+      "duration_s": 1049.355,
+      "size_mb": 32,
+      "sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/ES2004a.rttm",
+      "reference_txt": "ami/references/ES2004a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "052704bd-0ef4-59ed-a35a-7f2c6e796290",
+      "recording_id": "Bro011",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bro011.interaction.wav",
+      "duration_s": 2268.237,
+      "size_mb": 69,
+      "sha256": "601ec71c6b2bdec9f30cfbc3287659ae712a1edae74e90546df2b42ca782d147",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bro011.rttm",
+      "reference_txt": "icsi/references/Bro011.txt",
+      "tier": 1
+    }
+  ],
+  "rule": "session a of the two shortest AMI scenario series (IS1009, ES2004) plus the shortest recording of paper_tonight_icsi4",
+  "licence": "CC BY 4.0",
+  "citation": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); full references in /mnt/nas/datasets/speech/README.md."
+}

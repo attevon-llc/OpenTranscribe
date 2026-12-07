@@ -12,7 +12,9 @@ A relative ``turns_rttm`` is looked up under ``--rttm-root`` and then next to th
 Both sides are cropped to the reference's scored region clipped to the hypothesis audio duration
 (a 10-minute clip scored against a 66-minute reference would otherwise read DER ~0.86 for any
 engine). DER uses pyannote's ``collar`` parameter (0.25 means 0.125 s each side of a reference
-boundary); overlap is always scored. Exit 0 on success (this tool only scores;
+boundary); overlap is always scored. ``--ref-turns words`` scores against turns built from the
+reference word times (the BUT ``only_words`` construction, see ``parity/diar_metrics.py``) instead
+of the segment-based RTTM; the document then carries ``options.ref_turns = "words"``. Exit 0 on success (this tool only scores;
 ``scripts/parity_gate.py`` decides pass/fail), 2 on bad input.
 """
 
@@ -38,13 +40,14 @@ def score(
     counts = {}
     for rid, (ref, hyp) in pairs.items():
         roots = [args.rttm_root] + ([ref.source_dir] if ref.source_dir else [])
-        counts[rid] = diar_metrics.count_recording(ref, hyp, roots)
+        counts[rid] = diar_metrics.count_recording(ref, hyp, roots, ref_turns=args.ref_turns)
     return report.score_document(
         'diar',
         system,
         aggregate=diar_metrics.summarize(list(counts.values())),
         recordings={rid: diar_metrics.summarize([c]) for rid, c in counts.items()},
         regions={rid: c.region for rid, c in counts.items()},
+        options=None if args.ref_turns == 'rttm' else {'ref_turns': args.ref_turns},
     )
 
 
@@ -55,6 +58,12 @@ def main(argv: list[str] | None = None) -> int:
 def add_args(ap: Any) -> None:
     ap.add_argument(
         '--rttm-root', type=Path, default=DEFAULT_RTTM_ROOT, help='base for relative turns_rttm'
+    )
+    ap.add_argument(
+        '--ref-turns',
+        choices=diar_metrics.REF_TURNS,
+        default='rttm',
+        help='reference turns from the RTTM (default) or built from the reference words',
     )
 
 

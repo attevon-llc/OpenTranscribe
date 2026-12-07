@@ -180,7 +180,20 @@ export interface ProcessingStep {
   model: string | null;
   where: 'server' | 'cloud' | null;
   timing: 'word' | 'segment' | 'none' | null;
+  /** Transcription on the engine path only: why this model family ran. */
+  routing?: AsrRoutingReason | null;
 }
+
+/** `RoutingReason` of `schemas/processing_provenance.py`. */
+export type AsrRoutingReason =
+  | 'user_choice'
+  | 'auto_speed'
+  | 'auto_task_translate'
+  | 'auto_language_not_supported'
+  | 'lid_unsupported_language'
+  | 'lid_low_confidence'
+  | 'lid_recheck'
+  | 'parakeet_not_served';
 
 /**
  * What `GET /files/{uuid}` actually returns — `MediaFile` plus everything the

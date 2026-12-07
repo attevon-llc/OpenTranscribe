@@ -71,6 +71,7 @@ fn service(req: &Value) -> TextService {
             queue_size: 4096,
             workers: 4,
             backfill_min_share: 0.05,
+            backfill_max_running: None,
         },
         ready,
     )

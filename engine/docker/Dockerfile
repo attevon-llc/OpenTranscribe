@@ -65,6 +65,7 @@ RUN curl -fsSL --retry 3 -o /tmp/cublas.whl "${CUBLAS_WHEEL_URL}" \
 # failing, and the build below falls back to crates.io.
 FROM scratch AS scriptrs-src
 FROM scratch AS speakrs-src
+FROM scratch AS cudakit-src
 
 FROM rust:1.97.1-slim-trixie@sha256:8e8cf8f7fd54a2d23d5a743b3a03f56e26b6c774276c33fa0595111704ebb15c AS build
 ARG ENGINE_FEATURES=cuda-rtx30,cpu
@@ -87,7 +88,8 @@ WORKDIR /src/engine
 # crate's crates.io package to /work/patched/<crate> and applies the ledger's patch files in order,
 # each checked against its sha256 first. No host path and no clone is involved. A named build
 # context of the same crate (a local clone, while a patch is being developed) replaces the vendored
-# copy. Either reaches Cargo as a command-line [patch], so engine/Cargo.toml never names a path.
+# copy (cudakit's crate sits at crates/cudakit of its clone, its `package_dir` in pins.toml).
+# Either reaches Cargo as a command-line [patch], so engine/Cargo.toml never names a path.
 #
 # A path patch drops that crate's registry source from Cargo.lock, so a patched build runs
 # --offline instead of --locked (nothing can be fetched or re-resolved), and afterwards every lock
@@ -97,14 +99,16 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/engine/target \
     --mount=type=bind,from=scriptrs-src,target=/patched/scriptrs \
     --mount=type=bind,from=speakrs-src,target=/patched/speakrs \
+    --mount=type=bind,from=cudakit-src,target=/patched/cudakit \
     set -eu; \
     cargo fetch --locked; \
     cargo run --locked --offline -q -p xtask -- upstream vendor \
       --registry-src /usr/local/cargo/registry/src --out /work/patched; \
     cp Cargo.lock /work/Cargo.lock.committed; \
     set --; patched=""; \
-    for crate in scriptrs speakrs; do \
-      if [ -f "/patched/${crate}/Cargo.toml" ]; then src="/patched/${crate}"; \
+    for entry in scriptrs: speakrs: cudakit:crates/cudakit; do \
+      crate="${entry%%:*}"; sub="${entry#*:}"; clone="/patched/${crate}${sub:+/${sub}}"; \
+      if [ -f "${clone}/Cargo.toml" ]; then src="${clone}"; \
       elif [ -f "/work/patched/${crate}/Cargo.toml" ]; then src="/work/patched/${crate}"; \
       else continue; fi; \
       set -- "$@" --config "patch.crates-io.${crate}.path=\"${src}\""; patched="${patched} ${crate}"; \

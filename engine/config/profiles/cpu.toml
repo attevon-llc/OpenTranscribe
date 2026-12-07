@@ -24,3 +24,7 @@ workspace_mb = 0
 [models.parakeet-tdt-0_6b-v3.vram]
 weights_mb = 0
 workspace_mb = 0
+
+[models.parakeet-tdt-0_6b-v2.vram]
+weights_mb = 0
+workspace_mb = 0

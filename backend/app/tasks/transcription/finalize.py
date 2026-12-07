@@ -273,6 +273,7 @@ def _process_and_save_critical(
             diarization_engine=diar_plan.engine,
             diarization_execution=diar_plan.execution,
             diarization_merge=diar_plan.merge,
+            asr_routing=result.get("asr_routing"),
         )
         update_task_status(db, ctx.task_id, "in_progress", progress=0.78)
 

@@ -1,6 +1,6 @@
 # v0.8.0: model precision and quantization (lane QZ)
 
-Status: **plan plus the measured cheap wins** (2026-12-06, branch `v080/qz-quantization`, cut
+Status: **plan plus the measured cheap wins; QZ-W step 1 done, go (§5.7)** (2026-12-06, branch `v080/qz-quantization`, cut
 from `release/v0.8.0` at `748d2d78e`). Owner request: run the engine's models in FP16 or INT8
 where that buys speed with very small accuracy loss, with basic testing, and keep owner decision
 OD-1 (a window's result is bit-identical solo and concurrent, contract BI-1 of
@@ -117,8 +117,8 @@ Reference pages for the techniques below:
   transformer models.
 - cuBLAS, cuBLASLt `cublasLtMatmul` IMMA kernels: `CUDA_R_8I` operands, `CUBLAS_COMPUTE_32I`,
   regular (TN) ordering or the COL32 orders on Turing/Ampere
-  (https://docs.nvidia.com/cuda/cublas/#cublasltmatmul). §5.6 step 1 confirms the exact layout
-  rules against the cuBLAS version the engine image links before any kernel is written.
+  (https://docs.nvidia.com/cuda/cublas/#cublasltmatmul). Checked against the docs of the
+  library the engine links in §5.2.1 (QZ-W step 1).
 - scriptrs 0.5.1 `Precision` docs (`src/models.rs:167-240`): measured INT8 and FP8 trade-offs
   for Parakeet.
 
@@ -199,6 +199,56 @@ once §5.5 passes. Host FP32 stays the oracle. CPU/lite stays CT2 int8 (D19).
 Weight-only W8A16 is **not** used in the encoder: it saves bandwidth, not FLOPs. scriptrs'
 dequantize-then-FP16 `Int8` is the measured counter-example: it is slower than FP16.
 
+### 5.2.1 cuBLASLt INT8 facts, checked against NVIDIA's documentation (QZ-W step 1)
+
+**Which library.** The engine image opens `libcublasLt.so.13` from NVIDIA's `nvidia-cublas`
+wheel **13.10.0.20** (`engine/docker/Dockerfile`, stage 1b, pinned by sha256). The host
+toolkit the parity runs use is CUDA **13.5.0** with the same cuBLAS **13.10.0.20**
+(`/usr/local/cuda-13.5/version.json`). The documentation of that toolkit is "cuBLAS 13.5
+documentation", https://docs.nvidia.com/cuda/cublas/index.html (read 2026-12-06). The
+section numbers below are that page's.
+
+| # | Fact (quoted or closely paraphrased) | Section | What it means for QZ-W |
+|---|---|---|---|
+| C1 | Table 1, "regular column- or row-major matrices": computeType `CUBLAS_COMPUTE_32I` or `CUBLAS_COMPUTE_32I_PEDANTIC`, scaleType `CUDA_R_32I`, Atype/Btype `CUDA_R_8I`, Ctype `CUDA_R_32I`: "Epilogue is not supported". The other INT8 row is scaleType `CUDA_R_32F` with Ctype `CUDA_R_8I`, also without epilogue. | 3.4.17 `cublasLtMatmul()` | The product is INT8 × INT8 → **INT32 with no bias and no fused dequantization**. The dequant + bias step is our own kernel (`wq8`), as §5.2 already assumed. INT8 output is not an option: it would requantize every output. |
+| C2 | "To use IMMA kernels, one of the following sets of requirements, **with the first being the preferred one**, must be met: Using a regular data ordering: all matrix pointers must be 4-byte aligned (for even better performance, 16 instead of 4); leading dimensions of matrices A, B, C must be multiples of 4; only the "TN" format is supported, A must be transposed and B non-transposed; pointer mode `HOST`, `DEVICE` or `ALPHA_DEVICE_VECTOR_BETA_HOST`; dimensions m and k must be multiples of 4." No compute capability is named for this set. | 3.4.17 | Regular (row/column-major) ordering, the preferred set, works on sm_86 and on later cards. |
+| C3 | The second set, "IMMA-specific data ordering on Ampere (compute capability 8.0) or Turing (7.5) (but not Hopper, 9.0, or later)": `CUBLASLT_ORDER_COL32` for A, C, D and `COL4_4R2_8C` or (Ampere) `COL32_2R_4R4` for B; "NT" only; "If scaleType `CUDA_R_32I` is used, the only supported values for alpha and beta are 0 or 1." Table 2: Ctype `CUDA_R_32I`, "Non-default epilogue not supported". | 3.4.17, `cublasLtOrder_t` | **Not used.** It needs a `cublasLtMatrixTransform` of every activation into COL32 per call, and it does not exist on sm_90+, so a profile for a later card would need a second path. |
+| C4 | `cublasLtMatmulDescCreate(desc, computeType, scaleType)`; `CUBLASLT_MATMUL_DESC_SCALE_TYPE` "defines the data type of the scaling factors alpha and beta". | 3.4.27, `cublasLtMatmulDescAttributes_t` | With scaleType `CUDA_R_32I`, `alpha` and `beta` are host `int32_t`, not the FP32 scalars cudakit passes today. The patch passes `1`/`0` as `i32` and accepts only α ∈ {0, 1}, β ∈ {0, 1} (the only values C3 documents for this scale type). |
+| C5 | Tensor Core Usage: best performance when `(lda·Atype) % 16 == 0`, `(ldb·Btype) % 16 == 0`, `(ldc·Ctype) % 16 == 0` and the pointers are 16-byte aligned. | 2.1.11 | cudakit already asks the heuristic for 16-byte alignment (`MATMUL_ALIGNMENT`); every encoder shape meets the byte rules (below). |
+| C6 | "All cuBLAS API routines from a given toolkit version generate the same bit-wise results at every run when executed on GPUs with the same architecture and the same number of SMs." | 2.1.4 | Run-to-run identity holds per library version, as for FP16. Solo vs concurrent identity comes from §5.4 (exact INT32 sums), not from this sentence. |
+
+**Mapping our products onto C2.** cudakit computes a row-major `c [m×n] = a [m×k] · bᵀ` (a
+PyTorch `Linear`, `Matmul::linear`) as the column-major `cᵀ = op(b)ᵀ · op(a)ᵀ`, with the
+weight `b` as cuBLAS's A and `CUBLAS_OP_T`, and the activations as cuBLAS's B and
+`CUBLAS_OP_N` (`cudakit-0.3.0/src/matmul.rs:707-747`). That is exactly the "TN" format.
+cuBLAS's m is our **outputs** and its k our **inputs**; our row count is cuBLAS's n, which C2
+does not constrain. The turbo encoder's INT8 products:
+
+| product | outputs (cuBLAS m) | inputs (cuBLAS k) | lda = ldb (INT8 bytes) | ldc (INT32 bytes) |
+|---|---|---|---|---|
+| fused QKV | 3840 | 1280 | 1280 | 15360 |
+| out | 1280 | 1280 | 1280 | 5120 |
+| fc1 | 5120 | 1280 | 1280 | 20480 |
+| fc2 | 1280 | 5120 | 5120 | 5120 |
+| cross K/V (per decoder layer) | 2560 | 1280 | 1280 | 10240 |
+
+All are multiples of 4 (C2) and of 16 bytes (C5). The cudakit patch refuses an INT8 spec that
+breaks C2 (non-TN, outputs or inputs not a multiple of 4, an epilogue, a non-INT32 output)
+before cuBLASLt sees it.
+
+**Consequences for the scheme.** (1) The epilogue is a separate `wq8` kernel reading INT32:
+`y = round_f16(f32(acc) · s_x[row] · s_w[col] + bias[col])`. Today's FP16 path already moves 6 bytes per
+output element (`wenc_fill_bias` writes the bias, the β = 1 product reads it and writes the
+result); the INT8 path moves 10 (INT32 written, INT32 read, FP16 written), and the quantize
+pass adds 3 bytes per input element (FP16 read, INT8 written). Over 32 turbo layers that is
+about 3.5 GB more per window, ~4 ms at the 3080 Ti's 912 GB/s, against ~34 ms of FP16 GEMM
+per window today (§1.1: 0.807 s / 24 windows). The
+§5.6 step 1 smoke therefore times **IMMA plus both passes**, not IMMA alone. (2) Where a kernel
+already writes the row (LayerNorm before QKV and fc1, GELU before fc2, the attention output
+before `out`), the quantize pass can later be fused into it; the plain pass comes first so the
+kernel leg has one reference. (3) Split-K reductions of an INT32 output are exact, so cudakit
+allows every reduction scheme for `Output::I32`, as for FP32.
+
 ### 5.3 Files (follow-up lane)
 
 - `engine/crates/ot-whisper/src/manifest.rs`: `WeightDtype::I8` (INT8 linears + FP16 rest), with
@@ -277,6 +327,85 @@ New gate rows (added by QZ-W, family whisper): `qz.whisper_i8.wer_delta` (bound 
    It attacks the 19 % in cross-attention. It must pass the word-timing rows as well as WER,
    because the alignment heads' cross-attention weights feed DTW.
 4. Config switch, gate rows, profile default per card class after §5.5.
+
+### 5.7 QZ-W progress (2026-12-06) and the brief for step 2
+
+**Done** (branch `v080/qz-w-int8-encoder`, cut from `integration/v080-w9`):
+
+| Commit | What |
+|---|---|
+| `97b2dd4aa` | §5.2.1: the cuBLASLt INT8 facts, checked against the cuBLAS 13.5 docs (the library is 13.10.0.20) |
+| `2f8e6f642` | `cargo xtask upstream vendor` handles a crate in a workspace subdirectory (`package_dir` in `pins.toml`; `git apply --include`) |
+| `66a2a7c86` | U14: the cudakit patch (`Operands::I8`, `Output::I32`, INT32 scale type, IMMA spec checks) carried under `engine/upstream/patches/cudakit/`, in the Dockerfile and `engine-image-build.sh` |
+| `2370a7f22` | `ot-whisper-bench products` times the encoder products as INT8 (feature `int8`) |
+
+**Step 1 result: go.** `ot-whisper-bench products --model <wn-models>/turbo` with
+`--features kernels,int8` against the vendored cudakit, GPU 1 (RTX 3080 Ti), shared lock, host
+load ~130 (GPU idle; **indicative**). Milliseconds per launch with the key's one algorithm
+(`InvariantPlans`, heuristic's first accepted, no tune file):
+
+| product (n × k) | 1 window FP16 / INT8 | 8 windows FP16 / INT8 | speed-up at 8 | 16 windows FP16 / INT8 |
+|---|---|---|---|---|
+| QKV (3840 × 1280) | 0.278 / 0.112 | 1.878 / 0.672 | 2.79× | 3.389 / 1.338 |
+| out (1280 × 1280) | 0.093 / 0.038 | 0.555 / 0.226 | 2.45× | 1.140 / 0.436 |
+| fc1 (5120 × 1280) | 0.275 / 0.111 | 2.362 / 0.842 | 2.81× | 4.238 / 1.663 |
+| fc2 (1280 × 5120) | 0.294 / 0.108 | 2.414 / 0.669 | 3.61× | 4.423 / 1.228 |
+| cross K/V (2560 × 1280) | 0.136 / 0.072 | 1.059 / 0.427 | 2.48× | 2.157 / 0.838 |
+| **encoder pass, all products** (32 layers, 4 cross K/V, the FP16 convolutions in both) | 30.9 / 12.4 | **237.2 / 81.0** | **2.93×** | 434.8 / 156.6 |
+
+Every INT8 key took the same cuBLASLt algorithm (`algo 21 tile 24 stages 15 split-k 1`), and the
+per-row-count best was within 2 % of it. The bar was ≥ 1.3×. Per window the products fall from
+~29.6 ms to ~10.1 ms. The quantize and dequantize passes (§5.2.1: ~4 ms per window, not yet
+measured) leave **~15 ms saved per window**, about 0.37 s of the 2.34 s of Whisper GPU time on
+IS1009a (≈ 16 %), the top of §1.1's 13-16 % of the ASR stage.
+
+Also found: cudakit's own `every_candidate_matches_the_reference_for_each_operand_type` fails at
+`v0.3.0` on this card and library (an opaque word of `cublasLtMatmulAlgo_t` differs between
+heuristic calls). It predates U14 and is recorded in the U14 text.
+
+**Step 2 brief (the next agent starts here).** Build everything against the vendored cudakit
+(`cargo fetch --locked && cargo xtask upstream vendor --registry-src ~/.cargo/registry/src --out
+<repo>/.claude/tmp/<lane>/patched`, then `--config 'patch.crates-io.cudakit.path="…/patched/cudakit"'`
+without `--locked`, and restore `engine/Cargo.lock` before any commit). Order:
+
+1. **Feature and config.** `ot-whisper` feature `int8` (cudakit I8 code only), turned on by
+   `ot-engine-server`'s `native-whisper` (the image always vendors). The hook's feature legs
+   cannot lint it (no patch in a gate run, as for `parakeet`): lint it by hand with the patch
+   and say so in each commit. `models.whisper-large-v3-turbo.native.weights = "f16" | "i8"`
+   (`ot-engine-config/src/schema.rs`, `engine/config/defaults.toml`, default **f16**); an `i8`
+   choice in a build without the feature is a config error at load, never a silent FP16 run.
+2. **Export (deterministic, pinned).** `WeightDtype::I8` (serde `i8`) in `manifest.rs`; in
+   `export/convert.rs` quantize the encoder linears (q/k/v fused as QKV, out, fc1, fc2) and the
+   decoder's cross K/V projection from the FP32 view of the HF tensors: per output row
+   `s_w = absmax / 127` (stored as `<name>.qscale`, F32), `q = clamp(rint(w · (127 / absmax)),
+   -127, 127)` with ties to even (CT2's per-row symmetric rule, §3), an all-zero row stores
+   `s_w = 0` and `q = 0`. Everything else stays F16. Same input → same bytes → the manifest's
+   per-tensor sha256 pins it; the export directory gets the `-i8` suffix.
+   `ot-whisper-bench export-whisper --dtype i8`, `ot-engine models export-whisper --dtype i8`.
+3. **Kernels, area `wq8`** (`engine/kernels/ot-whisper-kernels/src/wq8.rs`,
+   `scripts/kernel-builder.sh build --project whisper`): `wq8_quantize_rows` (one block per row:
+   `absmax` by a max-reduction, which is order-independent; `inv = 127.0f / absmax`; `q =
+   __float2int_rn(x · inv)` clamped; `s_x = absmax / 127.0f`), and `wq8_dequant_bias` (`y =
+   f16_rn(__fadd_rn(__fmul_rn(__fmul_rn(__int2float_rn(acc), s_x[row]), s_w[col]), b[col]))`,
+   explicit `_rn` intrinsics so no FMA contraction changes the bits). Host mirror in
+   `ot_whisper::reference` with the same f32 operations in the same order; kernel-leg cases in
+   `tests/kernel_numerics/` must be **bit-equal** to it (both are exact f32 sequences).
+4. **`linear_w8a8`** in `cuda/gemm.rs`: quantize `x` into an i8 scratch plus `s_x`, the IMMA
+   product through `InvariantPlans` (site `Encoder`, `Matmul::linear(rows, n, k,
+   Operands::I8).with_output(Output::I32)`), dequantize into `y`. Scratch: INT32 output of fc1
+   at 8 windows is 8·1500·5120·4 B = 246 MB; count it in `cuda/footprint.rs` (or run fc1 in row
+   chunks of whole windows, which keeps the result bit-identical because each row is
+   independent). Call sites in `cuda/encoder.rs` (`block`, `pack`); the convolutions stay FP16.
+5. **OD-1 tests.** In `tests/batch_invariance_gpu.rs`: one window's `linear_w8a8` output at 1, 2,
+   5 and 8 windows of rows is bit-equal; `wn.determinism.*` on the INT8 model.
+6. **Accuracy** (§5.5): `scripts/wn_oracle/run-baseline3.sh --model turbo-i8` against `turbo` on
+   the same commit; then add `qz.whisper_i8.wer_delta` (0.001),
+   `qz.whisper_i8.word_start_median_delta_s` (0.010) and `qz.whisper_i8.identity` (1.0) to
+   `docs/benchmark-corpus/parity_thresholds.json` with the measured values. If WER fails, §5.5
+   item 6 (per-layer sensitivity, SmoothQuant).
+7. **Speed** (§5.5 item 5): re-run the §1.1 nsys profile on both models; one exclusive-lock
+   timing per `~/host-coord/README.md` if the gain is near the noise. Only then flip the default
+   to `i8` in a separate commit with the numbers in its body.
 
 Model/effort: opus/high for steps 0-1 and the kernel design, sonnet/medium for export and config.
 

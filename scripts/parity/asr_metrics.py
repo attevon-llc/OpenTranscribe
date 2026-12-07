@@ -13,11 +13,18 @@ Library choices (docs: https://github.com/fgnt/meeteval , pinned 0.4.3 in ``requ
 * **Timing**: pairs from ``align.align_words``; statistics from the stdlib (``report``).
 
 Both sides are cropped to the effective scored region first (see ``region.py``).
+
+``wer_whisper`` (optional, ``--normalizer whisper``): the same WER after the Whisper English text
+normaliser (``transformers.models.whisper.english_normalizer.EnglishTextNormalizer`` with the
+spelling map pinned by the caller) is applied to the whole cropped reference and hypothesis text.
+It is the only column to compare with published Whisper numbers (Radford et al. 2023, section 4.1);
+the repo's own normalisation stays the default for every gate.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,6 +63,8 @@ class AsrCounts:
     insertions: int
     deletions: int
     substitutions: int
+    whisper_errors: int = 0
+    whisper_ref_words: int = 0
     start_deltas: list[float] = field(default_factory=list)
     end_deltas: list[float] = field(default_factory=list)
     region: tuple[float, float] = (0.0, 0.0)
@@ -107,9 +116,32 @@ def _wser_counts(
     return int(result['n_word_errors']), int(result['n_scored'])
 
 
-def count_recording(ref: Reference, hyp: Hypothesis) -> AsrCounts:
+def _whisper_wer_counts(
+    ref: Reference, hyp: Hypothesis, region: tuple[float, float], normalise: Callable[[str], str]
+) -> tuple[int, int]:
+    """``(errors, reference words)`` after normalising the cropped raw texts as whole documents."""
+    from meeteval.wer import siso_word_error_rate
+
+    def text(words: Any) -> str:
+        raw = [Token(w.w, w.start, w.end, w.speaker) for w in words]
+        return normalise(' '.join(t.text for t in crop_tokens(raw, region)))
+
+    ref_text, hyp_text = text(ref.words), text(hyp.words)
+    n_ref = len(ref_text.split())
+    if n_ref == 0:
+        return 0, 0
+    result = siso_word_error_rate(ref_text, hyp_text)
+    return int(result.errors), n_ref
+
+
+def count_recording(
+    ref: Reference, hyp: Hypothesis, whisper_normalizer: Callable[[str], str] | None = None
+) -> AsrCounts:
     """Score one recording: crop to the effective region, align, count."""
     ref_tokens, hyp_tokens, region = _tokens(ref, hyp)
+    whisper_errors, whisper_ref = (
+        _whisper_wer_counts(ref, hyp, region, whisper_normalizer) if whisper_normalizer else (0, 0)
+    )
     pairs = align_words(ref_tokens, hyp_tokens)
     starts, ends = timing_deltas(ref_tokens, hyp_tokens, pairs)
     cp_errors, cp_length = _cp_counts(ref_tokens, hyp_tokens)
@@ -130,6 +162,8 @@ def count_recording(ref: Reference, hyp: Hypothesis) -> AsrCounts:
         insertions=insertions,
         deletions=deletions,
         substitutions=substitutions,
+        whisper_errors=whisper_errors,
+        whisper_ref_words=whisper_ref,
     )
 
 
@@ -190,6 +224,11 @@ def summarize(
         ),
         'word_match_rate': report.metric(_rate(matched, ref_words), ref_words),
     }
+    whisper_ref = sum(c.whisper_ref_words for c in counts)
+    if whisper_ref:
+        out['wer_whisper'] = report.metric(
+            _rate(sum(c.whisper_errors for c in counts), whisper_ref), whisper_ref
+        )
     # The WER split by kind, each over the reference words, so the three add up to ``wer``.
     for kind in ('insertion', 'deletion', 'substitution'):
         edits = sum(getattr(c, f'{kind}s') for c in counts)

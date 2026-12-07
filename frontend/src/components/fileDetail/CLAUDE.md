@@ -22,6 +22,11 @@ Presentational children extracted from the file-detail route `src/routes/files/[
   `generate()` via `bind:this`). `*TestHost.svelte` / `*TestStub.svelte` here
   (`FileSummaryTestHost`, `TranscriptExportDialogsTestHost`, `SummaryModalTestStub`,
   `VideoPlayerTestStub`) are test doubles, not product components.
+- `SpeakerTimeline.svelte` — the 28 px canvas "who spoke when" track under the player (data from
+  `GET /files/{uuid}/speaker-timeline`, logic in `lib/fileDetail/speakerTimeline.ts`). One tab stop;
+  while focused ArrowLeft/Right jump between turns and Home/End to the first/last (polite
+  announcement), click seeks. Emits `seek`. `FilePlayer` loads it, labels it and queues seeks while
+  playback is preparing. `SpeakerTimelineTestStub.svelte` is its test double.
 - `DocumentExportOptionsModal.svelte` — the Word/PDF options dialog (timestamps, speakers, comments
   when the file has any, line numbering, page size, redaction note). **Lazy**: the page loads it with
   a dynamic `import()` so it adds nothing to the root layout or the static closure

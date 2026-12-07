@@ -67,14 +67,10 @@ backend-side harnesses. Most need the GPU worker; `PYTHONPATH=. python -m script
 
 | Script | Purpose |
 |--------|---------|
-| `build_fixture.py` | Runs the engine GPU stage on a WAV and saves the raw inference as JSON (refuses without CUDA). |
 | `build_regression_fixture.py` | Builds the committed boundary-regression fixture trio; see `backend/tests/fixtures/boundary/README.md`. |
 | `benchmark_boundary.py` | Boundary smoothing benchmark over a corpus (smoothing off/on/sweep, bootstrap CIs). |
-| `sweep_boundary.py` | Sweeps the smoother's N/T/M/G knobs against a labeled reference. |
 | `measure_dataset_boundaries.py` | Per-file WSER and bleed-island measurement against a ground-truth RTTM. |
 | `diagnose_boundaries.py` | Flags likely wrong-speaker islands in a transcribed file from the database. |
-| `compare_models_boundary.py` | Compares Whisper models for the boundary fix, including word-timestamp validation. |
-| `compare_cloud_boundaries.py` | Cloud-versus-local boundary and speed comparison on a labeled clip. |
 | `make_seam_labels.py` | `emit` writes Audacity seam-label tracks from a transcript; `to-rttm` converts the corrected labels into a reference RTTM. |
 | `nlp_to_rttm.py`, `oracle_to_rttm.py` | Convert an Earnings-21 `.nlp` reference, or a cloud provider's diarized JSON, to RTTM. |
-| `score_earnings21_cpwer.py` | Earnings-21 cpWER scorer (speaker-attributed WER without timings). |
+| `score_earnings21_cpwer.py` | Earnings-21 reference reader and token normalizer for cpWER scoring (the parity harness loads it). |

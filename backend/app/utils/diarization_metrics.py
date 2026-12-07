@@ -253,58 +253,6 @@ def island_histogram(islands: list[tuple[int, int, int]]) -> dict[str, int]:
     return hist
 
 
-def categorize_errors(
-    ref_words: list[dict[str, Any]],
-    hyp_words: list[dict[str, Any]],
-    perm: dict[Any, Any],
-    boundary_window: int = 2,
-) -> dict[str, Any]:
-    """Split per-word speaker errors into the two failure modes (issue #193).
-
-    Given a parallel ref/hyp inventory and the WSER hyp→ref permutation:
-      - **boundary** errors: a mislabeled word within ``boundary_window`` words of a true
-        (reference) speaker change → turn-boundary bleed (the island smoother's target).
-      - **interior** errors: a mislabeled word NOT near any reference boundary → a short
-        utterance absorbed into a long same-speaker stretch, i.e. **backchannel
-        absorption** (the host's "mm-hmm"/laugh given the wrong speaker). The smoother
-        cannot fix these; they need the acoustic re-check.
-
-    Returns counts plus the interior errors' text/time so the absorption cases can be
-    inspected. ``EXCLUDE`` ref words are skipped.
-    """
-    hyp_seq = [perm.get(w["speaker"], w["speaker"]) for w in hyp_words]
-    ref_seq = [w["speaker"] for w in ref_words]
-    n = len(ref_seq)
-    ref_bound = {i for i in range(1, n) if ref_seq[i] != ref_seq[i - 1]}
-
-    def _near_boundary(i: int) -> bool:
-        return any(
-            (i + d) in ref_bound or (i - d + 1) in ref_bound for d in range(boundary_window + 1)
-        )
-
-    boundary = 0
-    interior: list[dict[str, Any]] = []
-    for i in range(n):
-        if ref_seq[i] in EXCLUDE or hyp_seq[i] == ref_seq[i]:
-            continue
-        if _near_boundary(i):
-            boundary += 1
-        else:
-            interior.append(
-                {
-                    "start": hyp_words[i].get("start"),
-                    "word": hyp_words[i].get("word", ""),
-                    "hyp": hyp_seq[i],
-                    "ref": ref_seq[i],
-                }
-            )
-    return {
-        "boundary_errors": boundary,
-        "interior_errors": len(interior),
-        "interior_examples": interior[:50],
-    }
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # Boundary precision / recall / F1 (diagnostic)
 # ──────────────────────────────────────────────────────────────────────────────

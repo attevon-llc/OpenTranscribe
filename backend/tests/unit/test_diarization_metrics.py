@@ -138,19 +138,6 @@ def test_paired_bootstrap_detects_improvement():
     assert res["significant"] is True
 
 
-def test_categorize_errors_boundary_vs_interior():
-    from app.utils.diarization_metrics import categorize_errors
-
-    # ref boundaries between idx 3/4 and 5/6. hyp errors: idx 0 (interior/backchannel),
-    # idx 3 (adjacent to the 3/4 boundary).
-    ref = _words(["A", "A", "A", "A", "B", "B", "A", "A", "A", "A"])
-    hyp = _words(["B", "A", "A", "B", "B", "B", "A", "A", "A", "A"])
-    res = categorize_errors(ref, hyp, perm={}, boundary_window=2)
-    assert res["boundary_errors"] == 1
-    assert res["interior_errors"] == 1
-    assert res["interior_examples"][0]["ref"] == "A" and res["interior_examples"][0]["hyp"] == "B"
-
-
 def test_der_identity_zero():
     pytest.importorskip("pyannote.metrics")
     from scripts.der_metric import der

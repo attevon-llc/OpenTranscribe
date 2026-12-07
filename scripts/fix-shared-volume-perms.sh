@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Repair ownership of the pipeline's shared volumes.
 #
-# The backend image reserves /scratch/opentranscribe (with engine/ and diar/ subdirs) so a
+# The backend image reserves /scratch/opentranscribe (with an engine/ subdir) so a
 # freshly created named volume inherits appuser (uid 1000). Volumes created by an older
 # image predate that and are root-owned 0755, which the non-root workers cannot write: the
 # engine's WAV handoff between the GPU and CPU stages then silently degrades to a
-# re-decode, and the diar-native sidecar cannot be handed audio at all.
+# re-decode.
 #
 # Idempotent and safe to run on a live stack — it only touches ownership.
 #
@@ -36,8 +36,8 @@ helper_run() { # helper_run <volume-spec> <cmd...>
 }
 
 # Issue #661 E2: the pipeline consolidated onto ONE volume, pipeline_scratch, with three
-# namespaces (<file_uuid>/, engine/, diar/) — transcription-temp and diar-native-tmp no
-# longer exist on a fresh install. Only pipeline_scratch may satisfy the "fixed -eq 0"
+# namespaces (<file_uuid>/, engine/) — transcription-temp and the old sidecar's scratch volume
+# no longer exist on a fresh install. Only pipeline_scratch may satisfy the "fixed -eq 0"
 # refusal below: a stack that still HAS the two legacy volumes (not yet upgraded/pruned)
 # but a root-owned pipeline_scratch must not report success just because the legacy repair
 # happened to touch something. Legacy volumes are still repaired when present (harmless,
@@ -55,11 +55,11 @@ for vol in "${VOLUMES[@]}"; do
     fi
     before=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
     helper_run "$full":/v chown -R "$UID_GID" /v
-    # chmod the two reserved namespace subdirs too (issue #661 E2) so a fresh
+    # chmod the reserved namespace subdir too (issue #661 E2) so a fresh
     # `os.makedirs(exist_ok=True)` under a repaired-but-not-yet-created parent inherits
     # correctly; `mkdir -p` here is a no-op if the runtime already created them.
     helper_run "$full":/v sh -c \
-        'mkdir -p /v/engine /v/diar && chown "'"$UID_GID"'" /v/engine /v/diar && chmod 775 /v/engine /v/diar'
+        'mkdir -p /v/engine && chown "'"$UID_GID"'" /v/engine && chmod 775 /v/engine'
     after=$(helper_run "$full":/v stat -c '%u:%g %a' /v)
     echo "  $full: $before -> $after"
     fixed=$((fixed + 1))

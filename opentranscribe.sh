@@ -764,7 +764,7 @@ preflight_fix_scratch_permissions() {
             --filter "label=com.docker.compose.volume=pipeline_scratch" 2>/dev/null | head -1)
         if [ -n "$scratch_vol" ]; then
             docker run --rm -v "$scratch_vol:/scratch" alpine:3 \
-                sh -c "mkdir -p /scratch/engine /scratch/diar && chown -R $CONTAINER_UID_GID /scratch && chmod 775 /scratch/engine /scratch/diar" \
+                sh -c "mkdir -p /scratch/engine && chown -R $CONTAINER_UID_GID /scratch && chmod 775 /scratch/engine" \
                 > /dev/null 2>&1 \
                 && echo -e "${BLUE}🔧 pipeline_scratch permissions checked/fixed${NC}" \
                 || echo -e "${YELLOW}⚠️  Could not fix pipeline_scratch permissions — scratch handoff may fall back to MinIO${NC}"

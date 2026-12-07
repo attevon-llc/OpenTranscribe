@@ -8,7 +8,7 @@ before `USER appuser` — so a freshly created volume is writable by the non-roo
 that owns the pipeline's stage-to-stage WAV handoff. Issue #661 E2 consolidated what used
 to be three separate volumes/mount points (`pipeline_scratch`, `transcription-temp` at
 `/tmp/transcription`, `diar-native-tmp` at `/tmp/diar-native`) onto this one volume with
-three internal namespaces.
+two internal namespaces.
 
 A volume mounted at a new path without a matching Dockerfile reservation was reproduced
 live on a fresh `./opentr.sh reset dev` for the original `diar-native-tmp` addition: the
@@ -122,8 +122,8 @@ def test_the_compose_walk_finds_the_known_volumes() -> None:
     """Guard on the guard: a walk matching nothing would pass every assertion below.
 
     Issue #661 E2 consolidated the pipeline onto ONE named volume (``pipeline_scratch``,
-    mounted at ``/scratch/opentranscribe``) with three internal namespaces
-    (``<file_uuid>/``, ``engine/``, ``diar/``) — the separate ``diar-native-tmp`` volume this
+    mounted at ``/scratch/opentranscribe``) with two internal namespaces
+    (``<file_uuid>/``, ``engine/``) — the separate ``diar-native-tmp`` volume this
     test used to also assert on (mounted at ``/tmp/diar-native``) no longer exists in any
     overlay, so that half of the guard is retired rather than failing forever. The
     non-vacuousness property this test protects — "the walk actually finds something, not

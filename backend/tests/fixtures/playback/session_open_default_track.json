@@ -1,0 +1,8 @@
+{
+  "file_uuid": "0b9e9c1c-6f3e-4c43-9a43-5b1f8d1d0a01",
+  "source_url": "http://minio:9000/bucket/key?X-Amz-Signature=x",
+  "route": "hls_video",
+  "audio_stream_index": null,
+  "max_height": 720,
+  "video_encoder": "cpu"
+}

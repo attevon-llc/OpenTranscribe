@@ -10,12 +10,12 @@ are **deliberately not committed** (93 MB total, see below).
 | `sample_short.wav` | 313 KB | 10.0 s, mono, 16 kHz, 16-bit PCM. The exact format the ASR path expects after the engine's audio ingest (`engine/crates/ot-engine-audio`), so it can be fed straight to a transcriber or an upload endpoint. |
 | `sample_short.mp4` | 46 KB | 5.0 s, 320×180, 15 fps, H.264 CRF 32 + 32 kbps mono AAC, `+faststart`. For upload / streaming / thumbnail / metadata-extraction tests that need a *video* container. |
 | `fox_speech.wav` | 93 KB | 3.0 s, mono, 16 kHz, 16-bit PCM of a synthetic voice saying "the quick brown fox jumps over the lazy dog". `backend/scripts/e2e_watch_sources.py` imports it through a watch folder and asserts those words come back from real ASR. |
-| `vp9_opus.webm` | 5 KB | 0.6 s, 64×48, 10 fps VP9 + 48 kHz mono Opus (FFmpeg `testsrc` + a 440 Hz sine). The WebM case of the playback and content-type matrices remuxes it with `-c copy`: the shipped ffmpeg has no VP8/VP9/AV1 encoder (`backend/docker/ffmpeg.sh` links only what the app uses), so it cannot be generated at test time. See `tests/fixtures/ffmpeg_encoders.py`. |
+| `vp9_opus.webm` | 59 KB | `sample_short.mp4` re-encoded: 5 s, 320×180, 15 fps VP9 (profile 0, yuv420p) + 48 kHz mono Opus, with the clip's own speech (a tone would end "No speech detected" and take down every case of the shared upload fixture). The WebM case of the playback and content-type matrices remuxes it with `-c copy`: the shipped ffmpeg has no VP8/VP9/AV1 encoder (`backend/docker/ffmpeg.sh` links only what the app uses), so it cannot be generated at test time. See `tests/fixtures/ffmpeg_encoders.py`. |
 | `hevc_aac.mp4` | 50 KB | `sample_short.mp4` re-encoded to HEVC (libx265, 320x180, 5 s) + AAC. The HEVC row of the playback matrix: the pinned ffmpeg has no libx265, so it is committed. |
 | `theora_vorbis.ogv` | 100 KB | The same clip as Theora + Vorbis (no libtheora in the pinned build). The Theora row of the playback matrix. |
 | `sample_transcript.json` | 11 KB | A completed 2-speaker transcript, 7 segments, word-level timings, all inside the 10 s of the WAV. Shape derived from the code — see below. |
 
-Total: ~470 KB.
+Total: ~520 KB.
 
 ## Used by
 
@@ -64,14 +64,13 @@ ffmpeg -hide_banner -v error -y \
 ```
 
 `vp9_opus.webm` needs libvpx and libopus, which a distro FFmpeg has and the backend images do
-not. Bit-exact (sha256 `08d0b324492315ace2c7a38690bd43a965345ed12fc998722d84246f6dd0faaa`,
-FFmpeg 6.1.1):
+not. Bit-exact (sha256 `9ab9b9c389c8a0fd71e04bc5cafdc39db39ffffdd6690d678fca98f402929125`,
+FFmpeg 6.1.1), from `sample_short.mp4`:
 
 ```bash
-ffmpeg -hide_banner -v error -y \
-  -f lavfi -i "testsrc=size=64x48:rate=10:duration=0.6" \
-  -f lavfi -i "sine=frequency=440:duration=0.6:sample_rate=48000" \
-  -c:v libvpx-vp9 -deadline good -cpu-used 4 -b:v 50k -c:a libopus -b:a 24k -shortest \
+ffmpeg -hide_banner -v error -y -i backend/tests/fixtures/media/sample_short.mp4 \
+  -c:v libvpx-vp9 -pix_fmt yuv420p -deadline good -cpu-used 4 -b:v 50k \
+  -c:a libopus -b:a 24k -ar 48000 -ac 1 \
   -map_metadata -1 -fflags +bitexact -flags +bitexact \
   backend/tests/fixtures/media/vp9_opus.webm
 ```

@@ -111,6 +111,15 @@ fn open_body(file: &str) -> serde_json::Value {
     })
 }
 
+/// The body the backend sends for an upload that never chose an audio track
+/// (`SessionSpec.audio_stream_index` is `None`): `backend/tests/unit/test_engine_playback_contract.py`
+/// asserts it builds exactly this file, so the two sides cannot drift apart again.
+fn backend_default_track_body() -> serde_json::Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../backend/tests/fixtures/playback/session_open_default_track.json");
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
 async fn send(app: &Router, r: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
     let response = app.clone().oneshot(r).await.unwrap();
     let (parts, body) = response.into_parts();
@@ -137,6 +146,28 @@ async fn every_playback_route_refuses_a_call_without_the_secret() {
         let (status, _, _) = send(&app, r).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
     }
+}
+
+#[tokio::test]
+async fn a_session_the_backend_opens_without_a_chosen_audio_track_is_accepted() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app(dir.path(), 2).await;
+    let body = backend_default_track_body();
+    assert!(
+        body["audio_stream_index"].is_null(),
+        "the fixture is the null case"
+    );
+    let (status, _, answer) = send(
+        &app,
+        request("PUT", &format!("/v1/playback/sessions/{SID}"), Some(body)),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::ACCEPTED,
+        "{}",
+        String::from_utf8_lossy(&answer)
+    );
 }
 
 #[tokio::test]

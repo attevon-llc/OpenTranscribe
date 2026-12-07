@@ -173,7 +173,7 @@ its own.
 
 | Method / path | Body / answer |
 |---|---|
-| `PUT /v1/playback/sessions/{sid}` | `{file_uuid, source_url, route: "hls_video"\|"hls_audio", audio_stream_index, max_height, video_encoder: "cpu"}` → `202 {state:"preparing"\|"ready", segment_count?}`. Idempotent per `sid`. Refused with `503 {"code":"playback_busy"}` at `max_sessions`. |
+| `PUT /v1/playback/sessions/{sid}` | `{file_uuid, source_url, route: "hls_video"\|"hls_audio", audio_stream_index (null: the first track), max_height, video_encoder: "cpu"}` → `202 {state:"preparing"\|"ready", segment_count?}`. Idempotent per `sid`. Refused with `503 {"code":"playback_busy"}` at `max_sessions`. |
 | `GET /v1/playback/sessions/{sid}/main.m3u8` | waits ≤ `manifest_wait_s` for `ready`, then the playlist; else `503 Retry-After: 2` |
 | `GET /v1/playback/sessions/{sid}/init.mp4` | the rendition's init segment |
 | `GET /v1/playback/sessions/{sid}/seg/{n}.m4s` | cached: `ServeFile`. Otherwise ensure a job (§3.3) and wait ≤ `segment_wait_s`. `503 Retry-After: 2` on timeout. |

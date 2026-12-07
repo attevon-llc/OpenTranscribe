@@ -81,34 +81,45 @@ def test_run_mutation_tests_probes_the_observed_postgres_and_redis_ports() -> No
     assert not re.search(r"port_open\s+51\d\d", code + lib)
 
 
-def _fake_docker_with_revision(tmp_path: Path, revision: str) -> dict[str, str]:
-    bindir = tmp_path / "bin"
-    bindir.mkdir(exist_ok=True)
-    (bindir / "docker").write_text(
-        '#!/bin/bash\nfor a in "$@"; do [ "$a" = "--format" ] && { echo "'
-        + revision
-        + '"; exit 0; }; done\nexit 0\n'
+GPU_GATE = SCRIPTS / "run-diarization-gpu-tests.sh"
+
+
+def _gpu_gate(*args: str, **env: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(GPU_GATE), *args],
+        capture_output=True,
+        text=True,
+        env={**os.environ, **env},
+        check=False,
     )
-    (bindir / "docker").chmod(0o755)
-    return {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}
 
 
 @pytest.mark.unit
-def test_diarization_gpu_script_refuses_a_base_image_that_is_not_this_checkout(
+def test_the_diarization_gpu_gate_refuses_host_card_0() -> None:
+    result = _gpu_gate("--gpu", "0", "--dry-run")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "unrelated work" in result.stderr
+
+
+@pytest.mark.unit
+def test_the_diarization_gpu_gate_names_one_card_in_pci_order_for_every_cargo_step() -> None:
+    result = _gpu_gate("--gpu", "2", "--models-dir", "/models/speakrs/rev", "--dry-run")
+    assert result.returncode == 0, result.stdout + result.stderr
+    steps = [ln for ln in result.stdout.splitlines() if ln.startswith("=== ")]
+    assert [s.split(" ")[1] for s in steps] == ["real_device", "models_cuda", "models_cpu"]
+    for step in steps[:2]:
+        assert "CUDA_DEVICE_ORDER=PCI_BUS_ID" in step and "CUDA_VISIBLE_DEVICES=2" in step
+        assert "OT_ENGINE_TEST_GPU_ORDINAL=0" in step
+    assert "OT_ENGINE_TEST_MODELS=/models/speakrs/rev" in steps[1]
+    assert "--include-ignored" in steps[1]
+
+
+@pytest.mark.unit
+def test_the_diarization_gpu_gate_measures_nothing_without_a_models_directory(
     tmp_path: Path,
 ) -> None:
-    env = _fake_docker_with_revision(tmp_path, "0" * 40)
-    result = _run([str(SCRIPTS / "run-diarization-gpu-tests.sh")], env)
+    result = _gpu_gate("--models-dir", str(tmp_path / "absent"), MODEL_CACHE_DIR=str(tmp_path))
     assert result.returncode == 3, result.stdout + result.stderr
-    assert "not an ancestor of HEAD" in result.stderr or "was built from" in result.stderr
-
-
-@pytest.mark.unit
-def test_diarization_gpu_script_refuses_an_image_with_no_revision_label(tmp_path: Path) -> None:
-    env = _fake_docker_with_revision(tmp_path, "")
-    result = _run([str(SCRIPTS / "run-diarization-gpu-tests.sh")], env)
-    assert result.returncode == 3, result.stdout + result.stderr
-    assert "CANNOT be shown" in result.stderr
 
 
 @pytest.mark.unit

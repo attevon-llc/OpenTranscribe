@@ -156,10 +156,6 @@
    "annotation": "<class 'str'>",
    "default": "'eastus'"
   },
-  "BATCH_SIZE": {
-   "annotation": "<class 'str'>",
-   "default": "'auto'"
-  },
   "BEDROCK_MAX_ATTEMPTS": {
    "annotation": "<class 'int'>",
    "default": "8"
@@ -195,10 +191,6 @@
   "CHAT_THREADPOOL_SIZE": {
    "annotation": "<class 'int'>",
    "default": "0"
-  },
-  "COMPUTE_TYPE": {
-   "annotation": "<class 'str'>",
-   "default": "'auto'"
   },
   "CONCURRENT_SESSION_POLICY": {
    "annotation": "<class 'str'>",
@@ -351,10 +343,6 @@
   "GPU_DEVICE_ID": {
    "annotation": "<class 'int'>",
    "default": "0"
-  },
-  "HUGGINGFACE_TOKEN": {
-   "annotation": "str | None",
-   "default": "None"
   },
   "INITIAL_ADMIN_EMAIL": {
    "annotation": "<class 'str'>",
@@ -1460,10 +1448,6 @@
    "annotation": "<class 'bool'>",
    "default": "True"
   },
-  "TORCH_DEVICE": {
-   "annotation": "<class 'str'>",
-   "default": "'auto'"
-  },
   "TOTP_ALGORITHM": {
    "annotation": "<class 'str'>",
    "default": "'SHA1'"
@@ -1471,10 +1455,6 @@
   "TOTP_VALID_WINDOW": {
    "annotation": "<class 'int'>",
    "default": "1"
-  },
-  "USE_GPU": {
-   "annotation": "<class 'str'>",
-   "default": "'auto'"
   },
   "UVICORN_LIMIT_CONCURRENCY": {
    "annotation": "<class 'int'>",
@@ -1591,9 +1571,6 @@
   "_validate_embedding_provider",
   "assemble_cors_origins",
   "db_role_split_requested",
-  "effective_batch_size",
-  "effective_torch_device",
-  "effective_use_gpu",
   "fips_140_3_active",
   "is_hardened",
   "settings_cached",

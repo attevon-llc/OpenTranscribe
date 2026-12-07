@@ -77,8 +77,7 @@ indexing → WebSocket notification.
   `services/ingest_artifacts/` (its own CLAUDE.md).
 - `local_model_download.py` — `asr.download_local_model` (**download** queue, #1246): downloads one
   catalog Whisper model into the shared Hugging Face cache for the Settings model library. The
-  task only wires Celery to `services/local_models/supervisor.py`: it reads `get_hf_token()` in
-  the body (never a fork hook), and the supervisor runs `local_models.runner` as a **child
+  task only wires Celery to `services/local_models/supervisor.py`: the download is anonymous, and the supervisor runs `local_models.runner` as a **child
   process** it can stop, because `snapshot_download` has no cancel hook and `revoke(terminate=True)`
   would SIGTERM the whole prefork child with no chance to clean up or release the lock. Cancelling
   signals that CPU-only child — code managing its own child, not the operator rule against

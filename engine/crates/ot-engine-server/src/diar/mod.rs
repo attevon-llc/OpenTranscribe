@@ -1,6 +1,6 @@
 //! Diarization and `Embed` in the engine server (L1-E): the pipelines built over the model
 //! runner and the three ways in: `JobsService.Submit` for diarization-only jobs, the `Embed` RPC, and
-//! the diar-native compatible HTTP routes.
+//! the v0.7.0 sidecar-compatible HTTP routes.
 //!
 //! [`install`] takes a running [`RunnerHandle`] (a real speakrs runner in production, the
 //! scripted backend in tests) and adds everything to the registration [`Components`].

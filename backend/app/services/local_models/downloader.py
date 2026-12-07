@@ -23,7 +23,7 @@ from app.services.local_models import cache
 # One fixed sentence per outcome. The UI renders its own translated text from the code; the
 # exception text (which can quote URLs and headers) never leaves the server log.
 ERROR_MESSAGES: dict[str, str] = {
-    "hf_auth_failed": "Hugging Face refused the request. Check the saved Hugging Face token.",
+    "hf_auth_failed": "Hugging Face refused the request.",
     "hf_repo_not_found": "The model was not found on Hugging Face.",
     "hf_unreachable": "Hugging Face could not be reached. Try again later.",
     "disk_full": "There is not enough free disk space for this model.",
@@ -58,20 +58,14 @@ class DownloadPlan(NamedTuple):
     bytes_total: int
 
 
-def _hub_token(token: str | None) -> str | bool:
-    """The ``token`` argument for ``huggingface_hub``: the given token, or ``False``.
-
-    ``huggingface_hub`` reads ``None`` as "use the stored token" (``HF_TOKEN`` or the
-    ``<HF_HOME>/token`` file in the shared model cache) and only ``False`` as anonymous. With
-    ``None`` a download nobody gave a token to still sent one, and ``supervisor._scrub`` could
-    not redact it because it only knows the token it was handed.
-    """
-    return token or False
+# ``huggingface_hub`` reads ``token=None`` as "use the stored token" (``HF_TOKEN`` or the
+# ``<HF_HOME>/token`` file in the shared model cache) and only ``False`` as anonymous. Every
+# catalog model is ungated, so a download is always anonymous and never sends a stray token.
+_ANONYMOUS = False
 
 
 def resolve_plan(
     entry: LocalAsrModel,
-    token: str | None,
     *,
     timeout: float = 30.0,
     endpoint: str | None = None,
@@ -83,7 +77,6 @@ def resolve_plan(
 
     Args:
         entry: Catalog model.
-        token: Hugging Face token, or ``None`` for anonymous access.
         timeout: Seconds to wait for the hub.
         endpoint: Hub endpoint; ``None`` uses the library default (``HF_ENDPOINT``).
 
@@ -96,7 +89,7 @@ def resolve_plan(
         entry.repo_id,
         revision=entry.revision,
         files_metadata=True,
-        token=_hub_token(token),
+        token=_ANONYMOUS,
         timeout=timeout,
     )
     if not info.sha:
@@ -133,7 +126,6 @@ def bytes_on_disk(repo_id: str, expected: dict[str, int]) -> int:
 
 def download_blocking(
     entry: LocalAsrModel,
-    token: str | None,
     revision: str | None = None,
     endpoint: str | None = None,
 ) -> str:
@@ -141,7 +133,6 @@ def download_blocking(
 
     Args:
         entry: Catalog model.
-        token: Hugging Face token, or ``None``.
         revision: Commit sha to fetch at, so the bytes counted are the bytes fetched; the
             entry's pinned ``revision`` when omitted.
         endpoint: Hub endpoint; ``None`` uses the library default.
@@ -153,7 +144,7 @@ def download_blocking(
         entry.repo_id,
         revision=revision,
         allow_patterns=list(entry.files),
-        token=_hub_token(token),
+        token=_ANONYMOUS,
         endpoint=endpoint,
     )
     if revision and revision != "main":

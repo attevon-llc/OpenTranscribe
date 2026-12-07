@@ -161,9 +161,9 @@ Yes. Content redaction detects PII, profanity, and toxic/offensive words and mas
 
 ### How many speakers can it detect?
 
-The default diar-native engine counts speakers automatically. You can also give a speaker range (1 to 50) in **Settings → Speaker Identification → Speaker Detection**, or per file when you upload or reprocess; the system default range is `MIN_SPEAKERS`/`MAX_SPEAKERS` in `.env` (1-20).
+The engine counts speakers automatically. You can also give a speaker range (1 to 50) in **Settings → Speaker Identification → Speaker Detection**, or per file when you upload or reprocess; the system default range is `MIN_SPEAKERS`/`MAX_SPEAKERS` in `.env` (1-20).
 
-The range is a hint: pyannote.ai and the in-process PyAnnote engine apply it, cloud transcription providers apply what they support, and the default diar-native engine ignores it. Accuracy decreases with very large groups (30+ speakers).
+The range is a hint: pyannote.ai applies it, cloud transcription providers apply what they support, and the engine on this server ignores it. Accuracy decreases with very large groups (30+ speakers).
 
 ### What LLM providers are supported?
 
@@ -277,7 +277,7 @@ Yes! The **gallery view** supports both grid and list layouts. You can toggle be
 
 ### Does OpenTranscribe detect speaker gender?
 
-Yes! OpenTranscribe includes **automatic gender classification** for detected speakers. Gender predictions are made from each speaker's audio by a voice-attribute classifier (a Wav2Vec2-based model, or the diar-native engine in the same pass when it detected the speakers) and displayed alongside speaker information. This helps validate speaker clusters and provides additional metadata for organizing and identifying speakers.
+Yes! OpenTranscribe includes **automatic gender classification** for detected speakers. Gender predictions are made from each speaker's audio by a voice-attribute classifier (a Wav2Vec2-based model run by the engine) and displayed alongside speaker information. This helps validate speaker clusters and provides additional metadata for organizing and identifying speakers.
 
 ### Can I customize export format?
 
@@ -452,7 +452,7 @@ See [Developer Guide](./developer-guide/architecture.md) to get started.
 
 **Frontend:** Svelte + TypeScript + Vite
 **Backend:** Python + FastAPI + SQLAlchemy
-**AI:** faster-whisper + diar-native / PyAnnote + LangChain
+**AI:** the Rust `ot-engine` (Whisper / Parakeet, speakrs diarization) + LangChain
 **Infrastructure:** Docker + PostgreSQL + Redis + S3-compatible object store + OpenSearch
 
 See [Architecture](./developer-guide/architecture.md) for details.

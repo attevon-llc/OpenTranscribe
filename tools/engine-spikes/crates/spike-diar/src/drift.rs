@@ -1,7 +1,7 @@
 //! Embedding vector files (`ot-embed-vectors/v1`) and the cosine comparison between two of them.
 //!
 //! Both sides of the S4 comparison write this format: speakrs per math mode
-//! (`spike-embed-drift --mode s4`) and the v4 sidecar (`py/embed_reference.py`).
+//! (`spike-embed-drift --mode s4`) and the v4 vectors recorded from the v0.7.0 image.
 
 use std::collections::BTreeMap;
 

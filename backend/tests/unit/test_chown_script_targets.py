@@ -94,7 +94,7 @@ def test_shared_volume_list_matches_the_paths_the_image_reserves() -> None:
     nor fewer (a volume the image reserves that this script silently ignores).
 
     Issue #661 E2 dropped this from 3 to 1: the pipeline consolidated onto ONE volume,
-    pipeline_scratch (three namespaces: <file_uuid>/, engine/, diar/), removing the separate
+    pipeline_scratch (two namespaces: <file_uuid>/, engine/), removing the separate
     transcription-temp and diar-native-tmp volumes/mount points entirely. The count went from
     3 to 1 because two volumes were REMOVED, not because a parser broke -- the guard below
     (a synthetic two-path Dockerfile fragment) proves the parser still finds every path when

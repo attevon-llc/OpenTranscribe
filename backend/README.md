@@ -63,7 +63,7 @@ OpenTranscribe backend is built with modern Python technologies:
 
 ### AI/ML Stack
 - **WhisperX** - Advanced speech recognition (default: `large-v3-turbo`, 40x realtime on A6000)
-- **PyAnnote v4 / diar-native** - Speaker diarization (the native Rust/ONNX sidecar by default, with an in-process PyAnnote fallback), voice fingerprinting, cross-video speaker matching
+- **ot-engine (speakrs)** - Speaker diarization and voiceprints in the Rust engine, cross-video speaker matching
 - **10 ASR Providers** - Local GPU, Deepgram, AssemblyAI, OpenAI Whisper API, Google, Azure, AWS, Speechmatics, Gladia, pyannote.ai
 - **Multi-Provider LLM Integration** - OpenAI, vLLM, Ollama, Anthropic, OpenRouter, AWS Bedrock, and custom OpenAI-compatible endpoints
 - **Intelligent Context Processing** - Section-by-section analysis for unlimited transcript lengths
@@ -154,7 +154,7 @@ backend/
 │   ├── scripts/               # Operator/maintenance scripts that import the app (run in the container)
 │   ├── services/              # Business logic layer
 │   ├── tasks/                 # Celery tasks (transcription/ holds the pipeline stages)
-│   ├── transcription/         # ASR + diarization engine (WhisperX, PyAnnote, diar-native client)
+│   ├── transcription/         # ASR + diarization via the ot-engine client
 │   ├── utils/                 # Shared helpers
 │   ├── main.py                # FastAPI application entry point (lifespan runs migrations)
 │   └── initial_data.py        # Idempotent seed data (admin user, default tags, default prompts)
@@ -414,9 +414,6 @@ MINIO_HOST=minio
 MINIO_PORT=9000
 MINIO_ROOT_USER=...
 MINIO_ROOT_PASSWORD=...
-
-# AI/ML (optional fallback; can also be set in the admin UI)
-HUGGINGFACE_TOKEN=...
 
 # Search
 OPENSEARCH_HOST=opensearch

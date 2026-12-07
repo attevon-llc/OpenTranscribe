@@ -32,9 +32,9 @@
 #   scripts/run-dev-tests.sh --e2e-release --print-overlay-flags  # ONLY the --with-<x> words this run
 #                                                        #   needs, one line on stdout; starts nothing
 #   scripts/run-dev-tests.sh --full --dry-run           # + the exact opentr.sh command, start nothing
-#   scripts/run-dev-tests.sh --with-gpu-diarization     # + the 3 container-only GPU diarization
-#                                                        #   suites (run-diarization-gpu-tests.sh);
-#                                                        #   builds a test image, several minutes
+#   scripts/run-dev-tests.sh --with-gpu-diarization     # + the engine's real-GPU diarization
+#                                                        #   tests (run-diarization-gpu-tests.sh);
+#                                                        #   cargo builds, several minutes
 #   scripts/run-dev-tests.sh --with-mutation-tests      # + a single-module mutation-testing run
 #                                                        #   (default: spans, ~1-3 min; override
 #                                                        #   with MUTATION_TEST_MODULE=<module>)
@@ -201,10 +201,10 @@ Overlay flags:
 
 Strict opt-in phases (never included by --full/--fast; each also counts as a phase
 selector on its own):
-  --with-gpu-diarization  the 3 container-only GPU diarization suites
-                          (run-diarization-gpu-tests.sh) — builds a dedicated test
-                          image, several minutes, needs a visible GPU + the
-                          gitignored benchmark/test_audio/*.wav fixtures
+  --with-gpu-diarization  the engine's real-GPU diarization tests
+                          (run-diarization-gpu-tests.sh) — cargo builds, several
+                          minutes, needs an idle GPU (never 0; ENGINE_GPU_DEVICE_ID,
+                          default 1) and the provisioned speakrs models
   --with-mutation-tests   a single-module mutation-testing run (run-mutation-tests.sh
                           --module), default module "spans" (~1-3 min); override with
                           MUTATION_TEST_MODULE=<module>. Never --all (hours) through
@@ -904,7 +904,7 @@ if [[ "$RUN_FRONTEND" == "true" ]]; then
 fi
 
 if $WITH_GPU_DIARIZATION; then
-    run_phase "GPU diarization suites (run-diarization-gpu-tests.sh)" \
+    run_phase "engine GPU diarization tests (run-diarization-gpu-tests.sh)" \
         "$REPO_ROOT/scripts/run-diarization-gpu-tests.sh"
 fi
 

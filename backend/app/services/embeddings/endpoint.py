@@ -2,7 +2,7 @@
 
 The default search embedder is the engine's OpenAI-compatible ``POST /v1/embeddings`` (with
 TEI's ``GET /info``), served on the same HTTP listener the workers already reach through
-``DIAR_NATIVE_URL``. So ``remote`` with nothing configured means the engine:
+``OT_ENGINE_URL``. So ``remote`` with nothing configured means the engine:
 
 * URLs: ``SEARCH_EMBEDDING_REMOTE_URLS`` when set (an operator's own server, e.g. HF
   text-embeddings-inference, which stays a supported choice), else the engine's base URL;
@@ -16,14 +16,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.core.config import settings
-from app.core.env import env_str
 from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_secret
+from app.engine_client.location import engine_base_url
 
 from .remote_adapter import parse_urls
-
-#: The engine's HTTP listener inside the compose network (the same default as the gRPC client).
-ENGINE_DEFAULT_URL = "http://ot-engine:8710"
 
 
 @dataclass(frozen=True)
@@ -32,11 +29,6 @@ class RemoteEndpoints:
 
     urls: tuple[str, ...]
     api_key: str
-
-
-def engine_base_url() -> str:
-    """The engine's HTTP base URL (``DIAR_NATIVE_URL``), without a trailing slash."""
-    return env_str("DIAR_NATIVE_URL", ENGINE_DEFAULT_URL).strip().rstrip("/")
 
 
 def remote_endpoints() -> RemoteEndpoints:

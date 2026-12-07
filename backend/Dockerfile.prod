@@ -247,8 +247,8 @@ ENV APP_VERSION=${APP_VERSION}
 # need scripts/fix-shared-volume-perms.sh once.
 #
 # Issue #661 E2: this used to be THREE separate mount points/volumes
-# (pipeline_scratch, transcription-temp, diar-native-tmp) — consolidated onto one volume,
-# pipeline_scratch, with three namespaces (<file_uuid>/, engine/, diar/). Kept as two RUN
+# (pipeline_scratch, transcription-temp and a sidecar scratch volume) — consolidated onto one
+# volume, pipeline_scratch, with two namespaces (<file_uuid>/, engine/). Kept as two RUN
 # blocks, mount point first: backend/tests/unit/test_chown_script_targets.py's
 # ``_RESERVED_PATHS_RE`` greps the FIRST ``RUN mkdir -p ... &&`` line for the volume's own
 # mount point (what fix-shared-volume-perms.sh chowns) and ``_compose_volumes_for`` maps it
@@ -257,18 +257,17 @@ ENV APP_VERSION=${APP_VERSION}
 RUN mkdir -p /scratch/opentranscribe && \
     chown appuser:appuser /scratch/opentranscribe
 
-# The engine/ and diar/ namespaces. Ownership note (both directions, issue #661 E2):
+# The engine/ namespace. Ownership note (both directions, issue #661 E2):
 # - FRESH volume: Docker initialises the new named volume from the image's CONTENT at the
 #   mount point, preserving ownership, so these subdirs come up appuser-owned for free.
 # - EXISTING volume (upgrade): Docker does NOT re-copy into an already-populated volume, so
-#   these subdirs won't exist yet — runtime `os.makedirs(exist_ok=True)` creates them under
-#   an already-appuser-owned parent (preprocess.py, audio_loader.py, diarizer_native.py), so
-#   they land appuser too. This is NOT issue #580 (that was a runtime mkdir of a MOUNT POINT
-#   Docker had already made root-owned) — a subdir of an appuser-owned parent is different,
+#   this subdir won't exist yet — runtime `os.makedirs(exist_ok=True)` creates it under
+#   an already-appuser-owned parent, so it lands appuser too. This is NOT issue #580 (that was a
+#   runtime mkdir of a MOUNT POINT Docker had already made root-owned) — a subdir of an appuser-owned parent is different,
 #   UNLESS the parent itself is root-owned, which is exactly what
 #   scripts/fix-shared-volume-perms.sh (2.7) exists to repair on an upgrading install.
-RUN mkdir -p /scratch/opentranscribe/engine /scratch/opentranscribe/diar && \
-    chown appuser:appuser /scratch/opentranscribe/engine /scratch/opentranscribe/diar
+RUN mkdir -p /scratch/opentranscribe/engine && \
+    chown appuser:appuser /scratch/opentranscribe/engine
 
 # Reserve the two durable-state mount points added for issues #870/#877. Neither is
 # backed by a compose volume in ANY overlay today, so `docker compose up -d

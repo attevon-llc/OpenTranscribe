@@ -144,10 +144,9 @@ def _stat_dev(path: str) -> int | None:
 
 
 # Root of the consolidated pipeline scratch volume (issue #661 E2) — one named volume,
-# ``pipeline_scratch``, three namespaces: ``<file_uuid>/`` (scratch_volume.py, per-file),
-# ``engine/`` (ENGINE_SHARED_VOLUME_DEFAULT above, per-task), and the retired ``diar/``
-# (an older volume may still hold it; the janitor leaves it alone). Same filesystem is
-# what makes the engine handoff an ``os.link`` instead of a cross-filesystem copy.
+# ``pipeline_scratch``, two namespaces: ``<file_uuid>/`` (scratch_volume.py, per-file) and
+# ``engine/`` (ENGINE_SHARED_VOLUME_DEFAULT above, per-task). Same filesystem is what makes the
+# engine handoff an ``os.link`` instead of a cross-filesystem copy.
 PIPELINE_SCRATCH_DEFAULT = "/scratch/opentranscribe"
 
 # Top-level directory names inside PIPELINE_SCRATCH_DEFAULT that are NOT per-file UUID dirs.
@@ -156,4 +155,4 @@ PIPELINE_SCRATCH_DEFAULT = "/scratch/opentranscribe"
 # directories' own mtime bumps on every file created inside them, so treating them like an
 # ordinary per-file dir would eventually rmtree an in-flight handoff WAV out from under a
 # running job (issue #661 E2 phase 1.2).
-RESERVED_SCRATCH_NAMESPACES = frozenset({"engine", "diar"})
+RESERVED_SCRATCH_NAMESPACES = frozenset({"engine"})

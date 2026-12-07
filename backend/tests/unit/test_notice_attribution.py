@@ -10,7 +10,7 @@ Two ways this file can silently lie:
    self-hosted install.
 2. It stops crediting a component the repo actually ships. #663's own audit found the
    original NOTICE credited only pyannote and omitted speakrs (Apache-2.0, the diarization
-   engine now vendored inside diar-native), WhisperX, faster-whisper/CTranslate2, and ONNX
+   engine, now built into ot-engine), WhisperX, faster-whisper/CTranslate2, and ONNX
    Runtime.
 
 This is a static scan in the same style as scripts/audit-tests.py: a must-fire case (the
@@ -35,14 +35,12 @@ DOCKERFILE_LITE = REPO_ROOT / "backend" / "Dockerfile.lite"
 # quietly dropped off the file again.
 REQUIRED_CREDITS = {
     "pyannote": r"pyannote",
-    "speakrs (Apache-2.0 diarization engine vendored in diar-native)": r"speakrs",
+    "speakrs (Apache-2.0 diarization engine built into ot-engine)": r"speakrs",
     "WhisperX": r"whisperx",
     "faster-whisper / CTranslate2": r"faster-whisper|ctranslate2",
     "ONNX Runtime": r"onnx runtime|onnxruntime",
     # BSD-3-Clause, so unlike the four above its copyright notice MUST be reproduced in a
-    # binary redistribution -- and both backend images redistribute it twice: as Debian's
-    # libopenblas0, and as the explicit /opt/diar-native/lib copy diar-server loads via
-    # DT_RPATH (issue #721).
+    # binary redistribution -- and the images redistribute it inside the numpy/scipy wheels.
     "OpenBLAS": r"openblas",
     # The native engine image (engine/docker/Dockerfile) loads these from the speakrs model
     # repository at the revision its pinned speakrs crate names (speakrs 0.8.1 MODEL_REVISION).

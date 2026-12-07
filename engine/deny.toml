@@ -1,7 +1,7 @@
 # cargo-deny gates for the engine workspace: licences, bans, sources, advisories.
 #
-# Starting point: tools/engine-spikes/deny.toml and /mnt/nvm/repos/diar-native/deny.toml (same
-# house rules). Docs: https://embarkstudios.github.io/cargo-deny/
+# Starting point: tools/engine-spikes/deny.toml (same house rules). Docs:
+# https://embarkstudios.github.io/cargo-deny/
 #
 # Run: `cargo deny check` from engine/ (scripts/engine-cargo-hook.sh deny). House rules: no
 # blanket allows; every exception names ONE crate, says why, and states what retires it.

@@ -314,7 +314,7 @@ Apple Silicon cannot reach the GPU: there is no Metal passthrough to a Linux con
 containerised deployment is CPU-only on a Mac no matter which engine it runs. Reaching the Neural
 Engine and the GPU at all requires a process running natively on macOS, and that process does
 not require a desktop app to exist — publishing it as a release asset and pointing
-`DIAR_NATIVE_URL` at the host already gives every Docker-on-Mac stack GPU diarization with no
+`OT_ENGINE_URL` at the host already gives every Docker-on-Mac stack GPU diarization with no
 app at all. The desktop app depends on that same host binary, but is a separate track, not the
 gate on native Mac transcription. That is why the two ship together in this milestone rather
 than because one blocks the other.

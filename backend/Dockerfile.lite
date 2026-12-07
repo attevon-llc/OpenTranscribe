@@ -204,11 +204,11 @@ ENV APP_VERSION=${APP_VERSION}
 
 # Reserve the pipeline's shared-volume mount point so a freshly created named volume
 # inherits appuser rather than root — see Dockerfile.prod for the full note (issue #661 E2:
-# one volume, pipeline_scratch, three namespaces).
+# one volume, pipeline_scratch, two namespaces).
 RUN mkdir -p /scratch/opentranscribe && \
     chown appuser:appuser /scratch/opentranscribe
-RUN mkdir -p /scratch/opentranscribe/engine /scratch/opentranscribe/diar && \
-    chown appuser:appuser /scratch/opentranscribe/engine /scratch/opentranscribe/diar
+RUN mkdir -p /scratch/opentranscribe/engine && \
+    chown appuser:appuser /scratch/opentranscribe/engine
 
 # Remove pip from the runtime image. Nothing runs pip after the build, and pip vendors
 # its own urllib3/requests that lag the app's pinned versions, so every vulnerability

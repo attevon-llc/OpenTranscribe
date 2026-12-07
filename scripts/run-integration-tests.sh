@@ -289,10 +289,11 @@ INTEGRATION_SKIP_CEILING="${INTEGRATION_SKIP_CEILING:-0}"
 #: The GPU phase gets the same treatment. It previously had NO ceiling at all and reported
 #: `✓ passed` on 8 passed / 18 skipped — 69% of the phase unmeasured, under a green tick.
 #: Measured 2026-09-06: 18 skips, of which 6 were multi_gpu (now deselected) leaving 12, all
-#: the container-only diarization suites documented in backend/tests/CLAUDE.md
-#: (test_diarization_perf_gates 6, test_diarization_regression 2, test_diarizer_lifecycle 3,
-#: test_worker_shutdown_vram 1) — they need /.dockerenv and /app fixtures, and their real
-#: entry point is ./scripts/run-diarization-gpu-tests.sh.
+#: container-only Python diarization suites (test_diarization_perf_gates 6,
+#: test_diarization_regression 2, test_diarizer_lifecycle 3, test_worker_shutdown_vram 1). Those
+#: suites are deleted with the Python diarizer (v0.8.0); the engine's real-GPU tests are
+#: ./scripts/run-diarization-gpu-tests.sh. ⚠️ Re-derive this number at the next gate run: it is
+#: the old measurement, and a ceiling above the real skip count hides new skips.
 GPU_SKIP_CEILING="${GPU_SKIP_CEILING:-12}"
 
 #: ⚠️ EVERY pytest phase in this script needs a ceiling, and for a long time only two had one.
@@ -758,11 +759,8 @@ fi
 # invocation with a DIFFERENT -m expression that happens not to select `gpu` would
 # make every gpu test in it error with `cuda-device-guard` instead of running.
 #
-# ⚠️ The three diarization suites (test_diarizer_lifecycle / test_diarization_perf_gates /
-# test_diarization_regression) report as SKIPS here, not passes, in BOTH runtimes: on the host
-# `ensure_container` needs /.dockerenv, and in the gate container (GPU_ENV: one card, never 0)
-# their audio/RTTM fixtures at /app/benchmark and /app/docs are not mounted. They have their
-# own entry point — see the pointer printed below.
+# The engine's own real-GPU diarization tests (cargo, not pytest) have their own entry point —
+# see the pointer printed below.
 if $RUN_GPU; then
     # Collected from the paths that hold `gpu`-marked tests, not all of tests/ — the same
     # narrowing (and the same guard) the integration phase above already has. `-m gpu` over
@@ -776,8 +774,8 @@ if $RUN_GPU; then
         --timeout="${GPU_TEST_TIMEOUT:-1800}" \
         "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gpu.xml"
 
-    echo -e "${YELLOW}NOTE: the diarization lifecycle/perf-gate/RTTM-regression suites skip in the${NC}"
-    echo -e "${YELLOW}      phase above (container-only). Run them with:${NC}"
+    echo -e "${YELLOW}NOTE: the engine's real-GPU diarization tests are cargo tests, not part of the${NC}"
+    echo -e "${YELLOW}      phase above. Run them with:${NC}"
     echo -e "${YELLOW}        ./scripts/run-diarization-gpu-tests.sh${NC}"
 
     # The engine is a separate container running a Rust binary, so no pytest module can inspect

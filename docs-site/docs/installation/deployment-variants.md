@@ -132,8 +132,7 @@ are matched to the text:
 
 **Speaker-count hints** are the minimum, maximum or exact number of speakers you can set in
 Settings or per file; a provider that does not receive them detects the count itself. On this
-server, the in-process PyAnnote engine honours all three hints and the default diar-native
-engine counts speakers automatically and ignores them.
+server, the engine counts speakers automatically and ignores them.
 
 This table is generated from the provider catalog in `backend/app/services/asr/factory.py`.
 
@@ -163,8 +162,7 @@ starts: the file is marked as failed with that message and nothing is sent to a 
 
 <ValidityMatrix />
 
-The "This server" engine is the one the administrator chose (diar-native sidecar or in-process
-PyAnnote); users see it but do not choose it. A deployment can also lock speaker detection for
+The "This server" engine is the one the administrator chose (always the engine in v0.8.0); users see it but do not choose it. A deployment can also lock speaker detection for
 everyone; users then see that their administrator manages speaker detection.
 
 ## When audio leaves your server

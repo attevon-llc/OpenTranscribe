@@ -1,6 +1,6 @@
 # One pinned compiler for every engine build. speakrs 0.8.1 and scriptrs 0.5.1 declare
-# rust-version 1.96 and edition 2024; 1.97.1 is the pin tools/engine-spikes/ and diar-native
-# build with, and backend/tests/unit/test_engine_gates_wired.py keeps the three in step.
+# rust-version 1.96 and edition 2024; 1.97.1 is the pin tools/engine-spikes/
+# builds with, and backend/tests/unit/test_engine_gates_wired.py keeps the three in step.
 [toolchain]
 channel = "1.97.1"
 components = ["rustfmt", "clippy"]

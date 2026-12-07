@@ -229,7 +229,7 @@ class SearchSettings(BaseSettings):
     SEARCH_EMBEDDING_PROVIDER: str = "remote"
     # Comma-separated base URLs of the remote embedding servers. More than one only during a
     # model switch: each URL's GET /info names the model it serves. Blank = the engine's own
-    # /v1/embeddings (DIAR_NATIVE_URL), the default embedder.
+    # /v1/embeddings (OT_ENGINE_URL), the default embedder.
     SEARCH_EMBEDDING_REMOTE_URLS: str = ""
     # Optional bearer token of an operator's own server (TEI --api-key). Blank with the engine
     # as the endpoint = the engine's internal secret, read from its file.

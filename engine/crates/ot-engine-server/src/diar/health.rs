@@ -1,4 +1,4 @@
-//! What the loaded models report: the `/healthz` fields of the diar-native client, the engine's
+//! What the loaded models report: the `/healthz` fields of the v0.7.0 sidecar client, the engine's
 //! own fields, and the `Provenance` of results.
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -39,7 +39,7 @@ impl ModelInfo {
         }
     }
 
-    /// The fields of `/healthz`: those of the diar-native client (`devices`, `models_*`) and the
+    /// The fields of `/healthz`: those of the v0.7.0 sidecar client (`devices`, `models_*`) and the
     /// engine's own. `gender` is whether a gender model is loaded.
     #[must_use]
     pub fn health_fields(&self, cfg: &EngineConfig, gender: bool) -> Map<String, Value> {

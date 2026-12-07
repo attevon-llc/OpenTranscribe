@@ -160,8 +160,8 @@ while computing on device 1 sizes Whisper batches against the wrong card (measur
 is what makes a host index equal a CUDA ordinal. CUDA's default `FASTEST_FIRST` does not match
 nvidia-smi (measured here: nvidia-smi `0=A6000/1=RTX3080Ti/2=A6000` vs CUDA
 `0=A6000/1=A6000/2=RTX3080Ti`). It is image ENV rather than compose `environment:` because it
-must be set before the first CUDA call, and because the API, every Celery worker and the
-diar-native sidecar all run from that one image with only their CMD replaced.
+must be set before the first CUDA call, and because the API and every Celery worker
+all run from that one image with only their CMD replaced.
 
 **Check, never assume, which card you got:** `scripts/gpu-device-order-probe.py` prints the
 ordinal -> PCI bus mapping using the driver API only — no context, no VRAM, safe against cards

@@ -1,23 +1,15 @@
 # =============================================================================
-# OpenTranscribe Backend — TEST image (issue #577)
+# OpenTranscribe Backend — GATE image (issue #577)
 #
-# A thin layer over the production image that adds pytest and nothing else, so the
-# `@pytest.mark.gpu` diarization suites can actually be executed against the code
-# and dependency versions that SHIP, on real GPU hardware.
+# A layer over the production image that adds pytest and the host tooling the backend suite
+# drives (git, docker CLI, jq, shellcheck, ...), so scripts/run-integration-tests.sh can run
+# EVERY backend pytest phase on the shipped Python, packages and ffmpeg. Build it with
+# scripts/lib/gate-container.sh (opentranscribe-backend-test:gate-<base tag>; never published):
 #
-# Build (needs the prod image to exist first — `./opentr.sh start dev` builds it):
+#     docker build -f backend/Dockerfile.test --target gate -t opentranscribe-backend-test:gate backend/
 #
-#     docker build -f backend/Dockerfile.test -t opentranscribe-backend-test:latest backend/
-#
-# or, the supported entry point, which builds and runs in one step:
-#
-#     ./scripts/run-diarization-gpu-tests.sh
-#
-# TWO targets. The default (last stage, `test`) is exactly the image above. `--target gate`
-# adds the host tooling the whole backend suite drives (git, docker CLI, jq, shellcheck, ...)
-# and the three dev-only test plugins, so scripts/run-integration-tests.sh can run EVERY
-# backend pytest phase on the shipped Python, packages and ffmpeg (scripts/lib/gate-container.sh
-# builds it as opentranscribe-backend-test:gate-<base tag>; never published either).
+# The v0.8.0 engine's GPU diarization tests are cargo tests (scripts/run-diarization-gpu-tests.sh);
+# nothing builds a GPU test image from this file any more.
 #
 # -----------------------------------------------------------------------------
 # ⚠️ WHY THIS FILE EXISTS INSTEAD OF `pip install` AT RUN TIME
@@ -52,9 +44,9 @@
 # onto is the image the developer is about to test. Pinning a digest would make this
 # target verify a stale image while claiming to verify the current one, which is the exact
 # failure DL3006 exists to prevent. Nothing built from this file is ever published:
-# `image:` in docker-compose.benchmark.yml is opentranscribe-backend-test, not any
-# davidamacey/* tag, and OPENTRANSCRIBE_TEST_IMAGE=1 below marks it at runtime.
-# Override the base with DIARIZATION_TEST_BASE_IMAGE to test a published release image.
+# the image is tagged opentranscribe-backend-test, not any davidamacey/* tag, and
+# OPENTRANSCRIBE_TEST_IMAGE=1 below marks it at runtime.
+# Override the base (BASE_IMAGE build arg) to test a published release image.
 #
 # The ignore comment must sit directly above the instruction it covers — with the ARG in
 # between it attaches to the ARG and DL3006 still fires on the FROM.
@@ -86,8 +78,8 @@ ENV OPENTRANSCRIBE_TEST_IMAGE=1
 
 # Make CUDA ordinals match nvidia-smi, NVML and Docker's `device_ids` (issue #719).
 # Inherited from BASE_IMAGE in the default build, restated because BASE_IMAGE is a
-# build arg: the GPU diarization suites this image exists to run must not depend on
-# which base someone pointed it at.
+# build arg: the GPU tests run through this image must not depend on which base someone
+# pointed it at.
 ENV CUDA_DEVICE_ORDER=PCI_BUS_ID
 
 # =============================================================================
@@ -165,6 +157,3 @@ ENV LANE_CHECK_PYTHON=/usr/local/bin/python RERUN_PYTHON=/usr/local/bin/python
 LABEL org.opencontainers.image.title="OpenTranscribe Backend (gate)" \
       org.opencontainers.image.description="Production backend image plus pytest and test tooling — local gate runs only, never published"
 ENV OPENTRANSCRIBE_GATE_IMAGE=1
-
-# The DEFAULT target stays the plain test image run-diarization-gpu-tests.sh builds.
-FROM test-base AS test

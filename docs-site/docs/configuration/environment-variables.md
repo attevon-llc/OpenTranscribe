@@ -495,7 +495,7 @@ With `WORKER_METRICS_PORT` set, the decision is exported as `gpu_worker_concurre
 ```bash
 GPU_SCALE_ENABLED=false       # does NOT enable scaling: only `./opentr.sh start ... --gpu-scale` does (see Multi-GPU Scaling)
 GPU_SCALE_DEVICE_ID=2
-GPU_SCALE_WORKERS=4           # unset follows DIAR_NATIVE_MAX_INFLIGHT (default 2); raise both together
+GPU_SCALE_WORKERS=4           # unset follows OT_ENGINE_MAX_INFLIGHT (default 2); raise both together
 GPU_SCALE_DEFAULT_WORKER=1   # 1 keeps the default single-GPU worker running next to the scaled ones (.env.example ships 1; compose default when unset: 0)
 GPU_SCALE_POOL=threads        # celery --pool for the scaled worker
 GPU_SCALE_MAX_TASKS=500       # Restart scaled worker after N tasks (memory safety)
@@ -606,20 +606,15 @@ To load a GPU worker's model at container start rather than on its first task, s
 ## Engine (diarization and embeddings)
 
 Speakers detected on this server and voiceprint embeddings are served by the Rust engine
-(`ot-engine`, a service in `docker-compose.yml`, in every stack). The `DIAR_NATIVE_*` names below
-are historical: they configure the Python client that talks to the engine. There is no sidecar
-overlay and no flag to switch the engine on or off; if it is missing or not ready, a diarization
-task fails visibly. See [Engine](../operations/engine-preview.md) for the GPU choice, the internal
+(`ot-engine`, a service in `docker-compose.yml`, in every stack). There is no flag to switch the
+engine on or off; if it is missing or not ready, a diarization task fails visibly. See [Engine](../operations/engine-preview.md) for the GPU choice, the internal
 secret, the models directory and readiness, and
 [Speaker Diarization](../features/speaker-diarization.md) for what it does.
 
 ```bash
 # Set by docker-compose.yml on the backend and every worker; do not point it elsewhere.
-DIAR_NATIVE_URL=http://ot-engine:8710
-DIAR_NATIVE_SHARED_DIR=/scratch/opentranscribe/diar
-DIAR_NATIVE_TIMEOUT_S=1800
-DIAR_NATIVE_GENDER=1             # ask the engine for gender in the same pass
-DIAR_NATIVE_MAX_INFLIGHT=2       # max concurrent diarization requests; also the default GPU_SCALE_WORKERS
+OT_ENGINE_URL=http://ot-engine:8710
+OT_ENGINE_MAX_INFLIGHT=2         # also the default GPU_SCALE_WORKERS
 
 # The engine's own settings (see the Engine page)
 #ENGINE_GPU_DEVICE_ID=           # defaults to GPU_DEVICE_ID, else 1; never GPU 0

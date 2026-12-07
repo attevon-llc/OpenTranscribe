@@ -1,6 +1,6 @@
 //! The `Embed` service: speaker embeddings for windows of one recording, in request order.
 //!
-//! Replaces diar-native's `/embed_window` with a batched call. Each item's windows are cut by the
+//! Replaces the v0.7.0 sidecar's `/embed_window` with a batched call. Each item's windows are cut by the
 //! configured window rule, embedded on the shared model runner, and pooled; the reply carries
 //! the vector, a quality figure and why an item has no vector. The math mode and the window rule
 //! are the engine's configuration, reported in the reply's provenance: they are fixed when the

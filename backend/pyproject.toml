@@ -172,7 +172,6 @@ ignore_imports = [
   "app.core.backup_metrics -> app.services.task_row_supersede",  # upward import, function level: removal planned (layering)
   "app.core.broker_orphans -> app.services.transcription_retry",  # upward import, function level: removal planned (layering)
   "app.core.capabilities -> app.models.user",  # type-checking only: removal planned (layering)
-  "app.core.celery_worker_lifecycle -> app.services.huggingface_token",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.redaction.detector_probe",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.watch_sources.fs_events",  # upward import, function level: removal planned (layering)
   "app.core.celery_metrics -> app.models.media",  # upward import, function level: removal planned (layering)

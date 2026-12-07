@@ -48,12 +48,11 @@ TERMINATE_GRACE_SECONDS = 15.0
 Notify = Callable[[dict[str, Any]], None]
 
 
-def child_env(token: str | None, endpoint: str | None) -> dict[str, str]:
-    """Build the child's environment. The token travels here and never in argv or a log."""
+def child_env(endpoint: str | None) -> dict[str, str]:
+    """Build the child's environment. Downloads are anonymous: every catalog model is ungated."""
     env = dict(os.environ)
     env.pop("HF_TOKEN", None)
-    if token:
-        env["HF_TOKEN"] = token
+    env.pop("HUGGING_FACE_HUB_TOKEN", None)
     env["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
     # The child must read the cache this process reads, whatever the image's HF_HOME says.
     env["HF_HUB_CACHE"] = str(cache.hub_cache_dir())
@@ -76,10 +75,6 @@ def _stop(proc: subprocess.Popen) -> None:
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.wait()
-
-
-def _scrub(text: str, token: str | None) -> str:
-    return text.replace(token, "***") if token else text
 
 
 def _blobs_complete(plan: downloader.DownloadPlan) -> bool:
@@ -150,7 +145,6 @@ def run_download(
     task_id: str,
     user_id: int,
     store: DownloadStore,
-    token: str | None,
     notify: Notify,
     endpoint: str | None = None,
     poll_seconds: float = 1.0,
@@ -166,7 +160,6 @@ def run_download(
         task_id: Celery task id; owns the lock and the cancel flag.
         user_id: The administrator who started it.
         store: Lock, state and cancel flag.
-        token: Hugging Face token or None.
         notify: Called with a payload on each change of progress.
         endpoint: Hub endpoint override (tests); None uses the library default.
         poll_seconds: Seconds between progress ticks.
@@ -179,7 +172,6 @@ def run_download(
             task_id,
             user_id,
             store,
-            token,
             progress,
             endpoint,
             poll_seconds,
@@ -196,11 +188,11 @@ def _fail(progress: _Progress, code: str, done: int = 0, total: int | None = Non
 
 
 def _resolve_plan(
-    entry: LocalAsrModel, token: str | None, endpoint: str | None, progress: _Progress
+    entry: LocalAsrModel, endpoint: str | None, progress: _Progress
 ) -> downloader.DownloadPlan | None:
     """Ask the hub for the plan; on failure publish the classified code and return None."""
     try:
-        return downloader.resolve_plan(entry, token, endpoint=endpoint)
+        return downloader.resolve_plan(entry, endpoint=endpoint)
     except Exception as exc:  # hub/network boundary: classified and published, not raised
         logger.warning("Model plan failed", exc_info=True)
         _fail(progress, downloader.classify_error(exc))
@@ -212,7 +204,6 @@ def _run(
     task_id: str,
     user_id: int,
     store: DownloadStore,
-    token: str | None,
     progress: _Progress,
     endpoint: str | None,
     poll_seconds: float,
@@ -230,15 +221,13 @@ def _run(
         return _fail(progress, "downloads_disabled_offline")
     if not cache.cache_writable():
         return _fail(progress, "cache_not_writable")
-    plan = _resolve_plan(entry, token, endpoint, progress)
+    plan = _resolve_plan(entry, endpoint, progress)
     if plan is None:
         return "failed"
     done = downloader.bytes_on_disk(plan.repo_id, plan.expected)
     if cache.free_bytes() < plan.bytes_total - done + cache.DISK_HEADROOM_BYTES:
         return _fail(progress, "insufficient_disk_space", done, plan.bytes_total)
-    return _supervise(
-        entry, plan, task_id, store, token, progress, endpoint, poll_seconds, deadline
-    )
+    return _supervise(entry, plan, task_id, store, progress, endpoint, poll_seconds, deadline)
 
 
 def _supervise(
@@ -246,7 +235,6 @@ def _supervise(
     plan: downloader.DownloadPlan,
     task_id: str,
     store: DownloadStore,
-    token: str | None,
     progress: _Progress,
     endpoint: str | None,
     poll_seconds: float,
@@ -259,7 +247,7 @@ def _supervise(
     with tempfile.TemporaryFile() as err:
         proc = subprocess.Popen(  # noqa: S603 - fixed argv built from the catalog, no shell  # nosec B603
             cmd,
-            env=child_env(token, endpoint),
+            env=child_env(endpoint),
             cwd=BACKEND_DIR,
             stdout=subprocess.PIPE,
             stderr=err,
@@ -285,7 +273,7 @@ def _supervise(
         tail = err.read().decode("utf-8", "replace").splitlines()[-20:]
     if failure:
         if tail:
-            logger.warning("Download child stderr: %s", _scrub(" | ".join(tail), token))
+            logger.warning("Download child stderr: %s", " | ".join(tail))
         if failure == "disk_full":
             cache.remove_incomplete(plan.repo_id)
         return _fail(

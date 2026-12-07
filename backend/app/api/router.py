@@ -13,7 +13,6 @@ from .endpoints import admin_audit_logs
 from .endpoints import admin_email_readiness
 from .endpoints import admin_engine_roles
 from .endpoints import admin_group_mappings
-from .endpoints import admin_hf_token
 from .endpoints import admin_holds
 from .endpoints import admin_identity
 from .endpoints import admin_llm_budget
@@ -509,12 +508,6 @@ include_router_with_consistency(admin_telemetry.router, prefix="/admin/telemetry
 # Per-role engine health and the tasks waiting on each role (admin status page).
 include_router_with_consistency(
     admin_engine_roles.router, prefix="/admin/engine-roles", tags=["admin"]
-)
-include_router_with_consistency(
-    admin_hf_token.router,
-    prefix="/admin/hf-token",
-    tags=["admin"],
-    capability="engine.settings",
 )
 include_router_with_consistency(
     local_models.router,

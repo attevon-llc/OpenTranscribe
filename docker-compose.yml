@@ -325,7 +325,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -472,7 +472,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -537,7 +537,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -617,7 +617,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -690,7 +690,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -761,7 +761,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -813,7 +813,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -846,7 +846,7 @@ services:
       start_period: 40s
       start_interval: 5s  # fast probes during start_period only (W8)
     # No backend dependency (EFFC B1): migrate completing guarantees the schema, and this
-    # worker never reads the diar-native export the backend lifespan writes at boot.
+    # worker carries no diarization or voiceprint task, so it need not wait for the backend lifespan.
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -873,7 +873,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -995,7 +995,7 @@ services:
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
-      - DIAR_NATIVE_URL=http://ot-engine:8710
+      - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
@@ -1040,7 +1040,7 @@ services:
   #
   # It serves gRPC (Jobs, Text, Embed) and the HTTP routes (`/diarize`, `/embed_window`,
   # `/v1/embeddings`, `/healthz`, `/readyz`) on :8710. Every service that calls it takes
-  # DIAR_NATIVE_URL=http://ot-engine:8710 and the internal secret file (above).
+  # OT_ENGINE_URL=http://ot-engine:8710 and the internal secret file (above).
   #
   # CPU-safe here: no device reservation and no `ports:`. The GPU reservation lives in
   # docker-compose.engine-gpu.yml, which opentr.sh loads next to docker-compose.gpu.yml on a host
@@ -1258,16 +1258,14 @@ volumes:
   # exception — see the `backend` service's comment above.
   audit_fallback_logs:
   # Shared scratch volume for cross-worker artifact handoff (issue #661 E2: ONE volume,
-  # three namespaces). Holds the preprocessed 16 kHz WAV under `<file_uuid>/` (one per
+  # two namespaces). Holds the preprocessed 16 kHz WAV under `<file_uuid>/` (one per
   # in-flight file, plus ephemeral derived artifacts — see backend/app/utils/scratch_volume.py
   # for that contract), the engine's Stage-1→Stage-2 handoff WAV under `engine/`
-  # (ENGINE_SHARED_VOLUME_PATH, backend/app/core/scratch_paths.py), and the diar-native sidecar's
-  # own-copy fallback under `diar/` (DIAR_NATIVE_SHARED_DIR). Same volume for all three is what
+  # (ENGINE_SHARED_VOLUME_PATH, backend/app/core/scratch_paths.py). Same volume for both is what
   # lets the engine handoff be an `os.link` instead of a cross-filesystem copy. Defaults to a
   # regular disk-backed volume so the stack works on every host; override to tmpfs in an
   # environment overlay (see docker-compose.scratch-tmpfs.yml) for RAM-backed speed — worst
-  # case there is `DIAR_NATIVE_MAX_INFLIGHT x 2 x largest_file` (the x2 is the own-copy
-  # fallback transiently holding both names).
+  # case there is `OT_ENGINE_MAX_INFLIGHT x largest_file`.
   pipeline_scratch:
     driver: local
   # The engine's decoded PCM spool (scratch.spool_dir). A named volume so it is disk-backed,

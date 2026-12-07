@@ -42,30 +42,6 @@ def start_watch_source_fs_events(**kwargs):
         logger.error(f"Watch-source FS-event supervisor could not be started: {e}", exc_info=True)
 
 
-def publish_hf_token_to_environment() -> bool:
-    """Make the server-environment Hugging Face token visible to ``huggingface_hub``.
-
-    Runs inside every forked prefork child against celery's ``worker_proc_alive_timeout``
-    kill timer (issue #631), so it is a dict write and nothing else: no network, no DB, no
-    locks. That is why it publishes only the ENVIRONMENT token
-    (``services.huggingface_token.publish_env_token_for_fork``); a token saved in Settings
-    is resolved, and published the same way, by ``get_hf_token()`` at the first model load.
-
-    ⚠️ **Never call ``huggingface_hub.login()`` from here.** ``login()`` -> ``whoami()``
-    issues an HTTPS request through ``requests`` **with no ``timeout=``**, so a degraded
-    network path blocks for as long as the kernel's TCP/DNS retries take (23-30 s measured),
-    which is what made issue #631 unrecoverable. Exporting ``HF_TOKEN`` gives every
-    un-parameterised Hub call the same credential at the cost of one dict write.
-
-    Returns:
-        True when this call exported the token, False when there was nothing to export
-        or the operator had already published one.
-    """
-    from app.services.huggingface_token import publish_env_token_for_fork
-
-    return publish_env_token_for_fork()
-
-
 # Signal handlers for proper database connection management
 def init_worker_process(**kwargs):
     """Initialize a forked prefork child: publish the HF token, drop inherited DB sockets.
@@ -91,9 +67,6 @@ def init_worker_process(**kwargs):
     # a stuck fork initializer directly from the container logs. Reconstructing that
     # from `asynpool`'s SIGKILL lines alone took an after-the-fact investigation.
     logger.info("Celery fork init started (pid=%s)", pid)
-
-    if publish_hf_token_to_environment():
-        logger.debug("HuggingFace token published to HF_TOKEN for gated model access")
 
     from app.db.base import engine
 

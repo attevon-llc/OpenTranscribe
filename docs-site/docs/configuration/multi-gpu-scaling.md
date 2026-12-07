@@ -47,7 +47,7 @@ Edit `.env` to configure which GPU the scaled workers use and how many run:
 # Which GPU to use for scaled workers
 GPU_SCALE_DEVICE_ID=2
 
-# Number of parallel workers. If left unset it follows DIAR_NATIVE_MAX_INFLIGHT (default 2),
+# Number of parallel workers. If left unset it follows OT_ENGINE_MAX_INFLIGHT (default 2),
 # so raise the engine's permits together with this value (see docker-compose.gpu-scale.yml)
 GPU_SCALE_WORKERS=4
 

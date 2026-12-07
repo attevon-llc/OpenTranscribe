@@ -6,8 +6,8 @@ and part of the DEFAULT stack. No flag turns it on. Each chain below is the one 
 then merged by the real ``docker compose config``, which reads files and starts nothing. Every
 resolved chain must:
 
-* run ``ot-engine`` and no ``diar-native`` sidecar;
-* hand the backend and every Celery worker ``DIAR_NATIVE_URL=http://ot-engine:8710`` and the
+* run ``ot-engine`` and no diarization sidecar (no service or compose file named ``diar*``);
+* hand the backend and every Celery worker ``OT_ENGINE_URL=http://ot-engine:8710`` and the
   internal secret file, so ``engine_client.client.engine_registered()`` is true wherever a
   task can run (an unregistered engine is how a task used to fall back to in-process code);
 * reserve the engine's card only on a GPU chain that is not lite (lite is the cpu profile).
@@ -127,11 +127,11 @@ def _workers(services: dict[str, Any]) -> list[str]:
 def _engine_gaps(services: dict[str, Any]) -> list[str]:
     """Everything that would leave a task without the engine, as readable lines."""
     gaps = [] if "ot-engine" in services else ["no ot-engine service"]
-    gaps += [f"{n} is a diar-native service" for n in services if "diar-native" in n]
+    gaps += [f"{n} is a diarization sidecar" for n in services if "diar" in n]
     for name in _workers(services):
         env = _env(services[name])
-        if env.get("DIAR_NATIVE_URL") != ENGINE_URL:
-            gaps.append(f"{name}: DIAR_NATIVE_URL={env.get('DIAR_NATIVE_URL')!r}")
+        if env.get("OT_ENGINE_URL") != ENGINE_URL:
+            gaps.append(f"{name}: OT_ENGINE_URL={env.get('OT_ENGINE_URL')!r}")
         if env.get("OT_ENGINE_INTERNAL_SECRET_FILE") != SECRET_PATH:
             gaps.append(f"{name}: no OT_ENGINE_INTERNAL_SECRET_FILE")
         if "ot_engine_internal_secret" not in {
@@ -150,7 +150,7 @@ def _reserves_a_device(service: dict[str, Any]) -> bool:
 @pytest.mark.parametrize("name", sorted(CHAINS))
 def test_every_default_chain_runs_the_engine_and_no_sidecar(tmp_path: Path, name: str) -> None:
     root, files, stdout = _chain(tmp_path, name)
-    assert not [f for f in files if "diar-native" in f], files
+    assert not [f for f in files if "diar" in f], files
     assert "docker-compose.engine-sweep.yml" not in files, "the sweep file is never automatic"
     services = _resolve(root, files)
     assert len(_workers(services)) >= 6, sorted(services)
@@ -169,17 +169,17 @@ def test_every_default_chain_runs_the_engine_and_no_sidecar(tmp_path: Path, name
 def test_the_gap_check_would_notice_a_missing_engine_and_a_sidecar() -> None:
     """Must-fire control: the assertion above cannot pass because it never looks."""
     planted = {
-        "diar-native": {},
-        "backend": {"environment": {"DIAR_NATIVE_URL": "http://diar-native:8710"}},
+        "diar-sidecar": {},
+        "backend": {"environment": {"OT_ENGINE_URL": "http://diar-sidecar:8710"}},
         "celery-worker": {
-            "environment": {"DIAR_NATIVE_URL": ENGINE_URL},
+            "environment": {"OT_ENGINE_URL": ENGINE_URL},
             "secrets": [{"source": "ot_engine_internal_secret"}],
         },
     }
     assert _engine_gaps(planted) == [
         "no ot-engine service",
-        "diar-native is a diar-native service",
-        "backend: DIAR_NATIVE_URL='http://diar-native:8710'",
+        "diar-sidecar is a diarization sidecar",
+        "backend: OT_ENGINE_URL='http://diar-sidecar:8710'",
         "backend: no OT_ENGINE_INTERNAL_SECRET_FILE",
         "backend: the secret is not mounted",
         "celery-worker: no OT_ENGINE_INTERNAL_SECRET_FILE",
@@ -187,8 +187,9 @@ def test_the_gap_check_would_notice_a_missing_engine_and_a_sidecar() -> None:
 
 
 def test_no_compose_file_or_flag_can_bring_the_sidecar_back() -> None:
-    assert not list(ROOT.glob("docker-compose.diar-native*.yml"))
+    assert not list(ROOT.glob("docker-compose.diar*.yml"))
     assert not (ROOT / "docker-compose.engine.yml").exists(), "the engine lives in the base file"
     text = (ROOT / "opentr.sh").read_text(encoding="utf-8")
-    for flag in ("--with-engine)", "--no-engine)", "--with-diar-native)", "--no-diar-native)"):
+    for flag in ("--with-engine)", "--no-engine)"):
         assert flag not in text, flag
+    assert not re.search(r"--(with|no)-diar", text), "a sidecar flag came back"

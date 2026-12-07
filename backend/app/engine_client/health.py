@@ -6,7 +6,7 @@ probes answer display questions ("is the engine there, is it ready, what is it r
 routing never reads them (``services/engine_switch`` decides from the deployment, and a job
 that cannot run fails with the engine's own typed error).
 
-The URL is ``DIAR_NATIVE_URL``, the name the engine's compat HTTP listener kept.
+The URL is ``OT_ENGINE_URL`` (``engine_client.location``).
 """
 
 from __future__ import annotations
@@ -22,15 +22,15 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.env import env_float
-from app.core.env import env_str
 from app.engine_client.http_auth import engine_auth_headers
+from app.engine_client.location import engine_base_url
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_URL = env_str("DIAR_NATIVE_URL", "http://diar-native:8701")
+_DEFAULT_URL = engine_base_url()
 
 #: What the engine puts in `/healthz` as `engine`.
 ENGINE_ID = "ot-engine"
@@ -46,11 +46,11 @@ _PROBE_TIMEOUT_S = 5.0
 
 #: urllib raises OSError subclasses (URLError, timeouts); a torn response raises HTTPException.
 _PROBE_ERRORS = (OSError, http.client.HTTPException)
-_READY_CACHE_TTL_S_CONFIGURED = env_float("DIAR_NATIVE_READY_CACHE_TTL_S", 8.0)
+_READY_CACHE_TTL_S_CONFIGURED = env_float("OT_ENGINE_READY_CACHE_TTL_S", 8.0)
 _READY_CACHE_TTL_S = max(_READY_CACHE_TTL_S_CONFIGURED, _PROBE_TIMEOUT_S + 1.0)
 if _READY_CACHE_TTL_S != _READY_CACHE_TTL_S_CONFIGURED:
     logger.warning(
-        "DIAR_NATIVE_READY_CACHE_TTL_S=%s is below the probe-timeout floor; using %ss instead "
+        "OT_ENGINE_READY_CACHE_TTL_S=%s is below the probe-timeout floor; using %ss instead "
         "(a shorter TTL makes the readiness cache a no-op, see the comment above)",
         _READY_CACHE_TTL_S_CONFIGURED,
         _READY_CACHE_TTL_S,

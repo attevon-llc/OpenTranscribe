@@ -6,8 +6,8 @@
 //! * `gen-windows` (no GPU): build the committed window list `ot-embed-windows/v1` from the
 //!   reference RTTMs of a manifest (default 134 windows, see `spike_diar::windows`).
 //! * `s4`: embed every window with speakrs in FP32 and TF32 using the v4 tiling rule, write one
-//!   `ot-embed-vectors/v1` file per math mode and, with `--reference` (the output of
-//!   `tools/engine-spikes/py/embed_reference.py`), the cosine summary (min, p1, p50, mean) per
+//!   `ot-embed-vectors/v1` file per math mode and, with `--reference` (the v4 vectors
+//!   recorded from the v0.7.0 image), the cosine summary (min, p1, p50, mean) per
 //!   mode, plus FP32 against TF32. Records the embedding dimension and the SHA-256 of every
 //!   model file (checkpoint identity).
 //! * `s4b`: (a) each window tiled to 10 s against embedded at native length, split by window
@@ -63,7 +63,7 @@ pub struct Args {
     /// Parity manifest with `reference_rttm`: needed by `gen-windows` and `s4b` part (b).
     #[arg(long)]
     pub corpus_file: Option<PathBuf>,
-    /// v4 sidecar vectors from `py/embed_reference.py` (`s4`).
+    /// v4 vectors recorded from the v0.7.0 image (`s4`).
     #[arg(long)]
     pub reference: Option<PathBuf>,
     /// Windows to generate.

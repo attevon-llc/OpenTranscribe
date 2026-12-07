@@ -1,4 +1,4 @@
-//! The diar-native compatible routes against the examples of diar-native `docs/API.md`.
+//! The v0.7.0 sidecar-compatible routes against the examples of the v0.7.0 sidecar's `docs/API.md`.
 
 use std::sync::Arc;
 
@@ -69,7 +69,7 @@ async fn diarize_returns_the_documented_shape() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn diarize_returns_speaker_gender_in_diar_natives_shape_when_asked_and_loaded() {
+async fn diarize_returns_speaker_gender_in_the_sidecars_shape_when_asked_and_loaded() {
     let model = Arc::new(CountingGender::default());
     let e = start(Options {
         gender: Some(model.clone()),

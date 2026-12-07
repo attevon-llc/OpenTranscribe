@@ -1,9 +1,9 @@
-"""Issue #661 phase 1.2 — sweep_expired must not rmtree the reserved ``engine``/``diar``
-namespaces just because their OWN mtime bumps on every file create.
+"""Issue #661 phase 1.2 — sweep_expired must not rmtree the reserved ``engine``
+namespace just because their OWN mtime bumps on every file create.
 
 Before the fix, ``sweep_expired`` treats every top-level directory the same way: if its own
-mtime is older than the TTL, the whole directory is removed. Once ``engine/`` and ``diar/``
-become permanent top-level namespaces (phase 2), a directory whose mtime happens to be stale
+mtime is older than the TTL, the whole directory is removed. Once ``engine/``
+becomes a permanent top-level namespace (phase 2), a directory whose mtime happens to be stale
 (no file created in it recently) would have its WHOLE namespace deleted, taking any in-flight
 WAV with it. Reserved namespaces must instead be swept file-by-file, by each file's own mtime,
 and the directory itself must never be removed.
@@ -59,3 +59,24 @@ def test_sweep_still_removes_a_stale_unreserved_uuid_dir(tmp_path, monkeypatch):
     assert errors == 0
     assert removed == 1
     assert not uuid_dir.exists()
+
+
+def test_the_retired_diar_namespace_of_an_older_volume_is_swept_like_any_stale_dir(
+    tmp_path, monkeypatch
+):
+    """``diar/`` belonged to the retired sidecar; a volume that still holds it must not keep it
+    for ever as a protected namespace."""
+    monkeypatch.setattr(scratch_volume, "SCRATCH_DIR", tmp_path)
+    monkeypatch.setattr(scratch_volume, "_scratch_is_shared", lambda: True)
+
+    legacy = tmp_path / "diar"
+    legacy.mkdir()
+    (legacy / "left-over.wav").write_bytes(b"x")
+    old_time = time.time() - 2 * scratch_volume.DEFAULT_TTL_SECONDS
+    os.utime(legacy, (old_time, old_time))
+
+    removed, errors = scratch_volume.sweep_expired()
+
+    assert errors == 0
+    assert removed == 1
+    assert not legacy.exists()

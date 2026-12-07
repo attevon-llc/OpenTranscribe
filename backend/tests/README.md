@@ -33,7 +33,7 @@ own `pytest.ini` and is run through `scripts/e2e/` (see [e2e/README.md](e2e/READ
 |---------|--------------|
 | `./scripts/run-integration-tests.sh` | **The pre-merge gate** against the live stack: unit/API suite, the security suites under `FIPS_MODE=true`, `-m integration`, `-m gpu`, model-vs-schema drift, and the dependency-parity, session-lifetime, collection-determinism and mutation-ratchet phases. Flags: `--coverage`, `--e2e-smoke`, `--search-quality`, `--cleanup`, `--skip-gpu`, `--export-capability`. Exit 4 means a phase reported NOT MEASURED (not a pass). |
 | `./scripts/run-dev-tests.sh --full` | Quick branch check: backend gate, then e2e, then the frontend check, with one consolidated report. `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only` select phases. |
-| `./scripts/run-diarization-gpu-tests.sh` | The container-only `-m gpu` diarization suites (the gate's `-m gpu` phase skips them in the venv). |
+| `./scripts/run-diarization-gpu-tests.sh` | The engine's real-GPU diarization tests (cargo `--include-ignored` on one idle card, never GPU 0). |
 | `./scripts/e2e/run-e2e.sh`, `./scripts/e2e/run-e2e-smoke.sh` | Playwright suite and a smoke subset. |
 | GitHub Actions `backend-tests` | A safety net only: fresh Postgres, CPU-only `requirements-ci.txt`, `SKIP_S3`/`SKIP_OPENSEARCH` forced on. |
 

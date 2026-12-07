@@ -15,8 +15,8 @@
 #      coded default when the configured path doesn't exist — that saves the install. This
 #      warning is complementary, not a duplicate: it tells the OPERATOR their .env is drifting,
 #      which the silent runtime fallback deliberately does not.
-#   2. GPU_SCALE_WORKERS explicitly set higher than DIAR_NATIVE_MAX_INFLIGHT — defeats the
-#      docker-compose.gpu-scale.yml derivation (`${GPU_SCALE_WORKERS:-${DIAR_NATIVE_MAX_INFLIGHT:-2}}`)
+#   2. GPU_SCALE_WORKERS explicitly set higher than OT_ENGINE_MAX_INFLIGHT — defeats the
+#      docker-compose.gpu-scale.yml derivation (`${GPU_SCALE_WORKERS:-${OT_ENGINE_MAX_INFLIGHT:-2}}`)
 #      added specifically to prevent that contention (test_env_example_gpu_scale_derivation.py).
 #
 # Consulted by BOTH update-full's post-download report and preflight_upgrade_env, so a release
@@ -32,7 +32,7 @@
 # site, no change to either caller.
 STALE_ENV_CHECKS=(
     "ENGINE_SHARED_VOLUME_PATH|remove this line from .env (or set it to /scratch/opentranscribe/engine) — the path it names was removed by issue #661 E2's pipeline_scratch consolidation"
-    "GPU_SCALE_WORKERS|comment this out in .env so docker-compose.gpu-scale.yml derives it from DIAR_NATIVE_MAX_INFLIGHT instead — an explicit value here can oversubscribe the diar-native sidecar's admission gate"
+    "GPU_SCALE_WORKERS|comment this out in .env so docker-compose.gpu-scale.yml derives it from OT_ENGINE_MAX_INFLIGHT instead — an explicit value here can oversubscribe the engine's admission limits"
     "BACKEND_BIND_HOST|set it to 127.0.0.1 (or remove the line) unless another machine must call the API port directly — 0.0.0.0 was the old .env.example default, and the browser never needs it because the frontend proxies /api (issue #1332)"
     "BACKEND_LITE_IMAGE|comment this out in .env so docker-compose.lite.yml derives the image from OT_IMAGE_TAG instead — the old .env.example shipped this line SET to :latest, which overrides release pinning and makes 'update --version' / '--rollback' silently no-ops for every lite service (issue #895)"
 )
@@ -56,7 +56,7 @@ check_stale_env_values() {
                 ;;
             GPU_SCALE_WORKERS)
                 local max_inflight
-                max_inflight=$(read_env_value DIAR_NATIVE_MAX_INFLIGHT "$env_file")
+                max_inflight=$(read_env_value OT_ENGINE_MAX_INFLIGHT "$env_file")
                 max_inflight="${max_inflight:-2}"
                 case "$val" in
                     '' | *[!0-9]*) continue ;;

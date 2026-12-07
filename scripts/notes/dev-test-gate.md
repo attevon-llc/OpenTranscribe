@@ -41,7 +41,7 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   directory name, not the main checkout's. **Three more phases, all STRICT opt-in — never
   included by `--full`/`--fast`, each also a valid phase selector on its own**:
   `--with-gpu-diarization` wraps `run-diarization-gpu-tests.sh` (see its own entry below —
-  builds a dedicated test image, several minutes, needs a visible GPU); `--with-mutation-tests`
+  cargo builds, several minutes, needs an idle GPU); `--with-mutation-tests`
   runs a single-module `run-mutation-tests.sh --module` pass (default module `spans`, override
   with `MUTATION_TEST_MODULE=<module>`; never `--all` through this flag — that's hours, run it
   by hand); `--with-summary-eval` runs `scripts/run-summary-eval.sh --inputs smoke` (one I1
@@ -57,14 +57,11 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   `LLM_TEST_GPU_DEVICE_ID`, default GPU 2) if not already running and stops it again on exit if
   this run started it — same "bring it up, tear it back down" shape as `--with-gpu-scale`, except
   this one *does* revert (cheap to stop, unlike the gpu-scale worker topology). All three need
-  the live stack's `.env` and (for GPU diarization) the gitignored `benchmark/test_audio/*.wav`
-  fixtures and a populated `MODEL_CACHE_DIR` — none of these are checked into a fresh git
+  the live stack's `.env` and (for GPU diarization) the provisioned speakrs models under `MODEL_CACHE_DIR` — none of these are checked into a fresh git
   worktree, only symlinked in by hand alongside `.env`/`backend/venv`; a worktree missing any of
-  them fails the wrapped script's own precondition check (not a bug in the flag itself). Verified
-  live end-to-end on this host: GPU diarization pinned at a **non-default** card via the wrapped
-  script's own `DIARIZATION_PROBE_GPU` env var (`DIARIZATION_PROBE_GPU=2
-  ./scripts/run-dev-tests.sh --with-gpu-diarization`) — real image build, real container, real
-  GPU, 11/11 passed; `--with-pipeline-smoke` from a cold `llm-test-vllm` — real model load, real
+  them fails the wrapped script's own precondition check (not a bug in the flag itself). GPU diarization
+  targets a card through `ENGINE_GPU_DEVICE_ID` (`ENGINE_GPU_DEVICE_ID=2
+  ./scripts/run-dev-tests.sh --with-gpu-diarization`); `--with-pipeline-smoke` from a cold `llm-test-vllm` — real model load, real
   10s-clip transcription (1 segment, 19 words), real diarization, real search hit on a word
   pulled from the actual transcript, real chat answer from the real model — 3/3 passed (99s),
   llm-test-vllm correctly stopped afterward since this run started it.

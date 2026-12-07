@@ -209,7 +209,7 @@ def sweep_expired(ttl_seconds: int = DEFAULT_TTL_SECONDS) -> tuple[int, int]:
             if not entry.is_dir():
                 continue
             if entry.name in RESERVED_SCRATCH_NAMESPACES:
-                # Reserved namespace (engine/, diar/) — its own mtime bumps on every file
+                # Reserved namespace (engine/) — its own mtime bumps on every file
                 # created inside it, so it would never look "expired" as a whole dir, and the
                 # one day it did the sweep would rmtree in-flight WAVs wholesale. Sweep the
                 # files inside it individually, by each file's own mtime; never remove the

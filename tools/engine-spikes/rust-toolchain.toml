@@ -1,5 +1,5 @@
 # One pinned compiler for every spike build. scriptrs 0.5.1 and speakrs 0.8.1 declare
-# rust-version 1.96 and edition 2024, so 1.97.1 (the pin diar-native builds with) is the floor.
+# rust-version 1.96 and edition 2024, so 1.97.1 is the floor.
 [toolchain]
 channel = "1.97.1"
 components = ["rustfmt", "clippy"]

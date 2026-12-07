@@ -1,7 +1,7 @@
 //! The one place where pipelines, services and routes are registered.
 //!
 //! A lane that adds a model or a service adds **one line** to [`register`] (L1-E: diarization
-//! jobs, `Embed`, the diar-native compatible routes; L1-K and later lanes likewise). Everything
+//! jobs, `Embed`, the v0.7.0 sidecar-compatible routes; L1-K and later lanes likewise). Everything
 //! a registration needs is in [`RouteCtx`]; everything it contributes goes into [`Components`].
 
 use std::sync::Arc;
@@ -50,7 +50,7 @@ pub struct Components {
     pub http: axum::Router,
     /// Models loaded and ready, for `/healthz` and `AdminService.Capacity`.
     pub loaded_models: Vec<String>,
-    /// Fields merged into the `/healthz` body (the diar-native compatible fields the backend
+    /// Fields merged into the `/healthz` body (the v0.7.0 sidecar-compatible fields the backend
     /// client reads). A field the server itself writes is never overwritten.
     pub health: serde_json::Map<String, serde_json::Value>,
     /// Set by a registration whose models could not be made ready: the servers run, `/healthz`

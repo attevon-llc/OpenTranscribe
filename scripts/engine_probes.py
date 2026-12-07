@@ -267,7 +267,7 @@ def _grpc_session(args: argparse.Namespace, assigned: bool):
         raise ProbeError(
             f'run this inside the backend container (cannot import {exc.name})'
         ) from exc
-    target = args.target or grpc_target(os.environ.get('DIAR_NATIVE_URL', 'http://ot-engine:8710'))
+    target = args.target or grpc_target(os.environ.get('OT_ENGINE_URL', 'http://ot-engine:8710'))
     metadata = [(k.lower(), v) for k, v in engine_auth_headers().items()]
     channel = grpc.insecure_channel(target)
     capacity = pb_grpc.AdminServiceStub(channel).Capacity(pb.CapacityRequest(), timeout=10,

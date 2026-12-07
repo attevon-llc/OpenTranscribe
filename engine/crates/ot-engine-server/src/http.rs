@@ -1,7 +1,7 @@
 //! The HTTP server: `/healthz`, `/readyz`, `/metrics`, and the routes other lanes register
-//! (the diar-native compatible routes of L1-E, the OpenAI-compatible embeddings of RF-T1).
+//! (the v0.7.0 sidecar-compatible routes of L1-E, the OpenAI-compatible embeddings of RF-T1).
 //!
-//! - `/healthz` is 200 in every state while the process serves (the diar-native guarantee
+//! - `/healthz` is 200 in every state while the process serves (the v0.7.0 sidecar's guarantee
 //!   [A §5.1]); its JSON is the version oracle [MP §3.9].
 //! - `/readyz` is 200 only in `Ready`, 503 otherwise.
 //! - `/startupz` is 200 once startup has finished: the engine is ready, draining, or not ready

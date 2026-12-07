@@ -9606,6 +9606,269 @@
         "title": "LinkedCollection",
         "type": "object"
       },
+      "LiveEngineInfo": {
+        "description": "One row of the engine selector.",
+        "properties": {
+          "capacity_free": {
+            "title": "Capacity Free",
+            "type": "integer"
+          },
+          "engine": {
+            "enum": [
+              "nvidia_streaming",
+              "parakeet",
+              "whisper"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "installed": {
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "latency_class": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Latency Class",
+            "type": "string"
+          },
+          "licence_accepted": {
+            "title": "Licence Accepted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "engine",
+          "installed",
+          "licence_accepted",
+          "languages",
+          "latency_class",
+          "capacity_free"
+        ],
+        "title": "LiveEngineInfo",
+        "type": "object"
+      },
+      "LiveSessionCreate": {
+        "description": "Start a live session.",
+        "properties": {
+          "collection_uuids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Collection Uuids",
+            "type": "array"
+          },
+          "engine": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "nvidia_streaming",
+              "parakeet",
+              "whisper"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "language": {
+            "default": "auto",
+            "pattern": "^(auto|[a-z]{2,3})$",
+            "title": "Language",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "voiceprint_consent": {
+            "default": "unset",
+            "enum": [
+              "granted",
+              "declined",
+              "unset"
+            ],
+            "title": "Voiceprint Consent",
+            "type": "string"
+          }
+        },
+        "title": "LiveSessionCreate",
+        "type": "object"
+      },
+      "LiveSessionCreated": {
+        "description": "Everything the browser needs to open the socket and render the session.",
+        "properties": {
+          "captions": {
+            "enum": [
+              "live",
+              "after_session"
+            ],
+            "title": "Captions",
+            "type": "string"
+          },
+          "engine_id": {
+            "title": "Engine Id",
+            "type": "string"
+          },
+          "engines_available": {
+            "items": {
+              "enum": [
+                "nvidia_streaming",
+                "parakeet",
+                "whisper"
+              ],
+              "type": "string"
+            },
+            "title": "Engines Available",
+            "type": "array"
+          },
+          "file_uuid": {
+            "format": "uuid",
+            "title": "File Uuid",
+            "type": "string"
+          },
+          "identity_display": {
+            "enum": [
+              "name_unconfirmed",
+              "suggestion_only"
+            ],
+            "title": "Identity Display",
+            "type": "string"
+          },
+          "max_duration_s": {
+            "title": "Max Duration S",
+            "type": "integer"
+          },
+          "session_uuid": {
+            "format": "uuid",
+            "title": "Session Uuid",
+            "type": "string"
+          },
+          "subprotocol": {
+            "const": "ot-live.v1",
+            "default": "ot-live.v1",
+            "title": "Subprotocol",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "token_expires_at": {
+            "format": "date-time",
+            "title": "Token Expires At",
+            "type": "string"
+          },
+          "ws_url": {
+            "title": "Ws Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "token_expires_at",
+          "session_uuid",
+          "file_uuid",
+          "ws_url",
+          "engine_id",
+          "engines_available",
+          "identity_display",
+          "captions",
+          "max_duration_s"
+        ],
+        "title": "LiveSessionCreated",
+        "type": "object"
+      },
+      "LiveSessionStatus": {
+        "description": "Where a session stands.",
+        "properties": {
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "file_uuid": {
+            "format": "uuid",
+            "title": "File Uuid",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "minted",
+              "open",
+              "ending",
+              "ended",
+              "abandoned",
+              "recovered"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "end_reason",
+          "file_uuid",
+          "duration_s"
+        ],
+        "title": "LiveSessionStatus",
+        "type": "object"
+      },
+      "LiveTokenResponse": {
+        "description": "A live token and when it stops being accepted for a new connection.",
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "token_expires_at": {
+            "format": "date-time",
+            "title": "Token Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "token_expires_at"
+        ],
+        "title": "LiveTokenResponse",
+        "type": "object"
+      },
       "LocalEndpointStatus": {
         "description": "One row of the fixed local-endpoint discovery table (issue #644).\n\n``base_url`` is always a container-network address (a compose service name\nlike ``llm-test-vllm``), never a host-side ``127.0.0.1:<port>``: inside the\nbackend container ``127.0.0.1`` is the backend itself, and\n``redaction.llm_guard.is_local_provider`` would classify it \"local\" for\nmasking/quota purposes while the config actually points nowhere useful.",
         "properties": {
@@ -47094,6 +47357,182 @@
         "summary": "Get Legal Document",
         "tags": [
           "legal"
+        ]
+      }
+    },
+    "/api/live/engines": {
+      "get": {
+        "description": "The engine selector's catalog: what is installed, how fast, how many slots are free.",
+        "operationId": "list_engines_api_live_engines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LiveEngineInfo"
+                  },
+                  "title": "Response List Engines Api Live Engines Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Engines",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/sessions": {
+      "post": {
+        "description": "Start a live session and return the token and address of the engine's socket.",
+        "operationId": "create_session_api_live_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveSessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Session",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/sessions/{session_uuid}": {
+      "get": {
+        "description": "Where the caller's session stands.",
+        "operationId": "get_session_api_live_sessions__session_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSessionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Session",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/sessions/{session_uuid}/token": {
+      "post": {
+        "description": "A fresh token for a session that has not opened yet.",
+        "operationId": "reissue_token_api_live_sessions__session_uuid__token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reissue Token",
+        "tags": [
+          "live"
         ]
       }
     },

@@ -332,11 +332,14 @@ services:
       - "${BACKEND_BIND_HOST:-127.0.0.1}:${BACKEND_PORT:-5174}:8080"
     secrets:
       - ot_engine_internal_secret
+      - ot_live_token_key
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
       - DIAR_NATIVE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      # The private key that signs live-session tokens. API only: no worker and no engine mounts it.
+      - OT_LIVE_TOKEN_KEY_FILE=/run/secrets/ot_live_token_key
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
@@ -1316,6 +1319,9 @@ services:
       - OT_ENGINE__CPU__PROFILE=${OT_ENGINE_CPU_PROFILE:-server}
       - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
       - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
+      # Live sessions burn each token id and hear revocations on the stack's Redis, which has a
+      # password whenever REDIS_PASSWORD is set; the same URL shape as CELERY_BROKER_URL.
+      - OT_ENGINE__LIVE__REDIS_URL=redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
     volumes:
       # The workers' handoff WAVs, at the identical absolute path they write them at. Read-only:
       # the engine has no reason to write or unlink a worker's in-flight file.
@@ -1327,6 +1333,9 @@ services:
       # group puts them there; until the engine's own provisioning pins them, a deployment
       # without this tree serves no `text.sentences` and chunking refuses to run.
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/models/nltk_data:ro
+      # The PUBLIC halves of the live token key (<kid>.pub.pem), read-only: the engine verifies a
+      # live token offline and re-reads the directory every 60 s. The private key is never here.
+      - ${OT_LIVE_PUBLIC_KEYS_DIR:-./secrets/live-keys}:/run/live-keys:ro
     secrets:
       - ot_engine_internal_secret
     healthcheck:
@@ -1499,6 +1508,11 @@ secrets:
   # OT_ENGINE_SECRET_FILE at its own copy under .fresh/<name>/engine/.
   ot_engine_internal_secret:
     file: ${OT_ENGINE_SECRET_FILE:-./secrets/ot_engine_internal_secret}
+  # The live-session token's private key (scripts/lib/live_keys.sh creates it beside the engine
+  # secret and exports OT_LIVE_KEY_FILE). A launcher that does not create it mounts /dev/null: the
+  # key then fails to load and live sessions answer 503, everything else starts.
+  ot_live_token_key:
+    file: ${OT_LIVE_KEY_FILE:-/dev/null}
 
 networks:
   default:

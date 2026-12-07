@@ -33,6 +33,12 @@ logger = logging.getLogger(__name__)
 #: revocation epoch has outdated (``api/websockets.py:ConnectionManager.close_revoked``).
 SESSION_REVOKED_EVENT = "session_revoked"
 
+#: The engine subscribes to this channel and closes the matching live sockets with 4004
+#: (docs/design/v080_opt_wave4_plan.md section 3.3). Payload: ``{"v": 1, "sid": <live session
+#: uuid>}`` or ``{"v": 1, "sub": <user uuid>}``; the engine parses exactly these two shapes.
+LIVE_CONTROL_CHANNEL = "live_control"
+LIVE_CONTROL_VERSION = 1
+
 
 def _publish(notification: dict, target: object, notification_type: str) -> bool:
     """Publish one message on the channel every API process subscribes to."""
@@ -49,6 +55,25 @@ def _publish(notification: dict, target: object, notification_type: str) -> bool
             exc_info=True,
         )
         return False
+
+
+def _publish_live_control(payload: dict[str, object], target: object) -> bool:
+    """Publish one revocation on :data:`LIVE_CONTROL_CHANNEL`. Best-effort, never raises."""
+    try:
+        get_request_redis().publish(LIVE_CONTROL_CHANNEL, json.dumps(payload))
+        return True
+    except (RedisError, TypeError, ValueError) as e:
+        logger.error("Failed to publish live control for %s: %s", target, e, exc_info=True)
+        return False
+
+
+def publish_live_session_revocation(session_uuid: str) -> bool:
+    """Ask every engine to close the live socket of one session (administrative end).
+
+    Returns:
+        True on success, False on failure (errors are logged, never raised).
+    """
+    return _publish_live_control({"v": LIVE_CONTROL_VERSION, "sid": session_uuid}, session_uuid)
 
 
 def send_ws_event(user_id: int, notification_type: str, data: dict) -> bool:
@@ -77,7 +102,11 @@ def publish_session_revocation(user_uuid: str, epoch: int) -> bool:
         True on success, False on failure (errors are logged, never raised).
     """
     notification = {"type": SESSION_REVOKED_EVENT, "user_uuid": user_uuid, "data": {"epoch": epoch}}
-    return _publish(notification, user_uuid, SESSION_REVOKED_EVENT)
+    published = _publish(notification, user_uuid, SESSION_REVOKED_EVENT)
+    # A user-wide revocation also ends that user's live sockets, which carry a live token and
+    # no access-token epoch.
+    live = _publish_live_control({"v": LIVE_CONTROL_VERSION, "sub": user_uuid}, user_uuid)
+    return published and live
 
 
 def publish_token_revocation(user_uuid: str, jti: str) -> bool:
@@ -91,7 +120,11 @@ def publish_token_revocation(user_uuid: str, jti: str) -> bool:
         True on success, False on failure (errors are logged, never raised).
     """
     notification = {"type": SESSION_REVOKED_EVENT, "user_uuid": user_uuid, "data": {"jti": jti}}
-    return _publish(notification, user_uuid, SESSION_REVOKED_EVENT)
+    published = _publish(notification, user_uuid, SESSION_REVOKED_EVENT)
+    # Live tokens are not tied to the access token's jti, so a single-session logout ends the
+    # user's live sockets too.
+    live = _publish_live_control({"v": LIVE_CONTROL_VERSION, "sub": user_uuid}, user_uuid)
+    return published and live
 
 
 def send_ws_event_for_file(

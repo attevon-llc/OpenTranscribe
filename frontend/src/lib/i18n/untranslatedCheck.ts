@@ -18,6 +18,8 @@ export const SAME_IN_EVERY_LANGUAGE: Record<string, string> = {
   'settings.saml.spSlsUrl': 'standard SAML protocol term',
   'settings.speakerIdentification.credential.providerLink':
     'only placeholders and an arrow; the placeholders carry the translated names',
+  'speakerTimeline.turnTooltip':
+    'only placeholders and punctuation; the placeholders carry the translated names',
   'userManagement.linkIdentity.providerLdap': 'protocol and attribute names',
   'settings.download.audioBitrate':
     'a number and the unit abbreviation kbps, which Japanese and Chinese interfaces write as is',

@@ -7662,6 +7662,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Engines
+         * @description The engine selector's catalog: what is installed, how fast, how many slots are free.
+         */
+        get: operations["list_engines_api_live_engines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Session
+         * @description Start a live session and return the token and address of the engine's socket.
+         */
+        post: operations["create_session_api_live_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sessions/{session_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Session
+         * @description Where the caller's session stands.
+         */
+        get: operations["get_session_api_live_sessions__session_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sessions/{session_uuid}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reissue Token
+         * @description A fresh token for a session that has not opened yet.
+         */
+        post: operations["reissue_token_api_live_sessions__session_uuid__token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/llm-settings": {
         parameters: {
             query?: never;
@@ -18099,6 +18179,137 @@ export interface components {
              * Format: uuid
              */
             uuid: string;
+        };
+        /**
+         * LiveEngineInfo
+         * @description One row of the engine selector.
+         */
+        LiveEngineInfo: {
+            /** Capacity Free */
+            capacity_free: number;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "nvidia_streaming" | "parakeet" | "whisper";
+            /** Installed */
+            installed: boolean;
+            /** Languages */
+            languages: string[];
+            /**
+             * Latency Class
+             * @enum {string}
+             */
+            latency_class: "low" | "medium" | "high";
+            /** Licence Accepted */
+            licence_accepted: boolean;
+        };
+        /**
+         * LiveSessionCreate
+         * @description Start a live session.
+         */
+        LiveSessionCreate: {
+            /** Collection Uuids */
+            collection_uuids?: string[];
+            /**
+             * Engine
+             * @default auto
+             * @enum {string}
+             */
+            engine: "auto" | "nvidia_streaming" | "parakeet" | "whisper";
+            /**
+             * Language
+             * @default auto
+             */
+            language: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * Voiceprint Consent
+             * @default unset
+             * @enum {string}
+             */
+            voiceprint_consent: "granted" | "declined" | "unset";
+        };
+        /**
+         * LiveSessionCreated
+         * @description Everything the browser needs to open the socket and render the session.
+         */
+        LiveSessionCreated: {
+            /**
+             * Captions
+             * @enum {string}
+             */
+            captions: "live" | "after_session";
+            /** Engine Id */
+            engine_id: string;
+            /** Engines Available */
+            engines_available: ("nvidia_streaming" | "parakeet" | "whisper")[];
+            /**
+             * File Uuid
+             * Format: uuid
+             */
+            file_uuid: string;
+            /**
+             * Identity Display
+             * @enum {string}
+             */
+            identity_display: "name_unconfirmed" | "suggestion_only";
+            /** Max Duration S */
+            max_duration_s: number;
+            /**
+             * Session Uuid
+             * Format: uuid
+             */
+            session_uuid: string;
+            /**
+             * Subprotocol
+             * @default ot-live.v1
+             * @constant
+             */
+            subprotocol: "ot-live.v1";
+            /** Token */
+            token: string;
+            /**
+             * Token Expires At
+             * Format: date-time
+             */
+            token_expires_at: string;
+            /** Ws Url */
+            ws_url: string;
+        };
+        /**
+         * LiveSessionStatus
+         * @description Where a session stands.
+         */
+        LiveSessionStatus: {
+            /** Duration S */
+            duration_s: number | null;
+            /** End Reason */
+            end_reason: string | null;
+            /**
+             * File Uuid
+             * Format: uuid
+             */
+            file_uuid: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "minted" | "open" | "ending" | "ended" | "abandoned" | "recovered";
+        };
+        /**
+         * LiveTokenResponse
+         * @description A live token and when it stops being accepted for a new connection.
+         */
+        LiveTokenResponse: {
+            /** Token */
+            token: string;
+            /**
+             * Token Expires At
+             * Format: date-time
+             */
+            token_expires_at: string;
         };
         /**
          * LocalEndpointStatus
@@ -37027,6 +37238,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegalDocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_engines_api_live_engines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEngineInfo"][];
+                };
+            };
+        };
+    };
+    create_session_api_live_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSessionCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_api_live_sessions__session_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reissue_token_api_live_sessions__session_uuid__token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTokenResponse"];
                 };
             };
             /** @description Validation Error */

@@ -2773,7 +2773,7 @@
   "videoPlayer.captionsLabel": "Sous-titres générés automatiquement",
   "videoPlayer.loadingProgress": "Chargement de la vidéo... {{progress}}%",
   "videoPlayer.notAvailable": "Vidéo non disponible",
-  "videoPlayer.audioOnlyPreview": "L'aperçu vidéo n'est pas disponible pour ce format. Seule la piste audio est lue.",
+  "videoPlayer.audioOnlyPreview": "Ce navigateur ne peut pas lire cette vidéo, vous n'entendez donc que le son.",
   "videoPlayer.retryLoading": "Réessayer",
   "videoPlayer.retryLoadingTitle": "Réessayer le chargement de la vidéo",
   "videoPlayer.videoNotSupported": "Votre navigateur ne prend pas en charge la balise vidéo.",
@@ -6704,5 +6704,15 @@
   "notifications.voiceprintUpgrade": "Mise à niveau des empreintes vocales",
   "notifications.progress.voiceprintUpgradeComplete": "Mise à niveau des empreintes vocales terminée",
   "notifications.progress.voiceprintUpgradePaused": "La mise à niveau des empreintes vocales attend un administrateur",
-  "notifications.progress.voiceprintUpgradeProgress": "{{count}} voix sur {{total}} mises à niveau"
+  "notifications.progress.voiceprintUpgradeProgress": "{{count}} voix sur {{total}} mises à niveau",
+  "videoPlayer.preparingPlayback": "Préparation de la lecture…",
+  "videoPlayer.preparingPlaybackLong": "Cela peut prendre un moment pour les vidéos longues",
+  "videoPlayer.playbackBusy": "La lecture est occupée pour le moment. Réessayez dans un instant.",
+  "videoPlayer.playbackUnavailable": "Ce fichier ne peut pas être lu ici.",
+  "videoPlayer.transcodedNotice": "Lecture d'une version convertie de cette vidéo.",
+  "speakerTimeline.label": "Chronologie des intervenants",
+  "speakerTimeline.hint": "Utilisez les flèches gauche et droite pour passer d'une prise de parole à l'autre, Début et Fin pour la première et la dernière.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
+  "speakerTimeline.speakerN": "Intervenant {{n}}"
 }

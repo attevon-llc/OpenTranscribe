@@ -2890,7 +2890,7 @@
   "videoPlayer.retryLoading": "إعادة محاولة تحميل الفيديو",
   "videoPlayer.retryLoadingTitle": "إعادة محاولة تحميل ملف الفيديو",
   "videoPlayer.notAvailable": "الفيديو غير متوفر.",
-  "videoPlayer.audioOnlyPreview": "معاينة الفيديو غير متاحة لهذه الصيغة. يتم تشغيل المسار الصوتي فقط.",
+  "videoPlayer.audioOnlyPreview": "لا يستطيع هذا المتصفح تشغيل هذا الفيديو، لذا تسمع الصوت فقط.",
   "transcriptModal.title": "النص المفرغ الكامل - {{fileName}}",
   "transcriptModal.copy": "نسخ",
   "transcriptModal.copying": "جارٍ النسخ…",
@@ -6977,5 +6977,15 @@
   "notifications.voiceprintUpgrade": "ترقية البصمة الصوتية",
   "notifications.progress.voiceprintUpgradeComplete": "اكتملت ترقية البصمة الصوتية",
   "notifications.progress.voiceprintUpgradePaused": "ترقية البصمة الصوتية بانتظار مشرف",
-  "notifications.progress.voiceprintUpgradeProgress": "تمت ترقية {{count}} من {{total}} صوتًا"
+  "notifications.progress.voiceprintUpgradeProgress": "تمت ترقية {{count}} من {{total}} صوتًا",
+  "videoPlayer.preparingPlayback": "جارٍ تحضير التشغيل…",
+  "videoPlayer.preparingPlaybackLong": "قد يستغرق هذا بعض الوقت مع الفيديوهات الطويلة",
+  "videoPlayer.playbackBusy": "التشغيل مشغول حاليًا. حاول مرة أخرى بعد قليل.",
+  "videoPlayer.playbackUnavailable": "لا يمكن تشغيل هذا الملف هنا.",
+  "videoPlayer.transcodedNotice": "يجري تشغيل نسخة محوّلة من هذا الفيديو.",
+  "speakerTimeline.label": "الخط الزمني للمتحدثين",
+  "speakerTimeline.hint": "استخدم السهمين الأيسر والأيمن للانتقال بين المداخلات، والمفتاحين Home وEnd للأولى والأخيرة.",
+  "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
+  "speakerTimeline.jumpAnnounce": "{{speaker}}، {{time}}",
+  "speakerTimeline.speakerN": "المتحدث {{n}}"
 }

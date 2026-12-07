@@ -4,15 +4,31 @@
    * It keeps the playhead (`bind:currentTime`) and the transcript's active-segment highlight
    * in step, and performs the one-time `?t=` seek the page hands it as `initialSeekTime`.
    *
+   * Under the player: the speaker timeline (click or arrow keys to hop between turns) and the
+   * status overlay (`playerStatus.ts`) over the media area. A seek asked for while playback is
+   * "preparing" waits and is applied when the stream is ready.
+   *
    * The page owns the stream URL (it is resolved while the page is still loading, before this
    * component exists) and calls `seekToTime` / `updateSubtitles` through `bind:this`.
    */
-  import { afterUpdate, createEventDispatcher } from 'svelte';
+  import { afterUpdate, createEventDispatcher, onDestroy } from 'svelte';
+  import SpeakerTimeline from '$components/fileDetail/SpeakerTimeline.svelte';
+  import PlayerStatusOverlay from '$components/player/PlayerStatusOverlay.svelte';
   import VideoPlayer from '$components/VideoPlayer.svelte';
   import WaveformPlayer from '$components/WaveformPlayer.svelte';
   import type { PlaybackMode } from '$lib/api/mediaUrl';
   import { markActiveSegment, scrollToSegmentAtTime, type Schedule } from '$lib/fileDetail/segmentDom';
+  import {
+    fetchSpeakerTimeline,
+    type SpeakerTimelineData,
+  } from '$lib/fileDetail/speakerTimeline';
+  import {
+    playerStatus,
+    type PlayerPlaybackMode,
+    type PlayerTransport,
+  } from '$lib/player/playerStatus';
   import type { MediaFileDetail } from '$lib/types/media';
+  import { t } from '$stores/locale';
 
   export let file: MediaFileDetail & { duration_seconds?: number | null };
   export let videoUrl = '';
@@ -25,6 +41,12 @@
   export let currentTime = 0;
   /** The `?t=` deep-link time, consumed once (`initialSeekDone`); `null` when there is none. */
   export let initialSeekTime: number | null = null;
+  /** Where the stream is (the playback plan's session state); `ready` for a plain file. */
+  export let transport: PlayerTransport = 'ready';
+  /** Speaker names by uuid, for the timeline's labels and tooltips. */
+  export let speakerNames: Record<string, string> = {};
+  /** Where the original can be downloaded, offered when playback is unavailable. */
+  export let downloadHref = '';
 
   const dispatch = createEventDispatcher<{ retry: void; initialSeekDone: void }>();
 
@@ -37,14 +59,62 @@
     (file.content_type?.startsWith('audio/') || file.content_type?.startsWith('video/')) &&
     file.status === 'completed';
 
-  /** Seek with 0.5 s of lead-in, for context. */
-  export function seekToTime(time: number) {
-    const paddedTime = Math.max(0, time - 0.5);
+  let timeline: SpeakerTimelineData | null = null;
+  let timelineFileUuid = '';
+  let timelineAbort: AbortController | null = null;
+  // The latest seek asked for while playback was still preparing.
+  let pendingSeek: number | null = null;
+
+  $: status = playerStatus({ transport, playbackMode: playbackMode as PlayerPlaybackMode | null });
+  $: if (transport !== 'preparing') flushPendingSeek();
+
+  $: if (hasWaveform && file.uuid !== timelineFileUuid) void loadTimeline(file.uuid);
+
+  async function loadTimeline(uuid: string) {
+    timelineFileUuid = uuid;
+    timelineAbort?.abort();
+    timelineAbort = new AbortController();
+    try {
+      timeline = await fetchSpeakerTimeline(uuid, timelineAbort.signal);
+    } catch {
+      // The timeline is a navigation aid: without it the page is whole, just without the strip.
+      timeline = null;
+    }
+  }
+
+  onDestroy(() => timelineAbort?.abort());
+
+  function speakerLabel(ordinal: number): string {
+    const uuid = timeline?.speakers.find((speaker) => speaker.ordinal === ordinal)?.uuid;
+    return (uuid && speakerNames[uuid]) || $t('speakerTimeline.speakerN', { n: ordinal });
+  }
+
+  // Until the shared speaker palette (`speakerVars`) is merged: ordinals cycle the 8 tones.
+  const markColor = (ordinal: number) => `var(--speaker-${((ordinal - 1) % 8) + 1}-mark)`;
+
+  function performSeek(time: number) {
     if (videoPlayerComponent && videoPlayerComponent.seekToTime) {
-      videoPlayerComponent.seekToTime(paddedTime);
+      videoPlayerComponent.seekToTime(time);
     } else {
       console.warn('VideoPlayer component not available for seeking');
     }
+  }
+
+  function flushPendingSeek() {
+    if (pendingSeek === null) return;
+    const target = pendingSeek;
+    pendingSeek = null;
+    performSeek(target);
+  }
+
+  function seekOrQueue(time: number) {
+    if (transport === 'preparing') pendingSeek = time;
+    else performSeek(time);
+  }
+
+  /** Seek with 0.5 s of lead-in, for context. */
+  export function seekToTime(time: number) {
+    seekOrQueue(Math.max(0, time - 0.5));
   }
 
   /** Re-fetch the server-built caption track. */
@@ -96,17 +166,30 @@
   }
 </script>
 
-<VideoPlayer
-  bind:this={videoPlayerComponent}
-  {videoUrl}
-  {streamContentType}
-  {playbackMode}
-  {file}
-  {errorMessage}
-  {showOriginal}
-  on:retry={() => dispatch('retry')}
-  on:timeupdate={handleTimeUpdate}
-/>
+<div class="player-frame">
+  <VideoPlayer
+    bind:this={videoPlayerComponent}
+    {videoUrl}
+    {streamContentType}
+    {playbackMode}
+    {file}
+    {errorMessage}
+    {showOriginal}
+    on:retry={() => dispatch('retry')}
+    on:timeupdate={handleTimeUpdate}
+  />
+  <PlayerStatusOverlay {status} {downloadHref} on:retry={() => dispatch('retry')} />
+</div>
+
+{#if timeline && timeline.turns.length > 0}
+  <SpeakerTimeline
+    {timeline}
+    {currentTime}
+    labelFor={speakerLabel}
+    colorFor={markColor}
+    on:seek={(event) => seekOrQueue(event.detail.time)}
+  />
+{/if}
 
 <!-- Waveform visualization -->
 {#if hasWaveform}
@@ -122,6 +205,10 @@
 {/if}
 
 <style>
+  .player-frame {
+    position: relative;
+  }
+
   .waveform-section {
     inline-size: 100%;
   }

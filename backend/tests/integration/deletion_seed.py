@@ -395,6 +395,14 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
     )
     db.execute(
         text(
+            "INSERT INTO live_session (uuid, media_file_id, user_id, engine_id, state, language, "
+            "engine_requested, engine_resolved) "
+            "VALUES (gen_random_uuid(), :fid, :uid, 'ot-engine', 'ended', 'en', 'auto', 'parakeet')"
+        ),
+        params,
+    )
+    db.execute(
+        text(
             "INSERT INTO speaker_match (uuid, speaker1_id, speaker2_id, confidence) "
             "VALUES (gen_random_uuid(), :s1, :s2, 0.42)"
         ),

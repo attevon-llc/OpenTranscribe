@@ -62,7 +62,7 @@ export function groupProviders(
   return groups.filter((g) => g.providers.length > 0);
 }
 
-export type KeyRequirement = 'required' | 'optional' | 'none';
+type KeyRequirement = 'required' | 'optional' | 'none';
 
 export interface ConnectFields {
   apiKey: KeyRequirement;

@@ -18,7 +18,7 @@ from app.services.llm_types import LLMProvider
 from app.services.llm_types import LLMResponse
 from app.services.topic_extraction_service import TopicExtractionService
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
 
 TRANSCRIPT = "SPEAKER_00: We reviewed the schedule and agreed on the planning milestones."
 

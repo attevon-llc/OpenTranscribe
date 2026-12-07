@@ -26,6 +26,8 @@ from app.utils.speaker_labels import canonical_speaker_label
 from app.utils.transcript_builders import compute_speaker_stats
 from app.utils.transcript_builders import get_speaker_name
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 # --------------------------------------------------------------------------- priority
 
 

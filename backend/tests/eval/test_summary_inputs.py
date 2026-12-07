@@ -13,6 +13,8 @@ import pytest
 from tests.eval.summary_bench_support import load_bench
 from tests.eval.summary_bench_support import synthetic_transcript as _transcript
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 NAS = Path("/mnt/nas/opentranscribe-benchmarks")
 TURN_RE = re.compile(r"\n[A-Z_][A-Z0-9_]*:\s*\[\d+:\d+\]")  # the chunker's boundary pattern
 

@@ -27,6 +27,8 @@ from app.services.llm_types import LLMProvider
 from app.services.topic_extraction_service import TopicExtractionService
 from app.utils.llm_log_safety import describe_llm_text
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 SENTINEL = "Zorblatt-said-the-merger-price-is-4.2M-7731"
 
 

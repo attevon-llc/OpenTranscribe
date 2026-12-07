@@ -10,7 +10,7 @@ use ot_engine_live::asr::window::{RedecodeConfig, SpeechPoll};
 use ot_engine_live::asr::{AsrSessionCfg, LanguageCover, LiveAsr};
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::error::LiveError;
-use ot_engine_live::protocol::{Captions, LiveEngineKind, ServerEvent};
+use ot_engine_live::protocol::{Captions, DegradedWhat, LiveEngineKind, ServerEvent};
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
 use ot_engine_live::slots::SlotTable;
@@ -263,4 +263,100 @@ fn a_session_that_is_released_tells_the_decoder_once() {
     assert!(watching.ended.lock().unwrap().is_empty(), "still held");
     drop(session);
     assert_eq!(*watching.ended.lock().unwrap(), ["s1"]);
+}
+
+/// Fails the first `fail` windows it is given, then answers one word per half second.
+struct Flaky(std::sync::atomic::AtomicUsize, Vec<bool>);
+
+impl FamilyDecoder for Flaky {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn model(&self) -> &str {
+        "flaky"
+    }
+    fn word_separator(&self) -> &'static str {
+        " "
+    }
+    fn max_batch(&self) -> usize {
+        1
+    }
+    fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>> {
+        let call = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let ok = self.1.get(call).copied().unwrap_or(true);
+        batch
+            .iter()
+            .map(|r| {
+                if !ok {
+                    return Err(LiveError::Failed("scripted".to_owned()));
+                }
+                Ok(Decoded {
+                    words: vec![TimedWord {
+                        start: 0.0,
+                        end: 0.4,
+                        text: format!("w{}", r.samples.len() / 16_000),
+                        conf: 1.0,
+                    }],
+                    segment_ends: vec![0.4],
+                })
+            })
+            .collect()
+    }
+}
+
+fn is_degraded(e: &ServerEvent) -> bool {
+    matches!(
+        e,
+        ServerEvent::Degraded {
+            what: DegradedWhat::PartialsSkipped,
+            ..
+        }
+    )
+}
+
+#[test]
+fn a_run_of_skipped_windows_is_said_once_and_a_decoded_window_ends_the_run() {
+    let voice = Voice::default();
+    let factory_voice = voice.clone();
+    let speech: SpeechFactory = Arc::new(move || Ok(Box::new(factory_voice.clone())));
+    // Windows 1 and 2 fail, 3 decodes, 4 fails again.
+    let decoder = Flaky(Default::default(), vec![false, false, true, false]);
+    let engine = RedecodeEngine::start(
+        Arc::new(decoder),
+        RedecodeConfig::default(),
+        LanguageCover::every(),
+        speech,
+    )
+    .unwrap();
+    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    ring.write(0, &vec![0; 16_000 * 6], Instant::now()).unwrap();
+    let sink = EventSink::new();
+    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
+    let lease = slots
+        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
+        .unwrap();
+    let mut session = engine
+        .open(&cfg(Captions::Live, &ring, &sink), &lease)
+        .unwrap();
+    *voice.0.lock().unwrap() = SpeechPoll {
+        started_at: Some(SessionTime(0)),
+        ended_at: None,
+    };
+    let mut seen = Vec::new();
+    for second in 1..=4_u64 {
+        let want = engine.windows_decoded() + 1;
+        session.on_audio(&ring, SessionTime(second * 16_000));
+        let give_up = Instant::now() + Duration::from_secs(5);
+        while engine.windows_decoded() < want {
+            assert!(Instant::now() < give_up, "window {second} never decoded");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Let the answer's events reach the sink.
+        std::thread::sleep(Duration::from_millis(50));
+        seen.extend(sink.drain().into_iter().map(|f| f.event));
+    }
+    let degraded = seen.iter().filter(|e| is_degraded(e)).count();
+    assert_eq!(degraded, 2, "one per run of skipped windows: {seen:?}");
+    let order: Vec<bool> = seen.iter().map(is_degraded).collect();
+    assert!(order.first() == Some(&true), "the first skip is said first");
 }

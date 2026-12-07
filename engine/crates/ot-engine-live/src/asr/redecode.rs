@@ -10,7 +10,7 @@
 //! dispatched is dropped and counted, except an utterance's last: finals are delayed, never
 //! dropped.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -21,7 +21,9 @@ use super::window::{RedecodeConfig, SessionCore, SpeechPoll, Step, Window};
 use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
 use crate::clock::SessionTime;
 use crate::error::LiveError;
-use crate::protocol::{Captions, CommitPolicy, LatencyClass, LiveEngineKind};
+use crate::protocol::{
+    Captions, CommitPolicy, DegradedWhat, LatencyClass, LiveEngineKind, ServerEvent,
+};
 use crate::ring::PcmRing;
 use crate::sink::EventSink;
 use crate::slots::SlotLease;
@@ -67,6 +69,8 @@ struct Shared {
     core: Mutex<SessionCore>,
     hop: Duration,
     engine: Arc<Engine>,
+    /// The last partial window was skipped and the client has been told.
+    skipping: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -97,8 +101,7 @@ impl Shared {
         if read.start != window.start_sample || read.samples.len() != want {
             // The ring no longer holds the span (a consumer too far behind): no answer.
             self.engine.dropped.fetch_add(1, Ordering::Relaxed);
-            let step = lock(&self.core).apply(&window, None);
-            self.run(step);
+            self.answered(&window, None);
             return;
         }
         let endpoint = window.endpoint;
@@ -114,8 +117,27 @@ impl Shared {
     }
 
     fn answered(self: &Arc<Self>, window: &Window, answer: Option<&Decoded>) {
+        self.announce_skip(window, answer.is_some());
         let step = lock(&self.core).apply(window, answer);
         self.run(step);
+    }
+
+    /// Tells the client once per run of skipped windows (a late deadline, a failed decode, audio
+    /// the ring no longer held) that partials are missing; the next decoded window ends the run.
+    /// An utterance's last window is not announced: its final still commits what was heard.
+    fn announce_skip(&self, window: &Window, decoded: bool) {
+        if decoded {
+            self.skipping.store(false, Ordering::Relaxed);
+        } else if !window.endpoint && !self.skipping.swap(true, Ordering::Relaxed) {
+            self.sink.emit(
+                ServerEvent::Degraded {
+                    what: DegradedWhat::PartialsSkipped,
+                    from: Some(SessionTime(window.start_sample).seconds()),
+                    to: Some(SessionTime(window.end_sample).seconds()),
+                },
+                SessionTime(window.end_sample),
+            );
+        }
     }
 }
 
@@ -281,6 +303,7 @@ impl LiveAsr for RedecodeEngine {
             )),
             hop: Duration::from_millis(u64::from(self.cfg.hop_ms)),
             engine: Arc::clone(&self.engine),
+            skipping: AtomicBool::new(false),
         });
         Ok(Box::new(Session {
             shared,

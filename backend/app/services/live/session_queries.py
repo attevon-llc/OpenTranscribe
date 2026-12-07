@@ -11,12 +11,14 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
 
 from app.models.live_session import CONTROL_STATES
 from app.models.live_session import LiveSession
+from app.models.live_session import LiveSessionCheckpoint
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.organization import Organization
@@ -194,3 +196,66 @@ def organization_uuid_of(db: Session, organization_id: int) -> uuid_pkg.UUID | N
     return db.execute(
         select(Organization.uuid).where(Organization.id == organization_id)
     ).scalar_one_or_none()
+
+
+def lock_session_by_uuid(db: Session, session_uuid: uuid_pkg.UUID) -> LiveSession | None:
+    """The session row locked ``FOR UPDATE`` (``uq`` on ``uuid``).
+
+    Two ``SessionEnded`` calls for one session queue on this lock; the second reads the state the
+    first left behind.
+    """
+    return db.execute(
+        select(LiveSession).where(LiveSession.uuid == session_uuid).with_for_update()
+    ).scalar_one_or_none()
+
+
+def get_file_for_update(db: Session, media_file_id: int) -> MediaFile:
+    """The session's file, locked for the writes that end the session."""
+    return db.execute(
+        select(MediaFile).where(MediaFile.id == media_file_id).with_for_update()
+    ).scalar_one()
+
+
+def mark_ended(db: Session, row: LiveSession, reason: str, now: datetime) -> None:
+    """``-> ended`` with the reason the engine reports."""
+    row.state = "ended"
+    row.end_reason = reason
+    row.ended_at = now
+    db.flush()
+
+
+def reopen_for_retry(db: Session, session_uuid: uuid_pkg.UUID) -> None:
+    """``ended -> ending`` again, so the engine's retry of ``SessionEnded`` runs the end once more.
+
+    Used only when the hand-off to batch failed after the end was committed.
+    """
+    db.execute(
+        update(LiveSession)
+        .where(LiveSession.uuid == session_uuid, LiveSession.state == "ended")
+        .values(state="ending", ended_at=None)
+    )
+
+
+def delete_checkpoints(db: Session, live_session_id: int) -> None:
+    """Drop the checkpoint rows once the draft holds what they carried (``uq`` on the pair)."""
+    db.execute(
+        delete(LiveSessionCheckpoint).where(
+            LiveSessionCheckpoint.live_session_id == live_session_id
+        )
+    )
+
+
+def store_archive(
+    db: Session, live_session_id: int, object_key: str, size_bytes: int, sha256: str
+) -> None:
+    """Record what the engine reports about the archive object (key, size, SHA-256 hex).
+
+    A session with no archive object stores nothing.
+    """
+    if not object_key:
+        return
+    db.execute(
+        update(LiveSession)
+        .where(LiveSession.id == live_session_id)
+        .values(archive={"object_key": object_key, "bytes": size_bytes, "sha256": sha256})
+    )

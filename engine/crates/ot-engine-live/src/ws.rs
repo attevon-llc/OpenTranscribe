@@ -11,7 +11,7 @@
 //! (`protocols`, `max_message_size`, `on_failed_upgrade`); RFC 6455 §1.9, §4.2.2, §7.4.
 
 use std::sync::Arc;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{RawQuery, State};
@@ -19,7 +19,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use futures_util::SinkExt;
-use futures_util::stream::SplitSink;
+use futures_util::StreamExt;
+use futures_util::stream::{SplitSink, SplitStream};
 use ot_engine_core::live_metrics::{PhaseLabels, StartPhase};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -218,6 +219,29 @@ pub(crate) async fn writer(
         res = run => if let Err(e) = res {
             tracing::debug!(error = %e, "live socket writer stopped");
         },
+    }
+}
+
+/// Reads and discards what the client still sends after the engine's Close, until the client's
+/// own Close (or the end of the stream), for at most `within`.
+///
+/// Dropping a TCP socket that holds unread data resets the connection, and the client then loses
+/// the Close frame still on its way. RFC 6455 §7.1.1 has the server wait for the peer's Close
+/// before it closes the TCP connection, and tungstenite's `WebSocket::close` docs say to keep
+/// reading until the handshake completes. The wait is bounded, so a client that never answers
+/// cannot hold the session's task.
+///
+/// Docs: <https://docs.rs/tungstenite/0.29.0/tungstenite/protocol/struct.WebSocket.html#method.close>
+pub(crate) async fn await_peer_close(rx: &mut SplitStream<WebSocket>, within: Duration) {
+    let drain = async {
+        while let Some(Ok(msg)) = rx.next().await {
+            if matches!(msg, Message::Close(_)) {
+                break;
+            }
+        }
+    };
+    if tokio::time::timeout(within, drain).await.is_err() {
+        tracing::debug!("client did not answer the close in time");
     }
 }
 

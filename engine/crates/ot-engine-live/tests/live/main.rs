@@ -28,3 +28,4 @@ mod voiceprint_sync;
 mod whisper;
 mod ws;
 mod ws_identity;
+mod ws_revoke;

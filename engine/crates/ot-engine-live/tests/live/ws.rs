@@ -26,7 +26,7 @@ use ot_engine_live::service::SessionAdmission;
 
 use crate::common::{Harness, ORIGIN, claims, serve, serve_with, settings};
 
-type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
+pub(crate) type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 const START: &str = r#"{"type":"start","v":1,"language":"en","engine":"auto","lookahead_ms":160,"sample_rate":16000,"format":"pcm_s16le","frame_ms":40}"#;
 

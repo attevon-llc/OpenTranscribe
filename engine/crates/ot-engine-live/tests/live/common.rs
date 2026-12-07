@@ -96,6 +96,7 @@ pub(crate) fn settings() -> LiveSettings {
     let mut s = LiveSettings::new(ENGINE, vec![ORIGIN.to_owned()], 2, Duration::from_secs(30));
     s.start_timeout = Duration::from_millis(300);
     s.stall_limit = Duration::from_millis(500);
+    s.close_grace = Duration::from_millis(500);
     s.check_every = Duration::from_millis(50);
     s
 }

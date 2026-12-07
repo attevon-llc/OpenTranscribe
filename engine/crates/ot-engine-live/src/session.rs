@@ -48,7 +48,7 @@ use crate::segments::FinalSegment;
 use crate::service::LiveService;
 use crate::sink::EventSink;
 use crate::slots::SlotLease;
-use crate::ws::{CONTROL_CAPACITY, Control, MAX_FRAME_MS, unix_now_us, writer};
+use crate::ws::{CONTROL_CAPACITY, Control, MAX_FRAME_MS, await_peer_close, unix_now_us, writer};
 
 /// Audio the client may keep unsent, ms (`WebSocket.bufferedAmount` ≤ 64 000 bytes).
 const SEND_BUFFER_MS: u32 = 2_000;
@@ -167,6 +167,9 @@ pub(crate) async fn run(
     }
     drop(ctl_tx);
     match tokio::time::timeout(svc.settings.stall_limit, writer).await {
+        Ok(Ok(())) if !ending.abandon => {
+            await_peer_close(&mut rx, svc.settings.close_grace).await;
+        }
         Ok(Ok(())) => {}
         Ok(Err(e)) => tracing::warn!(error = %e, "live writer task failed"),
         Err(_) => stop_writer.cancel(),

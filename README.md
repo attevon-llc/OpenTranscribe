@@ -132,11 +132,12 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Multi-Provider LLM Support**: Use local vLLM or Ollama, or OpenAI, Anthropic, OpenRouter, Groq, Google Gemini, Tinfoil, or the cloud-native **Amazon Bedrock** and **Google Vertex AI** (no API key needed — credentials come from the IAM chain or Google Application Default Credentials)
 - **Intelligent Section Processing**: Automatically handles transcripts of any length using section-by-section analysis
 - **Custom AI Prompts**: Create and manage custom summarization prompts for different content types
-- **LLM Configuration Management**: User-specific LLM settings with encrypted API key storage
+- **LLM Configuration Management**: Add connections in a guided stepper, test each one, pick a different model for each task (summaries, chat, speaker suggestions, topics), and see health and estimated cost per connection. API keys are encrypted and write-only: once saved they cannot be read back. See [Bring your own model](docs-site/docs/features/bring-your-own-model.md)
 - **Provider Testing**: Test LLM connections and validate configurations before use
 - **Real-Time Topic Extraction**: AI-powered topic extraction with granular progress notifications
 - **LLM Output Language**: Generate AI summaries in 12 different languages (English, Spanish, French, German, etc.)
-- **Model Discovery**: Automatic discovery of available models for vLLM, Ollama, and Anthropic providers
+- **Model Discovery**: Automatic discovery of available models for vLLM, Ollama, Anthropic, Groq, Gemini, Tinfoil and other OpenAI-compatible providers
+- **Transcript Import**: Add an SRT, WebVTT, SBV or OpenTranscribe JSON transcript you already have as a searchable, summarizable file with no media; JSON export round-trips. See [Transcript import](docs-site/docs/features/transcript-import.md)
 - **Auto-Cleanup Garbage Segments**: Automatic detection and cleanup of erroneous transcription segments
 
 ### 💬 **Collaboration Features**

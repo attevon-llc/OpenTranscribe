@@ -1,5 +1,5 @@
 //! Logs: `tracing` to stderr, JSON or text per `observability.log_format`, filtered by
-//! `RUST_LOG` (default `info`), the diar-native logging policy [MP §3.9].
+//! `RUST_LOG` (default `info`), the v0.7.0 sidecar's logging policy [MP §3.9].
 //!
 //! Docs: <https://docs.rs/tracing-subscriber/0.3.23/tracing_subscriber/fmt/index.html>.
 

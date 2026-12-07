@@ -16,7 +16,7 @@
 //!   engine 503, a model this engine does not serve 404 `model_not_found`.
 //!
 //! The admission class comes from `x-ot-priority` (`interactive`, the default, `bulk` or
-//! `backfill`), as on the diar-native compatible routes. The routes sit behind the internal
+//! `backfill`), as on the v0.7.0 sidecar-compatible routes. The routes sit behind the internal
 //! secret when `auth.compat_routes_require_secret` is set: the provider's
 //! `SEARCH_EMBEDDING_REMOTE_API_KEY` is then the engine secret.
 //!

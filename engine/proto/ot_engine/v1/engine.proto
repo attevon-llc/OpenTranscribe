@@ -16,7 +16,7 @@
 //
 //   1. Field numbers and enum values are never reused. A removed field or value is listed
 //      with `reserved` (its number and its name).
-//   2. proto3 drops fields it does not know without telling anyone. That is the diar-native
+//   2. proto3 drops fields it does not know without telling anyone. That is the v0.7.0 sidecar
 //      `device` incident (backend/app/transcription/CLAUDE.md): an old server ignored a new
 //      field and answered as if it had obeyed it. So every request carries
 //      `required_features`, the feature names its populated fields need, and the engine answers
@@ -74,7 +74,7 @@ service Jobs {
   rpc Forget(ForgetRequest) returns (ForgetReply);
 }
 
-// Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+// Speaker embeddings for given windows of a recording (replaces the v0.7.0 sidecar's /embed_window), and
 // the cross-file clustering of finished voiceprints (same role: speakers).
 service Embed {
   // One vector per item, in request order.

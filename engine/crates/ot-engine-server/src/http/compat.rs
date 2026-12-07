@@ -1,5 +1,5 @@
-//! The diar-native compatible routes: `POST /diarize` and `POST /embed_window`, with the request
-//! and response bodies of diar-native's `docs/API.md`, so the backend's existing client
+//! The v0.7.0 sidecar-compatible routes: `POST /diarize` and `POST /embed_window`, with the request
+//! and response bodies of the v0.7.0 sidecar's `docs/API.md`, so the backend's existing client
 //! (`diarizer_native.py`, `native_embedding_client.py`) works unchanged against the engine.
 //!
 //! Differences from the old sidecar, all additive or stricter:
@@ -98,7 +98,7 @@ struct DiarizeReply {
     centroids: Vec<Vec<f32>>,
     num_speakers: u32,
     rttm: String,
-    /// diar-native's shape: a verdict per label, present only when genders were computed.
+    /// the v0.7.0 sidecar's shape: a verdict per label, present only when genders were computed.
     #[serde(skip_serializing_if = "Option::is_none")]
     speaker_gender: Option<BTreeMap<String, GenderOut>>,
     stage_timings: Value,
@@ -197,7 +197,7 @@ fn class_of(headers: &HeaderMap) -> Result<Class, Failure> {
     }
 }
 
-/// A failed request: status, the diar-native `error_class`, a message and an optional retry.
+/// A failed request: status, the sidecar's `error_class`, a message and an optional retry.
 struct Failure {
     status: StatusCode,
     class: &'static str,

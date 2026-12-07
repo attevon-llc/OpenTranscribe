@@ -241,7 +241,7 @@ class Jobs:
 
 
 class EmbedStub:
-    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+    """Speaker embeddings for given windows of a recording (replaces the v0.7.0 sidecar's /embed_window), and
     the cross-file clustering of finished voiceprints (same role: speakers).
     """
 
@@ -264,7 +264,7 @@ class EmbedStub:
 
 
 class EmbedServicer:
-    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+    """Speaker embeddings for given windows of a recording (replaces the v0.7.0 sidecar's /embed_window), and
     the cross-file clustering of finished voiceprints (same role: speakers).
     """
 
@@ -307,7 +307,7 @@ def add_EmbedServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class Embed:
-    """Speaker embeddings for given windows of a recording (replaces diar-native's /embed_window), and
+    """Speaker embeddings for given windows of a recording (replaces the v0.7.0 sidecar's /embed_window), and
     the cross-file clustering of finished voiceprints (same role: speakers).
     """
 

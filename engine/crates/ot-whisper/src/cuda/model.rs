@@ -11,7 +11,7 @@ use super::rows::{RowSets, Site};
 use super::weights::DeviceWeights;
 use crate::kernels::WhisperRuntime;
 use crate::kernels::enc::{EncoderGlue, Gelu, LN_EPS, Norm};
-use crate::manifest::Dims;
+use crate::manifest::{Dims, WeightDtype};
 use crate::mel::MelError;
 use crate::mel::device::DeviceMel;
 use crate::observe::{Direction, ModelObserver, NoObserver, TransferKind};
@@ -27,6 +27,9 @@ pub struct DeviceModel<'r> {
     pub(super) plans: Arc<InvariantPlans>,
     pub(super) glue: EncoderGlue,
     pub(super) gelu: Gelu,
+    /// The INT8 passes, on a model with INT8 weights.
+    #[cfg(feature = "int8")]
+    pub(super) q8: Option<crate::kernels::q8::Q8Glue>,
     pub(super) observer: Arc<dyn ModelObserver>,
 }
 
@@ -92,17 +95,30 @@ impl<'r> DeviceModel<'r> {
                 InvariantPlans::new(rows, Some(TuneTable::open(&tune.models, key)), tune.tuning)
             }
         };
+        if weights.manifest().dtype == WeightDtype::I8 && !cfg!(feature = "int8") {
+            return Err(DeviceError::Shape(
+                "an INT8 export needs ot-whisper's `int8` feature (cudakit's INT8 operands)".into(),
+            ));
+        }
         let device_weights = DeviceWeights::upload(runtime.stream(), weights)?;
         options.observer.transfer(
             Direction::H2d,
             TransferKind::Weights,
             device_weights.bytes() as u64,
         );
+        #[cfg(feature = "int8")]
+        let q8 = if device_weights.has_int8() {
+            Some(crate::kernels::q8::Q8Glue::load(runtime)?)
+        } else {
+            None
+        };
         let model = Self {
             weights: device_weights,
             plans: Arc::new(plans),
             glue: EncoderGlue::load(runtime)?,
             gelu: Gelu::load(runtime)?,
+            #[cfg(feature = "int8")]
+            q8,
             observer: options.observer,
             runtime,
         };

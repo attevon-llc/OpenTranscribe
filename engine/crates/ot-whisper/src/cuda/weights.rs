@@ -1,4 +1,5 @@
-//! An exported model on the device: every tensor of its manifest as FP16, uploaded once.
+//! An exported model on the device: every tensor of its manifest as FP16 (an INT8 export's
+//! INT8 products as INT8 with their scales), uploaded once.
 //!
 //! The device arithmetic is FP16 storage (WN-2), so an FP32 export (the oracle mode) is rounded
 //! to nearest even on upload, the rounding [`crate::export`] applies to an FP16 export; the two
@@ -49,11 +50,22 @@ pub fn fp16_bits(weights: &ModelWeights, name: &str) -> Result<Vec<u16>, Weights
     }
 }
 
-/// Every tensor of a model, FP16 on the device, by its [`layout`] name.
+/// An INT8 weight on the device with its FP32 scale per output row ([`crate::quant`]).
+#[derive(Debug)]
+pub struct Int8Weight {
+    /// `[outputs][inputs]` INT8.
+    pub q: CudaSlice<i8>,
+    /// `[outputs]`.
+    pub scale: CudaSlice<f32>,
+}
+
+/// Every tensor of a model on the device by its [`layout`] name: FP16, except the INT8
+/// products of an INT8 export ([`layout::int8_products`]), which have no FP16 copy.
 #[derive(Debug)]
 pub struct DeviceWeights {
     dims: Dims,
     tensors: HashMap<String, CudaSlice<u16>>,
+    int8: HashMap<String, Int8Weight>,
 }
 
 impl DeviceWeights {
@@ -66,11 +78,42 @@ impl DeviceWeights {
     pub fn upload(stream: &Arc<CudaStream>, weights: &ModelWeights) -> Result<Self, DeviceError> {
         let dims = weights.manifest().dims;
         let mut tensors = HashMap::new();
+        let mut int8 = HashMap::new();
         for (name, _) in layout::tensor_shapes(&dims) {
-            let bits = fp16_bits(weights, &name)?;
-            tensors.insert(name, stream.clone_htod(&bits)?);
+            if weights.dtype(&name)? == Dtype::I8 {
+                let q: Vec<i8> = weights
+                    .bytes(&name)?
+                    .iter()
+                    .map(|b| i8::from_le_bytes([*b]))
+                    .collect();
+                let scale = weights.f32(&layout::qscale(&name))?;
+                let weight = Int8Weight {
+                    q: stream.clone_htod(&q)?,
+                    scale: stream.clone_htod(&scale)?,
+                };
+                int8.insert(name, weight);
+            } else {
+                let bits = fp16_bits(weights, &name)?;
+                tensors.insert(name, stream.clone_htod(&bits)?);
+            }
         }
-        Ok(Self { dims, tensors })
+        Ok(Self {
+            dims,
+            tensors,
+            int8,
+        })
+    }
+
+    /// The INT8 weight called `name`, when the export stores it so.
+    #[must_use]
+    pub fn int8(&self, name: &str) -> Option<&Int8Weight> {
+        self.int8.get(name)
+    }
+
+    /// Whether any weight is INT8 (an INT8 export).
+    #[must_use]
+    pub fn has_int8(&self) -> bool {
+        !self.int8.is_empty()
     }
 
     /// The model's dimensions.
@@ -112,6 +155,11 @@ impl DeviceWeights {
     /// Device bytes the weights take.
     #[must_use]
     pub fn bytes(&self) -> usize {
-        self.tensors.values().map(|t| t.len() * 2).sum()
+        let int8: usize = self
+            .int8
+            .values()
+            .map(|w| w.q.len() + w.scale.len() * 4)
+            .sum();
+        self.tensors.values().map(|t| t.len() * 2).sum::<usize>() + int8
     }
 }

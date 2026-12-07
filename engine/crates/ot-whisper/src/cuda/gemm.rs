@@ -84,6 +84,107 @@ impl DeviceModel<'_> {
     }
 }
 
+/// One INT8 linear layer: INT8 weight `[outputs][inputs]`, its FP32 scale per output and the
+/// FP16 bias.
+#[cfg(feature = "int8")]
+#[derive(Debug, Clone, Copy)]
+pub struct Int8Layer<'a> {
+    /// The weight, `b` of the product.
+    pub w: &'a CudaView<'a, i8>,
+    /// `[outputs]`.
+    pub sw: &'a CudaView<'a, f32>,
+    /// `[outputs]` FP16.
+    pub b: &'a CudaView<'a, u16>,
+}
+
+/// The device buffers of a W8A8 product: the quantized activations, their scales and the INT32
+/// sums, for up to `rows` rows of the widest product.
+#[cfg(feature = "int8")]
+#[derive(Debug)]
+pub struct Int8Scratch {
+    q: cudakit::cudarc::driver::CudaSlice<i8>,
+    sx: cudakit::cudarc::driver::CudaSlice<f32>,
+    acc: cudakit::cudarc::driver::CudaSlice<i32>,
+}
+
+#[cfg(feature = "int8")]
+impl Int8Scratch {
+    /// Buffers for products of up to `rows` rows, `inputs` and `outputs` wide at most.
+    ///
+    /// # Errors
+    ///
+    /// The driver's error when an allocation fails; cudakit's `DimensionOverflow`.
+    pub fn new(
+        stream: &std::sync::Arc<cudakit::cudarc::driver::CudaStream>,
+        rows: usize,
+        inputs: usize,
+        outputs: usize,
+    ) -> Result<Self, DeviceError> {
+        Ok(Self {
+            q: stream.alloc_zeros(cudakit::element_count("int8 activations", &[rows, inputs])?)?,
+            sx: stream.alloc_zeros(rows.max(1))?,
+            acc: stream.alloc_zeros(cudakit::element_count("int8 sums", &[rows, outputs])?)?,
+        })
+    }
+
+    /// Rows one call takes at most.
+    #[must_use]
+    pub fn rows(&self) -> usize {
+        self.sx.len()
+    }
+}
+
+#[cfg(feature = "int8")]
+impl DeviceModel<'_> {
+    /// `y = round(dequant(quant(x) · wᵀ) + b)` over `rows` rows, `(x, y)` (W8A8, quantization plan
+    /// section 5.2): each row of `x` quantized to INT8 with its own scale (`wenc_q8_rows`), the
+    /// INT8 × INT8 → INT32 product through the key's one plan, and `wenc_q8_dequant` back to
+    /// FP16 with the bias. Integer sums are exact and the passes work per row and per element,
+    /// so row `r` of `y` does not depend on the other rows (OD-1).
+    ///
+    /// # Errors
+    ///
+    /// [`DeviceError::Shape`] when a buffer is not the product's size, `rows` exceeds the
+    /// scratch, or the model has no INT8 weights; cudakit's error when a plan or launch fails.
+    pub fn linear_w8a8(
+        &self,
+        (site, rows): (Site, usize),
+        (x, y): (&CudaView<'_, u16>, &mut CudaViewMut<'_, u16>),
+        layer: Int8Layer<'_>,
+        scratch: &mut Int8Scratch,
+    ) -> Result<(), DeviceError> {
+        let gpu = self.runtime.gpu();
+        let q8 = self
+            .q8
+            .as_ref()
+            .ok_or_else(|| DeviceError::Shape("an INT8 product on an FP16 model".into()))?;
+        let (outputs, inputs) = shape(rows, x.len(), layer.w.len(), y.len())?;
+        if rows > scratch.rows()
+            || rows * inputs > scratch.q.len()
+            || rows * outputs > scratch.acc.len()
+        {
+            return Err(DeviceError::Shape(format!(
+                "an INT8 product of {rows} x {inputs} -> {outputs} is larger than its scratch"
+            )));
+        }
+        let stream = gpu.stream();
+        let mut q = scratch.q.slice_mut(..rows * inputs);
+        let mut sx = scratch.sx.slice_mut(..rows);
+        q8.quantize_rows(stream, x, &mut q, &mut sx)?;
+        let spec = Matmul::linear(rows, outputs, inputs, Operands::I8).with_output(Output::I32);
+        let plan = self.plans.plan(gpu, site, spec)?;
+        let mut acc = scratch.acc.slice_mut(..rows * outputs);
+        gpu.matmul(&plan, Scale::OVERWRITE, &q.as_view(), layer.w, &mut acc)?;
+        let out = crate::kernels::q8::Dequant {
+            sx: &sx.as_view(),
+            sw: layer.sw,
+            b: layer.b,
+        };
+        q8.dequantize(stream, &acc.as_view(), out, y)?;
+        Ok(())
+    }
+}
+
 /// `(outputs, inputs)` of a product over `rows` rows from its buffer lengths: `x`
 /// `[rows][inputs]`, `w` `[outputs][inputs]`, `y` `[rows][outputs]`.
 ///

@@ -53,6 +53,7 @@ mod real {
     use ot_engine_gpu::batcher::BatcherConfig;
     use ot_engine_gpu::pcm::PcmArena;
     use ot_engine_gpu::registry::residency;
+    use ot_whisper::manifest::{Manifest, WeightDtype};
 
     use super::super::{ENGINE_ID, Recogniser, SileroFile, VadPool};
     use crate::gpu_glue::CardLedger;
@@ -60,6 +61,26 @@ mod real {
 
     /// VAD models kept loaded between jobs.
     const VAD_IDLE: usize = 4;
+
+    /// Refuses an export whose storage is not the configured `native.weights`: `"f16"` serves an
+    /// FP16 (or the FP32 oracle) export, `"i8"` only an INT8 one, so a setting and a directory
+    /// that disagree fail at load instead of running the other arithmetic.
+    fn check_weights(weights: NativeWeights, dir: &str) -> Result<(), String> {
+        let manifest = Manifest::load(std::path::Path::new(dir))
+            .map_err(|e| format!("native.dir {dir}: {e}"))?;
+        let fits = match weights {
+            NativeWeights::F16 => manifest.dtype != WeightDtype::I8,
+            NativeWeights::I8 => manifest.dtype == WeightDtype::I8,
+        };
+        if fits {
+            Ok(())
+        } else {
+            Err(format!(
+                "native.weights = {weights:?} but native.dir {dir} holds a {:?} export",
+                manifest.dtype
+            ))
+        }
+    }
 
     /// Where the model runs, and the card ledger it leases from on CUDA (the one another
     /// registration opened, or a new one).
@@ -112,9 +133,14 @@ mod real {
                 "backend = \"ct2\": the CTranslate2 bridge is not built into this engine".into(),
             );
         }
-        if m.native.weights == NativeWeights::I8 {
-            return Err("native.weights = \"i8\": this build has no INT8 Whisper encoder".into());
+        if m.native.weights == NativeWeights::I8 && !cfg!(feature = "int8-whisper") {
+            return Err(
+                "native.weights = \"i8\": this build has no INT8 Whisper encoder (feature \
+                 int8-whisper, in the cuda-rtx30 and cuda images)"
+                    .into(),
+            );
         }
+        check_weights(m.native.weights, &m.native.dir)?;
         let descriptor = Descriptors::embedded()
             .and_then(|d| d.by_engine_id(ENGINE_ID).cloned())
             .map_err(|e| e.to_string())?;

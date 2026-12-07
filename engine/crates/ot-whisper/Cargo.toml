@@ -48,6 +48,11 @@ ot-whisper-ptx-sm80 = { workspace = true, optional = true }
 kernels = ["kernels-sm75", "kernels-sm80"]
 kernels-sm75 = ["dep:ot-whisper-ptx-sm75"]
 kernels-sm80 = ["kernels-sm75", "dep:ot-whisper-ptx-sm80"]
+# The W8A8 encoder (quantization plan section 5.2): its INT8 products are cuBLASLt IMMA through
+# cudakit's `Operands::I8`, the U14 patch (engine/upstream), so this builds only against the
+# patched source (`cargo xtask upstream vendor`; engine/README.md, "Patched upstream crates"),
+# as `parakeet` does against U1. An INT8 export loads only in a build with it.
+int8 = []
 
 [[test]]
 name = "kernels_gpu"

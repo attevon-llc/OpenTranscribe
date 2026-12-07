@@ -66,11 +66,15 @@ uuid = { workspace = true, features = ["v4"] }
 [features]
 default = []
 cpu = ["ot-engine-diar/cpu", "gender"]
-cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "gender", "ot-engine-diar/kernels"]
-cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "gender", "ot-engine-diar/kernels"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels"]
+cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels"]
 # Wave 2 (plan section 2.2). The VAD has no feature: it is native and in every image. Parakeet comes
 # with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
 parakeet = ["ot-engine-asr/parakeet"]
+# The INT8 Whisper encoder (`native.weights = "i8"`): ot-whisper's `int8`, which needs cudakit's
+# U14 patch, so it comes with the CUDA images (which vendor it) and not with `kernels` (the gate's
+# legs, which do not).
+int8-whisper = ["native-whisper", "ot-whisper/int8"]
 ct2 = ["ot-engine-asr/ct2"]
 ct2-cuda = ["ot-engine-asr/ct2-cuda"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]

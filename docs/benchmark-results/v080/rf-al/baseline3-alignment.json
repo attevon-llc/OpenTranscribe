@@ -1,0 +1,477 @@
+{
+ "schema": "rf-al-baseline3-alignment/v1",
+ "date": "2026-12-06",
+ "engine_commit": "f4da6fd8d9f5d7deab34444d4db17ee05f6830b9 (+ uncommitted align_bench example)",
+ "device": "RTX 3080 Ti (GPU 1, CUDA_DEVICE_ORDER=PCI_BUS_ID), FP16 CTC path; engine build: ot-engine-server --release --features cuda-rtx30 (patched scriptrs vendored)",
+ "host_note": "The host load average was 40 to 80 on 8 cores (OpenProcessor has priority, all runs niced), so wall times are inflated and noisy, most of all the CPU stages (VAD, decode) and every CPU leg; GPU stage seconds are stable across runs.",
+ "model": "facebook/wav2vec2-base-960h@22aad52d435eb6dbaf354bdad9b0da84ce7d6156",
+ "chunk_limit_s": 10.0,
+ "files": {
+  "karpathy_full": {
+   "audio_s": 3991.243,
+   "speech_s": 3903.2,
+   "segments": 159,
+   "longest_segment_s": 29.4,
+   "words": 14977,
+   "accuracy": {
+    "whisper_dtw": {
+     "start": {
+      "n": 14449,
+      "median_abs_s": 0.03,
+      "p90_abs_s": 0.07,
+      "bias_s": -0.03,
+      "bias_corrected_median_abs_s": 0.010000000000000002,
+      "pct_within_20ms": 18.928645581009068,
+      "pct_within_50ms": 85.23081182088725,
+      "pct_within_100ms": 91.97176275174752,
+      "pct_within_200ms": 95.43220984151152,
+      "bias_corrected_pct_within_100ms": 92.65693127552079
+     },
+     "end": {
+      "n": 14449,
+      "median_abs_s": 0.03,
+      "p90_abs_s": 0.05,
+      "bias_s": -0.03,
+      "bias_corrected_median_abs_s": 0.010000000000000002,
+      "pct_within_20ms": 20.47200498304381,
+      "pct_within_50ms": 92.6084850162641,
+      "pct_within_100ms": 98.80960620112118,
+      "pct_within_200ms": 99.2594643227905,
+      "bias_corrected_pct_within_100ms": 98.98262855560938
+     },
+     "wer_errors": 698,
+     "ref_words": 14750,
+     "hyp_words": 14977
+    },
+    "ctc_gpu": {
+     "start": {
+      "n": 14449,
+      "median_abs_s": 0.048,
+      "p90_abs_s": 0.231,
+      "bias_s": 0.043,
+      "bias_corrected_median_abs_s": 0.035,
+      "pct_within_20ms": 22.91508062841719,
+      "pct_within_50ms": 52.1627794311025,
+      "pct_within_100ms": 75.81839573672919,
+      "pct_within_200ms": 88.01993217523705,
+      "bias_corrected_pct_within_100ms": 81.27206035019725
+     },
+     "end": {
+      "n": 14449,
+      "median_abs_s": 0.026,
+      "p90_abs_s": 0.07,
+      "bias_s": -0.012,
+      "bias_corrected_median_abs_s": 0.023000000000000003,
+      "pct_within_20ms": 40.11350266454426,
+      "pct_within_50ms": 79.90172330265071,
+      "pct_within_100ms": 95.39068447643436,
+      "pct_within_200ms": 98.45664059796526,
+      "bias_corrected_pct_within_100ms": 95.14153228597135
+     },
+     "wer_errors": 698,
+     "ref_words": 14750,
+     "hyp_words": 14977
+    },
+    "whisperx_cpu": {
+     "start": {
+      "n": 14449,
+      "median_abs_s": 0.049,
+      "p90_abs_s": 0.234,
+      "bias_s": 0.045,
+      "bias_corrected_median_abs_s": 0.034999999999999996,
+      "pct_within_20ms": 22.81126721572427,
+      "pct_within_50ms": 51.422243753893,
+      "pct_within_100ms": 75.45850923939373,
+      "pct_within_200ms": 87.94380233926223,
+      "bias_corrected_pct_within_100ms": 81.43124091632639
+     },
+     "end": {
+      "n": 14449,
+      "median_abs_s": 0.024,
+      "p90_abs_s": 0.085,
+      "bias_s": 0.007,
+      "bias_corrected_median_abs_s": 0.024,
+      "pct_within_20ms": 44.48750778600595,
+      "pct_within_50ms": 78.17842065194823,
+      "pct_within_100ms": 92.55311786282788,
+      "pct_within_200ms": 97.25932590490692,
+      "bias_corrected_pct_within_100ms": 93.13447297390823
+     },
+     "wer_errors": 698,
+     "ref_words": 14750,
+     "hyp_words": 14977
+    }
+   },
+   "gpu_timing": {
+    "on": {
+     "align_stage_s": 10.429,
+     "solo_wall_s": 49.47,
+     "concurrent_wall_s": 101.82,
+     "align_share_of_solo_wall_pct": 21.1,
+     "align_s_per_audio_hour": 9.41,
+     "align_s_per_speech_hour": 9.62,
+     "align_x_realtime_speech": 374.0
+    },
+    "on2": {
+     "align_stage_s": 12.204,
+     "solo_wall_s": 112.83,
+     "concurrent_wall_s": 214.7,
+     "align_share_of_solo_wall_pct": 10.8,
+     "align_s_per_audio_hour": 11.01,
+     "align_s_per_speech_hour": 11.26,
+     "align_x_realtime_speech": 320.0
+    },
+    "off": {
+     "solo_wall_s": 40.4,
+     "concurrent_wall_s": 42.56
+    },
+    "off2": {
+     "solo_wall_s": 48.46,
+     "concurrent_wall_s": 51.66
+    }
+   },
+   "whisperx_cpu": {
+    "device": "whisperx-3.8.6-cpu-4t",
+    "align_s": 1978.5606093090028,
+    "cpu_s": 2099.9423725939996,
+    "load_s": 0.4726492139743641,
+    "words_retimed": 14977,
+    "words_untimed": 0,
+    "cpu_s_per_speech_hour": 1937.0,
+    "gpu_speedup_vs_whisperx_cpu_stage_time": 189.7,
+    "gpu_speedup_vs_whisperx_cpu_cpu_seconds": 201.4
+   }
+  },
+  "ES2004a": {
+   "audio_s": 1049.355,
+   "speech_s": 886.0,
+   "segments": 30,
+   "longest_segment_s": 91.8,
+   "words": 2020,
+   "accuracy": {
+    "whisper_dtw": {
+     "start": {
+      "n": 1906,
+      "median_abs_s": 0.05,
+      "p90_abs_s": 0.32,
+      "bias_s": -0.03,
+      "bias_corrected_median_abs_s": 0.04000000000000001,
+      "pct_within_20ms": 30.325288562434416,
+      "pct_within_50ms": 55.71878279118573,
+      "pct_within_100ms": 74.34417628541448,
+      "pct_within_200ms": 84.57502623294859,
+      "bias_corrected_pct_within_100ms": 76.49527806925498
+     },
+     "end": {
+      "n": 1906,
+      "median_abs_s": 0.05,
+      "p90_abs_s": 0.47,
+      "bias_s": -0.04,
+      "bias_corrected_median_abs_s": 0.04,
+      "pct_within_20ms": 28.38405036726128,
+      "pct_within_50ms": 53.56768100734523,
+      "pct_within_100ms": 72.29800629590765,
+      "pct_within_200ms": 82.52885624344177,
+      "bias_corrected_pct_within_100ms": 76.1280167890871
+     },
+     "wer_errors": 735,
+     "ref_words": 2614,
+     "hyp_words": 2020
+    },
+    "ctc_gpu": {
+     "start": {
+      "n": 1906,
+      "median_abs_s": 0.057,
+      "p90_abs_s": 0.121,
+      "bias_s": 0.055,
+      "bias_corrected_median_abs_s": 0.019999999999999997,
+      "pct_within_20ms": 7.030430220356768,
+      "pct_within_50ms": 41.133263378803775,
+      "pct_within_100ms": 85.46694648478488,
+      "pct_within_200ms": 94.80587618048268,
+      "bias_corrected_pct_within_100ms": 92.39244491080798
+     },
+     "end": {
+      "n": 1906,
+      "median_abs_s": 0.026,
+      "p90_abs_s": 0.463,
+      "bias_s": -0.0125,
+      "bias_corrected_median_abs_s": 0.0275,
+      "pct_within_20ms": 43.07450157397692,
+      "pct_within_50ms": 69.04512067156348,
+      "pct_within_100ms": 77.33473242392445,
+      "pct_within_200ms": 82.16159496327387,
+      "bias_corrected_pct_within_100ms": 77.9118572927597
+     },
+     "wer_errors": 735,
+     "ref_words": 2614,
+     "hyp_words": 2020
+    },
+    "whisperx_cpu": {
+     "start": {
+      "n": 1906,
+      "median_abs_s": 0.057,
+      "p90_abs_s": 0.126,
+      "bias_s": 0.055,
+      "bias_corrected_median_abs_s": 0.019000000000000003,
+      "pct_within_20ms": 7.135362014690451,
+      "pct_within_50ms": 39.40188877229801,
+      "pct_within_100ms": 84.88982161594963,
+      "pct_within_200ms": 94.43861490031479,
+      "bias_corrected_pct_within_100ms": 92.02518363064009
+     },
+     "end": {
+      "n": 1906,
+      "median_abs_s": 0.028,
+      "p90_abs_s": 0.437,
+      "bias_s": 0.011,
+      "bias_corrected_median_abs_s": 0.023000000000000003,
+      "pct_within_20ms": 39.08709338929696,
+      "pct_within_50ms": 71.30115424973766,
+      "pct_within_100ms": 78.69884575026234,
+      "pct_within_200ms": 82.9485834207765,
+      "bias_corrected_pct_within_100ms": 78.2791185729276
+     },
+     "wer_errors": 735,
+     "ref_words": 2614,
+     "hyp_words": 2020
+    }
+   },
+   "gpu_timing": {
+    "on": {
+     "align_stage_s": 2.198,
+     "solo_wall_s": 18.27,
+     "concurrent_wall_s": 36.12,
+     "align_share_of_solo_wall_pct": 12.0,
+     "align_s_per_audio_hour": 7.54,
+     "align_s_per_speech_hour": 8.93,
+     "align_x_realtime_speech": 403.0
+    },
+    "on2": {
+     "align_stage_s": 2.43,
+     "solo_wall_s": 19.04,
+     "concurrent_wall_s": 51.11,
+     "align_share_of_solo_wall_pct": 12.8,
+     "align_s_per_audio_hour": 8.34,
+     "align_s_per_speech_hour": 9.88,
+     "align_x_realtime_speech": 365.0
+    },
+    "off": {
+     "solo_wall_s": 10.5,
+     "concurrent_wall_s": 17.08
+    },
+    "off2": {
+     "solo_wall_s": 6.22,
+     "concurrent_wall_s": 17.59
+    }
+   },
+   "whisperx_cpu": {
+    "device": "whisperx-3.8.6-cpu-4t",
+    "align_s": 207.38270735600963,
+    "cpu_s": 415.22063133399996,
+    "load_s": 0.3496060010511428,
+    "words_retimed": 2020,
+    "words_untimed": 0,
+    "cpu_s_per_speech_hour": 1687.0,
+    "gpu_speedup_vs_whisperx_cpu_stage_time": 94.4,
+    "gpu_speedup_vs_whisperx_cpu_cpu_seconds": 188.9
+   }
+  },
+  "IS1009a": {
+   "audio_s": 838.833,
+   "speech_s": 673.8,
+   "segments": 29,
+   "longest_segment_s": 53.9,
+   "words": 1560,
+   "accuracy": {
+    "whisper_dtw": {
+     "start": {
+      "n": 1459,
+      "median_abs_s": 0.05,
+      "p90_abs_s": 0.36,
+      "bias_s": -0.04,
+      "bias_corrected_median_abs_s": 0.049999999999999996,
+      "pct_within_20ms": 26.11377655928718,
+      "pct_within_50ms": 50.1028101439342,
+      "pct_within_100ms": 69.36257710760795,
+      "pct_within_200ms": 82.31665524331734,
+      "bias_corrected_pct_within_100ms": 73.74914324880055
+     },
+     "end": {
+      "n": 1459,
+      "median_abs_s": 0.06,
+      "p90_abs_s": 0.37,
+      "bias_s": -0.05,
+      "bias_corrected_median_abs_s": 0.05,
+      "pct_within_20ms": 25.702535983550376,
+      "pct_within_50ms": 48.046607265250174,
+      "pct_within_100ms": 67.99177518848526,
+      "pct_within_200ms": 82.93351610692255,
+      "bias_corrected_pct_within_100ms": 77.51884852638794
+     },
+     "wer_errors": 548,
+     "ref_words": 1986,
+     "hyp_words": 1560
+    },
+    "ctc_gpu": {
+     "start": {
+      "n": 1459,
+      "median_abs_s": 0.058,
+      "p90_abs_s": 0.118,
+      "bias_s": 0.057,
+      "bias_corrected_median_abs_s": 0.020999999999999998,
+      "pct_within_20ms": 6.648389307745031,
+      "pct_within_50ms": 38.656614119259764,
+      "pct_within_100ms": 85.94928032899246,
+      "pct_within_200ms": 95.47635366689514,
+      "bias_corrected_pct_within_100ms": 93.14599040438657
+     },
+     "end": {
+      "n": 1459,
+      "median_abs_s": 0.03,
+      "p90_abs_s": 0.326,
+      "bias_s": -0.022,
+      "bias_corrected_median_abs_s": 0.032,
+      "pct_within_20ms": 37.42289239204935,
+      "pct_within_50ms": 62.78272789581906,
+      "pct_within_100ms": 75.59972583961617,
+      "pct_within_200ms": 85.40095956134338,
+      "bias_corrected_pct_within_100ms": 77.93008910212474
+     },
+     "wer_errors": 548,
+     "ref_words": 1986,
+     "hyp_words": 1560
+    },
+    "whisperx_cpu": {
+     "start": {
+      "n": 1459,
+      "median_abs_s": 0.06,
+      "p90_abs_s": 0.129,
+      "bias_s": 0.059,
+      "bias_corrected_median_abs_s": 0.020000000000000004,
+      "pct_within_20ms": 6.100068540095956,
+      "pct_within_50ms": 36.46333104866347,
+      "pct_within_100ms": 83.75599725839616,
+      "pct_within_200ms": 94.24263193968471,
+      "bias_corrected_pct_within_100ms": 91.6381082933516
+     },
+     "end": {
+      "n": 1459,
+      "median_abs_s": 0.03,
+      "p90_abs_s": 0.334,
+      "bias_s": 0.008,
+      "bias_corrected_median_abs_s": 0.026000000000000002,
+      "pct_within_20ms": 36.73749143248801,
+      "pct_within_50ms": 68.88279643591501,
+      "pct_within_100ms": 79.09527073337902,
+      "pct_within_200ms": 84.50993831391364,
+      "bias_corrected_pct_within_100ms": 78.54694996572995
+     },
+     "wer_errors": 548,
+     "ref_words": 1986,
+     "hyp_words": 1560
+    }
+   },
+   "gpu_timing": {
+    "on": {
+     "align_stage_s": 1.824,
+     "solo_wall_s": 13.53,
+     "concurrent_wall_s": 25.81,
+     "align_share_of_solo_wall_pct": 13.5,
+     "align_s_per_audio_hour": 7.83,
+     "align_s_per_speech_hour": 9.74,
+     "align_x_realtime_speech": 369.0
+    },
+    "on2": {
+     "align_stage_s": 1.864,
+     "solo_wall_s": 29.95,
+     "concurrent_wall_s": 43.75,
+     "align_share_of_solo_wall_pct": 6.2,
+     "align_s_per_audio_hour": 8.0,
+     "align_s_per_speech_hour": 9.96,
+     "align_x_realtime_speech": 361.0
+    },
+    "off": {
+     "solo_wall_s": 5.97,
+     "concurrent_wall_s": 16.11
+    },
+    "off2": {
+     "solo_wall_s": 5.7,
+     "concurrent_wall_s": 16.42
+    }
+   },
+   "whisperx_cpu": {
+    "device": "whisperx-3.8.6-cpu-4t",
+    "align_s": 188.79592362605035,
+    "cpu_s": 342.66632312499996,
+    "load_s": 0.4477995119523257,
+    "words_retimed": 1560,
+    "words_untimed": 0,
+    "cpu_s_per_speech_hour": 1831.0,
+    "gpu_speedup_vs_whisperx_cpu_stage_time": 103.5,
+    "gpu_speedup_vs_whisperx_cpu_cpu_seconds": 187.9
+   }
+  }
+ },
+ "host_fp32_path": {
+  "subset": "ES2004a, the first 5 segments (end <= 300 s, 173.7 s of speech, 16 chunks, 14 aligned, 2 fallbacks)",
+  "wall_s": 1003.634320623,
+  "user_cpu_s": 605.04,
+  "model_load_s": 8.813014807,
+  "cpu_s_per_speech_second": 3.48,
+  "full_file_attempt": "IS1009a (673.8 s of speech) did not finish in the 3000 s timeout (over 1700 CPU-seconds used)",
+  "word_starts_identical_to_cuda_path": "262 of 262 words (ms-rounded)",
+  "note": "the FP32 host reference is a parity oracle, runs on one thread, not a serving path",
+  "cpu_hours_per_speech_hour": 3.48,
+  "cuda_path_speedup_vs_host_cpu_seconds": 1304.0
+ },
+ "vram": {
+  "engine_resident_without_align_mib": 3806,
+  "engine_resident_with_align_mib": 4254,
+  "align_model_resident_mib": 448,
+  "run_peak_mib_with_and_without_align": 5858,
+  "note": "nvidia-smi per-process resident after ready; the in-run peak sampled by the runner is 5858 MiB in all four legs (alignment adds nothing above the Whisper/diarization peak)"
+ },
+ "determinism": {
+  "on_legs": "solo and concurrent transcripts identical for all three files in both on runs; the two on runs and the two off runs are byte-equal in words and times",
+  "off_legs": "in both off runs the concurrent ES2004a/IS1009a results differ from solo (IS1009a text differs, 1129 words moved); not seen in the on runs; unrelated to alignment, flagged for the coordinator"
+ },
+ "decision_rule_section_8_3": {
+  "ES2004a": {
+   "median_start_abs_change_pct": 14.0,
+   "median_needs_pct": "<= -20",
+   "median_pass": false,
+   "within_100ms_change_pts": 11.1,
+   "within_100ms_needs_pts": ">= +5",
+   "within_100ms_pass": true
+  },
+  "IS1009a": {
+   "median_start_abs_change_pct": 16.0,
+   "median_needs_pct": "<= -20",
+   "median_pass": false,
+   "within_100ms_change_pts": 16.6,
+   "within_100ms_needs_pts": ">= +5",
+   "within_100ms_pass": true
+  },
+  "karpathy_full": {
+   "within_100ms_change_pts": -16.2,
+   "needs": ">= -1 point",
+   "pass": false
+  },
+  "align_cost": {
+   "share_of_on_leg_solo_wall_pct": {
+    "karpathy_full": 21.1,
+    "ES2004a": 12.0,
+    "IS1009a": 13.5
+   },
+   "share_of_off_leg_solo_wall_pct": {
+    "karpathy_full": 25.8,
+    "ES2004a": 20.9,
+    "IS1009a": 30.6
+   },
+   "needs": "<= 5",
+   "pass": false
+  },
+  "verdict": "OFF"
+ }
+}

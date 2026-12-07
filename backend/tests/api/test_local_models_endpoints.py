@@ -229,7 +229,13 @@ class TestStartDownload:
     def test_a_catalog_alias_resolves_to_its_id(
         self, client, super_admin_token_headers, store, dispatched
     ):
-        r = _post(client, super_admin_token_headers, "crisperwhisper")
+        # CrisperWhisper is restricted (CC-BY-NC-4.0): the alias is resolved before the licence
+        # acknowledgement is checked against the resolved entry, so the echo is needed here too.
+        r = client.post(
+            DOWNLOAD,
+            json={"model_id": "crisperwhisper", "acknowledged_licence_id": "CC-BY-NC-4.0"},
+            headers=super_admin_token_headers,
+        )
 
         assert r.status_code == 202
         assert dispatched[0]["args"][0] == "nyrahealth/faster_CrisperWhisper"

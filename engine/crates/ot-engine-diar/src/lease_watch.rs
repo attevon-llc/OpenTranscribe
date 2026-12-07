@@ -6,10 +6,17 @@
 //! comparison advised a lease 1.4 GiB too small on every start. [`LeaseWatch`] wraps a backend and
 //! keeps the high-water mark of the memory taken since before the load, read after every call, and
 //! reports each new mark to a [`LeasePeakSink`].
+//!
+//! The card's free memory also falls when another model on the same governor loads after this
+//! one (Whisper, the text encoders, Parakeet). Charging that to speakrs read 4,474,601,472 B
+//! "taken" against its 2,718,957,568 B lease on a full engine, an over-lease that was the other
+//! models' leases. [`LeaseWatch::excluding_other_leases`] subtracts what the governor's other
+//! leases grew by since the watch began; what nobody leases (the gender classifier, the CUDA
+//! context, other processes) still counts.
 
 use std::sync::Arc;
 
-use ot_engine_gpu::VramProbe;
+use ot_engine_gpu::{Governor, ModelId, VramProbe};
 
 use crate::backend::{DiarBackend, DiarCapabilities, Finisher};
 use crate::error::DiarError;
@@ -24,7 +31,8 @@ const OVERRUN_SHARE: u64 = 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LeasePeak {
     /// Device memory taken since before the model loaded, bytes: the card's free memory then
-    /// minus its lowest free memory since (so other processes' allocations count too).
+    /// minus its lowest free memory since, less what other models' leases grew by when the
+    /// watch knows the governor (other processes' and unleased allocations count).
     pub taken_bytes: u64,
     /// Bytes leased for the model, weights and workspace.
     pub leased_bytes: u64,
@@ -60,6 +68,26 @@ pub trait LeasePeakSink: Send + Sync {
 struct Reading {
     probe: Arc<dyn VramProbe>,
     free_before_load: u64,
+    others: Option<OtherLeases>,
+}
+
+/// The leases the other models on the governor hold, and their sum when the watch began.
+struct OtherLeases {
+    governor: Arc<dyn Governor>,
+    own: ModelId,
+    at_start: u64,
+}
+
+impl OtherLeases {
+    fn now(&self) -> u64 {
+        self.governor
+            .snapshot()
+            .leases
+            .iter()
+            .filter(|l| l.model != self.own)
+            .map(|l| l.bytes)
+            .sum()
+    }
 }
 
 /// A [`DiarBackend`] that reports its inner backend's high-water mark of device memory.
@@ -95,6 +123,7 @@ impl<B: DiarBackend> LeaseWatch<B> {
             reading: card.map(|(probe, free_before_load)| Reading {
                 probe,
                 free_before_load,
+                others: None,
             }),
             leased_bytes,
             high_water: 0,
@@ -102,12 +131,35 @@ impl<B: DiarBackend> LeaseWatch<B> {
         }
     }
 
+    /// Does not charge this model with what the other models leasing from `governor` (all but
+    /// `own`) lease after this call: their leases are their own accounting.
+    #[must_use]
+    pub fn excluding_other_leases(mut self, governor: Arc<dyn Governor>, own: ModelId) -> Self {
+        if let Some(reading) = &mut self.reading {
+            let mut others = OtherLeases {
+                governor,
+                own,
+                at_start: 0,
+            };
+            others.at_start = others.now();
+            reading.others = Some(others);
+        }
+        self
+    }
+
     fn observe(&mut self) {
         let Some(reading) = &self.reading else { return };
         let Ok((free, _total)) = reading.probe.mem_info() else {
             return;
         };
-        let taken = reading.free_before_load.saturating_sub(free);
+        let grown = reading
+            .others
+            .as_ref()
+            .map_or(0, |o| o.now().saturating_sub(o.at_start));
+        let taken = reading
+            .free_before_load
+            .saturating_sub(free)
+            .saturating_sub(grown);
         if taken > self.high_water {
             self.high_water = taken;
             self.sink.peak(LeasePeak {

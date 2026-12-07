@@ -15,10 +15,11 @@ use ot_engine_diar::fake::{FakeBackend, FakeLog, FakeScript};
 use ot_engine_diar::lease_watch::{LeasePeak, LeasePeakSink, LeaseWatch};
 use ot_engine_diar::types::DiarInput;
 use ot_engine_gpu::fake::FakeProbe;
+use ot_engine_gpu::{EvictingGovernor, Governor, ModelId, Residency, VramBudget};
 
 const MIB: u64 = 1 << 20;
 const TOTAL: u64 = 12_288 * MIB;
-/// speakrs' lease in the shipped profile: 33 MiB of weights and 2560 MiB of workspace.
+/// The speakrs lease GPUM measured against: 33 MiB of weights and 2560 MiB of workspace.
 const LEASE: u64 = 2593 * MIB;
 
 #[derive(Default)]
@@ -138,4 +139,42 @@ fn without_a_card_to_read_nothing_is_reported() {
     );
     job(&mut backend);
     assert!(peaks.taken_mib().is_empty());
+}
+
+/// On a full engine the card's free memory also fell by the Whisper and text-encoder leases that
+/// loaded after speakrs, and the watch read 4,474,601,472 B taken against a 2,718,957,568 B lease.
+/// Other models' leases are their own accounting; an allocation nobody leased still counts.
+#[test]
+fn what_other_models_lease_after_speakrs_is_not_charged_to_it() {
+    let baseline = 10_000 * MIB;
+    let probe = Arc::new(FakeProbe::new(baseline, TOTAL));
+    let budget = VramBudget {
+        vram_budget_mb: 11_000,
+        headroom_mb: 0,
+        reserved_external_mb: 0,
+        pcm_arena_mb: 0,
+    };
+    let governor =
+        Arc::new(EvictingGovernor::new(budget, Arc::new(FakeProbe::new(TOTAL, TOTAL))).unwrap());
+    let speakrs = ModelId::new("speakrs-community1");
+    let _own = governor.lease_workspace(&speakrs, LEASE).unwrap();
+    let peaks = Arc::new(Peaks::default());
+    let mut backend = LeaseWatch::new(
+        FakeBackend::new(FakeScript::default(), FakeLog::new()),
+        Some((Arc::clone(&probe) as _, baseline)),
+        LEASE,
+        Arc::clone(&peaks) as _,
+    )
+    .excluding_other_leases(Arc::clone(&governor) as Arc<dyn Governor>, speakrs);
+    // Whisper leases 1,600 MiB and takes it; speakrs' arenas reach 2,214 MiB.
+    let whisper = ModelId::new("whisper-large-v3-turbo");
+    let _w = governor
+        .lease_weights(&whisper, 1_600 * MIB, Residency::Lazy)
+        .unwrap();
+    probe.set_free(baseline - 2_214 * MIB - 1_600 * MIB);
+    job(&mut backend);
+    // An unleased 456 MiB (the gender classifier) still counts.
+    probe.set_free(baseline - 2_214 * MIB - 1_600 * MIB - 456 * MIB);
+    job(&mut backend);
+    assert_eq!(peaks.taken_mib(), [2_214, 2_670]);
 }

@@ -211,6 +211,14 @@ mod real {
                 metrics: Arc::clone(ctx.metrics),
             }),
         );
+        // The ledger is shared: Whisper, Parakeet and the text encoders lease from it later.
+        let backend = match &device_ledger {
+            Some(c) => backend.excluding_other_leases(
+                Arc::clone(&c.governor) as Arc<dyn Governor>,
+                spec.model.clone(),
+            ),
+            None => backend,
+        };
         let info = ModelInfo {
             caps: ot_engine_diar::DiarBackend::capabilities(&backend).clone(),
             models_dir: spec.dir.display().to_string(),
@@ -261,7 +269,8 @@ mod real {
                     taken_bytes = peak.taken_bytes,
                     leased_bytes = peak.leased_bytes,
                     "the model took more VRAM than its lease (the card's free memory fell by more \
-                     than leased, other processes included): raise [models.speakrs-community1.vram]"
+                     than leased, less other models' leases; other processes and unleased \
+                     allocations included): raise [models.speakrs-community1.vram]"
                 );
             }
         }

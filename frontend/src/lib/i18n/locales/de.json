@@ -6623,5 +6623,6 @@
   "speakerTimeline.hint": "Mit den Pfeiltasten links und rechts springen Sie zwischen Redebeiträgen, mit Pos1 und Ende zum ersten und letzten.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "Sprecher {{n}}"
+  "speakerTimeline.speakerN": "Sprecher {{n}}",
+  "live.speaker.chipAsking": "Stimmabgleich wartet auf Bestätigung"
 }

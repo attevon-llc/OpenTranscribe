@@ -6532,5 +6532,6 @@
   "speakerTimeline.hint": "좌우 화살표 키로 발언 사이를 이동하고, Home과 End로 처음과 마지막 발언으로 이동합니다.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "화자 {{n}}"
+  "speakerTimeline.speakerN": "화자 {{n}}",
+  "live.speaker.chipAsking": "확인을 기다리는 음성 일치"
 }

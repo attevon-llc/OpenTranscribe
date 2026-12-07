@@ -6714,5 +6714,6 @@
   "speakerTimeline.hint": "Usa las flechas izquierda y derecha para saltar entre intervenciones, e Inicio y Fin para la primera y la última.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "Hablante {{n}}"
+  "speakerTimeline.speakerN": "Hablante {{n}}",
+  "live.speaker.chipAsking": "Coincidencia de voz pendiente de confirmar"
 }

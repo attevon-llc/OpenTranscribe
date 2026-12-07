@@ -6532,5 +6532,6 @@
   "speakerTimeline.hint": "左右の矢印キーで発言間を移動し、Home と End で最初と最後の発言に移動します。",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}、{{time}}",
-  "speakerTimeline.speakerN": "話者 {{n}}"
+  "speakerTimeline.speakerN": "話者 {{n}}",
+  "live.speaker.chipAsking": "確認待ちの声の一致"
 }

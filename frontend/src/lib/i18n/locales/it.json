@@ -6714,5 +6714,6 @@
   "speakerTimeline.hint": "Usa le frecce sinistra e destra per saltare tra gli interventi, Home e Fine per il primo e l'ultimo.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "Speaker {{n}}"
+  "speakerTimeline.speakerN": "Speaker {{n}}",
+  "live.speaker.chipAsking": "Corrispondenza vocale da confermare"
 }

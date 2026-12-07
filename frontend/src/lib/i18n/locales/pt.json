@@ -6714,5 +6714,6 @@
   "speakerTimeline.hint": "Use as setas esquerda e direita para pular entre falas, e Home e End para a primeira e a última.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "Falante {{n}}"
+  "speakerTimeline.speakerN": "Falante {{n}}",
+  "live.speaker.chipAsking": "Correspondência de voz por confirmar"
 }

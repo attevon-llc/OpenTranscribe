@@ -6987,5 +6987,6 @@
   "speakerTimeline.hint": "استخدم السهمين الأيسر والأيمن للانتقال بين المداخلات، والمفتاحين Home وEnd للأولى والأخيرة.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}، {{time}}",
-  "speakerTimeline.speakerN": "المتحدث {{n}}"
+  "speakerTimeline.speakerN": "المتحدث {{n}}",
+  "live.speaker.chipAsking": "تطابق صوتي بانتظار تأكيدك"
 }

@@ -6714,5 +6714,6 @@
   "speakerTimeline.hint": "Utilisez les flèches gauche et droite pour passer d'une prise de parole à l'autre, Début et Fin pour la première et la dernière.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "Intervenant {{n}}"
+  "speakerTimeline.speakerN": "Intervenant {{n}}",
+  "live.speaker.chipAsking": "Correspondance vocale à confirmer"
 }

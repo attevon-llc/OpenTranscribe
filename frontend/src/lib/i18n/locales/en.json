@@ -6623,5 +6623,6 @@
   "speakerTimeline.hint": "Use the left and right arrow keys to jump between turns, Home and End for the first and last.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "Speaker {{n}}"
+  "speakerTimeline.speakerN": "Speaker {{n}}",
+  "live.speaker.chipAsking": "Voice match waiting to be confirmed"
 }

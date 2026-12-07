@@ -6623,5 +6623,6 @@
   "speakerTimeline.hint": "Gebruik de pijltjes links en rechts om tussen beurten te springen, Home en End voor de eerste en laatste.",
   "speakerTimeline.turnTooltip": "{{speaker}} · {{start}}–{{end}}",
   "speakerTimeline.jumpAnnounce": "{{speaker}}, {{time}}",
-  "speakerTimeline.speakerN": "Spreker {{n}}"
+  "speakerTimeline.speakerN": "Spreker {{n}}",
+  "live.speaker.chipAsking": "Stemovereenkomst wacht op bevestiging"
 }

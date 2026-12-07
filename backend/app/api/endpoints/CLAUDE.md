@@ -18,7 +18,12 @@ both before believing it:
 - **Server-provided URLs.** `set_file_urls` (`files/detail_response.py`) stamps `thumbnail_url` onto file
   responses, so the SPA consumes the field and never builds `/files/{uuid}/thumbnail`. That
   route is normally a presigned MinIO URL but falls back to the API path under `SKIP_S3` and on
-  presign failure — genuinely reachable, invisible to the scan.
+  presign failure — genuinely reachable, invisible to the scan. The three HLS routes
+  (`/files/{uuid}/hls/{token}/{main.m3u8,init.mp4,seg/{n}.m4s}`) are the same shape: the
+  playlist URL comes back in `/stream-url` / `/playback-session`'s `url`, and init and segments
+  are relative URIs inside the playlist. They are also unauthenticated by dependency (the signed
+  path token is the credential); the reviewed reason is on `KNOWN_PUBLIC` in
+  `tests/unit/test_route_privilege_tiers.py`.
 - **Last-segment keying.** A route scores on its final segment, so a sibling route absorbing
   the traffic looks like a caller for both. `waveform` appearing 58 times in the SPA is
   `GET /files/{uuid}/waveform`, **not** `/waveform/peaks` — `/peaks` really has zero callers and

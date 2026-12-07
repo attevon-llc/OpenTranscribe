@@ -87,7 +87,7 @@ def create_session(
 
 
 @router.post("/sessions/{session_uuid}/token", response_model=LiveTokenResponse)
-@limiter.limit(get_auth_rate_limit(), key_func=user_or_ip_key)
+@limiter.shared_limit(get_auth_rate_limit(), scope="live-token", key_func=user_or_ip_key)
 def reissue_token(
     request: Request,
     session_uuid: UUID,
@@ -177,7 +177,7 @@ def _store_backup(db: Session, ctx: RequestContext, session_uuid: UUID, file: Up
 
 
 @router.post("/sessions/{session_uuid}/recover", response_model=LiveSessionStatus)
-@limiter.limit(get_auth_rate_limit(), key_func=user_or_ip_key)
+@limiter.shared_limit(get_auth_rate_limit(), scope="live-recover", key_func=user_or_ip_key)
 def recover_session(
     request: Request,
     session_uuid: UUID,

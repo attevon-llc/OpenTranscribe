@@ -43,7 +43,7 @@ def no_decode(monkeypatch):
 
     monkeypatch.setattr(f"{_MODULE}.trigger_waveform_generation", _queue)
     guard = _FakeRedis()
-    monkeypatch.setattr(f"{_MODULE}.get_redis", lambda: guard)
+    monkeypatch.setattr(f"{_MODULE}.get_request_redis", lambda: guard)
     return queued
 
 

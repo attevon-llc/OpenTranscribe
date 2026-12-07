@@ -3,7 +3,7 @@
  "references": {},
  "generator": {
   "path": "scripts/live_goldens/gen_voiceprint.py",
-  "sha256": "c2460c10e96ec0e173fed837f435ef823fd3e94d7b1bc5edf47fbf1c855763e3"
+  "sha256": "2c542825f77decdaab5ad6f027004da1b55a2745bfc5fccf6e0f2e288c46080d"
  },
  "versions": {
   "python": "3.12",

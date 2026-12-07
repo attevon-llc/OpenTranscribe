@@ -1,15 +1,15 @@
 {
  "schema": "ot-live-golden-manifest/v1",
- "generated": "2026-12-06",
+ "generated": "2026-12-07",
  "lock_sha256": "96a8ef24eb98bf09e8aa1348f08e46f8ac771077477040df7c1c7beab3e2368f",
  "container_image": "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
  "goldens": [
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/la2/la2.json",
-   "sha256": "04a6e787e9d861e6b0e98900271db967c823f383533b68d14a9fc9037423b49b",
+   "sha256": "b0ec9155e9d26017d5e3e1339f8eeebda65c86d57e61d0e55812cc0aeebb6f91",
    "generator": "scripts/live_goldens/gen_la2.py",
-   "generator_sha256": "22c7b87f23d8e4415936e16c50e84e249b8a4b687d562aea758d6c1a5d96f76b",
-   "header_generator_sha256": "22c7b87f23d8e4415936e16c50e84e249b8a4b687d562aea758d6c1a5d96f76b",
+   "generator_sha256": "05fee038d15a0d3bb9db399a302c25b2c18fd510529b65b0993e857eec6bfe78",
+   "header_generator_sha256": "05fee038d15a0d3bb9db399a302c25b2c18fd510529b65b0993e857eec6bfe78",
    "references": {
     "whisper_streaming": "6da90b44b7e50d79695e68166d2a2c7609c75abb"
    },
@@ -26,10 +26,10 @@
   },
   {
    "path": "engine/crates/ot-engine-vad/tests/fixtures/live/vad_iter.json",
-   "sha256": "4090f9b620d42acf3d618e2aeb9469819514878575d91d20c41b15eb0ba11b41",
+   "sha256": "d864df41639be02346c3537f1a710cb24a5f187605162cfa25644ecdf382b02f",
    "generator": "scripts/live_goldens/gen_vad_iter.py",
-   "generator_sha256": "b2d412cac976064f0743ca7584320e8b0cf440abf122067b510910fd6ce8b9a7",
-   "header_generator_sha256": "b2d412cac976064f0743ca7584320e8b0cf440abf122067b510910fd6ce8b9a7",
+   "generator_sha256": "031f3ea3db1174900aae06c7c8d0f1c2afa28c6244523dbc1c21eff33415a4d9",
+   "header_generator_sha256": "031f3ea3db1174900aae06c7c8d0f1c2afa28c6244523dbc1c21eff33415a4d9",
    "references": {
     "silero_vad": "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
    },
@@ -47,10 +47,10 @@
   },
   {
    "path": "engine/crates/ot-engine-vad/tests/fixtures/live/endpoint_rules.json",
-   "sha256": "860219883ab848381f7c7624220a707413fc4e4e396efc244364a465113dc90f",
+   "sha256": "f4d4eb51e3a9b8e55eebd2e6f5abe82c0dcfe8e4186974c0605dccd57e322211",
    "generator": "scripts/live_goldens/gen_endpoint_rules.py",
-   "generator_sha256": "7af7301fd3ff708fc90ce916e099be21ffb369ea40c62a36fa6ddfb85e3732b3",
-   "header_generator_sha256": "7af7301fd3ff708fc90ce916e099be21ffb369ea40c62a36fa6ddfb85e3732b3",
+   "generator_sha256": "2b8dbde7121254f8161f903126f8d1471ab1488538c72920eb2029dd8b70e089",
+   "header_generator_sha256": "2b8dbde7121254f8161f903126f8d1471ab1488538c72920eb2029dd8b70e089",
    "references": {
     "sherpa_onnx": "f9313978dfe31778941f8b14d64903dfb03b8cd0"
    },
@@ -64,10 +64,10 @@
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/diart/clustering.json",
-   "sha256": "c8f1d42f9c3dc3f1ce2bb640631d9246fcba81237ef0fbc584dc12afd00a87f2",
+   "sha256": "82f7b4f18e128b208cfa441e8cbfea2efd17b74a803217b3fa44240d839ff4f1",
    "generator": "scripts/live_goldens/gen_diart.py",
-   "generator_sha256": "1e6fedf2336c601c7275da7b29ade8853128b5de0b63e1f392f5b168e4050d2e",
-   "header_generator_sha256": "1e6fedf2336c601c7275da7b29ade8853128b5de0b63e1f392f5b168e4050d2e",
+   "generator_sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695",
+   "header_generator_sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695",
    "references": {
     "diart": "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
    },
@@ -88,10 +88,10 @@
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/diart/aggregation.json",
-   "sha256": "bbd53327e27f42469bc62cd95315b073597650d6d729de49dca46567d204a6ab",
+   "sha256": "fd4c63fa194f0f606f9b57c6d580ef2deb6eaac9d8af3d51d9b9c0f1e315b9ae",
    "generator": "scripts/live_goldens/gen_diart.py",
-   "generator_sha256": "1e6fedf2336c601c7275da7b29ade8853128b5de0b63e1f392f5b168e4050d2e",
-   "header_generator_sha256": "1e6fedf2336c601c7275da7b29ade8853128b5de0b63e1f392f5b168e4050d2e",
+   "generator_sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695",
+   "header_generator_sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695",
    "references": {
     "diart": "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
    },
@@ -137,10 +137,10 @@
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/diart/clustering_many.json",
-   "sha256": "153ef82c324a12cfa7bbc448eceb593f2abbca0d0f2deb84105bce4d8561fa9b",
+   "sha256": "4b67a1b20bc42beb64afbe00e49405797f1c6ad148917cdb014f02c5c140b118",
    "generator": "scripts/live_goldens/gen_diart_many.py",
-   "generator_sha256": "f5d5fdec52027bb69c67c1a9e6571b6a4761d2193d124590732b6ab7d660458b",
-   "header_generator_sha256": "f5d5fdec52027bb69c67c1a9e6571b6a4761d2193d124590732b6ab7d660458b",
+   "generator_sha256": "d6ed2624045ec55e69e9407bf273dd525d922106b8af0363471f6255de388c46",
+   "header_generator_sha256": "d6ed2624045ec55e69e9407bf273dd525d922106b8af0363471f6255de388c46",
    "references": {
     "diart": "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
    },
@@ -157,17 +157,17 @@
    "inputs": [
     {
      "path": "scripts/live_goldens/gen_diart.py",
-     "sha256": "1e6fedf2336c601c7275da7b29ade8853128b5de0b63e1f392f5b168e4050d2e"
+     "sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695"
     }
    ],
    "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_diart_many.py"
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/voiceprint/voiceprint.json",
-   "sha256": "8c3d460eb9766d5a026a38c7ce6e8d827573f67fe61786b9150c201604956d63",
+   "sha256": "634e6bb23ac3c50b808274d57b9cc8f1a3ff9e8300feccdd9eda1b0e3f3c95a9",
    "generator": "scripts/live_goldens/gen_voiceprint.py",
-   "generator_sha256": "c2460c10e96ec0e173fed837f435ef823fd3e94d7b1bc5edf47fbf1c855763e3",
-   "header_generator_sha256": "c2460c10e96ec0e173fed837f435ef823fd3e94d7b1bc5edf47fbf1c855763e3",
+   "generator_sha256": "2c542825f77decdaab5ad6f027004da1b55a2745bfc5fccf6e0f2e288c46080d",
+   "header_generator_sha256": "2c542825f77decdaab5ad6f027004da1b55a2745bfc5fccf6e0f2e288c46080d",
    "references": {},
    "versions": {
     "python": "3.12",

@@ -13,7 +13,7 @@
  },
  "generator": {
   "path": "scripts/live_goldens/gen_endpoint_rules.py",
-  "sha256": "7af7301fd3ff708fc90ce916e099be21ffb369ea40c62a36fa6ddfb85e3732b3"
+  "sha256": "2b8dbde7121254f8161f903126f8d1471ab1488538c72920eb2029dd8b70e089"
  },
  "versions": {
   "python": "3.12",

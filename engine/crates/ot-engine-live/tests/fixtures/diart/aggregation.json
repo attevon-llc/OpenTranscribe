@@ -17,7 +17,7 @@
  },
  "generator": {
   "path": "scripts/live_goldens/gen_diart.py",
-  "sha256": "1e6fedf2336c601c7275da7b29ade8853128b5de0b63e1f392f5b168e4050d2e"
+  "sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695"
  },
  "versions": {
   "python": "3.12",

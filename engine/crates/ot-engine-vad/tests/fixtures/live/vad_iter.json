@@ -12,7 +12,7 @@
  },
  "generator": {
   "path": "scripts/live_goldens/gen_vad_iter.py",
-  "sha256": "b2d412cac976064f0743ca7584320e8b0cf440abf122067b510910fd6ce8b9a7"
+  "sha256": "031f3ea3db1174900aae06c7c8d0f1c2afa28c6244523dbc1c21eff33415a4d9"
  },
  "versions": {
   "python": "3.12",

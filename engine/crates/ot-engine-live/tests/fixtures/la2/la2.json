@@ -12,7 +12,7 @@
  },
  "generator": {
   "path": "scripts/live_goldens/gen_la2.py",
-  "sha256": "22c7b87f23d8e4415936e16c50e84e249b8a4b687d562aea758d6c1a5d96f76b"
+  "sha256": "05fee038d15a0d3bb9db399a302c25b2c18fd510529b65b0993e857eec6bfe78"
  },
  "versions": {
   "python": "3.12",

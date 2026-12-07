@@ -173,12 +173,8 @@ class TestPKILoginFlow:
         page.goto(pki_origin)
         page.wait_for_load_state("networkidle")
 
-        login_visible = (
-            page.locator("#email").is_visible()
-            or page.locator("#password").is_visible()
-            or "/login" in page.url
-        )
-        assert login_visible, f"Expected login page elements, URL is {page.url}"
+        assert "/login" in page.url, f"Expected redirect to the login page, URL is {page.url}"
+        assert page.locator("#email").is_visible(), "login form must render without a certificate"
         page.close()
 
 
@@ -220,20 +216,10 @@ class TestPKICertificateDisplay:
         _pki_login(page, pki_origin)
         _open_security_settings(page)
 
-        # PKI users see "MFA is handled by your identity provider (PKI/Keycloak)"
-        # or certificate-related text in the security section
-        page_text = page.text_content("body")
-        cert_keywords = [
-            "pki",
-            "certificate",
-            "identity provider",
-            "keycloak",
-            "serial number",
-            "fingerprint",
-        ]
-        has_cert_info = any(kw in page_text.lower() for kw in cert_keywords)
-
-        assert has_cert_info, "PKI/certificate information should be visible in security settings"
+        info = page.locator(".certificate-info")
+        info.wait_for(state="visible", timeout=10000)
+        assert info.locator(".cert-item", has_text="Fingerprint").count() == 1
+        assert info.locator(".cert-item", has_text="Serial Number").count() == 1
         page.close()
 
     def test_cert_shows_subject_dn(self, admin_cert_context, pki_origin):
@@ -242,8 +228,10 @@ class TestPKICertificateDisplay:
         _pki_login(page, pki_origin)
         _open_security_settings(page)
 
-        # Admin cert CN is "Admin User" — should appear in settings
-        page_text = page.text_content("body")
-        has_dn_info = "admin" in page_text.lower() or "subject" in page_text.lower()
-        assert has_dn_info, "Certificate subject DN should be visible in settings"
+        # pkiadmin.p12's subject is CN=PKI Admin User (scripts/pki/setup-test-pki.sh); the
+        # rendered DN must be the one that was presented, not any text containing "admin".
+        info = page.locator(".certificate-info")
+        info.wait_for(state="visible", timeout=10000)
+        subject_dn = info.locator(".cert-item", has_text="Subject DN").locator("pre").inner_text()
+        assert "CN=PKI Admin User" in subject_dn, f"unexpected subject DN: {subject_dn!r}"
         page.close()

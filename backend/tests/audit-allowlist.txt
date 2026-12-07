@@ -129,9 +129,6 @@ unit/test_opensearch_snapshot.py::test_ensure_repository_recreates_on_location_m
 # (the value a caller removes from the user's remaining codes) was being discarded into
 # `_`. `test_totp_window_zero_only_accepts_current` never tested the ONLY half at all.
 # The seven below were read in that pass and deliberately NOT repaired; each says why.
-e2e/test_pki.py::test_no_cert_shows_login_page::weak-only  # BACKLOG(#431): PKI/mTLS runs only on the prod+nginx overlay (`./opentr.sh start prod --build --with-pki`, https://localhost:5182) because Vite cannot do mTLS, so this cannot be executed against a dev stack at all. The repair shape is `test_login.py::test_wrong_password`'s, but an unrunnable e2e repair is a worse trade than a deferred one.
-e2e/test_pki.py::test_cert_info_visible_in_settings::weak-only  # BACKLOG(#431): same overlay requirement, and this one additionally needs a client certificate (`scripts/pki/test-certs/clients/*.p12`) loaded into the browser context before the assertion means anything.
-e2e/test_pki.py::test_cert_shows_subject_dn::weak-only  # BACKLOG(#431): same again — and the assertion worth making is that the rendered DN MATCHES the cert that was presented, which requires reading the fixture's subject. Not derivable without the PKI stack up.
 
 # --- mock-only (51)
 # Empty by triage, not by neglect (issue #476 Group 10, J4). All 51 were read one at a

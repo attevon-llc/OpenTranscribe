@@ -1,0 +1,177 @@
+{
+ "audio_sha256": "9101cac8cbb7e17293980fe962bc6a3a7f8bdb8056d56464ca182df65c5e230c",
+ "clip_rules": {
+  "guard_s": 0.5,
+  "max_clip_s": 15.0,
+  "min_clip_s": 0.4
+ },
+ "compose": {
+  "gap_max_ms": 800,
+  "gap_min_ms": 200,
+  "interjection_gap_ms": 100,
+  "interjection_max_s": 1.0,
+  "min_clips": 4,
+  "monologue_s": 120.0,
+  "n_speakers": 5,
+  "overlap_every": 0,
+  "overlap_s": 0.0,
+  "pattern": "random_turns",
+  "return_gap_s": 60.0,
+  "seed": 805,
+  "turn_max_s": 12.0,
+  "turn_min_s": 2.0,
+  "turns_per_speaker": 2
+ },
+ "duration_s": 55.7225,
+ "fade_ms": 10.0,
+ "loudness_dbfs": -26.0,
+ "name": "random_turns_05",
+ "placements": [
+  {
+   "audio_rel": "ami/audio/IS1009d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S05",
+   "meeting": "IS1009d",
+   "n_samples": 128536,
+   "offset": 11984,
+   "overlap_prev": false,
+   "source_sha256": "470440114ee2ed076cfc77c53136ad5d3af500d8a5a6ca36755e83534f5ca4ea",
+   "src_start": 18376512
+  },
+  {
+   "audio_rel": "icsi/audio/Bro017.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bro017",
+   "n_samples": 80624,
+   "offset": 150728,
+   "overlap_prev": false,
+   "source_sha256": "9e08c5a89d20a64c4d632b383097850aebf1f2873e9a9da2bb11a0bcc007831a",
+   "src_start": 35681456
+  },
+  {
+   "audio_rel": "icsi/audio/Bmr002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bmr002",
+   "n_samples": 67392,
+   "offset": 239144,
+   "overlap_prev": false,
+   "source_sha256": "c7c27c4c99e9f3c84e7cec9cc284da2d3a0382b4933848cf5df8b1d10601cb1e",
+   "src_start": 33718720
+  },
+  {
+   "audio_rel": "icsi/audio/Bro017.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bro017",
+   "n_samples": 148800,
+   "offset": 313608,
+   "overlap_prev": false,
+   "source_sha256": "9e08c5a89d20a64c4d632b383097850aebf1f2873e9a9da2bb11a0bcc007831a",
+   "src_start": 33073920
+  },
+  {
+   "audio_rel": "ami/audio/EN2002b.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S03",
+   "meeting": "EN2002b",
+   "n_samples": 43760,
+   "offset": 474472,
+   "overlap_prev": false,
+   "source_sha256": "50e2c8e4737850c4bf3cc24e7087c755e1c733cd91822106afd0df485ba64893",
+   "src_start": 20885600
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S02",
+   "meeting": "Buw001",
+   "n_samples": 61600,
+   "offset": 528376,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 50766400
+  },
+  {
+   "audio_rel": "ami/audio/EN2002c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S03",
+   "meeting": "EN2002c",
+   "n_samples": 39744,
+   "offset": 595768,
+   "overlap_prev": false,
+   "source_sha256": "a057708b3adb553f709fcde97d2af8e0455076bc3f88c250975227433d6e0270",
+   "src_start": 14252384
+  },
+  {
+   "audio_rel": "ami/audio/IS1009d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S05",
+   "meeting": "IS1009d",
+   "n_samples": 70528,
+   "offset": 647336,
+   "overlap_prev": false,
+   "source_sha256": "470440114ee2ed076cfc77c53136ad5d3af500d8a5a6ca36755e83534f5ca4ea",
+   "src_start": 12468032
+  },
+  {
+   "audio_rel": "icsi/audio/Bmr027.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bmr027",
+   "n_samples": 46720,
+   "offset": 728552,
+   "overlap_prev": false,
+   "source_sha256": "b3d4d3c9a614a5929b8e650045eda21e4bd31eb318242bef82c965c590608a12",
+   "src_start": 39627680
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S02",
+   "meeting": "Buw001",
+   "n_samples": 103200,
+   "offset": 780360,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 63992160
+  }
+ ],
+ "rttm_sha256": "983428beb89a2ca0a923e81af756ec8f01304ad1574925d9271b972846f7a666",
+ "sample_rate": 16000,
+ "schema": "ot-speaker-stitch/v1",
+ "sources": [
+  "ami:test",
+  "icsi"
+ ],
+ "speakers": [
+  {
+   "label": "S01",
+   "speaker_key": "icsi:mn049"
+  },
+  {
+   "label": "S02",
+   "speaker_key": "icsi:fn043"
+  },
+  {
+   "label": "S03",
+   "speaker_key": "ami:MEE071"
+  },
+  {
+   "label": "S04",
+   "speaker_key": "icsi:me011"
+  },
+  {
+   "label": "S05",
+   "speaker_key": "ami:FIO089"
+  }
+ ],
+ "stats": {
+  "clip_pool_refills": 0,
+  "n_overlaps": 0,
+  "n_placements": 10,
+  "return_gaps_s": []
+ },
+ "total_samples": 891560
+}

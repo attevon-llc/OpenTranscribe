@@ -1,0 +1,1044 @@
+{
+ "audio_sha256": "ad25f8bb8effe116076a0f1a0cc6eefb48c6893a2b8e0e6f870a4bae6d5283c7",
+ "clip_rules": {
+  "guard_s": 0.5,
+  "max_clip_s": 15.0,
+  "min_clip_s": 0.4
+ },
+ "compose": {
+  "gap_max_ms": 800,
+  "gap_min_ms": 200,
+  "interjection_gap_ms": 100,
+  "interjection_max_s": 1.0,
+  "min_clips": 4,
+  "monologue_s": 120.0,
+  "n_speakers": 10,
+  "overlap_every": 0,
+  "overlap_s": 0.0,
+  "pattern": "interjections",
+  "return_gap_s": 60.0,
+  "seed": 810,
+  "turn_max_s": 12.0,
+  "turn_min_s": 2.0,
+  "turns_per_speaker": 2
+ },
+ "duration_s": 298.6103125,
+ "fade_ms": 10.0,
+ "loudness_dbfs": -26.0,
+ "name": "interjections_10",
+ "placements": [
+  {
+   "audio_rel": "icsi/audio/Bsr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bsr001",
+   "n_samples": 101792,
+   "offset": 12144,
+   "overlap_prev": false,
+   "source_sha256": "af667bbdc2f26f9e98a99d7a86d214a48c595704b500423a9f7302d0b87b199c",
+   "src_start": 10131264
+  },
+  {
+   "audio_rel": "ami/audio/IS1009c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009c",
+   "n_samples": 161992,
+   "offset": 119856,
+   "overlap_prev": false,
+   "source_sha256": "f317910070db0f2649315decbb34686d648bbe9dc3f7576710184f4d572bdbcc",
+   "src_start": 14584056
+  },
+  {
+   "audio_rel": "icsi/audio/Btr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S03",
+   "meeting": "Btr001",
+   "n_samples": 49759,
+   "offset": 293000,
+   "overlap_prev": false,
+   "source_sha256": "560451445da33a916be8f13aced3a92f647dc410a0bf0575f9cb03d746791c3e",
+   "src_start": 39223521
+  },
+  {
+   "audio_rel": "icsi/audio/Bro025.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bro025",
+   "n_samples": 38783,
+   "offset": 346167,
+   "overlap_prev": false,
+   "source_sha256": "21b72b642d1c6e43d4fcfe6b0db4bfd61b0a93855c1e3904feb2dc51935fdc76",
+   "src_start": 29234657
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 115824,
+   "offset": 390070,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 12855824
+  },
+  {
+   "audio_rel": "icsi/audio/Bns002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns002",
+   "n_samples": 179412,
+   "offset": 513750,
+   "overlap_prev": false,
+   "source_sha256": "ce82496669cfb6d899eec9e891c9b1c54b356ebada4553d40f8aa801096d1290",
+   "src_start": 78575574
+  },
+  {
+   "audio_rel": "ami/audio/ES2004c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004c",
+   "n_samples": 138680,
+   "offset": 702138,
+   "overlap_prev": false,
+   "source_sha256": "47dc9bd2e3b1d174842091ae9e1fe765218f0c87658b17d6469c404e03ec2ac5",
+   "src_start": 8354312
+  },
+  {
+   "audio_rel": "ami/audio/TS3003c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003c",
+   "n_samples": 144512,
+   "offset": 846738,
+   "overlap_prev": false,
+   "source_sha256": "b9f455870e8cb0ba765523a1767cc366775ab7e5e3eabf37d9c91289e5a1a70a",
+   "src_start": 11964672
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S09",
+   "meeting": "Buw001",
+   "n_samples": 46112,
+   "offset": 997570,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 36181264
+  },
+  {
+   "audio_rel": "icsi/audio/Bro010.interaction.wav",
+   "dataset": "icsi",
+   "label": "S10",
+   "meeting": "Bro010",
+   "n_samples": 42880,
+   "offset": 1049202,
+   "overlap_prev": false,
+   "source_sha256": "f099fc2c39469598a142ca6b334a4068c620c248517ac2557b0cea1358877f58",
+   "src_start": 3369824
+  },
+  {
+   "audio_rel": "icsi/audio/Bsr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bsr001",
+   "n_samples": 34544,
+   "offset": 1102946,
+   "overlap_prev": false,
+   "source_sha256": "af667bbdc2f26f9e98a99d7a86d214a48c595704b500423a9f7302d0b87b199c",
+   "src_start": 1644976
+  },
+  {
+   "audio_rel": "ami/audio/TS3003d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003d",
+   "n_samples": 11920,
+   "offset": 1139090,
+   "overlap_prev": false,
+   "source_sha256": "ece4a41c37c1092c737d1dfe313afb18248364625991f745fed4b372c3c67eb3",
+   "src_start": 12893440
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 14128,
+   "offset": 1152610,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 13859168
+  },
+  {
+   "audio_rel": "icsi/audio/Bsr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bsr001",
+   "n_samples": 60704,
+   "offset": 1174962,
+   "overlap_prev": false,
+   "source_sha256": "af667bbdc2f26f9e98a99d7a86d214a48c595704b500423a9f7302d0b87b199c",
+   "src_start": 9024096
+  },
+  {
+   "audio_rel": "ami/audio/IS1009b.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009b",
+   "n_samples": 34288,
+   "offset": 1242130,
+   "overlap_prev": false,
+   "source_sha256": "07c2891ae6ad7c507b2a4f15b2dcd0a2343491df9e4e6a58f9db0d0b2c5e1382",
+   "src_start": 17921008
+  },
+  {
+   "audio_rel": "icsi/audio/Bns002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns002",
+   "n_samples": 14960,
+   "offset": 1278018,
+   "overlap_prev": false,
+   "source_sha256": "ce82496669cfb6d899eec9e891c9b1c54b356ebada4553d40f8aa801096d1290",
+   "src_start": 14483008
+  },
+  {
+   "audio_rel": "ami/audio/ES2004d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004d",
+   "n_samples": 12480,
+   "offset": 1294578,
+   "overlap_prev": false,
+   "source_sha256": "3cfce3297ebb7faeb53c02727eea5e9f2c76e9ed4b62db3b03d73e66836e91f3",
+   "src_start": 10981888
+  },
+  {
+   "audio_rel": "ami/audio/TS3003c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003c",
+   "n_samples": 11312,
+   "offset": 1308658,
+   "overlap_prev": false,
+   "source_sha256": "b9f455870e8cb0ba765523a1767cc366775ab7e5e3eabf37d9c91289e5a1a70a",
+   "src_start": 25969216
+  },
+  {
+   "audio_rel": "ami/audio/IS1009b.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009b",
+   "n_samples": 154728,
+   "offset": 1324226,
+   "overlap_prev": false,
+   "source_sha256": "07c2891ae6ad7c507b2a4f15b2dcd0a2343491df9e4e6a58f9db0d0b2c5e1382",
+   "src_start": 10502056
+  },
+  {
+   "audio_rel": "icsi/audio/Btr002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S03",
+   "meeting": "Btr002",
+   "n_samples": 32496,
+   "offset": 1486266,
+   "overlap_prev": false,
+   "source_sha256": "c69a4ac62cb3cc9f0aae6a3fd29732759995ec8e00779ec5f3fd4e33c6935e7f",
+   "src_start": 15820304
+  },
+  {
+   "audio_rel": "ami/audio/TS3003c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003c",
+   "n_samples": 14640,
+   "offset": 1520362,
+   "overlap_prev": false,
+   "source_sha256": "b9f455870e8cb0ba765523a1767cc366775ab7e5e3eabf37d9c91289e5a1a70a",
+   "src_start": 32387584
+  },
+  {
+   "audio_rel": "icsi/audio/Btr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S03",
+   "meeting": "Btr001",
+   "n_samples": 64480,
+   "offset": 1542746,
+   "overlap_prev": false,
+   "source_sha256": "560451445da33a916be8f13aced3a92f647dc410a0bf0575f9cb03d746791c3e",
+   "src_start": 22527040
+  },
+  {
+   "audio_rel": "icsi/audio/Bro022.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bro022",
+   "n_samples": 60960,
+   "offset": 1618138,
+   "overlap_prev": false,
+   "source_sha256": "38b6bfcfca1181649d42e33b1ffd1c2c7a1fabb96becd5a89997b7e54343ba05",
+   "src_start": 1842560
+  },
+  {
+   "audio_rel": "icsi/audio/Bns002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns002",
+   "n_samples": 7199,
+   "offset": 1680698,
+   "overlap_prev": false,
+   "source_sha256": "ce82496669cfb6d899eec9e891c9b1c54b356ebada4553d40f8aa801096d1290",
+   "src_start": 24825121
+  },
+  {
+   "audio_rel": "icsi/audio/Bro022.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bro022",
+   "n_samples": 96944,
+   "offset": 1696601,
+   "overlap_prev": false,
+   "source_sha256": "38b6bfcfca1181649d42e33b1ffd1c2c7a1fabb96becd5a89997b7e54343ba05",
+   "src_start": 2161392
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 75311,
+   "offset": 1800841,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 13536641
+  },
+  {
+   "audio_rel": "ami/audio/TS3003d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003d",
+   "n_samples": 12080,
+   "offset": 1877752,
+   "overlap_prev": false,
+   "source_sha256": "ece4a41c37c1092c737d1dfe313afb18248364625991f745fed4b372c3c67eb3",
+   "src_start": 29317776
+  },
+  {
+   "audio_rel": "icsi/audio/Bns001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns001",
+   "n_samples": 11040,
+   "offset": 1891432,
+   "overlap_prev": false,
+   "source_sha256": "41129e03f5d4074cf6658bb78cee9f6389ddb5fc96ab26c1ca2dbee7a8e2fdc9",
+   "src_start": 23129280
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 182456,
+   "offset": 1907032,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 10417048
+  },
+  {
+   "audio_rel": "icsi/audio/Bns001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns001",
+   "n_samples": 32368,
+   "offset": 2092928,
+   "overlap_prev": false,
+   "source_sha256": "41129e03f5d4074cf6658bb78cee9f6389ddb5fc96ab26c1ca2dbee7a8e2fdc9",
+   "src_start": 76151824
+  },
+  {
+   "audio_rel": "ami/audio/ES2004a.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004a",
+   "n_samples": 6960,
+   "offset": 2126896,
+   "overlap_prev": false,
+   "source_sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+   "src_start": 15840832
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 10672,
+   "offset": 2135456,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 11028160
+  },
+  {
+   "audio_rel": "ami/audio/TS3003d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003d",
+   "n_samples": 9920,
+   "offset": 2147728,
+   "overlap_prev": false,
+   "source_sha256": "ece4a41c37c1092c737d1dfe313afb18248364625991f745fed4b372c3c67eb3",
+   "src_start": 35382784
+  },
+  {
+   "audio_rel": "icsi/audio/Bns001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns001",
+   "n_samples": 103040,
+   "offset": 2166848,
+   "overlap_prev": false,
+   "source_sha256": "41129e03f5d4074cf6658bb78cee9f6389ddb5fc96ab26c1ca2dbee7a8e2fdc9",
+   "src_start": 30605600
+  },
+  {
+   "audio_rel": "ami/audio/ES2004d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004d",
+   "n_samples": 102240,
+   "offset": 2273088,
+   "overlap_prev": false,
+   "source_sha256": "3cfce3297ebb7faeb53c02727eea5e9f2c76e9ed4b62db3b03d73e66836e91f3",
+   "src_start": 6504288
+  },
+  {
+   "audio_rel": "icsi/audio/Btr002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S03",
+   "meeting": "Btr002",
+   "n_samples": 7680,
+   "offset": 2376928,
+   "overlap_prev": false,
+   "source_sha256": "c69a4ac62cb3cc9f0aae6a3fd29732759995ec8e00779ec5f3fd4e33c6935e7f",
+   "src_start": 53617760
+  },
+  {
+   "audio_rel": "ami/audio/ES2004d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004d",
+   "n_samples": 76736,
+   "offset": 2389552,
+   "overlap_prev": false,
+   "source_sha256": "3cfce3297ebb7faeb53c02727eea5e9f2c76e9ed4b62db3b03d73e66836e91f3",
+   "src_start": 26204992
+  },
+  {
+   "audio_rel": "ami/audio/TS3003d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003d",
+   "n_samples": 133120,
+   "offset": 2471488,
+   "overlap_prev": false,
+   "source_sha256": "ece4a41c37c1092c737d1dfe313afb18248364625991f745fed4b372c3c67eb3",
+   "src_start": 3630080
+  },
+  {
+   "audio_rel": "icsi/audio/Bns002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns002",
+   "n_samples": 11360,
+   "offset": 2606208,
+   "overlap_prev": false,
+   "source_sha256": "ce82496669cfb6d899eec9e891c9b1c54b356ebada4553d40f8aa801096d1290",
+   "src_start": 18250880
+  },
+  {
+   "audio_rel": "ami/audio/TS3003c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003c",
+   "n_samples": 37792,
+   "offset": 2625184,
+   "overlap_prev": false,
+   "source_sha256": "b9f455870e8cb0ba765523a1767cc366775ab7e5e3eabf37d9c91289e5a1a70a",
+   "src_start": 29465936
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S09",
+   "meeting": "Buw001",
+   "n_samples": 38544,
+   "offset": 2671248,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 50885440
+  },
+  {
+   "audio_rel": "ami/audio/IS1009d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009d",
+   "n_samples": 12720,
+   "offset": 2711392,
+   "overlap_prev": false,
+   "source_sha256": "470440114ee2ed076cfc77c53136ad5d3af500d8a5a6ca36755e83534f5ca4ea",
+   "src_start": 6296384
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S09",
+   "meeting": "Buw001",
+   "n_samples": 32560,
+   "offset": 2736208,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 64151600
+  },
+  {
+   "audio_rel": "icsi/audio/Bro028.interaction.wav",
+   "dataset": "icsi",
+   "label": "S10",
+   "meeting": "Bro028",
+   "n_samples": 89184,
+   "offset": 2775440,
+   "overlap_prev": false,
+   "source_sha256": "df5aa6f27696980438b4e8560e24c3be1635d49eff4fcdc588f47b2af9a60562",
+   "src_start": 10965056
+  },
+  {
+   "audio_rel": "ami/audio/ES2004d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004d",
+   "n_samples": 12959,
+   "offset": 2866224,
+   "overlap_prev": false,
+   "source_sha256": "3cfce3297ebb7faeb53c02727eea5e9f2c76e9ed4b62db3b03d73e66836e91f3",
+   "src_start": 26471457
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 11472,
+   "offset": 2880783,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 9557232
+  },
+  {
+   "audio_rel": "ami/audio/ES2004a.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004a",
+   "n_samples": 15344,
+   "offset": 2893855,
+   "overlap_prev": false,
+   "source_sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+   "src_start": 7013504
+  },
+  {
+   "audio_rel": "icsi/audio/Bro012.interaction.wav",
+   "dataset": "icsi",
+   "label": "S10",
+   "meeting": "Bro012",
+   "n_samples": 105376,
+   "offset": 2919839,
+   "overlap_prev": false,
+   "source_sha256": "6e4085ee6f80a797dc2d5ecc584a102136f05ccd33d031b16e604e2c30650542",
+   "src_start": 19967744
+  },
+  {
+   "audio_rel": "icsi/audio/Bsr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bsr001",
+   "n_samples": 57920,
+   "offset": 3032959,
+   "overlap_prev": false,
+   "source_sha256": "af667bbdc2f26f9e98a99d7a86d214a48c595704b500423a9f7302d0b87b199c",
+   "src_start": 20319200
+  },
+  {
+   "audio_rel": "ami/audio/IS1009c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009c",
+   "n_samples": 11104,
+   "offset": 3092479,
+   "overlap_prev": false,
+   "source_sha256": "f317910070db0f2649315decbb34686d648bbe9dc3f7576710184f4d572bdbcc",
+   "src_start": 25259328
+  },
+  {
+   "audio_rel": "icsi/audio/Bsr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bsr001",
+   "n_samples": 48416,
+   "offset": 3114607,
+   "overlap_prev": false,
+   "source_sha256": "af667bbdc2f26f9e98a99d7a86d214a48c595704b500423a9f7302d0b87b199c",
+   "src_start": 12374080
+  },
+  {
+   "audio_rel": "ami/audio/IS1009c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009c",
+   "n_samples": 54400,
+   "offset": 3172607,
+   "overlap_prev": false,
+   "source_sha256": "f317910070db0f2649315decbb34686d648bbe9dc3f7576710184f4d572bdbcc",
+   "src_start": 25294400
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 11824,
+   "offset": 3228607,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 9557232
+  },
+  {
+   "audio_rel": "ami/audio/IS1009c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009c",
+   "n_samples": 35824,
+   "offset": 3246511,
+   "overlap_prev": false,
+   "source_sha256": "f317910070db0f2649315decbb34686d648bbe9dc3f7576710184f4d572bdbcc",
+   "src_start": 17711936
+  },
+  {
+   "audio_rel": "icsi/audio/Btr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S03",
+   "meeting": "Btr001",
+   "n_samples": 55312,
+   "offset": 3286095,
+   "overlap_prev": false,
+   "source_sha256": "560451445da33a916be8f13aced3a92f647dc410a0bf0575f9cb03d746791c3e",
+   "src_start": 6206848
+  },
+  {
+   "audio_rel": "ami/audio/ES2004a.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004a",
+   "n_samples": 8128,
+   "offset": 3343007,
+   "overlap_prev": false,
+   "source_sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+   "src_start": 9677056
+  },
+  {
+   "audio_rel": "ami/audio/IS1009b.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009b",
+   "n_samples": 12112,
+   "offset": 3352735,
+   "overlap_prev": false,
+   "source_sha256": "07c2891ae6ad7c507b2a4f15b2dcd0a2343491df9e4e6a58f9db0d0b2c5e1382",
+   "src_start": 18246720
+  },
+  {
+   "audio_rel": "ami/audio/IS1009d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009d",
+   "n_samples": 13456,
+   "offset": 3366447,
+   "overlap_prev": false,
+   "source_sha256": "470440114ee2ed076cfc77c53136ad5d3af500d8a5a6ca36755e83534f5ca4ea",
+   "src_start": 6239456
+  },
+  {
+   "audio_rel": "icsi/audio/Btr002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S03",
+   "meeting": "Btr002",
+   "n_samples": 75104,
+   "offset": 3391967,
+   "overlap_prev": false,
+   "source_sha256": "c69a4ac62cb3cc9f0aae6a3fd29732759995ec8e00779ec5f3fd4e33c6935e7f",
+   "src_start": 12516896
+  },
+  {
+   "audio_rel": "icsi/audio/Bro021.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bro021",
+   "n_samples": 49664,
+   "offset": 3477487,
+   "overlap_prev": false,
+   "source_sha256": "a1f8f56e529f21b15978ffae2a6a7407c9fe1a14a9051a08e3c985c01a620715",
+   "src_start": 55909856
+  },
+  {
+   "audio_rel": "ami/audio/IS1009d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009d",
+   "n_samples": 9856,
+   "offset": 3528751,
+   "overlap_prev": false,
+   "source_sha256": "470440114ee2ed076cfc77c53136ad5d3af500d8a5a6ca36755e83534f5ca4ea",
+   "src_start": 24192064
+  },
+  {
+   "audio_rel": "icsi/audio/Bro024.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bro024",
+   "n_samples": 47088,
+   "offset": 3548815,
+   "overlap_prev": false,
+   "source_sha256": "5cf33ee0301d4e39bade1f2add08cf6d0e93f95f0c25ef420afc527a8fda42b5",
+   "src_start": 74652112
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 182456,
+   "offset": 3608367,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 10234592
+  },
+  {
+   "audio_rel": "icsi/audio/Bsr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bsr001",
+   "n_samples": 6720,
+   "offset": 3792423,
+   "overlap_prev": false,
+   "source_sha256": "af667bbdc2f26f9e98a99d7a86d214a48c595704b500423a9f7302d0b87b199c",
+   "src_start": 7548480
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 50624,
+   "offset": 3804135,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 11475280
+  },
+  {
+   "audio_rel": "icsi/audio/Bns002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns002",
+   "n_samples": 85440,
+   "offset": 3863543,
+   "overlap_prev": false,
+   "source_sha256": "ce82496669cfb6d899eec9e891c9b1c54b356ebada4553d40f8aa801096d1290",
+   "src_start": 34094720
+  },
+  {
+   "audio_rel": "icsi/audio/Btr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S03",
+   "meeting": "Btr001",
+   "n_samples": 7263,
+   "offset": 3950583,
+   "overlap_prev": false,
+   "source_sha256": "560451445da33a916be8f13aced3a92f647dc410a0bf0575f9cb03d746791c3e",
+   "src_start": 34039360
+  },
+  {
+   "audio_rel": "ami/audio/ES2004b.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004b",
+   "n_samples": 10240,
+   "offset": 3959446,
+   "overlap_prev": false,
+   "source_sha256": "ad0cf07c42b1694ccf7bea8f1a37348d9cfab194787abc7d050b29ba56e365c8",
+   "src_start": 8544256
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 11632,
+   "offset": 3971286,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 11028160
+  },
+  {
+   "audio_rel": "icsi/audio/Bns002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns002",
+   "n_samples": 73440,
+   "offset": 3994518,
+   "overlap_prev": false,
+   "source_sha256": "ce82496669cfb6d899eec9e891c9b1c54b356ebada4553d40f8aa801096d1290",
+   "src_start": 12842304
+  },
+  {
+   "audio_rel": "ami/audio/ES2004c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004c",
+   "n_samples": 82688,
+   "offset": 4075686,
+   "overlap_prev": false,
+   "source_sha256": "47dc9bd2e3b1d174842091ae9e1fe765218f0c87658b17d6469c404e03ec2ac5",
+   "src_start": 31200256
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S09",
+   "meeting": "Buw001",
+   "n_samples": 7439,
+   "offset": 4159974,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 36981680
+  },
+  {
+   "audio_rel": "ami/audio/IS1009d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009d",
+   "n_samples": 7696,
+   "offset": 4169013,
+   "overlap_prev": false,
+   "source_sha256": "470440114ee2ed076cfc77c53136ad5d3af500d8a5a6ca36755e83534f5ca4ea",
+   "src_start": 24527280
+  },
+  {
+   "audio_rel": "ami/audio/ES2004c.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S07",
+   "meeting": "ES2004c",
+   "n_samples": 94272,
+   "offset": 4183413,
+   "overlap_prev": false,
+   "source_sha256": "47dc9bd2e3b1d174842091ae9e1fe765218f0c87658b17d6469c404e03ec2ac5",
+   "src_start": 9940832
+  },
+  {
+   "audio_rel": "ami/audio/TS3003d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003d",
+   "n_samples": 62896,
+   "offset": 4289429,
+   "overlap_prev": false,
+   "source_sha256": "ece4a41c37c1092c737d1dfe313afb18248364625991f745fed4b372c3c67eb3",
+   "src_start": 14069776
+  },
+  {
+   "audio_rel": "ami/audio/IS1009d.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S02",
+   "meeting": "IS1009d",
+   "n_samples": 9408,
+   "offset": 4353925,
+   "overlap_prev": false,
+   "source_sha256": "470440114ee2ed076cfc77c53136ad5d3af500d8a5a6ca36755e83534f5ca4ea",
+   "src_start": 24890880
+  },
+  {
+   "audio_rel": "icsi/audio/Bns002.interaction.wav",
+   "dataset": "icsi",
+   "label": "S06",
+   "meeting": "Bns002",
+   "n_samples": 9120,
+   "offset": 4364933,
+   "overlap_prev": false,
+   "source_sha256": "ce82496669cfb6d899eec9e891c9b1c54b356ebada4553d40f8aa801096d1290",
+   "src_start": 28482560
+  },
+  {
+   "audio_rel": "ami/audio/TS3003a.Mix-Headset.wav",
+   "dataset": "ami",
+   "label": "S08",
+   "meeting": "TS3003a",
+   "n_samples": 38848,
+   "offset": 4382997,
+   "overlap_prev": false,
+   "source_sha256": "b6ce59ff735c234afdd94b13744aa26f6785af746170543fd03b33160e920a6d",
+   "src_start": 15440384
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S09",
+   "meeting": "Buw001",
+   "n_samples": 116480,
+   "offset": 4428453,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 50636800
+  },
+  {
+   "audio_rel": "icsi/audio/Bro028.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bro028",
+   "n_samples": 13312,
+   "offset": 4546533,
+   "overlap_prev": false,
+   "source_sha256": "df5aa6f27696980438b4e8560e24c3be1635d49eff4fcdc588f47b2af9a60562",
+   "src_start": 48366240
+  },
+  {
+   "audio_rel": "icsi/audio/Bsr001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S01",
+   "meeting": "Bsr001",
+   "n_samples": 10032,
+   "offset": 4561445,
+   "overlap_prev": false,
+   "source_sha256": "af667bbdc2f26f9e98a99d7a86d214a48c595704b500423a9f7302d0b87b199c",
+   "src_start": 12992368
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S09",
+   "meeting": "Buw001",
+   "n_samples": 61600,
+   "offset": 4577045,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 50766400
+  },
+  {
+   "audio_rel": "icsi/audio/Bro013.interaction.wav",
+   "dataset": "icsi",
+   "label": "S10",
+   "meeting": "Bro013",
+   "n_samples": 32480,
+   "offset": 4649605,
+   "overlap_prev": false,
+   "source_sha256": "ab8bc1bb4e22ae7908d5292a3ba59f16656b1bb3a470b982cb00c48e4c214a52",
+   "src_start": 1947840
+  },
+  {
+   "audio_rel": "icsi/audio/Bro018.interaction.wav",
+   "dataset": "icsi",
+   "label": "S04",
+   "meeting": "Bro018",
+   "n_samples": 8544,
+   "offset": 4683685,
+   "overlap_prev": false,
+   "source_sha256": "b0aea781dffaba27b3151372a8262a8c34e99c1fc700a76d9fdae4a5a6ac5e07",
+   "src_start": 25390528
+  },
+  {
+   "audio_rel": "icsi/audio/Bed004.interaction.wav",
+   "dataset": "icsi",
+   "label": "S05",
+   "meeting": "Bed004",
+   "n_samples": 9776,
+   "offset": 4693829,
+   "overlap_prev": false,
+   "source_sha256": "dbefcab8226c70f50d7d7a83d3253c8505e035f97f78e580afe45267c51e7e22",
+   "src_start": 13859168
+  },
+  {
+   "audio_rel": "icsi/audio/Buw001.interaction.wav",
+   "dataset": "icsi",
+   "label": "S09",
+   "meeting": "Buw001",
+   "n_samples": 9392,
+   "offset": 4705205,
+   "overlap_prev": false,
+   "source_sha256": "5e36a45d735cf90f0dd7ae3d33b787d332aa4809252605a0eeecf7678e183c98",
+   "src_start": 50979024
+  },
+  {
+   "audio_rel": "icsi/audio/Bro005.interaction.wav",
+   "dataset": "icsi",
+   "label": "S10",
+   "meeting": "Bro005",
+   "n_samples": 50400,
+   "offset": 4719365,
+   "overlap_prev": false,
+   "source_sha256": "7aa1dca884f1d88f40e392539ab48e6d471fc1ac3e3cd22e4f2e624904402a70",
+   "src_start": 37506720
+  }
+ ],
+ "rttm_sha256": "32b1c2dad828c3511532f25e6ecb196d9109598cec2b0ef55e0ff0f76cffe347",
+ "sample_rate": 16000,
+ "schema": "ot-speaker-stitch/v1",
+ "sources": [
+  "ami:test",
+  "icsi"
+ ],
+ "speakers": [
+  {
+   "label": "S01",
+   "speaker_key": "icsi:mn038"
+  },
+  {
+   "label": "S02",
+   "speaker_key": "ami:FIO084"
+  },
+  {
+   "label": "S03",
+   "speaker_key": "icsi:fe066"
+  },
+  {
+   "label": "S04",
+   "speaker_key": "icsi:me006"
+  },
+  {
+   "label": "S05",
+   "speaker_key": "icsi:fe903"
+  },
+  {
+   "label": "S06",
+   "speaker_key": "icsi:mn021"
+  },
+  {
+   "label": "S07",
+   "speaker_key": "ami:MEE014"
+  },
+  {
+   "label": "S08",
+   "speaker_key": "ami:MTD011UID"
+  },
+  {
+   "label": "S09",
+   "speaker_key": "icsi:fn043"
+  },
+  {
+   "label": "S10",
+   "speaker_key": "icsi:mn007"
+  }
+ ],
+ "stats": {
+  "clip_pool_refills": 1,
+  "n_overlaps": 0,
+  "n_placements": 87,
+  "return_gaps_s": []
+ },
+ "total_samples": 4777765
+}

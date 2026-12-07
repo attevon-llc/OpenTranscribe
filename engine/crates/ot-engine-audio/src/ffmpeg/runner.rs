@@ -188,17 +188,57 @@ impl Running {
     /// Waits for the child to end and be reaped.
     pub async fn finish(self) -> Finished {
         let Self { done, _cancel, .. } = self;
-        match done.await {
-            Ok(finished) => finished,
-            // The supervising task never drops its sender without sending; if the runtime is
-            // shutting down, report what is known.
-            Err(_) => Finished {
-                ended: Ended::Cancelled,
-                exit: None,
-                log: LogParser::default(),
-                source_error: None,
+        await_finished(done).await
+    }
+
+    /// Splits off stdout, for a caller that streams it and learns how the child ended only at
+    /// the end of the stream. Dropping [`Exit`] ends the child, as dropping the [`Running`] does.
+    #[must_use]
+    pub fn split_stdout(self) -> (ChildStdout, Exit) {
+        let Self {
+            stdout,
+            done,
+            _cancel,
+            ..
+        } = self;
+        (
+            stdout,
+            Exit {
+                done: Box::pin(await_finished(done)),
+                _cancel,
             },
-        }
+        )
+    }
+}
+
+async fn await_finished(done: oneshot::Receiver<Finished>) -> Finished {
+    match done.await {
+        Ok(finished) => finished,
+        // The supervising task never drops its sender without sending; if the runtime is
+        // shutting down, report what is known.
+        Err(_) => Finished {
+            ended: Ended::Cancelled,
+            exit: None,
+            log: LogParser::default(),
+            source_error: None,
+        },
+    }
+}
+
+/// How a child whose stdout was split off ended; resolves once it is reaped.
+pub struct Exit {
+    done: std::pin::Pin<Box<dyn Future<Output = Finished> + Send>>,
+    _cancel: DropGuard,
+}
+
+impl Future for Exit {
+    type Output = Finished;
+
+    fn poll(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Finished> {
+        self.done.as_mut().poll(cx)
     }
 }
 

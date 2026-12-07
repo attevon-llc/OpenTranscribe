@@ -13,7 +13,7 @@ use ot_engine_audio::ffmpeg::args::{PlaybackSpec, Recipe};
 use ot_engine_audio::ffmpeg::input::{InputError, spool};
 use ot_engine_audio::ffmpeg::log::StreamKind;
 use ot_engine_audio::ffmpeg::media::probe_file;
-use ot_engine_audio::ffmpeg::runner::{Limits, Runner, Running};
+use ot_engine_audio::ffmpeg::runner::{Exit, Finished, Limits, Runner};
 use ot_engine_audio::ffmpeg::verify::{HwCaps, hardware};
 use ot_engine_audio::source::{ByteCounter, HttpTimeouts, MediaSource as _, PresignedUrlSource};
 use ot_engine_audio::ssrf::SsrfPolicy;
@@ -114,7 +114,12 @@ impl ChildBackend {
             .start_file(recipe, source, limits)
             .await
             .map_err(|e| BackendError::Start(e.to_string()))?;
-        Ok(Box::new(Output(running)))
+        let (stdout, exit) = running.split_stdout();
+        Ok(Box::new(Output {
+            stdout,
+            exit: Box::pin(exit),
+            ended: None,
+        }))
     }
 }
 
@@ -199,8 +204,17 @@ impl MediaBackend for ChildBackend {
     }
 }
 
-/// The child's stdout; dropping it drops the [`Running`], which ends and reaps the child.
-struct Output(Running);
+/// The child's stdout, which fails at its end when the child did not exit with status 0: a
+/// child that dies at start (an NVENC session that cannot open, an NVDEC refusal) writes nothing,
+/// and a clean end of stream would read as a finished job with no segments. Dropping it drops
+/// the [`Exit`], which ends and reaps the child.
+struct Output {
+    stdout: tokio::process::ChildStdout,
+    exit: Pin<Box<Exit>>,
+    /// The child's end, once known: `Ok` when it succeeded; kept so a read after the end of the
+    /// stream answers again instead of polling a finished future.
+    ended: Option<Result<(), String>>,
+}
 
 impl AsyncRead for Output {
     fn poll_read(
@@ -208,6 +222,34 @@ impl AsyncRead for Output {
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> Poll<std::io::Result<()>> {
-        Pin::new(&mut self.get_mut().0.stdout).poll_read(cx, buf)
+        let this = self.get_mut();
+        if buf.remaining() == 0 {
+            return Poll::Ready(Ok(()));
+        }
+        let before = buf.filled().len();
+        std::task::ready!(Pin::new(&mut this.stdout).poll_read(cx, buf))?;
+        if buf.filled().len() > before {
+            return Poll::Ready(Ok(()));
+        }
+        // End of stream: the child is exiting; its status decides whether that was a success.
+        if this.ended.is_none() {
+            let finished = std::task::ready!(this.exit.as_mut().poll(cx));
+            this.ended = Some(if finished.succeeded() {
+                Ok(())
+            } else {
+                Err(failure(&finished))
+            });
+        }
+        Poll::Ready(match &this.ended {
+            Some(Err(why)) => Err(std::io::Error::other(why.clone())),
+            _ => Ok(()),
+        })
     }
+}
+
+fn failure(finished: &Finished) -> String {
+    format!(
+        "ffmpeg did not finish: {:?}, exit {:?}",
+        finished.ended, finished.exit
+    )
 }

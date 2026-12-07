@@ -443,3 +443,33 @@ async fn audio_only_segments_splice_after_a_restart() {
     let src = make_source(dir.path(), "audio.m4a", None, &["-c:a", "aac"]);
     check(&src, Route::Audio, 1024.0 / 48000.0, dir.path()).await;
 }
+
+/// A child that exits non-zero without a byte on stdout (an NVENC session that cannot start, an
+/// NVDEC refusal) must read as an I/O error: a clean end of stream would look like a finished
+/// job with no segments, and the GPU-to-CPU fallback would never see the failure.
+#[tokio::test]
+async fn a_child_that_fails_reads_as_an_error_not_as_the_end_of_the_stream() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("not-media.mp4");
+    std::fs::write(&source, vec![7u8; 4096]).unwrap();
+    let backend = backend(dir.path(), ffmpeg());
+    let rendition = Rendition {
+        route: Route::Video,
+        audio_stream: 0,
+        max_height: 360,
+        pipeline: PlaybackPipeline::Cpu,
+    };
+    let plan = SegmentPlan::new(DURATION, SEG).unwrap();
+    let spec = rendition.job(&plan, 0, 2);
+    let limits = JobLimits {
+        cpu_seconds: 60,
+        address_space_mib: 3072,
+        nice: 10,
+    };
+    let mut output = backend.start(&source, &spec, limits).await.unwrap();
+    let mut stream = Vec::new();
+    let read = output.read_to_end(&mut stream).await;
+    let err = read.expect_err("the child failed; the stream must not end cleanly");
+    assert!(stream.is_empty(), "{} bytes", stream.len());
+    assert!(err.to_string().contains("ffmpeg"), "{err}");
+}

@@ -12,8 +12,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-PALETTE = {'A': '#0072B2', 'B': '#E69F00', 'B-fp16': '#CC79A7', 'C': '#009E73'}
-ORDER = ('A', 'B', 'B-fp16', 'C')
+PALETTE = {'A': '#0072B2', 'B': '#E69F00', 'B-fp16': '#CC79A7', 'C': '#009E73', 'C-pk': '#56B4E9'}
+ORDER = ('A', 'B', 'B-fp16', 'C', 'C-pk')
 
 
 def _pyplot() -> Any:

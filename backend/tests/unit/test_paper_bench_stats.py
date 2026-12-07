@@ -11,6 +11,7 @@ _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
+from paper_bench import plan
 from paper_bench import schedule
 from paper_bench import stats
 
@@ -128,16 +129,42 @@ def test_pass_orders_are_a_permutation_reproduced_from_the_seed():
     assert [p.seed for p in other] != [p.seed for p in one]
 
 
+def _systems(window: str) -> list[str]:
+    return [s.system for s in schedule.WINDOWS[window].sessions if s.kind == "timing"]
+
+
 def test_window_two_reverses_the_order_of_window_one_for_the_shared_systems():
-    w1, w2 = schedule.WINDOWS["W1"], schedule.WINDOWS["W2"]
+    w1, w2 = _systems("W1"), _systems("W2")
     assert w1.index("C") < w1.index("B")
     assert w2.index("B") < w2.index("C")
     assert {"A", "B", "C"} <= set(w1) and {"B-fp16", "B", "C"} == set(w2)
 
 
-def test_each_window_of_the_compressed_design_fits_in_sixty_minutes():
-    for window in schedule.WINDOWS:
-        minutes = [m for _, m in schedule.window_plan(window, 4156.0, 3)]
+def test_the_t8_windows_are_abba_and_every_one_of_the_thirteen_windows_exists():
+    assert sorted(schedule.WINDOWS, key=lambda w: int(w[1:])) == [f"W{i}" for i in range(1, 14)]
+    assert _systems("W7") == ["C", "B"] and _systems("W8") == ["B", "C"]
+    assert schedule.WINDOWS["W7"].set_name == "paper_timing_t8"
+
+
+def test_each_window_fits_in_sixty_minutes_on_its_own_set():
+    for window, win in schedule.WINDOWS.items():
+        groups = plan.groups_of(win.set_name)
+        total = sum(e["duration_s"] for g in groups for e in g.entries)
+        n_files = sum(len(g.entries) for g in groups)
+        minutes = [m for _, m in schedule.window_plan(window, total, n_files)]
         assert sum(minutes) < 60, (window, minutes)
     assert schedule.session_fits(30.0, 25.0)
     assert not schedule.session_fits(10.0, 25.0)
+
+
+def test_passes_are_one_warmup_then_timed_passes_at_every_concurrency_level():
+    ids = ["a", "b", "c", "d"]
+    passes = schedule.session_passes("W9", "A", ids, timed=2, levels=(4, 8))
+    assert [(p.kind, p.concurrency) for p in passes] == [
+        ("warmup", 4),
+        ("timed", 4),
+        ("timed", 4),
+        ("timed", 8),
+        ("timed", 8),
+    ]
+    assert len({p.seed for p in passes}) == len(passes)

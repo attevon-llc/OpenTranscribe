@@ -1,11 +1,11 @@
 """Per-process VRAM, power, clocks, throttle reasons and cgroup CPU, sampled for the paper run.
 
-``nvidia-ml-py`` is not importable in the repo venv (checked 2026-12-06: ``import pynvml`` fails;
-adding it is owner decision O-7), so the sampler uses the documented ``nvidia-smi`` query interface
-(``--query-gpu`` / ``--query-compute-apps``, ``nvidia-smi --help-query-gpu``) and says so in its
-output: ``energy_method`` is ``sampled-power-trapezoid`` (``total_energy_consumption`` is not a
-valid field on this driver), and the sampling period is the cost of two ``nvidia-smi`` calls
-(about 0.2-0.4 s), not 100 ms. Container CPU comes from the cgroup v2 ``cpu.stat``
+The card and its processes are read through the documented ``nvidia-smi`` query interface
+(``--query-gpu`` / ``--query-compute-apps``, ``nvidia-smi --help-query-gpu``); the sampling period is
+the cost of two calls (about 0.2-0.4 s), not 100 ms. Energy comes from the device's cumulative
+counter, ``nvmlDeviceGetTotalEnergyConsumption`` (``nvidia-ml-py``, owner decision O-7; NVML
+reference, "Device Queries"), which is exact across a window whatever the sampling period; where the
+package or the counter is missing, ``energy_method`` says ``sampled-power-trapezoid`` instead. Container CPU comes from the cgroup v2 ``cpu.stat``
 ``usage_usec`` counter (exact, unlike ``docker stats``;
 https://docs.kernel.org/admin-guide/cgroup-v2.html).
 
@@ -22,6 +22,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,8 @@ class TelemetrySample:
     processes: list[ProcessMemory]
     load1: float | None
     cgroup_cpu_usec: dict[str, int] = field(default_factory=dict)
+    #: ``nvmlDeviceGetTotalEnergyConsumption``: millijoules since the driver was loaded.
+    energy_mj: int | None = None
 
     @property
     def process_used_mib(self) -> int:
@@ -187,6 +190,25 @@ def container_ids(names: list[str]) -> dict[str, str]:
     return ids
 
 
+def _open_nvml(gpu_index: int, nvml: Any) -> tuple[Any, Any]:
+    """``(module, handle)`` of the card when NVML answers and has the energy counter, else ``(None, None)``."""
+    module = nvml
+    if module is None:
+        try:
+            import pynvml as module
+        except ImportError:
+            logger.info('nvidia-ml-py is not installed; energy falls back to sampled power')
+            return None, None
+    try:
+        module.nvmlInit()
+        handle = module.nvmlDeviceGetHandleByIndex(gpu_index)
+        module.nvmlDeviceGetTotalEnergyConsumption(handle)
+    except module.NVMLError:
+        logger.info('NVML has no energy counter for this card; energy falls back to sampled power')
+        return None, None
+    return module, handle
+
+
 def read_load1() -> float | None:
     """The 1-minute load average, ``None`` when ``/proc/loadavg`` cannot be read."""
     try:
@@ -199,10 +221,19 @@ class GpuTelemetrySampler:
     """Background thread sampling one card (by nvidia-smi index) as fast as the queries return."""
 
     def __init__(
-        self, gpu_index: int, containers: list[str] | None = None, min_period_s: float = 0.2
+        self,
+        gpu_index: int,
+        containers: list[str] | None = None,
+        min_period_s: float = 0.2,
+        nvml: Any = None,
     ):
-        """Sample card ``gpu_index`` and the cgroups of ``containers``, at most every ``min_period_s``."""
+        """Sample card ``gpu_index`` and the cgroups of ``containers``, at most every ``min_period_s``.
+
+        ``nvml`` is the ``pynvml`` module (injected by tests); by default it is imported and left
+        unused when the package, the driver or the energy counter is not there.
+        """
         self.gpu_index = gpu_index
+        self._nvml, self._nvml_handle = _open_nvml(gpu_index, nvml)
         self.min_period_s = min_period_s
         self.container_ids = container_ids(containers or [])
         self.samples: list[TelemetrySample] = []
@@ -260,7 +291,15 @@ class GpuTelemetrySampler:
         cpu = {
             n: v for n, cid in self.container_ids.items() if (v := read_cpu_usec(cid)) is not None
         }
-        return TelemetrySample(time.time(), gpu, apps, read_load1(), cpu)
+        return TelemetrySample(time.time(), gpu, apps, read_load1(), cpu, self._read_energy_mj())
+
+    def _read_energy_mj(self) -> int | None:
+        if self._nvml is None:
+            return None
+        try:
+            return int(self._nvml.nvmlDeviceGetTotalEnergyConsumption(self._nvml_handle))
+        except self._nvml.NVMLError:
+            return None
 
     def memory_peaks_mib(self) -> dict[str, float]:
         """``memory.peak`` per container, MiB (the high-water mark since the container started)."""
@@ -285,9 +324,16 @@ def summarize_window(
     if not inside:
         return {'n_samples': 0}
     powered = [(s.timestamp, s.gpu.power_w) for s in inside if s.gpu.power_w is not None]
-    energy = sum(
-        (t1 - t0) * (p0 + p1) / 2 for (t0, p0), (t1, p1) in zip(powered, powered[1:], strict=False)
-    )
+    counted = [s.energy_mj for s in inside if s.energy_mj is not None]
+    if len(counted) >= 2:
+        energy, method = (counted[-1] - counted[0]) / 1000, 'nvml-total-energy-counter'
+    else:
+        energy = sum(
+            (t1 - t0) * (p0 + p1) / 2
+            for (t0, p0), (t1, p1) in zip(powered, powered[1:], strict=False)
+        )
+        method = 'sampled-power-trapezoid'
+    has_energy = len(counted) >= 2 or bool(powered)
     wall = end - start
     flags = sorted({f for s in inside for f in throttle_flags(s.gpu.throttle_mask)})
     utils = [s.gpu.util_pct for s in inside if s.gpu.util_pct is not None]
@@ -303,11 +349,13 @@ def summarize_window(
         'peak_vram_process_mib': max(s.process_used_mib for s in inside),
         'peak_vram_device_mib': max(s.gpu.used_mib for s in inside),
         'gpu_util_mean': round(sum(utils) / len(utils), 2) if utils else None,
-        'energy_j': round(energy, 3) if powered else None,
+        'energy_j': round(energy, 3) if has_energy else None,
         'energy_incremental_j': (
-            round(energy - idle_power_w * wall, 3) if powered and idle_power_w is not None else None
+            round(energy - idle_power_w * wall, 3)
+            if has_energy and idle_power_w is not None
+            else None
         ),
-        'energy_method': 'sampled-power-trapezoid',
+        'energy_method': method,
         'cpu_s': cpu_s,
         'throttle_flags': flags,
         'load1_max': max(loads) if loads else None,

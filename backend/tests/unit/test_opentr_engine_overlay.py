@@ -14,6 +14,7 @@ import stat
 import subprocess
 import tomllib
 from pathlib import Path
+from pathlib import PurePosixPath
 from typing import Any
 
 import pytest
@@ -208,6 +209,38 @@ def test_the_sweep_file_is_mounted_only_by_its_own_overlay() -> None:
         code = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("#"))
         assert "sweep" not in code, f"{name} must never mount the SWEEP-ONLY operator file"
     assert "SWEEP-ONLY" in SWEEP.read_text(encoding="utf-8")
+
+
+def _mount_target(volume: str) -> tuple[str, bool]:
+    """A short-form volume's container path and whether it is read-only."""
+    parts = volume.split(":")
+    read_only = parts[-1] == "ro"
+    return (parts[-2] if read_only else parts[-1]), read_only
+
+
+def test_every_directory_the_engine_writes_is_on_a_writable_mount_outside_the_scratch_root() -> (
+    None
+):
+    """A Parakeet stage under the read-only scratch root left every upload stuck in processing."""
+    defaults = _defaults()
+    root = PurePosixPath(defaults["scratch"]["root"])
+    writes = [
+        defaults["scratch"]["spool_dir"],
+        defaults["openai"]["upload_dir"],
+        defaults["playback"]["cache_dir"],
+        defaults["models"]["whisper-large-v3-turbo"]["native"]["tune_volume"],
+    ]
+    mounts = [_mount_target(v) for v in _engine()["volumes"]]
+    assert (str(root), True) in mounts, "the scratch root is mounted read-only"
+    writable = [PurePosixPath(t) for t, ro in mounts if not ro]
+    for path in map(PurePosixPath, writes):
+        assert not path.is_relative_to(root), f"{path} is under the read-only {root}"
+        assert any(path.is_relative_to(w) for w in writable), f"{path} has no writable mount"
+    for overlay in sorted(ROOT.glob("docker-compose*.yml")):
+        engine = (_load(overlay).get("services") or {}).get("ot-engine") or {}
+        for volume in engine.get("volumes") or []:
+            if isinstance(volume, str) and _mount_target(volume)[0] == str(root):
+                assert _mount_target(volume)[1], f"{overlay.name} mounts {root} writable"
 
 
 def test_the_image_owns_the_spool_directory_the_named_volume_will_copy() -> None:

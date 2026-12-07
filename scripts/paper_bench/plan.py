@@ -9,8 +9,9 @@ parity scorers. The new code is the orchestration and the facts it records.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,8 @@ BOOT_TIMEOUT_S = 1800
 STOP_TIMEOUT_S = 600
 SCORE_TIMEOUT_S = 1800
 COOLDOWN_S = 5
+#: tcpWER collar of the CHiME-7 DASR protocol (plan section 4.1).
+TCPWER_COLLAR_S = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +99,40 @@ def stack_env(spec: SystemSpec) -> dict[str, str]:
     return {'COMPOSE_PROJECT_NAME': spec.project, 'CUDA_DEVICE_ORDER': 'PCI_BUS_ID'}
 
 
-def stack_up_steps(spec: SystemSpec, worktree: Path, gpu: int = GPU_INDEX) -> list[Step]:
+def service_containers(spec: SystemSpec, run: Callable[..., Any] = subprocess.run) -> list[str]:
+    """Running container ids of ``spec.cpu_services`` in the system's compose project.
+
+    Selected by compose labels (an exact match, unlike ``--filter name=``); a service the system does
+    not run (A has no sidecar) simply yields none. Their cgroups give the per-file CPU seconds.
+    """
+    ids: list[str] = []
+    for service in spec.cpu_services:
+        done = run(
+            [
+                'docker',
+                'ps',
+                '--filter',
+                f'label=com.docker.compose.project={spec.project}',
+                '--filter',
+                f'label=com.docker.compose.service={service}',
+                '--format',
+                '{{.ID}}',
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        ids += done.stdout.split()
+    return ids
+
+
+def stack_up_steps(
+    spec: SystemSpec,
+    worktree: Path,
+    gpu: int = GPU_INDEX,
+    env: dict[str, str] | None = None,
+) -> list[Step]:
     """Start the fresh stack from the system's worktree and capture the containers later steps use."""
     target = [sys.executable, str(SCRIPTS / 'lib' / 'stack_target.py')]
     project = ['--project', spec.project, '--no-banner']
@@ -115,7 +151,7 @@ def stack_up_steps(spec: SystemSpec, worktree: Path, gpu: int = GPU_INDEX) -> li
                 str(gpu),
                 *spec.start_flags,
             ),
-            env=spec.start_env,
+            env=env or {},
             cwd=worktree,
             timeout_s=BOOT_TIMEOUT_S,
         ),
@@ -145,15 +181,64 @@ def stack_down_steps(spec: SystemSpec, worktree: Path) -> list[Step]:
     ]
 
 
-def env_probe_step(spec: SystemSpec) -> Step:
-    """Read the expected variables from the running GPU worker (proof the system is what it claims)."""
-    keys = ' '.join(sorted(spec.expect_env)) or 'HOME'
-    script = f'for k in {keys}; do printf "%s=%s\\n" "$k" "$(printenv "$k")"; done'
+def alignment_steps(spec: SystemSpec, languages: Sequence[str]) -> tuple[list[Step], list[Step]]:
+    """``(on, off)`` steps that turn CTC forced alignment on for ``languages`` and back to the default.
+
+    ``engine.forced_alignment_languages`` lives in the stack's database and a stopped stack keeps its
+    volumes, so ``off`` runs in the teardown (exit 4, stack unreachable, is not a second failure).
+    """
+    if not languages:
+        return [], []
+    cmd = (sys.executable, str(SCRIPTS / 'paper_benchmark.py'), 'forced-alignment')
+    return (
+        [
+            Step(
+                'forced-alignment-on',
+                (*cmd, '--languages', ','.join(languages)),
+                env=stack_env(spec),
+                timeout_s=120,
+            )
+        ],
+        [
+            Step(
+                'forced-alignment-off',
+                (*cmd, '--reset'),
+                env=stack_env(spec),
+                timeout_s=120,
+                ok_codes=(0, 4),
+            )
+        ],
+    )
+
+
+def env_probe_step(
+    spec: SystemSpec, container: str = '{worker_container}', key: str = 'env_probe'
+) -> Step:
+    """Read the expected variables from a running container (proof the system is what it claims)."""
+    names = ' '.join(sorted(spec.expect_env)) or 'HOME'
+    script = f'for k in {names}; do printf "%s=%s\\n" "$k" "$(printenv "$k")"; done'
     return Step(
-        f'env-probe-{spec.id}',
-        ('docker', 'exec', '{worker_container}', 'sh', '-c', script),
+        f'env-probe-{spec.id}-{key}',
+        ('docker', 'exec', container, 'sh', '-c', script),
         timeout_s=60,
-        capture='env_probe',
+        capture=key,
+    )
+
+
+def engine_container_step(spec: SystemSpec) -> Step:
+    """Capture the engine container (``{engine_container}``) of the system's stack."""
+    return Step(
+        'engine-container',
+        (
+            sys.executable,
+            str(SCRIPTS / 'lib' / 'stack_target.py'),
+            'container',
+            'ot-engine',
+            '--project',
+            spec.project,
+            '--no-banner',
+        ),
+        capture='engine_container',
     )
 
 
@@ -180,8 +265,16 @@ def bench_step(
     label: str,
     total_audio_s: float,
     gpu: int = GPU_INDEX,
+    concurrency: int = 1,
 ) -> Step:
-    """One sequential upload pass of ``corpus`` (keeps the uploads for the export that follows)."""
+    """One upload pass of ``corpus`` (keeps the uploads for the export that follows).
+
+    Concurrency 1 is one file at a time (``--sequential``); ``c`` > 1 is one batch of ``c`` files
+    dispatched together, so the corpus of such a step holds exactly ``c`` files.
+    """
+    mode = (
+        ('--sequential', '--batches', '1') if concurrency == 1 else ('--batches', str(concurrency))
+    )
     return Step(
         'benchmark',
         (
@@ -191,9 +284,7 @@ def bench_step(
             str(corpus),
             '--upload',
             '--keep-uploads',
-            '--sequential',
-            '--batches',
-            '1',
+            *mode,
             '--audio-dir',
             str(audio_root),
             '--output',
@@ -285,14 +376,16 @@ def score_steps(
     main: Path,
     whisper_spelling: Path | None,
 ) -> list[Step]:
-    """ASR (repo normaliser, plus Whisper's when a spelling map is pinned) and DER both ways."""
+    """ASR (repo normaliser, Whisper's on the pinned spelling map, tcpWER) and DER both ways."""
     rttm_root = dataset_spec(group.dataset, main).rttm_root
     ref = str(refs_dir / dataset_spec(group.dataset, main).refs_subdir)
     common = ('--hyp', str(hyp_dir), '--ref', ref)
     asr_extra = (
-        ('--normalizer', 'whisper', '--whisper-spelling', str(whisper_spelling))
-        if whisper_spelling
-        else ()
+        '--normalizer',
+        'whisper',
+        *(('--whisper-spelling', str(whisper_spelling)) if whisper_spelling else ()),
+        '--tcpwer-collar',
+        str(TCPWER_COLLAR_S),
     )
     asr = (sys.executable, str(SCRIPTS / 'score_asr_parity.py'))
     diar = (sys.executable, str(SCRIPTS / 'score_diar_parity.py'))
@@ -330,6 +423,37 @@ def score_steps(
             timeout_s=SCORE_TIMEOUT_S,
         ),
     ]
+
+
+def audio_root(groups: Sequence[Group], main: Path, link_dir: Path) -> tuple[Path, Step | None]:
+    """The ``--audio-dir`` for ``groups`` and the step that builds it when their roots differ.
+
+    One dataset has one root and is read in place. A set that spans datasets (T8 holds AMI, ICSI and
+    the Karpathy recording) gets ``link_dir``: one symlink per corpus ``filename`` to the real file,
+    so no audio is copied.
+    """
+    roots = {dataset_spec(g.dataset, main).audio_root for g in groups}
+    if len(roots) == 1:
+        return next(iter(roots)), None
+    links = {
+        entry['filename']: dataset_spec(g.dataset, main).audio_root / entry['filename']
+        for g in groups
+        for entry in g.entries
+    }
+
+    def build(_: dict[str, str]) -> None:
+        for name, target in links.items():
+            path = link_dir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink(missing_ok=True)
+            path.symlink_to(target)
+
+    return link_dir, Step(f'audio-links-{link_dir.name} ({len(links)} symlinks)', call=build)
+
+
+def chunks(order: Sequence[str], size: int) -> list[tuple[str, ...]]:
+    """``order`` cut into consecutive groups of ``size`` (the last may be shorter)."""
+    return [tuple(order[i : i + size]) for i in range(0, len(order), size)]
 
 
 def all_recordings(groups: Iterable[Group]) -> list[str]:

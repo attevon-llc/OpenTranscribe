@@ -72,6 +72,8 @@ class Runner:
         self.ctx: Context = {}
         self.sampler_factory = sampler_factory
         self.samplers: list[Any] = []
+        #: Exit code of every command step that ran, by step name (a later step of the same name wins).
+        self.exit_codes: dict[str, int] = {}
 
     def run(self, steps: list[Step]) -> None:
         """Run ``steps`` in order; the first failure raises ``StepError``."""
@@ -108,6 +110,7 @@ class Runner:
             if sampler:
                 sampler.stop()
                 self.samplers.append(sampler)
+        self.exit_codes[step.name] = result.returncode
         if result.returncode not in step.ok_codes:
             raise StepError(f'{step.name}: exit {result.returncode}: {shown.render()}')
         if step.capture:

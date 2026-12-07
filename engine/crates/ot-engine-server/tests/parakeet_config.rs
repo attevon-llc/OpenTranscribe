@@ -30,7 +30,7 @@ fn batching_and_scriptrs_keys_map_to_the_scheduler() {
         gpu: card(),
     })
     .unwrap();
-    let c = parakeet_config(&loaded.config, V3, PathBuf::from("/stage")).unwrap();
+    let c = parakeet_config(&loaded.config, V3).unwrap();
     let m = &loaded.config.models.parakeet_tdt_0_6b_v3;
     assert_eq!(
         c.scheduler.max_batch, 8,
@@ -40,7 +40,6 @@ fn batching_and_scriptrs_keys_map_to_the_scheduler() {
     assert_eq!(c.scheduler.decoder_rows, m.scriptrs.decoder_rows);
     assert_eq!(c.weights_mb, 1400, "vram.weights_mb");
     assert_eq!(c.model_dir, PathBuf::from(&m.scriptrs.dir));
-    assert_eq!(c.stage_dir, PathBuf::from("/stage"));
     assert_eq!(
         (c.slices.min_s, c.slices.max_s, c.slices.skip_silence_s),
         (240, 600, Some(10))
@@ -58,7 +57,7 @@ fn the_3080_ti_profile_supplies_the_measured_values() {
         gpu: card(),
     })
     .unwrap();
-    let c = parakeet_config(&loaded.config, V3, PathBuf::from("/stage")).unwrap();
+    let c = parakeet_config(&loaded.config, V3).unwrap();
     assert_eq!(c.scheduler.max_batch, 32, "batching.max_batch");
     assert_eq!(c.scheduler.batch_wait, Duration::ZERO);
     assert_eq!(c.weights_mb, 1200, "vram.weights_mb");
@@ -77,7 +76,7 @@ fn a_pending_value_is_refused_by_name() {
         gpu: a6000,
     })
     .unwrap();
-    let err = parakeet_config(&loaded.config, V3, PathBuf::from("/stage")).unwrap_err();
+    let err = parakeet_config(&loaded.config, V3).unwrap_err();
     assert!(err.contains("models.parakeet-tdt-0_6b-v3."), "{err}");
     assert!(err.contains("pending"), "{err}");
 }
@@ -91,7 +90,7 @@ fn v2_has_its_own_table_and_directory() {
         gpu: card(),
     })
     .unwrap();
-    let c = parakeet_config(&loaded.config, V2, PathBuf::from("/stage")).unwrap();
+    let c = parakeet_config(&loaded.config, V2).unwrap();
     let m = &loaded.config.models.parakeet_tdt_0_6b_v2;
     assert_eq!(c.model_dir, PathBuf::from(&m.scriptrs.dir));
     assert!(
@@ -100,7 +99,43 @@ fn v2_has_its_own_table_and_directory() {
     );
     assert_eq!(c.weights_mb, 1200);
     assert_eq!(MODELS, [V3, V2], "the default model is first");
-    let err =
-        parakeet_config(&loaded.config, "parakeet-tdt-0_6b-v9", PathBuf::from("/s")).unwrap_err();
+    let err = parakeet_config(&loaded.config, "parakeet-tdt-0_6b-v9").unwrap_err();
     assert!(err.contains("not a Parakeet model"), "{err}");
+}
+
+/// Every upload stayed `processing` because the stage sat under `scratch.root`, which
+/// compose mounts read-only into the engine (the workers' handoff WAVs), so every load failed
+/// with EROFS. The stage is the engine's own state: it goes under `scratch.spool_dir`, the
+/// volume every deployment makes writable for the engine, and follows an operator who moves it.
+#[test]
+fn the_stage_is_under_the_writable_spool_and_never_the_read_only_scratch_root() {
+    for env in [
+        MapEnv::default(),
+        MapEnv::new([("OT_ENGINE__SCRATCH__SPOOL_DIR", "/elsewhere/spool")]),
+    ] {
+        let loaded = load(&LoadInputs {
+            operator_file: None,
+            env: &env,
+            gpu: card(),
+        })
+        .unwrap();
+        let scratch = &loaded.config.scratch;
+        let mut stages = Vec::new();
+        for id in MODELS {
+            let stage = parakeet_config(&loaded.config, id).unwrap().stage_dir;
+            assert!(
+                stage.starts_with(&scratch.spool_dir),
+                "{id}: {} is not under scratch.spool_dir {}",
+                stage.display(),
+                scratch.spool_dir
+            );
+            assert!(
+                !stage.starts_with(&scratch.root),
+                "{id}: {} is under the read-only scratch.root",
+                stage.display()
+            );
+            stages.push(stage);
+        }
+        assert_ne!(stages[0], stages[1], "each model stages on its own");
+    }
 }

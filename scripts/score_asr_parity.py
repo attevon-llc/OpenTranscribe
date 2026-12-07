@@ -8,9 +8,10 @@ metric names and units). Same inputs give byte-identical output.
     python3 scripts/score_asr_parity.py --hyp HYP_DIR --ref REF_DIR --out scores_asr.json \\
         [--recordings ES2004a,ES2004b]
 
-``--normalizer whisper --whisper-spelling english.json`` adds ``wer_whisper``: the WER after the
-Whisper English text normaliser (spelling map from ``openai/whisper``'s ``normalizers/english.json``,
-pinned by the caller); the repo's own normalisation stays the one every gate reads.
+``--normalizer whisper`` adds ``wer_whisper``: the WER after the Whisper English text normaliser
+(``transformers``' ``EnglishTextNormalizer`` on the spelling map vendored from ``openai/whisper`` at a
+pinned commit, ``parity/data/whisper_normalizer/``; ``--whisper-spelling`` names another map); the
+repo's own normalisation stays the one every gate reads. ``--tcpwer-collar 5`` adds ``tcpwer``.
 
 ``--hyp``/``--ref`` take one JSON file or a directory of them. Both sides are cropped to the
 reference's scored region clipped to the hypothesis audio duration, so a clip scored against a
@@ -20,6 +21,7 @@ scores; ``scripts/parity_gate.py`` decides pass/fail), 2 on bad input.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from argparse import Namespace
@@ -33,6 +35,10 @@ from parity import asr_metrics, report
 from parity.cli_common import run
 from parity.schema import Hypothesis, Reference
 
+PINNED_SPELLING = (
+    Path(__file__).resolve().parent / 'parity' / 'data' / 'whisper_normalizer' / 'english.json'
+)
+
 
 def whisper_normalizer(spelling_path: Path) -> Callable[[str], str]:
     """``EnglishTextNormalizer`` (transformers) built on the spelling map in ``spelling_path``."""
@@ -44,11 +50,20 @@ def whisper_normalizer(spelling_path: Path) -> Callable[[str], str]:
 def score(
     system: str, pairs: dict[str, tuple[Reference, Hypothesis]], args: Namespace
 ) -> dict[str, Any]:
-    if args.normalizer == 'whisper' and not args.whisper_spelling:
-        raise ValueError('--normalizer whisper needs --whisper-spelling')
-    normalise = whisper_normalizer(args.whisper_spelling) if args.normalizer == 'whisper' else None
+    normalise = None
+    options: dict[str, Any] = {}
+    if args.normalizer == 'whisper':
+        spelling = args.whisper_spelling or PINNED_SPELLING
+        normalise = whisper_normalizer(spelling)
+        options = {
+            'normalizer': 'whisper',
+            'whisper_spelling_sha256': hashlib.sha256(spelling.read_bytes()).hexdigest(),
+        }
+    if args.tcpwer_collar:
+        options['tcpwer_collar_s'] = args.tcpwer_collar
     counts = {
-        rid: asr_metrics.count_recording(ref, hyp, normalise) for rid, (ref, hyp) in pairs.items()
+        rid: asr_metrics.count_recording(ref, hyp, normalise, args.tcpwer_collar)
+        for rid, (ref, hyp) in pairs.items()
     }
     return report.score_document(
         'asr',
@@ -56,7 +71,7 @@ def score(
         aggregate=asr_metrics.summarize(list(counts.values())),
         recordings={rid: asr_metrics.summarize([c]) for rid, c in counts.items()},
         regions={rid: c.region for rid, c in counts.items()},
-        options={'normalizer': 'whisper'} if normalise else None,
+        options=options or None,
     )
 
 
@@ -66,10 +81,17 @@ def add_args(ap: Any) -> None:
         '--normalizer',
         choices=('repo', 'whisper'),
         default='repo',
-        help='whisper adds the wer_whisper metric (needs --whisper-spelling)',
+        help='whisper adds the wer_whisper metric',
     )
     ap.add_argument(
-        '--whisper-spelling', type=Path, help='english.json spelling map of the Whisper normaliser'
+        '--whisper-spelling',
+        type=Path,
+        help='spelling map of the Whisper normaliser (default: the pinned english.json)',
+    )
+    ap.add_argument(
+        '--tcpwer-collar',
+        type=float,
+        help='adds tcpwer: the time-constrained cpWER with this collar in seconds (CHiME-7: 5)',
     )
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -222,3 +223,47 @@ def test_a_sampled_step_starts_and_stops_its_sampler_even_when_it_fails():
     with pytest.raises(steps.StepError):
         runner.run([steps.Step("bench", ("sh", "-c", "exit 1"), sampled=True)])
     assert events == ["start", "stop"] and len(runner.samplers) == 1
+
+
+class _NvmlError(Exception):
+    pass
+
+
+def _fake_nvml(counter: list[int] | None) -> SimpleNamespace:
+    """The slice of pynvml the sampler uses; ``counter`` is the cumulative energy in mJ."""
+    state = SimpleNamespace(opened=False)
+
+    def energy(handle):
+        if counter is None:
+            raise _NvmlError("not supported")
+        return counter.pop(0) if len(counter) > 1 else counter[0]
+
+    def init():
+        state.opened = True
+
+    return SimpleNamespace(
+        state=state,
+        NVMLError=_NvmlError,
+        nvmlInit=init,
+        nvmlDeviceGetHandleByIndex=lambda index: ("handle", index),
+        nvmlDeviceGetTotalEnergyConsumption=energy,
+    )
+
+
+def test_energy_is_the_counter_difference_when_nvml_answers():
+    nvml = _fake_nvml([5_000_000, 5_000_000, 5_030_000])
+    sampler = gt.GpuTelemetrySampler(1, nvml=nvml)
+    assert nvml.state.opened and sampler._read_energy_mj() == 5_000_000
+    samples = [_sample(t, [100]) for t in (0.0, 1.0, 2.0)]
+    for s, mj in zip(samples, (5_000_000, 5_010_000, 5_030_000), strict=True):
+        s.energy_mj = mj
+    out = gt.summarize_window(samples, 0.0, 2.0, idle_power_w=10.0)
+    assert out["energy_method"] == "nvml-total-energy-counter"
+    assert out["energy_j"] == 30.0 and out["energy_incremental_j"] == 10.0
+
+
+def test_energy_falls_back_to_sampled_power_without_the_counter():
+    sampler = gt.GpuTelemetrySampler(1, nvml=_fake_nvml(None))
+    assert sampler._nvml is None and sampler._read_energy_mj() is None
+    out = gt.summarize_window([_sample(t, [100]) for t in (0.0, 1.0, 2.0)], 0.0, 2.0)
+    assert out["energy_method"] == "sampled-power-trapezoid" and out["energy_j"] == 200.0

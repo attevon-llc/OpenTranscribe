@@ -2,7 +2,7 @@
 //! "Profile mapping"). The mapping lives here, not in `ot-engine-asr`, so that crate stays free
 //! of the config crate.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ot_engine_asr::parakeet::config::{ParakeetConfig, SchedulerSettings};
@@ -33,25 +33,30 @@ pub fn model_table<'a>(cfg: &'a EngineConfig, id: &str) -> Result<&'a ParakeetMo
     }
 }
 
+/// Where model `id`'s files are staged as symlinks in the layout scriptrs reads: under
+/// `scratch.spool_dir`, the engine's own writable volume. Never under `scratch.root`, which
+/// compose mounts read-only into the engine (every load failed with EROFS there).
+#[must_use]
+pub fn stage_dir(cfg: &EngineConfig, id: &str) -> PathBuf {
+    Path::new(&cfg.scratch.spool_dir)
+        .join("parakeet-stage")
+        .join(id)
+}
+
 /// The configuration of the Parakeet backend of model `id`: `batching.max_batch` and `max_queue_delay_us` are
 /// scriptrs' `max_batch` and `batch_wait`, `vram.weights_mb` sizes the weights lease and
-/// `scriptrs.cache_budget_mb` the workspace lease. `stage_dir` is where scriptrs' expected
-/// layout is staged as symlinks.
+/// `scriptrs.cache_budget_mb` the workspace lease. Its `stage_dir` is [`stage_dir`].
 ///
 /// # Errors
 ///
 /// An id that is not a Parakeet model, or a value that is still pending, named by its key and
 /// the row that will supply it.
-pub fn parakeet_config(
-    cfg: &EngineConfig,
-    id: &str,
-    stage_dir: PathBuf,
-) -> Result<ParakeetConfig, String> {
+pub fn parakeet_config(cfg: &EngineConfig, id: &str) -> Result<ParakeetConfig, String> {
     let m = model_table(cfg, id)?;
     let (s, l) = (&m.scriptrs, &m.slices);
     Ok(ParakeetConfig {
         model_dir: PathBuf::from(&s.dir),
-        stage_dir,
+        stage_dir: stage_dir(cfg, id),
         scheduler: SchedulerSettings {
             max_batch: known(id, "batching.max_batch", &m.batching.max_batch)?,
             batch_wait: Duration::from_micros(

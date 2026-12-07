@@ -44,3 +44,23 @@ def test_paper_manifests_keep_the_upload_fields_licence_and_baseline3_overlap():
             assert {"uuid", "filename", "duration_s", "size_mb", "tier", "sha256"} <= entry.keys()
     baseline3_meetings = {"ES2004a", "IS1009a"}
     assert baseline3_meetings <= set(_ids("paper_tonight_ami8.json"))
+
+
+def test_timing_set_t8_is_the_plan_section_3_1_recordings_copied_from_the_parity_corpora():
+    t8 = _load("paper_timing_t8.json")
+    assert [e["recording_id"] for e in t8["files"]] == [
+        "karpathy_full",
+        "ES2004a",
+        "IS1009a",
+        "EN2002a",
+        "TS3003a",
+        "Bro011",
+        "Bmr013",
+        "Bdb001",
+    ]
+    assert t8["total_audio_h"] == 4.924
+    source = {}
+    for name in ("parity_karpathy.json", "parity_ami_test16.json", "parity_icsi_s8.json"):
+        source.update({e["recording_id"]: e for e in _load(name)["files"]})
+    assert all(source[e["recording_id"]] == e for e in t8["files"])
+    assert {e["dataset"] for e in t8["files"]} == {"karpathy", "ami", "icsi"}

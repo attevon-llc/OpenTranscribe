@@ -13,8 +13,7 @@ const FIELDS = new Set([
   'speaker_name',
 ]);
 const BARE = new Set(['speakers', 'primary_speakers', 'visibleSpeakers']);
-// getSpeakerColor only keys a colour from the label; it renders no text.
-const TRANSLATORS = new Set(['translateSpeakerLabel', 'speakerNames', 'getSpeakerColor', '$t']);
+const TRANSLATORS = new Set(['translateSpeakerLabel', 'speakerNames', '$t']);
 
 type Node = { type?: string; start?: number; end?: number; [k: string]: unknown };
 

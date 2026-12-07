@@ -7,7 +7,7 @@
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import SegmentSpeakerDropdown from '$components/SegmentSpeakerDropdown.svelte';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
-  import { ordinalsByFirstAppearance } from '$lib/transcriptCore/speakerPalette';
+  import { ordinalsForSpeakers, segmentSpeakerKey } from '$lib/transcriptCore/speakerPalette';
   import Spinner from '$components/ui/Spinner.svelte';
   import { highlightTextWithMatches, type SearchMatch } from '$lib/utils/searchHighlight';
   import { highlightClassifiedText, type MatchClassificationType } from '$lib/transcript/matchClassification';
@@ -350,12 +350,9 @@
   // Speaker colour is the ORDINAL of first appearance, never a hash of the name, so a rename
   // keeps the colour. The loaded segments are a prefix of the transcript in start order, so their
   // first-appearance order is the server's `speaker-timeline` ordinal for every speaker seen so far.
-  const speakerKey = (s: TranscriptSegment) => s.speaker?.uuid ?? s.speaker_id ?? s.speaker_label ?? null;
-  $: speakerOrdinals = ordinalsByFirstAppearance(
-    (file?.transcript_segments ?? []).map((s: TranscriptSegment) => speakerKey(s))
-  );
+  $: speakerOrdinals = ordinalsForSpeakers(speakerList, file?.transcript_segments ?? []);
   const ordinalOf = (s: TranscriptSegment, ordinals: Map<string, number>) =>
-    ordinals.get(speakerKey(s) ?? '') ?? 1;
+    ordinals.get(segmentSpeakerKey(s) ?? '') ?? 1;
 
   // Helper to get original segment index for search highlighting
   function getOriginalSegmentIndex(segment: TranscriptSegment): number {
@@ -530,6 +527,7 @@
             <SegmentSpeakerDropdown
               {segment}
               speakers={speakerList}
+              ordinals={speakerOrdinals}
               mediaFileUuid={file?.uuid?.toString() || ''}
               highlighted={speakerMatch.highlighted}
               isCurrentMatch={speakerMatch.isCurrent}

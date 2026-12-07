@@ -35,6 +35,34 @@ export function speakerVars(ordinal: number): SpeakerVars {
   };
 }
 
+/** The fields of a segment that say who speaks it (the wire shape of `TranscriptSegment`). */
+export interface SegmentSpeakerRef {
+  speaker?: { uuid?: string | null } | null;
+  speaker_id?: string | null;
+  speaker_label?: string | null;
+}
+
+/** The stable key of a segment's speaker: its uuid, else the id or label the wire carries. */
+export function segmentSpeakerKey(segment: SegmentSpeakerRef): string | null {
+  return segment.speaker?.uuid ?? segment.speaker_id ?? segment.speaker_label ?? null;
+}
+
+/**
+ * Ordinal by speaker uuid for every speaker in `speakers`: those heard in `segments` take their
+ * first-appearance number, the rest follow in list order, so a speaker nobody has spoken as yet
+ * (a fresh label, a merge target) still has a tone and never moves a heard speaker's.
+ */
+export function ordinalsForSpeakers(
+  speakers: readonly { uuid: string }[],
+  segments: readonly SegmentSpeakerRef[]
+): Map<string, number> {
+  const ordinals = ordinalsByFirstAppearance(segments.map(segmentSpeakerKey));
+  for (const { uuid } of speakers) {
+    if (!ordinals.has(uuid)) ordinals.set(uuid, ordinals.size + 1);
+  }
+  return ordinals;
+}
+
 /**
  * Ordinals (1, 2, ...) by order of first appearance among `speakerKeys`, one entry per distinct
  * key. A missing key (a segment with no speaker) takes no number. Key by a stable id, not the

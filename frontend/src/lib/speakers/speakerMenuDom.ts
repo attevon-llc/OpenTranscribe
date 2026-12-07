@@ -11,7 +11,7 @@
  */
 import type { Speaker } from '$lib/types/speaker';
 import type { Translate } from '$lib/i18n';
-import { getSpeakerColor } from '$lib/utils/speakerColors';
+import { speakerVars } from '$lib/transcriptCore/speakerPalette';
 import type { PendingSuggestion } from './speakerMenu';
 import { partitionSpeakers, speakerMenuLabel } from './speakerMenu';
 
@@ -75,8 +75,7 @@ function createDropdownItem(
   speakerUuid: string,
   label: string,
   isSelected: boolean,
-  colorBg?: string,
-  colorBorder?: string,
+  ordinal?: number,
   isNoSpeaker: boolean = false
 ): HTMLButtonElement {
   const button = document.createElement('button');
@@ -88,9 +87,10 @@ function createDropdownItem(
 
   const colorIndicator = document.createElement('div');
   colorIndicator.className = `speaker-color-indicator${isNoSpeaker ? ' no-speaker' : ''}`;
-  if (colorBg && colorBorder) {
-    colorIndicator.style.backgroundColor = colorBg;
-    colorIndicator.style.borderColor = colorBorder;
+  if (ordinal !== undefined) {
+    const vars = speakerVars(ordinal);
+    colorIndicator.style.setProperty('--sp-fill', vars['--sp-fill']);
+    colorIndicator.style.setProperty('--sp-mark', vars['--sp-mark']);
   }
 
   const span = document.createElement('span');
@@ -140,6 +140,8 @@ export function renderProfileMatches(
 
 export interface SpeakerMenuInput {
   speakers: Speaker[];
+  /** Ordinal by speaker uuid: the tone of each row's dot. */
+  ordinals: ReadonlyMap<string, number>;
   /** uuid of the speaker currently on the segment; undefined when it has none. */
   currentSpeakerUuid: string | undefined;
   /** The segment has no speaker at all (checks the "No Speaker" row). */
@@ -314,7 +316,6 @@ export function buildSpeakerMenu(input: SpeakerMenuInput): SpeakerMenuParts {
     input.t('speaker.noSpeaker'),
     input.noSpeaker,
     undefined,
-    undefined,
     true
   );
   noSpeakerBtn.addEventListener('click', (e) => {
@@ -328,13 +329,11 @@ export function buildSpeakerMenu(input: SpeakerMenuInput): SpeakerMenuParts {
 
   const { named, auto } = partitionSpeakers(input.speakers);
   for (const speaker of [...named, ...auto]) {
-    const color = getSpeakerColor(speaker.name);
     const speakerBtn = createDropdownItem(
       speaker.uuid,
       speakerMenuLabel(speaker, input.translateLabel),
       speaker.uuid === input.currentSpeakerUuid,
-      color.bg,
-      color.border
+      input.ordinals.get(speaker.uuid) ?? 1
     );
     speakerBtn.addEventListener('click', (e) => {
       e.stopPropagation();

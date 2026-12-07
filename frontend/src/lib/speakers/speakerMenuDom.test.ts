@@ -13,6 +13,7 @@ const spk = (o: Partial<Speaker>): Speaker => ({ uuid: 'u', name: 'SPEAKER_00', 
 function input(o: Partial<SpeakerMenuInput> = {}): SpeakerMenuInput {
   return {
     speakers: [],
+    ordinals: new Map(),
     currentSpeakerUuid: undefined,
     noSpeaker: true,
     wireSpeakerUuid: undefined,
@@ -34,6 +35,27 @@ function input(o: Partial<SpeakerMenuInput> = {}): SpeakerMenuInput {
 
 const rowLabels = (menu: HTMLElement) =>
   [...menu.querySelectorAll('.dropdown-item .speaker-option span')].map((e) => e.textContent);
+
+describe('buildSpeakerMenu speaker colours', () => {
+  it('colours each row by the speaker ordinal, as the transcript does', () => {
+    const { menu } = buildSpeakerMenu(
+      input({
+        speakers: [spk({ uuid: 'a', name: 'SPEAKER_00' }), spk({ uuid: 'b', name: 'SPEAKER_01' })],
+        ordinals: new Map([
+          ['a', 3],
+          ['b', 10],
+        ]),
+      })
+    );
+    const dots = [...menu.querySelectorAll<HTMLElement>('.speaker-color-indicator')];
+    expect(dots.map((dot) => dot.style.getPropertyValue('--sp-mark'))).toEqual([
+      '',
+      'var(--speaker-3-mark)',
+      'var(--speaker-2-mark)',
+    ]);
+    expect(dots[1]?.style.getPropertyValue('--sp-fill')).toBe('var(--speaker-3-fill)');
+  });
+});
 
 describe('buildSpeakerMenu rows', () => {
   it('lists named speakers before auto-labelled ones, after "No Speaker"', () => {

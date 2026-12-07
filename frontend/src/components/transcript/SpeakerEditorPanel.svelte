@@ -6,7 +6,8 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { getSpeakerColor } from '$lib/utils/speakerColors';
+  import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
+  import { ordinalsForSpeakers } from '$lib/transcriptCore/speakerPalette';
   import { formatClock } from '$lib/utils/formatting';
   import SpeakerMerge from '$components/SpeakerMerge.svelte';
   import SpeakerPrivacyNotice from '$components/privacy/SpeakerPrivacyNotice.svelte';
@@ -21,6 +22,7 @@
 
   export let file: TranscriptSourceFile | null = null;
   export let speakerList: SpeakerEditorEntry[] = [];
+  $: speakerOrdinals = ordinalsForSpeakers(speakerList, file?.transcript_segments ?? []);
   export let speakerNamesChanged: boolean = false;
   export let savingSpeakers: boolean = false;
 
@@ -198,11 +200,12 @@
       {#each speakerList as speaker (speaker.uuid)}
         <div class="speaker-item">
           <div class="speaker-header">
-            <span
-              class="speaker-original"
-              style="background-color: {getSpeakerColor(speaker.name).bg}; border-color: {getSpeakerColor(speaker.name).border}; --speaker-light: {getSpeakerColor(speaker.name).textLight}; --speaker-dark: {getSpeakerColor(speaker.name).textDark};"
-            >
-              {translateSpeakerLabel(speaker.name)}
+            <span class="speaker-original">
+              <SpeakerBadge
+                ordinal={speakerOrdinals.get(speaker.uuid) ?? 1}
+                label={translateSpeakerLabel(speaker.name)}
+                size="sm"
+              />
             </span>
             {#if speaker.predicted_gender && speaker.predicted_gender !== 'unknown'}
               <span
@@ -704,26 +707,9 @@
 
   /* Matches .segment-speaker styling from transcript segments */
   .speaker-original {
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    padding: var(--space-0-5) var(--space-2);
-    border-radius: var(--radius-2xl);
-    white-space: nowrap;
-    min-width: fit-content;
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    border: 1px solid;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    transition: all var(--duration-base) ease;
-    color: var(--speaker-light);
+    max-inline-size: 150px;
+    min-inline-size: fit-content;
     flex-shrink: 0;
-  }
-
-  /* Dark mode speaker-original colors */
-  :global([data-theme='dark']) .speaker-original {
-    color: var(--speaker-dark);
   }
 
   .speaker-input-wrapper {

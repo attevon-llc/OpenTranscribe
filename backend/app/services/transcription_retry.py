@@ -46,6 +46,7 @@ from app.core.task_config import task_recovery_config
 from app.core.task_liveness import clear_infra_requeues
 from app.core.task_liveness import record_infra_requeue
 from app.core.task_liveness import supersede_run
+from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
@@ -179,6 +180,9 @@ def _retry_file(
     media_file.last_recovery_attempt = datetime.now(UTC)
     update_media_file_status(db, file_id, FileStatus.PENDING)
     _release_reservation(media_file, task_id)
+    # The dispatch opens sessions of its own; holding this one's connection across it took the
+    # engine worker's two-connection pool and failed every retry.
+    end_read_transaction(db, media_file)
 
     if not _dispatch_retry(file_id, countdown):
         logger.error("Could not dispatch the retry of file %s; failing it", file_id)

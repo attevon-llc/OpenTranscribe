@@ -369,3 +369,121 @@ fn installing_a_recogniser_gives_live_sessions_whisper_and_the_default_parakeet(
     );
     Ok(())
 }
+
+/// Parakeet's waiter threads finish a job's slices in whatever order the device does (an
+/// 839 s English file failed with `window 5 arrived where 4 was due`). This backend answers
+/// through a `FakeBackend` and hands each batch's results back last first, as `submit`'s
+/// contract allows ("results arrive on `work.sink` in any order").
+struct LastFirst(Arc<FakeBackend>);
+
+impl AsrBackend for LastFirst {
+    fn descriptor(&self) -> &ModelDescriptor {
+        self.0.descriptor()
+    }
+
+    fn capabilities(&self) -> &ot_engine_asr::AsrCapabilities {
+        self.0.capabilities()
+    }
+
+    fn planner(&self, opts: &AsrOptions) -> Box<dyn ot_engine_asr::WindowPlanner> {
+        self.0.planner(opts)
+    }
+
+    fn submit(
+        &self,
+        ctx: &JobCtx,
+        pcm: PcmSource<'_>,
+        opts: &AsrOptions,
+        work: Submission,
+    ) -> Result<(), AsrError> {
+        let Submission { windows, sink } = work;
+        let n = windows.len();
+        let (inner, mut answers) = window_channel(n);
+        self.0.submit(
+            ctx,
+            pcm,
+            opts,
+            Submission {
+                windows,
+                sink: inner,
+            },
+        )?;
+        std::thread::spawn(move || {
+            let mut all: Vec<_> = std::iter::from_fn(|| answers.blocking_recv())
+                .take(n)
+                .collect();
+            all.reverse();
+            for outcome in all {
+                // A closed sink means the job ended; its results are not wanted.
+                let _ = sink.blocking_send(outcome);
+            }
+        });
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn windows_a_backend_answers_out_of_order_come_back_in_window_order() -> Res {
+    let rig = rig(&[("en", 0.9)])?;
+    let in_order = run(&rig, &reroute(pb::AsrFamily::Parakeet, "")).await?;
+
+    let shuffled = rig.recogniser.with_parakeet(
+        vec![ParakeetModel::new(
+            Arc::new(LastFirst(backend("parakeet-tdt-0_6b-v3")?)),
+            Served {
+                provider: "ot-engine/scriptrs".into(),
+                model: "parakeet-tdt-0_6b-v3@test".into(),
+            },
+        )],
+        LidSettings::default(),
+    );
+    let rig = Rig {
+        recogniser: shuffled,
+        ..rig
+    };
+    let t = run(&rig, &reroute(pb::AsrFamily::Parakeet, "")).await?;
+    let starts = |t: &Transcript| t.segments.iter().map(|s| s.start_s).collect::<Vec<_>>();
+    assert!(starts(&in_order).len() > 2, "the file has several windows");
+    assert_eq!(starts(&t), starts(&in_order), "the same segments, in order");
+    Ok(())
+}
+
+fn empty_window(index: u32) -> ot_engine_asr::WindowOutcome {
+    Ok(WindowResult {
+        index,
+        segments: ot_engine_asr::CheckedSegments::default(),
+        language: None,
+        mean_token_confidence: 0.9,
+        stats: ot_engine_asr::WindowStats::default(),
+    })
+}
+
+/// Reordering is for results the contract allows; one the backend answers twice, or an index
+/// past the job's windows, is a broken backend and fails the job instead of being dropped.
+#[tokio::test]
+async fn a_window_answered_twice_or_out_of_range_fails_the_job() -> Res {
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    for indexes in [[1, 1, 0], [0, 3, 1]] {
+        let (sink, mut stream) = window_channel(3);
+        for index in indexes {
+            sink.send(empty_window(index)).await?;
+        }
+        drop(sink);
+        let got = in_window_order(&mut stream, 3, &ctx).await;
+        assert!(
+            matches!(&got, Err(EngineError::Internal(m)) if m.contains("arrived twice or outside")),
+            "{indexes:?}: {got:?}"
+        );
+    }
+    let (sink, mut stream) = window_channel(3);
+    for index in [2, 0] {
+        sink.send(empty_window(index)).await?;
+    }
+    drop(sink);
+    let got = in_window_order(&mut stream, 3, &ctx).await;
+    assert!(
+        matches!(&got, Err(EngineError::Unavailable(m)) if m.contains("after 1 of 3")),
+        "a gap is reported, not papered over: {got:?}"
+    );
+    Ok(())
+}

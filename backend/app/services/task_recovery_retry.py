@@ -113,25 +113,26 @@ class TaskRecoveryRetryMixin:
                 storage_path = str(media_file.storage_path) if media_file.storage_path else None
                 user_id = int(media_file.user_id)
 
-                # Dispatch task before closing session to prevent stale data
-                if source_url and not storage_path:
-                    from app.tasks.youtube_processing import process_youtube_url_task
+            # Dispatched after the session is closed: the dispatch opens its own, and a worker's
+            # pool is two connections (WORKER_DB_POOL_SIZE) that a caller may already be using.
+            if source_url and not storage_path:
+                from app.tasks.youtube_processing import process_youtube_url_task
 
-                    yt_result = process_youtube_url_task.delay(
-                        url=source_url,
-                        user_id=user_id,
-                        file_uuid=file_uuid,
-                    )
-                    task_id = yt_result.id if yt_result else None
-                else:
-                    from app.tasks.transcription import dispatch_transcription_pipeline
+                yt_result = process_youtube_url_task.delay(
+                    url=source_url,
+                    user_id=user_id,
+                    file_uuid=file_uuid,
+                )
+                task_id = yt_result.id if yt_result else None
+            else:
+                from app.tasks.transcription import dispatch_transcription_pipeline
 
-                    task_id = dispatch_transcription_pipeline(
-                        file_uuid=file_uuid,
-                        retry=True,
-                        countdown=countdown,
-                        reuse_requested_options=True,
-                    )
+                task_id = dispatch_transcription_pipeline(
+                    file_uuid=file_uuid,
+                    retry=True,
+                    countdown=countdown,
+                    reuse_requested_options=True,
+                )
 
             # Validate dispatch succeeded
             if not task_id:

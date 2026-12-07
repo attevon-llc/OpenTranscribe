@@ -132,6 +132,7 @@ def update_media_file_transcription_status(
     embedding_mode: str | None = None,
     asr_provider: str | None = None,
     asr_model: str | None = None,
+    asr_task: str | None = None,
     diarization_disabled: bool = False,
     diarization_engine: str | None = None,
     diarization_execution: str | None = None,
@@ -153,6 +154,8 @@ def update_media_file_transcription_status(
         embedding_mode: Speaker embedding mode ("v3" or "v4")
         asr_provider: Name of the ASR provider that ran the transcription (e.g. "deepgram")
         asr_model: Model name used by the ASR provider (e.g. "nova-3")
+        asr_task: The task the recogniser ran, ``transcribe`` or ``translate`` (the engine's
+            echo, or what the cloud provider was asked); ``None`` leaves the column alone.
         diarization_engine: The plan's speaker detector, for the provenance record.
         diarization_execution: How the plan ran it (``inline_local`` / ``inline_asr`` /
             ``parallel_cloud``; a post stage records its own).
@@ -226,6 +229,8 @@ def update_media_file_transcription_status(
         media_file.asr_provider = asr_provider
     if asr_model is not None and hasattr(media_file, "asr_model"):
         media_file.asr_model = asr_model
+    if asr_task is not None:
+        media_file.asr_task = asr_task
 
     # Record diarization disabled state
     if hasattr(media_file, "diarization_disabled"):

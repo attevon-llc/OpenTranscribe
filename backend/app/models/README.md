@@ -89,9 +89,9 @@ Table `user`. Highlights (see the file for the full column list):
 Table `media_file`: one uploaded or imported recording (roughly 90 columns). Column groups:
 - **Identity and ownership**: `id`, `uuid`, `user_id`, `organization_id`, `filename`, `storage_path`, `file_size`, `content_type`, `is_public`
 - **Processing state**: `status` (`FileStatus`), `active_task_id`, `retry_count`, `last_error_message`, `error_category`, recovery fields, `cancellation_requested`
-- **Media metadata**: `duration` (+ `duration_source`), `language`, `metadata_raw` / `metadata_important` (ExifTool output), video/audio technical fields (`resolution_*`, `frame_rate`, `codec`, `audio_*`), recorded-date fields with provenance, `title` / `author` / `description` / `source_url`
+- **Media metadata**: `duration` (+ `duration_source`), `language`, `metadata_raw` / `metadata_important` (the engine's ffprobe), video/audio technical fields (`resolution_*`, `frame_rate`, `codec`, `audio_*`), recorded-date fields with provenance, `title` / `author` / `description` / `source_url`
 - **Derived assets**: `thumbnail_path`, `playback_path` (browser-playable rendition), `waveform_data`, `file_hash`, `imohash`
-- **AI results**: `summary_data` (structured JSON summary), `summary_status`, `summary_opensearch_id`, `translated_text`, redaction status and coverage
+- **AI results**: `summary_data` (structured JSON summary), `summary_status`, `summary_opensearch_id`, `asr_task` (the ASR task that ran), redaction status and coverage
 - **How it was processed**: `whisper_model` / `requested_*` options, `asr_provider`, `asr_model`, `diarization_provider`, `diarization_model`, `embedding_mode`, `processing_provenance` (JSONB, deferred; written only by `services/file_provenance`)
 - **Governance**: `is_quarantined` (+ `quarantine_*`, `pre_quarantine_status`), `takedown_origin`, `legal_hold`
 

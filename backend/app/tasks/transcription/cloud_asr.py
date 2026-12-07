@@ -367,6 +367,8 @@ def _run_cloud_asr_pipeline(
         "language": asr_result.language,
         "asr_provider": asr_result.provider_name,
         "asr_model": asr_result.model_name,
+        # What the provider was asked: translation is dropped above when it cannot translate.
+        "asr_task": "translate" if config.translate_to_english else "transcribe",
         "diarization_provider": diar_meta.get("diarization_provider") or inline.get("provider"),
         "diarization_model": diar_meta.get("diarization_model") or inline.get("model"),
     }

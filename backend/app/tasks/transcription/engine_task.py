@@ -139,12 +139,20 @@ def _stage_timings(result: pb.JobResult) -> dict[str, Any]:
     }
 
 
+#: ``Provenance.asr_task`` as the value ``media_file.asr_task`` stores (unspecified: nothing ran).
+_ASR_TASKS: dict[int, str] = {
+    pb.ASR_TASK_TRANSCRIBE: "transcribe",
+    pb.ASR_TASK_TRANSLATE: "translate",
+}
+
+
 def _provenance(result: pb.JobResult) -> dict[str, str]:
     p = result.provenance
     facts = {
         "asr_provider": p.asr_provider,
         "asr_model": p.asr_model,
         "asr_routing_reason": p.asr_routing_reason,
+        "asr_task": _ASR_TASKS.get(p.asr_task, ""),
         "engine_version": p.engine_version,
         "kernel_tier": p.kernel_tier,
         "segmentation_math": p.segmentation_math,

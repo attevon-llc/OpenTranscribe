@@ -10512,6 +10512,17 @@
             ],
             "title": "Asr Provider"
           },
+          "asr_task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Task"
+          },
           "audio_bit_depth": {
             "anyOf": [
               {
@@ -11070,17 +11081,6 @@
             ],
             "title": "Title"
           },
-          "translated_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Translated Text"
-          },
           "upload_time": {
             "format": "date-time",
             "title": "Upload Time",
@@ -11174,6 +11174,17 @@
               }
             ],
             "title": "Asr Provider"
+          },
+          "asr_task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Task"
           },
           "audio_bit_depth": {
             "anyOf": [
@@ -11907,17 +11918,6 @@
             "title": "Transcript Segments",
             "type": "array"
           },
-          "translated_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Translated Text"
-          },
           "upload_time": {
             "format": "date-time",
             "title": "Upload Time",
@@ -12301,17 +12301,6 @@
               }
             ],
             "title": "Title"
-          },
-          "translated_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Translated Text"
           }
         },
         "title": "MediaFileUpdate",

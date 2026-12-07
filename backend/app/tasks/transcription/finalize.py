@@ -267,6 +267,7 @@ def _process_and_save_critical(
             embedding_mode=embedding_mode,
             asr_provider=result.get("asr_provider"),
             asr_model=result.get("asr_model"),
+            asr_task=result.get("asr_task"),
             diarization_disabled=diarization_disabled,
             diarization_engine=diar_plan.engine,
             diarization_execution=diar_plan.execution,

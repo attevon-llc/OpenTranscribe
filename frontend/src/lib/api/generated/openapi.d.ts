@@ -18475,6 +18475,8 @@ export interface components {
             asr_model?: string | null;
             /** Asr Provider */
             asr_provider?: string | null;
+            /** Asr Task */
+            asr_task?: string | null;
             /** Audio Bit Depth */
             audio_bit_depth?: number | null;
             /** Audio Channels */
@@ -18588,8 +18590,6 @@ export interface components {
             thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
-            /** Translated Text */
-            translated_text?: string | null;
             /**
              * Upload Time
              * Format: date-time
@@ -18619,6 +18619,8 @@ export interface components {
             asr_model?: string | null;
             /** Asr Provider */
             asr_provider?: string | null;
+            /** Asr Task */
+            asr_task?: string | null;
             /** Audio Bit Depth */
             audio_bit_depth?: number | null;
             /** Audio Channels */
@@ -18813,8 +18815,6 @@ export interface components {
              * @default []
              */
             transcript_segments: components["schemas"]["TranscriptSegment"][];
-            /** Translated Text */
-            translated_text?: string | null;
             /**
              * Upload Time
              * Format: date-time
@@ -18928,8 +18928,6 @@ export interface components {
             thumbnail_path?: string | null;
             /** Title */
             title?: string | null;
-            /** Translated Text */
-            translated_text?: string | null;
         };
         /** MediaMirrorSettings */
         MediaMirrorSettings: {

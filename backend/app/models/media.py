@@ -128,9 +128,9 @@ class MediaFile(OwnerSinceMixin, Base):
     summary_schema_version: Mapped[int | None] = mapped_column(
         Integer, default=1
     )  # Track summary schema evolution
-    translated_text: Mapped[str | None] = mapped_column(
+    asr_task: Mapped[str | None] = mapped_column(
         Text, nullable=True
-    )  # For non-English transcripts
+    )  # The ASR task that ran: "transcribe" or "translate" (None: saved before v483)
 
     # Content redaction lifecycle (detection runs once per transcript, cached on segments)
     redaction_status: Mapped[str | None] = mapped_column(
@@ -485,6 +485,10 @@ class MediaFile(OwnerSinceMixin, Base):
             "requested_source_language IS NULL "
             "OR requested_source_language ~ '^(auto|[a-z]{2,3})$'",
             name="ck_media_file_requested_source_language",
+        ),
+        CheckConstraint(
+            "asr_task IS NULL OR asr_task IN ('transcribe', 'translate')",
+            name="ck_media_file_asr_task",
         ),
         CheckConstraint(
             "(deleted_at IS NULL AND purge_after IS NULL AND trash_origin IS NULL "

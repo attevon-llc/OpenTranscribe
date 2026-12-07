@@ -175,3 +175,34 @@ def test_the_engine_build_and_math_ride_the_asr_stage_record(monkeypatch):
     monkeypatch.setattr(stage_records, "push", lambda task_id, recs: pushed.append((task_id, recs)))
     stage_service.record_engine_timings("t1", timings, 120.0, started_at=1.0, provenance=provenance)
     assert pushed and pushed[0][0] == "t1"
+
+
+@pytest.mark.parametrize(
+    ("task", "stored"),
+    [
+        (pb.ASR_TASK_TRANSCRIBE, "transcribe"),
+        (pb.ASR_TASK_TRANSLATE, "translate"),
+    ],
+)
+def test_the_task_the_engine_ran_is_echoed_into_the_provenance(task, stored):
+    result = pb.JobResult(provenance=pb.Provenance(asr_provider="ot-engine/ct2", asr_task=task))
+    assert engine_task._provenance(result)["asr_task"] == stored
+
+
+def test_a_result_that_ran_no_recognition_carries_no_task():
+    assert "asr_task" not in engine_task._provenance(pb.JobResult(provenance=pb.Provenance()))
+
+
+def test_the_saved_result_carries_the_task_the_engine_ran(save_seams, monkeypatch):
+    seen: dict = {}
+
+    def _save(ctx, result, payload, diarization_off):
+        seen.update(result)
+        return {"status": "success"}
+
+    monkeypatch.setattr(core, "_validate_and_save_stage_result", _save)
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    payload = _payload(None)
+    payload["engine_provenance"]["asr_task"] = "translate"
+    engine_save._finalize_and_save(ctx, payload)
+    assert seen["asr_task"] == "translate"

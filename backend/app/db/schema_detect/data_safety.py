@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records and v479's voiceprint upgrade.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records v479's voiceprint upgrade and v483's recorded ASR task.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -44,6 +44,7 @@ class DataSafetyFacts:
     has_pipeline_stage_record: bool
     has_voiceprint_upgrade_tables: bool
     has_speaker_profile_voice_state: bool
+    has_media_file_asr_task: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -99,6 +100,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # the last object the revision creates.
         has_voiceprint_upgrade_tables=cat.has_constraint("ck_speaker_identity_review_resolution"),
         has_speaker_profile_voice_state=cat.has_constraint("ck_speaker_profile_voice_state"),
+        # v483: the ASR task that ran, and the dead translated_text column gone (E-7). Keyed on
+        # the CHECK, the last object the revision creates.
+        has_media_file_asr_task=cat.has_constraint("ck_media_file_asr_task"),
     )
 
 
@@ -170,7 +174,13 @@ def matches_v479(f: SchemaFacts) -> bool:
     )
 
 
+def matches_v483(f: SchemaFacts) -> bool:
+    """A schema that has v479 and the ``asr_task`` CHECK."""
+    return matches_v479(f) and f.data_safety.has_media_file_asr_task
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v483, "v483_add_media_file_asr_task"),
     (matches_v479, "v479_add_voiceprint_upgrade"),
     (matches_v478, "v478_add_pipeline_stage_record"),
     (matches_v477, "v477_add_search_tenant_move_runs"),

@@ -520,6 +520,7 @@ _MODERN_CHAIN: list[Step] = [
             ("constraint", "ck_speaker_profile_voice_state"),
         },
     ),
+    step("v483_add_media_file_asr_task", markers={("constraint", "ck_media_file_asr_task")}),
 ]
 
 
@@ -620,8 +621,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 79
-    assert len(pinned) == 123
+    assert len(_MODERN_CHAIN) == 80
+    assert len(pinned) == 124
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -728,6 +729,7 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_speaker_identity_review_resolution", None, False),  # v479
         # v479's second marker, the last probe
         ("has_constraint", "ck_speaker_profile_voice_state", None, False),
+        ("has_constraint", "ck_media_file_asr_task", None, False),  # v483, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

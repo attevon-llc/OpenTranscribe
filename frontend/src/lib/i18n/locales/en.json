@@ -3333,6 +3333,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "No AI provider is configured, so no text is sent and this switch has no effect. Set one up under AI & Chat.",
   "settings.speakerAttributes.llmIndependentNote": "AI speaker-name suggestions have their own switch below. Turning detection off does not stop them.",
   "transcript.segmentLowConfidence": "Low confidence",
+  "transcript.wordTimingsNotRealigned": "Word timings could not be recomputed after this edit, so word highlighting is off for this segment.",
   "settings.dataIntegrity.title": "Data Integrity",
   "settings.dataIntegrity.description": "Scan OpenSearch indices for orphaned documents (references to deleted files) and clean them up. Runs automatically every 6 hours.",
   "settings.dataIntegrity.loading": "Loading data integrity status...",

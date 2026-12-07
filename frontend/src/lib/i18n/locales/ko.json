@@ -3279,6 +3279,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "AI 제공자가 설정되어 있지 않아 텍스트가 전송되지 않으며 이 스위치는 아무 효과가 없습니다. AI 및 채팅에서 설정하세요.",
   "settings.speakerAttributes.llmIndependentNote": "AI 화자 이름 제안에는 아래에 별도의 스위치가 있습니다. 감지를 꺼도 제안은 멈추지 않습니다.",
   "transcript.segmentLowConfidence": "낮은 신뢰도",
+  "transcript.wordTimingsNotRealigned": "이 편집 후 단어 타이밍을 다시 계산하지 못해 이 구간에서는 단어 강조가 꺼져 있습니다.",
   "settings.dataIntegrity.title": "데이터 무결성",
   "settings.dataIntegrity.description": "OpenSearch 인덱스에서 고아 문서(삭제된 파일을 참조하는 항목)를 검사하고 정리합니다. 6시간마다 자동으로 실행됩니다.",
   "settings.dataIntegrity.loading": "데이터 무결성 상태를 불러오는 중...",

@@ -3549,6 +3549,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "لم يتم إعداد أي مزوّد للذكاء الاصطناعي، لذا لا يُرسل أي نص ولا يكون لهذا الخيار أي تأثير. أعدّ مزوّدًا من قسم «الذكاء الاصطناعي والدردشة».",
   "settings.speakerAttributes.llmIndependentNote": "لاقتراحات أسماء المتحدثين بالذكاء الاصطناعي خيار مستقل أدناه. إيقاف الكشف لا يوقفها.",
   "transcript.segmentLowConfidence": "ثقة منخفضة",
+  "transcript.wordTimingsNotRealigned": "تعذّرت إعادة حساب توقيت الكلمات بعد هذا التعديل، لذلك تم إيقاف تمييز الكلمات لهذا المقطع.",
   "settings.dataIntegrity.title": "سلامة البيانات",
   "settings.dataIntegrity.description": "افحص فهارس OpenSearch بحثًا عن مستندات يتيمة (إشارات إلى ملفات محذوفة) ونظّفها. يعمل تلقائيًا كل 6 ساعات.",
   "settings.dataIntegrity.loading": "جارٍ تحميل حالة سلامة البيانات...",

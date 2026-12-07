@@ -3309,6 +3309,7 @@
   "settings.customVocabulary.disable": "Desactivar",
   "settings.customVocabulary.hideBulkImport": "Ocultar",
   "transcript.segmentLowConfidence": "Baja confianza",
+  "transcript.wordTimingsNotRealigned": "No se pudieron recalcular los tiempos de las palabras tras esta edición, así que el resaltado de palabras está desactivado en este segmento.",
   "settings.customVocabulary.bulkImportPlaceholder": "Ingrese un término por línea, ej.:\nProyecto Alfa\nAtelectasia\nHabeas Corpus",
   "settings.vocabulary.addFailed": "No se pudo agregar el término",
   "settings.vocabulary.categoryPlaceholder": "Categoría (opcional)",

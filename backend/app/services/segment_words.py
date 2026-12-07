@@ -76,6 +76,7 @@ def with_words(
             {
                 **seg.model_dump(),
                 "words": wire_words(row.text, row.words, seg.text, seg.redactions, style),
+                "words_not_realigned": row.words == [],
             }
         )
         for row, seg in zip(stored, formatted, strict=True)

@@ -45,6 +45,28 @@ describe('createWordTimings', () => {
   });
 });
 
+describe('notRealigned', () => {
+  const unaligned = { uuid: 'a', text: 'hello world', words: null, words_not_realigned: true };
+
+  it('is true for a segment the engine could not re-time, while its text is the fetched one', () => {
+    const timings = createWordTimings([unaligned]);
+    expect(timings.notRealigned('a', 'hello world')).toBe(true);
+    expect(timings.indexFor('a', 'hello world')).toBeNull();
+  });
+
+  it('is false for an unknown segment, a timed one, and text edited since the fetch', () => {
+    const timings = createWordTimings([unaligned, worded('b', 'hi there')]);
+    expect(timings.notRealigned('zz', 'hello world')).toBe(false);
+    expect(timings.notRealigned('b', 'hi there')).toBe(false);
+    expect(timings.notRealigned('a', 'hello again')).toBe(false);
+  });
+
+  it('is false when the server did not say so (a segment with no timings at all)', () => {
+    const timings = createWordTimings([{ uuid: 'a', text: 'x', words: null }]);
+    expect(timings.notRealigned('a', 'x')).toBe(false);
+  });
+});
+
 describe('fetchWordTimings', () => {
   beforeEach(() => axiosGet.mockReset());
 

@@ -24316,6 +24316,9 @@ export interface components {
          *             indexing ``text`` exactly as returned (after redaction). Null when not asked for,
          *             or when the stored words cannot be located in the text (for example after an
          *             edit).
+         *         words_not_realigned: True when the segment was edited and the engine could not
+         *             recompute its word timings (the stored marker is an empty list, which ASR never
+         *             writes). The reader shows a note; word highlighting falls back to the segment.
          */
         TranscriptSegmentWithWords: {
             /** Confidence */
@@ -24371,6 +24374,11 @@ export interface components {
                 number,
                 number
             ][] | null;
+            /**
+             * Words Not Realigned
+             * @default false
+             */
+            words_not_realigned: boolean;
         };
         /**
          * TranscriptSegmentsPage

@@ -24487,7 +24487,7 @@
         "type": "object"
       },
       "TranscriptSegmentWithWords": {
-        "description": "A segment plus its word timings, served by ``segments?include=words``.\n\nAttributes:\n    words: ``[start_s, end_s, char_start, char_end]`` per word, the character range\n        indexing ``text`` exactly as returned (after redaction). Null when not asked for,\n        or when the stored words cannot be located in the text (for example after an\n        edit).",
+        "description": "A segment plus its word timings, served by ``segments?include=words``.\n\nAttributes:\n    words: ``[start_s, end_s, char_start, char_end]`` per word, the character range\n        indexing ``text`` exactly as returned (after redaction). Null when not asked for,\n        or when the stored words cannot be located in the text (for example after an\n        edit).\n    words_not_realigned: True when the segment was edited and the engine could not\n        recompute its word timings (the stored marker is an empty list, which ASR never\n        writes). The reader shows a note; word highlighting falls back to the segment.",
         "properties": {
           "confidence": {
             "anyOf": [
@@ -24672,6 +24672,11 @@
               }
             ],
             "title": "Words"
+          },
+          "words_not_realigned": {
+            "default": false,
+            "title": "Words Not Realigned",
+            "type": "boolean"
           }
         },
         "required": [

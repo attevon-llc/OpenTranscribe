@@ -3387,6 +3387,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "Nessun provider di IA è configurato, quindi non viene inviato alcun testo e questo interruttore non ha effetto. Configurane uno in IA e chat.",
   "settings.speakerAttributes.llmIndependentNote": "I suggerimenti dei nomi dei parlanti con IA hanno un interruttore a parte qui sotto. Disattivare il rilevamento non li disattiva.",
   "transcript.segmentLowConfidence": "Bassa confidenza",
+  "transcript.wordTimingsNotRealigned": "Non è stato possibile ricalcolare i tempi delle parole dopo questa modifica, quindi l'evidenziazione delle parole è disattivata per questo segmento.",
   "settings.dataIntegrity.title": "Integrità dei dati",
   "settings.dataIntegrity.description": "Analizza gli indici OpenSearch alla ricerca di documenti orfani (riferimenti a file eliminati) e li ripulisce. Viene eseguito automaticamente ogni 6 ore.",
   "settings.dataIntegrity.loading": "Caricamento dello stato di integrità dei dati in corso...",

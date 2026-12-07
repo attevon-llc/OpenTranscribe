@@ -3242,6 +3242,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "AI プロバイダーが設定されていないため、テキストは送信されず、このスイッチは効果がありません。「AI & チャット」で設定してください。",
   "settings.speakerAttributes.llmIndependentNote": "AI による話者名の提案には、下に専用のスイッチがあります。検出をオフにしても提案は止まりません。",
   "transcript.segmentLowConfidence": "信頼度が低い",
+  "transcript.wordTimingsNotRealigned": "この編集の後で単語のタイミングを再計算できなかったため、このセグメントでは単語ハイライトがオフになっています。",
   "settings.dataIntegrity.title": "データ整合性",
   "settings.dataIntegrity.description": "OpenSearchインデックスを孤立ドキュメント（削除されたファイルへの参照）についてスキャンし、クリーンアップします。6時間ごとに自動実行されます。",
   "settings.dataIntegrity.loading": "データ整合性ステータスを読み込み中...",

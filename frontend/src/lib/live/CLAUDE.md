@@ -24,3 +24,5 @@ The browser side of `/v1/live` (plan `docs/design/v080_opt_wave4_plan.md` §3.4 
 - `engineChoices.ts`, `failureCopy.ts`, `speakerDisplay.ts` — what the selector, the notices and the badges show.
 
 `$lib/api/live.ts` aliases the generated OpenAPI types (`LiveSessionCreated` and the rest), like every other client.
+
+- `recoverBackup.ts` — `recoverBackup(sessionUuid, backup)` posts the browser's backup to `/recover` and returns `recovered` (file link), `fallback` (404: session gone, the backup goes through `uploadsStore.addRecording`) or `error` with an i18n key per status (409/400/403/other). `armAutoRecover` posts on its own at `RECOVER_AUTO_AFTER_MS` (60 s) so the backup lands inside the server's `live.abandon_after_s` (120 s) window when nothing else is stored.

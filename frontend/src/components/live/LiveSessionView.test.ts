@@ -17,6 +17,11 @@ const startLive = vi.fn();
 const confirmSpeaker = vi.fn();
 const nameSpeaker = vi.fn(async () => undefined);
 const listSpeakers = vi.fn(async () => [] as { uuid: string; name: string }[]);
+const recoverSession = vi.fn();
+const addRecording = vi.fn();
+vi.mock('$stores/uploads', () => ({
+  uploadsStore: { addRecording: (...a: unknown[]) => addRecording(...a) },
+}));
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
 const stopLive = vi.fn(async () => undefined);
@@ -34,7 +39,7 @@ vi.mock('$lib/api/live', async (orig) => ({
   ...(await orig<typeof import('$lib/api/live')>()),
   LiveApi: {
     listEngines: vi.fn(async () => []),
-    recoverSession: vi.fn(),
+    recoverSession: (...a: unknown[]) => recoverSession(...a),
   },
 }));
 const announce = vi.fn();
@@ -218,6 +223,63 @@ describe('LiveSessionView', () => {
     dispatchLive({ type: 'socket_closed', code: 1006, expected: false });
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(/safe in this browser/i);
     expect(screen.getByTestId('live-recover-upload')).toBeEnabled();
+  });
+
+  const lose = () => {
+    toLive();
+    dispatchLive({ type: 'backup_ready', backup: new Blob(['x']) });
+    dispatchLive({ type: 'socket_closed', code: 1006, expected: false });
+  };
+  const httpError = (status: number) =>
+    Object.assign(new Error('x'), {
+      isAxiosError: true,
+      response: { status, data: {}, headers: {} },
+    });
+
+  it('posts the backup on click and links the recovered file', async () => {
+    recoverSession.mockResolvedValue({ file_uuid: 'f-7' });
+    render(LiveSessionView);
+    lose();
+    await fireEvent.click(await screen.findByTestId('live-recover-upload'));
+    expect(recoverSession).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('live-recover-file-link')).toHaveAttribute(
+      'href',
+      expect.stringContaining('/files/')
+    );
+    expect(screen.getByTestId('live-recover-status')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('says precisely why a 409 was refused, and keeps the download', async () => {
+    recoverSession.mockRejectedValue(httpError(409));
+    render(LiveSessionView);
+    lose();
+    await fireEvent.click(await screen.findByTestId('live-recover-upload'));
+    expect(await screen.findByTestId('live-recover-error')).toHaveTextContent(
+      /still starting or was ended/i
+    );
+    expect(screen.getByTestId('live-recover-upload')).toBeEnabled();
+  });
+
+  it('uploads the backup as a new recording when the session is gone', async () => {
+    recoverSession.mockRejectedValue(httpError(404));
+    render(LiveSessionView);
+    lose();
+    await fireEvent.click(await screen.findByTestId('live-recover-upload'));
+    expect(await screen.findByText(/no longer exists on the server/i)).toBeInTheDocument();
+    expect(addRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it('posts on its own before the server abandon window (120 s) closes', async () => {
+    vi.useFakeTimers();
+    try {
+      recoverSession.mockResolvedValue({ file_uuid: 'f-8' });
+      render(LiveSessionView);
+      lose();
+      await vi.advanceTimersByTimeAsync(119_000);
+      expect(recoverSession).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -21,9 +21,9 @@
   import LiveSpeakerRail from '$components/live/LiveSpeakerRail.svelte';
   import LiveStatusBar from '$components/live/LiveStatusBar.svelte';
   import LiveTranscript from '$components/live/LiveTranscript.svelte';
-  import { LiveApi } from '$lib/api/live';
   import { liveIdentityWriter } from '$lib/api/liveSpeakers';
   import { listProfiles } from '$lib/api/speakerClusters';
+  import { armAutoRecover, recoverBackup, type RecoverOutcome } from '$lib/live/recoverBackup';
   import { downloadBackup } from '$lib/live/backupDownload';
   import {
     confirmSpeaker,
@@ -72,7 +72,9 @@
   let namesReady: Promise<void> = Promise.resolve();
   let leaving: { url: URL } | null = null;
   let uploading = false;
-  let uploadFailed = false;
+  let recoverOutcome: RecoverOutcome | null = null;
+  let cancelAutoRecover: (() => void) | null = null;
+  let recoverArmed = false;
 
   $: state = $liveSession;
   $: phase = state.phase;
@@ -216,18 +218,29 @@
   }
 
   async function uploadBackup() {
-    if (!state.session || !state.backup) return;
+    cancelAutoRecover?.();
+    cancelAutoRecover = null;
+    if (!state.session || !state.backup || uploading) return;
     uploading = true;
-    uploadFailed = false;
-    try {
-      const { file_uuid } = await LiveApi.recoverSession(state.session.session_uuid, state.backup);
-      await resetLive();
-      await goto(resolve('/files/[id]', { id: file_uuid }));
-    } catch {
-      uploadFailed = true;
-    } finally {
-      uploading = false;
-    }
+    recoverOutcome = await recoverBackup(state.session.session_uuid, state.backup);
+    uploading = false;
+  }
+
+  // The server drops an empty lost session after `live.abandon_after_s`: post before that.
+  // Armed once per dialog; the reactive line depends only on `offered`.
+  function armRecover(offered: boolean) {
+    if (!offered || recoverArmed) return;
+    recoverArmed = true;
+    cancelAutoRecover = armAutoRecover(() => void uploadBackup());
+  }
+  $: armRecover(showRecover && state.backup !== null && state.session !== null);
+
+  async function closeRecover() {
+    cancelAutoRecover?.();
+    cancelAutoRecover = null;
+    recoverArmed = false;
+    recoverOutcome = null;
+    await resetLive();
   }
 
   function saveBackup() {
@@ -295,6 +308,7 @@
   });
 
   onDestroy(() => {
+    cancelAutoRecover?.();
     announcer?.destroy();
     if (frameHandle) cancelAnimationFrame(frameHandle);
     void resetLive();
@@ -398,10 +412,10 @@
     <LiveRecoverDialog
       backup={state.backup}
       {uploading}
-      {uploadFailed}
+      outcome={recoverOutcome}
       on:upload={uploadBackup}
       on:download={saveBackup}
-      on:close={() => void resetLive()}
+      on:close={() => void closeRecover()}
     />
   {/if}
 

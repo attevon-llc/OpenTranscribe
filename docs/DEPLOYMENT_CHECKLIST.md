@@ -231,11 +231,6 @@ Current CPU ONNX implementation only optimizes segmentation, leaving embeddings 
 MODEL_CACHE_DIR=./models  # Location for ONNX cache
 ```
 
-### Optional
-```bash
-PYANNOTE_METRICS_ENABLED=false  # Disable metrics computation (faster)
-```
-
 ---
 
 ## Files Changed

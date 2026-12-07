@@ -408,7 +408,9 @@ class MediaServiceServicer:
     """
 
     def Redact(self, request, context):
-        """Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
+        """A copy of a recording with the redacted intervals of one audio track silenced or toned
+        over, streamed in chunks of at most `server.result_chunk_bytes`; the last element carries
+        the size and SHA-256. Feature `media.redact`.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

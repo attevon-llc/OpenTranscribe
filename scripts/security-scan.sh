@@ -31,6 +31,10 @@ source "${SCRIPT_DIR}/lib/scan-grype.sh"
 source "${SCRIPT_DIR}/lib/scan-dockle.sh"
 # shellcheck source=scripts/lib/scan-reuse.sh
 source "${SCRIPT_DIR}/lib/scan-reuse.sh"
+# shellcheck source=scripts/lib/scan-verdict.sh
+source "${SCRIPT_DIR}/lib/scan-verdict.sh"
+# shellcheck source=scripts/lib/scan-trivy.sh
+source "${SCRIPT_DIR}/lib/scan-trivy.sh"
 
 # Exit codes. THREE outcomes, not two (issue #681).
 #
@@ -291,9 +295,15 @@ generate_sbom() {
     [ -n "${source_name}" ] && identity_args+=(--source-name "${source_name}")
     [ -n "${source_version}" ] && identity_args+=(--source-version "${source_version}")
 
-    syft "${image}" "${identity_args[@]}" \
+    # A syft that failed must not hand grype the SBOM of an earlier run: delete before, and
+    # refuse to name a file syft did not just write.
+    rm -f "${sbom_file}" "${sbom_txt}"
+    if ! syft "${image}" "${identity_args[@]}" \
         -o "cyclonedx-json=${sbom_file}" \
-        -o "table=${sbom_txt}"
+        -o "table=${sbom_txt}" || [ ! -s "${sbom_file}" ]; then
+        print_error "syft produced no SBOM for ${image} - NOT SCANNED, not a pass" >&2
+        return "${EXIT_COULD_NOT_SCAN}"
+    fi
     print_success "SBOM generated: ${sbom_file}" >&2
     print_info "Human-readable SBOM: ${sbom_txt}" >&2
 
@@ -324,73 +334,6 @@ generate_sbom() {
     esac
 
     echo "${sbom_file}"
-}
-
-# Function to scan vulnerabilities with Trivy (optimized - single scan, multiple outputs)
-scan_trivy() {
-    local image=$1
-    local component=$2
-
-    print_header "Scanning ${image} with Trivy"
-
-    local json_output="${OUTPUT_DIR}/${component}-trivy.json"
-    local txt_output="${OUTPUT_DIR}/${component}-trivy.txt"
-
-    # Run Trivy scan ONCE with JSON output, then convert to table.
-    #
-    # --timeout: Trivy's own default (5m) is comfortably enough for frontend/docs but not
-    # for the backend image (~13.8 GB, a large torch/CUDA dependency tree) -- measured
-    # "context deadline exceeded" at 5m22s against davidamacey/opentranscribe-backend:v0.5.0,
-    # and a from-cold re-run still hadn't finished at 23+ minutes. That failure is SILENT to
-    # this function: the JSON write fails, the `trivy convert` fallback below then does its
-    # own fresh (and slower, uncached) table-only scan of the same image, which happens to
-    # fit under ITS OWN 5m default often enough that the overall scan_trivy() call looks like
-    # it succeeded -- while json_output silently keeps whatever it held from the last time
-    # the JSON step actually finished (a stale prior release's report, in the case that
-    # surfaced this). 45m is deliberately generous: it costs nothing when a scan finishes in
-    # seconds (frontend/docs), and a failed release-gate re-run from an insufficient ceiling
-    # costs far more wall-clock than a longer wait on the one image that needs it.
-    # --skip-dirs: yt-dlp bundles ~10 site extractors (adultswim, aenetworks,
-    # blackboardcollaborate, cloudflarestream, espn, go, nbc, shahid, tbs, vice) that embed
-    # public, site-issued API credentials/JWTs/example URLs as class constants and `_TESTS`
-    # fixtures -- required for the extractor to authenticate exactly as that site's own
-    # official web/mobile client does, not a leaked secret of ours. Confirmed by inspecting
-    # several: JWT/API-key constants used as documented client credentials, plus
-    # `'only_matching': True` test-fixture URLs that are asserted against a regex, never
-    # fetched. This does not affect vulnerability detection for the yt-dlp package itself,
-    # which Trivy resolves from installed-package metadata, not by walking this directory.
-    trivy image \
-        --severity "${SEVERITY_THRESHOLD},HIGH,CRITICAL" \
-        --format json \
-        --output "${json_output}" \
-        --timeout 45m \
-        --skip-dirs '**/yt_dlp/extractor' \
-        --quiet \
-        "${image}"
-
-    # Generate table format from JSON (faster than re-scanning)
-    trivy convert --format table --output "${txt_output}" "${json_output}" 2>/dev/null ||
-        trivy image --severity "${SEVERITY_THRESHOLD},HIGH,CRITICAL" --format table --timeout 45m \
-            --skip-dirs '**/yt_dlp/extractor' --output "${txt_output}" "${image}"
-
-    print_success "Trivy reports generated:"
-    print_info "  - JSON: ${json_output}"
-    print_info "  - Text: ${txt_output}"
-
-    # Check for CRITICAL vulnerabilities
-    local critical_count
-    local high_count
-    critical_count=$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL")] | length' "${json_output}")
-    high_count=$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity == "HIGH")] | length' "${json_output}")
-
-    print_info "Found ${critical_count} CRITICAL and ${high_count} HIGH severity vulnerabilities"
-
-    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${critical_count}" -gt 0 ]; then
-        print_error "CRITICAL vulnerabilities found - scan failed"
-        return 1
-    fi
-
-    return 0
 }
 
 # Obtain the image for ONE platform and prove it is that platform. Echoes a local image ref
@@ -702,11 +645,16 @@ scan_component() {
         if [ -f "${status_dir}/${tool}.status" ]; then
             local status
             status=$(cat "${status_dir}/${tool}.status")
-            if [ "$status" != "0" ]; then
+            if [ "$status" = "${EXIT_FINDINGS}" ]; then
                 print_warning "${label}: ${tool} reported status ${status}"
                 if [ "${exit_code}" -eq 0 ]; then
                     exit_code="${EXIT_FINDINGS}"
                 fi
+            elif [ "$status" != "0" ]; then
+                # Anything but 0 (clean) or 1 (found something) is a tool that could not
+                # examine the image: COULD NOT SCAN, which findings never mask.
+                print_error "${label}: ${tool} could not scan (status ${status}) - NOT SCANNED, not a pass"
+                exit_code="${EXIT_COULD_NOT_SCAN}"
             fi
         else
             print_error "${label}: ${tool} produced no status — NOT SCANNED, not a pass"

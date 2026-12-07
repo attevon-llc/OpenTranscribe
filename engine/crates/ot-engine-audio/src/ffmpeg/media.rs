@@ -163,15 +163,37 @@ pub async fn render(
     spec: &RenditionSpec,
     limits: Limits,
 ) -> Result<tempfile::TempPath, DecodeError> {
+    encode_to_file(
+        runner,
+        source,
+        Recipe::rendition(spec),
+        spec.audio_stream,
+        limits,
+    )
+    .await
+}
+
+/// Runs a recipe whose output is one file in the runner's output directory.
+///
+/// # Errors
+/// [`DecodeError`] classified from the child's log (`audio_stream` names the track a missing
+/// stream is reported for); `ZeroDuration` when nothing was written.
+pub(crate) async fn encode_to_file(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    recipe: Recipe,
+    audio_stream: u32,
+    limits: Limits,
+) -> Result<tempfile::TempPath, DecodeError> {
     check_size(&*source)?;
     let mut running = runner
-        .start(&Recipe::rendition(spec), source, limits)
+        .start(&recipe, source, limits)
         .await
         .map_err(start_error)?;
     let output = running.output_file.take();
     let finished = running.finish().await;
     if !finished.succeeded() {
-        return Err(classify(&finished, spec.audio_stream));
+        return Err(classify(&finished, audio_stream));
     }
     let output = output.ok_or(DecodeError::Child(FailureReason::Protocol))?;
     let written = std::fs::metadata(&output).map(|m| m.len()).unwrap_or(0);

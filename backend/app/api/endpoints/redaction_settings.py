@@ -58,9 +58,11 @@ _USER_KEY = {
     "toxicity_threshold": "redaction_toxicity_threshold",
     "redact_before_llm": "redaction_redact_before_llm",
     "default_export_redacted": "redaction_default_export_redacted",
+    "mask_audio": "redaction_mask_audio",
+    "audio_mask_style": "redaction_audio_mask_style",
 }
 _LIST_FIELDS = {"detectors", "categories", "pii_entities", "custom_words", "allowlist"}
-_BOOL_FIELDS = {"enabled", "redact_before_llm", "default_export_redacted"}
+_BOOL_FIELDS = {"enabled", "redact_before_llm", "default_export_redacted", "mask_audio"}
 _FLOAT_FIELDS = {"toxicity_threshold"}
 
 
@@ -102,6 +104,8 @@ _DEFAULTS = {
     "toxicity_threshold": redaction_defaults.DEFAULT_REDACTION_TOXICITY_THRESHOLD,
     "redact_before_llm": redaction_defaults.DEFAULT_REDACTION_REDACT_BEFORE_LLM,
     "default_export_redacted": redaction_defaults.DEFAULT_REDACTION_DEFAULT_EXPORT_REDACTED,
+    "mask_audio": redaction_defaults.DEFAULT_REDACTION_MASK_AUDIO,
+    "audio_mask_style": redaction_defaults.DEFAULT_REDACTION_AUDIO_MASK_STYLE,
 }
 
 
@@ -170,6 +174,7 @@ def get_redaction_defaults(
         locked_categories=sorted(admin["forced_categories"]),
         export_locked=bool(admin["force_export_redacted"]),
         redact_before_llm_locked=bool(admin["force_redact_before_llm"]),
+        mask_audio_locked=bool(admin["force_mask_audio"]),
     )
 
 
@@ -185,6 +190,7 @@ _POLICY_KEY = {
     "force_custom_words": "redaction.force_custom_words",
     "force_export_redacted": "redaction.force_export_redacted",
     "force_redact_before_llm": "redaction.force_redact_before_llm",
+    "force_mask_audio": "redaction.force_mask_audio",
     "pii_use_gliner": "redaction.pii_use_gliner",
 }
 _POLICY_LIST = {"force_pii_entities", "force_custom_words"}
@@ -194,6 +200,7 @@ _POLICY_BOOL = {
     "force_profanity",
     "force_export_redacted",
     "force_redact_before_llm",
+    "force_mask_audio",
     "pii_use_gliner",
 }
 _POLICY_FLOAT = {"force_toxicity_threshold"}
@@ -206,6 +213,7 @@ _POLICY_DESCRIPTIONS = {
     "force_custom_words": "Org-wide mandatory custom redaction words",
     "force_export_redacted": "Mandate censored exports for all users",
     "force_redact_before_llm": "Mandate masked text to external LLM providers",
+    "force_mask_audio": "Mandate audio masking (mute or tone) for all users",
     "pii_use_gliner": "Use GLiNER for enhanced (slower) name detection",
 }
 

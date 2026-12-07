@@ -14,9 +14,14 @@ use ot_engine_audio::ffmpeg::verify::PINNED_VERSION;
 use crate::ingest::audio::AudioIngest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
-/// The features the `MediaService` always serves (`media.redact` it does not yet, and
-/// `media.align` only with an alignment model: [`ALIGN_FEATURE`]).
-pub const FEATURES: [&str; 3] = ["media.probe", "media.rendition", "media.thumbnail"];
+/// The features the `MediaService` always serves (`media.align` only with an alignment model:
+/// [`ALIGN_FEATURE`]).
+pub const FEATURES: [&str; 4] = [
+    "media.probe",
+    "media.redact",
+    "media.rendition",
+    "media.thumbnail",
+];
 
 /// Served when an alignment model is loaded.
 pub const ALIGN_FEATURE: &str = "media.align";

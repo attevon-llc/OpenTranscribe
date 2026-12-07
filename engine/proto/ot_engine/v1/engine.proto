@@ -93,7 +93,9 @@ service EmbedService {
 
 // Media rewriting (#1196 phase 2).
 service MediaService {
-  // Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
+  // A copy of a recording with the redacted intervals of one audio track silenced or toned
+  // over, streamed in chunks of at most `server.result_chunk_bytes`; the last element carries
+  // the size and SHA-256. Feature `media.redact`.
   rpc Redact(RedactRequest) returns (stream RedactResponse);
   // Re-times the words of one edited segment: forced alignment of `text` against the audio of
   // `span` (feature `media.align`). Unary and small; the words come back in the recording's
@@ -367,9 +369,9 @@ message JobEvent {
     JobError error = 5;
     // The job was cancelled.
     Cancelled cancelled = 6;
-    // MediaService.Redact's result.
-    RedactResult redact_result = 7;
   }
+  reserved 7;
+  reserved "redact_result";
 }
 
 // One element of JobsService.Submit's stream. buf's STANDARD rule RPC_REQUEST_RESPONSE_UNIQUE gives
@@ -385,10 +387,16 @@ message GetResponse {
   JobEvent event = 1;
 }
 
-// One element of MediaService.Redact's stream.
+// One chunk of the redacted copy, in order (as RenderResponse).
 message RedactResponse {
-  // The event.
-  JobEvent event = 1;
+  // The next bytes of the file.
+  bytes data = 1;
+  // Set on the last element, which carries the totals and no data.
+  bool last = 2;
+  // Size of the whole file (last element only).
+  uint64 bytes = 3;
+  // Hex SHA-256 of the whole file (last element only).
+  string sha256 = 4;
 }
 
 // The job is in the engine.
@@ -898,34 +906,35 @@ enum RedactStyle {
   REDACT_STYLE_TONE = 2;
 }
 
-// Write a redacted copy of a recording.
+// Write a redacted copy of a recording: the chosen audio track with the intervals silenced (or
+// toned over), AAC in M4A, or in MP4 with the first video stream copied untouched when
+// `copy_video` is set. Every other stream, the chapters and the container metadata are dropped:
+// the engine did not transcribe them and cannot mask them. The copy streams back to the caller,
+// which stores it (the engine holds no write credentials for object storage).
 message RedactRequest {
-  // The Celery task UUID; the idempotency key.
-  string job_id = 1;
+  reserved 1, 8, 9, 10, 11;
+  reserved "job_id", "container_hint", "output", "priority", "fairness_key";
   // The media file's public UUID.
   string file_ref = 2;
   // Where to read the media.
   Source source = 3;
-  // The audio stream to decode; unset: the default stream.
+  // The audio stream to redact and keep; unset: the first.
   optional uint32 audio_stream_index = 4;
-  // Intervals to redact, already padded and merged by Python.
+  // Intervals to silence, already padded and merged by Python. The engine sorts, clamps and
+  // merges them again; it never trusts the order.
   repeated TimeSpan intervals = 5;
   // Mute or tone.
   RedactStyle style = 6;
-  // Fade at each interval edge, in milliseconds.
+  // Ramp at each interval edge, outside the interval, in milliseconds (1 to 100).
   uint32 fade_ms = 7;
-  // Container of the output, e.g. `mp4`; empty: the input's.
-  string container_hint = 8;
-  // Where to write the output (a `derived/` key).
-  S3Object output = 9;
-  // Admission class.
-  Priority priority = 10;
-  // Opaque round-robin key inside a class.
-  bytes fairness_key = 11;
   // Hard stop in seconds from acceptance; 0: the engine's default.
   uint32 deadline_s = 12;
   // The features this request's populated fields need (versioning rule 2).
   repeated string required_features = 13;
+  // AAC bitrate, kb/s (1 to 512).
+  uint32 bitrate_kbps = 14;
+  // Keep the first video stream (stream copy) in an MP4; refused when there is none.
+  bool copy_video = 15;
 }
 
 // Word timings for the new text of one segment.
@@ -1060,18 +1069,6 @@ message RenderResponse {
   // Size of the whole file (last chunk only).
   uint64 bytes = 3;
   // Hex SHA-256 of the whole file (last chunk only).
-  string sha256 = 4;
-}
-
-// The redacted copy.
-message RedactResult {
-  // Key the output was written to.
-  string object_key = 1;
-  // Its size.
-  uint64 bytes = 2;
-  // Its duration, in seconds.
-  double duration_s = 3;
-  // Hex SHA-256 of the output.
   string sha256 = 4;
 }
 

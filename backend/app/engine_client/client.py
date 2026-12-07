@@ -325,7 +325,15 @@ class EngineClient:
         call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
         return self._chunks(call)
 
-    def _chunks(self, call: Iterator[pb.RenderResponse]) -> Iterator[pb.RenderResponse]:
+    def media_redact(
+        self, request: pb.RedactRequest, *, timeout_s: float
+    ) -> Iterator[pb.RedactResponse]:
+        """A ``MediaService.Redact`` stream, checked as ``media_render`` is (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Redact(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def _chunks[Chunk](self, call: Iterator[Chunk]) -> Iterator[Chunk]:
         try:
             yield from call
         except grpc.RpcError as exc:
@@ -339,6 +347,7 @@ class EngineClient:
             | pb.ClassifyRequest
             | pb.DetectPiiRequest
             | pb.ProbeRequest
+            | pb.RedactRequest
             | pb.RenderRequest
             | pb.RerankRequest
             | pb.SentencesRequest

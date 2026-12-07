@@ -23,6 +23,8 @@ from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth import get_optional_current_user
+from app.api.masked_media_delivery import MaskedDownload
+from app.api.masked_media_delivery import masked_download_for
 from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
 from app.db.base import get_db
@@ -65,7 +67,10 @@ def _audio_passthrough(db_file: MediaFile, mode: str) -> bool:
 
 
 def _resolve_ready_download(
-    db_file: MediaFile, mode: str, redaction_fingerprint: str = ""
+    db_file: MediaFile,
+    mode: str,
+    redaction_fingerprint: str = "",
+    masked: MaskedDownload | None = None,
 ) -> dict | None:
     """Return ``{"url", "filename"}`` if the asset can be served now, else None.
 
@@ -79,10 +84,23 @@ def _resolve_ready_download(
             part of the burned-in-subtitle cache key, so a cache hit means "a video
             masked under *your* policy exists" rather than "somebody once rendered this
             file". Empty for audio modes and for policies that mask nothing.
+        masked: The audio-masked copy this reader is served instead of the mode's own asset
+            (#1196); ready only once it is in the derived cache.
     """
     from app.services.minio_bucket_admin import MinIOService
     from app.services.minio_service import get_presigned_download_url
     from app.services.video_processing_service import VideoProcessingService
+
+    if masked is not None:
+        masked_service = VideoProcessingService(MinIOService())
+        if not masked_service.is_video_cached(masked.object_key):
+            return None
+        return {
+            "url": masked_service.presigned_download_url(
+                masked.object_key, masked.filename, masked.content_type
+            ),
+            "filename": masked.filename,
+        }
 
     filename = str(db_file.filename)
     base_name = filename.rsplit(".", 1)[0] if "." in filename else filename
@@ -227,6 +245,9 @@ def prepare_download(
     mode: str = Query(
         ..., description="video_subtitles|video_original|audio_mp3|audio_wav|audio_original"
     ),
+    redact: bool = Query(
+        True, description="false asks the owner's unmasked audio (never under export_locked)"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
@@ -239,6 +260,9 @@ def prepare_download(
     - ``{"status": "processing", "file_id": <uuid>}`` — ffmpeg work was queued on the
       download worker; the client opens the SSE stream (``download-stream``) to receive
       progress and the final presigned URL.
+
+    A reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)
+    whatever recording mode they chose; the burned-in subtitle export is 409 for them.
     """
     if mode not in _DOWNLOAD_MODES:
         raise HTTPException(status_code=400, detail=f"Invalid download mode: {mode}")
@@ -247,8 +271,22 @@ def prepare_download(
         db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
     )
 
-    variant = _download_redaction_variant(
-        db, db_file, current_user.id, mode, organization_id=ctx.org_id
+    masked = masked_download_for(
+        db,
+        db_file,
+        current_user,
+        organization_id=ctx.org_id,
+        under_grant=ctx.bypass.under_grant,
+        admin_reveal_allowed=ctx.bypass.admin_reveal_allowed,
+        mode=mode,
+        reveal_requested=not redact,
+    )
+    variant = (
+        masked.variant
+        if masked
+        else _download_redaction_variant(
+            db, db_file, current_user.id, mode, organization_id=ctx.org_id
+        )
     )
 
     # Each request for a download is a distinct copy leaving the system: never collapsed.
@@ -263,11 +301,12 @@ def prepare_download(
         bypass=ctx.bypass,
     )
 
-    ready = _resolve_ready_download(db_file, mode, variant)
+    ready = _resolve_ready_download(db_file, mode, variant, masked)
     if ready:
         return {"status": "ready", **ready}
 
-    _ensure_prepare_enqueued(db_file, current_user.id, mode, variant)
+    if masked is None:  # a masked copy's render was queued by masked_download_for
+        _ensure_prepare_enqueued(db_file, current_user.id, mode, variant)
     return {"status": "processing", "file_id": str(db_file.uuid)}
 
 
@@ -343,6 +382,9 @@ def download_stream(
     mode: str = Query(
         ..., description="video_subtitles|video_original|audio_mp3|audio_wav|audio_original"
     ),
+    redact: bool = Query(
+        True, description="false asks the owner's unmasked audio (never under export_locked)"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
@@ -369,7 +411,21 @@ def download_stream(
     user_id = current_user.id
     # Resolved once, on the request thread, while the request's session is open: the
     # generator below runs on the event loop and its DB work is threadpooled.
-    variant = _download_redaction_variant(db, db_file, user_id, mode, organization_id=ctx.org_id)
+    masked = masked_download_for(
+        db,
+        db_file,
+        current_user,
+        organization_id=ctx.org_id,
+        under_grant=ctx.bypass.under_grant,
+        admin_reveal_allowed=ctx.bypass.admin_reveal_allowed,
+        mode=mode,
+        reveal_requested=not redact,
+    )
+    variant = (
+        masked.variant
+        if masked
+        else _download_redaction_variant(db, db_file, user_id, mode, organization_id=ctx.org_id)
+    )
     record_file_event(
         db,
         request,
@@ -396,7 +452,7 @@ def download_stream(
         every call goes through ``run_in_threadpool`` (issue #320).
         """
         try:
-            ready = _resolve_ready_download(db_file, mode, variant)
+            ready = _resolve_ready_download(db_file, mode, variant, masked)
         except (HTTPException, DomainError) as e:
             # `_resolve_ready_download`'s only raise site is the 422 below, but the
             # "code" here stays a fixed literal slug — never `e.detail` itself — so

@@ -12,6 +12,11 @@ from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
 
 logger = logging.getLogger(__name__)
 
+#: Names the splitting method, recorded with every index build (``chunking_provenance``).
+#: Change it when ``chunk_transcript_by_speaker_turns`` splits differently, so an index built
+#: by the old method reads as built by another one.
+CHUNKER_ID = "speaker_turns_sentence_window"
+
 
 def _compute_overlap_sentences(sentences: list[str], target_words: int) -> list[str]:
     """Select trailing sentences for overlap that fit within target_words.

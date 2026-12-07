@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sourced by scripts/security-scan.sh: the grype leg of a scan, with the OpenVEX documents it
 # applies. Needs print_header/print_info/print_success/print_error, OUTPUT_DIR and FAIL_ON_CRITICAL
-# from the caller, and SCRIPT_DIR set to scripts/.
+# from the caller, EXIT_COULD_NOT_SCAN and scan_report_count (lib/scan-verdict.sh), and SCRIPT_DIR set to scripts/.
 
 # OpenVEX documents grype applies with `--vex` (every *.openvex.json here). Each one records a
 # finding that a scanner's version range cannot see is fixed, with its evidence, e.g. FFmpeg CVEs
@@ -30,33 +30,25 @@ scan_grype() {
     local vex
     if ! vex="$(grype_vex_documents)"; then
         print_error "No OpenVEX documents in ${VEX_DIR} - refusing to scan without them"
-        return 1
+        return "${EXIT_COULD_NOT_SCAN}"
     fi
 
-    # Scan from SBOM for speed
+    # The report is deleted first and a failed grype returns COULD NOT SCAN: this runs as the left
+    # side of `|| rc=$?`, where `set -e` is inert, so an unchecked failure read the PREVIOUS run's
+    # report and passed an image grype never examined (E-6).
+    rm -f "${json_output}" "${txt_output}"
+    local target="${image}"
     if [ -n "${sbom_file}" ] && [ -f "${sbom_file}" ]; then
         print_info "Scanning from SBOM for faster results..."
-        grype "sbom:${sbom_file}" \
-            --vex "${vex}" \
-            --output json \
-            --file "${json_output}"
-
-        grype "sbom:${sbom_file}" \
-            --vex "${vex}" \
-            --output table |
-            tee "${txt_output}"
-    else
-        # Scan image directly
-        grype "${image}" \
-            --vex "${vex}" \
-            --output json \
-            --file "${json_output}"
-
-        grype "${image}" \
-            --vex "${vex}" \
-            --output table |
-            tee "${txt_output}"
+        target="sbom:${sbom_file}"
     fi
+    if ! grype "${target}" --vex "${vex}" --output json --file "${json_output}"; then
+        print_error "grype failed on ${image} - NOT SCANNED, not a pass"
+        return "${EXIT_COULD_NOT_SCAN}"
+    fi
+    # The table is a convenience copy of the same scan; the verdict is read from the JSON.
+    grype "${target}" --vex "${vex}" --output table | tee "${txt_output}" ||
+        print_warning "Could not write the grype table report ${txt_output}; the JSON report stands"
 
     print_success "Grype reports generated:"
     print_info "  - JSON: ${json_output}"
@@ -65,8 +57,13 @@ scan_grype() {
     # Check for CRITICAL vulnerabilities
     local critical_count
     local high_count
-    critical_count=$(jq '[.matches[]? | select(.vulnerability.severity == "Critical")] | length' "${json_output}")
-    high_count=$(jq '[.matches[]? | select(.vulnerability.severity == "High")] | length' "${json_output}")
+    local shape='type == "object" and (.matches | type == "array")'
+    critical_count=$(scan_report_count "${json_output}" "${shape}" \
+        '[.matches[]? | select(.vulnerability.severity == "Critical")] | length') ||
+        return "${EXIT_COULD_NOT_SCAN}"
+    high_count=$(scan_report_count "${json_output}" "${shape}" \
+        '[.matches[]? | select(.vulnerability.severity == "High")] | length') ||
+        return "${EXIT_COULD_NOT_SCAN}"
 
     print_info "Found ${critical_count} Critical and ${high_count} High severity vulnerabilities"
 

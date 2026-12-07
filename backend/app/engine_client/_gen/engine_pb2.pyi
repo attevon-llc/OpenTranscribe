@@ -305,22 +305,20 @@ class BoundaryOptions(_message.Message):
     def __init__(self, acoustic_recheck_enabled: _Optional[bool] = ..., acoustic_cosine_margin: _Optional[float] = ..., acoustic_max_word_dur_s: _Optional[float] = ...) -> None: ...
 
 class JobEvent(_message.Message):
-    __slots__ = ("accepted", "progress", "result", "result_chunk", "error", "cancelled", "redact_result")
+    __slots__ = ("accepted", "progress", "result", "result_chunk", "error", "cancelled")
     ACCEPTED_FIELD_NUMBER: _ClassVar[int]
     PROGRESS_FIELD_NUMBER: _ClassVar[int]
     RESULT_FIELD_NUMBER: _ClassVar[int]
     RESULT_CHUNK_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     CANCELLED_FIELD_NUMBER: _ClassVar[int]
-    REDACT_RESULT_FIELD_NUMBER: _ClassVar[int]
     accepted: Accepted
     progress: Progress
     result: JobResult
     result_chunk: ResultChunk
     error: JobError
     cancelled: Cancelled
-    redact_result: RedactResult
-    def __init__(self, accepted: _Optional[_Union[Accepted, _Mapping]] = ..., progress: _Optional[_Union[Progress, _Mapping]] = ..., result: _Optional[_Union[JobResult, _Mapping]] = ..., result_chunk: _Optional[_Union[ResultChunk, _Mapping]] = ..., error: _Optional[_Union[JobError, _Mapping]] = ..., cancelled: _Optional[_Union[Cancelled, _Mapping]] = ..., redact_result: _Optional[_Union[RedactResult, _Mapping]] = ...) -> None: ...
+    def __init__(self, accepted: _Optional[_Union[Accepted, _Mapping]] = ..., progress: _Optional[_Union[Progress, _Mapping]] = ..., result: _Optional[_Union[JobResult, _Mapping]] = ..., result_chunk: _Optional[_Union[ResultChunk, _Mapping]] = ..., error: _Optional[_Union[JobError, _Mapping]] = ..., cancelled: _Optional[_Union[Cancelled, _Mapping]] = ...) -> None: ...
 
 class SubmitResponse(_message.Message):
     __slots__ = ("event",)
@@ -335,10 +333,16 @@ class GetResponse(_message.Message):
     def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
 
 class RedactResponse(_message.Message):
-    __slots__ = ("event",)
-    EVENT_FIELD_NUMBER: _ClassVar[int]
-    event: JobEvent
-    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
+    __slots__ = ("data", "last", "bytes", "sha256")
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    LAST_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    last: bool
+    bytes: int
+    sha256: str
+    def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ...) -> None: ...
 
 class Accepted(_message.Message):
     __slots__ = ("queue_position", "reattached")
@@ -746,34 +750,28 @@ class ClusterDiagnostics(_message.Message):
     def __init__(self, vectors: _Optional[int] = ..., components: _Optional[int] = ..., largest_component: _Optional[int] = ..., band_pairs: _Optional[int] = ..., backend: _Optional[str] = ..., seconds: _Optional[float] = ...) -> None: ...
 
 class RedactRequest(_message.Message):
-    __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "container_hint", "output", "priority", "fairness_key", "deadline_s", "required_features")
-    JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "deadline_s", "required_features", "bitrate_kbps", "copy_video")
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
     INTERVALS_FIELD_NUMBER: _ClassVar[int]
     STYLE_FIELD_NUMBER: _ClassVar[int]
     FADE_MS_FIELD_NUMBER: _ClassVar[int]
-    CONTAINER_HINT_FIELD_NUMBER: _ClassVar[int]
-    OUTPUT_FIELD_NUMBER: _ClassVar[int]
-    PRIORITY_FIELD_NUMBER: _ClassVar[int]
-    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
     DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
-    job_id: str
+    BITRATE_KBPS_FIELD_NUMBER: _ClassVar[int]
+    COPY_VIDEO_FIELD_NUMBER: _ClassVar[int]
     file_ref: str
     source: Source
     audio_stream_index: int
     intervals: _containers.RepeatedCompositeFieldContainer[TimeSpan]
     style: RedactStyle
     fade_ms: int
-    container_hint: str
-    output: S3Object
-    priority: Priority
-    fairness_key: bytes
     deadline_s: int
     required_features: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., intervals: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ..., style: _Optional[_Union[RedactStyle, str]] = ..., fade_ms: _Optional[int] = ..., container_hint: _Optional[str] = ..., output: _Optional[_Union[S3Object, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+    bitrate_kbps: int
+    copy_video: bool
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., intervals: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ..., style: _Optional[_Union[RedactStyle, str]] = ..., fade_ms: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., bitrate_kbps: _Optional[int] = ..., copy_video: _Optional[bool] = ...) -> None: ...
 
 class AlignRequest(_message.Message):
     __slots__ = ("source", "audio_stream_index", "span", "text", "language", "priority", "fairness_key", "required_features")
@@ -896,18 +894,6 @@ class RenderResponse(_message.Message):
     bytes: int
     sha256: str
     def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ...) -> None: ...
-
-class RedactResult(_message.Message):
-    __slots__ = ("object_key", "bytes", "duration_s", "sha256")
-    OBJECT_KEY_FIELD_NUMBER: _ClassVar[int]
-    BYTES_FIELD_NUMBER: _ClassVar[int]
-    DURATION_S_FIELD_NUMBER: _ClassVar[int]
-    SHA256_FIELD_NUMBER: _ClassVar[int]
-    object_key: str
-    bytes: int
-    duration_s: float
-    sha256: str
-    def __init__(self, object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., duration_s: _Optional[float] = ..., sha256: _Optional[str] = ...) -> None: ...
 
 class CapacityRequest(_message.Message):
     __slots__ = ()

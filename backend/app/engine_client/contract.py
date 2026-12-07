@@ -137,21 +137,18 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same(
         "RedactRequest",
         (
-            "job_id",
             "file_ref",
             "source",
             "audio_stream_index",
             "intervals",
             "style",
             "fade_ms",
-            "container_hint",
-            "output",
-            "priority",
-            "fairness_key",
-            "deadline_s",
+            "bitrate_kbps",
+            "copy_video",
         ),
         "media.redact",
     ),
+    f"{_PKG}.RedactRequest.deadline_s": None,
     f"{_PKG}.RedactRequest.required_features": None,
     **_same(
         "AlignRequest", ("source", "audio_stream_index", "span", "text", "language"), "media.align"

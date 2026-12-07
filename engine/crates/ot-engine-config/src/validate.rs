@@ -130,19 +130,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     text(k, c);
     cpu(k, c);
     roles(k, c);
-    k.range(
-        "openai.max_upload_bytes",
-        c.openai.max_upload_bytes,
-        1,
-        1 << 36,
-    );
-    if !c.openai.upload_dir.starts_with('/') {
-        k.fail(
-            "openai.upload_dir",
-            &c.openai.upload_dir,
-            "must be an absolute path",
-        );
-    }
+    openai(k, c);
     for (id, b) in [
         (
             "whisper-large-v3-turbo",
@@ -190,6 +178,23 @@ fn decode(k: &mut Checker<'_>, d: &DecodeConfig) {
         1,
         1 << 30,
     );
+}
+
+/// The OpenAI-compatible upload limits.
+fn openai(k: &mut Checker<'_>, c: &EngineConfig) {
+    k.range(
+        "openai.max_upload_bytes",
+        c.openai.max_upload_bytes,
+        1,
+        1 << 36,
+    );
+    if !c.openai.upload_dir.starts_with('/') {
+        k.fail(
+            "openai.upload_dir",
+            &c.openai.upload_dir,
+            "must be an absolute path",
+        );
+    }
 }
 
 /// `lid.min_confidence` is a probability and the probe count is small.

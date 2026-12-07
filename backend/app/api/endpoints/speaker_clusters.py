@@ -12,6 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
+from app.api.masked_media_delivery import OfferKind
+from app.api.masked_media_delivery import masked_media_offer
+from app.api.masked_media_delivery import masked_stream_response
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
 from app.db.base import get_db
@@ -276,6 +279,34 @@ def get_speaker_media_preview(
         except StorageError:
             logger.exception("Failed to generate presigned URL for %s", source.object_name)
 
+    content_type = (source.content_type if source else media_file.content_type) or "audio/unknown"
+    redaction = "none"
+    # A reader whose policy masks audio previews the masked copy: the preview is a seek into the
+    # same recording, so the original's audio must not leave through it either. While the copy
+    # renders there is no preview, rather than the original.
+    offer = masked_media_offer(
+        db,
+        media_file,
+        current_user,
+        organization_id=ctx.org_id,
+        under_grant=ctx.bypass.under_grant,
+        admin_reveal_allowed=ctx.bypass.admin_reveal_allowed,
+        reveal_requested=False,
+        for_download=False,
+    )
+    if offer.kind is not OfferKind.ORIGINAL:
+        masked = masked_stream_response(
+            offer, media_file, ctx.bypass.presign_ttl(settings.MEDIA_URL_EXPIRE_SECONDS)
+        )
+        if isinstance(masked, dict):
+            media_presigned_url, content_type, redaction = (
+                masked["url"],
+                masked["content_type"],
+                "redacted",
+            )
+        else:
+            media_presigned_url, redaction = None, "preparing"
+
     best_seg = longest_segment_of_speaker(db, speaker.id)
     seg_start = float(best_seg.start_time) if best_seg else 0.0
     seg_end = float(best_seg.end_time) if best_seg else 0.0
@@ -291,8 +322,9 @@ def get_speaker_media_preview(
         "file_name": media_file.filename,
         # Display title (matches search results); falls back to the raw filename.
         "title": media_file.title or media_file.filename,
-        "content_type": (source.content_type if source else media_file.content_type)
-        or "audio/unknown",
+        "content_type": content_type,
+        # "none" (the original), "redacted" (the audio-masked copy) or "preparing" (no preview yet).
+        "audio_redaction": redaction,
         "start_time": seg_start,
         "end_time": seg_end,
         "media_url": media_presigned_url,

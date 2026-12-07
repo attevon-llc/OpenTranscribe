@@ -2,6 +2,8 @@
 DB-backed redaction settings.
 """
 
+from typing import Final
+
 # =============================================================================
 # Content Redaction Settings
 # =============================================================================
@@ -102,6 +104,22 @@ DEFAULT_REDACTION_STYLE = "label"
 DEFAULT_REDACTION_TOXICITY_THRESHOLD = 0.5
 DEFAULT_REDACTION_REDACT_BEFORE_LLM = True
 DEFAULT_REDACTION_DEFAULT_EXPORT_REDACTED = True
+
+# Audio masking (#1196 phase 2): the recording itself, not only its text. Opt-in; an admin may
+# force it (``redaction.force_mask_audio``).
+DEFAULT_REDACTION_MASK_AUDIO = False
+AUDIO_MASK_STYLES = ["mute", "tone"]
+DEFAULT_REDACTION_AUDIO_MASK_STYLE: Final = "mute"
+# Word timings are estimates, so every masked span is silenced from 150 ms before its first word
+# to 150 ms after its last, and intervals closer than 300 ms after that merge into one. These
+# are constants, not settings: a smaller pad leaves word onsets audible. Re-check the pad against
+# the measured p90 word-timing error of the ASR family in use (it must stay above it).
+AUDIO_MASK_PAD_S = 0.15
+AUDIO_MASK_MERGE_GAP_S = 0.3
+# The ramp at each interval edge, outside the interval, in the engine's ``Media.Redact``.
+AUDIO_MASK_FADE_MS = 10
+# Bump when the render itself changes (pad, fade, tone, codec): every cached copy re-renders.
+AUDIO_MASK_RENDER_VERSION = "1"
 
 # Substituted for a segment whose masking raised. Never fall back to the original
 # text: under redact_before_llm the whole point is that unmaskable content must not

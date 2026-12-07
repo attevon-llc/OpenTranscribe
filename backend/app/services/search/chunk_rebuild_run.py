@@ -113,6 +113,9 @@ class RebuildRun:
         organization_id: A tenant move's tenant (``None`` is the personal scope); unused otherwise.
         source_space_id: A tenant move's current space (``search_embedding_space.id``).
         target_space_id: A tenant move's destination space.
+        chunking: The chunking the build re-chunks with and where each value came from
+            (``chunking_provenance.current_chunking``); ``None`` for a copy, which moves chunks
+            unchanged, and for a run recorded before this field. Stored in ``spec["chunking"]``.
     """
 
     run_id: str
@@ -135,6 +138,7 @@ class RebuildRun:
     organization_id: int | None = None
     source_space_id: int | None = None
     target_space_id: int | None = None
+    chunking: dict[str, Any] | None = None
 
     def target(self) -> ChunkIndexTarget:
         """Where the build writes, and in which vector space."""
@@ -259,7 +263,8 @@ def _row_values(run: RebuildRun) -> dict[str, Any]:
         "target_index": run.target_index,
         "model_name": run.model_name,
         "previous_model_name": run.previous_model_name,
-        "spec": spec_to_meta(run.spec),
+        # The run's JSONB holds the embedding spec; `spec_from_meta` ignores the extra key.
+        "spec": {**spec_to_meta(run.spec), **({"chunking": run.chunking} if run.chunking else {})},
         "ml_model_id": run.ml_model_id,
         "previous_ml_model_id": run.previous_ml_model_id,
         "build_pipeline": run.build_pipeline,
@@ -300,6 +305,7 @@ def _from_row(row: Any) -> RebuildRun | None:
         organization_id=row.organization_id,
         source_space_id=row.source_space_id,
         target_space_id=row.target_space_id,
+        chunking=row.spec.get("chunking"),
     )
 
 

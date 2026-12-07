@@ -12,11 +12,15 @@ from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from fastapi import status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.error_handlers import ErrorHandler
+from app.api.masked_media_delivery import OfferKind
+from app.api.masked_media_delivery import masked_media_offer
+from app.api.masked_media_delivery import masked_stream_response
 from app.api.service_scopes import MediaReadContext
 from app.api.service_scopes import MediaReadUser
 from app.auth.audit_events import AuditEventType
@@ -176,15 +180,19 @@ def update_media_file_endpoint(
 # here would be unreachable.
 
 
-@router.get("/{file_uuid}/stream-url")
+@router.get("/{file_uuid}/stream-url", response_model=None)
 def get_media_file_stream_url(
     file_uuid: str,
     request: Request,
     media_type: str = Query("video", description="Type of media: video, thumbnail, or audio"),
+    redact: bool = Query(
+        True,
+        description="false asks the owner's unredacted audio (non-locked categories, audited)",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> dict[str, Any]:
+) -> dict[str, Any] | JSONResponse:
     """
     Generate a short-lived presigned URL for secure media streaming.
 
@@ -204,9 +212,16 @@ def get_media_file_stream_url(
         expires_in: Seconds until URL expires
         content_type: MIME type of the content
         playback: For media, what the URL serves: "original", "converted" (a
-            browser-playable copy of an audio original), or "audio_only" (the audio
-            track of a video no browser decodes). None for a thumbnail.
+            browser-playable copy of an audio original), "audio_only" (the audio
+            track of a video no browser decodes) or "redacted" (the audio-masked copy). None
+            for a thumbnail.
         is_public: Whether the file is public
+
+    A reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)
+    gets the masked copy instead, ``playback: "redacted"``. While it renders the answer is a
+    ``202`` with ``Retry-After`` and ``{"status": "preparing", "forced": bool}``: a forced mask
+    blocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan
+    has not finished (the same condition that withholds the transcript).
     """
     from app.core.config import settings
     from app.services.minio_service import get_file_url
@@ -263,6 +278,20 @@ def get_media_file_stream_url(
     # A presigned URL is a bearer token that survives revocation of a support-access grant,
     # so under one it is capped to a few minutes (issue #1122); otherwise unchanged.
     expires_seconds = ctx.bypass.presign_ttl(expires_seconds)
+
+    if media_type != "thumbnail":
+        offer = masked_media_offer(
+            db,
+            db_file,
+            current_user,
+            organization_id=ctx.org_id,
+            under_grant=ctx.bypass.under_grant,
+            admin_reveal_allowed=ctx.bypass.admin_reveal_allowed,
+            reveal_requested=not redact,
+            for_download=False,
+        )
+        if offer.kind is not OfferKind.ORIGINAL:
+            return masked_stream_response(offer, db_file, expires_seconds)
 
     # Generate presigned URL (uses existing minio_service function)
     if env_bool("SKIP_S3"):

@@ -1,16 +1,15 @@
-//! The `MediaService` over the shared media child: `Probe`, `Thumbnail`, `Render` and `Align`.
+//! The `MediaService` over the shared media child: `Probe`, `Thumbnail`, `Render`, `Redact`
+//! and `Align`.
 //!
 //! Each RPC checks `required_features`, waits for the ffmpeg check, opens the source the way a
 //! job does (scratch path or presigned URL, through the URL fence), and runs one recipe in the
 //! sandboxed child. Failures map like a decode's (`ot_engine_audio::stage::engine_error`): a
 //! broken file is `INVALID_ARGUMENT` with the v0.7.0 sentence. `Align` decodes only its span and
 //! re-times the text with the alignment model the jobs share (`crate::align_span`); a language
-//! with no model is `FAILED_PRECONDITION` / `MODEL_NOT_SERVED`. `Redact` is not served yet.
+//! with no model is `FAILED_PRECONDITION` / `MODEL_NOT_SERVED`.
 
-use std::pin::Pin;
 use std::sync::Arc;
 
-use futures_util::Stream;
 use ot_engine_audio::errors::DecodeError;
 use ot_engine_audio::ffmpeg::args::{RenditionSpec, SpanSpec, ThumbnailSpec};
 use ot_engine_audio::ffmpeg::log::StreamKind;
@@ -23,11 +22,12 @@ use ot_engine_core::{
     Admission, AudioSeconds, EngineError, FairnessKey, JobId, JobSpec, Readiness,
 };
 use ot_engine_proto::v1 as pb;
-use sha2::{Digest as _, Sha256};
-use tokio::io::AsyncReadExt as _;
 use tonic::{Request, Response, Status};
 
+mod redact;
+
 use super::convert::class;
+use super::file_stream::{FileStream, file_stream};
 use super::status::{status_with_reason, to_status};
 use crate::align::Alignment;
 use crate::align_span::{self, align_span};
@@ -204,79 +204,8 @@ fn stream_kind(kind: StreamKind) -> pb::MediaStreamKind {
     }
 }
 
-type RenditionStream = Pin<Box<dyn Stream<Item = Result<pb::RenderResponse, Status>> + Send>>;
-type RedactStream = Pin<Box<dyn Stream<Item = Result<pb::RedactResponse, Status>> + Send>>;
-
-/// Streams the rendition file in chunks; the last chunk carries its size and SHA-256. The file
-/// is removed when the stream ends or is dropped.
-fn rendition_stream<P>(path: P, chunk_bytes: usize) -> RenditionStream
-where
-    P: AsRef<std::path::Path> + Send + Sync + 'static,
-{
-    struct State<P> {
-        path: P,
-        file: Option<tokio::fs::File>,
-        hasher: Sha256,
-        total: u64,
-        done: bool,
-    }
-    let state = State {
-        path,
-        file: None,
-        hasher: Sha256::new(),
-        total: 0,
-        done: false,
-    };
-    Box::pin(futures_util::stream::unfold(
-        state,
-        move |mut s| async move {
-            if s.done {
-                return None;
-            }
-            if s.file.is_none() {
-                match tokio::fs::File::open(&s.path).await {
-                    Ok(f) => s.file = Some(f),
-                    Err(e) => {
-                        s.done = true;
-                        return Some((Err(Status::internal(format!("rendition: {e}"))), s));
-                    }
-                }
-            }
-            let mut buf = vec![0u8; chunk_bytes];
-            let read = match s.file.as_mut() {
-                Some(f) => f.read(&mut buf).await,
-                None => Ok(0),
-            };
-            match read {
-                Ok(0) => {
-                    s.done = true;
-                    let hash = std::mem::take(&mut s.hasher).finalize();
-                    let last = pb::RenderResponse {
-                        data: Vec::new(),
-                        last: true,
-                        bytes: s.total,
-                        sha256: hash.iter().map(|b| format!("{b:02x}")).collect(),
-                    };
-                    Some((Ok(last), s))
-                }
-                Ok(n) => {
-                    buf.truncate(n);
-                    s.hasher.update(&buf);
-                    s.total += n as u64;
-                    let chunk = pb::RenderResponse {
-                        data: buf,
-                        ..pb::RenderResponse::default()
-                    };
-                    Some((Ok(chunk), s))
-                }
-                Err(e) => {
-                    s.done = true;
-                    Some((Err(Status::internal(format!("rendition: {e}"))), s))
-                }
-            }
-        },
-    ))
-}
+type RenditionStream = FileStream<pb::RenderResponse>;
+type RedactStream = FileStream<pb::RedactResponse>;
 
 #[tonic::async_trait]
 impl pb::media_service_server::MediaService for MediaGrpc {
@@ -285,11 +214,9 @@ impl pb::media_service_server::MediaService for MediaGrpc {
 
     async fn redact(
         &self,
-        _request: Request<pb::RedactRequest>,
+        request: Request<pb::RedactRequest>,
     ) -> Result<Response<Self::RedactStream>, Status> {
-        Err(Status::unimplemented(
-            "media.redact is not served by this engine",
-        ))
+        Ok(Response::new(self.redact_copy(request.into_inner()).await?))
     }
 
     async fn align(
@@ -392,6 +319,10 @@ impl pb::media_service_server::MediaService for MediaGrpc {
         let path = media::render(self.ingest.runner(), source, &spec, limits)
             .await
             .map_err(|e| self.decode_status(e))?;
-        Ok(Response::new(rendition_stream(path, self.chunk_bytes)))
+        Ok(Response::new(file_stream(
+            path,
+            self.chunk_bytes,
+            "rendition",
+        )))
     }
 }

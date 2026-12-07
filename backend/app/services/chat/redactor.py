@@ -56,7 +56,7 @@ session and resolves the requester's policy around them.
 
 ⚠️ **``cfg.style`` is a DISPLAY choice and this module's output is an EGRESS
 surface — the two must never share a config unchanged.** ``redaction/spans.py``'s
-``_placeholder`` implements ``blur`` by embedding the ORIGINAL, UNMASKED text
+``placeholder`` implements ``blur`` by embedding the ORIGINAL, UNMASKED text
 inside the emitted ``<span>`` markup (escaped, so it can't inject HTML) so the UI
 can blur it via CSS and reveal it on hover for an authorized viewer. That is
 correct for a display surface with CSS and an authorization check and a leak on
@@ -244,7 +244,7 @@ def _egress_style(cfg: Any) -> Any:
     caller, so a new masking path added later inherits this for free instead of
     reintroducing the bug this function fixes.
 
-    ``blur`` is the confirmed leak: ``spans.py::_placeholder`` embeds the
+    ``blur`` is the confirmed leak: ``spans.py::placeholder`` embeds the
     ORIGINAL text inside the emitted ``<span>`` markup so the UI can blur it via
     CSS and reveal it on hover for an authorized viewer. Sent to an LLM
     provider, that markup is not blurred at all — it's the plaintext, with tags

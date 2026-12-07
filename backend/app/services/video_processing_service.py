@@ -265,6 +265,25 @@ class VideoProcessingService(VideoSubtitleBurnMixin, AudioExtractionMixin):
         )
         logger.info("Upload complete, processing finished")
 
+    #: The tail of an audio-masked copy's key (see :meth:`audio_mask_cache_key`).
+    AUDIO_MASK_KEY_TAIL = r"_amask_[0-9a-f]{12}\.(?:m4a|mp4)"
+
+    def audio_mask_cache_key(
+        self, file_id: int, original_filename: str, fingerprint: str, container: str
+    ) -> str:
+        """The derived-cache key of a file's audio-masked copy (#1196 phase 2).
+
+        ``file_id`` leads, as in :meth:`generate_cache_key`, so a key belongs to one file and the
+        delete, quarantine and erasure sweeps find it (:meth:`_masked_video_cache_keys`). The
+        fingerprint names what the copy was rendered with (the intervals it silences and the
+        style, ``audio_mask.audio_mask_fingerprint``), so an edit, a re-detect or a different
+        reader policy that changes what is heard is a different object.
+        """
+        base = (
+            original_filename.rsplit(".", 1)[0] if "." in original_filename else original_filename
+        )
+        return f"{self.DERIVED_CACHE_PREFIX}{file_id}_{base}_amask_{fingerprint}.{container}"
+
     def derived_cache_keys(self, file_id: int, filename: str) -> list[str]:
         """Every derived-cache key a media file can own **at a known name**. Pure.
 
@@ -302,7 +321,10 @@ class VideoProcessingService(VideoSubtitleBurnMixin, AudioExtractionMixin):
         ]
 
     def _masked_video_cache_keys(self, file_id: int, filename: str) -> list[str]:
-        """List the policy-specific burned-in renders this file owns, from storage.
+        """List the policy-specific derived copies this file owns, from storage.
+
+        Two kinds exist: the burned-in-subtitle renders (one per redaction policy) and the
+        audio-masked copies (one per set of silenced intervals, #1196 phase 2).
 
         A deleted file must not leave a video of its transcript behind, and the
         masked variants cannot be named without knowing every policy that ever
@@ -322,7 +344,9 @@ class VideoProcessingService(VideoSubtitleBurnMixin, AudioExtractionMixin):
         """
         base = filename.rsplit(".", 1)[0] if "." in filename else filename
         owned = f"{self.DERIVED_CACHE_PREFIX}{file_id}_{base}"
-        pattern = re.compile(rf"^{re.escape(owned)}" r"_(with|no)_speakers_r[0-9a-f]+\.mp4$")
+        pattern = re.compile(
+            rf"^{re.escape(owned)}(?:_(?:with|no)_speakers_r[0-9a-f]+\.mp4|{self.AUDIO_MASK_KEY_TAIL})$"
+        )
         try:
             objects = self.minio_service.list_objects(
                 self.cache_bucket,

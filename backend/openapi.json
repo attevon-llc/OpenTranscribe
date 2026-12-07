@@ -17106,6 +17106,11 @@
             "title": "Force Export Redacted",
             "type": "boolean"
           },
+          "force_mask_audio": {
+            "default": false,
+            "title": "Force Mask Audio",
+            "type": "boolean"
+          },
           "force_pii": {
             "default": false,
             "title": "Force Pii",
@@ -17176,6 +17181,17 @@
               }
             ],
             "title": "Force Export Redacted"
+          },
+          "force_mask_audio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force Mask Audio"
           },
           "force_pii": {
             "anyOf": [
@@ -17273,6 +17289,15 @@
             "title": "Allowlist",
             "type": "array"
           },
+          "audio_mask_style": {
+            "default": "mute",
+            "enum": [
+              "mute",
+              "tone"
+            ],
+            "title": "Audio Mask Style",
+            "type": "string"
+          },
           "categories": {
             "items": {
               "type": "string"
@@ -17302,6 +17327,11 @@
           "enabled": {
             "default": false,
             "title": "Enabled",
+            "type": "boolean"
+          },
+          "mask_audio": {
+            "default": false,
+            "title": "Mask Audio",
             "type": "boolean"
           },
           "pii_entities": {
@@ -17348,6 +17378,21 @@
               }
             ],
             "title": "Allowlist"
+          },
+          "audio_mask_style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mute",
+                  "tone"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Mask Style"
           },
           "categories": {
             "anyOf": [
@@ -17413,6 +17458,17 @@
             ],
             "title": "Enabled"
           },
+          "mask_audio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Audio"
+          },
           "pii_entities": {
             "anyOf": [
               {
@@ -17469,6 +17525,13 @@
       "RedactionSystemDefaults": {
         "description": "Metadata for the settings UI: option lists + the admin-forced/locked set.",
         "properties": {
+          "available_audio_mask_styles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Audio Mask Styles",
+            "type": "array"
+          },
           "available_categories": {
             "items": {
               "type": "string"
@@ -17508,6 +17571,11 @@
             },
             "title": "Locked Categories",
             "type": "array"
+          },
+          "mask_audio_locked": {
+            "default": false,
+            "title": "Mask Audio Locked",
+            "type": "boolean"
           },
           "pii_languages": {
             "items": {
@@ -44388,6 +44456,18 @@
               "title": "Mode",
               "type": "string"
             }
+          },
+          {
+            "description": "false asks the owner's unmasked audio (never under export_locked)",
+            "in": "query",
+            "name": "redact",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "false asks the owner's unmasked audio (never under export_locked)",
+              "title": "Redact",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -44982,7 +45062,7 @@
     },
     "/api/files/{file_uuid}/prepare-download": {
       "post": {
-        "description": "Prepare a media download.\n\nReturns one of:\n- ``{\"status\": \"ready\", \"url\": <presigned>, \"filename\": <name>}`` — passthrough or\n  cache hit; the browser downloads straight from object storage.\n- ``{\"status\": \"processing\", \"file_id\": <uuid>}`` — ffmpeg work was queued on the\n  download worker; the client opens the SSE stream (``download-stream``) to receive\n  progress and the final presigned URL.",
+        "description": "Prepare a media download.\n\nReturns one of:\n- ``{\"status\": \"ready\", \"url\": <presigned>, \"filename\": <name>}`` — passthrough or\n  cache hit; the browser downloads straight from object storage.\n- ``{\"status\": \"processing\", \"file_id\": <uuid>}`` — ffmpeg work was queued on the\n  download worker; the client opens the SSE stream (``download-stream``) to receive\n  progress and the final presigned URL.\n\nA reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)\nwhatever recording mode they chose; the burned-in subtitle export is 409 for them.",
         "operationId": "prepare_download_api_files__file_uuid__prepare_download_post",
         "parameters": [
           {
@@ -45003,6 +45083,18 @@
               "description": "video_subtitles|video_original|audio_mp3|audio_wav|audio_original",
               "title": "Mode",
               "type": "string"
+            }
+          },
+          {
+            "description": "false asks the owner's unmasked audio (never under export_locked)",
+            "in": "query",
+            "name": "redact",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "false asks the owner's unmasked audio (never under export_locked)",
+              "title": "Redact",
+              "type": "boolean"
             }
           }
         ],
@@ -45589,7 +45681,7 @@
     },
     "/api/files/{file_uuid}/stream-url": {
       "get": {
-        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"converted\" (a\n        browser-playable copy of an audio original), or \"audio_only\" (the audio\n        track of a video no browser decodes). None for a thumbnail.\n    is_public: Whether the file is public",
+        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"converted\" (a\n        browser-playable copy of an audio original), \"audio_only\" (the audio\n        track of a video no browser decodes) or \"redacted\" (the audio-masked copy). None\n        for a thumbnail.\n    is_public: Whether the file is public\n\nA reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)\ngets the masked copy instead, ``playback: \"redacted\"``. While it renders the answer is a\n``202`` with ``Retry-After`` and ``{\"status\": \"preparing\", \"forced\": bool}``: a forced mask\nblocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan\nhas not finished (the same condition that withholds the transcript).",
         "operationId": "get_media_file_stream_url_api_files__file_uuid__stream_url_get",
         "parameters": [
           {
@@ -45612,17 +45704,25 @@
               "title": "Media Type",
               "type": "string"
             }
+          },
+          {
+            "description": "false asks the owner's unredacted audio (non-locked categories, audited)",
+            "in": "query",
+            "name": "redact",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "false asks the owner's unredacted audio (non-locked categories, audited)",
+              "title": "Redact",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Media File Stream Url Api Files  File Uuid  Stream Url Get",
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"

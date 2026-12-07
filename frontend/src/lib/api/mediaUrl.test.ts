@@ -17,6 +17,7 @@ import {
   clearMediaUrlCache,
   getMediaStreamUrlsBatch,
   createUrlRefresher,
+  MediaPreparingError,
 } from './mediaUrl';
 
 beforeEach(() => {
@@ -207,5 +208,66 @@ describe('createUrlRefresher', () => {
     expect(onRefresh).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalledWith('Failed to refresh video URL:', expect.any(Error));
     consoleError.mockRestore();
+  });
+});
+
+describe('getMediaStreamUrl while the redacted copy renders', () => {
+  const preparing = (forced: boolean) => ({
+    status: 202,
+    data: { status: 'preparing', forced, retry_after: 3 },
+  });
+  const ready = {
+    status: 200,
+    data: {
+      url: 'https://s3/redacted.mp4',
+      expires_in: 3600,
+      content_type: 'video/mp4',
+      playback: 'redacted',
+    },
+  };
+
+  afterEach(() => vi.useRealTimers());
+
+  it('waits the advertised retry delay and returns the redacted copy once it is ready', async () => {
+    vi.useFakeTimers();
+    mockInstance.get.mockResolvedValueOnce(preparing(true)).mockResolvedValueOnce(ready);
+
+    const pending = getMediaStreamUrl('file-1', 'video');
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(mockInstance.get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await pending).toBe('https://s3/redacted.mp4');
+    expect(getCachedUrlInfo('file-1', 'video')?.playback).toBe('redacted');
+  });
+
+  it('hands the choice to the reader when the copy is still not ready, saying who forced it', async () => {
+    vi.useFakeTimers();
+    mockInstance.get.mockResolvedValue(preparing(false));
+
+    const pending = getMediaStreamUrl('file-1', 'video').catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(3 * 25 * 1000);
+    const error = await pending;
+
+    expect(error).toBeInstanceOf(MediaPreparingError);
+    expect((error as MediaPreparingError).forced).toBe(false);
+    expect(getCachedUrlInfo('file-1', 'video')).toBeNull();
+  });
+
+  it('asks for the original with redact=false and does not reuse a cached masked URL', async () => {
+    mockInstance.get.mockResolvedValue(ready);
+    await getMediaStreamUrl('file-1', 'video');
+    mockInstance.get.mockClear();
+    mockInstance.get.mockResolvedValue({
+      status: 200,
+      data: { url: 'https://s3/original.mp4', expires_in: 3600, content_type: 'video/mp4' },
+    });
+
+    const url = await getMediaStreamUrl('file-1', 'video', { redact: false });
+
+    expect(url).toBe('https://s3/original.mp4');
+    expect(mockInstance.get).toHaveBeenCalledWith('/files/file-1/stream-url', {
+      params: { media_type: 'video', redact: false },
+    });
   });
 });

@@ -13,6 +13,7 @@ pub mod admin;
 pub mod auth;
 pub mod convert;
 pub mod embed;
+pub mod file_stream;
 pub mod jobs;
 pub mod media;
 pub mod status;

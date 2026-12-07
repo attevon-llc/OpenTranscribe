@@ -50,6 +50,9 @@ BUILD_SCRIPT="$REPO_ROOT/scripts/docker-build-push.sh"
 SUBJECT_FILES=(
     scripts/docker-build-push.sh
     scripts/security-scan.sh
+    scripts/lib/scan-grype.sh
+    scripts/lib/scan-trivy.sh
+    scripts/lib/scan-verdict.sh
     scripts/release/50-scan.sh
     scripts/tests/test-scan-not-a-pass.sh
 )
@@ -587,6 +590,167 @@ if grep -q 'legs_verified' "$REPO_ROOT/scripts/release/50-scan.sh"; then
 else
     bad "50-scan.sh does not count verified legs — a scan covering nothing could pass"
 fi
+
+echo "== security-scan.sh: a scanner that failed, or left a stale report, is COULD NOT SCAN =="
+
+# E-6 (issue #795): scan_trivy / scan_grype / generate_sbom run as the left side of `|| rc=$?`,
+# where `set -e` is inert. An unchecked scanner failure fell through to read the report the
+# PREVIOUS run left behind (or none: `[ "" -gt 0 ]` is false) and returned 0, so an image the
+# scanner never examined passed. Each case runs in a subshell of this one, which sourced
+# security-scan.sh above (it only runs `main` when executed), and replaces the scanners with
+# shell functions that write what the case needs.
+SCAN_OUT="$TMP_ROOT/scan-out"
+
+# Run one case in a subshell with a clean report directory.
+scan_run() {
+    local fn="$1"
+    (
+        set +u
+        rm -rf "$SCAN_OUT" && mkdir -p "$SCAN_OUT"
+        cd "$REPO_ROOT" || exit 99
+        export OUTPUT_DIR="$SCAN_OUT" FAIL_ON_CRITICAL=true
+        "$fn" >"$TMP_ROOT/scan-case.out" 2>&1
+    )
+}
+expect_rc() {
+    local want="$1" got="$2" what="$3"
+    if [ "$got" -eq "$want" ]; then ok "$what (rc=$got)"; else bad "$what: rc=$got, expected $want"; fi
+}
+
+trivy_report() { # severity count -> a minimal trivy report with N vulnerabilities of that severity
+    jq -n --arg sev "$1" --argjson n "$2" \
+        '{SchemaVersion: 2, ArtifactName: "img", Results: [{Vulnerabilities: [range($n) | {Severity: $sev}]}]}'
+}
+grype_report() {
+    jq -n --arg sev "$1" --argjson n "$2" '{matches: [range($n) | {vulnerability: {severity: $sev}}]}'
+}
+
+# MUST-FIRE: trivy fails and a stale CLEAN report from an earlier run is on disk.
+case_trivy_fails_over_a_stale_clean_report() {
+    trivy_report CRITICAL 0 >"$OUTPUT_DIR/c-trivy.json"
+    trivy() { return 1; }
+    local rc=0
+    scan_trivy img c || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_trivy_fails_over_a_stale_clean_report || rc=$?
+expect_rc 2 "$rc" "a failed trivy over a stale clean report is COULD NOT SCAN"
+
+# MUST-FIRE: trivy exits 0 but wrote nothing.
+case_trivy_writes_no_report() {
+    trivy() { return 0; }
+    local rc=0
+    scan_trivy img c || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_trivy_writes_no_report || rc=$?
+expect_rc 2 "$rc" "trivy exiting 0 without a report is COULD NOT SCAN"
+
+# MUST-FIRE: trivy wrote something that is not a trivy report.
+case_trivy_writes_garbage() {
+    trivy() {
+        [ "$1" = image ] && echo '{}' >"$OUTPUT_DIR/c-trivy.json"; return 0
+    }
+    local rc=0
+    scan_trivy img c || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_trivy_writes_garbage || rc=$?
+expect_rc 2 "$rc" "a trivy report of the wrong shape is COULD NOT SCAN"
+
+# MUST-STAY-CLEAN: a real clean report passes, a real CRITICAL still fails with findings.
+case_trivy_clean() {
+    trivy() {
+        [ "$1" = image ] && trivy_report CRITICAL 0 >"$OUTPUT_DIR/c-trivy.json"; return 0
+    }
+    local rc=0
+    scan_trivy img c || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_trivy_clean || rc=$?
+expect_rc 0 "$rc" "a clean trivy report passes"
+case_trivy_critical() {
+    trivy() {
+        [ "$1" = image ] && trivy_report CRITICAL 2 >"$OUTPUT_DIR/c-trivy.json"; return 0
+    }
+    local rc=0
+    scan_trivy img c || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_trivy_critical || rc=$?
+expect_rc 1 "$rc" "a trivy report with CRITICAL findings is findings, not could-not-scan"
+
+# The same three shapes for grype.
+case_grype_fails_over_a_stale_clean_report() {
+    grype_report Critical 0 >"$OUTPUT_DIR/c-grype.json"
+    grype() { return 1; }
+    local rc=0
+    scan_grype img c "" || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_grype_fails_over_a_stale_clean_report || rc=$?
+expect_rc 2 "$rc" "a failed grype over a stale clean report is COULD NOT SCAN"
+case_grype_critical() {
+    grype() {
+        local a
+        for a in "$@"; do [ "$a" = json ] && grype_report Critical 1 >"$OUTPUT_DIR/c-grype.json"; done
+        return 0
+    }
+    local rc=0
+    scan_grype img c "" || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_grype_critical || rc=$?
+expect_rc 1 "$rc" "a grype report with Critical findings is findings, not could-not-scan"
+
+# MUST-FIRE: a syft that fails must not name the SBOM an earlier run left behind.
+case_syft_fails_over_a_stale_sbom() {
+    echo '{}' >"$OUTPUT_DIR/c-sbom.json"
+    syft() { return 1; }
+    local rc=0 named
+    named=$(generate_sbom img c repo tag 2>/dev/null) || rc=$?
+    [ -z "$named" ] || return 98
+    return "$rc"
+}
+rc=0
+scan_run case_syft_fails_over_a_stale_sbom || rc=$?
+expect_rc 2 "$rc" "a failed syft is COULD NOT SCAN and names no SBOM"
+
+# MUST-FIRE at the STAGE level: a stub trivy that exits 1 must make scan_component exit 2, even
+# though every other tool reports clean and a stale clean trivy report is on disk.
+case_stage_with_a_dead_trivy() {
+    docker() { return 0; }
+    lint_dockerfile() { return 0; }
+    check_dockle() { return 0; }
+    run_dockle() { return 0; }
+    syft() {
+        local a
+        for a in "$@"; do
+            case "$a" in cyclonedx-json=*) echo '{"metadata":{}}' >"${a#cyclonedx-json=}" ;; esac
+        done
+        return 0
+    }
+    grype() {
+        local a
+        for a in "$@"; do [ "$a" = json ] && grype_report Critical 0 >"$OUTPUT_DIR/frontend-grype.json"; done
+        return 0
+    }
+    trivy() { return 1; }
+    trivy_report CRITICAL 0 >"$OUTPUT_DIR/frontend-trivy.json"
+    local rc=0
+    scan_component frontend || rc=$?
+    return "$rc"
+}
+rc=0
+scan_run case_stage_with_a_dead_trivy || rc=$?
+expect_rc 2 "$rc" "a dead trivy makes the whole stage COULD NOT SCAN"
 
 echo ""
 echo "passed: $pass   failed: $fail"

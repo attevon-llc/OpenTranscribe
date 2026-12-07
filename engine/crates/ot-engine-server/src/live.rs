@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use ot_engine_audio::source::{S3Config, s3_store};
 use ot_engine_config::{EngineConfig, LiveConfig};
 use ot_engine_core::metrics::EngineMetrics;
-use ot_engine_live::auth::{KeySet, RedisJtiStore};
+use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
 use ot_engine_live::control::{ControlError, LiveControl, SessionEnd};
 use ot_engine_live::parts::LiveParts;
 use ot_engine_live::persist::LiveArchive;
@@ -95,18 +95,30 @@ pub(crate) struct LiveMount {
     cap: Option<Arc<CardCap>>,
 }
 
+/// What a live mount reads from the rest of the server.
+pub(crate) struct LiveDeps<'a> {
+    /// The card and its VRAM governor, when the engine has one.
+    pub(crate) card: Option<&'a CardLedger>,
+    /// Where every live window's job is admitted.
+    pub(crate) admission: &'a ot_engine_core::Admission,
+    /// The loaded recognisers the ASR engines re-decode on.
+    pub(crate) sources: &'a [crate::live_asr::LiveAsrSource],
+    /// The `jti` store a registration supplied ([`crate::routes::Components::live_jti`]); `None`
+    /// is Redis at `live.redis_url`.
+    pub(crate) jti: Option<Arc<dyn JtiStore>>,
+}
+
 /// Builds the live service from `[live]`; `None` when no slot is configured or it cannot start.
 pub(crate) fn mount(
     config: &EngineConfig,
     metrics: &Arc<EngineMetrics>,
     secret: &Secret,
-    card: Option<&CardLedger>,
-    asr: LiveAsrDeps<'_>,
+    deps: LiveDeps<'_>,
 ) -> Option<LiveMount> {
     if !config.live.enabled() {
         return None;
     }
-    match build(config, metrics, secret, card, asr) {
+    match build(config, metrics, secret, deps) {
         Ok(m) => Some(m),
         Err(e) => {
             tracing::error!(error = %e, "live sessions are off");
@@ -119,9 +131,15 @@ fn build(
     config: &EngineConfig,
     metrics: &Arc<EngineMetrics>,
     secret: &Secret,
-    card: Option<&CardLedger>,
-    asr: LiveAsrDeps<'_>,
+    deps: LiveDeps<'_>,
 ) -> Result<LiveMount, String> {
+    let LiveDeps {
+        card,
+        admission,
+        sources,
+        jti,
+    } = deps;
+    let asr = LiveAsrDeps { admission, sources };
     let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
@@ -147,7 +165,7 @@ fn build(
             idle,
         ),
         keys: Arc::new(keys),
-        jti: Arc::new(RedisJtiStore::new(redis.clone(), REDIS_TIMEOUT)),
+        jti: jti.unwrap_or_else(|| Arc::new(RedisJtiStore::new(redis.clone(), REDIS_TIMEOUT))),
         slots,
         admission: cap
             .as_ref()

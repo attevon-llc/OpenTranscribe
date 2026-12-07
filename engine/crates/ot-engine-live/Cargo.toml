@@ -31,12 +31,21 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
+base64 = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+
+[features]
+# `testing`: live-token keys from fixed seeds and an in-memory `jti` store, for the tests of this
+# crate and of the server.
+test-support = ["dep:base64", "dep:ed25519-dalek"]
 
 [dev-dependencies]
+# Turns on `test-support` for this crate's own tests (Cargo unifies a package's dev-dependency
+# features into its test builds), as ot-engine-gpu does.
+ot-engine-live = { path = ".", features = ["test-support"] }
 ot-engine-asr = { workspace = true, features = ["test-fakes"] }
 ot-engine-vad = { workspace = true, features = ["test-fakes"] }
 base64.workspace = true
-ed25519-dalek.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time", "test-util", "net"] }

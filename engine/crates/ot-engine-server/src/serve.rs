@@ -144,15 +144,17 @@ pub async fn bind(
         oip,
         card,
         live_asr,
+        live_jti,
     } = components;
     let live = crate::live::mount(
         &settings.config,
         &metrics,
         &secret,
-        card.as_ref(),
-        crate::live_asr::LiveAsrDeps {
+        crate::live::LiveDeps {
+            card: card.as_ref(),
             admission: &admission,
             sources: &live_asr,
+            jti: live_jti,
         },
     );
     let served = served_features(job_pipeline.is_some(), features, live.as_ref());

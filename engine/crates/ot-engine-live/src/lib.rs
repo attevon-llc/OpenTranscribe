@@ -33,4 +33,6 @@ pub mod service;
 mod session;
 pub mod sink;
 pub mod slots;
+#[cfg(feature = "test-support")]
+pub mod testing;
 pub mod ws;

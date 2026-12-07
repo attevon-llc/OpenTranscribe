@@ -71,6 +71,10 @@ pub struct Components {
     pub card: Option<crate::gpu_glue::CardLedger>,
     /// The loaded recognisers live sessions re-decode on, one per model family.
     pub live_asr: Vec<crate::live_asr::LiveAsrSource>,
+    /// The single-use `jti` store of live tokens. `None` (every production registration) is
+    /// Redis at `live.redis_url`; the in-process server tests supply an in-memory one, since no
+    /// Redis runs there.
+    pub live_jti: Option<Arc<dyn ot_engine_live::auth::JtiStore>>,
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: speakrs

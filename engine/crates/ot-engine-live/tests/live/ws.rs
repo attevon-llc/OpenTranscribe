@@ -73,7 +73,7 @@ async fn connect_via_proxy(
 }
 
 async fn connect(h: &Harness, c: &LiveClaims) -> Ws {
-    connect_with(h, "/v1/live", Some(ORIGIN), &h.key.sign(c))
+    connect_with(h, "/v1/live", Some(ORIGIN), &h.key.sign(c).unwrap())
         .await
         .unwrap()
 }
@@ -126,7 +126,7 @@ async fn started(h: &Harness, c: &LiveClaims) -> Ws {
 #[tokio::test]
 async fn a_token_query_parameter_is_refused_before_upgrade() {
     let h = serve(1, LiveParts::default(), settings(), false).await;
-    let token = h.key.sign(&claims());
+    let token = h.key.sign(&claims()).unwrap();
     let got = connect_with(&h, &format!("/v1/live?token={token}"), Some(ORIGIN), &token).await;
     assert_eq!(got.err(), Some(StatusCode::BAD_REQUEST));
 }
@@ -134,7 +134,7 @@ async fn a_token_query_parameter_is_refused_before_upgrade() {
 #[tokio::test]
 async fn a_disallowed_or_missing_origin_is_refused_before_upgrade() {
     let h = serve(1, LiveParts::default(), settings(), false).await;
-    let token = h.key.sign(&claims());
+    let token = h.key.sign(&claims()).unwrap();
     for origin in [Some("https://evil.example"), None] {
         let got = connect_with(&h, "/v1/live", origin, &token).await;
         assert_eq!(got.err(), Some(StatusCode::FORBIDDEN));
@@ -146,13 +146,13 @@ async fn the_origin_the_page_was_served_from_is_allowed_without_a_list_entry() {
     let h = serve(2, LiveParts::default(), settings(), false).await;
     let host = h.addr.to_string();
     let same = format!("http://{host}");
-    let token = h.key.sign(&claims());
+    let token = h.key.sign(&claims()).unwrap();
     // Host is the test client's own address, scheme defaults to http.
     let got = connect_with(&h, "/v1/live", Some(&same), &token).await;
     assert!(got.is_ok(), "same origin over http: {:?}", got.err());
     // Behind TLS the proxy says so; the same Host under https is then the origin.
     let secure = format!("https://{host}");
-    let token = h.key.sign(&claims());
+    let token = h.key.sign(&claims()).unwrap();
     let got = connect_via_proxy(
         &h,
         "/v1/live",
@@ -168,7 +168,7 @@ async fn the_origin_the_page_was_served_from_is_allowed_without_a_list_entry() {
 async fn a_look_alike_origin_is_refused() {
     let h = serve(1, LiveParts::default(), settings(), false).await;
     let host = h.addr.to_string();
-    let token = h.key.sign(&claims());
+    let token = h.key.sign(&claims()).unwrap();
     for origin in [
         // right host, scheme the page was not served under
         format!("https://{host}"),
@@ -189,7 +189,7 @@ async fn a_bad_or_replayed_token_closes_4003() {
         .unwrap();
     assert_eq!(close_code(&mut ws).await.0, Some(4003));
     let c = claims();
-    let token = h.key.sign(&c);
+    let token = h.key.sign(&c).unwrap();
     let first = connect_with(&h, "/v1/live", Some(ORIGIN), &token)
         .await
         .unwrap();

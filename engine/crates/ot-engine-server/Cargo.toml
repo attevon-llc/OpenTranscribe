@@ -102,6 +102,10 @@ ot-engine-diar = { path = "../ot-engine-diar", features = ["test-support", "gend
 # The fake text backends of the Text service tests (tests/text_server.rs).
 ot-engine-text = { path = "../ot-engine-text", features = ["test-fakes"] }
 tonic = { workspace = true, features = ["channel"] }
+# The live session test (tests/live_session.rs): live-token keys and the in-memory `jti` store,
+# and the WebSocket client of `/v1/live`.
+ot-engine-live = { path = "../ot-engine-live", features = ["test-support"] }
+tokio-tungstenite.workspace = true
 
 [lints]
 workspace = true

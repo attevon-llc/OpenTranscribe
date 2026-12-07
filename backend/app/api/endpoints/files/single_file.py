@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
+from app.api.endpoints.files.media_less_guard import require_media
 from app.api.error_handlers import ErrorHandler
 from app.api.masked_media_delivery import OfferKind
 from app.api.masked_media_delivery import masked_media_offer
@@ -242,6 +243,8 @@ def get_media_file_stream_url(
     db_file = get_media_file_by_uuid(
         db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
     )
+
+    require_media(db_file)
 
     # Determine storage path and expiration based on media type
     playback: str | None = None

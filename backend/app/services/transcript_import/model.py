@@ -83,6 +83,32 @@ class TimingInfo:
 
 
 @dataclass(slots=True)
+class DeclaredMetadata:
+    """What the source file itself says about the recording (an OpenTranscribe export does).
+
+    Caption formats say nothing of this kind, so every field is optional. None of it is
+    inferred: a value is here only because the file stated it.
+
+    Attributes:
+        language: The language code the file states (the importer's own choice outranks it).
+        recorded_date: ``YYYY-MM-DD`` the exporting server held for the recording.
+        recorded_date_source: Where that server got the date (``filename``, ``manual``, ...).
+        duration: The recording's length in seconds, which can exceed the last segment's end.
+        speaker_display_names: Speaker label -> the name shown for it, when a name was set.
+        summary: The exported summary's own JSON, ``None`` when the file carries none.
+        summary_template: The note-template stamp the summary was made with.
+    """
+
+    language: str | None = None
+    recorded_date: str | None = None
+    recorded_date_source: str | None = None
+    duration: float | None = None
+    speaker_display_names: dict[str, str] = field(default_factory=dict)
+    summary: dict[str, Any] | None = None
+    summary_template: dict[str, Any] | None = None
+
+
+@dataclass(slots=True)
 class MeetingDoc:
     """A single meeting or recording, parsed and ready to write."""
 
@@ -93,6 +119,7 @@ class MeetingDoc:
     language: str = "en"
     timing: TimingInfo = field(default_factory=TimingInfo)
     extra: dict[str, Any] = field(default_factory=dict)
+    declared: DeclaredMetadata = field(default_factory=DeclaredMetadata)
 
     @property
     def word_count(self) -> int:

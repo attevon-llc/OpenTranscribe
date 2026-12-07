@@ -107,6 +107,9 @@ class MediaFile(MediaFileBase, UUIDBaseSchema):
     upload_time: datetime
     file_size: int | None = None
     content_type: str | None = None
+    #: Where the file came from: ``import`` is a transcript with NO media (no player, waveform,
+    #: download or re-transcription), ``None`` an upload. The only value the client branches on.
+    source_kind: str | None = None
     duration: float | None = None
     language: str | None = None
     status: FileStatus
@@ -263,6 +266,10 @@ class MediaFileDetail(MediaFile):
     quarantine_reason: str | None = None
     quarantined_at: datetime | None = None
     legal_hold: bool = False
+
+    #: For an imported transcript (``source_kind == "import"``): the display name of the format it
+    #: was read from (``SubRip (SRT)``), for the provenance panel. ``None`` otherwise.
+    import_format: str | None = None
 
     #: True when the detected language differs from the language tagged on the transcribed
     #: audio track (issue #1263). A calm notice, never an error; false when either side is unknown.

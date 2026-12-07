@@ -33,3 +33,11 @@ class ReprocessStage(enum.StrEnum):
 #: the transcript alone and is reproducible with no media at all, so a missing object is no
 #: reason to refuse one. A full reprocess (no stages) always includes transcription.
 MEDIA_REQUIRING_STAGES = frozenset({ReprocessStage.TRANSCRIPTION, ReprocessStage.REDIARIZE})
+
+#: What a file with NO media (an imported transcript) cannot run: the two stages above, plus the
+#: two that read the recording's audio or voiceprints. ``speaker_llm`` is here because its
+#: pipeline chains from speaker attributes, which need audio (plan section 12.5).
+MEDIA_LESS_REFUSED_STAGES = MEDIA_REQUIRING_STAGES | {
+    ReprocessStage.SPEAKER_LLM,
+    ReprocessStage.SPEAKER_CLUSTERING,
+}

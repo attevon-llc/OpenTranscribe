@@ -23,8 +23,10 @@ from app.core.config import settings
 from app.core.constants import DEPENDENCY_PROBE_TIMEOUT_SECONDS
 from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
 from app.core.env import env_str
+from app.core.exceptions import ResourceNotFoundError
 from app.core.exceptions import StorageError
 from app.core.exceptions import StorageUnavailableError
+from app.core.media_origin import is_no_media_key
 from app.core.threadpool import api_threadpool_size
 from app.services import storage_backend
 from app.services import storage_presign_identity
@@ -59,6 +61,21 @@ def storage_failure(action: str, exc: BaseException) -> StorageError:
     if isinstance(exc, S3Error):
         return StorageError(f"Storage error while {action}: {exc.code}")
     return StorageUnavailableError(f"Storage unavailable while {action}: {type(exc).__name__}")
+
+
+def refuse_no_media_key(object_name: str) -> None:
+    """Refuse a key that names no object: an imported transcript's ``no-media/`` sentinel.
+
+    The ONE check at the seam every reader goes through (download, presign, stream, range read),
+    so a route that forgot to look at ``media_file.source_kind`` fails closed with a 404 instead
+    of presigning a URL to nothing (plan section 12.6, D14). Writers are not governed: nothing
+    writes under the prefix.
+
+    Raises:
+        ResourceNotFoundError: ``object_name`` is a media-less sentinel (404, never retried).
+    """
+    if is_no_media_key(object_name):
+        raise ResourceNotFoundError("This file has no media: it is an imported transcript.")
 
 
 # Disable urllib3 warnings for self-signed certificates
@@ -195,6 +212,7 @@ def download_file(object_name: str) -> tuple[io.BytesIO, int, str]:
         - File size in bytes
         - Content type (MIME type)
     """
+    refuse_no_media_key(object_name)
     logger = logging.getLogger(__name__)
     try:
         # Get the file from MinIO
@@ -243,6 +261,7 @@ def get_file_url(object_name: str, expires: int = 0, content_type: str | None = 
     Returns:
         Presigned URL that directly accesses the media file
     """
+    refuse_no_media_key(object_name)
     try:
         expires = clamp_presigned_expiry(expires)
 
@@ -646,6 +665,7 @@ def get_presigned_download_url(
     Returns:
         A presigned, browser-reachable download URL.
     """
+    refuse_no_media_key(object_name)
     bucket = bucket_name or settings.MEDIA_BUCKET_NAME
     response_headers: dict[str, str | list[str] | tuple[str]] = {}
     if download_filename:
@@ -673,6 +693,7 @@ def get_internal_presigned_url(
     on a takedown mid-job (issue #907). ``bucket_name`` defaults to the media bucket; the
     derived cache (a masked copy the engine reads) passes its own.
     """
+    refuse_no_media_key(object_name)
     delta = datetime.timedelta(seconds=clamp_presigned_expiry(expires))
     return str(
         minio_client.presigned_get_object(
@@ -780,6 +801,7 @@ def open_object_stream(
         FileNotFoundError: The object does not exist.
         StorageError: The store answered with an error, or could not be reached.
     """
+    refuse_no_media_key(object_name)
     try:
         response = minio_client.get_object(
             settings.MEDIA_BUCKET_NAME, object_name, offset=offset, length=length
@@ -807,6 +829,7 @@ def range_read(object_name: str, offset: int, length: int) -> bytes:
     Used by the imohash fingerprinter to sample first/middle/last chunks
     without downloading the full file.
     """
+    refuse_no_media_key(object_name)
     _logger = logging.getLogger(__name__)
     response = None
     try:

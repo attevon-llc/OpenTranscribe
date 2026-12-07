@@ -409,6 +409,12 @@ class MediaFile(OwnerSinceMixin, Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
 
+    # Where the file came from (v494, transcript import #797). NULL = an upload, which every row
+    # that predates the column is. ``import`` marks a transcript with no media: its
+    # ``storage_path`` is a ``no-media/`` sentinel the storage seam refuses to read, and the
+    # reprocess, waveform, download and playback surfaces refuse it by this column.
+    source_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
     # Trash state (issue #1101, v463). NULL ``deleted_at`` = live. Read only through
     # ``app.services.file_availability`` (``tests/unit/test_file_availability_single_source.py``):
     # a trashed file is unavailable on every normal read surface, for everyone.
@@ -471,6 +477,17 @@ class MediaFile(OwnerSinceMixin, Base):
         ),
         # The recovery exclusion and the sweeper read live files only (v480).
         Index("ix_media_file_live", "id", postgresql_where=text("live")),
+        # "My imported transcripts" (v494); built CONCURRENTLY by ``app/db/source_kind_indexes.py``.
+        Index(
+            "ix_media_file_user_source_kind",
+            "user_id",
+            "source_kind",
+            postgresql_where=text("source_kind IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "source_kind IS NULL OR source_kind IN ('upload', 'import', 'url', 'watch')",
+            name="ck_media_file_source_kind",
+        ),
         CheckConstraint(
             "voiceprint_consent IN ('unspecified', 'granted', 'declined')",
             name="ck_media_file_voiceprint_consent",

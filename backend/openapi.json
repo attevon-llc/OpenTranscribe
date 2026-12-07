@@ -1991,6 +1991,88 @@
         "title": "Body_batch_extract_topics_api_files_batch_extract_post",
         "type": "object"
       },
+      "Body_import_transcript_api_imports_transcript_post": {
+        "properties": {
+          "collection_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Uuid"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The transcript file.",
+            "title": "File",
+            "type": "string"
+          },
+          "format": {
+            "description": "One of the tokens from GET /imports/formats.",
+            "title": "Format",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "recorded_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recording's date, YYYY-MM-DD.",
+            "title": "Recorded Date"
+          },
+          "run_summary": {
+            "default": true,
+            "description": "Generate an AI summary when one is configured.",
+            "title": "Run Summary",
+            "type": "boolean"
+          },
+          "speaker_prefix_names": {
+            "default": false,
+            "description": "Read 'Name:' at the start of a line as the speaker (SRT, SBV).",
+            "title": "Speaker Prefix Names",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "file",
+          "format"
+        ],
+        "title": "Body_import_transcript_api_imports_transcript_post",
+        "type": "object"
+      },
       "Body_login_for_access_token_api_auth_login_post": {
         "properties": {
           "client_id": {
@@ -11540,6 +11622,17 @@
             ],
             "title": "Resolution Width"
           },
+          "source_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -12117,6 +12210,17 @@
             ],
             "title": "Imohash"
           },
+          "import_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Format"
+          },
           "is_hidden": {
             "anyOf": [
               {
@@ -12322,6 +12426,17 @@
               }
             ],
             "title": "Segment Offset"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
           },
           "source_url": {
             "anyOf": [
@@ -25163,6 +25278,135 @@
           "format"
         ],
         "title": "TranscriptDocumentExportRequest",
+        "type": "object"
+      },
+      "TranscriptFormat": {
+        "description": "One accepted format; the import dialog is built from these, with no list of its own.",
+        "properties": {
+          "carries_metadata": {
+            "description": "The file can carry the recording's date, language, word times and summary.",
+            "title": "Carries Metadata",
+            "type": "boolean"
+          },
+          "extensions": {
+            "description": "File extensions, lower case, with the dot.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "label": {
+            "description": "The format's name, which is not translated.",
+            "title": "Label",
+            "type": "string"
+          },
+          "speaker_source": {
+            "description": "How the format says who is speaking: `voice_tags` (WebVTT voice spans, always used), `name_prefix` (a 'Name:' at the start of a line, read only when `speaker_prefix_names` is true) or `speaker_table` (the file lists its speakers).",
+            "enum": [
+              "voice_tags",
+              "name_prefix",
+              "speaker_table"
+            ],
+            "title": "Speaker Source",
+            "type": "string"
+          },
+          "token": {
+            "description": "The value to send as `format`.",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "label",
+          "extensions",
+          "speaker_source",
+          "carries_metadata"
+        ],
+        "title": "TranscriptFormat",
+        "type": "object"
+      },
+      "TranscriptFormatsResponse": {
+        "description": "``GET /api/imports/formats``.",
+        "properties": {
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptFormat"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "max_bytes": {
+            "description": "The largest transcript file accepted, in bytes.",
+            "title": "Max Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "formats",
+          "max_bytes"
+        ],
+        "title": "TranscriptFormatsResponse",
+        "type": "object"
+      },
+      "TranscriptImportAccepted": {
+        "description": "``POST /api/imports/transcript``: the file parsed, and its import is queued.",
+        "properties": {
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "file_uuid": {
+            "description": "The file that appears in the library when it finishes.",
+            "title": "File Uuid",
+            "type": "string"
+          },
+          "import_uuid": {
+            "description": "Names this import in the worker's log.",
+            "title": "Import Uuid",
+            "type": "string"
+          },
+          "segment_count": {
+            "title": "Segment Count",
+            "type": "integer"
+          },
+          "speaker_count": {
+            "description": "Distinct speakers found. One speaker in a meeting means none were named.",
+            "title": "Speaker Count",
+            "type": "integer"
+          },
+          "speakers": {
+            "description": "The first speakers by name (at most 50).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Speakers",
+            "type": "array"
+          },
+          "warnings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Repairs made while reading, by kind (a cue that ended before it began, ...).",
+            "title": "Warnings",
+            "type": "object"
+          },
+          "word_count": {
+            "title": "Word Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "import_uuid",
+          "file_uuid",
+          "segment_count",
+          "speaker_count",
+          "speakers",
+          "duration_seconds",
+          "word_count"
+        ],
+        "title": "TranscriptImportAccepted",
         "type": "object"
       },
       "TranscriptSegment": {
@@ -43170,6 +43414,24 @@
             }
           },
           {
+            "description": "true = only imported transcripts, false = only files uploaded as media",
+            "in": "query",
+            "name": "imported",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = only imported transcripts, false = only files uploaded as media",
+              "title": "Imported"
+            }
+          },
+          {
             "description": "Field to sort by: upload_time, completed_at, filename, duration, file_size",
             "in": "query",
             "name": "sort_by",
@@ -47873,6 +48135,79 @@
         "summary": "Update Member Role",
         "tags": [
           "groups"
+        ]
+      }
+    },
+    "/api/imports/formats": {
+      "get": {
+        "description": "The accepted transcript formats and the size limit, for the import dialog.",
+        "operationId": "get_transcript_formats_api_imports_formats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptFormatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Transcript Formats",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/imports/transcript": {
+      "post": {
+        "description": "Import one transcript file as a library file with no media (202).",
+        "operationId": "import_transcript_api_imports_transcript_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_transcript_api_imports_transcript_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptImportAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "description": "The file is larger than the transcript size limit."
+          },
+          "422": {
+            "description": "Unknown format or language, an empty file, or a file that is not valid for its format."
+          },
+          "503": {
+            "description": "The import could not be queued; nothing was stored."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Import Transcript",
+        "tags": [
+          "imports"
         ]
       }
     },

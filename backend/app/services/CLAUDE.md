@@ -130,8 +130,12 @@ tasks should stay thin and call in here.
   embedding window, not from the plan's assumed 256.
 - **Transcripts that did not come from our ASR** — `transcript_import/` (**own CLAUDE.md**, #797): the shared
   `MeetingDoc` model, timings, row construction, the media-less `MediaFile`/`Speaker`/segment writer, and the
-  SRT/WebVTT/SBV/JSON parsers. The eval-corpus injector (`app/scripts/corpus_injection`) writes through it too.
+  SRT/WebVTT/SBV/JSON (v1 and v2) parsers, `submit.py` (the route's one call: gate, parse, stage, queue),
+  `service.py` and `staging.py`. The eval-corpus injector (`app/scripts/corpus_injection`) writes through it too.
   `enrich_and_dispatch(media=False)` is the fan-out for such a file (no speaker attributes or clustering).
+  A file with `source_kind = 'import'` has NO media: every media surface refuses it (`core/media_origin.py`,
+  `minio_service.refuse_no_media_key`, `api/endpoints/files/media_less_guard.py`); a new surface that reads
+  media asks `has_media(file.source_kind)` first.
 - **Note templates (#562)** — a note template IS a `SummaryPrompt`; envelope (`summary_envelope.py`), template stamp, `template_for_redispatch` (an AST test fails on a dispatch that states no template), access rule, seeds and content types, the one-summary-per-file 409 (`summary_in_flight.py`): `notes/note-templates.md`.
 - **Redaction** — `redaction/` (**own CLAUDE.md**). **Watch sources** — `watch_sources/`
   (**own CLAUDE.md**).

@@ -36,6 +36,8 @@
   import { createSegmentEditor, hasUnsavedSegmentEdit } from '$lib/fileDetail/segmentEdit';
 
   import FilePlayer from '$components/fileDetail/FilePlayer.svelte';
+  import ImportedTranscriptPanel from '$components/fileDetail/ImportedTranscriptPanel.svelte';
+  import { hasPlayableMedia } from '$lib/media/hasPlayableMedia';
   import MetadataDisplay from '$components/MetadataDisplay.svelte';
   import ProcessingSection from '$components/fileDetail/ProcessingSection.svelte';
   import AudioTracksNotice from '$components/fileDetail/AudioTracksNotice.svelte';
@@ -130,7 +132,9 @@
   $: downloadState = $downloadStore;
   $: currentDownload = (file ? downloadState[file.uuid] : undefined);
   $: isDownloading = !!currentDownload && ['preparing', 'processing', 'downloading'].includes(currentDownload.status);
-  $: isVideoFile = file?.content_type?.startsWith('video/') ?? false;
+  // An imported transcript has no media: no player, no stream URL, no waveform (one gate for all).
+  $: mediaPresent = hasPlayableMedia(file);
+  $: isVideoFile = mediaPresent && (file?.content_type?.startsWith('video/') ?? false);
   $: canEmbedSubtitles = isVideoFile && file?.status === 'completed';
 
   async function handleDownloadFromBar(event: CustomEvent<{ mode: DownloadMode }>) {
@@ -310,7 +314,7 @@
       segmentLimit = pagination.segmentLimit;
 
       // Set up video URL only if file might have media available
-      if (detail.status !== 'error' && detail.status !== 'cancelled') {
+      if (detail.status !== 'error' && detail.status !== 'cancelled' && hasPlayableMedia(file)) {
         void mediaStream.setup(targetFileId, fromPrefetch);
       }
 
@@ -635,7 +639,15 @@
       <section class="video-column">
         <div class="video-header">
           <div class="video-title">
-            <h4>{file?.content_type?.startsWith('audio/') ? $t('common.audio') : $t('common.video')}</h4>
+            <h4>
+              {#if !mediaPresent}
+                {$t('fileDetail.imported.heading')}
+              {:else if file?.content_type?.startsWith('audio/')}
+                {$t('common.audio')}
+              {:else}
+                {$t('common.video')}
+              {/if}
+            </h4>
             <FocusModeButton />
             <ShortcutsButton />
           </div>
@@ -663,24 +675,28 @@
               onPlayOriginal={() => void mediaStream.setup(fileId, false, false)}
             />
           {/if}
-          <FilePlayer
-            bind:this={filePlayer}
-            bind:currentTime
-            {file}
-            videoUrl={stream.url}
-            streamContentType={stream.contentType}
-            playbackMode={stream.playbackMode}
-            delivery={stream.delivery}
-            bind:transport={playerTransport}
-            errorMessage={videoErrorMessage}
-            {showOriginal}
-            schedule={scheduleTimeout}
-            {initialSeekTime}
-            on:retry={handleVideoRetry}
-            on:reopen={(event) => mediaStream.reopen(fileId, event.detail.reason)}
-            on:download={handleDownloadFromBar}
-            on:initialSeekDone={() => (initialSeekTime = null)}
-          />
+          {#if mediaPresent}
+            <FilePlayer
+              bind:this={filePlayer}
+              bind:currentTime
+              {file}
+              videoUrl={stream.url}
+              streamContentType={stream.contentType}
+              playbackMode={stream.playbackMode}
+              delivery={stream.delivery}
+              bind:transport={playerTransport}
+              errorMessage={videoErrorMessage}
+              {showOriginal}
+              schedule={scheduleTimeout}
+              {initialSeekTime}
+              on:retry={handleVideoRetry}
+              on:reopen={(event) => mediaStream.reopen(fileId, event.detail.reason)}
+              on:download={handleDownloadFromBar}
+              on:initialSeekDone={() => (initialSeekTime = null)}
+            />
+          {:else}
+            <ImportedTranscriptPanel {file} />
+          {/if}
         </div>
 
         {#if file && file.transcript_segments && file.transcript_segments.length > 0}

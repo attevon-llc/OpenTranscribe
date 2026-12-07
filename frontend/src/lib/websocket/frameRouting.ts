@@ -28,6 +28,9 @@ const FRAME_ROUTES: Readonly<Record<string, FrameRoute>> = {
   // Model-library progress (#1246), sent only to the admin who started it. The
   // library toasts on a finish itself; no bell entry per tick.
   local_model_download: { event: 'local-model-download', consumed: true },
+  // A transcript import that could not finish (#797): the gallery toasts it; the file never existed,
+  // so there is no bell entry to keep.
+  transcript_import_failed: { event: 'transcript-import-failed', consumed: true },
   // Watch-source scan completed, for WatchSourcesSettings.
   watch_source_scan: { event: 'watch-source-scan', consumed: true },
   // Admin tasks: the settings panel follows the event, the bell gets a progress card.

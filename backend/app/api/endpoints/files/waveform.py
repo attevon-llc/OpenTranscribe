@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
+from app.api.endpoints.files.media_less_guard import require_media
 from app.api.error_handlers import ErrorHandler
 from app.core.exceptions import DomainError
 from app.core.redis import get_redis
@@ -52,6 +53,7 @@ def _validate_media_file_for_waveform(db_file: MediaFile) -> None:
     Raises:
         HTTPException: If the file is not suitable for waveform generation
     """
+    require_media(db_file)
     if not db_file.content_type:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -228,6 +230,7 @@ def generate_waveform_for_file(
             organization_id=ctx.org_id,
             min_permission="editor",
         )
+        require_media(db_file)
         file_id = db_file.id  # Get internal ID for task trigger
 
         # Check if file is audio/video

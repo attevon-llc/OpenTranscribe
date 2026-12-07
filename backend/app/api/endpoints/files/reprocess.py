@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.files.audio_track import apply_audio_track
 from app.api.endpoints.files.audio_track import drop_stale_track_artifacts
 from app.api.endpoints.files.audio_track import validate_audio_track_request
+from app.api.endpoints.files.media_less_guard import media_less_refusal
 from app.api.endpoints.files.reprocess_clear import clear_selective_data
 from app.api.endpoints.files.reprocess_dispatch import dispatch_selective_tasks
 from app.api.endpoints.files.reprocess_dispatch import start_reprocessing_task
@@ -227,6 +228,9 @@ def process_file_reprocess(
         file_id = media_file.id  # Get internal ID for task operations
 
         refuse_reprocess_if_held(db, int(file_id), actor=current_user)
+        # An imported transcript has no recording: said plainly, before any other refusal.
+        if (refusal := media_less_refusal(media_file, stages)) is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=refusal)
         # The legal processing gate, for the file OWNER, before anything is cancelled,
         # cleared or dispatched. Covers every stage, including the AI ones.
         require_processing_allowed_for_file(db, media_file)

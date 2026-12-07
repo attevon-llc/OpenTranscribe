@@ -54,3 +54,22 @@ describe('FileActionButtons — consistent sizing', () => {
       expect(b.classList.contains('header-action-btn')).toBe(true);
   });
 });
+
+describe('FileActionButtons — a file with no media', () => {
+  it('offers no re-run for an imported transcript and keeps it for an upload', () => {
+    const imported = render(FileActionButtons, {
+      props: {
+        file: { ...completedFile, source_kind: 'import' },
+        canEdit: true,
+        llmAvailable: true,
+      },
+    });
+    expect(imported.container.querySelector('.reprocess-button-header')).toBeNull();
+    imported.unmount();
+
+    const uploaded = render(FileActionButtons, {
+      props: { file: completedFile, canEdit: true, llmAvailable: true },
+    });
+    expect(uploaded.container.querySelector('.reprocess-button-header')).not.toBeNull();
+  });
+});

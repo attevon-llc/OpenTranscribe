@@ -14,9 +14,11 @@ from dataclasses import field
 from typing import Protocol
 
 from app.services.transcript_import.model import TIMING_REAL
+from app.services.transcript_import.model import DeclaredMetadata
 from app.services.transcript_import.model import MeetingDoc
 from app.services.transcript_import.model import TimingInfo
 from app.services.transcript_import.model import Turn
+from app.services.transcript_import.model import Word
 
 #: ``MeetingDoc.corpus`` for anything a user imported (the eval adapters name their corpus).
 IMPORT_CORPUS = "import"
@@ -42,7 +44,9 @@ class ParseHints:
     Attributes:
         meeting_id: Stable id for the import (the service passes the file uuid). Feeds the
             deterministic segment/speaker ids, so it must be unique per imported file.
-        title: Display title; falls back to :data:`DEFAULT_TITLE`.
+        title: Display title the user chose; wins over everything the file says.
+        fallback_title: Used when neither ``title`` nor the file names one (the caller passes
+            the uploaded file's name without its extension); then :data:`DEFAULT_TITLE`.
         language: ISO language code the user declared.
         encoding: Text encoding of a caption file WITHOUT a byte-order mark (UTF-8 by
             default); a BOM always wins.
@@ -53,6 +57,7 @@ class ParseHints:
 
     meeting_id: str = ""
     title: str | None = None
+    fallback_title: str | None = None
     language: str = "en"
     encoding: str | None = None
     speaker_prefix_names: bool = False
@@ -82,6 +87,7 @@ class Utterance:
     end: float
     speaker: str
     text: str
+    words: list[Word] | None = None
 
 
 @dataclass(slots=True)
@@ -108,6 +114,7 @@ def assemble(
     source_format: str,
     warnings: Warnings,
     default_title: str | None = None,
+    declared: DeclaredMetadata | None = None,
 ) -> MeetingDoc:
     """Build the ``MeetingDoc``: repair bad spans, drop empty text, number the turns.
 
@@ -138,15 +145,26 @@ def assemble(
             end = start
             warnings.add("end_before_start")
         speaker = clean_text(u.speaker)[:MAX_SPEAKER_LABEL_CHARS] or hints.default_speaker
-        turns.append(Turn(turn_index=len(turns), speaker=speaker, text=text, start=start, end=end))
+        turns.append(
+            Turn(
+                turn_index=len(turns),
+                speaker=speaker,
+                text=text,
+                start=start,
+                end=end,
+                words=u.words,
+            )
+        )
     if not turns:
         raise TranscriptParseError("The file contains no transcript text.")
     return MeetingDoc(
         corpus=IMPORT_CORPUS,
         meeting_id=hints.meeting_id,
-        title=(hints.title or default_title or DEFAULT_TITLE).strip() or DEFAULT_TITLE,
+        title=(hints.title or default_title or hints.fallback_title or DEFAULT_TITLE).strip()
+        or DEFAULT_TITLE,
         turns=turns,
         language=hints.language,
         timing=TimingInfo(source=TIMING_REAL, reference=f"import:{source_format}"),
         extra={"source_format": source_format, "parse_warnings": dict(warnings.counts)},
+        declared=declared or DeclaredMetadata(),
     )

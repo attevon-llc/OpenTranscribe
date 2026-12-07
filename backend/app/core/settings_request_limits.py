@@ -25,6 +25,13 @@ class RequestLimitSettings(BaseSettings):
         """An explicit 0 still means "disabled" (falsy -> None)."""
         return v or None
 
+    # Largest transcript file an import accepts, in bytes (issue #797). A two-hour meeting is a
+    # few hundred KB of SRT; the default is far above any real caption file and stays inside the
+    # bundled nginx configs' 10m ``/api/`` body ceiling, so no proxy change is needed. Raising it
+    # past 9 MiB also needs ``client_max_body_size`` raised on ``/api/imports/transcript``.
+    # Enforced while the body streams (``app/middleware/upload_limit.py``).
+    TRANSCRIPT_IMPORT_MAX_BYTES: int = Field(default=8 * 1024 * 1024, ge=1024)
+
     # Ceiling on any request body the API reads, in bytes. FastAPI reads and parses a
     # JSON or form body BEFORE dependencies (authentication included) run, so without a
     # ceiling an anonymous caller could make the process buffer an arbitrarily large

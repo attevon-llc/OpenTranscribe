@@ -137,7 +137,7 @@ def _retry_concurrent_indexes() -> None:
     """Build the post-upgrade indexes (once per process) without ever blocking startup.
 
     v458's ``speaker`` index, v463's ``media_file`` trash index, v467's ``content_hold``
-    platform index, v473's service-account index on ``user``, v480's live-file index and v492's per-connection usage index: their revisions build nothing themselves; this is where the indexes come
+    platform index, v473's service-account index on ``user``, v480's live-file index, v492's per-connection usage index and v494's imported-file index: their revisions build nothing themselves; this is where the indexes come
     from. A build that cannot get its locks
     within ``BUILD_LOCK_TIMEOUT_SECONDS`` is logged and retried on the next start. Never raises.
     """
@@ -151,6 +151,7 @@ def _retry_concurrent_indexes() -> None:
     from app.db.live_indexes import LIVE_INDEXES
     from app.db.llm_usage_indexes import LLM_USAGE_INDEXES
     from app.db.service_account_indexes import SERVICE_ACCOUNT_INDEXES
+    from app.db.source_kind_indexes import SOURCE_KIND_INDEXES
     from app.db.speaker_indexes import SPEAKER_INDEXES
     from app.db.trash_indexes import TRASH_INDEXES
 
@@ -164,6 +165,7 @@ def _retry_concurrent_indexes() -> None:
                 ("speaker", SPEAKER_INDEXES, "identity_source"),
                 ("media_file", TRASH_INDEXES, "deleted_at"),
                 ("media_file", LIVE_INDEXES, "live"),
+                ("media_file", SOURCE_KIND_INDEXES, "source_kind"),
                 ("usage_event", LLM_USAGE_INDEXES, "llm_config_id"),
                 ("content_hold", HOLD_INDEXES, "authority"),
                 ("chat_message", CHAT_INDEXES, "citations"),

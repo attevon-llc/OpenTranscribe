@@ -18,6 +18,7 @@ from app.core.db_overload import reraise_db_overload
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
+from app.core.media_origin import has_media
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
@@ -44,6 +45,7 @@ from app.services.speaker_provenance_view import ProvenanceViewer
 from app.services.speaker_status_service import SpeakerStatusService
 from app.services.tag_scope import TagWriteRights
 from app.services.tag_scope import tag_ownership
+from app.services.transcript_import.parsers.registry import FORMATS
 from app.utils.audio_stream import language_mismatch
 from app.utils.audio_stream import transcribed_track
 
@@ -110,6 +112,22 @@ def get_file_tags(
     ]
 
 
+def imported_format(db_file: MediaFile) -> str | None:
+    """The display name of the format an imported transcript was read from (``None`` otherwise).
+
+    The registry's label (``SubRip (SRT)``), or the stored token when the format is no longer
+    registered, so the file page prints a name and never maps tokens itself.
+    """
+    if has_media(db_file.source_kind):
+        return None
+    recorded = (db_file.metadata_important or {}).get("import")
+    source = recorded.get("source_format") if isinstance(recorded, dict) else None
+    if not isinstance(source, str):
+        return None
+    registered = FORMATS.get(source)
+    return registered.label if registered else source
+
+
 def get_file_collections(
     db: Session, file_id: int, user_id: int, organization_id: OrgScope = UNSCOPED
 ) -> list[dict]:
@@ -172,7 +190,7 @@ def set_file_urls(db_file: MediaFile, bypass: PlatformBypass = PlatformBypass.no
         db_file.thumbnail_url = None
         return
 
-    if db_file.storage_path:
+    if db_file.storage_path and has_media(db_file.source_kind):
         # Skip S3 operations in test environment
         if env_bool("SKIP_S3"):
             # download_url/thumbnail_url are response-only fields stapled onto the ORM
@@ -291,6 +309,7 @@ def _build_media_file_response(
     response.tags = tags
     track = transcribed_track(db_file.audio_streams, db_file.audio_stream_index)
     response.audio_track_language = track.get("language") if track else None
+    response.import_format = imported_format(db_file)
     response.audio_language_mismatch = language_mismatch(
         db_file.language, response.audio_track_language
     )

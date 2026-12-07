@@ -14,6 +14,8 @@ import pytest
 from app.services.transcript_import import rows
 from app.services.transcript_import.parsers.base import ParseHints
 from app.services.transcript_import.parsers.base import TranscriptParseError
+from app.services.transcript_import.parsers.registry import FORMATS
+from app.services.transcript_import.parsers.registry import PARSERS
 from app.services.transcript_import.parsers.registry import get_parser
 from app.services.transcript_import.parsers.registry import supported_formats
 
@@ -36,7 +38,11 @@ def srt(*cues: tuple[str, str, str], eol: str = "\n") -> str:
 
 class TestRegistry:
     def test_every_documented_format_has_a_parser(self):
-        assert supported_formats() == ["srt", "vtt", "sbv", "ot_json"]
+        assert [f.token for f in supported_formats()] == ["srt", "vtt", "sbv", "ot_json"]
+
+    def test_the_ui_description_and_the_parsers_cover_the_same_formats(self):
+        assert set(FORMATS) == set(PARSERS)
+        assert all(f.token == key and f.extensions for key, f in FORMATS.items())
 
     def test_an_unknown_format_is_a_key_error_not_a_guess(self):
         with pytest.raises(KeyError):

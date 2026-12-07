@@ -356,56 +356,6 @@ show_help() {
   echo ""
 }
 
-# Resolve where the backend's diar-native ONNX/PLDA export lives (native_provision.py), and
-# EXPORT it: docker-compose.yml interpolates it for the backend's /models bind.
-#
-# Order: an explicit DIAR_NATIVE_MODELS_DIR wins; then the standard cache location
-# (${MODEL_CACHE_DIR}/diar-native, a sibling of huggingface/ and torch/, and where a
-# self-hosted export lands); then an optional pre-convention export directory named by
-# DIAR_NATIVE_LEGACY_MODELS_DIR (unset by default; a developer's machine-specific path).
-# Dropping that probe silently moved existing dev checkouts onto the PyAnnote fallback.
-#
-# This probe is dev-only on purpose: opentr.sh is deliberately not shipped
-# (test_opentr_sh_is_not_shipped_and_the_shipped_script_covers_it), and
-# opentranscribe.sh resolves the standard location only.
-# True when DIR holds a model export. Dotfiles do not count: native_provision.py creates
-# `.provision.lock` in the directory BEFORE it can fail (no HUGGINGFACE_TOKEN), so a directory
-# holding only that lock is not an export. Counting it made the next `start` of an isolated stack
-# (the PKI re-start in isolated-prod-env.sh) auto-load the sidecar, which exits 8 on an empty dir
-# and crash-looped under `restart: unless-stopped`.
-diar_native_models_present() {
-  [ -d "$1" ] && [ -n "$(ls "$1" 2>/dev/null)" ]
-}
-
-resolve_diar_native_models_dir() {
-  if [ -n "${DIAR_NATIVE_MODELS_DIR:-}" ]; then
-    export DIAR_NATIVE_MODELS_DIR
-    return 0
-  fi
-
-  local standard="${MODEL_CACHE_DIR:-./models}/diar-native"
-  local legacy="${DIAR_NATIVE_LEGACY_MODELS_DIR:-}"
-
-  # `-d` alone is not enough: Docker auto-creates an empty directory at a bind-mount
-  # source that doesn't exist yet, so a standard path that was never populated (or was
-  # only just created by a prior container start) would otherwise be silently preferred
-  # over a legacy path that genuinely has the export -- reproduced live: diar-native
-  # restart-looped on "File at /models/segmentation-3.0.onnx does not exist" the moment
-  # an empty ./models/diar-native existed. Matches opentranscribe.sh's own
-  # `[ -d ... ] && [ -n "$(ls -A ...)" ]` non-emptiness check.
-  if diar_native_models_present "$standard"; then
-    export DIAR_NATIVE_MODELS_DIR="$standard"
-  elif [ -n "$legacy" ] && [ -d "$legacy" ]; then
-    export DIAR_NATIVE_MODELS_DIR="$legacy"
-    # Announced, not silent: this path is a property of one machine, not of the repo,
-    # so it must never become invisible drift that only that machine benefits from.
-    echo "ℹ️  diar-native models found at the legacy path $legacy."
-    echo "   Set DIAR_NATIVE_MODELS_DIR in .env to pin it, or move the export to $standard."
-  else
-    export DIAR_NATIVE_MODELS_DIR="$standard"
-  fi
-}
-
 # Does the Docker daemon expose the NVIDIA container runtime?
 #
 #   0 = yes · 1 = checked, and no · 2 = COULD NOT CHECK (daemon gave nothing usable)
@@ -873,36 +823,12 @@ FRESH_MOCK_LLM_SERVICES=(mock-llm)
 # overlay so a fresh stack cannot collide with the main one on port 5198.
 FRESH_MOCK_ASR_SERVICES=(mock-asr)
 
-# Adversarial-audit finding: container names, ports and named volumes are all
-# namespaced by COMPOSE_PROJECT_NAME automatically, but a HOST BIND MOUNT is
-# not — it is a literal path on disk. docker-compose.yml mounts
-# DIAR_NATIVE_MODELS_DIR into `backend` READ-WRITE (the backend is what EXPORTS
-# the model set, native_provision.py), so a --fresh stack that inherited the
-# live value could re-export over, or corrupt, the 462MB export the main stack
-# is serving from. A fresh
-# stack with a HUGGINGFACE_TOKEN provisions its OWN export here instead of
-# touching the live one, which is a real fresh-install rehearsal rather than a
-# read-only peek at somebody else's model set.
-#
-# Directory, not a bare path builder: kept as a function (not another
-# FRESH_*_PATH constant) because it has to derive from the already-sanitized
-# deployment name, same as fresh_project_name.
-fresh_diar_native_models_dir() {
-  echo "${FRESH_OVERLAY_DIR}/$(fresh_sanitize_name "$1")/diar-native-models"
-}
-
-# Create (idempotently) and correctly own a fresh deployment's isolated
-# diar-native export directory BEFORE `compose up` ever runs. Must happen
-# host-side, first: an absent bind-mount source is auto-created by dockerd as
-# root-owned the instant the container starts, and the backend (appuser, uid
-# 1000) then fails `provision-models` with exit 7 NOT_WRITABLE — the exact
-# ownership hazard scripts/common.sh's fix_model_cache_permissions was just
-# fixed to avoid for the main $MODEL_CACHE_DIR path. That fix does not cover
-# this directory: it is scoped to $MODEL_CACHE_DIR, and this one is
-# deliberately OUTSIDE it (see fresh_diar_native_models_dir above), so it
-# needs the same two-tier ownership fix (Docker helper container, then a
-# direct chown fallback) duplicated here rather than shared.
-fresh_prepare_diar_native_models_dir() {
+# Create (idempotently) and correctly own a host directory a fresh deployment bind-mounts
+# (its synonyms directory, its engine models directory) BEFORE `compose up` ever runs. Must
+# happen host-side, first: an absent bind-mount source is auto-created by dockerd as
+# root-owned the instant the container starts, and the container user (uid 1000) then cannot
+# write it. Two tiers: a Docker helper container, then a direct chown fallback.
+fresh_prepare_owned_dir() {
   local dir="$1"
   mkdir -p "$dir"
   # docker -v reads a relative source as a VOLUME NAME and refuses it, so the helper
@@ -920,8 +846,8 @@ fresh_prepare_diar_native_models_dir() {
   if chown -R "${CONTAINER_UID_GID:-1000:999}" "$dir" 2>/dev/null && chmod -R 755 "$dir" 2>/dev/null; then
     return 0
   fi
-  echo "⚠️  Warning: could not fix ownership of fresh diar-native models dir: $dir"
-  echo "   If provisioning fails with NOT_WRITABLE, chown it to ${CONTAINER_UID_GID:-1000:999} manually."
+  echo "⚠️  Warning: could not fix ownership of fresh directory: $dir"
+  echo "   If the container cannot write it, chown it to ${CONTAINER_UID_GID:-1000:999} manually."
   return 1
 }
 FRESH_SMB_SERVICES=(smb-test)
@@ -1739,21 +1665,15 @@ fresh_destroy() {
      "${FRESH_OVERLAY_DIR}/${name}.aux" \
      "${FRESH_OVERLAY_DIR}/${name}-ports.yml" \
      "${FRESH_OVERLAY_DIR}/${name}-baked.yml" 2>/dev/null | sed 's/^/     - /' || true
-  # The one host directory this deployment owns outright (fresh_diar_native_models_dir):
-  # its own diar-native export, not the live one. Listed separately from the
-  # generated-files glob above because it is a directory tree (up to ~462MB), not a
-  # small generated file, and deleting it is what stops a --fresh stack from leaking
-  # that export on every destroy the way llm-test's container used to leak a GPU (#347).
-  # The engine's own secret and models directory (engine_fresh_pin) are the same kind of tree.
-  local diar_dir engine_dir
-  diar_dir="$(fresh_diar_native_models_dir "$name")"
+  # The engine's own secret and models directory (engine_fresh_pin) are a directory tree,
+  # not a small generated file, so they are listed separately from the glob above; deleting
+  # them is what stops a --fresh stack from leaking that tree on every destroy (#347).
+  local engine_dir
   engine_dir="${FRESH_OVERLAY_DIR}/$(fresh_sanitize_name "$name")/engine"
-  for _d in "$diar_dir" "$engine_dir"; do
-    if [ -d "$_d" ]; then
-      echo "   Isolated models directory to remove:"
-      echo "     - $_d"
-    fi
-  done
+  if [ -d "$engine_dir" ]; then
+    echo "   Isolated models directory to remove:"
+    echo "     - $engine_dir"
+  fi
   # Project-scoped IMAGE TAGS (#759). A --fresh build writes
   # `opentranscribe-{backend,frontend,docs}:otfresh-<name>` because start_app() exports
   # OT_DEV_IMAGE_TAG="$FRESH_PROJECT"; without reclaiming them here, every fresh
@@ -1866,41 +1786,37 @@ fresh_destroy() {
         "${FRESH_OVERLAY_DIR}/${name}-ports.yml" \
         "${FRESH_OVERLAY_DIR}/${name}-baked.yml" 2>/dev/null || true
 
-  # Reclaim the isolated diar-native export directory (see the listing comment above for
-  # why this is handled separately from the generated-files glob). A bare `rm -rf ... ||
-  # true` cannot remove a tree that `fresh_prepare_diar_native_models_dir` chowned to
-  # CONTAINER_UID_GID (root, on a host with no subuid mapping for that gid) — it fails
-  # AND leaves every byte in place, but the `|| true` swallowed that as if there had been
-  # nothing to do, so the ✅ line below printed success while up to 462MB stayed on disk.
-  # Adversarial-audit finding: reproduced with `BEFORE: 5.1M ... AFTER: 5.1M`, i.e. the
-  # very #347 leak this directory's isolation exists to close. Retry once with the same
-  # docker-busybox chown fix_model_cache_permissions uses for the identical ownership
-  # hazard on the main $MODEL_CACHE_DIR path, then report what is ACTUALLY true on disk —
-  # never a fixed success line regardless of outcome.
-  local diar_dir_left="" _d
-  for _d in "$diar_dir" "$engine_dir"; do
-    [ -d "$_d" ] || continue
-    rm -rf "$_d" 2>/dev/null || true
-    if [ -d "$_d" ] && command -v docker &>/dev/null; then
+  # Reclaim the isolated engine directory (see the listing comment above). A bare `rm -rf ...
+  # || true` cannot remove a tree that `fresh_prepare_owned_dir` chowned to CONTAINER_UID_GID
+  # (root, on a host with no subuid mapping for that gid) — it fails AND leaves every byte in
+  # place, but the `|| true` swallowed that as if there had been nothing to do, so the success
+  # line below printed while the tree stayed on disk (adversarial-audit finding: the #347
+  # leak). Retry once with the same docker-busybox chown fix_model_cache_permissions uses for
+  # the identical ownership hazard, then report what is ACTUALLY true on disk — never a
+  # fixed success line regardless of outcome.
+  local engine_dir_left=""
+  if [ -d "$engine_dir" ]; then
+    rm -rf "$engine_dir" 2>/dev/null || true
+    if [ -d "$engine_dir" ] && command -v docker &>/dev/null; then
       local dir_abs
-      dir_abs="$(cd "$_d" && pwd)"
+      dir_abs="$(cd "$engine_dir" && pwd)"
       docker run --rm -v "${dir_abs}:/reclaim" busybox:latest \
         chown -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
-      rm -rf "$_d" 2>/dev/null || true
+      rm -rf "$engine_dir" 2>/dev/null || true
     fi
-    [ -d "$_d" ] && diar_dir_left="${diar_dir_left:+$diar_dir_left }$_d"
-  done
+    [ -d "$engine_dir" ] && engine_dir_left="$engine_dir"
+  fi
   # Reclaim the synonyms directory, then drop the now-empty per-deployment parent
   # (.fresh/<name>/) too; `rmdir` refuses a non-empty directory (scripts/lib/fresh-synonyms.sh).
-  [ -n "$diar_dir_left" ] || fresh_synonyms_reclaim "$name"
+  [ -n "$engine_dir_left" ] || fresh_synonyms_reclaim "$name"
 
-  if [ -n "$diar_dir_left" ]; then
+  if [ -n "$engine_dir_left" ]; then
     echo "⚠️  Fresh deployment '${name}' destroy INCOMPLETE: containers, volumes and generated"
-    echo "   files were removed, but an isolated models directory (diar-native export or engine) could not be"
+    echo "   files were removed, but the isolated engine directory could not be"
     echo "   reclaimed — even after a docker-based chown attempt (likely root-owned from a"
     echo "   container that provisioned it, with no docker daemon access to fix it here):"
-    echo "     - $diar_dir_left"
-    echo "   Remove it by hand (e.g. 'sudo rm -rf ${diar_dir_left}') to reclaim the space."
+    echo "     - $engine_dir_left"
+    echo "   Remove it by hand (e.g. 'sudo rm -rf ${engine_dir_left}') to reclaim the space."
   else
     echo "✅ Fresh deployment '${name}' destroyed (containers + volumes + generated files)."
   fi
@@ -2252,19 +2168,6 @@ start_app() {
       echo "   as the main stack. Point them at a scratch dir before continuing if that matters."
     fi
 
-    # Redirect the native diarizer's model export to a directory owned by THIS
-    # fresh deployment, unconditionally — even over an explicit .env
-    # DIAR_NATIVE_MODELS_DIR, the same way NAS is forced off a few lines above
-    # regardless of .env. An explicit value in .env is set for the MAIN stack;
-    # left alone here it would apply just as ambiently to every fresh stack,
-    # which is precisely the live-data hazard this exists to close (see
-    # fresh_diar_native_models_dir's comment for the full finding).
-    # resolve_diar_native_models_dir (called later in this function) treats an
-    # already-exported DIAR_NATIVE_MODELS_DIR as an explicit override and returns it
-    # unexamined, so setting it here is sufficient.
-    export DIAR_NATIVE_MODELS_DIR
-    DIAR_NATIVE_MODELS_DIR="$(fresh_diar_native_models_dir "$FRESH_NAME")"
-
     if [ -n "$DRY_RUN_FLAG" ]; then
       # A preview must not touch .fresh/: re-running `--fresh <name> --dry-run` against a
       # live deployment used to rewrite its recorded offset/aux files and its overlay.
@@ -2289,7 +2192,7 @@ start_app() {
     # its next restart-backend silently picks up this fresh deployment's code. Exporting
     # OT_DEV_IMAGE_TAG here (docker-compose.override.yml interpolates
     # `${OT_DEV_IMAGE_TAG:-latest}`) makes a fresh build write `opentranscribe-backend:otfresh-<name>`
-    # instead — same pattern as DIAR_NATIVE_MODELS_DIR a few lines above: force it unconditionally,
+    # instead — force it unconditionally,
     # not merely `:-`, because an ambient OT_DEV_IMAGE_TAG left over from a previous fresh shell
     # session must not leak into THIS one.
     export OT_DEV_IMAGE_TAG="$FRESH_PROJECT"
@@ -2303,7 +2206,6 @@ start_app() {
       echo "   Port offset: none — standard ports"
     fi
     echo "   Published ports:$(fresh_port_summary)"
-    echo "   diar-native models: ${DIAR_NATIVE_MODELS_DIR} (isolated copy, not the live export)"
     echo ""
 
     # Force NAS off in fresh mode regardless of .env.
@@ -2391,16 +2293,6 @@ start_app() {
 
     # Fix model cache permissions for non-root container
     fix_model_cache_permissions
-
-    # fix_model_cache_permissions only reaches $MODEL_CACHE_DIR. A --fresh
-    # deployment's diar-native export lives OUTSIDE it by design (see
-    # fresh_diar_native_models_dir), so it needs this same ownership fix
-    # applied to its own directory, BEFORE `compose up` — never after, per
-    # fresh_prepare_diar_native_models_dir's own comment on the NOT_WRITABLE
-    # hazard of letting dockerd create the bind-mount source itself.
-    if [ -n "$FRESH_FLAG" ]; then
-      fresh_prepare_diar_native_models_dir "$DIAR_NATIVE_MODELS_DIR"
-    fi
 
     # Generate a real MinIO KMS secret key if .env still has .env.example's
     # shipped placeholder, so a genuinely fresh `cp .env.example .env` boots
@@ -2552,9 +2444,7 @@ start_app() {
   fi
 
   # The engine (in docker-compose.yml): its card, secret, models directory and GPU file.
-  # Shared with rebuild-backend. resolve_diar_native_models_dir exports the backend's /models
-  # bind source (its own native_provision.py export), which the base file interpolates.
-  resolve_diar_native_models_dir
+  # Shared with rebuild-backend.
   engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
@@ -3030,9 +2920,7 @@ reset_and_init() {
   fi
 
   # The engine (in docker-compose.yml): its card, secret, models directory and GPU file.
-  # Shared with rebuild-backend. resolve_diar_native_models_dir exports the backend's /models
-  # bind source (its own native_provision.py export), which the base file interpolates.
-  resolve_diar_native_models_dir
+  # Shared with rebuild-backend.
   engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
@@ -3745,7 +3633,6 @@ case "$1" in
 
     # The engine's secret, models directory and GPU file. The workers' engine wiring is in
     # docker-compose.yml, so a rebuilt worker always keeps DIAR_NATIVE_URL and the secret.
-    resolve_diar_native_models_dir
     engine_configure
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as

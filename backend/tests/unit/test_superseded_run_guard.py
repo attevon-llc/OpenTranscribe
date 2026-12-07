@@ -42,6 +42,8 @@ from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 from tests.unit._plan_contexts import plan_context
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 
 class _PipelineReachedError(Exception):
     """Raised by a stand-in for the first real piece of work after the entry checks."""
@@ -103,7 +105,7 @@ def _context(task: Task, media_file: MediaFile) -> dict:
         "storage_path": media_file.storage_path,
         "file_name": media_file.filename,
         "content_type": media_file.content_type,
-        "pipeline_plan": plan_context(),
+        "pipeline_plan": plan_context("cloud_speakers"),
     }
 
 
@@ -114,12 +116,12 @@ def _run_gpu_task(context: dict, reached: list[str]) -> dict:
         reached.append(context["task_id"])
         raise _PipelineReachedError
 
-    def _reraise(ctx, task_id, file_uuid, wav, exc):
+    def _reraise(ctx, task_id, file_uuid, exc):
         raise exc
 
     with (
         patch.object(core_module, "update_task_status"),
-        patch.object(core_module, "_cloud_asr_provider_or_none", _reach),
+        patch.object(core_module, "_cloud_asr_provider", _reach),
         patch.object(core_module, "_finish_failed_or_aborted", _reraise),
     ):
         result: dict = core_module.transcribe_gpu_task.run(context)

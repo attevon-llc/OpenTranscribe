@@ -1,4 +1,4 @@
-"""User-initiated cancel actually stops the GPU, and stops only the file that was cancelled.
+"""User-initiated cancel actually stops the work, and stops only the file that was cancelled.
 
 Issue #823. ``cancel_active_task`` called ``revoke(terminate=True)`` and flipped the file to
 ``CANCELLED``; the decode carried on holding VRAM while the UI said it had stopped. The fix
@@ -24,7 +24,7 @@ Four properties are pinned here, in rising order of "easy to get wrong":
    by the API, ``CANCELLED`` only by the worker that actually stood down.
 
 **Nothing here reaches a real Redis, a real broker or a GPU.** The Redis client is a
-dict-backed stand-in; the engine stage tests patch the model manager and the audio loader; the
+dict-backed stand-in; the stage tests patch the transcriber cache and the audio loader; the
 DB tests run on the savepoint session.
 
 ⚠️ **This file REPLACES ``test_cancel_active_task_pool_limitation.py``**, which characterized
@@ -42,7 +42,6 @@ exists.
 from __future__ import annotations
 
 import ast
-import importlib
 import threading
 import uuid as uuid_module
 from contextlib import contextmanager
@@ -396,80 +395,53 @@ class TestTheCheckpoint:
 
 
 # ──────────────────────────────────────────────────────────────────────────────────────────
-# 4. The engine stages actually stand down — i.e. the GPU work stops
+# 4. The CPU engine stage actually stands down — i.e. the decode never starts
 # ──────────────────────────────────────────────────────────────────────────────────────────
 
 
-class TestTheEngineStagesStandDown:
-    """Mirrors ``test_cooperative_abort.py::TestEngineStageCheckpoints`` for the cancel
-    trigger. The assertion that matters is ``get_transcriber``/``get_diarizer`` never being
-    called: the whole point of #823 is that no model is warmed and no VRAM is taken for a file
-    the user has already stopped."""
+class TestTheCpuStageStandsDown:
+    """Mirrors ``test_cooperative_abort.py::TestStageBoundaryCheckpoints`` for the cancel
+    trigger. The assertion that matters is ``get_transcriber`` never being called: the whole
+    point of #823 is that no model is loaded for a file the user has already stopped."""
 
     @pytest.fixture
-    def engine_collaborators(self):
-        manager = MagicMock()
+    def collaborators(self):
         with (
-            patch(
-                "app.transcription.model_manager.ModelManager.get_instance", return_value=manager
-            ),
-            patch("app.utils.hardware_detection.detect_hardware", return_value=MagicMock()),
-            patch("app.utils.vram_profiler.VRAMProfiler", return_value=MagicMock()),
-            patch("app.transcription.engine.audio_loader.load_from_shared_volume") as loader,
+            patch("app.transcription.audio.load_audio") as load_audio,
+            patch("app.transcription.transcriber.get_transcriber") as get_transcriber,
         ):
-            yield {"manager": manager, "load_from_shared_volume": loader}
+            yield {"load_audio": load_audio, "get_transcriber": get_transcriber}
 
     @staticmethod
-    def _config():
-        config = MagicMock()
-        tc = config.transcription_config
-        tc.enable_diarization = True
-        tc.concurrent_requests = 1
-        tc.device = "cpu"
-        tc.diarizer_backend = "native"
-        return config
+    def _run():
+        from app.transcription.engine.job import JobSpec
+        from app.transcription.engine.stages import _CpuStage
 
-    @pytest.mark.parametrize(
-        ("stage_name", "checkpoint"),
-        [
-            ("_GpuStage", "_GpuStage.run entry"),
-            ("_GpuRawStage", "_GpuRawStage.run entry"),
-            ("_TranscribeOnlyStage", "_TranscribeOnlyStage.run entry"),
-            ("_DiarizerOnlyStage", "_DiarizerOnlyStage.run entry"),
-        ],
-    )
-    def test_the_stage_refuses_before_warming_a_model(
-        self, fake_redis, engine_collaborators, stage_name, checkpoint
+        return _CpuStage().run(JobSpec(audio_path="/scratch/a.wav", task_id="t"), MagicMock())
+
+    def test_the_stage_refuses_before_reading_audio_or_loading_a_model(
+        self, fake_redis, collaborators
     ):
-        request_cancel("run-gpu", "uuid-gpu")
-        module = "gpu_stages" if stage_name.startswith("_Gpu") else "split_stages"
-        stage = getattr(importlib.import_module(f"app.transcription.engine.{module}"), stage_name)()
+        request_cancel("run-cpu", "uuid-cpu")
 
-        with cancellation_scope("run-gpu", "uuid-gpu"):
+        with cancellation_scope("run-cpu", "uuid-cpu"):
             with pytest.raises(TranscriptionCancelledError) as exc:
-                stage.run(MagicMock(), self._config())
+                self._run()
 
-        assert checkpoint in str(exc.value)
-        engine_collaborators["manager"].get_transcriber.assert_not_called()
-        engine_collaborators["manager"].get_diarizer.assert_not_called()
-        engine_collaborators["load_from_shared_volume"].assert_not_called()
+        assert "_CpuStage.run entry" in str(exc.value)
+        collaborators["load_audio"].assert_not_called()
+        collaborators["get_transcriber"].assert_not_called()
 
-    def test_an_uncancelled_run_gets_past_the_entry_checkpoint(
-        self, fake_redis, engine_collaborators
-    ):
-        """The control. Without it every test above would also pass against a stage that stood
+    def test_an_uncancelled_run_gets_past_the_entry_checkpoint(self, fake_redis, collaborators):
+        """The control. Without it the test above would also pass against a stage that stood
         down unconditionally — which would break every transcription on the host."""
-        from app.transcription.engine.split_stages import _DiarizerOnlyStage
-
-        engine_collaborators["load_from_shared_volume"].return_value = None
+        collaborators["load_audio"].side_effect = OSError("sentinel: audio was read")
 
         with cancellation_scope("run-healthy", "uuid-healthy"):
-            # RuntimeError is the stage's own "WAV unreadable" guard, reachable only AFTER the
-            # entry checkpoint — so reaching it proves the checkpoint let this run through.
-            with pytest.raises(RuntimeError) as exc:
-                _DiarizerOnlyStage().run(MagicMock(), self._config())
+            with pytest.raises(OSError, match="sentinel"):
+                self._run()
 
-        assert not isinstance(exc.value, TranscriptionCancelledError)
+        collaborators["load_audio"].assert_called_once()
 
 
 # ──────────────────────────────────────────────────────────────────────────────────────────
@@ -480,7 +452,6 @@ class TestTheEngineStagesStandDown:
 _TASK_MODULES = (
     "app/tasks/transcription/core.py",
     "app/tasks/transcription/cpu_task.py",
-    "app/tasks/transcription/diarize_task.py",
 )
 
 

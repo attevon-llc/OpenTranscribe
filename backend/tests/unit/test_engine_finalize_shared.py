@@ -1,4 +1,4 @@
-"""An engine result finalizes and saves through the GPU path's own functions, reading no audio."""
+"""An engine result finalizes and saves through the cloud path's own save function, reading no audio."""
 
 from __future__ import annotations
 
@@ -53,44 +53,13 @@ def test_the_engine_result_has_no_audio_path_and_finalizes_without_the_file_syst
     assert out["language"] == "en"
 
 
-def test_the_gpu_path_uses_the_same_finalize(monkeypatch):
-    calls: list = []
-
-    def finalize(raw, file_id, **_kw):
-        calls.append(raw)
-        return {"x": 1}
-
-    monkeypatch.setattr(pipelines, "finalize_raw_inference", finalize)
-
-    class _Engine:
-        def __init__(self, config):
-            pass
-
-        def run_gpu_stage(self, pre, progress_callback=None):
-            return "raw"
-
-    monkeypatch.setattr("app.transcription.Engine", _Engine)
-    monkeypatch.setattr(
-        pipelines,
-        "_build_stage_overrides",
-        lambda *_a: {"source_language": "auto", "translate_to_english": False},
-    )
-    monkeypatch.setattr(pipelines, "_build_engine_config", lambda _o: EngineConfig())
-    monkeypatch.setattr(pipelines, "_begin_transcribe_stage", lambda *_a: (None, lambda *a: None))
-    ctx = type("C", (), {"file_id": 7})()
-    assert pipelines._run_engine_pipeline(ctx, "/w.wav", {}) == {"x": 1}
-    assert calls == ["raw"]
-
-
 def test_engine_save_hands_the_finalized_result_to_the_one_save_function(monkeypatch):
     from app.tasks.transcription import core
 
     seen: dict = {}
 
-    def fake_save(ctx, result, preprocess_context, diarization_off, shared_wav_path=""):
-        seen.update(
-            result=result, off=diarization_off, wav=shared_wav_path, context=preprocess_context
-        )
+    def fake_save(ctx, result, preprocess_context, diarization_off):
+        seen.update(result=result, off=diarization_off, context=preprocess_context)
         return {"status": "success"}
 
     monkeypatch.setattr(core, "_validate_and_save_stage_result", fake_save)
@@ -108,5 +77,5 @@ def test_engine_save_hands_the_finalized_result_to_the_one_save_function(monkeyp
     assert engine_save._finalize_and_save(ctx, payload) == {"status": "success"}
     assert seen["result"]["asr_provider"] == "ot-engine/ct2"
     assert seen["result"]["asr_model"] == "whisper-large-v3-turbo"
-    assert seen["off"] is True and seen["wav"] == ""
+    assert seen["off"] is True
     assert seen["context"] is payload

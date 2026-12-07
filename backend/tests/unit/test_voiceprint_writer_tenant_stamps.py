@@ -15,20 +15,14 @@ from __future__ import annotations
 
 import uuid as uuid_pkg
 from contextlib import contextmanager
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 
 from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
 from app.services.opensearch_service import speaker_write
-from app.tasks import embedding_consistency_repair as repair_task
-from app.tasks import embedding_migration_v4_writer as migration_task
 from app.tasks import speaker_merge_task
-from app.tasks.migration_pipeline import PreparedFile
-from app.tasks.migration_pipeline import SpeakerSnapshot
 
 DIM = PYANNOTE_EMBEDDING_DIMENSION_V4
 
@@ -52,99 +46,6 @@ def _indexed(cluster) -> list[dict[str, Any]]:
 @contextmanager
 def _session_of(db):
     yield db
-
-
-def _prepared(world, user, org_id: int | None, speaker_uuid: str) -> PreparedFile:
-    """A prepared file backed by a REAL media row: the write backstop's file layer reads the
-    row's consent state and, for a file it cannot find, denies. A made-up id would make every
-    writer refuse for that reason and the tenant assertions would never be reached."""
-    media_file = world.new_file(user, org_id)
-    world.db.commit()
-    return PreparedFile(
-        file_uuid=str(uuid_pkg.uuid4()),
-        audio_source="s3://bucket/key",
-        speakers=[SpeakerSnapshot(id=1, uuid=speaker_uuid, name="SPEAKER_00")],
-        speaker_segments={},
-        media_file_id=int(media_file.id),
-        user_id=user.id,
-        organization_id=org_id,
-    )
-
-
-def _results() -> dict[str, list[Any]]:
-    value = np.array([0.5] * DIM)
-    return {"embedding": [SimpleNamespace(speaker_id=1, value=value)]}
-
-
-# --- the consistency repair's two writers -------------------------------------------------
-
-
-@pytest.mark.parametrize("writer_name", ["_v3_result_writer", "_v4_result_writer"])
-@pytest.mark.parametrize("in_org", [True, False])
-def test_the_repair_writers_stamp_an_organization_file_and_leave_a_personal_one_unstamped(
-    privacy_world, cluster, normal_user, monkeypatch, writer_name, in_org
-):
-    org_id = privacy_world.new_org().id if in_org else None
-    monkeypatch.setattr(repair_task, "_voiceprints_allowed", lambda _file_id: True)
-    speaker_uuid = str(uuid_pkg.uuid4())
-    prepared = _prepared(privacy_world, normal_user, org_id, speaker_uuid)
-
-    written = getattr(repair_task, writer_name)(prepared, _results(), {speaker_uuid})
-
-    assert written == 1
-    (doc,) = _indexed(cluster)
-    if in_org:
-        assert doc["organization_id"] == org_id
-    else:
-        assert "organization_id" not in doc
-
-
-@pytest.mark.parametrize("writer_name", ["_v3_result_writer", "_v4_result_writer"])
-def test_the_write_backstop_judges_the_files_organization_not_the_owners_personal_scope(
-    privacy_world, cluster, normal_user, monkeypatch, writer_name
-):
-    """The entry gate is made to pass (a switch flipped between gate and write): the backstop is
-    the last line, and it must read the ORGANIZATION's switch for an organization's file."""
-    org = privacy_world.new_org()
-    privacy_world.set_org(org.id, voiceprints=False)  # the owner's personal scope stays ON
-    monkeypatch.setattr(repair_task, "_voiceprints_allowed", lambda _file_id: True)
-    speaker_uuid = str(uuid_pkg.uuid4())
-
-    written = getattr(repair_task, writer_name)(
-        _prepared(privacy_world, normal_user, org.id, speaker_uuid), _results(), {speaker_uuid}
-    )
-
-    assert written == 0
-    assert _indexed(cluster) == []
-
-
-# --- the v4 migration's bulk writer -------------------------------------------------------
-
-
-@pytest.mark.parametrize("in_org", [True, False])
-def test_the_v4_migration_stamps_the_documents_it_bulk_writes(
-    privacy_world, normal_user, monkeypatch, in_org
-):
-    org_id = privacy_world.new_org().id if in_org else None
-    monkeypatch.setattr(migration_task, "_file_skipped_by_policy", lambda _file_id: False)
-    docs: list[dict[str, Any]] = []
-
-    def record(batch: list[dict[str, Any]]) -> int:
-        docs.extend(batch)
-        return len(batch)
-
-    monkeypatch.setattr(migration_task, "_bulk_write_v4_embeddings", record)
-    speaker_uuid = str(uuid_pkg.uuid4())
-
-    migration_task._embedding_result_writer(
-        _prepared(privacy_world, normal_user, org_id, speaker_uuid), _results()
-    )
-
-    (doc,) = docs
-    if in_org:
-        assert doc["organization_id"] == org_id
-    else:
-        assert "organization_id" not in doc
 
 
 # --- the speaker merge's averaged voiceprint ----------------------------------------------
@@ -280,45 +181,3 @@ def test_a_prepared_file_carries_the_organization_of_its_media_file_row(
 
     assert prepared is not None
     assert prepared.organization_id == org_id
-
-
-# --- the consequence: which purge finds the document --------------------------------------
-
-
-def test_an_organizations_repaired_voiceprint_goes_with_its_purge_and_not_the_personal_one(
-    privacy_world, cluster, normal_user, monkeypatch
-):
-    """The purge selects documents by the ids of the scope's speakers (Postgres), so the stamp
-    the writer puts on the document no longer decides which purge finds it; the stamp is still
-    pinned above because the read gates and the write backstop depend on it."""
-    from app.services.privacy.purge import PurgeScope
-    from app.services.privacy.purge_voiceprints import VoiceprintTargets
-    from app.services.privacy.purge_voiceprints import purge_voiceprint_docs
-    from tests.fixtures.fake_speaker_index import FakeOpenSearch
-    from tests.fixtures.speaker_cleanup_seams import make_speaker
-
-    org = privacy_world.new_org()
-    speaker = make_speaker(
-        privacy_world.db, normal_user, privacy_world.new_file(normal_user, org.id)
-    )
-    privacy_world.db.commit()
-    monkeypatch.setattr(repair_task, "_voiceprints_allowed", lambda _file_id: True)
-    speaker_uuid = str(speaker.uuid)
-    repair_task._v4_result_writer(
-        _prepared(privacy_world, normal_user, org.id, speaker_uuid), _results(), {speaker_uuid}
-    )
-    (doc,) = _indexed(cluster)
-    assert doc["organization_id"] == org.id
-    search = FakeOpenSearch()
-    search.add(speaker_uuid, doc["user_id"], doc.get("organization_id"))
-    monkeypatch.setattr("app.services.opensearch_service.opensearch_client", search)
-
-    personal = PurgeScope("user", user_id=normal_user.id, organization_id=None)
-    nothing = VoiceprintTargets()  # a personal purge selects no speaker of this organization file
-    assert purge_voiceprint_docs(personal, nothing, [])["speaker_docs_deleted"] == 0
-    assert search.ids() == {speaker_uuid}
-
-    in_org = VoiceprintTargets(speaker_uuids=[speaker_uuid])
-    organization = PurgeScope("organization", organization_id=org.id)
-    assert purge_voiceprint_docs(organization, in_org, [])["speaker_docs_deleted"] == 1
-    assert search.ids() == set()

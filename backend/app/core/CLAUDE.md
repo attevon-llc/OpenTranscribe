@@ -41,7 +41,7 @@ should import `app.api` or `app.services` at module scope.
   watch sources, backup, directory sync, VAD/diarization, support access). **Check here, and in
   the domain modules below, before adding a `.env` var.** Domain groups split out by concern:
   `queues.py` (`CeleryQueues` — **single source of truth for queue names** — the priority
-  classes, `gpu_preferred_queue`/`speaker_clustering_queue`/`gpu_split_enabled`, cloud-ASR retry),
+  classes, `gpu_preferred_queue`/`gpu_split_enabled`, cloud-ASR retry),
   `scratch_paths.py` (pipeline scratch + engine shared-volume resolution), `languages.py`,
   `embedding_models.py` (`OPENSEARCH_EMBEDDING_MODELS` tiers, `get_speaker_index*`),
   `chat_defaults.py`, `llm_defaults.py` (incl. `LLM_REASONING_*`, Bedrock), `redaction_defaults.py`.

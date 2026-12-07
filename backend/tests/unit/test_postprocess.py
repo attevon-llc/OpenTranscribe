@@ -198,10 +198,8 @@ class TestSpeakerEmbeddingQueueRouting:
 
         mock_apply_async.assert_called_once()
         assert mock_apply_async.call_args.kwargs["queue"] != CeleryQueues.GPU, (
-            "extract_speaker_embeddings_task only reads known segments and runs "
-            "SpeakerEmbeddingService.extract_embedding_from_segment (already "
-            "device-agnostic per hardware_detection.py) — it must route to a "
-            "queue lite mode actually has a worker on"
+            "extract_speaker_embeddings_task only reads known segments and asks the engine for "
+            "their embeddings — it must route to a queue lite mode actually has a worker on"
         )
         assert mock_apply_async.call_args.kwargs["queue"] == CeleryQueues.CPU
 

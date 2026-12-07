@@ -11,8 +11,8 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.services import engine_switch
 from app.services.diarization import engine_provider as provider_module
 from app.services.diarization.engine_provider import EngineDiarizationProvider
+from app.services.diarization.errors import DiarizerConfigUnusableError
 from app.services.diarization.factory import DiarizationProviderFactory
-from app.services.diarization.local_provider import LocalDiarizationProvider
 from app.services.diarization.types import DiarizeConfig
 from app.services.diarization.types import EngineJobRef
 from tests.unit._engine_fakes import FakeEngine
@@ -122,23 +122,27 @@ def families(monkeypatch):
 
 
 def test_local_speaker_detection_goes_to_the_engine_once_external_is_enabled(families):
-    families.update({"engine.pipeline_backend": "engine", "engine.engine_families": "external"})
+    families.update({"engine.engine_families": "external"})
     provider = DiarizationProviderFactory.create_for_engine("local", 1, _DB)
     assert isinstance(provider, EngineDiarizationProvider)
 
 
-@pytest.mark.parametrize(
-    "values",
-    [
-        {},
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "whisper"},
-        {"engine.pipeline_backend": "python", "engine.engine_families": "external"},
-    ],
-)
-def test_otherwise_it_is_the_local_provider_as_before(families, values):
-    families.update(values)
+def test_the_default_serves_every_family_so_local_detection_goes_to_the_engine(families):
     provider = DiarizationProviderFactory.create_for_engine("local", 1, _DB)
-    assert isinstance(provider, LocalDiarizationProvider)
+    assert isinstance(provider, EngineDiarizationProvider)
+
+
+@pytest.mark.parametrize("stored", ["whisper", "whisper,parakeet", ""])
+def test_a_family_set_without_external_refuses_instead_of_running_elsewhere(families, stored):
+    families.update({"engine.engine_families": stored})
+    with pytest.raises(DiarizerConfigUnusableError):
+        DiarizationProviderFactory.create_for_engine("local", 1, _DB)
+
+
+def test_a_deployment_with_no_engine_refuses_local_detection(families, monkeypatch):
+    monkeypatch.delenv("OT_ENGINE_INTERNAL_SECRET_FILE")
+    with pytest.raises(DiarizerConfigUnusableError):
+        DiarizationProviderFactory.create_for_engine("local", 1, _DB)
 
 
 def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine):
@@ -150,7 +154,6 @@ def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine)
         EngineDiarizationProvider(),
         "",
         SpeakerRange(1, 20, None),
-        None,
         return_centroids=True,
         request_gender=False,
         engine_job=JOB,

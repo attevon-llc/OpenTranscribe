@@ -25,25 +25,6 @@ class TestMigrationLockService:
         self.mock_redis.ping.return_value = True
         self.service._client = self.mock_redis
 
-    # ---- activate (INCR-based) ----
-
-    def test_activate_acquires_lock(self):
-        self.mock_redis.incr.return_value = 1
-        assert self.service.activate() is True
-        self.mock_redis.incr.assert_called_once()
-        self.mock_redis.expire.assert_called_once()
-
-    def test_activate_increments_ref_count(self):
-        self.mock_redis.incr.return_value = 2  # Second activation
-        assert self.service.activate() is True
-        self.mock_redis.incr.assert_called_once()
-
-    def test_activate_returns_false_when_redis_unavailable(self):
-        self.service._client = None
-        with patch("app.services.migration_lock_service.get_request_redis") as mock_fn:
-            mock_fn.side_effect = RedisConnectionError("down")
-            assert self.service.activate() is False
-
     # ---- deactivate (DECR-based) ----
 
     def test_deactivate_releases_lock_at_zero(self):
@@ -105,28 +86,3 @@ class TestMigrationLockService:
         assert self.service.state() is LockState.ACTIVE
         self.mock_redis.get.return_value = None
         assert self.service.state() is LockState.RELEASED
-
-    def test_start_migration_is_refused_while_the_lock_state_is_unknown(self):
-        from fastapi import HTTPException
-
-        from app.api.endpoints import embedding_migration as ep
-        from app.services.migration_lock_service import LockState
-
-        with (
-            patch.object(ep.migration_lock, "state", return_value=LockState.UNKNOWN),
-            patch.object(ep.migration_progress, "is_running", return_value=False),
-            pytest.raises(HTTPException) as exc,
-        ):
-            ep.start_migration(user_id=None, force=False, current_user=MagicMock(), db=MagicMock())
-        assert exc.value.status_code == 503
-
-    # ---- lifecycle ----
-
-    def test_activate_then_deactivate(self):
-        self.mock_redis.incr.return_value = 1
-        self.mock_redis.get.return_value = "1"
-        self.mock_redis.decr.return_value = 0
-
-        assert self.service.activate() is True
-        assert self.service.is_active() is True
-        assert self.service.deactivate() is True

@@ -26,6 +26,8 @@ from fastapi import status
 from app.models.media import MediaFile
 from app.services.task_recovery_service import TaskRecoveryService
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 
 @pytest.fixture(autouse=True)
 def _patch_task_recovery_session_scope(monkeypatch, db_session):

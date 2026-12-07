@@ -1,16 +1,14 @@
-"""Phase 2 of a re-cluster: embeddings, tenant partitions, cosine matrix and AHC."""
+"""Phase 2 of a re-cluster: embeddings, tenant partitions, and the engine's complete linkage."""
 
 import logging
-import math
 from collections import defaultdict
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import NamedTuple
 
-import numpy as np
-
-from app.core import queues
+from app.engine_client.cluster import cluster_rows
+from app.engine_client.embed import Priority
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.clustering.recluster_groups import Groups
@@ -24,10 +22,9 @@ logger = logging.getLogger(__name__)
 Report = Callable[[int, int, str, float], None]
 
 
-# Rows of the similarity chunk processed at a time.
-# 500 rows x N cols x 4 bytes keeps each chunk under ~30 MB
-# even at 15 000 unlabeled speakers.
-SIM_CHUNK = 500
+#: gRPC deadline of one partition's ``Cluster`` call. The engine's pair pass over 15 000
+#: voiceprints takes seconds; this bounds a stuck engine, not a large library.
+CLUSTER_DEADLINE_S = 600.0
 
 
 def compute_similarity_groups(
@@ -37,138 +34,41 @@ def compute_similarity_groups(
     threshold: float,
     report: Any,
 ) -> dict[int, list[int]]:
-    """Cosine similarity matrix + AHC (complete linkage) for one partition.
+    """Complete-linkage groups of one tenant partition, cut at ``threshold`` (RAW cosine).
 
-    PyTorch on CUDA for fast matrix operations, CPU fallback. Called once
-    per tenant partition by ``batch_recluster`` — the returned groups map
-    AHC labels to speaker ids and include singleton groups (filtered by
-    the caller).
-
-    GPU memory budget (worst case 15k x 512-dim float16):
-      M           = 15000 x 512 x 2  ~  15 MB VRAM
-      M.T         = transposed copy     ~  15 MB VRAM
-      sim chunk   = 2000 x 15000 x 2  ~  60 MB VRAM
-      peak total  ~  90 MB VRAM (trivial for any GPU)
+    The engine computes them (``Embed.Cluster``, the flat clusters of scipy's
+    ``linkage(method="complete")`` + ``fcluster(t=1 - threshold)`` that this function ran in
+    v0.7.0). Called once per tenant partition by ``batch_recluster``, so the engine never sees
+    two tenants' voiceprints in one call. The returned groups map labels to speaker ids and
+    include singletons (filtered by the caller); a zero or non-finite vector is its own group.
     """
-    # torch and scipy are imported here, not at module scope, per the repo convention
-    # for heavy optional deps. This module is reachable from `app.api.router`, so a
-    # top-level `import torch` was pulled into every process that imports `app.main` —
-    # including all 48 pytest-xdist workers, at ~6.3 s of CPU each (issue #431).
-    import torch
-    from scipy.cluster.hierarchy import fcluster
-    from scipy.cluster.hierarchy import linkage
-    from scipy.spatial.distance import squareform
-
     n = len(emb_rows)
     if n < 2:
         return {}
-
-    # Use GPU for large matrices, CPU for small ones.
-    # GPU is faster for matmul but creates a CUDA context (~1.4GB)
-    # that persists in prefork worker children. For small speaker
-    # counts, CPU is fast enough and avoids the context overhead.
-    # The threshold is shared with the dispatch router (issue #1083).
-    use_gpu = torch.cuda.is_available() and n >= queues.SPEAKER_CLUSTERING_GPU_MIN_SPEAKERS
-    device = torch.device("cuda:0" if use_gpu else "cpu")
-    dtype = torch.float16 if use_gpu else torch.float32
-    logger.info(
-        "Phase 2: computing similarities for %d speakers on %s (dim=%d)",
-        n,
-        device,
-        len(emb_rows[0]),
+    logger.info("Phase 2: clustering %d speakers in the engine (dim=%d)", n, len(emb_rows[0]))
+    report(4, 5, "Clustering voiceprints...", 0.4)
+    result = cluster_rows(
+        emb_rows,
+        min_raw_cosine=threshold,
+        priority=Priority.BACKFILL,
+        deadline_s=CLUSTER_DEADLINE_S,
     )
-
-    report(4, 5, "Computing cosine similarities...", 0.4)
-
-    # Pre-allocate CPU float32 array for full similarity matrix
-    emb_matrix = np.array(emb_rows, dtype=np.float32)
-    sim_full = np.empty((n, n), dtype=np.float32)
-
-    try:
-        M = torch.tensor(
-            emb_matrix,
-            dtype=dtype,
-            device=device,
-        )
-        del emb_matrix
-
-        # Safe L2-normalize: clamp norms to avoid NaN from zero-length embeddings
-        norms = M.norm(dim=1, keepdim=True).clamp(min=1e-8)
-        M = M / norms
-
-        # Pre-transpose once — .T is not contiguous, make it so
-        MT = M.T.contiguous()
-
-        sim_chunk = 2000 if use_gpu else SIM_CHUNK
-        total_chunks = math.ceil(n / sim_chunk)
-
-        for ci in range(total_chunks):
-            start = ci * sim_chunk
-            end = min(start + sim_chunk, n)
-
-            # (chunk, D) @ (D, N) -> (chunk, N) cosine sims
-            sim_block = torch.mm(M[start:end], MT)
-            sim_full[start:end] = sim_block.float().cpu().numpy()
-            del sim_block
-
-            report(
-                4,
-                5,
-                "Computing cosine similarities...",
-                0.4 + 0.3 * (ci + 1) / total_chunks,
-            )
-
-        del M, MT
-    finally:
-        if use_gpu:
-            torch.cuda.empty_cache()
-            # Release the CUDA context from this prefork child.
-            # Without this, each child holds ~1.4GB+ of GPU memory
-            # until it exits (max-tasks-per-child).
-            torch.cuda.ipc_collect()
-            import gc
-
-            gc.collect()
-            torch.cuda.empty_cache()
-
-    # --- AHC with complete linkage ---
-    report(4, 5, "Clustering with AHC (complete linkage)...", 0.75)
-
-    # Ensure diagonal is exactly 1.0 and matrix is symmetric
-    np.fill_diagonal(sim_full, 1.0)
-    sim_full = np.maximum(sim_full, sim_full.T)
-
-    # Convert similarity to distance
-    dist = 1.0 - sim_full
-    np.clip(dist, 0.0, 2.0, out=dist)
-    np.fill_diagonal(dist, 0.0)
-    del sim_full
-
-    # scipy AHC
-    condensed = squareform(dist, checks=False)
-    del dist
-    Z = linkage(condensed, method="complete")
-    del condensed
-    labels = fcluster(Z, t=1.0 - threshold, criterion="distance")
-    del Z
-
-    # Build groups from fcluster labels
+    if result.invalid_rows:
+        logger.warning("Phase 2: %d voiceprints were zero or not finite", len(result.invalid_rows))
+    report(4, 5, "Clustering voiceprints...", 0.75)
     groups: dict[int, list[int]] = defaultdict(list)
-    for idx, label in enumerate(labels):
-        groups[int(label)].append(ordered_ids[idx])
-    del labels
-
+    for speaker_id, label in zip(ordered_ids, result.labels, strict=True):
+        groups[label].append(speaker_id)
     return dict(groups)
 
 
 # ----------------------------------------------------------------------
-# Step 3 (Phase 2): GPU-accelerated cosine similarity + AHC
+# Step 3 (Phase 2): complete-linkage clusters from the engine
 #
 # a) Query unlabeled speaker UUIDs from DB
 # b) Fetch embeddings from OpenSearch
 # c) Partition per tenant scope (the speaker's file org)
-# d) Per partition: chunked cosine matmul + AHC (complete
-#    linkage) - see compute_similarity_groups
+# d) Per partition: one engine Cluster call - see compute_similarity_groups
 # ----------------------------------------------------------------------
 
 

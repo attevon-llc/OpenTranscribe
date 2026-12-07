@@ -149,12 +149,9 @@ NOTIFICATION_TYPE_REINDEX_STOPPED = "reindex_stopped"
 NOTIFICATION_TYPE_LOCAL_MODEL_DOWNLOAD = "local_model_download"
 
 # Celery node-name prefixes (``--hostname <prefix>%h`` in the compose files) of the workers that
-# load the pinned Whisper model, so the only ones a model switch restarts (#1246). ``gpu-diarize@``
-# is deliberately absent: it serves the diarization queue. If a topology ever puts Whisper there,
-# add its prefix here.
+# load the pinned Whisper model, so the only ones a model switch restarts (#1246).
 WHISPER_WORKER_PREFIXES: tuple[str, ...] = (
     "gpu-transcription@",
-    "gpu-transcribe@",
     "gpu-scaled@",
 )
 
@@ -172,17 +169,9 @@ NOTIFICATION_TYPE_CLUSTERING_FILE_COMPLETE = "clustering_file_complete"
 NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_PROGRESS = "attribute_migration_progress"
 NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_COMPLETE = "attribute_migration_complete"
 
-# Combined speaker migration notification types
-NOTIFICATION_TYPE_COMBINED_MIGRATION_PROGRESS = "combined_speaker_migration_progress"
-NOTIFICATION_TYPE_COMBINED_MIGRATION_COMPLETE = "combined_speaker_migration_complete"
-
 # Data integrity / orphan cleanup notification types
 NOTIFICATION_TYPE_DATA_INTEGRITY_PROGRESS = "data_integrity_progress"
 NOTIFICATION_TYPE_DATA_INTEGRITY_COMPLETE = "data_integrity_complete"
-
-# Embedding consistency / self-healing notification types
-NOTIFICATION_TYPE_EMBEDDING_CONSISTENCY_PROGRESS = "embedding_consistency_progress"
-NOTIFICATION_TYPE_EMBEDDING_CONSISTENCY_COMPLETE = "embedding_consistency_complete"
 
 # Progress tracking intervals
 PROGRESS_UPDATE_INTERVAL = 1000  # milliseconds
@@ -892,20 +881,14 @@ SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10
 # =============================================================================
 # Engine routing and the thin engine task (docs/design/v080_opt_wave2_plan.md section 8)
 # =============================================================================
-# Both keys are DB-backed ``SystemSettings`` read with ``get_setting``; no environment variable
-# and no restart. Every default deployment runs the engine (it is in docker-compose.yml); a
-# deployment without its secret mounted is not running one, and the families below then run on
-# the Python path.
-ENGINE_PIPELINE_BACKEND_KEY = "engine.pipeline_backend"
-ENGINE_PIPELINE_BACKEND_PYTHON = "python"
-ENGINE_PIPELINE_BACKEND_ENGINE = "engine"
-DEFAULT_ENGINE_PIPELINE_BACKEND = ENGINE_PIPELINE_BACKEND_PYTHON  # flips only at gate G3
-
-# A comma separated list. A family not named here runs on the Python path. Each is added by
-# the coordinator when it passes its G2 rows.
+# The engine is the only local model runtime: every local GPU transcription and this server's
+# speaker detection run there. ``engine.engine_families`` (a DB-backed ``SystemSettings`` read
+# with ``get_setting``; no environment variable, no restart) is an admin kill switch: a
+# comma separated list of the families the engine may serve. A family left out, or a
+# deployment with no engine secret mounted, is refused at dispatch, never rerouted.
 ENGINE_FAMILIES_KEY = "engine.engine_families"
 ENGINE_FAMILY_NAMES = ("parakeet", "whisper", "external")
-DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ()
+DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ENGINE_FAMILY_NAMES
 
 # Deadline of one job stream. The Celery visibility timeout is 6 h; a stream that outlives
 # the file's own duration ceiling is a stuck engine, not a long file.

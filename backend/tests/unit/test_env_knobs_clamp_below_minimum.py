@@ -12,22 +12,6 @@ import contextlib
 import pytest
 
 
-def test_negative_poisoned_requeue_cap_means_no_requeue(monkeypatch):
-    from app.tasks.transcription import context
-
-    class _Redis:
-        def incr(self, key: str) -> int:
-            return 1
-
-        def expire(self, key: str, ttl: int) -> None:
-            return None
-
-    monkeypatch.setattr(context.redis_core, "get_redis", lambda: _Redis())
-    monkeypatch.setenv("GPU_POISONED_MAX_REQUEUES", "-1")
-
-    assert context._poisoned_requeue_allowed("task-1") is False
-
-
 @pytest.mark.parametrize("raw", ["0", "-3"])
 def test_requeue_alert_threshold_below_one_is_one(monkeypatch, raw):
     from app.core import celery_metrics

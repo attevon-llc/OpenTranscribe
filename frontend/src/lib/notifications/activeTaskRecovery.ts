@@ -27,7 +27,6 @@ const TASK_NOTIFICATION_TYPES: Record<string, string> = {
   clustering: 'clustering_progress',
   auto_label: 'auto_label_status',
   data_integrity: 'data_integrity_progress',
-  embedding_consistency: 'embedding_consistency_progress',
 };
 
 // Task type to the window event its settings component listens for
@@ -38,7 +37,6 @@ const TASK_EVENTS: Record<string, string> = {
   clustering: 'clustering-progress',
   auto_label: 'auto-label-status',
   data_integrity: 'data-integrity-progress',
-  embedding_consistency: 'embedding-consistency-progress',
 };
 
 export interface RecoveredTask {

@@ -165,9 +165,7 @@ def _process_and_save_critical(
     result: dict,
     preprocess_context: dict,
 ) -> dict:
-    """Process speakers, save transcript to DB, release GPU. Returns chain context."""
-    from app.utils.hardware_detection import detect_hardware
-
+    """Process speakers and save the transcript to DB. Returns chain context."""
     post_start = time.perf_counter()
 
     # Boundary smoothing (issue #193) → resegment → merge, via the shared chokepoint.
@@ -280,15 +278,8 @@ def _process_and_save_critical(
     # indexing and enrichment. Let the reader open the transcript rather than wait it out.
     send_transcript_ready_notification(ctx.user_id, ctx.file_id)
 
-    # Release GPU memory
-    hardware_config = detect_hardware()
-    hardware_config.optimize_memory_usage()
-
     elapsed = time.perf_counter() - post_start
-    logger.info(
-        f"TIMING: critical path completed in {elapsed:.3f}s for file {ctx.file_id} "
-        "(GPU worker now free)"
-    )
+    logger.info(f"TIMING: critical path completed in {elapsed:.3f}s for file {ctx.file_id}")
 
     native_embeddings_serialized, use_native = _centroids_for_chain(result, ctx.file_id)
 

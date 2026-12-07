@@ -161,18 +161,14 @@ def get_admin_stats(
 
         # Get AI model configuration
         from app.core.config import settings
-        from app.transcription.diar_sidecar_status import describe_diarizer_status
-        from app.transcription.diar_sidecar_status import sidecar_diagnostics
+        from app.engine_client.health import DIARIZATION_MODEL_NAME
+        from app.engine_client.health import describe_speaker_detection
+        from app.engine_client.health import engine_diagnostics
 
-        # Single resolver, shared with /system/stats (app/utils/stats_helpers.py) — issue
-        # #672's second half. describe_diarizer_status() does a bounded (<=5s, TTL-cached)
-        # network probe when the configured backend is "native"; that is fine here because
-        # this handler runs in the threadpool, not on the event loop.
-        diarizer_status = describe_diarizer_status()
-        # issue #656 Step 9: a live, deployment-wide "can it serve right now" probe. Kept even
-        # when the configured backend is "pyannote" so an admin can see whether the sidecar has
-        # come back before switching to it.
-        sidecar_info = sidecar_diagnostics()
+        # Shared with /system/stats (app/utils/stats_helpers.py). Bounded (<=5s, TTL-cached)
+        # network probes; fine here because this handler runs in the threadpool.
+        detection = describe_speaker_detection()
+        engine_info = engine_diagnostics()
 
         models_info = {
             "whisper": {
@@ -181,22 +177,12 @@ def get_admin_stats(
                 "purpose": "Speech Recognition & Transcription",
             },
             "diarization": {
-                # Weights are shared by both engines (local_provider.py); the engine
-                # actually serving is what varies. "description" reports the EFFECTIVE
-                # engine — what is really running — since that is the question this panel
-                # exists to answer; "configured_backend"/"using_fallback" carry the other
-                # half (what was asked for) so an operator can tell "native, and it's
-                # working" from "native, and I'm silently on the fallback".
-                "name": "pyannote/speaker-diarization-community-1",
-                "description": diarizer_status["effective_description"],
+                "name": DIARIZATION_MODEL_NAME,
+                "description": detection["description"],
                 "purpose": "Speaker Identification & Segmentation",
-                "configured_backend": diarizer_status["configured"],
-                "configured_description": diarizer_status["configured_description"],
-                "effective_backend": diarizer_status["effective"],
-                "using_fallback": diarizer_status["using_fallback"],
-                "require_sidecar": diarizer_status["require_sidecar"],
-                "refusing": diarizer_status["refusing"],
-                "sidecar": sidecar_info,
+                "effective_backend": detection["effective"],
+                "refusing": detection["refusing"],
+                "engine": engine_info,
             },
         }
 

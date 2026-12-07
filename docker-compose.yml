@@ -287,7 +287,6 @@ services:
     # Backend handles API requests only - except the search embedding model
     # which is loaded for query-time vector search. AI processing in celery-worker.
     volumes:
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # RAG chat loads a CPU cross-encoder here to rerank retrieval results.
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
@@ -298,13 +297,6 @@ services:
       # `./opentranscribe.sh download-models password-blocklist`. Read-only: only the
       # downloader writes it. Absent or empty is fine - the check is then skipped.
       - ${MODEL_CACHE_DIR:-./models}/password-blocklist:/app/models/password-blocklist:ro
-      # The native diarizer's exported ONNX/PLDA set, READ-WRITE and only here. The
-      # backend owns the export (app/transcription/native_provision.py, run from the
-      # lifespan); the diar-native sidecar mounts this same host directory READ-ONLY at
-      # the identical container path, so both agree on the location by construction and
-      # only one process can ever write it. Same DIAR_NATIVE_MODELS_DIR indirection the
-      # sidecar uses, so pinning it in .env moves both together (issue #654).
-      - ${DIAR_NATIVE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/diar-native}:/models
       # Shared scratch for cross-worker preprocessed-WAV handoff
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870): the GDPR erasure journal
@@ -476,9 +468,7 @@ services:
     volumes:
       # Model cache directories - must be owned by UID 1000 on host
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       # Shared scratch — reads the preprocessed WAV that the CPU worker staged
       - pipeline_scratch:/scratch/opentranscribe
     secrets:
@@ -553,7 +543,6 @@ services:
     command: celery -A app.core.celery worker --loglevel=info -Q download --concurrency=${DOWNLOAD_CONCURRENCY:-5} --max-tasks-per-child=${DOWNLOAD_MAX_TASKS:-10} --hostname media-downloader@%h -E
     volumes:
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
     secrets:
       - ot_engine_internal_secret
     environment:
@@ -619,10 +608,9 @@ services:
     # transcription tasks cannot head-of-line-block postprocess.
     command: celery -A app.core.celery worker --loglevel=info -Q cpu,utility,cpu-transcribe,voiceprint-upgrade --concurrency=${CPU_WORKER_CONCURRENCY:-8} --max-tasks-per-child=20 --hostname cpu-processor@%h -E
     volumes:
-      # Hugging Face + torch caches for the models this worker still loads in Python.
+      # Hugging Face cache for the models this worker still loads in Python.
       # (Speaker gender is not one of them: ot-engine classifies it.)
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       # NLTK corpora (stopwords for topic extraction). Chunking splits sentences in ot-engine
       # (`Text.Sentences`), which needs no mount here; the mount stays for the Python NLTK
       # users that remain (`segment_dedup`, `text_preprocessing`) until they are deleted.
@@ -901,7 +889,6 @@ services:
     # High max-tasks-per-child avoids model reload overhead.
     command: celery -A app.core.celery worker --loglevel=info -Q embedding --concurrency=1 --max-tasks-per-child=500 --hostname search-indexer@%h -E
     volumes:
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       # NLTK corpora. `index_transcript_search` chunks every newly transcribed file, and its
       # sentences come from ot-engine (`Text.Sentences`), so this worker needs no punkt; the
       # mount stays for the Python NLTK users that remain until they are deleted.
@@ -1045,9 +1032,7 @@ services:
     command: celery -A app.core.celery worker --loglevel=info -Q gpu-transcribe --pool=${GPU_WORKER_POOL:-threads} --concurrency=${GPU_CONCURRENT_REQUESTS:-1} --max-tasks-per-child=${GPU_MAX_TASKS:-100000} --hostname gpu-transcribe@%h -E
     volumes:
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
     secrets:
       - ot_engine_internal_secret
@@ -1124,9 +1109,7 @@ services:
     command: celery -A app.core.celery worker --loglevel=info -Q gpu-diarize --pool=${GPU_WORKER_POOL:-threads} --concurrency=${GPU_CONCURRENT_REQUESTS:-1} --max-tasks-per-child=${GPU_MAX_TASKS:-100000} --hostname gpu-diarize@%h -E
     volumes:
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
     secrets:
       - ot_engine_internal_secret

@@ -31,12 +31,6 @@ def test_no_unwritable_key_is_looked_up(monkeypatch):
     assert not _requested_keys(monkeypatch) & DEAD_KEYS
 
 
-def test_a_stored_value_cannot_flip_the_gpu_split(monkeypatch):
-    monkeypatch.setenv("ENGINE_GPU_SPLIT", "false")
-    _requested_keys(monkeypatch)
-    assert EngineConfig.from_db_with_env_fallback(MagicMock(spec=Session)).gpu_split is False
-
-
 def test_every_key_still_looked_up_has_a_writer(monkeypatch):
     """The other direction: the lookups that remain are the ones the endpoint writes."""
     looked_up = _requested_keys(monkeypatch)

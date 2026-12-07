@@ -37,12 +37,6 @@ describe('recoverTask', () => {
       'admin_data_integrity',
       'data-integrity-progress',
     ],
-    [
-      'embedding_consistency',
-      'embedding_consistency_progress',
-      'admin_embedding_consistency',
-      'embedding-consistency-progress',
-    ],
   ])('%s -> %s card %s, event %s', (taskType, notificationType, progressId, eventName) => {
     const r = recoverTask(task({ task_type: taskType }));
     expect(r).toMatchObject({ notificationType, progressId });

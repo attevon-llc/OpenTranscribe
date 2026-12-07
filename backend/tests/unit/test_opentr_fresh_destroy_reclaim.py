@@ -1,9 +1,8 @@
 """`fresh-destroy` must not report success after a silently failed directory reclamation.
 
-A --fresh deployment owns two host trees outside its named volumes: the backend's diar-native
-export (fresh_diar_native_models_dir) and the engine's secret and models directory
-(engine_fresh_pin, `.fresh/<name>/engine`). Both can be root-owned by a container, so a bare
-`rm -rf ... || true` used to leave them on disk while printing success.
+A --fresh deployment owns a host tree outside its named volumes: the engine's secret and models
+directory (engine_fresh_pin, `.fresh/<name>/engine`). It can be root-owned by a container, so a
+bare `rm -rf ... || true` used to leave it on disk while printing success.
 
 The tests extract the REAL source out of `opentr.sh` and drive it via subprocess bash, so a
 regression in the actual script fails here -- not a model of the script. Nothing touches a live
@@ -26,25 +25,21 @@ pytestmark = pytest.mark.skipif(
 
 
 def _extract_reclaim_snippet(source: str) -> str:
-    start = source.index('  local diar_dir_left=""')
+    start = source.index('  local engine_dir_left=""')
     success_line = source.index('"✅ Fresh deployment', start)
     # the snippet's own closing "fi" for the if/else, one line after the echo
     end = source.index("\n  fi\n", success_line) + len("\n  fi\n")
     return source[start:end]
 
 
-def _run_reclaim(
-    tmp_path: Path, *, rm_succeeds: bool, docker_available: bool, tree: str = "diar"
-) -> str:
+def _run_reclaim(tmp_path: Path, *, rm_succeeds: bool, docker_available: bool) -> str:
     source = OPENTR.read_text(encoding="utf-8")
     snippet = _extract_reclaim_snippet(source)
-    assert "diar_dir_left" in snippet
+    assert "engine_dir_left" in snippet
 
-    diar_dir = tmp_path / "diar-native-models"
     engine_dir = tmp_path / "engine"
-    owned = diar_dir if tree == "diar" else engine_dir
-    owned.mkdir(parents=True)
-    (owned / "segmentation.onnx").write_bytes(b"x")
+    engine_dir.mkdir(parents=True)
+    (engine_dir / "segmentation.onnx").write_bytes(b"x")
 
     bin_dir = tmp_path / "fakebin"
     bin_dir.mkdir()
@@ -69,7 +64,7 @@ def _run_reclaim(
 
     script = (
         "fresh_synonyms_reclaim() { :; }\n"
-        f'run_reclaim() {{\ndiar_dir="{diar_dir}"\nengine_dir="{engine_dir}"\n{snippet}\n}}\n'
+        f'run_reclaim() {{\nengine_dir="{engine_dir}"\n{snippet}\n}}\n'
         "run_reclaim\n"
     )
     # bin_dir FIRST so the fake docker/rm are found ahead of the real ones.
@@ -93,16 +88,16 @@ def test_a_failed_reclaim_reports_failure_not_success(tmp_path: Path):
 
     assert "✅" not in output
     assert "INCOMPLETE" in output
-    assert str(tmp_path / "diar-native-models") in output
+    assert str(tmp_path / "engine") in output
 
 
 def test_a_failed_reclaim_leaves_the_directory_and_its_contents_on_disk(tmp_path: Path):
     output = _run_reclaim(tmp_path, rm_succeeds=False, docker_available=True)
     assert "INCOMPLETE" in output  # sanity: same run as above
 
-    diar_dir = tmp_path / "diar-native-models"
-    assert diar_dir.is_dir()
-    assert (diar_dir / "segmentation.onnx").is_file()
+    engine_dir = tmp_path / "engine"
+    assert engine_dir.is_dir()
+    assert (engine_dir / "segmentation.onnx").is_file()
 
 
 def test_a_successful_reclaim_still_reports_success(tmp_path: Path):
@@ -113,7 +108,7 @@ def test_a_successful_reclaim_still_reports_success(tmp_path: Path):
     assert "✅" in output
     assert "destroyed" in output
     assert "INCOMPLETE" not in output
-    assert not (tmp_path / "diar-native-models").exists()
+    assert not (tmp_path / "engine").exists()
 
 
 def test_the_reclaim_snippet_extractor_finds_the_real_block():
@@ -124,18 +119,4 @@ def test_the_reclaim_snippet_extractor_finds_the_real_block():
 
     assert "docker run --rm" in snippet
     assert "busybox" in snippet
-    assert 'for _d in "$diar_dir" "$engine_dir"; do' in snippet
-
-
-def test_a_failed_engine_reclaim_reports_failure_and_keeps_the_tree(tmp_path: Path):
-    """The engine's secret and models directory get the same honest reporting."""
-    output = _run_reclaim(tmp_path, rm_succeeds=False, docker_available=True, tree="engine")
-    assert "INCOMPLETE" in output and "✅" not in output
-    assert str(tmp_path / "engine") in output
-    assert (tmp_path / "engine" / "segmentation.onnx").is_file()
-
-
-def test_a_successful_engine_reclaim_removes_the_tree(tmp_path: Path):
-    output = _run_reclaim(tmp_path, rm_succeeds=True, docker_available=True, tree="engine")
-    assert "✅" in output and "INCOMPLETE" not in output
-    assert not (tmp_path / "engine").exists()
+    assert 'rm -rf "$engine_dir"' in snippet

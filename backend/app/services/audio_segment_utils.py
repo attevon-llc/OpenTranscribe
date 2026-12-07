@@ -1,10 +1,7 @@
 """
 Shared audio segment utilities for speaker analysis pipelines.
 
-Pure functions — no model or DB dependencies. Used by:
-- SpeakerEmbeddingService (PyAnnote embedding extraction)
-- migration_pipeline (batch processing infrastructure)
-- Per-file speaker analysis tasks
+Pure functions — no model or DB dependencies. Used by the voiceprint upgrade's per-file embedding step.
 """
 
 import logging

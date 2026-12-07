@@ -52,10 +52,6 @@ TASK_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         "tasks/speaker_attribute_migration_task.py::write_prepared_gender",
         "tasks/hold_skip.py::file_is_frozen",
     ),
-    "tasks/combined_speaker_analysis_task.py::analyze_speakers_combined_batch_task": (
-        "tasks/combined_speaker_analysis_task.py::_combined_result_writer",
-        "tasks/speaker_attribute_migration_task.py::write_prepared_gender",
-    ),
     "tasks/speaker_update_task.py::process_speaker_update_background": (
         "tasks/speaker_update_task.py::_run_matching_step",
         "tasks/speaker_update_task.py::_rescore_against_profile",
@@ -119,13 +115,7 @@ TASK_EXEMPT: dict[str, str] = {
         k: _T_DERIVED
         for k in (
             "tasks/analytics.py::analyze_transcript_task",
-            "tasks/embedding_consistency_repair.py::speaker_embedding_consistency_repair_batch_task",
-            "tasks/embedding_migration_v4.py::check_migration_status_task",
-            "tasks/embedding_migration_v4.py::migrate_speaker_embeddings_v4_task",
-            "tasks/embedding_migration_v4.py::extract_v4_embeddings_batch_task",
-            "tasks/embedding_migration_v4.py::extract_v4_embeddings_task",
             "tasks/embedding_migration_v4_finalize.py::finalize_v4_migration_task",
-            "tasks/combined_speaker_analysis_task.py::migrate_speakers_combined_task",
             "tasks/imohash_recompute.py::recompute_all",
             "tasks/ingest_artifacts_task.py::generate_file_facts_task",
             "tasks/opensearch_integrity_task.py::opensearch_orphan_cleanup_task",
@@ -162,7 +152,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/search_reembed_task.py::reembed_degraded_files_task",
             "tasks/speaker_clustering.py::cluster_speakers_for_file",
             "tasks/speaker_clustering.py::recluster_all_speakers",
-            "tasks/speaker_embedding_consistency.py::speaker_embedding_consistency_check_task",
             "tasks/speaker_embedding_migration.py::normalize_speaker_embeddings_task",
             "tasks/thumbnail.py::generate_thumbnail_task",
             "tasks/thumbnail_migration.py::migrate_thumbnails_to_webp",
@@ -182,7 +171,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/transcription/cancellation.py::reconcile_cancellation",
             "tasks/transcription/core.py::transcribe_gpu_task",
             "tasks/transcription/cpu_task.py::transcribe_cpu_task",
-            "tasks/transcription/diarize_task.py::diarize_gpu_task",
             "tasks/transcription/engine_save.py::engine_save",
             "tasks/transcription/engine_task.py::engine_job",
             "tasks/transcription/enrich.py::enrich_and_dispatch",

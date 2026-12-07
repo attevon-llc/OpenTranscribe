@@ -41,16 +41,8 @@ The pipeline executes two main phases:
    docker login
    ```
 
-2. **HuggingFace Token**: Required for AI model downloads
-   - Get your token: https://huggingface.co/settings/tokens
-   - Set in environment or `.env` file:
-   ```bash
-   export HUGGINGFACE_TOKEN=hf_your_token_here
-   ```
-   Or add to `.env`:
-   ```
-   HUGGINGFACE_TOKEN=hf_your_token_here
-   ```
+2. **No Hugging Face account**: the engine's model sets are ungated and pinned by sha256, so the
+   offline package build needs no token.
 
 ### Security Scanning Tools
 The script will automatically install these if missing:
@@ -70,7 +62,7 @@ The script will automatically install these if missing:
 ```
 
 This will:
-- Check all prerequisites (Docker, HuggingFace token, disk space)
+- Check all prerequisites (Docker login, disk space)
 - Prompt for version tag
 - Display configuration summary
 - Ask for confirmation before starting
@@ -228,7 +220,6 @@ git pull origin master
 
 # 2. Verify prerequisites
 docker login
-grep HUGGINGFACE_TOKEN .env
 
 # 3. Start the build pipeline
 nohup ./scripts/build-all.sh v2.1.0 > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
@@ -264,13 +255,6 @@ PLATFORMS=linux/amd64 \
 ### Build Fails: "Not logged into Docker Hub"
 ```bash
 docker login
-```
-
-### Build Fails: "HUGGINGFACE_TOKEN not set"
-```bash
-export HUGGINGFACE_TOKEN=hf_your_token_here
-# Or add to .env file
-echo "HUGGINGFACE_TOKEN=hf_your_token_here" >> .env
 ```
 
 ### Build Fails: "Insufficient disk space"

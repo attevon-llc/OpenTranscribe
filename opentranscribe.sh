@@ -264,21 +264,19 @@ fix_model_cache_permissions() {
     # Kept in lockstep with scripts/common.sh's subdirectory list — pinned by
     # backend/tests/unit/test_fix_model_cache_permissions_parity.py, do not let these two
     # lists diverge again. Unconditional (not gated behind "parent dir didn't exist"):
-    # an install whose MODEL_CACHE_DIR already existed before diar-native was added to
-    # this list never re-entered the old `if [ ! -d ... ]` branch, so diar-native was
-    # never created here, and dockerd then created it root-owned on `compose up` (the
-    # exact NOT_WRITABLE / exit-7 failure this function exists to prevent). `2>/dev/null`
-    # matches common.sh's version — the ownership loop below only repairs directories
-    # that exist, so creating this one is what lets the repair reach it.
-    mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" \
-        "$MODEL_CACHE_DIR/sentence-transformers" \
-        "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/password-blocklist" \
+    # an install whose MODEL_CACHE_DIR already existed before a directory was added to
+    # this list never re-entered the old `if [ ! -d ... ]` branch, so it was never
+    # created here, and dockerd then created it root-owned on `compose up` (the
+    # NOT_WRITABLE failure this function exists to prevent). `2>/dev/null` matches
+    # common.sh's version — the ownership loop below only repairs directories that
+    # exist, so creating them is what lets the repair reach them.
+    mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data" \
+        "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/password-blocklist" \
         "$MODEL_CACHE_DIR/engine" 2>/dev/null
 
     # Check ownership of parent AND all subdirectories — a subdirectory can be
     # root-owned even when the parent is correctly owned by UID 1000 (e.g. dockerd
-    # creating a bind-mount source that predates this fix). A parent-only check missed
-    # exactly that case for diar-native.
+    # creating a bind-mount source that predates this fix).
     local needs_fix=false current_owner
     for dir in "$MODEL_CACHE_DIR" "$MODEL_CACHE_DIR"/*/; do
         [ -d "$dir" ] || continue

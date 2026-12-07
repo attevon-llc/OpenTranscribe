@@ -14,10 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 class LocalASRProvider(ASRProvider):
-    """Thin wrapper around the existing GPU-based TranscriptionPipeline.
+    """This server's transcription: ``ot-engine`` (GPU) or a lightweight CPU Whisper model.
 
-    The actual transcription logic lives in the pipeline — this class exists
-    purely for interface completeness and connection testing.
+    The work runs in the engine job (``tasks/transcription/engine_task.py``) or the CPU task;
+    this class exists for interface completeness and connection testing.
     """
 
     @property
@@ -28,26 +28,23 @@ class LocalASRProvider(ASRProvider):
         return True
 
     def supports_vocabulary(self) -> bool:
-        # Local faster-whisper supports hotwords / initial_prompt
+        # Local Whisper decodes take hotwords.
         return True
 
     def supports_translation(self) -> bool:
         return True
 
     def validate_connection(self) -> tuple[bool, str, float]:
-        start = time.time()
-        try:
-            import torch
+        """Ask the engine for its capacity."""
+        from app.engine_client.client import get_client
+        from app.engine_client.errors import EngineError
 
-            if torch.cuda.is_available():
-                name = torch.cuda.get_device_name(0)
-                ms = (time.time() - start) * 1000
-                return True, f"GPU available: {name}", ms
-            ms = (time.time() - start) * 1000
-            return True, "CPU mode (no GPU detected)", ms
-        except ImportError:
-            ms = (time.time() - start) * 1000
-            return True, "Local provider available (torch not imported yet)", ms
+        start = time.monotonic()
+        try:
+            get_client().capacity()
+        except (EngineError, OSError) as exc:
+            return False, f"engine unreachable ({type(exc).__name__})", 0.0
+        return True, "engine reachable", (time.monotonic() - start) * 1000
 
     def transcribe(
         self,
@@ -55,8 +52,8 @@ class LocalASRProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
-        """Not called directly — core.py uses TranscriptionPipeline for local."""
+        """Not called directly: the engine job and the CPU task transcribe local runs."""
         raise NotImplementedError(
             "LocalASRProvider.transcribe() is not called directly. "
-            "core.py handles local transcription via TranscriptionPipeline."
+            "The engine job and the CPU task transcribe local runs."
         )

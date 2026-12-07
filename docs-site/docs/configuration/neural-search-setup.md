@@ -363,7 +363,6 @@ Search embeddings come from the engine (`SEARCH_EMBEDDING_PROVIDER=remote`, the 
 1. On an internet-connected machine, run the model downloader from a repository checkout:
 
    ```bash
-   export HUGGINGFACE_TOKEN=hf_your_token_here
    ./scripts/download-models.sh ./models
    ```
 

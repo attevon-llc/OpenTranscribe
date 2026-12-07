@@ -1,9 +1,11 @@
-"""``engine.pipeline_backend`` and ``engine.engine_families``: who serves a file, and the chain.
+"""``engine.engine_families``: who serves a local GPU file, and the chain.
 
-Four things are pinned: the default (``python``) is today's chain unchanged; an enabled family
-goes ``engine_job`` (queue ``engine``) then ``engine_save`` (cpu); a family that is not enabled,
-a deployment with no engine, a CPU model and a cloud provider all stay on their own links; and
-an explicit Parakeet model while Parakeet is off is refused with 409 rather than run on Whisper.
+The engine is the only local GPU runtime. Four things are pinned: by default every family is
+enabled and a local GPU file goes ``engine_job`` (queue ``engine``) then ``engine_save`` (cpu);
+a family that is not enabled, or a deployment with no engine, is refused with 409
+``asr_family_unavailable`` rather than run elsewhere (never ``None`` for a local GPU run); a CPU
+model and a cloud provider keep their own links; and an explicit Parakeet model while Parakeet
+is off is refused rather than run on Whisper.
 """
 
 from __future__ import annotations
@@ -61,18 +63,7 @@ def _names(stages) -> list[str]:
     return [s.task for s in stages]
 
 
-def test_the_default_backend_is_python_and_the_chain_is_unchanged(settings_map):
-    plan = make_plan("local_gpu")
-    assert resolve_engine_route(_DB, plan, whisper_model=None) is None
-    stages = dispatch._transcribe_stages(plan, None, 2, 3)
-    assert _names(stages) == ["transcription.gpu_transcribe"]
-    assert stages[0].options["queue"] == plan.transcription.queue
-
-
-def test_an_enabled_family_runs_engine_job_on_the_engine_queue_then_saves_on_cpu(settings_map):
-    settings_map.update(
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "whisper,external"}
-    )
+def test_by_default_every_family_is_enabled_and_the_chain_is_the_engines(settings_map):
     plan = make_plan("local_gpu")
     route = resolve_engine_route(_DB, plan, whisper_model=None)
     assert route == EngineRoute(family="whisper", explicit_model=False)
@@ -82,8 +73,24 @@ def test_an_enabled_family_runs_engine_job_on_the_engine_queue_then_saves_on_cpu
     assert all(s.options["priority"] == 2 for s in stages)
 
 
+def test_a_listed_family_routes_to_the_engine(settings_map):
+    settings_map.update({"engine.engine_families": "whisper,external"})
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert route == EngineRoute(family="whisper", explicit_model=False)
+
+
+def test_a_cpu_model_and_a_cloud_provider_keep_their_own_links(settings_map):
+    cpu = dispatch._transcribe_stages(make_plan("local_cpu"), None, 2, 3)
+    assert _names(cpu) == ["transcription.cpu_transcribe"]
+    assert cpu[0].options["queue"] == CeleryQueues.CPU_TRANSCRIBE
+    cloud_plan = make_plan("cloud_speakers")
+    cloud = dispatch._transcribe_stages(cloud_plan, None, 2, 3)
+    assert _names(cloud) == ["transcription.gpu_transcribe"]
+    assert cloud[0].options["queue"] == cloud_plan.transcription.queue
+
+
 def test_a_model_the_user_named_is_marked_explicit(settings_map):
-    settings_map.update({"engine.pipeline_backend": "engine", "engine.engine_families": "whisper"})
+    settings_map.update({"engine.engine_families": "whisper"})
     route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model="large-v3")
     assert route is not None and route.explicit_model is True
 
@@ -91,33 +98,40 @@ def test_a_model_the_user_named_is_marked_explicit(settings_map):
 @pytest.mark.parametrize(
     "values",
     [
-        {"engine.pipeline_backend": "engine"},  # no family listed
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet"},
-        {"engine.pipeline_backend": "python", "engine.engine_families": "whisper"},
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "nonsense"},
+        {"engine.engine_families": ""},  # nothing listed
+        {"engine.engine_families": "parakeet"},  # the user's family (whisper) is not listed
+        {"engine.engine_families": "nonsense"},  # an unknown name is dropped, never trusted
     ],
 )
-def test_a_family_that_is_not_enabled_runs_on_python(settings_map, values):
+def test_a_family_that_is_not_enabled_is_refused_not_run_elsewhere(settings_map, values):
     settings_map.update(values)
-    assert resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None) is None
+    with pytest.raises(DispatchBlockedError) as err:
+        resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert err.value.status_code == 409
+    detail = err.value.detail
+    assert isinstance(detail, dict)
+    assert detail["code"] == ASR_FAMILY_UNAVAILABLE
+    assert detail["family"] == "whisper"
 
 
-def test_a_deployment_without_an_engine_never_routes_to_it(settings_map, monkeypatch):
-    settings_map.update({"engine.pipeline_backend": "engine", "engine.engine_families": "whisper"})
+def test_a_deployment_without_an_engine_is_refused_not_run_elsewhere(settings_map, monkeypatch):
     monkeypatch.delenv("OT_ENGINE_INTERNAL_SECRET_FILE")
-    assert resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None) is None
+    with pytest.raises(DispatchBlockedError) as err:
+        resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert err.value.status_code == 409
+    detail = err.value.detail
+    assert isinstance(detail, dict)
+    assert detail["code"] == ASR_FAMILY_UNAVAILABLE
 
 
 @pytest.mark.parametrize("transcription", ["local_cpu", "cloud_speakers", "cloud_text_word"])
 def test_cpu_models_and_cloud_providers_keep_their_own_links(settings_map, transcription):
-    settings_map.update(
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "whisper,parakeet,external"}
-    )
+    settings_map.update({"engine.engine_families": "whisper,parakeet,external"})
     assert resolve_engine_route(_DB, make_plan(transcription), whisper_model=None) is None
 
 
 def test_an_explicit_parakeet_model_is_refused_with_409_when_parakeet_is_not_enabled(settings_map):
-    settings_map.update({"engine.pipeline_backend": "engine", "engine.engine_families": "whisper"})
+    settings_map.update({"engine.engine_families": "whisper"})
     with pytest.raises(DispatchBlockedError) as err:
         resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model="parakeet-tdt-0_6b-v3")
     assert err.value.status_code == 409
@@ -125,16 +139,13 @@ def test_an_explicit_parakeet_model_is_refused_with_409_when_parakeet_is_not_ena
     assert err.value.detail["code"] == ASR_FAMILY_UNAVAILABLE
 
 
-def test_a_parakeet_model_is_refused_on_the_python_backend_too(settings_map):
-    with pytest.raises(DispatchBlockedError) as err:
-        resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model="parakeet-tdt-0_6b-v3")
-    assert err.value.status_code == 409
+def test_a_parakeet_model_routes_under_the_default_families(settings_map):
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model="parakeet-tdt-0_6b-v3")
+    assert route == EngineRoute(family="parakeet", explicit_model=True)
 
 
 def test_parakeet_routes_to_the_engine_once_enabled(settings_map):
-    settings_map.update(
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
-    )
+    settings_map.update({"engine.engine_families": "parakeet,whisper"})
     route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model="parakeet-tdt-0_6b-v3")
     assert route == EngineRoute(family="parakeet", explicit_model=True)
 
@@ -170,9 +181,7 @@ def test_the_base_file_gives_that_worker_the_engine_address_and_secret():
 def test_the_users_parakeet_family_routes_a_file_with_no_named_model_to_parakeet(
     settings_map, user_family
 ):
-    settings_map.update(
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
-    )
+    settings_map.update({"engine.engine_families": "parakeet,whisper"})
     user_family["asr_family"] = "parakeet"
     route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
     assert route == EngineRoute(family="parakeet", explicit_model=False)
@@ -181,7 +190,7 @@ def test_the_users_parakeet_family_routes_a_file_with_no_named_model_to_parakeet
 def test_the_users_parakeet_family_is_refused_when_parakeet_is_not_enabled(
     settings_map, user_family
 ):
-    settings_map.update({"engine.pipeline_backend": "engine", "engine.engine_families": "whisper"})
+    settings_map.update({"engine.engine_families": "whisper"})
     user_family["asr_family"] = "parakeet"
     with pytest.raises(DispatchBlockedError) as err:
         resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
@@ -190,18 +199,14 @@ def test_the_users_parakeet_family_is_refused_when_parakeet_is_not_enabled(
 
 @pytest.mark.parametrize("family", ["auto", "whisper"])
 def test_auto_and_whisper_families_route_to_whisper(settings_map, user_family, family):
-    settings_map.update(
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
-    )
+    settings_map.update({"engine.engine_families": "parakeet,whisper"})
     user_family["asr_family"] = family
     route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
     assert route == EngineRoute(family="whisper", explicit_model=False)
 
 
 def test_a_model_named_for_the_file_wins_over_the_users_family(settings_map, user_family):
-    settings_map.update(
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
-    )
+    settings_map.update({"engine.engine_families": "parakeet,whisper"})
     user_family["asr_family"] = "parakeet"
     route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model="large-v3")
     assert route == EngineRoute(family="whisper", explicit_model=True)
@@ -212,9 +217,7 @@ def test_the_family_of_a_named_model_is_its_catalog_family_not_its_spelling(
 ):
     """The catalog id is ``parakeet-tdt-0.6b-v3``; the old prefix test also passed that, but a
     catalog entry whose id does not start with its family would have been read as Whisper."""
-    settings_map.update(
-        {"engine.pipeline_backend": "engine", "engine.engine_families": "parakeet,whisper"}
-    )
+    settings_map.update({"engine.engine_families": "parakeet,whisper"})
     parakeet = next(m for m in local_asr_catalog.LOCAL_ASR_MODELS if m.family == "parakeet")
     route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=parakeet.id)
     assert route == EngineRoute(family="parakeet", explicit_model=True)

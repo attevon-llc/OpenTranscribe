@@ -21,7 +21,6 @@ import pytest
 
 from app.core import scratch_paths
 from app.core.scratch_paths import engine_shared_volume_enabled
-from app.tasks.transcription import core as gpu_core
 from app.tasks.transcription import preprocess
 from app.tasks.transcription.preprocess import stage_engine_shared_volume_wav
 
@@ -108,24 +107,3 @@ class TestStagingWhenEnabled:
         assert stage_engine_shared_volume_wav("f-1", "task-1", temp_wav) == str(
             engine_dir / "task-1.wav"
         )
-
-
-class TestGpuSideFallbackLog:
-    def test_quiet_when_disabled(self, monkeypatch, caplog):
-        monkeypatch.setenv("ENGINE_SHARED_VOLUME_ENABLED", "false")
-        caplog.set_level(logging.DEBUG, logger=gpu_core.logger.name)
-
-        gpu_core._log_shared_wav_fallback_reason("", 7)
-        gpu_core._log_shared_wav_fallback_reason("/nowhere/task.wav", 7)
-
-        loud = [r for r in caplog.records if r.levelno >= logging.INFO]
-        assert loud == []
-
-    def test_not_found_still_warns_when_enabled(self, monkeypatch, caplog):
-        monkeypatch.delenv("ENGINE_SHARED_VOLUME_ENABLED", raising=False)
-        monkeypatch.delenv("PIPELINE_SCRATCH_SHARED", raising=False)
-        caplog.set_level(logging.DEBUG, logger=gpu_core.logger.name)
-
-        gpu_core._log_shared_wav_fallback_reason("/nowhere/task.wav", 7)
-
-        assert [r.levelno for r in caplog.records] == [logging.WARNING]

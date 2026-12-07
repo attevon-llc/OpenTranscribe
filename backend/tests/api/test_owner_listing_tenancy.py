@@ -410,11 +410,9 @@ def test_one_cached_transcriber_decodes_each_file_with_its_own_tenants_vocabular
     world, monkeypatch
 ):
     """Issue #1117: files from different tenants share one preloaded model, never terms."""
-    import contextlib
     from unittest.mock import MagicMock
 
     from app.tasks.transcription.user_settings import load_vocabulary_terms
-    from app.transcription import transcriber as transcriber_mod
     from app.transcription.config import TranscriptionConfig
     from app.transcription.transcriber import Transcriber
 
@@ -436,11 +434,6 @@ def test_one_cached_transcriber_decodes_each_file_with_its_own_tenants_vocabular
         _mk_file(w.db, w.alice, None),
     ]
 
-    @contextlib.contextmanager
-    def _admit(stage, *, device, batch_size=None, **_kwargs):
-        yield 0
-
-    monkeypatch.setattr(transcriber_mod.vram_budget, "admit", _admit)
     calls: list[dict] = []
 
     def _decode(audio, **kwargs):

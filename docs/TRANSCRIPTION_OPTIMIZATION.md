@@ -112,7 +112,6 @@ All benchmarks use NVIDIA RTX A6000 (49GB, Ampere). Full end-to-end pipeline ben
 | `WHISPER_COMPUTE_TYPE` | auto-detected | `float16`, `int8_float16`, `int8`, `float32` |
 | `SOURCE_LANGUAGE` | `auto` | ISO language code or `auto` for detection |
 | `MIN_SPEAKERS` / `MAX_SPEAKERS` | `1` / `20` | Speaker count range for diarization |
-| `HUGGINGFACE_TOKEN` | none | Required for PyAnnote model access |
 | `ENABLE_VRAM_PROFILING` | `false` | Log per-step GPU memory and timing |
 
 #### WhisperX-only Variables (when TRANSCRIPTION_ENGINE=whisperx)

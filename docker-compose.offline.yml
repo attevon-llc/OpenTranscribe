@@ -54,9 +54,7 @@ services:
     volumes:
       # Offline: Use absolute paths for airgapped systems
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       # No temp volume needed - temp files live in container only
     environment:
       # Offline mode for HuggingFace (prevents network calls)
@@ -71,7 +69,6 @@ services:
     volumes:
       # Offline: Use absolute paths for airgapped systems
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
@@ -132,8 +129,6 @@ services:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never
     volumes:
-      # Offline: sentence-transformers model must be pre-cached
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       # Offline: the NLTK corpora the remaining Python NLTK users read. `index_transcript_search`
       # gets its sentences from ot-engine and needs no punkt.
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
@@ -191,9 +186,7 @@ services:
     volumes:
       # Offline: Use absolute paths for airgapped systems
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
     environment:
       # Offline mode for HuggingFace (prevents network calls)

@@ -279,7 +279,7 @@ def _clear_stale_task_state() -> None:
 
     * task locks are leases the holder renews (``app/utils/task_lock.py``,
       ``TASK_LOCK_LEASE_SECONDS``): a dead holder's lock expires within one lease;
-    * multi-task run flags (``auto_label_lock:*``, ``embedding_consistency_running``) and
+    * multi-task run flags (``auto_label_lock:*``) and
       progress/status keys carry a TTL their running tasks renew on every write, and have
       a Stop control that clears them.
 

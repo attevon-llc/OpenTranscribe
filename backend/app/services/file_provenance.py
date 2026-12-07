@@ -30,14 +30,23 @@ from app.services.pipeline_plan import PYANNOTE_AI
 
 logger = logging.getLogger(__name__)
 
-#: Canonical provider ids for speaker detection. The two local engines report themselves
-#: (``local`` when the local provider could not say which one served); the pyannote.ai
-#: cloud service reports ``pyannote.ai`` (it used to say ``pyannote``, indistinguishable
-#: from the local engine).
-LOCAL_DIARIZATION_ENGINES = frozenset({"native", "pyannote", "local"})
+#: Canonical provider ids for speaker detection on this server. ``ot-engine`` (or
+#: ``ot-engine/<runtime>``) is the engine; ``native`` / ``pyannote`` / ``local`` are the ids
+#: files diarized before v0.8.0 carry. The pyannote.ai cloud service reports ``pyannote.ai``
+#: (it used to say ``pyannote``, indistinguishable from the old local engine).
+LOCAL_DIARIZATION_ENGINES = frozenset({"ot-engine", "native", "pyannote", "local"})
 
-#: ``asr_provider`` of a result the engine produced (``ot-engine/<runtime>``).
+#: ``asr_provider`` / ``diarization_provider`` of a result the engine produced
+#: (``ot-engine/<runtime>``).
 ENGINE_PROVIDER_PREFIX = "ot-engine/"
+
+
+def _local_diarizer(provider: str | None) -> bool:
+    """Whether ``provider`` is speaker detection on this server."""
+    return bool(provider) and (
+        provider in LOCAL_DIARIZATION_ENGINES or str(provider).startswith(ENGINE_PROVIDER_PREFIX)
+    )
+
 
 _FACT_KEYS = frozenset(ProvenanceEntry.model_fields) - {"completed_at"}
 
@@ -184,7 +193,7 @@ def diarization_facts(
         return {"provider": provider, "model": model, "where": where, "engine": kind}
     if asr_provider not in (None, "local") and provider == asr_provider:
         return {"provider": provider, "model": model, "where": "cloud", "engine": "asr"}
-    if provider in LOCAL_DIARIZATION_ENGINES:
+    if _local_diarizer(provider):
         return {"provider": provider, "model": model, "where": "server", "engine": "local"}
     if provider == PYANNOTE_AI:
         return {"provider": provider, "model": model, "where": "cloud", "engine": "pyannote_ai"}
@@ -312,7 +321,7 @@ def record_inline_voiceprints(db: Session, file_id: int, dims: int) -> None:
         db,
         file_id,
         "voiceprints",
-        provider=engine if engine in LOCAL_DIARIZATION_ENGINES else None,
+        provider=engine if _local_diarizer(engine) else None,
         model=EmbeddingModeService.get_embedding_model_name(mode) if mode else None,
         dims=dims,
         where="server",

@@ -117,13 +117,6 @@ def test_transcription_loader_reads_first_track(two_track):
     assert _dominant_hz(load_audio(two_track)) == pytest.approx(440, abs=5)
 
 
-def test_speaker_embedding_loader_reads_first_track(two_track):
-    from app.services.speaker_embedding_service import SpeakerEmbeddingService
-
-    wav, sr = SpeakerEmbeddingService._load_audio(two_track, SR)
-    assert _dominant_hz(wav[0].numpy(), sr) == pytest.approx(440, abs=5)
-
-
 def test_segment_and_production_loaders_read_first_track(two_track):
     from app.services.audio_segment_utils import extract_audio_segment_np
     from app.transcription.audio import load_audio
@@ -181,7 +174,6 @@ GUARDED = [
     "transcription/audio.py",
     "tasks/transcription/audio_processor.py",
     "tasks/transcription/waveform_generator.py",
-    "services/speaker_embedding_service.py",
     "services/playback_rendition.py",
     "services/audio_segment_utils.py",
     "services/audio_extraction.py",

@@ -1,12 +1,10 @@
 """File-count queries behind the speaker embedding and attribute migration status endpoints."""
 
 from typing import NamedTuple
-from uuid import UUID
 
 from sqlalchemy import case
 from sqlalchemy import exists
 from sqlalchemy import func
-from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app.models.media import FileStatus
@@ -32,15 +30,6 @@ def completed_file_ids(db: Session) -> list[int]:
 def completed_file_count(db: Session) -> int:
     """Number of COMPLETED files."""
     return db.query(MediaFile).filter(MediaFile.status == FileStatus.COMPLETED).count()
-
-
-def completed_file_id_uuid_rows(db: Session) -> list[Row[tuple[int, UUID]]]:
-    """``(id, uuid)`` rows of every COMPLETED file, projecting only those two columns."""
-    return (
-        db.query(MediaFile.id, MediaFile.uuid)
-        .filter(MediaFile.status == FileStatus.COMPLETED)
-        .all()
-    )
 
 
 def attribute_migration_counts(db: Session) -> AttributeMigrationCounts:

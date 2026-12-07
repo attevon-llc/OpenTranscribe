@@ -127,17 +127,11 @@ def trigger_recluster(
 
         threshold = data.threshold if data and data.threshold is not None else None
         user_id = current_user.id
-        # Route by work size, not statically to `gpu` (issue #1083): below the
-        # shared threshold the clustering math runs on CPU wherever it lands, so a
-        # `gpu` publish would only wait for (or cold-start) a GPU worker.
-        largest = SpeakerClusteringService(db).largest_recluster_partition(user_id)
-        queue = queues.speaker_clustering_queue(largest)
+        # The engine computes the clusters, so the task needs no GPU worker (issue #1083).
         task = speaker_clustering.recluster_all_speakers.apply_async(
-            args=[user_id, threshold], queue=queue
+            args=[user_id, threshold], queue=queues.CeleryQueues.CPU
         )
-        logger.info(
-            "Recluster for user %s published to %s (largest partition %d)", user_id, queue, largest
-        )
+        logger.info("Recluster for user %s published", user_id)
 
         # Send immediate "queued" notification so the UI shows status while
         # the task waits for a worker to pick it up.
@@ -148,9 +142,7 @@ def trigger_recluster(
             user_id,
             step=0,
             total_steps=0,
-            message=(
-                "Queued — waiting for GPU..." if queue == queues.CeleryQueues.GPU else "Queued..."
-            ),
+            message="Queued...",
             progress=0.0,
             running=True,
         )

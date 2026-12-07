@@ -1,8 +1,8 @@
 """DiarizationProviderFactory builds the detector a pipeline plan names (issue #1225).
 
 The plan (``services/pipeline_plan``) decides WHICH detector runs; the factory only turns
-the plan's engine into a provider. ``local`` is finally live (the post stage runs this
-server's engine through ``LocalDiarizationProvider``), and the source-switching entry points
+the plan's engine into a provider. ``local`` is this
+server's engine (``EngineDiarizationProvider``, once ``external`` is enabled), and the source-switching entry points
 (``create_for_source`` / ``create_for_user``) are gone: a stored source re-read here could
 disagree with the plan the run was dispatched with.
 """
@@ -13,9 +13,9 @@ import pytest
 
 from app.core.constants import DEFAULT_DIARIZATION_SOURCE
 from app.core.constants import VALID_DIARIZATION_SOURCES
+from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.factory import DiarizationProviderFactory
 from app.services.diarization.factory import DiarizerConfigUnusableError
-from app.services.diarization.local_provider import LocalDiarizationProvider
 from app.services.error_categorization_service import DIARIZER_CONFIG_UNUSABLE_MESSAGE
 from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.error_categorization_service import UserErrorReason
@@ -23,9 +23,17 @@ from app.utils.error_classification import ErrorCategory
 
 
 class TestCreateForEngine:
-    def test_local_builds_this_servers_engine(self, db_session, normal_user):
+    def test_local_builds_this_servers_engine(self, db_session, normal_user, monkeypatch):
+        monkeypatch.setenv("OT_ENGINE_INTERNAL_SECRET_FILE", "/run/secrets/x")  # an engine runs
         provider = DiarizationProviderFactory.create_for_engine("local", normal_user.id, db_session)
-        assert isinstance(provider, LocalDiarizationProvider)
+        assert isinstance(provider, EngineDiarizationProvider)
+
+    def test_local_is_refused_when_the_deployment_runs_no_engine(
+        self, db_session, normal_user, monkeypatch
+    ):
+        monkeypatch.delenv("OT_ENGINE_INTERNAL_SECRET_FILE", raising=False)
+        with pytest.raises(DiarizerConfigUnusableError):
+            DiarizationProviderFactory.create_for_engine("local", normal_user.id, db_session)
 
     @pytest.mark.parametrize("engine", ["asr_config", "asr", "off", "nonsense"])
     def test_an_engine_it_cannot_build_raises_the_fixed_configuration_error(

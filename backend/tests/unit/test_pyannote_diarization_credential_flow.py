@@ -98,11 +98,12 @@ class TestFactory:
         with pytest.raises(DiarizationNotConfiguredError):
             DiarizationProviderFactory.create_for_engine("pyannote_ai", normal_user.id, db_session)
 
-    def test_the_local_engine_needs_no_key(self, db_session, normal_user):
-        from app.services.diarization.local_provider import LocalDiarizationProvider
+    def test_the_local_engine_needs_no_key(self, db_session, normal_user, monkeypatch):
+        from app.services.diarization.engine_provider import EngineDiarizationProvider
 
+        monkeypatch.setenv("OT_ENGINE_INTERNAL_SECRET_FILE", "/run/secrets/x")  # an engine runs
         provider = DiarizationProviderFactory.create_for_engine("local", normal_user.id, db_session)
-        assert isinstance(provider, LocalDiarizationProvider)
+        assert isinstance(provider, EngineDiarizationProvider)
 
 
 # ---------------------------------------------------------------------------

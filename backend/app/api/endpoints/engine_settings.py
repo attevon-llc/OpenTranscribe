@@ -16,14 +16,11 @@ from sqlalchemy.orm import Session
 from app import models
 
 # Deployment configuration is the super_admin tier: this router
-# changes the transcription engine and GPU topology.
+# switches engine families on and off.
 from app.api.endpoints.auth import get_current_active_superuser
 from app.core.constants import DEFAULT_ENGINE_FAMILIES
-from app.core.constants import DEFAULT_ENGINE_PIPELINE_BACKEND
 from app.core.constants import ENGINE_FAMILIES_KEY
 from app.core.constants import ENGINE_FAMILY_NAMES
-from app.core.constants import ENGINE_PIPELINE_BACKEND_ENGINE
-from app.core.constants import ENGINE_PIPELINE_BACKEND_KEY
 from app.core.env import env_raw
 from app.core.env import is_truthy
 from app.db.base import get_db
@@ -32,33 +29,22 @@ from app.services.system_settings_service import get_setting
 from app.services.system_settings_service import set_setting
 from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN
 from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
-from app.transcription.engine.config import DEFAULT_DIARIZER_BACKEND
-from app.transcription.engine.config import DEFAULT_TRANSCRIBER_BACKEND
 from app.utils.lite_mode import refuse_on_lite
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-# Only runtime-safe, admin-tunable engine settings are exposed here. Deployment/infra
-# settings (gpu_split — needs the --profile gpu-split worker containers; precompute_vad —
-# unimplemented Phase-3a stub; shared_volume_path — internal cross-stage handoff dir) are
-# intentionally NOT surfaced in the UI; they remain env/deployment config on EngineConfig.
+# Only runtime-safe, admin-tunable engine settings are exposed here. ``shared_volume_path``
+# (the internal cross-stage handoff dir) stays deployment config on EngineConfig.
 _KEYS = {
-    "transcriber_backend": "engine.transcriber_backend",
-    "diarizer_backend": "engine.diarizer_backend",
-    "diarizer_require_sidecar": "engine.diarizer_require_sidecar",
     "boundary_smoothing_enabled": "engine.boundary_smoothing_enabled",
     "boundary_acoustic_recheck_enabled": "engine.boundary_acoustic_recheck_enabled",
     "boundary_acoustic_cosine_margin": "engine.boundary_acoustic_cosine_margin",
     "boundary_acoustic_max_word_dur": "engine.boundary_acoustic_max_word_dur",
-    "pipeline_backend": ENGINE_PIPELINE_BACKEND_KEY,
     "engine_families": ENGINE_FAMILIES_KEY,
 }
 
 _ENV_DEFAULTS: dict[str, Any] = {
-    "transcriber_backend": ("ENGINE_TRANSCRIBER_BACKEND", DEFAULT_TRANSCRIBER_BACKEND),
-    "diarizer_backend": ("ENGINE_DIARIZER_BACKEND", DEFAULT_DIARIZER_BACKEND),
-    "diarizer_require_sidecar": ("ENGINE_DIARIZER_REQUIRE_SIDECAR", False),
     "boundary_smoothing_enabled": ("ENGINE_BOUNDARY_SMOOTHING_ENABLED", True),
     "boundary_acoustic_recheck_enabled": ("ENGINE_BOUNDARY_ACOUSTIC_RECHECK_ENABLED", "false"),
     "boundary_acoustic_cosine_margin": (
@@ -69,14 +55,12 @@ _ENV_DEFAULTS: dict[str, Any] = {
         "ENGINE_BOUNDARY_ACOUSTIC_MAX_WORD_DUR",
         DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR,
     ),
-    # No environment variable: these two are switched in the admin API, and the engine path is
-    # opt-in (plan section 8), so a stray variable must not flip a deployment.
-    "pipeline_backend": (None, DEFAULT_ENGINE_PIPELINE_BACKEND),
+    # No environment variable: the kill switch is set in the admin API only, so a stray
+    # variable cannot turn a family off.
     "engine_families": (None, ",".join(DEFAULT_ENGINE_FAMILIES)),
 }
 
 _BOOL_KEYS = {
-    "diarizer_require_sidecar",
     "boundary_smoothing_enabled",
     "boundary_acoustic_recheck_enabled",
 }
@@ -84,12 +68,6 @@ _BOOL_KEYS = {
 _FLOAT_KEYS = {"boundary_acoustic_cosine_margin", "boundary_acoustic_max_word_dur"}
 
 _DESCRIPTIONS = {
-    "transcriber_backend": "Transcription backend (faster_whisper; others are refused until #366)",
-    "diarizer_backend": (
-        "Speaker diarization backend (native | pyannote) — native (diar-native, "
-        "Rust/speakrs) is primary; pyannote is the explicit failover, also used "
-        "automatically whenever the native sidecar is unreachable"
-    ),
     "boundary_smoothing_enabled": (
         "Collapse 1-3 word wrong-speaker islands at turn boundaries (issue #193)"
     ),
@@ -104,18 +82,9 @@ _DESCRIPTIONS = {
     "boundary_acoustic_max_word_dur": (
         "Only re-check words at or below this duration in seconds (backchannel length)"
     ),
-    "pipeline_backend": (
-        "Which pipeline serves a family: python (the Celery GPU task) or engine (ot-engine, "
-        "which every deployment runs)."
-    ),
     "engine_families": (
-        "Families ot-engine serves when pipeline_backend is engine (parakeet, whisper, "
-        "external); a family not listed runs on the Python path."
-    ),
-    "diarizer_require_sidecar": (
-        "Fail (and retry, issue #656) instead of silently falling back to PyAnnote when the "
-        "diar-native sidecar cannot serve. Default off reproduces today's silent fallback; "
-        "only meaningful when diarizer_backend=native."
+        "Families ot-engine may serve (parakeet, whisper, external). A family left out is "
+        "refused at dispatch, never run elsewhere."
     ),
 }
 
@@ -160,36 +129,13 @@ class EngineSettingValue(BaseModel):
 
 
 class EngineSettingsResponse(BaseModel):
-    """Every runtime-tunable engine setting, plus a read-only look at the diarization sidecar."""
+    """Every runtime-tunable engine setting."""
 
-    transcriber_backend: EngineSettingValue
-    diarizer_backend: EngineSettingValue
-    diarizer_require_sidecar: EngineSettingValue
     boundary_smoothing_enabled: EngineSettingValue
     boundary_acoustic_recheck_enabled: EngineSettingValue
     boundary_acoustic_cosine_margin: EngineSettingValue
     boundary_acoustic_max_word_dur: EngineSettingValue
-    pipeline_backend: EngineSettingValue
     engine_families: EngineSettingValue
-    diarizer_sidecar_status: Literal["reachable", "unreachable", "unknown"] = Field(
-        description=(
-            "Whether the diar-native sidecar can serve right now, from the cached readiness "
-            "probe. 'unknown' when the probe itself could not run."
-        )
-    )
-
-
-def _sidecar_status() -> Literal["reachable", "unreachable", "unknown"]:
-    """Read-only sidecar state for the admin UI; never raises and never echoes failure text."""
-    try:
-        from app.transcription.diar_sidecar_status import sidecar_ready
-
-        return "reachable" if sidecar_ready() else "unreachable"
-    except (ImportError, OSError, ValueError) as exc:
-        logger.warning(
-            "Diarizer sidecar status probe failed (%s)", type(exc).__name__, exc_info=True
-        )
-        return "unknown"
 
 
 @router.get("", response_model=EngineSettingsResponse)
@@ -198,21 +144,14 @@ def get_engine_settings(
     current_user: models.User = Depends(get_current_active_superuser),
 ) -> Any:
     """Return current engine settings with source annotation (db / env / default)."""
-    return {
-        **{field: _resolve_setting(db, field) for field in _KEYS},
-        "diarizer_sidecar_status": _sidecar_status(),
-    }
+    return {field: _resolve_setting(db, field) for field in _KEYS}
 
 
 class _EngineSettingsUpdate(BaseModel):
-    transcriber_backend: str | None = None
-    diarizer_backend: str | None = None
-    diarizer_require_sidecar: bool | None = None
     boundary_smoothing_enabled: bool | None = None
     boundary_acoustic_recheck_enabled: bool | None = None
     boundary_acoustic_cosine_margin: float | None = Field(default=None, ge=0.0, le=1.0)
     boundary_acoustic_max_word_dur: float | None = Field(default=None, ge=0.1, le=5.0)
-    pipeline_backend: Literal["python", "engine"] | None = None
     #: A list of family names, or one comma separated string; an empty list turns all off.
     engine_families: list[str] | str | None = None
 
@@ -242,52 +181,16 @@ def update_engine_settings(
 ) -> Any:
     """Write one or more engine settings to the DB. Only provided (non-None) fields are saved.
 
-    Lite has no local transcription or speaker detection engine (#1228): choosing one is
-    409 ``local_asr_unavailable`` / ``local_diarization_unavailable``. Boundary smoothing
-    stays editable there; it applies to any diarized transcript.
+    Lite has no engine (#1228): turning a family on there is 409 ``local_asr_unavailable``.
+    Boundary smoothing stays editable there; it applies to any diarized transcript.
     """
     updates = body.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No fields provided to update")
-    if "transcriber_backend" in updates:
-        refuse_on_lite("local_asr_unavailable")
-    if {"diarizer_backend", "diarizer_require_sidecar"} & updates.keys():
-        refuse_on_lite("local_diarization_unavailable")
-    if updates.get("pipeline_backend") == ENGINE_PIPELINE_BACKEND_ENGINE or updates.get(
-        "engine_families"
-    ):
+    if updates.get("engine_families"):
         refuse_on_lite("local_asr_unavailable")
     if "engine_families" in updates:
         updates["engine_families"] = _normalise_families(updates["engine_families"])
-
-    if "transcriber_backend" in updates:
-        # Only the default is wired (the setting is logged, not routed, until #366), so a
-        # stored alternative would claim a choice the engine never honours.
-        value = updates["transcriber_backend"]
-        if value.lower() != DEFAULT_TRANSCRIBER_BACKEND:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"transcriber_backend '{value}' is not selectable yet: the engine "
-                    f"always runs '{DEFAULT_TRANSCRIBER_BACKEND}' until alternative "
-                    "transcribers are wired (issue #366)."
-                ),
-            )
-        updates["transcriber_backend"] = value.lower()
-
-    if "diarizer_backend" in updates:
-        from app.transcription.engine.backends import VALID_DIARIZER_BACKENDS
-
-        value = updates["diarizer_backend"]
-        if value.lower() not in VALID_DIARIZER_BACKENDS:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Unknown diarizer_backend '{value}'. "
-                    f"Valid values: {sorted(VALID_DIARIZER_BACKENDS)}"
-                ),
-            )
-        updates["diarizer_backend"] = value.lower()
 
     for field, value in updates.items():
         db_key = _KEYS[field]

@@ -15,8 +15,6 @@ TASKS_DIR = Path(__file__).resolve().parents[2] / "app" / "tasks"
 def test_engine_settings_defaults_are_the_engine_config_defaults():
     cfg = EngineConfig()
     for field in (
-        "transcriber_backend",
-        "diarizer_backend",
         "boundary_acoustic_cosine_margin",
         "boundary_acoustic_max_word_dur",
     ):
@@ -71,21 +69,3 @@ def test_settings_has_no_unused_compute_type_property():
     from app.core.config import Settings
 
     assert not hasattr(Settings, "effective_compute_type")
-
-
-def test_unwired_transcriber_backend_is_refused_with_422_before_any_write():
-    from unittest.mock import MagicMock
-
-    import pytest
-    from fastapi import HTTPException
-    from sqlalchemy.orm import Session
-
-    from app import models
-
-    body = engine_settings._EngineSettingsUpdate(transcriber_backend="whisperx")
-    with pytest.raises(HTTPException) as caught:
-        engine_settings.update_engine_settings(
-            body, db=MagicMock(spec=Session), current_user=MagicMock(spec=models.User)
-        )
-    assert caught.value.status_code == 422
-    assert "#366" in caught.value.detail

@@ -32,11 +32,11 @@ def test_a_genuinely_corrupted_file_still_reads_as_file_quality():
     assert result.reason is UserErrorReason.FILE_QUALITY
 
 
-def test_both_zero_segment_sites_use_the_shared_message():
+def test_the_zero_segment_site_uses_the_shared_message():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2] / "app" / "tasks" / "transcription"
-    for name in ("context.py", "diarize_task.py"):
+    for name in ("context.py",):
         text = (root / name).read_text(encoding="utf-8")
         assert "NO_SPEECH_DETECTED_MESSAGE" in text, name
         assert "may be corrupted, contain only silence" not in text, name

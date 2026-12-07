@@ -97,7 +97,7 @@ def test_neither_existing_honours_the_operator_value(
 def test_every_reader_and_writer_goes_through_the_resolver() -> None:
     """No module may read the raw env var — that is how the three sites drifted before.
 
-    E0 was originally caused by preprocess.py, engine/config.py and diarizer_native.py each
+    E0 was originally caused by preprocess.py, engine/config.py and the in-process diarizer each
     holding their own default. Unifying the DEFAULT was not enough; they must also share the
     staleness check, or one of them honours a dead path again.
     """
@@ -111,7 +111,6 @@ def test_every_reader_and_writer_goes_through_the_resolver() -> None:
     # including these, not merely that it found no violations.
     known_readers = {
         "tasks/transcription/preprocess.py",
-        "transcription/diarizer_native.py",
         "transcription/engine/config.py",
     }
     seen_readers: set[str] = set()

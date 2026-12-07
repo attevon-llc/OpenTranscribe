@@ -110,13 +110,11 @@ def process_single_speaker(
 
     # Aggregate embeddings for this speaker
     try:
-        if self.embedding_service is not None:
-            aggregated_embedding = self.embedding_service.aggregate_embeddings(embeddings)
-        elif len(embeddings) == 1:
-            # Native path: single pre-computed centroid, already L2-normalized
+        if len(embeddings) == 1:
+            # A single pre-computed centroid, already L2-normalized
             aggregated_embedding = embeddings[0]
         else:
-            # Native path: multiple embeddings, inline mean + L2-normalize
+            # Several embeddings: mean + L2-normalize
             stacked = np.stack(embeddings)
             mean_vec = np.mean(stacked, axis=0)
             norm = np.linalg.norm(mean_vec)

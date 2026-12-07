@@ -524,26 +524,6 @@ class AllGpuSampler:
 # ---------------------------------------------------------------------------
 # Level execution
 # ---------------------------------------------------------------------------
-def resolve_diar_native_models_dir(environ: Mapping[str, str], repo: Path) -> str:
-    """Python port of ``resolve_diar_native_models_dir`` in opentr.sh (same order).
-
-    An exported DIAR_NATIVE_MODELS_DIR wins; then ``${MODEL_CACHE_DIR:-./models}/diar-native``
-    if it holds a non-dotfile (a directory with only ``.provision.lock`` is not an export);
-    then DIAR_NATIVE_LEGACY_MODELS_DIR if that directory exists; else the standard path.
-    """
-    explicit = environ.get('DIAR_NATIVE_MODELS_DIR')
-    if explicit:
-        return explicit
-    standard = f'{environ.get("MODEL_CACHE_DIR") or "./models"}/diar-native'
-    standard_path = repo / standard
-    if standard_path.is_dir() and any(not c.name.startswith('.') for c in standard_path.iterdir()):
-        return standard
-    legacy = environ.get('DIAR_NATIVE_LEGACY_MODELS_DIR')
-    if legacy and Path(legacy).is_dir():
-        return legacy
-    return standard
-
-
 def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
     """Env vars that configure the worker(s) for this level (compose interpolates them)."""
     env = {
@@ -553,7 +533,6 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         'GPU_SCALE_ENABLED': 'false',
         'GPU_SCALE_DEFAULT_WORKER': '0',
         'ENGINE_GPU_SPLIT': 'false',
-        'DIAR_NATIVE_MODELS_DIR': resolve_diar_native_models_dir(os.environ, REPO),
     }
     # The engine is pinned to the phase's primary card (the diarize card for gpu-split) so it
     # never falls back to its compose default.

@@ -61,8 +61,6 @@ def test_completed_file_queries_ignore_other_statuses(db_session, owner):
     done = _file(db_session, owner, FileStatus.COMPLETED)
     _file(db_session, owner, FileStatus.PENDING)
     assert done.id in mfq.completed_file_ids(db_session)
-    rows = {r.id: r.uuid for r in mfq.completed_file_id_uuid_rows(db_session)}
-    assert rows[done.id] == done.uuid
     before = mfq.completed_file_count(db_session)
     _file(db_session, owner, FileStatus.COMPLETED)
     assert mfq.completed_file_count(db_session) == before + 1

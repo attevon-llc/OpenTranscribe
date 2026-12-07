@@ -58,7 +58,7 @@ no document in v5.
   file. Progress is an aggregate with no file identity (WebSocket allowlist).
 - **Session lifetime:** read session → engine and OpenSearch with no session → write session.
   `embed_file.plan_file` / `run_embed` / `write_vectors` take no session.
-- **Maintenance guards:** while `control.upgrade_in_progress(db)` the consistency check skips and
+- **Maintenance guards:** while `control.upgrade_in_progress(db)`
   Re-cluster All answers 409 `voiceprint_upgrade_running`; profile sync, the orphan sweep and
   retention run.
 - **Never auto-relabel:** disagreement, low confidence, low quality and missing media become

@@ -62,7 +62,7 @@ Most services are plain modules of functions that take a `Session`; a few are cl
 | `migration_lock_service.py`, `migration_progress_service.py` | Redis lock and progress for batch migrations |
 
 ### Speakers
-`speaker_*_service.py`, `profile_embedding_service.py`, `speaker_matching_service.py`, `smart_speaker_suggestion_service.py`, `speaker_status_service.py`, `speaker_clustering_service.py`, `similarity_service.py`, `embedding_mode_service.py`, `native_embedding_client.py`, `metadata_speaker_extractor.py`, `speaker_attribute_*.py`, `speaker_cleanup.py`, `speaker_correction_carryover.py`, `speaker_label_backfill.py`, `speaker_profile_rename.py`, `speaker_rename_tracker.py`. Anything that deletes a speaker or moves one out of a cluster or profile must go through `speaker_cleanup.py` (see `services/CLAUDE.md`).
+`speaker_*_service.py`, `profile_embedding_service.py`, `speaker_matching_service.py`, `smart_speaker_suggestion_service.py`, `speaker_status_service.py`, `speaker_clustering_service.py`, `similarity_service.py`, `embedding_mode_service.py`, `metadata_speaker_extractor.py`, `speaker_attribute_*.py`, `speaker_cleanup.py`, `speaker_correction_carryover.py`, `speaker_label_backfill.py`, `speaker_profile_rename.py`, `speaker_rename_tracker.py`. Anything that deletes a speaker or moves one out of a cluster or profile must go through `speaker_cleanup.py` (see `services/CLAUDE.md`).
 
 ### LLM
 | Module | Purpose |

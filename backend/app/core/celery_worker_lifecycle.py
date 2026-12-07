@@ -10,10 +10,8 @@ Nothing here may import ``celery_app``: this module is imported by ``core/celery
 
 import logging
 import os
-import socket
 
 from app.core.env import env_bool
-from app.core.env import env_int
 
 logger = logging.getLogger(__name__)
 
@@ -68,48 +66,6 @@ def publish_hf_token_to_environment() -> bool:
     return publish_env_token_for_fork()
 
 
-def _pool_concurrency() -> int:
-    """Best-effort prefork concurrency of this worker, from its own argv/env."""
-    import sys
-
-    argv = sys.argv
-    for i, arg in enumerate(argv):
-        if arg.startswith("--concurrency="):
-            value = arg.split("=", 1)[1]
-        elif arg in ("--concurrency", "-c") and i + 1 < len(argv):
-            value = argv[i + 1]
-        else:
-            continue
-        try:
-            return max(1, int(value))
-        except ValueError:
-            break
-    return max(1, env_int("CELERY_WORKER_CONCURRENCY", 1))
-
-
-def _cap_torch_threads_to_cpu_quota() -> None:
-    """Divide the container CPU quota across prefork children for torch intra-op threads.
-
-    Without this every child defaults to one thread per HOST core. Cheap and I/O-free:
-    torch is only touched if something already imported it (never imported here), and an
-    explicit OMP_NUM_THREADS / TORCH_NUM_THREADS wins.
-    """
-    import sys
-
-    torch_mod = sys.modules.get("torch")
-    if torch_mod is None or os.getenv("OMP_NUM_THREADS") or os.getenv("TORCH_NUM_THREADS"):
-        return
-    from app.utils.cpu_budget import effective_cpu_count
-
-    threads = max(1, effective_cpu_count() // _pool_concurrency())
-    try:
-        torch_mod.set_num_threads(threads)
-    except (RuntimeError, ValueError) as exc:  # never block fork init
-        logger.warning("Could not cap torch threads: %s", exc, exc_info=True)
-        return
-    logger.info("torch intra-op threads set to %d (CPU quota / pool concurrency)", threads)
-
-
 # Signal handlers for proper database connection management
 def init_worker_process(**kwargs):
     """Initialize a forked prefork child: publish the HF token, drop inherited DB sockets.
@@ -128,7 +84,6 @@ def init_worker_process(**kwargs):
     steps below are a dict write and a connection-pool reset, both microseconds.
     """
     import time
-    import warnings
 
     started = time.monotonic()
     pid = os.getpid()
@@ -136,12 +91,6 @@ def init_worker_process(**kwargs):
     # a stuck fork initializer directly from the container logs. Reconstructing that
     # from `asynpool`'s SIGKILL lines alone took an after-the-fact investigation.
     logger.info("Celery fork init started (pid=%s)", pid)
-
-    # Suppress benign warnings from AI libraries (community models, library compat)
-    warnings.filterwarnings("ignore", message=".*loss function.*", category=UserWarning)
-    warnings.filterwarnings("ignore", message=".*not writable.*", category=UserWarning)
-    warnings.filterwarnings("ignore", module="pytorch_lightning")
-    warnings.filterwarnings("ignore", module="lightning_fabric")
 
     if publish_hf_token_to_environment():
         logger.debug("HuggingFace token published to HF_TOKEN for gated model access")
@@ -152,8 +101,6 @@ def init_worker_process(**kwargs):
     # closing one here sends the server a Terminate that ends the PARENT's session.
     # SQLAlchemy docs, "Using Connection Pools with Multiprocessing or os.fork()".
     engine.dispose(close=False)
-
-    _cap_torch_threads_to_cpu_quota()
 
     logger.info(
         "Celery fork init finished (pid=%s, elapsed=%.3fs)", pid, time.monotonic() - started
@@ -179,70 +126,6 @@ def verify_database_role(**kwargs):
         engine.dispose()
 
 
-def _pool_is_threads() -> bool:
-    """Whether this worker runs celery's threads pool, from its argv (or GPU_WORKER_POOL)."""
-    import sys
-
-    argv = sys.argv
-    for i, arg in enumerate(argv):
-        if arg.startswith("--pool="):
-            return arg.split("=", 1)[1] == "threads"
-        if arg in ("--pool", "-P") and i + 1 < len(argv):
-            return argv[i + 1] == "threads"
-    return os.getenv("GPU_WORKER_POOL", "threads") == "threads"
-
-
-def reconcile_gpu_concurrent_requests() -> None:
-    """Keep a GPU worker's engine slots in step with its thread count (issue #1072).
-
-    ``celery --pool=threads --concurrency=N`` runs N transcriptions at once in this process;
-    ``GPU_CONCURRENT_REQUESTS`` sets CTranslate2's ``num_workers`` and switches the stage
-    logic between single-request and concurrent behaviour. Left at 1 with N > 1, all N
-    threads queue on one CTranslate2 worker (Whisper is serialised) while every stage acts
-    as if it had the card to itself.
-
-    Unset on a GPU threads worker -> default it to the pool concurrency. Set and different
-    -> one WARNING naming both; the operator's value is kept. Prefork is left alone: each
-    child there loads its own models, so engine slots are per process by construction.
-    """
-    if not env_bool("PRELOAD_GPU_MODELS", False) or not _pool_is_threads():
-        return
-    threads = _pool_concurrency()
-    configured = os.environ.get("GPU_CONCURRENT_REQUESTS", "").strip()
-    if not configured:
-        os.environ["GPU_CONCURRENT_REQUESTS"] = str(threads)
-        logger.info(
-            "GPU_CONCURRENT_REQUESTS unset; matched to the worker's thread concurrency (%d)",
-            threads,
-        )
-        return
-    from app.transcription.config import TranscriptionConfig
-
-    slots = TranscriptionConfig._resolve_concurrent_requests()
-    if slots != threads:
-        logger.warning(
-            "GPU_CONCURRENT_REQUESTS=%s gives %d engine slot(s) but this worker runs "
-            "--concurrency=%d threads. Set them to the same value: fewer slots than threads "
-            "serialises Whisper, more slots than threads loads CTranslate2 workers nothing uses.",
-            configured,
-            slots,
-            threads,
-        )
-
-
-def configure_gpu_host_admission() -> None:
-    """Cap a GPU threads worker's concurrent tasks by host memory (issue #1073).
-
-    Prefork is left alone: there each child is its own process running one task at a time,
-    so a per-process gate has nothing to count.
-    """
-    if not env_bool("PRELOAD_GPU_MODELS", False) or not _pool_is_threads():
-        return
-    from app.transcription import host_memory_admission
-
-    host_memory_admission.configure(_pool_concurrency())
-
-
 # Wall-clock bound on the CPU-lightweight Whisper warm-up (issue #631). Matched to
 # celery-cpu-worker's `start_period: 120s` in docker-compose.yml, which is both the
 # allowance the deployment declares for this load AND the window in which a frozen
@@ -261,67 +144,9 @@ def preload_models(**kwargs):
     signature (``Timed out waiting for UP message``) does not appear at all. Every load
     below must be bounded. See ``init_worker_process`` for the fork side of issue #631.
 
-    GPU workers: Load Whisper + PyAnnote into VRAM (shared across threads).
-    CPU-transcribe workers: Load lightweight Whisper model into RAM.
-    Other CPU workers: No model preloading needed.
+    CPU-transcribe workers: Load the lightweight Whisper model into RAM. GPU models live in
+    ``ot-engine``; no Celery worker loads one.
     """
-    # GPU model preloading — ONLY on GPU workers (PRELOAD_GPU_MODELS=true).
-    # Other workers (cpu-processor, search-indexer, etc.) must NOT load models,
-    # even if CUDA is available, to avoid wasting 15+ GB of GPU memory.
-    # Set via docker-compose.yml environment for gpu worker containers only.
-    is_gpu_worker = env_bool("PRELOAD_GPU_MODELS", False)
-
-    try:
-        if is_gpu_worker:
-            from app.transcription.config import TranscriptionConfig
-
-            # Before the config is built: it reads GPU_CONCURRENT_REQUESTS, which sets
-            # CTranslate2's num_workers at load time (issue #1072).
-            reconcile_gpu_concurrent_requests()
-            configure_gpu_host_admission()
-            config = TranscriptionConfig.from_environment()
-            if config.device == "cuda":
-                import torch
-
-                from app.transcription import vram_budget
-                from app.transcription.model_manager import ModelManager
-
-                ModelManager.get_instance().ensure_models_loaded(config)
-                # Measure the card now that the models are resident, so their footprint
-                # (and anything else sharing the GPU) is outside the admission budget.
-                vram_budget.configure_from_device(config.device_index)
-
-                # Enable TF32 AFTER model loading. PyAnnote's fix_reproducibility()
-                # disables TF32 during Pipeline.from_pretrained(). Re-enabling here
-                # gives Whisper ~15-20% speedup on Ampere+ GPUs (RTX 3000+, A-series).
-                # pipeline.py also re-enables after each diarization run.
-                torch.backends.cuda.matmul.allow_tf32 = True
-                torch.backends.cudnn.allow_tf32 = True
-                logger.info("TF32 enabled for Tensor Core acceleration")
-
-                # Pin the model name so subsequent tasks use the loaded model,
-                # even if the admin changes the DB setting before restarting.
-                TranscriptionConfig.pin_model(config.model_name)
-
-                # Say which model this worker now serves, so the Settings page can confirm a
-                # model switch instead of guessing (#1246). One bounded Redis SET; never raises.
-                from app.services.local_models import worker_report
-
-                worker_report.report_loaded_model(
-                    getattr(kwargs.get("sender"), "hostname", None) or socket.gethostname(),
-                    config.model_name,
-                )
-
-                logger.info(
-                    "GPU models preloaded and pinned "
-                    f"(model={config.model_name}, "
-                    f"concurrent_requests={config.concurrent_requests})"
-                )
-        else:
-            logger.info("Skipping GPU model preload (PRELOAD_GPU_MODELS not set)")
-    except Exception as e:  # preload only warms a cache; the first task loads the model
-        logger.warning(f"GPU model preloading skipped: {e}", exc_info=True)
-
     # CPU lightweight model preloading
     if env_bool("PRELOAD_CPU_WHISPER", False):
         try:

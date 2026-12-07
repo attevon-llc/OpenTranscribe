@@ -2,8 +2,11 @@
 //!
 //! speakrs' models are `&mut` and used by one thread at a time, so a single thread takes work
 //! from one [`ClassQueue`] and runs it: **diarization units** (one recording, or up to
-//! `max_files_per_unit` of the same class) and **embed units** (windows from any waiting
-//! requests, up to `max_windows_per_unit`). One queue, not one per kind, because one class
+//! `max_files_per_unit` of the same class), **embed units** (windows from any waiting
+//! requests, up to `max_windows_per_unit`) and **live units** (one tick of live diarization:
+//! the segmentation of every session's window, or the masked embeddings of their local
+//! speakers, as one backend call; they are already batched across sessions by their caller and
+//! do not wait for company). One queue, not one per kind, because one class
 //! order has to hold across both: an interactive embed queued behind three bulk files runs
 //! after the unit in flight and before the other two files.
 //!
@@ -45,6 +48,10 @@ use crate::backend::{DiarBackend, DiarCapabilities, Finisher, HostPcm};
 use crate::error::DiarError;
 use crate::h2d::{self, Geometry};
 use crate::types::{DiarInput, DiarOptions, DiarTimings, Diarization, Vector};
+
+mod live;
+
+use self::live::LiveWork;
 
 const MODEL: ModelLabel = ModelLabel::SpeakrsCommunity1;
 const SAMPLE_RATE: f64 = 16_000.0;
@@ -123,6 +130,7 @@ impl EmbedWork {
 enum Work {
     Diar(DiarWork),
     Embed(EmbedWork),
+    Live(LiveWork),
 }
 
 impl Work {
@@ -130,6 +138,16 @@ impl Work {
         match self {
             Self::Diar(w) => w.common.id,
             Self::Embed(w) => w.common.id,
+            Self::Live(w) => w.common.id,
+        }
+    }
+
+    /// The queue slot it holds: a live unit counts against the embed queue (one live
+    /// diarizer keeps at most one unit waiting).
+    fn kind(&self) -> Kind {
+        match self {
+            Self::Diar(_) => Kind::Diar,
+            Self::Embed(_) | Self::Live(_) => Kind::Embed,
         }
     }
 }
@@ -488,6 +506,7 @@ impl<B: DiarBackend> Loop<B> {
             match head.item {
                 Work::Diar(w) => self.diar_unit(head.class, head.enqueued_at.into_std(), w),
                 Work::Embed(w) => self.embed_unit(w),
+                Work::Live(w) => self.live_unit(w),
             }
         }
         self.inner
@@ -507,17 +526,14 @@ impl<B: DiarBackend> Loop<B> {
                         .reply
                         .send((0..n).map(|_| Err(DiarError::RunnerStopped)).collect());
                 }
+                Work::Live(w) => w.fail(&DiarError::RunnerStopped),
             }
         }
     }
 
     /// Bookkeeping when an item leaves the queue.
     fn take(&self, q: &Queued<Work>) {
-        let kind = match q.item {
-            Work::Diar(_) => Kind::Diar,
-            Work::Embed(_) => Kind::Embed,
-        };
-        self.inner.release_slot(kind);
+        self.inner.release_slot(q.item.kind());
         self.inner.publish_depth(q.class);
         self.inner
             .metrics

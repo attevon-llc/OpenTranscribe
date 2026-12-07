@@ -4514,6 +4514,20 @@
           },
           "provider": {
             "$ref": "#/components/schemas/LLMProvider"
+          },
+          "provider_options": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Options"
           }
         },
         "required": [
@@ -9041,6 +9055,7 @@
         "enum": [
           "api_key",
           "aws",
+          "gcp_adc",
           "none"
         ],
         "title": "LLMCredentialKind",
@@ -9068,6 +9083,7 @@
           "bedrock",
           "groq",
           "gemini",
+          "vertex",
           "custom",
           "claude"
         ],
@@ -16404,6 +16420,14 @@
             "title": "Note Keys",
             "type": "array"
           },
+          "options": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProviderOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
           "provider": {
             "$ref": "#/components/schemas/LLMProvider"
           },
@@ -16451,6 +16475,54 @@
           "base_url_hint"
         ],
         "title": "ProviderDefaults",
+        "type": "object"
+      },
+      "ProviderOption": {
+        "description": "One non-secret setting a provider's form collects beside its credential.",
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "help_key": {
+            "title": "Help Key",
+            "type": "string"
+          },
+          "label_key": {
+            "title": "Label Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "suggested": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "label_key",
+          "help_key",
+          "required"
+        ],
+        "title": "ProviderOption",
         "type": "object"
       },
       "ProviderPolicyEntry": {
@@ -26819,6 +26891,20 @@
           "provider": {
             "$ref": "#/components/schemas/LLMProvider"
           },
+          "provider_options": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Options"
+          },
           "temperature": {
             "default": "0.3",
             "title": "Temperature",
@@ -26935,6 +27021,20 @@
           },
           "provider": {
             "$ref": "#/components/schemas/LLMProvider"
+          },
+          "provider_options": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Options"
           },
           "shared_at": {
             "anyOf": [
@@ -27142,6 +27242,20 @@
                 "type": "null"
               }
             ]
+          },
+          "provider_options": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Options"
           },
           "temperature": {
             "anyOf": [

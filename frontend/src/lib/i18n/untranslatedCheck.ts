@@ -36,6 +36,7 @@ export const SAME_IN_EVERY_LANGUAGE: Record<string, string> = {
   'llm.provider.bedrock': 'vendor or product name',
   'llm.provider.groq': 'vendor or product name',
   'llm.provider.gemini': 'vendor or product name',
+  'llm.provider.vertex': 'vendor or product name',
   'settings.authentication.ldap.title': 'protocol, standard or format term',
   'settings.authentication.ldap.bindDn': 'protocol, standard or format term',
   'settings.asrProvider.providers.deepgram': 'vendor or product name',

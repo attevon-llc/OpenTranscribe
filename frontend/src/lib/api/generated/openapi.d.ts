@@ -15766,6 +15766,10 @@ export interface components {
             /** Model Name */
             model_name: string;
             provider: components["schemas"]["LLMProvider"];
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: string;
+            } | null;
         };
         /**
          * ContentAccessAuditStatus
@@ -17792,7 +17796,7 @@ export interface components {
          * @description What the configuration row's ``api_key`` column holds.
          * @enum {string}
          */
-        LLMCredentialKind: "api_key" | "aws" | "none";
+        LLMCredentialKind: "api_key" | "aws" | "gcp_adc" | "none";
         /**
          * LLMModelDiscovery
          * @description Which model-listing route the settings UI calls for this provider.
@@ -17804,7 +17808,7 @@ export interface components {
          * @description Supported LLM providers
          * @enum {string}
          */
-        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "custom" | "claude";
+        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "vertex" | "custom" | "claude";
         /**
          * LLMSettingsStatus
          * @description Status information about user's LLM settings
@@ -20720,6 +20724,11 @@ export interface components {
              * @default []
              */
             note_keys: string[];
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["ProviderOption"][];
             provider: components["schemas"]["LLMProvider"];
             /**
              * Rejected Params
@@ -20746,6 +20755,27 @@ export interface components {
              * @default true
              */
             supports_custom_url: boolean;
+        };
+        /**
+         * ProviderOption
+         * @description One non-secret setting a provider's form collects beside its credential.
+         */
+        ProviderOption: {
+            /** Default */
+            default?: string | null;
+            /** Help Key */
+            help_key: string;
+            /** Label Key */
+            label_key: string;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /**
+             * Suggested
+             * @default []
+             */
+            suggested: string[];
         };
         /** ProviderPolicyEntry */
         ProviderPolicyEntry: {
@@ -25411,6 +25441,10 @@ export interface components {
             /** Name */
             name: string;
             provider: components["schemas"]["LLMProvider"];
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: string;
+            } | null;
             /**
              * Temperature
              * @default 0.3
@@ -25466,6 +25500,10 @@ export interface components {
             /** Owner Role */
             owner_role?: string | null;
             provider: components["schemas"]["LLMProvider"];
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: string;
+            } | null;
             /** Shared At */
             shared_at?: string | null;
             /** Temperature */
@@ -25522,6 +25560,10 @@ export interface components {
             /** Name */
             name?: string | null;
             provider?: components["schemas"]["LLMProvider"] | null;
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: string;
+            } | null;
             /** Temperature */
             temperature?: string | null;
         };

@@ -1472,6 +1472,18 @@
    "annotation": "<class 'int'>",
    "default": "512"
   },
+  "VERTEX_MODEL_NAME": {
+   "annotation": "<class 'str'>",
+   "default": "'google/gemini-3.8-flash'"
+  },
+  "VERTEX_PROJECT_ID": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "VERTEX_REGION": {
+   "annotation": "<class 'str'>",
+   "default": "'global'"
+  },
   "VLLM_API_KEY": {
    "annotation": "<class 'str'>",
    "default": "''"

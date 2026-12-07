@@ -73,6 +73,8 @@ EXPECTED_AUTH = {
     AuthScheme.X_API_KEY: {"x-api-key": "k", "anthropic-version": "2023-06-01"},
     AuthScheme.NONE: {},
     AuthScheme.AWS_SDK: {},
+    # The bearer is minted per request from the server's credentials, not from a stored key.
+    AuthScheme.GCP_ADC: {},
 }
 
 
@@ -121,11 +123,14 @@ def test_stream_usage_option_follows_the_spec(provider: LLMProvider) -> None:
 @pytest.mark.parametrize("provider", ALL)
 def test_env_prefix_names_real_settings(provider: LLMProvider) -> None:
     entry = spec(provider)
-    names = (
-        [f"{entry.env_prefix}_MODEL_NAME", f"{entry.env_prefix}_BASE_URL"]
-        if entry.env_prefix is not None
-        else []
-    )
+    names = [f"{entry.env_prefix}_MODEL_NAME"] if entry.env_prefix is not None else []
+    if entry.env_prefix is not None:
+        # A derived endpoint (Vertex) is filled from option settings, not a *_BASE_URL.
+        names += (
+            [o.env_setting for o in entry.options if o.env_setting]
+            if entry.options_base_url is not None
+            else [f"{entry.env_prefix}_BASE_URL"]
+        )
     if entry.env_prefix is not None and entry.credential is LLMCredentialKind.API_KEY:
         names.append(f"{entry.env_prefix}_API_KEY")
     missing = [name for name in names if not hasattr(settings, name)]

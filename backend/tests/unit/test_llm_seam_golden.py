@@ -27,7 +27,7 @@ environment-fallback rows do not read the host's settings). The reason is that t
 this suite's statement of "what every provider's seams do", and a provider the snapshot does
 not cover is one nobody reviewed. The extension is checked mechanically when it is made: every
 row the previous fixture held must be byte-identical in the new one, so the new provider can
-add rows but cannot move an existing provider's behaviour. Providers added so far: groq, gemini.
+add rows but cannot move an existing provider's behaviour. Providers added so far: groq, gemini, vertex.
 """
 
 from __future__ import annotations
@@ -39,13 +39,16 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from google.auth.credentials import Credentials
 
 from app.core.config import settings
 from app.core.enums import LLMProvider
+from app.services import llm_vertex_auth
 
 FIXTURE = Path(__file__).parent / "fixtures" / "llm_seam_golden.json"
 
 KEY = "golden-golden-golden"
+ADC_TOKEN = "golden-adc-token"
 BASE_URLS: dict[str, str | None] = {
     "none": None,
     "v1": "https://llm.example.test/v1",
@@ -86,6 +89,9 @@ ENV = {
     "GROQ_API_KEY": "env-groq-key",
     "GEMINI_MODEL_NAME": "env-gemini-model",
     "GEMINI_API_KEY": "env-gemini-key",
+    "VERTEX_MODEL_NAME": "env-vertex-model",
+    "VERTEX_PROJECT_ID": "env-vertex-project-1",
+    "VERTEX_REGION": "europe-west4",
     "GEMINI_BASE_URL": "https://gemini.example.test/v1beta/openai/",
     "GROQ_BASE_URL": "https://groq.example.test/openai/v1",
     "BEDROCK_MODEL_NAME": "env-bedrock-model",
@@ -100,6 +106,7 @@ ENV_VARIANTS: dict[str, dict[str, str]] = {
     "placeholder_vllm": {"VLLM_MODEL_NAME": "gpt-oss", "VLLM_BASE_URL": "http://localhost:8012/v1"},
     "placeholder_vllm_url": {"VLLM_BASE_URL": "http://localhost:8012/v1"},
     "no_region": {"BEDROCK_REGION": ""},
+    "no_project": {"VERTEX_PROJECT_ID": ""},
     "no_referer": {"OPENROUTER_HTTP_REFERER": ""},
 }
 RESPONSES: dict[str, dict[str, Any]] = {
@@ -121,10 +128,17 @@ RESPONSES: dict[str, dict[str, Any]] = {
 }
 
 
+class _GoldenCredentials(Credentials):
+    """ADC stand-in so Vertex's bearer is fixed, not read from the host's credentials."""
+
+    def refresh(self, request: object) -> None:
+        self.token = ADC_TOKEN
+
+
 def _redact(value: Any) -> Any:
     """The test key never appears in the snapshot; its position does."""
     if isinstance(value, str):
-        return value.replace(KEY, "<key>")
+        return value.replace(KEY, "<key>").replace(ADC_TOKEN, "<adc-token>")
     if isinstance(value, dict):
         return {k: _redact(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
@@ -389,6 +403,11 @@ def _topic_prefill_section() -> dict[str, Any]:
 def snapshot(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Every seam's output for every provider, as JSON-able data."""
     _apply_env(monkeypatch, {}, "")
+    monkeypatch.setattr(
+        llm_vertex_auth,
+        "default_token_source",
+        llm_vertex_auth.AdcTokenSource(resolver=_GoldenCredentials),
+    )
     data = {
         "providers": [str(p.value) for p in LLMProvider],
         "transport": _transport_section(),

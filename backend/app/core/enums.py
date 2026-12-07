@@ -331,6 +331,9 @@ class LLMProvider(enum.StrEnum):
     #: Google Gemini API through its OpenAI-compatible layer
     #: (https://aistudio.google.com/docs/openai).
     GEMINI = "gemini"
+    #: Google Vertex AI through its OpenAI-compatible endpoint, signed in with the server's
+    #: Application Default Credentials (``services/llm_vertex_auth.py``); no API key.
+    VERTEX = "vertex"
     CUSTOM = "custom"
     # Legacy - kept for backward compatibility with existing database records
     CLAUDE = "claude"  # Deprecated: use ANTHROPIC instead

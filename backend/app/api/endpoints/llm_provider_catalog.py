@@ -33,6 +33,17 @@ def _get_provider_defaults() -> list[schemas.ProviderDefaults]:
             base_url_hint=entry.catalog.base_url_hint,
             note_keys=list(entry.catalog.note_keys),
             rejected_params=sorted(entry.rejected_params),
+            options=[
+                schemas.ProviderOption(
+                    name=o.name,
+                    label_key=o.label_key,
+                    help_key=o.help_key,
+                    required=o.required,
+                    default=o.default,
+                    suggested=list(o.suggested),
+                )
+                for o in entry.options
+            ],
         )
         for entry in PROVIDERS.values()
         if entry.catalog is not None

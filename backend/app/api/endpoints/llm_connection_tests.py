@@ -25,6 +25,7 @@ from app.api.rate_limit import get_llm_outbound_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.core.exceptions import ServiceUnavailableError
+from app.core.llm_providers import effective_base_url
 from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
 from app.services import llm_context_window
@@ -140,12 +141,18 @@ def _run_connection_test(
             effective_api_key = None
             bedrock = _bedrock_for_test(db, test_request, current_user)
 
+        # A provider whose endpoint is derived from its options (Vertex) ignores base_url.
+        options = test_request.provider_options
+        if options is None and test_request.config_id:
+            stored = find_own_llm_config_by_uuid(db, test_request.config_id, current_user.id)
+            options = stored.provider_options if stored is not None else None
+
         # Create LLM config for testing
         llm_config = LLMConfig(
             provider=service_provider,
             model=test_request.model_name,
             api_key=effective_api_key,
-            base_url=test_request.base_url,
+            base_url=effective_base_url(service_provider, test_request.base_url, options),
             bedrock=bedrock,
         )
 
@@ -229,6 +236,7 @@ def _test_request_from_row(user_config: models.UserLLMSettings) -> schemas.Conne
         model_name=str(user_config.model_name),
         api_key=api_key,
         base_url=str(user_config.base_url) if user_config.base_url else None,
+        provider_options=user_config.provider_options,
         **aws,
     )
 
@@ -318,7 +326,11 @@ def _config_to_llm_config(db: Session, user_config: models.UserLLMSettings) -> L
         provider=ServiceLLMProvider(user_config.provider),
         model=str(user_config.model_name),
         api_key=api_key,
-        base_url=str(user_config.base_url) if user_config.base_url else None,
+        base_url=effective_base_url(
+            user_config.provider,
+            str(user_config.base_url) if user_config.base_url else None,
+            user_config.provider_options,
+        ),
         max_tokens=int(user_config.max_tokens),
         temperature=float(user_config.temperature),
         bedrock=bedrock,

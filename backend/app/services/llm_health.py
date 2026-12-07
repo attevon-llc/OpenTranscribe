@@ -8,8 +8,8 @@ from app.core.llm_providers import ModelsProbe
 from app.core.llm_providers import spec
 from app.services.bedrock_settings import resolve_region
 from app.services.llm_types import PROVIDERS_REQUIRING_API_KEY
-from app.services.llm_types import SDK_PROVIDERS
 from app.services.llm_types import LLMHost
+from app.services.llm_vertex_auth import AdcCredentialsError
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +132,9 @@ class LLMHealthMixin(LLMHost):
                         f"Connection test failed with status {http_response.status_code} at {models_url}",
                     )
 
+        except AdcCredentialsError as e:
+            # A fixed sentence about THIS server's Google credentials, safe to show.
+            return False, str(e)
         except Exception as e:
             # validate_connection's other caller (llm_settings.py) dials a
             # caller-supplied endpoint, where the dial result IS the product.
@@ -150,12 +153,16 @@ class LLMHealthMixin(LLMHost):
         Returns:
             True if LLM is available, False otherwise
         """
-        if self.config.provider in SDK_PROVIDERS:
-            # No HTTP models endpoint and no base_url to build one from, so the probe
-            # below would always report "down" (issue #1046) while the tasks, which
-            # never call this, run fine. Construction already required what actually
-            # gates an SDK call (model ID and region, see `_get_provider_config`) --
-            # the same answer `is_configured_for_user` gives.
+        if spec(self.config.provider).models_probe is ModelsProbe.NONE:
+            # No HTTP models endpoint to ask, so the probe below would always report "down"
+            # (issue #1046) while the tasks, which never call this, run fine. Construction
+            # already required what actually gates the call (Bedrock: model ID and region,
+            # see `_get_provider_config`), the same answer `is_configured_for_user` gives.
+            # Vertex also needs a token its credentials can mint; building the headers asks.
+            try:
+                self._get_headers()
+            except AdcCredentialsError:
+                return False
             return bool(self.config.model)
 
         try:

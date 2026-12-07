@@ -26,6 +26,7 @@ Two kinds of fact deliberately stay OUT of the spec:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -52,6 +53,9 @@ class AuthScheme(StrEnum):
     NONE = "none"
     #: The vendor SDK signs the request from AWS credentials; no header is built here.
     AWS_SDK = "aws_sdk"
+    #: ``Authorization: Bearer <access token>`` minted from the server's Google Application
+    #: Default Credentials per request (``services/llm_vertex_auth``); no key is stored.
+    GCP_ADC = "gcp_adc"
 
 
 class StreamDialect(StrEnum):
@@ -80,6 +84,8 @@ class LLMCredentialKind(StrEnum):
     API_KEY = "api_key"
     #: An encrypted JSON blob of AWS region and credentials (``services/bedrock_settings``).
     AWS = "aws"
+    #: Nothing is stored: the server's own Google Application Default Credentials sign in.
+    GCP_ADC = "gcp_adc"
     #: Nothing the provider uses.
     NONE = "none"
 
@@ -163,6 +169,41 @@ def _openrouter_headers() -> dict[str, str]:
 
 
 @dataclass(frozen=True)
+class OptionField:
+    """A non-secret setting a provider needs besides its credential (Vertex: project, region).
+
+    Stored in ``user_llm_settings.provider_options``; validated here so no provider-specific
+    column or schema branch is needed.
+    """
+
+    name: str
+    #: i18n keys for the settings form's label and help text.
+    label_key: str
+    help_key: str
+    #: The whole value must match (``re.fullmatch``); also what keeps it safe inside a URL.
+    pattern: str
+    required: bool = True
+    default: str | None = None
+    suggested: tuple[str, ...] = ()
+    #: The ``settings`` attribute that fills it for the environment-selected system provider.
+    env_setting: str | None = None
+
+
+def _vertex_base_url(options: Mapping[str, str]) -> str:
+    """Vertex's OpenAI-compatible root for ``project_id`` and ``region``.
+
+    ``global`` uses the unprefixed host; a region uses ``<region>-aiplatform.googleapis.com``
+    (https://docs.cloud.google.com/vertex-ai/generative-ai/docs/start/openai). The options are
+    pattern-checked, so neither can add a path, port or host.
+    """
+    project, region = options["project_id"], options["region"]
+    host = (
+        "aiplatform.googleapis.com" if region == "global" else f"{region}-aiplatform.googleapis.com"
+    )
+    return f"https://{host}/v1/projects/{project}/locations/{region}/endpoints/openapi"
+
+
+@dataclass(frozen=True)
 class CatalogEntry:
     """What ``GET /llm-settings/providers`` shows for a provider (copy, not behaviour)."""
 
@@ -214,6 +255,11 @@ class ProviderSpec:
     #: Prefix the vendor's models list puts on every id but its chat endpoint does not take
     #: (Gemini lists ``models/gemini-3.8-flash`` and is called with ``gemini-3.8-flash``).
     listed_model_prefix: str = ""
+    #: Non-secret settings the provider needs (see :class:`OptionField`).
+    options: tuple[OptionField, ...] = ()
+    #: Options -> the base URL the chat endpoint hangs off, for a provider whose endpoint
+    #: is derived from them rather than typed; its ``base_url`` column is then ignored.
+    options_base_url: Callable[[Mapping[str, str]], str] | None = None
     #: ``None`` = not offered in the catalog (a legacy alias kept for stored rows).
     catalog: CatalogEntry | None = None
     #: Prices are looked up in the first-party Anthropic table (``chat/pricing.py``).
@@ -480,6 +526,78 @@ _SPECS: tuple[ProviderSpec, ...] = (
         ),
     ),
     ProviderSpec(
+        provider=LLMProvider.VERTEX,
+        default_chat_url=None,
+        url_builder=append_chat_completions,
+        auth=AuthScheme.GCP_ADC,
+        credential=LLMCredentialKind.GCP_ADC,
+        requires_api_key=False,
+        stream_dialect=StreamDialect.OPENAI_SSE,
+        # Vertex lists no stream_options and ignores unsupported parameters, so no usage chunk
+        # is expected; token counts are estimates and the docs say so (plan section 8.3).
+        accepts_stream_usage_option=False,
+        # The OpenAI-compatible path documents no models list.
+        discovery=LLMModelDiscovery.NONE,
+        models_probe=ModelsProbe.NONE,
+        # A real one-token generation: it proves the server's IAM identity may invoke the
+        # model, which a list cannot.
+        connection_test=ConnectionTest.CHAT_PING,
+        supports_custom_url=False,
+        env_prefix="VERTEX",
+        options=(
+            OptionField(
+                name="project_id",
+                label_key="llm.option.vertex.projectId",
+                help_key="llm.option.vertex.projectIdHelp",
+                # A Google Cloud project id: 6-30 chars, lowercase letters, digits, hyphens,
+                # starting with a letter, not ending in a hyphen.
+                pattern=r"[a-z][a-z0-9-]{4,28}[a-z0-9]",
+                env_setting="VERTEX_PROJECT_ID",
+            ),
+            OptionField(
+                name="region",
+                label_key="llm.option.vertex.region",
+                help_key="llm.option.vertex.regionHelp",
+                pattern=r"global|[a-z]+-[a-z]+[0-9]+",
+                required=False,
+                default="global",
+                suggested=(
+                    "global",
+                    "us-central1",
+                    "us-east4",
+                    "europe-west1",
+                    "europe-west4",
+                    "asia-northeast1",
+                    "asia-southeast1",
+                ),
+                env_setting="VERTEX_REGION",
+            ),
+        ),
+        options_base_url=_vertex_base_url,
+        catalog=CatalogEntry(
+            # GA on https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models; the
+            # OpenAI-compatible endpoint takes the publisher-prefixed id.
+            default_model="google/gemini-3.8-flash",
+            default_base_url=None,
+            max_context_length=1048576,
+            description=(
+                "Google Vertex AI (Gemini) through its OpenAI-compatible endpoint. Signs in "
+                "with this server's own Google Cloud credentials; no API key."
+            ),
+            base_url_hint=LLMBaseUrlHint.NONE,
+            suggested_regions=(
+                "global",
+                "us-central1",
+                "us-east4",
+                "europe-west1",
+                "europe-west4",
+                "asia-northeast1",
+                "asia-southeast1",
+            ),
+            note_keys=("llm.note.vertex.credentials",),
+        ),
+    ),
+    ProviderSpec(
         provider=LLMProvider.CUSTOM,
         default_chat_url=None,
         url_builder=openai_chat_url,
@@ -545,6 +663,76 @@ def env_model_name(provider: object) -> str:
     from app.core.config import settings
 
     return str(getattr(settings, f"{found.env_prefix}_MODEL_NAME", "") or "")
+
+
+def validate_options(
+    provider: LLMProvider | str, raw: Mapping[str, object] | None
+) -> dict[str, str] | None:
+    """The provider's options, normalised (blanks dropped, defaults applied) and checked.
+
+    Raises:
+        ValueError: An unknown or malformed option, a missing required one, or options given
+            to a provider that takes none. The message never echoes a value.
+    """
+    fields = spec(provider).options
+    if not fields:
+        if raw:
+            raise ValueError(f"{LLMProvider(provider).value} takes no provider options")
+        return None
+    given = {
+        str(k): str(v).strip() for k, v in (raw or {}).items() if v is not None and str(v).strip()
+    }
+    unknown = sorted(set(given) - {f.name for f in fields})
+    if unknown:
+        raise ValueError(f"unknown provider option: {', '.join(unknown)}")
+    out: dict[str, str] = {}
+    for option in fields:
+        value = given.get(option.name) or option.default
+        if not value:
+            if option.required:
+                raise ValueError(f"{option.name} is required")
+            continue
+        if not re.fullmatch(option.pattern, value):
+            raise ValueError(f"{option.name} is not valid")
+        out[option.name] = value
+    return out
+
+
+def effective_base_url(
+    provider: LLMProvider | str, base_url: str | None, options: Mapping[str, object] | None
+) -> str | None:
+    """The base URL a service is built with: derived from ``options`` where the spec says so.
+
+    A provider with ``options_base_url`` ignores the stored ``base_url`` entirely (so a
+    caller-supplied one cannot redirect it); incomplete or invalid options give ``None``,
+    which the service constructor refuses as an unusable configuration.
+    """
+    found = find_spec(provider)
+    if found is None or found.options_base_url is None:
+        return base_url
+    try:
+        valid = validate_options(found.provider, options)
+    except ValueError:
+        return None
+    return found.options_base_url(valid or {})
+
+
+def env_options(provider: LLMProvider | str) -> dict[str, str]:
+    """The options the environment fills for the system-selected ``provider`` (blanks kept out)."""
+    from app.core.config import settings
+
+    values = {
+        f.name: str(getattr(settings, f.env_setting) or "")
+        for f in spec(provider).options
+        if f.env_setting
+    }
+    return {k: v for k, v in values.items() if v}
+
+
+def uses_adc_credentials(provider: object) -> bool:
+    """Whether ``provider`` signs in with the server's Google Application Default Credentials."""
+    found = find_spec(provider)
+    return found is not None and found.credential is LLMCredentialKind.GCP_ADC
 
 
 def providers_where(predicate: Callable[[ProviderSpec], bool]) -> frozenset[LLMProvider]:

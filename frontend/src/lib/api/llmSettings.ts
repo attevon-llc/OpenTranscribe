@@ -13,6 +13,7 @@ export type LLMProvider =
   | 'bedrock'
   | 'groq'
   | 'gemini'
+  | 'vertex'
   | 'custom';
 
 type ConnectionStatus = 'success' | 'failed' | 'pending' | 'untested';
@@ -246,6 +247,7 @@ const LLM_PROVIDER_DISPLAY_KEYS: Record<string, string> = {
   bedrock: 'llm.provider.bedrock',
   groq: 'llm.provider.groq',
   gemini: 'llm.provider.gemini',
+  vertex: 'llm.provider.vertex',
   custom: 'llm.provider.custom',
 };
 

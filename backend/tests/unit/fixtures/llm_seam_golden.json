@@ -113,6 +113,25 @@
    },
    {
     "default_base_url": null,
+    "default_model": "google/gemini-3.8-flash",
+    "description": "Google Vertex AI (Gemini) through its OpenAI-compatible endpoint. Signs in with this server's own Google Cloud credentials; no API key.",
+    "max_context_length": 1048576,
+    "provider": "vertex",
+    "requires_api_key": false,
+    "suggested_models": [],
+    "suggested_regions": [
+     "global",
+     "us-central1",
+     "us-east4",
+     "europe-west1",
+     "europe-west4",
+     "asia-northeast1",
+     "asia-southeast1"
+    ],
+    "supports_custom_url": false
+   },
+   {
+    "default_base_url": null,
     "default_model": "",
     "description": "Any OpenAI-compatible endpoint not covered above \u2014 point it at a self-hosted or third-party server by base URL and model name.",
     "max_context_length": null,
@@ -132,6 +151,7 @@
    "bedrock",
    "groq",
    "gemini",
+   "vertex",
    "custom"
   ]
  },
@@ -1128,6 +1148,76 @@
   "openrouter|v1|key|validate_dialled": [
    "https://llm.example.test/v1/models"
   ],
+  "vertex|none|blank": {
+   "construct": "ValueError"
+  },
+  "vertex|none|key": {
+   "construct": "ValueError"
+  },
+  "vertex|ollama_native|blank|health": true,
+  "vertex|ollama_native|blank|health_dialled": [],
+  "vertex|ollama_native|blank|probe_url": "http://ollama.example.test:11434/models",
+  "vertex|ollama_native|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "vertex|ollama_native|blank|raw_dialled": [
+   "http://ollama.example.test:11434/chat/completions"
+  ],
+  "vertex|ollama_native|blank|validate": [
+   false,
+   "Connection failed (LLMEndpointBlockedError)"
+  ],
+  "vertex|ollama_native|blank|validate_dialled": [
+   "http://ollama.example.test:11434/chat/completions"
+  ],
+  "vertex|ollama_native|key|health": true,
+  "vertex|ollama_native|key|health_dialled": [],
+  "vertex|ollama_native|key|probe_url": "http://ollama.example.test:11434/models",
+  "vertex|ollama_native|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "vertex|ollama_native|key|raw_dialled": [
+   "http://ollama.example.test:11434/chat/completions"
+  ],
+  "vertex|ollama_native|key|validate": [
+   false,
+   "Connection failed (LLMEndpointBlockedError)"
+  ],
+  "vertex|ollama_native|key|validate_dialled": [
+   "http://ollama.example.test:11434/chat/completions"
+  ],
+  "vertex|v1|blank|health": true,
+  "vertex|v1|blank|health_dialled": [],
+  "vertex|v1|blank|probe_url": "https://llm.example.test/v1/models",
+  "vertex|v1|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "vertex|v1|blank|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "vertex|v1|blank|validate": [
+   false,
+   "Connection failed (LLMEndpointBlockedError)"
+  ],
+  "vertex|v1|blank|validate_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "vertex|v1|key|health": true,
+  "vertex|v1|key|health_dialled": [],
+  "vertex|v1|key|probe_url": "https://llm.example.test/v1/models",
+  "vertex|v1|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "vertex|v1|key|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "vertex|v1|key|validate": [
+   false,
+   "Connection failed (LLMEndpointBlockedError)"
+  ],
+  "vertex|v1|key|validate_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
   "vllm|none|blank": {
    "construct": "ValueError"
   },
@@ -1298,6 +1388,17 @@
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
   ],
+  "complete|vertex|provider_config": [
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
+  "complete|vertex|system_provider": [
+   "vertex",
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
   "complete|vllm|provider_config": [
    "env-vllm-model",
    "env-vllm-key",
@@ -1345,6 +1446,10 @@
    null,
    null
   ],
+  "credentials_from_row|vertex|no_key": [
+   null,
+   null
+  ],
   "credentials_from_row|vllm|no_key": [
    null,
    null
@@ -1385,6 +1490,17 @@
   "no_keys|openai|system_provider": null,
   "no_keys|openrouter|provider_config": null,
   "no_keys|openrouter|system_provider": null,
+  "no_keys|vertex|provider_config": [
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
+  "no_keys|vertex|system_provider": [
+   "vertex",
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
   "no_keys|vllm|provider_config": [
    "env-vllm-model",
    null,
@@ -1423,8 +1539,113 @@
   "no_models|openai|system_provider": null,
   "no_models|openrouter|provider_config": null,
   "no_models|openrouter|system_provider": null,
+  "no_models|vertex|provider_config": null,
+  "no_models|vertex|system_provider": null,
   "no_models|vllm|provider_config": null,
   "no_models|vllm|system_provider": null,
+  "no_project|anthropic|provider_config": [
+   "env-anthropic-model",
+   "env-anthropic-key",
+   "https://anthropic.example.test"
+  ],
+  "no_project|anthropic|system_provider": [
+   "anthropic",
+   "env-anthropic-model",
+   "env-anthropic-key",
+   "https://anthropic.example.test"
+  ],
+  "no_project|bedrock|provider_config": [
+   "env-bedrock-model",
+   null,
+   null
+  ],
+  "no_project|bedrock|system_provider": [
+   "bedrock",
+   "env-bedrock-model",
+   null,
+   null
+  ],
+  "no_project|claude|provider_config": [
+   "env-anthropic-model",
+   "env-anthropic-key",
+   "https://anthropic.example.test"
+  ],
+  "no_project|claude|system_provider": [
+   "claude",
+   "env-anthropic-model",
+   "env-anthropic-key",
+   "https://anthropic.example.test"
+  ],
+  "no_project|custom|provider_config": null,
+  "no_project|custom|system_provider": null,
+  "no_project|gemini|provider_config": [
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
+  "no_project|gemini|system_provider": [
+   "gemini",
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
+  "no_project|groq|provider_config": [
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
+  "no_project|groq|system_provider": [
+   "groq",
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
+  "no_project|ollama|provider_config": [
+   "env-ollama-model",
+   null,
+   "http://ollama.example.test:11434"
+  ],
+  "no_project|ollama|system_provider": [
+   "ollama",
+   "env-ollama-model",
+   null,
+   "http://ollama.example.test:11434"
+  ],
+  "no_project|openai|provider_config": [
+   "env-openai-model",
+   "env-openai-key",
+   "https://openai.example.test/v1"
+  ],
+  "no_project|openai|system_provider": [
+   "openai",
+   "env-openai-model",
+   "env-openai-key",
+   "https://openai.example.test/v1"
+  ],
+  "no_project|openrouter|provider_config": [
+   "env-openrouter-model",
+   "env-openrouter-key",
+   "https://openrouter.example.test/api/v1"
+  ],
+  "no_project|openrouter|system_provider": [
+   "openrouter",
+   "env-openrouter-model",
+   "env-openrouter-key",
+   "https://openrouter.example.test/api/v1"
+  ],
+  "no_project|vertex|provider_config": null,
+  "no_project|vertex|system_provider": null,
+  "no_project|vllm|provider_config": [
+   "env-vllm-model",
+   "env-vllm-key",
+   "https://vllm.example.test/v1"
+  ],
+  "no_project|vllm|system_provider": [
+   "vllm",
+   "env-vllm-model",
+   "env-vllm-key",
+   "https://vllm.example.test/v1"
+  ],
   "no_referer|anthropic|provider_config": [
    "env-anthropic-model",
    "env-anthropic-key",
@@ -1514,6 +1735,17 @@
    "env-openrouter-model",
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
+  ],
+  "no_referer|vertex|provider_config": [
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
+  "no_referer|vertex|system_provider": [
+   "vertex",
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
   ],
   "no_referer|vllm|provider_config": [
    "env-vllm-model",
@@ -1606,6 +1838,17 @@
    "env-openrouter-model",
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
+  ],
+  "no_region|vertex|provider_config": [
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
+  "no_region|vertex|system_provider": [
+   "vertex",
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
   ],
   "no_region|vllm|provider_config": [
    "env-vllm-model",
@@ -1708,6 +1951,17 @@
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
   ],
+  "placeholder_vllm_url|vertex|provider_config": [
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
+  "placeholder_vllm_url|vertex|system_provider": [
+   "vertex",
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
   "placeholder_vllm_url|vllm|provider_config": null,
   "placeholder_vllm_url|vllm|system_provider": null,
   "placeholder_vllm|anthropic|provider_config": [
@@ -1799,6 +2053,17 @@
    "env-openrouter-model",
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
+  ],
+  "placeholder_vllm|vertex|provider_config": [
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
+  ],
+  "placeholder_vllm|vertex|system_provider": [
+   "vertex",
+   "env-vertex-model",
+   null,
+   "https://europe-west4-aiplatform.googleapis.com/v1/projects/env-vertex-project-1/locations/europe-west4/endpoints/openapi"
   ],
   "placeholder_vllm|vllm|provider_config": null,
   "placeholder_vllm|vllm|system_provider": null
@@ -1985,6 +2250,30 @@
    "Content-Type": "application/json"
   },
   "openrouter|none|referer=True": {
+   "Content-Type": "application/json"
+  },
+  "vertex|blank|referer=False": {
+   "Authorization": "Bearer <adc-token>",
+   "Content-Type": "application/json"
+  },
+  "vertex|blank|referer=True": {
+   "Authorization": "Bearer <adc-token>",
+   "Content-Type": "application/json"
+  },
+  "vertex|key|referer=False": {
+   "Authorization": "Bearer <adc-token>",
+   "Content-Type": "application/json"
+  },
+  "vertex|key|referer=True": {
+   "Authorization": "Bearer <adc-token>",
+   "Content-Type": "application/json"
+  },
+  "vertex|none|referer=False": {
+   "Authorization": "Bearer <adc-token>",
+   "Content-Type": "application/json"
+  },
+  "vertex|none|referer=True": {
+   "Authorization": "Bearer <adc-token>",
    "Content-Type": "application/json"
   },
   "vllm|blank|referer=False": {
@@ -9838,6 +10127,873 @@
    "include_usage": true
   },
   "openrouter|parser": "OpenAISSEParser",
+  "vertex|claude-3-5-sonnet|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-3-5-sonnet|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-3-5-sonnet|default|stream_options": null,
+  "vertex|claude-3-5-sonnet|is_reasoning": false,
+  "vertex|claude-3-5-sonnet|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-3-5-sonnet|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-3-5-sonnet|ollama_format|stream_options": null,
+  "vertex|claude-3-5-sonnet|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-3-5-sonnet|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-3-5-sonnet|penalties|stream_options": null,
+  "vertex|claude-3-5-sonnet|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-3-5-sonnet|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-3-5-sonnet|prefill_json|stream_options": null,
+  "vertex|claude-3-5-sonnet|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "vertex|claude-3-5-sonnet|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "vertex|claude-3-5-sonnet|sampling|stream_options": null,
+  "vertex|claude-3-5-sonnet|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-3-5-sonnet|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-3-5-sonnet|thinking_control|stream_options": null,
+  "vertex|claude-3-5-sonnet|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-3-5-sonnet|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-3-5-sonnet|thinking_off|stream_options": null,
+  "vertex|claude-haiku-4-5|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-haiku-4-5|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-haiku-4-5|default|stream_options": null,
+  "vertex|claude-haiku-4-5|is_reasoning": false,
+  "vertex|claude-haiku-4-5|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-haiku-4-5|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-haiku-4-5|ollama_format|stream_options": null,
+  "vertex|claude-haiku-4-5|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-haiku-4-5|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-haiku-4-5|penalties|stream_options": null,
+  "vertex|claude-haiku-4-5|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-haiku-4-5|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-haiku-4-5|prefill_json|stream_options": null,
+  "vertex|claude-haiku-4-5|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "vertex|claude-haiku-4-5|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "vertex|claude-haiku-4-5|sampling|stream_options": null,
+  "vertex|claude-haiku-4-5|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-haiku-4-5|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-haiku-4-5|thinking_control|stream_options": null,
+  "vertex|claude-haiku-4-5|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|claude-haiku-4-5|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|claude-haiku-4-5|thinking_off|stream_options": null,
+  "vertex|extract|claude_shape": {
+   "raised": "LLMResponseError"
+  },
+  "vertex|extract|ollama_shape": {
+   "raised": "LLMResponseError"
+  },
+  "vertex|extract|openai_shape": [
+   "oa",
+   7,
+   "stop"
+  ],
+  "vertex|golden-model|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|golden-model|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|golden-model|default|stream_options": null,
+  "vertex|golden-model|is_reasoning": false,
+  "vertex|golden-model|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|golden-model|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|golden-model|ollama_format|stream_options": null,
+  "vertex|golden-model|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|golden-model|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|golden-model|penalties|stream_options": null,
+  "vertex|golden-model|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|golden-model|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|golden-model|prefill_json|stream_options": null,
+  "vertex|golden-model|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "vertex|golden-model|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "vertex|golden-model|sampling|stream_options": null,
+  "vertex|golden-model|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|golden-model|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|golden-model|thinking_control|stream_options": null,
+  "vertex|golden-model|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|golden-model|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|golden-model|thinking_off|stream_options": null,
+  "vertex|gpt-5-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|gpt-5-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|gpt-5-mini|default|stream_options": null,
+  "vertex|gpt-5-mini|is_reasoning": false,
+  "vertex|gpt-5-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|gpt-5-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|gpt-5-mini|ollama_format|stream_options": null,
+  "vertex|gpt-5-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|gpt-5-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|gpt-5-mini|penalties|stream_options": null,
+  "vertex|gpt-5-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|gpt-5-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|gpt-5-mini|prefill_json|stream_options": null,
+  "vertex|gpt-5-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "vertex|gpt-5-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "vertex|gpt-5-mini|sampling|stream_options": null,
+  "vertex|gpt-5-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|gpt-5-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|gpt-5-mini|thinking_control|stream_options": null,
+  "vertex|gpt-5-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|gpt-5-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|gpt-5-mini|thinking_off|stream_options": null,
+  "vertex|o3-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|o3-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|o3-mini|default|stream_options": null,
+  "vertex|o3-mini|is_reasoning": false,
+  "vertex|o3-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|o3-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|o3-mini|ollama_format|stream_options": null,
+  "vertex|o3-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|o3-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|o3-mini|penalties|stream_options": null,
+  "vertex|o3-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|o3-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|o3-mini|prefill_json|stream_options": null,
+  "vertex|o3-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "vertex|o3-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "vertex|o3-mini|sampling|stream_options": null,
+  "vertex|o3-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|o3-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|o3-mini|thinking_control|stream_options": null,
+  "vertex|o3-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "vertex|o3-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "vertex|o3-mini|thinking_off|stream_options": null,
+  "vertex|parser": "OpenAISSEParser",
   "vllm|claude-3-5-sonnet|default": {
    "chat_template_kwargs": {
     "enable_thinking": true
@@ -11162,6 +12318,9 @@
   "unknown|claude-haiku-4-5": null,
   "unknown|claude-haiku-4-5-20251001": null,
   "unknown|gpt-4o-mini": null,
+  "vertex|claude-haiku-4-5": null,
+  "vertex|claude-haiku-4-5-20251001": null,
+  "vertex|gpt-4o-mini": null,
   "vllm|claude-haiku-4-5": null,
   "vllm|claude-haiku-4-5-20251001": null,
   "vllm|gpt-4o-mini": null,
@@ -11178,6 +12337,7 @@
   "bedrock",
   "groq",
   "gemini",
+  "vertex",
   "custom",
   "claude"
  ],
@@ -11233,6 +12393,12 @@
   "openrouter|False|has_api_key": false,
   "openrouter|True|has_api_key": true,
   "openrouter|aws_public": [
+   null,
+   false
+  ],
+  "vertex|False|has_api_key": false,
+  "vertex|True|has_api_key": true,
+  "vertex|aws_public": [
    null,
    false
   ],
@@ -11361,6 +12527,19 @@
     "<documents>\n<documen"
    ]
   },
+  "vertex": {
+   "count": 2,
+   "kwargs": [
+    [
+     "temperature",
+     0.1
+    ]
+   ],
+   "tail": [
+    "user",
+    "<documents>\n<documen"
+   ]
+  },
   "vllm": {
    "count": 2,
    "kwargs": [
@@ -11440,6 +12619,13 @@
     "root": true,
     "v1": true
    },
+   "vertex": {
+    "none": false,
+    "ollama_native": true,
+    "padded": true,
+    "root": true,
+    "v1": true
+   },
    "vllm": {
     "none": false,
     "ollama_native": true,
@@ -11459,6 +12645,7 @@
     "ollama": "http://localhost:11434/api/chat",
     "openai": "https://api.openai.com/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+    "vertex": null,
     "vllm": null
    },
    "ollama_native": {
@@ -11471,6 +12658,7 @@
     "ollama": "http://ollama.example.test:11434/api/chat",
     "openai": "http://ollama.example.test:11434/v1/chat/completions",
     "openrouter": "http://ollama.example.test:11434/v1/chat/completions",
+    "vertex": "http://ollama.example.test:11434/chat/completions",
     "vllm": "http://ollama.example.test:11434/v1/chat/completions"
    },
    "padded": {
@@ -11483,6 +12671,7 @@
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
+    "vertex": "https://llm.example.test/v1/chat/completions",
     "vllm": "https://llm.example.test/v1/chat/completions"
    },
    "root": {
@@ -11495,6 +12684,7 @@
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
+    "vertex": "https://llm.example.test/chat/completions",
     "vllm": "https://llm.example.test/v1/chat/completions"
    },
    "v1": {
@@ -11507,6 +12697,7 @@
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
+    "vertex": "https://llm.example.test/v1/chat/completions",
     "vllm": "https://llm.example.test/v1/chat/completions"
    }
   }

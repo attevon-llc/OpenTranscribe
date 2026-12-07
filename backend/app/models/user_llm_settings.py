@@ -14,6 +14,7 @@ from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import Text
 from sqlalchemy import UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
@@ -57,6 +58,10 @@ class UserLLMSettings(Base):
     model_name: Mapped[str] = mapped_column(String(100), nullable=False)
     api_key: Mapped[str | None] = mapped_column(Text, nullable=True)  # Encrypted API key
     base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)  # Custom endpoint URL
+
+    #: Non-secret provider settings (Vertex: ``project_id``, ``region``); the allowed keys
+    #: and their patterns are the provider's ``ProviderSpec.options``. NULL = none.
+    provider_options: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
 
     # Optional settings
     max_tokens: Mapped[int] = mapped_column(

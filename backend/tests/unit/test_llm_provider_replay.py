@@ -18,6 +18,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
+from google.auth.credentials import Credentials
 from urllib3.util.retry import Retry
 
 from app.core.config import settings
@@ -25,6 +26,7 @@ from app.core.enums import LLMProvider
 from app.core.exceptions import LLMResponseError
 from app.core.llm_providers import spec
 from app.services import llm_budget
+from app.services import llm_vertex_auth
 from app.services.llm_service import LLMService
 from app.services.llm_types import LLMConfig
 from tests.fixtures.llm_provider_replay import FIXTURES
@@ -64,6 +66,14 @@ def _registered() -> list[LLMProvider]:
 
 PROVIDERS = _registered()
 MESSAGES = [{"role": "user", "content": "Say hello."}]
+ADC_TOKEN = "ya29.replay-adc-token"
+
+
+class _StubCredentials(Credentials):
+    """ADC stand-in: no token until refreshed, then ``ADC_TOKEN`` with no expiry."""
+
+    def refresh(self, request: object) -> None:
+        self.token = ADC_TOKEN
 
 
 def test_every_fixture_set_belongs_to_a_registered_provider() -> None:
@@ -80,23 +90,32 @@ class World:
     server: ReplayServer
     service: LLMService
     provider: LLMProvider
+    #: What the vendor must receive as the bearer: the API key, or Vertex's ADC access token.
+    secret: str
 
 
 @pytest.fixture(autouse=True)
 def _allow_local_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "LLM_ALLOW_PRIVATE_ENDPOINTS", True)
+    monkeypatch.setattr(
+        llm_vertex_auth,
+        "default_token_source",
+        llm_vertex_auth.AdcTokenSource(resolver=_StubCredentials),
+    )
 
 
 @pytest.fixture(params=PROVIDERS, ids=[p.value for p in PROVIDERS])
 def world(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     provider: LLMProvider = request.param
-    server = ReplayServer(provider.value, expected_bearer=KEY).start()
+    signs_in_with_adc = spec(provider).auth.value == "gcp_adc"
+    secret = ADC_TOKEN if signs_in_with_adc else KEY
+    server = ReplayServer(provider.value, expected_bearer=secret).start()
     try:
         service = LLMService(
             LLMConfig(
                 provider=provider,
                 model=MODEL[provider.value],
-                api_key=KEY,
+                api_key=None if signs_in_with_adc else KEY,
                 base_url=server.url + BASE_PATH[provider.value],
                 max_tokens=8192,
             )
@@ -104,7 +123,7 @@ def world(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> It
         # One attempt: the 429 test must not sit through the production backoff.
         service._retry_strategy = Retry(total=0)
         monkeypatch.setattr(service, "_reserve_budget", lambda m, kw: llm_budget.NO_RESERVATION)
-        yield World(server, service, provider)
+        yield World(server, service, provider, secret)
     finally:
         server.stop()
 
@@ -121,7 +140,7 @@ def test_chat_goes_to_the_vendors_path_with_the_key_in_the_vendors_header(world:
     assert response.content == "Hello from the replay."
     (sent,) = world.server.chat_requests()
     assert sent.path == CHAT_PATH[world.provider.value]
-    assert sent.headers["authorization"] == f"Bearer {KEY}"
+    assert sent.headers["authorization"] == f"Bearer {world.secret}"
     assert sent.body is not None
     assert sent.body["model"] == MODEL[world.provider.value]
     assert sent.body["stream"] is False
@@ -196,10 +215,16 @@ def test_the_request_never_carries_the_key_in_the_url_or_body(world: World) -> N
     world.service.chat_completion(MESSAGES, enforce_budget=False)
 
     (sent,) = world.server.chat_requests()
-    assert KEY not in sent.path
-    assert KEY not in json.dumps(sent.body)
+    assert world.secret not in sent.path
+    assert world.secret not in json.dumps(sent.body)
 
 
+#: Vendors with a models list; Vertex's compatibility endpoint documents none (its connection
+#: test is a real generation, see ``test_llm_vertex_wiring.py``).
+LISTED = [p for p in PROVIDERS if spec(p).discovery.value != "none"]
+
+
+@pytest.mark.parametrize("world", LISTED, indirect=True, ids=[p.value for p in LISTED])
 def test_the_connection_test_and_health_check_read_the_models_list(world: World) -> None:
     ok, message = world.service.validate_connection()
 

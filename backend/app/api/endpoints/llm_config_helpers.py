@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app import schemas
+from app.core.llm_providers import uses_adc_credentials
 from app.core.llm_providers import uses_aws_credentials
+from app.core.llm_providers import validate_options
 from app.services.bedrock_settings import BedrockConnection
 from app.services.bedrock_settings import connection_from_encrypted
 from app.services.bedrock_settings import merge_stored
@@ -97,6 +99,7 @@ def _enrich_with_owner(
         "has_api_key": config.has_api_key,
         "aws_region": config.aws_region,
         "has_aws_credentials": config.has_aws_credentials,
+        "provider_options": config.provider_options,
         "is_shared": config.is_shared,
         "shared_at": config.shared_at,
         "owner_name": owner.full_name if owner else None,
@@ -176,6 +179,33 @@ def _set_active_configuration(db: Session, user_id: int, config_id: int) -> None
     db.commit()
 
 
+def _apply_provider_options(
+    settings_in: schemas.UserLLMSettingsUpdate,
+    user_config: models.UserLLMSettings,
+    update_data: dict[str, Any],
+) -> None:
+    """Put the validated ``provider_options`` for an update into ``update_data``.
+
+    A request that names options replaces the ones it names (the rest stay while the provider
+    is unchanged); a provider change starts from nothing, so options never carry across.
+    Validation is the provider's own (``ProviderSpec.options``); a bad value is a 422 whose
+    sentence never echoes the value.
+    """
+    effective_provider = str(update_data.get("provider", user_config.provider))
+    provider_changed = effective_provider != str(user_config.provider)
+    given = "provider_options" in settings_in.model_fields_set
+    if not given and not provider_changed:
+        update_data.pop("provider_options", None)
+        return
+    kept = {} if provider_changed else dict(user_config.provider_options or {})
+    try:
+        update_data["provider_options"] = validate_options(
+            effective_provider, {**kept, **(settings_in.provider_options or {})}
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
 def _apply_credential_update(
     settings_in: schemas.UserLLMSettingsUpdate,
     user_config: models.UserLLMSettings,
@@ -188,9 +218,22 @@ def _apply_credential_update(
     """
     effective_provider = str(update_data.get("provider", user_config.provider))
     if effective_provider != str(user_config.provider) and (
-        uses_aws_credentials(effective_provider) or uses_aws_credentials(user_config.provider)
+        uses_aws_credentials(effective_provider)
+        or uses_aws_credentials(user_config.provider)
+        or uses_adc_credentials(effective_provider)
+        or uses_adc_credentials(user_config.provider)
     ):
         update_data["api_key"] = None
+
+    if uses_adc_credentials(effective_provider):
+        # Nothing is stored: the server's own Google credentials sign in.
+        if settings_in.api_key:
+            raise HTTPException(
+                status_code=422,
+                detail="This provider signs in with the server's Google Cloud credentials; "
+                "do not send an API key.",
+            )
+        return
 
     if uses_aws_credentials(effective_provider):
         touched = settings_in.model_fields_set & {*_AWS_FIELDS, "clear_aws_credentials"}

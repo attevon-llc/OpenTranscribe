@@ -84,6 +84,14 @@ class ProviderSettings(BaseSettings):
     )
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
 
+    # Google Vertex AI, OpenAI-compatible endpoint. There is deliberately NO API-key setting:
+    # the server signs in with its Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS,
+    # a gcloud login, or the metadata server on GCE/GKE/Cloud Run), like Bedrock's boto3 chain.
+    # The project falls back to GOOGLE_CLOUD_PROJECT in `validate_auth_settings`.
+    VERTEX_PROJECT_ID: str = ""
+    VERTEX_REGION: str = os.getenv("VERTEX_REGION", "global")
+    VERTEX_MODEL_NAME: str = os.getenv("VERTEX_MODEL_NAME", "google/gemini-3.8-flash")
+
     # ===== Amazon Bedrock =====
     # AWS-native LLM access via the Converse API. There is deliberately NO API-key
     # setting: boto3 resolves credentials through the standard chain (instance role,

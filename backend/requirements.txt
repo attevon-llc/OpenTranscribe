@@ -239,7 +239,7 @@ typer==0.25.1              # via huggingface-hub
 httpcore2==2.16.2          # via httpx2
 httpx2==2.16.2             # via openai
 google-api-core==2.44.0    # via google-cloud-speech — drifted 2.34.0 (venv) vs 2.35.0 (image), 2026-08-25
-google-auth==2.62.2        # via google-api-core, google-cloud-speech — drifted 2.56.3 (venv) vs 2.57.0 (image), 2026-08-25
+google-auth==2.62.2        # direct: services/llm_vertex_auth.py (Vertex AI ADC token); also via google-api-core, google-cloud-speech — drifted 2.56.3 (venv) vs 2.57.0 (image), 2026-08-25
 googleapis-common-protos==1.76.0  # via google-api-core — drifted 1.75.1 (venv) vs 1.75.2 (image), 2026-08-26
 proto-plus==1.29.0         # via google-cloud-speech — drifted 1.28.3 (venv) vs 1.28.4 (image), 2026-08-26
 mmh3==5.3.1                # via imohash — drifted 5.2.1 (venv) vs 5.3.0 (image), 2026-08-26

@@ -422,6 +422,10 @@ class Settings(
             self.S3_REGION = self.AWS_REGION or "us-east-1"
         if not self.BEDROCK_REGION:
             self.BEDROCK_REGION = self.AWS_REGION or os.environ.get("AWS_DEFAULT_REGION") or ""
+        if not self.VERTEX_PROJECT_ID:
+            self.VERTEX_PROJECT_ID = (
+                os.environ.get("VERTEX_PROJECT_ID") or os.environ.get("GOOGLE_CLOUD_PROJECT") or ""
+            )
         if not self.OPENSEARCH_AWS_REGION:
             self.OPENSEARCH_AWS_REGION = self.AWS_REGION
 

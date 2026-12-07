@@ -331,9 +331,9 @@ def delete_media_file(
 
 
 def publish_text_edit_followups(
-    file_id: int, file_uuid: str, owner_id: int, rescan_owed: bool
+    file_id: int, file_uuid: str, owner_id: int, rescan_owed: bool, segment_uuid: str
 ) -> None:
-    """Queue the work a committed text edit owes: redaction re-scan, re-index, analytics.
+    """Queue the work a committed text edit owes: re-alignment, redaction re-scan, re-index, analytics.
 
     Each is debounced per file, so a burst of edits queues one of each. The text is what
     search/RAG chunks are built from (issue #666); word counts and talk time derive from it
@@ -343,8 +343,11 @@ def publish_text_edit_followups(
     from app.services.redaction.service import RedactionService
     from app.services.search.reindex_dispatch import dispatch_transcript_reindex
     from app.tasks.analytics_dispatch import dispatch_analytics
+    from app.tasks.segment_realign_task import realign_edited_segment
 
     for name, publish in (
+        # The edit cleared the word timings; the engine re-times the new text (E-2).
+        ("realign", lambda: realign_edited_segment.delay(segment_uuid)),
         ("rescan", lambda: rescan_owed and RedactionService.queue_rescan(file_id, owner_id)),
         (
             "reindex",
@@ -452,9 +455,9 @@ def update_single_transcript_segment(
         from app.services.redaction.service import RedactionService
 
         # The word timings describe the OLD text: a name added or moved by this edit would be
-        # muted on the wrong interval, or none (E-2). Cleared, not guessed at; re-aligning the
-        # edited words is the engine's `Align`, and media redaction refuses a segment without
-        # timings (`spans.strict_word_offsets`).
+        # muted on the wrong interval, or none (E-2). Cleared, not guessed at; the follow-up
+        # `realign_edited_segment` re-times them through the engine's `Align`, and media
+        # redaction refuses a segment without timings (`spans.strict_word_offsets`).
         segment.words = None
 
         redetection = RedactionService.redetect_edited_segment(db, db_file, segment)
@@ -471,10 +474,17 @@ def update_single_transcript_segment(
         # after the response (FastAPI BackgroundTasks) when the caller passes one.
         if background is not None:
             background.add_task(
-                publish_text_edit_followups, file_id, file_uuid, owner_id, redetection == "rescan"
+                publish_text_edit_followups,
+                file_id,
+                file_uuid,
+                owner_id,
+                redetection == "rescan",
+                str(segment.uuid),
             )
         else:
-            publish_text_edit_followups(file_id, file_uuid, owner_id, redetection == "rescan")
+            publish_text_edit_followups(
+                file_id, file_uuid, owner_id, redetection == "rescan", str(segment.uuid)
+            )
 
     if segment.speaker is not None:
         redact_speaker_rows(db, [segment.speaker])

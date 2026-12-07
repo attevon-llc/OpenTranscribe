@@ -134,6 +134,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # slower utility queue.
     "propagate_speaker_rename": {"queue": CeleryQueues.CPU},
     "propagate_title_rename": {"queue": CeleryQueues.CPU},
+    # Word re-timing of an edited segment (E-2): one engine call; the decode is the engine's.
+    "realign_edited_segment": {"queue": CeleryQueues.CPU},
     # Digest-plane regeneration triggered by a rename (#383 addendum-G1).
     # Same queue and same reasoning as the two routes above: it is
     # dispatched from the same `dispatch_speaker_rename` call and a

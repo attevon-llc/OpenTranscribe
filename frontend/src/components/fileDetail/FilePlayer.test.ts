@@ -117,6 +117,14 @@ describe('FilePlayer', () => {
     );
   });
 
+  it.each(['original', 'converted'] as const)(
+    'shows no notice for the %s playback mode',
+    (playbackMode) => {
+      const { container } = setup({ playbackMode });
+      expect(container.querySelector('[data-status]')).toBeNull();
+    }
+  );
+
   it('renders the speaker timeline for a completed file and seeks to the turn start', async () => {
     vi.mocked(fetchSpeakerTimeline).mockResolvedValue({
       duration_s: 60,

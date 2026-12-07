@@ -27,6 +27,17 @@ export interface GarbageCleanupConfigUpdate {
   max_word_length?: number;
 }
 
+/**
+ * Media playback (`playback.*` system settings): whether video the browser cannot decode is
+ * transcoded on the fly or plays audio only, and the picture height of that transcode.
+ */
+export interface PlaybackConfig {
+  video_transcode: 'auto' | 'off';
+  max_height: 480 | 720 | 1080;
+}
+
+export type PlaybackConfigUpdate = Partial<PlaybackConfig>;
+
 /** The deployment-wide auto-summary switch (`/admin/system/ai-summary`). */
 export interface SystemAiSummarySetting {
   ai_summary_enabled: boolean;
@@ -67,6 +78,22 @@ export class AdminSettingsApi {
     config: GarbageCleanupConfigUpdate
   ): Promise<GarbageCleanupConfig> {
     const response = await axiosInstance.put(`${this.BASE_PATH}/settings/garbage-cleanup`, config);
+    return response.data;
+  }
+
+  /**
+   * Get the media playback configuration (admin only)
+   */
+  static async getPlaybackConfig(): Promise<PlaybackConfig> {
+    const response = await axiosInstance.get(`${this.BASE_PATH}/settings/playback`);
+    return response.data;
+  }
+
+  /**
+   * Update the media playback configuration (admin only)
+   */
+  static async updatePlaybackConfig(config: PlaybackConfigUpdate): Promise<PlaybackConfig> {
+    const response = await axiosInstance.put(`${this.BASE_PATH}/settings/playback`, config);
     return response.data;
   }
 

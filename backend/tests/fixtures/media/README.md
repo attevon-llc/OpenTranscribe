@@ -11,6 +11,8 @@ are **deliberately not committed** (93 MB total, see below).
 | `sample_short.mp4` | 46 KB | 5.0 s, 320×180, 15 fps, H.264 CRF 32 + 32 kbps mono AAC, `+faststart`. For upload / streaming / thumbnail / metadata-extraction tests that need a *video* container. |
 | `fox_speech.wav` | 93 KB | 3.0 s, mono, 16 kHz, 16-bit PCM of a synthetic voice saying "the quick brown fox jumps over the lazy dog". `backend/scripts/e2e_watch_sources.py` imports it through a watch folder and asserts those words come back from real ASR. |
 | `vp9_opus.webm` | 5 KB | 0.6 s, 64×48, 10 fps VP9 + 48 kHz mono Opus (FFmpeg `testsrc` + a 440 Hz sine). The WebM case of the playback and content-type matrices remuxes it with `-c copy`: the shipped ffmpeg has no VP8/VP9/AV1 encoder (`backend/docker/ffmpeg.sh` links only what the app uses), so it cannot be generated at test time. See `tests/fixtures/ffmpeg_encoders.py`. |
+| `hevc_aac.mp4` | 50 KB | `sample_short.mp4` re-encoded to HEVC (libx265, 320x180, 5 s) + AAC. The HEVC row of the playback matrix: the pinned ffmpeg has no libx265, so it is committed. |
+| `theora_vorbis.ogv` | 100 KB | The same clip as Theora + Vorbis (no libtheora in the pinned build). The Theora row of the playback matrix. |
 | `sample_transcript.json` | 11 KB | A completed 2-speaker transcript, 7 segments, word-level timings, all inside the 10 s of the WAV. Shape derived from the code — see below. |
 
 Total: ~470 KB.
@@ -72,6 +74,20 @@ ffmpeg -hide_banner -v error -y \
   -c:v libvpx-vp9 -deadline good -cpu-used 4 -b:v 50k -c:a libopus -b:a 24k -shortest \
   -map_metadata -1 -fflags +bitexact -flags +bitexact \
   backend/tests/fixtures/media/vp9_opus.webm
+```
+
+`hevc_aac.mp4` and `theora_vorbis.ogv` need libx265, libtheora and libvorbis, which a distro FFmpeg has
+and the pinned build does not. Bit-exact, from `sample_short.mp4` (sha256 `cfc20ff5d6ec7bd79ee6b5f91d089ea2d382555352a923223cdabbee78aa75dd`
+and `f91d7af1bd3f8b959c22a90c609497a6c777d710d58f9b0f8595706a0a3a55d0`, FFmpeg 6.1.1, reproduced twice):
+
+```bash
+ffmpeg -hide_banner -v error -y -i backend/tests/fixtures/media/sample_short.mp4 \
+  -c:v libx265 -preset medium -crf 32 -tag:v hvc1 -x265-params log-level=error:frame-threads=1:pools=1 \
+  -pix_fmt yuv420p -c:a aac -b:a 32k -movflags +faststart -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/hevc_aac.mp4
+ffmpeg -hide_banner -v error -y -i backend/tests/fixtures/media/sample_short.mp4 \
+  -c:v libtheora -q:v 4 -c:a libvorbis -q:a 2 -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/theora_vorbis.ogv
 ```
 
 `-map_metadata -1` drops the source container tags, so no title/author/device strings from the

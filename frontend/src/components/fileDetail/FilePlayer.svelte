@@ -16,17 +16,15 @@
   import PlayerStatusOverlay from '$components/player/PlayerStatusOverlay.svelte';
   import VideoPlayer from '$components/VideoPlayer.svelte';
   import WaveformPlayer from '$components/WaveformPlayer.svelte';
-  import type { PlaybackMode } from '$lib/api/mediaUrl';
+  import type { PlaybackDelivery, PlaybackMode } from '$lib/api/mediaUrl';
+  import type { DownloadMode } from '$lib/fileDetail/downloadStream';
+  import type { TransportState } from '$lib/player/transport';
   import { markActiveSegment, scrollToSegmentAtTime, type Schedule } from '$lib/fileDetail/segmentDom';
   import {
     fetchSpeakerTimeline,
     type SpeakerTimelineData,
   } from '$lib/fileDetail/speakerTimeline';
-  import {
-    playerStatus,
-    type PlayerPlaybackMode,
-    type PlayerTransport,
-  } from '$lib/player/playerStatus';
+  import { playerStatus, type PlayerPlaybackMode } from '$lib/player/playerStatus';
   import { speakerVars } from '$lib/transcriptCore/speakerPalette';
   import type { MediaFileDetail } from '$lib/types/media';
   import { t } from '$stores/locale';
@@ -35,6 +33,9 @@
   export let videoUrl = '';
   export let streamContentType = '';
   export let playbackMode: PlaybackMode | null = null;
+  export let delivery: PlaybackDelivery = 'progressive';
+  /** What the stream is doing (preparing, busy, unavailable): the page sets it while it opens a session, `VideoPlayer` while hls.js runs. */
+  export let transport: TransportState = 'ready';
   export let errorMessage = '';
   export let showOriginal = false;
   /** The page's cancellable `setTimeout` (`pageTimers.schedule`). */
@@ -42,14 +43,14 @@
   export let currentTime = 0;
   /** The `?t=` deep-link time, consumed once (`initialSeekDone`); `null` when there is none. */
   export let initialSeekTime: number | null = null;
-  /** Where the stream is (the playback plan's session state); `ready` for a plain file. */
-  export let transport: PlayerTransport = 'ready';
   /** Speaker names by uuid, for the timeline's labels and tooltips. */
   export let speakerNames: Record<string, string> = {};
-  /** Where the original can be downloaded, offered when playback is unavailable. */
-  export let downloadHref = '';
 
-  const dispatch = createEventDispatcher<{ retry: void; initialSeekDone: void }>();
+  const dispatch = createEventDispatcher<{
+    retry: void;
+    initialSeekDone: void;
+    download: { mode: DownloadMode };
+  }>();
 
   let videoPlayerComponent: VideoPlayer | null = null;
   // True once the media element exists; the `?t=` seek waits for it.
@@ -171,19 +172,29 @@
   }
 </script>
 
-<div class="player-frame">
+<div class="player-frame" class:holding={!videoUrl && status !== null}>
   <VideoPlayer
     bind:this={videoPlayerComponent}
     {videoUrl}
     {streamContentType}
     {playbackMode}
+    {delivery}
+    bind:transport
     {file}
     {errorMessage}
     {showOriginal}
     on:retry={() => dispatch('retry')}
+    on:reopen
     on:timeupdate={handleTimeUpdate}
   />
-  <PlayerStatusOverlay {status} {downloadHref} on:retry={() => dispatch('retry')} />
+  <PlayerStatusOverlay
+    {status}
+    on:retry={() => dispatch('retry')}
+    on:download={() =>
+      dispatch('download', {
+        mode: file?.content_type?.startsWith('video/') ? 'video_original' : 'audio_original',
+      })}
+  />
 </div>
 
 {#if timeline && timeline.turns.length > 0}
@@ -212,6 +223,11 @@
 <style>
   .player-frame {
     position: relative;
+  }
+
+  /* No picture yet (a session is still opening): the overlay needs room to say so. */
+  .player-frame.holding {
+    min-block-size: 12rem;
   }
 
   .waveform-section {

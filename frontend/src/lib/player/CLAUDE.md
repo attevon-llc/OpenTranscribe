@@ -13,6 +13,18 @@ library-neutral `PlayerHandle` here, so a library swap changes the adapter, not 
   (`variant: 'full' | 'mini'`, `audio`, `onReady`). Library-neutral on purpose: no library names.
 - `mediaEvents.ts` — `listenToMedia(media, handlers)` (returns one remover) and
   `mediaDuration(media)` (NaN/Infinity read as 0).
+- `hlsSource.ts` — `attachHls(media, url, {startPosition, onFatal})`: the ONLY importer of hls.js (pinned `1.7.4`),
+  lazy (`await import('hls.js')`, its own chunk). `Hls.isSupported()` plays with hls.js, else a browser that plays the
+  playlist itself gets `media.src` (iPhone Safari without MSE), else `unsupported`. One `recoverMediaError()` per
+  attachment; any other fatal goes to `onFatal` as a `HlsFatalKind` (`hlsErrors.ts`: 503 = `busy`, other network =
+  `network`, media = `media`). API: github.com/video-dev/hls.js/blob/v1.7.4/docs/API.md.
+- `hlsPlayback.ts` — one player's HLS lifecycle (`createHlsPlayback`): attach at a position, re-attach on a new URL or
+  element, a fatal failure becomes a transport state or a `reopen(reason)` request, at most once until `progressed()`.
+- `transport.ts` — `TransportState` (`ready`/`preparing`/`busy`/`unavailable`), the name set shared with the UX plan's
+  `playerStatus.ts`; `outcomeOfFatal`, `createReopenGuard`, `directPlayFailed` (a direct original that will not decode
+  asks for a `media_error` session once per file view).
+- `capabilities.ts` — `cannotPlay(mime)`: `canPlayType('')` is the only definite no, so the browser check can only demote
+  direct play to a session, never promote.
 - `fakePlayer.ts` — test-only `createFakePlayer` + `fakePlayers`; host tests mock the adapter
   (`$lib/player/videojsPlayer`) with it instead of mocking
   the library.

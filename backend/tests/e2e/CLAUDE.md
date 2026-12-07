@@ -192,3 +192,12 @@ Auth-vs-testing rules: the **dev stack relaxes auth security limits** (`docker-c
 ## Failure evidence
 
 `pytest.ini` adds `--tracing retain-on-failure --screenshot only-on-failure` (pytest-playwright options): a failing test leaves a trace zip (per-request network timings, console, DOM) and a final screenshot in `test-results/` (gitignored); open a trace with `playwright show-trace`. For a page that never boots, the trace shows which module request stalled; start the stack with `OT_VITE_DEBUG='vite:*'` to add Vite's transform and dependency re-optimisation log (`./opentr.sh logs frontend`). `test_dev_server_ssr_smoke.py` (first in `run-e2e-smoke.sh`) separates a dev server that does not render `/` or `/login` from a broken test.
+
+## Playback format matrix e2e (pending wave run)
+
+`test_media_playback.py::TestFormatMatrix` uploads every `tests/fixtures/playback_matrix.py` row through the
+real pipeline and, per browser, asserts picture and sound (`media_matrix.py`: decoded frame not black,
+Chromium `webkitAudioDecodedByteCount`, Firefox `mozHasAudio`), that the route matches (a `main.m3u8`
+request means a session), a seek lands within one 6 s segment and an expired session is replaced.
+Both engines: `pytest test_media_playback.py -k TestFormatMatrix --browser chromium --browser firefox`.
+Needs the pinned 8.1.4 ffmpeg extracted (`PLAYBACK_FFMPEG_DIR`).

@@ -3,7 +3,8 @@
    * What the media area says while playback is not simply playing the original: preparing,
    * busy, unavailable, and the two notices (audio only, transcoded). It covers the media area
    * only and never takes pointer events outside its own button, so the transcript, the
-   * timeline and the player controls stay usable in every state
+   * timeline and the player controls stay usable in every state; "busy" asks the host to retry
+   * and "unavailable" asks it for the original file
    * (`v080_live_and_media_ux_plan.md` section 5.7). The state comes from `playerStatus.ts`.
    */
   import { createEventDispatcher, onDestroy } from 'svelte';
@@ -12,12 +13,10 @@
   import Spinner from '$components/ui/Spinner.svelte';
 
   export let status: PlayerStatus | null = null;
-  /** Where the original can be downloaded; shown with "unavailable" when given. */
-  export let downloadHref = '';
   /** Milliseconds of "preparing" before the longer explanation appears. */
   export let longAfterMs = 5000;
 
-  const dispatch = createEventDispatcher<{ retry: void }>();
+  const dispatch = createEventDispatcher<{ retry: void; download: void }>();
 
   const MESSAGE_KEY: Record<PlayerStatus, string> = {
     preparing: 'videoPlayer.preparingPlayback',
@@ -67,8 +66,10 @@
           {$t('common.retry')}
         </button>
       {/if}
-      {#if status === 'unavailable' && downloadHref}
-        <a class="status-action" href={downloadHref} rel="external" download>{$t('transcript.download')}</a>
+      {#if status === 'unavailable'}
+        <button type="button" class="status-action" on:click={() => dispatch('download')}>
+          {$t('videoPlayer.downloadOriginal')}
+        </button>
       {/if}
     </div>
   </div>

@@ -141,6 +141,10 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
     ])
 }
 
+/// The crates that may speak the wire contract: the server, and the load harness, which is a
+/// gRPC client of that contract (L5-A). No engine crate may: they stay transport-agnostic.
+const PROTO_USERS: [&str; 2] = ["ot-engine-server", "ot-engine-bench"];
+
 /// What one workspace crate depends on, split into workspace crates and everything else.
 #[derive(Debug, Default)]
 struct Deps {
@@ -173,9 +177,10 @@ fn violations(graph: &BTreeMap<String, Deps>) -> Vec<String> {
                 found.push(format!("{name} must not depend on {dep}"));
             }
         }
-        if name != "ot-engine-server" && deps.internal.contains("ot-engine-proto") {
+        if !PROTO_USERS.contains(&name.as_str()) && deps.internal.contains("ot-engine-proto") {
             found.push(format!(
-                "{name} depends on ot-engine-proto; only ot-engine-server may"
+                "{name} depends on ot-engine-proto; only {} may",
+                PROTO_USERS.join(" and ")
             ));
         }
         if CUDA_BANNED_CRATES.contains(&name.as_str()) {
@@ -275,14 +280,37 @@ fn core_depending_on_an_internal_crate_other_than_config_is_reported() {
 }
 
 #[test]
-fn only_the_server_may_depend_on_the_proto_crate() {
+fn only_the_server_and_the_bench_may_depend_on_the_proto_crate() {
     let mut edges = clean_edges();
     edges.retain(|(n, _, _)| *n != "ot-engine-diar");
     edges.push(("ot-engine-diar", &["ot-engine-proto"], &[]));
     let found = violations(&graph_of(&edges));
     assert!(found.contains(
-        &"ot-engine-diar depends on ot-engine-proto; only ot-engine-server may".to_owned()
+        &"ot-engine-diar depends on ot-engine-proto; only ot-engine-server and ot-engine-bench may"
+            .to_owned()
     ));
+}
+
+#[test]
+fn the_bench_may_depend_on_the_proto_crate_and_nothing_else_of_the_engine() {
+    let mut edges = clean_edges();
+    edges.retain(|(n, _, _)| *n != "ot-engine-bench");
+    edges.push((
+        "ot-engine-bench",
+        &["ot-engine-config", "ot-engine-proto"],
+        &[],
+    ));
+    assert_eq!(violations(&graph_of(&edges)), Vec::<String>::new());
+    edges.retain(|(n, _, _)| *n != "ot-engine-bench");
+    edges.push((
+        "ot-engine-bench",
+        &["ot-engine-proto", "ot-engine-core"],
+        &[],
+    ));
+    assert_eq!(
+        violations(&graph_of(&edges)),
+        ["ot-engine-bench must not depend on ot-engine-core"]
+    );
 }
 
 #[test]

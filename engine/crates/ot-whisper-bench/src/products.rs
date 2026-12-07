@@ -7,6 +7,11 @@
 //! this replaces would have used. The ratio is the cost; the sums per decoder step and encoder
 //! pass weight each product by how often a pass launches it. Run it on an idle card: timings
 //! come from whatever else shares the GPU (cudakit `Gpu::tune_matmul`).
+//!
+//! With the `int8` feature the encoder's layer products and the cross K/V projection are timed
+//! again as INT8 × INT8 → INT32 (cudakit `Operands::I8`, the U14 patch), the W8A8 scheme of the
+//! quantization plan (§5.2), and an `encoder pass i8` total swaps them in. That is the IMMA
+//! product alone: the activation quantize pass and the dequantize epilogue are not in it.
 
 use std::path::PathBuf;
 
@@ -71,6 +76,8 @@ pub(crate) struct Row {
     pub scenario: usize,
     /// Rows of the product.
     pub rows: usize,
+    /// Operand type: `f32`, `f16` or `i8`.
+    pub operands: &'static str,
     /// Milliseconds per launch of the key's one algorithm.
     pub invariant_ms: f32,
     /// Milliseconds per launch of the best of the top candidates for these rows.
@@ -125,10 +132,24 @@ struct Product {
     launches: usize,
     f32_out: bool,
     mel: bool,
+    /// INT8 operands into INT32 (the `int8` feature).
+    int8: bool,
 }
 
 impl Product {
+    fn operands(&self) -> &'static str {
+        match (self.mel, self.int8) {
+            (true, _) => "f32",
+            (false, true) => "i8",
+            (false, false) => "f16",
+        }
+    }
+
     fn spec(&self, rows: usize) -> Matmul {
+        #[cfg(feature = "int8")]
+        if self.int8 {
+            return Matmul::linear(rows, self.n, self.k, Operands::I8).with_output(Output::I32);
+        }
         if self.mel {
             return Matmul::linear(rows, self.n, self.k, Operands::F32(Math::Fp32));
         }
@@ -179,6 +200,10 @@ where
 }
 
 fn time_plan(gpu: &Gpu, plan: &MatmulPlan, p: &Product) -> Result<f32, ProductsError> {
+    #[cfg(feature = "int8")]
+    if p.int8 {
+        return time_ms::<i8, i32>(gpu, plan);
+    }
     if p.mel {
         time_ms::<f32, f32>(gpu, plan)
     } else if p.f32_out {
@@ -205,6 +230,7 @@ fn products(model: &DeviceModel<'_>) -> Result<Vec<Product>, ProductsError> {
         launches,
         f32_out: false,
         mel: false,
+        int8: false,
     };
     let len = |view: Result<cudakit::cudarc::driver::CudaView<'_, u16>, DeviceError>| {
         view.map(|v| v.len())
@@ -267,6 +293,7 @@ fn products(model: &DeviceModel<'_>) -> Result<Vec<Product>, ProductsError> {
         launches: 1,
         f32_out: true,
         mel: false,
+        int8: false,
     });
     out.push(Product {
         site: Site::Mel,
@@ -277,7 +304,20 @@ fn products(model: &DeviceModel<'_>) -> Result<Vec<Product>, ProductsError> {
         launches: 1,
         f32_out: true,
         mel: true,
+        int8: false,
     });
+    if cfg!(feature = "int8") {
+        let int8: Vec<Product> = out
+            .iter()
+            .filter(|p| p.site == Site::Encoder && !p.name.starts_with("conv"))
+            .map(|p| Product {
+                name: format!("{} i8", p.name),
+                int8: true,
+                ..*p
+            })
+            .collect();
+        out.extend(int8);
+    }
     Ok(out)
 }
 
@@ -327,6 +367,7 @@ pub(crate) fn run(args: &Args) -> Result<Report, ProductsError> {
                 k: p.k,
                 scenario,
                 rows: scenario * p.unit,
+                operands: p.operands(),
                 invariant_ms,
                 best_ms,
                 ratio: invariant_ms / best_ms,
@@ -345,29 +386,51 @@ pub(crate) fn run(args: &Args) -> Result<Report, ProductsError> {
     })
 }
 
-/// The products of one pass at one scenario, weighted by the launches of a pass.
+/// The products of one pass at one scenario, weighted by the launches of a pass. `encoder pass
+/// i8` is the encoder pass with each product that has an INT8 twin timed as that twin.
 fn totals(products: &[Product], rows: &[Row]) -> Vec<Total> {
-    let mut out = Vec::new();
+    let row = |p: &Product, scenario: usize| {
+        rows.iter()
+            .find(|r| r.product == p.name && r.site == p.site.name() && r.scenario == scenario)
+    };
+    let twin = |p: &Product| {
+        products
+            .iter()
+            .find(|q| q.int8 && q.site == p.site && q.name == format!("{} i8", p.name))
+    };
     let passes = [
         (
             "decoder step",
             [Site::Decoder, Site::Logits],
-            DECODER_ROWS.to_vec(),
+            &DECODER_ROWS[..],
+            false,
         ),
         (
             "encoder pass",
             [Site::Encoder, Site::Encoder],
-            WINDOWS.to_vec(),
+            &WINDOWS[..],
+            false,
+        ),
+        (
+            "encoder pass i8",
+            [Site::Encoder, Site::Encoder],
+            &WINDOWS[..],
+            true,
         ),
     ];
-    for (pass, sites, scenarios) in passes {
-        for scenario in scenarios {
+    let mut out = Vec::new();
+    for (pass, sites, scenarios, int8) in passes {
+        if int8 && !products.iter().any(|p| p.int8) {
+            continue;
+        }
+        for &scenario in scenarios {
             let (mut invariant, mut best) = (0.0, 0.0);
-            for p in products.iter().filter(|p| sites.contains(&p.site)) {
-                let found = rows.iter().find(|r| {
-                    r.product == p.name && r.site == p.site.name() && r.scenario == scenario
-                });
-                if let Some(r) = found {
+            for p in products
+                .iter()
+                .filter(|p| sites.contains(&p.site) && !p.int8)
+            {
+                let timed = if int8 { twin(p).unwrap_or(p) } else { p };
+                if let Some(r) = row(timed, scenario) {
                     invariant += r.invariant_ms * p.launches as f32;
                     best += r.best_ms * p.launches as f32;
                 }
@@ -382,4 +445,66 @@ fn totals(products: &[Product], rows: &[Row]) -> Vec<Total> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Product, Row, Site, totals};
+
+    fn product(name: &str, launches: usize, int8: bool) -> Product {
+        Product {
+            site: Site::Encoder,
+            name: name.to_owned(),
+            n: 1280,
+            k: 1280,
+            unit: 1500,
+            launches,
+            f32_out: false,
+            mel: false,
+            int8,
+        }
+    }
+
+    fn row(p: &Product, scenario: usize, ms: f32) -> Row {
+        Row {
+            site: p.site.name(),
+            product: p.name.clone(),
+            n: p.n,
+            k: p.k,
+            scenario,
+            rows: scenario * p.unit,
+            operands: p.operands(),
+            invariant_ms: ms,
+            best_ms: ms,
+            ratio: 1.0,
+            invariant_config: String::new(),
+            best_config: String::new(),
+        }
+    }
+
+    #[test]
+    fn the_int8_pass_swaps_in_each_twin_and_the_fp16_pass_ignores_them() {
+        // conv1 has no INT8 twin; fc1 runs 32 times a pass at 2 ms, its twin at 0.5 ms.
+        let conv = product("conv1", 1, false);
+        let fc1 = product("enc fc1", 32, false);
+        let fc1_i8 = product("enc fc1 i8", 32, true);
+        let rows = [row(&conv, 1, 3.0), row(&fc1, 1, 2.0), row(&fc1_i8, 1, 0.5)];
+        let all = totals(&[conv, fc1, fc1_i8], &rows);
+        let pass = |name: &str| {
+            all.iter()
+                .find(|t| t.pass == name && t.scenario == 1)
+                .map(|t| t.invariant_ms)
+        };
+        assert_eq!(pass("encoder pass"), Some(3.0 + 32.0 * 2.0));
+        assert_eq!(pass("encoder pass i8"), Some(3.0 + 32.0 * 0.5));
+    }
+
+    #[test]
+    fn without_int8_products_there_is_no_int8_pass() {
+        let fc1 = product("enc fc1", 32, false);
+        let rows = [row(&fc1, 1, 2.0)];
+        let all = totals(&[fc1], &rows);
+        assert!(all.iter().all(|t| t.pass != "encoder pass i8"));
+        assert!(all.iter().any(|t| t.pass == "encoder pass"));
+    }
 }

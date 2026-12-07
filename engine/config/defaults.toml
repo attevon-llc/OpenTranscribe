@@ -100,6 +100,12 @@ result_chunk_bytes = 4194304
 result_ttl_s = 600
 # Finished results kept at most.
 result_cache_max = 512
+# The parts of the engine this process serves. ["all"] is the single-host shape: one service on
+# one card. A cloud deployment runs the same binary once per part and scales each on its own,
+# e.g. OT_ENGINE__SERVER__ROLES='["asr"]': "diarization" (diarization jobs, /diarize,
+# /embed_window, Embed), "asr" (transcription jobs, /v1/audio/transcriptions), "text" (the Text
+# service and /v1/embeddings; text.roles narrows it further). A part not listed loads no model.
+roles = ["all"]
 
 [auth]
 # File holding the shared secret. The secret itself is never configuration.
@@ -294,11 +300,85 @@ in_flight_per_job = 2
 # Slices on the device at once over all jobs; the bound on the backend's host f32.
 max_in_flight = 4
 
+[models.parakeet-tdt-0_6b-v2]
+# "pinned" or "lazy"; lazy for the same reason as Whisper.
+residency = "lazy"
+# "scriptrs".
+backend = "scriptrs"
+
+[models.parakeet-tdt-0_6b-v2.vram]
+# Weights held in VRAM, MB.
+weights_mb = { pending = "S7" }
+# The scriptrs caches under U1's CacheBudget, MB.
+workspace_mb = { pending = "S7" }
+
+[models.parakeet-tdt-0_6b-v2.batching]
+# Not used by the Parakeet runner (one slice at a time, see ot-engine-asr's parakeet module); scriptrs' own
+# scheduler is the batcher and `max_batch` is its.
+# Batch sizes sent as soon as they can be formed (Triton's preferred_batch_size), ascending.
+preferred_batch_sizes = { pending = "S14" }
+# Largest encoder batch of 30 s windows (the knee of S14's batch sweep); scriptrs' `max_batch`.
+max_batch = { pending = "S14" }
+# How long a part-full encoder batch waits for more windows, microseconds; scriptrs' `batch_wait`.
+max_queue_delay_us = { pending = "S14" }
+# Items each class may queue before a submission is refused with a retry hint.
+max_queue_size = 256
+# Largest batch while a live session is open; nothing opens one until L4-A.
+live_open_max_batch = 1
+
+[models.parakeet-tdt-0_6b-v2.scriptrs]
+# The pinned files, <models root>/<set dir>/<revision> (engine/models/manifest.toml, set
+# parakeet-tdt-0_6b-v2); `ot-engine models pull --set parakeet-tdt-0_6b-v2` puts them there.
+dir = "/models/engine/parakeet-tdt-0_6b-v2/ff259a9006fcd3fe19077ec5b76165c7703a7245"
+# Windows the decoder works on at once (scriptrs' SchedulerConfig::decoder_rows); at least max_batch.
+decoder_rows = 64
+# Mel frames one full encoder batch covers (frames_per_batch); scriptrs' default, tuned on a 5090.
+frames_per_batch = 8192
+# Fewest windows an encoder batch grows to (min_batch).
+min_batch = 6
+# Threads that compute window features ahead of the model (workers).
+feature_workers = 4
+# Unfinished slices the scheduler holds at once (max_requests); at least slices.max_in_flight.
+max_requests = 1024
+# Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
+cache_budget_mb = 1024
+
+[models.parakeet-tdt-0_6b-v2.slices]
+# A recording is read and submitted in slices, never whole (scriptrs takes a request as one
+# host f32 buffer: four hours is 1.09 GB). A cut falls in the longest pause of at least
+# min_cut_silence_ms between min_s and max_s, the one nearest target_s on a tie; with no pause it
+# is a hard cut at max_s (counted in ot_engine_parakeet_hard_seams_total).
+target_s = 300
+# The earliest a cut may fall, seconds after the slice start.
+min_s = 240
+# The longest a slice may be, seconds: 600 s is 38.4 MB of host f32.
+max_s = 600
+# The shortest pause a cut may fall in, ms.
+min_cut_silence_ms = 300
+# With the request's VAD on, a pause longer than this is not submitted, seconds.
+skip_silence_s = 10
+# Slices of one job queued or on the device at once; also bounds its host f32.
+in_flight_per_job = 2
+# Slices on the device at once over all jobs; the bound on the backend's host f32.
+max_in_flight = 4
+
 [vad]
 # faster-whisper 1.2.1's Silero v6 model (faster_whisper/assets/silero_vad_v6.onnx), checked by
 # sha256 when it loads: <models root>/vad/<revision>/, where `ot-engine models pull --set vad`
 # puts the set pinned in engine/models/manifest.toml.
 model = "/models/engine/vad/65882eee9f5cdbeeb2d877f1131d48cf241b327d/silero_vad_v6.onnx"
+
+[lid]
+# Parakeet has no "none of my languages" answer, so a job that could run on it is first checked
+# with Whisper's language identification (wave-2 plan section 12). A language counts as identified
+# when its probability is at least this; below it the job goes to Whisper ("auto") or follows the
+# request's on_unsupported. Not measured on non-European speech yet (S9 has not run): 0.5 is
+# Whisper's own majority line, and the value is configuration, never a constant.
+min_confidence = 0.5
+# Probes spread over the recording (at 1/(n+1), 2/(n+1), ... of its windows) that can overturn a
+# route to Parakeet: the job moves to Whisper when most of them name a language Parakeet lacks.
+# 0 turns it off.
+verify_probes = 3
 
 [text]
 # The Text capabilities this process serves (full-pipeline plan section 10.1). ["all"] serves
@@ -345,3 +425,40 @@ max_queue_delay_us = 2000
 idle_evict_s = 900
 # Threads of the CPU pool spaCy and the PII analyzer run on.
 cpu_threads = 4
+
+[cpu]
+# Who else uses this machine. "server": a dedicated host or a pod with its own CPU limit, where
+# the engine may take every core. "desktop": a laptop or workstation a person is using, where
+# the engine takes a share of the cores at a lower priority and background work trickles, so the
+# machine stays responsive (OT_ENGINE__CPU__PROFILE=desktop).
+profile = "server"
+
+[cpu.server]
+# Share of the cores the process may run on (std::thread::available_parallelism, which honours
+# the cgroup CPU quota and the affinity mask) that the engine's own CPU threads use: the async
+# runtime's workers, the Text CPU pool and diarization clustering. At least one thread.
+cores_share = 1.0
+# Scheduling niceness of every engine thread, 0 (normal) to 19 (lowest). Lowering priority needs
+# no privilege; the engine never raises it above what it started with.
+nice = 0
+# Backfill calls (indexing, toxicity, PII, re-embeds) each Text role runs at once, always.
+# 0: backfill is throttled to one call only while audio work is in flight.
+backfill_max_running = 0
+
+[cpu.desktop]
+# Share of the cores the engine's own CPU threads use (see cpu.server.cores_share).
+cores_share = 0.5
+# Niceness: the person's foreground work is scheduled first.
+nice = 10
+# One backfill call per Text role at a time, whether or not audio work is in flight.
+backfill_max_running = 1
+
+[openai]
+# Where POST /v1/audio/transcriptions spools an uploaded file while its job runs: created 0600,
+# streamed to disk as it arrives (never held in memory), removed when the request ends. The engine
+# reads it as it reads scratch.root, so it must be writable by the engine and not under
+# scratch.root (which compose mounts read-only). The default is inside the engine_spool volume.
+upload_dir = "/var/lib/ot-engine/spool/uploads"
+# Largest file the facade accepts, bytes (1 GiB); a larger one is refused with 413 while it
+# streams in. OpenAI's own limit is 25 MB; recordings sent to a self-hosted engine run longer.
+max_upload_bytes = 1073741824

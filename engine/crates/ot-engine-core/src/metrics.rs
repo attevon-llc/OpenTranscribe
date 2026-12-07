@@ -407,8 +407,8 @@ pub struct EngineMetrics {
     pub host_pcm_bytes: Family<FormatLabels, Gauge>,
     /// `ot_engine_decode_first_audio_seconds{container}`.
     pub decode_first_audio_seconds: HistFamily<ContainerLabels>,
-    /// `ot_engine_decode_bytes_read_total`.
-    pub decode_bytes_read: Counter,
+    /// `ot_engine_decode_read_bytes_total`.
+    pub decode_read_bytes: Counter,
     /// `ot_engine_decode_object_bytes_total`.
     pub decode_object_bytes: Counter,
     /// `ot_engine_decode_failures_total{reason}`.
@@ -443,8 +443,8 @@ pub struct EngineMetrics {
     /// `ot_engine_vram_overrun_total{model}`: an external allocator held more than 10% over
     /// its declared lease (wave-2 plan section 5.3).
     pub vram_overrun: Family<ModelLabels, Counter>,
-    /// `ot_engine_gpu_utilization` (0.0–1.0).
-    pub gpu_utilization: FloatGauge,
+    /// `ot_engine_gpu_utilization_ratio` (0.0–1.0).
+    pub gpu_utilization_ratio: FloatGauge,
     /// `ot_engine_gpu_memory_used_bytes`.
     pub gpu_memory_used_bytes: Gauge<i64, AtomicI64>,
 }
@@ -478,7 +478,7 @@ impl EngineMetrics {
             pcie_copies: Family::default(),
             host_pcm_bytes: Family::default(),
             decode_first_audio_seconds: Family::new_with_constructor(Buckets(first_audio_buckets)),
-            decode_bytes_read: Counter::default(),
+            decode_read_bytes: Counter::default(),
             decode_object_bytes: Counter::default(),
             decode_failures: Family::default(),
             decode_unreaped_children: Gauge::default(),
@@ -495,7 +495,7 @@ impl EngineMetrics {
             vram_bytes: Family::default(),
             vram_lease_error_bytes: Family::default(),
             vram_overrun: Family::default(),
-            gpu_utilization: FloatGauge::default(),
+            gpu_utilization_ratio: FloatGauge::default(),
             gpu_memory_used_bytes: Gauge::default(),
         }
     }
@@ -588,9 +588,9 @@ impl EngineMetrics {
             self.decode_first_audio_seconds.clone(),
         );
         r.register(
-            "decode_bytes_read",
+            "decode_read_bytes",
             "Source bytes read by the decoder",
-            self.decode_bytes_read.clone(),
+            self.decode_read_bytes.clone(),
         );
         r.register(
             "decode_object_bytes",
@@ -675,9 +675,9 @@ impl EngineMetrics {
             self.vram_overrun.clone(),
         );
         r.register(
-            "gpu_utilization",
+            "gpu_utilization_ratio",
             "GPU utilisation from NVML, 0 to 1",
-            self.gpu_utilization.clone(),
+            self.gpu_utilization_ratio.clone(),
         );
         r.register(
             "gpu_memory_used_bytes",

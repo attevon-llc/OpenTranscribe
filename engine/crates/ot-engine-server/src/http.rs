@@ -4,16 +4,28 @@
 //! - `/healthz` is 200 in every state while the process serves (the diar-native guarantee
 //!   [A §5.1]); its JSON is the version oracle [MP §3.9].
 //! - `/readyz` is 200 only in `Ready`, 503 otherwise.
+//! - `/startupz` is 200 once startup has finished: the engine is ready, draining, or not ready
+//!   for a reason a restart does not fix (its models are not provisioned); 503 while it starts.
 //! - `/metrics` is the Prometheus text format.
+//! - `/v2`, `/v2/health/live` and `/v2/health/ready` are the Open Inference Protocol's server
+//!   metadata and health (`crate::oip::rest`), on the same rules.
 //!
-//! Those three are open (no content worth protecting, internal network only). Registered routes
+//! They map onto the three Kubernetes probes: `startupProbe` on `/startupz` (holds the other two
+//! off while models load), `livenessProbe` on `/healthz` (restart only a process that no longer
+//! serves), `readinessProbe` on `/readyz` (send traffic only to a ready engine). A not-ready
+//! engine whose models are missing has finished starting, so the startup probe passes and the
+//! pod is not restarted in a loop that cannot fix it; readiness keeps traffic away and
+//! `/healthz` says why.
+//!
+//! Those are open (no content worth protecting, internal network only). Registered routes
 //! take the internal secret when `auth.compat_routes_require_secret` is true (§21 V10).
 //! Every request to those three has a timeout (tower-http `TimeoutLayer`, answering 408; a
 //! registered route sets its own) and the router a
 //! concurrency limit (tower `ConcurrencyLimitLayer`); axum's default 2 MiB body limit applies
 //! unless a registered route sets its own.
 //!
-//! Docs: <https://docs.rs/axum/0.8.9/axum/serve/struct.Serve.html#method.with_graceful_shutdown>,
+//! Docs: <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/>,
+//! <https://docs.rs/axum/0.8.9/axum/serve/struct.Serve.html#method.with_graceful_shutdown>,
 //! <https://docs.rs/axum/0.8.9/axum/middleware/fn.from_fn_with_state.html>,
 //! <https://docs.rs/tower-http/0.7.1/tower_http/timeout/struct.TimeoutLayer.html>.
 
@@ -23,12 +35,12 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::extract::{Request, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
-use ot_engine_core::ReadyState;
 use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::{Class, ReadyState};
 use tokio::net::TcpListener;
 use tower::limit::ConcurrencyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
@@ -38,6 +50,36 @@ pub mod openai;
 
 use crate::secret::{AUTHORIZATION, Secret};
 use crate::state::Shared;
+
+/// The admission class of a request on any engine HTTP route: `interactive` (the default),
+/// `bulk` or `backfill`.
+pub const X_PRIORITY: HeaderName = HeaderName::from_static("x-ot-priority");
+
+/// The admission class a priority value names; none is `interactive`.
+///
+/// # Errors
+///
+/// The message of the 400 for any other value.
+pub fn class_of_value(value: Option<&str>) -> Result<Class, String> {
+    match value.map(str::to_ascii_lowercase).as_deref() {
+        None | Some("interactive") => Ok(Class::Interactive),
+        Some("bulk") => Ok(Class::Bulk),
+        Some("backfill") => Ok(Class::Backfill),
+        Some(other) => Err(format!(
+            "x-ot-priority must be interactive, bulk or backfill, not {other:?}"
+        )),
+    }
+}
+
+/// The admission class of a request's [`X_PRIORITY`] header (a value that is not text counts
+/// as absent).
+///
+/// # Errors
+///
+/// See [`class_of_value`].
+pub fn class_of(headers: &HeaderMap) -> Result<Class, String> {
+    class_of_value(headers.get(&X_PRIORITY).and_then(|v| v.to_str().ok()))
+}
 
 /// Longest an HTTP request may take.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -76,22 +118,43 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
     Json(body)
 }
 
-async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
+/// Why the engine should not be sent work now, or `None` when it is ready: the one rule behind
+/// `/readyz`, the Open Inference Protocol's server and model ready, and `grpc.health.v1`.
+#[must_use]
+pub fn not_ready_reason(s: &Shared) -> Option<String> {
     let state = s.readiness.state();
     if state == ReadyState::Ready {
-        return match degraded(&s.metrics) {
-            Some(why) => (StatusCode::SERVICE_UNAVAILABLE, why),
-            None => (StatusCode::OK, state_name(&state).to_owned()),
-        };
+        return degraded(&s.metrics);
     }
     let reason = match (&state, &s.not_ready) {
         (ReadyState::Faulted(r), _) | (_, Some(r)) => format!(": {r}"),
         _ => String::new(),
     };
-    (
-        StatusCode::SERVICE_UNAVAILABLE,
-        format!("{}{reason}", state_name(&state)),
-    )
+    Some(format!("{}{reason}", state_name(&state)))
+}
+
+async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
+    match not_ready_reason(&s) {
+        Some(why) => (StatusCode::SERVICE_UNAVAILABLE, why),
+        None => (StatusCode::OK, state_name(&ReadyState::Ready).to_owned()),
+    }
+}
+
+/// Startup has finished unless the engine is still `Starting` with nothing holding it there.
+fn started(state: &ReadyState, held_not_ready: bool) -> bool {
+    *state != ReadyState::Starting || held_not_ready
+}
+
+async fn startupz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
+    let state = s.readiness.state();
+    if started(&state, s.not_ready.is_some()) {
+        (StatusCode::OK, "started".to_owned())
+    } else {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            state_name(&state).to_owned(),
+        )
+    }
 }
 
 /// Why a serving engine should not be sent work, if it should not: decoder children that
@@ -140,8 +203,10 @@ pub fn router(shared: Arc<Shared>, extra: Router, secret: Secret, protect_extra:
     Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
+        .route("/startupz", get(startupz))
         .route("/metrics", get(metrics))
-        .with_state(shared)
+        .with_state(Arc::clone(&shared))
+        .merge(crate::oip::rest::open_router(shared))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             REQUEST_TIMEOUT,
@@ -163,4 +228,23 @@ pub async fn serve(
     axum::serve(listener, router)
         .with_graceful_shutdown(stop)
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use ot_engine_core::ReadyState;
+
+    use super::started;
+
+    #[test]
+    fn startup_finishes_when_the_engine_leaves_starting_or_is_held_there() {
+        assert!(!started(&ReadyState::Starting, false), "still loading");
+        assert!(
+            started(&ReadyState::Starting, true),
+            "models missing: started, not ready"
+        );
+        assert!(started(&ReadyState::Ready, false));
+        assert!(started(&ReadyState::Draining, false));
+        assert!(started(&ReadyState::Faulted("x".into()), false));
+    }
 }

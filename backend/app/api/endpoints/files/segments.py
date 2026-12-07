@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -20,6 +21,7 @@ from app.api.service_scopes import MediaReadUser
 from app.db.base import get_db
 from app.schemas.transcript import TranscriptSegmentsPage
 from app.services.file_route_queries import page_transcript_segments
+from app.services.segment_words import with_words
 from app.services.speaker_provenance_view import ProvenanceViewer
 from app.services.speaker_status_service import SpeakerStatusService
 
@@ -50,6 +52,11 @@ def get_file_segments(
     ),
     segment_offset: int = Query(0, ge=0, description="Offset for pagination"),
     redact: bool = Query(True, description="Apply content redaction (owner/admin may disable)"),
+    include: list[Literal["words"]] = Query(
+        default=[],
+        description="Optional extras per segment; `words` adds [start_s, end_s, char_start, char_end] "
+        "per word, the offsets indexing the text as returned",
+    ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Get paginated transcript segments for a file.
@@ -107,6 +114,9 @@ def get_file_segments(
     formatted_segments = _format_transcript_segments(
         transcript_segments, unique_speakers, redaction_cfg, reveal_categories
     )
+
+    if "words" in include:
+        formatted_segments = with_words(transcript_segments, formatted_segments, redaction_cfg)
 
     return {
         "transcript_segments": formatted_segments,

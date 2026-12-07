@@ -1311,6 +1311,9 @@ services:
     environment:
       # CPU unless docker-compose.engine-gpu.yml is loaded and sets `auto` (never in lite).
       - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}
+      # "server" (every core, normal priority) or "desktop" (half the cores at niceness 10,
+      # background Text work one call at a time) on a laptop or desktop someone is using.
+      - OT_ENGINE__CPU__PROFILE=${OT_ENGINE_CPU_PROFILE:-server}
       - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
       - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
     volumes:

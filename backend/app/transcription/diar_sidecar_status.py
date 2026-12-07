@@ -270,7 +270,7 @@ def engine_backend_active(base_url: str | None = None) -> bool:
 
 
 def engine_status(base_url: str | None = None) -> dict[str, Any] | None:
-    """Identity and ``Admin.Capacity`` of the engine behind the URL, or ``None`` for the sidecar.
+    """Identity and ``AdminService.Capacity`` of the engine behind the URL, or ``None`` for the sidecar.
 
     ``profile``, ``config_sha256``, ``engine_version`` and ``contract_version`` come from
     ``/healthz``; ``capacity`` is :func:`app.engine_client.admin_status.engine_capacity`, which runs

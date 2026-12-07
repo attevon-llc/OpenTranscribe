@@ -1,4 +1,4 @@
-"""A fake engine ``Media`` service: the client surface of ``engine_client.media``, no ffmpeg.
+"""A fake engine ``MediaService``: the client surface of ``engine_client.media``, no ffmpeg.
 
 Thumbnails, playback renditions and probes run in the engine's sandboxed ffmpeg child (DR-4);
 the backend reaches them through ``app.engine_client.media``, which asks the process's
@@ -30,7 +30,7 @@ FAKE_WEBP = b"RIFF\x1a\x00\x00\x00WEBPVP8 fake-frame"
 
 @dataclass
 class FakeMediaEngine:
-    """Scripted answers of ``Media.Probe``, ``Media.Thumbnail`` and ``Media.Render``.
+    """Scripted answers of ``MediaService.Probe``, ``MediaService.Thumbnail`` and ``MediaService.Render``.
 
     Attributes:
         features: What ``capacity`` advertises.
@@ -44,7 +44,7 @@ class FakeMediaEngine:
     features: set[str] = field(
         default_factory=lambda: {"media.probe", "media.thumbnail", "media.rendition"}
     )
-    probe_reply: pb.MediaProbeResponse = field(default_factory=pb.MediaProbeResponse)
+    probe_reply: pb.ProbeResponse = field(default_factory=pb.ProbeResponse)
     webp: bytes = FAKE_WEBP
     rendition: bytes = b"\x00\x00\x00\x20ftypM4A fake rendition bytes"
     failure: errors.EngineError | None = None
@@ -58,9 +58,7 @@ class FakeMediaEngine:
         if self.failure is not None:
             raise self.failure
 
-    def media_probe(
-        self, request: pb.MediaProbeRequest, *, timeout_s: float
-    ) -> pb.MediaProbeResponse:
+    def media_probe(self, request: pb.ProbeRequest, *, timeout_s: float) -> pb.ProbeResponse:
         self._record(request)
         return self.probe_reply
 

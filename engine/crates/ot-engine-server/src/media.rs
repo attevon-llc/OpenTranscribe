@@ -1,8 +1,8 @@
-//! The `Media` service's registration: the shared media child, its startup check against the
+//! The `MediaService` registration: the shared media child, its startup check against the
 //! pinned ffmpeg, and the service itself (`grpc::media`).
 //!
 //! One [`AudioIngest`] per process serves decoding (diarization, `Embed` with a source, jobs) and
-//! the `Media` RPCs, so they share one runner and its `decode.concurrency` slots. A wrong ffmpeg
+//! the `MediaService` RPCs, so they share one runner and its `decode.concurrency` slots. A wrong ffmpeg
 //! (another version, a missing encoder or muxer) trips the engine's fault latch at startup:
 //! `/readyz` answers 503 with the reason, and every media request is refused with it.
 
@@ -13,10 +13,10 @@ use ot_engine_audio::ffmpeg::verify::PINNED_VERSION;
 use crate::ingest::audio::AudioIngest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
-/// The features the `Media` service serves (besides `media.redact`, which it does not yet).
+/// The features the `MediaService` serves (besides `media.redact`, which it does not yet).
 pub const FEATURES: [&str; 3] = ["media.probe", "media.rendition", "media.thumbnail"];
 
-/// Builds the shared media child and registers the `Media` service. A spool directory or a
+/// Builds the shared media child and registers the `MediaService`. A spool directory or a
 /// `[decode]` value the child cannot use leaves the engine serving but not ready, with the
 /// reason.
 ///

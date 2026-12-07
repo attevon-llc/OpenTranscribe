@@ -5,7 +5,7 @@
    * pre-formatted, and a step the backend could not record says so instead of guessing.
    */
   import { t } from '$stores/locale';
-  import type { ProcessingStep } from '$lib/types/media';
+  import type { AsrRoutingReason, ProcessingStep } from '$lib/types/media';
   import Badge from '$components/ui/Badge.svelte';
 
   export let steps: ProcessingStep[] = [];
@@ -28,6 +28,20 @@
     segment: 'fileProcessing.timing.segment',
     none: 'fileProcessing.timing.none'
   };
+  // Only the reasons that mean "Whisper ran where Parakeet could have": the others (the user's
+  // own choice, Parakeet running for speed) need no explanation.
+  const ROUTING_NOTICE_KEYS: Partial<Record<AsrRoutingReason, string>> = {
+    lid_unsupported_language: 'asrRouting.notice.lid_unsupported_language',
+    lid_low_confidence: 'asrRouting.notice.lid_low_confidence',
+    lid_recheck: 'asrRouting.notice.lid_recheck',
+    auto_language_not_supported: 'asrRouting.notice.auto_language_not_supported',
+    auto_task_translate: 'asrRouting.notice.auto_task_translate'
+  };
+
+  function routingNotice(row: ProcessingStep): string | null {
+    if (row.step !== 'transcription' || row.status !== 'done' || !row.routing) return null;
+    return ROUTING_NOTICE_KEYS[row.routing] ?? null;
+  }
 </script>
 
 {#if steps.length}
@@ -57,6 +71,11 @@
             <span class="muted">{$t(STATUS_KEYS[row.status])}</span>
           {/if}
         </span>
+        {#if routingNotice(row)}
+          <span class="routing-notice" role="note" data-routing={row.routing}>
+            {$t(routingNotice(row) ?? '')}
+          </span>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -101,6 +120,12 @@
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
     overflow-wrap: anywhere;
+  }
+
+  .routing-notice {
+    grid-column: 2;
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
   }
 
   .muted {

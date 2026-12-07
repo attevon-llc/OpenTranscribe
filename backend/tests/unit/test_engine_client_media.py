@@ -1,6 +1,6 @@
 """``engine_client.media``: the backend's only way to probe, thumbnail and render media.
 
-Against the fake ``Media`` service (``fixtures/fake_media_engine.py``): the reply mapping, the
+Against the fake ``MediaService`` (``fixtures/fake_media_engine.py``): the reply mapping, the
 rendition's size-and-digest check, and the refusal when no engine serves the feature. The real
 child is proven by the engine's own tests (``ot-engine-audio/tests/ffmpeg_media.rs``).
 """
@@ -20,7 +20,7 @@ SOURCE = media.presigned_source("http://minio:9000/media/a.avi?sig")
 
 
 def test_a_probe_maps_streams_and_keeps_absent_values_absent(fake_media_engine):
-    fake_media_engine.probe_reply = pb.MediaProbeResponse(
+    fake_media_engine.probe_reply = pb.ProbeResponse(
         format_name="avi",
         streams=[
             pb.MediaStream(kind=pb.MEDIA_STREAM_KIND_VIDEO, codec="mpeg4"),

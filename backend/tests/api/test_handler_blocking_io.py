@@ -335,7 +335,7 @@ BLOCKING_HELPERS = [
     # Blocking SQLAlchemy (+ object-storage deletes) on the upload request path.
     (file_hash, "check_duplicate_by_fingerprint"),
     (file_hash, "cleanup_failed_duplicates"),
-    # A blocking engine call (Media.Thumbnail); had an `async def` ffmpeg twin until #320.
+    # A blocking engine call (MediaService.Thumbnail); had an `async def` ffmpeg twin until #320.
     (thumbnail, "generate_thumbnail_from_url"),
 ]
 

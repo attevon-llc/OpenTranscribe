@@ -111,7 +111,7 @@ fn priority(class: &str) -> Result<pb::Priority, String> {
 }
 
 pub(super) async fn capacity(c: &Connection) -> Result<Value, String> {
-    let mut admin = pb::admin_client::AdminClient::new(connect(c).await?);
+    let mut admin = pb::admin_service_client::AdminServiceClient::new(connect(c).await?);
     let r = admin
         .capacity(pb::CapacityRequest {})
         .await
@@ -130,10 +130,12 @@ pub(super) async fn capacity(c: &Connection) -> Result<Value, String> {
 }
 
 /// The terminal result of a Submit stream, with chunked results put back together.
-async fn terminal(mut stream: tonic::Streaming<pb::JobEvent>) -> Result<pb::JobResult, String> {
+async fn terminal(
+    mut stream: tonic::Streaming<pb::SubmitResponse>,
+) -> Result<pb::JobResult, String> {
     let mut chunks: Vec<u8> = Vec::new();
     while let Some(ev) = stream.message().await.map_err(|e| e.to_string())? {
-        match ev.kind {
+        match ev.event.and_then(|event| event.kind) {
             Some(pb::job_event::Kind::Result(r)) => return Ok(*r),
             Some(pb::job_event::Kind::ResultChunk(c)) => {
                 chunks.extend_from_slice(&c.data);
@@ -151,8 +153,8 @@ async fn terminal(mut stream: tonic::Streaming<pb::JobEvent>) -> Result<pb::JobR
     Err("the stream ended without a result".into())
 }
 
-fn diarize_request(path: &str, class: pb::Priority) -> pb::JobRequest {
-    pb::JobRequest {
+fn diarize_request(path: &str, class: pb::Priority) -> pb::SubmitRequest {
+    pb::SubmitRequest {
         job_id: uuid::Uuid::new_v4().to_string(),
         file_ref: uuid::Uuid::nil().to_string(),
         source: Some(pb::Source {
@@ -170,13 +172,13 @@ fn diarize_request(path: &str, class: pb::Priority) -> pb::JobRequest {
             ..pb::DiarizationOptions::default()
         }),
         required_features: vec!["jobs.diarize".into()],
-        ..pb::JobRequest::default()
+        ..pb::SubmitRequest::default()
     }
 }
 
 pub(super) async fn diarize(a: &DiarizeArgs) -> Result<Value, String> {
     let class = priority(&a.class)?;
-    let mut client = pb::jobs_client::JobsClient::new(connect(&a.conn).await?);
+    let mut client = pb::jobs_service_client::JobsServiceClient::new(connect(&a.conn).await?);
     let mut runs = Vec::new();
     let mut last = None;
     for _ in 0..a.repeat.max(1) {
@@ -272,7 +274,7 @@ pub(super) async fn embed(a: &EmbedArgs) -> Result<Value, String> {
     for w in &windows {
         by_path.entry(w.path.as_str()).or_default().push(w);
     }
-    let mut client = pb::embed_client::EmbedClient::new(connect(&a.conn).await?);
+    let mut client = pb::embed_service_client::EmbedServiceClient::new(connect(&a.conn).await?);
     let mut vectors: BTreeMap<String, Vec<f32>> = BTreeMap::new();
     let started = Instant::now();
     for (path, group) in by_path {

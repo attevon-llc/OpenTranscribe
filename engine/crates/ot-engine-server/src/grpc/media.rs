@@ -1,4 +1,4 @@
-//! The `Media` service over the shared media child: `Probe`, `Thumbnail`, `Render`.
+//! The `MediaService` over the shared media child: `Probe`, `Thumbnail`, `Render`.
 //!
 //! Each RPC checks `required_features`, waits for the ffmpeg check, opens the source the way a
 //! job does (scratch path or presigned URL, through the URL fence), and runs one recipe in the
@@ -44,11 +44,11 @@ pub fn service(
     readiness: Readiness,
     max_message_bytes: usize,
     chunk_bytes: usize,
-) -> pb::media_server::MediaServer<MediaGrpc> {
+) -> pb::media_service_server::MediaServiceServer<MediaGrpc> {
     // The served names are contract features, so this cannot fail; an empty set would refuse
     // every request that lists a feature, the safe direction.
     let features = Features::new(crate::media::FEATURES).unwrap_or_default();
-    pb::media_server::MediaServer::new(MediaGrpc {
+    pb::media_service_server::MediaServiceServer::new(MediaGrpc {
         ingest,
         readiness,
         features,
@@ -106,7 +106,7 @@ fn stream_kind(kind: StreamKind) -> pb::MediaStreamKind {
 }
 
 type RenditionStream = Pin<Box<dyn Stream<Item = Result<pb::RenderResponse, Status>> + Send>>;
-type RedactStream = Pin<Box<dyn Stream<Item = Result<pb::JobEvent, Status>> + Send>>;
+type RedactStream = Pin<Box<dyn Stream<Item = Result<pb::RedactResponse, Status>> + Send>>;
 
 /// Streams the rendition file in chunks; the last chunk carries its size and SHA-256. The file
 /// is removed when the stream ends or is dropped.
@@ -180,7 +180,7 @@ where
 }
 
 #[tonic::async_trait]
-impl pb::media_server::Media for MediaGrpc {
+impl pb::media_service_server::MediaService for MediaGrpc {
     type RedactStream = RedactStream;
     type RenderStream = RenditionStream;
 
@@ -195,8 +195,8 @@ impl pb::media_server::Media for MediaGrpc {
 
     async fn probe(
         &self,
-        request: Request<pb::MediaProbeRequest>,
-    ) -> Result<Response<pb::MediaProbeResponse>, Status> {
+        request: Request<pb::ProbeRequest>,
+    ) -> Result<Response<pb::ProbeResponse>, Status> {
         let r = request.into_inner();
         let (source, limits) = self
             .prepare(&r.required_features, r.source.as_ref(), r.deadline_s)
@@ -204,7 +204,7 @@ impl pb::media_server::Media for MediaGrpc {
         let info = media::probe(self.ingest.runner(), source, limits)
             .await
             .map_err(|e| self.decode_status(e))?;
-        Ok(Response::new(pb::MediaProbeResponse {
+        Ok(Response::new(pb::ProbeResponse {
             format_name: info.format_name,
             major_brand: info.major_brand,
             duration_s: info.duration_s,

@@ -1,4 +1,4 @@
-"""The backend's calls to the engine's ``Media`` service: probe, thumbnail, playback rendition.
+"""The backend's calls to the engine's ``MediaService``: probe, thumbnail, playback rendition.
 
 Since v0.8.0 the engine is the only process that runs ffmpeg on an uploaded file (decision record
 DR-4: the pinned ffmpeg CLI in a sandboxed child, ``engine/crates/ot-engine-audio/src/ffmpeg``).
@@ -113,19 +113,19 @@ def _call[Req, Reply](send: Callable[..., Reply], request: Req, timeout_s: float
 
 
 def probe(source: pb.Source, *, timeout_s: float) -> ProbedMedia:
-    """The container header of the media (``Media.Probe``).
+    """The container header of the media (``MediaService.Probe``).
 
     Raises:
         MediaUnavailableError: No engine serves ``media.probe``.
         EngineError: The call failed; ``EngineMediaError`` for a broken file.
     """
     require(FEATURE_PROBE)
-    reply = _call(get_client().media_probe, pb.MediaProbeRequest(source=source), timeout_s)
+    reply = _call(get_client().media_probe, pb.ProbeRequest(source=source), timeout_s)
     return probed_media(reply)
 
 
-def probed_media(reply: pb.MediaProbeResponse) -> ProbedMedia:
-    """The :class:`ProbedMedia` of a ``MediaProbeResponse``. Pure."""
+def probed_media(reply: pb.ProbeResponse) -> ProbedMedia:
+    """The :class:`ProbedMedia` of a ``ProbeResponse``. Pure."""
     return ProbedMedia(
         format_name=reply.format_name,
         major_brand=reply.major_brand if reply.HasField("major_brand") else None,
@@ -143,7 +143,7 @@ def probed_media(reply: pb.MediaProbeResponse) -> ProbedMedia:
 
 
 def thumbnail(source: pb.Source, settings: ThumbnailSettings, *, timeout_s: float) -> bytes | None:
-    """One WebP thumbnail (``Media.Thumbnail``); ``None`` when the media has no frame.
+    """One WebP thumbnail (``MediaService.Thumbnail``); ``None`` when the media has no frame.
 
     Raises:
         MediaUnavailableError: No engine serves ``media.thumbnail``.
@@ -171,7 +171,7 @@ def render_rendition(
     bitrate_kbps: int,
     timeout_s: float,
 ) -> int:
-    """Write an AAC/M4A playback rendition to ``out`` (``Media.Render``); its size in bytes.
+    """Write an AAC/M4A playback rendition to ``out`` (``MediaService.Render``); its size in bytes.
 
     The size and SHA-256 the engine reports on the last chunk are checked against what arrived.
 

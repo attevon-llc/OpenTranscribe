@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import svelte from 'eslint-plugin-svelte';
+import jsdoc from 'eslint-plugin-jsdoc';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 import { kitConfig } from './kit.config.js';
@@ -45,6 +46,27 @@ export default tseslint.config(
   ...svelte.configs.recommended,
   prettier,
   ...svelte.configs.prettier,
+  {
+    // Doc comments that are wrong or malformed (a @param naming a removed argument, an unknown
+    // tag, a type repeated in a TypeScript file). flat/recommended-typescript reports at WARNING
+    // severity, so scripts/guards/check_eslint_ratchet.py baselines today's findings and fails a
+    // new one; fix the existing ones as files are touched and run the guard with --tighten.
+    // Missing-comment rules (require-jsdoc, require-param) stay off: the ratchet is about
+    // correctness of what is written, not about writing more.
+    // https://github.com/gajus/eslint-plugin-jsdoc#configuration
+    files: ['src/**/*.{ts,js,svelte}'],
+    ...jsdoc.configs['flat/recommended-typescript'],
+    rules: {
+      ...jsdoc.configs['flat/recommended-typescript'].rules,
+      'jsdoc/require-jsdoc': 'off',
+      'jsdoc/require-param': 'off',
+      'jsdoc/require-returns': 'off',
+      'jsdoc/require-param-description': 'off',
+      'jsdoc/require-returns-description': 'off',
+      'jsdoc/require-yields': 'off',
+      'jsdoc/require-property-description': 'off',
+    },
+  },
   {
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },

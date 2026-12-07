@@ -10,6 +10,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
+from app.schemas.processing_provenance import ROUTING_REASONS
+from app.schemas.processing_provenance import ProvenanceEntry
+from app.services.file_provenance import transcription_facts
 from app.services.file_provenance_view import build_processing_steps
 
 STEPS = ["transcription", "diarization", "voiceprints", "summary", "topics", "speaker_names"]
@@ -165,3 +170,77 @@ def test_a_malformed_document_is_ignored_rather_than_served():
     assert steps["summary"].status == "not_recorded"
     assert steps["transcription"].recorded == "legacy"
     assert "http" not in str([s.model_dump() for s in steps.values()])
+
+
+def test_the_engines_family_and_why_it_ran_are_shown_for_a_recorded_run():
+    row = _row(
+        processing_provenance=_doc(
+            transcription={
+                "provider": "ot-engine/scriptrs",
+                "model": "parakeet-tdt-0_6b-v3@01ffcdb6",
+                "where": "server",
+                "engine": "local",
+                "timing": "word",
+                "routing": "auto_speed",
+            }
+        )
+    )
+    step = _by_step(row)["transcription"]
+    assert step.provider_display == "Parakeet"
+    assert (step.routing, step.timing, step.where) == ("auto_speed", "word", "server")
+
+    whisper = _row(
+        processing_provenance=_doc(
+            transcription={
+                "provider": "ot-engine/native",
+                "model": "whisper-large-v3-turbo@r",
+                "where": "server",
+                "engine": "local",
+                "timing": "word",
+                "routing": "lid_unsupported_language",
+            }
+        )
+    )
+    step = _by_step(whisper)["transcription"]
+    assert (step.provider_display, step.routing) == ("Whisper", "lid_unsupported_language")
+
+
+def test_a_cloud_transcription_has_no_routing():
+    row = _row(
+        processing_provenance=_doc(
+            transcription={"provider": "openai", "model": "whisper-1", "where": "cloud"}
+        )
+    )
+    assert _by_step(row)["transcription"].routing is None
+
+
+@pytest.mark.parametrize("reason", ROUTING_REASONS)
+def test_an_engine_routing_reason_is_recorded_with_the_transcription(reason):
+    facts = transcription_facts("ot-engine/scriptrs", "parakeet-tdt-0_6b-v3@r", reason)
+    assert facts["routing"] == reason
+    ProvenanceEntry(**facts)  # what record_stage validates before it writes
+
+
+def test_the_routing_reasons_are_the_ones_the_engine_emits():
+    engine = {
+        "user_choice",
+        "auto_speed",
+        "auto_task_translate",
+        "auto_language_not_supported",
+        "lid_unsupported_language",
+        "lid_low_confidence",
+        "lid_recheck",
+        "parakeet_not_served",
+    }
+    assert set(ROUTING_REASONS) == engine
+
+
+def test_a_free_text_routing_reason_is_dropped_not_stored():
+    sentence = 'model "whisper-large-v3" is not served by this engine; ran whisper-large-v3-turbo'
+    facts = transcription_facts("ot-engine/native", "whisper-large-v3-turbo@r", sentence)
+    assert "routing" not in facts
+    ProvenanceEntry(**facts)
+
+
+def test_a_cloud_provider_never_carries_a_routing_reason():
+    assert "routing" not in transcription_facts("openai", "whisper-1", "user_choice")

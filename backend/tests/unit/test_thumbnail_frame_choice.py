@@ -1,4 +1,4 @@
-"""Thumbnail frame choice: the seek point, and what is asked of the engine's Media.Thumbnail.
+"""Thumbnail frame choice: the seek point, and what is asked of the engine's MediaService.Thumbnail.
 
 The filter chain itself (sample, drop black frames, most representative frame, scale down, WebP)
 runs in the engine's sandboxed ffmpeg child; its behaviour on a black slate, on a small video and

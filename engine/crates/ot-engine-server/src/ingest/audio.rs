@@ -103,6 +103,7 @@ impl AudioIngest {
         })?;
         let ingest_cfg = IngestConfig {
             scratch_root: cfg.scratch.root.clone().into(),
+            upload_root: Some(cfg.openai.upload_dir.clone().into()),
             ssrf: Arc::new(crate::decode_settings::ssrf_policy(&cfg.decode)),
             http: HTTP,
             object_store: None,
@@ -154,7 +155,7 @@ impl AudioIngest {
         &self.runner
     }
 
-    /// Opens `source` the way a job's fetch stage does (scratch root, URL fence), for the `Media`
+    /// Opens `source` the way a job's fetch stage does (scratch root, URL fence), for the `MediaService`
     /// RPCs.
     ///
     /// # Errors
@@ -179,7 +180,7 @@ impl AudioIngest {
         Ok(fetched.source())
     }
 
-    /// The child's limits for one `Media` RPC: the CPU limit of an unknown duration, the
+    /// The child's limits for one `MediaService` RPC: the CPU limit of an unknown duration, the
     /// configured address space, and the request's deadline as wall clock.
     #[must_use]
     pub fn limits(&self, deadline: Duration) -> Limits {

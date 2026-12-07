@@ -632,7 +632,7 @@ def _dispatch_waveform_if_missing(
 def _dispatch_playback_rendition_if_needed(file_id: int, file_uuid: str, storage_path: str) -> None:
     """Queue a browser-playable rendition when no browser can play the original.
 
-    One engine probe of the stored original (``Media.Probe``, a header read by range requests). A
+    One engine probe of the stored original (``MediaService.Probe``, a header read by range requests). A
     playable original stops here: no task, no encode, no stored copy. The encode itself
     runs as ``media.create_playback_rendition`` on the CPU queue, beside the GPU stage,
     because on a long file it takes longer than preprocessing does. Never raises: a file

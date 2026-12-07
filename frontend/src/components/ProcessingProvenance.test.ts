@@ -115,4 +115,49 @@ describe('ProcessingProvenance', () => {
     const { container } = render(ProcessingProvenance, { steps: [] });
     expect(container.querySelector('ul')).toBeNull();
   });
+
+  it('says why Whisper ran where Parakeet could have', () => {
+    for (const [routing, text] of [
+      ['lid_unsupported_language', 'not supported by Parakeet'],
+      ['lid_low_confidence', 'could not be identified with confidence'],
+      ['lid_recheck', 'moved to Whisper'],
+      ['auto_language_not_supported', 'You set a language that Parakeet does not support'],
+      ['auto_task_translate', 'Translating to English needs Whisper'],
+    ] as const) {
+      const { container, unmount } = render(ProcessingProvenance, {
+        steps: [
+          step({
+            step: 'transcription',
+            provider: 'ot-engine/native',
+            provider_display: 'Whisper',
+            model: 'whisper-large-v3-turbo@r',
+            where: 'server',
+            timing: 'word',
+            routing,
+          }),
+        ],
+      });
+      const note = rowOf(container, 'transcription').querySelector('.routing-notice');
+      expect(note?.textContent, routing).toContain(text);
+      unmount();
+    }
+  });
+
+  it('adds no notice when the family was chosen or Parakeet ran for speed', () => {
+    for (const routing of ['user_choice', 'auto_speed', 'parakeet_not_served', null] as const) {
+      const { container, unmount } = render(ProcessingProvenance, {
+        steps: [
+          step({
+            step: 'transcription',
+            provider_display: 'Parakeet',
+            model: 'parakeet-tdt-0_6b-v3@r',
+            where: 'server',
+            routing,
+          }),
+        ],
+      });
+      expect(container.querySelector('.routing-notice'), String(routing)).toBeNull();
+      unmount();
+    }
+  });
 });

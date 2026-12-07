@@ -7,7 +7,7 @@
 
 use std::io::Write;
 
-use ot_engine_config::{GpuFacts, LoadInputs, MapEnv, check_file, load};
+use ot_engine_config::{CpuProfile, EngineRole, GpuFacts, LoadInputs, MapEnv, check_file, load};
 use tempfile::NamedTempFile;
 
 fn operator(text: &str) -> NamedTempFile {
@@ -125,6 +125,27 @@ fn range_errors_name_key_value_and_layer() {
         ("[text]\nmax_batch = 0\n", "text.max_batch"),
         ("[text]\ncpu_threads = 0\n", "text.cpu_threads"),
         ("[text]\nembed = [\"toxicity-en\"]\n", "text.embed"),
+        (
+            "[cpu.desktop]\ncores_share = 0.0\n",
+            "cpu.desktop.cores_share",
+        ),
+        (
+            "[cpu.server]\ncores_share = 1.5\n",
+            "cpu.server.cores_share",
+        ),
+        ("[cpu.desktop]\nnice = 20\n", "cpu.desktop.nice"),
+        (
+            "[cpu.server]\nbackfill_max_running = 999\n",
+            "cpu.server.backfill_max_running",
+        ),
+        ("[server]\nroles = []\n", "server.roles"),
+        (
+            "[openai]\nmax_upload_bytes = 0\n",
+            "openai.max_upload_bytes",
+        ),
+        ("[openai]\nupload_dir = \"uploads\"\n", "openai.upload_dir"),
+        ("[server]\nroles = [\"all\", \"asr\"]\n", "server.roles"),
+        ("[server]\nroles = [\"asr\", \"asr\"]\n", "server.roles"),
     ] {
         let f = operator(text);
         let err = check_file(f.path()).unwrap_err();
@@ -136,6 +157,27 @@ fn range_errors_name_key_value_and_layer() {
         assert!(issue.layer.contains("operator file"), "{issue}");
         assert!(!issue.value.is_empty(), "{issue}");
     }
+}
+
+#[test]
+fn the_cpu_profile_and_the_roles_are_read_from_the_environment() {
+    let loaded = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::new([
+            ("OT_ENGINE__CPU__PROFILE", "desktop"),
+            ("OT_ENGINE__SERVER__ROLES", "[\"asr\", \"text\"]"),
+        ]),
+        gpu: None,
+    })
+    .unwrap();
+    assert_eq!(loaded.config.cpu.profile, CpuProfile::Desktop);
+    assert_eq!(
+        loaded.config.server.roles,
+        vec![EngineRole::Asr, EngineRole::Text]
+    );
+    assert!(EngineRole::Asr.served_by(&loaded.config.server.roles));
+    assert!(!EngineRole::Diarization.served_by(&loaded.config.server.roles));
+    assert!(EngineRole::Diarization.served_by(&[EngineRole::All]));
 }
 
 #[test]
@@ -245,6 +287,15 @@ fn native_lane_shapes_and_runtimes_outside_the_supported_set_are_refused() {
             "[models.parakeet-tdt-0_6b-v3]\nbackend = \"native\"\n",
             "models.parakeet-tdt-0_6b-v3.backend",
         ),
+        (
+            "[models.parakeet-tdt-0_6b-v2]\nbackend = \"native\"\n",
+            "models.parakeet-tdt-0_6b-v2.backend",
+        ),
+        (
+            "[models.parakeet-tdt-0_6b-v2.batching]\nmax_batch = 8\n\
+             [models.parakeet-tdt-0_6b-v2.scriptrs]\ndecoder_rows = 4\n",
+            "models.parakeet-tdt-0_6b-v2.scriptrs.decoder_rows",
+        ),
     ] {
         let err = check_file(operator(text).path()).unwrap_err();
         assert!(
@@ -252,6 +303,27 @@ fn native_lane_shapes_and_runtimes_outside_the_supported_set_are_refused() {
             "{key}: {err}"
         );
     }
+}
+
+#[test]
+fn the_language_id_thresholds_are_a_probability_and_a_small_probe_count() {
+    let loaded = check_file(operator("").path()).unwrap();
+    assert!((loaded.config.lid.min_confidence - 0.5).abs() < f32::EPSILON);
+    assert_eq!(loaded.config.lid.verify_probes, 3);
+    for (text, key) in [
+        ("[lid]\nmin_confidence = 0.0\n", "lid.min_confidence"),
+        ("[lid]\nmin_confidence = 1.5\n", "lid.min_confidence"),
+        ("[lid]\nverify_probes = 9\n", "lid.verify_probes"),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    assert!(
+        check_file(operator("[lid]\nverify_probes = 0\nmin_confidence = 1.0\n").path()).is_ok()
+    );
 }
 
 #[test]

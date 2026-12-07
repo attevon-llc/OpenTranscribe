@@ -1,4 +1,4 @@
-"""``Admin.Capacity`` through a real gRPC channel to an in-process fake engine; ``check_capacity`` decides."""
+"""``AdminService.Capacity`` through a real gRPC channel to an in-process fake engine; ``check_capacity`` decides."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from app.engine_client.http_auth import AUTH_FILE_ENV
 pytestmark = pytest.mark.unit
 
 
-class _Admin(engine_pb2_grpc.AdminServicer):
+class _Admin(engine_pb2_grpc.AdminServiceServicer):
     def __init__(self, major: int, expect_secret: str | None) -> None:
         self.major = major
         self.expect = expect_secret
@@ -26,7 +26,7 @@ class _Admin(engine_pb2_grpc.AdminServicer):
         self.seen.append(meta.get("authorization"))
         if self.expect and meta.get("authorization") != f"Bearer {self.expect}":
             context.abort(grpc.StatusCode.UNAUTHENTICATED, "no")
-        return pb.CapacityReply(
+        return pb.CapacityResponse(
             contract_version=pb.ContractVersion(major=self.major, minor=0),
             features=["admin.capacity", "jobs.diarize"],
             free_audio_seconds=1234.5,
@@ -37,7 +37,7 @@ class _Admin(engine_pb2_grpc.AdminServicer):
 
 def _serve(servicer):
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=2))
-    engine_pb2_grpc.add_AdminServicer_to_server(servicer, server)
+    engine_pb2_grpc.add_AdminServiceServicer_to_server(servicer, server)
     port = server.add_insecure_port("127.0.0.1:0")
     server.start()
     return server, port
@@ -93,6 +93,9 @@ def test_an_unreachable_engine_or_a_refused_secret_is_a_reason(monkeypatch, monk
         refused = admin_status.engine_capacity(monkey_port(port))
     finally:
         server.stop(0)
-    assert refused == {"contract_ok": False, "error": "Admin.Capacity failed: UNAUTHENTICATED"}
+    assert refused == {
+        "contract_ok": False,
+        "error": "AdminService.Capacity failed: UNAUTHENTICATED",
+    }
     down = admin_status.engine_capacity(monkey_port(port))
     assert down["contract_ok"] is False and "UNAVAILABLE" in down["error"]

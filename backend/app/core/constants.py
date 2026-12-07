@@ -29,7 +29,7 @@ THUMBNAIL_MAX_SEEK_SECONDS = 30.0  # Never seek deeper than this, however long t
 THUMBNAIL_SAMPLE_FPS = 2  # Candidate frames per second of media
 THUMBNAIL_CANDIDATE_FRAMES = 20  # Batch size handed to the ``thumbnail`` filter (10 s window)
 THUMBNAIL_BLACK_PERCENT = 98  # A frame at least this % black is not a candidate (blackframe)
-# The engine draws the thumbnail (Media.Thumbnail); a slow source read fails it, not the upload.
+# The engine draws the thumbnail (MediaService.Thumbnail); a slow source read fails it, not the upload.
 THUMBNAIL_ENGINE_TIMEOUT_S = 120.0
 
 # Speaker matching confidence thresholds
@@ -267,6 +267,12 @@ DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD = 5
 VALID_ASR_FAMILIES = ("auto", "parakeet", "whisper")
 DEFAULT_ASR_FAMILY: Literal["auto", "parakeet", "whisper"] = "auto"
 ASR_FAMILY_DEFAULT_KEY = "transcription.default_asr_family"
+
+# Hesitation sounds ("um", "uh") in a Parakeet result are dropped by default, the industry
+# default (Deepgram `filler_words`, AssemblyAI `disfluencies`); an admin turns verbatim on here.
+# SystemSettings `transcription.verbatim_fillers`, read per job, no restart.
+VERBATIM_FILLERS_KEY = "transcription.verbatim_fillers"
+DEFAULT_VERBATIM_FILLERS = False
 
 # Field groups for the scoped reset (DELETE /user-settings/transcription?group=...).
 # The union must equal the fields the PUT handler persists; a unit test enforces it.

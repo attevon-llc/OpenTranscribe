@@ -2,7 +2,7 @@
 
 The backend chooses the seek point and the thumbnail settings (``core.constants``
 ``THUMBNAIL_*``); the engine runs v0.7.0's filter chain (sample, drop black frames, pick the most
-representative, scale down, WebP) in its sandboxed ffmpeg child (``Media.Thumbnail``, decision
+representative, scale down, WebP) in its sandboxed ffmpeg child (``MediaService.Thumbnail``, decision
 record DR-4). Nothing in the backend decodes a frame.
 """
 

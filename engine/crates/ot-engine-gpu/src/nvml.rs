@@ -269,7 +269,7 @@ impl NvmlSource for NvmlLib {
     }
 }
 
-/// One sample, in the units of the `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization`
+/// One sample, in the units of the `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization_ratio`
 /// and `ot_engine_gpu_memory_used_bytes` gauges (plan section 2.5).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GpuSample {
@@ -283,7 +283,7 @@ pub struct GpuSample {
     pub leased_workspace_bytes: u64,
     /// `kind="external"`: NVML used minus this process's own use.
     pub external_bytes: u64,
-    /// `ot_engine_gpu_utilization`, 0.0 to 1.0.
+    /// `ot_engine_gpu_utilization_ratio`, 0.0 to 1.0.
     pub utilization: f64,
 }
 

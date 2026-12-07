@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ot_engine_config::{GpuFacts, LoadInputs, MapEnv, load};
-use ot_engine_server::parakeet::parakeet_config;
+use ot_engine_server::parakeet::{MODELS, parakeet_config};
+
+const V3: &str = "parakeet-tdt-0_6b-v3";
+const V2: &str = "parakeet-tdt-0_6b-v2";
 
 fn config_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config")
@@ -27,7 +30,7 @@ fn batching_and_scriptrs_keys_map_to_the_scheduler() {
         gpu: card(),
     })
     .unwrap();
-    let c = parakeet_config(&loaded.config, PathBuf::from("/stage")).unwrap();
+    let c = parakeet_config(&loaded.config, V3, PathBuf::from("/stage")).unwrap();
     let m = &loaded.config.models.parakeet_tdt_0_6b_v3;
     assert_eq!(
         c.scheduler.max_batch, 8,
@@ -55,7 +58,7 @@ fn the_3080_ti_profile_supplies_the_measured_values() {
         gpu: card(),
     })
     .unwrap();
-    let c = parakeet_config(&loaded.config, PathBuf::from("/stage")).unwrap();
+    let c = parakeet_config(&loaded.config, V3, PathBuf::from("/stage")).unwrap();
     assert_eq!(c.scheduler.max_batch, 32, "batching.max_batch");
     assert_eq!(c.scheduler.batch_wait, Duration::ZERO);
     assert_eq!(c.weights_mb, 1200, "vram.weights_mb");
@@ -74,7 +77,30 @@ fn a_pending_value_is_refused_by_name() {
         gpu: a6000,
     })
     .unwrap();
-    let err = parakeet_config(&loaded.config, PathBuf::from("/stage")).unwrap_err();
+    let err = parakeet_config(&loaded.config, V3, PathBuf::from("/stage")).unwrap_err();
     assert!(err.contains("models.parakeet-tdt-0_6b-v3."), "{err}");
     assert!(err.contains("pending"), "{err}");
+}
+
+/// v2 is a second model with its own table, directory and lease, built by the same mapping.
+#[test]
+fn v2_has_its_own_table_and_directory() {
+    let loaded = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::default(),
+        gpu: card(),
+    })
+    .unwrap();
+    let c = parakeet_config(&loaded.config, V2, PathBuf::from("/stage")).unwrap();
+    let m = &loaded.config.models.parakeet_tdt_0_6b_v2;
+    assert_eq!(c.model_dir, PathBuf::from(&m.scriptrs.dir));
+    assert!(
+        c.model_dir
+            .ends_with("parakeet-tdt-0_6b-v2/ff259a9006fcd3fe19077ec5b76165c7703a7245")
+    );
+    assert_eq!(c.weights_mb, 1200);
+    assert_eq!(MODELS, [V3, V2], "the default model is first");
+    let err =
+        parakeet_config(&loaded.config, "parakeet-tdt-0_6b-v9", PathBuf::from("/s")).unwrap_err();
+    assert!(err.contains("not a Parakeet model"), "{err}");
 }

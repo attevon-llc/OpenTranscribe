@@ -8,14 +8,21 @@
 #
 # Usage: scripts/buf-breaking.sh [-h|--help]
 #
+# The contract is first published with v0.8.0, so there is nothing to stay compatible with until a
+# release tag (v<digits>...) carries engine/proto: until then the script reports that and exits 0,
+# and renames made before the first release (the STANDARD-lint rename of v0.8.0) are not breaking
+# changes. This follows buf's own model: breaking detection compares against a published
+# baseline, never against work in progress (https://buf.build/docs/breaking/overview/).
+# Setting BUF_BREAKING_BASE skips that check and compares against the given ref.
+#
 # The base ref is, first match wins:
 #   $BUF_BREAKING_BASE         any ref `git merge-base` accepts, e.g. origin/release/v0.8.0
 #   origin/$GITHUB_BASE_REF    set by GitHub Actions on a pull request
 #   the upstream of the current branch (@{u})
 #   origin/master
 #
-# Exit codes: 0 no breaking change, or no baseline exists (the base ref does not carry
-# engine/proto yet: a contract that was never published cannot break); 1 breaking changes found;
+# Exit codes: 0 no breaking change, or no baseline exists (no release tag and not the base ref
+# carries engine/proto yet: a contract that was never published cannot break); 1 breaking changes found;
 # 2 environment error (no buf on PATH, no resolvable base ref, not a git checkout).
 set -euo pipefail
 
@@ -43,6 +50,18 @@ command -v buf >/dev/null || {
 }
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
+
+published=0
+while read -r tag; do
+    if git cat-file -e "$tag:$MODULE/buf.yaml" 2>/dev/null; then
+        published=1
+        break
+    fi
+done < <(git tag --list 'v[0-9]*')
+if [[ "$published" -eq 0 && -z "${BUF_BREAKING_BASE:-}" ]]; then
+    echo "buf-breaking: no release tag carries $MODULE; the contract is first published with v0.8.0, nothing to compare"
+    exit 0
+fi
 
 base_ref=""
 if [[ -n "${BUF_BREAKING_BASE:-}" ]]; then

@@ -329,7 +329,7 @@ Then follow the on-screen instructions. The setup script will:
 - Download the production Docker Compose file
 - Configure environment variables with optimal settings for your hardware
 - **Prompt for your HuggingFace token** (required for speaker diarization)
-- **Automatically download and cache AI models** (several GB; the size depends on your Whisper and neural-search model choices) if a token is provided
+- **Automatically download and cache AI models** (several GB; the size depends on your Whisper model choice) if a token is provided
 - Set up the management script (`opentranscribe.sh`)
 
 **🧮 CPU-only install (`--cpu`):** for a machine where GPU containers cannot run, most often
@@ -916,10 +916,10 @@ MODEL_CACHE_DIR=/mnt/storage/models  # Network storage
 MODEL_CACHE_DIR=./cache              # Project subdirectory
 ```
 
-**Storage Requirements** (approximate; the installer's model prompts show the exact choices):
+**Storage Requirements** (approximate; the installer asks only which Whisper model to use, the engine's other models come from its pinned manifest):
 - **Whisper models**: roughly 1.5GB for the default `large-v3-turbo`; varies with the model you pick
 - **Diarization models**: roughly 500MB
-- **Neural-search embedding models**: 80MB for the default, up to about 2.6GB if you download all six
+- **Engine text models** (embeddings, reranker, redaction detectors): a few hundred MB, pinned by the engine's manifest, with no installer prompt
 - **Total**: several GB for a complete setup
 
 ### **🔑 HuggingFace Token Setup**

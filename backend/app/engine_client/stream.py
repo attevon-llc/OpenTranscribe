@@ -1,13 +1,13 @@
 """Consume one engine job's event stream for a Celery task, with cancel and shutdown wired in.
 
-``Jobs.Submit`` blocks between events, so the control flags cannot be read from the loop that
+``JobsService.Submit`` blocks between events, so the control flags cannot be read from the loop that
 iterates it: a small watcher thread reads them every ``poll_s`` and acts on the stream.
 
 * **Cancel.** The user's cancel flag (``transcription_cancel:{task_id}``) is forwarded as
-  ``Jobs.Cancel`` within one poll. The engine ends the stream with ``cancelled``; if it does not
+  ``JobsService.Cancel`` within one poll. The engine ends the stream with ``cancelled``; if it does not
   within ``cancel_grace_s`` the stream is dropped here and the task still stands down.
 * **Worker shutdown.** The stream is detached (the engine keeps the job) and the task is
-  requeued; the redelivery submits the same ``job_id`` and reattaches (contract: ``Jobs.Submit``).
+  requeued; the redelivery submits the same ``job_id`` and reattaches (contract: ``JobsService.Submit``).
 """
 
 from __future__ import annotations
@@ -85,12 +85,12 @@ class _Watcher(threading.Thread):
         try:
             self._client.cancel(self._job_id)
         except Exception:  # boundary: the grace timer still ends the stream
-            logger.warning("Jobs.Cancel for %s failed", self._job_id, exc_info=True)
+            logger.warning("JobsService.Cancel for %s failed", self._job_id, exc_info=True)
 
 
 def consume_job(
     client: EngineClient,
-    request: pb.JobRequest,
+    request: pb.SubmitRequest,
     *,
     task_id: str,
     throttle: ProgressThrottle,

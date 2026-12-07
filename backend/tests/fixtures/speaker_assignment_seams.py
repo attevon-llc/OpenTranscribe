@@ -167,7 +167,7 @@ def _install_engine_reembed(rec: dict[str, Any], monkeypatch) -> None:
                 for item in request.items
                 if item.item_id in rec["engine_vectors"]
             ]
-            return pb.EmbedReply(
+            return pb.EmbedResponse(
                 vectors=vectors,
                 provenance=pb.Provenance(
                     diarization_provider="ot-engine/speakrs",

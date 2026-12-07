@@ -100,9 +100,23 @@ def test_a_configured_path_that_is_not_a_git_clone_is_an_error(tmp_path: Path) -
     assert "not a git clone" in done.stderr
 
 
+def _script_crates() -> list[str]:
+    """The crates the script's ``for crate in ...`` loop offers as build contexts."""
+    loop = next(
+        line
+        for line in SCRIPT.read_text(encoding="utf-8").splitlines()
+        if line.startswith("for crate in ")
+    )
+    return loop.removeprefix("for crate in ").removesuffix("; do").split()
+
+
 def test_every_patchable_crate_has_a_default_stage_in_the_dockerfile() -> None:
     """A build context overrides a stage of the same name, so a missing one must fall back."""
     text = DOCKERFILE.read_text(encoding="utf-8")
-    for crate in ("scriptrs", "speakrs"):
+    crates = _script_crates()
+    assert {"scriptrs", "speakrs", "cudakit"} <= set(crates)
+    for crate in crates:
         assert f"FROM scratch AS {crate}-src" in text, crate
         assert f"from={crate}-src" in text, crate
+        # the build stage's loop names the crate (`crate:` or `crate:<dir in its clone>`)
+        assert f" {crate}:" in text, crate

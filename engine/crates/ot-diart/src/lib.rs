@@ -46,6 +46,6 @@ pub use binarize::{Piece, binarize};
 pub use cluster::{ClusterConfig, LocalMap, OnlineClustering};
 pub use error::DiartError;
 pub use frames::{Embeddings, Scores, Segmentation};
-pub use labels::{LabelEvent, Labeller};
+pub use labels::{Centroid, LabelEvent, Labeller};
 pub use online::{DiarizerConfig, OnlineDiarizer, TickOutput};
 pub use window::{Buffer, Segment, SlidingWindow};

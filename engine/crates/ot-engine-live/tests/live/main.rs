@@ -27,3 +27,4 @@ mod voiceprint_store;
 mod voiceprint_sync;
 mod whisper;
 mod ws;
+mod ws_identity;

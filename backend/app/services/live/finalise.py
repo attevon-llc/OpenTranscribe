@@ -44,7 +44,8 @@ class SessionEnd:
     size_bytes: int
     sha256: str
     archive_complete: bool
-    #: Segments since the last stored checkpoint; the earlier ones are read from the checkpoints.
+    #: Segments since the last stored checkpoint, or from the first relabelled one on (they then
+    #: replace the stored ones from that start, :func:`draft.merge_tail`).
     tail: tuple[draft_mod.DraftSegment, ...]
     asr_provider: str
     asr_model: str
@@ -98,7 +99,7 @@ def finalise_session(
     try:
         file_uuid = _store_recording(db, file_id, ended)
         q.store_archive(db, session_id, ended.object_key, ended.size_bytes, ended.sha256)
-        segments = (*checkpoints.stored_segments(db, session_id), *ended.tail)
+        segments = draft_mod.merge_tail(checkpoints.stored_segments(db, session_id), ended.tail)
         ports.save_draft(db, locked, draft_mod.build_draft(segments, language=language), ended)
         q.delete_checkpoints(db, session_id)
         db.commit()

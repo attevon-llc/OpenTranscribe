@@ -131,3 +131,48 @@ fn speakers_appearing_later_widen_the_aggregate_without_a_cap() {
     // older window counts as 0 for it, and it still clears 0.5 on every frame (0.54, 0.71, 0.80).
     assert_eq!(speakers, [0, 1].into());
 }
+
+#[test]
+fn centroids_carry_each_numbered_centre_sum_and_its_clean_speech_only() {
+    let mut diarizer = OnlineDiarizer::new(DiarizerConfig {
+        cluster: ClusterConfig {
+            tau_active: 0.5,
+            rho_update: 0.3,
+            delta_new: 0.5,
+            max_speakers: None,
+        },
+        step_s: 1.0,
+        latency_s: 2.0,
+        window_s: 4.0,
+    })
+    .unwrap();
+    let mut labels = Labeller::new();
+    let (seg, emb) = one_talker();
+    labels.ingest(&diarizer.step(0.0, &seg, &emb).unwrap());
+    // Alone over [0, 3]: the piece runs from the middle of frame 0 to the middle of frame 7 of
+    // 3/7 s, three seconds of clean speech; its centre is the first embedding.
+    let first = labels.centroids(diarizer.clustering());
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert_eq!(
+        (first[0].speaker, first[0].sum.clone()),
+        (1, vec![1.0, 0.0])
+    );
+    assert!((first[0].evidence_s - 3.0).abs() < 1e-9, "{first:?}");
+
+    // Both talk over all of [3, 4]: speaker 1's sum grows by its embedding, speaker 2 is new,
+    // and neither gains clean speech from a second where the other also speaks.
+    let both = Segmentation::new(8, 2, (0..8).flat_map(|_| [0.9, 0.9]).collect()).unwrap();
+    labels.ingest(&diarizer.step(1.0, &both, &emb).unwrap());
+    let second = labels.centroids(diarizer.clustering());
+    assert_eq!(second.len(), 2, "{second:?}");
+    assert_eq!(
+        (second[0].speaker, second[0].sum.clone()),
+        (1, vec![2.0, 0.0])
+    );
+    assert!((second[0].evidence_s - 3.0).abs() < 1e-9, "{second:?}");
+    assert_eq!(
+        (second[1].speaker, second[1].sum.clone()),
+        (2, vec![0.0, 1.0])
+    );
+    assert!(second[1].evidence_s.abs() < 1e-9, "{second:?}");
+}

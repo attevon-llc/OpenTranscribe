@@ -10,6 +10,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use tokio::sync::watch;
+
 use crate::asr::LiveAsr;
 use crate::clock::SessionTime;
 use crate::error::LiveError;
@@ -24,6 +26,41 @@ pub struct DiarSessionCfg {
     pub session_uuid: String,
     /// Where events go.
     pub sink: EventSink,
+    /// Where the diarizer publishes its speakers' running centroids every tick, for the
+    /// voiceprint matcher.
+    pub centroids: CentroidFeed,
+}
+
+/// One diarization tick's running centroids.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CentroidTick {
+    /// Session time of the tick.
+    pub at: SessionTime,
+    /// Every speaker heard so far, with its running sum.
+    pub speakers: Vec<SpeakerCentroid>,
+}
+
+/// The diarizer's side of the hand-off to the voiceprint matcher: a
+/// [`tokio::sync::watch`] channel, which keeps only the newest tick. A centroid is a running
+/// sum, so a tick the session has not forwarded yet is superseded by the next one, never
+/// queued behind it. Publishing never blocks and is safe from any thread.
+///
+/// Docs: <https://docs.rs/tokio/1.54.1/tokio/sync/watch/index.html>.
+#[derive(Debug, Clone)]
+pub struct CentroidFeed(watch::Sender<CentroidTick>);
+
+impl CentroidFeed {
+    /// A feed and the receiver the session task forwards from.
+    #[must_use]
+    pub fn channel() -> (Self, watch::Receiver<CentroidTick>) {
+        let (tx, rx) = watch::channel(CentroidTick::default());
+        (Self(tx), rx)
+    }
+
+    /// A tick at `at` with every speaker's running centroid. Call it every diarization tick.
+    pub fn publish(&self, at: SessionTime, speakers: Vec<SpeakerCentroid>) {
+        self.0.send_replace(CentroidTick { at, speakers });
+    }
 }
 
 /// Online diarization (L4-C).
@@ -140,6 +177,9 @@ pub trait ArchiveSession: Send {
     fn on_frame(&mut self, first_sample: u64, samples: &[i16]);
     /// The session ended: completes the archive and reports what it holds.
     fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>;
+    /// The session was revoked: the upload is aborted and its parts discarded, so nothing of a
+    /// revoked session is kept (and an erased one cannot reappear).
+    fn abort(self: Box<Self>) -> Pin<Box<dyn Future<Output = ()> + Send>>;
 }
 
 /// Everything a session is built from; one per engine process.

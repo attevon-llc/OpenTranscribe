@@ -130,6 +130,45 @@ pub struct LiveConfig {
     pub redecode: LiveRedecodeConfig,
     /// Speech start and end, and when an utterance is over.
     pub endpoint: LiveEndpointConfig,
+    /// The bounds of the live voiceprint matcher.
+    pub voiceprint: LiveVoiceprintConfig,
+}
+
+/// The bounds of the live voiceprint matcher (L4-G1): the host indexes it holds, and how its
+/// calls to the API are bounded and retried. Defaults equal the matcher's coded ones
+/// (`VoiceprintSettings::new`; a server test holds them equal).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveVoiceprintConfig {
+    /// Memory all held indexes may use together, MiB; least recently used ones without a session
+    /// are evicted past it.
+    pub index_memory_mb: u64,
+    /// Indexes held at once (one per owner scope with a session or recently used).
+    pub max_indexes: u32,
+    /// Deletions the delete log remembers while an index loads.
+    pub delete_log: u32,
+    /// Profiles one index may hold; a larger scope runs without voiceprints.
+    pub max_profiles_per_index: u32,
+    /// Every index with a session is re-validated this often, s (pub/sub is at most once).
+    pub revalidate_s: u64,
+    /// Longest wait for the next chunk of a centroid stream, ms.
+    pub chunk_timeout_ms: u64,
+    /// `ValidateIndexVersion` and a one-profile fetch.
+    pub call: LiveRetryConfig,
+    /// A whole-scope load.
+    pub load: LiveRetryConfig,
+}
+
+/// Bound and retries of one kind of call to the API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveRetryConfig {
+    /// Bound on each attempt, ms.
+    pub timeout_ms: u64,
+    /// Attempts in total.
+    pub attempts: u32,
+    /// Wait before the second attempt, ms; doubled for each later one.
+    pub backoff_ms: u64,
 }
 
 /// How words of two consecutive re-decodes are compared by the commit rule.

@@ -20,7 +20,9 @@ use ot_engine_audio::source::{S3Config, s3_store};
 use ot_engine_config::{EngineConfig, LiveConfig};
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
-use ot_engine_live::control::{ControlError, LiveControl, SessionEnd};
+use ot_engine_live::control::{
+    CHECKPOINT_RETRY, Checkpoint, ControlError, LiveControl, SessionEnd,
+};
 use ot_engine_live::parts::{IdentityMatcher, LiveParts};
 use ot_engine_live::persist::LiveArchive;
 use ot_engine_live::protocol::LiveEngineKind;
@@ -158,8 +160,8 @@ fn build(
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
     let control = Arc::new(TonicLiveControl::new(&cfg.control_url, secret)?);
-    let voiceprints =
-        speaker_model.and_then(|model| crate::live_voiceprint::mount(&control, model, metrics));
+    let voiceprints = speaker_model
+        .and_then(|model| crate::live_voiceprint::mount(&control, &cfg.voiceprint, model, metrics));
     let idle = Duration::from_millis(cfg.max_session_idle_ms);
     let slots = SlotTable::new(
         [
@@ -358,6 +360,23 @@ impl LiveControl for TonicLiveControl {
             .map_err(|s| control_error(&s))
     }
 
+    async fn checkpoint(
+        &self,
+        session_token: &str,
+        checkpoint: &Checkpoint,
+    ) -> Result<(), ControlError> {
+        let mut req = self.request(checkpoint_to_pb(session_token, checkpoint));
+        // The API stops working on an attempt the engine has given up on (the `grpc-timeout`
+        // header): https://docs.rs/tonic/0.14.9/tonic/struct.Request.html#method.set_timeout
+        req.set_timeout(CHECKPOINT_RETRY.timeout);
+        self.client
+            .clone()
+            .checkpoint(req)
+            .await
+            .map(|_| ())
+            .map_err(|s| control_error(&s))
+    }
+
     async fn session_ended(
         &self,
         session_token: &str,
@@ -391,6 +410,16 @@ fn segment_to_pb(s: &FinalSegment) -> pb::LiveSegment {
                 .collect(),
         }),
         speaker: s.speaker,
+    }
+}
+
+fn checkpoint_to_pb(token: &str, c: &Checkpoint) -> pb::CheckpointRequest {
+    pb::CheckpointRequest {
+        session_token: token.to_owned(),
+        seq: c.seq,
+        duration_s: c.duration_s,
+        live_segments: c.segments.iter().map(segment_to_pb).collect(),
+        archive: None,
     }
 }
 
@@ -451,6 +480,30 @@ mod tests {
                 ControlError::Unavailable(_)
             ));
         }
+    }
+
+    #[test]
+    fn a_checkpoint_message_carries_its_seq_and_segments_and_no_archive_state() {
+        let c = Checkpoint {
+            seq: 4,
+            duration_s: 90.0,
+            segments: vec![FinalSegment {
+                text: "hi".into(),
+                start: 0.0,
+                end: 0.5,
+                speaker: Some(2),
+                words: Vec::new(),
+            }],
+        };
+        let req = checkpoint_to_pb("tok", &c);
+        assert_eq!((req.session_token.as_str(), req.seq), ("tok", 4));
+        assert!((req.duration_s - 90.0).abs() < f64::EPSILON);
+        assert_eq!(req.live_segments.len(), 1);
+        assert_eq!(req.live_segments[0].speaker, Some(2));
+        assert!(
+            req.archive.is_none(),
+            "the bucket, not the checkpoint, holds the upload"
+        );
     }
 
     #[test]

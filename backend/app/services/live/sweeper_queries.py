@@ -12,12 +12,21 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy import String
+from sqlalchemy import cast
+from sqlalchemy import exists
+from sqlalchemy import func
 from sqlalchemy import literal
+from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import tuple_
 from sqlalchemy import update
 
+from app.models.live_session import CONTROL_STATES
 from app.models.live_session import LiveSession
+from app.models.media import MediaFile
+from app.services.hold_guard import held_pred
+from app.services.live.archive_keys import ARCHIVE_ROOT
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -110,3 +119,31 @@ def release_claim(db: Session, session_id: int, state: str) -> None:
         .where(LiveSession.id == session_id, LiveSession.state == "abandoned")
         .values(state=state, end_reason=None)
     )
+
+
+def any_media_file(db: Session) -> bool:
+    """Whether any ``media_file`` row exists (the orphan sweep refuses on an empty database)."""
+    return bool(db.execute(select(exists().where(MediaFile.id.is_not(None)))).scalar())
+
+
+def kept_archive_file_uuids(db: Session, file_uuids: list[uuid_pkg.UUID]) -> set[uuid_pkg.UUID]:
+    """Of ``file_uuids``, the files whose ``live/<uuid>/`` archive something still stands behind.
+
+    A file keeps its archive while a live session of it is ``minted``, ``open`` or ``ending``,
+    while its ``storage_path`` is under the prefix (the archive is its recording), or while it
+    is held (``hold_guard.held_pred``: a hold freezes everything of the file). Served by
+    the unique index on ``media_file.uuid`` and ``live_session.media_file_id``'s unique index.
+    """
+    if not file_uuids:
+        return set()
+    prefix = func.concat(f"{ARCHIVE_ROOT}/", cast(MediaFile.uuid, String), "/%")
+    live = exists().where(
+        LiveSession.media_file_id == MediaFile.id, LiveSession.state.in_(CONTROL_STATES)
+    )
+    rows = db.execute(
+        select(MediaFile.uuid).where(
+            MediaFile.uuid.in_(file_uuids),
+            or_(MediaFile.storage_path.like(prefix), live, held_pred()),
+        )
+    )
+    return {uuid_pkg.UUID(str(u)) for u in rows.scalars()}

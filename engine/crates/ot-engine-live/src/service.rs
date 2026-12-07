@@ -37,6 +37,8 @@ pub struct LiveSettings {
     pub stall_limit: Duration,
     /// How often the session checks its timers.
     pub check_every: Duration,
+    /// How often finished segments are sent to the API as a `Checkpoint` (30 s, plan §13.3).
+    pub checkpoint_every: Duration,
 }
 
 impl LiveSettings {
@@ -58,6 +60,7 @@ impl LiveSettings {
             heartbeat_every: Duration::from_secs(10),
             stall_limit: Duration::from_secs(10),
             check_every: Duration::from_millis(250),
+            checkpoint_every: Duration::from_secs(30),
         }
     }
 }

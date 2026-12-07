@@ -72,14 +72,14 @@ async fn connect_via_proxy(
     }
 }
 
-async fn connect(h: &Harness, c: &LiveClaims) -> Ws {
+pub(crate) async fn connect(h: &Harness, c: &LiveClaims) -> Ws {
     connect_with(h, "/v1/live", Some(ORIGIN), &h.key.sign(c).unwrap())
         .await
         .unwrap()
 }
 
 /// The next server event, skipping Pings; `Err(code)` when the socket closed.
-async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
+pub(crate) async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
     loop {
         let msg = tokio::time::timeout(Duration::from_secs(5), ws.next())
             .await
@@ -94,7 +94,7 @@ async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
 }
 
 /// Reads until the close; returns its code and the events seen.
-async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
+pub(crate) async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
     let mut seen = Vec::new();
     loop {
         match next(ws).await {
@@ -104,7 +104,7 @@ async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
     }
 }
 
-fn audio(first: u64, payload_bytes: usize) -> Message {
+pub(crate) fn audio(first: u64, payload_bytes: usize) -> Message {
     let mut f = AudioHeader {
         first_sample_index: first,
         send_unix_us: 0,
@@ -115,7 +115,7 @@ fn audio(first: u64, payload_bytes: usize) -> Message {
     Message::Binary(f.into())
 }
 
-async fn started(h: &Harness, c: &LiveClaims) -> Ws {
+pub(crate) async fn started(h: &Harness, c: &LiveClaims) -> Ws {
     let mut ws = connect(h, c).await;
     ws.send(Message::Text(START.into())).await.unwrap();
     let ready = next(&mut ws).await.unwrap();
@@ -590,6 +590,9 @@ impl Archive for FakeArchive {
 
 impl ArchiveSession for FakeArchiveSession {
     fn on_frame(&mut self, _first_sample: u64, _samples: &[i16]) {}
+    fn abort(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(async {})
+    }
     fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
         Box::pin(async {
             ArchiveOutcome {
@@ -651,4 +654,103 @@ async fn with_no_archive_configured_the_end_says_so() {
     assert_eq!(ended.len(), 1);
     assert_eq!(ended[0].1.archive, ArchiveOutcome::none());
     assert_eq!(ended[0].1.tail.len(), 1);
+}
+
+#[tokio::test]
+async fn finished_segments_are_checkpointed_once_retried_with_their_seq_and_not_in_the_tail() {
+    let mut s = settings();
+    s.checkpoint_every = Duration::from_millis(100);
+    let parts = LiveParts {
+        asr: vec![Arc::new(OneFinal)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, s, false).await;
+    *h.control.fail_checkpoints.lock().unwrap() = 1;
+    let mut ws = started(&h, &claims()).await;
+    ws.send(audio(0, 640)).await.unwrap();
+    for _ in 0..100 {
+        if h.control.checkpoints.lock().unwrap().len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // Two more ticks: nothing new is finished, so nothing more is sent.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    ws.send(Message::Text(r#"{"type":"stop"}"#.into()))
+        .await
+        .unwrap();
+    close_code(&mut ws).await;
+    for _ in 0..100 {
+        if !h.control.ended.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let sent = h.control.checkpoints.lock().unwrap().clone();
+    assert_eq!(sent.len(), 2, "one refused attempt, one stored: {sent:?}");
+    for cp in &sent {
+        assert_eq!(cp.seq, 1);
+        assert_eq!(cp.segments.len(), 1);
+        assert_eq!(cp.segments[0].text, "hello world");
+        assert_eq!(cp.segments[0].speaker, Some(3));
+    }
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended.len(), 1);
+    assert!(ended[0].1.tail.is_empty(), "{:?}", ended[0].1.tail);
+}
+
+/// An archive that records how its session ended it.
+#[derive(Clone, Default)]
+struct RecordingArchive(Arc<std::sync::Mutex<Vec<&'static str>>>);
+struct RecordingArchiveSession(Arc<std::sync::Mutex<Vec<&'static str>>>);
+
+impl Archive for RecordingArchive {
+    fn open(&self, _cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError> {
+        Ok(Box::new(RecordingArchiveSession(Arc::clone(&self.0))))
+    }
+}
+
+impl ArchiveSession for RecordingArchiveSession {
+    fn on_frame(&mut self, _first_sample: u64, _samples: &[i16]) {}
+    fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
+        self.0.lock().unwrap().push("finish");
+        Box::pin(async {
+            ArchiveOutcome {
+                object_key: "live/file-1/audio.wav".into(),
+                bytes: 44,
+                sha256: "ab".repeat(32),
+                complete: true,
+            }
+        })
+    }
+    fn abort(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+        self.0.lock().unwrap().push("abort");
+        Box::pin(async {})
+    }
+}
+
+#[tokio::test]
+async fn a_revoked_session_aborts_its_archive_and_reports_none() {
+    let archive = RecordingArchive::default();
+    let parts = LiveParts {
+        archive: Some(Arc::new(archive.clone())),
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let c = claims();
+    let mut ws = started(&h, &c).await;
+    let msg = format!(r#"{{"v":1,"sid":"{}"}}"#, c.sid);
+    assert_eq!(h.svc.revocations.apply(msg.as_bytes()), 1);
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(4004), "{events:?}");
+    for _ in 0..100 {
+        if !h.control.ended.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(*archive.0.lock().unwrap(), ["abort"]);
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended[0].1.reason.as_str(), "revoked");
+    assert_eq!(ended[0].1.archive, ArchiveOutcome::none());
 }

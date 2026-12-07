@@ -57,6 +57,31 @@ def segment_from_json(data: dict[str, Any]) -> DraftSegment:
     )
 
 
+def merge_tail(stored: Iterable[DraftSegment], tail: Iterable[DraftSegment]) -> list[DraftSegment]:
+    """The session's segments: the stored checkpoints, with the ``SessionEnded`` tail on top.
+
+    The engine checkpoints only finished (end-of-utterance) segments, in time order. When the
+    diarizer later relabels a speaker of a segment already checkpointed (or a checkpoint was
+    never acknowledged), the engine re-sends at the end every segment from the first affected
+    one on (the relabel rule, ``engine/crates/ot-engine-live/src/segments.rs``). So the tail is
+    the authority from its first segment's start: stored segments that start there or later
+    are replaced, earlier ones are kept. With no relabel the tail starts after every stored
+    segment and nothing is replaced.
+
+    Args:
+        stored: The checkpoints' segments.
+        tail: The segments ``SessionEnded`` carried.
+
+    Returns:
+        The kept stored segments followed by the tail.
+    """
+    tail = list(tail)
+    if not tail:
+        return list(stored)
+    replaced_from = min(seg.start for seg in tail)
+    return [*(seg for seg in stored if seg.start < replaced_from), *tail]
+
+
 def speaker_label(number: int) -> str:
     """The batch pipeline's label for a generic speaker number (``SPEAKER_00``, ``SPEAKER_01``)."""
     return f"SPEAKER_{number:02d}"

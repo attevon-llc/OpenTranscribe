@@ -6,11 +6,15 @@
 //! last, and keeps uploads in flight concurrently. This file adds what it does not know: the WAV
 //! header, the SHA-256 of what was written, and the rule that the socket reader is never held up.
 //!
+//! A revoked session's upload is aborted, never completed ([`ArchiveSession::abort`]): nothing of
+//! it is kept, and an erased file's archive cannot reappear after the API removed it.
+//!
 //! The header carries a placeholder data length of `0xFFFFFFFF` (the plan's named fallback; the
 //! engine's decoder reads to the end of file). Re-uploading part 1 with the true length is L4-E2's,
 //! after the wave's MinIO test proves part overwrite.
 //!
-//! Docs: <https://docs.rs/object_store/0.14.2/object_store/struct.WriteMultipart.html>,
+//! Docs: <https://docs.rs/object_store/0.14.2/object_store/struct.WriteMultipart.html> (`abort`),
+//! <https://docs.rs/object_store/0.14.2/object_store/trait.MultipartUpload.html#tymethod.abort>,
 //! S3 multipart limits <https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html>.
 
 use std::future::Future;
@@ -24,6 +28,7 @@ use object_store::{MultipartUpload, ObjectStore, ObjectStoreExt as _, WriteMulti
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 use crate::error::LiveError;
 use crate::parts::{Archive, ArchiveCfg, ArchiveOutcome, ArchiveSession};
@@ -65,19 +70,27 @@ impl Archive for LiveArchive {
         let path = ObjectPath::parse(&key).map_err(|e| LiveError::Failed(e.to_string()))?;
         let (tx, rx) = mpsc::channel(QUEUE_FRAMES);
         let lost = Arc::new(AtomicBool::new(false));
+        let abort = CancellationToken::new();
         let store = Arc::clone(&self.store);
         let part_size = self.part_size;
         let task = tokio::spawn({
             let lost = Arc::clone(&lost);
+            let abort = abort.clone();
             async move {
                 let upload = store.put_multipart(&path).await;
-                pump(upload, part_size, rx, &lost, key).await
+                let queue = Queue {
+                    rx,
+                    lost: &lost,
+                    abort: &abort,
+                };
+                pump(upload, part_size, queue, key).await
             }
         });
         Ok(Box::new(Session {
             tx,
             task,
             lost,
+            abort,
             next_sample: 0,
         }))
     }
@@ -87,6 +100,8 @@ struct Session {
     tx: mpsc::Sender<Bytes>,
     task: JoinHandle<ArchiveOutcome>,
     lost: Arc<AtomicBool>,
+    /// Cancelled when the session is revoked: the upload is aborted instead of completed.
+    abort: CancellationToken,
     next_sample: u64,
 }
 
@@ -110,6 +125,19 @@ impl ArchiveSession for Session {
         if self.tx.try_send(Bytes::from(pcm)).is_err() {
             self.lost.store(true, Ordering::Relaxed);
         }
+    }
+
+    fn abort(self: Box<Self>) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+        let Self {
+            tx, task, abort, ..
+        } = *self;
+        abort.cancel();
+        Box::pin(async move {
+            drop(tx);
+            if let Err(e) = task.await {
+                tracing::warn!(error = %e, "live archive task failed while aborting");
+            }
+        })
     }
 
     fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
@@ -147,14 +175,27 @@ fn header() -> [u8; HEADER_LEN] {
     h
 }
 
-/// Uploads the header and every queued frame, then completes the upload.
+/// What feeds the uploader: the frames, whether any was lost, and the revocation.
+pub(crate) struct Queue<'a> {
+    pub(crate) rx: mpsc::Receiver<Bytes>,
+    pub(crate) lost: &'a AtomicBool,
+    pub(crate) abort: &'a CancellationToken,
+}
+
+/// Uploads the header and every queued frame, then completes the upload; on `abort` it aborts
+/// the upload instead (`WriteMultipart::abort` stops the parts in flight and calls
+/// `MultipartUpload::abort`, which discards the parts already stored).
 pub(crate) async fn pump(
     upload: object_store::Result<Box<dyn MultipartUpload>>,
     part_size: usize,
-    mut rx: mpsc::Receiver<Bytes>,
-    lost: &AtomicBool,
+    queue: Queue<'_>,
     key: String,
 ) -> ArchiveOutcome {
+    let Queue {
+        mut rx,
+        lost,
+        abort,
+    } = queue;
     let upload = match upload {
         Ok(u) => u,
         Err(e) => {
@@ -169,7 +210,18 @@ pub(crate) async fn pump(
     writer.write(&head);
     hash.update(head);
     bytes += HEADER_LEN as u64;
-    while let Some(frame) = rx.recv().await {
+    loop {
+        let frame = tokio::select! {
+            biased;
+            () = abort.cancelled() => {
+                if let Err(e) = writer.abort().await {
+                    tracing::warn!(error = %e, "live archive abort failed; the bucket lifecycle rule and the API's orphan sweep remove it");
+                }
+                return ArchiveOutcome::none();
+            }
+            frame = rx.recv() => frame,
+        };
+        let Some(frame) = frame else { break };
         if let Err(e) = writer.wait_for_capacity(PARTS_IN_FLIGHT).await {
             tracing::warn!(error = %e, "live archive part failed; aborting the upload");
             drop(writer.abort().await);
@@ -250,11 +302,15 @@ mod tests {
         }
         drop(tx);
         let lost = AtomicBool::new(false);
+        let abort = CancellationToken::new();
         let out = pump(
             Ok(Box::new(RecordingUpload(sizes.clone(), inner))),
             1024,
-            rx,
-            &lost,
+            Queue {
+                rx,
+                lost: &lost,
+                abort: &abort,
+            },
             "k".to_owned(),
         )
         .await;
@@ -314,6 +370,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_aborted_archive_leaves_no_object() {
+        let store = Arc::new(InMemory::new());
+        let archive = LiveArchive::with_part_size(store.clone(), 64);
+        let mut s = archive.open(&cfg()).expect("open");
+        s.on_frame(0, &[1; 100]);
+        s.abort().await;
+        assert!(
+            store
+                .head(&ObjectPath::from("live/f/audio.wav"))
+                .await
+                .is_err(),
+            "an aborted upload is never completed"
+        );
+    }
+
+    #[tokio::test]
     async fn a_full_queue_loses_audio_without_blocking_the_reader() {
         let (tx, _rx) = mpsc::channel(1);
         let lost = Arc::new(AtomicBool::new(false));
@@ -321,6 +393,7 @@ mod tests {
             tx,
             task: tokio::spawn(async { ArchiveOutcome::none() }),
             lost: Arc::clone(&lost),
+            abort: CancellationToken::new(),
             next_sample: 0,
         };
         s.on_frame(0, &[1]);

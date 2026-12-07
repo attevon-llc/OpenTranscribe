@@ -5,8 +5,8 @@ use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
     AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig,
-    LiveArchiveConfig, LiveConfig, LiveEndpointConfig, LiveRedecodeConfig, ParakeetModelConfig,
-    Residency, TextRole,
+    LiveArchiveConfig, LiveConfig, LiveEndpointConfig, LiveRedecodeConfig, LiveRetryConfig,
+    LiveVoiceprintConfig, ParakeetModelConfig, Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -101,6 +101,48 @@ fn live_archive(k: &mut Checker<'_>, a: &LiveArchiveConfig) {
         600,
     );
     k.range("live.archive.max_retries", a.max_retries.into(), 0, 10);
+}
+
+fn live_retry(k: &mut Checker<'_>, prefix: &str, r: &LiveRetryConfig) {
+    k.range(&format!("{prefix}.timeout_ms"), r.timeout_ms, 100, 600_000);
+    k.range(&format!("{prefix}.attempts"), r.attempts.into(), 1, 10);
+    k.range(&format!("{prefix}.backoff_ms"), r.backoff_ms, 0, 60_000);
+}
+
+fn live_voiceprint(k: &mut Checker<'_>, v: &LiveVoiceprintConfig) {
+    k.range(
+        "live.voiceprint.index_memory_mb",
+        v.index_memory_mb,
+        1,
+        1 << 20,
+    );
+    k.range(
+        "live.voiceprint.max_indexes",
+        v.max_indexes.into(),
+        1,
+        65_536,
+    );
+    k.range(
+        "live.voiceprint.delete_log",
+        v.delete_log.into(),
+        1,
+        1 << 20,
+    );
+    k.range(
+        "live.voiceprint.max_profiles_per_index",
+        v.max_profiles_per_index.into(),
+        1,
+        10_000_000,
+    );
+    k.range("live.voiceprint.revalidate_s", v.revalidate_s, 5, 3_600);
+    k.range(
+        "live.voiceprint.chunk_timeout_ms",
+        v.chunk_timeout_ms,
+        100,
+        600_000,
+    );
+    live_retry(k, "live.voiceprint.call", &v.call);
+    live_retry(k, "live.voiceprint.load", &v.load);
 }
 
 /// A finite number in `(0, hi]`.
@@ -212,6 +254,7 @@ fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     live_archive(k, &l.archive);
     live_redecode(k, &l.redecode);
     live_endpoint(k, &l.endpoint);
+    live_voiceprint(k, &l.voiceprint);
     let routable = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     if !l.engine_name.chars().all(routable) {
         k.fail(

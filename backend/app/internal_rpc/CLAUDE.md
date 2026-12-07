@@ -36,7 +36,11 @@ port 8720, **no published port**).
   `parts`) and is accepted in `minted`/`open`/`ending`. `seq` outside `1..2^31-1`, more than
   2000 segments or more than 10 000 archive parts is `INVALID_ARGUMENT`. The draft of a
   finished session is its checkpoints' segments (read by `seq`, 100 rows a page) followed by
-  the `SessionEnded` tail; finalising deletes the checkpoint rows.
+  the `SessionEnded` tail; finalising deletes the checkpoint rows. The engine checkpoints only
+  finished (`eou`) utterances, in order; when a sent utterance changes later (a speaker relabel)
+  or a checkpoint was never acknowledged, the tail re-sends every segment from the first such
+  one, and `draft.merge_tail` drops the stored segments that start at or after the tail's first
+  start (the relabel rule, `engine/crates/ot-engine-live/src/segments.rs`).
 - **Voiceprint scope (contract for the engine's host index, L4-G1, and the checkpoint lane).**
   The scope is derived from the session row the token names; the request's `profile_uuids` can
   only narrow it (empty = the whole scope). `GetProfileCentroids` streams messages that all carry

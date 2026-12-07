@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import inspect
+import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -28,6 +29,7 @@ from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live import sweeper
 from app.services.live import sweeper_queries as sq
+from app.services.live.archive_keys import archive_key
 from app.services.live.draft import DraftSegment
 from app.tasks.live_handoff import PORTS
 
@@ -288,3 +290,25 @@ def test_the_page_read_has_no_offset_and_follows_the_cursor(db_session, normal_u
 
     assert [s.id for s in first + second] == [r.id for r in rows[:4]]
     assert ".offset(" not in inspect.getsource(sq)
+
+
+def test_an_archive_is_kept_only_for_a_live_session_or_as_the_file_recording(
+    db_session, normal_user
+) -> None:
+    """``kept_archive_file_uuids``: what the ``live/`` orphan sweep must not remove."""
+    running = _make(db_session, normal_user, "open", 0)
+    recorded = _make(db_session, normal_user, "ended", 0)
+    revoked = _make(db_session, normal_user, "ended", 0)
+    files = {
+        row.id: db_session.get(MediaFile, row.media_file_id) for row in (running, recorded, revoked)
+    }
+    recorded_file = files[recorded.id]
+    recorded_file.storage_path = archive_key(str(recorded_file.uuid))
+    db_session.commit()
+    erased = uuid_pkg.uuid4()
+    asked = [f.uuid for f in files.values()] + [erased]
+
+    kept = sq.kept_archive_file_uuids(db_session, asked)
+
+    assert kept == {files[running.id].uuid, recorded_file.uuid}
+    assert sq.any_media_file(db_session)

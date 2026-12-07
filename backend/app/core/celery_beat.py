@@ -45,6 +45,17 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
             "expires": 55,
         },  # UtilityPriority.OPERATIONAL
     },
+    # Removes live/ archives no live session or file stands behind (services/live/
+    # archive_orphans.py): a revoked or erased session's audio must never reappear.
+    "live-archive-orphan-sweep": {
+        "task": "live.sweep_orphan_archives",
+        "schedule": 900.0,
+        "options": {
+            "queue": "utility",
+            "priority": 3,
+            "expires": 840,
+        },  # UtilityPriority.OPERATIONAL
+    },
     "search-index-maintenance": {
         "task": "search_index_maintenance",
         "schedule": crontab(minute=0, hour="*/6"),  # Every 6 hours
@@ -291,6 +302,7 @@ BEAT_ENTRY_EFFECT: dict[str, BeatEffect] = {
     "reclaim-orphaned-deliveries": BeatEffect.MUTATING,  # requeues broker messages
     "reclaim-lost-tasks": BeatEffect.MUTATING,  # replays tasks a dead worker lost
     "live-session-sweep": BeatEffect.MUTATING,  # ends stale live sessions, removes empty files
+    "live-archive-orphan-sweep": BeatEffect.MUTATING,  # deletes orphaned live/ archives
     "search-index-maintenance": BeatEffect.MUTATING,  # dispatches reindexing
     "search-index-sweep": BeatEffect.MUTATING,  # re-dispatches failed indexing
     "chunk-index-maintain": BeatEffect.MUTATING,  # migrates / retires chunk indices

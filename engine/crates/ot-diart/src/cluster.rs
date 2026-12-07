@@ -280,6 +280,16 @@ impl OnlineClustering {
         self.centers.as_ref().map_or(&[], |c| &c.sums)
     }
 
+    /// The running sum of centre `index` (one row of [`Self::centers`]); `None` for a centre
+    /// that does not exist.
+    #[must_use]
+    pub fn center(&self, index: usize) -> Option<&[f64]> {
+        self.centers
+            .as_ref()
+            .filter(|c| index < c.count)
+            .map(|c| c.row(index))
+    }
+
     /// `identify`: maps the window's local speakers to centres and updates the centres.
     ///
     /// # Errors

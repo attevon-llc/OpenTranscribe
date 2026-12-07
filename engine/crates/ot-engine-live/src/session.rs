@@ -4,13 +4,15 @@
 //! the ring and the archive, and the parts are told new audio is there (they work on their own
 //! threads). Events leave through the [`EventSink`] and a separate writer task, so a client that
 //! stops reading cannot stall the reader. Timers: `start` within 5 s (4408), Ping every 10 s
-//! with two misses ending `client_lost`, `Heartbeat` to Python every 10 s, `max_s`
+//! with two misses ending `client_lost`, `Heartbeat` to Python every 10 s, `Checkpoint` every
+//! 30 s with the finished segments (`segments` module docs), `max_s`
 //! (`max_duration`), no audio for `live.max_session_idle_ms` (`idle`), unsent `final`s for
-//! 10 s (4408, `client_lost`), revocation (4004) and engine shutdown.
+//! 10 s (4408, `client_lost`), revocation (4004) and engine shutdown. Every centroid tick the
+//! diarizer publishes is handed to the voiceprint matcher as it arrives.
 //!
 //! Docs: <https://docs.rs/tokio/1.54.1/tokio/macro.select.html> (every branch below is
 //! cancellation safe: `StreamExt::next`, `Interval::tick`, `Sleep`, `WaitForCancellationFuture`,
-//! a `JoinHandle`), <https://docs.rs/tokio/1.54.1/tokio/time/enum.MissedTickBehavior.html>.
+//! a `JoinHandle`, `watch::Receiver::changed`), <https://docs.rs/tokio/1.54.1/tokio/time/enum.MissedTickBehavior.html>.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -21,7 +23,7 @@ use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
 use ot_engine_core::live_metrics::{PhaseLabels, StartPhase};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{MissedTickBehavior, interval};
 use tokio_util::sync::CancellationToken;
@@ -29,10 +31,12 @@ use tokio_util::sync::CancellationToken;
 use crate::asr::{self, AsrSession, AsrSessionCfg};
 use crate::auth::LiveClaims;
 use crate::clock::{ClockEstimator, SessionTime};
-use crate::control::{ControlError, RetryPolicy, SessionEnd, with_retry};
+use crate::control::{
+    CHECKPOINT_RETRY, Checkpoint, ControlError, RetryPolicy, SessionEnd, with_retry,
+};
 use crate::parts::{
-    ArchiveCfg, ArchiveOutcome, ArchiveSession, DiarSession, DiarSessionCfg, IdSession,
-    IdSessionCfg,
+    ArchiveCfg, ArchiveOutcome, ArchiveSession, CentroidFeed, CentroidTick, DiarSession,
+    DiarSessionCfg, IdSession, IdSessionCfg,
 };
 use crate::protocol::{
     AudioFormat, AudioHeader, BusyReason, ClientMsg, CloseCode, CommitPolicy, DegradedWhat,
@@ -88,6 +92,8 @@ struct Open {
     asr: Option<Box<dyn AsrSession>>,
     diar: Option<Box<dyn DiarSession>>,
     ident: Option<Box<dyn IdSession>>,
+    /// The diarizer's centroid ticks, forwarded to `ident`.
+    centroids: Option<watch::Receiver<CentroidTick>>,
     archive: Option<Box<dyn ArchiveSession>>,
     lease: SlotLease<LiveEngineKind>,
     /// The VRAM cap's permit, returned with the slot when the session ends.
@@ -357,13 +363,17 @@ fn open_session(
             None
         }
     };
+    let (feed, centroids) = CentroidFeed::channel();
     let diar = svc.parts.diar.as_ref().map(|d| {
         d.open(&DiarSessionCfg {
             session_uuid: claims.sid.clone(),
             sink: sink.clone(),
+            centroids: feed,
         })
     });
     let ident = open_ident(svc, claims, token, sink);
+    // Only a session with both a diarizer and a matcher has ticks to forward.
+    let centroids = (diar.is_some() && ident.is_some()).then_some(centroids);
     let archive = open_archive(svc, claims, token);
     let ready = ready_event(
         claims,
@@ -394,6 +404,7 @@ fn open_session(
         asr,
         diar,
         ident,
+        centroids,
         archive,
         lease,
         _permit: permit,
@@ -451,6 +462,12 @@ struct Running<'a> {
     last_audio: Instant,
     pings_unanswered: u32,
     heartbeat: Option<JoinHandle<Result<(), ControlError>>>,
+    /// The `Checkpoint` call in flight.
+    checkpoint: Option<JoinHandle<Result<(), ControlError>>>,
+    /// The checkpoint not yet stored; sent again, same `seq`, until it is.
+    unstored: Option<Arc<Checkpoint>>,
+    /// The `seq` of the next new checkpoint.
+    next_seq: u64,
 }
 
 impl<'a> Running<'a> {
@@ -473,6 +490,9 @@ impl<'a> Running<'a> {
             last_audio: now,
             pings_unanswered: 0,
             heartbeat: None,
+            checkpoint: None,
+            unstored: None,
+            next_seq: 1,
         }
     }
 
@@ -490,7 +510,8 @@ impl<'a> Running<'a> {
         let mut ping = interval(s.ping_every);
         let mut beat = interval(s.heartbeat_every);
         let mut check = interval(s.check_every);
-        for i in [&mut ping, &mut beat, &mut check] {
+        let mut save = interval(s.checkpoint_every);
+        for i in [&mut ping, &mut beat, &mut check, &mut save] {
             i.set_missed_tick_behavior(MissedTickBehavior::Delay);
             i.reset();
         }
@@ -501,7 +522,10 @@ impl<'a> Running<'a> {
                 m = rx.next() => self.on_message(m),
                 _ = ping.tick() => self.on_ping(ctl),
                 _ = beat.tick() => { self.start_heartbeat(); None }
-                r = poll_heartbeat(&mut self.heartbeat) => on_heartbeat(r),
+                r = poll_call(&mut self.heartbeat) => on_control("heartbeat", r),
+                _ = save.tick() => { self.start_checkpoint(); None }
+                r = poll_call(&mut self.checkpoint) => self.on_checkpoint(r),
+                t = next_centroids(&mut self.open.centroids) => { self.on_centroids(&t); None }
                 _ = check.tick() => self.on_check(),
                 () = &mut max => Some(Ending::normal(EndReason::MaxDuration)),
                 () = registration.cancelled() => Some(Ending::new(EndReason::Revoked, CloseCode::Revoked, "revoked")),
@@ -620,6 +644,14 @@ impl<'a> Running<'a> {
         None
     }
 
+    /// A diarization tick: its centroids go to the voiceprint matcher, which queues them and
+    /// returns at once.
+    fn on_centroids(&mut self, tick: &CentroidTick) {
+        if let Some(id) = self.open.ident.as_mut() {
+            id.on_centroids(tick.at, &tick.speakers);
+        }
+    }
+
     fn on_ping(&mut self, ctl: &mpsc::Sender<Control>) -> Option<Ending> {
         if self.pings_unanswered >= 2 {
             return Some(Ending::normal(EndReason::ClientLost));
@@ -645,6 +677,45 @@ impl<'a> Running<'a> {
         }));
     }
 
+    /// Sends the finished segments since the last checkpoint, or the unstored one again. Skipped
+    /// while a call is in flight or when there is nothing to send.
+    fn start_checkpoint(&mut self) {
+        if self.checkpoint.is_some() {
+            return;
+        }
+        if self.unstored.is_none() {
+            let segments = self.sink.take_checkpoint();
+            if segments.is_empty() {
+                return;
+            }
+            self.unstored = Some(Arc::new(Checkpoint {
+                seq: self.next_seq,
+                duration_s: self.now().seconds(),
+                segments,
+            }));
+            self.next_seq += 1;
+        }
+        let Some(checkpoint) = self.unstored.clone() else {
+            return;
+        };
+        let control = Arc::clone(&self.svc.control);
+        let token = self.token.to_owned();
+        self.checkpoint = Some(tokio::spawn(async move {
+            with_retry(CHECKPOINT_RETRY, || control.checkpoint(&token, &checkpoint)).await
+        }));
+    }
+
+    /// A stored checkpoint is acknowledged; a refusal ends the session like a heartbeat's; an
+    /// unreachable API keeps it for the next tick.
+    fn on_checkpoint(&mut self, r: Result<(), ControlError>) -> Option<Ending> {
+        if r.is_ok() {
+            self.unstored = None;
+            self.sink.ack_checkpoint();
+            return None;
+        }
+        on_control("checkpoint", r)
+    }
+
     fn on_check(&self) -> Option<Ending> {
         let now = Instant::now();
         let (over_since, at_limit) = self.sink.stalled();
@@ -659,7 +730,12 @@ impl<'a> Running<'a> {
 
     /// `Stopping → Ended`: flush the parts, then `ended`. Returns what `SessionEnded` needs.
     fn finish(&mut self, ending: Ending) -> EndReport {
-        if let Some(h) = self.heartbeat.take() {
+        // A checkpoint still in flight is dropped: its segments are not acknowledged, so the
+        // tail carries them (the relabel rule in `segments`).
+        for h in [self.heartbeat.take(), self.checkpoint.take()]
+            .into_iter()
+            .flatten()
+        {
             h.abort();
         }
         let now = self.now();
@@ -672,7 +748,17 @@ impl<'a> Running<'a> {
         if let Some(i) = self.open.ident.as_mut() {
             i.on_stop();
         }
-        let archive = self.open.archive.take().map(|a| a.finish());
+        // A revoked session keeps nothing: its upload is aborted, not completed.
+        let archive = self.open.archive.take().map(|a| match ending.reason {
+            EndReason::Revoked => {
+                let aborted = a.abort();
+                Box::pin(async move {
+                    aborted.await;
+                    ArchiveOutcome::none()
+                }) as Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>
+            }
+            _ => a.finish(),
+        });
         self.sink.emit(
             ServerEvent::Ended {
                 reason: ending.reason,
@@ -685,7 +771,7 @@ impl<'a> Running<'a> {
         EndReport {
             reason: ending.reason,
             duration_s: now.seconds(),
-            tail: self.sink.final_segments(),
+            tail: self.sink.tail_segments(),
             model: std::mem::take(&mut self.open.model),
             archive,
         }
@@ -715,7 +801,21 @@ async fn report_end(svc: Arc<LiveService>, token: String, report: EndReport) {
     }
 }
 
-async fn poll_heartbeat(
+/// The diarizer's next centroid tick; pending for ever once there is none to wait for.
+/// `watch::Receiver::changed` is cancel safe, so this is a safe `select!` branch.
+async fn next_centroids(rx: &mut Option<watch::Receiver<CentroidTick>>) -> CentroidTick {
+    if let Some(r) = rx.as_mut() {
+        if r.changed().await.is_ok() {
+            return r.borrow_and_update().clone();
+        }
+        // The diarizer is gone: nothing more will come.
+        *rx = None;
+    }
+    std::future::pending().await
+}
+
+/// The result of a `LiveControl` call running on its own task; pending while there is none.
+async fn poll_call(
     h: &mut Option<JoinHandle<Result<(), ControlError>>>,
 ) -> Result<(), ControlError> {
     let Some(handle) = h.as_mut() else {
@@ -728,7 +828,9 @@ async fn poll_heartbeat(
     r
 }
 
-fn on_heartbeat(r: Result<(), ControlError>) -> Option<Ending> {
+/// A refused `LiveControl` call ends the session `revoked`; a failed one is logged and the
+/// session continues.
+fn on_control(call: &'static str, r: Result<(), ControlError>) -> Option<Ending> {
     match r {
         Ok(()) => None,
         Err(ControlError::Refused(why)) => {
@@ -740,7 +842,7 @@ fn on_heartbeat(r: Result<(), ControlError>) -> Option<Ending> {
             ))
         }
         Err(e @ ControlError::Unavailable(_)) => {
-            tracing::warn!(error = %e, "live heartbeat failed; the session continues");
+            tracing::warn!(error = %e, call, "LiveControl call failed; the session continues");
             None
         }
     }

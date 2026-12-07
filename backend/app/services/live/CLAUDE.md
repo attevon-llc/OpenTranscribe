@@ -17,8 +17,9 @@ the row that says whether the session is alive.
 | `voiceprint_changes` (Redis pub/sub, no vectors): `upsert` / `delete` / `scope_changed`, the HMACs that name an owner or org | `voiceprint_events.py` |
 | The match bands sent to the engine (raw cosine; batch thresholds + `LIVE_SPEAKER_BAND_*`) | `bands.py` |
 | Which voiceprints a session may match against: scope, `scope_version`, the rows; SQL in `profile_scope_queries.py`; vectors by `mget` in `opensearch_service/profile_reads.py` | `profile_scope.py` |
-| The engine's `Checkpoint` (segments since the last one, archive state; unique on `(session, seq)`) and the draft read from them | `checkpoints.py`, SQL in `checkpoint_queries.py` |
+| The engine's `Checkpoint` (finished segments since the last one; unique on `(session, seq)`) and the draft read from them; the `SessionEnded` tail replaces stored segments from its first start (`draft.merge_tail`, the engine's relabel rule) | `checkpoints.py`, SQL in `checkpoint_queries.py`, `draft.py` |
 | Closing sessions nobody talks about (minted > 5 min and never opened; open/ending with no sign of life for `live.abandon_after_s`): bounded keyset sweep, claim then act, no transaction across the object store; Celery beat `live.sweep_sessions` every 60 s (`tasks/live_sweeper.py`); SQL in `sweeper_queries.py`; the multipart archive is completed (longest part run from 1) or aborted by `archive_recovery.py` (minio-py through `multipart_upload`, not boto3: the repo has one storage client) | `sweeper.py` |
+| Removing `live/<file uuid>/` archives nothing stands behind (no `minted`/`open`/`ending` session, not the file's `storage_path`, file not held): revoked or erased sessions never reappear; refuses on an empty database, bounded per tick; Celery beat `live.sweep_orphan_archives` every 15 min (`tasks/live_sweeper.py`) | `archive_orphans.py` |
 | All SQL for `live_session` | `session_queries.py` |
 | Stuck-file recovery's exclusion of an open live file | `models/media.exclude_open_live_files` |
 

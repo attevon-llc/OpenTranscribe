@@ -56,7 +56,9 @@ def realign(
     retrying returns :data:`NOT_REALIGNED` with the reason: a missing feature, a language the
     engine has no alignment model for (``MODEL_NOT_SERVED``) and audio the engine cannot align
     to this text (``INVALID_ARGUMENT``). Any other precondition failure (a model revision
-    mismatch) is the operator's and propagates.
+    mismatch) is the operator's and propagates. A reason names an exception's class, never its
+    message: the messages quote transcript words or the request, and the reason is logged and
+    kept in the task result.
     """
     language = target.language.lower()
     if not target.text.strip():
@@ -80,12 +82,17 @@ def realign(
             raise
         return Outcome(NOT_REALIGNED, f"the engine has no alignment model for {language!r}")
     except EngineMediaError as exc:
-        return Outcome(NOT_REALIGNED, f"the engine cannot align this audio to this text: {exc}")
+        return Outcome(
+            NOT_REALIGNED,
+            f"the engine cannot align this audio to this text ({type(exc).__name__})",
+        )
     stored = [{"word": w.word, "start": w.start, "end": w.end, "probability": 0.0} for w in words]
     try:
         strict_word_offsets(target.text, stored)
     except StaleWordTimingsError as exc:
-        return Outcome(NOT_REALIGNED, f"the engine's words do not cover the text: {exc}")
+        return Outcome(
+            NOT_REALIGNED, f"the engine's words do not cover the text ({type(exc).__name__})"
+        )
     if any(not (target.start_s <= w.start < w.end <= target.end_s + 1e-6) for w in words):
         return Outcome(NOT_REALIGNED, "the engine's words fall outside the segment")
     logger.info("segment %s re-aligned by %s", target.segment_id, word_timing)

@@ -75,6 +75,14 @@ class = "exact"
 [kernels.wenc_xkv_pack]
 class = "exact"
 
+# INT8 codes and FP32 scales, bit for bit against `ot_whisper::quant` (the same `_rn` steps).
+[kernels.wenc_q8_rows]
+class = "front_end"
+max_abs = 0.0
+
+[kernels.wenc_q8_dequant]
+class = "exact"
+
 # One FP32 add rounded once, as the reference computes it.
 [kernels.wenc_add_pos]
 class = "one_rounding"

@@ -10,7 +10,7 @@
 //! nothing, so loading it fails with cudakit's typed `AreaTierNotCompiledIn`.
 //!
 //! One launcher file per area, so the kernel lanes never share a file (WN plan section 6):
-//! [`enc`] (`wenc`, `wgelu`), [`attn`] (`wattn`), [`dec`] (`wdec`), [`search`] (`wsearch`,
+//! [`enc`] (`wenc`, `wgelu`; [`q8`] holds `wenc`'s INT8 passes), [`attn`] (`wattn`), [`dec`] (`wdec`), [`search`] (`wsearch`,
 //! `walign`) and [`mel`] (`wmel`). Launchers are the only `unsafe` of the crate (plan section
 //! 5.0, rule 7): each launch states the kernel's parameter list it follows in a `// SAFETY:`
 //! note, and checks every buffer against the shape first, because kernels index unchecked.
@@ -47,6 +47,11 @@ pub mod leg;
     reason = "kernel launches are driver FFI; each carries a SAFETY note"
 )]
 pub mod mel;
+#[expect(
+    unsafe_code,
+    reason = "kernel launches are driver FFI; each carries a SAFETY note"
+)]
+pub mod q8;
 #[expect(
     unsafe_code,
     reason = "kernel launches are driver FFI; each carries a SAFETY note"

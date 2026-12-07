@@ -1,4 +1,4 @@
-//! Kernel-leg cases of the `wenc` and `wgelu` areas.
+//! Kernel-leg cases of the `wenc` and `wgelu` areas, `wenc`'s INT8 passes included.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -10,7 +10,9 @@ use half::f16;
 use super::{LegError, LegRow, fp16_values, judge, judge_f16, upload};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::enc::{EncoderGlue, Gelu, Im2col, LN_EPS, Norm, Positions, XkvPack};
-use crate::parity::{Scale, ToleranceFile, compare_f16};
+use crate::kernels::q8::{Dequant, Q8Glue};
+use crate::parity::{Scale, ToleranceFile, compare_f16, compare_f32};
+use crate::quant;
 use crate::reference::enc as reference;
 use crate::reference::scale as reference_scale;
 use crate::xkv::XkvLayout;
@@ -101,7 +103,93 @@ pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<
     elementwise_rows(&glue, stream, tolerances, &mut rows)?;
     norm_rows(&glue, stream, tolerances, &mut rows)?;
     xkv_rows(&glue, stream, tolerances, &mut rows)?;
+    q8_rows(&Q8Glue::load(runtime)?, stream, tolerances, &mut rows)?;
     Ok(rows)
+}
+
+/// The INT8 passes against [`crate::quant`], bit for bit: the activations of two windows at
+/// both encoder input widths, with a row of zeros and a row whose products tie at one half;
+/// then the dequantize of INT32 sums as large as an fc2 product's.
+fn q8_rows(
+    glue: &Q8Glue,
+    stream: &Arc<CudaStream>,
+    tolerances: &ToleranceFile,
+    rows: &mut Vec<LegRow>,
+) -> Result<(), LegError> {
+    for (cols, seed) in [(D, 11), (4 * D, 12)] {
+        let n = 2 * POSITIONS;
+        let mut x = fp16_values(n * cols, seed, 6.0, 0.0);
+        x[..cols].fill(0.0);
+        // absmax 254, so `x · 127 / 254` is 0.5, 1.5, ...: ties to even.
+        for (i, v) in x[cols..2 * cols].iter_mut().enumerate() {
+            *v = if i == 0 {
+                254.0
+            } else {
+                (2 * (i % 8) + 1) as f32
+            };
+        }
+        let x_dev = upload(stream, &x)?;
+        let mut q_dev = stream.alloc_zeros::<i8>(n * cols)?;
+        let mut s_dev = stream.alloc_zeros::<f32>(n)?;
+        glue.quantize_rows(
+            stream,
+            &x_dev.as_view(),
+            &mut q_dev.as_view_mut(),
+            &mut s_dev.as_view_mut(),
+        )?;
+        let (q_want, s_want) = quant::quantize_rows(&x, cols);
+        let flat = |q: &[i8], s: &[f32]| -> Vec<f32> {
+            q.iter()
+                .map(|v| f32::from(*v))
+                .chain(s.iter().copied())
+                .collect()
+        };
+        let got = flat(&stream.clone_dtoh(&q_dev)?, &stream.clone_dtoh(&s_dev)?);
+        rows.push(judge(
+            "wenc_q8_rows",
+            format!("[{n}, {cols}], a zero row and a tie row"),
+            compare_f32(&got, &flat(&q_want, &s_want))?,
+            tolerances,
+        )?);
+    }
+
+    let (n, outputs) = (POSITIONS, D);
+    let span = 127 * 127 * 5120;
+    let acc: Vec<i32> = (0..n * outputs)
+        .map(|i| ((i as i64 * 2_654_435_761) % (2 * span + 1) - span) as i32)
+        .collect();
+    let sx: Vec<f32> = fp16_values(n, 13, 0.05, 0.06);
+    let sw: Vec<f32> = fp16_values(outputs, 14, 1e-4, 2e-4);
+    let bias = fp16_values(outputs, 15, 1.0, 0.0);
+    let (acc_dev, sx_dev, sw_dev) = (
+        stream.clone_htod(&acc)?,
+        stream.clone_htod(&sx)?,
+        stream.clone_htod(&sw)?,
+    );
+    let b_dev = upload(stream, &bias)?;
+    let mut y_dev = stream.alloc_zeros::<u16>(n * outputs)?;
+    let out = Dequant {
+        sx: &sx_dev.as_view(),
+        sw: &sw_dev.as_view(),
+        b: &b_dev.as_view(),
+    };
+    glue.dequantize(stream, &acc_dev.as_view(), out, &mut y_dev.as_view_mut())?;
+    let want: Vec<f32> = acc
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            let (r, c) = (i / outputs, i % outputs);
+            f16::from_bits(quant::dequantize(*a, sx[r], sw[c], bias[c])).to_f32()
+        })
+        .collect();
+    rows.push(judge_f16(
+        "wenc_q8_dequant",
+        format!("[{n}, {outputs}], sums up to 127² · 5120"),
+        (&stream.clone_dtoh(&y_dev)?, &want),
+        Scale::Plain,
+        tolerances,
+    )?);
+    Ok(())
 }
 
 /// Both convolutions' im2col: copies, so bit-exact.

@@ -19,6 +19,8 @@ pub const ENC_ENTRIES: &[&str] = &[
     ADD_LAYERNORM,
     FILL_BIAS,
     XKV_PACK,
+    super::q8::ROWS,
+    super::q8::DEQUANT,
 ];
 
 const IM2COL1: &str = "wenc_im2col1";

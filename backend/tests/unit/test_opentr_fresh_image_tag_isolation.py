@@ -85,15 +85,33 @@ def test_no_dev_override_image_line_hardcodes_latest(override_source):
     )
 
 
-def test_dev_override_has_all_fourteen_backend_image_lines(override_source):
-    """Must-fire control: proves the scan actually looks at all of them, not a subset."""
-    backend_lines = [
-        line for line in _image_lines(override_source) if "opentranscribe-backend:" in line
-    ]
-    assert len(backend_lines) == 14, (
-        f"expected 14 backend image: lines (one per backend-based dev service, migrate "
-        f"included), "
-        f"found {len(backend_lines)}: {backend_lines}"
+def _services(path: Path) -> dict[str, dict]:
+    yaml = pytest.importorskip("yaml", reason="PyYAML parses the compose file")
+    return dict(yaml.safe_load(path.read_text(encoding="utf-8")).get("services") or {})
+
+
+def test_dev_override_pins_the_image_of_every_backend_based_service():
+    """Must-fire control: the set of pinned services is derived, not counted by hand.
+
+    The base compose file gives a backend-image service neither ``image:`` nor ``build:``
+    (frontend and docs are the two non-backend ones among them; postgres, minio, redis,
+    opensearch and ot-engine name an upstream image). The override must give every one of
+    them, migrate included, a backend ``image:`` line, and no other service.
+    """
+    expected = {
+        name
+        for name, service in _services(REPO_ROOT / "docker-compose.yml").items()
+        if "image" not in service and name not in {"frontend", "docs"}
+    }
+    pinned = {
+        name
+        for name, service in _services(OVERRIDE).items()
+        if str(service.get("image", "")).startswith("opentranscribe-backend:")
+    }
+    assert expected, "the base compose file lists no backend-based service; the derivation broke"
+    assert pinned == expected, (
+        f"dev override backend image lines differ from the backend-based services: "
+        f"missing {sorted(expected - pinned)}, unexpected {sorted(pinned - expected)}"
     )
 
 

@@ -483,9 +483,8 @@ have gone nowhere.
 - Test with different locales
 
 ### Blackwell GPU Development
-- NVIDIA Blackwell GPUs (GB10x/GB20x, DGX Spark) require a separate `backend/Dockerfile.blackwell`
-- Build it with `./scripts/docker-build-push.sh blackwell` (an explicit component, never part of `all`), or follow `docs/BLACKWELL_SETUP.md`
-- Standard `Dockerfile.prod` builds work on all Ampere and earlier NVIDIA GPUs
+- NVIDIA Blackwell GPUs (RTX 50-series, GB10x/GB20x, DGX Spark) run the same engine image as every other card: the engine ships an `sm120` kernel tier (`engine/crates/ot-ptx-sm120`), selected per GPU by its profile under `engine/config/profiles/`. There is no separate Blackwell Dockerfile, compose overlay or build target.
+- Kernel tiers (sm75, sm80, sm86, sm89, sm120) and per-card budgets live in `engine/config/`
 
 ## 🏆 Recognition
 

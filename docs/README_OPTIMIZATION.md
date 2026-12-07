@@ -1,5 +1,7 @@
 # PyAnnote Speaker Diarization Optimization
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 ## 🎯 Quick Summary
 
 **GPU Optimization**: ✅ COMPLETE
@@ -38,7 +40,7 @@ source backend/venv/bin/activate
 pip install onnx onnxruntime
 
 # Pre-convert ONNX models (one-time setup)
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 
 # Verify cached models
 ls -lh models/onnx/
@@ -50,7 +52,7 @@ ls -lh models/onnx/
 pip install -e /mnt/nvm/repos/pyannote-audio-fork
 
 # Test benchmark
-python scripts/benchmark-pyannote-direct.py --variant optimized --gpu-index 0
+python benchmark-pyannote-direct.py --variant optimized --gpu-index 0
 
 # Expected: 1.28x faster diarization
 ```
@@ -58,7 +60,7 @@ python scripts/benchmark-pyannote-direct.py --variant optimized --gpu-index 0
 ### 3. Optional: Use CPU ONNX Path
 ```bash
 # For GPU-constrained environments
-python scripts/benchmark-pyannote-direct.py --variant optimized_cpu
+python benchmark-pyannote-direct.py --variant optimized_cpu
 
 # Frees GPU, slower (~3-5x), but allows concurrent workloads
 ```
@@ -249,8 +251,8 @@ Results merge when both complete
   - `src/pyannote/audio/core/inference.py` — pinned memory for segmentation
 
 ### Scripts
-- `scripts/preconvert-onnx-models.py` — pre-convert + cache ONNX models
-- `scripts/benchmark-pyannote-direct.py` — comprehensive benchmarking harness
+- `preconvert-onnx-models.py` — pre-convert + cache ONNX models
+- `benchmark-pyannote-direct.py` — comprehensive benchmarking harness
 
 ### Documentation
 - `docs/GPU_OPTIMIZATION_RESULTS.md` — technical details, benchmarks, bottleneck analysis
@@ -310,7 +312,7 @@ Results merge when both complete
 **A**: Yes. TF32 works on Ampere+ (RTX 30xx/40xx, A6000). Pre-Ampere GPUs get ~15% less speedup (still faster overall). GPU must have 4GB+ VRAM (auto batch-sizes accordingly).
 
 ### Q: Do I need to convert ONNX myself?
-**A**: No, models are already cached. Run `python scripts/preconvert-onnx-models.py` once if you need to reset them.
+**A**: No, models are already cached. Run `python preconvert-onnx-models.py` once if you need to reset them.
 
 ### Q: Is accuracy affected?
 **A**: No, speaker counts match exactly (±1 due to VBx). Segment counts within ±1.8% (normal clustering variation). Timing is identical.
@@ -339,13 +341,13 @@ Everything is documented and ready for production. Start with the deployment che
 ```bash
 # 1. Setup (one-time)
 pip install onnx onnxruntime
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 
 # 2. Deploy
 pip install -e /mnt/nvm/repos/pyannote-audio-fork
 
 # 3. Verify
-python scripts/benchmark-pyannote-direct.py --variant optimized
+python benchmark-pyannote-direct.py --variant optimized
 
 # 4. Monitor
 # Check VRAM: nvidia-smi

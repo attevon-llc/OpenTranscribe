@@ -1,4 +1,6 @@
 # PyAnnote Optimization — Deployment Checklist
+
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
 <!-- Updated for v0.4.0 -->
 
 ## v0.4.0 Production Deployment Checklist
@@ -63,7 +65,7 @@ pip install onnx onnxruntime  # For CPU ONNX path
 ### 2. Pre-Convert ONNX Models (One-Time)
 ```bash
 # Run ONCE to convert and cache models
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 
 # Verify cached models
 ls -lh models/onnx/
@@ -74,7 +76,7 @@ ls -lh models/onnx/
 ### 3. Verify Pre-Conversion Script
 ```bash
 # Run again - should show "ONNX models already cached!"
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 
 # ✓ ONNX models already cached!
 # Location: models/onnx
@@ -104,7 +106,7 @@ source backend/venv/bin/activate
 pip install -e /mnt/nvm/repos/pyannote-audio-fork
 
 # Test
-python scripts/benchmark-pyannote-direct.py --variant optimized --gpu-index 0
+python benchmark-pyannote-direct.py --variant optimized --gpu-index 0
 ```
 
 ### Expected Performance
@@ -128,7 +130,7 @@ python scripts/benchmark-pyannote-direct.py --variant optimized --gpu-index 0
 ### When Ready
 ```bash
 # Test CPU ONNX path
-python scripts/benchmark-pyannote-direct.py --variant optimized_cpu
+python benchmark-pyannote-direct.py --variant optimized_cpu
 
 # Expected to load cached ONNX models (no conversion)
 ```
@@ -203,9 +205,9 @@ Current CPU ONNX implementation only optimizes segmentation, leaving embeddings 
 ## Production Checklist
 
 ### Pre-Deployment
-- [ ] Pre-convert ONNX models once: `python scripts/preconvert-onnx-models.py`
+- [ ] Pre-convert ONNX models once: `python preconvert-onnx-models.py`
 - [ ] Verify cached models: `ls -lh models/onnx/` (should show 5.7MB + 1.5MB)
-- [ ] Run benchmark to verify speedup: `python scripts/benchmark-pyannote-direct.py --variant optimized`
+- [ ] Run benchmark to verify speedup: `python benchmark-pyannote-direct.py --variant optimized`
 - [ ] Check GPU memory reduction in prod: monitor VRAM during diarization
 
 ### Deployment
@@ -244,8 +246,8 @@ PYANNOTE_METRICS_ENABLED=false  # Disable metrics computation (faster)
   - `src/pyannote/audio/core/inference.py` — pinned memory
 
 ### Scripts
-- `scripts/preconvert-onnx-models.py` — pre-conversion (run once)
-- `scripts/benchmark-pyannote-direct.py` — benchmarking harness
+- `preconvert-onnx-models.py` — pre-conversion (run once)
+- `benchmark-pyannote-direct.py` — benchmarking harness
 
 ### Documentation
 - `docs/GPU_OPTIMIZATION_RESULTS.md` — technical details + benchmarks
@@ -265,7 +267,7 @@ PYANNOTE_METRICS_ENABLED=false  # Disable metrics computation (faster)
 ```
 FileNotFoundError: ONNX models not found in ./models/onnx
 ```
-**Fix**: `python scripts/preconvert-onnx-models.py`
+**Fix**: `python preconvert-onnx-models.py`
 
 ### "onnxruntime not installed"
 ```
@@ -276,7 +278,7 @@ WARNING: onnxruntime not installed, ONNX CPU mode disabled
 ### Slower than expected
 1. Verify GPU is being used: check `nvidia-smi` during run
 2. Verify optimized fork is installed: `pip show pyannote-audio` (should show optimized path)
-3. Run benchmark to compare: `python scripts/benchmark-pyannote-direct.py --variant optimized`
+3. Run benchmark to compare: `python benchmark-pyannote-direct.py --variant optimized`
 
 ### Different speaker counts
 - Variation of ±1 is normal (VBx clustering non-determinism)

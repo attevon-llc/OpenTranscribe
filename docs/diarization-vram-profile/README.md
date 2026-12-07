@@ -1,10 +1,12 @@
 # Diarization VRAM Profile — Phase A Findings
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 **Measured:** 2026-04-20 on GPU 0 (NVIDIA RTX A6000, 48 GB), benchmark container using the same image as `opentranscribe-celery-worker` (CUDA 12.8, torch 2.8.0+cu128, fork `davidamacey/pyannote-audio@gpu-optimizations`).
 
 **Corpus:** `benchmark/test_audio/0.5h_1899s.wav` (1899 s, 4 speakers) and `2.2h_7998s.wav` (7998 s, 3 speakers).
 
-**Harness:** `scripts/vram-probe-diarization.py` via `docker-compose.benchmark.yml` (`--matrix` and `--small-batch-sweep` modes). NVML ctypes sampler at 100 ms cadence; torch allocator peaks via `torch.cuda.memory_stats`.
+**Harness:** `vram-probe-diarization.py` via `docker-compose.benchmark.yml` (`--matrix` and `--small-batch-sweep` modes). NVML ctypes sampler at 100 ms cadence; torch allocator peaks via `torch.cuda.memory_stats`.
 
 **Raw data:** `docs/diarization-vram-profile/raw/*.json` (156 runs: 96 matrix + 60 small-batch sweep).
 
@@ -95,7 +97,7 @@ Runs up to 2026-04-20 subtract a manual 1 100 MB estimate of the idle-GPU baseli
 | A.3 | [`accuracy.md`](accuracy.md), `raw/rttm/` | fp32 DER≈0 across bs∈{1..128}; fp16 DER 27-33 % (T3) |
 | A.6 | [`whole-stack.md`](whole-stack.md), `raw/whole-stack/*.json` (12 runs) | Full consumer-GPU sizing table; sequential swap confirmed |
 | A.6b | see `whole-stack.md` § A.6b | Residue floor = 300 MB (CUDA context + allocator); per-process, not per-task |
-| A.7 | `backend/app/scripts/diarization_diag.py` | `python -m app.scripts.diarization_diag` prints recommended config |
+| A.7 | `diarization_diag.py` | `python -m app.scripts.diarization_diag` prints recommended config |
 
 Phase A policy conclusion (confirmed end-to-end): **bs=16 fp32 for all deployments**, subtract 300 MB for CUDA context, Whisper-small is the largest model that fits on a 4 GB laptop alongside diarization.
 
@@ -115,7 +117,7 @@ Phase A policy conclusion (confirmed end-to-end): **bs=16 fp32 for all deploymen
   var as "vestigial"**: without it the fork's ladder re-engages and steps down to bs=4 under
   VRAM pressure, silently breaking the fixed ~1 GB-per-pipeline footprint the multi-worker
   GPU-scale concurrency model depends on. See `CHANGELOG.md`'s `[Unreleased] > Removed` entry
-  and `backend/app/transcription/diarizer.py`'s `EMBEDDING_BATCH_SIZE` class var (issue #568).
+  and `diarizer.py`'s `EMBEDDING_BATCH_SIZE` class var (issue #568).
   Do not resurrect the app-side budget knob without new measurement showing the fixed-16
   policy is actually insufficient for some deployment shape.
 - Drop the diag's `CUDA_CONTEXT_MB` to a per-driver table once we have numbers from other GPU
@@ -146,7 +148,7 @@ Identical to CUDA behaviour — no MPS-specific divergence.
 | forced bs=64 | 4 | 42.6 s | matches Phase A CUDA reference for this file |
 | Phase B auto (bs=16) | 4 | 41.7 s | output identical |
 
-**Direct MPS measurement landed (2026-04-20).** A sampled `torch.mps.driver_allocated_memory()` probe at 100 ms cadence (`scripts/vram-probe-diarization-mps.py`) filled the gap left by MPS's missing `max_memory_allocated` API. Raw JSONs in `raw/mps/`.
+**Direct MPS measurement landed (2026-04-20).** A sampled `torch.mps.driver_allocated_memory()` probe at 100 ms cadence (`vram-probe-diarization-mps.py`) filled the gap left by MPS's missing `max_memory_allocated` API. Raw JSONs in `raw/mps/`.
 
 ### MPS small-batch sweep (fp32, 0.5 h clip, M2 Max, torch 2.8.0 mps backend)
 

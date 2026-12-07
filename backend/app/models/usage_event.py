@@ -40,6 +40,15 @@ class UsageEvent(Base):
         # database has. Behaviourally equivalent today (a total UNIQUE also admits
         # many NULLs), but it made ``Base.metadata`` describe an index the
         # migrations never build.
+        # Built CONCURRENTLY after the upgrade (``app/db/llm_usage_indexes.py``, v492), declared
+        # here so the model describes the object the database has. Serves the 30-day
+        # per-connection totals (`WHERE llm_config_id = ANY(...) AND created_at >= ...`).
+        Index(
+            "ix_usage_event_llm_config_time",
+            "llm_config_id",
+            "created_at",
+            postgresql_where=text("llm_config_id IS NOT NULL"),
+        ),
         Index(
             "uq_usage_event_idempotency_key",
             "idempotency_key",
@@ -54,6 +63,13 @@ class UsageEvent(Base):
     )
     organization_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("organization.id", ondelete="SET NULL"), nullable=True
+    )
+    #: The LLM connection that served the call (v492); NULL for events that are not LLM calls,
+    #: for the system (environment) provider, and once the connection is deleted.
+    llm_config_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("user_llm_settings.id", ondelete="SET NULL", name="fk_usage_event_llm_config"),
+        nullable=True,
     )
     event_type: Mapped[str] = mapped_column(
         String(50), nullable=False

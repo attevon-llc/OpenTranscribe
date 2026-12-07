@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
+from app.core.enums import LLMTask
 from app.db.session_utils import session_scope
 from app.models.media import TranscriptSegment
 from app.services.ingest_artifacts.service import source_fingerprint
@@ -261,7 +262,7 @@ def _load_summarization_inputs(
         # spans must defer or abort, never fall through to sending raw text.
         # Masking is keyed by WHERE the text goes: a remote provider gets the
         # remote-LLM floor (decision D1). Phase 2 re-checks the provider it builds.
-        llm_egress = planned_llm_egress(db, user_id)
+        llm_egress = planned_llm_egress(db, user_id, task=LLMTask.SUMMARY)
         try:
             redaction_cfg = resolve_llm_masking(db, media_file, egress=llm_egress)
         except RedactionNotReadyError:

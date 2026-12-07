@@ -30,6 +30,7 @@ from .invitation import UserInvitation
 from .legal_acceptance import LegalAcceptance
 from .live_session import LiveSession
 from .live_session import LiveSessionCheckpoint
+from .llm_task_assignment import LLMTaskAssignment
 from .llm_token_budget import LLMTokenBudget
 from .media import Analytics
 from .media import Comment
@@ -144,6 +145,7 @@ __all__ = [
     "UploadBatch",
     "FilePipelineTiming",
     "PipelineStageRecord",
+    "LLMTaskAssignment",
     "LiveSession",
     "LiveSessionCheckpoint",
     "VoiceprintUpgradeRun",

@@ -98,7 +98,11 @@ class LLMStreamEvent:
             a generic failure.
         code: ``error`` only — a stable code when the failure is ours rather than the
             provider's (``llm_budget_exceeded`` / ``llm_budget_unavailable``: the token
-            limits refused the call and nothing was sent).
+            limits refused the call and nothing was sent; ``llm_endpoint_blocked``: the SSRF guard
+            refused the endpoint before any connection).
+        http_status: ``error`` only — the provider's status code for a non-200 answer.
+        timed_out: ``error`` only — the connection or the stream timed out. Both fields feed
+            the connection's recorded health class; they are never shown to a user.
     """
 
     type: str
@@ -111,6 +115,8 @@ class LLMStreamEvent:
     message: str = ""
     transient: bool = False
     code: str | None = None
+    http_status: int | None = None
+    timed_out: bool = False
 
 
 # JSON-from-LLM variants differ: this one parses ONE whole payload to a dict, no fence/prose handling.

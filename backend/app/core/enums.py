@@ -313,6 +313,40 @@ class ContextWindowStatus(enum.StrEnum):
     MEASURED = "measured"
 
 
+class LLMTask(enum.StrEnum):
+    """The kinds of work a user can assign their own LLM connection to (v0.10.0, plan section 7.1).
+
+    The value is stored in ``llm_task_assignment.task`` (frozen copy in the v490 CHECK, pinned by
+    a test) and appears in the API path of ``/llm-settings/task-assignments/{task}``.
+    """
+
+    SUMMARY = "summary"
+    #: The default for a NEW conversation; a conversation's pinned model still wins.
+    CHAT = "chat"
+    #: Never applied automatically: the task only chooses which model produces suggestions.
+    SPEAKER_SUGGESTIONS = "speaker_suggestions"
+    TOPICS = "topics"
+    #: Sends raw transcript text to find personal data, so only a LOCAL connection may serve it.
+    REDACTION_DETECTION = "redaction_detection"
+
+
+class LLMErrorCode(enum.StrEnum):
+    """Why a connection's last real call failed: a closed set, never provider error text.
+
+    Stored in ``user_llm_settings.last_error_code`` (frozen copy in the v491 CHECK, pinned by a
+    test). Provider prose can echo the prompt, so only the class of failure is kept.
+    """
+
+    AUTH_FAILED = "auth_failed"
+    RATE_LIMITED = "rate_limited"
+    MODEL_NOT_FOUND = "model_not_found"
+    QUOTA_EXCEEDED = "quota_exceeded"
+    TIMEOUT = "timeout"
+    PROVIDER_ERROR = "provider_error"
+    BUDGET_REFUSED = "budget_refused"
+    EGRESS_REFUSED = "egress_refused"
+
+
 class LLMProvider(enum.StrEnum):
     """Supported LLM providers"""
 

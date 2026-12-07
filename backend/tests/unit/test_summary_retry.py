@@ -204,7 +204,7 @@ class TestResetSummaryForRetry:
 
 class TestCheckLlmAvailability:
     def test_true_when_the_service_reports_available(self, monkeypatch):
-        async def _available(user_id: int | None = None) -> bool:
+        async def _available(user_id: int | None = None, task=None) -> bool:
             return True
 
         monkeypatch.setattr(summary_retry, "is_llm_available", _available, raising=True)
@@ -212,7 +212,7 @@ class TestCheckLlmAvailability:
         assert asyncio.run(summary_retry.check_llm_availability()) is True
 
     def test_unexpected_error_propagates_instead_of_reading_as_unavailable(self, monkeypatch):
-        async def _boom(user_id: int | None = None) -> bool:
+        async def _boom(user_id: int | None = None, task=None) -> bool:
             raise RuntimeError("programming error")
 
         monkeypatch.setattr(summary_retry, "is_llm_available", _boom, raising=True)
@@ -303,7 +303,7 @@ class TestRetrySummaryIfAvailable:
 
         owner = normal_user.id
 
-        def _settings(user_id):
+        def _settings(user_id, task=None):
             configured_for.append(user_id)
             return _Healthy() if user_id == owner else None
 
@@ -330,7 +330,8 @@ class TestRetrySummaryIfAvailable:
         self, db_session, make_media_file, monkeypatch
     ):
         monkeypatch.setattr(
-            "app.services.llm_service.LLMService.create_from_user_settings", lambda user_id: None
+            "app.services.llm_service.LLMService.create_from_user_settings",
+            lambda user_id, task=None: None,
         )
         calls: list[str] = []
         monkeypatch.setattr(

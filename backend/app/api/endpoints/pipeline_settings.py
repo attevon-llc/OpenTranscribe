@@ -91,7 +91,7 @@ def _llm_step(db: Session, user_id: int) -> PipelineStepOut:
     from app.services.llm_service import LLMService
     from app.services.redaction.llm_guard import is_local_provider
 
-    described = LLMService.describe_for_user(db, user_id)
+    described = LLMService.describe_for_user(db, user_id, task=None)
     if described is None:
         return PipelineStepOut(
             step="llm",

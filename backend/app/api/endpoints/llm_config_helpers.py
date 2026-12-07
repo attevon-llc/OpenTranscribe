@@ -16,6 +16,8 @@ from app.services.bedrock_settings import pack_stored
 from app.services.llm_config_queries import deactivate_other_llm_configs
 from app.services.llm_config_queries import find_own_llm_config
 from app.services.llm_config_queries import llm_config_is_visible
+from app.services.llm_connection_view import ConnectionView
+from app.services.llm_connection_view import build_views
 from app.services.request_context import RequestContext
 from app.services.user_setting_queries import delete_settings_holding_value
 from app.services.user_setting_queries import upsert_user_setting
@@ -77,11 +79,62 @@ def _encrypt_bedrock_fields(
     return encrypted
 
 
+def _view_fields(view: ConnectionView) -> dict[str, Any]:
+    """The derived card fields (egress, health, tasks, 30-day usage) as ``UserLLMSettingsPublic`` input."""
+    return {
+        "egress": view.egress,
+        "health": {
+            "state": view.health.state,
+            "last_used_at": view.health.last_used_at,
+            "last_error_at": view.health.last_error_at,
+            "last_error_code": view.health.last_error_code,
+        },
+        "tasks": list(view.tasks),
+        "usage_30d": {
+            "tokens": view.tokens_30d,
+            "estimated_cost_usd": view.estimated_cost_usd_30d,
+        },
+    }
+
+
+def _public_views(
+    db: Session,
+    viewer_id: int,
+    configs: list[models.UserLLMSettings],
+    views: dict[int, ConnectionView] | None = None,
+) -> list[schemas.UserLLMSettingsPublic]:
+    """Public schemas for ``configs`` with their derived fields, in two queries for the lot.
+
+    Pass ``views`` (from :func:`build_views`) when the page already built them for a larger set.
+    """
+    views = views if views is not None else build_views(db, viewer_id, configs)
+    publics = [schemas.UserLLMSettingsPublic.model_validate(c) for c in configs]
+    for config, public in zip(configs, publics, strict=True):
+        fields = _view_fields(views[config.id])
+        public.egress = fields["egress"]
+        public.health = schemas.ConnectionHealthPublic.model_validate(fields["health"])
+        public.tasks = fields["tasks"]
+        public.usage_30d = schemas.ConnectionUsage30d.model_validate(fields["usage_30d"])
+    return publics
+
+
+def _public_view(
+    db: Session, viewer_id: int, config: models.UserLLMSettings
+) -> schemas.UserLLMSettingsPublic:
+    """One configuration as the caller sees it, with its derived fields."""
+    return _public_views(db, viewer_id, [config])[0]
+
+
 def _enrich_with_owner(
-    config: models.UserLLMSettings, owner: models.User | None, is_own: bool
+    config: models.UserLLMSettings,
+    owner: models.User | None,
+    is_own: bool,
+    view: ConnectionView | None = None,
 ) -> dict:
     """Build a UserLLMSettingsPublic-compatible dict with owner attribution."""
     return {
+        **(_view_fields(view) if view is not None else {}),
+        "provider_options": config.provider_options,
         "uuid": config.uuid,
         "user_id": owner.uuid if owner else config.user_id,
         "name": config.name,

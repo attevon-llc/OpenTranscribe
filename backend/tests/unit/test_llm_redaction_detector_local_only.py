@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from prometheus_client import REGISTRY
 
+from app.core.enums import LLMTask
 from app.services.llm_service import LLMService
 from app.services.redaction.detectors.llm import detect_with_llm
 
@@ -37,9 +38,12 @@ class _RecordingService:
 
 
 def _run(monkeypatch: pytest.MonkeyPatch, service: _RecordingService) -> tuple[dict, list[str]]:
-    monkeypatch.setattr(
-        LLMService, "create_from_settings", staticmethod(lambda user_id=None: service)
-    )
+    def create_from_settings(user_id=None, *, task):
+        # The detector must ask for ITS connection: the per-task route lets only a local one in.
+        assert task is LLMTask.REDACTION_DETECTION
+        return service
+
+    monkeypatch.setattr(LLMService, "create_from_settings", staticmethod(create_from_settings))
     failures: list[str] = []
     return detect_with_llm(SEGMENTS, user_id=7, failures=failures), failures
 

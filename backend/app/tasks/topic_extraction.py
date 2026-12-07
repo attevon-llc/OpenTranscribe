@@ -32,6 +32,7 @@ from kombu.exceptions import OperationalError as BrokerUnavailableError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.enums import LLMTask
 from app.core.enums import PostProcessingTask
 from app.core.exceptions import ResourceNotFoundError
 from app.core.queues import NLPPriority
@@ -152,7 +153,7 @@ def _resolve_masking(file_uuid: str) -> tuple[EffectiveRedactionConfig | None, L
         media_file = get_file_by_uuid(db, file_uuid)
         if not media_file:
             raise ValueError(f"Media file with UUID {file_uuid} not found")
-        egress = planned_llm_egress(db, int(media_file.user_id))
+        egress = planned_llm_egress(db, int(media_file.user_id), task=LLMTask.TOPICS)
         return resolve_llm_masking(db, media_file, egress=egress), egress
 
 

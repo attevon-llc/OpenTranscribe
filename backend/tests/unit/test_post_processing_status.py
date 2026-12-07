@@ -508,7 +508,7 @@ class TestDownstreamDecisions:
     ):
         monkeypatch.setattr(
             "app.services.llm_service.LLMService.is_configured_for_user",
-            staticmethod(lambda db, user_id: False),
+            staticmethod(lambda db, user_id, task=None: False),
         )
         mf = self._file(db_session, normal_user)
 
@@ -525,7 +525,7 @@ class TestDownstreamDecisions:
     ):
         monkeypatch.setattr(
             "app.services.llm_service.LLMService.is_configured_for_user",
-            staticmethod(lambda db, user_id: True),
+            staticmethod(lambda db, user_id, task=None: True),
         )
         mf = self._file(db_session, normal_user)
 
@@ -541,7 +541,7 @@ class TestDownstreamDecisions:
 
         monkeypatch.setattr(
             "app.services.llm_service.LLMService.is_configured_for_user",
-            staticmethod(lambda db, user_id: True),
+            staticmethod(lambda db, user_id, task=None: True),
         )
         db_session.add(
             UserSetting(

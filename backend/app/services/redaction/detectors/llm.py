@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.enums import LLMTask
 from app.core.metrics import count_llm_detector_skipped
 from app.services.llm_budget import LLMBudgetExceededError
 from app.services.redaction.llm_guard import is_local_provider
@@ -88,7 +89,7 @@ def detect_with_llm(
     try:
         from app.services.llm_service import LLMService
 
-        service = LLMService.create_from_settings(user_id)
+        service = LLMService.create_from_settings(user_id, task=LLMTask.REDACTION_DETECTION)
     except SQLAlchemyError:
         raise
     except Exception:  # optional-detector boundary: recorded through _report(failures)

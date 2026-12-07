@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
 
+from sqlalchemy import Table
 from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -141,6 +142,39 @@ def governance_facts_with(
         constraints=constraints, indexes=indexes, triggers=triggers, functions=functions
     )
     return governance.probe(catalog, [])
+
+
+def assert_sql_creates_what_the_table_declares(sql: str, table: Table) -> None:
+    """Assert a revision's SQL creates the table, every index, named constraint and column.
+
+    Compared on the SQL with its spaces and newlines removed for the statements and verbatim
+    for the names, so a reformatted statement still matches and a renamed column does not.
+    """
+    flat = sql.replace(" ", "").replace("\n", "")
+    wanted: list[tuple[str, str]] = [
+        (f"CREATETABLEIFNOTEXISTS{table.name}", flat),
+        *((f"INDEXIFNOTEXISTS{index.name}", flat) for index in table.indexes),
+        *((str(c.name), sql) for c in table.constraints if c.name),
+        *((column.name, sql) for column in table.columns),
+    ]
+    assert [name for name, text_ in wanted if name not in text_] == []
+
+
+def assert_foreign_keys_lead_an_index(table: Table) -> None:
+    """Assert every foreign key column of *table* leads an index or a unique constraint.
+
+    A cascade from a parent must not scan the table (rules/database.md). The table must have
+    foreign keys, so a model that lost them cannot pass vacuously.
+    """
+    led = {list(index.columns)[0].name for index in table.indexes if len(index.columns)}
+    for constraint in table.constraints:
+        columns = list(getattr(constraint, "columns", []))
+        if columns and constraint.__class__.__name__ == "UniqueConstraint":
+            led.add(columns[0].name)
+    led |= {c.name for c in table.columns if c.unique}
+    foreign = {fk.parent.name for fk in table.foreign_keys}
+    assert foreign, f"control: {table.name} has foreign keys"
+    assert foreign <= led, f"{table.name}: no leading index on {sorted(foreign - led)}"
 
 
 def load_revision_module(revision: str) -> ModuleType:

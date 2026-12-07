@@ -21,8 +21,12 @@ from unittest.mock import patch
 import pytest
 
 from app.core import redaction_defaults
+from app.core.enums import LLMTask
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
+from app.models.prompt import UserSetting
+from app.models.user_llm_settings import UserLLMSettings
+from app.services import llm_task_queries
 from app.services.redaction import config as cfgmod
 from app.services.redaction import llm_guard
 from app.services.redaction.egress_policy import for_remote_llm
@@ -31,6 +35,7 @@ from app.services.redaction.llm_guard import ensure_prepared_for
 from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
 from app.utils.transcript_builders import build_full_transcript
+from tests.fixtures.tag_world import make_user
 
 SSN = "123-45-6789"
 TEXT = f"my ssn is {SSN} ok"
@@ -204,11 +209,57 @@ def test_a_fail_closed_stand_in_and_a_union_keep_the_floor():
     ],
 )
 def test_planned_egress_follows_the_users_connection(described, expected):
+    db = MagicMock()
     with patch(
         "app.services.llm_service.LLMService.describe_for_user", return_value=described
     ) as describe:
-        assert planned_llm_egress(MagicMock(), 7) == expected
-    describe.assert_called_once()
+        assert planned_llm_egress(db, 7, task=LLMTask.SUMMARY) == expected
+    describe.assert_called_once_with(db, 7, task=LLMTask.SUMMARY)
+
+
+def test_a_remote_task_assignment_over_a_local_default_is_masked(db_session):
+    """The floor follows the connection the TASK uses, not the user's default (plan 6.2, 7.1).
+
+    The default is a local model and the summary is assigned to a hosted one. Planning by the
+    default would call the summary's egress local and send the SSN in clear.
+    """
+    user = make_user(db_session, "egress-task")
+    local = _connection(db_session, user, provider="ollama", base_url="http://127.0.0.1:11434/v1")
+    remote = _connection(db_session, user, provider="openai", base_url=None)
+    db_session.add(
+        UserSetting(
+            user_id=user.id, setting_key="active_llm_config_id", setting_value=str(local.id)
+        )
+    )
+    llm_task_queries.set_assignment(db_session, user.id, LLMTask.SUMMARY, remote.id)
+    db_session.commit()
+
+    summary_egress = planned_llm_egress(db_session, user.id, task=LLMTask.SUMMARY)
+    chat_egress = planned_llm_egress(db_session, user.id, task=LLMTask.CHAT)
+
+    assert (summary_egress, chat_egress) == ("remote", "local")
+    prompt = build_full_transcript(
+        [_segment()], _resolve(_redaction_off(), _SCANNED, summary_egress)
+    )
+    assert SSN not in prompt
+    control = build_full_transcript([_segment()], _resolve(_redaction_off(), _SCANNED, chat_egress))
+    assert SSN in control, "control: the task on the local default is sent as-is"
+
+
+def _connection(db, owner, *, provider: str, base_url: str | None) -> UserLLMSettings:
+    row = UserLLMSettings(
+        user_id=owner.id,
+        name=f"{provider}-{owner.id}",
+        provider=provider,
+        model_name="model",
+        base_url=base_url,
+        max_tokens=8192,
+        temperature="0.3",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
 
 
 # --------------------------------------------------------------------------- the send guard

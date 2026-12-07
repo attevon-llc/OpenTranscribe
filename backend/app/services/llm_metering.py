@@ -16,8 +16,10 @@ from typing import Any
 
 import anyio
 
+from app.core.enums import LLMErrorCode
 from app.core.threadpool import run_in_chat_thread
 from app.services import llm_call_events
+from app.services import llm_connection_health
 from app.services.llm_stream import LLMStreamEvent
 from app.services.llm_types import LLMHost
 from app.services.llm_types import LLMResponse
@@ -94,6 +96,7 @@ class LLMMeteringMixin(LLMHost):
             )
         except llm_budget.LLMBudgetExceededError as refused:
             llm_usage.note_refusal(refused)
+            llm_connection_health.record_outcome(self.config.config_id, LLMErrorCode.BUDGET_REFUSED)
             raise
 
     def chat_completion(
@@ -123,9 +126,14 @@ class LLMMeteringMixin(LLMHost):
         call = llm_usage.CallUsage()
         try:
             response = self._chat_completion_untracked(messages, call, **kwargs)
-        except Exception:
+        except Exception as exc:
             self._account_call(
-                messages, call, reservation, success=False, feature_call=enforce_budget
+                messages,
+                call,
+                reservation,
+                success=False,
+                feature_call=enforce_budget,
+                error=llm_connection_health.code_for_exception(exc),
             )
             raise
         call.content = response.content
@@ -140,6 +148,7 @@ class LLMMeteringMixin(LLMHost):
         *,
         success: bool,
         feature_call: bool = True,
+        error: LLMErrorCode | None = None,
     ) -> None:
         from app.services import llm_budget
         from app.services import llm_usage
@@ -151,8 +160,10 @@ class LLMMeteringMixin(LLMHost):
             call=call,
             success=success,
             local=self.is_local,
+            config_id=self.config.config_id,
         )
         if feature_call:
+            llm_connection_health.record_outcome(self.config.config_id, None if success else error)
             llm_call_events.record_unscoped_call(
                 budget_user_id=self.budget_user_id,
                 provider=self.config.provider.value,
@@ -161,6 +172,7 @@ class LLMMeteringMixin(LLMHost):
                 call=call,
                 success=success,
                 local=self.is_local,
+                config_id=self.config.config_id,
             )
         prompt, completion, _ = llm_usage.call_tokens(messages, call)
         llm_budget.settle(reservation, prompt + completion)
@@ -189,6 +201,8 @@ class LLMMeteringMixin(LLMHost):
 
         reported: int | None = None
         streamed_chars = 0
+        outcome: LLMErrorCode | None = None
+        finished = False
         try:
             async for event in self._chat_completion_stream_untracked(
                 messages, cancel_event, **kwargs
@@ -199,6 +213,11 @@ class LLMMeteringMixin(LLMHost):
                     event.prompt_tokens is not None or event.completion_tokens is not None
                 ):
                     reported = (event.prompt_tokens or 0) + (event.completion_tokens or 0)
+                elif event.type == "error":
+                    outcome = llm_connection_health.code_for_stream_error(event)
+                    finished = True
+                elif event.type == "done":
+                    finished = True
                 yield event
         finally:
             if reported is None:
@@ -208,3 +227,9 @@ class LLMMeteringMixin(LLMHost):
             # generator, and the settle must still run or the reservation leaks.
             with anyio.CancelScope(shield=True):
                 await run_in_chat_thread(llm_budget.settle, reservation, reported)
+                # A stream the consumer abandoned says nothing about the connection; one that
+                # ended (done or error) does.
+                if finished:
+                    await run_in_chat_thread(
+                        llm_connection_health.record_outcome, self.config.config_id, outcome
+                    )

@@ -48,6 +48,11 @@ _STREAM_TIMEOUT = httpx.Timeout(120.0, connect=10.0)
 STREAM_MAX_ATTEMPTS = 3
 #: Statuses that mean "at capacity, try again" (urllib3's status_forcelist minus 500).
 RETRYABLE_STREAM_STATUSES = frozenset({429, 502, 503, 504})
+
+#: Names of httpx's ``TimeoutException`` subclasses, matched by name where the caught exception
+#: must not be handed on (``tests/unit/test_no_exception_echo_in_response.py``): the connection
+#: health class is ``timeout`` for these.
+_TIMEOUT_ERRORS = frozenset({"ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout"})
 STREAM_BACKOFF_BASE_S = 0.5
 STREAM_RETRY_AFTER_CAP_S = 10.0
 #: Jitter is not security-sensitive; SystemRandom just avoids a shared seeded generator.
@@ -172,7 +177,7 @@ class LLMHttpStreamMixin(LLMHost):
             _session, target = await run_in_chat_thread(self._endpoint_session, url)
         except LLMEndpointBlockedError as e:
             # In-band, like every other failure here: the SSE status line is already sent.
-            yield LLMStreamEvent(type="error", message=str(e))
+            yield LLMStreamEvent(type="error", message=str(e), code="llm_endpoint_blocked")
             return
 
         async with self._stream_client() as client:
@@ -197,6 +202,7 @@ class LLMHttpStreamMixin(LLMHost):
                         type="error",
                         message=f"LLM API error ({response.status_code}): {detail}",
                         transient=response.status_code in TRANSIENT_HTTP_STATUSES,
+                        http_status=response.status_code,
                     )
                     return
 
@@ -212,7 +218,9 @@ class LLMHttpStreamMixin(LLMHost):
             except httpx.HTTPError as e:
                 logger.error(f"LLM stream interrupted for {provider}: {type(e).__name__}: {e}")
                 yield LLMStreamEvent(
-                    type="error", message=f"Stream interrupted: {type(e).__name__}"
+                    type="error",
+                    message=f"Stream interrupted: {type(e).__name__}",
+                    timed_out=isinstance(e, httpx.TimeoutException),
                 )
             finally:
                 await response.aclose()
@@ -241,7 +249,12 @@ async def _open_stream(
         except httpx.TransportError as e:
             if last or _cancelled(cancel_event):
                 logger.error(f"LLM stream connection failed: {type(e).__name__}: {e}")
-                return LLMStreamEvent(type="error", message=f"Connection error: {type(e).__name__}")
+                timed_out = type(e).__name__ in _TIMEOUT_ERRORS
+                return LLMStreamEvent(
+                    type="error",
+                    message=f"Connection error: {type(e).__name__}",
+                    timed_out=timed_out,
+                )
             await _sleep(retry_delay(attempt, None))
             continue
         if (

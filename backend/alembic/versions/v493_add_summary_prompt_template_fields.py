@@ -25,7 +25,7 @@ The downgrade drops both CHECKs and both columns, which DISCARDS the recorded di
 envelope opt-ins.
 
 Revision ID: v493_add_summary_prompt_template_fields
-Revises: v486_drop_removed_feature_leftovers
+Revises: v492_add_usage_event_llm_config
 Create Date: 2026-12-07
 """
 
@@ -33,7 +33,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "v493_add_summary_prompt_template_fields"
-down_revision = "v486_drop_removed_feature_leftovers"
+down_revision = "v492_add_usage_event_llm_config"
 branch_labels = None
 depends_on = None
 

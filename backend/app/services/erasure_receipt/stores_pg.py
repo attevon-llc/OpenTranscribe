@@ -269,6 +269,10 @@ EXEMPT_TABLES: dict[str, str] = {
     "user_mfa": _CASCADE_USER,
     "user_asr_settings": _CASCADE_USER,
     "user_llm_settings": _CASCADE_USER,
+    "llm_task_assignment": (
+        "which of the user's connections serves a task; removed by ON DELETE CASCADE with the "
+        "user and with the connection"
+    ),
     "user_diarization_settings": _CASCADE_USER,
     "user_group": _CASCADE_USER,
     "user_group_member": "removed by ON DELETE CASCADE with the user or the group",

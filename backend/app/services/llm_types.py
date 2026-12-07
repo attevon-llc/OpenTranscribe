@@ -64,6 +64,10 @@ class LLMConfig:
     #: Bedrock only: the configuration's own region and AWS credentials (None = the server's
     #: region and credential chain). Secrets are excluded from repr.
     bedrock: BedrockConnection | None = field(default=None, repr=False)
+    #: ``user_llm_settings.id`` of the stored connection this config was built from (set by the
+    #: per-user factories); ``None`` for the system (environment) provider. Usage events and the
+    #: connection's recorded health are keyed by it.
+    config_id: int | None = None
 
 
 class SupportsChatCompletion(Protocol):

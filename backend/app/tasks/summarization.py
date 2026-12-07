@@ -35,6 +35,7 @@ from celery.exceptions import Retry
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.enums import LLMTask
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority
@@ -82,7 +83,7 @@ def _llm_is_configured(user_id: int | None) -> bool:
     """
     try:
         service = (
-            LLMService.create_from_user_settings(user_id)
+            LLMService.create_from_user_settings(user_id, task=LLMTask.SUMMARY)
             if user_id
             else LLMService.create_from_system_settings()
         )
@@ -288,7 +289,7 @@ def _generate_llm_summary(
 
     if user_id:
         try:
-            llm_service = LLMService.create_from_user_settings(user_id)
+            llm_service = LLMService.create_from_user_settings(user_id, task=LLMTask.SUMMARY)
         except LLMConfigurationError as unusable:
             logger.warning("Skipping AI summary for user %s: %s", user_id, unusable)
             return None

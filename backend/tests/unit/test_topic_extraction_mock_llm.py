@@ -58,7 +58,7 @@ def extraction(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_ll
     # The usage ledger opens its own scope; give it the test session rather than a second one.
     monkeypatch.setattr("app.db.session_utils.session_scope", tracker.scope)
 
-    def make_service(*, user_id):
+    def make_service(*, user_id, task=None):
         service = LLMService(
             LLMConfig(
                 provider=LLMProvider.CUSTOM,

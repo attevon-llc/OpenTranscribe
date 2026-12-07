@@ -187,7 +187,9 @@ class LLMTransportMixin(LLMHost):
         if response.status_code != 200:
             error_detail = f"LLM API error ({response.status_code}): {response.text[:500]}{'...' if len(response.text) > 500 else ''}"
             logger.error(error_detail)
-            raise LLMResponseError(f"LLM API error: HTTP {response.status_code}")
+            raise LLMResponseError(
+                f"LLM API error: HTTP {response.status_code}", http_status=response.status_code
+            )
 
         try:
             result: dict[str, Any] = response.json()

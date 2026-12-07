@@ -161,15 +161,17 @@ def test_notification_redis_outage_logs_traceback(monkeypatch, caplog):
 
 
 def test_owner_llm_check_db_outage_logs_traceback(monkeypatch, caplog):
+    from app.core.enums import LLMTask
     from app.tasks.transcription import downstream
 
     monkeypatch.setattr(downstream, "session_scope", _db_down)
     with caplog.at_level(logging.WARNING):
-        assert downstream._owner_llm_configured(3) is True
+        assert downstream._owner_llm_configured(3, LLMTask.SUMMARY) is True
     assert _tb(caplog, "LLM availability check")
 
 
 def test_owner_llm_check_programming_error_propagates(monkeypatch):
+    from app.core.enums import LLMTask
     from app.tasks.transcription import downstream
 
     def bug():
@@ -177,7 +179,7 @@ def test_owner_llm_check_programming_error_propagates(monkeypatch):
 
     monkeypatch.setattr(downstream, "session_scope", bug)
     with pytest.raises(TypeError):
-        downstream._owner_llm_configured(3)
+        downstream._owner_llm_configured(3, LLMTask.SUMMARY)
 
 
 # --- engine_client/health.py ----------------------------------------------------------------

@@ -31,7 +31,7 @@ def identification_task(db_session, monkeypatch):
         "app.services.file_availability.is_notification_suppressed", lambda *a, **kw: False
     )
 
-    def _unreadable(user_id):
+    def _unreadable(user_id, task=None):
         raise OperationalError(LEAK_MARKER, {}, Exception("connection reset"))
 
     monkeypatch.setattr(sid.LLMService, "create_from_user_settings", _unreadable)

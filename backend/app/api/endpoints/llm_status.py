@@ -44,7 +44,7 @@ async def get_llm_status(
     try:
         # Check if LLM is available for this user
         try:
-            is_available = await is_llm_available(user_id=user_id)
+            is_available = await is_llm_available(user_id=user_id, task=None)
         except SQLAlchemyError:
             logger.error("LLM settings could not be read for status check", exc_info=True)
             return {
@@ -70,7 +70,7 @@ async def get_llm_status(
             try:
                 # Reads the settings through its own session: off the event loop.
                 llm_service = await run_in_threadpool(
-                    LLMService.create_from_settings, user_id=user_id
+                    LLMService.create_from_settings, user_id=user_id, task=None
                 )
                 if llm_service:
                     status_info.update(
@@ -134,7 +134,7 @@ def test_llm_connection(
     """
     try:
         with llm_settings_outage_as_503():
-            llm_service = LLMService.create_from_settings(user_id=current_user.id)
+            llm_service = LLMService.create_from_settings(user_id=current_user.id, task=None)
         if llm_service is None:
             return {
                 "success": False,

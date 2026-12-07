@@ -36,7 +36,7 @@ LEAK_MARKER = "SELECT secret_column FROM user_llm_settings"
 
 @pytest.fixture
 def unreadable_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _boom(user_id):
+    def _boom(user_id, task=None):
         raise OperationalError(LEAK_MARKER, {}, Exception("connection reset"))
 
     monkeypatch.setattr(LLMService, "create_from_user_settings", _boom)
@@ -44,7 +44,7 @@ def unreadable_settings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(LLMService, "create_from_user_settings", lambda user_id: None)
+    monkeypatch.setattr(LLMService, "create_from_user_settings", lambda user_id, task=None: None)
 
 
 def test_is_llm_available_raises_on_a_settings_outage(unreadable_settings):

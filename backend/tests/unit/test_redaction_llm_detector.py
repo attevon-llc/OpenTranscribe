@@ -80,7 +80,7 @@ def _install_fake_service(monkeypatch: pytest.MonkeyPatch, service: _FakeLLMServ
     on the real class, not a name inside the detector module.
     """
     monkeypatch.setattr(
-        LLMService, "create_from_settings", staticmethod(lambda user_id=None: service)
+        LLMService, "create_from_settings", staticmethod(lambda user_id=None, task=None: service)
     )
 
 
@@ -232,7 +232,7 @@ def test_no_llm_configured_returns_empty_dict(monkeypatch: pytest.MonkeyPatch) -
 def test_llm_service_creation_raising_returns_empty_dict(monkeypatch: pytest.MonkeyPatch) -> None:
     """`create_from_settings` itself raising (e.g. a bad config) is also caught and swallowed."""
 
-    def _raise(user_id: int | None = None) -> None:
+    def _raise(user_id: int | None = None, task=None) -> None:
         raise RuntimeError("simulated settings-lookup failure")
 
     monkeypatch.setattr(LLMService, "create_from_settings", staticmethod(_raise))
@@ -248,7 +248,7 @@ def test_a_settings_outage_propagates_instead_of_reading_as_unavailable(
     """A ``failures`` entry becomes a permanent coverage gap; an outage must be retried."""
     from sqlalchemy.exc import OperationalError
 
-    def _outage(user_id: int | None = None) -> None:
+    def _outage(user_id: int | None = None, task=None) -> None:
         raise OperationalError("SELECT 1", {}, Exception("connection reset"))
 
     monkeypatch.setattr(LLMService, "create_from_settings", staticmethod(_outage))

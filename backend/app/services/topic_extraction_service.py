@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import LLMTask
 from app.core.enums import PostProcessingTask
 from app.core.exceptions import LLMServiceError
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
@@ -240,7 +241,7 @@ IMPORTANT GUIDELINES:
             SQLAlchemyError: the LLM settings could not be read, which is not "not configured".
         """
         try:
-            llm_service = LLMService.create_from_settings(user_id=user_id)
+            llm_service = LLMService.create_from_settings(user_id=user_id, task=LLMTask.TOPICS)
             if llm_service:
                 return TopicExtractionService(db)
             else:
@@ -398,7 +399,9 @@ IMPORTANT GUIDELINES:
         # below: an LLM completion over the whole transcript.
         # ``LLMService.create_from_settings`` opens (and closes) its own short
         # session internally, which is exactly the shape the rule asks for.
-        llm_service = LLMService.create_from_settings(user_id=inputs["user_id"])
+        llm_service = LLMService.create_from_settings(
+            user_id=inputs["user_id"], task=LLMTask.TOPICS
+        )
         if not llm_service:
             logger.warning(f"LLM not configured for user {inputs['user_id']}")
             return None

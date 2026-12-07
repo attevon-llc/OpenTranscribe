@@ -45,12 +45,17 @@ from .group import GroupMember
 from .group import GroupMemberAdd
 from .group import GroupMemberUpdate
 from .group import GroupUpdate
+from .llm_settings import ConnectionHealthPublic
 from .llm_settings import ConnectionStatus
 from .llm_settings import ConnectionTestRequest
 from .llm_settings import ConnectionTestResponse
+from .llm_settings import ConnectionUsage30d
 from .llm_settings import ContextWindowCapability
 from .llm_settings import LLMProvider
 from .llm_settings import LLMSettingsStatus
+from .llm_settings import LLMTaskAssignmentIn
+from .llm_settings import LLMTaskAssignmentOut
+from .llm_settings import LLMTaskAssignmentsList
 from .llm_settings import LocalEndpointsResponse
 from .llm_settings import LocalEndpointStatus
 from .llm_settings import ProviderDefaults
@@ -157,6 +162,11 @@ __all__ = [
     "UserLLMSettingsCreate",
     "UserLLMSettingsUpdate",
     "UserLLMSettingsPublic",
+    "ConnectionHealthPublic",
+    "ConnectionUsage30d",
+    "LLMTaskAssignmentIn",
+    "LLMTaskAssignmentOut",
+    "LLMTaskAssignmentsList",
     "UserLLMConfigurationsList",
     "SetActiveConfigRequest",
     "ConnectionTestRequest",

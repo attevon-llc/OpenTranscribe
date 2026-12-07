@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.celery import celery_app
+from app.core.enums import LLMTask
 from app.core.enums import PostProcessingTask
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.queues import NLPPriority
@@ -271,7 +272,7 @@ def _create_llm_service(user_id: int | None) -> LLMService | None:
     """
     if user_id:
         try:
-            return LLMService.create_from_user_settings(user_id)
+            return LLMService.create_from_user_settings(user_id, task=LLMTask.SPEAKER_SUGGESTIONS)
         except LLMConfigurationError as unusable:
             # Active-but-broken config: skip, never substitute the system provider.
             logger.warning("Skipping speaker identification for user %s: %s", user_id, unusable)
@@ -540,7 +541,7 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
         # identification. Defer if spans aren't cached; fail closed if the
         # policy cannot be resolved at all.
         # Keyed by WHERE the text goes: a remote provider gets the remote-LLM floor (D1).
-        llm_egress = planned_llm_egress(db, user_id)
+        llm_egress = planned_llm_egress(db, user_id, task=LLMTask.SPEAKER_SUGGESTIONS)
         try:
             redaction_cfg = resolve_llm_masking(db, media_file, egress=llm_egress)
         except RedactionNotReadyError:

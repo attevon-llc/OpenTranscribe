@@ -10,16 +10,19 @@ a patch of any ``LLMService`` attribute effective for these call paths.
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
+from app.core.enums import LLMTask
 from app.core.llm_providers import LLMCredentialKind
 from app.core.llm_providers import spec
 from app.core.llm_providers import uses_aws_credentials
 from app.services.bedrock_settings import BedrockConnection
 from app.services.bedrock_settings import connection_from_encrypted
 from app.services.bedrock_settings import resolve_region
+from app.services.llm_task_queries import find_assigned_config_id
 from app.services.llm_types import LLMConfig
 from app.services.llm_types import LLMProvider
 from app.utils.encryption import SecretDecryptionError
@@ -44,12 +47,26 @@ class _ResolvedUserLLM:
     bedrock: BedrockConnection | None = None
 
 
+@dataclass(frozen=True)
+class EffectiveConnection:
+    """Which connection serves a task for a user, as far as a DB-only look can tell."""
+
+    #: Public id of the stored connection; ``None`` for the system (environment) provider.
+    config_uuid: UUID | None
+    provider: str
+    model: str
+    base_url: str | None
+
+
 class LLMFactoryMixin:
     """Factories for ``LLMService`` (mixed into it; every method is static)."""
 
     @staticmethod
     def create_from_settings(
-        user_id: int | None = None, *, raise_on_unusable: bool = False
+        user_id: int | None = None,
+        *,
+        raise_on_unusable: bool = False,
+        task: LLMTask | None = None,
     ) -> "LLMService | None":
         """
         Create LLMService from user-specific settings only
@@ -59,6 +76,9 @@ class LLMFactoryMixin:
             raise_on_unusable: Raise :class:`LLMConfigurationError` for an active but unusable
                 configuration instead of returning ``None``, so a caller that talks to the
                 person can say "unusable" rather than "none configured".
+            task: The kind of work the service is for. The connection the user assigned to it
+                wins over their default (see :meth:`_resolve_user_llm_settings`); ``None`` is
+                the default connection and is for callers that report it, not for features.
 
         Returns:
             LLMService configured with user settings, or None if no user LLM is configured
@@ -69,7 +89,7 @@ class LLMFactoryMixin:
         # Try to load user-specific settings
         if user_id:
             try:
-                user_service = LLMService.create_from_user_settings(user_id)
+                user_service = LLMService.create_from_user_settings(user_id, task=task)
                 if user_service:
                     return user_service
             except LLMConfigurationError as e:
@@ -151,6 +171,7 @@ class LLMFactoryMixin:
                 ),
                 temperature=float(user_settings.temperature),
                 bedrock=bedrock,
+                config_id=int(user_settings.id),
             )
             service = LLMService(config)
             service.budget_user_id = user_id
@@ -163,16 +184,22 @@ class LLMFactoryMixin:
             db.close()
 
     @staticmethod
-    def _resolve_user_llm_settings(db: "Session", user_id: int) -> _ResolvedUserLLM | None:
-        """The user's active LLM configuration, or ``None`` when they have none.
+    def _resolve_user_llm_settings(
+        db: "Session", user_id: int, task: LLMTask | None = None
+    ) -> _ResolvedUserLLM | None:
+        """The connection the user's ``task`` uses, or ``None`` when they have none.
 
-        ``None`` means NO active configuration (system fallback is correct). An active
-        configuration that cannot be used raises :class:`LLMConfigurationError` instead.
+        Order: the connection assigned to ``task``, else the user's active (default) one.
+        ``None`` means NO connection applies (the system fallback is correct). A connection that
+        applies but cannot be used raises :class:`LLMConfigurationError` instead, an assigned one
+        included: a task never silently moves to another connection, because that would send the
+        user's transcripts to a provider they did not choose for it. Deleting a connection
+        removes its assignments (``ON DELETE CASCADE``), so that case is "no assignment".
 
         DB-only (no network). Shared by :meth:`create_from_user_settings` and
         :meth:`is_configured_for_user` so the two cannot disagree about which row
-        counts: a dangling or foreign ``active_llm_config_id``, an undecryptable key
-        or an unknown provider string all raise here in both.
+        counts: a dangling or foreign ``active_llm_config_id``, an unshared assigned
+        connection, an undecryptable key or an unknown provider string all raise here in both.
         """
         from app import models
         from app.models.user_llm_settings import UserLLMSettings
@@ -181,42 +208,44 @@ class LLMFactoryMixin:
         from app.services.llm_service import LLMService
         from app.utils.tenant_sharing import shared_usable_by
 
-        active_config_setting = (
-            db.query(models.UserSetting)
-            .filter(
-                models.UserSetting.user_id == user_id,
-                models.UserSetting.setting_key == "active_llm_config_id",
+        config_id = find_assigned_config_id(db, user_id, task) if task is not None else None
+        if config_id is None:
+            active_config_setting = (
+                db.query(models.UserSetting)
+                .filter(
+                    models.UserSetting.user_id == user_id,
+                    models.UserSetting.setting_key == "active_llm_config_id",
+                )
+                .first()
             )
-            .first()
-        )
-        if not active_config_setting or not active_config_setting.setting_value:
-            logger.info(f"No active LLM configuration for user {user_id}, checking system settings")
-            return None
+            if not active_config_setting or not active_config_setting.setting_value:
+                logger.info(
+                    f"No active LLM configuration for user {user_id}, checking system settings"
+                )
+                return None
 
-        try:
-            active_config_id = int(active_config_setting.setting_value)
-        except (TypeError, ValueError):
-            logger.error(
-                f"Configuration error for user {user_id}: active_llm_config_id "
-                f"{active_config_setting.setting_value!r} is not an integer"
-            )
-            raise LLMConfigurationError(LLMConfigFailure.BAD_POINTER) from None
+            try:
+                config_id = int(active_config_setting.setting_value)
+            except (TypeError, ValueError):
+                logger.error(
+                    f"Configuration error for user {user_id}: active_llm_config_id "
+                    f"{active_config_setting.setting_value!r} is not an integer"
+                )
+                raise LLMConfigurationError(LLMConfigFailure.BAD_POINTER) from None
 
-        # The active configuration may be the user's own or one shared within a tenant
-        # both belong to; the stored pointer is re-validated because it outlives
-        # membership changes.
+        # The connection may be the user's own or one shared within a tenant both belong to;
+        # a stored pointer or assignment is re-validated because it outlives membership changes.
         user_settings = (
             db.query(UserLLMSettings)
             .filter(
-                UserLLMSettings.id == active_config_id,
+                UserLLMSettings.id == config_id,
                 shared_usable_by(UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id),
             )
             .first()
         )
         if not user_settings:
             logger.warning(
-                f"Active LLM config {active_config_id} not found for user {user_id}, "
-                "refusing system fallback"
+                f"LLM config {config_id} not found for user {user_id}, refusing system fallback"
             )
             raise LLMConfigurationError(LLMConfigFailure.NOT_FOUND)
 
@@ -286,8 +315,8 @@ class LLMFactoryMixin:
         return api_key, None
 
     @staticmethod
-    def is_configured_for_user(db: "Session", user_id: int) -> bool:
-        """Would :meth:`create_from_settings` build a service for this user?
+    def is_configured_for_user(db: "Session", user_id: int, task: LLMTask | None = None) -> bool:
+        """Would :meth:`create_from_settings` build a service for this user and ``task``?
 
         The cheap, DB-only form of that question — it reads the same settings and
         applies the same checks (provider set, credentials or endpoint present) but
@@ -298,38 +327,69 @@ class LLMFactoryMixin:
         """
         from app.services.llm_service import LLMService
 
-        return LLMService.describe_for_user(db, user_id) is not None
+        return LLMService.describe_for_user(db, user_id, task=task) is not None
 
     @staticmethod
-    def describe_for_user(db: "Session", user_id: int) -> tuple[str, str, str | None] | None:
-        """``(provider, model, base_url)`` of the LLM this user's features would use.
+    def effective_connection_for_user(
+        db: "Session", user_id: int, task: LLMTask | None = None
+    ) -> EffectiveConnection | None:
+        """The connection this user's ``task`` would use, or ``None`` when none is configured.
+
+        The same DB-only resolution as :meth:`create_from_user_settings` (assigned, else active,
+        else the system provider; no network). ``config_uuid`` is ``None`` for the system
+        provider, which has no stored row.
+
+        Raises:
+            LLMConfigurationError: a connection applies but cannot be used. It never reads as
+                "none" and never describes another connection.
+        """
+        from app.services.llm_service import LLMConfigFailure
+        from app.services.llm_service import LLMConfigurationError
+        from app.services.llm_service import LLMService
+
+        resolved = LLMService._resolve_user_llm_settings(db, user_id, task)
+        if resolved is not None:
+            if not LLMService._endpoint_resolves(resolved.provider, resolved.base_url):
+                raise LLMConfigurationError(LLMConfigFailure.INVALID)
+            return EffectiveConnection(
+                config_uuid=resolved.settings.uuid,
+                provider=resolved.provider.value,
+                model=str(resolved.settings.model_name),
+                base_url=resolved.base_url,
+            )
+        system = LLMService._resolve_system_provider()
+        if system is None:
+            return None
+        provider, model, _api_key, base_url = system
+        return EffectiveConnection(None, provider.value, model, base_url)
+
+    @staticmethod
+    def describe_for_user(
+        db: "Session", user_id: int, task: LLMTask | None = None
+    ) -> tuple[str, str, str | None] | None:
+        """``(provider, model, base_url)`` of the LLM this user's ``task`` would use.
 
         ``None`` exactly when :meth:`is_configured_for_user` is False; the same DB-only
-        resolution (user config, else system settings), no network. A user whose ACTIVE
-        configuration is unusable gets ``None`` -- never the system provider's description.
+        resolution (:meth:`effective_connection_for_user`), no network. A user whose connection
+        for the task is unusable gets ``None`` -- never the system provider's description.
         """
         from app.services.llm_service import LLMConfigurationError
         from app.services.llm_service import LLMService
 
         try:
-            resolved = LLMService._resolve_user_llm_settings(db, user_id)
+            effective = LLMService.effective_connection_for_user(db, user_id, task)
         except LLMConfigurationError:
             return None
-        if resolved is not None:
-            if not LLMService._endpoint_resolves(resolved.provider, resolved.base_url):
-                return None
-            return resolved.provider.value, str(resolved.settings.model_name), resolved.base_url
-        system = LLMService._resolve_system_provider()
-        if system is None:
+        if effective is None:
             return None
-        provider, model, _api_key, base_url = system
-        return provider.value, model, base_url
+        return effective.provider, effective.model, effective.base_url
 
     @staticmethod
-    def create_from_user_settings(user_id: int) -> "LLMService | None":
-        """Create LLMService from the user's active configuration.
+    def create_from_user_settings(user_id: int, task: LLMTask | None = None) -> "LLMService | None":
+        """Create LLMService from the connection the user's ``task`` uses.
 
-        No active configuration -> the system provider (or ``None``). An active
+        The connection assigned to ``task``, else the user's active configuration. Neither ->
+        the system provider (or ``None``). An active
         configuration that cannot be used raises :class:`LLMConfigurationError`; it never
         falls back to the system provider. Database errors propagate.
         """
@@ -340,7 +400,7 @@ class LLMFactoryMixin:
 
         db = SessionLocal()
         try:
-            resolved = LLMService._resolve_user_llm_settings(db, user_id)
+            resolved = LLMService._resolve_user_llm_settings(db, user_id, task)
             if resolved is None:
                 system = LLMService.create_from_system_settings()
                 if system is not None:
@@ -369,6 +429,7 @@ class LLMFactoryMixin:
                     declared=declared_window,
                 ),
                 temperature=temperature_float,
+                config_id=int(user_settings.id),
             )
 
             logger.info(

@@ -127,7 +127,7 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   `egress_policy.for_remote_llm` masks PII whatever the owner chose (`enabled`, `redact_before_llm`,
   `pii` category + detector, default entities, only ever added). A local model is untouched; locality is
   `is_local_provider` and nothing else (it fails closed, and it is never edited for a new provider).
-  Batch: phase 1 calls `planned_llm_egress(db, user_id)` (DB-only, same resolution as the factory) and
+  Batch: phase 1 calls `planned_llm_egress(db, user_id, task=)` with the SAME `LLMTask` phase 2 passes the factory (DB-only, same per-task resolution; `test_llm_factory_task_param_everywhere` pins each site's pair) and
   passes it as `egress`; phase 2 calls `ensure_prepared_for(egress, service.config, file_id=)` before
   sending, which raises a RETRYABLE `RedactionNotReadyError` when text masked for a local model (or none)
   would reach a remote one (connection switched mid-task, or a per-task resolver that disagrees). A

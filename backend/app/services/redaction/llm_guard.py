@@ -46,6 +46,7 @@ from urllib.parse import urlparse
 from sqlalchemy.orm import Session
 
 from app.core import redaction_defaults
+from app.core.enums import LLMTask
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.coverage import describe_gap
@@ -192,20 +193,24 @@ def resolve_llm_masking(
     )
 
 
-def planned_llm_egress(db: Session, user_id: int) -> LLMEgress:
-    """Where this user's LLM features would send text, decided on the caller's session.
+def planned_llm_egress(db: Session, user_id: int, *, task: LLMTask | None) -> LLMEgress:
+    """Where this user's ``task`` would send text, decided on the caller's session.
 
-    DB-only: the same resolution ``LLMService.create_from_user_settings`` makes (the user's
-    active configuration, else the system provider), read through
-    ``LLMService.describe_for_user``, then classified by :func:`is_local_provider`. A user
-    with no usable configuration is ``"none"``.
+    DB-only: the same resolution ``LLMService.create_from_user_settings`` makes (the connection
+    assigned to ``task``, else the user's active configuration, else the system provider), read
+    through ``LLMService.describe_for_user``, then classified by :func:`is_local_provider`. A
+    user with no usable connection for the task is ``"none"``.
+
+    ``task`` must be the one phase 2 passes to the factory: a summary assigned to a hosted
+    model while the default is local is remote, and planning by the default would send its
+    text unmasked (``test_llm_factory_task_param_everywhere`` pins each site's pair).
 
     The service phase 2 builds is resolved again, later, so the two can differ (the person
     switched connections in between). :func:`ensure_prepared_for` is what makes that safe.
     """
     from app.services.llm_service import LLMService
 
-    described = LLMService.describe_for_user(db, user_id)
+    described = LLMService.describe_for_user(db, user_id, task=task)
     if described is None:
         return "none"
     provider, _model, base_url = described

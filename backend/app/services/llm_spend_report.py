@@ -19,6 +19,7 @@ from uuid import UUID
 
 from sqlalchemy import BigInteger
 from sqlalchemy import Boolean
+from sqlalchemy import ColumnElement
 from sqlalchemy import cast
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -49,21 +50,23 @@ class UserSpend:
     cost_incomplete: bool = False
 
 
-def _event_tokens(key: str):
+def event_tokens(key: str) -> ColumnElement[int]:
+    """One event's token count under ``event_metadata[key]``, 0 when absent."""
     return func.coalesce(cast(UsageEvent.event_metadata[key].astext, BigInteger), 0)
 
 
-def _meta_tokens(key: str):
-    return func.coalesce(func.sum(_event_tokens(key)), 0)
+def meta_tokens(key: str) -> ColumnElement[int]:
+    """The SUM of :func:`event_tokens` over a group of events."""
+    return func.coalesce(func.sum(event_tokens(key)), 0)
 
 
 #: Whether ONE event's prompt (uncached input plus cache reads and writes) is long. The
 #: long-prompt tier is per request, so the month is grouped by it rather than letting a sum
 #: of short requests cross the line.
-_LONG_PROMPT = (
-    _event_tokens("prompt_tokens")
-    + _event_tokens("cache_read_tokens")
-    + _event_tokens("cache_write_tokens")
+LONG_PROMPT_EVENT = (
+    event_tokens("prompt_tokens")
+    + event_tokens("cache_read_tokens")
+    + event_tokens("cache_write_tokens")
 ) > LONG_PROMPT_TOKENS
 
 
@@ -117,11 +120,11 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
             meta["provider"].astext,
             meta["model"].astext,
             cast(meta["local"].astext, Boolean),
-            _meta_tokens("prompt_tokens"),
-            _meta_tokens("completion_tokens"),
-            _meta_tokens("cache_read_tokens"),
-            _meta_tokens("cache_write_tokens"),
-            _LONG_PROMPT,
+            meta_tokens("prompt_tokens"),
+            meta_tokens("completion_tokens"),
+            meta_tokens("cache_read_tokens"),
+            meta_tokens("cache_write_tokens"),
+            LONG_PROMPT_EVENT,
         )
         .filter(
             UsageEvent.user_id.isnot(None),
@@ -134,7 +137,7 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
             meta["provider"].astext,
             meta["model"].astext,
             cast(meta["local"].astext, Boolean),
-            _LONG_PROMPT,
+            LONG_PROMPT_EVENT,
         )
         .all()
     )

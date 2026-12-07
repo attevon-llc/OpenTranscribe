@@ -43,6 +43,7 @@ from app.api.endpoints.prompts_access import require_usable_prompt_uuid
 from app.api.hold_refusal import refuse_if_frozen
 from app.api.hold_refusal import refuse_reprocess_if_held
 from app.auth.audit_events import AuditEventType
+from app.core.enums import LLMTask
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
@@ -121,7 +122,7 @@ async def trigger_summarization(
 
     # Check LLM availability before starting the task
     with llm_settings_outage_as_503():
-        llm_available = await is_llm_available(user_id=user_id)
+        llm_available = await is_llm_available(user_id=user_id, task=LLMTask.SUMMARY)
     if not llm_available:
         raise HTTPException(
             status_code=503,
@@ -625,7 +626,7 @@ async def identify_speakers(
 
     # Check LLM availability before starting the task
     with llm_settings_outage_as_503():
-        llm_available = await is_llm_available(user_id=user_id)
+        llm_available = await is_llm_available(user_id=user_id, task=LLMTask.SUMMARY)
     if not llm_available:
         raise HTTPException(
             status_code=503,

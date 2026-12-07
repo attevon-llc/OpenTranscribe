@@ -466,6 +466,7 @@ class TestLLMServiceIntegration:
         active_setting.setting_value = "1"
 
         mock_config = Mock()
+        mock_config.id = 1
         mock_config.provider = "openai"
         mock_config.model_name = "gpt-4o-mini"
         mock_config.api_key = encrypt_api_key("sk-test123456789")
@@ -503,7 +504,7 @@ class TestLLMServiceIntegration:
 
             service = LLMService.create_from_settings(user_id=1)
 
-            mock_user_settings.assert_called_once_with(1)
+            mock_user_settings.assert_called_once_with(1, task=None)
             # No system fallback inside create_from_settings — explicit config required
             assert service is None
 

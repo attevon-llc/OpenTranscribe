@@ -4416,6 +4416,59 @@
         "title": "CompleteUploadRequest",
         "type": "object"
       },
+      "ConnectionHealthPublic": {
+        "description": "What real traffic says about a connection (plan section 7.2).\n\n``state`` is ``error`` while the newest signal is a failed call, ``healthy`` while it is a\nsuccessful one, ``never_used`` before any feature has called it. ``last_error_code`` is a\nclass of failure, never provider text.",
+        "properties": {
+          "last_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error At"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LLMErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "state": {
+            "enum": [
+              "never_used",
+              "healthy",
+              "error"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ConnectionHealthPublic",
+        "type": "object"
+      },
       "ConnectionStatus": {
         "description": "Connection test status",
         "enum": [
@@ -4521,6 +4574,29 @@
           "model_name"
         ],
         "title": "ConnectionTestRequest",
+        "type": "object"
+      },
+      "ConnectionUsage30d": {
+        "description": "The viewer's own tokens through a connection over the last 30 days.\n\n``estimated_cost_usd`` is ``None`` (\"not priced\") when nothing was used or any model used is\nunpriced: a confident $0.00 would be worse than a blank.",
+        "properties": {
+          "estimated_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Usd"
+          },
+          "tokens": {
+            "default": 0,
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "ConnectionUsage30d",
         "type": "object"
       },
       "ContentAccessAuditStatus": {
@@ -9046,6 +9122,21 @@
         "title": "LLMCredentialKind",
         "type": "string"
       },
+      "LLMErrorCode": {
+        "description": "Why a connection's last real call failed: a closed set, never provider error text.\n\nStored in ``user_llm_settings.last_error_code`` (frozen copy in the v491 CHECK, pinned by a\ntest). Provider prose can echo the prompt, so only the class of failure is kept.",
+        "enum": [
+          "auth_failed",
+          "rate_limited",
+          "model_not_found",
+          "quota_exceeded",
+          "timeout",
+          "provider_error",
+          "budget_refused",
+          "egress_refused"
+        ],
+        "title": "LLMErrorCode",
+        "type": "string"
+      },
       "LLMModelDiscovery": {
         "description": "Which model-listing route the settings UI calls for this provider.",
         "enum": [
@@ -9102,6 +9193,116 @@
           }
         },
         "title": "LLMSettingsStatus",
+        "type": "object"
+      },
+      "LLMTask": {
+        "description": "The kinds of work a user can assign their own LLM connection to (v0.10.0, plan section 7.1).\n\nThe value is stored in ``llm_task_assignment.task`` (frozen copy in the v490 CHECK, pinned by\na test) and appears in the API path of ``/llm-settings/task-assignments/{task}``.",
+        "enum": [
+          "summary",
+          "chat",
+          "speaker_suggestions",
+          "topics",
+          "redaction_detection"
+        ],
+        "title": "LLMTask",
+        "type": "string"
+      },
+      "LLMTaskAssignmentIn": {
+        "description": "Body of ``PUT /llm-settings/task-assignments/{task}``.",
+        "properties": {
+          "llm_config_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Config Uuid"
+          }
+        },
+        "title": "LLMTaskAssignmentIn",
+        "type": "object"
+      },
+      "LLMTaskAssignmentOut": {
+        "description": "One task's assignment and what it resolves to for the caller (plan sections 7.1, 15).\n\n``effective_status`` is ``ok`` (a connection or the system provider serves it), ``none``\n(nothing is configured) or ``unusable`` (an assigned or default connection exists but cannot\nbe used, so the task fails closed instead of moving to another one).",
+        "properties": {
+          "effective_config_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Config Uuid"
+          },
+          "effective_egress": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "remote"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Egress"
+          },
+          "effective_status": {
+            "default": "none",
+            "enum": [
+              "ok",
+              "none",
+              "unusable"
+            ],
+            "title": "Effective Status",
+            "type": "string"
+          },
+          "llm_config_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Config Uuid"
+          },
+          "task": {
+            "$ref": "#/components/schemas/LLMTask"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "title": "LLMTaskAssignmentOut",
+        "type": "object"
+      },
+      "LLMTaskAssignmentsList": {
+        "description": "Every task's assignment, in the order the UI lists them.",
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/LLMTaskAssignmentOut"
+            },
+            "title": "Assignments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assignments"
+        ],
+        "title": "LLMTaskAssignmentsList",
         "type": "object"
       },
       "LanguageCount": {
@@ -26893,6 +27094,21 @@
             "title": "Created At",
             "type": "string"
           },
+          "egress": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "remote"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Egress"
+          },
           "has_api_key": {
             "default": false,
             "title": "Has Api Key",
@@ -26902,6 +27118,16 @@
             "default": false,
             "title": "Has Aws Credentials",
             "type": "boolean"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionHealthPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "is_active": {
             "title": "Is Active",
@@ -26966,6 +27192,18 @@
           "provider": {
             "$ref": "#/components/schemas/LLMProvider"
           },
+          "provider_options": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Options"
+          },
           "shared_at": {
             "anyOf": [
               {
@@ -26977,6 +27215,14 @@
               }
             ],
             "title": "Shared At"
+          },
+          "tasks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LLMTask"
+            },
+            "title": "Tasks",
+            "type": "array"
           },
           "temperature": {
             "title": "Temperature",
@@ -27007,6 +27253,16 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "usage_30d": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionUsage30d"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "user_id": {
             "format": "uuid",
@@ -48733,6 +48989,90 @@
           }
         ],
         "summary": "Get Llm Settings Status",
+        "tags": [
+          "llm-settings"
+        ]
+      }
+    },
+    "/api/llm-settings/task-assignments": {
+      "get": {
+        "description": "Every task with the caller's assigned connection and the one it resolves to now.",
+        "operationId": "list_task_assignments_api_llm_settings_task_assignments_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LLMTaskAssignmentsList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Task Assignments",
+        "tags": [
+          "llm-settings"
+        ]
+      }
+    },
+    "/api/llm-settings/task-assignments/{task}": {
+      "put": {
+        "description": "Assign a connection to a task, or remove the assignment with ``llm_config_uuid: null``.\n\n404 for a connection the caller may not use; 422 for a remote connection on\n``redaction_detection``.",
+        "operationId": "assign_task_connection_api_llm_settings_task_assignments__task__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LLMTask"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LLMTaskAssignmentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LLMTaskAssignmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Assign Task Connection",
         "tags": [
           "llm-settings"
         ]

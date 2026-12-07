@@ -21,7 +21,7 @@ from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
 
 REVISION = "v493_add_summary_prompt_template_fields"
-DOWN_REVISION = "v486_drop_removed_feature_leftovers"
+DOWN_REVISION = "v492_add_usage_event_llm_config"
 
 _BASE_SQL = "CREATE TABLE summary_prompt (id serial PRIMARY KEY, prompt_text text NOT NULL);"
 _TEXTS = ["plain", "accents: café ✓", "multi\nline\r\ntext", ""]

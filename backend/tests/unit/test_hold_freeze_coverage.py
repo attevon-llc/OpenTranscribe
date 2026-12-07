@@ -392,6 +392,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "llm_settings.py::delete_user_llm_configuration",
             "llm_settings.py::delete_all_user_configurations",
             "llm_status.py::test_llm_connection",
+            "llm_task_assignments.py::assign_task_connection",
             "local_models.py::start_local_model_download",
             "local_models.py::cancel_local_model_download",
             "local_models.py::accept_model_licence",

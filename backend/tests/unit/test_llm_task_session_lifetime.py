@@ -95,7 +95,9 @@ def summarization_env(db_session, monkeypatch):
     monkeypatch.setattr("app.tasks.summarization_inputs.session_scope", tracker.scope)
     monkeypatch.setattr("app.tasks.summarization_inputs.resolve_llm_masking", lambda *a, **k: None)
     # The fake service below stands for a remote provider; phase 1 plans for one.
-    monkeypatch.setattr("app.tasks.summarization_inputs.planned_llm_egress", lambda *a: "remote")
+    monkeypatch.setattr(
+        "app.tasks.summarization_inputs.planned_llm_egress", lambda *_a, task: "remote"
+    )
     monkeypatch.setattr(
         summ,
         "send_summary_notification",
@@ -105,7 +107,7 @@ def summarization_env(db_session, monkeypatch):
 
     class _Factory:
         @staticmethod
-        def create_from_user_settings(user_id):
+        def create_from_user_settings(user_id, task=None):
             recorded["llm_user_id"] = user_id
             return service
 
@@ -207,7 +209,7 @@ def identification_env(db_session, monkeypatch):
 
     monkeypatch.setattr(sid, "session_scope", tracker.scope)
     monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file, egress: None)
-    monkeypatch.setattr(sid, "planned_llm_egress", lambda *a: "remote")
+    monkeypatch.setattr(sid, "planned_llm_egress", lambda *_a, task: "remote")
     # The post-processing status report resolves the file and the quarantine check
     # through their OWN session_scope() on a real connection, which cannot see this
     # test's savepoint-isolated MediaFile — stub the report rather than bridge a second
@@ -290,7 +292,9 @@ def test_speaker_identification_skips_quietly_without_an_llm(
 
     # Undo the fixture's fake so the REAL resolution runs, with no provider behind it.
     monkeypatch.setattr(sid, "_create_llm_service", _REAL_CREATE_LLM_SERVICE)
-    monkeypatch.setattr(sid.LLMService, "create_from_user_settings", lambda user_id: None)
+    monkeypatch.setattr(
+        sid.LLMService, "create_from_user_settings", lambda user_id, task=None: None
+    )
     media_file, _ = make_transcribed_file(db_session, normal_user)
 
     with caplog.at_level("DEBUG"):
@@ -363,7 +367,7 @@ def topic_extraction_env(db_session, monkeypatch):
     monkeypatch.setattr(tex, "session_scope", tracker.scope)
     monkeypatch.setattr(tes, "session_scope", tracker.scope)
     monkeypatch.setattr(tex, "resolve_llm_masking", lambda db, media_file, egress: None)
-    monkeypatch.setattr(tex, "planned_llm_egress", lambda *a: "remote")
+    monkeypatch.setattr(tex, "planned_llm_egress", lambda *_a, task: "remote")
     monkeypatch.setattr(
         tex,
         "send_topic_extraction_notification",
@@ -374,7 +378,7 @@ def topic_extraction_env(db_session, monkeypatch):
 
     class _Factory:
         @staticmethod
-        def create_from_settings(user_id=None):
+        def create_from_settings(user_id=None, task=None):
             recorded["llm_user_id"] = user_id
             return service
 

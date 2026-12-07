@@ -174,6 +174,7 @@ class FakeTextEngine:
             "jobs.asr",
             "jobs.diarize",
             "jobs.assembly",
+            "jobs.assembly.assigned",
             "text.lexical",
         }
     )

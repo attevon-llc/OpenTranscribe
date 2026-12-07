@@ -60,7 +60,7 @@ def stack(monkeypatch, tmp_path):
     spec = factory.spec_for(CATALOG, "remote")
     http = FakeEmbeddingServer(spec.model, spec.dimension)
     with serve_embeddings(http):
-        monkeypatch.setenv("DIAR_NATIVE_URL", http.url)
+        monkeypatch.setenv("OT_ENGINE_URL", http.url)
         monkeypatch.setattr(remote_adapter.settings, "SEARCH_EMBEDDING_REMOTE_URLS", "")
         monkeypatch.setattr(remote_adapter.settings, "SEARCH_EMBEDDING_REMOTE_API_KEY", "")
         yield engine, http

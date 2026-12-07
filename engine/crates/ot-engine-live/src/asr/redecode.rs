@@ -174,6 +174,7 @@ impl Engine {
                 language: &j.session.language,
                 samples: &j.samples,
                 prompt: &j.window.prompt,
+                voiced_s: j.window.voiced_s,
             })
             .collect();
         let answers = self.decoder.decode(&requests);

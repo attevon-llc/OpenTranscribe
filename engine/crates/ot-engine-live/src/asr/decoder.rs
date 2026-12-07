@@ -47,6 +47,10 @@ pub struct DecodeRequest<'a> {
     /// Committed text that precedes the window, at most the configured number of characters;
     /// a decoder with no prompt (Parakeet) ignores it.
     pub prompt: &'a str,
+    /// Seconds of the window since the voice activity's speech start: how much of it is speech
+    /// by the endpointer's reckoning, not the pre-roll before it. A decoder that must not decide
+    /// on a few moments of speech (a language identification) reads it.
+    pub voiced_s: f64,
 }
 
 /// A model family served by re-decoding a window.

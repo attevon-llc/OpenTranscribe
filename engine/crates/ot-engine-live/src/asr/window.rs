@@ -45,7 +45,7 @@ impl Default for RedecodeConfig {
 }
 
 /// One span of the ring to decode.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Window {
     /// The utterance it belongs to.
     pub utt: u64,
@@ -57,6 +57,8 @@ pub struct Window {
     pub prompt: String,
     /// Whether this is the utterance's last window.
     pub endpoint: bool,
+    /// Seconds of the window since the voice activity's speech start.
+    pub voiced_s: f64,
 }
 
 /// What a poll or an answer produced.
@@ -71,6 +73,8 @@ pub struct Step {
 #[derive(Debug)]
 struct Utterance {
     id: u64,
+    /// The raw voice activity start, before the pre-roll.
+    speech_start: u64,
     la: LocalAgreement,
     rev: u64,
     sent_words: u64,
@@ -173,6 +177,7 @@ impl SessionCore {
         self.next_utt += 1;
         self.current = Some(Utterance {
             id: self.next_utt,
+            speech_start: at.0,
             la,
             rev: 0,
             sent_words: 0,
@@ -206,6 +211,7 @@ impl SessionCore {
                     end_sample: end,
                     prompt: front.la.prompt(),
                     endpoint: true,
+                    voiced_s: voiced_s(front.speech_start, front.la.start_sample(), end),
                 });
                 return step;
             }
@@ -229,6 +235,7 @@ impl SessionCore {
                 end_sample: now.0,
                 prompt: u.la.prompt(),
                 endpoint: false,
+                voiced_s: voiced_s(u.speech_start, u.la.start_sample(), now.0),
             });
         }
         step
@@ -285,6 +292,11 @@ impl SessionCore {
             SessionTime(end_sample),
         ));
     }
+}
+
+/// Seconds of the window `start..end` at or after the speech start.
+fn voiced_s(speech_start: u64, start: u64, end: u64) -> f64 {
+    SessionTime(end.saturating_sub(speech_start.max(start))).seconds()
 }
 
 fn wire(w: &TimedWord) -> Word {
@@ -345,6 +357,22 @@ mod tests {
                 _ => "other".to_owned(),
             })
             .collect()
+    }
+
+    #[test]
+    fn a_window_says_how_much_of_it_is_speech_not_pre_roll() {
+        let mut c = core();
+        let start = 2 * S;
+        let w = c
+            .poll(started(start), SessionTime(start + S))
+            .window
+            .expect("due");
+        assert_eq!(w.start_sample, start - 4_800, "0.3 s of pre-roll");
+        assert!((w.voiced_s - 1.0).abs() < 1e-9, "{}", w.voiced_s);
+        // A speech start at the very beginning has no pre-roll to take off.
+        let mut c = core();
+        let w = c.poll(started(0), SessionTime(S)).window.expect("due");
+        assert!((w.voiced_s - 1.0).abs() < 1e-9, "{}", w.voiced_s);
     }
 
     #[test]

@@ -81,12 +81,14 @@ fn a_batch_of_windows_comes_back_as_trimmed_words_and_segment_ends() {
             language: "en",
             samples: &a,
             prompt: "ignored",
+            voiced_s: 3.5,
         },
         DecodeRequest {
             session_uuid: "b",
             language: "de-AT",
             samples: &b,
             prompt: "",
+            voiced_s: 2.0,
         },
     ];
     let out = decoder.decode(&batch);

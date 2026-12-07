@@ -12,9 +12,11 @@
 //! - **Words** carry their leading space, as Whisper writes them, so the word separator is
 //!   empty and the commit policy compares them exactly as the reference does.
 //! - **Language.** Whisper identifies the language itself, but only a session whose language is
-//!   `auto` needs it, and once: the first window's identification is locked for the session
-//!   (keyed by the session uuid) and every later window decodes in it. Re-identifying each
-//!   re-decode would let the language flip between two answers the commit policy compares.
+//!   `auto` needs it, and once: an identification is locked for the session (keyed by the
+//!   session uuid) and every later window decodes in it. Re-identifying each re-decode would let
+//!   the language flip between two answers the commit policy compares. An identification made on
+//!   a window with too little speech ([`LanguageLock`]) is used for that window only: a moment of
+//!   speech, or none, is a poor basis for a language the whole session then keeps.
 //!   [`FamilyDecoder::end_session`] drops the lock.
 
 use std::collections::HashMap;
@@ -36,6 +38,26 @@ pub const MAX_PROMPT_CHARS: usize = 200;
 /// against greedy; the backend's lane is as wide as batch needs, so it is always available.
 const LIVE_BEAM: u32 = 5;
 
+/// When an `auto` session's identified language is kept for the rest of the session.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LanguageLock {
+    min_voiced_s: f64,
+}
+
+impl LanguageLock {
+    /// Locks an identification made on a window holding at least `seconds` of speech.
+    #[must_use]
+    pub const fn after_voiced(seconds: f64) -> Self {
+        Self {
+            min_voiced_s: seconds,
+        }
+    }
+
+    fn keeps(self, voiced_s: f64) -> bool {
+        voiced_s >= self.min_voiced_s
+    }
+}
+
 /// Whisper on the engine's Whisper backend.
 pub struct WhisperDecoder {
     backend: Arc<dyn AsrBackend>,
@@ -43,12 +65,14 @@ pub struct WhisperDecoder {
     jobs: JobSource,
     model: String,
     max_batch: usize,
+    lock: LanguageLock,
     locked: Mutex<HashMap<String, String>>,
 }
 
 impl WhisperDecoder {
     /// Wraps `backend`; `identifier` is the same model's language identification and
-    /// `max_batch` the most windows one `decode` takes (the family's `live_open_max_batch`).
+    /// `max_batch` the most windows one `decode` takes (the family's `live_open_max_batch`);
+    /// `lock` says which identifications are kept.
     ///
     /// # Errors
     ///
@@ -58,6 +82,7 @@ impl WhisperDecoder {
         identifier: Arc<dyn LanguageIdentifier>,
         jobs: JobSource,
         max_batch: usize,
+        lock: LanguageLock,
     ) -> Result<Self, LiveError> {
         let d = backend.descriptor();
         if d.family != Family::Whisper {
@@ -73,6 +98,7 @@ impl WhisperDecoder {
             jobs,
             model,
             max_batch: max_batch.max(1),
+            lock,
             locked: Mutex::default(),
         })
     }
@@ -82,7 +108,8 @@ impl WhisperDecoder {
     }
 
     /// The language the session decodes in: the one it asked for, or for `auto` the one locked
-    /// by the session's first identification.
+    /// by an earlier identification, else a fresh one (locked only if the window had enough
+    /// speech).
     fn language(&self, req: &DecodeRequest<'_>) -> Result<String, LiveError> {
         if req.language != "auto" {
             return Ok(primary_language(req.language));
@@ -91,8 +118,10 @@ impl WhisperDecoder {
             return Ok(code.clone());
         }
         let code = self.identify(req.samples)?;
-        self.locked()
-            .insert(req.session_uuid.to_owned(), code.clone());
+        if self.lock.keeps(req.voiced_s) {
+            self.locked()
+                .insert(req.session_uuid.to_owned(), code.clone());
+        }
         Ok(code)
     }
 

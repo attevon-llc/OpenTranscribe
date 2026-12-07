@@ -14,7 +14,7 @@ use ot_engine_asr::{
 use ot_engine_core::{Class, FairnessKey, JobCtx};
 use ot_engine_live::asr::backend_windows::JobSource;
 use ot_engine_live::asr::decoder::{DecodeRequest, FamilyDecoder};
-use ot_engine_live::asr::whisper::{MAX_PROMPT_CHARS, WhisperDecoder};
+use ot_engine_live::asr::whisper::{LanguageLock, MAX_PROMPT_CHARS, WhisperDecoder};
 use ot_engine_live::error::LiveError;
 use tokio_util::sync::CancellationToken;
 
@@ -110,6 +110,7 @@ fn rig_of(family: Family) -> Result<Rig, LiveError> {
         Arc::clone(&identifier) as Arc<dyn LanguageIdentifier>,
         jobs,
         4,
+        LanguageLock::after_voiced(1.0),
     )?;
     Ok(Rig {
         decoder,
@@ -133,6 +134,8 @@ fn request<'a>(
         language,
         samples,
         prompt,
+        // The whole window is speech unless a test says otherwise.
+        voiced_s: samples.len() as f64 / 16_000.0,
     }
 }
 
@@ -219,6 +222,27 @@ fn an_auto_session_identifies_once_and_decodes_every_later_window_in_that_langua
     assert!(
         r.seen().iter().all(|o| o.language.as_deref() == Some("de")),
         "all three decode in the locked language"
+    );
+}
+
+#[test]
+fn a_first_window_with_too_little_speech_is_identified_but_locks_nothing() {
+    let r = rig();
+    let short = vec![0_i16; 4_800];
+    r.decoder.decode(&[request("s1", "auto", &short, "")]);
+    r.decoder.decode(&[request("s1", "auto", &short, "")]);
+    assert_eq!(r.identified(), 2, "0.3 s of speech twice: identified twice");
+    assert!(
+        r.seen().iter().all(|o| o.language.as_deref() == Some("de")),
+        "each window still decodes in the language it was identified as"
+    );
+    let enough = vec![0_i16; 32_000];
+    r.decoder.decode(&[request("s1", "auto", &enough, "")]);
+    r.decoder.decode(&[request("s1", "auto", &enough, "")]);
+    assert_eq!(
+        r.identified(),
+        3,
+        "the 2 s window locked it; the window after it did not identify"
     );
 }
 

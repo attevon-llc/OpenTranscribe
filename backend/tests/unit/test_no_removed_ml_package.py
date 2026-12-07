@@ -9,10 +9,9 @@ Owner decision for v0.8.0: ``ot-engine`` is the only model runtime; Python keeps
 2. No runtime requirements file pins a removed distribution, so no image installs one.
 
 ``REMOVED_MODULES`` / ``REMOVED_DISTRIBUTIONS`` are the plan's section 8 rows. No Python ML or media
-package stays for comparison or reference: comparisons use the pinned v0.7.0 image. A package may stay
-only while it still runs live code, and then it is listed in ``PENDING_LANE`` with the lane that
-deletes it. A lane that merges removes the package, its pins and its entry here
-(``test_a_pending_lane_exemption_is_still_needed`` fails on a stale entry).
+package stays for comparison or reference: comparisons use the pinned v0.7.0 image, and there is no
+exemption list (the last two entries, ffmpeg and ffmpeg-python, left with the engine's thumbnail and
+rendition calls).
 """
 
 from __future__ import annotations
@@ -105,14 +104,6 @@ REMOVED_DISTRIBUTIONS = frozenset(
     }
 )
 
-#: Packages that still run live code until the owning lane merges. Keyed by import name AND by
-#: normalised distribution name; the value names the lane and the rule. Never "for comparison".
-#: Dated 2026-12-06 (RF-X).
-PENDING_LANE: dict[str, str] = {
-    "ffmpeg": "L1D-M: ffmpeg-python goes with the engine's thumbnail and rendition calls; remove on merge",
-    "ffmpeg-python": "L1D-M: remove on merge",
-}
-
 #: The files an image installs from (Dockerfile.prod, Dockerfile.lite, the CI test job).
 RUNTIME_REQUIREMENTS = (
     "requirements.txt",
@@ -149,11 +140,7 @@ def removed_imports(source: str) -> list[tuple[int, str]]:
                 and isinstance(first.value, str)
             ):
                 names = [first.value]
-        hits.extend(
-            (node.lineno, name)
-            for name in names
-            if _root(name) in REMOVED_MODULES and _root(name) not in PENDING_LANE
-        )
+        hits.extend((node.lineno, name) for name in names if _root(name) in REMOVED_MODULES)
     return hits
 
 
@@ -167,9 +154,7 @@ def removed_pins(text: str) -> list[str]:
         match = _REQ_NAME.match(code)
         if match:
             name = re.sub(r"[-_.]+", "-", match.group(1)).lower()
-            if (name in REMOVED_DISTRIBUTIONS and name not in PENDING_LANE) or name.startswith(
-                "nvidia-"
-            ):
+            if name in REMOVED_DISTRIBUTIONS or name.startswith("nvidia-"):
                 found.append(name)
     return found
 
@@ -221,34 +206,3 @@ def test_backend_app_imports_no_removed_ml_package() -> None:
 def test_runtime_requirements_pin_no_removed_distribution(name: str) -> None:
     pins = removed_pins((BACKEND / name).read_text(encoding="utf-8"))
     assert not pins, f"{name} pins a distribution the engine replaced: {pins}"
-
-
-def _all_app_imports() -> set[str]:
-    roots: set[str] = set()
-    for path in APP.rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Import):
-                roots.update(_root(a.name) for a in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                roots.add(_root(node.module))
-    return roots
-
-
-def test_a_pending_lane_exemption_is_still_needed() -> None:
-    """An exemption outlives its lane only by mistake: the lane deletes the package and the entry."""
-    imported = _all_app_imports()
-    pinned = {
-        re.sub(r"[-_.]+", "-", m.group(1)).lower()
-        for name in RUNTIME_REQUIREMENTS
-        for line in (BACKEND / name).read_text(encoding="utf-8").splitlines()
-        if (m := _REQ_NAME.match(line.split("#", 1)[0])) and not line.lstrip().startswith("-")
-    }
-    stale = sorted(key for key in PENDING_LANE if key not in imported and key not in pinned)
-    assert not stale, f"these exemptions no longer match any import or pin; delete them: {stale}"
-
-
-def test_every_pending_lane_exemption_names_its_lane_and_removal() -> None:
-    for key, reason in PENDING_LANE.items():
-        assert key in REMOVED_MODULES or key in REMOVED_DISTRIBUTIONS, key
-        assert reason.split(":", 1)[0] in {"L1D-M"}, (key, reason)
-        assert "remove on merge" in reason, (key, reason)

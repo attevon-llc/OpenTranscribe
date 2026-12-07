@@ -24,6 +24,7 @@ from app.api.endpoints.llm_endpoint_safety import _assert_safe_llm_endpoint
 from app.api.rate_limit import get_llm_outbound_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
+from app.core.enums import LLMTestReason
 from app.core.exceptions import ServiceUnavailableError
 from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
@@ -124,6 +125,7 @@ def _run_connection_test(
                     success=False,
                     status=schemas.ConnectionStatus.FAILED,
                     message="The stored API key cannot be decrypted. Re-enter it.",
+                    reason_code=LLMTestReason.STORED_KEY_UNREADABLE,
                     response_time_ms=int((time.time() - start_time) * 1000),
                 )
             except ValueError as e:
@@ -158,15 +160,16 @@ def _run_connection_test(
                 f"Testing LLM connection to: {actual_url} (Provider: {service_provider}, Model: {test_request.model_name})"
             )
 
-            success, message = llm_service.validate_connection()
+            check = llm_service.diagnose_connection()
             response_time = int((time.time() - start_time) * 1000)
 
             return schemas.ConnectionTestResponse(
-                success=success,
+                success=check.success,
                 status=schemas.ConnectionStatus.SUCCESS
-                if success
+                if check.success
                 else schemas.ConnectionStatus.FAILED,
-                message=f"{message} (URL: {actual_url})",
+                message=f"{check.message} (URL: {actual_url})",
+                reason_code=check.reason,
                 response_time_ms=response_time,
             )
         finally:
@@ -189,6 +192,7 @@ def _run_connection_test(
             success=False,
             status=schemas.ConnectionStatus.FAILED,
             message="Connection test failed.",
+            reason_code=LLMTestReason.UNKNOWN,
             response_time_ms=response_time,
         )
 

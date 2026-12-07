@@ -17962,6 +17962,17 @@ export interface components {
             /** Assignments */
             assignments: components["schemas"]["LLMTaskAssignmentOut"][];
         };
+        /**
+         * LLMTestReason
+         * @description Why "Test connection" failed: a closed set the settings UI maps to its own sentences.
+         *
+         *     Returned as ``ConnectionTestResponse.reason_code`` beside the (English) ``message``. Like
+         *     :class:`LLMErrorCode` it names a CLASS of failure and never carries provider text, which can
+         *     echo the prompt. The frontend holds one localized sentence per member
+         *     (``llm.connections.reason.<value>``), pinned by a test against this enum.
+         * @enum {string}
+         */
+        LLMTestReason: "auth_failed" | "key_required" | "stored_key_unreadable" | "model_not_found" | "endpoint_not_found" | "unreachable" | "timeout" | "rate_limited" | "quota_exceeded" | "endpoint_blocked" | "adc_unavailable" | "credentials_unavailable" | "config_invalid" | "empty_response" | "provider_error" | "unknown";
         /** LanguageCount */
         LanguageCount: {
             /** Files */
@@ -26617,6 +26628,7 @@ export interface components {
             model_info?: {
                 [key: string]: unknown;
             } | null;
+            reason_code?: components["schemas"]["LLMTestReason"] | null;
             /** Response Time Ms */
             response_time_ms?: number | null;
             status: components["schemas"]["ConnectionStatus"];

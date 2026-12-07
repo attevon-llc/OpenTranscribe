@@ -30,6 +30,7 @@ from botocore.exceptions import BotoCoreError
 
 from app.core import llm_defaults
 from app.core.config import settings
+from app.core.enums import LLMTestReason
 from app.utils.encryption import SecretDecryptionError
 
 logger = logging.getLogger(__name__)
@@ -217,6 +218,22 @@ FAILURE_MESSAGES = {
     "unreachable": "The Amazon Bedrock endpoint could not be reached from this server.",
     "throttled": "AWS is throttling requests. Try again shortly.",
     "failed": "Connection failed. Check the region, model id and credentials.",
+}
+
+
+#: The class of failure each sentence above stands for (``LLMTestReason``), so the settings UI
+#: can show its own localized text instead of the English sentence.
+FAILURE_REASONS = {
+    "no_region": LLMTestReason.CONFIG_INVALID,
+    "no_credentials": LLMTestReason.CREDENTIALS_UNAVAILABLE,
+    "bad_credentials": LLMTestReason.AUTH_FAILED,
+    "access_denied": LLMTestReason.AUTH_FAILED,
+    "model_not_enabled": LLMTestReason.MODEL_NOT_FOUND,
+    "needs_inference_profile": LLMTestReason.CONFIG_INVALID,
+    "region_unavailable": LLMTestReason.CONFIG_INVALID,
+    "unreachable": LLMTestReason.UNREACHABLE,
+    "throttled": LLMTestReason.RATE_LIMITED,
+    "failed": LLMTestReason.PROVIDER_ERROR,
 }
 
 

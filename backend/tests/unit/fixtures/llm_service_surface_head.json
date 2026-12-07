@@ -95,6 +95,7 @@
   "create_from_user_settings": "staticmethod",
   "credentials_from_row": "staticmethod",
   "describe_for_user": "staticmethod",
+  "diagnose_connection": "function",
   "effective_connection_for_user": "staticmethod",
   "estimate_tokens": "function",
   "generate_summary": "function",

@@ -3,12 +3,16 @@
 import logging
 from urllib.parse import quote
 
+from app.core.enums import LLMTestReason
 from app.core.llm_providers import ConnectionTest
 from app.core.llm_providers import ModelsProbe
 from app.core.llm_providers import spec
 from app.services.bedrock_settings import resolve_region
+from app.services.llm_connection_check import reason_for_exception
+from app.services.llm_connection_check import reason_for_status
 from app.services.llm_types import PROVIDERS_REQUIRING_API_KEY
 from app.services.llm_types import SDK_PROVIDERS
+from app.services.llm_types import ConnectionCheck
 from app.services.llm_types import LLMHost
 
 logger = logging.getLogger(__name__)
@@ -18,14 +22,20 @@ class LLMHealthMixin(LLMHost):
     """Connection validation and health probes (mixed into ``LLMService``)."""
 
     def validate_connection(self) -> tuple[bool, str]:
+        """Validate the connection: ``(success, message)``. See :meth:`diagnose_connection`."""
+        check = self.diagnose_connection()
+        return check.success, check.message
+
+    def diagnose_connection(self) -> ConnectionCheck:
         """
-        Validate connection to LLM provider.
+        Validate connection to LLM provider and name the class of any failure.
 
         Uses the same endpoint resolution as chat_completion() to ensure
         the test accurately reflects what will happen during actual use.
 
         Returns:
-            Tuple of (success, message)
+            ``ConnectionCheck(success, message, reason)``; ``reason`` is ``None`` on success,
+            else an ``LLMTestReason`` (a class of failure, never provider text).
         """
         # Reject a missing credential locally, before any outbound request. Nothing validated
         # the API key here, so a blank one produced `Authorization: Bearer ` and the provider
@@ -36,9 +46,11 @@ class LLMHealthMixin(LLMHost):
             self.config.provider in PROVIDERS_REQUIRING_API_KEY
             and not (self.config.api_key or "").strip()
         ):
-            return False, (
+            return ConnectionCheck(
+                False,
                 f"An API key is required for {self.config.provider}. "
-                "Add one in Settings before testing the connection."
+                "Add one in Settings before testing the connection.",
+                LLMTestReason.KEY_REQUIRED,
             )
 
         provider_spec = spec(self.config.provider)
@@ -75,18 +87,25 @@ class LLMHealthMixin(LLMHost):
                 # refuse it, so a reached limit never reads as a broken connection.
                 response = self.chat_completion(test_messages, enforce_budget=False, max_tokens=5)
                 if response and response.content and response.content.strip():
-                    return (
-                        True,
-                        f"Connection successful - Model responded: '{response.content[:50]}'",
+                    return ConnectionCheck(
+                        True, f"Connection successful - Model responded: '{response.content[:50]}'"
                     )
                 else:
-                    return False, "Connection established but model returned empty response"
+                    return ConnectionCheck(
+                        False,
+                        "Connection established but model returned empty response",
+                        LLMTestReason.EMPTY_RESPONSE,
+                    )
 
             else:
                 # The models URL on the same server chat_completion() posts to.
                 models_url = self._models_probe_url()
                 if not models_url:
-                    return False, f"No endpoint configured for {self.config.provider}"
+                    return ConnectionCheck(
+                        False,
+                        f"No endpoint configured for {self.config.provider}",
+                        LLMTestReason.ENDPOINT_NOT_FOUND,
+                    )
 
                 logger.debug("Testing connection to %s: %s", self.config.provider, models_url)
 
@@ -104,10 +123,12 @@ class LLMHealthMixin(LLMHost):
                 )
                 if target is None:
                     logger.warning("Connection test blocked for %s: %s", models_url, reason)
-                    return False, (
+                    return ConnectionCheck(
+                        False,
                         "Connection failed: the endpoint must be a publicly reachable "
                         "http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a "
-                        "self-hosted endpoint on a private network."
+                        "self-hosted endpoint on a private network.",
+                        LLMTestReason.ENDPOINT_BLOCKED,
                     )
 
                 # A one-off pinned session for this request: its SNI hostname is bound to
@@ -125,12 +146,12 @@ class LLMHealthMixin(LLMHost):
                     )
 
                 if http_response.status_code == 200:
-                    return True, f"Connection successful (tested {models_url})"
-                else:
-                    return (
-                        False,
-                        f"Connection test failed with status {http_response.status_code} at {models_url}",
-                    )
+                    return ConnectionCheck(True, f"Connection successful (tested {models_url})")
+                return ConnectionCheck(
+                    False,
+                    f"Connection test failed with status {http_response.status_code} at {models_url}",
+                    reason_for_status(http_response.status_code, listing=True),
+                )
 
         except Exception as e:
             # validate_connection's other caller (llm_settings.py) dials a
@@ -141,7 +162,8 @@ class LLMHealthMixin(LLMHost):
             # message for) the deployment's own LLM host:port. Only the class
             # of failure is returned; the real cause is still in the log.
             logger.exception("LLM connection test failed")
-            return False, f"Connection failed ({type(e).__name__})"
+            reason = reason_for_exception(e)
+            return ConnectionCheck(False, f"Connection failed ({type(e).__name__})", reason)
 
     def health_check(self) -> bool:
         """

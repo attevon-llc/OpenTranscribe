@@ -9305,6 +9305,29 @@
         "title": "LLMTaskAssignmentsList",
         "type": "object"
       },
+      "LLMTestReason": {
+        "description": "Why \"Test connection\" failed: a closed set the settings UI maps to its own sentences.\n\nReturned as ``ConnectionTestResponse.reason_code`` beside the (English) ``message``. Like\n:class:`LLMErrorCode` it names a CLASS of failure and never carries provider text, which can\necho the prompt. The frontend holds one localized sentence per member\n(``llm.connections.reason.<value>``), pinned by a test against this enum.",
+        "enum": [
+          "auth_failed",
+          "key_required",
+          "stored_key_unreadable",
+          "model_not_found",
+          "endpoint_not_found",
+          "unreachable",
+          "timeout",
+          "rate_limited",
+          "quota_exceeded",
+          "endpoint_blocked",
+          "adc_unavailable",
+          "credentials_unavailable",
+          "config_invalid",
+          "empty_response",
+          "provider_error",
+          "unknown"
+        ],
+        "title": "LLMTestReason",
+        "type": "string"
+      },
       "LanguageCount": {
         "properties": {
           "files": {
@@ -30025,6 +30048,16 @@
               }
             ],
             "title": "Model Info"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LLMTestReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "response_time_ms": {
             "anyOf": [

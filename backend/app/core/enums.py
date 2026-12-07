@@ -347,6 +347,36 @@ class LLMErrorCode(enum.StrEnum):
     EGRESS_REFUSED = "egress_refused"
 
 
+class LLMTestReason(enum.StrEnum):
+    """Why "Test connection" failed: a closed set the settings UI maps to its own sentences.
+
+    Returned as ``ConnectionTestResponse.reason_code`` beside the (English) ``message``. Like
+    :class:`LLMErrorCode` it names a CLASS of failure and never carries provider text, which can
+    echo the prompt. The frontend holds one localized sentence per member
+    (``llm.connections.reason.<value>``), pinned by a test against this enum.
+    """
+
+    AUTH_FAILED = "auth_failed"
+    KEY_REQUIRED = "key_required"
+    STORED_KEY_UNREADABLE = "stored_key_unreadable"
+    MODEL_NOT_FOUND = "model_not_found"
+    ENDPOINT_NOT_FOUND = "endpoint_not_found"
+    UNREACHABLE = "unreachable"
+    TIMEOUT = "timeout"
+    RATE_LIMITED = "rate_limited"
+    QUOTA_EXCEEDED = "quota_exceeded"
+    ENDPOINT_BLOCKED = "endpoint_blocked"
+    #: Server-side Google Cloud credentials (Application Default Credentials) are missing.
+    ADC_UNAVAILABLE = "adc_unavailable"
+    #: The server's own AWS credential chain found nothing and none were entered.
+    CREDENTIALS_UNAVAILABLE = "credentials_unavailable"
+    #: A region or model id the provider cannot serve (Bedrock region, inference profile).
+    CONFIG_INVALID = "config_invalid"
+    EMPTY_RESPONSE = "empty_response"
+    PROVIDER_ERROR = "provider_error"
+    UNKNOWN = "unknown"
+
+
 class LLMProvider(enum.StrEnum):
     """Supported LLM providers"""
 

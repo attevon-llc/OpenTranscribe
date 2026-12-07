@@ -880,6 +880,15 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "contains exception text. tests/api/test_bedrock_credentials_api.py asserts the raw "
         "AWS message and the submitted secret are absent from the response",
     ),
+    "services/llm_health.py::diagnose_connection": (
+        1,
+        "dial result the user asked for, and NOT echo: the exception only SELECTS a member of "
+        "the closed LLMTestReason set (llm_connection_check.reason_for_exception walks its "
+        "class and status, never its text) and the returned sentence is "
+        "f'Connection failed ({type(e).__name__})'. "
+        "tests/unit/test_llm_connection_reason_codes.py::test_the_reason_never_carries_provider_text "
+        "pins that provider text stays out",
+    ),
     "services/asr/assemblyai_provider.py::validate_connection": (
         1,
         "dial result: self._sanitize_error(str(e), api_key) -> sanitize_provider_error "

@@ -15,15 +15,30 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import NamedTuple
 from typing import Protocol
 
 from app.core.enums import LLMProvider
+from app.core.enums import LLMTestReason
 from app.core.llm_providers import StreamDialect
 from app.core.llm_providers import providers_where
 from app.services.bedrock_settings import BedrockConnection
 
 if TYPE_CHECKING:
     from app.services.llm_stream import LLMStreamEvent
+
+
+class ConnectionCheck(NamedTuple):
+    """What "Test connection" learned: the verdict, an English sentence and the failure class.
+
+    ``reason`` is ``None`` on success. The sentence is shown as-is only as a fallback; the UI
+    maps ``reason`` to its own localized text.
+    """
+
+    success: bool
+    message: str
+    reason: LLMTestReason | None = None
+
 
 #: Providers that cannot authenticate without an API key, so a blank one is refused locally
 #: rather than sent as `Authorization: Bearer ` for the remote to reject. Derived from the

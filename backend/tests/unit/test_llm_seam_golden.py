@@ -34,6 +34,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.enums import LLMProvider
+from app.services.llm_types import ConnectionCheck
 
 FIXTURE = Path(__file__).parent / "fixtures" / "llm_seam_golden.json"
 
@@ -211,9 +212,9 @@ def _dial_section() -> dict[str, Any]:
         dialled.append(url)
         return None, "golden: refused"
 
-    def fake_check_connection(**kw: Any) -> tuple[bool, str]:
+    def fake_check_connection(**kw: Any) -> ConnectionCheck:
         dialled.append(f"bedrock.check_connection(model={kw.get('model')})")
-        return True, "bedrock-ok"
+        return ConnectionCheck(True, "bedrock-ok")
 
     with (
         patch("app.utils.url_validation.resolve_pinned_target", side_effect=refuse),

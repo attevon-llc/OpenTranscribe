@@ -21,6 +21,7 @@ from app.core.enums import ContextWindowStatus
 from app.core.enums import LLMErrorCode
 from app.core.enums import LLMProvider
 from app.core.enums import LLMTask
+from app.core.enums import LLMTestReason
 from app.core.enums import ReasoningOffSwitch
 from app.core.llm_providers import LLMBaseUrlHint
 from app.core.llm_providers import LLMCredentialKind
@@ -325,6 +326,9 @@ class ConnectionTestResponse(BaseModel):
     success: bool
     status: ConnectionStatus
     message: str
+    #: Why a failed test failed, as a class (``None`` on success): the UI shows its own
+    #: localized sentence for it. ``message`` is English and is only a fallback.
+    reason_code: LLMTestReason | None = None
     response_time_ms: int | None = None
     model_info: dict | None = None
 

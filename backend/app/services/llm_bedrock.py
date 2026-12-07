@@ -53,6 +53,7 @@ from app.services import bedrock_settings
 from app.services.bedrock_settings import BedrockConnection
 from app.services.llm_claude_capabilities import claude_capabilities
 from app.services.llm_stream import LLMStreamEvent
+from app.services.llm_types import ConnectionCheck
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
@@ -510,9 +511,16 @@ def stream_converse(
     yield LLMStreamEvent(type="done", finish_reason=finish_reason or "stop")
 
 
+def _failed(key: str) -> ConnectionCheck:
+    """A failed check: the fixed sentence for ``key`` and the class of failure it stands for."""
+    return ConnectionCheck(
+        False, bedrock_settings.FAILURE_MESSAGES[key], bedrock_settings.FAILURE_REASONS[key]
+    )
+
+
 def check_connection(
     *, model: str, region: str, connection: BedrockConnection | None = None
-) -> tuple[bool, str]:
+) -> ConnectionCheck:
     """One minimal ConverseStream call (the operation a chat turn uses), with a FIXED answer.
 
     This is what "Test connection" runs, with the entered (possibly unsaved) credentials.
@@ -534,13 +542,12 @@ def check_connection(
             if event is not None and event.type == "delta":
                 answer += event.text or ""
             elif event is not None and event.type == "error":
-                key = "throttled" if event.transient else "failed"
-                return False, bedrock_settings.FAILURE_MESSAGES[key]
+                return _failed("throttled" if event.transient else "failed")
     except BedrockNotConfiguredError:
-        return False, bedrock_settings.FAILURE_MESSAGES["no_region"]
+        return _failed("no_region")
     except (BotoCoreError, ClientError, ValueError) as exc:  # mapped to a fixed sentence
         logger.warning("Bedrock connection test failed: %s", type(exc).__name__)
-        return False, bedrock_settings.describe_failure(exc)
+        return _failed(bedrock_settings.classify_failure(exc))
     if not answer.strip():
-        return False, bedrock_settings.FAILURE_MESSAGES["failed"]
-    return True, f"Connection successful - Model responded: '{answer[:50]}'"
+        return _failed("failed")
+    return ConnectionCheck(True, f"Connection successful - Model responded: '{answer[:50]}'")

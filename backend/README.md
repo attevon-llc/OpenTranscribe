@@ -381,7 +381,7 @@ pytest --cov=app tests/ --ignore=tests/e2e
 ### Test Configuration
 - `pyproject.toml` `addopts` runs `-n auto`, a 300 s per-test timeout, and deselects `integration` and `gpu` tests by default; select them with `-m integration` / `-m gpu`
 - Coverage is enforced (`fail_under` in `pyproject.toml`)
-- A few expensive checks are opt-in behind `RUN_*` environment variables (for example `RUN_INDEX_AUDIT`, `RUN_EXPORT_CAPABILITY_TEST`); the older `RUN_LLM_TESTS` / `RUN_MFA_TESTS` / `RUN_PKI_TESTS` / `RUN_FIPS_TESTS` style gates no longer skip anything - those suites run by default
+- A few expensive checks are opt-in behind `RUN_*` environment variables (for example `RUN_INDEX_AUDIT`); the older `RUN_LLM_TESTS` / `RUN_MFA_TESTS` / `RUN_PKI_TESTS` / `RUN_FIPS_TESTS` style gates no longer skip anything - those suites run by default
 - Markers, fixtures and gates are documented in `backend/tests/CLAUDE.md`
 
 ## 🚀 Deployment

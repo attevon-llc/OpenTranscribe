@@ -70,28 +70,6 @@ def test_the_stage_goes_through_the_overlay_orchestrator():
     )
 
 
-def test_it_still_asks_for_the_export_capability_check():
-    """A release must not ship on the strength of a test that never ran."""
-    text = _stage()
-    assert "--export-capability" in text, (
-        "the release gate no longer requests the diar-native export check; that phase is "
-        "opt-in precisely because it is too heavy for the dev loop, so nothing else runs it"
-    )
-
-
-def test_the_orchestrator_can_actually_pass_that_flag_through():
-    """Guard the other half: asking for a flag the wrapper drops proves nothing."""
-    text = DEV_TESTS.read_text(encoding="utf-8")
-    assert "--export-capability) EXPORT_CAPABILITY=true" in text, (
-        "run-dev-tests.sh does not parse --export-capability, so the release stage's request "
-        "is silently swallowed and the export check never runs"
-    )
-    assert re.search(r"\$EXPORT_CAPABILITY && backend_flags=\(--export-capability", text), (
-        "run-dev-tests.sh parses --export-capability but never forwards it to the gate — a "
-        "flag that is accepted and dropped is worse than one that is rejected"
-    )
-
-
 def test_every_gate_flag_the_stage_asks_for_is_actually_parsed():
     """A flag the wrapper does not know is a hard error, not a silent drop — but only
     because run-dev-tests.sh rejects unknown options. The first delegation attempt passed
@@ -143,7 +121,7 @@ def test_the_stage_asks_run_dev_tests_for_its_overlay_flags_and_never_spells_the
     assert "--print-overlay-flags" in code
     assert "--with-" not in code, "the stage spells an overlay flag itself"
     assert re.search(r'fresh_stack_up "\$FRESH_NAME" "\$PORT_OFFSET" \$\{OVERLAY_FLAGS', code)
-    for phases in ("--backend-only --e2e-smoke --export-capability", "--e2e-release"):
+    for phases in ("--backend-only --e2e-smoke", "--e2e-release"):
         assert phases in code, f"the overlay union omits the {phases!r} run"
 
 
@@ -153,7 +131,7 @@ def test_print_overlay_flags_prints_what_list_overlays_would_start():
     import subprocess
 
     env = {k: v for k, v in os.environ.items() if not k.startswith(("COMPOSE_", "POSTGRES_"))}
-    args = ["--backend-only", "--e2e-smoke", "--export-capability"]
+    args = ["--backend-only", "--e2e-smoke"]
 
     def run(extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(

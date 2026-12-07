@@ -78,9 +78,8 @@ what it appears to. A green one from the wrong schema is worse.
     Its tests live in `test_gpu_scale_smoke_live`. (The engine's own live check,
     `test_engine_live.py`, is `integration`/`gpu` only: the engine is in every stack.)
   - **`opt_in_gate`** — expensive or deployment-scoped, behind its own `RUN_*` variable
-    (`RUN_EXPORT_CAPABILITY_TEST`, `RUN_INDEX_AUDIT`). The env gate inside the test is still the
-    authority on whether the work happens; the marker only stops an opt-in-by-design test from
-    being counted. `--export-capability` selects the first back in.
+    (`RUN_INDEX_AUDIT`). The env gate inside the test is still the authority on whether the
+    work happens; the marker only stops an opt-in-by-design test from being counted.
 
     **Integration phase lanes (I1).** `run-integration-tests.sh` runs `INTEGRATION_SELF_CONTAINED`
     (throwaway-container modules, `-n 4 --dist loadfile`) concurrently with the serial live-stack lane,
@@ -127,7 +126,7 @@ what it appears to. A green one from the wrong schema is worse.
     in this phase therefore means a precondition broke (missing overlay), and the phase reports NOT
     MEASURED; never raise the ceiling to make room.
 - Registered (pyproject): `slow`, `unit`, `pki`, `e2e`, `integration`, `gpu`, `models`,
-  `ddl_exclusive`, `multi_gpu`, `export_capability`, `opt_in_gate`. `addopts` =
+  `ddl_exclusive`, `multi_gpu`, `opt_in_gate`. `addopts` =
   `-n auto --dist loadgroup --tb=short -q --strict-markers --durations=25 --timeout=300 -m 'not integration and not gpu'`;
   `norecursedirs=["tests/e2e"]`. **`--strict-markers` makes an unregistered marker a collection
   error** — register any new marker in `[tool.pytest.ini_options] markers` or collection fails.
@@ -183,8 +182,7 @@ what it appears to. A green one from the wrong schema is worse.
   the release pipeline's `warn`-severity `schema-drift` criterion, so it never ran pre-merge),
   `RUN_AUTH_E2E`→`e2e/test_ldap_oidc` + LDAP half of
   `e2e/test_auth_buttons`, `RUN_PKI_E2E`→`e2e/test_pki`, `RUN_INDEX_AUDIT`→
-  `integration/test_speaker_label_index_drift`, `RUN_EXPORT_CAPABILITY_TEST`→
-  `integration/test_export_toolchain_in_shipped_images`.
+  `integration/test_speaker_label_index_drift`.
 - **MinIO/OpenSearch tests auto-enable by TCP probe.** Root conftest `_service_reachable`
   (0.3 s) `setdefault`s `SKIP_S3` from `localhost:5178` and `SKIP_OPENSEARCH` from
   `localhost:5180` (or whatever `MINIO_PORT` / `OPENSEARCH_PORT` you exported), then points the clients at those host ports; an explicit shell value wins.

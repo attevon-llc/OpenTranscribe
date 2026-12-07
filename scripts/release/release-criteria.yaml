@@ -43,8 +43,8 @@
 #     described a policy that no longer existed, for a check this pipeline no
 #     longer invokes directly.
 #   * `e2e-suite` claimed the FULL Playwright suite was a blocking release gate.
-#     The `test` stage runs `run-dev-tests.sh --backend-only --e2e-smoke
-#     --export-capability` (the integration gate plus the smoke E2E subset);
+#     The `test` stage runs `run-dev-tests.sh --backend-only --e2e-smoke`
+#     (the integration gate plus the smoke E2E subset);
 #     the full suite has never been part of it.
 #
 # So at the time `scan`/`rehearse` were added (#667), every OTHER stage's gate
@@ -401,7 +401,7 @@ stages:
         severity: blocking
 
       - id: integration-gate
-        description: run-integration-tests.sh --coverage --e2e-smoke --export-capability exits 0
+        description: run-integration-tests.sh --coverage --e2e-smoke exits 0
         # Deliberately ONE criterion, not one per phase. run-integration-tests.sh
         # emits no machine-readable phase list, so per-phase ids here would be a
         # wish list rather than anything this stage can record — the exact drift

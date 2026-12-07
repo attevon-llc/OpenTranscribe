@@ -68,7 +68,7 @@ during ordinary development.
 
 Mode flags are composable — pass more than one to union their phases (e.g.
 `--backend-only --frontend-only`). Extra backend-gate flags the release `test` stage and the
-test matrix use are passed straight through: `--e2e-smoke`, `--export-capability`,
+test matrix use are passed straight through: `--e2e-smoke`,
 `--search-quality` and `--no-coverage` (see `./scripts/run-dev-tests.sh` with no arguments
 for what each does).
 

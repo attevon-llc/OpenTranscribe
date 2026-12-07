@@ -106,4 +106,6 @@ pub struct Shared {
     pub not_ready: Option<String>,
     /// The models served over the Open Inference Protocol v2.
     pub oip: crate::oip::Repository,
+    /// Each configured role's health.
+    pub roles: crate::role_health::RoleHealth,
 }

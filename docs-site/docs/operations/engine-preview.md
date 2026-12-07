@@ -32,7 +32,7 @@ the stack is not lite or `--cpu`; otherwise the engine runs on CPU.
 |---|---|
 | Port | None published. The engine listens on `:8710` (HTTP) and `:8711` (gRPC) inside the compose network. |
 | GPU | One card, `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1), reserved through `docker-compose.engine-gpu.yml`. `--gpu-device N` moves it with the rest. A card in `OT_FORBIDDEN_GPUS` (default `0`) is refused by `./opentr.sh`, and the engine itself refuses to open it: opentr.sh passes the card and the forbidden cards as PCI bus ids (`gpu.declared`, `gpu.forbidden`), which the engine checks against the identity the driver reports. |
-| Shared card | While the Python worker still runs Whisper on the same card, set `ENGINE_RESERVED_EXTERNAL_MB` so the engine's VRAM budget accounts for it. |
+| Shared card | Nothing to set: the engine samples NVML every `observability.nvml_sample_ms` and takes what other processes hold off its VRAM budget, giving it back when they exit. Models load on demand and idle ones are evicted (backfill first, then bulk, interactive, live) to make room. `ENGINE_RESERVED_EXTERNAL_MB` reserves more on top for a neighbour too bursty for the sample. |
 | `--fresh` | The service, the spool volume, the secret file, the models directory and the image tag are all per deployment, under `.fresh/<name>/engine/`. |
 | Image | Prod: `davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}`; `./opentr.sh start prod --build` builds it. Offline: the same name, `pull_policy: never`. Dev builds `opentranscribe-engine:dev` (`OT_ENGINE_IMAGE` overrides; `ENGINE_BUILD_JOBS` limits build parallelism). |
 

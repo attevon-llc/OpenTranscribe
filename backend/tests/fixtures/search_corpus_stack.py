@@ -86,9 +86,9 @@ def _wait_for_indexed(file_uuids: list[str], timeout: float = 60.0) -> None:
     A half-indexed corpus must not silently produce downstream test failures, and a file whose
     indexing task waits on the engine or failed stops the wait at once with its state.
     """
-    from tests.fixtures.index_wait import wait_for_chunks_indexed
+    from tests.fixtures.index_wait import wait_for_chunks
 
-    wait_for_chunks_indexed(file_uuids, timeout=timeout, poll_s=1.0)
+    wait_for_chunks(file_uuids, deadline_s=timeout)
 
 
 @pytest.fixture(scope="session")

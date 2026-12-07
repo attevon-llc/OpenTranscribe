@@ -153,9 +153,9 @@ def _wait_for_chunks_indexed(file_uuid: str, timeout: float = CHUNKS_INDEXED_TIM
     Returns:
         The chunk count once it is non-zero.
     """
-    from tests.fixtures.index_wait import wait_for_chunks_indexed
+    from tests.fixtures.index_wait import wait_for_chunks
 
-    return wait_for_chunks_indexed([file_uuid], timeout=timeout)[file_uuid]
+    return wait_for_chunks([file_uuid], deadline_s=timeout, poll_s=2.0)[file_uuid]
 
 
 @pytest.fixture(scope="session")

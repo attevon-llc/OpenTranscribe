@@ -167,6 +167,11 @@ impl ModelLoader for EncoderLoader {
         0
     }
 
+    /// The shared arena, on the card's first text load.
+    fn load_bytes(&self) -> u64 {
+        self.placement.load_bytes()
+    }
+
     fn load(&self, _weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
         let exported = export_encoder(&self.dir, &self.options)
             .map_err(|e| LoadError::Failed(format!("{}: {e}", self.dir.display())))?;

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
-use ot_engine_core::EngineError;
+use ot_engine_core::{EngineError, RejectReason};
 use ot_engine_text::TextError;
 use serde_json::{Value, json};
 
@@ -93,6 +93,15 @@ impl From<EngineError> for Failure {
     fn from(e: EngineError) -> Self {
         let message = e.to_string();
         let (status, kind, code, retry_after) = match &e {
+            EngineError::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after,
+            } => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "server_error",
+                "model_loading",
+                Some(*retry_after),
+            ),
             EngineError::ResourceExhausted { retry_after, .. } => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limit_error",
@@ -165,5 +174,50 @@ impl IntoResponse for Failure {
             }
         }
         resp
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answer(e: EngineError) -> Response {
+        Failure::from(TextError::Engine(e)).into_response()
+    }
+
+    fn retry_after(r: &Response) -> Option<&str> {
+        r.headers()
+            .get(header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok())
+    }
+
+    /// Wave 8: an embedder that cannot get device memory for its load is a retryable 503 with
+    /// `Retry-After` (the model is not available yet), not a 429 "queue full", which tells the
+    /// client it sent too much.
+    #[test]
+    fn a_model_waiting_for_device_memory_is_a_503_with_retry_after() {
+        let r = answer(EngineError::ResourceExhausted {
+            reason: RejectReason::DeviceBytes,
+            retry_after: Duration::from_millis(6_500),
+        });
+        assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(retry_after(&r), Some("7"));
+    }
+
+    #[test]
+    fn a_full_queue_stays_a_429_with_retry_after() {
+        let r = answer(EngineError::ResourceExhausted {
+            reason: RejectReason::QueueFull,
+            retry_after: Duration::from_secs(2),
+        });
+        assert_eq!(r.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(retry_after(&r), Some("2"));
+    }
+
+    #[test]
+    fn an_unavailable_model_is_a_503_with_retry_after() {
+        let r = answer(EngineError::Unavailable("loading".into()));
+        assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(retry_after(&r), Some("1"));
     }
 }

@@ -53,17 +53,22 @@ pub struct Pulled {
     pub unlocked: bool,
 }
 
-/// A Hub file's documented `resolve` URL at the pinned commit, or a URL set file's own URL.
+/// A Hub file's documented `resolve` URL at the pinned commit (of the file's own repository when
+/// it names one), or a URL set file's own URL.
 fn url(endpoint: &str, set: &ModelSet, file: &ModelFile) -> String {
     match (set.source, &file.url) {
         (Source::Url, Some(url)) => url.clone(),
-        _ => format!(
-            "{}/{}/resolve/{}/{}",
-            endpoint.trim_end_matches('/'),
-            set.repository,
-            set.revision,
-            file.name
-        ),
+        _ => {
+            let (repository, revision) = match (&file.repository, &file.revision) {
+                (Some(repo), Some(rev)) => (repo.as_str(), rev.as_str()),
+                _ => (set.repository.as_str(), set.revision.as_str()),
+            };
+            format!(
+                "{}/{repository}/resolve/{revision}/{}",
+                endpoint.trim_end_matches('/'),
+                file.name
+            )
+        }
     }
 }
 
@@ -192,5 +197,25 @@ mod tests {
             Some(url("https://hub.example", spacy, &spacy.files[0])),
             spacy.files[0].url
         );
+    }
+
+    /// toxic-bert publishes no `tokenizer.json`; the one its base model publishes is fetched
+    /// from that repository at its own pinned commit, not from the set's.
+    #[test]
+    fn a_file_of_another_repository_resolves_at_that_repositorys_commit() {
+        let m = Manifest::embedded().unwrap();
+        let set = m.set("toxicity-en").unwrap();
+        let tokenizer = set
+            .files
+            .iter()
+            .find(|f| f.name == "tokenizer.json")
+            .expect("toxicity-en pins a tokenizer.json");
+        assert_eq!(
+            url("https://hub.example/", set, tokenizer),
+            "https://hub.example/google-bert/bert-base-uncased/resolve/\
+             86b5e0934494bd15c9632b12f734a8a67f723594/tokenizer.json"
+        );
+        let config = set.files.iter().find(|f| f.name == "config.json").unwrap();
+        assert!(url("https://hub.example", set, config).contains("/unitary/toxic-bert/resolve/"));
     }
 }

@@ -38,6 +38,13 @@ pub trait Placement: Send + Sync + 'static {
     /// Records a registered model's arena need, before any model loads.
     fn plan(&self, arena: ArenaSizes);
 
+    /// Device bytes the next [`Placement::open`] leases before the model can run, beyond its
+    /// weights: the shared arena on the card's first load, 0 once it is held (and on the host).
+    /// The registry makes room for them before it loads ([`ot_engine_gpu::ModelLoader::load_bytes`]).
+    fn load_bytes(&self) -> u64 {
+        0
+    }
+
     /// Opens `src` (blocking: uploads its weights).
     ///
     /// # Errors
@@ -152,9 +159,10 @@ impl CudaPlacement {
             return Ok(Arc::clone(d));
         }
         let bytes = st.need.bytes() as u64;
+        // Fixed: every encoder on the card runs in it, so no eviction of one model frees it.
         let lease = self
             .governor
-            .lease_workspace(&ModelId::new(ARENA_MODEL), bytes)
+            .lease_fixed(&ModelId::new(ARENA_MODEL), bytes)
             .map_err(refused)?;
         let device = match &st.device {
             Some(d) => Arc::clone(d),
@@ -175,6 +183,15 @@ impl Placement for CudaPlacement {
     fn plan(&self, arena: ArenaSizes) {
         let mut st = self.lock();
         st.need = st.need.max(arena);
+    }
+
+    fn load_bytes(&self) -> u64 {
+        let st = self.lock();
+        if st.arena.is_some() {
+            0
+        } else {
+            st.need.bytes() as u64
+        }
     }
 
     fn open(&self, src: &Exported) -> Result<Box<dyn EncoderBackend>, EncoderError> {

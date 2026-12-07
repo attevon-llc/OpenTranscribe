@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_config::{TextConfig, TextDevice};
+use ot_engine_core::metrics::RoleLabel;
 use ot_engine_core::{Admission, Class};
 use ot_engine_gpu::{
     EvictingGovernor, GpuError, ModelRegistry, RegistrySettings, SystemClock, VramBudget, VramProbe,
@@ -28,6 +29,7 @@ use crate::cpu::CpuBudget;
 use crate::gpu_glue::CardLedger;
 use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
+use crate::role_health::RoleSet;
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// Audio work in flight is any audio-second admission still holds for a running job (not
@@ -111,7 +113,7 @@ pub fn install(
 ///
 /// As [`install`].
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
-    let backends = native_backends(ctx, &mut components.card);
+    let backends = native_backends(ctx, &mut components.card, &mut components.roles);
     install(ctx, components, backends)
 }
 
@@ -296,7 +298,11 @@ fn pool(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Result<EncoderPool
 /// (the ledger an earlier registration opened, or one opened here and left in it). Nothing is
 /// loaded on the card yet: every encoder loads on its first call.
 #[must_use]
-pub fn native_backends(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Backends {
+pub fn native_backends(
+    ctx: &RouteCtx<'_>,
+    card: &mut Option<CardLedger>,
+    roles: &mut RoleSet,
+) -> Backends {
     let t = &ctx.settings.config.text;
     let selection = RoleSelection::from_config(&t.roles);
     let mut skipped = Vec::new();
@@ -316,5 +322,69 @@ pub fn native_backends(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Bac
     for reason in &skipped {
         tracing::warn!(%reason, "a text model is not served");
     }
+    record_roles(t, &selection, &backends, &skipped, roles);
     backends
+}
+
+/// Each wanted role's models, and every configured set of it that is not served with the
+/// reason it was skipped for (per-role health, [`crate::role_health`]).
+fn record_roles(
+    t: &TextConfig,
+    selection: &RoleSelection,
+    backends: &Backends,
+    skipped: &[String],
+    roles: &mut RoleSet,
+) {
+    let served = backends.roles();
+    for role in Role::ALL.into_iter().filter(|r| selection.wants(*r)) {
+        let label = role_label(role);
+        let sets: &[String] = match role {
+            Role::Classify => &t.classify,
+            Role::Rerank => &t.rerank,
+            Role::Embed => &t.embed,
+            Role::Ner | Role::Pii => &t.ner,
+            Role::Sentences => &[],
+        };
+        for set in sets {
+            match skipped.iter().find(|r| names_set(r, set)) {
+                Some(reason) => roles.missing(label, reason.clone()),
+                None if served.contains(&role) => roles.served_by(label, set),
+                None => {}
+            }
+        }
+        if served.contains(&role) {
+            roles.served(label);
+        } else {
+            let reasons: Vec<&str> = skipped
+                .iter()
+                .filter(|r| sets.iter().any(|s| names_set(r, s)) || role == Role::Sentences)
+                .map(String::as_str)
+                .collect();
+            roles.missing(
+                label,
+                if reasons.is_empty() {
+                    format!("{}: no model of this role is served", role.feature())
+                } else {
+                    reasons.join("; ")
+                },
+            );
+        }
+    }
+}
+
+/// Whether a skip reason is about the model set `set` (`"<set>: ..."` or "``model set `<set>` ...``").
+fn names_set(reason: &str, set: &str) -> bool {
+    reason.starts_with(&format!("{set}:")) || reason.contains(&format!("`{set}`"))
+}
+
+/// The metric label of a text role.
+const fn role_label(role: Role) -> RoleLabel {
+    match role {
+        Role::Classify => RoleLabel::TextClassify,
+        Role::Rerank => RoleLabel::TextRerank,
+        Role::Embed => RoleLabel::TextEmbed,
+        Role::Ner => RoleLabel::TextNer,
+        Role::Pii => RoleLabel::TextPii,
+        Role::Sentences => RoleLabel::TextSentences,
+    }
 }

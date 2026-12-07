@@ -35,9 +35,13 @@ def test_every_file_entry_has_a_name_a_size_and_a_sha256_field():
         assert model_set["files"], f"set {name} lists no files"
         # A Hub file is addressed by repository/revision/name; a URL set also names each file's
         # own https url (the Rust parser rejects a url on a Hub file and a missing one on a URL file).
+        # A Hub file may instead name another repository and its commit (a fine-tune's base model
+        # publishes the tokenizer.json the fine-tune does not).
         expected = {"name", "size", "sha256"} | ({"url"} if _is_url_set(model_set) else set())
         for entry in model_set["files"]:
-            assert set(entry) == expected, (name, entry)
+            other_repo = {"repository", "revision"} & set(entry)
+            assert set(entry) - other_repo == expected, (name, entry)
+            assert other_repo in (set(), {"repository", "revision"}), (name, entry)
             assert isinstance(entry["name"], str) and entry["name"]
             assert isinstance(entry["size"], int) and entry["size"] >= 0
             assert re.fullmatch(r"[0-9a-f]{64}|", entry["sha256"]), (name, entry)
@@ -59,6 +63,21 @@ def test_no_file_is_listed_twice_and_every_hub_revision_is_a_commit():
     hub = {n: s_ for n, s_ in sets.items() if not _is_url_set(s_)}
     movable = [n for n, s_ in hub.items() if not re.fullmatch(r"[0-9a-f]{40}", s_["revision"])]
     assert hub and not movable, f"a branch or tag can move: {movable}"
+
+
+def test_a_file_from_another_repository_is_pinned_at_a_commit_of_it():
+    files = [
+        (name, entry)
+        for name, model_set in _manifest()["sets"].items()
+        for entry in model_set["files"]
+        if "repository" in entry
+    ]
+    assert files, "no file from another repository: this guard would pass on an empty list"
+    for name, entry in files:
+        assert not _is_url_set(_manifest()["sets"][name]), (name, entry)
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+", entry["repository"]), (name, entry)
+        assert re.fullmatch(r"[0-9a-f]{40}", entry["revision"]), (name, entry)
+        assert entry["size"] > 0 and re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), (name, entry)
 
 
 def test_a_url_set_is_immutable_because_every_file_is_pinned_by_size_and_hash():

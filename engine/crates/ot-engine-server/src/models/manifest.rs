@@ -70,7 +70,7 @@ pub struct ConvertedFile {
     pub name: String,
     /// The pulled files it is made from.
     pub from: Vec<String>,
-    /// The conversion ([`PICKLE_TO_SAFETENSORS`]).
+    /// The conversion ([`PICKLE_TO_SAFETENSORS`] or [`ZIP_MEMBER`]).
     pub kind: String,
     /// Size in bytes.
     pub size: u64,
@@ -78,8 +78,12 @@ pub struct ConvertedFile {
     pub sha256: String,
 }
 
-/// The one conversion kind there is: a PyTorch pickle of tensors to safetensors.
+/// A PyTorch pickle of tensors to safetensors.
 pub const PICKLE_TO_SAFETENSORS: &str = "pickle-to-safetensors";
+
+/// The member of the same name inside the one zip it is made from, written out as stored (NLTK
+/// publishes its Punkt models only as `punkt_tab.zip`).
+pub const ZIP_MEMBER: &str = "zip-member";
 
 /// The command that writes a set's converted files.
 #[must_use]
@@ -96,6 +100,13 @@ pub struct ModelFile {
     /// Download address of a URL set's file (`https://` only); absent for a Hub set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// A Hub set's file published by another repository (a fine-tune's base model, for the
+    /// tokenizer.json the fine-tune does not publish), fetched from it at [`Self::revision`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// The 40-hex commit of [`Self::repository`] the file is fetched at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
     /// Size in bytes; 0 while the set is not locked.
     pub size: u64,
     /// Lower-case hex sha256; empty while the set is not locked.
@@ -145,10 +156,7 @@ impl Manifest {
         }
         for (name, set) in &self.sets {
             let hub = set.source == Source::Hub;
-            if hub
-                && (set.revision.len() != 40
-                    || !set.revision.bytes().all(|b| b.is_ascii_hexdigit()))
-            {
+            if hub && !is_commit(&set.revision) {
                 return bad(format!(
                     "set `{name}`: revision must be a 40-hex commit, a branch or tag can move"
                 ));
@@ -177,6 +185,7 @@ impl Manifest {
             validate_converted(name, set)?;
             let mut seen = std::collections::BTreeSet::new();
             for file in &set.files {
+                validate_other_repository(name, hub, file)?;
                 if !safe_path(&file.name) {
                     return bad(format!(
                         "set `{name}`: file name `{}` is not safe",
@@ -241,6 +250,9 @@ impl ModelSet {
             if let Some(url) = &f.url {
                 h.update(format!("url\t{url}\n"));
             }
+            if let (Some(repo), Some(rev)) = (&f.repository, &f.revision) {
+                h.update(format!("from\t{repo}@{rev}\n"));
+            }
         }
         for c in &self.converted {
             h.update(format!(
@@ -262,19 +274,69 @@ impl ModelSet {
     }
 }
 
+/// A file fetched from another Hub repository: only in a Hub set, with both a repository and a
+/// 40-hex revision, and pinned (the repository is not the set's, so only the hash ties it to
+/// what was checked).
+fn validate_other_repository(name: &str, hub: bool, file: &ModelFile) -> Result<(), ModelsError> {
+    let bad = |m: String| Err(ModelsError::Manifest(m));
+    match (&file.repository, &file.revision) {
+        (None, None) => Ok(()),
+        (Some(repo), Some(rev)) => {
+            if !hub {
+                return bad(format!(
+                    "set `{name}`: `{}` names a repository, but the set is fetched by url",
+                    file.name
+                ));
+            }
+            if !is_commit(rev) {
+                return bad(format!(
+                    "set `{name}`: `{}` revision must be a 40-hex commit, a branch or tag can move",
+                    file.name
+                ));
+            }
+            let parts: Vec<&str> = repo.split('/').collect();
+            if parts.len() != 2 || !parts.iter().all(|p| safe_component(p)) {
+                return bad(format!(
+                    "set `{name}`: `{}` repository `{repo}` is not `<owner>/<name>`",
+                    file.name
+                ));
+            }
+            if file.sha256.is_empty() {
+                return bad(format!(
+                    "set `{name}`: `{}` comes from another repository and must pin its size and \
+                     sha256",
+                    file.name
+                ));
+            }
+            Ok(())
+        }
+        _ => bad(format!(
+            "set `{name}`: `{}` needs both a repository and a revision",
+            file.name
+        )),
+    }
+}
+
+fn is_commit(s: &str) -> bool {
+    s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// A set's converted files: safe names, pinned, made from pulled files of the set, each named
 /// once and never a pulled file's name.
 fn validate_converted(name: &str, set: &ModelSet) -> Result<(), ModelsError> {
     let bad = |m: String| Err(ModelsError::Manifest(m));
     let mut seen = std::collections::BTreeSet::new();
     for c in &set.converted {
-        if !safe_path(&c.name) || !is_sha256(&c.sha256) || c.size == 0 {
+        // A converted file is always pinned; an empty one (a Punkt table with no rows) is pinned
+        // by the hash of no bytes.
+        let pinned = is_sha256(&c.sha256) && (c.size > 0 || c.sha256 == EMPTY_SHA256);
+        if !safe_path(&c.name) || !pinned {
             return bad(format!(
                 "set `{name}`: converted `{}` needs a safe name, a size and a sha256",
                 c.name
             ));
         }
-        if c.kind != PICKLE_TO_SAFETENSORS {
+        if c.kind != PICKLE_TO_SAFETENSORS && c.kind != ZIP_MEMBER {
             return bad(format!(
                 "set `{name}`: converted `{}` has unknown kind `{}`",
                 c.name, c.kind
@@ -296,6 +358,9 @@ fn validate_converted(name: &str, set: &ModelSet) -> Result<(), ModelsError> {
     }
     Ok(())
 }
+
+/// sha256 of zero bytes.
+const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 fn is_sha256(s: &str) -> bool {
     s.len() == 64
@@ -415,6 +480,36 @@ mod tests {
             let err = Manifest::parse(&text).unwrap_err().to_string();
             assert!(err.contains(why), "{from}: {err}");
         }
+    }
+
+    /// A file fetched from another Hub repository (the base model's tokenizer) names a
+    /// 40-hex commit of it, is pinned by size and hash, and is only allowed in a Hub set.
+    #[test]
+    fn a_file_from_another_repository_is_validated() {
+        let from = "revision = \"86b5e0934494bd15c9632b12f734a8a67f723594\"";
+        for (to, why) in [
+            ("revision = \"main\"", "40-hex commit"),
+            ("#", "both a repository and a revision"),
+        ] {
+            let text = EMBEDDED.replacen(from, to, 1);
+            assert_ne!(text, EMBEDDED, "{to}");
+            let err = Manifest::parse(&text).unwrap_err().to_string();
+            assert!(err.contains(why), "{to}: {err}");
+        }
+        let m = Manifest::embedded().unwrap();
+        let set = m.set("toxicity-en").unwrap();
+        let base = set.digest();
+        let mut other = set.clone();
+        for f in &mut other.files {
+            if f.repository.is_some() {
+                f.revision = Some("0".repeat(40));
+            }
+        }
+        assert_ne!(
+            other.digest(),
+            base,
+            "the other repository's pin is part of the digest"
+        );
     }
 
     #[test]

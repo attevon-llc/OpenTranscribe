@@ -164,6 +164,9 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     ),
     **_same("DetectPiiRequest", ("texts", "language", "use_ner", "ner_model_id"), "text.pii"),
     **_same("SentencesRequest", ("texts", "language"), "text.sentences"),
+    **_same("StemRequest", ("language", "words"), "text.lexical"),
+    **_same("StopwordsRequest", ("language",), "text.lexical"),
+    **_same("WordTokensRequest", ("texts",), "text.lexical"),
     **{
         f"{_PKG}.{message}.{name}": None
         for message in (
@@ -173,6 +176,9 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
             "NerRequest",
             "DetectPiiRequest",
             "SentencesRequest",
+            "StemRequest",
+            "StopwordsRequest",
+            "WordTokensRequest",
         )
         for name in ("priority", "fairness_key", "required_features")
     },
@@ -190,6 +196,9 @@ EngineRequest = (
     | pb.NerRequest
     | pb.DetectPiiRequest
     | pb.SentencesRequest
+    | pb.StemRequest
+    | pb.StopwordsRequest
+    | pb.WordTokensRequest
 )
 
 

@@ -35,6 +35,9 @@ _REQUESTS = (
     pb.NerRequest.DESCRIPTOR,
     pb.DetectPiiRequest.DESCRIPTOR,
     pb.SentencesRequest.DESCRIPTOR,
+    pb.StemRequest.DESCRIPTOR,
+    pb.StopwordsRequest.DESCRIPTOR,
+    pb.WordTokensRequest.DESCRIPTOR,
 )
 
 
@@ -137,6 +140,9 @@ def test_cluster_options_need_speakers_cluster_and_the_chunk_carries_them() -> N
             "text.pii",
         ),
         (pb.SentencesRequest(texts=["a"], language="en"), "text.sentences"),
+        (pb.StemRequest(language="english", words=["a"]), "text.lexical"),
+        (pb.StopwordsRequest(language="english"), "text.lexical"),
+        (pb.WordTokensRequest(texts=["a"]), "text.lexical"),
     ],
 )
 def test_each_text_request_needs_only_its_role(

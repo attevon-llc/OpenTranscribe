@@ -238,4 +238,58 @@ impl pb::text_service_server::TextService for TextGrpc {
             items: sentences(items),
         }))
     }
+
+    async fn stem(
+        &self,
+        request: Request<pb::StemRequest>,
+    ) -> Result<Response<pb::StemResponse>, Status> {
+        let r = request.into_inner();
+        let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
+        let Revised { revision, items } = self
+            .service
+            .stem(a, r.language, r.words)
+            .await
+            .map_err(|e| self.fail(e))?;
+        Ok(Response::new(pb::StemResponse {
+            lexical_revision: revision,
+            stems: items,
+        }))
+    }
+
+    async fn stopwords(
+        &self,
+        request: Request<pb::StopwordsRequest>,
+    ) -> Result<Response<pb::StopwordsResponse>, Status> {
+        let r = request.into_inner();
+        let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
+        let Revised { revision, items } = self
+            .service
+            .stopwords(a, r.language)
+            .await
+            .map_err(|e| self.fail(e))?;
+        Ok(Response::new(pb::StopwordsResponse {
+            lexical_revision: revision,
+            words: items,
+        }))
+    }
+
+    async fn word_tokens(
+        &self,
+        request: Request<pb::WordTokensRequest>,
+    ) -> Result<Response<pb::WordTokensResponse>, Status> {
+        let r = request.into_inner();
+        let a = self.admit(&r.required_features, r.priority(), &r.fairness_key)?;
+        let Revised { revision, items } = self
+            .service
+            .word_tokens(a, r.texts)
+            .await
+            .map_err(|e| self.fail(e))?;
+        Ok(Response::new(pb::WordTokensResponse {
+            lexical_revision: revision,
+            items: items
+                .into_iter()
+                .map(|words| pb::TextWords { words })
+                .collect(),
+        }))
+    }
 }

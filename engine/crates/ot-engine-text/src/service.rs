@@ -12,12 +12,12 @@ use ot_engine_core::{Class, EngineError, FairnessKey, Readiness, ReadyState};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::backend::{
-    Backends, CodePointRange, Embedder, Embeddings, LabelScores, NerOptions, TextSpan,
+    Backends, CodePointRange, Embedder, Embeddings, LabelScores, Lexical, NerOptions, TextSpan,
 };
 use crate::checks::{check_ner_options, checked_spans, find, internal, same_count, spans_inside};
 use crate::error::TextError;
 use crate::lane::{AudioBacklog, Lane, LaneConfig, NoAudio};
-use crate::limits::{check_documents, check_text, check_texts};
+use crate::limits::{check_documents, check_text, check_texts, check_words};
 use crate::roles::{MissingRoles, Role, RoleSelection};
 
 /// Who a call is for: its admission class and fairness key.
@@ -94,6 +94,9 @@ impl TextService {
         }
         if !roles.contains(&Role::Sentences) {
             backends.sentences = None;
+        }
+        if !roles.contains(&Role::Lexical) {
+            backends.lexical = None;
         }
         let stop = CancellationToken::new();
         let lanes = roles
@@ -348,5 +351,83 @@ impl TextService {
             })
             .await?;
         Ok(Revised { revision, items })
+    }
+
+    /// `Text.Stem`: the Snowball stem of each word.
+    ///
+    /// # Errors
+    ///
+    /// [`TextError`]: bounds, role, admission or the backend.
+    pub async fn stem(
+        &self,
+        admit: Admit,
+        language: String,
+        words: Vec<String>,
+    ) -> Result<Revised<Vec<String>>, TextError> {
+        let lane = self.lane(Role::Lexical)?;
+        let cost = check_words("words", &words)?;
+        let lexical = self.lexical()?;
+        let revision = lexical.revision().to_owned();
+        let items = lane
+            .run(admit.class, admit.key, cost, move || {
+                let out = lexical.stem(&language, &words)?;
+                same_count("stem", &out, words.len())?;
+                Ok(out)
+            })
+            .await?;
+        Ok(Revised { revision, items })
+    }
+
+    /// `Text.Stopwords`: the stopword list of a language.
+    ///
+    /// # Errors
+    ///
+    /// [`TextError`]: role, admission or an unknown language.
+    pub async fn stopwords(
+        &self,
+        admit: Admit,
+        language: String,
+    ) -> Result<Revised<Vec<String>>, TextError> {
+        let lane = self.lane(Role::Lexical)?;
+        check_text("language", &language)?;
+        let lexical = self.lexical()?;
+        let revision = lexical.revision().to_owned();
+        let items = lane
+            .run(admit.class, admit.key, 1, move || {
+                lexical.stopwords(&language)
+            })
+            .await?;
+        Ok(Revised { revision, items })
+    }
+
+    /// `Text.WordTokens`: the English word tokens of each text.
+    ///
+    /// # Errors
+    ///
+    /// [`TextError`]: bounds, role, admission or the backend.
+    pub async fn word_tokens(
+        &self,
+        admit: Admit,
+        texts: Vec<String>,
+    ) -> Result<Revised<Vec<Vec<String>>>, TextError> {
+        let lane = self.lane(Role::Lexical)?;
+        let cost = check_documents("texts", &texts)?;
+        let lexical = self.lexical()?;
+        let revision = lexical.revision().to_owned();
+        let items = lane
+            .run(admit.class, admit.key, cost, move || {
+                let out = lexical.word_tokens(&texts)?;
+                same_count("word_tokens", &out, texts.len())?;
+                Ok(out)
+            })
+            .await?;
+        Ok(Revised { revision, items })
+    }
+
+    fn lexical(&self) -> Result<Arc<dyn Lexical>, TextError> {
+        self.backends
+            .lexical
+            .clone()
+            .ok_or(TextError::RoleNotServed(Role::Lexical))
     }
 }

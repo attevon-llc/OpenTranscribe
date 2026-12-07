@@ -2725,6 +2725,7 @@ dependencies = [
 name = "ot-engine-text"
 version = "0.8.0"
 dependencies = [
+ "fancy-regex 0.21.0",
  "ot-encoder",
  "ot-engine-assemble",
  "ot-engine-config",
@@ -2734,6 +2735,7 @@ dependencies = [
  "ot-pii",
  "ot-spacy",
  "proptest",
+ "rust-stemmers",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -3673,6 +3675,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a4e1d4b9b938a26d2996af33229f0ca0956c652c1375067f0b45291c1df8417"
 dependencies = [
  "rmp",
+]
+
+[[package]]
+name = "rust-stemmers"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e46a2036019fdb888131db7a4c847a1063a7493f971ed94ea82c67eada63ca54"
+dependencies = [
+ "serde",
+ "serde_derive",
 ]
 
 [[package]]

@@ -575,6 +575,21 @@ class TextServiceStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesResponse.FromString,
                 _registered_method=True)
+        self.Stem = channel.unary_unary(
+                '/ot_engine.v1.TextService/Stem',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StemRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StemResponse.FromString,
+                _registered_method=True)
+        self.Stopwords = channel.unary_unary(
+                '/ot_engine.v1.TextService/Stopwords',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StopwordsRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StopwordsResponse.FromString,
+                _registered_method=True)
+        self.WordTokens = channel.unary_unary(
+                '/ot_engine.v1.TextService/WordTokens',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WordTokensRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WordTokensResponse.FromString,
+                _registered_method=True)
 
 
 class TextServiceServicer:
@@ -641,6 +656,27 @@ class TextServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Stem(self, request, context):
+        """Snowball stems of words (feature `text.lexical`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Stopwords(self, request, context):
+        """The stopword list of a language (feature `text.lexical`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def WordTokens(self, request, context):
+        """NLTK's `word_tokenize` of English texts (feature `text.lexical`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_TextServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -673,6 +709,21 @@ def add_TextServiceServicer_to_server(servicer, server):
                     servicer.Sentences,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesResponse.SerializeToString,
+            ),
+            'Stem': grpc.unary_unary_rpc_method_handler(
+                    servicer.Stem,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StemRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StemResponse.SerializeToString,
+            ),
+            'Stopwords': grpc.unary_unary_rpc_method_handler(
+                    servicer.Stopwords,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StopwordsRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StopwordsResponse.SerializeToString,
+            ),
+            'WordTokens': grpc.unary_unary_rpc_method_handler(
+                    servicer.WordTokens,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WordTokensRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WordTokensResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -855,6 +906,87 @@ class TextService:
             '/ot_engine.v1.TextService/Sentences',
             app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.SentencesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Stem(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.TextService/Stem',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StemRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StemResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Stopwords(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.TextService/Stopwords',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StopwordsRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StopwordsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def WordTokens(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.TextService/WordTokens',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.WordTokensRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.WordTokensResponse.FromString,
             options,
             channel_credentials,
             insecure,

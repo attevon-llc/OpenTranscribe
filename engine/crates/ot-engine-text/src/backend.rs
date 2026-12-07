@@ -179,6 +179,31 @@ pub trait SentenceSplitter: Send + Sync + 'static {
     ) -> Result<Vec<Vec<CodePointRange>>, EngineError>;
 }
 
+/// Snowball stemming, stopword lists and word tokens: the lexical tools search highlighting,
+/// topic extraction and the ingest digests used from NLTK.
+pub trait Lexical: Send + Sync + 'static {
+    /// The revision of the stemmer, the lists and the tokenizer.
+    fn revision(&self) -> &str;
+    /// The Snowball stem of each word (lowercased first), by the language's English name.
+    ///
+    /// # Errors
+    ///
+    /// `INVALID_ARGUMENT` for a language with no stemmer.
+    fn stem(&self, language: &str, words: &[String]) -> Result<Vec<String>, EngineError>;
+    /// The stopword list of a language by its corpus name, in the list's order.
+    ///
+    /// # Errors
+    ///
+    /// `INVALID_ARGUMENT` for a language with no list.
+    fn stopwords(&self, language: &str) -> Result<Vec<String>, EngineError>;
+    /// The English word tokens of each text, in order.
+    ///
+    /// # Errors
+    ///
+    /// The failure, as the status the client should see.
+    fn word_tokens(&self, texts: &[String]) -> Result<Vec<Vec<String>>, EngineError>;
+}
+
 /// The backends a build loaded. A role is available when it has at least one backend.
 #[derive(Default, Clone)]
 pub struct Backends {
@@ -195,6 +220,8 @@ pub struct Backends {
     pub pii: Option<Arc<dyn PiiDetector>>,
     /// The sentence splitter.
     pub sentences: Option<Arc<dyn SentenceSplitter>>,
+    /// The lexical tools.
+    pub lexical: Option<Arc<dyn Lexical>>,
 }
 
 impl std::fmt::Debug for Backends {
@@ -206,6 +233,7 @@ impl std::fmt::Debug for Backends {
             .field("ners", &self.ners.len())
             .field("pii", &self.pii.is_some())
             .field("sentences", &self.sentences.is_some())
+            .field("lexical", &self.lexical.is_some())
             .finish()
     }
 }
@@ -222,6 +250,7 @@ impl Backends {
             (Role::Ner, !self.ners.is_empty()),
             (Role::Pii, self.pii.is_some()),
             (Role::Sentences, self.sentences.is_some()),
+            (Role::Lexical, self.lexical.is_some()),
         ] {
             if present {
                 roles.insert(role);

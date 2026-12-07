@@ -171,6 +171,9 @@ pub enum TextRole {
     /// `Text.Sentences`.
     #[serde(rename = "text.sentences")]
     Sentences,
+    /// `Text.Stem`, `Text.Stopwords` and `Text.WordTokens`.
+    #[serde(rename = "text.lexical")]
+    Lexical,
 }
 
 /// The model registry (wave-2 plan section 3.2, rules 3 and 6).

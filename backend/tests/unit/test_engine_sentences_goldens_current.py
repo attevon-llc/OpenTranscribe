@@ -34,6 +34,7 @@ def _check(*extra: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_committed_goldens_equal_the_nltk_oracle():
+    pytest.importorskip("nltk")  # the generator reads NLTK; the backend no longer installs it
     result = _check()
 
     assert result.returncode == 0, f"stale goldens:\n{result.stderr}"
@@ -41,6 +42,7 @@ def test_committed_goldens_equal_the_nltk_oracle():
 
 def test_check_fails_when_the_golden_is_missing(tmp_path):
     """The check can fail: against an empty directory the file is reported stale."""
+    pytest.importorskip("nltk")
     result = _check("--out", str(tmp_path / "sentences.json"))
 
     assert result.returncode == 1

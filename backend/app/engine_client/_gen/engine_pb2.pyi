@@ -1018,6 +1018,74 @@ class TextSentences(_message.Message):
     sentences: _containers.RepeatedCompositeFieldContainer[CodePointRange]
     def __init__(self, sentences: _Optional[_Iterable[_Union[CodePointRange, _Mapping]]] = ...) -> None: ...
 
+class StemRequest(_message.Message):
+    __slots__ = ("language", "words", "priority", "fairness_key", "required_features")
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    language: str
+    words: _containers.RepeatedScalarFieldContainer[str]
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, language: _Optional[str] = ..., words: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class StemResponse(_message.Message):
+    __slots__ = ("lexical_revision", "stems")
+    LEXICAL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    STEMS_FIELD_NUMBER: _ClassVar[int]
+    lexical_revision: str
+    stems: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, lexical_revision: _Optional[str] = ..., stems: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class StopwordsRequest(_message.Message):
+    __slots__ = ("language", "priority", "fairness_key", "required_features")
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    language: str
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, language: _Optional[str] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class StopwordsResponse(_message.Message):
+    __slots__ = ("lexical_revision", "words")
+    LEXICAL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    lexical_revision: str
+    words: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, lexical_revision: _Optional[str] = ..., words: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class WordTokensRequest(_message.Message):
+    __slots__ = ("texts", "priority", "fairness_key", "required_features")
+    TEXTS_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    texts: _containers.RepeatedScalarFieldContainer[str]
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, texts: _Optional[_Iterable[str]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class WordTokensResponse(_message.Message):
+    __slots__ = ("lexical_revision", "items")
+    LEXICAL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
+    lexical_revision: str
+    items: _containers.RepeatedCompositeFieldContainer[TextWords]
+    def __init__(self, lexical_revision: _Optional[str] = ..., items: _Optional[_Iterable[_Union[TextWords, _Mapping]]] = ...) -> None: ...
+
+class TextWords(_message.Message):
+    __slots__ = ("words",)
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    words: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, words: _Optional[_Iterable[str]] = ...) -> None: ...
+
 class CodePointRange(_message.Message):
     __slots__ = ("start", "end")
     START_FIELD_NUMBER: _ClassVar[int]

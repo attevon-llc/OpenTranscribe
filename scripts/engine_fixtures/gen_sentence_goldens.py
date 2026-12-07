@@ -9,6 +9,10 @@ by a regular expression; anything else is split by the English model. The oracle
 here, in full and over NLTK directly, because the Python module that held it was deleted when the
 engine took the job over; ``--check`` keeps the goldens from rotting against the NLTK pin.
 
+NLTK is no longer installed by the backend. The oracle runs in the pinned v0.7.0 backend image
+(``davidamacey/opentranscribe-backend:v0.7.0``, NLTK 3.10.4, with ``NLTK_DATA`` pointing at the
+model cache's ``nltk_data``), mounting the repository and running this script there.
+
 Output: ``backend/tests/fixtures/engine_sentences/sentences.json``, one entry per case of
 ``sentence_cases.py`` with the sentences as code point ranges and as text (the range convention is
 part of the contract, so the test slices the input by them and compares). The Rust test

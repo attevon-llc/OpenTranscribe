@@ -58,7 +58,8 @@ async fn all_serves_every_capability_in_one_process() {
             "text.embed",
             "text.ner",
             "text.pii",
-            "text.sentences"
+            "text.sentences",
+            "text.lexical"
         ]
     );
 

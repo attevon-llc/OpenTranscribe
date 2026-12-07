@@ -28,17 +28,21 @@ pub enum Role {
     Pii,
     /// Sentence splitting: `Text.Sentences`.
     Sentences,
+    /// Snowball stems, stopword lists and word tokens: `Text.Stem`, `Text.Stopwords`,
+    /// `Text.WordTokens`.
+    Lexical,
 }
 
 impl Role {
     /// Every role, in contract order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Classify,
         Self::Rerank,
         Self::Embed,
         Self::Ner,
         Self::Pii,
         Self::Sentences,
+        Self::Lexical,
     ];
 
     /// The contract feature that advertises this role (`ot_engine_proto::FEATURES`).
@@ -51,6 +55,7 @@ impl Role {
             Self::Ner => "text.ner",
             Self::Pii => "text.pii",
             Self::Sentences => "text.sentences",
+            Self::Lexical => "text.lexical",
         }
     }
 
@@ -63,6 +68,7 @@ impl Role {
             TextRole::Ner => Some(Self::Ner),
             TextRole::Pii => Some(Self::Pii),
             TextRole::Sentences => Some(Self::Sentences),
+            TextRole::Lexical => Some(Self::Lexical),
         }
     }
 }

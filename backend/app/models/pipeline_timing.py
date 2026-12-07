@@ -151,7 +151,6 @@ class FilePipelineTiming(Base):
     concurrent_files_at_dispatch: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cpu_worker_cold: Mapped[str | None] = mapped_column(String(8), nullable=True)
     gpu_worker_cold: Mapped[str | None] = mapped_column(String(8), nullable=True)
-    cpu_transcribe_worker_cold: Mapped[str | None] = mapped_column(String(8), nullable=True)
     retry_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     per_retry_timings: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 

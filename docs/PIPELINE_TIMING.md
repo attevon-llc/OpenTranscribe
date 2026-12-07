@@ -160,7 +160,7 @@ Set via `benchmark_timing.set_context(task_id, {...})`:
 - `http_flow` — `legacy` (direct API POST), `presigned` (browser PUT), or `url` (yt-dlp ingest).
 - `queue_depth_at_dispatch` — JSON `{cpu: N, gpu: N, ...}` snapshot.
 - `concurrent_files_at_dispatch` — count of in-flight MediaFile rows.
-- `cpu_worker_cold`, `gpu_worker_cold`, `cpu_transcribe_worker_cold` — `"true"` when this task was the first on its worker process.
+- `cpu_worker_cold`, `gpu_worker_cold` — `"true"` when this task was the first on its worker process.
 - `retry_count`, `per_retry_timings` — reserved for the Phase 2 resilience PR.
 
 ## Derived durations

@@ -98,7 +98,6 @@ _CONTEXT_STRING_KEYS: tuple[str, ...] = (
     "http_flow",
     "cpu_worker_cold",
     "gpu_worker_cold",
-    "cpu_transcribe_worker_cold",
 )
 _CONTEXT_INT_KEYS: tuple[str, ...] = (
     "file_size_bytes",

@@ -117,8 +117,25 @@ fn identity_ledger_and_sampler_on_the_card() {
         .expect("identity on a GPU host");
     assert_eq!(identity.uuid, uuid);
 
+    // NVML's `total` is the installed memory; the driver and firmware hold `reserved` of it,
+    // which `cuMemGetInfo` never reports, so CUDA's total sits between the two.
+    // https://docs.nvidia.com/deploy/nvml-api/structnvmlMemory__v2__t.html ;
+    // https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__MEM.html (cuMemGetInfo)
+    let installed = nvml_wrapper::Nvml::init()
+        .unwrap()
+        .device_by_uuid(uuid.as_str())
+        .unwrap()
+        .memory_info()
+        .unwrap();
+    assert_eq!(identity.total_mb, installed.total / (1024 * 1024));
     let (free, total) = dev.mem_info().unwrap();
-    assert!(free <= total && total / (1024 * 1024) >= identity.total_mb.saturating_sub(1));
+    let floor = installed.total.saturating_sub(installed.reserved);
+    assert!(
+        free <= total && total <= installed.total && total + (1 << 20) >= floor,
+        "CUDA free {free} total {total}; NVML total {} reserved {}",
+        installed.total,
+        installed.reserved
+    );
     let (least, greatest) = dev.stream_priority_range().unwrap();
     assert!(greatest <= least);
 

@@ -44,6 +44,13 @@ port 8720, **no published port**).
   identity, do **not** end the session); `UNAVAILABLE` = the speaker index cannot be read
   (retry, do not treat as "no voiceprints"); `INVALID_ARGUMENT` = a profile id is not 16 bytes
   or more than 5000 are named; `PERMISSION_DENIED` as for every call.
+- **Index identity and events (for L4-G1).** `scope_key` is `<owner>:<org>` with `-` for a
+  personal scope; `owner` is the token's `fk` claim and `org` the HMAC of the organisation uuid,
+  the same values `voiceprint_changes` events carry (`services/live/voiceprint_events.py`). An
+  `upsert` for an index whose owner or org matches: call `GetProfileCentroids(token, [uuid])`.
+  A `delete`: tombstone in every index, no call. A `scope_changed`: re-validate every loaded
+  index (the event names who changed, not who is affected; both null = everyone). Re-validate
+  every index at each session start and every 60 s regardless; pub/sub is at most once.
 - The match bands are raw cosine and come from Python only (`services/live/bands.py`); the
   default display is `suggestion_only` until `live.identity_display` is raised (H-2).
 - The engine is single per deployment today: the caller's identity is the configured engine name,

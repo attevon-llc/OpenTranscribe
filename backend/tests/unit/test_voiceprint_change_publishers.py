@@ -10,6 +10,13 @@ The scan is deliberately broad: a function that calls a write method (``index``,
 ``bulk``, ``update``, ``delete_by_query``, ``update_by_query``) on an OpenSearch client AND
 mentions ``profile`` in its source. A writer of speaker documents that merely mentions a profile
 id is therefore listed too, with the reason it needs no event.
+
+``scope_changed`` (who may match against whom) is published by the functions in
+``SCOPE_PUBLISHERS``: a collection share or unshare, a change of any voiceprint switch (every
+layer ends in ``request_label_resync``) and an administrator removing or restoring an account.
+Writers of ``CollectionMember`` and ``UserGroupMember`` (a file added to a shared collection, a
+group member added) are deliberately NOT publishers: there are a dozen of them, and the engine
+re-validates every index at each session start and every 60 s, which bounds their effect.
 """
 
 from __future__ import annotations
@@ -64,6 +71,19 @@ REVIEWED: dict[str, tuple[str, str]] = {
     "tasks/opensearch_integrity_task.py:_cleanup_index_by_field": (
         EXEMPT, "deletes dangling documents of an index by a field; no Postgres row, no scope"),
 }  # fmt: skip
+
+
+#: Functions that must publish ``scope_changed``.
+SCOPE_PUBLISHERS = (
+    "api/endpoints/media_collections_shares.py:create_collection_share",
+    "api/endpoints/media_collections_shares.py:delete_collection_share",
+    "services/privacy/label_reindex.py:request_label_resync",
+    "services/removed_member_service.py:remove_account",
+    "services/removed_member_service.py:restore_account",
+)
+#: Functions that mention ``CollectionShare`` and call ``add``/``delete`` without changing a share.
+NOT_SHARE_WRITERS = frozenset({"services/permission_service.py:get_users_with_file_access"})
+SHARE_WRITE_CALLS = frozenset({"add", "add_all", "delete", "merge"})
 
 
 def _is_client(expression: ast.expr) -> bool:
@@ -137,3 +157,47 @@ def test_the_scan_ignores_a_function_that_never_touches_a_client():
     sources = {"services/x.py": "def f(profile):\n    cache.delete(profile)\n"}
 
     assert writers_of_profile_documents(sources) == set()
+
+
+def writers_of_collection_shares(sources: dict[str, str]) -> set[str]:
+    """``<path>:<function>`` of every function that mentions ``CollectionShare`` and writes."""
+    found: set[str] = set()
+    for path, source in sources.items():
+        if "CollectionShare" not in source:
+            continue
+        for node in ast.walk(ast.parse(source)):
+            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            if "CollectionShare" not in (ast.get_source_segment(source, node) or ""):
+                continue
+            writes = any(
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr in SHARE_WRITE_CALLS
+                for call in ast.walk(node)
+            )
+            if writes:
+                found.add(f"{path}:{node.name}")
+    return found
+
+
+def test_every_writer_of_a_collection_share_publishes_scope_changed():
+    found = writers_of_collection_shares(_app_sources()) - NOT_SHARE_WRITERS
+
+    assert found - set(SCOPE_PUBLISHERS) == set(), (
+        "a new writer of collection shares: it must publish scope_changed "
+        "(services/live/voiceprint_events.py) and be listed in SCOPE_PUBLISHERS"
+    )
+
+
+@pytest.mark.parametrize("entry", SCOPE_PUBLISHERS)
+def test_a_scope_publisher_calls_publish_scope_changed(entry):
+    assert "publish_scope_changed(" in _source_of(entry)
+
+
+def test_the_share_scan_sees_a_throwaway_share_writer():
+    sources = {
+        "services/new_share.py": ("def grant(db):\n    db.add(CollectionShare(collection_id=1))\n")
+    }
+
+    assert writers_of_collection_shares(sources) == {"services/new_share.py:grant"}

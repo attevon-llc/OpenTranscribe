@@ -39,6 +39,7 @@ from app.models.user import User
 from app.services import erasure_ledger_service as ledger
 from app.services import scheduled_erasure_service as scheduled
 from app.services import user_deletion_service
+from app.services.live import voiceprint_events
 from app.services.system_settings_service import get_setting
 
 logger = logging.getLogger(__name__)
@@ -133,6 +134,7 @@ def remove_account(
             entry.counters = {RESTORE_REACTIVATES_KEY: 1}
     db.commit()
     token_service.stamp_user_revocation_epoch(str(user.uuid))
+    voiceprint_events.publish_scope_changed(user_uuid=str(user.uuid))
     return RemovalResult(entry=entry)
 
 
@@ -175,10 +177,13 @@ def restore_account(
     if user is not None and (entry.counters or {}).get(RESTORE_REACTIVATES_KEY) == 1:
         user.is_active = True
     try:
-        return scheduled.cancel(db, entry, actor=actor, now=now, client=client)
+        restored = scheduled.cancel(db, entry, actor=actor, now=now, client=client)
     except scheduled.ScheduledErasureError:
         db.rollback()
         raise
+    if user is not None:
+        voiceprint_events.publish_scope_changed(user_uuid=str(user.uuid))
+    return restored
 
 
 def removal_display_names(db: Session, entries: list[ErasureLedgerEntry]) -> dict[int, str]:

@@ -50,6 +50,12 @@ the row that says whether the session is alive.
   Postgres row (`last_embedding_update`, `voice_state`) is committed just after the OpenSearch
   write, so an engine that fetches on an `upsert` in that millisecond can see `not_visible`; the
   60 s re-validation heals it.
+- **`scope_changed`** is published after the commit by a collection share and unshare, by
+  `request_label_resync` (the one place every layer's voiceprint switch change ends) and by an
+  administrator removing or restoring an account. The writers of `CollectionMember` and
+  `UserGroupMember` are deliberately not publishers (a dozen of them); the 60 s re-validation
+  bounds their effect. `tests/unit/test_voiceprint_change_publishers.py` fails on a new writer
+  of `CollectionShare`.
 - The private key is read from `OT_LIVE_TOKEN_KEY_FILE` (API container only). Public halves sit in
   `live-keys/<kid>.pub.pem` for the engine; `scripts/lib/live_keys.sh` makes both.
 - A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session

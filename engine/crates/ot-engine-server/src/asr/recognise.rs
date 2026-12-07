@@ -9,12 +9,13 @@
 //! language (the first speech, then probes spread over the recording) so that a language
 //! Parakeet lacks reaches Whisper instead.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
 use ot_engine_asr::{
     AsrBackend, AsrOptions, LanguageIdentifier, LanguageScore, ModelDescriptor, PcmRead, PcmSource,
-    Segment, Submission, Task, WindowSpec, window_channel,
+    Segment, Submission, Task, WindowResult, WindowSpec, WindowStream, window_channel,
 };
 use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
@@ -503,29 +504,54 @@ impl Recogniser {
                 .map_err(EngineError::from)
         })
         .await?;
-        let mut segments = Vec::new();
-        let mut next = 0_usize;
-        while let Some(outcome) = stream.recv().await {
-            let window = outcome.map_err(|f| EngineError::from(f.error))?;
-            if window.index as usize != next {
-                return Err(EngineError::Internal(format!(
-                    "window {} arrived where {next} was due",
-                    window.index
-                )));
-            }
-            next += 1;
-            segments.extend(window.segments.as_slice().iter().map(segment));
-        }
+        let segments = in_window_order(&mut stream, n, &ctx).await;
         if ctx.cancel.is_cancelled() {
             return Err(EngineError::Cancelled);
         }
-        if next != n {
-            return Err(EngineError::Unavailable(format!(
-                "the recogniser stopped after {next} of {n} windows"
+        segments
+    }
+}
+
+/// Reads a job's `n` window results off `stream` and returns their segments in window order.
+///
+/// `AsrBackend::submit` sends results "in any order, tagged with their index", and Parakeet
+/// does (its waiter threads finish slices as the device does), so this is the job's reorder
+/// buffer (Wave 2 plan section 3.1, "Results reorder on the host"). It holds at most `n`
+/// results, the capacity the channel already has. An index that is out of range or arrives
+/// twice breaks the backend's contract and fails the job.
+async fn in_window_order(
+    stream: &mut WindowStream,
+    n: usize,
+    ctx: &JobCtx,
+) -> Result<Vec<pb::Segment>, EngineError> {
+    let mut held: BTreeMap<usize, WindowResult> = BTreeMap::new();
+    let (mut segments, mut next, mut early) = (Vec::new(), 0_usize, 0_usize);
+    while let Some(outcome) = stream.recv().await {
+        let window = outcome.map_err(|f| EngineError::from(f.error))?;
+        let index = window.index as usize;
+        if index < next || index >= n || held.contains_key(&index) {
+            tracing::warn!(job = %ctx.id, index, windows = n, "a window result arrived twice or out of range");
+            return Err(EngineError::Internal(format!(
+                "window {index} arrived twice or outside the job's {n} windows"
             )));
         }
-        Ok(segments)
+        early += usize::from(index != next);
+        held.insert(index, window);
+        while let Some(window) = held.remove(&next) {
+            segments.extend(window.segments.as_slice().iter().map(segment));
+            next += 1;
+        }
     }
+    if early > 0 {
+        tracing::debug!(job = %ctx.id, early, windows = n, "window results reordered");
+    }
+    if next != n && !ctx.cancel.is_cancelled() {
+        tracing::warn!(job = %ctx.id, done = next, held = held.len(), windows = n, "the recogniser stopped before every window was answered");
+        return Err(EngineError::Unavailable(format!(
+            "the recogniser stopped after {next} of {n} windows"
+        )));
+    }
+    Ok(segments)
 }
 
 #[cfg(test)]

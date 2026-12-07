@@ -2,114 +2,18 @@
 //! that own the other rows of that table (ASR latencies, speaker labels, voiceprints) add their
 //! families here when they first feed them.
 //!
-//! Label values are closed enums, as in [`crate::metrics`]; every series is initialised to zero
-//! at start.
+//! Label values are closed enums, declared with the engine's other labels in
+//! `metric_labels.rs`; every series is initialised to zero at start.
 
-use prometheus_client::encoding::{EncodeLabelSet, EncodeLabelValue, LabelValueEncoder};
 use prometheus_client::metrics::counter::Counter;
 use prometheus_client::metrics::family::Family;
 use prometheus_client::metrics::gauge::Gauge;
 use prometheus_client::metrics::histogram::{Histogram, exponential_buckets};
 use prometheus_client::registry::Registry;
 
-/// Defines a fieldless label enum with `ALL` and `as_str`.
-macro_rules! live_label {
-    ($(#[$doc:meta])* $name:ident { $($(#[$vdoc:meta])* $v:ident => $s:literal),+ $(,)? }) => {
-        $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum $name { $($(#[$vdoc])* $v),+ }
-
-        impl $name {
-            /// Every value.
-            pub const ALL: &'static [Self] = &[$(Self::$v),+];
-
-            /// The label value.
-            #[must_use]
-            pub const fn as_str(self) -> &'static str {
-                match self { $(Self::$v => $s),+ }
-            }
-        }
-
-        impl EncodeLabelValue for $name {
-            fn encode(&self, encoder: &mut LabelValueEncoder<'_>) -> Result<(), std::fmt::Error> {
-                std::fmt::Write::write_str(encoder, self.as_str())
-            }
-        }
-    };
-}
-
-live_label!(
-    /// The `engine` label: a live ASR engine kind.
-    LiveEngine {
-        /// The NVIDIA streaming model.
-        NvidiaStreaming => "nvidia_streaming",
-        /// Parakeet re-decode.
-        Parakeet => "parakeet",
-        /// Whisper re-decode.
-        Whisper => "whisper",
-    }
-);
-live_label!(
-    /// The `state` label of `ot_engine_live_slots`.
-    SlotState {
-        /// Held by a session.
-        Held => "held",
-        /// Free.
-        Free => "free",
-    }
-);
-live_label!(
-    /// The `phase` label of `ot_engine_live_session_start_seconds`.
-    StartPhase {
-        /// Token signature, claims and `jti` burn.
-        Verify => "verify",
-        /// Slot reservation and opening the parts.
-        Slot => "slot",
-        /// Voiceprint index load (L4-G).
-        Index => "index",
-    }
-);
-live_label!(
-    /// The `reason` label of `ot_engine_live_busy_total`.
-    BusyLabel {
-        /// No free sequence slot.
-        LiveSlots => "live_slots",
-        /// No VRAM.
-        Vram => "vram",
-        /// Model still loading.
-        ModelLoading => "model_loading",
-    }
-);
-
-/// `{engine}`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]
-pub struct EngineLabels {
-    /// Label.
-    pub engine: LiveEngine,
-}
-
-/// `{engine,state}`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]
-pub struct SlotLabels {
-    /// Label.
-    pub engine: LiveEngine,
-    /// Label.
-    pub state: SlotState,
-}
-
-/// `{phase}`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]
-pub struct PhaseLabels {
-    /// Label.
-    pub phase: StartPhase,
-}
-
-/// `{reason}`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]
-pub struct BusyLabels {
-    /// Label.
-    pub reason: BusyLabel,
-}
+use crate::metric_labels::{
+    BusyLabel, BusyLabels, EngineLabels, LiveEngine, PhaseLabels, SlotLabels, SlotState, StartPhase,
+};
 
 fn live_buckets() -> Histogram {
     // 1 ms .. ~16 s, doubling: covers the ingress (ms) and start (≤ 200 ms) targets.

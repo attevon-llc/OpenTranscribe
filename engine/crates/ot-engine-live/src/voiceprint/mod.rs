@@ -29,8 +29,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, TrySendError};
 use std::time::{Duration, Instant};
 
-use ot_engine_core::live_metrics::{PhaseLabels, StartPhase};
 use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::metrics::{PhaseLabels, StartPhase};
 use tokio::runtime::Handle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 

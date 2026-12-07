@@ -3,10 +3,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ot_engine_core::live_metrics::{
+use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::metrics::{
     BusyLabel, BusyLabels, EngineLabels, LiveEngine, SlotLabels, SlotState,
 };
-use ot_engine_core::metrics::EngineMetrics;
 use tokio_util::sync::CancellationToken;
 
 use crate::auth::{JtiStore, KeySet};

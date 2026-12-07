@@ -314,6 +314,52 @@ label_enum!(
     }
 );
 
+label_enum!(
+    /// The `engine` label: a live ASR engine kind.
+    LiveEngine {
+        /// The NVIDIA streaming model.
+        NvidiaStreaming => "nvidia_streaming",
+        /// Parakeet re-decode.
+        Parakeet => "parakeet",
+        /// Whisper re-decode.
+        Whisper => "whisper",
+    }
+);
+
+label_enum!(
+    /// The `state` label of `ot_engine_live_slots`.
+    SlotState {
+        /// Held by a session.
+        Held => "held",
+        /// Free.
+        Free => "free",
+    }
+);
+
+label_enum!(
+    /// The `phase` label of `ot_engine_live_session_start_seconds`.
+    StartPhase {
+        /// Token signature, claims and `jti` burn.
+        Verify => "verify",
+        /// Slot reservation and opening the parts.
+        Slot => "slot",
+        /// Voiceprint index load (L4-G).
+        Index => "index",
+    }
+);
+
+label_enum!(
+    /// The `reason` label of `ot_engine_live_busy_total`.
+    BusyLabel {
+        /// No free sequence slot.
+        LiveSlots => "live_slots",
+        /// No VRAM.
+        Vram => "vram",
+        /// Model still loading.
+        ModelLoading => "model_loading",
+    }
+);
+
 label_value!(
     Class,
     RejectReason,
@@ -433,6 +479,14 @@ label_set!(PlaybackFallbackLabels {
 label_set!(CacheResultLabels {
     result: CacheResult
 });
+
+label_set!(EngineLabels { engine: LiveEngine });
+label_set!(SlotLabels {
+    engine: LiveEngine,
+    state: SlotState
+});
+label_set!(PhaseLabels { phase: StartPhase });
+label_set!(BusyLabels { reason: BusyLabel });
 
 /// Labels of `ot_engine_config_info` (the one string-labelled metric; see module docs).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]

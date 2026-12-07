@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
-use ot_engine_core::live_metrics::{PhaseLabels, StartPhase};
+use ot_engine_core::metrics::{PhaseLabels, StartPhase};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{MissedTickBehavior, interval};

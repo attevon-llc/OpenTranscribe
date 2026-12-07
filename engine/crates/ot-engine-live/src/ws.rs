@@ -21,7 +21,7 @@ use axum::routing::get;
 use futures_util::SinkExt;
 use futures_util::StreamExt;
 use futures_util::stream::{SplitSink, SplitStream};
-use ot_engine_core::live_metrics::{PhaseLabels, StartPhase};
+use ot_engine_core::metrics::{PhaseLabels, StartPhase};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 

@@ -45,7 +45,11 @@ export async function importTranscript(
   if (options.speakerPrefixNames) form.append('speaker_prefix_names', 'true');
   if (options.runSummary === false) form.append('run_summary', 'false');
   if (options.collectionUuid) form.append('collection_uuid', options.collectionUuid);
-  const { data } = await axiosInstance.post<TranscriptImportAccepted>('/imports/transcript', form);
+  // The instance defaults to JSON, under which axios serialises a FormData body to JSON; naming
+  // multipart makes axios pass the form through and the browser add the boundary.
+  const { data } = await axiosInstance.post<TranscriptImportAccepted>('/imports/transcript', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
   return data;
 }
 

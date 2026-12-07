@@ -6,7 +6,7 @@
 //! that package and the patch files committed under `engine/upstream/patches/`. Each patch is
 //! checked against its `pins.toml` sha256 before it is applied, and a patch file the ledger does
 //! not list stops the run, so the image carries exactly what the ledger records. `git apply`
-//! (the Pro Git book, "git apply"; it works outside a repository) applies them in ledger order.
+//! (the Pro Git book, "git apply") applies them in ledger order.
 //!
 //! A crate that lives in a subdirectory of its repository (`package_dir`, such as
 //! `crates/cudakit`) has patches whose paths start there, and that may also change files outside
@@ -94,17 +94,32 @@ fn patched_copy(
     patches: &[PathBuf],
 ) -> Result<(), String> {
     copy_tree(package, crate_dir).map_err(|e| format!("copying {}: {e}", package.display()))?;
-    // A ceiling at the parent keeps git from treating an enclosing repository as the target.
-    let ceiling = tree.parent().unwrap_or(tree).to_path_buf();
-    let envs = [("GIT_CEILING_DIRECTORIES", ceiling.as_path())];
+    // A repository of its own at `tree` ends git's search there. `git apply` run inside a
+    // repository applies only to paths below the current directory and that repository's view,
+    // and it exits 0 with nothing applied when the target is elsewhere (git-apply(1): "When
+    // running from a subdirectory in a repository, patched paths outside the directory are
+    // ignored"); a ceiling directory does not hold for a relative `--out`.
+    git(tree, &["init", "--quiet"], &[], None).map_err(|e| e.to_string())?;
     for patch in patches {
         let file = patch.to_string_lossy();
-        let mut args = vec!["apply"];
-        args.extend(include);
-        args.extend(["--", &file]);
-        git(tree, &args, &envs, None).map_err(|e| e.to_string())?;
+        let mut apply = vec!["apply"];
+        apply.extend(include);
+        apply.extend(["--", &file]);
+        git(tree, &apply, &[], None).map_err(|e| e.to_string())?;
+        // Reverse-checking proves every hunk is now in the tree (git-apply(1) `--check`,
+        // `--reverse`): an apply that skipped a path fails here instead of shipping unpatched.
+        let mut landed = vec!["apply", "--check", "--reverse"];
+        landed.extend(include);
+        landed.extend(["--", &file]);
+        git(tree, &landed, &[], None)
+            .map_err(|e| format!("{} did not land in the tree: {e}", file_name(patch)))?;
     }
-    Ok(())
+    std::fs::remove_dir_all(tree.join(".git")).map_err(|e| format!("removing .git: {e}"))
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
 
 /// The listed patches as absolute paths, each matching its ledger sha256; an unlisted patch

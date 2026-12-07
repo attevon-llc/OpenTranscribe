@@ -388,6 +388,42 @@ fn vendor_applies_the_listed_patches_to_the_crates_io_package() {
 }
 
 #[test]
+fn vendor_into_a_git_ignored_directory_inside_a_repository_still_applies_the_patches() {
+    for package_dir in ["", "crates/demo"] {
+        let world = World::build("vendor-ignored", package_dir);
+        // `--out` sits inside a repository that ignores it: an enclosing repo must not decide
+        // which paths `git apply` touches.
+        git(&world.root, &["init", "--quiet", "-b", "main"]);
+        write(&world.root.join(".gitignore"), "vendored/\n");
+        let registry = world.registry();
+        // A relative `--out`, as a developer types it from the repository root.
+        let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(&world.root)
+            .args([
+                "upstream",
+                "vendor",
+                "--engine-dir",
+                "engine",
+                "--registry-src",
+            ])
+            .arg(&registry)
+            .args(["--out", "vendored"])
+            .output()
+            .expect("xtask runs");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            std::fs::read_to_string(world.root.join("vendored/demo/lib.txt")).expect("read"),
+            "one\ntwo\nthree\n",
+            "patch not applied for package_dir {package_dir:?}"
+        );
+    }
+}
+
+#[test]
 fn vendor_applies_only_the_crate_part_of_a_workspace_patch() {
     let world = World::in_workspace("vendor-workspace", "crates/demo");
     // The patch is made in the repository, so it replays there as it is.

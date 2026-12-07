@@ -105,6 +105,7 @@ const CLONE_THREAD: u64 = 0x0001_0000;
 const NEWEST_ABI: ABI = ABI::V5;
 
 /// One denied syscall and why.
+#[derive(Debug)]
 pub struct Denied {
     /// The syscall number on this architecture.
     pub nr: i64,
@@ -200,6 +201,18 @@ pub struct Prepared {
     parent_pid: i32,
     /// Grant the child read access to its own `/proc/<pid>` (the GPU profile).
     own_proc: bool,
+}
+
+impl std::fmt::Debug for Prepared {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Prepared")
+            .field("ruleset", &self.ruleset)
+            .field("programs", &self.programs.len())
+            .field("nice", &self.nice)
+            .field("parent_pid", &self.parent_pid)
+            .field("own_proc", &self.own_proc)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Prepared {

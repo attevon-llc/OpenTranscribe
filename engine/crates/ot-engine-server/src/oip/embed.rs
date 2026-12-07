@@ -28,6 +28,12 @@ pub struct EmbedModel {
     embedder: Arc<dyn Embedder>,
 }
 
+impl std::fmt::Debug for EmbedModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmbedModel").finish_non_exhaustive()
+    }
+}
+
 /// A model for every embedder `service` serves.
 #[must_use]
 pub fn models(service: &Arc<TextService>) -> Vec<Arc<dyn Model>> {

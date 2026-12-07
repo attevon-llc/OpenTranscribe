@@ -72,6 +72,7 @@ pub enum Line {
 }
 
 /// Writes lines to any sink, one JSON object per line, flushed on drop.
+#[derive(Debug)]
 pub struct Recorder<W: Write> {
     out: W,
 }

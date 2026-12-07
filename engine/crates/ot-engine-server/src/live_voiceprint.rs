@@ -15,13 +15,15 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::StreamExt;
+use ot_engine_config::{LiveRetryConfig, LiveVoiceprintConfig};
 use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_live::control::RetryPolicy;
 use ot_engine_live::parts::IdentityMatcher;
 use ot_engine_live::voiceprint::source::{
     Bands, ChunkStream, IndexValidity, ModelPin, ProfileChunk, ProfileControl, ProfileError,
     ProfileRow,
 };
-use ot_engine_live::voiceprint::store::IndexStore;
+use ot_engine_live::voiceprint::store::{IndexStore, StoreLimits};
 use ot_engine_live::voiceprint::sync::IndexSync;
 use ot_engine_live::voiceprint::{VoiceprintMatcher, VoiceprintSettings};
 use ot_engine_proto::v1 as pb;
@@ -40,14 +42,39 @@ const SMALL_CALL: Duration = Duration::from_secs(5);
 /// Bound on streaming a whole scope.
 const WHOLE_SCOPE: Duration = Duration::from_secs(60);
 
-/// Builds the voiceprint index sync and the matcher that reads it, over `control`. `None` (with
-/// the reason logged) when the matcher's thread cannot start or there is no runtime.
+/// The matcher's bounds from `[live.voiceprint]`.
+fn settings(cfg: &LiveVoiceprintConfig, model: ModelPin) -> VoiceprintSettings {
+    let retry = |r: &LiveRetryConfig| RetryPolicy {
+        timeout: Duration::from_millis(r.timeout_ms),
+        attempts: r.attempts,
+        backoff: Duration::from_millis(r.backoff_ms),
+    };
+    let mib = usize::try_from(cfg.index_memory_mb).unwrap_or(usize::MAX >> 20);
+    VoiceprintSettings {
+        model,
+        store: StoreLimits {
+            cap_bytes: mib.saturating_mul(1 << 20),
+            max_indexes: cfg.max_indexes as usize,
+            delete_log: cfg.delete_log as usize,
+        },
+        max_profiles: cfg.max_profiles_per_index as usize,
+        revalidate: Duration::from_secs(cfg.revalidate_s),
+        call: retry(&cfg.call),
+        load: retry(&cfg.load),
+        chunk_timeout: Duration::from_millis(cfg.chunk_timeout_ms),
+    }
+}
+
+/// Builds the voiceprint index sync and the matcher that reads it, over `control`, bounded by
+/// `[live.voiceprint]`. `None` (with the reason logged) when the matcher's thread cannot start
+/// or there is no runtime.
 pub(crate) fn mount(
     control: &Arc<TonicLiveControl>,
+    cfg: &LiveVoiceprintConfig,
     model: ModelPin,
     metrics: &Arc<EngineMetrics>,
 ) -> Option<(Arc<IndexSync>, Arc<dyn IdentityMatcher>)> {
-    let settings = VoiceprintSettings::new(model);
+    let settings = settings(cfg, model);
     let store = IndexStore::new(settings.store, Arc::clone(metrics));
     let sync = IndexSync::new(
         store,
@@ -197,6 +224,67 @@ mod tests {
     use crate::secret::Secret;
 
     use super::*;
+
+    #[test]
+    fn the_shipped_voiceprint_bounds_are_the_matchers_coded_defaults() {
+        use ot_engine_config::{LoadInputs, MapEnv};
+        let cfg = ot_engine_config::load(&LoadInputs {
+            operator_file: None,
+            env: &MapEnv::default(),
+            gpu: None,
+        })
+        .unwrap()
+        .config
+        .live
+        .voiceprint;
+        let model = speaker_model("r1");
+        assert_eq!(
+            settings(&cfg, model.clone()),
+            VoiceprintSettings::new(model)
+        );
+    }
+
+    #[test]
+    fn every_voiceprint_bound_comes_from_the_config() {
+        let cfg = LiveVoiceprintConfig {
+            index_memory_mb: 3,
+            max_indexes: 4,
+            delete_log: 5,
+            max_profiles_per_index: 6,
+            revalidate_s: 7,
+            chunk_timeout_ms: 8,
+            call: LiveRetryConfig {
+                timeout_ms: 9,
+                attempts: 10,
+                backoff_ms: 11,
+            },
+            load: LiveRetryConfig {
+                timeout_ms: 12,
+                attempts: 13,
+                backoff_ms: 14,
+            },
+        };
+        let s = settings(&cfg, speaker_model("r1"));
+        assert_eq!(
+            s.store,
+            StoreLimits {
+                cap_bytes: 3 << 20,
+                max_indexes: 4,
+                delete_log: 5,
+            }
+        );
+        assert_eq!(s.max_profiles, 6);
+        assert_eq!(s.revalidate, Duration::from_secs(7));
+        assert_eq!(s.chunk_timeout, Duration::from_millis(8));
+        assert_eq!(
+            (s.call.timeout, s.call.attempts, s.call.backoff),
+            (Duration::from_millis(9), 10, Duration::from_millis(11))
+        );
+        assert_eq!(
+            (s.load.timeout, s.load.attempts, s.load.backoff),
+            (Duration::from_millis(12), 13, Duration::from_millis(14))
+        );
+    }
 
     /// What one call carried: the authorization header, the token, the asked profile ids.
     type Seen = (String, String, Vec<Vec<u8>>);

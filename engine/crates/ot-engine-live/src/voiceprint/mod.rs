@@ -45,7 +45,7 @@ use crate::error::LiveError;
 use crate::parts::{IdSession, IdSessionCfg, IdentityMatcher, SpeakerCentroid};
 
 /// What bounds the voiceprint matcher.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VoiceprintSettings {
     /// The embedding space of this engine; rows in another are refused.
     pub model: ModelPin,

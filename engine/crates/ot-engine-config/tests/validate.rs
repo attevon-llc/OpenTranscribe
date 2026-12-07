@@ -430,6 +430,56 @@ fn live_slots_without_a_key_directory_are_rejected() {
 }
 
 #[test]
+fn live_voiceprint_bounds_load_from_defaults_and_out_of_range_ones_are_rejected() {
+    let loaded = check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+    let vp = loaded.config.live.voiceprint;
+    assert_eq!(
+        (
+            vp.index_memory_mb,
+            vp.max_indexes,
+            vp.max_profiles_per_index
+        ),
+        (512, 256, 250_000)
+    );
+    assert_eq!(
+        (vp.revalidate_s, vp.call.attempts, vp.load.timeout_ms),
+        (60, 3, 60_000)
+    );
+    for (layer, key) in [
+        ("index_memory_mb = 0", "live.voiceprint.index_memory_mb"),
+        ("max_indexes = 0", "live.voiceprint.max_indexes"),
+        ("delete_log = 0", "live.voiceprint.delete_log"),
+        (
+            "max_profiles_per_index = 0",
+            "live.voiceprint.max_profiles_per_index",
+        ),
+        ("revalidate_s = 1", "live.voiceprint.revalidate_s"),
+        ("chunk_timeout_ms = 10", "live.voiceprint.chunk_timeout_ms"),
+        (
+            "call = { timeout_ms = 2000, attempts = 0, backoff_ms = 100 }",
+            "live.voiceprint.call.attempts",
+        ),
+        (
+            "load = { timeout_ms = 5, attempts = 3, backoff_ms = 500 }",
+            "live.voiceprint.load.timeout_ms",
+        ),
+        (
+            "load = { timeout_ms = 60000, attempts = 3, backoff_ms = 600000 }",
+            "live.voiceprint.load.backoff_ms",
+        ),
+    ] {
+        let f = operator(&format!(
+            "[live]\nmax_streams = 1\n[live.voiceprint]\n{layer}\n"
+        ));
+        let err = check_file(f.path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+}
+
+#[test]
 fn a_live_archive_endpoint_needs_its_bucket_and_credentials() {
     let f = operator("[live]\nmax_streams = 1\n[live.archive]\nendpoint = \"http://minio:9000\"\n");
     let err = check_file(f.path()).unwrap_err();

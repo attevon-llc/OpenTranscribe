@@ -18,9 +18,9 @@ from app.core.exceptions import UnprocessableInputError
 from app.schemas.llm_settings import LLMTaskAssignmentOut
 from app.services import llm_task_queries
 from app.services.llm_config_queries import find_visible_llm_config_by_uuid
-from app.services.llm_connection_view import egress_of
 from app.services.llm_service import LLMConfigurationError
 from app.services.llm_service import LLMService
+from app.services.redaction.llm_guard import egress_of
 
 #: Why a connection cannot serve a task, for the 422 body. Fixed sentences, never exception text.
 REMOTE_REFUSED_FOR_REDACTION = (
@@ -46,7 +46,7 @@ def _describe(
         task=task,
         llm_config_uuid=assigned,
         effective_config_uuid=effective.config_uuid,
-        effective_egress=egress_of(effective.provider, effective.base_url),
+        effective_egress=egress_of(effective),
         effective_status="ok",
     )
 
@@ -76,10 +76,7 @@ def assign_task(
     config = find_visible_llm_config_by_uuid(db, config_uuid, user_id, org_id)
     if config is None:
         raise ResourceNotFoundError(NOT_FOUND)
-    if (
-        task is LLMTask.REDACTION_DETECTION
-        and egress_of(config.provider, config.base_url) != "local"
-    ):
+    if task is LLMTask.REDACTION_DETECTION and egress_of(config) != "local":
         raise UnprocessableInputError(REMOTE_REFUSED_FOR_REDACTION)
     llm_task_queries.set_assignment(db, user_id, task, config.id)
     db.commit()

@@ -662,6 +662,12 @@ def _scan_container_returns() -> dict[str, list[int]]:
 #: Every entry here raises/echoes OUR OWN authored message, never a caught library
 #: exception's raw text — verified against the real source, not copied blind.
 _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
+    "api/endpoints/llm_config_helpers.py::_apply_provider_options": (
+        1,
+        "validate_options' own ValueError, whose sentences are authored there and never echo a "
+        "value: the option NAME the caller sent, or '<name> is required / is not valid' "
+        "(tests/api/test_llm_vertex_settings.py::test_create_refuses_an_api_key_and_a_bad_region)",
+    ),
     "api/endpoints/admin_group_mappings.py::create_group_mapping": (
         1,
         "our own RoleNotGrantableError message (assert_grantable_role's refusal), "
@@ -879,6 +885,20 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "and error Code); the returned string is one of those fixed sentences and never "
         "contains exception text. tests/api/test_bedrock_credentials_api.py asserts the raw "
         "AWS message and the submitted secret are absent from the response",
+    ),
+    "services/llm_health.py::diagnose_connection": (
+        2,
+        "one site is AdcCredentialsError's own str(): one of two FIXED sentences about THIS "
+        "server's Google credentials (llm_vertex_auth, which logs only the cause's class name) "
+        "reported with reason ADC_UNAVAILABLE; "
+        "tests/unit/test_llm_connection_reason_codes.py::"
+        "test_missing_google_credentials_are_named_with_the_fixed_sentence pins the sentence. "
+        "The other site: dial result the user asked for, and NOT echo: the exception only SELECTS a member of "
+        "the closed LLMTestReason set (llm_connection_check.reason_for_exception walks its "
+        "class and status, never its text) and the returned sentence is "
+        "f'Connection failed ({type(e).__name__})'. "
+        "tests/unit/test_llm_connection_reason_codes.py::test_the_reason_never_carries_provider_text "
+        "pins that provider text stays out",
     ),
     "services/asr/assemblyai_provider.py::validate_connection": (
         1,

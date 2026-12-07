@@ -89,10 +89,22 @@ describe('runConnectionTest', () => {
   it('toasts the verdict under the configuration name', async () => {
     api.testConfiguration.mockResolvedValueOnce({ success: true, message: 'ok' });
     await runConnectionTest(config, t);
-    expect(toast.success).toHaveBeenCalledWith('Local vLLM: ok', 5000);
+    expect(toast.success).toHaveBeenCalledWith('Local vLLM: llm.connections.test.verified', 5000);
+    api.testConfiguration.mockResolvedValueOnce({
+      success: false,
+      message: 'Connection test failed with status 401 at https://secret.example/v1/models',
+      reason_code: 'auth_failed',
+    });
+    await runConnectionTest(config, t);
+    expect(toast.error).toHaveBeenCalledWith(
+      'Local vLLM: llm.connections.reason.auth_failed',
+      8000
+    );
+  });
+  it('names an unclassified failure as unknown rather than echoing the server sentence', async () => {
     api.testConfiguration.mockResolvedValueOnce({ success: false, message: 'refused' });
     await runConnectionTest(config, t);
-    expect(toast.error).toHaveBeenCalledWith('Local vLLM: refused', 8000);
+    expect(toast.error).toHaveBeenCalledWith('Local vLLM: llm.connections.reason.unknown', 8000);
   });
   it('turns a thrown error into an error toast instead of rejecting', async () => {
     api.testConfiguration.mockRejectedValueOnce({ response: { data: { detail: 'boom' } } });

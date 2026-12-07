@@ -79,6 +79,20 @@ tinfoil · custom (`claude` is a deprecated alias for `anthropic`).
   built for a whole page by `llm_connection_view.build_views` (two queries; usage is the VIEWER's own
   tokens over 30 days, priced by `chat/pricing.py` or "not priced"). `provider_options` (v491) holds
   non-secret provider settings (Vertex project and region); its write path belongs to L-PROV.
+  **Egress has ONE classifier**: `redaction.llm_guard.egress_of(config)` (anything with `provider`
+  and `base_url`, so a stored row works) -> `"local"|"remote"`; the connection card, the task
+  assignment rule and the masking floor all read it, and
+  `tests/unit/test_one_egress_classifier.py` fails on a second definition.
+- **"Test connection" names the class of a failure**: `LLMService.diagnose_connection()` returns a
+  `ConnectionCheck(success, message, reason)` and `validate_connection()` is its `(success, message)`
+  view. `reason` is a member of the closed `LLMTestReason` set (`core/enums.py`), returned as
+  `reason_code` on `ConnectionTestResponse`; the English `message` stays for logs and as the UI's
+  "technical details", never as the user-facing sentence. Status and exception classes come from
+  `llm_connection_health` through `llm_connection_check.reason_for_status/reason_for_exception` (the
+  same reading the passive health uses; a 404 on the models LIST is `endpoint_not_found`, not a
+  missing model), Bedrock's fixed sentences map through `bedrock_settings.FAILURE_REASONS`, and
+  `adc_unavailable` is reserved for the Vertex wiring. The frontend holds one sentence per member
+  (`llm.connections.reason.*`), pinned against `openapi.json` by `llmConnectionKeys.test.ts`.
 - **Resolution order**: `create_from_user_settings(user_id)` → falls back to
   `create_from_system_settings()` (env `LLM_PROVIDER` + provider keys/endpoints) **only when the
   user has NO active config**; an active-but-unusable one (bad pointer, dangling id, unknown

@@ -6,7 +6,7 @@
 export interface Shareable {
   uuid: string;
   is_shared?: boolean;
-  shared_at?: string;
+  shared_at?: string | null;
 }
 
 /** A copy of `list` with one entry's share flag set, leaving the other entries untouched. */
@@ -14,7 +14,7 @@ export function withShareState<T extends Shareable>(
   list: T[],
   uuid: string,
   isShared: boolean,
-  sharedAt: string | undefined
+  sharedAt: string | null | undefined
 ): T[] {
   return list.map((item) =>
     item.uuid === uuid ? { ...item, is_shared: isShared, shared_at: sharedAt } : item

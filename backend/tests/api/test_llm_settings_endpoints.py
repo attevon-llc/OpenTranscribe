@@ -7,7 +7,7 @@ with a mocked DB. The ownership/authz
 the wave brief calls for: provider CATALOG + status/list shapes, create/test
 VALIDATION (422/400), malformed/unknown UUID handling, the encryption-failure
 ``500`` paths (mocked at the encryption boundary), the connection-test envelope
-(``validate_connection`` mocked — no real provider call), and the write-only
+(``diagnose_connection`` mocked — no real provider call), and the write-only
 API-key contract.
 """
 
@@ -17,6 +17,9 @@ import uuid
 from unittest.mock import patch
 
 from fastapi import status
+
+from app.core.enums import LLMTestReason
+from app.services.llm_types import ConnectionCheck
 
 _BASE = "/api/llm-settings"
 _MOD = "app.api.endpoints.llm_settings"
@@ -199,7 +202,7 @@ def test_get_config_unknown_uuid_404(client, user_token_headers):
 
 
 # ---------------------------------------------------------------------------
-# Connection test (validate_connection mocked — no real provider call)
+# Connection test (diagnose_connection mocked — no real provider call)
 # ---------------------------------------------------------------------------
 
 
@@ -213,7 +216,9 @@ def test_test_connection_invalid_provider_is_422(client, user_token_headers):
 
 
 def test_test_connection_success_envelope(client, user_token_headers):
-    with patch(f"{_CONN_MOD}.LLMService.validate_connection", return_value=(True, "ok")):
+    with patch(
+        f"{_CONN_MOD}.LLMService.diagnose_connection", return_value=ConnectionCheck(True, "ok")
+    ):
         resp = client.post(
             f"{_BASE}/test",
             json={"provider": "openai", "model_name": "gpt-4o-mini", "api_key": "sk-x"},
@@ -223,11 +228,15 @@ def test_test_connection_success_envelope(client, user_token_headers):
     data = resp.json()
     assert data["success"] is True
     assert data["status"] == "success"
+    assert data["reason_code"] is None
     assert "response_time_ms" in data
 
 
 def test_test_connection_failure_envelope(client, user_token_headers):
-    with patch(f"{_CONN_MOD}.LLMService.validate_connection", return_value=(False, "nope")):
+    with patch(
+        f"{_CONN_MOD}.LLMService.diagnose_connection",
+        return_value=ConnectionCheck(False, "nope", LLMTestReason.AUTH_FAILED),
+    ):
         resp = client.post(
             f"{_BASE}/test",
             json={"provider": "openai", "model_name": "gpt-4o-mini", "api_key": "sk-x"},
@@ -237,6 +246,7 @@ def test_test_connection_failure_envelope(client, user_token_headers):
     data = resp.json()
     assert data["success"] is False
     assert data["status"] == "failed"
+    assert data["reason_code"] == "auth_failed"
 
 
 def test_test_current_no_active_404(client, user_token_headers):

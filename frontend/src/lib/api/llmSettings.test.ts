@@ -26,26 +26,26 @@ beforeEach(() => {
 });
 
 describe('llmProviderDisplayName', () => {
-  // Identity translator: assert on the i18n key itself rather than locale copy.
-  const identity = (k: string) => k;
+  // A translator that knows two names; a missing key comes back as the key, as i18next does.
+  const names: Record<string, string> = {
+    'llm.provider.openai': 'OpenAI',
+    'llm.provider.claude': 'Claude (Anthropic)',
+    'llm.provider.anthropic': 'Anthropic',
+  };
+  const translate = (k: string) => names[k] ?? k;
 
-  it('maps a known provider to its i18n key', () => {
-    expect(llmProviderDisplayName('openai', identity)).toBe('llm.provider.openai');
+  it('names a provider by its id through llm.provider.<id>', () => {
+    expect(llmProviderDisplayName('openai', translate)).toBe('OpenAI');
   });
 
-  it('maps the legacy "claude" alias to its OWN key, distinct from anthropic', () => {
-    // The live map intentionally does NOT collapse 'claude' into 'anthropic' —
-    // a pre-rename stored config renders "Claude (Anthropic)", not "Anthropic".
-    expect(llmProviderDisplayName('claude', identity)).toBe('llm.provider.claude');
-    expect(llmProviderDisplayName('claude', identity)).not.toBe('llm.provider.anthropic');
+  it('keeps the legacy "claude" alias distinct from anthropic', () => {
+    // A pre-rename stored config renders "Claude (Anthropic)", not "Anthropic".
+    expect(llmProviderDisplayName('claude', translate)).toBe('Claude (Anthropic)');
   });
 
-  it('falls back to echoing the raw provider string when unrecognized', () => {
-    expect(llmProviderDisplayName('mystery-provider', identity)).toBe('mystery-provider');
-  });
-
-  it('maps bedrock to its i18n key', () => {
-    expect(llmProviderDisplayName('bedrock', identity)).toBe('llm.provider.bedrock');
+  it('falls back to the provider id when this build has no name for it', () => {
+    expect(llmProviderDisplayName('mystery-provider', translate)).toBe('mystery-provider');
+    expect(llmProviderDisplayName('bedrock', translate)).toBe('bedrock');
   });
 });
 

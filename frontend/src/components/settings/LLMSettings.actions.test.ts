@@ -1,12 +1,14 @@
 /**
- * What the buttons on a saved LLM configuration do: share it, test it, run the two probes,
- * activate another. The panel tracks which check is in flight (all probe buttons of that kind
- * are disabled meanwhile) and the shared-configurations list for a configuration someone else
- * owns offers only Activate and Test.
+ * What the controls on a saved AI connection do: share it, test it, run the two probes (from
+ * the actions menu), make another the default. The panel tracks which check is in flight (every
+ * probe item is disabled meanwhile) and a connection someone else shares offers only Set as
+ * default and Test now.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent, waitFor } from '@testing-library/svelte';
-import type { ProviderDefaults, UserLLMSettings } from '$lib/api/llmSettings';
+import { render, fireEvent, waitFor, screen } from '@testing-library/svelte';
+import type { UserLLMSettings } from '$lib/api/llmSettings';
+import { OPENAI } from '$testMocks/llmCatalog';
+import { copy } from '$testMocks/llmStepper';
 
 const api = vi.hoisted(() => ({
   getSupportedProviders: vi.fn(),
@@ -43,15 +45,14 @@ vi.mock('$lib/services/llmService', () => ({
   llmService: { getStatus: vi.fn().mockResolvedValue({ available: true }) },
 }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$lib/api/llmTaskAssignments', () => ({
+  LLMTaskAssignmentsApi: { list: vi.fn().mockResolvedValue({ assignments: [] }), assign: vi.fn() },
+}));
+
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import LLMSettings from './LLMSettings.svelte';
 
-const OPENAI = {
-  provider: 'openai',
-  default_model: 'm',
-  requires_api_key: true,
-} as ProviderDefaults;
 const MINE = {
   uuid: 'mine',
   name: 'Mine',
@@ -61,6 +62,9 @@ const MINE = {
   test_status: 'success',
   test_message: 'fine',
   last_tested: '2026-01-01T00:00:00Z',
+  tasks: [],
+  egress: 'remote',
+  health: { state: 'never_used' },
 } as unknown as UserLLMSettings;
 const OTHER = { ...MINE, uuid: 'other', name: 'Other', test_status: 'untested' } as UserLLMSettings;
 const THEIRS = {
@@ -69,6 +73,7 @@ const THEIRS = {
   name: 'Theirs',
   owner_name: 'Dana',
   owner_role: 'admin',
+  is_own: false,
 } as UserLLMSettings;
 
 beforeEach(() => {
@@ -91,25 +96,29 @@ async function mount() {
   return view;
 }
 
-const item = (c: HTMLElement, i: number) => c.querySelectorAll<HTMLElement>('.config-item')[i];
-const byTestId = (el: HTMLElement, id: string) =>
-  el.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
+const item = (c: HTMLElement, i: number) =>
+  c.querySelectorAll<HTMLElement>('.config-item')[i] as HTMLElement;
+
+/** Open a card's actions menu and return the item with this test id. */
+async function menuItem(card: HTMLElement, testId: string) {
+  const trigger = card.querySelector('.menu-trigger') as HTMLElement;
+  await fireEvent.click(trigger);
+  return document.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement;
+}
+
+const testNow = (c: HTMLElement, i: number) =>
+  item(c, i).querySelector('.test-connection-button') as HTMLButtonElement;
 
 describe('listing', () => {
-  it('marks the active configuration and lists shared ones with their owner and badge', async () => {
+  it('marks the default connection and lists shared ones with their owner and badge', async () => {
     const { container } = await mount();
     expect(container.querySelectorAll('.config-item')).toHaveLength(3);
     expect(item(container, 0).classList.contains('active')).toBe(true);
-    expect(item(container, 0).querySelector('.currently-active')?.getAttribute('title')).toBe(
-      'fine'
-    );
+    expect(item(container, 0)).toHaveTextContent(copy('llm.connections.card.default'));
     expect(item(container, 2).classList.contains('shared')).toBe(true);
     expect(item(container, 2).querySelector('.admin-badge')).not.toBeNull();
-    expect(item(container, 2).querySelector('.shared-by')?.textContent).toContain(
-      'settings.llmProvider.sharedBy'
-    );
-    expect(item(container, 2).querySelector('.edit-button')).toBeNull();
-    expect(item(container, 2).querySelector('.delete-config-button')).toBeNull();
+    expect(item(container, 2)).toHaveTextContent('Shared by Dana');
+    expect(item(container, 2).querySelector('.menu-trigger')).toBeNull();
   });
 });
 
@@ -119,7 +128,7 @@ describe('sharing', () => {
     await fireEvent.click(item(container, 1).querySelector('[role="switch"]') as HTMLElement);
     await waitFor(() => expect(api.toggleShare).toHaveBeenCalledWith('other', true));
     await waitFor(() => expect(item(container, 1).querySelector('.share-badge')).not.toBeNull());
-    expect(toast.success).toHaveBeenCalledWith('settings.llmProvider.shareEnabled', 3000);
+    expect(toast.success).toHaveBeenCalledWith(copy('settings.llmProvider.shareEnabled'), 3000);
   });
 
   it('puts the previous state back when the server refuses', async () => {
@@ -132,47 +141,44 @@ describe('sharing', () => {
 });
 
 describe('probes and tests', () => {
-  it('runs the reasoning probe, disabling every reasoning-probe button while it runs', async () => {
+  it('runs the reasoning probe, disabling every probe item while it runs', async () => {
     let finish!: (v: unknown) => void;
     api.probeReasoningCapability.mockReturnValueOnce(new Promise((r) => (finish = r)));
     const { container } = await mount();
-    await fireEvent.click(byTestId(item(container, 0), 'llm-probe-reasoning'));
-    await waitFor(() =>
-      expect(byTestId(item(container, 1), 'llm-probe-reasoning').disabled).toBe(true)
+    await fireEvent.click(await menuItem(item(container, 0), 'llm-probe-reasoning'));
+    // Another card's menu now shows both probe items disabled: one probe at a time.
+    const other = await menuItem(item(container, 1), 'llm-probe-reasoning');
+    await waitFor(() => expect(other.disabled).toBe(true));
+    expect(
+      (document.querySelector('[data-testid="llm-probe-context-window"]') as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    expect(toast.info).toHaveBeenCalledWith(
+      copy('settings.llmProvider.probeReasoningRunning', { name: 'Mine' }),
+      6000
     );
-    expect(byTestId(item(container, 0), 'llm-probe-context-window').disabled).toBe(false);
-    expect(toast.info).toHaveBeenCalledWith('settings.llmProvider.probeReasoningRunning', 6000);
     finish({ off_switch: 'works' });
     await waitFor(() =>
-      expect(byTestId(item(container, 1), 'llm-probe-reasoning').disabled).toBe(false)
+      expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Mine: '), 8000)
     );
-    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Mine: '), 8000);
   });
 
-  it('shows the probe as pending on its own row until the verdict arrives', async () => {
+  it('shows the probe as pending on its own card until the verdict arrives', async () => {
     let finish!: (v: unknown) => void;
     api.probeReasoningCapability.mockReturnValueOnce(new Promise((r) => (finish = r)));
     const { container } = await mount();
-    const row = (i: number): HTMLElement => {
-      const el = item(container, i);
-      if (!el) throw new Error(`no configuration row ${i}`);
-      return el;
-    };
     const status = (i: number) =>
-      row(i).querySelector('[data-testid="llm-probe-reasoning-status"]');
-    const probeButton = () => byTestId(row(0), 'llm-probe-reasoning');
+      item(container, i).querySelector('[data-testid="llm-probe-reasoning-status"]');
     expect(status(0)).toBeNull();
 
-    await fireEvent.click(probeButton());
+    await fireEvent.click(await menuItem(item(container, 0), 'llm-probe-reasoning'));
     await waitFor(() => expect(status(0)).not.toBeNull());
     expect(status(0)?.getAttribute('role')).toBe('status');
-    expect(status(0)?.textContent).toContain('settings.llmProvider.probeReasoningPending');
-    expect(probeButton().getAttribute('aria-busy')).toBe('true');
+    expect(status(0)?.textContent).toContain(copy('settings.llmProvider.probeReasoningPending'));
     expect(status(1)).toBeNull();
 
     finish({ off_switch: 'works' });
     await waitFor(() => expect(status(0)).toBeNull());
-    expect(probeButton().getAttribute('aria-busy')).toBe('false');
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Mine: '), 8000);
   });
 
@@ -184,48 +190,60 @@ describe('probes and tests', () => {
       configured_max_tokens: 8192,
     });
     const { container } = await mount();
-    await fireEvent.click(byTestId(item(container, 1), 'llm-probe-context-window'));
+    await fireEvent.click(await menuItem(item(container, 1), 'llm-probe-context-window'));
     await waitFor(() =>
       expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('Other: '), 10000)
     );
     expect(api.probeContextWindow).toHaveBeenCalledWith('other');
   });
 
-  it('tests a saved configuration and disables the test buttons while it runs', async () => {
+  it('tests a saved connection and disables the test buttons while it runs', async () => {
     let finish!: (v: unknown) => void;
     api.testConfiguration.mockReturnValueOnce(new Promise((r) => (finish = r)));
     const { container } = await mount();
-    const testButton = (i: number) =>
-      item(container, i).querySelectorAll<HTMLButtonElement>('.test-connection-button')[0];
-    await fireEvent.click(testButton(2));
-    await waitFor(() => expect(testButton(0).disabled).toBe(true));
-    finish({ success: false, message: 'refused' });
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Theirs: refused', 8000));
-    await waitFor(() => expect(testButton(0).disabled).toBe(false));
+    await fireEvent.click(testNow(container, 2));
+    await waitFor(() => expect(testNow(container, 0).disabled).toBe(true));
+    finish({ success: false, status: 'failed', message: 'refused', reason_code: 'unreachable' });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        `Theirs: ${copy('llm.connections.reason.unreachable')}`,
+        8000
+      )
+    );
+    await waitFor(() => expect(testNow(container, 0).disabled).toBe(false));
   });
 });
 
-describe('activating', () => {
-  it('activates another configuration and re-checks its connection', async () => {
+describe('making another connection the default', () => {
+  it('sets it, re-checks the connection and tells the parent', async () => {
     const onSettingsChange = vi.fn();
     const view = render(LLMSettings, { props: { isAdmin: false, onSettingsChange } });
     await waitFor(() => expect(view.container.querySelector('.config-item')).not.toBeNull());
     await fireEvent.click(item(view.container, 1).querySelector('.activate-button') as HTMLElement);
     await waitFor(() => expect(api.setActiveConfiguration).toHaveBeenCalledWith('other'));
     await waitFor(() => expect(api.testCurrentSettings).toHaveBeenCalled());
-    await waitFor(() => expect(item(view.container, 1).classList.contains('active')).toBe(true));
-    expect(toast.success).toHaveBeenCalledWith('settings.llmProvider.configActivated', 5000);
+    expect(toast.success).toHaveBeenCalledWith(copy('settings.llmProvider.configActivated'), 5000);
     expect(onSettingsChange).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('activate button icon', () => {
-  it('draws the full icon for own and shared configurations alike', async () => {
-    const { container } = await mount();
-    const buttons = container.querySelectorAll('.activate-button');
-    expect(buttons).toHaveLength(2);
-    for (const button of buttons) {
-      expect(button.querySelectorAll('svg circle')).toHaveLength(9);
-    }
+describe('loading the list', () => {
+  it('shows a failure inline with a retry instead of an empty list', async () => {
+    api.getUserConfigurations.mockRejectedValueOnce({
+      response: { status: 500, data: { detail: 'database down' } },
+    });
+    render(LLMSettings, { props: { isAdmin: false } });
+    expect(await screen.findByTestId('llm-load-error')).toHaveTextContent('database down');
+    expect(screen.queryByText(copy('llm.connections.empty.title'))).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: copy('llm.connections.retry') }));
+    await waitFor(() => expect(document.querySelector('.config-item')).not.toBeNull());
+    expect(screen.queryByTestId('llm-load-error')).toBeNull();
+  });
+
+  it('treats "no configuration yet" as an empty state, not an error', async () => {
+    api.getUserConfigurations.mockRejectedValueOnce({ response: { status: 404, data: {} } });
+    render(LLMSettings, { props: { isAdmin: false } });
+    expect(await screen.findByText(copy('llm.connections.empty.title'))).toBeInTheDocument();
+    expect(screen.queryByTestId('llm-load-error')).toBeNull();
   });
 });

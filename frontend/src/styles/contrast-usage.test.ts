@@ -221,7 +221,6 @@ const OPACITY_NOT_TEXT = new Map<string, string>([
     'icon-only button glyph',
   ],
   ['components/ui/EmptyState.svelte .empty-icon', 'decorative icon'],
-  ['components/settings/LLMConfigModal.svelte .info-tooltip', 'icon trigger'],
   ['components/settings/PromptSettings.svelte .info-tooltip', 'icon trigger'],
   ['components/gallery/VirtualGrid.svelte .placeholder', 'placeholder artwork, no text'],
 ]);

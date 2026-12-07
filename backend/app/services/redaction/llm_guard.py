@@ -74,6 +74,8 @@ _LOCAL_HOSTNAMES = frozenset({"localhost", "localhost.localdomain"})
 #: Where the transcript a batch task prepares is going: a model on this deployment, a
 #: remote provider, or nowhere (no LLM is configured). Plain data, so phase 1 of a task can
 #: hand it to phase 2 across the session boundary.
+#: Where one connection sends text; ``"none"`` (no connection at all) only exists for a plan.
+ConnectionEgress = Literal["local", "remote"]
 LLMEgress = Literal["local", "remote", "none"]
 
 
@@ -217,10 +219,8 @@ def planned_llm_egress(db: Session, user_id: int, *, task: LLMTask | None) -> LL
     return egress_of(SimpleNamespace(provider=provider, base_url=base_url))
 
 
-def egress_of(llm_config: object | None) -> LLMEgress:
-    """Classify an LLM configuration: ``None`` (no model) is ``"none"``, else local or remote."""
-    if llm_config is None:
-        return "none"
+def egress_of(llm_config: object) -> ConnectionEgress:
+    """Classify an LLM configuration (anything with ``provider`` and ``base_url``): local or remote."""
     return "local" if is_local_provider(llm_config) else "remote"
 
 

@@ -4,5 +4,6 @@
   "settings.speakerIdentification.source.": "lib/settings/speakerSources.ts builds label and description keys from PREFIX plus a suffix per diarization source",
   "asrRouting.notice.": "the file view picks the key from the engine's asr_routing_reason (lid_unsupported_language, lid_low_confidence, lid_recheck); the keys land with the language-id router that reports them",
   "llm.option.": "the provider catalog (GET /llm-settings/providers) returns each provider's options with label_key and help_key, and the settings form looks them up by the key the server names",
-  "llm.note.": "the provider catalog (GET /llm-settings/providers) returns each provider's note_keys and the settings UI looks them up by the key the server names"
+  "llm.note.": "the provider catalog (GET /llm-settings/providers) returns each provider's note_keys and the settings UI looks them up by the key the server names",
+  "llm.provider.": "lib/api/llmSettings.ts `llmProviderDisplayName` builds llm.provider.<id> from the provider id the catalog (GET /llm-settings/providers) returns, and falls back to the id when this build has no name for it"
 }

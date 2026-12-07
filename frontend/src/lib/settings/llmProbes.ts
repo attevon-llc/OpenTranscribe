@@ -17,6 +17,7 @@ import {
   REASONING_OFF_SWITCH_KEYS,
   keyFor,
 } from '$lib/i18n/keyMaps';
+import { TEST_REASON_KEYS } from '$lib/i18n/llmConnectionKeys';
 import { getErrorMessage } from '$lib/utils/apiError';
 import { toastStore } from '$stores/toast';
 
@@ -52,10 +53,13 @@ export function contextWindowToast(
   t: Translate
 ): ProbeToast {
   if (result.status === 'measured' && result.relation) {
-    const message = t(CONTEXT_WINDOW_RELATION_KEYS[result.relation], {
-      window: result.context_window ?? 0,
-      configured: result.configured_max_tokens ?? 0,
-    });
+    const message = t(
+      keyFor(CONTEXT_WINDOW_RELATION_KEYS, result.relation, CONTEXT_WINDOW_STATUS_KEYS.unknown),
+      {
+        window: result.context_window ?? 0,
+        configured: result.configured_max_tokens ?? 0,
+      }
+    );
     return result.relation === 'match'
       ? { level: 'success', text: `${config.name}: ${message}`, durationMs: 8000 }
       : { level: 'warning', text: `${config.name}: ${message}`, durationMs: 10000 };
@@ -75,13 +79,18 @@ function showFailure(config: UserLLMSettings, err: unknown, t: Translate) {
   toastStore.error(`${config.name}: ${errorMsg}`, 8000);
 }
 
+/**
+ * Test a saved connection and toast the verdict in this locale: the server's `reason_code`
+ * picks the sentence (its English `message` can carry a URL and is not shown).
+ */
 export async function runConnectionTest(config: UserLLMSettings, t: Translate): Promise<void> {
   try {
     const result = await LLMSettingsApi.testConfiguration(config.uuid);
     if (result.success) {
-      toastStore.success(`${config.name}: ${result.message}`, 5000);
+      toastStore.success(`${config.name}: ${t('llm.connections.test.verified')}`, 5000);
     } else {
-      toastStore.error(`${config.name}: ${result.message}`, 8000);
+      const reason = t(keyFor(TEST_REASON_KEYS, result.reason_code, TEST_REASON_KEYS.unknown));
+      toastStore.error(`${config.name}: ${reason}`, 8000);
     }
   } catch (err: unknown) {
     showFailure(config, err, t);

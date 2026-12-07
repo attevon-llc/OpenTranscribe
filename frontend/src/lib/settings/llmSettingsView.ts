@@ -1,14 +1,9 @@
 /**
  * Pure rules behind the LLM provider panel (`LLMSettings.svelte`): which configuration is
- * active, what its last stored test says about the connection, and which load failures the
- * user needs to hear about.
+ * the default, and which load failures the user needs to hear about.
  */
 import type { UserLLMSettings } from '$lib/api/llmSettings';
 import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
-
-export type ConnectionState =
-  | { status: 'connected' | 'disconnected'; message: string; lastChecked: Date | null }
-  | { status: 'unknown' };
 
 /** The active configuration, looked up among the user's own first and then those shared with them. */
 export function resolveActiveConfiguration(
@@ -18,22 +13,6 @@ export function resolveActiveConfiguration(
 ): UserLLMSettings | null {
   if (!activeId) return null;
   return saved.find((c) => c.uuid === activeId) || shared.find((c) => c.uuid === activeId) || null;
-}
-
-/**
- * What to show as the connection status from the configuration's last stored test, so the
- * panel does not re-test on every open. An untested configuration is `unknown`, not a failure.
- */
-export function connectionFromStoredTest(config: UserLLMSettings | null): ConnectionState {
-  const status = config?.test_status;
-  if (config && (status === 'success' || status === 'failed')) {
-    return {
-      status: status === 'success' ? 'connected' : 'disconnected',
-      message: config.test_message || '',
-      lastChecked: config.last_tested ? new Date(config.last_tested) : null,
-    };
-  }
-  return { status: 'unknown' };
 }
 
 /**

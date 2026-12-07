@@ -182,7 +182,7 @@ const PAIRS: Pair[] = [
     themes: BOTH,
     reason: 'text on a search-hit mark',
   },
-  // Hover tooltip chip (LLMConfigModal, PromptSettings).
+  // Hover tooltip chip (PromptSettings).
   {
     fg: '--tooltip-text',
     bg: '--tooltip-bg',

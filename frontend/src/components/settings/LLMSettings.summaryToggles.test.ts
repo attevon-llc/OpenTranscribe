@@ -10,7 +10,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
-import type { ProviderDefaults, UserLLMSettings } from '$lib/api/llmSettings';
+import type { UserLLMSettings } from '$lib/api/llmSettings';
+import { OPENAI } from '$testMocks/llmCatalog';
 
 const api = vi.hoisted(() => ({
   getSupportedProviders: vi.fn(),
@@ -37,22 +38,27 @@ vi.mock('$lib/services/llmService', () => ({
   llmService: { getStatus: vi.fn().mockResolvedValue({ available: true }) },
 }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$lib/api/llmTaskAssignments', () => ({
+  LLMTaskAssignmentsApi: { list: vi.fn().mockResolvedValue({ assignments: [] }), assign: vi.fn() },
+}));
+
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
+);
 
 import LLMSettings from './LLMSettings.svelte';
 
-const OPENAI = {
-  provider: 'openai',
-  default_model: 'm',
-  requires_api_key: true,
-} as ProviderDefaults;
 const SAVED = {
   uuid: 'cfg-1',
   name: 'My OpenAI',
   provider: 'openai',
   model_name: 'm',
   is_shared: false,
+  is_own: true,
   test_status: 'untested',
+  tasks: [],
+  egress: 'remote',
+  health: { state: 'never_used' },
 } as unknown as UserLLMSettings;
 
 let systemEnabled = true;

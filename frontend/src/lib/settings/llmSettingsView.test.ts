@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { UserLLMSettings } from '$lib/api/llmSettings';
 import {
-  connectionFromStoredTest,
   isNoConfigurationsAnswer,
   loadFailureMessage,
   resolveActiveConfiguration,
@@ -19,35 +18,6 @@ describe('resolveActiveConfiguration', () => {
   it('is null without an active id or when the id matches nothing', () => {
     expect(resolveActiveConfiguration(saved, shared, null)).toBeNull();
     expect(resolveActiveConfiguration(saved, shared, 'zzz')).toBeNull();
-  });
-});
-
-describe('connectionFromStoredTest', () => {
-  it('reads a stored success as connected, with the message and test time', () => {
-    const state = connectionFromStoredTest(
-      cfg({ test_status: 'success', test_message: 'ok', last_tested: '2026-01-02T03:04:05Z' })
-    );
-    expect(state).toEqual({
-      status: 'connected',
-      message: 'ok',
-      lastChecked: new Date('2026-01-02T03:04:05Z'),
-    });
-  });
-  it('reads a stored failure as disconnected, with no time when never tested', () => {
-    expect(connectionFromStoredTest(cfg({ test_status: 'failed' }))).toEqual({
-      status: 'disconnected',
-      message: '',
-      lastChecked: null,
-    });
-  });
-  it('treats untested, pending and no configuration as unknown', () => {
-    expect(connectionFromStoredTest(cfg({ test_status: 'untested' }))).toEqual({
-      status: 'unknown',
-    });
-    expect(connectionFromStoredTest(cfg({ test_status: 'pending' }))).toEqual({
-      status: 'unknown',
-    });
-    expect(connectionFromStoredTest(null)).toEqual({ status: 'unknown' });
   });
 });
 

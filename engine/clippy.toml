@@ -18,9 +18,13 @@ avoid-breaking-exported-api = false
 
 # The decoder child is ended by closing its channel and, at most, SIGTERM; never SIGKILL from the
 # parent (docs/design/v080_opt_wave1_plan.md section 6.4; root CLAUDE.md on killing processes).
+# One config serves every crate, and `tokio::process` exists only in crates whose build enables
+# tokio's `process` feature (ot-engine-audio); elsewhere the path is unreachable and clippy warns.
+# `allow-invalid = true` (clippy docs, "Lint Configuration", `disallowed-methods`) silences only
+# that: the ban still fires wherever the path resolves.
 disallowed-methods = [
-  { path = "tokio::process::Child::kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate" },
-  { path = "tokio::process::Child::start_kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate" },
-  { path = "tokio::process::Command::kill_on_drop", reason = "kill_on_drop sends SIGKILL" },
+  { path = "tokio::process::Child::kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate", allow-invalid = true },
+  { path = "tokio::process::Child::start_kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate", allow-invalid = true },
+  { path = "tokio::process::Command::kill_on_drop", reason = "kill_on_drop sends SIGKILL", allow-invalid = true },
   { path = "std::process::Child::kill", reason = "no SIGKILL: close the channel, then Supervisor::terminate" },
 ]

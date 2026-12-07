@@ -1,6 +1,6 @@
 # cargo-deny gates for the engine spike workspace: licences, bans, sources, advisories.
 #
-# Starting point: /mnt/nvm/repos/diar-native/deny.toml (same house rules). Docs:
+# Same house rules as engine/deny.toml. Docs:
 # https://embarkstudios.github.io/cargo-deny/
 #
 # Run: `cargo deny check` from this directory. It reads `cargo metadata` and Cargo.lock, so it

@@ -172,6 +172,12 @@ describe('getErrorMessage: a refusal with a stable code the client translates', 
     );
   });
 
+  it('says a summary already being generated in the UI language (409 summary_in_progress)', () => {
+    expect(getErrorMessage(coded('summary_in_progress'))).toBe(
+      'A summary is already being generated for this file.'
+    );
+  });
+
   it('keeps the server message for a code it does not know', () => {
     expect(getErrorMessage(coded('some_new_code'))).toBe('SERVER ENGLISH');
     expect(getErrorMessage(coded('constructor'))).toBe('SERVER ENGLISH');

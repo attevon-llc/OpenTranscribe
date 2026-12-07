@@ -44,6 +44,7 @@
   }>();
 
   let summary: SummaryData | null = null;
+  let templateOutdated: boolean | null = null;
   let loading = false;
   let error: string | null = null;
   let generating = false;
@@ -95,6 +96,7 @@
     // this one — this component instance is reused across opens.
     searchQuery = '';
     pendingKeyPathScroll = false;
+    templateOutdated = null;
 
     try {
       // First, check summary status and LLM availability
@@ -120,6 +122,7 @@
         const response = await axiosInstance.get(`/files/${fileId}/summary`);
         const data: SummaryResponse = response.data;
         summary = data.summary_data;
+        templateOutdated = data.template_outdated ?? null;
 
         if (scrollToKeyPath && summary) {
           const resolved = resolveSummaryKeyPath(summary, scrollToKeyPath);
@@ -486,6 +489,7 @@
               {summary}
               {searchQuery}
               {currentMatchIndex}
+              {templateOutdated}
             />
           </div>
           <div class="summary-actions-fixed">

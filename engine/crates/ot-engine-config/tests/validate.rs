@@ -374,3 +374,45 @@ fn a_live_archive_endpoint_needs_its_bucket_and_credentials() {
     // No endpoint: the archive is off and nothing else is asked of it.
     check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
 }
+
+#[test]
+fn the_live_redecode_and_endpoint_constants_are_checked() {
+    for (text, key) in [
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nhop_ms = 0\n",
+            "live.redecode.hop_ms",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nwindow_deadline_ms = 10\n",
+            "live.redecode.window_deadline_ms",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\npreroll_s = -0.1\n",
+            "live.redecode.preroll_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nlanguage_lock_voiced_s = 0.0\n",
+            "live.redecode.language_lock_voiced_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint]\nthreshold = 0.3\n",
+            "live.endpoint.neg_threshold",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint]\nrule3_max_utterance_s = nan\n",
+            "live.endpoint.rule3_max_utterance_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint.redecode]\nrule2_silence_s = 0.0\n",
+            "live.endpoint.redecode.rule2_silence_s",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    // The shipped defaults are the references' constants and pass.
+    check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+}

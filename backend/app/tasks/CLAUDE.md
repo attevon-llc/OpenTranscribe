@@ -75,6 +75,10 @@ indexing → WebSocket notification.
   exactly who it exists for (#403 D6). Dispatched fire-and-forget from
   `transcription/enrich.enrich_and_dispatch`; logic lives in
   `services/ingest_artifacts/` (its own CLAUDE.md).
+- `transcription/enrich.enrich_and_dispatch(media=False)` — the fan-out for a file with a transcript
+  and no audio (an imported transcript, #797): indexing, file facts, redaction detection, summary and
+  topics still run; speaker attributes and speaker clustering are never dispatched (they read the
+  waveform and voiceprints) and so never appear in the plan. Default `media=True` is unchanged.
 - `local_model_download.py` — `asr.download_local_model` (**download** queue, #1246): downloads one
   catalog Whisper model into the shared Hugging Face cache for the Settings model library. The
   task only wires Celery to `services/local_models/supervisor.py`: the download is anonymous, and the supervisor runs `local_models.runner` as a **child

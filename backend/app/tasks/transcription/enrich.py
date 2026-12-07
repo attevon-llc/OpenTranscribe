@@ -2,8 +2,8 @@
 
 ``enrich_and_dispatch`` runs after the transcript is committed (queued by
 ``postprocess._finalize``): it dispatches search indexing, ingest artifacts, redaction
-detection, summarization, speaker attributes and speaker clustering, then reports every
-decision as ONE post-processing plan. Split out of ``postprocess.py`` so the synchronous
+detection, summarization, speaker attributes and speaker clustering (the last two only for a
+file with media), then reports every decision as ONE post-processing plan. Split out of ``postprocess.py`` so the synchronous
 finalize stage and the fire-and-forget fan-out change independently.
 """
 
@@ -34,6 +34,7 @@ def enrich_and_dispatch(
     user_id: int,
     downstream_tasks: list[str] | None = None,
     pipeline_task_id: str | None = None,
+    media: bool = True,
 ) -> None:
     """Fire-and-forget: search indexing + downstream task dispatch, then the plan.
 
@@ -45,6 +46,11 @@ def enrich_and_dispatch(
     ``pipeline_task_id`` is the upstream application task_id; when supplied
     it is propagated into child tasks so their ``_start``/``_end`` benchmark
     markers land in the same ``benchmark:{task_id}`` Redis hash.
+
+    ``media=False`` is a file with a transcript and no audio (an imported transcript, #797):
+    everything that works from text still runs (indexing, file facts, redaction detection,
+    summary and topics), while speaker attributes and speaker clustering are never dispatched
+    because they read the waveform and voiceprints, and so never appear in the plan.
     """
     run_at = time.time()
     plan: dict[PostProcessingTask, PostProcessingState] = {
@@ -84,10 +90,13 @@ def enrich_and_dispatch(
     except Exception:  # boundary: per-dispatch isolation, one failure must not starve the rest
         logger.exception("Summarization dispatch failed for file %s", file_id)
 
-    plan.update(_dispatch_speaker_attributes(file_uuid, user_id, downstream_tasks))
-    clustering = _dispatch_speaker_clustering(file_uuid, user_id, downstream_tasks, file_id=file_id)
-    if clustering is not None:
-        plan[PostProcessingTask.SPEAKER_CLUSTERING] = clustering
+    if media:
+        plan.update(_dispatch_speaker_attributes(file_uuid, user_id, downstream_tasks))
+        clustering = _dispatch_speaker_clustering(
+            file_uuid, user_id, downstream_tasks, file_id=file_id
+        )
+        if clustering is not None:
+            plan[PostProcessingTask.SPEAKER_CLUSTERING] = clustering
 
     ref = post_processing_status.resolve_file(file_id=file_id)
     if ref is not None:

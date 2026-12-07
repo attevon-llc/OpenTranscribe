@@ -78,6 +78,27 @@ class TestEnrichAndDispatch:
         assert calls["facts"] == ((42,), {"pipeline_task_id": None})
         assert len(plans) == 1
 
+    def test_a_media_less_file_dispatches_no_audio_work(self, fanout):
+        """``media=False`` (an imported transcript): no speaker attributes, no clustering."""
+        enrich, calls, plans = fanout
+
+        enrich.enrich_and_dispatch(file_id=5, file_uuid="u-5", user_id=2, media=False)
+
+        assert "attrs" not in calls
+        assert "cluster" not in calls
+        assert PostProcessingTask.SPEAKER_ATTRIBUTES not in plans[0]
+        assert PostProcessingTask.SPEAKER_CLUSTERING not in plans[0]
+
+    def test_a_media_less_file_still_gets_every_text_derived_step(self, fanout):
+        enrich, calls, plans = fanout
+
+        enrich.enrich_and_dispatch(file_id=5, file_uuid="u-5", user_id=2, media=False)
+
+        assert {"index", "facts", "redaction", "summarize"} <= set(calls)
+        assert plans[0][PostProcessingTask.SEARCH_INDEXING] is PostProcessingState.QUEUED
+        assert plans[0][PostProcessingTask.FILE_FACTS] is PostProcessingState.QUEUED
+        assert plans[0][PostProcessingTask.ANALYTICS] is PostProcessingState.QUEUED
+
     def test_passes_downstream_tasks_through(self, fanout):
         enrich, calls, _ = fanout
         downstream = ["summarization"]

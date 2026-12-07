@@ -74,6 +74,14 @@ class SummaryResponse(BaseModel):
     file_id: UUID
     filename: str | None = None
     summary_data: dict[str, Any]  # Flexible structure - accepts any JSON
+    summary_schema_version: int | None = Field(
+        default=None,
+        description=(
+            "1: the model's JSON as written; 2: a curated note template's envelope (the six "
+            "known keys are always present). The template that made the summary is "
+            "summary_data.metadata.template."
+        ),
+    )
 
 
 # NOTE: ``SummarySearchRequest`` / ``SummarySearchHit`` / ``SummarySearchResponse``

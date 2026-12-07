@@ -52,6 +52,10 @@ from app.services.post_processing_status import report as report_post_processing
 from app.services.post_processing_status import tracks_post_processing
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
+from app.services.summary_envelope import ENVELOPE_SCHEMA_VERSION
+from app.services.summary_envelope import LEGACY_SCHEMA_VERSION
+from app.services.summary_envelope import ensure_envelope
+from app.services.summary_template_resolution import template_stamp
 from app.tasks.summarization_inputs import _load_summarization_inputs
 from app.utils.task_utils import task_error_text
 
@@ -330,6 +334,37 @@ def _generate_llm_summary(
     return summary_data
 
 
+def _resolve_used_prompt(db: Any, user_id: int | None, prompt_uuid: str | None) -> Any:
+    """The prompt row the summary was made with, or None when it cannot be told."""
+    from app.utils.prompt_manager import resolve_active_prompt_record
+
+    try:
+        return resolve_active_prompt_record(user_id or None, db, prompt_uuid)
+    except SQLAlchemyError as outage:
+        logger.warning(f"Could not resolve the summary's template: {outage}", exc_info=True)
+        return None
+
+
+def _shape_for_template(summary_data: dict[str, Any], prompt: Any) -> tuple[dict[str, Any], int]:
+    """The summary as stored, and its ``summary_schema_version``.
+
+    A curated template (``envelope_version`` set) gets the six envelope keys (schema 2); any
+    other prompt's output is stored as the model wrote it (schema 1). Whichever template
+    resolved is named in ``metadata.template``.
+    """
+    stored = summary_data
+    version = LEGACY_SCHEMA_VERSION
+    if prompt is not None and prompt.envelope_version:
+        stored = ensure_envelope(summary_data)
+        version = ENVELOPE_SCHEMA_VERSION
+    if prompt is not None:
+        stored = {
+            **stored,
+            "metadata": {**(stored.get("metadata") or {}), "template": template_stamp(prompt)},
+        }
+    return stored, version
+
+
 def _persist_summary(
     file_id: int,
     user_id: int,
@@ -354,24 +389,32 @@ def _persist_summary(
         if media_file is None:
             raise ValueError(f"Media file {file_id} disappeared during summarization")
 
-        media_file.summary_data = summary_data
-        media_file.summary_schema_version = 1
+        # Resolved once, for the stamp, the envelope decision and the usage count alike. A
+        # lookup outage costs the stamp, never the summary.
+        used_prompt = _resolve_used_prompt(db, user_id, prompt_uuid)
+        stored, schema_version = _shape_for_template(summary_data, used_prompt)
+
+        media_file.summary_data = stored
+        media_file.summary_schema_version = schema_version
         media_file.summary_status = "completed"
-        if provenance:
-            record_stage(db, file_id, "summary", **provenance)
+        facts = dict(provenance or {})
+        if used_prompt is not None:
+            facts["template_uuid"] = str(used_prompt.uuid)
+        if facts:
+            record_stage(db, file_id, "summary", **facts)
 
         # Bump usage_count on the prompt actually used (best-effort; never
         # fail the task). Makes the shared library's usage ordering and the
         # "most used prompts" metric meaningful.
-        try:
-            from app.utils.prompt_manager import increment_prompt_usage
-            from app.utils.prompt_manager import resolve_active_prompt_record
+        if used_prompt is not None:
+            try:
+                from app.utils.prompt_manager import increment_prompt_usage
 
-            used_prompt = resolve_active_prompt_record(user_id or None, db, prompt_uuid)
-            if used_prompt is not None:
                 increment_prompt_usage(db, int(used_prompt.id))
-        except SQLAlchemyError as usage_err:
-            logger.warning(f"Could not increment prompt usage_count: {usage_err}", exc_info=True)
+            except SQLAlchemyError as usage_err:
+                logger.warning(
+                    f"Could not increment prompt usage_count: {usage_err}", exc_info=True
+                )
 
         _task, duration_seconds = update_task_status_with_duration(
             db, task_id, "completed", progress=1.0, completed=True

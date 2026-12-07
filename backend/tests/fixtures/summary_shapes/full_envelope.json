@@ -1,0 +1,62 @@
+{
+  "summary": {
+    "bluf": "Budget cut agreed.",
+    "brief_summary": "Longer text.",
+    "key_decisions": [
+      {
+        "decision": "Defer two releases"
+      }
+    ],
+    "action_items": [
+      {
+        "item": "Update roadmap",
+        "owner": "Sarah"
+      }
+    ],
+    "follow_up_items": [
+      "Revisit in Q1"
+    ],
+    "speakers_analysis": [
+      {
+        "name": "Sarah",
+        "role": "lead"
+      }
+    ],
+    "content_type_detected": "meeting",
+    "metadata": {
+      "provider": "vllm"
+    }
+  },
+  "sections": [
+    [
+      "bluf",
+      "BLUF",
+      true
+    ],
+    [
+      "brief_summary",
+      "Summary",
+      true
+    ],
+    [
+      "key_decisions",
+      "Key Decisions",
+      true
+    ],
+    [
+      "action_items",
+      "Action Items",
+      true
+    ],
+    [
+      "follow_up_items",
+      "Follow-up Items",
+      true
+    ],
+    [
+      "speakers_analysis",
+      "Speakers Analysis",
+      true
+    ]
+  ]
+}

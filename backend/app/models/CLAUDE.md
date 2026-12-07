@@ -39,7 +39,7 @@ authority. See `backend/app/db/CLAUDE.md`.
   rather than wired up.
 - `system_settings.py` — the key/value table behind admin-tunable config. Coded defaults live in
   `core/constants.py` (`DEFAULT_*`), **not** in `.env`.
-- `prompt.py` — `SummaryPrompt` plus `UserSetting`, the per-user key/value settings store.
+- `prompt.py` — `SummaryPrompt` plus `UserSetting`, the per-user key/value settings store. A note template IS a `SummaryPrompt` (no second entity): `envelope_version` (NULL = user-authored, output stored as written; set = curated, promises the six envelope keys) and `prompt_text_sha256` (restamped by the `prompt_text` validator on every ORM write; a bulk `UPDATE` bypasses it, so never bulk-update `prompt_text`).
 - `pipeline_timing.py` — `FilePipelineTiming`; every `*_ms` column is epoch **milliseconds** so
   durations are plain subtraction.
 - `pipeline_stage_record.py` — `PipelineStageRecord` (`v478`, issue #1171): one narrow row per

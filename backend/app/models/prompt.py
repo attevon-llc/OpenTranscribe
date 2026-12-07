@@ -2,15 +2,18 @@
 SQLAlchemy models for AI summarization prompt management
 """
 
+import hashlib
 import uuid as uuid_pkg
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean
+from sqlalchemy import CheckConstraint
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
 from sqlalchemy import Index
 from sqlalchemy import Integer
+from sqlalchemy import SmallInteger
 from sqlalchemy import String
 from sqlalchemy import Text
 from sqlalchemy import UniqueConstraint
@@ -20,6 +23,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
+from sqlalchemy.orm import validates
 from sqlalchemy.sql import func
 
 from app.db.base import Base
@@ -28,6 +32,15 @@ from app.utils.uuid7 import uuid7
 
 if TYPE_CHECKING:
     from app.models.user import User
+
+
+def prompt_text_sha256(prompt_text: str) -> str:
+    """SHA-256 (lowercase hex) of ``prompt_text`` as UTF-8: how a summary names the template text.
+
+    ``v493`` backfills the column with the database's own ``sha256(convert_to(text, 'UTF8'))``,
+    which is this same digest.
+    """
+    return hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()
 
 
 class SummaryPrompt(OwnerSinceMixin, Base):
@@ -52,6 +65,14 @@ class SummaryPrompt(OwnerSinceMixin, Base):
             unique=True,
             postgresql_where=text("is_system_default = true"),
         ),
+        CheckConstraint(
+            "envelope_version IS NULL OR envelope_version >= 1",
+            name="ck_summary_prompt_envelope_version",
+        ),
+        CheckConstraint(
+            "prompt_text_sha256 IS NULL OR prompt_text_sha256 ~ '^[0-9a-f]{64}$'",
+            name="ck_summary_prompt_text_sha256",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -74,6 +95,14 @@ class SummaryPrompt(OwnerSinceMixin, Base):
         String(50), nullable=True, index=True
     )  # 'meeting', 'interview', 'podcast', 'documentary', 'general', 'qa_panel'
 
+    # Note templates (#562). NULL = a user-authored prompt: the model's JSON is stored as it
+    # came. A value marks a curated prompt that promises the summary envelope
+    # (``services/summary_envelope``), so its summaries get the six known keys filled in.
+    envelope_version: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    # SHA-256 of ``prompt_text``, kept in step by ``_stamp_text_digest``. A summary records the
+    # digest of the text that made it; a different one now means the template was edited since.
+    prompt_text_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     # Sharing
     is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -88,6 +117,12 @@ class SummaryPrompt(OwnerSinceMixin, Base):
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    @validates("prompt_text")
+    def _stamp_text_digest(self, _key: str, value: str) -> str:
+        """Every ORM write of the text restamps its digest (a bulk ``UPDATE`` bypasses this)."""
+        self.prompt_text_sha256 = prompt_text_sha256(value) if value is not None else None
+        return value
 
     # Relationships
     # Two FKs to user (creator + sharer) require explicit foreign_keys to disambiguate.

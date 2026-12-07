@@ -98,9 +98,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # exists, and v484 one (media_file's asr_task CHECK): a head schema answers five more, an
     # empty one four. v486 asks whether the CPU-Whisper column is still there, and the stored
     # Hugging Face token only where system_settings exists: two more for a head schema, one more
-    # for an empty one.
-    assert len(head.calls) == 130
-    assert len(empty.calls) == 114
+    # for an empty one. v493 asks one more constraint (summary_prompt's digest CHECK) of every
+    # schema.
+    assert len(head.calls) == 131
+    assert len(empty.calls) == 115
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

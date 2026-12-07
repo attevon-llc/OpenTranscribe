@@ -22,8 +22,8 @@ Two tests, one static and one real:
    a ``:-``/``:=``-style default, and requires each to be listed in the defaults
    block. This is the contract, and it is what fails when someone adds a new
    `.env` variable and forgets the block.
-2. :func:`test_ensure_nltk_corpora_survives_an_absent_env` actually runs the
-   real ``ensure_nltk_corpora`` under ``set -u`` with no `.env` and a stubbed
+2. :func:`test_fix_model_cache_permissions_survives_an_absent_env` actually runs the
+   real ``fix_model_cache_permissions`` under ``set -u`` with no `.env` and a stubbed
    ``docker``, and asserts the shell does not abort. The static
    test encodes the rule; this one reproduces the bug.
 """
@@ -215,23 +215,16 @@ def _write_stub(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
-def test_ensure_nltk_corpora_survives_an_absent_env(tmp_path):
-    """Run the real function under `set -u` with no .env — the original crash.
+def test_fix_model_cache_permissions_survives_an_absent_env(tmp_path):
+    """Run a real helper under `set -u` with no .env — the original crash.
 
-    Sandboxed so it is hermetic: a scratch cwd with no `.env`, an empty model
-    cache (so the early "corpora already present" return does not short-circuit
-    the download branch we care about), and a stub `docker` on PATH so that
-    branch is taken without touching a real daemon.
-
-    `ensure_nltk_corpora` returning 1 is the *expected* outcome here — the stub
-    downloads nothing. The assertion is on the shell not aborting on an unbound
-    variable.
+    Sandboxed so it is hermetic: a scratch cwd with no `.env` and no model cache (so the helper
+    takes its "create the directory" branch), and a stub `docker` on PATH so the ownership repair
+    never touches a real daemon.
     """
     sandbox = tmp_path / "checkout"
     (sandbox / "scripts").mkdir(parents=True)
     (sandbox / "scripts" / "common.sh").write_text(COMMON.read_text())
-    # ensure_nltk_corpora bails early unless the downloader is present.
-    (sandbox / "scripts" / "download-models.py").write_text("# stub\n")
     assert not (sandbox / ".env").exists()
 
     stubs = tmp_path / "stubs"
@@ -239,7 +232,11 @@ def test_ensure_nltk_corpora_survives_an_absent_env(tmp_path):
     _write_stub(stubs / "docker", "exit 0")
 
     proc = subprocess.run(
-        ["bash", "-c", "set -uo pipefail; source ./scripts/common.sh; ensure_nltk_corpora"],
+        [
+            "bash",
+            "-c",
+            "set -uo pipefail; source ./scripts/common.sh; fix_model_cache_permissions",
+        ],
         cwd=sandbox,
         capture_output=True,
         text=True,
@@ -252,6 +249,6 @@ def test_ensure_nltk_corpora_survives_an_absent_env(tmp_path):
         "sourcing scripts/common.sh into a `set -u` shell with no .env aborted on "
         f"an unbound variable:\n{combined}"
     )
-    # Proof the run actually reached the download attempt rather than failing
-    # earlier for an unrelated reason — otherwise the assertion above is vacuous.
-    assert "NLTK corpora not found" in combined, combined
+    # Proof the run reached the helper's body rather than failing earlier for an unrelated
+    # reason, which would make the assertion above vacuous.
+    assert "Creating model cache directory" in combined, combined

@@ -27,7 +27,6 @@
 #   ./scripts/run-integration-tests.sh --cleanup      # + orphaned test-user dry run
 #   ./scripts/run-integration-tests.sh --skip-gpu     # drop the GPU phase
 #   ./scripts/run-integration-tests.sh --overlay-only # ONLY the overlay_gated integration tests (needs --with-mock-asr/--with-mock-llm up)
-#   ./scripts/run-integration-tests.sh --export-capability  # + real diar-native model export (~150s, needs HUGGINGFACE_TOKEN)
 #   ./scripts/run-integration-tests.sh --host-venv    # pytest on backend/venv: quick loop, NOT the shipped env
 # pytest phases run by default INSIDE the stack's own backend image (scripts/lib/gate-container.sh).
 
@@ -73,7 +72,6 @@ E2E_SMOKE=false
 SEARCH_QUALITY=false
 CLEANUP=false
 RUN_GPU=true
-EXPORT_CAPABILITY=false
 OVERLAY_ONLY=false
 PYTEST_RUNTIME="${GATE_PYTEST_RUNTIME:-container}"
 TARGET_ARGS=()
@@ -88,7 +86,6 @@ while [ $# -gt 0 ]; do
         --search-quality) SEARCH_QUALITY=true ;;
         --cleanup) CLEANUP=true ;;
         --skip-gpu) RUN_GPU=false ;;
-        --export-capability) EXPORT_CAPABILITY=true ;;
         --overlay-only) OVERLAY_ONLY=true ;;
         --host-venv) PYTEST_RUNTIME=host ;;
         --in-container) PYTEST_RUNTIME=container ;;
@@ -375,22 +372,9 @@ else
     echo -e "${YELLOW}no celery-worker-gpu-scaled container — multi_gpu tests"
     echo -e "  DESELECTED (not skipped). Run them with: ./opentr.sh start dev --gpu-scale${NC}"
 fi
-#: `opt_in_gate` tests are deselected unless the run explicitly asks for them. Today only
-#: --export-capability does; RUN_INDEX_AUDIT's audit is driven by hand
-#: (`-m "integration and opt_in_gate"`).
-if $EXPORT_CAPABILITY; then
-    # ⚠️ NOT `OPT_IN_FILTER=""`. Clearing the filter re-selects EVERY opt_in_gate test, not
-    # just the export one -- including RUN_INDEX_AUDIT's deployment audit, which then SKIPS
-    # (its env var is unset) and counts against this phase's ceiling. Measured 2026-09-08 on
-    # the release `test` stage: 14 skips against a ceiling of 7, so the stage reported
-    # NOT MEASURED and the release gate could not be counted at all. That is the exact
-    # failure the opt_in_gate marker's own docstring says it exists to prevent -- "a
-    # permanently-skipping test inflates the skip total toward the ceiling and buries the
-    # skips that mean something".
-    OPT_IN_FILTER=" and (not opt_in_gate or export_capability)"
-else
-    OPT_IN_FILTER=" and not opt_in_gate"
-fi
+#: `opt_in_gate` tests are always deselected here (not counted as skips): RUN_INDEX_AUDIT's
+#: audit is driven by hand (`-m "integration and opt_in_gate"`).
+OPT_IN_FILTER=" and not opt_in_gate"
 INTEGRATION_SELECTION="${INTEGRATION_SELECTION:-integration$MULTI_GPU_FILTER$OPT_IN_FILTER}"
 #: --overlay-only selects by the `overlay_gated` marker (backend/pyproject.toml), never by a file
 #: list, so a new overlay-gated test is picked up the moment it carries the marker and
@@ -632,23 +616,6 @@ if [ ${#STACK_INCOMPLETE[@]} -gt 0 ]; then
     echo -e "  the phase would still exit 0. Start the full stack: ${YELLOW}./opentr.sh start dev${NC}\n"
     SKIPPED_PHASES+=("Integration-marked tests")
 else
-    # test_export_toolchain_in_shipped_images.py::test_the_running_backend_actually_completes_a_real_export
-    # lives in tests/integration/ and is therefore already COLLECTED here — but it
-    # self-gates on RUN_EXPORT_CAPABILITY_TEST and, unset, always skips ("NOT MEASURED",
-    # never a pass). Nothing else in this repo set that variable, so the real ~150s,
-    # gated-weights export it drives had never actually run in any automated path
-    # (issue: the headline "provision on first boot" capability was covered by nothing).
-    # --export-capability is deliberately opt-in here (a 150s download is too heavy for
-    # the everyday inner loop) but IS unconditionally wired into the release pipeline —
-    # scripts/release/60-test.sh always passes it — so the real check still runs
-    # somewhere automated rather than depending on an operator remembering the flag. A
-    # HUGGINGFACE_TOKEN with the pyannote/speaker-diarization-community-1 gate accepted
-    # is required for a real verdict; without one the test skips loudly, distinguishably
-    # from a pass (see that test's own skip message).
-    EXPORT_ENV=()
-    if $EXPORT_CAPABILITY; then
-        EXPORT_ENV=(env RUN_EXPORT_CAPABILITY_TEST=1)
-    fi
     # -m integration is one of only two selections (with -m gpu below) that the CUDA
     # device guard (issue #719, tests/conftest.py's pytest_configure) leaves un-blinded:
     # two files under tests/integration/ carry BOTH `integration` and `gpu` markers
@@ -706,7 +673,7 @@ else
         FAILED_PHASES=()
         SKIPPED_PHASES=()
         run_phase_watching_skips "Integration-marked tests (self-contained)" "$INTEGRATION_SKIP_CEILING" \
-            nice -n 10 "${EXPORT_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
+            nice -n 10 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
             -o addopts="" -n 4 --dist loadfile -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
             --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
             "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration-self-contained.xml"
@@ -730,7 +697,7 @@ else
     T4_PID=$!
     fi
     run_phase_watching_skips "Integration-marked tests" "$INTEGRATION_SKIP_CEILING" \
-        "${REDIS_ENV[@]}" "${INTEGRATION_ENV[@]}" "${EXPORT_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/test_selective_reprocess.py tests/eval/ \
+        "${REDIS_ENV[@]}" "${INTEGRATION_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/test_selective_reprocess.py tests/eval/ \
         "${INTEGRATION_LIVE_IGNORES[@]}" \
         -o addopts="" -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
         --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \

@@ -46,8 +46,11 @@ ir_measures>=0.4.3
 # venv to add ZERO conflicting transitive pins (rouge-score/bert-score:
 # only `absl-py` new, everything else already satisfied by the app's own
 # torch/transformers/matplotlib/requests stack). `backend/CLAUDE.md` (#492):
-# "every spec is pinned, a floor is not a pin". (rouge-score depends on nltk, so the eval venv
-# alone carries it; the backend does not.)
+# "every spec is pinned, a floor is not a pin". (rouge-score depends on nltk for its Porter
+# stemmer, so the eval venv alone carries NLTK; the backend has none. Kept on purpose, eval-only:
+# swapping the scorer would change every published rougeL/rougeLsum number against the
+# `use_stemmer=True` convention the summarization eval is compared on, and the evaluation tier
+# never ships in an image.)
 # ---------------------------------------------------------------------------
 
 # rougeLsum + a Porter stemmer, matching the summarization-eval convention

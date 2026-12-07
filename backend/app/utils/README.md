@@ -46,7 +46,7 @@ utils/
 │   ├── speaker_labels.py       # The canonical speaker display label
 │   ├── speaker_stats.py        # The one per-speaker talk-time / word-count tally
 │   ├── cosine_space.py                            # Cosine <-> OpenSearch score conversion
-│   ├── pyannote_utils.py, diarization_metrics.py  # PyAnnote helpers; boundary accuracy metrics
+│   ├── rttm.py  # RTTM writer (words to SPEAKER lines)
 │   ├── language.py, time_format.py, text_preprocessing.py   # Language parsing, timestamps, topic-extraction text prep
 │   └── lite_mode.py      # lite-deployment refusals
 ├── Files and media

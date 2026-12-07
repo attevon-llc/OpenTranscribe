@@ -9,8 +9,8 @@ hypothesis mapping that maximises the matched speech time (Hungarian assignment;
 Meeting Recognition Evaluation Plan"). An optional ``collar`` excludes +-collar seconds around
 every reference turn boundary, as ``md-eval`` does.
 
-The repository's existing :func:`app.utils.diarization_metrics.der` wraps pyannote.metrics,
-which is no longer installed; this module needs only numpy and scipy.
+The repository has no other DER scorer (the pyannote.metrics wrapper went with that package);
+this module needs only numpy and scipy.
 """
 
 from __future__ import annotations

@@ -18,7 +18,7 @@ EMBEDDINGS_DEFAULT_VRAM_MB=800
 EMBEDDINGS_CONTAINER_OVERHEAD_MB=256   # per CPU container, on top of the model
 EMBEDDINGS_CUDA_CONTEXT_MB=400         # per GPU container, on top of the weights
 
-# Services the overlay defines; re-pinned into the fresh project like diar-native. The host ports
+# Services the overlay defines; re-pinned into the fresh project like the engine's (lib/engine-overlay.sh). The host ports
 # take the --fresh offset. EMBEDDINGS_GPU_DEVICE_ID is deliberately NOT offset: a port offset
 # must never renumber a GPU.
 # shellcheck disable=SC2034  # the arrays are read by opentr.sh's --fresh dispatch, which sources this file

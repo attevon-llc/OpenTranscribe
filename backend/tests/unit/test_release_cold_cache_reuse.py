@@ -93,7 +93,6 @@ def test_full_rehearse_reuses_valid_early_evidence_without_rerunning_d(tmp_path:
     for cid in (
         "cold-cache-model-download",
         "cold-cache-weights-present",
-        "cold-cache-nltk-hardlinks-fail-loudly",
     ):
         assert crit[cid]["outcome"] == "pass", crit[cid]
     assert f"seed={tmp_path / 'early' / 'cache'} " in (markers / "fresh.log").read_text()

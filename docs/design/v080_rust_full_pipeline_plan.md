@@ -149,7 +149,7 @@ not listed. Thresholds are provisional [E]: the first leg records the measured a
 | 16 | **Cross-file speaker clustering** (`services/clustering/similarity.py`: FP16 GPU GEMM above N, scipy `linkage(method="complete")`, `fcluster`) | engine: cudakit FP32 GEMM tiles + `kodama` complete linkage (the crate speakrs uses, `src/clustering/ahc.rs`) | Python (live until RF-R5) | — | none (`topk`-style tiling in the runner) | the Python function at FP32 on CPU | fixed vector set: every speaker embedding of baseline-3 plus AMI test speakers (generated once, stored outside git) | identical cluster labels; merge heights \|Δ\| ≤ 1e-6 | tiles ≤ 64 MB | RF-C, RF-R5 |
 | 17 | Voiceprint similarity (`similarity_service.py`, torch cosine on two vectors) | numpy (not a model runtime) | — | — | — | — | unit tests | equal to 1e-7 | 0 | RF-R5 |
 | 18 | Punkt for search chunks (`services/search/sentence_splitter.py`) | engine `Text.Sentences` on `ot-engine-assemble/src/punkt` (L2-D port) | NLTK | — | — | NLTK `punkt_tab` | baseline-3 + E21 transcripts | identical boundaries on 100% of documents | 0 | RF-N |
-| 19 | Snowball stemmer, stopwords, profanity word list, name→gender table (WGND) | stay Python (no model runtime) | — | — | — | — | — | — | 0 | FD-5 |
+| 19 | Snowball stemmer, stopwords, profanity word list, name→gender table (WGND) | stemmer and stopwords: engine (`text.lexical`, NLTK-R, done); profanity list and name→gender table: stay as Python pure data (FD-5 outcome below) | — | — | — | — | — | — | 0 | FD-5 |
 | 20 | Decode, waveform peaks, thumbnails, playback renditions, media redaction | engine: sandboxed FFmpeg child (`ot-engine-audio`, [CR] §3.6), waveform (L2-F), Media.Redact ([W3]), thumbnails and renditions (RF-M) | Python FFmpeg CLI tasks | — | — | the Python tasks' outputs | baseline-3 media | identical peaks (±1 in the stored quantisation), thumbnail dimensions and timestamps, rendition probe fields | 0 | RF-M, L2-F |
 | 21 | LLM features, cloud ASR | external, unchanged | — | — | — | — | — | — | — | out of scope |
 
@@ -768,7 +768,7 @@ the brief, and the cited files.
 #### RF-N: search sentence splitting in the engine
 
 - **Goal:** `services/search/sentence_splitter.py` calls `Text.Sentences`; [COV] LR-L's
-  cross-language test becomes the parity row; NLTK stays only for FD-5's tools.
+  cross-language test becomes the parity row; NLTK is gone from Python (NLTK-R).
 - **Commits:** `feat(search): split chunk sentences through the engine`.
 
 #### RF-M: thumbnails and playback renditions in the engine
@@ -847,7 +847,7 @@ Measured today in `opentranscribe-backend:otfresh-v080w2`: image **9.2 GB**, sit
 | `sentence-transformers` | small | RF-R2, RF-R4 | `services/chat/{reranker_threads,reranker_warmup}.py` (warm-up becomes a capability probe) |
 | `scipy` | ~110 MB [E] | RF-R5 (eval-only users move to `requirements-eval*.txt`, X-1) | `waveform_generator.py` resample path, `clustering/similarity.py` linkage |
 | `av`, `ffmpeg-python` | ~70 MB [E] | RF-R5 after RF-M and [W3] | thumbnail/rendition FFmpeg wrappers |
-| **Stay** | — | — | `numpy`, `tokenizers` (truncation counting), `nltk` (FD-5: Snowball, stopwords), `global-gender-predictor` (FD-5), `yt-dlp` (ingestion, not ML) |
+| **Stay** | — | — | `numpy`, `tokenizers` (truncation counting), `global-gender-predictor` (FD-5 outcome: a stdlib-only name lookup), `yt-dlp` (ingestion, not ML) |
 
 **Estimate [E]:** about 7.6 GB leaves; backend image **≈ 1.3–1.6 GB**, one image for GPU and CPU
 hosts (no CUDA in the backend at all); the Celery GPU queues, `REDACTION_GPU_DEVICE_ID`,
@@ -918,6 +918,22 @@ Runtime, no cuDNN in the `cuda-rtx30` driver-only build → ≈ 1.0–1.3 GB. Mo
   BLAS crate, the same layer graph as `ot-whisper`'s reference model). No C++ ML runtime remains.
 - **FD-5: no.** Snowball stemming, stopwords, the profanity list and the name→gender table move to Rust
   too (e.g. the maintained `rust-stemmers` Snowball port; cite its docs). `nltk` leaves Python.
+  - **FD-5 outcome (PYDEP, 2026-12-07).** Done: Snowball stemming, stopwords and word tokens run in the
+    engine (`text.lexical`, NLTK-R) and `nltk` is gone from Python. Decided to keep two pure-data lookups
+    in the backend, each for a stated reason, to be revisited when the engine has a data-artifact kind
+    in its model manifest:
+    - **Profanity list** (`services/redaction/data/profanity_en.txt`, 54 terms, matched by a compiled
+      stdlib `re` pattern in `detectors/wordlist.py`). It is not a package and has no runtime; the
+      match runs at READ time on the text being shown, together with the user's custom words and
+      allowlist in the same pass, so moving it would add an engine round trip to every read and remove
+      no dependency.
+    - **Name→gender** (`global-gender-predictor` 0.0.5, MIT, WGND 2.0 data in 16 gzip shards of about
+      1.2 MB, loaded on demand with `json`/`gzip`/`hashlib` only: no numpy, no model, no NLP library).
+      It is the production path, not a comparison copy, and has one caller
+      (`metadata_speaker_extractor.cross_reference_attributes`, a ±0.1 confidence hint on speaker-ID
+      suggestions that are never auto-applied). A Rust port needs the 19 MB table hosted and pinned as
+      an engine artifact with its data licence recorded, which buys no capability, so it waits for the
+      artifact kind.
 - **FD-4, weight hosting, per licence:** host a converted model in the project Hugging Face org **only
   where its licence permits redistributing modified or converted weights** (check each model card and
   licence file; record the verdict and the NOTICE in `docs/benchmark-corpus/model_parity_sets.json` or

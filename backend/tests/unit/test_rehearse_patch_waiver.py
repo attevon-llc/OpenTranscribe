@@ -56,8 +56,6 @@ stages:
         severity: blocking
       - id: cold-cache-weights-present
         severity: blocking
-      - id: cold-cache-nltk-hardlinks-fail-loudly
-        severity: blocking
       - id: arm64-web-legs-run
         severity: blocking
 """
@@ -66,7 +64,6 @@ COLD_ORACLE = REPO_ROOT / "scripts" / "release-tests" / "lib" / "cold-model-down
 COLD_CRITERIA = (
     "cold-cache-model-download",
     "cold-cache-weights-present",
-    "cold-cache-nltk-hardlinks-fail-loudly",
 )
 
 _FAKE_DOCKER = """#!/bin/bash
@@ -94,7 +91,6 @@ def _stub_cold_scenario(path: Path, marker: Path) -> None:
         'mkdir -p "$TEST_ROOT"\n'
         'printf "provision\\t0\\t1\\t0\\n" > "$TEST_ROOT/groups.tsv"\n'
         'printf "engine\\tpass\\t\\nnltk\\tpass\\t\\n" > "$TEST_ROOT/artifacts.tsv"\n'
-        'printf "pass\\tnamed pathsec\\n" > "$TEST_ROOT/hardlink.tsv"\n'
         'echo "verified stub" > "$TEST_ROOT/provenance.txt"\n'
         "exit 0\n"
     )

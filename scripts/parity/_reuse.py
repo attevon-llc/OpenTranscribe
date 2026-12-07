@@ -34,9 +34,9 @@ def nxt_module() -> ModuleType:
 
 @lru_cache(maxsize=1)
 def diarization_metrics() -> ModuleType:
-    """``app.utils.diarization_metrics`` (numpy + scipy only): ``wser``, ``cpwer``, ``EXCLUDE``."""
+    """``tests.diarization_scoring`` (numpy + scipy only): ``wser``, ``cpwer``, ``EXCLUDE``."""
     ensure_backend_importable()
-    import app.utils.diarization_metrics as dm
+    import tests.diarization_scoring as dm
 
     return dm
 

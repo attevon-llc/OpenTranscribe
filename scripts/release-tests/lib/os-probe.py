@@ -20,8 +20,6 @@ Commands
     embeddings FILE_UUID   the file's chunk documents in the chunk index: total, those carrying both
                            an embedding_model (the app's own "embedded" marker) and the vector, and
                            whether neural search is enabled
-    gpu                    CUDA visibility, torchcodec/torchaudio import, and whether the app's
-                           own audio loader pulled torchcodec in
 """
 
 from __future__ import annotations
@@ -29,9 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
-import tempfile
 import uuid
-import wave
 
 logger = logging.getLogger(__name__)
 
@@ -181,45 +177,6 @@ def _delete_doc(doc_id: str) -> dict:
     return {'deleted': delete_speaker_docs_by_ids([doc_id])}
 
 
-def _gpu() -> dict:
-    out: dict = {}
-    try:
-        import torch
-
-        out['cuda_available'] = bool(torch.cuda.is_available())
-        out['device_count'] = int(torch.cuda.device_count())
-        out['device_name'] = torch.cuda.get_device_name(0) if out['cuda_available'] else ''
-        if out['cuda_available']:
-            torch.zeros(1, device='cuda')  # a real allocation, not just visibility
-    except (ImportError, OSError, RuntimeError) as exc:  # a probe failure is reported as data
-        logger.exception('torch probe failed')
-        out['torch_error'] = f'{type(exc).__name__}: {exc}'[:200]
-    for name in ('torchcodec', 'torchaudio'):
-        try:
-            __import__(name)
-            out[f'{name}_import'] = 'ok'
-        except (ImportError, OSError, RuntimeError) as exc:  # a probe failure is reported as data
-            logger.exception('%s import failed', name)
-            out[f'{name}_import'] = f'{type(exc).__name__}: {exc}'[:200]
-    try:
-        from app.transcription.audio import load_audio
-
-        sys.modules.pop('torchcodec', None)
-        with tempfile.NamedTemporaryFile(suffix='.wav') as handle:
-            with wave.open(handle.name, 'wb') as wav:
-                wav.setnchannels(1)
-                wav.setsampwidth(2)
-                wav.setframerate(16000)
-                wav.writeframes(b'\x00\x00' * 16000)
-            samples = load_audio(handle.name)
-        out['audio_samples'] = int(len(samples))
-        out['app_loader_pulled_torchcodec'] = 'torchcodec' in sys.modules
-    except (ImportError, OSError, RuntimeError, ValueError) as exc:  # reported as data
-        logger.exception('audio loader probe failed')
-        out['audio_error'] = f'{type(exc).__name__}: {exc}'[:200]
-    return out
-
-
 def main(argv: list[str]) -> int:
     commands = {
         'labels': lambda a: _labels(a[0]),
@@ -229,7 +186,6 @@ def main(argv: list[str]) -> int:
         'seed-docs': lambda a: _seed_docs(a[0]),
         'count-docs': lambda a: _count_docs(a),
         'delete-doc': lambda a: _delete_doc(a[0]),
-        'gpu': lambda _a: _gpu(),
     }
     try:
         result = commands[argv[1]](argv[2:])

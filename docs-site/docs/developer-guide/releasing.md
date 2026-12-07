@@ -119,7 +119,7 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 | `preflight` | Version agreement, clean worktree, remote ARM64 builder reachable, scanners present, `HUGGINGFACE_TOKEN`, model fixtures, disk, deployment matrix, CHANGELOG section (early notice), live-stack state (informational) | no |
 | `bump` | Writes all five version sources, promotes `[Unreleased]`, refreshes the committed roadmap snapshot, re-verifies, then commits `chore(release): bump version to X.Y.Z` | no |
 | `verify` | Fast gate: consistency, deployment matrix, manifest, structural tests, docs build, visual-baseline freshness | no |
-| `test` | `run-dev-tests.sh --backend-only --e2e-smoke --export-capability` (the integration gate plus the smoke E2E subset) on its **own isolated `--fresh` stack**, started once with the union of the overlays both `run-dev-tests.sh` calls need (asked via `--print-overlay-flags`, so neither call recreates the app tier) (name `rel-<version>`, port offset 400, NAS overlay never loaded, destroyed before and after; the dev stack is neither needed nor touched). Override with `RELEASE_TEST_FRESH_NAME`, `RELEASE_TEST_PORT_OFFSET`; `RELEASE_TEST_KEEP=1` keeps it for diagnosis. A **preflight** runs before the build and again once the stack is healthy and exits 3 with the reason if: another `release.sh`/`run-dev-tests.sh`/`run-integration-tests.sh` or another `otfresh-*` stack is running; a scratch OpenSearch index takes over `RELEASE_TEST_OS_MAX_SECONDS` (5) to create and delete, or any cluster/index block is set; the data volumes are not tmpfs; or 1-min load is not below `RELEASE_TEST_MAX_LOAD` (40). It clears nothing. It also records the service images it tested and a fingerprint of the tested backend (`tested-images.tsv`, `tested-fingerprint.txt`; criterion `tested-images-recorded`) | no |
+| `test` | `run-dev-tests.sh --backend-only --e2e-smoke` (the integration gate plus the smoke E2E subset) on its **own isolated `--fresh` stack**, started once with the union of the overlays both `run-dev-tests.sh` calls need (asked via `--print-overlay-flags`, so neither call recreates the app tier) (name `rel-<version>`, port offset 400, NAS overlay never loaded, destroyed before and after; the dev stack is neither needed nor touched). Override with `RELEASE_TEST_FRESH_NAME`, `RELEASE_TEST_PORT_OFFSET`; `RELEASE_TEST_KEEP=1` keeps it for diagnosis. A **preflight** runs before the build and again once the stack is healthy and exits 3 with the reason if: another `release.sh`/`run-dev-tests.sh`/`run-integration-tests.sh` or another `otfresh-*` stack is running; a scratch OpenSearch index takes over `RELEASE_TEST_OS_MAX_SECONDS` (5) to create and delete, or any cluster/index block is set; the data volumes are not tmpfs; or 1-min load is not below `RELEASE_TEST_MAX_LOAD` (40). It clears nothing. It also records the service images it tested and a fingerprint of the tested backend (`tested-images.tsv`, `tested-fingerprint.txt`; criterion `tested-images-recorded`) | no |
 | `build` | Local images with the version build-args — **pushes nothing**. Opt-in `OT_BUILD_HOST_CONCURRENT=true` (default off, `OT_BUILD_HOST_JOBS`, default 2) builds the host-arch legs concurrently with per-leg logs replayed in order; every leg must still pass | no |
 | `scan` | Reports are staged in the gitignored `.release/<version>/scan-reports/` (override `OT_SCAN_DIR`), so a scan never dirties tracked files; only `finish` copies the publishable set into `security-reports/`. Trivy/Grype against the **locally built** images, plus `scripts/check-image-hygiene.sh` on every per-leg tag (`images-carry-no-dev-artifacts`: a leaked `mutants/`, test DB, cache, key or `.env` fails; an image it cannot inspect is `not-measured`). Vulnerability DBs are fetched once and pinned for every leg (`trivy image --download-db-only`, `grype db update`; `SCAN_DB_UPDATE=false` uses the DB on disk), and both DB versions are recorded in each `*-scan-verdict.json`. Components scan as background jobs (`SCAN_JOBS`, default 3, Trivy on `--cache-backend memory` while concurrent); inside a leg Trivy starts beside syft and only Grype waits for the SBOM. Every tool logs a `[scan-time]` start and end line per tool per leg | no |
 | `rehearse` | Cold-cache model download, then fresh-install, upgrade and lite-mode scenarios; **needs the live stack stopped** (it can stop and restore it for you, with approval) | no |
@@ -173,7 +173,7 @@ failure is reported, not only the first; `rehearse` and the later stages start o
 restores the old order. With `rehearse` selected, Scenario D (the cold-cache model download) starts right
 after `build`, beside `scan` (`65-rehearse.sh --cold-cache-only`, log in `cold-cache.log`); `rehearse`
 reuses that evidence only when the recorded backend image ID equals the current image's and the oracle
-passes all three D criteria, and otherwise runs D itself.
+passes both D criteria, and otherwise runs D itself.
 
 **One dev-stack stop for `rehearse` through `smoke`.** When both are selected, `run` sets
 `RELEASE_DEFER_STACK_RESTORE=1`: `rehearse` stops the dev stack (with `--yes` or
@@ -326,8 +326,7 @@ goes through a shim that labels the container, so a deadline stops exactly those
 | Criterion | Passes when |
 |---|---|
 | `cold-cache-model-download` | the script exits 0 and logs no `[ERROR]` line |
-| `cold-cache-weights-present` | an independent check of the cache finds every pulled file at its pinned size, the converted GLiNER-PII safetensors, the exported native Whisper layout, a marker entry per set at the pinned revision, and the NLTK resources (the engine's own `verify` is its own opinion of itself) |
-| `cold-cache-nltk-hardlinks-fail-loudly` | the NLTK downloader, run on a `cp -al` copy of what it produced, either fails naming nltk's pathsec refusal or exits 0 leaving a corpus nltk opens |
+| `cold-cache-weights-present` | an independent check of the cache finds every pulled file at its pinned size, the converted GLiNER-PII safetensors, the exported native Whisper layout, a marker entry per set at the pinned revision, and the punkt_tab data (the engine's own `verify` is its own opinion of itself) |
 
 A run on an image not shown to be the code under test (`DOWNLOADER_IMAGE=`, `OT_ENGINE_IMAGE=`,
 `DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=`) is **not-measured**, never a pass. A
@@ -338,8 +337,7 @@ Further guarantees:
 - **The root must be empty.** A reused `TEST_ROOT` (or a caller's `COLD_CACHE_ROOT`) is refused
   as not-measured, so warm models or an old `groups/provision.row` can never stand in for a cold run.
 - **Every run is bounded:** `OT_COLD_CACHE_PROVISION_TIMEOUT_S` (default 3600 s),
-  `OT_COLD_CACHE_PROBE_TIMEOUT_S` (300 s, the hardlink leg) and `OT_COLD_CACHE_DEADLINE_S` (5400 s
-  for the run). A deadline records rc 124 (fail) or leaves the run missing (not-measured), stops
+  and `OT_COLD_CACHE_DEADLINE_S` (5400 s for the run). A deadline records rc 124 (fail) or leaves the run missing (not-measured), stops
   the labelled containers with `docker stop`, and never produces a pass.
 - **A run that exits 0 but logged `[ERROR]` lines fails.**
 - **The script's provenance is recorded** (`git hash-object` of the script and the manifest), and an
@@ -350,11 +348,11 @@ Further guarantees:
   trap), using the image under test by image ID; `REPORT.md` and the TSVs are kept.
 - **CPU only.** The engine's GPU paths are not covered here.
 
-When D passes all three criteria, `rehearse` exports `OT_COLD_CACHE_SEED` and Scenario A seeds its model
+When D passes both criteria, `rehearse` exports `OT_COLD_CACHE_SEED` and Scenario A seeds its model
 cache from D's output instead of the warm shared cache, so A runs on models the shipped
 downloader fetched. When D fails, A falls back to the shared cache and still measures the install
 on its own. Lite (C) is not seeded from D.
-Evidence lands in `TEST_ROOT` (`groups.tsv`, `artifacts.tsv`, `hardlink.tsv`, `groups/provision.log`,
+Evidence lands in `TEST_ROOT` (`groups.tsv`, `artifacts.tsv`, `groups/provision.log`,
 `REPORT.md`); read it through `scripts/release-tests/lib/cold-model-download.py outcome`.
 
 Scenarios A and C install by **downloading** the `release-manifest.txt` files from the branch

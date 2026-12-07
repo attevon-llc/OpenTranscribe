@@ -180,8 +180,8 @@ tasks should stay thin and call in here.
 - **No Hugging Face token.** Every catalog and engine model is ungated, so downloads are anonymous
   (`local_models/downloader._ANONYMOUS`; the supervisor strips `HF_TOKEN` from the child). The
   stored-token service and `/admin/hf-token` are gone; `HUGGINGFACE_TOKEN` is read only by the
-  optional `docker-compose.llm-test.yml` and `docker-compose.embeddings.yml` overlays. Upgraded
-  installs keep an unread `transcription.hf_access_token_encrypted` row in `SystemSettings`.
+  optional `docker-compose.llm-test.yml` and `docker-compose.embeddings.yml` overlays. `v486` deletes the
+  `transcription.hf_access_token_encrypted` row an upgraded install would otherwise keep unread.
 - **Ops** — backup/recovery, cleanup, migration lock+progress, task detection/filtering/recovery,
   system settings, usage, GDPR erasure (`gdpr_erasure_service.py` with `gdpr_erasure_steps.py` and `gdpr_voiceprint_erasure.py` +
   `erasure_ledger_service.py` — **see below**).

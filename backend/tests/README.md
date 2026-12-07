@@ -31,7 +31,7 @@ own `pytest.ini` and is run through `scripts/e2e/` (see [e2e/README.md](e2e/READ
 
 | Command | What it runs |
 |---------|--------------|
-| `./scripts/run-integration-tests.sh` | **The pre-merge gate** against the live stack: unit/API suite, the security suites under `FIPS_MODE=true`, `-m integration`, `-m gpu`, model-vs-schema drift, and the dependency-parity, session-lifetime, collection-determinism and mutation-ratchet phases. Flags: `--coverage`, `--e2e-smoke`, `--search-quality`, `--cleanup`, `--skip-gpu`, `--export-capability`. Exit 4 means a phase reported NOT MEASURED (not a pass). |
+| `./scripts/run-integration-tests.sh` | **The pre-merge gate** against the live stack: unit/API suite, the security suites under `FIPS_MODE=true`, `-m integration`, `-m gpu`, model-vs-schema drift, and the dependency-parity, session-lifetime, collection-determinism and mutation-ratchet phases. Flags: `--coverage`, `--e2e-smoke`, `--search-quality`, `--cleanup`, `--skip-gpu`. Exit 4 means a phase reported NOT MEASURED (not a pass). |
 | `./scripts/run-dev-tests.sh --full` | Quick branch check: backend gate, then e2e, then the frontend check, with one consolidated report. `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only` select phases. |
 | `./scripts/run-diarization-gpu-tests.sh` | The engine's real-GPU diarization tests (cargo `--include-ignored` on one idle card, never GPU 0). |
 | `./scripts/e2e/run-e2e.sh`, `./scripts/e2e/run-e2e-smoke.sh` | Playwright suite and a smoke subset. |
@@ -61,7 +61,7 @@ a new one before using it). The default `addopts` deselect `integration` and `gp
 
 `slow`, `unit`, `pki`, `e2e`, `integration` (needs the running dev environment), `gpu`,
 `models` (needs ML weights), `ddl_exclusive` (schema DDL; put it on the test, never the module),
-`multi_gpu` (needs a `--gpu-scale` worker topology), `export_capability`,
+`multi_gpu` (needs a `--gpu-scale` worker topology),
 `opt_in_gate` (behind its own `RUN_*` variable).
 
 The `e2e/` markers live in `e2e/pytest.ini`, a separate rootdir config.
@@ -97,7 +97,7 @@ rg 'gate_enabled\(' backend/tests
 
 Currently that finds `RUN_SEARCH_QUALITY_TESTS` (`test_search_quality.py`, self-seeding),
 `RUN_SCHEMA_DRIFT_TESTS` (`unit/test_schema_drift.py`), `RUN_AUTH_E2E`, `RUN_PKI_E2E` (e2e), plus
-the opt-in `RUN_INDEX_AUDIT` and `RUN_EXPORT_CAPABILITY_TEST` and `RUN_PIPELINE_SMOKE`. The gate
+the opt-in `RUN_INDEX_AUDIT` and `RUN_PIPELINE_SMOKE`. The gate
 script exports the ones it owns; `backend/tests/unit/test_gate_run_env_vars_are_live.py` fails if
 a gate script sets a `RUN_*` that no test reads.
 

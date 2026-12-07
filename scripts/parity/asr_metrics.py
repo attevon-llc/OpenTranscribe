@@ -6,10 +6,10 @@ Library choices (docs: https://github.com/fgnt/meeteval , pinned 0.4.3 in ``requ
   counts (errors, substitutions, deletions, insertions, reference length) that pooling needs.
   ``jiwer`` is not a dependency of this repo and meeteval is already pinned for cpWER, so one
   library defines both rates.
-* **cpWER**: the repo's existing ``diarization_metrics.cpwer`` (meeteval's
+* **cpWER**: the repo's existing ``diarization_scoring.cpwer`` (meeteval's
   ``cp_word_error_rate`` over per-speaker concatenations). Its rate is turned back into an exact
   error count through the integer reference length, which pooling needs.
-* **WSER**: the repo's existing ``diarization_metrics.wser`` on the aligned word pairs.
+* **WSER**: the repo's existing ``diarization_scoring.wser`` on the aligned word pairs.
 * **Timing**: pairs from ``align.align_words``; statistics from the stdlib (``report``).
 
 Both sides are cropped to the effective scored region first (see ``region.py``).

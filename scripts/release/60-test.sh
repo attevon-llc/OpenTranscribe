@@ -69,7 +69,7 @@ echo -e "${BLUE}Starting isolated fresh stack '${FRESH_NAME}' (port offset +${PO
 # run-dev-tests.sh / dev-test-overlays.sh and only ASKED here, for both calls below, so the stack
 # comes up with every overlay once instead of being recreated by each run-dev-tests.sh call.
 OVERLAY_FLAGS=()
-for _phases in "--backend-only --e2e-smoke --export-capability" "--e2e-release"; do
+for _phases in "--backend-only --e2e-smoke" "--e2e-release"; do
     # shellcheck disable=SC2086  # the phase list is a fixed, space-separated flag set
     _flags="$(./scripts/run-dev-tests.sh $_phases --print-overlay-flags)" ||
         fail_precondition "could not resolve the overlay set for: $_phases" \
@@ -143,13 +143,6 @@ fi
 
 echo -e "${BLUE}Running the canonical pre-merge gate${NC}" >&2
 rc=0
-# --export-capability drives a REAL diar-native model export (~150s, downloads the gated
-# pyannote/speaker-diarization-community-1 weights) against the live backend container.
-# It is opt-in in run-integration-tests.sh (too heavy for the everyday dev loop), but a
-# release must never ship on the strength of a test that has never actually run — so the
-# release gate always asks for it here. 10-preflight.sh already warns when no
-# HUGGINGFACE_TOKEN is configured; without one this phase skips loudly (never silently,
-# never counted as a pass) rather than failing the release outright.
 # ⚠️ Through run-dev-tests.sh, NOT run-integration-tests.sh directly.
 #
 # The gate itself is unchanged — run-dev-tests.sh delegates to the same
@@ -165,7 +158,7 @@ rc=0
 # set; this stage must not keep a second copy of that knowledge.
 #
 # Same delegation argument as this file's header, applied one level out.
-./scripts/run-dev-tests.sh --backend-only --e2e-smoke --export-capability || rc=$?
+./scripts/run-dev-tests.sh --backend-only --e2e-smoke || rc=$?
 
 # ⚠️ run-dev-tests.sh reports NOT MEASURED as **5**, not 4 — deliberately, because 4 already
 # means "operator abort" in the repo-wide release contract this stage runs under. Translate

@@ -127,18 +127,9 @@ WITH_SUMMARY_EVAL=false
 # (`run-integration-tests.sh --coverage --search-quality --cleanup`) instead of the matrix
 # calling run-integration-tests.sh separately and losing this script's overlay orchestration.
 SEARCH_QUALITY=false
-# Passed straight through to run-integration-tests.sh, for the same reason as
-# --search-quality above: so scripts/release/60-test.sh can get the release gate's flags
-# AND this script's overlay orchestration from ONE command. Calling
-# run-integration-tests.sh directly loses the overlays, and that is not cosmetic —
-# measured 2026-09-08, the release `test` stage skipped all 6
-# test_lite_mode_mocked_providers tests ("mock-asr and/or mock-llm containers not
-# running"), which pushed the integration phase to 14 skips against a ceiling of 7 and
-# made the whole stage report NOT MEASURED. The release gate could not be counted at all.
-EXPORT_CAPABILITY=false
 # Also passed straight through, and ADDITIVE — unlike --fast, which swaps --coverage FOR
 # --e2e-smoke. The release gate has always asked run-integration-tests.sh for
-# `--coverage --e2e-smoke --export-capability` together, so delegating had to be able to
+# `--coverage --e2e-smoke` together, so delegating had to be able to
 # reproduce that exact set rather than an approximation of it.
 GATE_E2E_SMOKE=false
 
@@ -181,9 +172,6 @@ Overlay flags:
   --e2e-smoke         add run-integration-tests.sh's --e2e-smoke phase to the backend gate,
                       WITHOUT dropping --coverage the way --fast does. For the release gate,
                       which asks for both.
-  --export-capability add run-integration-tests.sh's --export-capability phase (a REAL
-                      diar-native model export). Used by the release gate, which needs it
-                      AND this script's overlay orchestration.
   --search-quality    add run-integration-tests.sh's --search-quality phase to the backend
                       gate (self-seeding 6-meeting corpus; several extra minutes). This is
                       what full-test-matrix.md's Cycle 2A leg 1 asks for, so the matrix can
@@ -253,7 +241,6 @@ while [[ $# -gt 0 ]]; do
         --overlay-only)  OVERLAY_ONLY=true ;;
         --with-gpu-scale) WITH_GPU_SCALE=true ;;
         --search-quality) SEARCH_QUALITY=true ;;
-        --export-capability) EXPORT_CAPABILITY=true ;;
         --e2e-smoke) GATE_E2E_SMOKE=true ;;
         --no-coverage)   NO_COVERAGE=true ;;
         --host-venv)     HOST_VENV=true ;;
@@ -867,7 +854,6 @@ if [[ "$RUN_BACKEND" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
         backend_flags=(--coverage "${backend_flags[@]}")
     fi
     $SEARCH_QUALITY && backend_flags=(--search-quality "${backend_flags[@]}")
-    $EXPORT_CAPABILITY && backend_flags=(--export-capability "${backend_flags[@]}")
     $HOST_VENV && backend_flags=(--host-venv "${backend_flags[@]}")
     # Additive, and guarded against duplicating --fast's own --e2e-smoke.
     if $GATE_E2E_SMOKE && [[ "$E2E_SMOKE" != "true" ]]; then

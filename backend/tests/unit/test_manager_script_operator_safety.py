@@ -297,27 +297,3 @@ def test_model_cache_perms_are_dirs_755_files_644_and_do_not_abort(tmp_path):
     assert "REACHED" in proc.stdout, proc.stdout + proc.stderr
     assert oct(f.stat().st_mode & 0o777) == "0o644"
     assert oct((models / "torch").stat().st_mode & 0o777) == "0o755"
-
-
-def test_nltk_downloader_failure_is_surfaced_even_if_dir_has_content(tmp_path):
-    (tmp_path / "scripts").mkdir()
-    (tmp_path / "scripts" / "download-models.py").write_text("")
-    env = _fake_docker(
-        tmp_path,
-        'case "$1" in\n'
-        "  run) mkdir -p models/nltk_data/tokenizers/x; echo ERROR boom; exit 3;;\n"
-        "esac\n"
-        "exit 0\n",
-    )
-    script = "\n".join(
-        [
-            "set -eo pipefail",
-            "read_env_value() { :; }",
-            extract_function(COMMON, "ensure_nltk_corpora"),
-            "rc=0; ensure_nltk_corpora || rc=$?",
-            'echo "RC=$rc"',
-        ]
-    )
-    proc = _run_with_env(script, tmp_path, env)
-    assert "RC=1" in proc.stdout, proc.stdout + proc.stderr
-    assert "exited 3" in proc.stdout

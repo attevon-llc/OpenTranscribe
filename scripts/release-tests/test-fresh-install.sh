@@ -447,9 +447,8 @@ phase_03_pin_local_image() {
         mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
             huggingface nltk_data engine
         gr_log "seeding model cache from shared cache …"
-        # Hardlinks for the big trees; a real copy for nltk_data (nltk >=3.10
-        # pathsec refuses multiply-linked files) and for engine (the engine
-        # rewrites files under it in place). See lib/model-cache.sh for both stories.
+        # Hardlinks for the big trees; a real copy for engine (the engine rewrites files
+        # under it in place). See lib/model-cache.sh.
         mc_seed_cache "$shared_cache" "$model_cache_dir" \
             huggingface nltk_data engine
         echo "shared-warm:$shared_cache" > "$TEST_ROOT/model-cache-source.txt"

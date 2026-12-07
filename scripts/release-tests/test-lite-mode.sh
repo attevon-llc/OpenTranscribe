@@ -356,10 +356,7 @@ phase_03_pin_and_layer_overlays() {
     gr_ok "GLADIA_API_BASE_URL is set by docker-compose.mock-asr.yml; no .env write needed"
 
     # Model cache: lite mode still runs the engine locally (search embeddings, diarization),
-    # so seed those trees only —
-    # never nltk_data via a raw hardlink (see mc_seed_cache/mc_assert_no_hardlinks
-    # in lib/model-cache.sh; hardlinked nltk corpus files fail nltk>=3.10's
-    # pathsec check and silently break every downstream job that touches it).
+    # so seed those trees only (see mc_seed_cache in lib/model-cache.sh).
     # engine (v0.8.0): the pinned model sets under ${MODEL_CACHE_DIR}/engine. Seeded from the
     # shared cache below if present; otherwise the engine never becomes ready and
     # ac_wait_for_engine_ready / phase_06b report it rather than silently passing.

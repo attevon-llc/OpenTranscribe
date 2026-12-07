@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records and v479's voiceprint upgrade.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records v479's voiceprint upgrade and v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -44,11 +44,20 @@ class DataSafetyFacts:
     has_pipeline_stage_record: bool
     has_voiceprint_upgrade_tables: bool
     has_speaker_profile_voice_state: bool
+    has_removed_feature_leftovers: bool
+
+
+def _has_removed_feature_leftovers(cat: Catalog, tables: list[str]) -> bool:
+    """Whether the column or the stored token v486 removes is still there."""
+    has_column = cat.has_column("file_pipeline_timing", "cpu_transcribe_worker_cold")
+    has_token = "system_settings" in tables and cat.has_setting(
+        "transcription.hf_access_token_encrypted"
+    )
+    return has_column or has_token
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
     """Ask this era's questions of *cat*, in ladder order."""
-    del tables  # the catalog answers False for anything a database lacks
     return DataSafetyFacts(
         # v463: the trash state on media_file (issue #1101). Keyed on the all-or-nothing CHECK,
         # the last thing the revision creates.
@@ -99,6 +108,10 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # the last object the revision creates.
         has_voiceprint_upgrade_tables=cat.has_constraint("ck_speaker_identity_review_resolution"),
         has_speaker_profile_voice_state=cat.has_constraint("ck_speaker_profile_voice_state"),
+        # v486: the CPU-Whisper cold-start column and the stored Hugging Face token are gone. It
+        # leaves nothing to key on, so the arm needs their ABSENCE (the v379 shape). The settings
+        # row is read only where system_settings exists, as v434's rows are.
+        has_removed_feature_leftovers=_has_removed_feature_leftovers(cat, tables),
     )
 
 
@@ -170,7 +183,13 @@ def matches_v479(f: SchemaFacts) -> bool:
     )
 
 
+def matches_v486(f: SchemaFacts) -> bool:
+    """v486 leaves no marker: the column and the stored token it removes must be gone."""
+    return matches_v479(f) and not f.data_safety.has_removed_feature_leftovers
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v486, "v486_drop_removed_feature_leftovers"),
     (matches_v479, "v479_add_voiceprint_upgrade"),
     (matches_v478, "v478_add_pipeline_stage_record"),
     (matches_v477, "v477_add_search_tenant_move_runs"),

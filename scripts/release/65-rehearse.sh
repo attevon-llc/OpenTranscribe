@@ -188,7 +188,7 @@ scenario_d_run() {
     COLD_CACHE_ROOT="${COLD_CACHE_ROOT:-$OT_TEST_RUNS_DIR/ot-reltest-coldcache-$(date +%Y%m%d-%H%M%S)}"
     TEST_ROOT="$COLD_CACHE_ROOT" ./scripts/release-tests/test-cold-model-download.sh --yes || cold_rc=$?
     local cold_all_pass=true cold_criterion cold_seen
-    for cold_criterion in download weights nltk-hardlink; do
+    for cold_criterion in download weights; do
         cold_seen="$(python3 "$COLD_CACHE_ORACLE" outcome --root "$COLD_CACHE_ROOT" --criterion "$cold_criterion" || true)"
         [[ "${cold_seen%%$'\t'*}" == "pass" ]] || cold_all_pass=false
     done
@@ -209,7 +209,7 @@ cold_evidence_reusable() {
     local root recorded current criterion seen
     root="$(<"$COLD_ROOT_FILE")"; recorded="$(<"$COLD_IMAGE_FILE")"; current="$(backend_image_id)"
     [[ -n "$recorded" && "$recorded" == "$current" && -d "$root" ]] || return 1
-    for criterion in download weights nltk-hardlink; do
+    for criterion in download weights; do
         seen="$(python3 "$COLD_CACHE_ORACLE" outcome --root "$root" --criterion "$criterion" || true)"
         [[ "${seen%%$'\t'*}" == "pass" ]] || return 1
     done
@@ -651,8 +651,6 @@ cold_line="$(cold_outcome download)"; cold_tally "$cold_line"
 record cold-cache-model-download "${cold_line%%$'\t'*}" "${cold_line#*$'\t'}" "$cold_fix" "${PATCH_SKIP_REASON:+waived}"
 cold_line="$(cold_outcome weights)"; cold_tally "$cold_line"
 record cold-cache-weights-present "${cold_line%%$'\t'*}" "${cold_line#*$'\t'}" "$cold_fix" "${PATCH_SKIP_REASON:+waived}"
-cold_line="$(cold_outcome nltk-hardlink)"; cold_tally "$cold_line"
-record cold-cache-nltk-hardlinks-fail-loudly "${cold_line%%$'\t'*}" "${cold_line#*$'\t'}" "$cold_fix" "${PATCH_SKIP_REASON:+waived}"
 # A --patch waiver is recorded waived (a warning), exactly like A-C, and moves no exit code.
 if [[ -z "$PATCH_SKIP_REASON" && $cold_rc -eq 0 ]]; then
     cold_rc=$cold_derived

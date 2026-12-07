@@ -62,7 +62,6 @@ DEP002 = [
   "markdown-it-py",  # via rb=[mdit-py-plugins, rich, textual
   "typing-inspection",  # via rb=[fastapi, pydantic, pydantic-settings
   "xmlsec",  # via rb=[python3-saml
-  "cython",  # via rb=[meeteval
   "lxml",  # via rb=[python-docx, python3-saml, xmlsec
   "typer",  # via rb=[huggingface_hub
   "httpcore2",  # via rb=[httpx2

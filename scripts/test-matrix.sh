@@ -128,7 +128,7 @@ LEGS=(
     # ─── `pre-release` selector (R8): the legs `release.sh` does NOT run ───────────────────────
     # Stage "pre" keeps them out of stages 1-4 and `all` (leg 2a already runs the whole of this
     # once), so they run only under `test-matrix.sh pre-release`. `release.sh test` runs the
-    # backend gate + smoke e2e + export capability + first-run + journeys; these two add what it
+    # backend gate + smoke e2e + first-run + journeys; these two add what it
     # lacks. 2a-overlays runs only the `overlay_gated` tests (watch, mock-asr) plus the search
     # harness, not the whole backend gate again, so it is safe to keep out of the stage-2 loop.
     "2a-overlays|pre|Pre-release — overlay-gated tests (watch, mock-asr) + --search-quality|scripts/run-dev-tests.sh --overlay-only --search-quality|standard"

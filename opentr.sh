@@ -1995,7 +1995,7 @@ parse_stack_options() {
 
 start_app() {
   start_resolve_environment "${1:-}"
-  shift "$START_ENV_SHIFT"
+  shift "${START_ENV_SHIFT:-0}"
 
   parse_stack_options start "$@"
 
@@ -2266,14 +2266,6 @@ start_app() {
     # Unconditional owner-only lock (issue #857) -- not reachable via
     # ensure_minio_kms_secret alone once a real key is already in place.
     ensure_env_permissions ".env"
-
-    # Fetch the NLTK corpora BEFORE de-hardlinking them: nothing else prefetches
-    # them, so they were fetched at runtime from inside the transcription and
-    # topic pipelines, which an airgapped deployment cannot do (issue #491).
-    ensure_nltk_corpora
-
-    # NLTK >= 3.10 refuses multiply-linked files (issue #491)
-    ensure_nltk_data_unlinked
   fi
 
   # Build compose file list based on environment and flags
@@ -2956,12 +2948,6 @@ reset_and_init() {
   ot_drain_gpu_workers "$COMPOSE_FILES"
   # shellcheck disable=SC2086
   docker compose $COMPOSE_FILES down -v
-
-  # Fetch the NLTK corpora BEFORE de-hardlinking them (issue #491).
-  ensure_nltk_corpora
-
-  # NLTK >= 3.10 refuses multiply-linked files (issue #491)
-  ensure_nltk_data_unlinked
 
   # Start all services - docker compose handles dependency ordering via depends_on.
   # --wait blocks until healthy (or timeout) so a failed startup is a non-zero

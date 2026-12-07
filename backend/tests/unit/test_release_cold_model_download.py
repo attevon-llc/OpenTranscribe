@@ -6,7 +6,7 @@ v0.6.0 shipped `scripts/download-models.py` with a `pyannote` group that exits 1
 empty cache on every host, CPU and GPU. Every release gate passed: the rehearsal installs
 unattended, which skips the download, then seeds a warm cache. v0.8.0 provisions engine-only
 (`scripts/download-models.sh`: `ot-engine models pull | convert | export-whisper | verify` for
-every set of `engine/models/manifest.toml`, plus the NLTK corpora), and the same hole would open
+every set of `engine/models/manifest.toml`, plus the punkt_tab data), and the same hole would open
 again if nothing ran that script from an empty cache.
 
 WHAT IS TESTED HERE (no docker, no network)
@@ -14,13 +14,12 @@ WHAT IS TESTED HERE (no docker, no network)
 * the oracle, `scripts/release-tests/lib/cold-model-download.py`, driven as bash drives it
   (subprocess): the per-unit artifact check against real directory trees built from the shipped
   manifest (wrong sizes, a missing converted output, a missing native export, a stale marker,
-  hardlinked nltk files), and the verdict mapping;
+  a missing punkt_tab), and the verdict mapping;
 * that the scenario runs the shipped script CPU-only against versioned images, with no token;
 * the REAL `65-rehearse.sh` in a scratch tree: Scenario D's evidence decides its three
   criteria AND the stage's exit code, and only a passing D hands its cache to Scenario A;
 * the scenario itself against a fake docker that behaves like the engine image (it writes what
-  pull, convert, export-whisper and verify write), including a hung run and the nltk hardlink
-  leg.
+  pull, convert, export-whisper and verify write), including a hung run.
 
 The live leg (the real images, real downloads) is the scenario itself.
 """
@@ -29,7 +28,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -54,7 +52,6 @@ CRITERIA_YAML = REPO_ROOT / "scripts" / "release" / "release-criteria.yaml"
 COLD_CRITERIA = (
     "cold-cache-model-download",
     "cold-cache-weights-present",
-    "cold-cache-nltk-hardlinks-fail-loudly",
 )
 
 #: A provisioning run that failed (rc 1) and logged three error lines.
@@ -174,11 +171,6 @@ def _stale_marker(cache: Path) -> None:
     marker_path.write_text(json.dumps(marker))
 
 
-def _hardlink_nltk(cache: Path) -> None:
-    src = cache / "nltk_data/corpora/stopwords/data.txt"
-    os.link(src, cache / "nltk_data/corpora/stopwords/linked.txt")
-
-
 DAMAGE: dict[str, tuple[str, Callable[[Path], None], str]] = {
     "pulled-file-wrong-size": ("engine", _truncate_a_pulled_file, "not the pinned size"),
     "converted-output-missing": ("engine", _remove_the_converted_output, "model.safetensors"),
@@ -189,7 +181,6 @@ DAMAGE: dict[str, tuple[str, Callable[[Path], None], str]] = {
         lambda c: (c / "engine" / "engine-provision.json").unlink(),
         "nothing was verified",
     ),
-    "nltk-hardlinked": ("nltk", _hardlink_nltk, "multiply-linked"),
     "nltk-missing": (
         "nltk",
         lambda c: shutil.rmtree(c / "nltk_data/tokenizers/punkt_tab"),
@@ -291,35 +282,20 @@ def test_an_unverified_image_can_fail_but_never_pass(tmp_path: Path) -> None:
     assert _outcome(failing, "download")[0] == "fail"
 
 
-@pytest.mark.parametrize("criterion", ["download", "weights", "nltk-hardlink"])
+@pytest.mark.parametrize("criterion", ["download", "weights"])
 def test_missing_or_empty_evidence_is_not_measured(tmp_path: Path, criterion: str) -> None:
     root = _evidence(tmp_path / "d", groups_tsv=None)
     assert _outcome(root, criterion)[0] == "not-measured"
-    name = {"download": "groups.tsv", "weights": "artifacts.tsv", "nltk-hardlink": "hardlink.tsv"}
+    name = {"download": "groups.tsv", "weights": "artifacts.tsv"}
     (root / name[criterion]).write_text("")
     assert _outcome(root, criterion)[0] == "not-measured"
-
-
-def test_an_unrecognised_hardlink_verdict_is_not_a_pass(tmp_path: Path) -> None:
-    root = _evidence(tmp_path / "d", groups_tsv=None)
-    (root / "hardlink.tsv").write_text("ok\tlooked fine\n")
-    assert _outcome(root, "nltk-hardlink")[0] == "not-measured"
-    (root / "hardlink.tsv").write_text("fail\texited 0 but left 3 multiply-linked file(s)\n")
-    assert _outcome(root, "nltk-hardlink") == (
-        "fail",
-        "exited 0 but left 3 multiply-linked file(s)",
-    )
-
-
-# ─── the scenario script's static contract ──────────────────────────────────
 
 
 def test_the_scenario_runs_the_shipped_script_cpu_only_against_versioned_images() -> None:
     code = "\n".join(line.split("#", 1)[0] for line in SCENARIO.read_text().splitlines())
     assert 'bash "$DOWNLOADER_SH" "$CACHE"' in code, "Scenario D must run download-models.sh itself"
-    assert '"$SHIM_DIR/docker" run' in code, "containers go through the labelling shim"
+    assert 'PATH="$SHIM_DIR:$PATH"' in code, "containers go through the labelling shim"
     assert "--gpus" not in code, "Scenario D must never request a GPU"
-    assert "NVIDIA_VISIBLE_DEVICES=void" in code
     assert "HUGGINGFACE_TOKEN" not in code, "the engine's sets are ungated: no token is passed"
     assert "opentranscribe-backend:${LOCAL_IMAGE_TAG}" in code
     assert "opentranscribe-engine:${LOCAL_IMAGE_TAG}" in code
@@ -404,7 +380,6 @@ _WRITE_EVIDENCE = """
 mkdir -p "$TEST_ROOT"
 printf 'provision\\t{run_rc}\\t1\\t0\\n' > "$TEST_ROOT/groups.tsv"
 printf 'engine\\tpass\\t\\nnltk\\tpass\\t\\n' > "$TEST_ROOT/artifacts.tsv"
-printf 'pass\\tnamed pathsec\\n' > "$TEST_ROOT/hardlink.tsv"
 echo "verified img" > "$TEST_ROOT/provenance.txt"
 exit {rc}
 """
@@ -553,23 +528,8 @@ suffix = name.split("-", 4)[-1] if name else "download-models"
 with log.open("a") as fh:
     fh.write(suffix + "\n")
 if suffix == "download-models":
-    for res in ("tokenizers/punkt_tab", "corpora/stopwords", "corpora/words",
-                "taggers/averaged_perceptron_tagger_eng", "chunkers/maxent_ne_chunker_tab"):
-        (nltk / res).mkdir(parents=True, exist_ok=True)
-        (nltk / res / "data.txt").write_text("x")
-if suffix == "nltk-hardlinked":
-    mode = os.environ.get("FAKE_HARDLINK", "pathsec")
-    refusal = ("Failed to download {p}: Security Violation [pathsec.open]: refusing "
-               "multiply-linked file '/nltk_data/x/{p}.zip' (st_nlink=2)")
-    if mode == "repair":
-        for f in nltk.rglob("*"):
-            if f.is_file():
-                data = f.read_bytes(); f.unlink(); f.write_bytes(data)
-        sys.exit(0)
-    print("[ERROR]   " + refusal.format(p="punkt_tab"))
-    if mode == "mixed":
-        print("[ERROR]   Failed to download words: HTTP Error 503: Service Unavailable")
-    sys.exit(1)
+    (nltk / "tokenizers/punkt_tab").mkdir(parents=True, exist_ok=True)
+    (nltk / "tokenizers/punkt_tab" / "data.txt").write_text("x")
 sys.exit(0)
 """
 
@@ -641,23 +601,3 @@ def test_a_hung_pull_hits_its_deadline_and_fails(tmp_path: Path) -> None:
     row = (root / "groups.tsv").read_text().split("\t")
     assert row[:2] == ["provision", "124"], row
     assert _outcome(root, "download")[0] == "fail"
-
-
-def test_the_hardlink_leg_never_links_the_cold_cache(tmp_path: Path) -> None:
-    _, root, out = _run_scenario(tmp_path)
-    assert (root / "hardlink.tsv").read_text().startswith("pass\t"), out
-    nltk = root / "cache" / "nltk_data"
-    files = [f for f in nltk.rglob("*") if f.is_file()]
-    assert files, "the fake downloader wrote nothing"
-    assert all(f.stat().st_nlink == 1 for f in files)
-    assert not (root / "hardlink").exists()
-
-
-@pytest.mark.parametrize(
-    ("mode", "verdict"), [("pathsec", "pass"), ("repair", "pass"), ("mixed", "fail")]
-)
-def test_the_hardlink_leg_accepts_only_a_pure_pathsec_failure_or_a_repair(
-    tmp_path: Path, mode: str, verdict: str
-) -> None:
-    _, root, out = _run_scenario(tmp_path, FAKE_HARDLINK=mode)
-    assert (root / "hardlink.tsv").read_text().split("\t")[0] == verdict, out

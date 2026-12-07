@@ -30,17 +30,12 @@
 #   3. Checks the resulting cache independently of the exit codes (lib/cold-model-download.py
 #      verify): every pulled and converted file at its pinned size, the exported native Whisper
 #      layout, a marker entry per set, and the NLTK resources.
-#   4. The nltk hardlink leg: `cp -al` the produced nltk_data, run the NLTK downloader against
-#      it, and require that it either fails NAMING pathsec, or exits 0 leaving a corpus nltk
-#      will open. Exit 0 over a tree nltk >= 3.10 refuses is the silent shape that cost a full
-#      rehearsal once (scripts/CLAUDE.md, "NEVER hardlink nltk_data").
-#
 # It binds no ports, uses no stock container names and needs no stack stopped, so it can run
 # beside the live deployment. 65-rehearse.sh runs it first and hands its cache to Scenario A,
 # which then installs from models the shipped downloader produced instead of the warm copy.
 #
 # EVIDENCE (under TEST_ROOT): groups.tsv (run, rc, seconds, error lines), artifacts.tsv (unit,
-# pass|fail, detail), hardlink.tsv (pass|fail, detail), provenance.txt, groups/provision.log,
+# pass|fail, detail), provenance.txt, groups/provision.log,
 # cache/ (the cold-produced cache), REPORT.md.
 #
 # Exit: 0 every check passed · 1 a check failed · 2 misuse · 3 precondition (no image, image not
@@ -54,8 +49,7 @@
 #      outright, provenance is then recorded UNVERIFIED and the run can never report a pass),
 #      OT_ENGINE_IMAGE (the engine image; same), DOWNLOADER_SH (a different download-models.sh,
 #      e.g. an unmerged fix; also UNVERIFIED), TEST_ROOT, OT_COLD_CACHE_PROVISION_TIMEOUT_S
-#      (the provisioning run, default 3600), OT_COLD_CACHE_PROBE_TIMEOUT_S (the hardlink leg,
-#      default 300), OT_COLD_CACHE_DEADLINE_S (whole run, default 5400). A run that hits a
+#      (the provisioning run, default 3600), OT_COLD_CACHE_DEADLINE_S (whole run, default 5400). A run that hits a
 #      deadline is a failure (rc 124) or, if never started, missing from groups.tsv
 #      (not-measured); a deadline can never produce a pass.
 #
@@ -88,7 +82,6 @@ DO_CLEANUP=0
 DO_DRY_RUN=0
 DO_PURGE=0
 PROVISION_TIMEOUT_S="${OT_COLD_CACHE_PROVISION_TIMEOUT_S:-3600}"
-PROBE_TIMEOUT_S="${OT_COLD_CACHE_PROBE_TIMEOUT_S:-300}"
 DEADLINE_S="${OT_COLD_CACHE_DEADLINE_S:-5400}"
 while (($# > 0)); do
     case "$1" in
@@ -128,7 +121,7 @@ purge_cache_dirs() {
     local blank=()
     [[ -n "$root" && -d "$root" ]] || return 0
     assert_own_root "$root"
-    rm -rf "$root/cache" "$root/hardlink" 2>/dev/null && return 0
+    rm -rf "$root/cache" 2>/dev/null && return 0
     image_id="$(docker image inspect --format '{{.Id}}' "${DOWNLOADER_IMAGE:-}" 2>/dev/null || true)"
     if [[ -z "$image_id" ]]; then
         gr_warn "could not remove $root/cache as this user and no local image to remove it with"
@@ -137,7 +130,7 @@ purge_cache_dirs() {
     # A locally built image names the stack's compose project; this helper must not.
     cl_blank_label_args blank "$image_id" || blank=()
     docker run --rm --no-healthcheck --name "ot-reltest-coldcache-purge-$$" \
-        ${blank[@]+"${blank[@]}"} --entrypoint rm -v "$root:/r" "$image_id" -rf /r/cache /r/hardlink
+        ${blank[@]+"${blank[@]}"} --entrypoint rm -v "$root:/r" "$image_id" -rf /r/cache
 }
 
 if ((DO_CLEANUP)); then
@@ -248,24 +241,9 @@ stop_own_containers() {
     local ids
     ids="$(docker ps -q --filter "label=$TEST_LABEL" 2>/dev/null || true)"
     [[ -n "$ids" ]] && printf '%s\n' "$ids" | xargs -r docker stop -t 10 >/dev/null 2>&1
-    rm -rf "$TEST_ROOT/hardlink" "$TEST_ROOT/shim" 2>/dev/null || true
+    rm -rf "$TEST_ROOT/shim" 2>/dev/null || true
 }
 trap stop_own_containers EXIT
-
-# One probe container (the hardlink leg), bounded, named, labelled by the same rules.
-run_in_image() {
-    local name="$1" limit="$2" rc=0; shift 2
-    local cname="ot-reltest-coldcache-$$-$name"
-    timeout --kill-after=30 "$limit" \
-        "$SHIM_DIR/docker" run --rm --name "$cname" -u "$(id -u):$(id -g)" \
-        -e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES= "$@" || rc=$?
-    if ((rc == 124 || rc == 137)); then
-        echo "[cold-cache] $name exceeded ${limit}s — stopping its container" >&2
-        docker stop -t 10 "$cname" >/dev/null 2>&1 || true
-        rc=124
-    fi
-    return "$rc"
-}
 
 # ─── 1. The shipped provisioning script, from an empty cache ────────────────
 # CONTAINER_UID_GID is the invoking user's, so the cache is removable without a container.
@@ -313,63 +291,6 @@ while IFS=$'\t' read -r g verdict detail; do
     if [[ "$verdict" == "pass" ]]; then gr_ok "artifacts: $g"; else gr_warn "artifacts: $g — $detail"; fi
 done <"$TEST_ROOT/artifacts.tsv"
 
-# ─── 3. nltk on a hardlink-seeded cache ─────────────────────────────────────
-hardlink_leg() {
-    local src="$CACHE/nltk_data" dst="$TEST_ROOT/hardlink/nltk_data"
-    if [[ -z "$(ls -A "$src" 2>/dev/null)" ]]; then
-        printf 'not-measured\tthe cold run produced no nltk_data to hardlink\n'
-        return
-    fi
-    mkdir -p "$TEST_ROOT/hardlink"
-    # Link a private COPY, never $src: hardlinking the cold cache itself raised st_nlink on the
-    # tree Scenario A then seeds from, and a death between here and the rm below left it that
-    # way. The EXIT trap removes $TEST_ROOT/hardlink on every path.
-    if ! cp -a "$src" "$TEST_ROOT/hardlink/orig" 2>/dev/null ||
-        ! cp -al "$TEST_ROOT/hardlink/orig" "$dst" 2>/dev/null; then
-        printf 'not-measured\tcp -al could not hardlink %s (protected_hardlinks?)\n' "$src"
-        return
-    fi
-    local rc=0 log="$TEST_ROOT/groups/nltk-hardlinked.log"
-    local scripts_dir
-    scripts_dir="$(dirname "$DOWNLOADER_SH")"
-    run_in_image nltk-hardlinked "$PROBE_TIMEOUT_S" -e NLTK_DATA=/nltk_data -v "$dst:/nltk_data" \
-        -v "$scripts_dir/download-models.py:/app/download-models.py:ro" \
-        -v "$scripts_dir/model_download:/app/model_download:ro" "$DOWNLOADER_IMAGE" \
-        python /app/download-models.py >"$log" 2>&1 || rc=$?
-    local linked=0
-    while IFS= read -r -d '' _; do linked=$((linked + 1)); done \
-        < <(find "$dst" -type f -links +1 -print0 2>/dev/null)
-    if ((rc == 124)); then
-        printf 'fail\tthe nltk group hung on a hardlinked cache (%ss deadline)\n' "$PROBE_TIMEOUT_S"
-    elif ((rc != 0)); then
-        # A loud failure counts only when EVERY package failure is nltk's pathsec refusal of a
-        # multiply-linked file under nltk_data. Any other cause is a different bug.
-        local failures refusals
-        failures="$(grep -c 'Failed to download [a-z_]*:' "$log" || true)"
-        refusals="$(grep -c 'Failed to download [a-z_]*: Security Violation \[pathsec\.open\]: refusing multiply-linked file .*nltk_data' "$log" || true)"
-        if ((failures > 0 && failures == refusals)); then
-            printf 'pass\texited %s; all %s package failure(s) are the pathsec refusal (fails loudly)\n' "$rc" "$failures"
-        else
-            printf 'fail\texited %s; %s of %s package failure(s) are the pathsec refusal (%s)\n' \
-                "$rc" "$refusals" "$failures" "$log"
-        fi
-    elif ((linked > 0)); then
-        printf 'fail\texited 0 but left %s multiply-linked file(s): nltk >= 3.10 refuses them at runtime\n' "$linked"
-    elif run_in_image nltk-load "$PROBE_TIMEOUT_S" -v "$dst:/nltk_data" "$DOWNLOADER_IMAGE" \
-        python -c 'import nltk; nltk.data.path.insert(0, "/nltk_data"); nltk.sent_tokenize("One. Two.")' \
-        >>"$log" 2>&1; then
-        printf 'pass\texited 0 and repaired the links; the corpus loads\n'
-    else
-        printf 'fail\texited 0 but the corpus does not load (%s)\n' "$log"
-    fi
-    rm -rf "$TEST_ROOT/hardlink"
-}
-hardlink_leg >"$TEST_ROOT/hardlink.tsv"
-hl_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion nltk-hardlink)"
-hl_verdict="${hl_v%%$'\t'*}"
-hl_detail="${hl_v#*$'\t'}"
-if [[ "$hl_verdict" == "pass" ]]; then gr_ok "nltk hardlink leg: $hl_detail"; else gr_warn "nltk hardlink leg: $hl_detail"; fi
-
 # ─── Verdict ────────────────────────────────────────────────────────────────
 download_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion download)"
 weights_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion weights)"
@@ -384,7 +305,6 @@ weights_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion weights)"
     echo "|---|---|---|"
     echo "| cold-cache-model-download | ${download_v%%$'\t'*} | ${download_v#*$'\t'} |"
     echo "| cold-cache-weights-present | ${weights_v%%$'\t'*} | ${weights_v#*$'\t'} |"
-    echo "| cold-cache-nltk-hardlinks-fail-loudly | $hl_verdict | $hl_detail |"
     echo
     echo "| run | rc | seconds |"
     echo "|---|---|---|"
@@ -393,11 +313,11 @@ weights_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion weights)"
 gr_log "report: $TEST_ROOT/REPORT.md"
 
 if [[ "${download_v%%$'\t'*}" == "pass" && "${weights_v%%$'\t'*}" == "pass" &&
-    "$hl_verdict" == "pass" && $verify_rc -eq 0 ]]; then
+    $verify_rc -eq 0 ]]; then
     gr_ok "Scenario D passed"
     exit 0
 fi
-if [[ "${download_v%%$'\t'*}" == "fail" || "${weights_v%%$'\t'*}" == "fail" || "$hl_verdict" == "fail" ]]; then
+if [[ "${download_v%%$'\t'*}" == "fail" || "${weights_v%%$'\t'*}" == "fail" ]]; then
     exit 1
 fi
 exit 3

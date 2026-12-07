@@ -479,6 +479,26 @@ fn the_gate_card_profile_reserves_no_external_memory() {
     assert_eq!(c.gpu.reserved_external_mb.value(), Some(&0));
 }
 
+/// speakrs' lease covers the diarization path as it runs on the card: its own arenas (2214 MiB
+/// peak for a 66-minute file) plus the gender classifier beside it (456 MiB at peak), which leases
+/// nothing of its own (GPUM, 2026-12-06). 2593 MiB did not cover the 2670 MiB of the two.
+#[test]
+fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
+    let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles/rtx3080ti-12g.toml");
+    let c = check_file(&profile).unwrap().config;
+    let vram = &c.models.speakrs_community1.vram;
+    let (weights, workspace) = (
+        *vram.weights_mb.value().unwrap(),
+        *vram.workspace_mb.value().unwrap(),
+    );
+    assert_eq!((weights, workspace), (33, 3016));
+    assert!(
+        weights + workspace >= 2214 + 456,
+        "the measured peak of speakrs and gender"
+    );
+}
+
 /// The Whisper rows are the native lane's measured footprint (GPUM, 8 lane groups: more than 2967
 /// and at most 3167 MiB), not the CTranslate2-era 1545 + 2830.
 #[test]

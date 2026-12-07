@@ -20,6 +20,10 @@ path = "src/bin/ot-live-sim.rs"
 name = "ot-engine-bench"
 path = "src/bin/ot-engine-bench.rs"
 
+[[bin]]
+name = "ot-live-fake-engine"
+path = "src/bin/ot-live-fake-engine.rs"
+
 [dependencies]
 base64.workspace = true
 clap.workspace = true

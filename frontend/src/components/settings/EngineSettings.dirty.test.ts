@@ -57,11 +57,12 @@ describe('EngineSettings - dirty state, translated options, headings', () => {
   it('offers one switch per engine family, all on by default', async () => {
     render(EngineSettings);
     await screen.findByLabelText('settings.engineSettings.familyWhisper');
-    for (const family of ['parakeet', 'whisper', 'external']) {
-      const toggle = screen.getByLabelText<HTMLInputElement>(
-        `settings.engineSettings.family${family[0].toUpperCase()}${family.slice(1)}`
-      );
-      expect(toggle.checked).toBe(true);
+    for (const key of [
+      'settings.engineSettings.familyParakeet',
+      'settings.engineSettings.familyWhisper',
+      'settings.engineSettings.familyExternal',
+    ]) {
+      expect(screen.getByLabelText<HTMLInputElement>(key).checked).toBe(true);
     }
   });
 

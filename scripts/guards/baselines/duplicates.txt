@@ -216,8 +216,7 @@ frontend/src/components/settings/ChatSettings.svelte	1	pre-existing duplicated b
 frontend/src/components/settings/ContentRedactionSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/DirectorySyncSettings.svelte	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/EmailConfigModal.svelte	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/EngineSettings.dirty.test.ts	5	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/EngineSettings.requireSidecar.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
+frontend/src/components/settings/EngineSettings.dirty.test.ts	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/InstancePrivacyCard.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/IssueRow.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/LLMBudgetAdminCard.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

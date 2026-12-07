@@ -5844,13 +5844,6 @@
   "settings.localModels.ofBytes": "{{done}} von {{total}}",
   "settings.localModels.freeSpace": "Freier Speicherplatz: {{free}}",
   "settings.localModels.oneAtATime": "Es wird immer nur ein Modell heruntergeladen. Starten Sie das nächste, wenn dieses fertig ist, oder brechen Sie es ab.",
-  "settings.localModels.restarting": "Der Transkriptions-Worker wird neu gestartet ...",
-  "settings.localModels.jobsRunning": "Aktuell laufende Aufträge, die zuerst abgeschlossen werden: {{count}}",
-  "settings.localModels.running": "{{model}} läuft",
-  "settings.localModels.notReportedYet": "Der Worker hat {{model}} noch nicht gemeldet. Er wechselt, sobald die laufenden Aufträge abgeschlossen sind.",
-  "settings.localModels.activateDialog.title": "Transkriptionsmodell wechseln",
-  "settings.localModels.activateDialog.message": "Der Wechsel zu {{model}} startet den Transkriptions-Worker neu. Laufende Aufträge werden zuerst abgeschlossen; neue Aufträge warten und verwenden dann das neue Modell.",
-  "settings.localModels.activateDialog.confirm": "Worker neu starten und wechseln",
   "settings.localModels.toast.completed": "{{model}} heruntergeladen",
   "settings.localModels.toast.failed": "Download von {{model}} fehlgeschlagen",
   "settings.localModels.toast.cancelled": "Download von {{model}} abgebrochen",
@@ -6503,5 +6496,6 @@
   "settings.engineSettings.familiesHelp": "Schalten Sie eine Familie ab, damit dieser Server sie nicht mehr nutzt. Dateien, die eine abgeschaltete Familie brauchen, werden abgelehnt statt anderswo ausgeführt.",
   "settings.engineSettings.familyParakeet": "Parakeet (schnelle Transkription)",
   "settings.engineSettings.familyWhisper": "Whisper (über 100 Sprachen)",
-  "settings.engineSettings.familyExternal": "Extern (Sprechererkennung und Cloud-Modelle)"
+  "settings.engineSettings.familyExternal": "Extern (Sprechererkennung und Cloud-Modelle)",
+  "settings.localModels.activated": "{{model}} ist aktiv. Es wird ab der nächsten Datei verwendet."
 }

@@ -5757,13 +5757,6 @@
   "settings.localModels.ofBytes": "{{done}} / {{total}}",
   "settings.localModels.freeSpace": "可用磁盘空间：{{free}}",
   "settings.localModels.oneAtATime": "一次只能下载一个模型。请在当前下载完成后再开始下一个，或先取消它。",
-  "settings.localModels.restarting": "正在重启转录 worker……",
-  "settings.localModels.jobsRunning": "当前正在运行、将先完成的任务数：{{count}}",
-  "settings.localModels.running": "正在运行 {{model}}",
-  "settings.localModels.notReportedYet": "Worker 尚未报告 {{model}}。正在运行的任务完成后它将切换。",
-  "settings.localModels.activateDialog.title": "切换转录模型",
-  "settings.localModels.activateDialog.message": "切换到 {{model}} 会重启转录 worker。正在运行的任务会先完成；新任务将等待，然后使用新模型。",
-  "settings.localModels.activateDialog.confirm": "重启 worker 并切换",
   "settings.localModels.toast.completed": "{{model}} 已下载",
   "settings.localModels.toast.failed": "{{model}} 下载失败",
   "settings.localModels.toast.cancelled": "{{model}} 的下载已取消",
@@ -6413,5 +6406,6 @@
   "settings.engineSettings.familiesHelp": "关闭某个系列后，此服务器将不再使用它。需要已关闭系列的文件会被拒绝，而不会在其他地方运行。",
   "settings.engineSettings.familyParakeet": "Parakeet（快速转写）",
   "settings.engineSettings.familyWhisper": "Whisper（支持 100 多种语言）",
-  "settings.engineSettings.familyExternal": "外部（说话人检测和云端模型）"
+  "settings.engineSettings.familyExternal": "外部（说话人检测和云端模型）",
+  "settings.localModels.activated": "{{model}} 已启用，将从下一个文件起使用。"
 }

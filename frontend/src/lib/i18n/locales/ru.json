@@ -6011,13 +6011,6 @@
   "settings.localModels.ofBytes": "{{done}} из {{total}}",
   "settings.localModels.freeSpace": "Свободное место на диске: {{free}}",
   "settings.localModels.oneAtATime": "Одновременно скачивается только одна модель. Запустите следующую, когда эта завершится, или отмените скачивание.",
-  "settings.localModels.restarting": "Перезапуск рабочего процесса транскрибирования...",
-  "settings.localModels.jobsRunning": "Выполняющиеся задачи, которые завершатся первыми: {{count}}",
-  "settings.localModels.running": "Работает: {{model}}",
-  "settings.localModels.notReportedYet": "Рабочий процесс ещё не сообщил о модели {{model}}. Переключение произойдёт после завершения выполняющихся задач.",
-  "settings.localModels.activateDialog.title": "Переключение модели транскрибирования",
-  "settings.localModels.activateDialog.message": "При переключении на {{model}} рабочий процесс транскрибирования будет перезапущен. Выполняющиеся задачи завершатся первыми; новые задачи подождут и затем будут использовать новую модель.",
-  "settings.localModels.activateDialog.confirm": "Перезапустить и переключить",
   "settings.localModels.toast.completed": "Модель {{model}} скачана",
   "settings.localModels.toast.failed": "Не удалось скачать модель {{model}}",
   "settings.localModels.toast.cancelled": "Скачивание модели {{model}} отменено",
@@ -6683,5 +6676,6 @@
   "settings.engineSettings.familiesHelp": "Отключите семейство, чтобы сервер перестал его использовать. Файлы, которым нужно отключённое семейство, отклоняются, а не обрабатываются в другом месте.",
   "settings.engineSettings.familyParakeet": "Parakeet (быстрая транскрипция)",
   "settings.engineSettings.familyWhisper": "Whisper (более 100 языков)",
-  "settings.engineSettings.familyExternal": "Внешний (определение говорящих и облачные модели)"
+  "settings.engineSettings.familyExternal": "Внешний (определение говорящих и облачные модели)",
+  "settings.localModels.activated": "{{model}} активна. Она используется начиная со следующего файла."
 }

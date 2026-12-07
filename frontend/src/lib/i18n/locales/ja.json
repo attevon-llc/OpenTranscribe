@@ -5757,13 +5757,6 @@
   "settings.localModels.ofBytes": "{{done}} / {{total}}",
   "settings.localModels.freeSpace": "ディスクの空き容量: {{free}}",
   "settings.localModels.oneAtATime": "ダウンロードできるモデルは一度に 1 つです。このダウンロードが終わってから次を開始するか、キャンセルしてください。",
-  "settings.localModels.restarting": "文字起こしワーカーを再起動しています...",
-  "settings.localModels.jobsRunning": "先に完了する実行中のジョブ: {{count}} 件",
-  "settings.localModels.running": "{{model}} を実行中",
-  "settings.localModels.notReportedYet": "ワーカーはまだ {{model}} を報告していません。実行中のジョブが完了すると切り替わります。",
-  "settings.localModels.activateDialog.title": "文字起こしモデルを切り替える",
-  "settings.localModels.activateDialog.message": "{{model}} に切り替えると、文字起こしワーカーが再起動されます。実行中のジョブは先に完了し、新しいジョブは待機してから新しいモデルを使用します。",
-  "settings.localModels.activateDialog.confirm": "ワーカーを再起動して切り替える",
   "settings.localModels.toast.completed": "{{model}} をダウンロードしました",
   "settings.localModels.toast.failed": "{{model}} のダウンロードに失敗しました",
   "settings.localModels.toast.cancelled": "{{model}} のダウンロードをキャンセルしました",
@@ -6413,5 +6406,6 @@
   "settings.engineSettings.familiesHelp": "ファミリーをオフにすると、このサーバーはそれを使わなくなります。オフにしたファミリーが必要なファイルは、別の場所で実行されず拒否されます。",
   "settings.engineSettings.familyParakeet": "Parakeet（高速文字起こし）",
   "settings.engineSettings.familyWhisper": "Whisper（100 以上の言語）",
-  "settings.engineSettings.familyExternal": "外部（話者検出とクラウドモデル）"
+  "settings.engineSettings.familyExternal": "外部（話者検出とクラウドモデル）",
+  "settings.localModels.activated": "{{model}} を有効にしました。次のファイルから使用されます。"
 }

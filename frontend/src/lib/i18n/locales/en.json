@@ -5844,13 +5844,6 @@
   "settings.localModels.ofBytes": "{{done}} of {{total}}",
   "settings.localModels.freeSpace": "Free disk space: {{free}}",
   "settings.localModels.oneAtATime": "One model downloads at a time. Start the next one when this one finishes, or cancel it.",
-  "settings.localModels.restarting": "Restarting the transcription worker...",
-  "settings.localModels.jobsRunning": "Jobs running now, which finish first: {{count}}",
-  "settings.localModels.running": "Running {{model}}",
-  "settings.localModels.notReportedYet": "The worker has not reported {{model}} yet. It switches once the running jobs finish.",
-  "settings.localModels.activateDialog.title": "Switch transcription model",
-  "settings.localModels.activateDialog.message": "Switching to {{model}} restarts the transcription worker. Jobs that are running finish first; new jobs wait and then use the new model.",
-  "settings.localModels.activateDialog.confirm": "Restart worker and switch",
   "settings.localModels.toast.completed": "{{model}} downloaded",
   "settings.localModels.toast.failed": "Download of {{model}} failed",
   "settings.localModels.toast.cancelled": "Download of {{model}} cancelled",
@@ -6503,5 +6496,6 @@
   "settings.engineSettings.familiesHelp": "Turn a family off to stop this server using it. Files that need a family you turned off are refused instead of run elsewhere.",
   "settings.engineSettings.familyParakeet": "Parakeet (fast transcription)",
   "settings.engineSettings.familyWhisper": "Whisper (100+ languages)",
-  "settings.engineSettings.familyExternal": "External (speaker detection and cloud-hosted models)"
+  "settings.engineSettings.familyExternal": "External (speaker detection and cloud-hosted models)",
+  "settings.localModels.activated": "{{model}} is active. It is used from the next file."
 }

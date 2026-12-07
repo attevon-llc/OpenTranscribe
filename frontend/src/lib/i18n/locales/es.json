@@ -5931,13 +5931,6 @@
   "settings.localModels.ofBytes": "{{done}} de {{total}}",
   "settings.localModels.freeSpace": "Espacio libre en disco: {{free}}",
   "settings.localModels.oneAtATime": "Solo se descarga un modelo a la vez. Inicie el siguiente cuando termine este o cancélelo.",
-  "settings.localModels.restarting": "Reiniciando el worker de transcripción...",
-  "settings.localModels.jobsRunning": "Trabajos en ejecución que terminan primero: {{count}}",
-  "settings.localModels.running": "Ejecutando {{model}}",
-  "settings.localModels.notReportedYet": "El worker aún no ha informado de {{model}}. Cambiará cuando terminen los trabajos en ejecución.",
-  "settings.localModels.activateDialog.title": "Cambiar el modelo de transcripción",
-  "settings.localModels.activateDialog.message": "Cambiar a {{model}} reinicia el worker de transcripción. Los trabajos en ejecución terminan primero; los nuevos esperan y luego usan el modelo nuevo.",
-  "settings.localModels.activateDialog.confirm": "Reiniciar el worker y cambiar",
   "settings.localModels.toast.completed": "{{model}} descargado",
   "settings.localModels.toast.failed": "Falló la descarga de {{model}}",
   "settings.localModels.toast.cancelled": "Descarga de {{model}} cancelada",
@@ -6593,5 +6586,6 @@
   "settings.engineSettings.familiesHelp": "Desactive una familia para que este servidor deje de usarla. Los archivos que necesiten una familia desactivada se rechazan en lugar de ejecutarse en otro lugar.",
   "settings.engineSettings.familyParakeet": "Parakeet (transcripción rápida)",
   "settings.engineSettings.familyWhisper": "Whisper (más de 100 idiomas)",
-  "settings.engineSettings.familyExternal": "Externo (detección de hablantes y modelos en la nube)"
+  "settings.engineSettings.familyExternal": "Externo (detección de hablantes y modelos en la nube)",
+  "settings.localModels.activated": "{{model}} está activo. Se usa desde el siguiente archivo."
 }

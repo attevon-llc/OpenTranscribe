@@ -5844,13 +5844,6 @@
   "settings.localModels.ofBytes": "{{done}} van {{total}}",
   "settings.localModels.freeSpace": "Vrije schijfruimte: {{free}}",
   "settings.localModels.oneAtATime": "Er wordt steeds één model tegelijk gedownload. Start het volgende als dit klaar is, of annuleer het.",
-  "settings.localModels.restarting": "De transcriptiewerker wordt opnieuw gestart...",
-  "settings.localModels.jobsRunning": "Taken die nu lopen en eerst worden afgerond: {{count}}",
-  "settings.localModels.running": "{{model}} actief",
-  "settings.localModels.notReportedYet": "De werker heeft {{model}} nog niet gemeld. Hij wisselt zodra de lopende taken klaar zijn.",
-  "settings.localModels.activateDialog.title": "Transcriptiemodel wisselen",
-  "settings.localModels.activateDialog.message": "Wisselen naar {{model}} start de transcriptiewerker opnieuw. Lopende taken worden eerst afgerond; nieuwe taken wachten en gebruiken daarna het nieuwe model.",
-  "settings.localModels.activateDialog.confirm": "Werker herstarten en wisselen",
   "settings.localModels.toast.completed": "{{model}} gedownload",
   "settings.localModels.toast.failed": "Download van {{model}} mislukt",
   "settings.localModels.toast.cancelled": "Download van {{model}} geannuleerd",
@@ -6503,5 +6496,6 @@
   "settings.engineSettings.familiesHelp": "Zet een familie uit zodat deze server die niet meer gebruikt. Bestanden die een uitgeschakelde familie nodig hebben, worden geweigerd in plaats van elders uitgevoerd.",
   "settings.engineSettings.familyParakeet": "Parakeet (snelle transcriptie)",
   "settings.engineSettings.familyWhisper": "Whisper (meer dan 100 talen)",
-  "settings.engineSettings.familyExternal": "Extern (sprekerdetectie en cloudmodellen)"
+  "settings.engineSettings.familyExternal": "Extern (sprekerdetectie en cloudmodellen)",
+  "settings.localModels.activated": "{{model}} is actief. Het wordt gebruikt vanaf het volgende bestand."
 }

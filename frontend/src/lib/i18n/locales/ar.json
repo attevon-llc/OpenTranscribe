@@ -6192,13 +6192,6 @@
   "settings.localModels.ofBytes": "{{done}} من {{total}}",
   "settings.localModels.freeSpace": "مساحة القرص الحرة: {{free}}",
   "settings.localModels.oneAtATime": "يُنزَّل نموذج واحد فقط في كل مرة. ابدأ النموذج التالي عند انتهاء هذا، أو ألغِه.",
-  "settings.localModels.restarting": "جارٍ إعادة تشغيل عامل النسخ...",
-  "settings.localModels.jobsRunning": "المهام الجارية الآن التي ستنتهي أولًا: {{count}}",
-  "settings.localModels.running": "يعمل {{model}}",
-  "settings.localModels.notReportedYet": "لم يُبلغ العامل عن {{model}} بعد. سيتبدّل بمجرد انتهاء المهام الجارية.",
-  "settings.localModels.activateDialog.title": "تبديل نموذج النسخ",
-  "settings.localModels.activateDialog.message": "يؤدي التبديل إلى {{model}} إلى إعادة تشغيل عامل النسخ. تنتهي المهام الجارية أولًا، وتنتظر المهام الجديدة ثم تستخدم النموذج الجديد.",
-  "settings.localModels.activateDialog.confirm": "إعادة تشغيل العامل والتبديل",
   "settings.localModels.toast.completed": "تم تنزيل {{model}}",
   "settings.localModels.toast.failed": "فشل تنزيل {{model}}",
   "settings.localModels.toast.cancelled": "أُلغي تنزيل {{model}}",
@@ -6863,5 +6856,6 @@
   "settings.engineSettings.familiesHelp": "أوقف عائلة لكي يتوقف هذا الخادم عن استخدامها. تُرفض الملفات التي تحتاج إلى عائلة موقوفة بدلًا من تشغيلها في مكان آخر.",
   "settings.engineSettings.familyParakeet": "Parakeet (نسخ سريع)",
   "settings.engineSettings.familyWhisper": "Whisper (أكثر من 100 لغة)",
-  "settings.engineSettings.familyExternal": "خارجي (اكتشاف المتحدثين ونماذج سحابية)"
+  "settings.engineSettings.familyExternal": "خارجي (اكتشاف المتحدثين ونماذج سحابية)",
+  "settings.localModels.activated": "النموذج {{model}} نشط. سيُستخدم ابتداءً من الملف التالي."
 }

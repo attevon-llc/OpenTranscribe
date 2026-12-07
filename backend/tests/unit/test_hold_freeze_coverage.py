@@ -395,6 +395,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "llm_status.py::test_llm_connection",
             "local_models.py::start_local_model_download",
             "local_models.py::cancel_local_model_download",
+            "local_models.py::accept_model_licence",
             "media_mirror_settings.py::update_mirror_settings",
             "media_mirror_settings.py::test_mirror_s3_connection",
             "media_mirror_settings.py::run_mirror_now",

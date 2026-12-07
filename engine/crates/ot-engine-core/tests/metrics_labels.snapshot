@@ -24,6 +24,7 @@ ot_engine_model_batch_size model,op
 ot_engine_model_compute_seconds model,op,phase
 ot_engine_model_exec_count_total model,op
 ot_engine_model_inference_count_total model,op
+ot_engine_model_load_failures_total model,reason
 ot_engine_model_loaded model
 ot_engine_model_pending model,class
 ot_engine_model_queue_seconds model,class

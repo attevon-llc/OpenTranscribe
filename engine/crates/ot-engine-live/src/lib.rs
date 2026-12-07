@@ -9,6 +9,8 @@
 //!   refused at once, never queued behind batch work;
 //! - [`ring`], [`clock`], [`sink`]: the PCM ring, session time and the clock offset, and the
 //!   bounded outbound event channel;
+//! - [`voiceprint`]: the host voiceprint index, its sync with the API and the live speaker
+//!   matcher (L4-G1);
 //! - `session` and [`ws`]: the session loop and the route;
 //! - [`asr`] and [`parts`]: the seams the ASR, diarization, voiceprint and archive lanes plug
 //!   into; [`control`]: the engine → Python calls; [`revoke`]: revocation of open sessions.
@@ -35,4 +37,5 @@ pub mod sink;
 pub mod slots;
 #[cfg(feature = "test-support")]
 pub mod testing;
+pub mod voiceprint;
 pub mod ws;

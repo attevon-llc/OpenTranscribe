@@ -411,6 +411,7 @@ fn open_ident(
     let matcher = svc.parts.ident.as_ref().filter(|_| claims.vp)?;
     let cfg = IdSessionCfg {
         session_token: token.to_owned(),
+        owner: claims.fk.clone(),
         identity_display: claims.idp,
         sink: sink.clone(),
     };

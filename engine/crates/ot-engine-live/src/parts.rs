@@ -45,6 +45,8 @@ pub trait DiarSession: Send {
 pub struct IdSessionCfg {
     /// The live token, presented to Python on every `LiveControl` call.
     pub session_token: String,
+    /// The token's fairness key: the owner part of the session's voiceprint scope.
+    pub owner: String,
     /// How a HIGH match is shown.
     pub identity_display: IdentityDisplay,
     /// Where events go.
@@ -61,8 +63,24 @@ pub trait IdentityMatcher: Send + Sync {
     fn open(&self, cfg: &IdSessionCfg) -> Result<Box<dyn IdSession>, LiveError>;
 }
 
+/// One generic speaker's running centroid, as the diarizer aggregates it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeakerCentroid {
+    /// The generic speaker number.
+    pub speaker: u32,
+    /// The running sum of the speaker's embeddings (256 f32). The matcher normalises it; a sum
+    /// that cannot be normalised is not matched.
+    pub sum: Vec<f32>,
+    /// Clean speech the sum rests on, seconds.
+    pub evidence_s: f32,
+}
+
 /// One session's matcher.
 pub trait IdSession: Send {
+    /// A diarization tick at `at` changed these speakers' centroids. Must not block: the
+    /// matcher queues it and drops it when it is behind, because the next tick carries newer
+    /// sums.
+    fn on_centroids(&mut self, at: SessionTime, speakers: &[SpeakerCentroid]);
     /// The user confirmed (or cleared) `profile_uuid` for generic speaker `speaker`.
     fn on_pin(&mut self, speaker: u32, profile_uuid: Option<&str>);
     /// The session is stopping.

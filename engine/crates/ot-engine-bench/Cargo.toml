@@ -1,6 +1,6 @@
 [package]
 name = "ot-engine-bench"
-description = "Live load harness: paced simulated streams against /v1/live, and a scripted fake engine for tests."
+description = "Load harness: paced simulated streams against /v1/live (ot-live-sim), and the profile tuner (ot-engine-bench tune)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,22 +16,32 @@ path = "src/lib.rs"
 name = "ot-live-sim"
 path = "src/bin/ot-live-sim.rs"
 
+[[bin]]
+name = "ot-engine-bench"
+path = "src/bin/ot-engine-bench.rs"
+
 [dependencies]
 base64.workspace = true
 clap.workspace = true
 ed25519-dalek.workspace = true
 futures-util.workspace = true
 hound.workspace = true
+ot-engine-config.workspace = true
 reqwest = { workspace = true, features = ["json"] }
+# SIGTERM to a cell runner that overran its limit; never SIGKILL (clippy.toml).
+rustix = { workspace = true, features = ["process"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time", "fs", "io-util"] }
 tokio-tungstenite.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
+tempfile.workspace = true
 # Virtual time for the pacer tests (`start_paused`, `advance`).
 tokio = { workspace = true, features = ["test-util"] }
 

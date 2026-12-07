@@ -10,6 +10,7 @@
 //! - [`client`]: one simulated stream, end to end.
 //! - [`mint`]: the session token, from a local test key or from the application's API.
 //! - [`report`]: the `ot-live-run/v1` log the scorer reads.
+//! - [`tune`]: the profile tuner (`ot-engine-bench tune`).
 //!
 //! The wire types here are written from the plan's section 3.4 until `ot-engine-live` merges,
 //! and are then replaced by its `protocol` module (a drift test against `live.schema.json` takes
@@ -21,3 +22,4 @@ pub mod pacer;
 pub mod protocol;
 pub mod report;
 pub mod schedule;
+pub mod tune;

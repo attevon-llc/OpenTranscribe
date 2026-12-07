@@ -24,6 +24,8 @@
 #                        FP32 reference: hours per file, use --limit-windows)
 #   --limit-windows N    decode only the first N windows per file on the native side (a path
 #                        check: its scores cover a fraction of each file and are not comparable)
+#   --bench-bin PATH     run this prebuilt ot-whisper-bench instead of `cargo run` (an INT8 model needs
+#                        a build with `--features kernels,int8`, which needs the patched cudakit)
 #   --dry-run            print the commands and run none
 #   --step-timeout-min N budget of each step in minutes (default 60)
 #   -h, --help
@@ -41,7 +43,7 @@ source "$here/leg-common.sh"
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 gpu="" model="turbo" beam=5 out="" models_dir="${WN_MODELS_DIR:-}" fw_dir="${WN_FW_MODELS_DIR:-}"
-refs="" device="cuda" limit="" step_timeout=60 windows_from=""
+refs="" device="cuda" limit="" step_timeout=60 windows_from="" bench_bin=""
 while (($#)); do
     case "$1" in
         --gpu)
@@ -73,6 +75,9 @@ while (($#)); do
             ;;
         --limit-windows)
             limit="${2:-}"; shift 2
+            ;;
+        --bench-bin)
+            bench_bin="${2:-}"; shift 2
             ;;
         --dry-run)
             LEG_DRY_RUN=1; shift
@@ -134,6 +139,10 @@ audio_root() {
 # --gpu is an nvidia-smi index; CUDA numbers devices that way only under PCI_BUS_ID.
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
 bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --features kernels --)
+if [[ -n "$bench_bin" ]]; then
+    ((LEG_DRY_RUN == 1)) || [[ -x "$bench_bin" ]] || leg_die "--bench-bin '$bench_bin' is not an executable"
+    bench=("$bench_bin")
+fi
 plan="$(python3 "$here/baseline3.py" plan --manifest "$manifest")"
 recording_ids=""
 

@@ -68,7 +68,7 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
     } = wiring;
     let engine_id = recogniser.descriptor().engine_id.clone();
     components.transcription_models.push(engine_id.clone());
-    components.live_asr.push(recogniser.live_source());
+    components.live_asr.extend(recogniser.live_sources());
     components.loaded_models.push(engine_id);
     components
         .health

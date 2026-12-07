@@ -186,15 +186,20 @@ impl Recogniser {
         self
     }
 
-    /// What live sessions need of this recogniser: its backend, its language identification and
-    /// the VAD pool their endpointers lease models from.
+    /// What live sessions need of this recogniser, one source per family: the Whisper model,
+    /// then the default Parakeet model when one is loaded (a live session asks for a family,
+    /// never a model). Each carries the Whisper language identification and the VAD pool the
+    /// sessions' endpointers lease models from.
     #[must_use]
-    pub fn live_source(&self) -> crate::live_asr::LiveAsrSource {
-        crate::live_asr::LiveAsrSource {
-            backend: Arc::clone(&self.backend),
-            identifier: Arc::clone(&self.lid),
-            vad: Arc::clone(&self.vad),
-        }
+    pub fn live_sources(&self) -> Vec<crate::live_asr::LiveAsrSource> {
+        std::iter::once(&self.backend)
+            .chain(self.parakeet.first().map(|m| &m.backend))
+            .map(|backend| crate::live_asr::LiveAsrSource {
+                backend: Arc::clone(backend),
+                identifier: Arc::clone(&self.lid),
+                vad: Arc::clone(&self.vad),
+            })
+            .collect()
     }
 
     /// The Whisper model.

@@ -34,7 +34,7 @@ use crate::asr::VadPool;
 pub struct LiveAsrSource {
     /// The model's backend, the one batch jobs run on.
     pub backend: Arc<dyn AsrBackend>,
-    /// The same model's language identification.
+    /// The engine's language identification (Whisper's; a Parakeet decoder does not use it).
     pub identifier: Arc<dyn LanguageIdentifier>,
     /// The VAD models the sessions' endpointers lease.
     pub vad: Arc<VadPool>,
@@ -84,7 +84,12 @@ fn start(
     );
     let (decoder, cover): (Arc<dyn FamilyDecoder>, LanguageCover) = match family {
         Family::Parakeet => {
-            let max = cfg.models.parakeet_tdt_0_6b_v3.batching.live_open_max_batch;
+            // The table of the model this source serves (v3 by default, v2 when only it loaded).
+            let model = &source.backend.descriptor().engine_id;
+            let max = crate::parakeet::model_table(cfg, model)
+                .map_err(LiveError::Failed)?
+                .batching
+                .live_open_max_batch;
             let d = ParakeetDecoder::new(Arc::clone(&source.backend), jobs, max as usize)?;
             let cover = d.languages();
             (Arc::new(d), cover)

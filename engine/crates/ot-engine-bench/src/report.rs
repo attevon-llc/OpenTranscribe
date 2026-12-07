@@ -92,6 +92,15 @@ impl<W: Write> Recorder<W> {
         self.out.write_all(b"\n")
     }
 
+    /// Flushes the sink.
+    ///
+    /// # Errors
+    ///
+    /// The sink's I/O error.
+    pub fn flush(&mut self) -> std::io::Result<()> {
+        self.out.flush()
+    }
+
     /// Flushes and returns the sink.
     ///
     /// # Errors

@@ -10,9 +10,12 @@
 //! - [`protocol`]: the client side of the wire format (`start`, `clock`, the 20-byte audio header).
 //! - [`client`]: one simulated stream, end to end.
 //! - [`mint`]: the session token, from a local test key or from the application's API.
+//! - [`mint_args`]: the flags that choose a token source, shared by the binaries.
 //! - [`report`]: the `ot-live-run/v1` log the scorer reads.
+//! - [`sim`]: plays a plan's sessions and hands every logged line to its sinks.
 //! - [`tune`]: the profile tuner (`ot-engine-bench tune`).
-//! - [`fake_engine`]: the scripted server.
+//! - [`fake_engine`]: the scripted live server; [`fake_batch`]: the fake batch engine of the cell
+//!   runner's tests.
 //!
 //! The wire types here are written from the plan's section 3.4 until `ot-engine-live` merges,
 //! and are then replaced by its `protocol` module (a drift test against `live.schema.json` takes
@@ -21,8 +24,10 @@
 pub mod client;
 pub mod fake_engine;
 pub mod mint;
+pub mod mint_args;
 pub mod pacer;
 pub mod protocol;
 pub mod report;
 pub mod schedule;
+pub mod sim;
 pub mod tune;

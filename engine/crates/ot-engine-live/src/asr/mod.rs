@@ -3,8 +3,10 @@
 //! One [`LiveAsr`] per engine kind, shared by all its sessions; it owns an OS thread (GPU work
 //! never runs on a tokio worker) and each [`AsrSession`] hands it ticks over a bounded channel.
 //! `on_audio` and `on_stop` are called from the session task and must not block. L4-B1
-//! (`streaming.rs`) and L4-B2 (`redecode.rs`) implement it; their model launches enter the
+//! (`streaming.rs`) and L4-B2 (`redecode.rs`, `parakeet.rs`, `whisper.rs`) implement it; their model launches enter the
 //! model runners as class `Live`, above every batch class.
+
+pub mod decoder;
 
 use std::sync::Arc;
 

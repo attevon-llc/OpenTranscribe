@@ -7,8 +7,11 @@
 //! more is refused as busy. The [`Playback::sweep`] tick ends the jobs of idle sessions, forgets
 //! sessions past their TTL, and sweeps the cache.
 
+mod fallback;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use sha2::{Digest as _, Sha256};
@@ -145,6 +148,9 @@ struct FileState {
     failure: Mutex<Option<PlaybackError>>,
     /// Bumped when a preparation ends, for the requests waiting on it.
     settled: watch::Sender<u64>,
+    /// A job on the card failed for this file: its sessions decode and encode on the CPU from now
+    /// on, instead of trying the card and failing again.
+    gpu_failed: AtomicBool,
 }
 
 struct Session {
@@ -304,6 +310,7 @@ impl Playback {
                     copy: OnceCell::new(),
                     failure: Mutex::new(None),
                     settled: watch::Sender::new(0),
+                    gpu_failed: AtomicBool::new(false),
                 })
             }))
         };
@@ -551,7 +558,16 @@ impl Playback {
             if s.rendition.route == route && (s.pipeline_chosen || route != Route::Video) {
                 return Ok(());
             }
-            (s.file.clone(), s.rendition, s.policy)
+            let gpu_failed = table
+                .files
+                .get(&s.file)
+                .is_some_and(|f| f.gpu_failed.load(Ordering::Relaxed));
+            let policy = if gpu_failed {
+                EncoderPolicy::Cpu
+            } else {
+                s.policy
+            };
+            (s.file.clone(), s.rendition, policy)
         };
         rendition.route = route;
         rendition.pipeline = PlaybackPipeline::Cpu;
@@ -604,12 +620,12 @@ impl Playback {
     /// [`PlaybackError`].
     pub async fn init(&self, sid: &str) -> Result<PathBuf, PlaybackError> {
         let plan = self.ready(sid).await?;
-        let files = self.files_of(sid)?;
-        let path = files.init_path();
-        if !path_exists(&path).await {
-            self.ensure_job(sid, 0, plan).await?;
+        let path = self.files_of(sid)?.init_path();
+        if path_exists(&path).await {
+            return Ok(path);
         }
-        self.wait_for(sid, &files, &path).await
+        self.produce(sid, 0, &plan, |files, _| files.init_path())
+            .await
     }
 
     /// Segment `n` of `sid`, starting or restarting its job when it is not cached.
@@ -621,8 +637,7 @@ impl Playback {
         if n >= plan.count() {
             return Err(PlaybackError::NotFound);
         }
-        let files = self.files_of(sid)?;
-        let path = files.segment_path(n);
+        let path = self.files_of(sid)?.segment_path(n);
         let cached = path_exists(&path).await;
         self.metrics.cache_request(cached);
         if cached {
@@ -635,8 +650,8 @@ impl Playback {
             }
             return Ok(path);
         }
-        self.ensure_job(sid, n, plan).await?;
-        self.wait_for(sid, &files, &path).await
+        self.produce(sid, n, &plan, |files, n| files.segment_path(n))
+            .await
     }
 
     fn files_of(&self, sid: &str) -> Result<Arc<RenditionFiles>, PlaybackError> {
@@ -768,19 +783,34 @@ impl Playback {
             });
         };
         self.adopt(sid, route, &probe)?;
-        let progress = lock(&self.table)
+        let mut progress = lock(&self.table)
             .sessions
             .get(sid)
             .and_then(|s| s.job.as_ref().map(Job::progress));
+        if let Some(JobEnd::Failed(why)) = progress.as_ref().and_then(|p| p.ended.as_ref())
+            && let Some(old) = self.fall_back(sid, why)
+        {
+            self.discard(&old).await;
+            progress = None;
+        }
         match progress {
-            None => match self.ensure_job(sid, 0, plan.clone()).await {
-                Ok(()) => Ok(RenderStatus::Rendering {
-                    done: 0,
-                    total: plan.count(),
-                }),
-                Err(PlaybackError::Busy(_)) => Ok(RenderStatus::Waiting),
-                Err(e) => Ok(RenderStatus::Failed(e.to_string())),
-            },
+            None => {
+                let mut started = self.ensure_job(sid, 0, plan.clone()).await;
+                if let Err(PlaybackError::Failed(why)) = &started
+                    && let Some(old) = self.fall_back(sid, why)
+                {
+                    self.discard(&old).await;
+                    started = self.ensure_job(sid, 0, plan.clone()).await;
+                }
+                match started {
+                    Ok(()) => Ok(RenderStatus::Rendering {
+                        done: 0,
+                        total: plan.count(),
+                    }),
+                    Err(PlaybackError::Busy(_)) => Ok(RenderStatus::Waiting),
+                    Err(e) => Ok(RenderStatus::Failed(e.to_string())),
+                }
+            }
             Some(p) => Ok(match p.ended {
                 None => RenderStatus::Rendering {
                     done: p.next,

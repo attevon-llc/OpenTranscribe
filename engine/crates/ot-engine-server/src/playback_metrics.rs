@@ -70,9 +70,11 @@ impl PlaybackMetrics for PlaybackSink {
             Fallback::NoGpu => PlaybackFallback::NoGpu,
             Fallback::VramRefused => PlaybackFallback::VramRefused,
             Fallback::NoNvdec => PlaybackFallback::NoNvdec,
+            Fallback::NvdecLimits => PlaybackFallback::NvdecLimits,
             Fallback::NoNvenc => PlaybackFallback::NoNvenc,
             Fallback::NvencSessions => PlaybackFallback::NvencSessions,
             Fallback::NoScaleCuda => PlaybackFallback::NoScaleCuda,
+            Fallback::GpuJobFailed => PlaybackFallback::GpuJobFailed,
         };
         self.0
             .playback_gpu_fallbacks

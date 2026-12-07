@@ -242,12 +242,16 @@ label_enum!(
         VramRefused => "vram_refused",
         /// No NVDEC for the source's codec or pixel format.
         NoNvdec => "no_nvdec",
+        /// The source's picture is outside NVDEC's size range for its codec.
+        NvdecLimits => "nvdec_limits",
         /// The ffmpeg has no NVENC.
         NoNvenc => "no_nvenc",
         /// Every NVENC session was open.
         NvencSessions => "nvenc_sessions",
         /// The ffmpeg has no scale_cuda.
         NoScaleCuda => "no_scale_cuda",
+        /// A job on the card failed and the session re-ran on the CPU.
+        GpuJobFailed => "gpu_job_failed",
     }
 );
 

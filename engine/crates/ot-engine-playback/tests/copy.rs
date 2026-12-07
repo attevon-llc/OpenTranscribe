@@ -145,6 +145,7 @@ impl MediaBackend for Fake {
             has_video: true,
             video_codec: self.codec,
             pix_fmt: None,
+            resolution: Some((1280, 720)),
             audio_streams: 1,
         })
     }

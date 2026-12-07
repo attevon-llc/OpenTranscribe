@@ -21,6 +21,14 @@
 //! supported"), but not in `Gpu`, whose `scale_cuda` then gets system-memory frames and fails: so
 //! `Gpu` is only chosen for what every supported card decodes (not AV1).
 //!
+//! NVDEC also has a picture size range per codec (same guide, table "NVDEC Capabilities"), which
+//! [`nvdec_size_ok`] checks against the probe's resolution: H.264 decodes 48x16 up to 4096x4096
+//! (Blackwell adds 8192x8192, which the chooser does not assume), HEVC 144x144 up to 8192x8192,
+//! VP9 and AV1 128x128 up to 8192x8192, VP8 4096x4096, MPEG-2 4080x4080, VC-1 and MPEG-4 up to
+//! 2048x1024 or 1024x2048. A source outside it, or one whose size the probe did not name, is
+//! decoded on the CPU, as one whose pixel format is not trusted to NVDEC is; a refusal that still
+//! happens in the job is caught by the job's own fallback to the CPU pipeline.
+//!
 //! The choice is pure apart from the lease it takes ([`crate::backend::GpuLeases`]); its tests
 //! fake both the binary's capabilities and the card.
 
@@ -38,12 +46,17 @@ pub enum Fallback {
     VramRefused,
     /// The source's codec or pixel format has no NVDEC in this build or on these cards.
     NoNvdec,
+    /// The source's picture is smaller or larger than NVDEC decodes for its codec.
+    NvdecLimits,
     /// The ffmpeg has no `h264_nvenc`.
     NoNvenc,
     /// Every NVENC session `playback.nvenc_max_sessions` allows is open.
     NvencSessions,
     /// The ffmpeg has no `scale_cuda`: frames are downloaded for the CPU scaler.
     NoScaleCuda,
+    /// A job on the card failed (an NVDEC refusal, an NVENC session that died): the session
+    /// re-ran on the CPU pipeline.
+    GpuJobFailed,
 }
 
 impl Fallback {
@@ -54,9 +67,11 @@ impl Fallback {
             Self::NoGpu => "no_gpu",
             Self::VramRefused => "vram_refused",
             Self::NoNvdec => "no_nvdec",
+            Self::NvdecLimits => "nvdec_limits",
             Self::NoNvenc => "no_nvenc",
             Self::NvencSessions => "nvenc_sessions",
             Self::NoScaleCuda => "no_scale_cuda",
+            Self::GpuJobFailed => "gpu_job_failed",
         }
     }
 }
@@ -80,6 +95,35 @@ impl std::fmt::Debug for Choice {
             .field("fallback", &self.fallback)
             .finish()
     }
+}
+
+/// NVDEC's picture size range for `codec`: `((min_w, min_h), (max_w, max_h))`, the same on every
+/// Turing and newer card the engine supports (see the module docs).
+fn nvdec_size_range(codec: VideoCodec) -> Option<((u32, u32), (u32, u32))> {
+    use VideoCodec as C;
+    Some(match codec {
+        C::H264 => ((48, 16), (4096, 4096)),
+        C::Hevc => ((144, 144), (8192, 8192)),
+        C::Vp9 | C::Av1 => ((128, 128), (8192, 8192)),
+        C::Vp8 => ((48, 16), (4096, 4096)),
+        C::Mpeg2 => ((48, 16), (4080, 4080)),
+        C::Vc1 | C::Mpeg4 => ((48, 16), (2048, 2048)),
+        C::Other => return None,
+    })
+}
+
+/// Whether the probed picture is within NVDEC's size range for `codec`; an unknown size is not.
+fn nvdec_size_ok(codec: VideoCodec, resolution: Option<(u32, u32)>) -> bool {
+    let (Some(((min_w, min_h), (max_w, max_h))), Some((w, h))) =
+        (nvdec_size_range(codec), resolution)
+    else {
+        return false;
+    };
+    let within = (min_w..=max_w).contains(&w) && (min_h..=max_h).contains(&h);
+    // VC-1 and MPEG-4 part 2: 2048x1024 or 1024x2048, not 2048x2048.
+    let area_ok = !matches!(codec, VideoCodec::Vc1 | VideoCodec::Mpeg4)
+        || u64::from(w) * u64::from(h) <= 2048 * 1024;
+    within && area_ok
 }
 
 /// Whether NVDEC decodes `codec` in `pix_fmt` on every supported card; `keeps_frames`: also
@@ -116,8 +160,19 @@ pub fn choose(policy: EncoderPolicy, probe: &Probe, gpu: Option<Gpu<'_>>) -> Cho
     let in_build = codec
         .ffmpeg_name()
         .is_some_and(|name| gpu.caps.nvdec_decodes(name));
-    let nvdec = in_build && nvdec_supports(codec, probe.pix_fmt, false);
-    let keeps_frames = in_build && nvdec_supports(codec, probe.pix_fmt, true);
+    let size_ok = nvdec_size_ok(codec, probe.resolution);
+    let nvdec = in_build && size_ok && nvdec_supports(codec, probe.pix_fmt, false);
+    let keeps_frames = in_build && size_ok && nvdec_supports(codec, probe.pix_fmt, true);
+    // Which reason a CPU decode gets: the size, when everything else would have run on NVDEC.
+    let no_nvdec = if probe.resolution.is_some()
+        && !size_ok
+        && in_build
+        && nvdec_supports(codec, probe.pix_fmt, false)
+    {
+        Fallback::NvdecLimits
+    } else {
+        Fallback::NoNvdec
+    };
     let fallback = if gpu.caps.h264_nvenc {
         match gpu.leases.acquire(GpuUse::Encode) {
             Ok(lease) => {
@@ -126,7 +181,7 @@ pub fn choose(policy: EncoderPolicy, probe: &Probe, gpu: Option<Gpu<'_>>) -> Cho
                     (_, true, false) => (PlaybackPipeline::NvdecNvenc, Some(Fallback::NoScaleCuda)),
                     // AV1 on a card that may not decode it: the download pipeline catches that.
                     (false, true, true) => (PlaybackPipeline::NvdecNvenc, Some(Fallback::NoNvdec)),
-                    (_, false, _) => (PlaybackPipeline::CpuNvenc, Some(Fallback::NoNvdec)),
+                    (_, false, _) => (PlaybackPipeline::CpuNvenc, Some(no_nvdec)),
                 };
                 return Choice {
                     pipeline,

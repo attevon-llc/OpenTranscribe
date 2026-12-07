@@ -48,6 +48,7 @@ impl MediaBackend for Fake {
             has_video: true,
             video_codec: Some(VideoCodec::Other),
             pix_fmt: None,
+            resolution: Some((1280, 720)),
             audio_streams: 1,
         })
     }

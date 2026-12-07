@@ -26,6 +26,7 @@ fn source(codec: VideoCodec, pix_fmt: PixelFormat) -> Probe {
         has_video: true,
         video_codec: Some(codec),
         pix_fmt: Some(pix_fmt),
+        resolution: Some((1280, 720)),
         audio_streams: 1,
     }
 }
@@ -121,6 +122,85 @@ fn a_codec_without_nvdec_decodes_on_the_cpu_and_still_encodes_on_the_card() {
     assert_eq!(
         chosen(&full_caps(), &FakeLeases::default(), &unknown).0,
         P::CpuNvenc
+    );
+}
+
+/// `probe` of `codec` at `width` x `height`.
+fn sized(codec: VideoCodec, width: u32, height: u32) -> Probe {
+    Probe {
+        resolution: Some((width, height)),
+        ..source(codec, PixelFormat::Yuv420p8)
+    }
+}
+
+#[test]
+fn nvdec_is_refused_up_front_for_a_picture_outside_its_limits() {
+    // NVIDIA's NVDEC Video Decoder API Programming Guide, "NVDEC Capabilities": H.264 4096x4096
+    // (min 48x16) before Blackwell, HEVC and VP9 8192x8192 (min 144x144 and 128x128).
+    for (probe, pipeline, why) in [
+        (sized(VideoCodec::H264, 4096, 4096), P::Gpu, None),
+        (sized(VideoCodec::H264, 48, 16), P::Gpu, None),
+        (sized(VideoCodec::Hevc, 8192, 4320), P::Gpu, None),
+        (sized(VideoCodec::Vp9, 128, 128), P::Gpu, None),
+        (
+            sized(VideoCodec::H264, 4112, 2160),
+            P::CpuNvenc,
+            Some(Fallback::NvdecLimits),
+        ),
+        (
+            sized(VideoCodec::H264, 7680, 4320),
+            P::CpuNvenc,
+            Some(Fallback::NvdecLimits),
+        ),
+        (
+            sized(VideoCodec::H264, 32, 16),
+            P::CpuNvenc,
+            Some(Fallback::NvdecLimits),
+        ),
+        (
+            sized(VideoCodec::Hevc, 8704, 4352),
+            P::CpuNvenc,
+            Some(Fallback::NvdecLimits),
+        ),
+        (
+            sized(VideoCodec::Hevc, 128, 96),
+            P::CpuNvenc,
+            Some(Fallback::NvdecLimits),
+        ),
+        (
+            sized(VideoCodec::Vp9, 120, 120),
+            P::CpuNvenc,
+            Some(Fallback::NvdecLimits),
+        ),
+    ] {
+        let leases = FakeLeases::default();
+        let got = chosen(&full_caps(), &leases, &probe);
+        assert_eq!((got.0, got.1), (pipeline, why), "{probe:?}");
+    }
+}
+
+#[test]
+fn a_probe_without_a_size_is_not_trusted_to_nvdec() {
+    let unknown = Probe {
+        resolution: None,
+        ..h264()
+    };
+    assert_eq!(
+        chosen(&full_caps(), &FakeLeases::default(), &unknown),
+        (P::CpuNvenc, Some(Fallback::NoNvdec), (1, 0))
+    );
+}
+
+#[test]
+fn an_oversize_source_without_nvenc_runs_on_the_cpu() {
+    let caps = HwCaps {
+        h264_nvenc: false,
+        ..full_caps()
+    };
+    let leases = FakeLeases::default();
+    assert_eq!(
+        chosen(&caps, &leases, &sized(VideoCodec::H264, 7680, 4320)),
+        (P::Cpu, Some(Fallback::NoNvenc), (0, 0))
     );
 }
 

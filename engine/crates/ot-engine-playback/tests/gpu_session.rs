@@ -23,20 +23,55 @@ use ot_engine_playback::backend::{
     VideoCodec,
 };
 use ot_engine_playback::cache::FileKey;
+use ot_engine_playback::metrics::{PlaybackMetrics, SessionPath};
+use ot_engine_playback::pipeline::Fallback;
 use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
-use ot_engine_playback::service::{BusyReason, OpenRequest, Playback, PlaybackError};
+use ot_engine_playback::service::{BusyReason, OpenRequest, Playback, PlaybackError, RenderStatus};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
 
 const VIDEO: &[u8] = include_bytes!("fixtures/video_seg2_11s.mp4");
 const FILE: &str = "0b9e9c1c-6f3e-4c43-9a43-5b1f8d1d0a01";
 
-/// A backend on a fake card whose leases the test refuses at will; it records each job's spec
-/// and limits.
+/// How a job on the card dies.
+#[derive(Clone, Copy)]
+enum Failure {
+    /// The child cannot start.
+    Start,
+    /// The child writes this many bytes and exits non-zero (an NVDEC refusal mid-stream, an NVENC
+    /// session that dies).
+    AfterBytes(usize),
+}
+
+/// A child's stdout that ends in an error after `limit` bytes of `VIDEO`.
+struct DiesAfter {
+    pos: usize,
+    limit: usize,
+}
+
+impl tokio::io::AsyncRead for DiesAfter {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        if self.pos >= self.limit {
+            return std::task::Poll::Ready(Err(std::io::Error::other("ffmpeg exited with 1")));
+        }
+        let n = buf.remaining().min(self.limit - self.pos);
+        buf.put_slice(&VIDEO[self.pos..self.pos + n]);
+        self.pos += n;
+        std::task::Poll::Ready(Ok(()))
+    }
+}
+
+/// A backend on a fake card whose leases the test refuses at will and whose card jobs it can make
+/// fail; it records each job's spec and limits.
 struct Fake {
     caps: HwCaps,
     leases: FakeLeases,
     specs: Mutex<Vec<(PlaybackSpec, JobLimits)>>,
+    card_failure: Mutex<Option<Failure>>,
 }
 
 #[async_trait::async_trait]
@@ -56,6 +91,7 @@ impl MediaBackend for Fake {
             has_video: true,
             video_codec: Some(VideoCodec::H264),
             pix_fmt: Some(PixelFormat::Yuv420p8),
+            resolution: Some((1280, 720)),
             audio_streams: 1,
         })
     }
@@ -74,6 +110,18 @@ impl MediaBackend for Fake {
         limits: JobLimits,
     ) -> Result<ChildOutput, BackendError> {
         self.specs.lock().unwrap().push((*spec, limits));
+        let on_card =
+            matches!(spec.video, PlaybackVideo::Encode { pipeline, .. } if pipeline.uses_gpu());
+        let failure = on_card
+            .then(|| *self.card_failure.lock().unwrap())
+            .flatten();
+        match failure {
+            Some(Failure::Start) => return Err(BackendError::Start("no NVENC session".into())),
+            Some(Failure::AfterBytes(limit)) => {
+                return Ok(Box::new(DiesAfter { pos: 0, limit }));
+            }
+            None => {}
+        }
         // A small pipe, so the job is throttled like a real child and later segments stay
         // uncached until they are asked for.
         let (reader, mut writer) = tokio::io::duplex(4096);
@@ -128,6 +176,7 @@ async fn service(dir: &Path, encode: Option<Refusal>) -> (Arc<Playback>, Arc<Fak
         },
         leases: FakeLeases::default(),
         specs: Mutex::new(Vec::new()),
+        card_failure: Mutex::new(None),
     });
     fake.leases.refuse_encode(encode);
     let backend: Arc<dyn MediaBackend> = fake.clone();
@@ -241,4 +290,141 @@ async fn the_lease_goes_with_the_idle_job_and_a_session_never_switches_pipeline(
 
     pb.close("s1");
     assert_eq!(fake.leases.held(), (0, 0), "released with the session");
+}
+
+/// Records the GPU fallbacks.
+#[derive(Debug, Default)]
+struct Fallbacks(Mutex<Vec<&'static str>>);
+
+impl PlaybackMetrics for Fallbacks {
+    fn session(&self, _: SessionPath) {}
+    fn restart(&self) {}
+    fn init_mismatch(&self) {}
+    fn cache_request(&self, _: bool) {}
+    fn evicted(&self, _: u64) {}
+    fn refused(&self, _: BusyReason) {}
+    fn gpu_fallback(&self, reason: Fallback) {
+        self.0.lock().unwrap().push(reason.as_str());
+    }
+}
+
+async fn service_with_failing_card(
+    dir: &Path,
+    failure: Failure,
+) -> (Arc<Playback>, Arc<Fake>, Arc<Fallbacks>) {
+    let (pb, fake) = service(dir, None).await;
+    *fake.card_failure.lock().unwrap() = Some(failure);
+    let fallbacks = Arc::new(Fallbacks::default());
+    let pb = Arc::new(Arc::into_inner(pb).unwrap().with_metrics(fallbacks.clone()));
+    (pb, fake, fallbacks)
+}
+
+fn pipelines(fake: &Fake) -> Vec<Option<PlaybackPipeline>> {
+    fake.specs
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(spec, _)| match spec.video {
+            PlaybackVideo::Encode { pipeline, .. } => Some(pipeline),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_card_job_that_cannot_start_reruns_on_the_cpu_without_failing_the_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let (pb, fake, fallbacks) = service_with_failing_card(dir.path(), Failure::Start).await;
+    pb.open("s1", request(EncoderPolicy::Auto)).unwrap();
+
+    let segment = pb.segment("s1", 0).await.unwrap();
+
+    assert!(segment.is_file());
+    assert_eq!(
+        pipelines(&fake),
+        vec![Some(PlaybackPipeline::Gpu), Some(PlaybackPipeline::Cpu)]
+    );
+    assert_eq!(*fallbacks.0.lock().unwrap(), vec!["gpu_job_failed"]);
+    assert_eq!(fake.leases.held(), (0, 0), "the card lease went back");
+}
+
+#[tokio::test]
+async fn a_card_job_that_dies_mid_stream_reruns_on_the_cpu_and_its_partial_output_is_never_served()
+{
+    let dir = tempfile::tempdir().unwrap();
+    // Enough bytes for the init and the first segment, then the child exits non-zero.
+    let (pb, fake, fallbacks) =
+        service_with_failing_card(dir.path(), Failure::AfterBytes(VIDEO.len() / 3)).await;
+    pb.open("s1", request(EncoderPolicy::Auto)).unwrap();
+    // The card job writes the first segments, then dies; the last one is not among them.
+    pb.segment("s1", 0).await.unwrap();
+    let segment = pb.segment("s1", 5).await.unwrap();
+    let init = pb.init("s1").await.unwrap();
+
+    assert_eq!(pipelines(&fake).last(), Some(&Some(PlaybackPipeline::Cpu)));
+    assert_eq!(*fallbacks.0.lock().unwrap(), vec!["gpu_job_failed"]);
+    let cpu_dir = segment.parent().unwrap();
+    assert_eq!(
+        init.parent().unwrap(),
+        cpu_dir,
+        "init and segments of one rendition"
+    );
+    let renditions: Vec<_> = std::fs::read_dir(cpu_dir.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.is_dir())
+        .collect();
+    assert_eq!(
+        renditions,
+        vec![cpu_dir.to_owned()],
+        "the failed card rendition's files are gone"
+    );
+}
+
+#[tokio::test]
+async fn a_file_whose_card_job_failed_is_not_tried_on_the_card_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let (pb, fake, fallbacks) = service_with_failing_card(dir.path(), Failure::Start).await;
+    pb.open("s1", request(EncoderPolicy::Auto)).unwrap();
+    pb.segment("s1", 0).await.unwrap();
+    pb.open("s2", request(EncoderPolicy::Auto)).unwrap();
+    let first = pb.segment("s1", 0).await.unwrap();
+    let second = pb.segment("s2", 0).await.unwrap();
+
+    assert_eq!(
+        pipelines(&fake),
+        vec![Some(PlaybackPipeline::Gpu), Some(PlaybackPipeline::Cpu)],
+        "the second session never starts a card job"
+    );
+    assert_eq!(first, second, "it shares the CPU rendition's segments");
+    assert_eq!(fake.leases.held(), (0, 0));
+    assert_eq!(
+        fallbacks.0.lock().unwrap().len(),
+        1,
+        "one failure, counted once"
+    );
+}
+
+#[tokio::test]
+async fn a_pre_render_whose_card_job_failed_restarts_on_the_cpu() {
+    let dir = tempfile::tempdir().unwrap();
+    let (pb, fake, _) = service_with_failing_card(dir.path(), Failure::AfterBytes(1500)).await;
+    let mut req = request(EncoderPolicy::Auto);
+    req.render = true;
+    pb.open("r1", req).unwrap();
+    let mut last = None;
+    for _ in 0..200 {
+        let status = pb.render_status("r1").await.unwrap();
+        if matches!(status, RenderStatus::Done { .. }) {
+            last = Some(status);
+            break;
+        }
+        assert!(
+            !matches!(status, RenderStatus::Failed(_)),
+            "a card failure must not fail the render: {status:?}"
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(matches!(last, Some(RenderStatus::Done { .. })), "{last:?}");
+    assert_eq!(pipelines(&fake).last(), Some(&Some(PlaybackPipeline::Cpu)));
 }

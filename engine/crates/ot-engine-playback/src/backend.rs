@@ -112,6 +112,9 @@ pub struct Probe {
     pub video_codec: Option<VideoCodec>,
     /// The first video stream's pixel format; `None` without video or when the log names none.
     pub pix_fmt: Option<PixelFormat>,
+    /// The first video stream's width and height, pixels; `None` without video or when the log
+    /// names none.
+    pub resolution: Option<(u32, u32)>,
     /// Number of audio streams.
     pub audio_streams: u32,
 }

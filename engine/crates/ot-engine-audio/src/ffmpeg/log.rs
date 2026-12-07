@@ -41,6 +41,8 @@ pub struct InputStream {
     pub channels: Option<u32>,
     /// Pixel format of a video stream (`yuv420p`, `yuv420p10le`): the field after the codec.
     pub pix_fmt: Option<String>,
+    /// Width and height of a video stream, pixels: the `1920x1080` field after the pixel format.
+    pub resolution: Option<(u32, u32)>,
 }
 
 /// One mapped stream and the decoder opened for it (`copy` for a stream copy).
@@ -254,13 +256,24 @@ fn input_stream(line: &str) -> InputStream {
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
         })
         .map(str::to_owned);
+    let resolution = (kind == StreamKind::Video)
+        .then(|| fields.iter().skip(2).find_map(|f| resolution_of(f)))
+        .flatten();
     InputStream {
         kind,
         codec,
         sample_rate,
         channels,
         pix_fmt,
+        resolution,
     }
+}
+
+/// `1920x1080` of the field `1920x1080 [SAR 1:1 DAR 16:9]` (ffmpeg prints the size after the
+/// pixel format, optionally followed by the aspect ratios).
+fn resolution_of(field: &str) -> Option<(u32, u32)> {
+    let (w, h) = field.split_whitespace().next()?.split_once('x')?;
+    Some((w.parse().ok()?, h.parse().ok()?))
 }
 
 /// Channels of an ffmpeg channel-layout name (`mono`, `stereo`, `5.1(side)`, `3 channels`).
@@ -319,6 +332,14 @@ Stream mapping:
 Output #0, s16le, to 'pipe:1':";
 
     #[test]
+    fn the_size_follows_the_pixel_format_even_with_colour_fields_and_aspect_ratios() {
+        let line = "Stream #0:0[0x1](eng): Video: h264 (High), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 25 fps, 25 tbr";
+        assert_eq!(input_stream(line).resolution, Some((1920, 1080)));
+        let none = "Stream #0:0: Video: h264, yuv420p, 25 fps";
+        assert_eq!(input_stream(none).resolution, None);
+    }
+
+    #[test]
     fn the_header_lists_streams_and_the_one_decoder_opened() {
         let mut log = LogParser::default();
         let done: Vec<bool> = DUMP.lines().map(|l| log.push(l)).collect();
@@ -338,6 +359,9 @@ Output #0, s16le, to 'pipe:1':";
         assert_eq!(header.streams[0].pix_fmt.as_deref(), Some("yuv420p"));
         assert_eq!(header.streams[3].pix_fmt.as_deref(), Some("yuv420p10le"));
         assert_eq!(header.streams[1].pix_fmt, None, "audio has none");
+        assert_eq!(header.streams[0].resolution, Some((160, 120)));
+        assert_eq!(header.streams[3].resolution, Some((3840, 2160)));
+        assert_eq!(header.streams[1].resolution, None, "audio has none");
         assert_eq!(
             header.streams[4].kind,
             StreamKind::Other,

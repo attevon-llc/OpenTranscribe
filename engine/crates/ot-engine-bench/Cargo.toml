@@ -16,6 +16,10 @@ path = "src/lib.rs"
 name = "ot-live-sim"
 path = "src/bin/ot-live-sim.rs"
 
+[[bin]]
+name = "ot-live-fake-engine"
+path = "src/bin/ot-live-fake-engine.rs"
+
 [dependencies]
 base64.workspace = true
 clap.workspace = true
@@ -32,6 +36,7 @@ tokio-tungstenite.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
+tempfile.workspace = true
 # Virtual time for the pacer tests (`start_paused`, `advance`).
 tokio = { workspace = true, features = ["test-util"] }
 

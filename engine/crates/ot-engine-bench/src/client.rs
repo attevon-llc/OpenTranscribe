@@ -181,7 +181,7 @@ pub async fn run_session(
 
     let session = cfg.session;
     let events_log = log.clone();
-    let reader = tokio::spawn(async move {
+    let mut reader = tokio::spawn(async move {
         let (mut events, mut ended) = (0_u64, false);
         while let Some(Ok(message)) = stream.next().await {
             let ev = match message {
@@ -242,11 +242,14 @@ pub async fn run_session(
         }
     }
     sink.send(Message::text(STOP_FRAME)).await.map_err(send)?;
-    let (events, ended) = tokio::time::timeout(DRAIN, reader)
-        .await
-        .ok()
-        .and_then(Result::ok)
-        .unwrap_or((0, false));
+    let (events, ended) = match tokio::time::timeout(DRAIN, &mut reader).await {
+        Ok(joined) => joined.unwrap_or((0, false)),
+        Err(_) => {
+            // The server never closed: stop reading so the log channel can close.
+            reader.abort();
+            (0, false)
+        }
+    };
     Ok(Summary {
         frames,
         events,

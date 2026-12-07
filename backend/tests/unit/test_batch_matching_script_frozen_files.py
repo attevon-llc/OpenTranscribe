@@ -44,7 +44,7 @@ def run(db_session, monkeypatch):
         return None
 
     monkeypatch.setattr(script, "get_db", lambda: iter([Session()]))
-    monkeypatch.setattr(script, "SpeakerMatchingService", lambda db, svc: None)
+    monkeypatch.setattr(script, "SpeakerMatchingService", lambda db: None)
     monkeypatch.setattr(script, "get_speaker_embedding", fake_embedding)
     return script, looked_up
 

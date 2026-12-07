@@ -96,3 +96,33 @@ describe('click a word to seek', () => {
     expect(clicks).toEqual([{ startTime: 10 }]);
   });
 });
+
+describe('the "word timings could not be recomputed" note', () => {
+  const note = (container: HTMLElement) => container.querySelector('.word-timing-note');
+  const unaligned = createWordTimings([{ ...segment, words: null, words_not_realigned: true }]);
+
+  it('shows on a segment the engine could not re-time after an edit', () => {
+    const { container } = mount({ wordTimings: unaligned });
+    expect(note(container)?.textContent).toBe('transcript.wordTimingsNotRealigned');
+  });
+
+  it('does not show for a timed segment, without timings, or once the text changed again', () => {
+    expect(note(mount({ wordTimings: timings }).container)).toBeNull();
+    expect(note(mount({ wordTimings: null }).container)).toBeNull();
+    const edited = { ...segment, text: 'hello there world' };
+    const { container } = mount({
+      wordTimings: unaligned,
+      file: { uuid: 'f1', transcript_segments: [edited] },
+      groupedTranscriptSegments: [
+        {
+          isOverlapGroup: false,
+          startSegmentIndex: 0,
+          startTime: 10,
+          endTime: 14,
+          segments: [edited],
+        },
+      ],
+    });
+    expect(note(container)).toBeNull();
+  });
+});

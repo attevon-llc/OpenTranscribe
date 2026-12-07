@@ -7,6 +7,7 @@
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import SegmentSpeakerDropdown from '$components/SegmentSpeakerDropdown.svelte';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
+  import SegmentWordTimingNote from './SegmentWordTimingNote.svelte';
   import { ordinalsByFirstAppearance } from '$lib/transcriptCore/speakerPalette';
   import Spinner from '$components/ui/Spinner.svelte';
   import { highlightTextWithMatches, type SearchMatch } from '$lib/utils/searchHighlight';
@@ -521,6 +522,9 @@
               <span class="low-confidence-dot" role="img" aria-label={$t('transcript.segmentLowConfidence') + ': ' + Math.round(segment.confidence * 100) + '%'} title={$t('transcript.segmentLowConfidence') + ': ' + Math.round(segment.confidence * 100) + '%'}><MenuIcon name="dot" size={8} /></span>
             {/if}
           </div>
+          {#if wordTimings?.notRealigned(String(segment.uuid), segment.text)}
+            <SegmentWordTimingNote />
+          {/if}
         </button>
         {#if editable && !$demoMode}
         <button

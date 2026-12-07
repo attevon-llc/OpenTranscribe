@@ -3254,6 +3254,7 @@
   "settings.customVocabulary.disable": "Deaktivieren",
   "settings.customVocabulary.hideBulkImport": "Ausblenden",
   "transcript.segmentLowConfidence": "Geringe Konfidenz",
+  "transcript.wordTimingsNotRealigned": "Die Wortzeiten konnten nach dieser Bearbeitung nicht neu berechnet werden; die Wortmarkierung ist für dieses Segment deshalb aus.",
   "settings.customVocabulary.bulkImportPlaceholder": "Ein Begriff pro Zeile eingeben, z.B.:\nProjekt Alpha\nAtelektase\nHabeas Corpus",
   "settings.vocabulary.addFailed": "Begriff konnte nicht hinzugefügt werden",
   "settings.vocabulary.categoryPlaceholder": "Kategorie (optional)",

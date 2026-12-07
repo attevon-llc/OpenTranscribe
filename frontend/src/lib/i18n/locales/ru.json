@@ -3440,6 +3440,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "ИИ-провайдер не настроен, поэтому текст не отправляется, а переключатель ни на что не влияет. Настройте провайдера в разделе «ИИ и чат».",
   "settings.speakerAttributes.llmIndependentNote": "У предложений имён спикеров от ИИ есть собственный переключатель ниже. Отключение определения их не останавливает.",
   "transcript.segmentLowConfidence": "Низкая уверенность",
+  "transcript.wordTimingsNotRealigned": "После этой правки не удалось пересчитать тайминги слов, поэтому подсветка слов для этого сегмента отключена.",
   "settings.dataIntegrity.title": "Целостность данных",
   "settings.dataIntegrity.description": "Сканирует индексы OpenSearch на осиротевшие документы (ссылки на удалённые файлы) и очищает их. Запускается автоматически каждые 6 часов.",
   "settings.dataIntegrity.loading": "Загрузка состояния целостности данных...",

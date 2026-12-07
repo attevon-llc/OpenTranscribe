@@ -3332,6 +3332,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "Er is geen AI-provider geconfigureerd, dus er wordt geen tekst verzonden en deze schakelaar heeft geen effect. Stel er een in onder AI & chat.",
   "settings.speakerAttributes.llmIndependentNote": "AI-voorstellen voor sprekersnamen hebben hieronder een eigen schakelaar. Detectie uitschakelen stopt ze niet.",
   "transcript.segmentLowConfidence": "Lage betrouwbaarheid",
+  "transcript.wordTimingsNotRealigned": "De woordtijden konden na deze bewerking niet opnieuw worden berekend, dus woordmarkering staat uit voor dit segment.",
   "settings.dataIntegrity.title": "Data-integriteit",
   "settings.dataIntegrity.description": "Scant OpenSearch-indexen op verweesde documenten (verwijzingen naar verwijderde bestanden) en ruimt ze op. Wordt elke 6 uur automatisch uitgevoerd.",
   "settings.dataIntegrity.loading": "Status van data-integriteit laden...",

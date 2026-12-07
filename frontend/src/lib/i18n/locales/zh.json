@@ -3241,6 +3241,7 @@
   "settings.speakerAttributes.autoLlmNamesNoProvider": "尚未配置 AI 提供商，因此不会发送任何文本，此开关也不起作用。请在“AI 与对话”中进行设置。",
   "settings.speakerAttributes.llmIndependentNote": "AI 说话人姓名建议在下方有单独的开关，关闭检测不会停用它们。",
   "transcript.segmentLowConfidence": "置信度低",
+  "transcript.wordTimingsNotRealigned": "此次编辑后无法重新计算词语时间，因此该片段的逐词高亮已关闭。",
   "settings.dataIntegrity.title": "数据完整性",
   "settings.dataIntegrity.description": "扫描OpenSearch索引中的孤立文档（对已删除文件的引用）并进行清理。每6小时自动运行一次。",
   "settings.dataIntegrity.loading": "正在加载数据完整性状态...",

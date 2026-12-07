@@ -3308,6 +3308,7 @@
   "settings.customVocabulary.disable": "Désactiver",
   "settings.customVocabulary.hideBulkImport": "Masquer",
   "transcript.segmentLowConfidence": "Faible confiance",
+  "transcript.wordTimingsNotRealigned": "Les horodatages des mots n'ont pas pu être recalculés après cette modification ; la mise en évidence des mots est donc désactivée pour ce segment.",
   "settings.customVocabulary.bulkImportPlaceholder": "Entrez un terme par ligne, ex. :\nProjet Alpha\nAtélectasie\nHabeas Corpus",
   "settings.vocabulary.addFailed": "Impossible d'ajouter le terme",
   "settings.vocabulary.categoryPlaceholder": "Catégorie (optionnel)",

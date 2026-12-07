@@ -30,7 +30,9 @@ from app.models.topic import TopicSuggestion
 
 
 class _NxRedis:
-    """The two Redis calls the guard makes, with real SET NX semantics."""
+    """The Redis calls the summarize request makes: the guard's SET NX (real semantics) and the
+    post-processing hash the in-flight check reads (nothing is in flight, and the writes are
+    not kept: this file is about topic extraction)."""
 
     def __init__(self) -> None:
         self.keys: dict[str, str] = {}
@@ -44,12 +46,24 @@ class _NxRedis:
     def delete(self, key: str) -> int:
         return 1 if self.keys.pop(key, None) is not None else 0
 
+    def hgetall(self, key: str) -> dict[bytes, bytes]:
+        return {}
+
+    def eval(self, *_a, **_k) -> int:
+        return 1
+
 
 class _DownRedis:
     def set(self, *_a, **_k):
         raise ConnectionError("redis down")
 
     def delete(self, *_a, **_k):
+        raise ConnectionError("redis down")
+
+    def hgetall(self, *_a, **_k):
+        raise ConnectionError("redis down")
+
+    def eval(self, *_a, **_k):
         raise ConnectionError("redis down")
 
 

@@ -24,6 +24,7 @@ pub mod cache;
 pub mod child;
 pub mod job;
 pub mod keyframes;
+pub mod pipeline;
 pub mod playlist;
 pub mod rendition;
 pub mod rules;

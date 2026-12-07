@@ -350,6 +350,7 @@ fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
         16,
     );
     k.range("playback.nvenc_session_mib", p.nvenc_session_mib, 1, 4096);
+    k.range("playback.nvdec_session_mib", p.nvdec_session_mib, 1, 4096);
     k.range(
         "playback.copy_max_segment_s",
         p.copy_max_segment_s.into(),
@@ -373,6 +374,12 @@ fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
         "playback.address_space_mib",
         p.address_space_mib,
         256,
+        1 << 20,
+    );
+    k.range(
+        "playback.gpu_address_space_mib",
+        p.gpu_address_space_mib,
+        p.address_space_mib,
         1 << 20,
     );
     k.range("playback.nice", p.nice.into(), 0, 19);

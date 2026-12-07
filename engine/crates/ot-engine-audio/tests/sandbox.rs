@@ -87,6 +87,49 @@ async fn the_child_cannot_open_a_socket() {
 }
 
 #[tokio::test]
+async fn the_gpu_profile_binds_an_abstract_unix_socket_and_connects_nowhere() {
+    let gpu = || SandboxPolicy {
+        gpu: true,
+        ..policy(30)
+    };
+    let (status, _) = run_with(gpu(), &["unix-bind-abstract"], b"").await;
+    assert!(status.success(), "the CUDA driver's own socket: {status:?}");
+    let (status, _) = run_with(gpu(), &["unix-socket"], b"").await;
+    assert_eq!(status.code(), Some(1), "connect answers EACCES: {status:?}");
+    let (status, _) = run_with(gpu(), &["socket"], b"").await;
+    assert_eq!(
+        status.signal(),
+        Some(SIGSYS),
+        "any other socket: {status:?}"
+    );
+    let (status, _) = run(&["unix-bind-abstract"], b"").await;
+    assert_eq!(
+        status.signal(),
+        Some(SIGSYS),
+        "not outside the GPU profile: {status:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_gpu_profile_reads_its_own_proc_entry_and_no_other() {
+    let gpu = || SandboxPolicy {
+        gpu: true,
+        ..policy(30)
+    };
+    let (status, _) = run_with(gpu(), &["read", "/proc/self/status"], b"").await;
+    assert!(status.success(), "its own /proc/<pid>: {status:?}");
+    let parent = format!("/proc/{}/status", std::process::id());
+    let (status, _) = run_with(gpu(), &["read", &parent], b"").await;
+    assert_eq!(status.code(), Some(1), "the engine's: {status:?}");
+    let (status, _) = run(&["read", "/proc/self/status"], b"").await;
+    assert_eq!(
+        status.code(),
+        Some(1),
+        "not outside the GPU profile: {status:?}"
+    );
+}
+
+#[tokio::test]
 async fn the_child_cannot_fork_or_signal_its_parent() {
     for mode in ["fork", "signal-parent"] {
         let (status, _) = run(&[mode], b"").await;

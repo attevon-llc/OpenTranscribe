@@ -45,6 +45,8 @@ pub struct PlaybackSettings {
     pub cpu_rt_factor: f64,
     /// `RLIMIT_AS` of a child, MiB.
     pub address_space_mib: u32,
+    /// `RLIMIT_AS` of a child that opens the card, MiB (CUDA reserves address space at init).
+    pub gpu_address_space_mib: u32,
     /// Niceness of a playback child (`playback.nice`).
     pub nice: i32,
 }

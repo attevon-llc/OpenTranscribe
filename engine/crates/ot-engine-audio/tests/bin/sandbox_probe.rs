@@ -34,6 +34,13 @@ fn main() -> ExitCode {
         "echo" => outcome(echo()),
         "socket" => outcome(std::net::TcpStream::connect("127.0.0.1:9")),
         "unix-socket" => outcome(std::os::unix::net::UnixStream::connect("/run/x.sock")),
+        "unix-bind-abstract" => {
+            use std::os::linux::net::SocketAddrExt as _;
+            outcome(
+                std::os::unix::net::SocketAddr::from_abstract_name(b"ot-probe")
+                    .and_then(|a| std::os::unix::net::UnixDatagram::bind_addr(&a)),
+            )
+        }
         "read" => outcome(std::fs::read(arg.unwrap_or("/etc/hostname"))),
         "write" => outcome(std::fs::write(arg.unwrap_or("/tmp/ot-probe"), b"x")),
         "fork" => {

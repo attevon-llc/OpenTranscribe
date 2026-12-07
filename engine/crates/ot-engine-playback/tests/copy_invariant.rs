@@ -28,6 +28,7 @@ use std::time::Duration;
 
 use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov};
 use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
+use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
 use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
 use ot_engine_audio::source::HttpTimeouts;
 use ot_engine_audio::ssrf::SsrfPolicy;
@@ -35,7 +36,7 @@ use ot_engine_playback::backend::{ChildOutput, JobLimits, MediaBackend as _};
 use ot_engine_playback::child::ChildBackend;
 use ot_engine_playback::keyframes::KeyframeScan;
 use ot_engine_playback::playlist::SegmentPlan;
-use ot_engine_playback::rendition::{Encoder, Rendition, Route};
+use ot_engine_playback::rendition::{Rendition, Route};
 use ot_engine_playback::splitter::{Init, Piece, SplitLimits, Splitter};
 use tokio::io::AsyncReadExt as _;
 
@@ -183,7 +184,7 @@ async fn job(source: &Path, plan: &SegmentPlan, start: u32) -> Vec<Piece> {
         route: Route::Copy,
         audio_stream: 0,
         max_height: 360,
-        encoder: Encoder::Cpu,
+        pipeline: PlaybackPipeline::Cpu,
     };
     let spec = rendition.job(plan, start, 2);
     let stream = read_all(backend.start(source, &spec, JOB_LIMITS).await.unwrap()).await;

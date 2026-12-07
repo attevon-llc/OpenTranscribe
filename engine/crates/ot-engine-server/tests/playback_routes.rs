@@ -42,6 +42,7 @@ impl MediaBackend for Fake {
             duration_s: 11.0,
             has_video: true,
             video_codec: Some(ot_engine_playback::backend::VideoCodec::H264),
+            pix_fmt: None,
             audio_streams: 1,
         })
     }

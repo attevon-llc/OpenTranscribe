@@ -1,6 +1,6 @@
 //! What a session renders: the route and the choices that, with the file, key its cache.
 
-use ot_engine_audio::ffmpeg::args::{PlaybackEncoder, PlaybackSpec, PlaybackVideo};
+use ot_engine_audio::ffmpeg::args::{PlaybackPipeline, PlaybackSpec, PlaybackVideo};
 
 use crate::playlist::SegmentPlan;
 
@@ -38,33 +38,12 @@ impl Route {
     }
 }
 
-/// What encodes the video of a [`Route::Video`] rendition. Two encoders do not write the same
-/// init segment, so the encoder is part of the cache key and of a session for its whole life.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Encoder {
-    /// libx264 on the CPU.
-    Cpu,
-    /// NVENC (`h264_nvenc`) on the GPU; decode and scale stay on the CPU.
-    Nvenc,
-}
-
-impl Encoder {
-    /// The cache-key name.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Cpu => "cpu",
-            Self::Nvenc => "nvenc",
-        }
-    }
-}
-
 /// What a viewer's session asks of the video encoder (`video_encoder` on the wire).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EncoderPolicy {
     /// libx264 always.
     Cpu,
-    /// NVENC when the host has a free hardware encoder when the session starts, else libx264.
+    /// As much of the card as the session can get when it starts ([`crate::pipeline`]).
     Auto,
 }
 
@@ -89,8 +68,10 @@ pub struct Rendition {
     pub audio_stream: u32,
     /// Largest output height, lines (never upscaled).
     pub max_height: u32,
-    /// The video encoder; [`Encoder::Cpu`] for every other route.
-    pub encoder: Encoder,
+    /// Where a [`Route::Video`] rendition is decoded, scaled and encoded; two pipelines do not
+    /// write the same bytes, so it is part of the key. [`PlaybackPipeline::Cpu`] for every other
+    /// route.
+    pub pipeline: PlaybackPipeline,
 }
 
 impl Rendition {
@@ -101,10 +82,7 @@ impl Rendition {
             Route::Audio => PlaybackVideo::None,
             Route::Video => PlaybackVideo::Encode {
                 max_height: self.max_height,
-                encoder: match self.encoder {
-                    Encoder::Cpu => PlaybackEncoder::X264,
-                    Encoder::Nvenc => PlaybackEncoder::Nvenc,
-                },
+                pipeline: self.pipeline,
             },
             Route::Copy => PlaybackVideo::Copy {
                 seek_ms: plan.copy_seek_ms(start_segment),

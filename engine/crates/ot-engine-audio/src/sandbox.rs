@@ -74,6 +74,17 @@ pub struct SandboxPolicy {
     pub writable_file: Option<PathBuf>,
     /// `RLIMIT_FSIZE` in bytes for a child with a writable file; 0 for any other.
     pub max_output_bytes: u64,
+    /// Device files the child may open read-write and `ioctl` (the GPU profile's
+    /// `/dev/nvidia*`); empty for a CPU child.
+    pub devices: Vec<PathBuf>,
+    /// The GPU profile. `cuInit` binds and listens on an abstract UNIX socket
+    /// (`@cuda-uvmfd-<ns>-<pid>`, for CUDA IPC) and fails without it, and tries `connect` to the
+    /// MPS control and Nsight sockets, carrying on when they are absent (traced on GPU 1,
+    /// driver 620.70). So a UNIX socket, its `bind` and `listen` are allowed (Landlock refuses a
+    /// pathname `bind`: no `MakeSock` right is granted), `connect` answers `EACCES` (no peer is
+    /// ever reached), and any other socket and `accept` still kill the child. The child also
+    /// reads its own `/proc/<pid>` (`maps`, `status`), which `cuInit` needs.
+    pub gpu: bool,
     /// The niceness the child runs at (`setpriority(2)`), at least: a parent that is nicer
     /// already keeps its own (an unprivileged process cannot lower its niceness). 0 leaves the
     /// child as it is.
@@ -167,6 +178,19 @@ const ARCH: TargetArch = TargetArch::x86_64;
 #[cfg(target_arch = "aarch64")]
 const ARCH: TargetArch = TargetArch::aarch64;
 
+/// `struct landlock_path_beneath_attr` of `<linux/landlock.h>` (packed), for the one rule the
+/// child adds itself ([`Prepared::enter`]).
+#[repr(C, packed)]
+struct PathBeneathAttr {
+    allowed_access: u64,
+    parent_fd: i32,
+}
+
+/// `LANDLOCK_RULE_PATH_BENEATH`.
+const RULE_PATH_BENEATH: u32 = 1;
+/// `LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR`.
+const READ_FILE_AND_DIR: u64 = (1 << 2) | (1 << 3);
+
 /// Everything the child needs, built in the parent before the fork.
 pub struct Prepared {
     ruleset: OwnedFd,
@@ -174,6 +198,8 @@ pub struct Prepared {
     limits: [(Resource, u64, u64); 5],
     nice: i32,
     parent_pid: i32,
+    /// Grant the child read access to its own `/proc/<pid>` (the GPU profile).
+    own_proc: bool,
 }
 
 impl Prepared {
@@ -193,7 +219,7 @@ impl Prepared {
         };
         Ok(Self {
             ruleset: ruleset(policy)?,
-            programs: programs(u32::try_from(parent_pid).unwrap_or(0))?,
+            programs: programs(u32::try_from(parent_pid).unwrap_or(0), policy.gpu)?,
             limits: [
                 (Resource::Cpu, cpu, cpu + CPU_HARD_MARGIN),
                 (Resource::As, address_space, address_space),
@@ -203,6 +229,7 @@ impl Prepared {
             ],
             nice: policy.nice,
             parent_pid,
+            own_proc: policy.gpu,
         })
     }
 
@@ -213,9 +240,41 @@ impl Prepared {
     /// The first step that failed; the spawn then fails and nothing runs.
     #[expect(
         unsafe_code,
-        reason = "landlock_restrict_self has no safe wrapper that takes a borrowed ruleset"
+        reason = "landlock_add_rule and landlock_restrict_self have no safe wrapper that takes a \
+                  borrowed ruleset"
     )]
     pub fn enter(&self) -> io::Result<()> {
+        if self.own_proc {
+            // The CUDA driver reads `/proc/self/maps` and `/proc/self/status` in `cuInit` and
+            // fails without them. Only the child knows its pid, so it adds this rule itself:
+            // `/proc/self` resolves to `/proc/<its pid>`, which `execve` keeps. First, while the
+            // inherited descriptors may still number more than `RLIMIT_NOFILE` allows.
+            let own = rustix::fs::open(
+                c"/proc/self",
+                rustix::fs::OFlags::PATH
+                    | rustix::fs::OFlags::DIRECTORY
+                    | rustix::fs::OFlags::CLOEXEC,
+                rustix::fs::Mode::empty(),
+            )?;
+            let attr = PathBeneathAttr {
+                allowed_access: READ_FILE_AND_DIR,
+                parent_fd: own.as_raw_fd(),
+            };
+            // SAFETY: `attr` is a live `landlock_path_beneath_attr` for the call's duration,
+            // `own` and the ruleset are open descriptors, and the flags are 0 (landlock(7)).
+            let rc = unsafe {
+                libc::syscall(
+                    libc::SYS_landlock_add_rule,
+                    self.ruleset.as_raw_fd(),
+                    RULE_PATH_BENEATH,
+                    &raw const attr,
+                    0_u32,
+                )
+            };
+            if rc != 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
         for (resource, soft, hard) in self.limits {
             setrlimit(
                 resource,
@@ -287,6 +346,13 @@ fn ruleset(policy: &SandboxPolicy) -> Result<OwnedFd, SandboxError> {
                 p,
                 AccessFs::ReadFile | AccessFs::WriteFile | AccessFs::Truncate,
             )
+        }))
+        // `IoctlDev` (ABI 5) is handled best effort: on an older kernel ioctl is not restricted.
+        .chain(policy.devices.iter().filter(|p| p.exists()).map(|p| {
+            (
+                p,
+                AccessFs::ReadFile | AccessFs::WriteFile | AccessFs::IoctlDev,
+            )
         }));
     for (path, access) in rules {
         let fd = PathFd::new(path).map_err(|e| fail(&e))?;
@@ -298,11 +364,14 @@ fn ruleset(policy: &SandboxPolicy) -> Result<OwnedFd, SandboxError> {
     fd.ok_or_else(|| SandboxError::Landlock("the kernel does not support Landlock".into()))
 }
 
-/// Builds the two filters: `clone3` answers `ENOSYS`, then the deny-list (allow by default).
+/// Builds the filters: `clone3` answers `ENOSYS` (and, for `gpu`, `connect` answers `EACCES`),
+/// then the deny-list (allow by default). Of two filters' actions the kernel takes the one of
+/// highest precedence (seccomp(2)), so what the GPU profile answers or allows is taken off the
+/// deny-list rather than only answered in an earlier filter.
 ///
 /// # Errors
 /// [`SandboxError::Seccomp`].
-pub fn programs(parent_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
+pub fn programs(parent_pid: u32, gpu: bool) -> Result<Vec<BpfProgram>, SandboxError> {
     let fail = |e: &dyn std::fmt::Display| SandboxError::Seccomp(e.to_string());
     let mut rules: BTreeMap<i64, Vec<SeccompRule>> = DENIED
         .iter()
@@ -333,6 +402,24 @@ pub fn programs(parent_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
         libc::SYS_tgkill,
         vec![SeccompRule::new(vec![at_parent]).map_err(|e| fail(&e))?],
     );
+    let unix_domain = |op| {
+        SeccompCondition::new(
+            0,
+            SeccompCmpArgLen::Dword,
+            op,
+            libc::AF_UNIX.unsigned_abs().into(),
+        )
+        .and_then(|c| SeccompRule::new(vec![c]))
+        .map_err(|e| fail(&e))
+    };
+    let mut refused = BTreeMap::new();
+    if gpu {
+        rules.insert(libc::SYS_socket, vec![unix_domain(SeccompCmpOp::Ne)?]);
+        rules.remove(&libc::SYS_bind);
+        rules.remove(&libc::SYS_listen);
+        rules.remove(&libc::SYS_connect);
+        refused.insert(libc::SYS_connect, Vec::new());
+    }
     let deny_list = SeccompFilter::new(
         rules,
         SeccompAction::Allow,
@@ -340,17 +427,27 @@ pub fn programs(parent_pid: u32) -> Result<Vec<BpfProgram>, SandboxError> {
         ARCH,
     )
     .map_err(|e| fail(&e))?;
-    let enosys = SeccompFilter::new(
+    // One filter has one match action: `clone3` gets ENOSYS and `connect` EACCES from separate
+    // filters.
+    let errno = |map, errno: i32| {
+        SeccompFilter::new(
+            map,
+            SeccompAction::Allow,
+            SeccompAction::Errno(errno.unsigned_abs()),
+            ARCH,
+        )
+        .and_then(BpfProgram::try_from)
+        .map_err(|e| fail(&e))
+    };
+    let mut out = vec![errno(
         BTreeMap::from([(libc::SYS_clone3, Vec::new())]),
-        SeccompAction::Allow,
-        SeccompAction::Errno(libc::ENOSYS.unsigned_abs()),
-        ARCH,
-    )
-    .map_err(|e| fail(&e))?;
-    Ok(vec![
-        BpfProgram::try_from(enosys).map_err(|e| fail(&e))?,
-        BpfProgram::try_from(deny_list).map_err(|e| fail(&e))?,
-    ])
+        libc::ENOSYS,
+    )?];
+    if !refused.is_empty() {
+        out.push(errno(refused, libc::EACCES)?);
+    }
+    out.push(BpfProgram::try_from(deny_list).map_err(|e| fail(&e))?);
+    Ok(out)
 }
 
 /// Whether the text of `/proc/<pid>/status` shows a child that really is sandboxed: a seccomp
@@ -394,7 +491,8 @@ mod tests {
                 .chain(DENIED_X86)
                 .all(|d| !d.reason.is_empty() && d.name.starts_with("SYS_"))
         );
-        assert_eq!(programs(1).map(|p| p.len()).ok(), Some(2));
+        assert_eq!(programs(1, false).map(|p| p.len()).ok(), Some(2));
+        assert_eq!(programs(1, true).map(|p| p.len()).ok(), Some(3));
     }
 
     #[test]

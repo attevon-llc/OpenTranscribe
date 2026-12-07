@@ -385,13 +385,23 @@ copy_max_segment_s = 30
 # NVENC sessions open at once for playback (0 turns the hardware encoder off). A request for
 # the "auto" encoder gets one while fewer are open and the VRAM governor has the memory below.
 nvenc_max_sessions = 2
-# VRAM leased for one NVENC session, MiB (declared; measure it on the card with the GPU wave).
+# Playback is GPU first: an "auto" session decodes with NVDEC, scales with scale_cuda and encodes
+# with NVENC when the card and the ffmpeg allow, and moves a step to the CPU when not (no card,
+# no VRAM to spare next to live transcription, a codec NVDEC cannot decode, every NVENC session
+# open). VRAM leased for one session that encodes on the card, MiB (declared; measure it on the
+# card with the GPU wave).
 nvenc_session_mib = 256
+# VRAM leased for one session that only decodes on the card (NVDEC, then libx264), MiB.
+nvdec_session_mib = 192
 # Encoder threads of one job.
 threads_per_session = 2
 # RLIMIT_CPU of a job: max(120 s, remaining media seconds x cpu_rt_factor).
 cpu_rt_factor = 3.0
 # Address-space limit of a playback child, MiB.
 address_space_mib = 3072
+# Address-space limit of a playback child that opens the card, MiB. The CUDA driver reserves
+# address space when it initialises: NVENC failed under 3072 and ran under 4096 on an RTX 3080 Ti
+# (12 GiB, driver 620.70); the headroom covers cards with more memory.
+gpu_address_space_mib = 16384
 # Niceness of a playback child (0 to 19): background work next to live transcription.
 nice = 10

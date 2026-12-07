@@ -16,14 +16,15 @@ use tokio::io::AsyncReadExt as _;
 use tokio::sync::{OnceCell, watch};
 use tokio::time::{Instant, timeout_at};
 
-use ot_engine_audio::ffmpeg::args::PLAYBACK_RECIPE_VERSION;
+use ot_engine_audio::ffmpeg::args::{PLAYBACK_RECIPE_VERSION, PlaybackPipeline};
 
-use crate::backend::{BackendError, EncoderLease, JobLimits, MediaBackend, Probe};
+use crate::backend::{BackendError, GpuLease, JobLimits, MediaBackend, Probe};
 use crate::cache::{Cache, FileKey};
 use crate::job::{Job, JobContext, JobEnd, RenditionFiles};
 use crate::keyframes::KeyframeScan;
+use crate::pipeline::{choose, reacquire};
 use crate::playlist::SegmentPlan;
-use crate::rendition::{Encoder, EncoderPolicy, Rendition, Route};
+use crate::rendition::{EncoderPolicy, Rendition, Route};
 use crate::rules::{Action, decide};
 use crate::settings::PlaybackSettings;
 use crate::splitter::SplitLimits;
@@ -55,9 +56,10 @@ pub struct OpenRequest {
     pub file: FileKey,
     /// A presigned URL of the original.
     pub source_url: String,
-    /// What to render; its encoder is [`Encoder::Cpu`] (the session decides the real one).
+    /// What to render; its pipeline is [`PlaybackPipeline::Cpu`] (the session chooses the real
+    /// one, [`crate::pipeline`]).
     pub rendition: Rendition,
-    /// Whether a hardware encoder may be used for the video.
+    /// Whether the card may be used for the video.
     pub encoder: EncoderPolicy,
     /// A pre-render (plan section 6): the whole rendition is written from segment 0, unthrottled,
     /// for the backend to copy into object storage. It is not a viewer's session.
@@ -131,11 +133,11 @@ struct Session {
     policy: EncoderPolicy,
     /// A pre-render: its job is unthrottled and survives idleness.
     render: bool,
-    /// Whether the session has chosen its encoder: it keeps it for its whole life, because two
-    /// encoders do not write the same init segment.
-    encoder_chosen: bool,
-    /// The hardware encoder this session holds while it has a job.
-    lease: Option<EncoderLease>,
+    /// Whether the session has chosen its pipeline: it keeps it for its whole life, because two
+    /// pipelines do not write the same init segment.
+    pipeline_chosen: bool,
+    /// What this session holds on the card while it has a job.
+    lease: Option<GpuLease>,
     files: Arc<RenditionFiles>,
     last_request: Instant,
     job: Option<Job>,
@@ -159,7 +161,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The rendition key: `hex(sha256(file, route, audio, height, encoder, PLAYBACK_RECIPE_VERSION))[:16]`.
+/// The rendition key: `hex(sha256(file, route, audio, height, pipeline, PLAYBACK_RECIPE_VERSION))[:16]`.
 #[must_use]
 pub fn rendition_key(file: &FileKey, r: &Rendition) -> String {
     let mut h = Sha256::new();
@@ -169,7 +171,7 @@ pub fn rendition_key(file: &FileKey, r: &Rendition) -> String {
         r.route.as_str(),
         r.audio_stream,
         r.max_height,
-        r.encoder.as_str()
+        r.pipeline.as_str()
     );
     h.update(text.as_bytes());
     h.finalize()
@@ -245,7 +247,7 @@ impl Playback {
                         rendition: req.rendition,
                         policy: req.encoder,
                         render: req.render,
-                        encoder_chosen: false,
+                        pipeline_chosen: false,
                         lease: None,
                         files,
                         last_request: Instant::now(),
@@ -448,8 +450,8 @@ impl Playback {
                 .get(sid)
                 .map(|s| s.requested)
                 .ok_or(PlaybackError::NotFound)?;
-            if let Some((plan, route)) = self.resolve(&state, requested) {
-                self.adopt(sid, route)?;
+            if let Some((plan, route, probe)) = self.resolve_probed(&state, requested) {
+                self.adopt(sid, route, &probe)?;
                 return Ok(plan);
             }
             if let Some(e) = lock(&state.failure).clone() {
@@ -463,26 +465,39 @@ impl Playback {
         }
     }
 
-    /// Makes `route` the one `sid` renders, with the encoder it keeps for its whole life; its
-    /// files are those of that rendition.
-    fn adopt(&self, sid: &str, route: Route) -> Result<(), PlaybackError> {
+    /// [`Playback::resolve`] with the probe it resolved from.
+    fn resolve_probed(
+        &self,
+        state: &FileState,
+        requested: Rendition,
+    ) -> Option<(SegmentPlan, Route, Probe)> {
+        let (plan, route) = self.resolve(state, requested)?;
+        Some((plan, route, *state.prepared.get()?))
+    }
+
+    /// Makes `route` the one `sid` renders, with the pipeline it keeps for its whole life
+    /// ([`crate::pipeline::choose`]); its files are those of that rendition.
+    fn adopt(&self, sid: &str, route: Route, probe: &Probe) -> Result<(), PlaybackError> {
         let mut table = lock(&self.table);
-        let (file, mut rendition, wants_nvenc) = {
+        let (file, mut rendition, policy) = {
             let s = table.sessions.get(sid).ok_or(PlaybackError::NotFound)?;
-            let wants = route == Route::Video && s.policy == EncoderPolicy::Auto;
-            if s.rendition.route == route && (s.encoder_chosen || !wants) {
+            if s.rendition.route == route && (s.pipeline_chosen || route != Route::Video) {
                 return Ok(());
             }
-            (s.file.clone(), s.rendition, wants)
+            (s.file.clone(), s.rendition, s.policy)
         };
         rendition.route = route;
+        rendition.pipeline = PlaybackPipeline::Cpu;
         let mut lease = None;
-        rendition.encoder = Encoder::Cpu;
-        if wants_nvenc {
-            lease = self.backend.acquire_nvenc();
-            if lease.is_some() {
-                rendition.encoder = Encoder::Nvenc;
-            }
+        if route == Route::Video {
+            let choice = choose(policy, probe, self.backend.gpu());
+            tracing::info!(
+                pipeline = choice.pipeline.as_str(),
+                fallback = choice.fallback.map(|f| f.as_str()),
+                "playback: video pipeline chosen"
+            );
+            rendition.pipeline = choice.pipeline;
+            lease = choice.lease;
         }
         let dir = self
             .cache
@@ -491,7 +506,7 @@ impl Playback {
             .unwrap_or_else(|| Arc::new(RenditionFiles::new(file, dir)));
         let s = table.sessions.get_mut(sid).ok_or(PlaybackError::NotFound)?;
         s.rendition = rendition;
-        s.encoder_chosen = true;
+        s.pipeline_chosen = true;
         s.lease = lease;
         s.files = files;
         Ok(())
@@ -570,17 +585,22 @@ impl Playback {
             if s.job.is_none() && running >= self.settings.max_sessions {
                 return Err(PlaybackError::Busy);
             }
-            // The session's encoder is fixed (it wrote the cached init), so a session that
-            // lost its hardware encoder while idle waits for one instead of switching.
-            if s.rendition.encoder == Encoder::Nvenc && s.lease.is_none() {
-                s.lease = Some(self.backend.acquire_nvenc().ok_or(PlaybackError::Busy)?);
+            // The session's pipeline is fixed (it wrote the cached init), so a session that
+            // gave its lease back while idle waits for one instead of switching.
+            if s.lease.is_none() {
+                s.lease = reacquire(s.rendition.pipeline, self.backend.gpu())
+                    .map_err(|_| PlaybackError::Busy)?;
             }
             // End the old child before the new one starts.
             s.job = None;
             (s.rendition, Arc::clone(&s.files), s.file.clone(), s.render)
         };
         let spec = rendition.job(&plan, n, self.settings.threads_per_session);
-        let limits = self.job_limits((plan.duration_s() - plan.start_s(n)).max(0.0));
+        let mut limits = self.job_limits((plan.duration_s() - plan.start_s(n)).max(0.0));
+        if rendition.pipeline.uses_gpu() {
+            // The CUDA driver reserves more address space than a CPU child may map.
+            limits.address_space_mib = self.settings.gpu_address_space_mib;
+        }
         let source = self.cache.source_path(&file);
         let output = self
             .backend
@@ -657,13 +677,13 @@ impl Playback {
         if !is_render {
             return Err(PlaybackError::NotFound);
         }
-        let Some((plan, route)) = self.resolve(&state, requested) else {
+        let Some((plan, route, probe)) = self.resolve_probed(&state, requested) else {
             return Ok(match lock(&state.failure).clone() {
                 Some(e) => RenderStatus::Failed(e.to_string()),
                 None => RenderStatus::Preparing,
             });
         };
-        self.adopt(sid, route)?;
+        self.adopt(sid, route, &probe)?;
         let progress = lock(&self.table)
             .sessions
             .get(sid)

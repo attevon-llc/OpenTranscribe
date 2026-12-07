@@ -12,10 +12,10 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ot_engine_audio::ffmpeg::args::PlaybackSpec;
+use ot_engine_audio::ffmpeg::args::{PlaybackPipeline, PlaybackSpec};
 use ot_engine_playback::backend::{BackendError, ChildOutput, JobLimits, MediaBackend, Probe};
 use ot_engine_playback::cache::FileKey;
-use ot_engine_playback::rendition::{Encoder, EncoderPolicy, Rendition, Route};
+use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
 use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError, SessionState};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
@@ -59,6 +59,7 @@ impl MediaBackend for Fake {
             duration_s: 11.0,
             has_video: true,
             video_codec: Some(ot_engine_playback::backend::VideoCodec::H264),
+            pix_fmt: None,
             audio_streams: 1,
         })
     }
@@ -114,6 +115,7 @@ fn settings(dir: &Path) -> PlaybackSettings {
         threads_per_session: 1,
         cpu_rt_factor: 3.0,
         address_space_mib: 3072,
+        gpu_address_space_mib: 16384,
         nice: 10,
     }
 }
@@ -126,7 +128,7 @@ fn request(file: &str, url: &str) -> OpenRequest {
             route: Route::Video,
             audio_stream: 0,
             max_height: 720,
-            encoder: Encoder::Cpu,
+            pipeline: PlaybackPipeline::Cpu,
         },
         encoder: EncoderPolicy::Cpu,
         render: false,

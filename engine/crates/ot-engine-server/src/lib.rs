@@ -18,7 +18,7 @@ pub mod logging;
 pub mod models;
 pub mod parakeet;
 pub mod playback;
-pub mod playback_nvenc;
+pub mod playback_gpu;
 pub mod routes;
 pub mod secret;
 pub mod selftest;

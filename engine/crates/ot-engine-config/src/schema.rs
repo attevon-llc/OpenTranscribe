@@ -78,14 +78,20 @@ pub struct PlaybackConfig {
     /// NVENC sessions open at once (the driver's own cap on consumer cards is 8, lower on
     /// older ones).
     pub nvenc_max_sessions: u32,
-    /// VRAM leased from the governor for one NVENC session, MiB.
+    /// VRAM leased from the governor for one session that encodes on the card (NVENC, with or
+    /// without NVDEC), MiB.
     pub nvenc_session_mib: u64,
+    /// VRAM leased for one session that only decodes on the card (NVDEC, libx264), MiB.
+    pub nvdec_session_mib: u64,
     /// Encoder threads of one job.
     pub threads_per_session: u32,
     /// CPU seconds per remaining media second of a job.
     pub cpu_rt_factor: f64,
     /// Address-space limit of a playback child, MiB.
     pub address_space_mib: u64,
+    /// Address-space limit of a playback child that opens the card, MiB: the CUDA driver
+    /// reserves address space when it initialises.
+    pub gpu_address_space_mib: u64,
     /// Niceness of a playback child (0 to 19): background work next to live transcription.
     pub nice: u32,
 }

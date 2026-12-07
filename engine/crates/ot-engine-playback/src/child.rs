@@ -14,12 +14,14 @@ use ot_engine_audio::ffmpeg::input::{InputError, spool};
 use ot_engine_audio::ffmpeg::log::StreamKind;
 use ot_engine_audio::ffmpeg::media::probe_file;
 use ot_engine_audio::ffmpeg::runner::{Limits, Runner, Running};
+use ot_engine_audio::ffmpeg::verify::{HwCaps, hardware};
 use ot_engine_audio::source::{ByteCounter, HttpTimeouts, MediaSource as _, PresignedUrlSource};
 use ot_engine_audio::ssrf::SsrfPolicy;
 use tokio::io::{AsyncRead, ReadBuf};
+use tokio::sync::OnceCell;
 
 use crate::backend::{
-    BackendError, ChildOutput, EncoderLease, EncoderLeases, JobLimits, MediaBackend, Probe,
+    BackendError, ChildOutput, Gpu, GpuLeases, JobLimits, MediaBackend, PixelFormat, Probe,
     VideoCodec,
 };
 
@@ -40,7 +42,13 @@ pub struct ChildBackend {
     runner: Arc<Runner>,
     ssrf: Arc<SsrfPolicy>,
     http: HttpTimeouts,
-    encoders: Option<Arc<dyn EncoderLeases>>,
+    gpu: Option<GpuParts>,
+}
+
+/// The card's leases and what the ffmpeg can do there, asked once, on the first probe.
+struct GpuParts {
+    leases: Arc<dyn GpuLeases>,
+    caps: OnceCell<HwCaps>,
 }
 
 impl ChildBackend {
@@ -52,16 +60,41 @@ impl ChildBackend {
             runner,
             ssrf,
             http,
-            encoders: None,
+            gpu: None,
         }
     }
 
-    /// A backend whose hardware encoder sessions come from `encoders` (none: every encode is on
-    /// the CPU).
+    /// A backend on a host with a card, whose sessions lease from `leases` (none: everything
+    /// runs on the CPU).
     #[must_use]
-    pub fn with_encoders(mut self, encoders: Arc<dyn EncoderLeases>) -> Self {
-        self.encoders = Some(encoders);
+    pub fn with_gpu(mut self, leases: Arc<dyn GpuLeases>) -> Self {
+        self.gpu = Some(GpuParts {
+            leases,
+            caps: OnceCell::new(),
+        });
         self
+    }
+
+    /// Asks the ffmpeg what it can do on the card, once; a binary that cannot answer can do
+    /// nothing there.
+    async fn learn_caps(&self) {
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        gpu.caps
+            .get_or_init(|| async {
+                match hardware(&self.runner).await {
+                    Ok(caps) => {
+                        tracing::info!(?caps, "playback: the ffmpeg's GPU capabilities");
+                        caps
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "playback: the ffmpeg's GPU capabilities are unknown; encoding on the CPU");
+                        HwCaps::default()
+                    }
+                }
+            })
+            .await;
     }
 
     async fn run(
@@ -113,6 +146,7 @@ impl MediaBackend for ChildBackend {
     }
 
     async fn probe(&self, source: &Path) -> Result<Probe, BackendError> {
+        self.learn_caps().await;
         let info = probe_file(&self.runner, source, PROBE_LIMITS)
             .await
             .map_err(|e| BackendError::Probe(e.to_string()))?;
@@ -120,21 +154,26 @@ impl MediaBackend for ChildBackend {
             .duration_s
             .ok_or_else(|| BackendError::Probe("the container declares no duration".into()))?;
         let count = |kind| info.streams.iter().filter(|s| s.kind == kind).count();
-        let video_codec = info
-            .streams
-            .iter()
-            .find(|s| s.kind == StreamKind::Video)
-            .map(|s| VideoCodec::from_name(&s.codec));
+        let video = info.streams.iter().find(|s| s.kind == StreamKind::Video);
+        let video_codec = video.map(|s| VideoCodec::from_name(&s.codec));
+        let pix_fmt = video
+            .and_then(|s| s.pix_fmt.as_deref())
+            .map(PixelFormat::from_name);
         Ok(Probe {
             duration_s,
             has_video: count(StreamKind::Video) > 0,
             video_codec,
+            pix_fmt,
             audio_streams: u32::try_from(count(StreamKind::Audio)).unwrap_or(u32::MAX),
         })
     }
 
-    fn acquire_nvenc(&self) -> Option<EncoderLease> {
-        self.encoders.as_ref().and_then(|e| e.acquire())
+    fn gpu(&self) -> Option<Gpu<'_>> {
+        let gpu = self.gpu.as_ref()?;
+        Some(Gpu {
+            caps: gpu.caps.get()?,
+            leases: &*gpu.leases,
+        })
     }
 
     async fn start(

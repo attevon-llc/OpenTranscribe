@@ -30,9 +30,10 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware;
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, put};
+use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
 use ot_engine_config::PlaybackConfig;
 use ot_engine_playback::cache::FileKey;
-use ot_engine_playback::rendition::{Encoder, EncoderPolicy, Rendition, Route};
+use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
 use ot_engine_playback::service::{
     OpenRequest, Playback, PlaybackError, RenderStatus, SessionState,
 };
@@ -71,6 +72,7 @@ pub fn settings(c: &PlaybackConfig) -> PlaybackSettings {
         threads_per_session: c.threads_per_session,
         cpu_rt_factor: c.cpu_rt_factor,
         address_space_mib: u32::try_from(c.address_space_mib).unwrap_or(u32::MAX),
+        gpu_address_space_mib: u32::try_from(c.gpu_address_space_mib).unwrap_or(u32::MAX),
         nice: i32::try_from(c.nice).unwrap_or(19),
     }
 }
@@ -172,7 +174,7 @@ fn open_session(pb: &Arc<Playback>, sid: &str, body: OpenBody, render: bool) -> 
             route,
             audio_stream: body.audio_stream_index,
             max_height: body.max_height,
-            encoder: Encoder::Cpu,
+            pipeline: PlaybackPipeline::Cpu,
         },
         encoder,
         render,

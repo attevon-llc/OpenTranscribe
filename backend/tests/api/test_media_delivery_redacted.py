@@ -8,22 +8,19 @@ masked object, never the original's key, while the policy asks for it.
 
 from __future__ import annotations
 
-import uuid
 from unittest import mock
 
 import pytest
 from fastapi import status
 
-from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
-from app.models.prompt import UserSetting
 from app.services.system_settings_service import set_setting
 from app.services.video_processing_service import VideoProcessingService
+from tests.fixtures.masked_media_files import make_masked_file
+from tests.fixtures.masked_media_files import opt_in_to_audio_masking
 
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
 
 ORIGINAL_KEY = "media/test/original-amask.mp4"
-TEXT = "Damn it, call me."
 
 
 @pytest.fixture(autouse=True)
@@ -59,52 +56,12 @@ def no_redis_guard(monkeypatch):
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: request_redis)
 
 
-def _file(db_session, owner, *, redaction_status="done") -> MediaFile:
-    media_file = MediaFile(
-        uuid=str(uuid.uuid4()),
-        filename="amask.mp4",
-        storage_path=ORIGINAL_KEY,
-        content_type="video/mp4",
-        file_size=1024,
-        user_id=owner.id,
-        status="completed",
-        redaction_status=redaction_status,
-    )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    db_session.add(
-        TranscriptSegment(
-            uuid=str(uuid.uuid4()),
-            media_file_id=media_file.id,
-            start_time=0.0,
-            end_time=3.0,
-            text=TEXT,
-            redactions=[
-                {
-                    "char_start": 0,
-                    "char_end": 4,
-                    "category": "profanity",
-                    "entity_type": "PROFANITY",
-                    "detector": "wordlist",
-                }
-            ],
-        )
-    )
-    db_session.commit()
-    return media_file
+def _file(db_session, owner, **kw):
+    return make_masked_file(db_session, owner, storage_path=ORIGINAL_KEY, **kw)
 
 
 def _opt_in(db_session, user, **extra: str) -> None:
-    prefs = {
-        "redaction_enabled": "true",
-        "redaction_categories": '["profanity"]',
-        "redaction_mask_audio": "true",
-        **extra,
-    }
-    for key, value in prefs.items():
-        db_session.add(UserSetting(user_id=user.id, setting_key=key, setting_value=value))
-    db_session.commit()
+    opt_in_to_audio_masking(db_session, user, **extra)
 
 
 def _stream(client, headers, media_file, **params):

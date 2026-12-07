@@ -6,21 +6,16 @@ cache replaced by a two-method stand-in (is the copy there, and what is its key)
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 
-from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
-from app.models.prompt import UserSetting
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.masked_media import MaskState
 from app.services.redaction.masked_media import decide_masked_media
 from app.services.system_settings_service import set_setting
+from tests.fixtures.masked_media_files import make_masked_file
+from tests.fixtures.masked_media_files import opt_in_to_redaction
 
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
-
-TEXT = "Damn it, call me."
 
 
 class _Cache:
@@ -36,49 +31,12 @@ class _Cache:
         return self.cached
 
 
-def _file(
-    db_session, owner, *, status="completed", redaction_status="done", content_type="video/mp4"
-):
-    media_file = MediaFile(
-        uuid=str(uuid.uuid4()),
-        filename=f"amask-{uuid.uuid4().hex[:8]}.mp4",
-        storage_path="media/test/amask.mp4",
-        content_type=content_type,
-        file_size=1024,
-        user_id=owner.id,
-        status=status,
-        redaction_status=redaction_status,
-    )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    db_session.add(
-        TranscriptSegment(
-            uuid=str(uuid.uuid4()),
-            media_file_id=media_file.id,
-            start_time=0.0,
-            end_time=3.0,
-            text=TEXT,
-            redactions=[
-                {
-                    "char_start": 0,
-                    "char_end": 4,
-                    "category": "profanity",
-                    "entity_type": "PROFANITY",
-                    "detector": "wordlist",
-                }
-            ],
-        )
-    )
-    db_session.commit()
-    return media_file
+def _file(db_session, owner, **kw):
+    return make_masked_file(db_session, owner, **kw)
 
 
 def _prefs(db_session, user, **prefs: str) -> None:
-    base = {"redaction_enabled": "true", "redaction_categories": '["profanity"]'}
-    for key, value in {**base, **prefs}.items():
-        db_session.add(UserSetting(user_id=user.id, setting_key=key, setting_value=value))
-    db_session.commit()
+    opt_in_to_redaction(db_session, user, **prefs)
 
 
 def _decide(db_session, user, media_file, *, revealed=None, cached=False):

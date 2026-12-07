@@ -8,21 +8,18 @@ is written, because those are what decide what the reader will hear.
 from __future__ import annotations
 
 import contextlib
-import uuid
 
 import pytest
 
-from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
-from app.models.prompt import UserSetting
 from app.services.redaction import masked_render
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.system_settings_service import set_setting
 from app.services.video_processing_service import VideoProcessingService
+from tests.fixtures.masked_media_files import make_masked_file
+from tests.fixtures.masked_media_files import opt_in_to_audio_masking
 
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
 
-TEXT = "Damn it, call me."
 WORDS = [
     {"word": "Damn", "start": 1.0, "end": 1.4},
     {"word": "it,", "start": 1.4, "end": 1.6},
@@ -78,54 +75,14 @@ def _service_init(storage):
     return _init
 
 
-def _file(db_session, owner, **kw) -> MediaFile:
-    media_file = MediaFile(
-        uuid=str(uuid.uuid4()),
-        filename="render.mp4",
-        storage_path="media/test/render.mp4",
-        content_type="video/mp4",
-        file_size=1024,
-        user_id=owner.id,
-        status="completed",
-        redaction_status=kw.get("redaction_status", "done"),
-        audio_stream_index=kw.get("audio_stream_index"),
+def _file(db_session, owner, **kw):
+    return make_masked_file(
+        db_session, owner, filename="render.mp4", words=WORDS, start_time=0.5, **kw
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    db_session.add(
-        TranscriptSegment(
-            uuid=str(uuid.uuid4()),
-            media_file_id=media_file.id,
-            start_time=0.5,
-            end_time=3.0,
-            text=TEXT,
-            words=WORDS,
-            redactions=[
-                {
-                    "char_start": 0,
-                    "char_end": 4,
-                    "category": "profanity",
-                    "entity_type": "PROFANITY",
-                    "detector": "wordlist",
-                }
-            ],
-        )
-    )
-    db_session.commit()
-    return media_file
 
 
 def _opt_in(db_session, user, **extra: str) -> None:
-    prefs = {
-        "redaction_enabled": "true",
-        "redaction_categories": '["profanity"]',
-        "redaction_mask_audio": "true",
-        **extra,
-    }
-    for key, value in prefs.items():
-        db_session.add(UserSetting(user_id=user.id, setting_key=key, setting_value=value))
-    db_session.commit()
+    opt_in_to_audio_masking(db_session, user, **extra)
 
 
 def test_the_engine_is_asked_to_silence_the_padded_word_of_the_chosen_track(

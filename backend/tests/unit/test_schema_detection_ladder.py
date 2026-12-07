@@ -521,6 +521,10 @@ _MODERN_CHAIN: list[Step] = [
         },
     ),
     step("v480_add_live_sessions", markers={("constraint", "ck_live_session_values")}),
+    step(
+        "v481_add_model_licence_acceptance",
+        markers={("constraint", "ck_model_licence_acceptance_by")},
+    ),
 ]
 
 
@@ -621,8 +625,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 80
-    assert len(pinned) == 124
+    assert len(_MODERN_CHAIN) == 81
+    assert len(pinned) == 125
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -728,8 +732,8 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_pipeline_stage_record_values", None, False),  # v478
         ("has_constraint", "ck_speaker_identity_review_resolution", None, False),  # v479
         ("has_constraint", "ck_speaker_profile_voice_state", None, False),  # v479, second marker
-        # v480, the last probe
-        ("has_constraint", "ck_live_session_values", None, False),
+        ("has_constraint", "ck_live_session_values", None, False),  # v480
+        ("has_constraint", "ck_model_licence_acceptance_by", None, False),  # v481, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

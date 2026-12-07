@@ -79,6 +79,37 @@ pub async fn pull(
     set_name: &str,
     options: &PullOptions,
 ) -> Result<Pulled, ModelsError> {
+    pull_files(root, manifest, set_name, options, None).await
+}
+
+/// Downloads only the licence file of a set that needs acceptance, so the operator can read what
+/// the manifest's pinned hash names before anything else is fetched.
+///
+/// # Errors
+///
+/// As [`pull`]; also [`ModelsError::Manifest`] for a set without an `acceptance` table.
+pub async fn pull_licence(
+    root: &Path,
+    manifest: &Manifest,
+    set_name: &str,
+    options: &PullOptions,
+) -> Result<Pulled, ModelsError> {
+    let file = manifest
+        .set(set_name)?
+        .acceptance
+        .as_ref()
+        .map(|a| a.file.clone())
+        .ok_or_else(|| ModelsError::Manifest(format!("set `{set_name}` has no licence")))?;
+    pull_files(root, manifest, set_name, options, Some(&file)).await
+}
+
+async fn pull_files(
+    root: &Path,
+    manifest: &Manifest,
+    set_name: &str,
+    options: &PullOptions,
+    only: Option<&str>,
+) -> Result<Pulled, ModelsError> {
     let set = manifest.set(set_name)?;
     let dir = set.path_under(root);
     std::fs::create_dir_all(&dir)
@@ -97,7 +128,11 @@ pub async fn pull(
         unlocked: !set.is_locked(),
         ..Pulled::default()
     };
-    for file in &set.files {
+    for file in set
+        .files
+        .iter()
+        .filter(|f| only.is_none_or(|n| f.name == n))
+    {
         let dest = dir.join(&file.name);
         if file_matches(&dest, file.size, &file.sha256) {
             out.skipped.push(file.name.clone());

@@ -83,6 +83,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             "ot-engine-live",
             Some(&["ot-engine-core", "ot-engine-asr", "ot-engine-audio"][..]),
         ),
+        // L4-J: the live load harness is a leaf tool that speaks the wire protocol and shares
+        // no engine code (its fake server is for tests; nothing in the engine depends on it).
+        ("ot-engine-bench", Some(&[][..])),
         ("ot-engine-server", None),
         // WN-10: the native Whisper runtime stands alone so it can be measured and handed
         // upstream without the engine.

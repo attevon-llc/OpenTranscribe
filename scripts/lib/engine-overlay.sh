@@ -145,7 +145,7 @@ engine_warn_unprovisioned() {
 # Usage: engine_prepare_models_dir <dir>
 engine_prepare_models_dir() {
   local dir="$1"
-  mkdir -p "$dir/tune" "$dir/cuda-cache"
+  mkdir -p "$dir/tune" "$dir/cuda-cache" "$dir/licences"
   if [ -n "${FRESH_NAME:-}" ] && [ ! -e "$dir/tune/speakrs.json" ] \
      && [ -f "${MODEL_CACHE_DIR:-./models}/engine/tune/speakrs.json" ]; then
     cp "${MODEL_CACHE_DIR:-./models}/engine/tune/speakrs.json" "$dir/tune/speakrs.json"

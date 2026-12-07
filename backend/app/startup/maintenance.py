@@ -516,6 +516,34 @@ def _dispatch_embedding_normalization() -> None:
     logger.info("Embedding normalization dispatched to a worker: %s", getattr(result, "id", None))
 
 
+def _import_model_licence_acceptances() -> None:
+    """Copy the engine's licence acceptance record into the database (D15), best-effort.
+
+    Idempotent on each line's SHA-256, so every replica may run it at every boot. The engine
+    reads the file itself; a failure here only delays the application's own view and the
+    download gate, which fails closed (no row, no download).
+    """
+    from app.db.base import SessionLocal
+    from app.services.local_models import licence_acceptance
+
+    db = SessionLocal()
+    try:
+        result = licence_acceptance.import_file(db)
+        db.commit()
+    except Exception as e:  # best-effort, must never block startup
+        db.rollback()
+        logger.warning(f"Model licence import failed (non-fatal): {e}", exc_info=True)
+        return
+    finally:
+        db.close()
+    if result.inserted or result.skipped_malformed:
+        logger.info(
+            "Model licence record: %d new acceptance(s), %d malformed line(s) skipped",
+            result.inserted,
+            result.skipped_malformed,
+        )
+
+
 async def _run_voiceprint_upgrade_detect() -> None:
     """Start the voiceprint upgrade when a legacy speaker index is left to migrate (plan §7.3).
 

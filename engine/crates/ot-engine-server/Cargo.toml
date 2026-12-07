@@ -32,6 +32,7 @@ async-trait.workspace = true
 redis.workspace = true
 base64.workspace = true
 candle-core.workspace = true
+chrono.workspace = true
 clap.workspace = true
 reqwest.workspace = true
 safetensors.workspace = true

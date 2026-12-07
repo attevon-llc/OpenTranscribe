@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade and v480's live sessions.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade v480's live sessions and v481's model licence acceptances.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -45,6 +45,7 @@ class DataSafetyFacts:
     has_voiceprint_upgrade_tables: bool
     has_speaker_profile_voice_state: bool
     has_live_sessions: bool
+    has_model_licence_acceptance: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
@@ -103,6 +104,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v480: live sessions (issue #69). Keyed on the last constraint the revision creates;
         # the table's CHECKs come after ``media_file.live`` and every index.
         has_live_sessions=cat.has_constraint("ck_live_session_values"),
+        # v481: the record of accepted model licences (D15). Keyed on the last constraint the
+        # revision creates.
+        has_model_licence_acceptance=cat.has_constraint("ck_model_licence_acceptance_by"),
     )
 
 
@@ -179,7 +183,13 @@ def matches_v480(f: SchemaFacts) -> bool:
     return matches_v479(f) and f.data_safety.has_live_sessions
 
 
+def matches_v481(f: SchemaFacts) -> bool:
+    """v480 plus the model licence acceptance table."""
+    return matches_v480(f) and f.data_safety.has_model_licence_acceptance
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v481, "v481_add_model_licence_acceptance"),
     (matches_v480, "v480_add_live_sessions"),
     (matches_v479, "v479_add_voiceprint_upgrade"),
     (matches_v478, "v478_add_pipeline_stage_record"),

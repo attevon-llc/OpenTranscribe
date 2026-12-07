@@ -1662,6 +1662,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/local-models/licence-acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Model Licence
+         * @description Record that this administrator accepted the model's current licence version.
+         *
+         *     The line goes into the engine's own record file first (the engine reads that file, so this is
+         *     what makes the model loadable), then into the database. The body must carry the version the
+         *     administrator was shown: a licence that changed in between is refused, never accepted blind.
+         */
+        post: operations["accept_model_licence_api_admin_local_models_licence_acceptances_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/locked-accounts": {
         parameters: {
             query?: never;
@@ -18171,6 +18195,29 @@ export interface components {
             version: string;
         };
         /**
+         * LicenceAcceptanceRequest
+         * @description Accept the current licence of one catalog model (the admin acknowledges its version).
+         */
+        LicenceAcceptanceRequest: {
+            /**
+             * Licence Version
+             * @description The version the administrator was shown; refused when it is no longer current.
+             */
+            licence_version: string;
+            /** Model Id */
+            model_id: string;
+        };
+        /**
+         * LicenceAcceptanceResponse
+         * @description The acceptance is on record.
+         */
+        LicenceAcceptanceResponse: {
+            /** Licence Version */
+            licence_version: string;
+            /** Model Id */
+            model_id: string;
+        };
+        /**
          * LinkExternalIdentityRequest
          * @description Deliberately link an existing account to an external identity (P1.3).
          *
@@ -18487,8 +18534,25 @@ export interface components {
              * @enum {string}
              */
             language_support: "multilingual" | "english_only" | "english_optimized";
+            /**
+             * Licence Acceptance Required
+             * @description The operator must accept the licence before the model is offered or loaded.
+             */
+            licence_acceptance_required: boolean;
+            /**
+             * Licence Accepted
+             * @description The current licence version has an acceptance on record (true when none is required).
+             */
+            licence_accepted: boolean;
             /** Licence Id */
             licence_id: string;
+            /** Licence Url */
+            licence_url: string;
+            /**
+             * Licence Version
+             * @description sha256 of the licence file the acceptance must name.
+             */
+            licence_version?: string | null;
             /**
              * Partial
              * @description A download was interrupted and left partial files.
@@ -28840,6 +28904,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalModelDownloadState"];
+                };
+            };
+        };
+    };
+    accept_model_licence_api_admin_local_models_licence_acceptances_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenceAcceptanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceAcceptanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

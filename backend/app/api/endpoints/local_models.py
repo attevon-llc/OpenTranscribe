@@ -2,6 +2,7 @@
 
 - ``GET  /admin/local-models``                  - the catalog, what is on disk, the download in flight
 - ``POST /admin/local-models/download``         - download one catalog model (one at a time)
+- ``POST /admin/local-models/licence-acceptances`` - accept the current licence of a model (D15)
 - ``POST /admin/local-models/download/cancel``  - stop the download in flight
 
 Only catalog ids are accepted: the repository and every filesystem path are derived from the
@@ -40,11 +41,14 @@ from app.auth.audit_events import AuditOutcome
 from app.core import local_asr_catalog as catalog
 from app.core.redis import get_request_redis
 from app.db.base import get_db
+from app.schemas.local_models import LicenceAcceptanceRequest
+from app.schemas.local_models import LicenceAcceptanceResponse
 from app.schemas.local_models import LocalModelCatalogResponse
 from app.schemas.local_models import LocalModelDownloadRequest
 from app.schemas.local_models import LocalModelDownloadState
 from app.schemas.local_models import LocalModelEntry
 from app.services.local_models import cache
+from app.services.local_models import licence_acceptance
 from app.services.local_models.downloader import ERROR_MESSAGES
 from app.services.local_models.state import ACTIVE_STATUSES
 from app.services.local_models.state import DownloadStore
@@ -116,11 +120,13 @@ def _active_model() -> str:
 
 @router.get("", response_model=LocalModelCatalogResponse)
 def list_local_models(
+    db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_superuser),
 ) -> LocalModelCatalogResponse:
     """The catalog with what is downloaded, the download in flight and the free disk space."""
     refuse_on_lite("local_asr_unavailable")
     active = catalog.canonical_id(_active_model())
+    accepted = licence_acceptance.accepted_map(db, catalog.LOCAL_ASR_MODELS)
     entries = [
         LocalModelEntry(
             id=m.id,
@@ -135,6 +141,10 @@ def list_local_models(
             language_count=m.language_count,
             timestamp_grid_ms=m.timestamp_grid_ms,
             licence_id=m.licence_id,
+            licence_url=m.licence_url,
+            licence_acceptance_required=m.acceptance_required,
+            licence_accepted=accepted.get(m.id, True),
+            licence_version=m.licence_sha256 or None,
             downloaded=cache.is_complete(m.repo_id, m.required_files),
             partial=cache.has_partial(m.repo_id),
             present_bytes=cache.present_bytes(m.repo_id),
@@ -166,6 +176,8 @@ def start_local_model_download(
     entry = catalog.get(model_id) if model_id else None
     if entry is None:
         raise _error(400, "unknown_local_model")
+    if not licence_acceptance.is_accepted(db, entry):
+        raise _error(409, "licence_not_accepted")
     if cache.is_complete(entry.repo_id, entry.required_files):
         raise _error(409, "local_model_already_downloaded")
     if not cache.cache_writable():
@@ -208,6 +220,38 @@ def start_local_model_download(
         raise _error(503, "model_download_unavailable") from None
     _audit(request, current_user, "download_started", entry.id)
     return _state_model(raw, lock_held=True)
+
+
+@router.post("/licence-acceptances", status_code=201, response_model=LicenceAcceptanceResponse)
+@limiter.limit("10/minute", key_func=user_or_ip_key)
+def accept_model_licence(
+    request: Request,
+    body: LicenceAcceptanceRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_active_superuser),
+) -> LicenceAcceptanceResponse:
+    """Record that this administrator accepted the model's current licence version.
+
+    The line goes into the engine's own record file first (the engine reads that file, so this is
+    what makes the model loadable), then into the database. The body must carry the version the
+    administrator was shown: a licence that changed in between is refused, never accepted blind.
+    """
+    refuse_on_lite("local_asr_unavailable")
+    entry = catalog.get(catalog.canonical_id(body.model_id.strip()) or "")
+    if entry is None or not entry.acceptance_required:
+        raise _error(400, "unknown_local_model")
+    if body.licence_version != entry.licence_sha256:
+        raise _error(409, "licence_version_changed")
+    try:
+        licence_acceptance.append_admin_acceptance(entry, user_uuid=current_user.uuid)
+    except OSError:
+        logger.error("Could not write the licence record", exc_info=True)
+        raise _error(503, "model_download_unavailable") from None
+    licence_acceptance.import_file(db)
+    db.commit()
+    _audit(request, current_user, "licence_accepted", entry.id)
+    return LicenceAcceptanceResponse(model_id=entry.id, licence_version=entry.licence_sha256)
 
 
 @router.post("/download/cancel", response_model=LocalModelDownloadState)

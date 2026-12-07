@@ -14,7 +14,9 @@ engine and the app never keep two lists of models.
 for a natively served model its ``-native`` set). An entry the
 native runtime serves (``native_source``) is checked the same way against the set
 ``<engine_id>-native``, which pins the checkpoint ``ot-engine models export-whisper`` converts.
-The file hashes are the manifest's job and are not read here.
+The file hashes are the manifest's job and are not read here, except the licence file's: the
+catalog's ``acceptance_required`` and ``licence_sha256`` must equal the manifest's ``[acceptance]``
+table and the pinned hash of the file it names (the licence version, plan D15).
 
 The output is the standard-library ``json`` module with sorted keys and a fixed indent, so it is
 byte-stable and no serialiser is hand-written. Needs no running stack and no installed packages.
@@ -98,7 +100,39 @@ def manifest_problems(models: tuple[Any, ...], manifest: dict) -> list[str]:
                     f'{model.engine_id}: manifest {field} {section.get(field)!r} differs '
                     f"from the catalog's {wanted!r}"
                 )
-    return found + native_problems(models, sets)
+    return found + acceptance_problems(models, sets) + native_problems(models, sets)
+
+
+def acceptance_problems(models: tuple[Any, ...], sets: dict) -> list[str]:
+    """Disagreements between the catalog's licence acceptance and the manifest's (D15).
+
+    The manifest decides: a set with an ``[acceptance]`` table needs acceptance, and the sha256
+    of the file it names is the licence version, which the catalog repeats for the application.
+    """
+    found: list[str] = []
+    for model in models:
+        section = sets.get(model.engine_id)
+        table = (section or {}).get('acceptance')
+        if section is None:
+            if model.acceptance_required:
+                found.append(f'{model.engine_id}: needs acceptance but has no manifest set')
+            continue
+        if bool(table) != model.acceptance_required:
+            found.append(
+                f"{model.engine_id}: the catalog's acceptance_required={model.acceptance_required} "
+                f"differs from the manifest's ({'has' if table else 'has no'} [acceptance] table)"
+            )
+            continue
+        if not table:
+            continue
+        pinned = {f['name']: f.get('sha256') for f in section.get('files', [])}
+        if pinned.get(table.get('file')) != model.licence_sha256:
+            found.append(
+                f'{model.engine_id}: catalog licence_sha256 {model.licence_sha256!r} differs '
+                f"from the manifest's pinned {table.get('file')!r} "
+                f'({pinned.get(table.get("file"))!r})'
+            )
+    return found
 
 
 def native_problems(models: tuple[Any, ...], sets: dict) -> list[str]:

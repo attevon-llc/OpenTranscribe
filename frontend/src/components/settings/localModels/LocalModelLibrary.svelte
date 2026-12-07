@@ -241,6 +241,7 @@
             on:download={(e) => startDownload(e.detail)}
             on:cancel={cancelDownload}
             on:activate={(e) => askActivate(e.detail)}
+            on:licenceAccepted={() => load(true)}
           />
         {/each}
       </ul>

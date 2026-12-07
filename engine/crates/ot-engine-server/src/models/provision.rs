@@ -15,6 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::acceptance;
 use super::manifest::Manifest;
 use super::{ModelsError, hex};
 
@@ -138,6 +139,11 @@ pub fn evaluate(root: &Path, manifest: &Manifest, set_name: &str) -> Status {
             format!("the manifest has no model set `{set_name}`"),
         );
     };
+    if !acceptance::is_accepted(root, set_name, set) {
+        let why =
+            ModelsError::not_accepted(set_name, set).map_or_else(String::new, |e| e.to_string());
+        return status(State::Failed, why);
+    }
     let marker = match read_marker(root) {
         Ok(Some(m)) => m,
         Ok(None) => {
@@ -224,6 +230,11 @@ pub fn verify(root: &Path, manifest: &Manifest, set_name: &str) -> Result<Verifi
     let set = manifest.set(set_name)?;
     if !set.is_locked() {
         return Err(ModelsError::NotLocked(set_name.to_owned()));
+    }
+    if !acceptance::is_accepted(root, set_name, set)
+        && let Some(e) = ModelsError::not_accepted(set_name, set)
+    {
+        return Err(e);
     }
     let dir = set.path_under(root);
     let mut files = BTreeMap::new();

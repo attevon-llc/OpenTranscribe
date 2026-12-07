@@ -298,6 +298,11 @@ services:
       # `./opentranscribe.sh download-models password-blocklist`. Read-only: only the
       # downloader writes it. Absent or empty is fine - the check is then skipped.
       - ${MODEL_CACHE_DIR:-./models}/password-blocklist:/app/models/password-blocklist:ro
+      # The engine's model-licence acceptance record (D15): the setup scripts append to it, the
+      # admin UI appends to it (POST /admin/local-models/licence-acceptances), the startup import
+      # reads it. Only this directory of the engine's models root, read-write. It is created by
+      # the setup and download scripts (a missing source would be created root-owned by Docker).
+      - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}/licences:/model-licences
       # The native diarizer's exported ONNX/PLDA set, READ-WRITE and only here. The
       # backend owns the export (app/transcription/native_provision.py, run from the
       # lifespan); the diar-native sidecar mounts this same host directory READ-ONLY at

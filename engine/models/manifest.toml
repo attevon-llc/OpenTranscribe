@@ -23,6 +23,22 @@
 # Licence: the files are CC-BY-4.0 and ungated; attribution is in NOTICE. The set is downloaded by
 # the operator's own deployment and never redistributed by this project.
 
+# A model published under its own licence (not a plain SPDX permissive one) adds an acceptance
+# table to its set (plan D15), for example:
+#
+#   [sets.<name>.acceptance]
+#   licence_id = "nvidia-open-model-license"   # lower-case id written into every record
+#   file = "LICENSE"                           # a file of the set; its sha256 is the licence VERSION
+#   url = "https://..."                        # where the licence is published
+#
+# Such a set is optional: `models list` leaves it out (`models list --gated` names it with its
+# `--accept-licence` token), `models pull` fetches only the licence file, shows it and takes the
+# operator's acceptance before anything else is downloaded, and `verify` and the serve-time read
+# refuse the set until `<models root>/licences/acceptances.jsonl` holds an acceptance of the
+# CURRENT version. A re-pinned licence file asks again. Nothing else keeps a list of such models:
+# the catalog's `acceptance_required` and `licence_sha256` are checked against this table by
+# `scripts/generate-engine-model-catalog.py --check`.
+
 schema = 1
 
 [sets.diar]

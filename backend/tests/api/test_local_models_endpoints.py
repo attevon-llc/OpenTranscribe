@@ -425,3 +425,80 @@ class TestCancel:
         assert store.cancel_requested("t-run") is True
         assert revoked == []
         assert store.current_lock() is not None  # the task releases it after cleaning up
+
+
+class TestLicenceAcceptance:
+    """A model whose licence needs acceptance (D15) is listed unaccepted, not downloadable, and
+    becomes both once an administrator accepts the version they were shown."""
+
+    VERSION = "9" * 64
+    ACCEPT = f"{URL}/licence-acceptances"
+
+    @pytest.fixture
+    def gated(self, monkeypatch, tmp_path):
+        import dataclasses
+
+        from app.services.local_models import licence_acceptance
+
+        base = _entry("tiny")
+        entry = dataclasses.replace(base, acceptance_required=True, licence_sha256=self.VERSION)
+        monkeypatch.setattr(
+            catalog,
+            "LOCAL_ASR_MODELS",
+            tuple(entry if m.id == "tiny" else m for m in catalog.LOCAL_ASR_MODELS),
+        )
+        monkeypatch.setattr(catalog, "get", lambda mid: entry if mid == "tiny" else None)
+        monkeypatch.setattr(licence_acceptance, "MODEL_LICENCES_DIR", str(tmp_path))
+        return entry
+
+    def test_the_list_says_unaccepted_and_the_download_is_refused(
+        self, client, super_admin_token_headers, store, dispatched, gated
+    ):
+        listed = client.get(URL, headers=super_admin_token_headers).json()["models"]
+        tiny = next(m for m in listed if m["id"] == "tiny")
+        assert tiny["licence_acceptance_required"] is True
+        assert tiny["licence_accepted"] is False
+        assert tiny["licence_version"] == self.VERSION
+
+        r = _post(client, super_admin_token_headers)
+
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "licence_not_accepted"
+        assert dispatched == []
+
+    def test_accepting_the_shown_version_lets_the_download_start(
+        self, client, super_admin_token_headers, store, dispatched, gated, audit_events
+    ):
+        r = client.post(
+            self.ACCEPT,
+            json={"model_id": "tiny", "licence_version": self.VERSION},
+            headers=super_admin_token_headers,
+        )
+
+        assert r.status_code == 201
+        listed = client.get(URL, headers=super_admin_token_headers).json()["models"]
+        assert next(m for m in listed if m["id"] == "tiny")["licence_accepted"] is True
+        assert _post(client, super_admin_token_headers).status_code == 202
+
+    def test_a_version_that_is_no_longer_current_is_refused(
+        self, client, super_admin_token_headers, store, gated
+    ):
+        r = client.post(
+            self.ACCEPT,
+            json={"model_id": "tiny", "licence_version": "8" * 64},
+            headers=super_admin_token_headers,
+        )
+
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "licence_version_changed"
+
+    def test_a_model_without_a_licence_to_accept_and_a_plain_admin_are_refused(
+        self, client, super_admin_token_headers, admin_token_headers, store, gated
+    ):
+        body = {"model_id": "base", "licence_version": self.VERSION}
+        assert (
+            client.post(self.ACCEPT, json=body, headers=super_admin_token_headers).status_code
+            == 400
+        )
+        body["model_id"] = "tiny"
+        assert client.post(self.ACCEPT, json=body, headers=admin_token_headers).status_code == 403

@@ -1129,7 +1129,9 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
+ "serde",
  "sha2 0.11.3",
+ "signature",
  "subtle",
  "zeroize",
 ]
@@ -2923,6 +2925,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-engine-bench"
+version = "0.8.0"
+dependencies = [
+ "base64 0.22.1",
+ "clap",
+ "ed25519-dalek",
+ "futures-util",
+ "hound",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "uuid",
+]
+
+[[package]]
 name = "ot-engine-config"
 version = "0.8.0"
 dependencies = [
@@ -3046,6 +3068,7 @@ dependencies = [
  "base64 0.22.1",
  "candle-core",
  "cargo_metadata",
+ "chrono",
  "clap",
  "futures-util",
  "http-body-util",
@@ -4152,6 +4175,8 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "sync_wrapper",
  "tokio",
  "tokio-rustls",

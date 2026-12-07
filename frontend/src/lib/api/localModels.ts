@@ -36,6 +36,12 @@ export interface LocalModelEntry {
   language_count: number;
   timestamp_grid_ms: number;
   licence_id: string;
+  licence_url: string;
+  /** The operator must accept the licence before the model is offered or loaded (D15). */
+  licence_acceptance_required: boolean;
+  licence_accepted: boolean;
+  /** sha256 of the licence file an acceptance must name; null when none is required. */
+  licence_version: string | null;
   downloaded: boolean;
   partial: boolean;
   present_bytes: number;
@@ -75,4 +81,11 @@ export async function startLocalModelDownload(modelId: string): Promise<LocalMod
 export async function cancelLocalModelDownload(): Promise<LocalModelDownloadState> {
   const response = await axiosInstance.post('/admin/local-models/download/cancel');
   return response.data;
+}
+
+export async function acceptModelLicence(modelId: string, licenceVersion: string): Promise<void> {
+  await axiosInstance.post('/admin/local-models/licence-acceptances', {
+    model_id: modelId,
+    licence_version: licenceVersion,
+  });
 }

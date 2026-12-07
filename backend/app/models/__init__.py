@@ -37,6 +37,7 @@ from .media import FileStatus
 from .media import MediaFile
 from .media import Task
 from .media import TranscriptSegment
+from .model_licence_acceptance import ModelLicenceAcceptance
 from .organization import Organization
 from .organization import OrganizationMembership
 from .organization_policy import OrganizationPolicy
@@ -146,6 +147,7 @@ __all__ = [
     "LiveSession",
     "LiveSessionCheckpoint",
     "VoiceprintUpgradeRun",
+    "ModelLicenceAcceptance",
     "VoiceprintUpgradeItem",
     "SpeakerIdentityReview",
     "FileFacts",

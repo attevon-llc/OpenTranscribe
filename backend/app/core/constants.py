@@ -887,6 +887,11 @@ SEARCH_SYNONYMS_SETTING_KEY = "search.synonyms"
 # with OpenSearch through the ``opensearch-synonyms`` model-cache bind mount, which OpenSearch
 # sees as ``config/analysis``. A fixed path: an admin never supplies a file name.
 SEARCH_SYNONYMS_DIR = "/search-synonyms"
+
+# The engine's licence record directory (``<models>/engine/licences``), mounted read-write into the
+# API container: the setup scripts append to it, the admin UI appends to it, the startup import
+# reads it (services/local_models/licence_acceptance.py).
+MODEL_LICENCES_DIR = "/model-licences"
 SEARCH_SYNONYMS_FILE_NAME = "ot_synonyms.txt"
 # Bounds on what an admin may save. Each is enforced twice: by the request schema (422 before
 # the body is read into memory) and by ``synonym_rules.validate_rules``.

@@ -9602,6 +9602,48 @@
         "title": "LegalDocumentSummary",
         "type": "object"
       },
+      "LicenceAcceptanceRequest": {
+        "description": "Accept the current licence of one catalog model (the admin acknowledges its version).",
+        "properties": {
+          "licence_version": {
+            "description": "The version the administrator was shown; refused when it is no longer current.",
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Licence Version",
+            "type": "string"
+          },
+          "model_id": {
+            "maxLength": 100,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "licence_version"
+        ],
+        "title": "LicenceAcceptanceRequest",
+        "type": "object"
+      },
+      "LicenceAcceptanceResponse": {
+        "description": "The acceptance is on record.",
+        "properties": {
+          "licence_version": {
+            "title": "Licence Version",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "licence_version"
+        ],
+        "title": "LicenceAcceptanceResponse",
+        "type": "object"
+      },
       "LinkExternalIdentityRequest": {
         "description": "Deliberately link an existing account to an external identity (P1.3).\n\nThe operator remedy referenced by ``auth/account_linking.py``: when a source\ncannot assert ``email_verified`` (Authentik hardcodes it false for every\naccount) or an address simply collides, the automatic email-match link is\nrefused and the login fails rather than guessing. This is the explicit\nalternative — an administrator sets the provider's own identifier on the\naccount, so the *next* login matches by that identifier first and never\nreaches the email-match branch at all.\n\nApplying this to a ``local``-password account also converts its ``auth_type``\nto ``provider`` and revokes its sessions (issue #912) — see the endpoint's\ndocstring for why, and for the one case (an already-external ``auth_type``)\nwhere that conversion deliberately does not happen.",
         "properties": {
@@ -10182,9 +10224,35 @@
             "title": "Language Support",
             "type": "string"
           },
+          "licence_acceptance_required": {
+            "description": "The operator must accept the licence before the model is offered or loaded.",
+            "title": "Licence Acceptance Required",
+            "type": "boolean"
+          },
+          "licence_accepted": {
+            "description": "The current licence version has an acceptance on record (true when none is required).",
+            "title": "Licence Accepted",
+            "type": "boolean"
+          },
           "licence_id": {
             "title": "Licence Id",
             "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "licence_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sha256 of the licence file the acceptance must name.",
+            "title": "Licence Version"
           },
           "partial": {
             "description": "A download was interrupted and left partial files.",
@@ -10226,6 +10294,9 @@
           "language_count",
           "timestamp_grid_ms",
           "licence_id",
+          "licence_url",
+          "licence_acceptance_required",
+          "licence_accepted",
           "downloaded",
           "partial",
           "present_bytes",
@@ -33336,6 +33407,53 @@
           }
         ],
         "summary": "Cancel Local Model Download",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/local-models/licence-acceptances": {
+      "post": {
+        "description": "Record that this administrator accepted the model's current licence version.\n\nThe line goes into the engine's own record file first (the engine reads that file, so this is\nwhat makes the model loadable), then into the database. The body must carry the version the\nadministrator was shown: a licence that changed in between is refused, never accepted blind.",
+        "operationId": "accept_model_licence_api_admin_local_models_licence_acceptances_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenceAcceptanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceAcceptanceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Accept Model Licence",
         "tags": [
           "admin"
         ]

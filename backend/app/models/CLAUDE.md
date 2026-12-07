@@ -47,6 +47,11 @@ authority. See `backend/app/db/CLAUDE.md`.
   Written in one batch by `services/pipeline_stage_record_service` from the Redis buffer
   `core/stage_records`; the waterfall is `pipeline_timing_queries.stage_waterfall_page`
   (keyset on `(started_at, id)`). The realtime factor is computed in the query, never stored.
+- `model_licence_acceptance.py` — `ModelLicenceAcceptance` (v481, D15): one imported line of the
+  engine's `<models>/engine/licences/acceptances.jsonl`. Which models need acceptance and which
+  licence version is current is the manifest's (`[sets.<name>.acceptance]`); SQL only in
+  `services/local_models/licence_acceptance_queries.py`. `accepted_by_user_uuid` is a surrogate id
+  with no FK: deleting an account must not delete the evidence of a licence acceptance.
 - `voiceprint_upgrade.py` — `VoiceprintUpgradeRun`, `VoiceprintUpgradeItem`, `SpeakerIdentityReview`
   (`v479`, Wave E): the durable state of the v3/v4 to community-1 voiceprint upgrade. At most one
   open run (partial unique index). Every statement over them is in

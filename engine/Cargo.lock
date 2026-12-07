@@ -2722,6 +2722,8 @@ dependencies = [
  "ed25519-dalek",
  "futures-util",
  "jsonwebtoken",
+ "ot-engine-asr",
+ "ot-engine-audio",
  "ot-engine-core",
  "proptest",
  "redis",

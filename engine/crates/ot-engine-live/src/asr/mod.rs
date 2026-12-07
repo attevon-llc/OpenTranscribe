@@ -9,6 +9,7 @@
 pub mod agreement;
 pub mod decoder;
 pub mod oldest;
+pub mod parakeet;
 pub mod redecode;
 pub mod window;
 

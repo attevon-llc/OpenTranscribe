@@ -11,6 +11,7 @@ mod agreement;
 mod agreement_prop;
 mod auth;
 mod common;
+mod parakeet;
 mod protocol;
 mod redecode;
 mod ring;

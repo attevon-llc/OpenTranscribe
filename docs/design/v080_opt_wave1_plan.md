@@ -247,9 +247,11 @@ engine/
   `ot-engine-gpu` (leases, and the model runner and batcher the native Whisper backend runs on),
   and, behind its `native` feature, on `ot-whisper` (the engine adapter, LN-D).
   `ot-engine-assemble` depends on no internal crate (Wave 2 plan §2.2).
-- `ot-engine-live` depends on `ot-engine-core` (the live metric families) only: the server turns
-  `[live]` into its settings, and the engine → API `LiveControl` calls are a trait there,
-  implemented over the generated client in `ot-engine-server` (Wave 4 plan §4.3).
+- `ot-engine-live` depends on `ot-engine-core` (the live metric families), on `ot-engine-asr`
+  (the `AsrBackend` trait the re-decode adapters submit live windows through; no backend
+  feature) and on `ot-engine-audio` (`PcmRead`) only: the server turns `[live]` into its
+  settings, and the engine → API `LiveControl` calls are a trait there, implemented over the
+  generated client in `ot-engine-server` (Wave 4 plan §4.3).
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
 - `ot-whisper` depends on no internal crate except its own kernel artifact crates
   `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).

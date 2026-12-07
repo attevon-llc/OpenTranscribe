@@ -27,6 +27,30 @@ needs_pinned = pytest.mark.skipif(
 )
 
 
+def _duration(path: Path) -> float:
+    """Container duration in seconds, by the pinned ffprobe."""
+    assert PINNED is not None
+    return float(
+        subprocess.run(
+            [
+                str(PINNED.ffprobe),
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=nw=1:nk=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+            env=PINNED.env,
+        ).stdout  # fmt: skip
+    )
+
+
 class TestRows:
     def test_names_are_unique_and_keep_their_extension(self) -> None:
         assert len({row.name for row in matrix.ROWS}) == len(matrix.ROWS)
@@ -115,6 +139,20 @@ class TestGeneration:
             if matrix.probe_codecs(files[row.name], PINNED) != (row.vcodec, row.acodec)
         }
         assert wrong == {}
+
+    def test_every_committed_row_carries_the_speech_clip_audio(self, tmp_path: Path) -> None:
+        # The committed v.webm once held 0.6 s of a 440 Hz sine, so the pipeline staged 0.0 MB
+        # of audio and ended "No speech detected"; the 37 cases of TestFormatMatrix share one
+        # upload fixture and all errored. Every row must carry the speech clip's own audio.
+        assert PINNED is not None
+        clip = _duration(matrix.SPEECH_VIDEO)
+        short = {
+            row.name: duration
+            for row in matrix.ROWS
+            if row.committed
+            and (duration := _duration(matrix.generate(row, tmp_path, PINNED))) < clip - 0.5
+        }
+        assert short == {}
 
     def test_the_seek_row_spans_ten_segments(self, tmp_path: Path) -> None:
         assert PINNED is not None

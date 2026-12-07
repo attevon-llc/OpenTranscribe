@@ -83,9 +83,10 @@ REQUIRED_MUXERS=(
 # (fftools/ffmpeg_filter.c: trim/atrim for -t, crop, transpose/hflip/vflip/rotate for a display
 # matrix, format/aformat/scale for output formats, null/anull, apad; libavfilter/formats.c:
 # scale, aresample and premultiply_dynamic as conversion filters). buffer/abuffer and their sinks
-# are always built.
+# are always built. aeval is Media.Redact's gain filter (mute or tone over the redacted spans,
+# ot-engine-audio ffmpeg/redact.rs; https://ffmpeg.org/ffmpeg-filters.html#aeval).
 REQUIRED_FILTERS=(
-    fps blackframe metadata thumbnail scale
+    fps blackframe metadata thumbnail scale aeval
     null anull format aformat aresample trim atrim crop transpose hflip vflip rotate apad
     premultiply_dynamic
     scale_cuda hwupload_cuda

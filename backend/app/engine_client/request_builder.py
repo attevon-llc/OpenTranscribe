@@ -96,7 +96,9 @@ def build_job_request(
         return_waveform=inputs.return_waveform,
         assembly=_assembly(snap),
     )
-    if inputs.audio_stream_index is not None:
+    # A staged scratch WAV is the chosen track already, alone in its file (U-13): naming the
+    # original's track N would ask the engine for `0:a:N` of a one-stream WAV.
+    if inputs.audio_stream_index is not None and not inputs.scratch_path:
         request.audio_stream_index = inputs.audio_stream_index
     if inputs.declared_duration_s:
         request.declared_duration_s = inputs.declared_duration_s

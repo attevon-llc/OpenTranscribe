@@ -179,3 +179,14 @@ def test_a_staged_scratch_wav_is_the_source_instead_of_the_object():
     plain = rb.build_job_request(_inputs(), secret="s", engine_features=FEATURES)
     assert plain.source.WhichOneof("location") == "s3"
     assert plain.source.s3.key == "user_7/file_9.mp3"
+
+
+def test_a_staged_scratch_wav_never_carries_the_original_track_index():
+    """U-13: preprocess already extracted track N into the one-stream WAV; asking the engine
+    for ``0:a:N`` of that WAV fails every non-first track. The scratch source sends none."""
+    staged = "/scratch/opentranscribe/engine/task-2.wav"
+    req = rb.build_job_request(
+        _inputs(scratch_path=staged, audio_stream_index=2), secret="s", engine_features=FEATURES
+    )
+    assert req.source.scratch_path == staged
+    assert not req.HasField("audio_stream_index")

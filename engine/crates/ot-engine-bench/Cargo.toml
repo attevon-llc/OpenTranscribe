@@ -21,10 +21,16 @@ name = "ot-engine-bench"
 path = "src/bin/ot-engine-bench.rs"
 
 [[bin]]
+name = "ot-batch-fake-engine"
+path = "src/bin/ot-batch-fake-engine.rs"
+
+[[bin]]
 name = "ot-live-fake-engine"
 path = "src/bin/ot-live-fake-engine.rs"
 
 [dependencies]
+# The fake batch engine's HTTP listener (`/readyz`, `/metrics`), as the engine serves them.
+axum = { workspace = true, features = ["tokio", "http1"] }
 base64.workspace = true
 clap.workspace = true
 ed25519-dalek.workspace = true
@@ -32,6 +38,9 @@ futures-util.workspace = true
 hdrhistogram.workspace = true
 hound.workspace = true
 ot-engine-config.workspace = true
+# The wire contract the batch side of the load generator speaks (generated types, no logic).
+ot-engine-proto.workspace = true
+prost.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 # SIGTERM to a cell runner that overran its limit; never SIGKILL (clippy.toml).
 rustix = { workspace = true, features = ["process"] }
@@ -41,8 +50,10 @@ sha2.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time", "fs", "io-util"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time", "fs", "io-util", "signal"] }
 tokio-tungstenite.workspace = true
+# The generated Jobs/Admin client (and the fake engine's server side): https://docs.rs/tonic/0.14.9/tonic/transport/struct.Channel.html
+tonic = { workspace = true, features = ["codegen", "channel", "server", "router"] }
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]

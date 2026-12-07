@@ -2423,6 +2423,7 @@ dependencies = [
 name = "ot-engine-bench"
 version = "0.8.0"
 dependencies = [
+ "axum",
  "base64 0.22.1",
  "clap",
  "ed25519-dalek",
@@ -2430,6 +2431,8 @@ dependencies = [
  "hdrhistogram",
  "hound",
  "ot-engine-config",
+ "ot-engine-proto",
+ "prost",
  "reqwest",
  "rustix",
  "serde",
@@ -2441,6 +2444,7 @@ dependencies = [
  "tokio-tungstenite",
  "toml 1.2.3+spec-1.1.0",
  "toml_edit 0.25.21+spec-1.1.0",
+ "tonic",
  "uuid",
 ]
 

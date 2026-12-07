@@ -23,6 +23,7 @@
 //! over; see the lane report).
 
 pub mod client;
+pub mod fake_batch;
 pub mod fake_engine;
 pub mod load;
 pub mod mint;

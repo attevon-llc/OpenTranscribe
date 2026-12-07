@@ -72,7 +72,12 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // no engine code (its fake server is for tests; nothing in the engine depends on it).
         // L5-D: the profile tuner reads and checks profiles with the engine's own (pure) config
         // crate, so a proposed profile is validated by the code that will load it.
-        ("ot-engine-bench", Some(&["ot-engine-config"][..])),
+        // L5-A: the load generator's batch side is a gRPC client of the published contract, so it
+        // uses the generated types of ot-engine-proto (no logic) and nothing of the engine core.
+        (
+            "ot-engine-bench",
+            Some(&["ot-engine-config", "ot-engine-proto"][..]),
+        ),
         ("ot-engine-server", None),
         // WN-10: the native Whisper runtime stands alone so it can be measured and handed
         // upstream without the engine.

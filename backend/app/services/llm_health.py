@@ -8,17 +8,17 @@ from app.core.llm_providers import ConnectionTest
 from app.core.llm_providers import ModelsProbe
 from app.core.llm_providers import spec
 from app.services.bedrock_settings import resolve_region
+from app.services.llm_completion_probe import LLMCompletionProbeMixin
 from app.services.llm_connection_check import reason_for_exception
 from app.services.llm_connection_check import reason_for_status
 from app.services.llm_types import PROVIDERS_REQUIRING_API_KEY
 from app.services.llm_types import ConnectionCheck
-from app.services.llm_types import LLMHost
 from app.services.llm_vertex_auth import AdcCredentialsError
 
 logger = logging.getLogger(__name__)
 
 
-class LLMHealthMixin(LLMHost):
+class LLMHealthMixin(LLMCompletionProbeMixin):
     """Connection validation and health probes (mixed into ``LLMService``)."""
 
     def validate_connection(self) -> tuple[bool, str]:
@@ -146,7 +146,9 @@ class LLMHealthMixin(LLMHost):
                     )
 
                 if http_response.status_code == 200:
-                    return ConnectionCheck(True, f"Connection successful (tested {models_url})")
+                    # The list only shows the server is up and the credential accepted: ask
+                    # the chosen model for one token, so a wrong or failing model is named.
+                    return self._probe_completion()
                 return ConnectionCheck(
                     False,
                     f"Connection test failed with status {http_response.status_code} at {models_url}",

@@ -92,8 +92,6 @@ mypy_path = "backend"
 module = [
     "alembic.*",
     "celery.*",
-    "whisperx.*",
-    "pyannote.*",
     "minio.*",
     "opensearchpy.*",
 ]

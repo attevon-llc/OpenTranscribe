@@ -54,6 +54,7 @@ from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.local_models.catalog_profile import require_offered
+from app.services.local_models.licence_acceptance import require_accepted
 from app.transcription.engine.audio_loader import cleanup_shared_volume_wav
 from app.utils.task_utils import update_task_status
 
@@ -108,6 +109,7 @@ def _job_inputs(
         chosen = local_asr_catalog.find(model_name) if model_name else None
         if chosen is not None:
             require_offered(chosen, db)
+            require_accepted(db, chosen)
         return EngineJobInputs(
             job_id=ctx.task_id,
             file_ref=ctx.file_uuid,

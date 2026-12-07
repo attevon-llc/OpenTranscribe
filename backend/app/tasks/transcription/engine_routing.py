@@ -21,6 +21,7 @@ from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.services.engine_switch import enabled_families
 from app.services.local_models.catalog_profile import require_offered
+from app.services.local_models.licence_acceptance import require_accepted
 from app.services.pipeline_plan import PipelinePlan
 
 from .hooks import DispatchBlockedError
@@ -98,6 +99,7 @@ def resolve_engine_route(
     named = local_asr_catalog.find(whisper_model) if whisper_model else None
     if named is not None:
         require_offered(named, db)
+        require_accepted(db, named)
     family = _family_for(db, user_id, whisper_model)
     enabled = enabled_families(db)
     if family not in enabled:

@@ -554,3 +554,49 @@ class TestCatalogProfile:
 
         assert r.status_code == 403
         assert r.json()["detail"]["code"] == "model_not_offered_in_profile"
+
+
+class TestRestrictedDownload:
+    """A non-commercial model downloads only after its licence id is echoed back (D4)."""
+
+    CRISPER = "nyrahealth/faster_CrisperWhisper"
+
+    def test_without_the_acknowledgement_nothing_starts(
+        self, client, super_admin_token_headers, store, dispatched
+    ):
+        r = _post(client, super_admin_token_headers, self.CRISPER)
+
+        assert r.status_code == 400
+        assert r.json()["detail"]["code"] == "licence_not_acknowledged"
+        assert dispatched == []
+        assert store.current_lock() is None
+
+    def test_the_wrong_licence_id_is_refused(
+        self, client, super_admin_token_headers, store, dispatched
+    ):
+        r = client.post(
+            DOWNLOAD,
+            json={"model_id": self.CRISPER, "acknowledged_licence_id": "MIT"},
+            headers=super_admin_token_headers,
+        )
+
+        assert r.status_code == 400
+        assert dispatched == []
+
+    def test_the_matching_licence_id_starts_the_download_and_is_audited(
+        self, client, super_admin_token_headers, store, dispatched, audit_events
+    ):
+        r = client.post(
+            DOWNLOAD,
+            json={"model_id": self.CRISPER, "acknowledged_licence_id": "CC-BY-NC-4.0"},
+            headers=super_admin_token_headers,
+        )
+
+        assert r.status_code == 202
+        assert len(dispatched) == 1
+        assert audit_events[-1]["details"]["licence_acknowledged"] == "CC-BY-NC-4.0"
+
+    def test_a_commercial_model_needs_no_acknowledgement(
+        self, client, super_admin_token_headers, store, dispatched
+    ):
+        assert _post(client, super_admin_token_headers, "tiny").status_code == 202

@@ -84,6 +84,12 @@ class LocalModelDownloadRequest(BaseModel):
     """Start downloading one catalog model."""
 
     model_id: str = Field(max_length=100)
+    acknowledged_licence_id: str | None = Field(
+        default=None,
+        max_length=100,
+        description="Required for a restricted (non-commercial) model: its licence id, echoed "
+        "back to show the administrator was shown the licence.",
+    )
 
 
 class LicenceAcceptanceRequest(BaseModel):

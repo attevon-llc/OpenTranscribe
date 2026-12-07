@@ -37,6 +37,7 @@ from app.db.base import get_db
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.local_models import cache as local_model_cache
 from app.services.local_models import catalog_profile
+from app.services.local_models import licence_acceptance
 from app.services.local_models import worker_report
 from app.services.system_setting_queries import find_system_setting
 from app.utils.client_ip import known_client_ip
@@ -151,6 +152,7 @@ def set_active_local_model(
             },
         )
     catalog_profile.require_offered(entry, db)
+    licence_acceptance.require_accepted(db, entry)
     # The Python worker pins one faster-whisper model; a Parakeet model is served by the engine
     # only, so pinning it here would leave the worker with weights it cannot load.
     if entry.family != "whisper":

@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from app.core import local_asr_catalog as catalog
 from app.core.constants import MODEL_LICENCES_DIR
+from app.core.exceptions import ConflictError
 from app.services.local_models import licence_acceptance_queries as queries
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,21 @@ def is_accepted(db: Session, entry: catalog.LocalAsrModel) -> bool:
     if not entry.acceptance_required:
         return True
     return queries.is_accepted(db, entry.engine_id, entry.licence_sha256)
+
+
+def require_accepted(db: Session, entry: catalog.LocalAsrModel) -> catalog.LocalAsrModel:
+    """Return ``entry``, or fail closed with a 409 ``licence_not_accepted``.
+
+    A model that needs no acceptance is never looked up.
+    """
+    if not is_accepted(db, entry):
+        raise ConflictError(
+            {
+                "code": "licence_not_accepted",
+                "message": "The licence of this model has not been accepted.",
+            }
+        )
+    return entry
 
 
 def accepted_map(db: Session, entries: tuple[catalog.LocalAsrModel, ...]) -> dict[str, bool]:

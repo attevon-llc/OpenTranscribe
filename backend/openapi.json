@@ -9771,6 +9771,19 @@
       "LocalModelDownloadRequest": {
         "description": "Start downloading one catalog model.",
         "properties": {
+          "acknowledged_licence_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for a restricted (non-commercial) model: its licence id, echoed back to show the administrator was shown the licence.",
+            "title": "Acknowledged Licence Id"
+          },
           "model_id": {
             "maxLength": 100,
             "title": "Model Id",

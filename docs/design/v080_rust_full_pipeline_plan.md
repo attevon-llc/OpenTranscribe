@@ -230,6 +230,8 @@ engine/crates/
     src/heads/{classify,pool,span}.rs      sequence classification, cross-encoder logit, pooling, GLiNER
     src/reference/{bert,mpnet,deberta,wav2vec2,gliner}.rs  FP32 host references (also the CPU path, FD-3)
     src/arena.rs                           one transient activation arena shared by every family
+    src/{math,cpu/}.rs                     NEW (RF-E6) the arithmetic seam and the CPU backend on ot-cpu
+  ot-cpu/                              NEW (RF-E6) f32 GEMM (matrixmultiply via ndarray) + the [cpu] thread pool
   ot-encoder-bench/                    NEW bin: stages | run --model --set | sweep
   ot-spacy-nn/                         NEW (RF-S2) thinc model bytes, layers, tagger, transition systems
   ot-spacy/                            NEW (RF-S1, S3) package loader, vocab and lexeme attributes,
@@ -808,11 +810,21 @@ the brief, and the cited files.
   imports none of them; `requirements*.txt`, `deptry.toml`, `Dockerfile.prod`/`.lite` cleaned;
   one backend image (D23); sizes recorded in `docs/benchmark-results/v080/images.md`.
 
-#### RF-E6 (conditional on FD-3): native CPU encoder backend
+#### RF-E6 (unconditional since FD-3, 2026-12-05): native CPU encoder backend
 
-- **Goal:** the host references promoted to a CPU backend with a pinned GEMM crate
-  (`gemm`/`matrixmultiply`, picked by docs and a measurement) and a thread pool, for the lite
-  image; same parity sets at FP32.
+- **Goal:** the host references promoted to a CPU backend with a pinned GEMM crate and a thread
+  pool, for the lite image and every host without a card; same parity sets at FP32.
+- **Built (lane CPU-E):** `ot-cpu` (new, Apache-2.0, CUDA-banned) holds the products and the pool:
+  `matrixmultiply`'s sgemm through ndarray's `general_mat_mul` (already in the tree for the spaCy
+  and clustering ports; safe strided views, BLIS-style packing, AVX2/FMA and NEON kernels chosen at
+  run time) and one rayon pool sized by the `[cpu]` budget. `ot-encoder::cpu::Cpu` builds the
+  token models, wav2vec2 and GLiNER on it as the reference's own forward pass on
+  `Math::Cpu` (one implementation of each model; the two backends differ only in the arithmetic).
+  The engine's `text.device = "cpu"` (the `cpu` profile's default) opens `CpuPlacement`, the gender
+  model's `GenderDevice::Cpu` runs on the same backend. A row's output is the same bits alone, in a
+  batch and on any pool size (`tests/reference_tiny.rs`, `ot-cpu/tests/compute.rs`).
+- **No C++ ML runtime:** no `ort`, ONNX Runtime or CTranslate2 in any encoder role. CPU Whisper
+  (lane CPU-W) uses the same `ot-cpu` products.
 
 ---
 

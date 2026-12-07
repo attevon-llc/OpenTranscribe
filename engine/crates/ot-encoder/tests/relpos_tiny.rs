@@ -9,7 +9,8 @@
 //!   layout, so the GLiNER exporter is exercised too (its span head: `tests/relpos_tiny.rs`).
 //!
 //! Every stage must agree to a relative L2 of [`REL_L2`] (plan section 11.3), as the BERT
-//! family's (`tests/reference_tiny.rs`).
+//! family's (`tests/reference_tiny.rs`); the native CPU backend (RF-E6) runs the same checks at
+//! [`CPU_REL_L2`].
 //!
 //! GLiNER's span model on the host ([`HostSpan`]) is checked against gliner 0.2.30's own
 //! `UniEncoderSpanModel.forward` FP32 on the same tiny GLiNER (`deberta-gliner/oracle/span.*`):
@@ -22,6 +23,7 @@ mod common;
 use common::{RELPOS, TINY, TestResult, export_tiny, tiny_batch, tiny_dir};
 use ot_encoder::Output;
 use ot_encoder::config::{Family, Relative};
+use ot_encoder::cpu::Cpu;
 use ot_encoder::head::Head;
 use ot_encoder::parity::row_cosines;
 use ot_encoder::reference::Stages;
@@ -36,22 +38,40 @@ use serde::Deserialize;
 
 /// The brief's bound (plan section 11.3).
 const REL_L2: f64 = 1e-6;
+/// The CPU backend's: `f32` accumulation (see `tests/reference_tiny.rs`).
+const CPU_REL_L2: f64 = 1e-5;
 
-fn check(model: &str, stage: &str, ours: &[f32], want: &[f32]) -> TestResult {
+/// The reference (`None`) or the CPU backend.
+type Run<'a> = Option<&'a Cpu>;
+
+fn check(model: &str, run: Run<'_>, stage: &str, (ours, want): (&[f32], &[f32])) -> TestResult {
     let a = compare_f32(ours, want)?;
+    let bound = if run.is_some() { CPU_REL_L2 } else { REL_L2 };
     eprintln!(
-        "{model:>15} {stage:>9}: rel_l2 {:.3e}, max_abs {:.3e}",
-        a.rel_l2, a.max_abs
+        "{model:>15} {} {stage:>9}: rel_l2 {:.3e}, max_abs {:.3e}",
+        if run.is_some() { "cpu" } else { "ref" },
+        a.rel_l2,
+        a.max_abs
     );
-    if a.rel_l2 > REL_L2 {
-        return Err(format!("{model} {stage}: relative L2 {:.3e} > {REL_L2:e}", a.rel_l2).into());
+    if a.rel_l2 > bound {
+        return Err(format!("{model} {stage}: relative L2 {:.3e} > {bound:e}", a.rel_l2).into());
     }
     Ok(())
 }
 
+/// `name` on the reference and on the CPU backend (a pool of three threads).
 fn check_model(name: &str) -> TestResult {
+    let cpu = Cpu::with_threads(3)?;
+    check_run(name, None)?;
+    check_run(name, Some(&cpu))
+}
+
+fn check_run(name: &str, run: Run<'_>) -> TestResult {
     let exported = export_tiny(name)?;
-    let host = HostEncoder::new(&exported)?;
+    let host = match run {
+        Some(cpu) => cpu.encoder(&exported)?,
+        None => HostEncoder::new(&exported)?,
+    };
     let batch = tiny_batch(name)?;
     let oracle = MappedSafetensors::open(&tiny_dir(name).join("oracle/activations.safetensors"))?;
     let mut stages = Stages::new();
@@ -62,19 +82,24 @@ fn check_model(name: &str) -> TestResult {
         // Compared at the valid tokens: a padded position's state is not part of the contract
         // (DeBERTa's padded queries attend everywhere, MPNet's are never read).
         let pick = |v: &[f32]| valid_tokens(v, batch.seq(), batch.lengths(), d);
-        check(name, stage, &pick(ours), &pick(&oracle.f32(stage)?.1))?;
+        check(
+            name,
+            run,
+            stage,
+            (&pick(ours), &pick(&oracle.f32(stage)?.1)),
+        )?;
     }
     match output {
         Output::Embeddings { dim, values } => {
             let want = oracle.f32("embedding")?.1;
-            check(name, "embedding", &values, &want)?;
+            check(name, run, "embedding", (&values, &want))?;
             for (r, c) in row_cosines(&values, &want, dim)?.into_iter().enumerate() {
                 assert!(c >= 0.999_999_9, "{name} row {r}: cosine {c}");
             }
         }
         Output::Tokens { values, .. } => {
             let want = valid_tokens(&oracle.f32("hidden")?.1, batch.seq(), batch.lengths(), d);
-            check(name, "hidden", &values, &want)?;
+            check(name, run, "hidden", (&values, &want))?;
         }
         Output::Scores { .. } => return Err(format!("{name}: a classifier").into()),
         Output::Frames { .. } => return Err(format!("{name}: a CTC head").into()),
@@ -150,7 +175,8 @@ fn relpos_fixtures_match_their_manifest() -> TestResult {
     Ok(())
 }
 
-/// Twice the largest difference measured (6.1e-6: `f64` sums here, `f32` in PyTorch).
+/// Twice the largest difference measured (6.1e-6: `f64` sums here, `f32` in PyTorch). The CPU
+/// backend, which sums in `f32` as PyTorch does, is held to the same bound.
 const SPAN_MAX_ABS: f32 = 1.2e-5;
 
 #[derive(Deserialize)]
@@ -171,6 +197,12 @@ fn sigmoid(x: f32) -> f32 {
 
 #[test]
 fn the_span_model_matches_gliner_on_the_tiny_model() -> TestResult {
+    let cpu = Cpu::with_threads(3)?;
+    span_matches_gliner(None)?;
+    span_matches_gliner(Some(&cpu))
+}
+
+fn span_matches_gliner(run: Run<'_>) -> TestResult {
     let dir = tiny_dir("deberta-gliner").join("oracle");
     let oracle: SpanOracle =
         serde_json::from_str(&std::fs::read_to_string(dir.join("span.json"))?)?;
@@ -178,7 +210,10 @@ fn the_span_model_matches_gliner_on_the_tiny_model() -> TestResult {
         .f32("logits")?
         .1;
     let exported = export_tiny("deberta-gliner")?;
-    let host = HostSpan::new(&exported)?;
+    let host = match run {
+        Some(cpu) => cpu.span(&exported)?,
+        None => HostSpan::new(&exported)?,
+    };
     let rows = oracle
         .rows
         .iter()

@@ -12,7 +12,7 @@ const CORE_BANNED_PREFIXES: [&str; 4] = ["tonic", "axum", "cudarc", "cudakit"];
 
 /// The CPU-only model crates (v0.8.0 full Rust pipeline plan section 3.3): they never name a
 /// CUDA crate.
-const CUDA_BANNED_CRATES: [&str; 4] = ["ot-pii", "ot-spacy", "ot-spacy-nn", "ot-cluster"];
+const CUDA_BANNED_CRATES: [&str; 5] = ["ot-pii", "ot-spacy", "ot-spacy-nn", "ot-cluster", "ot-cpu"];
 const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).
@@ -88,7 +88,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // reuses ot-whisper's safetensors mapping, parity metrics and operation references, and
         // ot-nn's kernels and their references (RF-E2's BERT-family and RF-E5's wav2vec2 device
         // paths); it depends on no engine crate.
-        ("ot-encoder", Some(&["ot-whisper", "ot-nn"][..])),
+        // RF-E6: its CPU backend runs on ot-cpu's products and thread pool.
+        ("ot-encoder", Some(&["ot-whisper", "ot-nn", "ot-cpu"][..])),
         ("ot-encoder-bench", Some(&["ot-encoder"][..])),
         ("ot-ptx-sm75", Some(&[][..])),
         ("ot-ptx-sm80", Some(&[][..])),
@@ -132,6 +133,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // RC-2: cross-file speaker clustering, CPU only; it depends on no engine crate and only
         // ot-engine-server (the Cluster RPC) depends on it.
         ("ot-cluster", Some(&[][..])),
+        // RF-E6: the CPU compute layer (GEMM and the budgeted thread pool) of the CPU backends;
+        // it knows no model, no engine crate and no CUDA crate.
+        ("ot-cpu", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }

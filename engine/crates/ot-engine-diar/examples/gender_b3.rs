@@ -1,4 +1,4 @@
-//! Speaker gender over reference speaker turns, on the host reference and the CUDA path side by
+//! Speaker gender over reference speaker turns, on the CPU backend and the CUDA path side by
 //! side: the parity leg of the gender model on real recordings (baseline-3).
 //!
 //! For each `--file NAME=AUDIO.wav=LABELS.jsonl` (16 kHz mono s16 audio; the speaker bank's
@@ -6,13 +6,13 @@
 //! turns go through the engine's window policy (`select_windows`, the Python task's), each window
 //! is classified by every requested backend, and the votes are taken as `SpeakerGender` does.
 //! Prints one JSON document: per speaker the windows, per-window `[female, male]` of each
-//! backend, the verdicts, the largest device-vs-host |Δp|, and per backend the load and
+//! backend, the verdicts, the largest device-vs-cpu |Δp|, and per backend the load and
 //! classification time.
 //!
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 cargo run --release --locked \
 //!   -p ot-engine-diar --features kernels --example gender_b3 -- \
-//!   --model <models root>/gender/<revision> --backend host --backend cuda \
+//!   --model <models root>/gender/<revision> --backend cpu --backend cuda \
 //!   --file ES2004a=/path/ES2004a.Mix-Headset.wav=benchmark/speaker_bank/labels/ami/ES2004a.labels.jsonl
 //! ```
 
@@ -35,7 +35,7 @@ struct Args {
     /// preprocessor_config.json).
     #[arg(long)]
     model: PathBuf,
-    /// `host` and/or `cuda` (visible device 0); the first is the reference for |Δp|.
+    /// `cpu` and/or `cuda` (visible device 0); the first is the reference for |Δp|.
     #[arg(long = "backend", required = true)]
     backends: Vec<String>,
     /// `NAME=AUDIO.wav=LABELS.jsonl`, repeated.
@@ -77,7 +77,7 @@ fn read_turns(path: &PathBuf) -> Result<BTreeMap<String, Vec<(f64, f64)>>> {
 
 fn device(name: &str) -> Result<GenderDevice> {
     match name {
-        "host" => Ok(GenderDevice::Host),
+        "cpu" => Ok(GenderDevice::Cpu { threads: 8 }),
         "cuda" => Ok(GenderDevice::Cuda { ordinal: 0 }),
         other => Err(format!("unknown backend `{other}`").into()),
     }

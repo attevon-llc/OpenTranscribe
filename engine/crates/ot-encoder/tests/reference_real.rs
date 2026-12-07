@@ -1,4 +1,4 @@
-//! The FP32 host reference on three real models against their production Python calls
+//! The FP32 host reference and the native CPU backend (RF-E6) on three real models against their production Python calls
 //! (`scripts/encoder_oracle/real_refs.py`): toxic-bert's text-classification pipeline,
 //! ms-marco-MiniLM-L-6-v2's `CrossEncoder.predict`, all-MiniLM-L6-v2's
 //! `SentenceTransformer.encode`.
@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
+use ot_encoder::cpu::Cpu;
 use ot_encoder::export::{ExportOptions, export_encoder};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::parity::row_cosines;
@@ -60,7 +61,9 @@ fn real_dir() -> TestResult<PathBuf> {
     Ok(dir)
 }
 
-fn run(model: &str) -> TestResult<(Output, MappedSafetensors)> {
+/// Both backends' outputs for `model`: the reference, then the CPU backend on one pool of the
+/// host's cores and on a pool of one thread. The two CPU runs must be the same bits.
+fn run(model: &str) -> TestResult<Vec<(&'static str, Output)>> {
     let dir = real_dir()?.join(model);
     let inputs: Inputs = serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
     let options = ExportOptions {
@@ -69,7 +72,10 @@ fn run(model: &str) -> TestResult<(Output, MappedSafetensors)> {
         revision: None,
         license: "Apache-2.0".into(),
     };
-    let host = HostEncoder::new(&export_encoder(&inputs.snapshot, &options)?)?;
+    let exported = export_encoder(&inputs.snapshot, &options)?;
+    let host = HostEncoder::new(&exported)?;
+    let (pool, one) = (Cpu::with_threads(8)?, Cpu::with_threads(1)?);
+    let (many, single) = (pool.encoder(&exported)?, one.encoder(&exported)?);
     let seq = inputs.ids.first().map_or(0, Vec::len);
     let flat = |rows: Vec<Vec<u32>>| rows.into_iter().flatten().collect::<Vec<u32>>();
     let batch = TokenBatch::padded(
@@ -78,8 +84,15 @@ fn run(model: &str) -> TestResult<(Output, MappedSafetensors)> {
         inputs.type_ids.map(flat),
         inputs.lengths,
     )?;
-    let oracle = MappedSafetensors::open(&dir.join("outputs.safetensors"))?;
-    Ok((host.run(&batch)?, oracle))
+    let (cpu, solo) = (many.run(&batch)?, single.run(&batch)?);
+    assert_eq!(cpu, solo, "{model}: the pool size changes the output");
+    Ok(vec![("ref", host.run(&batch)?), ("cpu", cpu)])
+}
+
+fn oracle(model: &str) -> TestResult<MappedSafetensors> {
+    Ok(MappedSafetensors::open(
+        &real_dir()?.join(model).join("outputs.safetensors"),
+    )?)
 }
 
 fn check_abs(what: &str, ours: &[f32], want: &[f32]) -> TestResult {
@@ -92,20 +105,23 @@ fn check_abs(what: &str, ours: &[f32], want: &[f32]) -> TestResult {
 }
 
 fn check_scores(model: &str) -> TestResult {
-    let (output, oracle) = run(model)?;
-    let Output::Scores { logits, scores, .. } = output else {
-        return Err(format!("{model}: not a classifier").into());
-    };
-    check_abs(
-        &format!("{model} logits"),
-        &logits,
-        &oracle.f32("logits")?.1,
-    )?;
-    check_abs(
-        &format!("{model} scores"),
-        &scores,
-        &oracle.f32("scores")?.1,
-    )
+    let want = oracle(model)?;
+    for (backend, output) in run(model)? {
+        let Output::Scores { logits, scores, .. } = output else {
+            return Err(format!("{model}: not a classifier").into());
+        };
+        check_abs(
+            &format!("{model} {backend} logits"),
+            &logits,
+            &want.f32("logits")?.1,
+        )?;
+        check_abs(
+            &format!("{model} {backend} scores"),
+            &scores,
+            &want.f32("scores")?.1,
+        )?;
+    }
+    Ok(())
 }
 
 #[test]
@@ -123,16 +139,21 @@ fn ms_marco_cross_encoder_matches_predict() -> TestResult {
 #[test]
 #[ignore = "needs OT_ENCODER_REAL_DIR and the model caches (scripts/encoder_oracle/real_refs.py)"]
 fn all_minilm_matches_sentence_transformers_encode() -> TestResult {
-    let (output, oracle) = run("all-minilm-l6")?;
-    let Output::Embeddings { dim, values } = output else {
-        return Err("all-minilm-l6: not an embedding model".into());
-    };
-    for (r, cosine) in row_cosines(&values, &oracle.f32("embedding")?.1, dim)?
-        .into_iter()
-        .enumerate()
-    {
-        eprintln!("all-minilm-l6 row {r}: cosine {cosine:.9}");
-        assert!(cosine >= COSINE, "row {r}: cosine {cosine} < {COSINE}");
+    let want = oracle("all-minilm-l6")?;
+    for (backend, output) in run("all-minilm-l6")? {
+        let Output::Embeddings { dim, values } = output else {
+            return Err("all-minilm-l6: not an embedding model".into());
+        };
+        for (r, cosine) in row_cosines(&values, &want.f32("embedding")?.1, dim)?
+            .into_iter()
+            .enumerate()
+        {
+            eprintln!("all-minilm-l6 {backend} row {r}: cosine {cosine:.9}");
+            assert!(
+                cosine >= COSINE,
+                "{backend} row {r}: cosine {cosine} < {COSINE}"
+            );
+        }
     }
     Ok(())
 }

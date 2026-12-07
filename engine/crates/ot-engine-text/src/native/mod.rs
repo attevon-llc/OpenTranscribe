@@ -10,7 +10,7 @@
 //!   `DetectPii`'s `use_ner`.
 //! - [`placement`]: where the encoders run (the card, FP16 on the engine's kernels, with the
 //!   shared activation arena leased once and the product algorithms persisted per device; or
-//!   the host, the FP32 reference).
+//!   the host, the native CPU backend in FP32).
 //! - [`roles`]: `Classify`, `Rerank` and `EmbedText` over an encoder and its tokenizer.
 //! - [`spacy`]: `en_core_web_sm` on `ot-spacy` (inside `ot_pii::Pipeline`) on a bounded CPU
 //!   pool, and `Ner` over it.
@@ -35,7 +35,7 @@ use std::sync::Arc;
 
 pub use encoder::{EncoderModel, EncoderPool, EncoderSpec, NativeError, PoolSettings};
 pub use pii::PresidioPii;
-pub use placement::{CudaPlacement, HostPlacement, Placement};
+pub use placement::{CpuPlacement, CudaPlacement, HostPlacement, Placement};
 pub use punkt::PunktSentences;
 pub use roles::EncoderRole;
 pub use spacy::{CpuPool, SpacyNer, SpacyNlp};

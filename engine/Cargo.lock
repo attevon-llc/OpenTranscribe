@@ -2490,6 +2490,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-cpu"
+version = "0.8.0"
+dependencies = [
+ "ndarray",
+ "proptest",
+ "rayon",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ot-demux"
 version = "0.8.0"
 
@@ -2500,6 +2510,7 @@ dependencies = [
  "cudakit",
  "half",
  "hound",
+ "ot-cpu",
  "ot-nn",
  "ot-whisper",
  "safetensors",

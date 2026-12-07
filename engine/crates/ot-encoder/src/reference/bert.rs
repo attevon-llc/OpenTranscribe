@@ -17,8 +17,8 @@ use crate::error::EncoderError;
 use crate::heads::{self, HeadWeights};
 use crate::layout::{self, part};
 use crate::manifest::Manifest;
+use crate::math::Math;
 use crate::reference::Stages;
-use crate::reference::ops::{add_layer_norm, gelu_erf, layer_norm_eps, linear, self_attention};
 use crate::reference::relative::HostRelative;
 use crate::weights::{TensorSource, WeightsError};
 
@@ -56,38 +56,61 @@ impl Layer {
     }
 }
 
-/// One post-LN block over one row `[seq][d]` with `len` valid keys, in place: fused QKV, masked
-/// self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)` (`BertLayer`,
-/// `Wav2Vec2EncoderLayer`).
-pub(crate) fn post_ln_block(layer: &Layer, x: &mut [f32], seq: usize, len: usize, dims: &Dims) {
-    let heads = dims.num_heads;
-    post_ln_block_with(layer, x, dims, &|qkv| {
-        self_attention(qkv, seq, len, dims.hidden_size, heads)
-    });
+/// The shape of a batch a block runs over: `seq` positions per row and the valid keys of each.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Rows<'a> {
+    pub(crate) seq: usize,
+    pub(crate) lens: &'a [usize],
 }
 
-/// [`post_ln_block`] with the attention `attend` (the fused `[seq][3d]` in, `[seq][d]` out).
+/// One post-LN block over a whole batch `[rows * seq][d]`, in place: fused QKV, masked
+/// self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)` (`BertLayer`,
+/// `Wav2Vec2EncoderLayer`).
+pub(crate) fn post_ln_block(
+    math: &Math,
+    layer: &Layer,
+    x: &mut [f32],
+    rows: Rows<'_>,
+    dims: &Dims,
+) -> Result<(), EncoderError> {
+    let (d, heads) = (dims.hidden_size, dims.num_heads);
+    post_ln_block_with(math, layer, x, dims, &|qkv| {
+        math.attention(qkv, rows.seq, rows.lens, (d, heads))
+    })
+}
+
+/// A block's attention: the fused projection in, the attended values out.
+type Attend<'a> = &'a dyn Fn(&[f32]) -> Result<Vec<f32>, EncoderError>;
+
+/// [`post_ln_block`] with the attention `attend` (the fused `[rows * seq][3d]` in,
+/// `[rows * seq][d]` out). Linear layers, layer norms and GELU act on every row at once: a row's
+/// result never depends on its neighbours, so this changes nothing for the oracle and gives the
+/// CPU backend one large product per layer.
 fn post_ln_block_with(
+    math: &Math,
     layer: &Layer,
     x: &mut [f32],
     dims: &Dims,
-    attend: &dyn Fn(&[f32]) -> Vec<f32>,
-) {
+    attend: Attend<'_>,
+) -> Result<(), EncoderError> {
     let (d, eps) = (dims.hidden_size, dims.layer_norm_eps);
-    let qkv = linear(x, d, &layer.qkv.0, Some(&layer.qkv.1));
-    let attended = attend(&qkv);
-    let mut h = linear(&attended, d, &layer.out.0, Some(&layer.out.1));
-    add_layer_norm(&mut h, x, d, (&layer.attn_ln.0, &layer.attn_ln.1), eps);
-    let mut f = linear(&h, d, &layer.fc1.0, Some(&layer.fc1.1));
-    f.iter_mut().for_each(|v| *v = gelu_erf(*v));
-    let mut out = linear(&f, dims.intermediate_size, &layer.fc2.0, Some(&layer.fc2.1));
-    add_layer_norm(&mut out, &h, d, (&layer.mlp_ln.0, &layer.mlp_ln.1), eps);
+    let qkv = math.linear(x, d, &layer.qkv.0, Some(&layer.qkv.1))?;
+    let attended = attend(&qkv)?;
+    let mut h = math.linear(&attended, d, &layer.out.0, Some(&layer.out.1))?;
+    math.add_layer_norm(&mut h, x, (&layer.attn_ln.0, &layer.attn_ln.1), (d, eps))?;
+    let mut f = math.linear(&h, d, &layer.fc1.0, Some(&layer.fc1.1))?;
+    math.gelu(&mut f);
+    let mut out = math.linear(&f, dims.intermediate_size, &layer.fc2.0, Some(&layer.fc2.1))?;
+    math.add_layer_norm(&mut out, &h, (&layer.mlp_ln.0, &layer.mlp_ln.1), (d, eps))?;
     x.copy_from_slice(&out);
+    Ok(())
 }
 
-/// The whole model in `f32` host memory.
+/// The whole model in `f32` host memory, run on [`Math::Exact`] (the oracle) or the CPU backend's
+/// ([`crate::cpu::Cpu::encoder`]).
 #[derive(Debug, Clone)]
 pub struct HostEncoder {
+    math: Math,
     manifest: Manifest,
     word: Vec<f32>,
     pos: Option<Vec<f32>>,
@@ -99,12 +122,21 @@ pub struct HostEncoder {
 }
 
 impl HostEncoder {
-    /// Reads every tensor of `src` into `f32`.
+    /// Reads every tensor of `src` into `f32`; the arithmetic is the oracle's.
     ///
     /// # Errors
     ///
     /// [`WeightsError`] for a tensor that cannot be read.
     pub fn new(src: &dyn TensorSource) -> Result<Self, WeightsError> {
+        Self::with_math(src, Math::Exact)
+    }
+
+    /// [`Self::new`] on the arithmetic `math`.
+    ///
+    /// # Errors
+    ///
+    /// [`WeightsError`] for a tensor that cannot be read.
+    pub fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
         let get = |name: &str| src.tensor_f32(name);
         let pair = |w: &str, b: &str| -> Result<Linear, WeightsError> { Ok((get(w)?, get(b)?)) };
         let manifest = src.manifest().clone();
@@ -117,6 +149,7 @@ impl HostEncoder {
             .map(|i| Layer::read(src, i))
             .collect::<Result<_, WeightsError>>()?;
         Ok(Self {
+            math,
             word: get(layout::EMB_WORD)?,
             pos: if manifest.family.has_position_table() {
                 Some(get(layout::EMB_POS)?)
@@ -148,16 +181,14 @@ impl HostEncoder {
         mut stages: Option<&mut Stages>,
     ) -> Result<Vec<f32>, EncoderError> {
         batch.check(&self.manifest)?;
-        let mut x = self.embed(batch);
+        let mut x = self.embed(batch)?;
         if let Some(s) = stages.as_deref_mut() {
             s.insert("emb".into(), x.clone());
         }
-        let (seq, d) = (batch.seq(), self.manifest.dims.hidden_size);
+        let (seq, dims) = (batch.seq(), &self.manifest.dims);
         for (k, layer) in self.layers.iter().enumerate() {
-            for (r, row) in x.chunks_exact_mut(seq * d).enumerate() {
-                let len = batch.lengths().get(r).copied().unwrap_or(seq);
-                self.block(k, layer, row, (seq, len));
-            }
+            let attend = |qkv: &[f32]| self.attend(k, qkv, (seq, batch.lengths()));
+            post_ln_block_with(&self.math, layer, &mut x, dims, &attend)?;
             if let Some(s) = stages.as_deref_mut() {
                 s.insert(format!("layer{k}"), x.clone());
             }
@@ -165,10 +196,15 @@ impl HostEncoder {
         Ok(x)
     }
 
+    /// The arithmetic this model runs on.
+    pub(crate) fn math(&self) -> &Math {
+        &self.math
+    }
+
     /// Word (+ token type) (+ position) embeddings, then the layer norm (`BertEmbeddings`: the
     /// type embedding is added to the word embedding first, then the position embedding);
     /// DeBERTa-v2 then zeroes the padded rows (`DebertaV2Embeddings`: `embeddings * mask`).
-    fn embed(&self, batch: &TokenBatch) -> Vec<f32> {
+    fn embed(&self, batch: &TokenBatch) -> Result<Vec<f32>, EncoderError> {
         let dims = &self.manifest.dims;
         let d = dims.hidden_size;
         let mut x = Vec::with_capacity(batch.rows() * batch.seq() * d);
@@ -193,24 +229,37 @@ impl HostEncoder {
                 }
             }
         }
-        let mut x = layer_norm_eps(&x, d, &self.emb_ln.0, &self.emb_ln.1, dims.layer_norm_eps);
+        let mut x =
+            self.math
+                .layer_norm(&x, d, (&self.emb_ln.0, &self.emb_ln.1), dims.layer_norm_eps)?;
         if self.manifest.family == Family::DebertaV2 {
             let seq = batch.seq();
             for (r, &len) in batch.lengths().iter().enumerate() {
                 x[(r * seq + len) * d..(r + 1) * seq * d].fill(0.0);
             }
         }
-        x
+        Ok(x)
     }
 
-    /// Block `k` over one row `[seq][d]` with `len` valid keys.
-    fn block(&self, k: usize, layer: &Layer, x: &mut [f32], (seq, len): (usize, usize)) {
+    /// Layer `k`'s attention over the batch's fused projection `qkv: [rows * seq][3d]`, `lens`
+    /// valid keys per row: the plain masked attention, or MPNet's and DeBERTa-v2's relative one
+    /// row by row.
+    fn attend(
+        &self,
+        k: usize,
+        qkv: &[f32],
+        (seq, lens): (usize, &[usize]),
+    ) -> Result<Vec<f32>, EncoderError> {
         let dims = &self.manifest.dims;
+        let d = dims.hidden_size;
         match &self.relative {
-            None => post_ln_block(layer, x, seq, len, dims),
-            Some(relative) => post_ln_block_with(layer, x, dims, &|qkv| {
-                relative.attend(k, qkv, (seq, len), dims)
-            }),
+            None => self.math.attention(qkv, seq, lens, (d, dims.num_heads)),
+            Some(relative) => {
+                let row = seq * 3 * d;
+                self.math.per_row(lens.len(), |r| {
+                    relative.attend(k, &qkv[r * row..(r + 1) * row], (seq, lens[r]), dims)
+                })
+            }
         }
     }
 

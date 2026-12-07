@@ -42,6 +42,15 @@ fn defaults_alone_load_on_cpu() {
     );
 }
 
+/// The lite image and every host without a card resolve the `cpu` profile, and the Text encoders
+/// must then run on the native CPU backend (RF-E6) rather than ask for a card that is not there.
+#[test]
+fn the_cpu_profile_runs_the_text_encoders_on_the_cpu() {
+    let loaded = load_with(None, &MapEnv::default()).unwrap();
+    assert_eq!(loaded.profile, "cpu");
+    assert_eq!(loaded.config.text.device, ot_engine_config::TextDevice::Cpu);
+}
+
 #[test]
 fn unknown_key_is_rejected_at_the_top_level() {
     let f = operator("surprise = 1\n");

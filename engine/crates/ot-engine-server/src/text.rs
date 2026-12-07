@@ -18,7 +18,7 @@ use ot_engine_gpu::{
     EvictingGovernor, GpuError, ModelRegistry, RegistrySettings, SystemClock, VramBudget, VramProbe,
 };
 use ot_engine_text::native::{
-    CudaPlacement, EncoderPool, EncoderSpec, HostPlacement, NativeSets, Placement, PoolSettings,
+    CpuPlacement, CudaPlacement, EncoderPool, EncoderSpec, NativeSets, Placement, PoolSettings,
     build,
 };
 use ot_engine_text::{
@@ -223,7 +223,7 @@ fn sets(t: &TextConfig, cpu: &CpuBudget, skipped: &mut Vec<String>) -> NativeSet
     out
 }
 
-/// The host as a "card": the encoders run on the host reference and their memory is RAM, so
+/// The host as a "card": the encoders run on the CPU backend and their memory is RAM, so
 /// the governor's budget is a bookkeeping bound the registry evicts against, never a device.
 struct HostMemory;
 
@@ -275,7 +275,15 @@ fn pool(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Result<EncoderPool
         }
         TextDevice::Cpu => {
             let (g, r) = host_registry(ctx)?;
-            (g, r, Arc::new(HostPlacement))
+            // The encoders share the `[text]` CPU pool's size, capped by the `[cpu]` budget; the
+            // pool's threads inherit the niceness the process lowered itself to.
+            let threads = ctx
+                .settings
+                .cpu
+                .cap(usize::try_from(t.cpu_threads).unwrap_or(1));
+            let placement = CpuPlacement::with_threads(threads)
+                .map_err(|e| format!("the CPU encoder pool: {e}"))?;
+            (g, r, Arc::new(placement))
         }
     };
     let settings = PoolSettings {

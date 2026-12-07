@@ -201,7 +201,7 @@ mod real {
         };
         // Before the runner starts, so a gender model that cannot load leaves nothing running.
         #[cfg(feature = "gender")]
-        let gender = crate::diar::gender::load_from_config(cfg)?;
+        let gender = crate::diar::gender::load_from_config(cfg, ctx.settings.cpu.cores.get())?;
         #[cfg(not(feature = "gender"))]
         let gender = None;
         let runner = Runner::spawn(

@@ -33,18 +33,10 @@ BACKEND = REPO_ROOT / "backend"
 #: an unpinned file that nothing checks is exactly how this regressed.
 REQUIREMENTS = {
     "requirements.txt": "Dockerfile.prod, Dockerfile.blackwell, the dev venv",
-    "requirements-nodeps.txt": "the same, as a second --no-deps step",
     "requirements-lite.txt": "Dockerfile.lite (CPU-only image)",
     "requirements-ci.txt": "GitHub Actions (CPU-only)",
     "requirements-dev.txt": "the venv only (pytest, linters, pre-commit)",
 }
-
-#: Installed `--no-deps` from their own file. They must not be pinned anywhere
-#: else: installing them normally drags in an unconditional `onnxruntime` that
-#: writes into the same import namespace as the pinned `onnxruntime-gpu`, and
-#: whichever lands last silently wins — dropping CUDAExecutionProvider with no
-#: error.
-NODEPS_PACKAGES = {"whisperx", "faster-whisper"}
 
 
 def _specs(name: str) -> list[str]:
@@ -127,7 +119,7 @@ REMOVED_REDACTION_STACK = frozenset(
 
 @pytest.mark.parametrize(
     "requirements",
-    ["requirements.txt", "requirements-nodeps.txt", "requirements-ci.txt", "requirements-lite.txt"],
+    ["requirements.txt", "requirements-ci.txt", "requirements-lite.txt"],
 )
 def test_no_requirements_file_reinstalls_the_python_redaction_stack(requirements: str) -> None:
     """v0.8.0 has no Python ML pipeline: Presidio, spaCy and GLiNER live in the engine."""
@@ -222,20 +214,6 @@ def test_no_dockerfile_reinstalls_a_package_at_a_different_version() -> None:
         "dependency conflict, so this fails at import time in the built image, not at "
         "build time:\n  " + "\n  ".join(offenders)
     )
-
-
-def test_the_nodeps_packages_appear_only_in_their_own_file() -> None:
-    """Pinning them elsewhere would clobber `onnxruntime-gpu`."""
-    # Only the GPU tree. The hazard is that installing these normally drags in an
-    # unconditional `onnxruntime` that clobbers the pinned `onnxruntime-gpu` in the
-    # same import namespace — and `requirements-ci.txt` is CPU-only, with no
-    # `onnxruntime-gpu` to clobber, so it may pin them directly.
-    for name in ("requirements.txt", "requirements-lite.txt", "requirements-dev.txt"):
-        intruders = sorted(NODEPS_PACKAGES & set(_requirement_names(name)))
-        assert not intruders, (
-            f"{name} pins {intruders}, which must only be installed --no-deps from "
-            "requirements-nodeps.txt — see that file's header"
-        )
 
 
 @pytest.mark.parametrize("package", ["nltk", "starlette", "openai"])

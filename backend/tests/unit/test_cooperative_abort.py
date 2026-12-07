@@ -9,9 +9,7 @@ down on its own.
 What these tests pin, in the order the abort travels:
 
 1. the checkpoint raises only when the flag is armed;
-2. the decode loop actually REACHES a checkpoint — the property #809 asks for, since a
-   checkpoint nothing reaches is indistinguishable from no checkpoint at all;
-3. the task layer turns an abort into ``Reject(requeue=True)`` and a failure into the
+2. the task layer turns an abort into ``Reject(requeue=True)`` and a failure into the
    original exception — the two outcomes are different and must not share a path.
 """
 
@@ -25,7 +23,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
-import numpy as np
 import pytest
 from celery.exceptions import Reject
 
@@ -76,49 +73,6 @@ class TestCheckpoint:
         """The engine must stay importable on a CPU-only worker and in a bare pytest run,
         so the abort type cannot come from celery. The TASK layer does the translation."""
         assert not issubclass(ws.TranscriptionAbortedError, Reject)
-
-
-class TestDecodeLoopReachesTheCheckpoint:
-    """#809's 'a test that fails if the checkpoint is removed'.
-
-    Asserted through real behaviour rather than by grepping the source: the loop is driven
-    with a generator that would yield three segments, the flag is armed, and the abort has
-    to surface. Delete the checkpoint and this test hangs onto all three segments and
-    returns normally instead of raising.
-    """
-
-    def _fake_segment(self, start: float, end: float):
-        seg = MagicMock()
-        seg.start, seg.end, seg.words = start, end, []
-        return seg
-
-    def test_an_armed_flag_aborts_the_segment_loop(self):
-        from app.transcription.transcriber import Transcriber
-
-        # __new__ + the two attributes transcribe() actually reads, rather than a real
-        # load_model(): this test is about the checkpoint, and loading Whisper to reach a
-        # `for` loop would make it a GPU test.
-        transcriber = Transcriber.__new__(Transcriber)
-        transcriber.config = MagicMock()
-        consumed: list[int] = []
-
-        def _segments():
-            for i in range(3):
-                consumed.append(i)
-                yield self._fake_segment(float(i), float(i) + 1.0)
-
-        pipeline = MagicMock()
-        pipeline.transcribe.return_value = (_segments(), MagicMock(language="en"))
-        transcriber._pipeline = pipeline
-
-        ws.mark_shutting_down()
-        with pytest.raises(ws.TranscriptionAbortedError):
-            transcriber.transcribe(audio=np.zeros(16000, dtype=np.float32))
-
-        assert len(consumed) <= 1, (
-            f"abort latency is meant to be bounded to ONE decode batch; the loop consumed "
-            f"{len(consumed)} segments before standing down"
-        )
 
 
 class TestTaskLayerTranslation:
@@ -243,7 +197,7 @@ def _module_handles_abort(source: str) -> bool:
 
     Two accepted shapes, because the codebase legitimately uses both:
 
-    1. ``except TranscriptionAbortedError`` — a dedicated handler (``cpu_task``).
+    1. ``except TranscriptionAbortedError`` — a dedicated handler (``engine_task``).
     2. ``isinstance(exc, TranscriptionAbortedError)`` — a type dispatch inside a terminal
        handler. ``core.py``'s ``_finish_failed_or_aborted`` takes this shape deliberately:
        ``transcribe_gpu_task``'s body sits at the C901 ceiling, so the abort/failure split
@@ -296,7 +250,7 @@ def acks_late_tasks() -> dict[str, str]:
 class TestEveryAcksLateTaskHandlesTheAbort:
     """#809 P0-1's regression gate.
 
-    ``diarize_gpu_task`` and ``transcribe_cpu_task`` both ran a ``TranscriptionAbortedError``
+    ``diarize_gpu_task`` and the CPU transcription task both ran a ``TranscriptionAbortedError``
     through ``_handle_transcription_failure`` — marking the file ERROR and acking the message
     — until this gate was written. The point of walking the registry is that the *next* such
     task is caught when it is added, not after it has silently dropped a transcription.
@@ -467,113 +421,3 @@ _ABORT_PROBE_CONTEXT = {
     "content_type": "audio/wav",
     "pipeline_plan": plan_context(),
 }
-
-
-@pytest.fixture
-def cpu_seams():
-    """``transcribe_cpu_task``'s equivalent of :func:`diarize_seams`."""
-    from app.tasks.transcription import cpu_task as ct
-
-    with (
-        patch.object(ct, "session_scope"),
-        patch.object(ct, "update_task_status"),
-        patch.object(ct, "benchmark_timing"),
-        patch.object(ct, "_handle_transcription_failure") as failed,
-    ):
-        yield failed
-
-
-class TestTheCpuTask:
-    """#809 P0-1 behaviour, at the CPU task that had no abort branch at all.
-
-    Driven through each task's real ``except`` chain — the handlers are what the fix added, so
-    a test that called ``requeue_after_abort`` directly would pass with the branch deleted.
-    Each test raises from the first real call the task makes after entering its ``try``, which
-    is where a stage checkpoint's abort would surface from.
-    """
-
-    def test_cpu_task_requeues_instead_of_failing_the_file(self, cpu_seams):
-        from app.tasks.transcription import cpu_task as ct
-
-        with patch(
-            "app.services.minio_service.download_temp_audio",
-            side_effect=ws.TranscriptionAbortedError("stood down"),
-        ):
-            with pytest.raises(Reject) as raised:
-                ct.transcribe_cpu_task.run(dict(_ABORT_PROBE_CONTEXT))
-
-        assert raised.value.requeue is True, (
-            "requeue=False acks the message under acks_late=True and loses the transcription"
-        )
-        # Interrupted work is not broken work: no ERROR status, no error notification.
-        cpu_seams.assert_not_called()
-
-    def test_cpu_task_still_fails_the_file_on_a_real_error(self, cpu_seams):
-        """The control. Without it, a handler that Rejected on everything would pass the test
-        above while converting every genuine failure into an endless requeue."""
-        from app.tasks.transcription import cpu_task as ct
-
-        boom = RuntimeError("decoder exploded")
-        with patch("app.services.minio_service.download_temp_audio", side_effect=boom):
-            with pytest.raises(RuntimeError) as raised:
-                ct.transcribe_cpu_task.run(dict(_ABORT_PROBE_CONTEXT))
-
-        assert raised.value is boom
-        cpu_seams.assert_called_once()
-
-
-class TestStageBoundaryCheckpoints:
-    """#809 P1: the CPU stage stands down at its entry boundary.
-
-    The test arms the flag, drives the real ``run()`` with mocked collaborators, and asserts
-    BOTH that the abort surfaced AND that the expensive calls right after the checkpoint (the
-    audio read and the model load) were never made. The second half is what makes this a
-    must-fire test: without it, it would pass against a stage that raised for some unrelated
-    reason, or against a checkpoint accidentally placed *after* the load it exists to prevent.
-    """
-
-    @pytest.fixture
-    def collaborators(self):
-        """The two expensive calls the stage makes, patched at their DEFINING module.
-
-        Both are imported INSIDE ``run()``, so patching a name on ``stages`` would create an
-        attribute the stage never reads, and the test would pass while the real one ran.
-        """
-        with (
-            patch("app.transcription.audio.load_audio") as load_audio,
-            patch("app.transcription.transcriber.get_transcriber") as get_transcriber,
-        ):
-            yield {"load_audio": load_audio, "get_transcriber": get_transcriber}
-
-    @staticmethod
-    def _run():
-        from app.transcription.engine.job import JobSpec
-        from app.transcription.engine.stages import _CpuStage
-
-        return _CpuStage().run(JobSpec(audio_path="/scratch/a.wav", task_id="t"), MagicMock())
-
-    def test_the_cpu_stage_stands_down_before_reading_audio_or_loading_the_model(
-        self, collaborators
-    ):
-        ws.mark_shutting_down()
-        with pytest.raises(ws.TranscriptionAbortedError) as exc:
-            self._run()
-
-        assert "_CpuStage.run entry" in str(exc.value)
-        collaborators["load_audio"].assert_not_called()
-        collaborators["get_transcriber"].assert_not_called()
-
-    def test_the_stage_runs_normally_while_the_worker_is_healthy(self, collaborators):
-        """The control that stops the test above from passing against a stage that aborts
-        UNCONDITIONALLY. A checkpoint that fired regardless of the flag would break every CPU
-        transcription on the host, and the must-fire test alone cannot tell the difference.
-
-        With the flag clear, ``run()`` must get PAST the checkpoint, far enough to read audio.
-        """
-        assert not ws._SHUTDOWN.is_set(), "precondition: a healthy worker"
-        collaborators["load_audio"].side_effect = OSError("sentinel: audio was read")
-
-        with pytest.raises(OSError, match="sentinel"):
-            self._run()
-
-        collaborators["load_audio"].assert_called_once()

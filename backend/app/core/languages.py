@@ -1,34 +1,11 @@
 """Whisper language tables and the language defaults of DB-backed settings.
 
 Language Data Sources:
-- Whisper language codes: Imported from faster_whisper.tokenizer._LANGUAGE_CODES (with fallback)
-- Language names: From OpenAI whisper source (https://github.com/openai/whisper/blob/main/whisper/tokenizer.py)
-  Title-cased for display purposes.
+- Whisper language codes and names: the 100 languages of OpenAI whisper's tokenizer
+  (https://github.com/openai/whisper/blob/main/whisper/tokenizer.py), the same code set as
+  ``_LANGUAGE_CODES`` in faster-whisper 1.2.1's ``faster_whisper/tokenizer.py`` (the model
+  family ``ot-engine`` serves). Names are title-cased for display purposes.
 """
-
-import logging
-
-from app.core.env import env_bool
-
-_logger = logging.getLogger(__name__)
-
-# =============================================================================
-# Dynamic imports for language support
-# =============================================================================
-
-# Try to import language codes from faster_whisper for validation
-# Skip in test mode to avoid heavy torch import
-if env_bool("SKIP_CELERY"):
-    _logger.debug("Test mode: using None for WHISPER_LANGUAGE_CODES")
-    WHISPER_LANGUAGE_CODES: set[str] | None = None
-else:
-    try:
-        from faster_whisper.tokenizer import _LANGUAGE_CODES
-
-        WHISPER_LANGUAGE_CODES = set(_LANGUAGE_CODES)
-    except ImportError:
-        _logger.warning("Could not import faster_whisper language codes for validation")
-        WHISPER_LANGUAGE_CODES = None
 
 # =============================================================================
 # Language Settings (Multilingual Support)
@@ -148,15 +125,6 @@ _WHISPER_LANGUAGE_NAMES: dict[str, str] = {
 # Build full WHISPER_LANGUAGES mapping with auto-detect option
 WHISPER_LANGUAGES: dict[str, str] = {"auto": "Auto-detect"}
 WHISPER_LANGUAGES.update(_WHISPER_LANGUAGE_NAMES)
-
-# Validate against imported codes if available
-if WHISPER_LANGUAGE_CODES is not None:
-    _missing_names = WHISPER_LANGUAGE_CODES - set(_WHISPER_LANGUAGE_NAMES.keys())
-    if _missing_names:
-        _logger.warning(f"Missing language names for codes: {sorted(_missing_names)}")
-    _extra_names = set(_WHISPER_LANGUAGE_NAMES.keys()) - WHISPER_LANGUAGE_CODES
-    if _extra_names:
-        _logger.warning(f"Extra language names not in faster_whisper: {sorted(_extra_names)}")
 
 # Common languages shown at the top of dropdowns for convenience
 COMMON_LANGUAGES = [

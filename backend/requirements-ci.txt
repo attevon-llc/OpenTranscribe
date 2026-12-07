@@ -1,8 +1,6 @@
 # CI dependency set — mirror of requirements.txt for GitHub Actions.
 #
 # KEEP IN SYNC with requirements.txt. Differences (deliberate):
-#   - faster-whisper is installed normally here (requirements.txt pins its dependencies and
-#     installs it --no-deps from requirements-nodeps.txt; the resolved set is the same)
 #   - pandas is pinned for the tests only (see below)
 #
 # Test tooling is included HERE (do NOT also install requirements-dev.txt in
@@ -77,17 +75,14 @@ cryptography==50.0.2
 pyotp==2.12.1
 qrcode[pil]==8.2
 
-# Numerics and the CPU Whisper path (no Python ML runtime: the engine runs every model)
+# Numerics (no Python ML runtime: the engine runs every model)
 numpy==2.4.6
 # pandas is in no runtime image. tests/unit/test_speaker_assigner.py and
 # test_rediarize_pandas_diarize_result.py hand speaker_assigner a DataFrame-shaped diarize
 # result (the shape it must keep accepting), so the tests import it; pinned so they never skip.
 pandas==3.1.1
-ctranslate2==4.8.4
-faster-whisper==1.2.1
 # See requirements.txt for why huggingface-hub stops at 1.17 (issue #1002).
 huggingface-hub==1.17.0
-onnxruntime==1.32.0
 
 # Supporting libraries
 ffmpeg-python==0.2.0
@@ -166,11 +161,9 @@ grpcio-status==1.85.3
 httpcore2==2.16.2
 httpx2==2.16.2
 multidict==6.9.1
-narwhals==2.29.0  # transitive (plotly/altair family); pinned so the variant resolves the same as requirements.txt
 annotated-doc==0.0.6  # via fastapi; pinned so the variant resolves the same as requirements.txt
 proto-plus==1.29.0
 wcwidth==0.9.4
-av==18.1.1  # held below 19 for faster-whisper 1.2.1; see requirements.txt
 
 # Second transitive drift sweep (2026-10-28): exactly what requirements.txt pins, for the
 # packages this variant resolves (see the matching block there for the reason each exists).

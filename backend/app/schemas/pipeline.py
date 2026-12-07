@@ -28,7 +28,7 @@ class PipelineStepOut(BaseModel):
     )
     engine: str = Field(
         description=(
-            "Stable id: local_gpu|local_cpu|cloud (transcription), "
+            "Stable id: local_gpu|cloud (transcription), "
             "asr|local|pyannote_ai|asr_config|off (diarization), "
             "inline_native|embedding_stage|none (speaker_id), llm|off (llm)"
         )

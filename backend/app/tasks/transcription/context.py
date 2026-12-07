@@ -69,8 +69,8 @@ def requeue_after_abort(file_uuid: str, abort: Exception, *, stage: str) -> NoRe
     """Stand a shutdown-aborted pipeline stage down without failing the file (#809).
 
     THE single implementation, shared by every task that can reach a cooperative-abort
-    checkpoint — ``transcribe_gpu_task`` (``core.py``), ``engine_job`` (``engine_task.py``)
-    and ``transcribe_cpu_task`` (``cpu_task.py``). It lives here rather than in any one of
+    checkpoint — ``transcribe_gpu_task`` (``core.py``) and ``engine_job``
+    (``engine_task.py``). It lives here rather than in any one of
     them because a copy per task of a "do NOT travel the failure path" rule is one more
     chance for one of them to drift into marking the file errored, which is the exact defect
     this function exists to prevent.

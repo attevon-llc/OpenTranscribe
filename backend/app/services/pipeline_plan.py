@@ -30,7 +30,9 @@ from app.core.queues import gpu_preferred_queue
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-TranscriptionEngine = Literal["local_gpu", "local_cpu", "cloud"]
+#: ``local_gpu`` is the stable wire id of "this server's ``ot-engine``", which serves Whisper on
+#: its GPU or, with ``native.device = "cpu"``, on its CPU threads.
+TranscriptionEngine = Literal["local_gpu", "cloud"]
 DiarizationEngine = Literal["asr", "local", "pyannote_ai", "asr_config", "off"]
 Execution = Literal[
     "inline_asr",  # the cloud ASR call returns the speakers itself
@@ -160,7 +162,8 @@ class PlanInputs:
     has_pyannote_key: bool = False
     pyannote_model: str | None = None
     diarization_config: DiarizerConfigInfo | None = None  # asr_config only
-    cpu_whisper_model: str | None = None  # per-file lightweight model -> local_cpu
+    #: A per-file lightweight model: transcribes on this server, whatever the user's provider.
+    per_file_local_model: str | None = None
     #: The admin's cloud-provider allow-list (``services/asr_provider_policy``), already
     #: resolved for this user: ``False`` only for a plain user whose ACTIVE config names a
     #: provider the administrator has not enabled. The environment default is never blocked.
@@ -367,8 +370,6 @@ def _queues(
     else:
         d_queue = None
 
-    if transcription == "local_cpu":
-        return CeleryQueues.CPU_TRANSCRIBE, d_queue
     if transcription == "cloud":
         return CeleryQueues.CLOUD_ASR, d_queue
     return CeleryQueues.ENGINE, d_queue
@@ -382,10 +383,8 @@ def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
         issues.append(PlanIssue(code, severity, step))
 
     lite = i.deployment_mode == "lite"
-    local_asr = i.asr_provider == "local" or i.cpu_whisper_model is not None
-    t_engine: TranscriptionEngine = (
-        "local_cpu" if i.cpu_whisper_model else ("local_gpu" if local_asr else "cloud")
-    )
+    local_asr = i.asr_provider == "local" or i.per_file_local_model is not None
+    t_engine: TranscriptionEngine = "local_gpu" if local_asr else "cloud"
     if local_asr and lite:
         add("local_asr_unavailable", "error", "transcription")
     if not local_asr and not i.asr_provider_allowed:
@@ -430,7 +429,7 @@ def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
         transcription=TranscriptionStep(
             engine=t_engine,
             provider="local" if local_asr else i.asr_provider,
-            model=i.cpu_whisper_model or i.asr_model,
+            model=i.per_file_local_model or i.asr_model,
             where="server" if local_asr else "cloud",
             queue=t_queue,
             returns_speakers=local_asr or i.asr_returns_speakers,

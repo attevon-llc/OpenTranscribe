@@ -2,7 +2,7 @@
 
 A real two-track MKV is generated with ffmpeg: track 0 is a mono 440 Hz sine tagged ``eng``,
 track 1 a stereo 880 Hz sine tagged ``por`` and titled. The dominant frequency of what a path
-decodes says which track it read. Only the models are absent; ffmpeg, ffprobe and PyAV are real.
+decodes says which track it read. Only the models are absent; ffmpeg and ffprobe are real.
 """
 
 import json
@@ -39,6 +39,18 @@ _PROBE = MediaProbe(
 def _hz(audio: np.ndarray, sr: int = SR) -> float:
     window = audio[: sr * 2]
     return float(np.argmax(np.abs(np.fft.rfft(window))) * sr / len(window))
+
+
+def _decode_first_track(path: str) -> np.ndarray:
+    """16 kHz mono float32 samples of ``path``'s first audio stream, read by ffmpeg."""
+    out = subprocess.run(
+        ["ffmpeg", "-v", "quiet", "-i", path, "-map", "0:a:0", "-f", "f32le", "-ac", "1"]
+        + ["-ar", str(SR), "-"],
+        capture_output=True,
+        check=True,
+        timeout=60,
+    ).stdout
+    return np.frombuffer(out, dtype=np.float32)
 
 
 @pytest.fixture(scope="module")
@@ -182,18 +194,17 @@ def test_wav_preparation_reads_the_chosen_track(two_track, tmp_path):
     from app.tasks.transcription.audio_processor import convert_audio_format
     from app.tasks.transcription.audio_processor import extract_audio_from_video
     from app.tasks.transcription.audio_processor import prepare_audio_for_transcription
-    from app.transcription.audio import load_audio
 
     for fn in (extract_audio_from_video, convert_audio_format):
         out = str(tmp_path / f"{fn.__name__}.wav")
         fn(two_track, out, audio_stream_index=1)
-        assert _hz(load_audio(out)) == pytest.approx(880, abs=5)
+        assert _hz(_decode_first_track(out)) == pytest.approx(880, abs=5)
     prepared = prepare_audio_for_transcription(
         two_track, "video/x-matroska", str(tmp_path), audio_stream_index=1
     )
-    assert _hz(load_audio(prepared)) == pytest.approx(880, abs=5)
+    assert _hz(_decode_first_track(prepared)) == pytest.approx(880, abs=5)
     default = prepare_audio_for_transcription(two_track, "video/x-matroska", str(tmp_path))
-    assert _hz(load_audio(default)) == pytest.approx(440, abs=5)
+    assert _hz(_decode_first_track(default)) == pytest.approx(440, abs=5)
 
 
 def test_segment_loader_reads_the_chosen_track(two_track):

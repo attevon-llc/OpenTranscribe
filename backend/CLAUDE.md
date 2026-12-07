@@ -25,7 +25,6 @@ cd backend
 python3.13 -m venv venv || python3.12 -m venv venv   # 3.13 preferred — see the note below
 source venv/bin/activate
 pip install -r requirements.txt                   # the app, fully pinned
-pip install --no-deps -r requirements-nodeps.txt  # see that file's header for why
 pip install -r requirements-dev.txt               # pytest, ruff, mypy, bandit, pre-commit
 ```
 
@@ -118,7 +117,6 @@ One file per environment, all fully pinned:
 | File | Installed by |
 |---|---|
 | `requirements.txt` | `Dockerfile.prod`, `Dockerfile.blackwell`, the dev venv |
-| `requirements-nodeps.txt` | the same, as a second `--no-deps` step |
 | `requirements-lite.txt` | `Dockerfile.lite` (CPU-only image) |
 | `requirements-ci.txt` | GitHub Actions (CPU-only) |
 | `requirements-test.txt` | `Dockerfile.test` (GPU test image) **and** `requirements-dev.txt` |
@@ -184,7 +182,8 @@ backend startup via `app/db/migrations.py`.
   a model-loading module into a task that runs on the wrong queue.
 - **FFmpeg is not a Debian package in these images.** `docker/ffmpeg.sh` builds the signed
   upstream release into `/opt/ffmpeg` for all three Dockerfiles and holds the version, sha256,
-  configure flags and runtime package list; PyAV is compiled against it. To bump: change
+  configure flags and runtime package list (the backend has no PyAV; a test fails if an image
+  installs one). To bump: change
   `FFMPEG_VERSION`, run `backend/docker/ffmpeg.sh check-signature` (needs gpg), pin the sha256
   it prints. A new external library goes in `CONFIGURE_FLAGS` and its runtime package in
   `RUNTIME_PACKAGES`; `ffmpeg.sh verify` fails the build if a library does not resolve.

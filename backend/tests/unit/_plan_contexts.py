@@ -26,13 +26,15 @@ TRANSCRIPTION: dict[str, dict[str, Any]] = {
         "asr_speaker_hints": _ALL,
         "asr_timing": "word",
     },
-    "local_cpu": {
-        "asr_provider": "local",
-        "asr_model": "large-v3-turbo",
-        "asr_returns_speakers": True,
-        "asr_speaker_hints": _ALL,
+    #: A cloud default with a per-file lightweight model: the file is transcribed on this
+    #: server's engine, whatever the user's provider.
+    "fast_model": {
+        "asr_provider": "deepgram",
+        "asr_model": "nova-3",
+        "asr_returns_speakers": False,
+        "asr_speaker_hints": frozenset(),
         "asr_timing": "word",
-        "cpu_whisper_model": "tiny",
+        "per_file_local_model": "tiny",
     },
     "cloud_speakers": {
         "asr_provider": "deepgram",

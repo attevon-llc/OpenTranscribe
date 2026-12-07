@@ -28,7 +28,7 @@ export interface PipelineStep {
   enabled: boolean;
   /** Null when the step does not run. */
   where: PipelineWhere | null;
-  /** Stable id: local_gpu|local_cpu|cloud, asr|local|pyannote_ai|asr_config|off, ... */
+  /** Stable id: local_gpu|cloud, asr|local|pyannote_ai|asr_config|off, ... */
   engine: string;
   execution: string | null;
   provider: string | null;

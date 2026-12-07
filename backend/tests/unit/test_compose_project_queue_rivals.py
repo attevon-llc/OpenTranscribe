@@ -11,7 +11,7 @@ from tests.compose_project import rivals_from_commands
 CMDS = {
     "p-celery-worker": ["celery", "-A", "app.core.celery", "worker", "-Q", "gpu", "-E"],
     "p-celery-worker-gpu-scaled": ["celery", "worker", "-Q", "gpu", "-n", "gpu-scaled@%h"],
-    "p-celery-cpu-worker": ["celery", "worker", "-Q", "cpu,utility,cpu-transcribe"],
+    "p-celery-cpu-worker": ["celery", "worker", "-Q", "cpu,utility,voiceprint-upgrade"],
     "p-gpu-diarize": ["celery", "worker", "--queues=gpu-diarize"],
     "p-backend": ["uvicorn", "app.main:app"],
 }

@@ -96,7 +96,7 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
 
 - **Image.** `scripts/lib/gate-container.sh` (`gc_setup`) reads the image the stack's backend
   container was created from (`opentranscribe-backend:latest`, `:otfresh-<name>`), refuses it
-  when its `/app/requirements.txt`, `requirements-nodeps.txt` or `docker/ffmpeg.sh` differ from
+  when its `/app/requirements.txt` or `docker/ffmpeg.sh` differ from
   the checkout's (rebuild: `./opentr.sh rebuild-backend`) or when it does not run as your uid,
   and builds `backend/Dockerfile.test --target gate` on it as
   `opentranscribe-backend-test:gate-<base>`. Built **once per gate run**, and skipped when the

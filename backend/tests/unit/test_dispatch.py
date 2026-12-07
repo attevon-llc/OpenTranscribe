@@ -65,8 +65,8 @@ _GENERIC_ERROR = PIPELINE_FAILED_MESSAGE
 class TestDispatchRoutesFromThePlan:
     """``_plan_for_dispatch()`` — the transcription queue comes from the pipeline plan.
 
-    A local GPU run goes to the ``engine`` queue (the I/O-bound ``engine_job`` link); a
-    lightweight CPU model goes to ``cpu-transcribe`` and a cloud provider to ``cloud-asr``.
+    A local run, a lightweight model included, goes to the ``engine`` queue (the I/O-bound
+    ``engine_job`` link); a cloud provider goes to ``cloud-asr``.
     There is no split topology to choose between: the old ``ENGINE_GPU_SPLIT`` flag is not read.
     """
 
@@ -157,7 +157,7 @@ class TestDispatchRoutesFromThePlan:
 
         assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.ENGINE
 
-    def test_a_per_file_lightweight_model_routes_to_cpu_transcribe(
+    def test_a_per_file_lightweight_model_routes_to_the_engine_queue(
         self, db_session, make_media_file, monkeypatch
     ):
         monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "full")
@@ -165,7 +165,7 @@ class TestDispatchRoutesFromThePlan:
 
         assert (
             self._queue(db_session, make_media_file(FileStatus.PENDING), whisper_model="tiny")
-            == CeleryQueues.CPU_TRANSCRIBE
+            == CeleryQueues.ENGINE
         )
 
     def test_a_post_stage_plan_transcribes_on_the_engine_queue(

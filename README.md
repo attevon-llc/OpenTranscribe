@@ -224,7 +224,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Combined Transcription Engine**: Unified, backend-pluggable engine with admin-tunable runtime settings and per-worker metrics
 - **Fast Uploads**: Presigned direct-to-MinIO uploads (the default path; the API-proxied route is a fallback that `API_MEDIATED_UPLOAD_ENABLED=false` removes) with content-hash (imohash) deduplication, and a shared-volume WAV handoff that removes redundant downloads from the processing pipeline
 - **Pipeline Timing Instrumentation**: Opt-in end-to-end wall-clock timing (`ENABLE_BENCHMARK_TIMING`) with admin timing endpoints
-- **Specialized Worker Queues**: dedicated queues per workload — gpu (transcription), cloud-asr, cpu (waveform), download (YouTube), nlp (AI features), embedding, utility, redaction — plus gpu-transcribe / gpu-diarize for the GPU split and cpu-transcribe for CPU transcription
+- **Specialized Worker Queues**: dedicated queues per workload — gpu (transcription), cloud-asr, cpu (waveform), download (YouTube), nlp (AI features), embedding, utility, redaction — plus gpu-transcribe / gpu-diarize for the GPU split
 - **Parallel Waveform Processing**: CPU-based waveform generation runs simultaneously with GPU transcription
 - **Non-Blocking Architecture**: LLM tasks run on their own queue and don't delay the next transcription
 - **Configurable Concurrency**: Per-queue worker concurrency (defaults: GPU 1 via `GPU_CONCURRENT_REQUESTS`, CPU 8, Download 5, NLP 4, Cloud-ASR 16, Redaction 2) for optimal resource utilization
@@ -977,11 +977,10 @@ For production use, ensure you:
 # Start development with hot reload
 ./opentr.sh start dev
 
-# Backend development (host venv at backend/venv; the two-step install mirrors Dockerfile.prod)
+# Backend development (host venv at backend/venv; the install mirrors Dockerfile.prod)
 cd backend/
 python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-pip install --no-deps -r requirements-nodeps.txt   # whisperx / faster-whisper / gliner
 pip install -r requirements-dev.txt
 pytest tests/                    # Run tests
 ruff format app/                 # Format code

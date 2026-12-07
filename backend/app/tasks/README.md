@@ -75,7 +75,6 @@ transcription.preprocess  →  transcription.gpu_transcribe  →  transcription.
 Task functions: `preprocess_for_transcription` (`preprocess.py`), `transcribe_gpu_task` (`core.py`), `finalize_transcription` (`postprocess.py`).
 
 Other stage tasks, selected by the plan:
-- `transcription.cpu_transcribe` (`cpu_task.py`): CPU Whisper, full image only
 - `transcription.diarize_gpu` (`diarize_task.py`): diarization only, for the multi-GPU split (`gpu-diarize` queue)
 - `cloud_asr.py`: the cloud ASR provider pipeline (`cloud-asr` queue)
 - `rediarize_task.py`: the post stage that detects speakers on an already-saved transcript, and the manual "re-detect speakers" action
@@ -91,7 +90,7 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 | `enrich.py` | Fire-and-forget fan-out after the transcript commit: indexing, redaction, speaker attributes/clustering, one plan |
 | `dispatch.py` | Plan resolution and Celery chain orchestration |
 | `finalize.py`, `downstream.py` | Critical-path persistence (segments, speakers, DB) and post-transcription dispatch |
-| `cpu_task.py`, `diarize_task.py`, `cloud_asr.py` | Alternative stage 2 implementations |
+| `diarize_task.py`, `cloud_asr.py` | Alternative stage 2 implementations |
 | `pipelines.py`, `context.py` | Local engine pipelines and configuration; shared task context and failure handlers |
 | `audio_processor.py` | `prepare_audio_for_transcription`, `extract_audio_from_video`, `convert_audio_format` |
 | `metadata_extractor.py` | `extract_media_metadata` (ExifTool), `get_important_metadata`, `update_media_file_metadata`, ffprobe fallbacks |
@@ -164,7 +163,7 @@ Legacy flat names (for example `generate_thumbnail`, `extract_speaker_embeddings
 1. **Define queue routing in `task_routes` only** (`backend/app/core/celery_routing.py`), the single source of truth
 2. **Do NOT put `queue=` in task decorators.** A decorator queue silently overrides `task_routes`. Enforced by `tests/unit/test_task_routes_complete.py`
 3. **Use `CeleryQueues.*` constants** from `app.core.queues`, never raw queue-name strings
-4. **Exception**: tasks routed at call time (for example `transcription.gpu_transcribe`, `cpu_transcribe`, the plan's post stage) are listed with a reason in `INTENTIONALLY_UNROUTED_TASKS` in `core/celery_routing.py`
+4. **Exception**: tasks routed at call time (for example `transcription.gpu_transcribe`, the plan's post stage) are listed with a reason in `INTENTIONALLY_UNROUTED_TASKS` in `core/celery_routing.py`
 5. **Lite deployments**: work that prefers a GPU but is correct without one is listed in `GPU_PREFERRED_TASKS` and routed through `gpu_preferred_queue()`, which resolves to `cpu` when `DEPLOYMENT_MODE=lite`
 
 ### Queue Definitions
@@ -178,7 +177,6 @@ All valid queues are declared in `CeleryQueues` (`backend/app/core/queues.py`); 
 | `download` | `celery-download-worker` | 5 | yt-dlp downloads, prepared exports, model downloads |
 | `cpu` | `celery-cpu-worker` | 8 | Preprocess/postprocess, waveform, thumbnails, speaker embeddings, reindex |
 | `utility` | `celery-cpu-worker` | 8 | Lightweight maintenance and scheduled sweeps |
-| `cpu-transcribe` | `celery-cpu-worker` | 8 | CPU transcription (full image) |
 | `cloud-asr` | `celery-cloud-asr-worker` | 16 | Cloud ASR provider calls |
 | `nlp` | `celery-nlp-worker` | 4 | LLM calls (summaries, topics, speaker ID) and ingest artifacts |
 | `celery` | `celery-nlp-worker` | 4 | Default fallback queue |

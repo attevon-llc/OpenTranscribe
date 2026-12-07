@@ -170,7 +170,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/speaker_embedding_task.py::extract_speaker_embeddings_task",
             "tasks/transcription/cancellation.py::reconcile_cancellation",
             "tasks/transcription/core.py::transcribe_gpu_task",
-            "tasks/transcription/cpu_task.py::transcribe_cpu_task",
             "tasks/transcription/engine_save.py::engine_save",
             "tasks/transcription/engine_task.py::engine_job",
             "tasks/transcription/enrich.py::enrich_and_dispatch",

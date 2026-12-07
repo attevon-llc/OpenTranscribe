@@ -3,8 +3,8 @@ Transcription module for OpenTranscribe.
 
 Pipeline tasks (3-stage Celery chain):
 - preprocess.py: CPU task — download, FFmpeg audio extraction, MinIO temp staging
-- engine_task.py / engine_save.py: the ot-engine job (local GPU transcription + speakers) and its save
-- cpu_task.py: lightweight CPU Whisper; core.py: cloud ASR + DB save
+- engine_task.py / engine_save.py: the ot-engine job (local transcription, GPU or CPU, + speakers) and its save
+- core.py: cloud ASR + DB save
 - postprocess.py: CPU task — speaker embeddings, finalize, enrichment hand-off
 - enrich.py: background fan-out — search indexing, redaction, speaker attributes/clustering
 - dispatch.py: Chain orchestration and batch dispatch

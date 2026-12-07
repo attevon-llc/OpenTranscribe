@@ -116,7 +116,7 @@ def _yield_session(db):
 def finalize_seams(db_session, monkeypatch):
     """Patch finalize.py's out-of-process seams: DB session and notifications.
 
-    Follows the ``test_cpu_task.py`` fix-shape (backend/tests/CLAUDE.md): only genuinely
+    Follows the ``test_dispatch.py`` fix-shape (backend/tests/CLAUDE.md): only genuinely
     out-of-process work is patched (websocket notifications) — the speaker/segment/status
     DB writes run for real against the test session.
     """

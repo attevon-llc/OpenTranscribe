@@ -77,11 +77,10 @@ def test_the_matrix_is_not_vacuous():
         "none",
     }
     assert ("local_gpu", "pyannote", "full") in POST_STAGE_CELLS
-    assert ("local_cpu", "provider", "full") in POST_STAGE_CELLS
     assert ("cloud_text_segment", "provider", "full") in POST_STAGE_CELLS
     # Another provider's speakers (#1226): after local transcription, and beside cloud text.
     assert ("local_gpu", "asr_config", "full") in POST_STAGE_CELLS
-    assert ("local_cpu", "asr_config", "full") in POST_STAGE_CELLS
+    assert ("fast_model", "asr_config", "full") in POST_STAGE_CELLS
     assert ("cloud_text_word", "asr_config", "lite") in CELLS
 
 
@@ -96,10 +95,11 @@ def test_dispatch_builds_the_transcription_link_the_plan_names(transcription, so
     from app.tasks.transcription.engine_routing import EngineRoute
 
     plan = make_plan(transcription, source, deployment_mode=mode)
-    route = EngineRoute(family="whisper") if transcription == "local_gpu" else None
+    local = transcription in ("local_gpu", "fast_model")
+    route = EngineRoute(family="whisper") if local else None
     links = _transcribe_stages(plan, route, cpu_priority=5, gpu_priority=5)
 
-    if transcription == "local_gpu":
+    if local:
         assert [link.task for link in links] == [
             "transcription.engine_job",
             "transcription.engine_save",
@@ -107,13 +107,8 @@ def test_dispatch_builds_the_transcription_link_the_plan_names(transcription, so
         assert [link.options["queue"] for link in links] == [CeleryQueues.ENGINE, CeleryQueues.CPU]
         assert links[0].options["queue"] == plan.transcription.queue
         return
-    expected_task = (
-        "transcription.cpu_transcribe"
-        if transcription == "local_cpu"
-        else "transcription.gpu_transcribe"
-    )
     (link,) = links
-    assert link.task == expected_task
+    assert link.task == "transcription.gpu_transcribe"
     assert link.options["queue"] == plan.transcription.queue
 
 

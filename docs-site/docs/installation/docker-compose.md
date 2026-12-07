@@ -304,7 +304,7 @@ OpenTranscribe runs as a set of Docker services. The names below are the compose
 All workers run the backend image and differ by the queues they consume.
 
 - **celery-worker** - GPU queue: transcription and local speaker detection
-- **celery-cpu-worker** - CPU, utility and CPU-transcribe queues
+- **celery-cpu-worker** - CPU and utility queues
 - **celery-nlp-worker** - NLP (summaries, topics) queue
 - **celery-embedding-worker** - search indexing and embeddings
 - **celery-download-worker** - media URL downloads

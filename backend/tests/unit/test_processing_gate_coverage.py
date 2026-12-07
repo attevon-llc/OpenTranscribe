@@ -77,7 +77,6 @@ EXEMPT_TASKS: dict[str, str] = {
     "update_speaker_embedding_on_reassignment": (
         "recomputes a centroid after a human edit; no new content is processed"
     ),
-    "transcription.cpu_transcribe": "chain link published only by a dispatcher (gated)",
     "transcription.gpu_transcribe": "chain link published only by a dispatcher (gated)",
 }
 

@@ -128,7 +128,7 @@ reason `cuda-arm64` is reserved-but-unbuilt: `scripts/notes/docker-build-push.md
 
 Alembic runs automatically on dev backend startup — `alembic upgrade head` is production-only.
 
-Host venv for pre-commit / mypy / ruff / bandit / pytest outside Docker lives at `backend/venv/` and already exists. If it doesn't: `cd backend && (python3.13 -m venv venv || python3.12 -m venv venv) && source venv/bin/activate && pip install -r requirements.txt && pip install --no-deps -r requirements-nodeps.txt && pip install -r requirements-dev.txt`. The venv here is **3.12.3** (the image is 3.13). Install `requirements-dev.txt`, not a bare `pip install mypy`: its mypy and `types-*` pins are the ones the mypy pre-commit hook mirrors. The `requirements-nodeps.txt` step is mandatory, not optional — it installs whisperx/faster-whisper/gliner, and skipping it leaves the venv without a working ASR/redaction stack. This is the exact two-step install `Dockerfile.prod` runs; see `requirements-nodeps.txt`'s header for why those three packages need `--no-deps`.
+Host venv for pre-commit / mypy / ruff / bandit / pytest outside Docker lives at `backend/venv/` and already exists. If it doesn't: `cd backend && (python3.13 -m venv venv || python3.12 -m venv venv) && source venv/bin/activate && pip install -r requirements.txt && pip install -r requirements-dev.txt`. The venv here is **3.12.3** (the image is 3.13). Install `requirements-dev.txt`, not a bare `pip install mypy`: its mypy and `types-*` pins are the ones the mypy pre-commit hook mirrors. The backend installs no Python ML runtime (transcription, speakers, search embeddings and redaction run in `ot-engine`), so there is no second install step.
 
 ### Pre-commit / lint hooks
 

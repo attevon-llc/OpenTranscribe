@@ -97,6 +97,22 @@ describe('the per-file model options and what each returns (#1243)', () => {
     expect(options.map((o) => o.kind)).toEqual(['default']);
   });
 
+  it('leaves the Fast option out while its model is not downloaded', () => {
+    const notDownloaded = [
+      provider('local', {
+        models: [
+          { id: 'large-v3-turbo', name: 'a', display_name: 'Large V3 Turbo', downloaded: true },
+          { id: FAST_MODEL, name: 'b', display_name: 'Base', downloaded: false },
+        ],
+      }),
+    ];
+    const options = perFileOptions(
+      facts({ deployment_mode: 'full' }, notDownloaded),
+      'large-v3-turbo'
+    );
+    expect(options.map((o) => o.kind)).toEqual(['default']);
+  });
+
   it('claims no flags when the catalog could not be read', () => {
     const options = perFileOptions(null, 'large-v3-turbo');
     expect(options.map((o) => o.capability)).toEqual([null, null]);

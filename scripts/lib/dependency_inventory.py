@@ -286,7 +286,7 @@ def _collect_images(source: Source, paths: set[str]) -> dict[str, Manifest]:
 def collect(source: Source, roles: Mapping[str, tuple[str, ...]] | None = None) -> Inventory:
     """Read every supported manifest ``source`` holds.
 
-    ``roles`` maps a requirements path to its install role (``backend/requirements-nodeps.txt``
+    ``roles`` maps a requirements path to its install role (a file installed ``--no-deps``
     -> ``('--no-deps',)``).
     """
     paths = {p for p in source.paths() if _usable(p)}

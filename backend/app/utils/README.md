@@ -158,7 +158,7 @@ def long_running_task(self, file_uuid: str):
 `session_scope()` (in `app/db/session_utils.py`) is the transactional scope for background work; API endpoints use `Depends(get_db)`. Never hold a session across slow non-database work: read, release, work, then write in a short second session.
 
 ### Validation
-In endpoints, validate input and raise `ErrorHandler.validation_error(...)` (`app/api/error_handlers.py`); below `app/api` raise a `DomainError` subclass from `core/exceptions.py`. Upload validation helpers are in `file_validation.py`; user-supplied URLs go through `url_validation.py` (SSRF protection).
+In endpoints, validate input and raise `fastapi.HTTPException` (400) directly or through a helper of `app/api/error_handlers.py`; below `app/api` raise a `DomainError` subclass from `core/exceptions.py`. Upload validation helpers are in `file_validation.py`; user-supplied URLs go through `url_validation.py` (SSRF protection).
 
 ## 🧪 Testing Utilities
 

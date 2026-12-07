@@ -104,22 +104,6 @@ class TestErrorHandlerDatabaseError:
         assert any("disk full" in record.message for record in caplog.records)
 
 
-class TestErrorHandlerValidationError:
-    def test_builds_a_400_with_the_message_verbatim(self):
-        exc = ErrorHandler.validation_error("email is required")
-        assert exc.status_code == 400
-        assert exc.detail == "email is required"
-
-    def test_empty_message_is_preserved_as_is(self):
-        exc = ErrorHandler.validation_error("")
-        assert exc.detail == ""
-
-    def test_unicode_message_is_preserved_byte_for_byte(self):
-        msg = "文件名无效 — 🚫"
-        exc = ErrorHandler.validation_error(msg)
-        assert exc.detail == msg
-
-
 class TestErrorHandlerNotFoundError:
     def test_builds_a_404_with_the_resource_name_suffixed(self):
         exc = ErrorHandler.not_found_error("Speaker")

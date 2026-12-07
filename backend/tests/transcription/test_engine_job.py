@@ -1,7 +1,7 @@
 """Tests for engine job dataclasses: serialize/deserialize round-trips.
 
 Pure Python — no GPU, no Docker, no external services required.
-Tests cover JobSpec, JobResult and RawInferenceResult.
+Tests cover JobResult and RawInferenceResult.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import numpy as np
 import pytest
 
 from app.transcription.engine.job import JobResult
-from app.transcription.engine.job import JobSpec
 from app.transcription.engine.job import RawInferenceResult
 
 # ---------------------------------------------------------------------------
@@ -43,29 +42,6 @@ def _make_raw_inference_result(**overrides) -> RawInferenceResult:
     }
     defaults.update(overrides)
     return RawInferenceResult(**defaults)
-
-
-# ---------------------------------------------------------------------------
-# TestJobSpec
-# ---------------------------------------------------------------------------
-
-
-class TestJobSpec:
-    """Tests for JobSpec construction and factory method."""
-
-    def test_basic_construction(self):
-        spec = JobSpec(audio_path="/data/audio/audio.wav", task_id="t1", file_id=10, user_id=3)
-
-        assert spec.audio_path == "/data/audio/audio.wav"
-        assert spec.task_id == "t1"
-        assert spec.file_id == 10
-        assert spec.user_id == 3
-
-    def test_default_ids_are_zero(self):
-        spec = JobSpec(audio_path="/data/audio/audio.wav", task_id="t1")
-
-        assert spec.file_id == 0
-        assert spec.user_id == 0
 
 
 # ---------------------------------------------------------------------------

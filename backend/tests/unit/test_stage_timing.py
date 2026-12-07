@@ -21,9 +21,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
-from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 
 from app.core import stage_timing
@@ -114,7 +112,7 @@ class TestRecorder:
         assert [m["outcome"] for m in _timing_lines(capture)] == ["success", "failure"]
 
     def test_nested_stage_inherits_bound_ids(self, capture):
-        with stage_timing.bind(task_id="t-9", file_id=3), stage_timing.stage("vad"):
+        with stage_timing.bind(task_id="t-9", file_id=3), stage_timing.stage("asr"):
             pass
 
         (line,) = _timing_lines(capture)
@@ -223,43 +221,6 @@ def _stage_call_sites() -> list[tuple[str, str]]:
 def test_every_stage_is_recorded_somewhere_and_every_call_site_names_a_known_stage():
     sites = _stage_call_sites()
     assert {name for _, name in sites} == set(STAGES), sites
-
-
-class TestTranscriberStages:
-    @staticmethod
-    def _transcriber(segments):
-        from app.transcription.config import TranscriptionConfig
-        from app.transcription.transcriber import Transcriber
-
-        t = Transcriber(TranscriptionConfig(model_name="large-v3", device="cpu"))
-        pipeline = MagicMock()
-        pipeline.transcribe.return_value = (segments, MagicMock(language="en"))
-        t._pipeline = pipeline
-        return t
-
-    def test_vad_and_asr_each_record_once(self, capture):
-        seg = MagicMock()
-        seg.start, seg.end, seg.words, seg.text = 0.0, 1.0, [], " hi"
-
-        self._transcriber(iter([seg])).transcribe(np.zeros(16000, dtype=np.float32))
-
-        assert [(m["stage"], m["outcome"]) for m in _timing_lines(capture)] == [
-            ("vad", "success"),
-            ("asr", "success"),
-        ]
-
-    def test_decode_failure_records_asr_failure(self, capture):
-        def _exploding():
-            raise RuntimeError("decoder died")
-            yield  # makes this a generator
-
-        with pytest.raises(RuntimeError, match="decoder died"):
-            self._transcriber(_exploding()).transcribe(np.zeros(16000, dtype=np.float32))
-
-        assert [(m["stage"], m["outcome"]) for m in _timing_lines(capture)] == [
-            ("vad", "success"),
-            ("asr", "failure"),
-        ]
 
 
 class TestTaskStages:

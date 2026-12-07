@@ -1,7 +1,7 @@
 # API-Lite deployment overlay — cloud-only ASR, no GPU required
 # Usage: docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d
 #
-# Disables: GPU workers (no faster-whisper, no PyTorch+CUDA)
+# Disables: GPU workers (no PyTorch+CUDA)
 # Adds: cloud-asr worker (CPU-only, concurrency=4)
 # All backend services use the lite Docker image (~2 GB vs 8.9 GB)
 

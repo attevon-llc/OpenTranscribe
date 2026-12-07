@@ -606,7 +606,7 @@ services:
     # Compute-bound queues only. cloud-asr runs on its own container
     # (celery-cloud-asr-worker) so long-running network-bound cloud
     # transcription tasks cannot head-of-line-block postprocess.
-    command: celery -A app.core.celery worker --loglevel=info -Q cpu,utility,cpu-transcribe,voiceprint-upgrade --concurrency=${CPU_WORKER_CONCURRENCY:-8} --max-tasks-per-child=20 --hostname cpu-processor@%h -E
+    command: celery -A app.core.celery worker --loglevel=info -Q cpu,utility,voiceprint-upgrade --concurrency=${CPU_WORKER_CONCURRENCY:-8} --max-tasks-per-child=20 --hostname cpu-processor@%h -E
     volumes:
       # Hugging Face cache for the models this worker still loads in Python.
       # (Speaker gender is not one of them: ot-engine classifies it.)
@@ -648,7 +648,6 @@ services:
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
       - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
-      - PRELOAD_CPU_WHISPER=true
       # ffmpeg preprocess threading (opt-in CPU-contention control; default off).
       # Default 0 = ffmpeg auto/unbounded (no change). On low-core/co-tenant
       # machines set FFMPEG_THREADS=auto (= cores // concurrency) or a small int
@@ -682,7 +681,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      # PRELOAD_CPU_WHISPER model load can exceed 40s on first run.
+      # Sized for the model preload this worker used to run; re-measure before lowering it.
       start_period: 120s
       start_interval: 5s  # fast probes during start_period only (W8)
     depends_on:

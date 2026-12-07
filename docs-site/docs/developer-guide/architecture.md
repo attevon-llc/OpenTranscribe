@@ -68,7 +68,7 @@ flowchart TB
 ### Workers (Celery)
 - **GPU Queue**: Local Whisper transcription and this server's speaker detection (concurrency=1)
 - **Cloud ASR Queue**: Cloud transcription providers and cloud speaker detection (pyannote.ai, or a vendor used only for its speakers)
-- **CPU Queue**: Audio preprocessing, postprocessing, the voiceprint stage (concurrency=8). The same worker also drains `cpu-transcribe` (lightweight per-file Whisper models) and `utility`
+- **CPU Queue**: Audio preprocessing, postprocessing, the voiceprint stage (concurrency=8). The same worker also drains `utility`
 - **Download Queue**: YouTube/URL downloads
 - **NLP Queue**: LLM features (summarization, speaker ID)
 - **Embedding Queue**: Speaker embedding extraction
@@ -94,7 +94,7 @@ follows its answer. Which combinations each image supports is listed in
 user's transcription choice, their speaker-detection choice, the deployment (full or lite),
 the model's capabilities from the ASR catalog and the admin's local engine, and returns:
 
-- **Transcription**: `local_gpu`, `local_cpu` (a lightweight per-file model) or `cloud`, the
+- **Transcription**: `local_gpu` (this server's engine, on its GPU or CPU threads, a lightweight per-file model included) or `cloud`, the
   queue it runs on, and the timing the model returns (`word`, `segment` or `none`).
 - **Speaker detection**: which detector runs (`asr` = the transcription vendor's own speakers,
   `local` = this server, `pyannote_ai`, `asr_config` = another saved provider used only for
@@ -121,7 +121,7 @@ stage reads it from there:
 
 ```
 preprocess (cpu)
-  → transcribe (gpu | cpu-transcribe | cloud-asr)
+  → transcribe (engine | cloud-asr)
   → postprocess (cpu)
       → post stage: rediarize_task (cloud-asr for a vendor, gpu for this server)
       | voiceprint stage (cpu)
@@ -135,7 +135,6 @@ preprocess (cpu)
      `inline_local`, this server's speaker detection runs in the same task and returns
      per-speaker vectors. With the optional gpu-split topology the two halves run on
      `gpu-transcribe` and `gpu-diarize`.
-   - `cpu-transcribe`: a lightweight per-file Whisper model.
    - `cloud-asr`: a cloud vendor. With `inline_asr` the vendor's own speakers are used; with
      `parallel_cloud` a cloud detector runs beside the transcription in the same task.
 3. **Postprocess** (`cpu`) indexes the transcript, dispatches downstream work (summary, topics,
@@ -309,7 +308,7 @@ Tasks are separated into queues by resource type to prevent resource contention:
 | `utility` | shares the CPU worker's 8 | Maintenance tasks, error handlers, cleanup, waveforms |
 | `redaction` | 2 | PII / toxicity / profanity detection on a dedicated CPU service; isolates the redaction ML models from the GPU worker |
 
-Four further queues exist for specific topologies: `cpu-transcribe` (lightweight per-file Whisper, drained by the CPU worker), `gpu-transcribe` / `gpu-diarize` (the optional gpu-split workers), and the default `celery` queue (drained by the NLP worker). That makes twelve declared in `CeleryQueues` in `backend/app/core/queues.py`, the single source of truth.
+Further queues exist for specific topologies: `gpu-transcribe` / `gpu-diarize` (the optional gpu-split workers) and the default `celery` queue (drained by the NLP worker). That makes eleven declared in `CeleryQueues` in `backend/app/core/queues.py`, the single source of truth.
 
 Besides the workers, `docker-compose.yml` also runs `celery-beat` (the scheduler for periodic tasks), `flower` (worker monitoring), `migrate` (the one-shot database migration that runs before the backend in production), `docs` (this documentation site) and `ot-engine`, the Rust engine that serves speaker detection and voiceprint embedding (and search embeddings). The engine is a service in `docker-compose.yml`, in every stack, with its GPU reservation in `docker-compose.engine-gpu.yml` and no fallback: a missing or unready engine fails jobs visibly.
 

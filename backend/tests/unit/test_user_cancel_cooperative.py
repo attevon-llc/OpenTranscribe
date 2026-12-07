@@ -9,9 +9,8 @@ instead of #809's requeue.
 Four properties are pinned here, in rising order of "easy to get wrong":
 
 1. **The checkpoint fires for the cancelled run.** ``stand_down_if_requested`` raises
-   ``TranscriptionCancelledError`` at a stage boundary, and the engine stage stands down
-   *before* loading a model — the same assertion shape ``test_cooperative_abort.py`` uses for
-   the shutdown trigger.
+   ``TranscriptionCancelledError`` at a stage boundary — the same assertion shape
+   ``test_cooperative_abort.py`` uses for the shutdown trigger.
 2. **It fires for NOTHING ELSE.** ``TestOnlyTheCancelledRunStandsDown`` is the centrepiece: a
    naive implementation reuses #809's global ``threading.Event`` and aborts every job on the
    worker. Two of those tests run genuinely concurrent threads, because a per-thread
@@ -395,63 +394,13 @@ class TestTheCheckpoint:
 
 
 # ──────────────────────────────────────────────────────────────────────────────────────────
-# 4. The CPU engine stage actually stands down — i.e. the decode never starts
-# ──────────────────────────────────────────────────────────────────────────────────────────
-
-
-class TestTheCpuStageStandsDown:
-    """Mirrors ``test_cooperative_abort.py::TestStageBoundaryCheckpoints`` for the cancel
-    trigger. The assertion that matters is ``get_transcriber`` never being called: the whole
-    point of #823 is that no model is loaded for a file the user has already stopped."""
-
-    @pytest.fixture
-    def collaborators(self):
-        with (
-            patch("app.transcription.audio.load_audio") as load_audio,
-            patch("app.transcription.transcriber.get_transcriber") as get_transcriber,
-        ):
-            yield {"load_audio": load_audio, "get_transcriber": get_transcriber}
-
-    @staticmethod
-    def _run():
-        from app.transcription.engine.job import JobSpec
-        from app.transcription.engine.stages import _CpuStage
-
-        return _CpuStage().run(JobSpec(audio_path="/scratch/a.wav", task_id="t"), MagicMock())
-
-    def test_the_stage_refuses_before_reading_audio_or_loading_a_model(
-        self, fake_redis, collaborators
-    ):
-        request_cancel("run-cpu", "uuid-cpu")
-
-        with cancellation_scope("run-cpu", "uuid-cpu"):
-            with pytest.raises(TranscriptionCancelledError) as exc:
-                self._run()
-
-        assert "_CpuStage.run entry" in str(exc.value)
-        collaborators["load_audio"].assert_not_called()
-        collaborators["get_transcriber"].assert_not_called()
-
-    def test_an_uncancelled_run_gets_past_the_entry_checkpoint(self, fake_redis, collaborators):
-        """The control. Without it the test above would also pass against a stage that stood
-        down unconditionally — which would break every transcription on the host."""
-        collaborators["load_audio"].side_effect = OSError("sentinel: audio was read")
-
-        with cancellation_scope("run-healthy", "uuid-healthy"):
-            with pytest.raises(OSError, match="sentinel"):
-                self._run()
-
-        collaborators["load_audio"].assert_called_once()
-
-
-# ──────────────────────────────────────────────────────────────────────────────────────────
-# 5. Structural: every task that can reach a checkpoint handles the cancel
+# 4. Structural: every task that can reach a checkpoint handles the cancel
 # ──────────────────────────────────────────────────────────────────────────────────────────
 
 
 _TASK_MODULES = (
     "app/tasks/transcription/core.py",
-    "app/tasks/transcription/cpu_task.py",
+    "app/tasks/transcription/engine_task.py",
 )
 
 

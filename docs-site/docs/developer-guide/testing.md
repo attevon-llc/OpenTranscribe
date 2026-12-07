@@ -604,7 +604,7 @@ a stale entry fails, and `--tighten` never edits an allowlist.
 - **Declared vs imported dependencies**: the `guard-deptry` hook (push stage) runs
   `deptry app alembic --config deptry.toml` from `backend/` and fails on an unused, missing,
   transitive or dev-only Python dependency, comparing the imports under `backend/app` and
-  `backend/alembic` with `backend/requirements.txt` and `requirements-nodeps.txt`. It is not a
+  `backend/alembic` with `backend/requirements.txt`. It is not a
   ratchet: there is no baseline, and every ignore and package-to-module mapping in
   `backend/deptry.toml` carries its reason.
 - **Living-doc references**: `check_doc_references.py` (`guard-doc-references`) fails when a

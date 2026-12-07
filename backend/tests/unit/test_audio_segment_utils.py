@@ -18,7 +18,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import numpy as np
-import pytest
 
 from app.services.audio_segment_utils import extract_audio_segment_np
 from app.services.audio_segment_utils import group_segments_by_speaker
@@ -221,35 +220,3 @@ class TestExtractAudioSegmentNp:
         missing = tmp_path / "does_not_exist.wav"
         result = extract_audio_segment_np(str(missing), start=0.0, duration=1.0)
         assert result is None
-
-
-# ---------------------------------------------------------------------------
-# transcription.audio.load_audio — the full-file loader production uses
-# ---------------------------------------------------------------------------
-
-
-class TestLoadAudio:
-    def test_loads_expected_length_and_dtype(self, tmp_path):
-        from app.transcription.audio import load_audio
-
-        wav_path = tmp_path / "full.wav"
-        _write_wav(wav_path, duration_s=2.0, sample_rate=16000)
-
-        result = load_audio(str(wav_path))
-
-        assert result.dtype == np.float32
-        assert abs(len(result) - 32000) <= 160  # 2s @ 16kHz, small decoder-boundary tolerance
-
-    def test_resamples_to_16khz(self, tmp_path):
-        from app.transcription.audio import load_audio
-
-        wav_path = tmp_path / "full8.wav"
-        _write_wav(wav_path, duration_s=2.0, sample_rate=8000)
-
-        assert abs(len(load_audio(str(wav_path))) - 32000) <= 160
-
-    def test_missing_file_raises_value_error(self, tmp_path):
-        from app.transcription.audio import load_audio
-
-        with pytest.raises(ValueError, match="Unable to load audio"):
-            load_audio(str(tmp_path / "nope.wav"))

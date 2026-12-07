@@ -44,8 +44,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # Pipeline chain tasks (3-stage: CPU preprocess → GPU transcribe → CPU postprocess)
     # NOTE: "transcription.gpu_transcribe" is intentionally NOT listed here so
     # dispatch.py can route it to either "gpu" or "cloud-asr" at call time.
-    # NOTE: "transcription.cpu_transcribe" is also intentionally NOT listed here
-    # so dispatch.py can route it to "cpu-transcribe" at call time.
     "transcription.preprocess": {"queue": CeleryQueues.CPU},
     "transcription.postprocess": {"queue": CeleryQueues.CPU},
     # The engine chain (plan section 8): the gRPC stream holds no GPU slot, the save is CPU work.
@@ -252,7 +250,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
 #: use, so the runtime check and the test cannot drift apart (issue #1268).
 INTENTIONALLY_UNROUTED_TASKS: dict[str, str] = {
     "transcription.gpu_transcribe": "dispatch.py routes it to 'cloud-asr' (cloud ASR plans)",
-    "transcription.cpu_transcribe": "dispatch.py routes it to 'cpu-transcribe' at call time",
 }
 
 
@@ -262,5 +259,4 @@ INTENTIONALLY_UNROUTED_TASKS: dict[str, str] = {
 #: missing here.
 UNROUTED_STAGE_QUEUES: dict[str, tuple[str, ...]] = {
     "transcription.gpu_transcribe": (CeleryQueues.CLOUD_ASR,),
-    "transcription.cpu_transcribe": (CeleryQueues.CPU_TRANSCRIBE,),
 }

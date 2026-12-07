@@ -28,7 +28,7 @@ GC_TEST_REPO="opentranscribe-backend-test"
 GC_INPUT_LABEL="org.opentranscribe.gate.inputs"
 # Files that decide the shipped ENVIRONMENT (not the code, which is bind-mounted). An image
 # whose copies differ from the checkout's was built before them and is refused.
-GC_ENV_FILES=(requirements.txt requirements-nodeps.txt docker/ffmpeg.sh)
+GC_ENV_FILES=(requirements.txt docker/ffmpeg.sh)
 
 # gc_test_tag BASE_REF -> the gate image tag for a base image reference.
 gc_test_tag() {

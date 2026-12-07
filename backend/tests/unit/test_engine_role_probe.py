@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import uuid
 from pathlib import Path
 
 import pytest
@@ -119,6 +120,17 @@ def test_a_typed_engine_refusal_names_its_role_and_grpc_status(stack):
     assert (rerank.status, rerank.code) == ("failed", "UNAVAILABLE")
     assert "out of device memory" in rerank.error
     assert not probe.passed(results)
+
+
+def test_the_probe_job_carries_bare_uuids_the_engine_accepts(stack):
+    """The engine parses job_id and file_ref as UUIDs (grpc/convert.rs `job_spec`)."""
+    engine, _ = stack
+
+    probe.run_probe(ALL, audio=AUDIO)
+
+    request, _timeout = engine.job_requests[0]
+    assert str(uuid.UUID(request.job_id)) == request.job_id
+    assert str(uuid.UUID(request.file_ref)) == request.file_ref
 
 
 def test_a_failed_job_fails_the_transcribe_role(stack):

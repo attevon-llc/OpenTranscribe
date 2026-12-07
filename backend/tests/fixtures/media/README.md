@@ -11,6 +11,8 @@ are **deliberately not committed** (93 MB total, see below).
 | `sample_short.mp4` | 46 KB | 5.0 s, 320×180, 15 fps, H.264 CRF 32 + 32 kbps mono AAC, `+faststart`. For upload / streaming / thumbnail / metadata-extraction tests that need a *video* container. |
 | `fox_speech.wav` | 93 KB | 3.0 s, mono, 16 kHz, 16-bit PCM of a synthetic voice saying "the quick brown fox jumps over the lazy dog". `backend/scripts/e2e_watch_sources.py` imports it through a watch folder and asserts those words come back from real ASR. |
 | `vp9_opus.webm` | 59 KB | `sample_short.mp4` re-encoded: 5 s, 320×180, 15 fps VP9 (profile 0, yuv420p) + 48 kHz mono Opus, with the clip's own speech (a tone would end "No speech detected" and take down every case of the shared upload fixture). The WebM case of the playback and content-type matrices remuxes it with `-c copy`: the shipped ffmpeg has no VP8/VP9/AV1 encoder (`backend/docker/ffmpeg.sh` links only what the app uses), so it cannot be generated at test time. See `tests/fixtures/ffmpeg_encoders.py`. |
+| `tone.ogg` | 4 KB | 0.5 s, 16 kHz stereo Ogg Vorbis of a 440 Hz sine. The Ogg row of the content-type matrix remuxes it with `-c copy`: the pinned ffmpeg has no Vorbis encoder, native or libvorbis. |
+| `tone.opus` | 1 KB | 0.5 s, 48 kHz mono Ogg Opus of the same sine. The Opus row of the matrix remuxes it; the pinned ffmpeg has no Opus encoder either. |
 | `hevc_aac.mp4` | 50 KB | `sample_short.mp4` re-encoded to HEVC (libx265, 320x180, 5 s) + AAC. The HEVC row of the playback matrix: the pinned ffmpeg has no libx265, so it is committed. |
 | `theora_vorbis.ogv` | 100 KB | The same clip as Theora + Vorbis (no libtheora in the pinned build). The Theora row of the playback matrix. |
 | `sample_transcript.json` | 11 KB | A completed 2-speaker transcript, 7 segments, word-level timings, all inside the 10 s of the WAV. Shape derived from the code — see below. |
@@ -73,6 +75,18 @@ ffmpeg -hide_banner -v error -y -i backend/tests/fixtures/media/sample_short.mp4
   -c:a libopus -b:a 24k -ar 48000 -ac 1 \
   -map_metadata -1 -fflags +bitexact -flags +bitexact \
   backend/tests/fixtures/media/vp9_opus.webm
+```
+
+`tone.ogg` and `tone.opus` need libvorbis and libopus. Bit-exact (sha256 `d08c2f7f06f1e344734b746dfc655b12a01b5c9ab78d1be9cf53e5565f6b6215`
+and `d6fbbedfcc0f743b25b4a2da3409d91a6e7c3ffe8381bb4f6773787699b80745`, FFmpeg 6.1.1):
+
+```bash
+ffmpeg -hide_banner -v error -y -f lavfi -i "sine=frequency=440:duration=0.5:sample_rate=16000" \
+  -ac 2 -c:a libvorbis -q:a 0 -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/tone.ogg
+ffmpeg -hide_banner -v error -y -f lavfi -i "sine=frequency=440:duration=0.5:sample_rate=16000" \
+  -ac 1 -ar 48000 -c:a libopus -b:a 16k -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/tone.opus
 ```
 
 `hevc_aac.mp4` and `theora_vorbis.ogv` need libx265, libtheora and libvorbis, which a distro FFmpeg has

@@ -19,9 +19,12 @@ import io
 import re
 from dataclasses import dataclass
 from dataclasses import field
+from typing import TYPE_CHECKING
 
 from PIL import Image
-from playwright.sync_api import Page
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
 
 #: A pixel counts as lit above this luma (0-255); the clips average about 57.
 LIT_LUMA = 24

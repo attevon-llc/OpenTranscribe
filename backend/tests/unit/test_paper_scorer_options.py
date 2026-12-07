@@ -163,6 +163,7 @@ def _normaliser() -> Any:
     return EnglishTextNormalizer(_SPELLING)
 
 
+@pytest.mark.host_venv_only
 def test_whisper_normaliser_equates_spellings_the_repo_normaliser_scores_as_errors() -> None:
     """Reference "Mr. Smith has twenty one colours" against "mister smith has 21 colors".
 
@@ -225,6 +226,7 @@ def _one_word_pair(tmp_path: Path) -> list[str]:
     return base
 
 
+@pytest.mark.host_venv_only
 def test_whisper_normaliser_cli_defaults_to_the_pinned_spelling_map(tmp_path: Path) -> None:
     base = _one_word_pair(tmp_path)
     assert score_asr_parity.main([*base, "--normalizer", "whisper"]) == 0
@@ -244,6 +246,7 @@ def test_whisper_normaliser_cli_defaults_to_the_pinned_spelling_map(tmp_path: Pa
     assert doc["aggregate"]["wer_whisper"]["value"] == 0.0
 
 
+@pytest.mark.host_venv_only
 def test_the_vendored_whisper_spelling_map_is_the_upstream_file_with_its_licence() -> None:
     import hashlib
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+
 from tests.eval.harness.summary_scoring import CellScore
 from tests.eval.harness.summary_scoring import GoldRef
 from tests.eval.harness.summary_scoring import carry_through_recall
@@ -13,6 +15,8 @@ from tests.eval.harness.summary_scoring import extract_slice
 from tests.eval.harness.summary_scoring import gold_recall
 from tests.eval.harness.summary_scoring import score_cell
 from tests.eval.harness.summary_scoring import substantive_slices
+
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
 PRICE = "The target selling price will be twenty five euros"
 BATTERY = "The remote will use a solar battery cell"

@@ -32,7 +32,7 @@ from app.services.llm_types import LLMProvider
 from app.services.topic_extraction_service import TopicExtractionService
 from tests.unit._session_lifetime_trackers import ScopeTracker
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
 
 TRANSCRIPT_LINES = (
     "We reviewed the quarterly budget and agreed to move the launch date.",

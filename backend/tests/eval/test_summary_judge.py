@@ -21,6 +21,8 @@ from tests.eval.harness.summary_judge import sentence_id
 from tests.eval.harness.summary_judge import shuffled
 from tests.eval.harness.summary_judge import truncation_candidates
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 ITEMS = [("g1", "The price is twenty five euros"), ("g2", "The case is yellow rubber")]
 
 

@@ -115,10 +115,17 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   the image's interpreter instead of the host venv's. Python, app packages and ffmpeg are the
   base image's, untouched. The default target is still the plain diarization test image.
 - **What the shipped ffmpeg cannot do.** `backend/docker/ffmpeg.sh` links only the external
-  libraries the app uses, so there is no libvorbis, libopus or libvpx: the product decodes
-  Vorbis, Opus and VP9 natively and never encodes them. Test media must use FFmpeg's native
-  encoders or a committed fixture (`backend/tests/fixtures/ffmpeg_encoders.py`); never widen the
-  shipped ffmpeg for a test.
+  libraries the app uses, so there is no libvorbis, libopus or libvpx and no native
+  Vorbis or Opus encoder: the product decodes Vorbis, Opus and VP9 and never encodes them. Test
+  media for those is a committed fixture remuxed with `-c copy`
+  (`backend/tests/fixtures/ffmpeg_encoders.py`); never widen the shipped ffmpeg for a test.
+  **It has no `lavfi` device either**, which a fixture that synthesises its input needs
+  (`-f lavfi -i sine=...`). The gate uses the engine's test ffmpeg for that, not a second build:
+  `scripts/engine-test-ffmpeg.sh` (the same pinned release and flags as the image's, plus lavfi
+  and the fixture components) is run once by `run-integration-tests.sh`, and the shim mounts its
+  install read-only and forwards `OT_ENGINE_TEST_FFMPEG`; `tests/fixtures/lavfi_ffmpeg.py` turns
+  that into an argv and environment (its `lib/` goes on `LD_LIBRARY_PATH` for that child only,
+  never the container). A test that needs lavfi and finds none FAILS.
 - **Running.** Each phase calls `scripts/gate-container-python.sh` in place of `venv/bin/python`.
   It `docker run`s the gate image with:
   - `--network host`: conftest pins `POSTGRES_HOST=localhost` and probes the stack's
@@ -143,6 +150,16 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
     exceptions are interpreter and session variables (`PATH`, `HOME`, `VIRTUAL_ENV`,
     `PYTHONPATH`, `CUDA_VISIBLE_DEVICES`, `HF_HOME`, `XDG_*`, `LC_*`, `DOCKER_HOST`, ...).
   - The phase's `nice` carried over as `--cpu-shares`.
+  - **The engine, for the live phases only.** The engine publishes no port and the app finds it
+    by `OT_ENGINE_URL` + `OT_ENGINE_INTERNAL_SECRET_FILE`, so `run-integration-tests.sh` resolves
+    both from the stack's `ot-engine` container (`scripts/lib/gate-engine-env.sh`: the container's
+    bridge address, which the host can route to, and the host path of its secret mount) and
+    prefixes the integration and gpu-marked phases with them (`ENGINE_ENV`). The shim mounts
+    that file read-only at its own path; only the path is ever in argv or the log. The unit and
+    FIPS phases run under `UNIT_ENV`, which unsets both: the default test environment has no
+    engine, so the "no engine" refusal paths stay reachable and a unit test that needs one
+    installs `fake_text_engine`. A test that needs the REAL engine's behaviour (Punkt
+    abbreviations, model output) is `integration`-marked and fails, never skips, without one.
 
   `--dry-run` prints the exact argv and exits 4, so it can never read as a pass.
 - ⚠️ **The gate container must never claim to be a stack member.** Compose stamps
@@ -179,6 +196,28 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   `pytest-playwright`/`playwright` out of every container on purpose. Headed runs need the
   host's X display (`DISPLAY=:11`). e2e drives the deployed stack over HTTP and the browser
   against its frontend, so the Python it runs in is not what it measures.
+- **Packages the test image carries, and the ones it does not.** `requirements-test.txt` is the
+  list: pytest and its plugins, the accuracy scorers (meeteval, pyannote-metrics, scipy),
+  `safetensors` (the speaker-bank and oracle files) and `matplotlib` (the paper figures). The
+  engine is the only model runtime, so torch and transformers stay out
+  (`test_no_removed_ml_package.py`) and Playwright stays on the host. A test that needs one of
+  those carries `host_venv_only`: the container runtime deselects it in the unit phase (printed at
+  the start of the phase) and the host venv and CI run it; a module that only needs a package for
+  a type hint imports it under `TYPE_CHECKING` (`tests/e2e/media_matrix.py`).
+- **The mutation ratchet phase is a reader, not a measurement.** Phase 7 (`run-mutation-tests.sh
+  --check-baseline`, in `scripts/lib/gate-tail-phases.sh`) compares the last 30-90 minute run per
+  module, kept in the MAIN checkout's `.mutation/` (`<key>.log` plus a `<key>.meta` of the source
+  and test hashes it was measured against), with `scripts/mutation-baselines.tsv`. A module whose
+  source or test list changed since its run is NOT MEASURED (exit 4), and the phase is NOT MEASURED
+  unless every module is measured (a partial pass is refused on purpose). That is the correct
+  answer for a tree that changed those files; it is not a harness fault, and no gate run produces
+  the evidence (the opt-in `--with-mutation-tests` measures one module). To make the phase
+  measure, the coordinator runs the stale modules ONCE on the merged tree, beside the wave and
+  never inside a lane (CPU-bound, Postgres and Redis from a `--fresh` stack, no GPU):
+  `OT_MUTATION_OUT_DIR=<main checkout>/.mutation ./scripts/run-mutation-tests.sh --fresh <name>
+  --parallel --modules <the keys the phase named>`, then `--clean`. The 2026-12-07 run named
+  `dependencies external_token lifecycle_gates security session spans`
+  (last measured 2026-11-29).
 - **Unchanged ceilings.** No skip ceiling moved for this. A test that needed a host tool the
   gate image still lacks now skips or fails visibly, and the phase reports NOT MEASURED or red.
   Add the tool to the `gate` target; never raise a ceiling for it.

@@ -19,6 +19,8 @@ from tests.eval.summary_bench_support import FakeTransport
 from tests.eval.summary_bench_support import load_bench
 from tests.eval.summary_bench_support import make_context as _context
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 SENTINEL = "RULE-TEXT-SENTINEL-4f1c"
 
 

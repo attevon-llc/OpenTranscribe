@@ -23,7 +23,7 @@ from app.services.search.search_types import SearchHit
 from tests.fixtures.space_handles import ServerSideProvider
 from tests.fixtures.space_handles import original_space
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
 
 K = 30
 

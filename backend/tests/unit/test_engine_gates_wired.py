@@ -76,21 +76,37 @@ def _arm(name: str) -> str:
     return arm.group(1)
 
 
-@pytest.mark.parametrize("arm", ["clippy", "test", "doc"])
-def test_the_kernels_feature_is_linted_tested_and_documented(arm: str) -> None:
-    """`kernels` is off by default, so a default run never compiles TopK or the topk-bench client.
+def test_the_kernels_feature_is_tested_on_the_two_owning_crates() -> None:
+    """`kernels` is off by default, so a default `cargo test` never compiles TopK or topk-bench.
 
-    The arm must run a second leg with the feature on, scoped to the two crates that own
-    feature-gated code (so nothing else builds twice), and CI reaches it through the same arm.
+    The test arm runs a second leg with the feature on, scoped to the two crates that own
+    feature-gated code (so nothing else builds twice).
     """
-    body = _arm(arm)
-    assert re.search(r"KERNEL_PKGS\[@\]\}\"\s+\"\$\{KERNEL_FEATURES\[@\]\}\"", body), arm
+    assert re.search(r"KERNEL_PKGS\[@\]\}\"\s+\"\$\{KERNEL_FEATURES\[@\]\}\"", _arm("test"))
     script = HOOK_SCRIPT.read_text()
     assert re.search(r"^KERNEL_PKGS=\(-p ot-engine-gpu -p ot-engine-server\)$", script, re.M)
     assert re.search(r"^KERNEL_FEATURES=\(--features ot-engine-server/kernels\)$", script, re.M)
+
+
+@pytest.mark.parametrize("arm", ["clippy", "doc"])
+def test_the_kernels_feature_is_linted_and_documented_through_the_feature_legs(arm: str) -> None:
+    """The clippy and doc arms reach `kernels` through `each_leg`, not a dedicated crate list.
+
+    Each arm runs the workspace once, then `each_leg <arm>_leg`; the leg function carries the
+    strict flags, and a FEATURE_LEGS entry turns `ot-engine-server/kernels` on.
+    """
+    script = HOOK_SCRIPT.read_text()
+    assert re.search(rf"^\s*each_leg {arm}_leg$", _arm(arm), re.M), arm
+    legs = re.search(r"^FEATURE_LEGS=\((.*?)^\)", script, re.M | re.S)
+    assert legs, "engine-cargo-hook.sh has no FEATURE_LEGS array"
+    assert "ot-engine-server/kernels" in legs.group(1), "no feature leg enables kernels"
+    leg_fn = re.search(rf"^{arm}_leg\(\) \{{(.*)\}}$", script, re.M)
+    assert leg_fn, f"no {arm}_leg function"
     if arm == "clippy":
-        assert body.count("-D warnings") == 2
-        assert body.count("--all-targets") == 2
+        assert "-D warnings" in leg_fn.group(1)
+        assert "--all-targets" in leg_fn.group(1)
+    else:
+        assert "-D warnings" in leg_fn.group(1)
 
 
 def test_toolchain_pins_agree() -> None:

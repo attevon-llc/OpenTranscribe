@@ -1,0 +1,338 @@
+{
+ "cells": [
+  {
+   "cell": "warm",
+   "repeat": 0,
+   "wall_s": 68.0,
+   "peak_vram_mib": 5924,
+   "load_avg_1m_before_after": [
+    65.9,
+    68.7
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 68.0,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "vad": 60.46,
+      "decode": 1.85,
+      "queue": 0.0,
+      "fetch": 0.0,
+      "diarization": 9.41,
+      "asr": 6.64
+     },
+     "diarization_over_asr": 1.42,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 1372.0,
+    "recv_wait_ms": 604.0,
+    "decode_ms": 29.0,
+    "chunks": 1041.0,
+    "inference_ms": 2012.0,
+    "ahc_ms": 486.6,
+    "plda_ms": 330.9,
+    "vbx_ms": 4935.7,
+    "assignment_ms": 6.7
+   },
+   "engine_s": {
+    "diarize_infer": 2.203,
+    "diarize_cluster": 5.606,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_ES2004a",
+   "repeat": 0,
+   "wall_s": 45.0,
+   "peak_vram_mib": 5828,
+   "load_avg_1m_before_after": [
+    68.7,
+    59.7
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 45.0,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "vad": 40.73,
+      "queue": 0.0,
+      "decode": 1.6,
+      "fetch": 0.0,
+      "diarization": 5.36,
+      "asr": 3.46
+     },
+     "diarization_over_asr": 1.55,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 1306.0,
+    "recv_wait_ms": 200.0,
+    "decode_ms": 25.0,
+    "chunks": 1041.0,
+    "inference_ms": 1536.0,
+    "ahc_ms": 303.0,
+    "plda_ms": 360.4,
+    "vbx_ms": 2459.0,
+    "assignment_ms": 13.0
+   },
+   "engine_s": {
+    "diarize_infer": 1.646,
+    "diarize_cluster": 2.89,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_IS1009a",
+   "repeat": 0,
+   "wall_s": 24.9,
+   "peak_vram_mib": 5828,
+   "load_avg_1m_before_after": [
+    59.7,
+    55.1
+   ],
+   "jobs": [
+    {
+     "id": "IS1009a",
+     "wall_s": 24.9,
+     "audio_s": 838.8333125,
+     "stage_s": {
+      "vad": 21.32,
+      "queue": 0.0,
+      "decode": 0.81,
+      "fetch": 0.0,
+      "diarization": 2.48,
+      "asr": 3.04
+     },
+     "diarization_over_asr": 0.82,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 1060.0,
+    "recv_wait_ms": 104.0,
+    "decode_ms": 19.0,
+    "chunks": 830.0,
+    "inference_ms": 1186.0,
+    "ahc_ms": 69.5,
+    "plda_ms": 49.2,
+    "vbx_ms": 551.4,
+    "assignment_ms": 12.1
+   },
+   "engine_s": {
+    "diarize_infer": 1.23,
+    "diarize_cluster": 0.696,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.061
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_karpathy",
+   "repeat": 0,
+   "wall_s": 153.2,
+   "peak_vram_mib": 6054,
+   "load_avg_1m_before_after": [
+    55.1,
+    62.8
+   ],
+   "jobs": [
+    {
+     "id": "karpathy_full",
+     "wall_s": 153.2,
+     "audio_s": 3991.2431875,
+     "stage_s": {
+      "vad": 129.16,
+      "queue": 0.0,
+      "decode": 4.76,
+      "fetch": 0.0,
+      "diarization": 9.65,
+      "asr": 21.51
+     },
+     "diarization_over_asr": 0.45,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 5815.0,
+    "recv_wait_ms": 91.0,
+    "decode_ms": 106.0,
+    "chunks": 3983.0,
+    "inference_ms": 6036.0,
+    "ahc_ms": 980.5,
+    "plda_ms": 78.4,
+    "vbx_ms": 1840.6,
+    "assignment_ms": 27.7
+   },
+   "engine_s": {
+    "diarize_infer": 6.112,
+    "diarize_cluster": 3.067,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.128
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "c2",
+   "repeat": 0,
+   "wall_s": 75.5,
+   "peak_vram_mib": 6054,
+   "load_avg_1m_before_after": [
+    62.8,
+    67.1
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 75.5,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "fetch": 0.0,
+      "decode": 2.37,
+      "vad": 70.77,
+      "queue": 0.0,
+      "diarization": 8.27,
+      "asr": 3.52
+     },
+     "diarization_over_asr": 2.35,
+     "error": null
+    },
+    {
+     "id": "IS1009a",
+     "wall_s": 65.3,
+     "audio_s": 838.8333125,
+     "stage_s": {
+      "vad": 61.17,
+      "decode": 2.05,
+      "fetch": 0.0,
+      "queue": 0.0,
+      "diarization": 5.66,
+      "asr": 3.08
+     },
+     "diarization_over_asr": 1.84,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 2261.0,
+    "recv_wait_ms": 391.0,
+    "decode_ms": 80.0,
+    "chunks": 1871.0,
+    "inference_ms": 2762.0,
+    "ahc_ms": 797.1,
+    "plda_ms": 1121.0,
+    "vbx_ms": 6835.1,
+    "assignment_ms": 43.3
+   },
+   "engine_s": {
+    "diarize_infer": 3.329,
+    "diarize_cluster": 7.991,
+    "diarize_queue": 1.149,
+    "assemble_stage": 0.02
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "c3",
+   "repeat": 0,
+   "wall_s": 181.2,
+   "peak_vram_mib": 6054,
+   "load_avg_1m_before_after": [
+    67.1,
+    59.9
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 90.3,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "vad": 85.55,
+      "decode": 2.01,
+      "queue": 0.0,
+      "fetch": 0.0,
+      "diarization": 8.84,
+      "asr": 3.73
+     },
+     "diarization_over_asr": 2.37,
+     "error": null
+    },
+    {
+     "id": "IS1009a",
+     "wall_s": 84.4,
+     "audio_s": 838.8333125,
+     "stage_s": {
+      "vad": 80.19,
+      "queue": 0.0,
+      "decode": 1.78,
+      "fetch": 0.0,
+      "diarization": 5.59,
+      "asr": 3.31
+     },
+     "diarization_over_asr": 1.69,
+     "error": null
+    },
+    {
+     "id": "karpathy_full",
+     "wall_s": 181.2,
+     "audio_s": 3991.2431875,
+     "stage_s": {
+      "vad": 158.33,
+      "queue": 0.0,
+      "fetch": 0.0,
+      "decode": 5.88,
+      "diarization": 14.11,
+      "asr": 19.86
+     },
+     "diarization_over_asr": 0.71,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 7199.0,
+    "recv_wait_ms": 2035.0,
+    "decode_ms": 201.0,
+    "chunks": 5854.0,
+    "inference_ms": 9480.0,
+    "ahc_ms": 1867.0,
+    "plda_ms": 1080.6,
+    "vbx_ms": 8225.1,
+    "assignment_ms": 80.1
+   },
+   "engine_s": {
+    "diarize_infer": 9.836,
+    "diarize_cluster": 10.761,
+    "diarize_queue": 2.182,
+    "assemble_stage": 0.036
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  }
+ ],
+ "lease_error_bytes": {
+  "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0
+ },
+ "models_loaded_at_end": [
+  "ot_engine_model_loaded{model=\"speakrs-community1\"}",
+  "ot_engine_model_loaded{model=\"whisper-large-v3-turbo\"}"
+ ],
+ "engine_log_warn_error": {
+  "WARN ot_engine_asr::whisper::native::device: the tuned GEMM algorithms were not saved; the next start plans them again": 10,
+  "WARN ot_engine_server::text: a text model is not served": 6,
+  "WARN ot_engine_server::asr: a Parakeet model is not served": 2,
+  "WARN ot_engine_server::diar::speakrs::real: the model took more or less VRAM than its lease: fix [models.speakrs-community1.vram]": 1
+ }
+}

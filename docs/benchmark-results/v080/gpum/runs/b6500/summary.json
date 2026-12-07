@@ -1,0 +1,44 @@
+{
+ "cells": [
+  {
+   "cell": "warm",
+   "repeat": 0,
+   "wall_s": 33.6,
+   "peak_vram_mib": 2822,
+   "load_avg_1m_before_after": [
+    38.6,
+    34.7
+   ],
+   "jobs": [
+    {
+     "id": "IS1009a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    }
+   ],
+   "speakrs_sub_stages": {},
+   "engine_s": {
+    "diarize_infer": 1.238,
+    "diarize_cluster": 0.261,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  }
+ ],
+ "lease_error_bytes": {
+  "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0
+ },
+ "models_loaded_at_end": [
+  "ot_engine_model_loaded{model=\"speakrs-community1\"}"
+ ],
+ "engine_log_warn_error": {
+  "WARN ot_engine_server::text: a text model is not served": 6,
+  "WARN ot_engine_server::asr: a Parakeet model is not served": 2,
+  "WARN ot_engine_server::diar::speakrs::real: the model took more or less VRAM than its lease: fix [models.speakrs-community1.vram]": 1
+ }
+}

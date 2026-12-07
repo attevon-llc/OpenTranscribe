@@ -1,0 +1,5 @@
+load at start: 34.66 43.56 53.28 30/17215 2421314
+5136 MiB, 12288 MiB
+engine pid 2421333 ready at 2026-12-06T23:22:08-05:00, load 36.67 43.43 53.03 29/17222 2434114
+idle process MiB after start: 2421333, 1532 MiB
+load at end: 34.11 42.06 52.22 30/17148 2448369

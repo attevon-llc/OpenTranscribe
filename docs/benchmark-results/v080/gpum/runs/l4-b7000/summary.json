@@ -1,0 +1,53 @@
+{
+ "cells": [
+  {
+   "cell": "warm",
+   "repeat": 0,
+   "wall_s": 9.4,
+   "peak_vram_mib": 5246,
+   "load_avg_1m_before_after": [
+    44.7,
+    43.7
+   ],
+   "jobs": [
+    {
+     "id": "IS1009a",
+     "wall_s": 9.4,
+     "audio_s": 838.8333125,
+     "stage_s": {
+      "asr": 5.4,
+      "vad": 3.56,
+      "decode": 0.91,
+      "queue": 0.0,
+      "fetch": 0.0,
+      "diarization": 2.78
+     },
+     "diarization_over_asr": 0.51,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {},
+   "engine_s": {
+    "diarize_infer": 1.25,
+    "diarize_cluster": 0.588,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.015
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  }
+ ],
+ "lease_error_bytes": {
+  "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0
+ },
+ "models_loaded_at_end": [
+  "ot_engine_model_loaded{model=\"speakrs-community1\"}",
+  "ot_engine_model_loaded{model=\"whisper-large-v3-turbo\"}"
+ ],
+ "engine_log_warn_error": {
+  "WARN ot_engine_server::text: a text model is not served": 6,
+  "WARN ot_engine_server::asr: a Parakeet model is not served": 2,
+  "WARN ot_engine_asr::whisper::native::device: the tuned GEMM algorithms were not saved; the next start plans them again": 2,
+  "WARN ot_engine_server::diar::speakrs::real: the model took more or less VRAM than its lease: fix [models.speakrs-community1.vram]": 1
+ }
+}

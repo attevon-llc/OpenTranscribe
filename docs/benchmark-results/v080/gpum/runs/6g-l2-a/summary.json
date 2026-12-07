@@ -1,0 +1,273 @@
+{
+ "cells": [
+  {
+   "cell": "warm",
+   "repeat": 0,
+   "wall_s": 37.4,
+   "peak_vram_mib": 2886,
+   "load_avg_1m_before_after": [
+    26.8,
+    31.8
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 1097.0,
+    "recv_wait_ms": 570.0,
+    "decode_ms": 32.0,
+    "chunks": 1041.0,
+    "inference_ms": 1704.0,
+    "ahc_ms": 106.1,
+    "plda_ms": 148.1,
+    "vbx_ms": 1095.1,
+    "assignment_ms": 7.2
+   },
+   "engine_s": {
+    "diarize_infer": 1.746,
+    "diarize_cluster": 1.271,
+    "diarize_queue": 0.001,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_ES2004a",
+   "repeat": 0,
+   "wall_s": 34.1,
+   "peak_vram_mib": 2886,
+   "load_avg_1m_before_after": [
+    31.8,
+    27.2
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 1323.0,
+    "recv_wait_ms": 184.0,
+    "decode_ms": 29.0,
+    "chunks": 1041.0,
+    "inference_ms": 1541.0,
+    "ahc_ms": 45.3,
+    "plda_ms": 76.8,
+    "vbx_ms": 306.5,
+    "assignment_ms": 8.6
+   },
+   "engine_s": {
+    "diarize_infer": 1.575,
+    "diarize_cluster": 0.419,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_IS1009a",
+   "repeat": 0,
+   "wall_s": 31.9,
+   "peak_vram_mib": 2886,
+   "load_avg_1m_before_after": [
+    27.2,
+    24.5
+   ],
+   "jobs": [
+    {
+     "id": "IS1009a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 1040.0,
+    "recv_wait_ms": 137.0,
+    "decode_ms": 24.0,
+    "chunks": 830.0,
+    "inference_ms": 1205.0,
+    "ahc_ms": 15.7,
+    "plda_ms": 10.4,
+    "vbx_ms": 35.6,
+    "assignment_ms": 5.2
+   },
+   "engine_s": {
+    "diarize_infer": 1.279,
+    "diarize_cluster": 0.111,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_karpathy",
+   "repeat": 0,
+   "wall_s": 39.0,
+   "peak_vram_mib": 3048,
+   "load_avg_1m_before_after": [
+    24.5,
+    27.9
+   ],
+   "jobs": [
+    {
+     "id": "karpathy_full",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 5772.0,
+    "recv_wait_ms": 72.0,
+    "decode_ms": 141.0,
+    "chunks": 3983.0,
+    "inference_ms": 6001.0,
+    "ahc_ms": 306.4,
+    "plda_ms": 112.9,
+    "vbx_ms": 463.4,
+    "assignment_ms": 24.7
+   },
+   "engine_s": {
+    "diarize_infer": 6.027,
+    "diarize_cluster": 0.944,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "c2",
+   "repeat": 0,
+   "wall_s": 39.7,
+   "peak_vram_mib": 3048,
+   "load_avg_1m_before_after": [
+    27.9,
+    51.8
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    },
+    {
+     "id": "IS1009a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 1930.0,
+    "recv_wait_ms": 1039.0,
+    "decode_ms": 45.0,
+    "chunks": 1871.0,
+    "inference_ms": 3021.0,
+    "ahc_ms": 126.8,
+    "plda_ms": 61.5,
+    "vbx_ms": 608.3,
+    "assignment_ms": 13.9
+   },
+   "engine_s": {
+    "diarize_infer": 3.101,
+    "diarize_cluster": 0.842,
+    "diarize_queue": 1.185,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "c3",
+   "repeat": 0,
+   "wall_s": 97.3,
+   "peak_vram_mib": 3048,
+   "load_avg_1m_before_after": [
+    51.8,
+    42.2
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    },
+    {
+     "id": "IS1009a",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    },
+    {
+     "id": "karpathy_full",
+     "wall_s": null,
+     "audio_s": null,
+     "stage_s": {},
+     "diarization_over_asr": null,
+     "error": "EngineBusyError: resource exhausted (queue_full); retry after 1s"
+    }
+   ],
+   "speakrs_sub_stages": {
+    "embed_ms": 7538.0,
+    "recv_wait_ms": 2016.0,
+    "decode_ms": 646.0,
+    "chunks": 5854.0,
+    "inference_ms": 10251.0,
+    "ahc_ms": 1864.0,
+    "plda_ms": 994.9,
+    "vbx_ms": 6883.8,
+    "assignment_ms": 95.3
+   },
+   "engine_s": {
+    "diarize_infer": 10.833,
+    "diarize_cluster": 9.694,
+    "diarize_queue": 1.1,
+    "assemble_stage": 0.0
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  }
+ ],
+ "lease_error_bytes": {
+  "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0
+ },
+ "models_loaded_at_end": [
+  "ot_engine_model_loaded{model=\"speakrs-community1\"}"
+ ],
+ "engine_log_warn_error": {
+  "WARN ot_engine_server::text: a text model is not served": 6,
+  "WARN ot_engine_server::asr: a Parakeet model is not served": 2,
+  "WARN ot_engine_server::diar::speakrs::real: the model took more or less VRAM than its lease: fix [models.speakrs-community1.vram]": 1
+ }
+}

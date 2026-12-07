@@ -5,7 +5,7 @@ Runs IN the backend container over CACHED raw inference results (``*.rawinfer.js
 per file/model). The in-process GPU stage that used to capture them is gone (the engine is
 the only model runtime) and no engine capture tool exists yet, so a cache miss is refused.
 For each (file, model) it produces speaker-assigned segments via
-``Engine.run_cpu_finalize``, then evaluates boundary smoothing OFF vs ON with
+``scripts/boundary_replay.py``, then evaluates boundary smoothing OFF vs ON with
 :func:`app.utils.segment_postprocess.finalize_segments`.
 
 The headline metric is WSER (word-speaker error rate, alignment-free — words/timings
@@ -17,7 +17,7 @@ Flow per (file, model):
 
     cache = <cache_dir>/<fileid>__<model>.rawinfer.json
     if not cache: refuse (no capture path)
-    assigned = Engine(cfg).run_cpu_finalize(RawInferenceResult.deserialize(cache)).segments
+    assigned = replay_assigned(cache)
     off = finalize_segments(deepcopy(assigned), BoundarySmoothingConfig(enabled=False))
     on  = finalize_segments(deepcopy(assigned), BoundarySmoothingConfig(enabled=True, ...))
 
@@ -170,10 +170,10 @@ def build_or_load_rawinfer(
     max_speakers: int,
     cache_dir: Path,
 ) -> dict[str, Any]:
-    """Return the cached serialized RawInferenceResult dict.
+    """Return the cached raw inference dict.
 
     The whole benchmark is CPU-only: the frozen inference output is replayed through
-    ``run_cpu_finalize``.
+    ``replay_assigned``.
 
     Raises:
         SystemExit: no cached result for this file and model (there is no capture path).
@@ -184,7 +184,7 @@ def build_or_load_rawinfer(
             f"no cached raw inference result {cache} for {file_id} ({model}, audio "
             f"{audio_path}, language {source_language}, speakers {min_speakers}-{max_speakers}): "
             "the in-process GPU stage that captured it is gone; supply an engine-captured "
-            "RawInferenceResult"
+            "raw inference result"
         )
     log(f"  cache HIT  {cache.name}")
     cached: dict[str, Any] = json.loads(cache.read_text())
@@ -192,14 +192,10 @@ def build_or_load_rawinfer(
 
 
 def finalize_from_cache(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """Replay a cached RawInferenceResult through CPU finalize -> assigned segments."""
-    from app.transcription.engine.config import EngineConfig
-    from app.transcription.engine.engine import Engine
-    from app.transcription.engine.job import RawInferenceResult
+    """Replay a cached raw inference result into assigned segments."""
+    from scripts.boundary_replay import replay_assigned
 
-    raw = RawInferenceResult.deserialize(payload)
-    cfg = EngineConfig.from_snapshot(raw.config_snapshot)
-    return Engine(cfg).run_cpu_finalize(raw).segments
+    return replay_assigned(payload)
 
 
 def _build_assigned(

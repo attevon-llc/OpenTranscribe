@@ -121,13 +121,14 @@ def test_the_engine_job_carries_the_files_settings_through_the_snapshot(
 
     snapshot = _job_snapshot(ctx, plan_context())
 
-    # The engine job is built from this snapshot, so this is what it decodes with.
-    restored = EngineConfig.from_snapshot(snapshot).transcription_config
-    _assert_task_settings(restored)
-    assert restored.vad_threshold == 0.4
-    assert restored.vad_min_silence_ms == 900
-    assert restored.hallucination_silence_threshold == 2.5
-    assert restored.repetition_penalty == 1.1
+    # The engine request is built from this snapshot, so this is what it decodes with.
+    assert snapshot["vocabulary"] == ["term-for-file-7", "Kubernetes"]
+    assert snapshot["source_language"] == "es"
+    assert snapshot["translate_to_english"] is True
+    assert snapshot["vad_threshold"] == 0.4
+    assert snapshot["vad_min_silence_ms"] == 900
+    assert snapshot["hallucination_silence_threshold"] == 2.5
+    assert snapshot["repetition_penalty"] == 1.1
     assert vocab_calls == [(3, 7)]
 
 
@@ -151,5 +152,4 @@ def test_the_engine_diarizes_inline_only_when_the_plan_says_so(
 
     snapshot = _job_snapshot(ctx, plan_context("local_gpu", source))
 
-    restored = EngineConfig.from_snapshot(snapshot).transcription_config
-    assert restored.enable_diarization is inline
+    assert snapshot["enable_diarization"] is inline

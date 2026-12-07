@@ -10,12 +10,20 @@ from app.engine_client import contract
 from app.engine_client import request_builder as rb
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EngineFeatureMissingError
+from app.transcription.boundary_resolver import BoundarySmoothingConfig
 
 pytestmark = pytest.mark.unit
 
 OWNER = "0f8fad5b-d9cb-469f-a165-70867728950e"
 FEATURES = frozenset(
-    {"jobs.asr", "jobs.assembly", "jobs.diarize", "result.waveform", "jobs.gender"}
+    {
+        "jobs.asr",
+        "jobs.assembly",
+        "jobs.assembly.assigned",
+        "jobs.diarize",
+        "result.waveform",
+        "jobs.gender",
+    }
 )
 
 SNAPSHOT = {
@@ -83,11 +91,46 @@ def test_every_snapshot_option_lands_in_its_field():
     assert diar.enabled and diar.return_centroids and diar.request_gender and diar.detect_overlap
     assert diar.overlap_min_duration_s == pytest.approx(0.3)
     assert (diar.min_speakers, diar.max_speakers) == (2, 6) and not diar.HasField("num_speakers")
-    assert req.assembly.mode == pb.ASSEMBLY_MODE_RAW
+    assert req.assembly.mode == pb.ASSEMBLY_MODE_ASSIGNED
     boundary = req.assembly.boundary
     assert boundary.acoustic_recheck_enabled is True
     assert boundary.acoustic_cosine_margin == pytest.approx(0.07)
     assert boundary.acoustic_max_word_dur_s == pytest.approx(0.9)
+
+
+def test_the_assembly_options_carry_the_dedup_smoothing_and_filler_settings():
+    smoothing = BoundarySmoothingConfig(
+        enabled=False,
+        max_island_words=4,
+        max_island_duration=2.5,
+        min_flank_words=5,
+        min_silent_gap=0.6,
+        margin_threshold=0.2,
+    )
+    req = _build(
+        _inputs(snapshot={**SNAPSHOT, "enable_dedup": False}, smoothing=smoothing),
+    )
+    assembly = req.assembly
+    assert assembly.deduplicate is False and assembly.HasField("deduplicate")
+    assert (assembly.smoothing.enabled, assembly.smoothing.max_island_words) == (False, 4)
+    assert assembly.smoothing.max_island_duration_s == pytest.approx(2.5)
+    assert assembly.smoothing.min_flank_words == 5
+    assert assembly.smoothing.min_silent_gap_s == pytest.approx(0.6)
+    assert assembly.smoothing.margin_threshold == pytest.approx(0.2)
+    assert assembly.drop_fillers is True
+
+
+def test_verbatim_keeps_the_hesitation_sounds():
+    assert _build(_inputs(verbatim_fillers=True)).assembly.drop_fillers is False
+
+
+def test_the_defaults_of_the_python_smoother_are_what_an_unconfigured_job_sends():
+    smoothing = _build().assembly.smoothing
+    defaults = BoundarySmoothingConfig()
+    assert smoothing.enabled == defaults.enabled
+    assert smoothing.max_island_words == defaults.max_island_words
+    assert smoothing.margin_threshold == defaults.margin_threshold
+    assert _build().assembly.deduplicate is True
 
 
 def test_auto_language_is_empty_and_translation_is_the_translate_task():
@@ -123,6 +166,7 @@ def test_a_feature_the_engine_did_not_advertise_is_never_sent():
     with pytest.raises(EngineFeatureMissingError) as err:
         _build(features=frozenset({"jobs.asr", "jobs.assembly", "jobs.diarize"}))
     assert "result.waveform" in str(err.value) and "jobs.gender" in str(err.value)
+    assert "jobs.assembly.assigned" in str(err.value)
 
 
 def test_a_diarization_only_job_asks_for_no_recognition_feature():
@@ -136,6 +180,7 @@ def test_a_diarization_only_job_asks_for_no_recognition_feature():
         features=frozenset({"jobs.diarize", "jobs.assembly"}),
     )
     assert req.asr.family == pb.ASR_FAMILY_EXTERNAL
+    assert req.assembly.mode == pb.ASSEMBLY_MODE_RAW
     assert not req.HasField("external_transcript")
     assert list(req.required_features) == ["jobs.assembly", "jobs.diarize"]
 

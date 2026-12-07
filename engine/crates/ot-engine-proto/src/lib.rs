@@ -59,6 +59,7 @@ pub const FEATURES: &[&str] = &[
     "jobs.align",
     "jobs.asr",
     "jobs.assembly",
+    "jobs.assembly.assigned",
     "jobs.diarize",
     "jobs.external_transcript",
     "jobs.forget",

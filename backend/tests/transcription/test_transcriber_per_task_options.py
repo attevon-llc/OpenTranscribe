@@ -253,7 +253,7 @@ def test_the_cpu_stage_passes_the_task_config_to_the_decode():
 # --------------------------------------------------------------------------- #
 
 
-def test_snapshot_round_trip_keeps_every_per_file_decode_setting():
+def test_snapshot_keeps_every_per_file_decode_setting():
     from app.transcription.engine.config import EngineConfig
 
     tc = _task(
@@ -271,7 +271,7 @@ def test_snapshot_round_trip_keeps_every_per_file_decode_setting():
     engine = EngineConfig()
     engine._transcription_config = tc
 
-    restored = EngineConfig.from_snapshot(engine.to_snapshot()).transcription_config
+    snapshot = engine.to_snapshot()
 
     for field in (
         "source_language",
@@ -285,7 +285,8 @@ def test_snapshot_round_trip_keeps_every_per_file_decode_setting():
         "repetition_penalty",
         "vocabulary",
     ):
-        assert getattr(restored, field) == getattr(tc, field), field
+        want = getattr(tc, field)
+        assert snapshot[field] == (list(want) if field == "vocabulary" else want), field
 
 
 def test_vocabulary_does_not_change_the_model_cache_key():

@@ -1,12 +1,12 @@
 """Job dataclasses: spec, result, and the engine-result handoff.
 
-JobSpec → Engine.process() → JobResult                          (CPU Whisper task)
-ot-engine JobResult → RawInferenceResult → run_cpu_finalize() → JobResult (engine path)
+JobSpec → Engine.process() → JobResult              (CPU Whisper task)
+ot-engine JobResult → EngineResult → JobResult      (engine path; the engine assigned the speakers)
 """
 
 from __future__ import annotations
 
-import json
+from dataclasses import asdict
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
@@ -24,7 +24,7 @@ class JobSpec:
 
 @dataclass
 class JobResult:
-    """Final output from Engine.process() / run_cpu_finalize().
+    """Final output of a transcription: ``Engine.process()`` or an ``EngineResult``.
 
     Shape is a superset of what TranscriptionPipeline.process() returns,
     so to_pipeline_dict() can be used as a drop-in replacement.
@@ -63,71 +63,57 @@ class JobResult:
 
 
 @dataclass
-class RawInferenceResult:
-    """Serializable handoff from the engine job to the CPU finalize stage.
+class EngineResult:
+    """Serializable handoff from the engine job to the save stage.
 
-    All fields are JSON-safe (numpy arrays converted to lists at boundary).
-    Size budget: 0.6–2.5 MB for a 4.7 h file — under Celery/Redis limits.
+    The segments are the engine's assigned transcript (``assigned_segments``): cleaned, speakers
+    assigned, boundary-smoothed, split at speaker changes and merged, exactly as the save path
+    stores them. All fields are JSON-safe, so the payload crosses Celery as plain data.
     """
 
     task_id: str
-    audio_path: str  # for re-loading if needed
     audio_duration_s: float
     language: str
-    raw_segments: list[dict]  # Whisper segments before dedup/speaker-assignment
+    segments: list[dict]
     diarize_records: list[dict]  # {"start", "end", "speaker"} per turn
     overlap_info: dict
-    native_speaker_embeddings: dict[str, list[float]] | None  # numpy → list at boundary
-    config_snapshot: dict
+    native_speaker_embeddings: dict[str, list[float]] | None
     stage_timings: dict[str, float] = field(default_factory=dict)
-    # Per-speaker gender from the sidecar, classified off the same audio as diarization.
-    # None when the engine did not produce it (fork path, or feature disabled).
     speaker_gender: dict | None = None
     # The engine that ACTUALLY served diarization (issue #706) — see JobResult's fields.
     diarization_provider: str | None = None
     diarization_model: str | None = None
 
     def serialize(self) -> dict:
-        emb = None
-        if self.native_speaker_embeddings is not None:
-            emb = {
-                k: v.tolist() if hasattr(v, "tolist") else list(v)
-                for k, v in self.native_speaker_embeddings.items()
-            }
-        return {
-            "task_id": self.task_id,
-            "audio_path": self.audio_path,
-            "audio_duration_s": self.audio_duration_s,
-            "language": self.language,
-            "raw_segments": self.raw_segments,
-            "diarize_records": self.diarize_records,
-            "overlap_info": self.overlap_info,
-            "native_speaker_embeddings": emb,
-            "speaker_gender": self.speaker_gender,
-            "config_snapshot": self.config_snapshot,
-            "stage_timings": self.stage_timings,
-            "diarization_provider": self.diarization_provider,
-            "diarization_model": self.diarization_model,
-        }
+        """The result as plain data."""
+        return asdict(self)
 
     @classmethod
-    def deserialize(cls, payload: dict) -> RawInferenceResult:
+    def deserialize(cls, payload: dict) -> EngineResult:
+        """The result a ``serialize`` call wrote."""
         return cls(
             task_id=payload["task_id"],
-            audio_path=payload["audio_path"],
             audio_duration_s=payload["audio_duration_s"],
             language=payload["language"],
-            raw_segments=payload["raw_segments"],
+            segments=payload["segments"],
             diarize_records=payload.get("diarize_records", []),
             overlap_info=payload.get("overlap_info", {}),
             native_speaker_embeddings=payload.get("native_speaker_embeddings"),
             speaker_gender=payload.get("speaker_gender"),
-            config_snapshot=payload.get("config_snapshot", {}),
             stage_timings=payload.get("stage_timings", {}),
             diarization_provider=payload.get("diarization_provider"),
             diarization_model=payload.get("diarization_model"),
         )
 
-    @staticmethod
-    def _json_size(payload: dict) -> int:
-        return len(json.dumps(payload))
+    def to_job_result(self) -> JobResult:
+        """The finished transcript in the shape the save path reads."""
+        return JobResult(
+            segments=self.segments,
+            language=self.language,
+            overlap_info=self.overlap_info,
+            native_speaker_embeddings=self.native_speaker_embeddings,
+            speaker_gender=self.speaker_gender,
+            stage_timings=self.stage_timings,
+            diarization_provider=self.diarization_provider,
+            diarization_model=self.diarization_model,
+        )

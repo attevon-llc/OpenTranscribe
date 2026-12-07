@@ -1,7 +1,6 @@
-"""Per-job transcription settings shared by the engine job and the CPU task, and the finalize.
+"""Per-job transcription settings shared by the engine job and the CPU task.
 
-``_build_stage_overrides`` / ``_build_engine_config`` freeze an engine job's configuration;
-``finalize_raw_inference`` turns the engine's result into the shape the save path reads.
+``_build_stage_overrides`` / ``_build_engine_config`` freeze an engine job's configuration.
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ from .user_settings import resolve_speaker_range
 
 if TYPE_CHECKING:
     from app.transcription import EngineConfig
-    from app.transcription.engine.job import RawInferenceResult
 
 logger = logging.getLogger(__name__)
 
@@ -119,28 +117,3 @@ def _build_stage_overrides(ctx: TranscriptionContext, preprocess_context: dict) 
         # restrictions only): no centroids leave the diarizer, no gender is requested.
         **job_privacy_overrides(ctx.file_id),
     )
-
-
-def finalize_raw_inference(
-    raw: RawInferenceResult, file_id: int, *, default_asr_model: str | None
-) -> dict:
-    """The CPU finalize of an inference result, in the shape ``_process_and_save_critical`` reads.
-
-    ``engine_save`` runs it on the engine's result: ``Engine.run_cpu_finalize`` (dedup, speaker
-    assignment), with no audio read from disk.
-    """
-    from app.transcription import Engine
-    from app.transcription.engine.config import EngineConfig
-
-    job_result = Engine(EngineConfig.from_snapshot(raw.config_snapshot)).run_cpu_finalize(raw)
-
-    logger.info(
-        "TIMING: engine stages for file %s: %s",
-        file_id,
-        {k: round(v, 3) for k, v in sorted(job_result.stage_timings.items())},
-    )
-
-    raw_dict = job_result.to_pipeline_dict()
-    raw_dict.setdefault("asr_provider", "local")
-    raw_dict.setdefault("asr_model", default_asr_model)
-    return raw_dict

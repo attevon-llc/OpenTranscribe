@@ -184,8 +184,9 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   language (`services/asr/CLAUDE.md`), else it is `whisper`.
 - **Chain:** `preprocess` (lite: no ffmpeg WAV, no temp object, no waveform task) -> `engine_job`
   (queue `engine`, consumed by `celery-cloud-asr-worker`; a gRPC stream, no GPU slot, heartbeat,
-  cancel poll, typed failures in `engine_client/errors.py`) -> `engine_save` (cpu: the SAME
-  `finalize_raw_inference` + `_validate_and_save_stage_result` the GPU task uses) ->
+  cancel poll, typed failures in `engine_client/errors.py`) -> `engine_save` (cpu: the engine returned
+  the finished transcript, `ASSIGNED` assembly, so it only maps it and runs `_validate_and_save_stage_result`, which the cloud task uses too; `segments_final` makes
+  `_process_and_save_critical` skip its own boundary pass) ->
   `finalize_transcription`.
 - **Cloud and BYO transcripts:** with `external` enabled, this server's speaker detection
   (`post_stage_local`) is a diarization-only engine job (`asr.family = external`, no transcript)

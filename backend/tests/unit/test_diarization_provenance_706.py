@@ -10,7 +10,7 @@ The resolved ``(provider, model)`` pair comes from the engine's own result, neve
 configured name, and travels through ``engine/job.py``'s dataclasses into ``finalize.py`` and
 ``storage.py``. This file pins two layers of that chain:
 
-1. ``engine/job.py``'s ``JobResult``/``RawInferenceResult`` carry those two fields through
+1. ``engine/job.py``'s ``JobResult``/``EngineResult`` carry those two fields through
    ``serialize``/``deserialize``/``to_pipeline_dict`` unchanged.
 2. ``finalize.py`` -> ``storage.py`` persists the resolved value onto the real
    ``MediaFile`` row (queryable per-file via the same ORM the file-detail API reads), and
@@ -33,8 +33,8 @@ from app.engine_client.health import ENGINE_ID
 from app.models.media import MediaFile
 from app.tasks.transcription import finalize as finalize_mod
 from app.tasks.transcription.context import TranscriptionContext
+from app.transcription.engine.job import EngineResult
 from app.transcription.engine.job import JobResult
-from app.transcription.engine.job import RawInferenceResult
 from tests.unit._plan_contexts import plan_context
 
 pytestmark = pytest.mark.unit
@@ -45,7 +45,7 @@ pytestmark = pytest.mark.unit
 # ---------------------------------------------------------------------------
 
 
-class TestJobResultAndRawInferenceResultRoundTrip:
+class TestJobResultAndEngineResultRoundTrip:
     def test_job_result_to_pipeline_dict_includes_resolved_provider_and_model(self):
         jr = JobResult(
             segments=[{"start": 0.0, "end": 1.0, "text": "hi"}],
@@ -63,17 +63,15 @@ class TestJobResultAndRawInferenceResultRoundTrip:
         assert "diarization_provider" not in out
         assert "diarization_model" not in out
 
-    def test_raw_inference_result_serialize_deserialize_round_trip(self):
-        raw = RawInferenceResult(
+    def test_engine_result_serialize_deserialize_round_trip(self):
+        raw = EngineResult(
             task_id="t1",
-            audio_path="",
             audio_duration_s=10.0,
             language="en",
-            raw_segments=[],
+            segments=[],
             diarize_records=[],
             overlap_info={},
             native_speaker_embeddings=None,
-            config_snapshot={},
             diarization_provider=ENGINE_ID,
             diarization_model=DIARIZATION_MODEL_NAME,
         )
@@ -81,21 +79,20 @@ class TestJobResultAndRawInferenceResultRoundTrip:
         assert payload["diarization_provider"] == ENGINE_ID
         assert payload["diarization_model"] == DIARIZATION_MODEL_NAME
 
-        restored = RawInferenceResult.deserialize(payload)
+        restored = EngineResult.deserialize(payload)
         assert restored.diarization_provider == ENGINE_ID
         assert restored.diarization_model == DIARIZATION_MODEL_NAME
 
-    def test_raw_inference_result_deserialize_defaults_to_none_for_old_payloads(self):
+    def test_engine_result_deserialize_defaults_to_none_for_old_payloads(self):
         """A payload from before this field existed (a redelivered Celery message,
         or a payload serialized by an older worker during a rolling deploy) must not
         KeyError."""
-        restored = RawInferenceResult.deserialize(
+        restored = EngineResult.deserialize(
             {
                 "task_id": "t1",
-                "audio_path": "",
                 "audio_duration_s": 1.0,
                 "language": "en",
-                "raw_segments": [],
+                "segments": [],
             }
         )
         assert restored.diarization_provider is None

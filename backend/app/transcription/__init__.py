@@ -1,4 +1,4 @@
-"""Python's part of transcription: configuration, the CPU Whisper stage, the finalize stage.
+"""Python's part of transcription: configuration, the CPU Whisper stage, the engine-result handoff.
 
 GPU transcription and speaker detection run in ``ot-engine``; see ``engine/``.
 
@@ -9,9 +9,9 @@ Usage:
 from app.transcription.config import TranscriptionConfig
 from app.transcription.engine import Engine
 from app.transcription.engine import EngineConfig
+from app.transcription.engine import EngineResult
 from app.transcription.engine import JobResult
 from app.transcription.engine import JobSpec
-from app.transcription.engine import RawInferenceResult
 
 __all__ = [
     "TranscriptionConfig",
@@ -19,5 +19,5 @@ __all__ = [
     "EngineConfig",
     "JobSpec",
     "JobResult",
-    "RawInferenceResult",
+    "EngineResult",
 ]

@@ -144,16 +144,10 @@ def test_a_forbidden_feature_reaches_the_jobs_config(
 # ------------------------------------------------------------------ the cross-stage snapshot
 
 
-def test_the_snapshot_carries_gender_and_centroids_across_the_stage_boundary():
+def test_the_snapshot_carries_gender_and_centroids_into_the_request():
     engine = EngineConfig()
     engine._transcription_config = _build(request_gender=False, enable_native_embeddings=False)
 
-    rebuilt = EngineConfig.from_snapshot(engine.to_snapshot()).transcription_config
+    snapshot = engine.to_snapshot()
 
-    assert (rebuilt.request_gender, rebuilt.enable_native_embeddings) == (False, False)
-
-
-def test_a_snapshot_without_the_keys_keeps_todays_defaults():
-    rebuilt = EngineConfig.from_snapshot({}).transcription_config
-
-    assert (rebuilt.request_gender, rebuilt.enable_native_embeddings) == (True, True)
+    assert (snapshot["request_gender"], snapshot["enable_native_embeddings"]) == (False, False)

@@ -45,8 +45,8 @@ def test_acoustic_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.boundary_acoustic_max_word_dur == pytest.approx(0.7)
 
 
-def test_acoustic_survives_snapshot_round_trip(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The engine job serializes its config via to_snapshot/from_snapshot."""
+def test_acoustic_settings_reach_the_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The engine job freezes its config with to_snapshot; the request builder reads it."""
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_RECHECK_ENABLED", "true")
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_COSINE_MARGIN", "0.09")
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_MAX_WORD_DUR", "0.8")
@@ -55,11 +55,7 @@ def test_acoustic_survives_snapshot_round_trip(monkeypatch: pytest.MonkeyPatch) 
     snap = cfg.to_snapshot()
     assert snap["boundary_acoustic_recheck_enabled"] is True
     assert snap["boundary_acoustic_cosine_margin"] == pytest.approx(0.09)
-
-    restored = EngineConfig.from_snapshot(snap)
-    assert restored.boundary_acoustic_recheck_enabled is True
-    assert restored.boundary_acoustic_cosine_margin == pytest.approx(0.09)
-    assert restored.boundary_acoustic_max_word_dur == pytest.approx(0.8)
+    assert snap["boundary_acoustic_max_word_dur"] == pytest.approx(0.8)
 
 
 def test_junk_acoustic_env_falls_back_to_default(monkeypatch: pytest.MonkeyPatch) -> None:

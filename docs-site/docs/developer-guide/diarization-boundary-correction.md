@@ -199,9 +199,10 @@ Key functions:
 **Script:** `backend/scripts/benchmark_boundary.py`.
 
 Runs inside the backend container. The expensive GPU stage runs **once per (file, model)**;
-its `RawInferenceResult` is cached to `*.rawinfer.json`, so re-runs are CPU-only. For each
-(file, model) it produces speaker-assigned segments via `Engine.run_cpu_finalize`, then
-evaluates `finalize_segments` with smoothing **OFF vs ON**, reporting WSER (headline), cpWER
+its raw inference result is cached to `*.rawinfer.json`, so re-runs are CPU-only. For each
+(file, model) it produces speaker-assigned segments with `backend/scripts/boundary_replay.py`
+(the Python oracle of the engine's `ASSIGNED` assembly: sentence splitting, dedup, speaker
+assignment), then evaluates `finalize_segments` with smoothing **OFF vs ON**, reporting WSER (headline), cpWER
 and DER (cross-checks), and a paired bootstrap over the pooled improvement.
 
 ```bash
@@ -227,8 +228,8 @@ This module **never calls the GPU** — the expensive transcription/diarization 
 frozen in committed fixtures, so the test replays only the CPU path:
 
 ```
-RawInferenceResult.deserialize(fixture)
-  → Engine.run_cpu_finalize          (CPU only — GPU output frozen)
+json.loads(fixture)
+  → replay_assigned                  (CPU only — GPU output frozen)
   → finalize_segments OFF / ON       (boundary smoothing under test)
   → WSER / island / DER assertions   (vs a frozen baseline)
 ```

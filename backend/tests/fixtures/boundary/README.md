@@ -50,12 +50,12 @@ opposite of the "it may no longer be needed" concern #520 was opened with.
 ## Regenerate (after an intentional algorithm change)
 
 The committed trios were captured by a builder script (removed in v0.8.0) that ran the
-in-process GPU stage (`Engine.run_gpu_stage`) to freeze a `RawInferenceResult`. That stage is
-gone in v0.8.0 (`ot-engine` is the only model runtime), and so is the builder. Regenerating a
-trio needs an engine-captured `RawInferenceResult` (`engine_client.mapping.job_result_to_raw_inference`
-over a real engine job) written in the same `*.rawinfer.json` shape; no tool for that exists
-yet. The committed trios stay valid inputs: the gate replays them through
-`Engine.run_cpu_finalize`, which still runs in Python.
+in-process GPU stage to freeze the raw recognition and diarization output. That stage is gone
+in v0.8.0 (`ot-engine` is the only model runtime), and so is the builder. Regenerating a trio
+needs the raw segments and speaker turns of a real engine job (a `RAW` assembly result) written
+in the same `*.rawinfer.json` shape; no tool for that exists yet. The committed trios stay valid
+inputs: the gate replays them through `scripts/boundary_replay.py`, the Python oracle of the
+engine's `ASSIGNED` assembly, which the engine is held to on the same files.
 
 Regenerating resets the baseline to the new behavior — do it only when a change to
 `smooth_word_speakers` / `assign_speakers` is deliberate, and review the WSER delta first.

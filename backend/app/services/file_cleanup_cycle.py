@@ -9,24 +9,85 @@ canonical destroy every delete path shares, so the legal-hold refusal and the er
 live in one place. ``get_cleanup_statistics`` reports the file health counters.
 """
 
-import contextlib
 import logging
+import time
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
+from kombu.exceptions import KombuError
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.file_cleanup_service import forget_engine_state
 from app.services.file_cleanup_service import purge_media_file
 from app.services.file_cleanup_service import scrub_chat_citations
 from app.utils.stuck_file_recovery import check_for_stuck_files
 from app.utils.stuck_file_recovery import recover_stuck_file
 
 logger = logging.getLogger(__name__)
+
+#: A purge never leaves engine work behind, and never loops: each step is tried this many
+#: times, with these pauses between tries, then the failure is reported and the next pass
+#: of ``cleanup.deep_cleanup`` (the file stays force-delete eligible) tries again.
+ENGINE_STEP_ATTEMPTS = 3
+ENGINE_STEP_PAUSES_S = (2.0, 5.0)
+
+ENGINE_JOB_STAGE = "engine_job_cache"
+
+
+def _pause(attempt: int) -> None:
+    time.sleep(ENGINE_STEP_PAUSES_S[min(attempt, len(ENGINE_STEP_PAUSES_S) - 1)])
+
+
+def _stop_active_task(db: Session, file: MediaFile) -> bool:
+    """Cancel the file's abandoned task, trying up to ``ENGINE_STEP_ATTEMPTS`` times.
+
+    A cancel that fails (Redis, broker or database down) must not be followed by the purge:
+    the engine job would run on, and its scratch and results would outlive the file.
+
+    Returns:
+        True when nothing is left to cancel or the cancellation was recorded.
+    """
+    from app.utils.task_cancel import cancel_active_task
+
+    if not file.active_task_id:
+        return True
+    for attempt in range(ENGINE_STEP_ATTEMPTS):
+        try:
+            if cancel_active_task(db, int(file.id)):
+                return True
+            db.refresh(file)
+            if not file.active_task_id:
+                return True
+        except (SQLAlchemyError, KombuError, RedisError, OSError):  # retried, then reported
+            logger.warning("cleanup: cancelling the task of file %s failed", file.id, exc_info=True)
+            db.rollback()
+        if attempt + 1 < ENGINE_STEP_ATTEMPTS:
+            _pause(attempt)
+    return False
+
+
+def _finish_engine_forget(file_uuid: str, residual: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Retry the engine's erase of a purged file's job state, which the purge tried once.
+
+    The row is gone, so no later pass can find this file again: the retry has to happen now.
+    Bounded by ``ENGINE_STEP_ATTEMPTS``; what still fails is returned as residual.
+    """
+    if not any(r.get("stage") == ENGINE_JOB_STAGE for r in residual):
+        return residual
+    rest = [r for r in residual if r.get("stage") != ENGINE_JOB_STAGE]
+    for attempt in range(ENGINE_STEP_ATTEMPTS - 1):
+        _pause(attempt)
+        failed = forget_engine_state(file_uuid)
+        if not failed:
+            return rest
+    return rest + failed
 
 
 class FileCleanupService:
@@ -228,6 +289,7 @@ class FileCleanupService:
             "eligible_for_deletion": 0,
             "successfully_deleted": 0,
             "deletion_errors": [],
+            "residual_errors": [],
             "files_processed": [],
         }
 
@@ -244,21 +306,22 @@ class FileCleanupService:
         results["eligible_for_deletion"] = len(eligible_files)
 
         if not dry_run:
-            from app.utils.task_cancel import cancel_active_task
-
             destroyed: list[str] = []
             try:
                 for file in eligible_files:
                     try:
                         # These files are orphaned/errored, but an abandoned task row can
                         # still be attached; the interactive force-delete cancels it too.
-                        if file.active_task_id:
-                            with contextlib.suppress(Exception):
-                                cancel_active_task(db, int(file.id))
+                        if not _stop_active_task(db, file):
+                            raise RuntimeError("the file's task could not be cancelled")
 
+                        file_uuid = str(file.uuid)
                         result = purge_media_file(db, file, defer_citation_scrub=destroyed)
                         if not result["deleted"]:
                             raise RuntimeError(result.get("error") or "purge_media_file failed")
+                        residual = _finish_engine_forget(file_uuid, result["residual_errors"])
+                        if residual:
+                            results["residual_errors"].extend(residual)
                         results["successfully_deleted"] += 1
                         results["files_processed"].append(
                             {"id": int(file.id), "filename": file.filename, "status": "deleted"}

@@ -382,12 +382,12 @@ def _purge_external_copies(plan: dict[str, Any]) -> list[dict[str, Any]]:
         )
 
     residual.extend(_cleanup_opensearch_for_file(plan, file_uuid) or [])
-    residual.extend(_forget_engine_state(file_uuid))
+    residual.extend(forget_engine_state(file_uuid))
     _clear_reindex_coordination_keys(file_uuid)
     return residual
 
 
-def _forget_engine_state(file_uuid: str) -> list[dict[str, Any]]:
+def forget_engine_state(file_uuid: str) -> list[dict[str, Any]]:
     """Ask the engine to drop what it holds for the file: cached results, journal, spool.
 
     One call to the deployment's engine (``Jobs.Forget``); nothing when no engine is mounted.

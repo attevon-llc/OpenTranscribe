@@ -28,6 +28,10 @@ def _get_provider_defaults() -> list[schemas.ProviderDefaults]:
             description=entry.catalog.description,
             suggested_regions=list(entry.catalog.suggested_regions),
             suggested_models=list(entry.catalog.suggested_models),
+            credential_kind=entry.credential,
+            discovery=entry.discovery,
+            base_url_hint=entry.catalog.base_url_hint,
+            note_keys=list(entry.catalog.note_keys),
         )
         for entry in PROVIDERS.values()
         if entry.catalog is not None

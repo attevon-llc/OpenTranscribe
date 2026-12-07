@@ -158,6 +158,9 @@ def test_catalog_behaviour_fields_come_from_the_spec() -> None:
         assert provider_spec.catalog is not None
         assert entry.requires_api_key is provider_spec.requires_api_key
         assert entry.supports_custom_url is provider_spec.supports_custom_url
+        assert entry.credential_kind is provider_spec.credential
+        assert entry.discovery is provider_spec.discovery
+        assert entry.base_url_hint is provider_spec.catalog.base_url_hint
 
 
 @pytest.mark.parametrize("provider", sorted(set(LLMProvider) - SELF_HOSTABLE))

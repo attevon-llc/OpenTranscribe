@@ -17744,6 +17744,12 @@ export interface components {
             uuid: string;
         };
         /**
+         * LLMBaseUrlHint
+         * @description What the settings UI should expect in the base-URL field.
+         * @enum {string}
+         */
+        LLMBaseUrlHint: "local" | "cloud" | "none";
+        /**
          * LLMBudgetSettings
          * @description The token limits (``0`` = unlimited) and this instance's standing against them.
          */
@@ -17779,6 +17785,18 @@ export interface components {
             /** User Daily Tokens */
             user_daily_tokens?: number | null;
         };
+        /**
+         * LLMCredentialKind
+         * @description What the configuration row's ``api_key`` column holds.
+         * @enum {string}
+         */
+        LLMCredentialKind: "api_key" | "aws" | "none";
+        /**
+         * LLMModelDiscovery
+         * @description Which model-listing route the settings UI calls for this provider.
+         * @enum {string}
+         */
+        LLMModelDiscovery: "openai_models" | "ollama_tags" | "anthropic_models" | "none";
         /**
          * LLMProvider
          * @description Supported LLM providers
@@ -20684,14 +20702,22 @@ export interface components {
          * @description Default configuration for a provider
          */
         ProviderDefaults: {
+            base_url_hint: components["schemas"]["LLMBaseUrlHint"];
+            credential_kind: components["schemas"]["LLMCredentialKind"];
             /** Default Base Url */
             default_base_url?: string | null;
             /** Default Model */
             default_model: string;
             /** Description */
             description: string;
+            discovery: components["schemas"]["LLMModelDiscovery"];
             /** Max Context Length */
             max_context_length?: number | null;
+            /**
+             * Note Keys
+             * @default []
+             */
+            note_keys: string[];
             provider: components["schemas"]["LLMProvider"];
             /**
              * Requires Api Key

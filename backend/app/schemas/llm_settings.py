@@ -19,6 +19,9 @@ from app.core.constants import LLM_CONTEXT_WINDOW_MIN
 from app.core.enums import ContextWindowStatus
 from app.core.enums import LLMProvider
 from app.core.enums import ReasoningOffSwitch
+from app.core.llm_providers import LLMBaseUrlHint
+from app.core.llm_providers import LLMCredentialKind
+from app.core.llm_providers import LLMModelDiscovery
 from app.schemas.base import UUIDBaseSchema
 
 
@@ -312,6 +315,14 @@ class ProviderDefaults(BaseModel):
     #: Suggestions for a provider's free-text fields (Bedrock: AWS regions, model ids).
     suggested_regions: list[str] = []
     suggested_models: list[str] = []
+    #: What the stored credential is (API key, AWS blob, none): picks the connect fields.
+    credential_kind: LLMCredentialKind
+    #: Which model-listing route serves this provider (``none``: no discovery).
+    discovery: LLMModelDiscovery
+    #: What the base-URL field expects: ``local`` server, ``cloud`` endpoint, or ``none``.
+    base_url_hint: LLMBaseUrlHint
+    #: i18n keys of provider notes the settings UI renders.
+    note_keys: list[str] = []
 
 
 class SupportedProvidersResponse(BaseModel):

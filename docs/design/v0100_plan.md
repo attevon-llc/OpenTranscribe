@@ -1168,7 +1168,7 @@ before the lane starts.
 
 | # | Decision | Recommended default |
 |---|---|---|
-| **D1** | With redaction off, do remote providers get unmasked transcripts (today's behaviour)? | **No: add the `redaction.mask_pii_for_remote_llm` floor, default on, for all remote providers** (§6.3 b). PII scans run for files sent to remote LLMs. |
+| **D1** | With redaction off, do remote providers get unmasked transcripts (today's behaviour)? | **DECIDED by owner 2026-12-07: option (b).** Add the `redaction.mask_pii_for_remote_llm` floor, default on, for all remote providers (§6.3 b). PII scans run for files sent to remote LLMs. |
 | **D2** | Refactor to a provider registry in this milestone? | **Yes**, behaviour-preserving first (L-REG), because the exit criterion forbids provider branches and four providers would otherwise add ~40 branch sites. |
 | **D3** | Tinfoil scope | **(a)** OpenAI-compatible entry with an honest "attestation not verified by this server; use the Tinfoil proxy to verify" note; follow-up issue for the SDK or the `tinfoil-proxy` sidecar. Default model `gpt-oss-120b` (a US-lab model). |
 | **D4** | Gemini dialect | **OpenAI-compatible layer**; paid key required and stated in the UI. |

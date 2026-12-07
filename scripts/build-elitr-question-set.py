@@ -3,7 +3,7 @@
 
 Emits a ``probe_chat_rag.py --question-set`` JSON: one entry per ELITR-Bench QA pair
 (271 across 18 meetings), each scoped to its own meeting's injected ``file_uuid`` —
-computed here from ``corpus_injection.ids.file_uuid('elitr-bench', meeting_id)``,
+computed here from ``transcript_import.ids.file_uuid('elitr-bench', meeting_id)``,
 which is a pure function of the id, so the set can be built before (or without)
 the stack that will answer it. Categories are per question type
 (``elitr_who`` / ``elitr_what`` / ``elitr_when`` / ``elitr_howmany``) so the
@@ -47,7 +47,7 @@ _NEGATIVE_CONTROLS = [
 
 
 def build(data_dir: Path, seed: str) -> list[dict[str, Any]]:
-    from app.scripts.corpus_injection.ids import file_uuid
+    from app.services.transcript_import.ids import file_uuid
 
     root = data_dir / 'elitr-bench' / 'data'
     entries: list[dict[str, Any]] = []

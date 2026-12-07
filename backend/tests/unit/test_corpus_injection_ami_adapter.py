@@ -24,7 +24,7 @@ from app.scripts.corpus_injection.adapters.ami import AMIDistractorAdapter
 from app.scripts.corpus_injection.adapters.ami import _join_words
 from app.scripts.corpus_injection.adapters.ami import _read_words_by_id
 from app.scripts.corpus_injection.adapters.ami import _segment_id_range
-from app.scripts.corpus_injection.model import TIMING_REAL
+from app.services.transcript_import.model import TIMING_REAL
 from tests.unit.test_corpus_injection_adapters import NAS_ROOT
 
 # ---------------------------------------------------------------- fixtures

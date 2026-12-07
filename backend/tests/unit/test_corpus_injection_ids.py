@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import uuid
 
-from app.scripts.corpus_injection import ids
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import import ids
+from app.services.transcript_import.model import Turn
 
 
 def _turns(*pairs: tuple[str, str]) -> list[Turn]:

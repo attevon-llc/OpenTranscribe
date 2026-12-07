@@ -33,11 +33,11 @@ from sqlalchemy import select
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.scripts.corpus_injection import ids
 from app.scripts.corpus_injection.adapters.synthetic import SyntheticAdapter
 from app.scripts.corpus_injection.injector import dispatch_indexing
 from app.scripts.corpus_injection.injector import inject_meeting
 from app.scripts.corpus_injection.purge import purge_injected
+from app.services.transcript_import import ids
 from tests.fixtures.index_wait import indexing_task_states
 from tests.fixtures.index_wait import wait_for_chunks
 

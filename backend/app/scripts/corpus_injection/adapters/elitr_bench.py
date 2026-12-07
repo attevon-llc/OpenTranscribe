@@ -53,8 +53,8 @@ from pathlib import Path
 
 from app.scripts.corpus_injection.adapters.base import CorpusAdapter
 from app.scripts.corpus_injection.model import CorpusInfo
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import Turn
 
 _SPEAKER_RE = re.compile(r"^\((PERSON\d+)\)\s*")
 

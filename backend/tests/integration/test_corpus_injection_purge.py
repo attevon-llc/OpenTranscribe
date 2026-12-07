@@ -118,7 +118,7 @@ def injected(session, owner, docs):
 
 
 def _count(session, seed: str) -> int:
-    from app.scripts.corpus_injection.rows import RAG_EVAL_KEY
+    from app.scripts.corpus_injection.eval_rows import RAG_EVAL_KEY
 
     return int(
         session.scalar(

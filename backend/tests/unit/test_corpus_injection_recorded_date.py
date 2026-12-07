@@ -25,11 +25,11 @@ import uuid as uuid_pkg
 import pytest
 
 from app.core.enums import RecordedDateSource
-from app.scripts.corpus_injection import rows as rowbuild
+from app.scripts.corpus_injection import eval_rows as rowbuild
 from app.scripts.corpus_injection.injector import inject_meeting
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import TimingInfo
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import TimingInfo
+from app.services.transcript_import.model import Turn
 
 pytestmark = pytest.mark.unit
 
@@ -80,7 +80,7 @@ def owner(db_session):
 
 def _injected(db_session, owner, doc):
     from app.models.media import MediaFile
-    from app.scripts.corpus_injection import ids
+    from app.services.transcript_import import ids
 
     record, _turns = inject_meeting(db_session, doc, owner.id, seed="t68", tool_version="test")
     db_session.flush()

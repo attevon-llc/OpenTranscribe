@@ -46,9 +46,9 @@ from typing import Any
 
 from app.scripts.corpus_injection.adapters.base import CorpusAdapter
 from app.scripts.corpus_injection.model import CorpusInfo
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import TimingInfo
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import TimingInfo
+from app.services.transcript_import.model import Turn
 
 logger = logging.getLogger(__name__)
 

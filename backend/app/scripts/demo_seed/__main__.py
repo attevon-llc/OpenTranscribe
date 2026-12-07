@@ -80,10 +80,10 @@ def _ensure_demo_user(db, email: str, password: str) -> int:
 
 
 def _to_doc(item: SeedItem, bundle_version: str):
-    from app.scripts.corpus_injection.model import TIMING_REAL
-    from app.scripts.corpus_injection.model import MeetingDoc
-    from app.scripts.corpus_injection.model import TimingInfo
-    from app.scripts.corpus_injection.model import Turn
+    from app.services.transcript_import.model import TIMING_REAL
+    from app.services.transcript_import.model import MeetingDoc
+    from app.services.transcript_import.model import TimingInfo
+    from app.services.transcript_import.model import Turn
 
     segments = item.segments()
     turns = [

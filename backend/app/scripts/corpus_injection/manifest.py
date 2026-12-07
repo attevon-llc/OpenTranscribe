@@ -35,7 +35,7 @@ from typing import Any
 
 from app.scripts.corpus_injection.model import CorpusInfo
 from app.scripts.corpus_injection.model import InjectionRecord
-from app.scripts.corpus_injection.timings import SYNTHETIC_PARAMS
+from app.services.transcript_import.timings import SYNTHETIC_PARAMS
 
 MANIFEST_VERSION = 1
 MANIFEST_NAME = "manifest.json"

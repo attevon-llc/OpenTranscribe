@@ -167,7 +167,7 @@ def load_timed_turns(paths: CorpusPaths, meeting_id: str) -> tuple[list[Any], st
             otherwise silently fall back to synthetic times. A gate input never does.
     """
     from app.scripts.corpus_injection.adapters.qmsum import QMSumAdapter
-    from app.scripts.corpus_injection.timings import resolve_timings
+    from app.services.transcript_import.timings import resolve_timings
 
     adapter = QMSumAdapter(paths.qmsum, ami_root=paths.ami, icsi_root=paths.icsi)
     doc = adapter.load(meeting_id)

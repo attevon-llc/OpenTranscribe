@@ -20,20 +20,20 @@ from __future__ import annotations
 
 import pytest
 
-from app.scripts.corpus_injection.model import TIMING_REAL
-from app.scripts.corpus_injection.model import TIMING_SYNTHETIC
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import TimingInfo
-from app.scripts.corpus_injection.model import Turn
-from app.scripts.corpus_injection.model import Word
-from app.scripts.corpus_injection.timings import SYNTHETIC_INTER_TURN_GAP_S
-from app.scripts.corpus_injection.timings import SYNTHETIC_MIN_TURN_S
-from app.scripts.corpus_injection.timings import SYNTHETIC_WORDS_PER_SECOND
-from app.scripts.corpus_injection.timings import SyntheticTimingError
-from app.scripts.corpus_injection.timings import assert_real_timings
-from app.scripts.corpus_injection.timings import generate_synthetic_timings
-from app.scripts.corpus_injection.timings import interpolate_missing
-from app.scripts.corpus_injection.timings import resolve_timings
+from app.services.transcript_import.model import TIMING_REAL
+from app.services.transcript_import.model import TIMING_SYNTHETIC
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import TimingInfo
+from app.services.transcript_import.model import Turn
+from app.services.transcript_import.model import Word
+from app.services.transcript_import.timings import SYNTHETIC_INTER_TURN_GAP_S
+from app.services.transcript_import.timings import SYNTHETIC_MIN_TURN_S
+from app.services.transcript_import.timings import SYNTHETIC_WORDS_PER_SECOND
+from app.services.transcript_import.timings import SyntheticTimingError
+from app.services.transcript_import.timings import assert_real_timings
+from app.services.transcript_import.timings import generate_synthetic_timings
+from app.services.transcript_import.timings import interpolate_missing
+from app.services.transcript_import.timings import resolve_timings
 
 
 def _doc(turns: list[Turn], timing: TimingInfo | None = None) -> MeetingDoc:

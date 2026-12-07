@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
         for position, meeting_id in enumerate(meeting_ids, start=1):
             doc = adapter.load(meeting_id)
             if args.dry_run:
-                from app.scripts.corpus_injection.timings import resolve_timings
+                from app.services.transcript_import.timings import resolve_timings
 
                 resolve_timings(doc, min_alignment_rate=args.min_alignment_rate)
                 logger.info(

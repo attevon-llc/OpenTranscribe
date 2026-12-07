@@ -19,7 +19,7 @@ import hashlib
 import uuid
 from collections.abc import Iterable
 
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import.model import Turn
 
 # Fixed namespace for OpenTranscribe RAG-eval corpus injection. Generated once
 # and frozen: changing it renumbers every corpus ever injected.

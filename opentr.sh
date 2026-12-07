@@ -1995,7 +1995,7 @@ parse_stack_options() {
 
 start_app() {
   start_resolve_environment "${1:-}"
-  shift "$START_ENV_SHIFT"
+  shift "${START_ENV_SHIFT:-0}"
 
   parse_stack_options start "$@"
 

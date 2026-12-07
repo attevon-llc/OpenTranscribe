@@ -145,6 +145,7 @@
           <label for="llm-model-filter">{$t('llm.connections.model.filter')}</label>
           <input
             id="llm-model-filter"
+            dir="ltr"
             type="search"
             class="form-control"
             autocomplete="off"

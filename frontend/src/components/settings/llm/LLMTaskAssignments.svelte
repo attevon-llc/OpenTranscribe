@@ -188,7 +188,7 @@
   }
 
   h4:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--focus-ring-color);
     outline-offset: 4px;
   }
 

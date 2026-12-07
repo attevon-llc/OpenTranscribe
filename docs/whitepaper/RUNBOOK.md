@@ -43,11 +43,11 @@ window is closed.
 | B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; the 8 GB legs (W12, M-1) are invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor lane |
 | B-7 | `preregistration.md` is still a draft and has open items | `docs/whitepaper/preregistration.md` "Open items before T-1" | its commit hash is what the paper quotes; it must be final before W1 | coordinator / owner |
 
-Finding, not a blocker (for the engine bench lane): `ot-live-sim` and `ot-engine-bench load` can mint
-tokens through the API (`--mint api --cookie-file`), but that sends only a `Cookie` header and the
-CSRF middleware (`backend/app/middleware/csrf.py`) requires `X-CSRF-Token` for any POST that carries
-the access cookie. By reading the code that route cannot work; the driver signs tokens with the
-stack's own live key (`--mint local`) instead. Not verified against a running stack.
+Fixed (lane W9R-LSIM): `--mint api --cookie-file` used to send only a `Cookie` header, which the CSRF
+middleware (`backend/app/middleware/csrf.py`) refuses. `mint_api` now echoes the cookie's `csrf_token`
+entry as `X-CSRF-Token`, so the cookie file must hold the full `Cookie` header value including
+`csrf_token=`. Verified against a mock of the middleware, not a running stack; the driver still uses
+`--mint local`.
 
 ## 2. Systems under test
 

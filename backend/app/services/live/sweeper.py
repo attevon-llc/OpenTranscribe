@@ -35,6 +35,7 @@ from app.services.live import checkpoints
 from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
+from app.services.live.archive_keys import archive_key
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -150,9 +151,7 @@ def _abandon(
         row = sq.lock_if_stale(db, stale.id, state, cutoff)
         if row is None:
             return "skipped"
-        key = stale.archive_key or archive_recovery.archive_key(
-            str(q.file_uuid_of(db, stale.media_file_id))
-        )
+        key = stale.archive_key or archive_key(str(q.file_uuid_of(db, stale.media_file_id)))
         duration_s = checkpoints.last_duration_s(db, stale.id)
         has_text = checkpoints.has_checkpoints(db, stale.id)
         db.commit()  # releases the row lock before the object store is touched

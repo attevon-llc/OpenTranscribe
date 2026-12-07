@@ -18,6 +18,7 @@ from app.services.erasure_receipt.types import Captured
 from app.services.erasure_receipt.types import ErasureScope
 from app.services.erasure_receipt.types import ResidueSweep
 from app.services.erasure_receipt.types import avatar_prefixes
+from app.services.erasure_receipt.types import live_archive_prefixes
 from app.services.erasure_receipt.types import multipart_targets
 from app.services.erasure_receipt.types import object_prefixes
 from app.services.erasure_receipt.types import residue_sweeps
@@ -130,6 +131,23 @@ def erase_temp_objects(captured: Captured, errors: list[dict[str, Any]]) -> None
             _fail(errors, "temp_objects", e)
 
 
+def erase_live_archives(captured: Captured, errors: list[dict[str, Any]]) -> None:
+    """Remove every version of the live engine's archive of each erased file.
+
+    The unfinished multipart uploads under the same prefixes are aborted by ``abort_multipart``.
+    """
+    from app.core.config import settings
+    from app.services.minio_service import minio_client
+    from app.services.storage_versions import remove_completely
+
+    for prefix in live_archive_prefixes(captured):
+        try:
+            remove_completely(minio_client, settings.MEDIA_BUCKET_NAME, prefix=prefix)
+        except Exception as e:
+            logger.exception("Erasure cleanup stage live_archive failed")
+            _fail(errors, "live_archive", e)
+
+
 def abort_multipart(scope: ErasureScope, captured: Captured, errors: list[dict[str, Any]]) -> None:
     from app.core.config import settings
     from app.services.minio_service import minio_client
@@ -156,7 +174,7 @@ def erase_mirror(scope: ErasureScope, captured: Captured, errors: list[dict[str,
         from app.services.media_mirror_erasure import erase_mirrored
         from app.services.media_mirror_erasure import erase_mirrored_selected
 
-        erase_mirrored(object_prefixes(scope, captured))
+        erase_mirrored([*object_prefixes(scope, captured), *live_archive_prefixes(captured)])
         for sweep in residue_sweeps(scope, captured):
             erase_mirrored_selected(sweep.prefix, sweep.selects)
     except Exception as e:
@@ -171,5 +189,6 @@ def erase_extras(scope: ErasureScope, captured: Captured, errors: list[dict[str,
     erase_object_prefixes(scope, captured, errors)
     erase_derived_cache(captured, errors)
     erase_temp_objects(captured, errors)
+    erase_live_archives(captured, errors)
     abort_multipart(scope, captured, errors)
     erase_mirror(scope, captured, errors)

@@ -9,6 +9,8 @@ from __future__ import annotations
 import pytest
 
 from app.services.live import archive_recovery as ar
+from app.services.live.archive_keys import archive_key
+from app.services.live.archive_keys import archive_prefix
 
 pytestmark = pytest.mark.unit
 
@@ -84,4 +86,5 @@ def test_an_object_the_engine_already_completed_is_reported_as_it_is(monkeypatch
 
 
 def test_the_key_is_the_one_the_engine_writes() -> None:
-    assert ar.archive_key("abc") == "live/abc/audio.wav"
+    assert archive_key("abc") == "live/abc/audio.wav"
+    assert archive_prefix("abc") == "live/abc/"

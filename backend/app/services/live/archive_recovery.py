@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.services import multipart_upload
+from app.services.live.archive_keys import archive_key
 from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.services.minio_service import delete_file
 from app.services.minio_service import object_exists_and_size
@@ -44,11 +45,6 @@ class RecoveredArchive:
 
 
 NO_ARCHIVE = RecoveredArchive("", 0)
-
-
-def archive_key(file_uuid: str) -> str:
-    """The object key the engine writes a file's live archive to (``persist.rs``)."""
-    return f"live/{file_uuid}/audio.wav"
 
 
 def contiguous_prefix(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:

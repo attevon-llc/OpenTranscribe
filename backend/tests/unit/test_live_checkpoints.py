@@ -136,3 +136,21 @@ def test_the_draft_of_a_finished_session_is_its_checkpoints_then_its_tail(
     ).all()
     assert list(texts) == ["early", "late"]
     assert _count(db_session, session_row) == 0
+
+
+def test_the_erasure_receipt_counts_the_checkpoints_of_an_erased_file(
+    db_session, session_row
+) -> None:
+    from app.services.erasure_receipt.inventory import STORES
+    from app.services.erasure_receipt.types import Captured
+    from app.services.erasure_receipt.types import ErasureScope
+
+    checkpoints.record_checkpoint(
+        db_session, str(session_row.uuid), _cp(1, DraftSegment("private words", 0.0, 1.0))
+    )
+    store = next(s for s in STORES if s.key == "pg.live_session_checkpoint")
+    scope = ErasureScope("file", file_ids=(int(session_row.media_file_id),))
+    mine = Captured(file_ids=[int(session_row.media_file_id)])
+
+    assert store.count(scope, mine, db_session) == 1
+    assert store.count(scope, Captured(file_ids=[0]), db_session) == 0

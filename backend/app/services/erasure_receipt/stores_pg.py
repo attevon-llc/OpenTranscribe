@@ -40,6 +40,13 @@ class PgStore:
     exclude_held: bool = False
 
 
+#: Bound parameters only (``_ANY_F`` is a placeholder constant): no input reaches the text.
+_LIVE_CHECKPOINTS_OF_FILES = (
+    "live_session_id IN (SELECT id FROM live_session "  # noqa: S608 - constant text, bind params
+    f"WHERE media_file_id = ANY({_ANY_F}))"
+)
+
+
 def _file_children(key: str, table: str, column: str = "media_file_id") -> PgStore:
     clause = f"{column} = ANY({_ANY_F})"
     return PgStore(
@@ -86,6 +93,13 @@ PG_STORES: tuple[PgStore, ...] = (
     _file_children("pg.file_pipeline_timing", "file_pipeline_timing", "file_id"),
     _file_children("pg.pipeline_stage_record", "pipeline_stage_record", "file_id"),
     _file_children("pg.live_session", "live_session"),
+    # The engine's checkpoints hold transcript text until the session ends, and an abandoned
+    # session keeps them until its draft is built: reached through the session, not the file.
+    PgStore(
+        "pg.live_session_checkpoint",
+        "live_session_checkpoint",
+        {k: _LIVE_CHECKPOINTS_OF_FILES for k in ("user", "org_member", "organization", "file")},
+    ),
     _file_children("pg.topic_suggestion", "topic_suggestion"),
     # Written by the subject on somebody else's file as well as on their own.
     PgStore(

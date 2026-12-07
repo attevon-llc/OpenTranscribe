@@ -20,6 +20,7 @@ from app.services.erasure_receipt.types import ErasureScope
 from app.services.erasure_receipt.types import ResidueSweep
 from app.services.erasure_receipt.types import avatar_prefixes
 from app.services.erasure_receipt.types import avatar_residue
+from app.services.erasure_receipt.types import live_archive_prefixes
 from app.services.erasure_receipt.types import multipart_targets
 from app.services.erasure_receipt.types import object_prefixes
 from app.services.erasure_receipt.types import residue_sweeps
@@ -306,6 +307,14 @@ def _s3_temp(scope: ErasureScope, captured: Captured) -> int:
     )
 
 
+def _s3_live(scope: ErasureScope, captured: Captured) -> int:
+    from app.core.config import settings
+
+    return sum(
+        _count_versions(settings.MEDIA_BUCKET_NAME, p) for p in live_archive_prefixes(captured)
+    )
+
+
 def _s3_multipart(scope: ErasureScope, captured: Captured) -> int:
     from app.core.config import settings
 
@@ -356,9 +365,9 @@ def _mirror_media(scope: ErasureScope, captured: Captured) -> int:
     from app.services.media_mirror_erasure import count_mirrored
     from app.services.media_mirror_erasure import count_mirrored_selected
 
-    return count_mirrored(object_prefixes(scope, captured)) + sum(
-        count_mirrored_selected(s.prefix, s.selects) for s in residue_sweeps(scope, captured)
-    )
+    return count_mirrored(
+        [*object_prefixes(scope, captured), *live_archive_prefixes(captured)]
+    ) + sum(count_mirrored_selected(s.prefix, s.selects) for s in residue_sweeps(scope, captured))
 
 
 def _backup_dumps(scope: ErasureScope, captured: Captured) -> int:
@@ -380,6 +389,7 @@ EXTERNAL_STORES: tuple[ExternalStore, ...] = (
     ExternalStore("s3.media.file_objects", "s3", "deleted", None, _s3_file_objects),
     ExternalStore("s3.media.avatars", "s3", "deleted", None, _s3_avatars),
     ExternalStore("s3.media.temp", "s3", "deleted", None, _s3_temp),
+    ExternalStore("s3.media.live", "s3", "deleted", None, _s3_live),
     ExternalStore("s3.media.multipart", "s3", "deleted", None, _s3_multipart),
     ExternalStore("s3.cache.derived", "s3", "deleted", None, _s3_cache),
     ExternalStore("redis.lockout", "redis", "deleted", None, _redis_lockout, ("user",)),

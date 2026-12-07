@@ -31,6 +31,7 @@ def _options(args: argparse.Namespace) -> run.Options:
         schedule_seed=args.seed,
         skip_preflight=args.dry_run,
         worktree_root=args.worktree_root,
+        env_source=args.env_source,
     )
 
 
@@ -154,7 +155,14 @@ def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--timed-passes', type=int, default=schedule.TIMED_PASSES)
     p.add_argument('--whisper-spelling', type=Path, help='english.json of the Whisper normaliser')
     p.add_argument('--freeze-tag', help='annotated tag of the engine freeze (system C)')
-    p.add_argument('--worktree-root', type=Path, help='holds paper-v070 and paper-v080')
+    p.add_argument(
+        '--worktree-root', type=Path, help='holds the paper-v070* and paper-v080 worktrees'
+    )
+    p.add_argument(
+        '--env-source',
+        type=Path,
+        help='the .env copied into each v0.7.0 worktree that has none (default: the main checkout)',
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:

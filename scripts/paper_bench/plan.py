@@ -115,7 +115,6 @@ def stack_up_steps(spec: SystemSpec, worktree: Path, gpu: int = GPU_INDEX) -> li
                 str(gpu),
                 *spec.start_flags,
             ),
-            env=spec.start_env,
             cwd=worktree,
             timeout_s=BOOT_TIMEOUT_S,
         ),

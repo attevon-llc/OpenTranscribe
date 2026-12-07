@@ -62,13 +62,16 @@ def test_system_c_starts_a_fresh_engine_stack_on_gpu_one():
 def test_system_a_has_no_sidecar_and_names_the_pytorch_diarizer():
     start = plan.stack_up_steps(SYSTEMS["A"], Path("/wt/paper-v070"))[0]
     assert "--no-diar-native" in start.argv
-    assert start.env == {"ENGINE_DIARIZER_BACKEND": "pyannote"}
+    assert SYSTEMS["A"].env_file["ENGINE_DIARIZER_BACKEND"] == "pyannote"
     assert "--no-diar-native" not in plan.stack_up_steps(SYSTEMS["B"], Path("/wt"))[0].argv
 
 
 def test_b_fp16_differs_from_b_only_in_the_compute_type():
     b, f = SYSTEMS["B"], SYSTEMS["B-fp16"]
-    assert f.start_env == {"WHISPER_COMPUTE_TYPE": "float16"} and b.start_env == {}
+    assert (
+        f.env_file["WHISPER_COMPUTE_TYPE"] == "float16"
+        and b.env_file["WHISPER_COMPUTE_TYPE"] is None
+    )
     assert (f.start_flags, f.bench_flags, f.diarization_provider) == (
         b.start_flags,
         b.bench_flags,
@@ -78,12 +81,19 @@ def test_b_fp16_differs_from_b_only_in_the_compute_type():
 
 def test_the_environment_probe_refuses_a_system_that_is_not_what_it_claims():
     spec = SYSTEMS["B-fp16"]
-    observed = plan.parse_env_probe("ENGINE_DIARIZER_BACKEND=native\nWHISPER_COMPUTE_TYPE=\n")
+    observed = plan.parse_env_probe(
+        "ENGINE_DIARIZER_BACKEND=native\nENGINE_DIARIZER_REQUIRE_SIDECAR=true\nWHISPER_COMPUTE_TYPE=\n"
+    )
     bad = plan.check_env(spec, observed)
     assert len(bad) == 1 and "WHISPER_COMPUTE_TYPE" in bad[0] and "float16" in bad[0]
     assert (
         plan.check_env(
-            spec, {"ENGINE_DIARIZER_BACKEND": "native", "WHISPER_COMPUTE_TYPE": "float16"}
+            spec,
+            {
+                "ENGINE_DIARIZER_BACKEND": "native",
+                "ENGINE_DIARIZER_REQUIRE_SIDECAR": "true",
+                "WHISPER_COMPUTE_TYPE": "float16",
+            },
         )
         == []
     )

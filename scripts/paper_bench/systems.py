@@ -2,8 +2,9 @@
 
 Everything a leg needs to start a stack, point the benchmark client at it and prove it is the system it
 claims to be is data here, so ``paper_benchmark.py run --dry-run`` prints exactly what a real run
-would execute. Pins follow plan section 2: v0.7.0 systems run from the ``paper-v070`` worktree
-(detached at ``b4df535d1``, owner decision O-1), C from the ``paper-v080`` worktree at the freeze tag.
+would execute. Pins follow plan section 2: each v0.7.0 system runs from its own worktree
+(``paper-v070*``, detached at ``b4df535d1``, owner decision O-1, each with its own ``.env``), C from the
+``paper-v080`` worktree at the freeze tag.
 """
 
 from __future__ import annotations
@@ -43,14 +44,17 @@ class SystemSpec:
     fresh_name: str
     port_offset: int
     start_flags: tuple[str, ...] = ()
-    start_env: dict[str, str] = field(default_factory=dict)
+    #: Lines the system's worktree ``.env`` must hold (``None`` removes the line). v0.7.0's
+    #: containers read these through ``env_file`` only, so they cannot be set from the command line.
+    env_file: dict[str, str | None] = field(default_factory=dict)
     #: ``benchmark_parallel.py`` flags choosing the ASR family and runtime the run asks for.
     bench_flags: tuple[str, ...] = ()
-    #: Container environment that must hold after the stack is up, else the run is refused.
+    #: Container environment that must hold after the stack is up, else the run is refused
+    #: (an unset variable reads as the empty string).
     expect_env: dict[str, str] = field(default_factory=dict)
     #: ``media_file.diarization_provider`` every exported transcript must carry.
     diarization_provider: str | None = None
-    #: Compose services whose cgroup CPU is recorded per file.
+    #: Compose services whose cgroup CPU and peak memory are recorded per file.
     cpu_services: tuple[str, ...] = ('backend', 'celery-worker')
 
     @property
@@ -58,18 +62,30 @@ class SystemSpec:
         """The compose project of the system's fresh stack."""
         return f'otfresh-{self.fresh_name}'
 
+    @property
+    def is_v070(self) -> bool:
+        """Whether the system runs the v0.7.0 stack (pinned commit) rather than the engine."""
+        return self.worktree.startswith('paper-v070')
+
 
 V070_SERVICES = ('backend', 'celery-worker', 'diar-native')
+#: Variables the three v0.7.0 systems differ in; every one is written, so a stray line copied from
+#: the owner's ``.env`` cannot change what a system is.
+_V070_SIDECAR = {'ENGINE_DIARIZER_BACKEND': 'native', 'ENGINE_DIARIZER_REQUIRE_SIDECAR': 'true'}
 SYSTEMS: dict[str, SystemSpec] = {
     'A': SystemSpec(
         'A',
         'v0.7.0, PyTorch pyannote',
-        'paper-v070',
+        'paper-v070-a',
         'ppa',
         710,
         start_flags=('--no-diar-native',),
-        start_env={'ENGINE_DIARIZER_BACKEND': 'pyannote'},
-        expect_env={'ENGINE_DIARIZER_BACKEND': 'pyannote'},
+        env_file={
+            'ENGINE_DIARIZER_BACKEND': 'pyannote',
+            'ENGINE_DIARIZER_REQUIRE_SIDECAR': None,
+            'WHISPER_COMPUTE_TYPE': None,
+        },
+        expect_env={'ENGINE_DIARIZER_BACKEND': 'pyannote', 'WHISPER_COMPUTE_TYPE': ''},
         diarization_provider='pyannote',
         cpu_services=('backend', 'celery-worker'),
     ),
@@ -79,18 +95,19 @@ SYSTEMS: dict[str, SystemSpec] = {
         'paper-v070',
         'ppb',
         711,
-        expect_env={'ENGINE_DIARIZER_BACKEND': 'native'},
+        env_file={**_V070_SIDECAR, 'WHISPER_COMPUTE_TYPE': None},
+        expect_env={**_V070_SIDECAR, 'WHISPER_COMPUTE_TYPE': ''},
         diarization_provider='native',
         cpu_services=V070_SERVICES,
     ),
     'B-fp16': SystemSpec(
         'B-fp16',
         'v0.7.0, diar-native sidecar, Whisper float16',
-        'paper-v070',
+        'paper-v070-fp16',
         'ppf',
         712,
-        start_env={'WHISPER_COMPUTE_TYPE': 'float16'},
-        expect_env={'ENGINE_DIARIZER_BACKEND': 'native', 'WHISPER_COMPUTE_TYPE': 'float16'},
+        env_file={**_V070_SIDECAR, 'WHISPER_COMPUTE_TYPE': 'float16'},
+        expect_env={**_V070_SIDECAR, 'WHISPER_COMPUTE_TYPE': 'float16'},
         diarization_provider='native',
         cpu_services=V070_SERVICES,
     ),
@@ -100,13 +117,8 @@ SYSTEMS: dict[str, SystemSpec] = {
         'paper-v080',
         'ppc',
         720,
-        bench_flags=(
-            '--asr-family',
-            'whisper',
-            '--asr-runtime',
-            'native',
-        ),
-        cpu_services=('backend', 'engine'),
+        bench_flags=('--asr-family', 'whisper', '--asr-runtime', 'native'),
+        cpu_services=('backend', 'ot-engine'),
     ),
 }
 

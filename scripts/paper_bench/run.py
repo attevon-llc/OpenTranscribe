@@ -19,7 +19,7 @@ from typing import Any
 from bench_identity import extended_identity
 from bench_parallel import gpu_telemetry as gt
 
-from paper_bench import hostcheck, plan, results, schedule, schema
+from paper_bench import hostcheck, plan, results, schedule, schema, worktrees
 from paper_bench.steps import Context, Runner, Step, StepError
 from paper_bench.systems import (
     ACCURACY_LEGS,
@@ -48,6 +48,8 @@ class Options:
     raw_root: Path | None = None
     docs_root: Path | None = None
     worktree_root: Path | None = None
+    #: The ``.env`` copied into a v0.7.0 system's worktree (default: the main checkout's).
+    env_source: Path | None = None
     freeze_tag: str | None = None
     timed_passes: int = schedule.TIMED_PASSES
     schedule_seed: int = schedule.DEFAULT_SEED
@@ -113,17 +115,11 @@ def _leftover_step(opts: Options) -> Step:
     return Step('leftover-check', call=show)
 
 
-def _worktree_step(spec: SystemSpec, worktree: Path) -> Step:
-    """Refuse to start when the system's worktree is missing; say how to create it."""
-
-    def check(_: Context) -> None:
-        if not worktree.is_dir():
-            ref = 'the paper freeze tag' if spec.id == 'C' else 'b4df535d1 (release/v0.7.0)'
-            raise StepError(
-                f'{worktree} does not exist: git worktree add --detach {worktree} <{ref}>'
-            )
-
-    return Step(f'worktree-{spec.worktree}', call=check)
+def _prepare_steps(spec: SystemSpec, worktree: Path, main: Path, opts: Options) -> list[Step]:
+    """Create the system's worktree if missing and give a v0.7.0 system its own ``.env``."""
+    steps = [worktrees.worktree_step(spec, worktree, main, opts.freeze_tag)]
+    env_step = worktrees.env_file_step(spec, worktree, opts.env_source or main / '.env')
+    return [*steps, *([env_step] if env_step else [])]
 
 
 def _identity_steps(spec: SystemSpec, shared: dict[str, Any]) -> list[Step]:
@@ -305,7 +301,7 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
     state, shared = _Pass(start_utc=_now()), {}
     commit = _code_commit(worktree, opts.dry_run)
     body: list[Step] = [
-        _worktree_step(spec, worktree),
+        *_prepare_steps(spec, worktree, main, opts),
         _preflight_step(opts, hostcheck.SHARED, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu),
         *_identity_steps(spec, shared),
@@ -374,7 +370,7 @@ def timing_session(
     shared: dict[str, Any] = {}
     commit = _code_commit(worktree, opts.dry_run)
     body: list[Step] = [
-        _worktree_step(spec, worktree),
+        *_prepare_steps(spec, worktree, main, opts),
         _preflight_step(opts, hostcheck.TIMING, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu),
         *_identity_steps(spec, shared),

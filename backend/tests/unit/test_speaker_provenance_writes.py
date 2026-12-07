@@ -561,7 +561,7 @@ def test_rejecting_a_suggestion_withdraws_its_detail(as_owner):
 
 
 def _auto_accept(db, user, speaker, match: dict[str, Any]) -> None:
-    service = SpeakerMatchingService(db, embedding_service=None)
+    service = SpeakerMatchingService(db)
     with (
         patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),
         patch("app.services.speaker_matching.match_handling.update_speaker_profile", create=True),
@@ -717,7 +717,7 @@ def test_propagation_records_the_link_and_the_profile_it_came_from(
     speaker_assignment_seams["voiceprints"].update(
         {str(seen.uuid): VOICE_A, str(named.uuid): VOICE_A}
     )
-    service = SpeakerMatchingService(db_session, embedding_service=None)
+    service = SpeakerMatchingService(db_session)
 
     with patch.object(
         service, "_get_speaker_embedding_for_propagation", return_value=(VOICE_A, "x")

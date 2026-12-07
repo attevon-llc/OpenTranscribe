@@ -19,6 +19,7 @@ https://grpc.io/docs/guides/keepalive/.
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import os
@@ -262,6 +263,36 @@ class EngineClient:
         try:
             reply: pb.EmbedResponse = stub.Embed(
                 request, timeout=timeout_s, metadata=self._metadata()
+            )
+        except grpc.RpcError as exc:
+            # A failed call may mean a restarted engine of another build: check it again.
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
+        return reply
+
+    def cluster(
+        self, requests: Iterator[pb.ClusterRequest], *, timeout_s: float
+    ) -> pb.ClusterResponse:
+        """One ``Embed.Cluster`` call: stamps the first chunk's options, then streams every chunk.
+
+        Args:
+            requests: Built by ``engine_client.cluster``; the first chunk carries the options.
+            timeout_s: The call's gRPC deadline.
+
+        Raises:
+            EngineFeatureMissingError: The engine does not serve ``speakers.cluster``; nothing
+                was sent.
+            EngineError: The call failed (typed by its status, with the engine's retry delay).
+        """
+        first = next(requests)
+        try:
+            stamp_required_features(first.options, self.capacity())
+        except FeatureNotAdvertisedError as exc:
+            raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
+        stub = engine_pb2_grpc.EmbedServiceStub(self._open())
+        try:
+            reply: pb.ClusterResponse = stub.Cluster(
+                itertools.chain([first], requests), timeout=timeout_s, metadata=self._metadata()
             )
         except grpc.RpcError as exc:
             # A failed call may mean a restarted engine of another build: check it again.

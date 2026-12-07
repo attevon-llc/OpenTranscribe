@@ -44,7 +44,6 @@ Normally unnecessary: backend startup creates the bucket and indexes.
 | `create_minio_bucket.py` | Creates the media bucket (`MEDIA_BUCKET_NAME`) through the application's own storage client, so it honours `MINIO_HOST`/`MINIO_PORT`/`MINIO_SECURE` and the S3 backend settings. No public policy is set; media is served by presigned URL. Run inside the backend container. |
 | `create_opensearch_indexes.py` | Calls the same bootstrap as backend startup (`ensure_indices_exist`, `ensure_chunks_index_exists`), so it creates `transcripts`, `speakers_v5` with its `speakers` alias, and `transcript_chunks`. Run inside the backend container. |
 | `celery_pool_healthcheck.py` | Docker healthcheck for every Celery worker (wired in `docker-compose.yml`, `docker-compose.gpu-scale.yml`, `docker-compose.blackwell.yml`): asks the node for `inspect stats` in-process (no app import) and fails when it does not answer, or its prefork pool is dead or in a respawn storm. |
-| `blackwell_patches.py` | Applies Blackwell (SM_121) compatibility patches at Docker build time for `Dockerfile.blackwell`. |
 
 ## Tests run from inside the stack
 
@@ -59,7 +58,6 @@ Normally unnecessary: backend startup creates the bucket and indexes.
 |--------|---------|
 | `benchmark_queries.py` | Database query timing benchmark, JSON output (`--user-id`, `--output`). |
 | `compare_benchmarks.py` | Compares two `benchmark_queries.py` JSON files. |
-| `benchmark_migration.py` | Throughput of the v3 to v4 speaker-embedding migration (does not write to OpenSearch). |
 
 ## Diarization-boundary tooling (issue #193)
 
@@ -80,4 +78,3 @@ backend-side harnesses. Most need the GPU worker; `PYTHONPATH=. python -m script
 | `make_seam_labels.py` | `emit` writes Audacity seam-label tracks from a transcript; `to-rttm` converts the corrected labels into a reference RTTM. |
 | `nlp_to_rttm.py`, `oracle_to_rttm.py` | Convert an Earnings-21 `.nlp` reference, or a cloud provider's diarized JSON, to RTTM. |
 | `score_earnings21_cpwer.py` | Earnings-21 cpWER scorer (speaker-attributed WER without timings). |
-| `phase3_acoustic_probe.py`, `phase3_measure.py`, `phase3_e2e.py` | Phase 3 acoustic re-check experiments; GPU worker only. |

@@ -1,10 +1,8 @@
 """The embedding window rule and pooling, as the app and the engine apply them.
 
-A port of ``fit_to_window`` in ``backend/app/services/native_embedding_client.py`` (issue #571;
-``engine/crates/ot-engine-diar/src/embed.rs`` is the Rust port of the same rule). It is restated
-here because that module imports the app's settings and cannot be imported on the host;
-``test_speaker_bank_windows.py`` asserts it equals the app's function on the same lengths, and
-the policy digest in ``keys.py`` pins the numbers (window 10 s, repeat-fill, 60 tiles).
+The Python restatement of the rule ``engine/crates/ot-engine-diar/src/embed.rs`` applies (issue #571),
+for the host-side bank tooling. ``test_speaker_bank_windows.py`` asserts its constants equal the
+engine's, and the policy digest in ``keys.py`` pins the numbers (window 10 s, repeat-fill, 60 tiles).
 """
 
 from __future__ import annotations

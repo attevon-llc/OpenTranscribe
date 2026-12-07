@@ -52,8 +52,6 @@ export const TITLE_KEYS: Readonly<Record<string, string>> = {
   clustering_complete: 'notifications.speakerClustering',
   data_integrity_progress: 'notifications.dataIntegrity',
   data_integrity_complete: 'notifications.dataIntegrity',
-  embedding_consistency_progress: 'notifications.embeddingConsistency',
-  embedding_consistency_complete: 'notifications.embeddingConsistency',
   voiceprint_upgrade_progress: 'notifications.voiceprintUpgrade',
   voiceprint_upgrade_paused: 'notifications.voiceprintUpgrade',
   voiceprint_upgrade_complete: 'notifications.voiceprintUpgrade',

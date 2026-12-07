@@ -446,33 +446,18 @@ def get_models_info() -> dict[str, dict[str, Any]]:
     # Whisper model: directly from settings (accurate)
     whisper_name = settings.WHISPER_MODEL
 
-    # Diarization: report the engine actually SERVING, not merely configured (issue #672,
-    # both halves). "Configured to serve" was already wrong once — a hardcoded "PyAnnote
-    # 3.1" claimed that engine on every install regardless of diarizer_backend — and fixing
-    # that by reporting the configured value was not enough either: ModelManager falls back
-    # from native to the in-process PyAnnote fork silently whenever the sidecar can't serve,
-    # so a deployment configured for native can spend its whole life on PyAnnote while this
-    # panel kept saying "native". describe_diarizer_status() is the SINGLE resolver for
-    # both this panel and /admin/stats (app/api/endpoints/admin.py) — before this it was a
-    # second, hand-rolled copy of the same lookup with its own description table, and the
-    # two disagreed under a bad ENGINE_DIARIZER_BACKEND value.
-    #
-    # The weights are the same either way (both engines serve community-1), so the model
-    # name does not vary with the engine; only the description/backend fields do.
-    diarization_name = "pyannote/speaker-diarization-community-1"
-    try:
-        from app.transcription.diar_sidecar_status import describe_diarizer_status
+    # Diarization: the engine is the only local detector; report whether it can serve.
+    from app.engine_client.health import DIARIZATION_MODEL_NAME
 
-        diarizer_status = describe_diarizer_status()
+    try:
+        from app.engine_client.health import describe_speaker_detection
+
+        detection = describe_speaker_detection()
     except Exception:  # a stats panel never fails over a display value
-        logger.warning("Could not describe the diarizer status", exc_info=True)
-        diarizer_status = {
-            "configured": "unknown",
-            "configured_description": "unknown diarization engine",
+        logger.warning("Could not describe speaker detection", exc_info=True)
+        detection = {
             "effective": "unknown",
-            "effective_description": "unknown diarization engine",
-            "using_fallback": False,
-            "require_sidecar": False,
+            "description": "unknown diarization engine",
             "refusing": False,
         }
 
@@ -483,19 +468,11 @@ def get_models_info() -> dict[str, dict[str, Any]]:
             "purpose": "Speech Recognition & Transcription",
         },
         "diarization": {
-            # "description" reports the EFFECTIVE engine — the one actually running —
-            # since that is what this panel exists to answer; "configured_backend" and
-            # "using_fallback" carry the other half so a caller can tell "native, and
-            # it's working" from "native, and I'm silently on the fallback".
-            "name": diarization_name,
-            "description": diarizer_status["effective_description"],
+            "name": DIARIZATION_MODEL_NAME,
+            "description": detection["description"],
             "purpose": "Speaker Identification & Segmentation",
-            "configured_backend": diarizer_status["configured"],
-            "configured_description": diarizer_status["configured_description"],
-            "effective_backend": diarizer_status["effective"],
-            "using_fallback": diarizer_status["using_fallback"],
-            "require_sidecar": diarizer_status["require_sidecar"],
-            "refusing": diarizer_status["refusing"],
+            "effective_backend": detection["effective"],
+            "refusing": detection["refusing"],
         },
     }
 

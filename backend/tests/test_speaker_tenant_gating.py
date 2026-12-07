@@ -212,7 +212,7 @@ class TestSpeakerMatchingOrgGate:
         from app.services.speaker_matching_service import SpeakerMatchingService
 
         calls = self._patch_matching(monkeypatch)
-        svc = SpeakerMatchingService(world.db, embedding_service=None)
+        svc = SpeakerMatchingService(world.db)
         svc.process_speaker_embeddings_native(
             media_file_id=int(world.org_file.id),
             user_id=int(world.user.id),
@@ -231,7 +231,7 @@ class TestSpeakerMatchingOrgGate:
         from app.services.speaker_matching_service import SpeakerMatchingService
 
         calls = self._patch_matching(monkeypatch)
-        svc = SpeakerMatchingService(world.db, embedding_service=None)
+        svc = SpeakerMatchingService(world.db)
         svc.process_speaker_embeddings_native(
             media_file_id=int(world.personal_file.id),
             user_id=int(world.user.id),
@@ -263,7 +263,7 @@ class TestSpeakerMatchingOrgGate:
             lambda self, sid: ([0.1] * 256, "fake-uuid"),
         )
 
-        svc = SpeakerMatchingService(world.db, embedding_service=None)
+        svc = SpeakerMatchingService(world.db)
         svc._propagate_profile_assignment(
             int(world.org_speaker.id), int(world.org_profile.id), int(world.user.id)
         )
@@ -467,8 +467,18 @@ class TestClusteringOrgGate:
         assert "organization_id" not in captured[-1]
 
     def _patch_batch_recluster(self, monkeypatch, embeddings_by_uuid: dict[str, list[float]]):
-        """Stub every OpenSearch touchpoint of batch_recluster."""
+        """Stub every OpenSearch touchpoint of batch_recluster, and the engine's Cluster."""
+        from app.services.clustering import similarity
+        from tests.fixtures.speaker_assignment_seams import complete_linkage_cluster_rows
+
         stored_orgs: list[Any] = []
+        self.cluster_row_counts: list[int] = []
+
+        def fake_cluster_rows(rows, **kwargs):
+            self.cluster_row_counts.append(len(rows))
+            return complete_linkage_cluster_rows(rows, **kwargs)
+
+        monkeypatch.setattr(similarity, "cluster_rows", fake_cluster_rows)
 
         def fake_iter_speaker_embeddings(user_id, speaker_uuids=None, batch_size=200):
             batch = [
@@ -518,6 +528,8 @@ class TestClusteringOrgGate:
         result = svc.batch_recluster(int(world.user.id))
 
         assert result["similarity_clusters"] == 2
+        # One engine call per tenant partition: the engine never sees two tenants together.
+        assert sorted(self.cluster_row_counts) == [2, 2]
         clusters = db.query(SpeakerCluster).filter(SpeakerCluster.user_id == world.user.id).all()
         by_org = {c.organization_id: c for c in clusters}
         assert set(by_org) == {world.org.id, None}

@@ -27,7 +27,7 @@ both before believing it:
 
 **Method matters and several of these are not GET.** `DELETE /tags/cleanup`, `DELETE /custom-vocabulary/all`,
 `DELETE /admin/users/{uuid}`, `DELETE /files/{uuid}/force`, and DELETE-only
-`/speakers/combined-migration/progress` + `/speaker-attributes/migration/progress`. Generating
+`/speaker-attributes/migration/progress`. Generating
 a client that assumes GET from the route table will collect 405s.
 
 ### One-time ops / maintenance tooling
@@ -45,7 +45,6 @@ noted. Admin (`get_current_admin_user`) unless stated.
 | `GET /admin/data-integrity/counts` | `run_orphan_cleanup(dry_run=True)` inline; read-only; the SPA's Data Integrity panel calls it |
 | `GET /admin/data-integrity/storage/{counts,status}` · `POST /admin/data-integrity/storage?confirm=true[&force=true]` | Storage-object orphan sweep (#1212; `admin_storage_integrity.py` + `tasks/storage_orphan_sweep_task.py`). Dry run first; the POST refuses without `confirm=true`, dispatches Celery `storage_orphan_sweep` and audits `admin.data_integrity.storage_purge` (request, then completion with counters only). Guards mirror the index sweep: empty Postgres refused (force cannot override), 10%-of-objects ratio guard (`force`), per-file Postgres re-check, 1 h grace period |
 | `POST /admin/media-duration-backfill` | super_admin; dispatches `recovery.media_duration_backfill` (issue #969), `dry_run=true` default |
-| `/speakers/combined-migration/{start,status,stop}` · `DELETE .../progress` | super_admin; `stop` revokes in-flight batches |
 | `DELETE /speaker-attributes/migration/progress` | super_admin; clears stale Redis progress, refuses while running |
 | `GET /embeddings/migration/mode` | super_admin; pure config read (declares an unused `db` dependency) |
 | `POST /tasks/system/fix-file/{uuid}` | Per-file version of the stuck-file fix; admin sees any file |
@@ -125,7 +124,7 @@ Scrape targets for a homelab dashboard or an operator shell. All read-only.
 
 `GET /admin/stats` (psutil + DB aggregates + recent tasks) · `GET /admin/timing`,
 `/admin/timing/{task_id}` (merges live Redis with the persisted row), `/admin/timing-summary/recent` ·
-`GET /admin/gpu-profiles` (Redis profile history) · `GET /admin/engine-settings/metrics`
+`GET /admin/engine-settings/metrics`
 (per-worker queue depth; **super_admin**, unlike its admin-gated `/admin/*` siblings — a plain
 admin gets 403 here and 200 on `/admin/stats`) · `GET /admin/auth-config/status` (super_admin,
 per-method enabled flags) · `GET /speaker-clusters/stats` (`get_current_active_user`, self-scoped
@@ -161,7 +160,7 @@ Shaped for a script or agent rather than a screen.
 plain admin in a multi-tenant deployment, any admin in a single-tenant one, `super_admin` always;
 never conferred by a support grant): `POST /search/{reindex,reindex/stop,repair-indices,
 reembed-degraded}`, `POST /search/models/neural/{model}/{register,deploy,undeploy}`, `POST /admin/{data-integrity,data-integrity/storage,
-embedding-consistency/repair,embedding-consistency/stop,profile-embeddings/repair,
+profile-embeddings/repair,
 imohash-recompute/start,settings/cache-config/clear,settings/retention-config/run}`. The matrix
 category is `deployment-scope`; `tests/api/test_deployment_ops_gating.py` is the per-route proof
 (add a new such route to its `OPS` table). Read-only status/count routes stay plain-admin.

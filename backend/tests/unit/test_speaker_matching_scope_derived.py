@@ -63,7 +63,7 @@ def test_a_caller_that_omits_the_org_is_judged_in_the_speakers_file_organization
     org = make_org(db_session, voiceprints=allowed)
     speaker = make_speaker(db_session, normal_user, file_in(db_session, normal_user, org))
 
-    SpeakerMatchingService(db_session, None).find_and_store_speaker_matches(
+    SpeakerMatchingService(db_session).find_and_store_speaker_matches(
         speaker.id, VOICE, normal_user.id
     )
 
@@ -78,7 +78,7 @@ def test_a_hint_naming_a_permissive_org_cannot_widen_a_file_whose_org_is_off(
     off, on = make_org(db_session, voiceprints=False), make_org(db_session, voiceprints=True)
     speaker = make_speaker(db_session, normal_user, file_in(db_session, normal_user, off))
 
-    SpeakerMatchingService(db_session, None).find_and_store_speaker_matches(
+    SpeakerMatchingService(db_session).find_and_store_speaker_matches(
         speaker.id, VOICE, normal_user.id, organization_id=on.id
     )
 
@@ -89,7 +89,7 @@ def test_a_hint_naming_a_stricter_org_still_narrows(db_session, normal_user, knn
     on, off = make_org(db_session, voiceprints=True), make_org(db_session, voiceprints=False)
     speaker = make_speaker(db_session, normal_user, file_in(db_session, normal_user, on))
 
-    SpeakerMatchingService(db_session, None).find_and_store_speaker_matches(
+    SpeakerMatchingService(db_session).find_and_store_speaker_matches(
         speaker.id, VOICE, normal_user.id, organization_id=off.id
     )
 
@@ -97,7 +97,7 @@ def test_a_hint_naming_a_stricter_org_still_narrows(db_session, normal_user, knn
 
 
 def test_an_unknown_speaker_is_refused(db_session, normal_user, knn):
-    SpeakerMatchingService(db_session, None).find_and_store_speaker_matches(
+    SpeakerMatchingService(db_session).find_and_store_speaker_matches(
         2**31 - 1, VOICE, normal_user.id
     )
 
@@ -113,14 +113,14 @@ def test_an_unknown_speaker_is_refused(db_session, normal_user, knn):
     ids=["known_speakers", "profiles"],
 )
 def test_an_embedding_only_call_that_names_no_scope_is_refused(db_session, normal_user, knn, call):
-    assert call(SpeakerMatchingService(db_session, None), normal_user) is None
+    assert call(SpeakerMatchingService(db_session), normal_user) is None
 
     assert knn["speaker"] == 0 and knn["profile"] == 0
 
 
 def test_an_embedding_only_call_that_states_personal_scope_still_runs(db_session, normal_user, knn):
     """The control: an explicit ``None`` is personal scope, which is a statement, not a gap."""
-    SpeakerMatchingService(db_session, None).match_speaker_to_known_speakers(
+    SpeakerMatchingService(db_session).match_speaker_to_known_speakers(
         VOICE, normal_user.id, organization_id=None
     )
 

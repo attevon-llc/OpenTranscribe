@@ -177,11 +177,6 @@ def bind(task_id: Any = None, file_id: Any = None) -> Iterator[None]:
         _ids.reset(token)
 
 
-def current_task_id() -> str | None:
-    """The task id bound by :func:`bind` or an enclosing :func:`stage`, if any."""
-    return _ids.get()[0]
-
-
 def record(
     name: str,
     seconds: float,

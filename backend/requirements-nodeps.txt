@@ -3,22 +3,10 @@
 # There is no such thing as "the Docker-only install step": if it's not expressible the same
 # way in both places, it doesn't belong in this project. See backend/CLAUDE.md.
 #
-# Why --no-deps at all: each package below has its own transitive dependency that would
-# otherwise conflict with a pin in requirements.txt if installed normally.
-#
-#   whisperx==3.8.6
-#     Keeps our own version pins (torch, ctranslate2, transformers, ...) in requirements.txt
-#     authoritative instead of letting whisperx's own floors override them.
-#
 #   faster-whisper==1.2.1
-#     Declares an unconditional `onnxruntime` dependency upstream (no platform marker).
-#     requirements.txt pins `onnxruntime-gpu` (with a matching `onnxruntime` CPU fallback for
-#     non-Linux/non-x86_64 only) — a normal resolve of this package installs plain
-#     `onnxruntime` alongside it. Both distributions write into the same `onnxruntime/` import
-#     namespace, and whichever installs last silently wins, dropping CUDAExecutionProvider
-#     with no error. --no-deps means WE own its transitive closure instead: its other
-#     real dependencies (av, tokenizers, tqdm, huggingface-hub, ctranslate2) are all pinned
-#     explicitly in requirements.txt already. (gliner was the second package here until
-#     v0.8.0 RF-R1 moved GLiNER into the engine.)
-whisperx==3.8.6
+#     The CPU Whisper path (tasks/transcription/cpu_task.py) until the engine's native CPU
+#     Whisper lands (plan FD-3). --no-deps keeps requirements.txt the one owner of its
+#     transitive closure: every real dependency (ctranslate2, av, tokenizers, tqdm,
+#     huggingface-hub, onnxruntime for its Silero VAD) is pinned there, and its own floors can
+#     never move one of those pins. (whisperx was here until v0.8.0 RF-X, gliner until RF-R1.)
 faster-whisper==1.2.1

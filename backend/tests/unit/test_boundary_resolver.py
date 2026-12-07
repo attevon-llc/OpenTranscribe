@@ -6,10 +6,7 @@ import copy
 from collections.abc import Sequence
 from typing import Any
 
-import numpy as np
-
 from app.transcription.boundary_resolver import BoundarySmoothingConfig
-from app.transcription.boundary_resolver import acoustic_recheck
 from app.transcription.boundary_resolver import smooth_word_speakers
 
 
@@ -121,67 +118,6 @@ def test_phase2_keeps_confident_long_island():
     segs = _segments(spec, margins=margins)
     smooth_word_speakers(segs, _cfg(max_island_words=3, margin_threshold=0.05))
     assert _speakers(segs).count("B") == 4
-
-
-# ── Phase 3: acoustic re-check (issue #193 backchannel absorption) ──────────────
-
-
-def _centroids() -> dict[str, Any]:
-    return {"A": np.array([1.0, 0.0]), "B": np.array([0.0, 1.0])}
-
-
-def test_acoustic_recheck_reassigns_absorbed_backchannel():
-    # A short "yeah" assigned to A, in an overlap region, but acoustically B.
-    words = [
-        {"word": "talking", "start": 0.0, "end": 2.0, "speaker": "A"},  # long → not a candidate
-        {"word": "yeah", "start": 5.0, "end": 5.3, "speaker": "A"},  # short + in overlap → recheck
-    ]
-
-    def embed_fn(s: float, e: float) -> Any:
-        return np.array([0.0, 1.0]) if 4.0 < s < 6.0 else np.array([1.0, 0.0])
-
-    n = acoustic_recheck(
-        words, _centroids(), embed_fn, overlap_regions=[{"start": 5.0, "end": 5.4}]
-    )
-    assert n == 1
-    assert words[1]["speaker"] == "B"  # absorbed backchannel reassigned by voiceprint
-    assert words[0]["speaker"] == "A"  # long word untouched
-    assert len(words) == 2  # NEVER fabricates/drops words
-
-
-def test_acoustic_recheck_no_change_when_already_correct():
-    words = [{"word": "yeah", "start": 5.0, "end": 5.3, "speaker": "A", "_overlap_margin": 0.0}]
-    n = acoustic_recheck(words, _centroids(), lambda s, e: np.array([1.0, 0.0]))
-    assert n == 0 and words[0]["speaker"] == "A"
-
-
-def test_acoustic_recheck_skips_confident_non_overlap_words():
-    # High margin + not in overlap → not a candidate, so it is NOT rechecked even though
-    # the embedding would say B. (We only touch disputed/overlap short words.)
-    words = [{"word": "word", "start": 5.0, "end": 5.3, "speaker": "A", "_overlap_margin": 1.0}]
-    n = acoustic_recheck(words, _centroids(), lambda s, e: np.array([0.0, 1.0]))
-    assert n == 0 and words[0]["speaker"] == "A"
-
-
-def test_acoustic_recheck_noop_without_centroids():
-    words = [{"word": "yeah", "start": 5.0, "end": 5.3, "speaker": "A", "_overlap_margin": 0.0}]
-    assert acoustic_recheck(words, {}, lambda s, e: np.array([0.0, 1.0])) == 0
-
-
-def test_acoustic_recheck_respects_max_word_dur():
-    # A long word (2 s) is never a backchannel candidate even if disputed + in overlap.
-    words = [{"word": "however", "start": 5.0, "end": 7.0, "speaker": "A", "_overlap_margin": 0.0}]
-    n = acoustic_recheck(
-        words,
-        _centroids(),
-        lambda s, e: np.array([0.0, 1.0]),
-        overlap_regions=[{"start": 5.0, "end": 7.0}],
-        max_word_dur=1.0,
-    )
-    assert n == 0 and words[0]["speaker"] == "A"
-
-
-# ── from_db_env: acoustic flags resolve from env / defaults ─────────────────────
 
 
 def test_acoustic_config_defaults_off():

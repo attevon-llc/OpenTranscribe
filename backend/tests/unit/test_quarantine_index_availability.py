@@ -229,9 +229,7 @@ def test_the_speaker_to_speaker_match_body_drops_a_quarantined_voice(db_session)
     """``build_speaker_match_query`` feeds the msearch matcher and the cluster suggestions."""
     from app.services.speaker_matching_service import SpeakerMatchingService
 
-    body = SpeakerMatchingService(db_session, None)._build_speaker_match_query(
-        np.zeros(4), 7, 1, None
-    )
+    body = SpeakerMatchingService(db_session)._build_speaker_match_query(np.zeros(4), 7, 1, None)
     knn_filter = body["query"]["knn"]["embedding"]["filter"]
     voice = {"user_id": 7, "speaker_id": 2}
 

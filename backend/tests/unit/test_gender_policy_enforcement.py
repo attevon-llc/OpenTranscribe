@@ -36,7 +36,6 @@ from app.services import post_processing_status
 from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
 from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
 from app.services.speaker_gender import GenderVerdict
-from app.tasks import combined_speaker_analysis_task as combined
 from app.tasks import speaker_attribute_migration_task as migration
 from app.tasks import speaker_attribute_task as sat
 from app.tasks import speaker_identification_task as sid
@@ -503,37 +502,6 @@ def test_a_batch_that_waited_in_the_queue_skips_a_file_forbidden_since(
     prepared.assert_not_called()
     # Counted as done, not failed: a policy skip must not look like an error to the admin.
     progress.increment_processed.assert_called_once_with(success=True)
-
-
-# ---------------------------------------------------------------- G5: the combined writer
-
-
-def test_the_combined_writer_still_writes_embeddings_but_not_forbidden_gender(
-    db_session, normal_user, monkeypatch
-):
-    org = _org(db_session, gender=False)
-    media_file, (speaker,) = _file(db_session, normal_user, org)
-    monkeypatch.setattr(migration, "session_scope", lambda: _real_scope(db_session))
-    embedding_calls: list[str] = []
-
-    def fake_embedding_writer(prepared, results):
-        embedding_calls.append(prepared.file_uuid)
-        return 3
-
-    monkeypatch.setattr(
-        "app.tasks.embedding_migration_v4_writer._embedding_result_writer", fake_embedding_writer
-    )
-
-    engine = _Engine(speaker)
-    monkeypatch.setattr(migration, "classify_speakers", engine)
-
-    written = combined._combined_result_writer(_prepared(media_file, normal_user), {})
-
-    assert engine.calls == 0
-    assert embedding_calls == [str(media_file.uuid)]  # the other half is not collateral damage
-    assert written == 3  # gender contributed nothing
-    db_session.refresh(speaker)
-    assert speaker.predicted_gender is None and speaker.attributes_predicted_at is None
 
 
 # ---------------------------------------------------------------- G6: the speaker-ID LLM

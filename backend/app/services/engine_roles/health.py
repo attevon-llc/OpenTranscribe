@@ -10,7 +10,7 @@ An engine that predates ``roles`` still answers: a role is ready when the engine
 and advertises the role's feature in ``features``, which is all such an engine can say. No body
 at all (engine down, not deployed) is ``unreachable`` for every role.
 
-The body comes from ``diar_sidecar_status.sidecar_status``, the TTL-cached ``/healthz`` read
+The body comes from ``engine_client.health.engine_health``, the TTL-cached ``/healthz`` read
 every engine probe shares (bounded 5 s timeout, ~8 s cache), so asking for every role costs at
 most one request.
 """
@@ -81,9 +81,9 @@ def parse_role_health(body: dict[str, Any]) -> dict[EngineRole, RoleHealth]:
 
 def engine_role_health(base_url: str | None = None) -> dict[EngineRole, RoleHealth]:
     """Every role's health as the engine reports it now (cached ``/healthz``)."""
-    from app.transcription.diar_sidecar_status import sidecar_status
+    from app.engine_client.health import engine_health
 
-    return parse_role_health(sidecar_status(base_url))
+    return parse_role_health(engine_health(base_url))
 
 
 def role_ready(role: EngineRole) -> bool:

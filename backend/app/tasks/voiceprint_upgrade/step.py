@@ -5,7 +5,7 @@
 ``apply_async(countdown=...)`` (Celery "Calling Tasks": ``countdown``); no worker ever sleeps.
 
 **Single flight.** The run is guarded by a Redis lease ``voiceprint_upgrade:run:<run_uuid>``
-(``utils/redis_lease``, the ``embedding_consistency_run`` pattern). A step dispatched without a
+(``utils/redis_lease``). A step dispatched without a
 token (boot detection, ``resume``, the watchdog) acquires it with a fresh token, non-blocking, and
 stands down if another chain holds it; a continuation carries its chain's token and adopts it,
 standing down if the lease was lost. A heartbeat renews it during the unit, and before the next

@@ -624,7 +624,14 @@ class TestASRFactoryResolution:
 class TestASRConnectionTesting:
     """Tests for the ad-hoc and saved-config connection test endpoints."""
 
-    def test_adhoc_test_local_provider(self, client, user_token_headers):
+    def test_adhoc_test_local_provider(self, client, user_token_headers, monkeypatch):
+        """The local provider's connection test asks the engine; a reachable one succeeds."""
+        from types import SimpleNamespace
+
+        monkeypatch.setattr(
+            "app.engine_client.client.get_client",
+            lambda: SimpleNamespace(capacity=lambda: frozenset()),
+        )
         resp = client.post(
             "/api/asr-settings/test",
             json={"provider": "local"},
@@ -634,6 +641,23 @@ class TestASRConnectionTesting:
         data = resp.json()
         assert data["success"] is True
         assert "response_time_ms" in data
+
+    def test_adhoc_test_local_provider_reports_an_unreachable_engine(
+        self, client, user_token_headers, monkeypatch
+    ):
+        from app.engine_client.errors import EngineError
+
+        def _down():
+            raise EngineError("down")
+
+        monkeypatch.setattr("app.engine_client.client.get_client", _down)
+        resp = client.post(
+            "/api/asr-settings/test",
+            json={"provider": "local"},
+            headers=user_token_headers,
+        )
+        assert resp.status_code == 200
+        assert resp.json()["success"] is False
 
     def test_saved_config_test_persists_status(self, client, user_token_headers):
         created = _create_config(client, user_token_headers, name="Test Status").json()

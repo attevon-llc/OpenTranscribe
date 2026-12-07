@@ -20,12 +20,6 @@ Only genuinely out-of-process seams are patched, once, in the ``dispatch_seams``
 * ``group`` — ``group(...).apply_async()`` is the only line that needs a live broker. The
   Celery ``chain`` it wraps is built for real: construction touches no broker, and building
   it for real is what proves the signatures are well-formed.
-* ``_log_oom_diagnostics`` — **must stay patched.** It imports torch and calls
-  ``torch.cuda.mem_get_info(i)`` for EVERY device, which creates a CUDA context on each one.
-  This host has three GPUs and two of them are reserved for unrelated work, so a unit test
-  may not touch them. Its output is log lines only; the OOM behaviour that matters is the
-  user-facing message stored on the task row, which these tests assert directly instead of
-  asserting that a logger was called.
 """
 
 from __future__ import annotations
@@ -50,9 +44,11 @@ from app.models.media import Task
 from app.models.prompt import UserSetting
 from app.models.user_asr_settings import UserASRSettings
 from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.tasks.transcription.pipeline_error import PIPELINE_FAILED_MESSAGE
+
+pytestmark = pytest.mark.usefixtures("engine_deployed")
 
 _DISPATCH = "app.tasks.transcription.dispatch"
-_INSPECT = "app.tasks.transcription.queue_consumers.celery_app.control.inspect"
 _PE_SESSION_SCOPE = "app.tasks.transcription.pipeline_error.session_scope"
 _SESSION_SCOPE = f"{_DISPATCH}.session_scope"
 _GROUP = f"{_DISPATCH}.group"
@@ -61,94 +57,17 @@ _GROUP = f"{_DISPATCH}.group"
 _CLEANUP_TEMP = "app.services.minio_service.cleanup_temp_audio"
 _SEND_ERROR = "app.tasks.transcription.notifications.send_error_notification"
 _GET_REDIS = "app.core.redis.get_redis"
-_LOG_OOM = "app.tasks.transcription.pipeline_error._log_oom_diagnostics"
 
 _BATCH_ID = "batch-under-test"
-_GENERIC_ERROR = "Transcription pipeline failed unexpectedly"
-
-
-class TestGetPipelineErrorMessage:
-    """Tests for _get_pipeline_error_message()."""
-
-    def test_oom_returns_gpu_message(self):
-        from app.tasks.transcription.pipeline_error import _get_pipeline_error_message
-
-        result = _get_pipeline_error_message("CUDA out of memory", is_oom=True)
-        assert "GPU ran out of memory" in result
-
-    def test_non_oom_returns_generic_message(self):
-        from app.tasks.transcription.pipeline_error import _get_pipeline_error_message
-
-        result = _get_pipeline_error_message("some traceback", is_oom=False)
-        assert result == _GENERIC_ERROR
-
-    def test_oom_flag_takes_precedence(self):
-        from app.tasks.transcription.pipeline_error import _get_pipeline_error_message
-
-        # Even with empty error message, is_oom flag drives the output
-        result = _get_pipeline_error_message("", is_oom=True)
-        assert "GPU ran out of memory" in result
-
-    def test_oom_text_without_flag_returns_generic(self):
-        from app.tasks.transcription.pipeline_error import _get_pipeline_error_message
-
-        # Error text mentions OOM but flag is False — flag is what matters
-        result = _get_pipeline_error_message("CUDA out of memory", is_oom=False)
-        assert result == _GENERIC_ERROR
-
-
-class TestGpuSplitEnabled:
-    """``app.core.queues.gpu_split_enabled()`` — the one signal both
-    ``dispatch.py`` and ``transcription/core.py``'s forward-to-diarize check read
-    (issue #703). Both call sites must observe the identical value for a given
-    environment, which is the whole point of centralizing it.
-    """
-
-    def test_default_is_false(self, monkeypatch):
-        from app.core.queues import gpu_split_enabled
-
-        monkeypatch.delenv("ENGINE_GPU_SPLIT", raising=False)
-
-        assert gpu_split_enabled() is False
-
-    def test_true_when_set(self, monkeypatch):
-        from app.core.queues import gpu_split_enabled
-
-        monkeypatch.setenv("ENGINE_GPU_SPLIT", "true")
-
-        assert gpu_split_enabled() is True
-
-    def test_is_case_insensitive(self, monkeypatch):
-        from app.core.queues import gpu_split_enabled
-
-        monkeypatch.setenv("ENGINE_GPU_SPLIT", "TRUE")
-
-        assert gpu_split_enabled() is True
-
-    def test_any_other_value_is_false(self, monkeypatch):
-        """Only the literal 'true' (any case) enables it — a typo like 'yes' or '1'
-        must fail closed toward the always-staffed queue, not toward the split one."""
-        from app.core.queues import gpu_split_enabled
-
-        monkeypatch.setenv("ENGINE_GPU_SPLIT", "yes")
-
-        assert gpu_split_enabled() is False
+_GENERIC_ERROR = PIPELINE_FAILED_MESSAGE
 
 
 class TestDispatchRoutesFromThePlan:
     """``_plan_for_dispatch()`` — the transcription queue comes from the pipeline plan.
 
-    ``celery-worker`` always consumes the shared 'gpu' queue, split or not;
-    ``celery-worker-gpu-transcribe`` consumes 'gpu-transcribe' ONLY when the
-    gpu-split Compose profile is active. Routing there when it is not means a
-    transcription queues forever behind a consumer that was never started (issue #703),
-    so the default-environment case is pinned to 'gpu' exactly as strictly as the
-    split-enabled case is pinned to 'gpu-transcribe'.
-
-    ``ENGINE_GPU_SPLIT=true`` alone is NOT sufficient: it reaches every container via
-    ``env_file`` regardless of which overlay is loaded, so dispatch also asks
-    ``_gpu_transcribe_consumer_present()`` before honouring it. Every test patches that
-    function, since the routing DECISION is what is under test.
+    A local GPU run goes to the ``engine`` queue (the I/O-bound ``engine_job`` link); a
+    lightweight CPU model goes to ``cpu-transcribe`` and a cloud provider to ``cloud-asr``.
+    There is no split topology to choose between: the old ``ENGINE_GPU_SPLIT`` flag is not read.
     """
 
     @staticmethod
@@ -177,57 +96,25 @@ class TestDispatchRoutesFromThePlan:
         )
         db_session.commit()
 
-    def test_local_provider_default_env_routes_to_the_always_staffed_queue(
+    def test_local_provider_default_env_routes_to_the_engine_queue(
         self, db_session, make_media_file, monkeypatch
     ):
         monkeypatch.delenv("ASR_PROVIDER", raising=False)
-        monkeypatch.delenv("ENGINE_GPU_SPLIT", raising=False)
 
-        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.GPU
+        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.ENGINE
 
-    def test_local_provider_with_split_explicitly_disabled(
+    def test_a_split_flag_in_the_environment_changes_nothing(
         self, db_session, make_media_file, monkeypatch
     ):
-        monkeypatch.delenv("ASR_PROVIDER", raising=False)
-        monkeypatch.setenv("ENGINE_GPU_SPLIT", "false")
-
-        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.GPU
-
-    def test_split_flag_set_without_a_live_consumer_never_routes_to_gpu_transcribe(
-        self, db_session, make_media_file, monkeypatch
-    ):
-        """THE REGRESSION TEST: the flag reached the container but no
-        celery-worker-gpu-transcribe was started. Must resolve to 'gpu'."""
+        """The removed ``ENGINE_GPU_SPLIT`` still reaches containers through ``env_file`` on an
+        upgraded host; it must not route a file to a queue nothing consumes."""
         monkeypatch.delenv("ASR_PROVIDER", raising=False)
         monkeypatch.setenv("ENGINE_GPU_SPLIT", "true")
-        monkeypatch.setattr(f"{_DISPATCH}._gpu_transcribe_consumer_present", lambda: False)
 
-        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.GPU
+        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.ENGINE
 
-    def test_local_provider_with_split_enabled_and_a_live_consumer_routes_to_the_dedicated_worker(
-        self, db_session, make_media_file, monkeypatch
-    ):
-        monkeypatch.delenv("ASR_PROVIDER", raising=False)
-        monkeypatch.setenv("ENGINE_GPU_SPLIT", "true")
-        monkeypatch.setattr(f"{_DISPATCH}._gpu_transcribe_consumer_present", lambda: True)
-
-        assert (
-            self._queue(db_session, make_media_file(FileStatus.PENDING))
-            == CeleryQueues.GPU_TRANSCRIBE
-        )
-
-    def test_cloud_provider_wins_over_split(
-        self, db_session, normal_user, make_media_file, monkeypatch
-    ):
-        """A cloud ASR provider never touches the local GPU stage at all — split being
-        active must not override that routing, and must not even reach the (expensive)
-        consumer-presence check."""
-        monkeypatch.setenv("ENGINE_GPU_SPLIT", "true")
-
-        def _fail_if_called():
-            raise AssertionError("the consumer probe must not run for a cloud provider")
-
-        monkeypatch.setattr(f"{_DISPATCH}._gpu_transcribe_consumer_present", _fail_if_called)
+    def test_a_cloud_provider_routes_to_cloud_asr(self, db_session, normal_user, make_media_file):
+        """A cloud ASR provider never touches the engine for transcription."""
         self._activate(db_session, normal_user.id, "deepgram", "nova-2")
 
         assert (
@@ -261,15 +148,14 @@ class TestDispatchRoutesFromThePlan:
             self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.CLOUD_ASR
         )
 
-    def test_full_deployment_with_no_config_still_routes_to_gpu(
+    def test_full_deployment_with_no_config_still_routes_to_the_engine(
         self, db_session, make_media_file, monkeypatch
     ):
         """Control: the refusal is lite-specific, not a tightening of the no-config case."""
         monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "full")
         monkeypatch.delenv("ASR_PROVIDER", raising=False)
-        monkeypatch.delenv("ENGINE_GPU_SPLIT", raising=False)
 
-        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.GPU
+        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.ENGINE
 
     def test_a_per_file_lightweight_model_routes_to_cpu_transcribe(
         self, db_session, make_media_file, monkeypatch
@@ -282,18 +168,15 @@ class TestDispatchRoutesFromThePlan:
             == CeleryQueues.CPU_TRANSCRIBE
         )
 
-    def test_a_post_stage_plan_never_takes_the_split_queue(
+    def test_a_post_stage_plan_transcribes_on_the_engine_queue(
         self, db_session, normal_user, make_media_file, monkeypatch
     ):
-        """Local Whisper + pyannote.ai: the GPU stage transcribes only, so even a live
-        split topology must not route it to gpu-transcribe (that worker forwards to the
-        local diarizer)."""
+        """Local Whisper + pyannote.ai: the engine job transcribes only; the speakers come
+        from the cloud detector in a post stage."""
         from app.models.user_diarization_settings import UserDiarizationSettings
         from app.utils.encryption import encrypt_api_key
 
         monkeypatch.delenv("ASR_PROVIDER", raising=False)
-        monkeypatch.setenv("ENGINE_GPU_SPLIT", "true")
-        monkeypatch.setattr(f"{_DISPATCH}._gpu_transcribe_consumer_present", lambda: True)
         db_session.add_all(
             [
                 UserSetting(
@@ -313,58 +196,7 @@ class TestDispatchRoutesFromThePlan:
         )
         db_session.commit()
 
-        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.GPU
-
-
-class TestGpuTranscribeConsumerPresent:
-    """``_gpu_transcribe_consumer_present()`` — the live corroboration check itself.
-
-    Patches ``celery_app.control.inspect`` (the actual broker seam), not the function
-    under test, so these tests prove the parsing/fail-closed logic rather than each
-    other's mocks.
-    """
-
-    @staticmethod
-    def _check() -> bool:
-        from app.tasks.transcription.queue_consumers import _gpu_transcribe_consumer_cache
-        from app.tasks.transcription.queue_consumers import _gpu_transcribe_consumer_present
-
-        # Force a fresh probe — the module-level TTL cache would otherwise make later
-        # tests in the same process see an earlier test's cached verdict.
-        _gpu_transcribe_consumer_cache["checked_at"] = 0.0
-        return _gpu_transcribe_consumer_present()
-
-    def test_present_when_a_worker_lists_the_queue(self, monkeypatch):
-        fake_inspect = SimpleNamespace(
-            active_queues=lambda: {"gpu-transcribe@host": [{"name": "gpu-transcribe"}]}
-        )
-        monkeypatch.setattr(_INSPECT, lambda timeout=None: fake_inspect)
-
-        assert self._check() is True
-
-    def test_absent_when_no_worker_lists_the_queue(self, monkeypatch):
-        """The dead-queue case as celery itself would report it: workers respond, but
-        none of them names 'gpu-transcribe' among their active queues."""
-        fake_inspect = SimpleNamespace(active_queues=lambda: {"gpu@host": [{"name": "gpu"}]})
-        monkeypatch.setattr(_INSPECT, lambda timeout=None: fake_inspect)
-
-        assert self._check() is False
-
-    def test_fails_closed_on_empty_reply(self, monkeypatch):
-        """No workers reachable at all (e.g. broker hiccup) must never be read as
-        'consumer present' — that is the unsafe direction."""
-        fake_inspect = SimpleNamespace(active_queues=lambda: None)
-        monkeypatch.setattr(_INSPECT, lambda timeout=None: fake_inspect)
-
-        assert self._check() is False
-
-    def test_fails_closed_on_exception(self, monkeypatch):
-        def _boom(timeout=None):
-            raise OperationalError("broker unreachable")
-
-        monkeypatch.setattr(_INSPECT, _boom)
-
-        assert self._check() is False
+        assert self._queue(db_session, make_media_file(FileStatus.PENDING)) == CeleryQueues.ENGINE
 
 
 @contextmanager
@@ -383,7 +215,6 @@ def dispatch_seams(db_session):
         patch(_SEND_ERROR) as send_error,
         patch(_GROUP) as group,
         patch(_GET_REDIS) as get_redis,
-        patch(_LOG_OOM) as log_oom,
     ):
         group.return_value.apply_async.return_value.id = _BATCH_ID
         # No run's cancellation flag is armed: on_pipeline_error reads it (issue #1163), and a
@@ -394,7 +225,6 @@ def dispatch_seams(db_session):
             send_error=send_error,
             group=group,
             get_redis=get_redis,
-            log_oom=log_oom,
         )
 
 
@@ -472,39 +302,21 @@ class TestOnPipelineError:
 
     @pytest.mark.parametrize(
         "raw_error",
-        [
-            "CUDA out of memory in allocator",
-            "OutOfMemoryError: GPU",
-        ],
+        ["CUDA out of memory in allocator", "ffmpeg: Invalid data found"],
     )
-    def test_oom_is_translated_for_the_user(
+    def test_the_user_sees_the_fixed_message_never_the_raw_error(
         self, db_session, dispatch_seams, make_media_file, make_task, raw_error
     ):
-        """OOM detection is observable in the STORED message, not in a mocked log call."""
+        """The stored text is the fixed sentence whatever the failing stage left behind; an
+        engine failure arrives as its own typed error, not as text to classify here."""
         media_file = make_media_file(FileStatus.PROCESSING)
         task = make_task(media_file, error_message=raw_error)
 
         self._run(media_file, task.id)
 
         db_session.refresh(task)
-        assert "GPU ran out of memory" in (task.error_message or "")
-        assert task.status == "failed"
-        # The VRAM dump is the operator half of the same decision; see the module docstring
-        # for why it cannot be allowed to run for real.
-        dispatch_seams.log_oom.assert_called_once()
-
-    def test_a_non_oom_failure_does_not_claim_it_was_oom(
-        self, db_session, dispatch_seams, make_media_file, make_task
-    ):
-        """Control for the pair above: same code path, opposite classification."""
-        media_file = make_media_file(FileStatus.PROCESSING)
-        task = make_task(media_file, error_message="ffmpeg: Invalid data found")
-
-        self._run(media_file, task.id)
-
-        db_session.refresh(task)
         assert task.error_message == _GENERIC_ERROR
-        dispatch_seams.log_oom.assert_not_called()
+        assert task.status == "failed"
 
     def test_postprocess_failure_keeps_completed(
         self, db_session, dispatch_seams, make_media_file, make_task

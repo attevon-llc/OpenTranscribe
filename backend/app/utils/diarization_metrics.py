@@ -3,9 +3,10 @@
 Headline metric is WSER (Word Speaker Error Rate): because Whisper words+timings are
 held fixed across reference and hypothesis, every word has an identity, so the metric
 is exact, alignment-free, and has no collar — a 1-3 word boundary bleed is counted as
-exactly 1-3 word errors. cpWER (meeteval) and DER (pyannote.metrics) are cross-checks.
+exactly 1-3 word errors. cpWER (meeteval) is a cross-check; DER (pyannote.metrics, dev only)
+lives in ``backend/scripts/der_metric.py``.
 
-All heavy/optional dependencies (pyannote.metrics, meeteval) are lazily imported inside
+The optional dependency (meeteval) is lazily imported inside
 the functions that need them, so this module stays importable in non-GPU contexts and in
 fast unit tests. numpy + scipy are the only module-level deps.
 """
@@ -322,49 +323,6 @@ def boundary_prf(ref_seq: list[Any], hyp_seq: list[Any]) -> dict[str, float]:
     rec = tp / len(ref_b) if ref_b else 1.0
     f1 = 2 * prec * rec / (prec + rec) if (prec + rec) else 0.0
     return {"precision": prec, "recall": rec, "f1": f1, "ref_boundaries": len(ref_b)}
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# DER (cross-check) — pyannote.metrics, lazily imported
-# ──────────────────────────────────────────────────────────────────────────────
-
-
-def der(
-    ref_turns: list[tuple[float, float, str]],
-    hyp_turns: list[tuple[float, float, str]],
-    collar: float = 0.25,
-    skip_overlap: bool = False,
-    uri: str = "file",
-) -> dict[str, float]:
-    """Diarization Error Rate + components via pyannote.metrics.
-
-    ``ref_turns``/``hyp_turns`` are ``(start, end, speaker)`` lists. Reports total DER plus
-    missed-detection, false-alarm, and speaker-confusion components.
-    """
-    from pyannote.core import Annotation
-    from pyannote.core import Segment
-    from pyannote.metrics.diarization import DiarizationErrorRate
-
-    def _ann(turns: list[tuple[float, float, str]]) -> Annotation:
-        ann = Annotation(uri=uri)
-        for start, end, spk in turns:
-            if end > start:
-                ann[Segment(start, end)] = spk
-        return ann
-
-    ref, hyp = _ann(ref_turns), _ann(hyp_turns)
-    metric = DiarizationErrorRate(collar=collar, skip_overlap=skip_overlap)
-    total = float(metric(ref, hyp))
-    comp = metric(ref, hyp, detailed=True)
-    denom = comp.get("total", 0.0) or 1.0
-    return {
-        "der": total,
-        "missed": comp.get("missed detection", 0.0) / denom,
-        "false_alarm": comp.get("false alarm", 0.0) / denom,
-        "confusion": comp.get("confusion", 0.0) / denom,
-        "ref_speakers": len({t[2] for t in ref_turns}),
-        "hyp_speakers": len({t[2] for t in hyp_turns}),
-    }
 
 
 # ──────────────────────────────────────────────────────────────────────────────

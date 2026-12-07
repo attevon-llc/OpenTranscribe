@@ -33,10 +33,9 @@ tasks/
 │   ├── speaker_embedding_reassignment_task.py # Voiceprint updates on segment reassignment
 │   ├── speaker_identification_task.py       # LLM name suggestions (never auto-applied)
 │   ├── speaker_update_task.py, speaker_merge_task.py   # Background speaker updates and merges
-│   ├── speaker_attribute_task.py, speaker_attribute_migration_task.py, combined_speaker_analysis_task.py
+│   ├── speaker_attribute_task.py, speaker_attribute_migration_task.py
 │   ├── speaker_clustering.py, rename_propagation_task.py, rediarize_task.py
-│   ├── speaker_embedding_consistency.py, embedding_consistency_repair.py
-│   ├── embedding_migration_v4.py, speaker_embedding_migration.py, migration_pipeline.py
+│   ├── embedding_migration_v4_scope.py, embedding_migration_v4_finalize.py, speaker_embedding_migration.py, migration_pipeline.py
 │   └── speaker_tasks.py                     # Re-export shim; keeps legacy task names alive (no logic here)
 ├── Search
 │   ├── search_indexing_task.py              # Index a completed transcript (retries over a horizon)
@@ -139,7 +138,7 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 `recovery.py` holds `system.reclaim_lost_tasks` and `system.reclaim_orphaned_deliveries` (scheduled) and the startup and periodic health recovery (`system.health_check`). The stuck-file logic lives in `services/file_cleanup_cycle.py` and `utils/stuck_file_recovery.py`.
 
 ### Periodic schedule
-`BEAT_SCHEDULE` in `app/core/celery_beat.py` is the authoritative schedule (about 20 entries: health check every 10 minutes, lost-task reclaim every 2 minutes, search maintenance and sweeps, OpenSearch orphan cleanup, embedding consistency check, GPU stats, retention, scratch janitor, upload sweeper, watch-source scans, backup and mirror checks, directory sync check, chat retention, account-inactivity sweep, session-cap sweep, GDPR erasure reconcile). Read it there rather than from this list. The `celery-beat` service runs it.
+`BEAT_SCHEDULE` in `app/core/celery_beat.py` is the authoritative schedule (about 20 entries: health check every 10 minutes, lost-task reclaim every 2 minutes, search maintenance and sweeps, OpenSearch orphan cleanup, GPU stats, retention, scratch janitor, upload sweeper, watch-source scans, backup and mirror checks, directory sync check, chat retention, account-inactivity sweep, session-cap sweep, GDPR erasure reconcile). Read it there rather than from this list. The `celery-beat` service runs it.
 
 ## Task Naming & Queue Convention
 

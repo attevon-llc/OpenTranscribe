@@ -563,7 +563,7 @@ def test_every_personal_speaker_search_carries_the_organization_file_exclusion(
     )
     import numpy as np
 
-    built = SpeakerMatchingService(db_session, None)._build_speaker_match_query(
+    built = SpeakerMatchingService(db_session)._build_speaker_match_query(
         np.array(embedding), normal_user.id, 5, None
     )
 

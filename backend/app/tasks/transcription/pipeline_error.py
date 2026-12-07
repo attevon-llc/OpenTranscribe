@@ -20,6 +20,9 @@ from app.utils.task_utils import update_task_status
 
 logger = logging.getLogger(__name__)
 
+#: What the user sees when a chain fails with no stage having recorded a reason.
+PIPELINE_FAILED_MESSAGE = "Transcription pipeline failed unexpectedly"
+
 
 @celery_app.task(name="transcription.pipeline_error", ignore_result=True)
 def on_pipeline_error(file_uuid: str, task_id: str) -> None:
@@ -96,13 +99,8 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
             from app.models.media import Task
 
             task = db.query(Task).filter(Task.id == task_id).first()
-            error_msg = (task.error_message or "") if task else ""
 
-            is_oom = "CUDA out of memory" in error_msg or "OutOfMemoryError" in error_msg
             is_postprocess_only = task and task.status == "completed"
-
-            if is_oom:
-                _log_oom_diagnostics(error_msg)
 
             # If postprocess failed but task was already completed (segments saved),
             # keep the file as COMPLETED — the transcription data is intact
@@ -123,7 +121,7 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
 
             # Only update task if not already finalized
             if task and task.status not in ("completed", "failed"):
-                user_error = _get_pipeline_error_message(error_msg, is_oom)
+                user_error = PIPELINE_FAILED_MESSAGE
                 update_task_status(
                     db,
                     task_id,
@@ -187,30 +185,3 @@ def _flush_error_timing(task_id: str, file_id: int | None, user_id: int | None) 
         record_pipeline_timing(task_id=task_id, file_id=file_id, user_id=user_id)
     except (SQLAlchemyError, RedisError, OSError):
         logger.warning("Error-path timing flush failed for %s", task_id, exc_info=True)
-
-
-def _log_oom_diagnostics(error_msg: str) -> None:
-    """Log VRAM diagnostics when an OOM error occurs."""
-    logger.error(f"GPU OOM detected: {error_msg[:200]}")
-    try:
-        import torch
-
-        if torch.cuda.is_available():
-            for i in range(torch.cuda.device_count()):
-                free, total = torch.cuda.mem_get_info(i)
-                logger.error(
-                    f"GPU {i} VRAM: {free / 1024**2:.0f}MB free / {total / 1024**2:.0f}MB total"
-                )
-    except (ImportError, RuntimeError):
-        # torch.cuda.OutOfMemoryError and CUDA driver errors are RuntimeErrors.
-        logger.debug("Could not read GPU VRAM during OOM diagnostics", exc_info=True)
-
-
-def _get_pipeline_error_message(error_msg: str, is_oom: bool) -> str:
-    """Generate a user-friendly error message for pipeline failures."""
-    if is_oom:
-        return (
-            "GPU ran out of memory during processing. "
-            "Try reducing the number of concurrent tasks or using a smaller model."
-        )
-    return "Transcription pipeline failed unexpectedly"

@@ -30,8 +30,6 @@ const CASES: Array<[string, string | null, string[], boolean]> = [
   ['attribute_migration_complete', 'attribute-migration-complete', [], false],
   ['data_integrity_progress', 'data-integrity-progress', [], false],
   ['data_integrity_complete', 'data-integrity-complete', [], false],
-  ['embedding_consistency_progress', 'embedding-consistency-progress', [], false],
-  ['embedding_consistency_complete', 'embedding-consistency-complete', [], false],
   ['voiceprint_upgrade_progress', 'voiceprint-upgrade-update', [], false],
   ['voiceprint_upgrade_paused', 'voiceprint-upgrade-update', [], false],
   ['voiceprint_upgrade_complete', 'voiceprint-upgrade-update', [], false],

@@ -14,12 +14,12 @@ from app.api.endpoints.asr_config_state import _get_active_asr_config_id
 from app.api.endpoints.auth import get_current_active_user
 from app.core.config import settings
 from app.db.base import get_db
+from app.engine_client.health import engine_backend_active
 from app.schemas.asr_settings import ASRModelCapabilities
 from app.services import asr_provider_policy
 from app.services.asr_config_queries import find_shared_asr_config_in_tenant
 from app.services.asr_config_queries import list_own_asr_configs
 from app.services.request_context import RequestContext
-from app.transcription.diar_sidecar_status import engine_backend_active
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

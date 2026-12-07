@@ -226,16 +226,6 @@ def test_every_stage_is_recorded_somewhere_and_every_call_site_names_a_known_sta
 
 
 class TestTranscriberStages:
-    @pytest.fixture(autouse=True)
-    def _no_vram_admission(self, monkeypatch):
-        from app.transcription import transcriber as transcriber_mod
-
-        @contextlib.contextmanager
-        def _admit(stage, *, device, batch_size=None, **_kwargs):
-            yield 0
-
-        monkeypatch.setattr(transcriber_mod.vram_budget, "admit", _admit)
-
     @staticmethod
     def _transcriber(segments):
         from app.transcription.config import TranscriptionConfig

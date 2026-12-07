@@ -7,13 +7,9 @@ traceback) and a programming error that must no longer be swallowed (it propagat
 from __future__ import annotations
 
 import logging
-import sys
-import types
 import urllib.error
-from typing import cast
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 from kombu.exceptions import OperationalError as KombuOperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -26,39 +22,6 @@ def _db_down(*_a, **_k):
 
 def _tb(caplog, fragment: str) -> bool:
     return any(fragment in r.getMessage() and r.exc_info for r in caplog.records)
-
-
-# --- engine/audio_loader.py ------------------------------------------------------------------
-
-
-def test_shared_wav_write_oserror_logs_traceback(tmp_path, caplog):
-    from app.transcription.engine import audio_loader
-
-    blocker = tmp_path / "file"
-    blocker.write_text("x")  # makedirs under a regular file raises NotADirectoryError
-    with caplog.at_level(logging.WARNING):
-        out = audio_loader.write_wav_to_shared_volume(
-            np.zeros(10, dtype=np.float32), str(blocker / "sub"), "t1"
-        )
-    assert out is None
-    assert _tb(caplog, "Failed to write shared-volume WAV")
-
-
-def test_shared_wav_write_programming_error_propagates(tmp_path):
-    from app.transcription.engine import audio_loader
-
-    with pytest.raises(TypeError):
-        audio_loader.write_wav_to_shared_volume(cast("np.ndarray", None), str(tmp_path), "t1")
-
-
-def test_shared_wav_corrupt_read_logs_traceback(tmp_path, caplog):
-    from app.transcription.engine import audio_loader
-
-    bad = tmp_path / "bad.wav"
-    bad.write_bytes(b"not a wav at all")
-    with caplog.at_level(logging.WARNING):
-        assert audio_loader.load_from_shared_volume(str(bad)) is None
-    assert _tb(caplog, "Failed to mmap-load")
 
 
 # --- tasks/transcription/waveform_generator.py ----------------------------------------------
@@ -255,74 +218,27 @@ def test_owner_llm_check_programming_error_propagates(monkeypatch):
         downstream._owner_llm_configured(3)
 
 
-# --- tasks/transcription/core.py ------------------------------------------------------------
+# --- engine_client/health.py ----------------------------------------------------------------
 
 
-def test_retry_priority_outside_worker_is_fresh_run_without_catching_anything():
-    from app.tasks.transcription.core import _running_at_retry_priority
-
-    assert _running_at_retry_priority() is False
-
-
-# --- transcription/diar_sidecar_status.py ---------------------------------------------------
-
-
-def test_sidecar_healthz_unreachable_is_unhealthy_with_traceback(monkeypatch, caplog):
-    from app.transcription import diar_sidecar_status as dss
+def test_engine_healthz_unreachable_is_not_live_with_traceback(monkeypatch, caplog):
+    from app.engine_client import health
 
     def refused(*a, **k):
         raise urllib.error.URLError("refused")
 
-    monkeypatch.setattr(dss.urllib.request, "urlopen", refused)
+    monkeypatch.setattr(health.urllib.request, "urlopen", refused)
     with caplog.at_level(logging.DEBUG):
-        assert dss._sidecar_healthy_uncached("http://x") is False
+        assert health._live_uncached("http://x") is False
     assert _tb(caplog, "/healthz probe failed")
 
 
-def test_sidecar_healthz_programming_error_propagates(monkeypatch):
-    from app.transcription import diar_sidecar_status as dss
+def test_engine_healthz_programming_error_propagates(monkeypatch):
+    from app.engine_client import health
 
     def bug(*a, **k):
         raise TypeError("bug")
 
-    monkeypatch.setattr(dss.urllib.request, "urlopen", bug)
+    monkeypatch.setattr(health.urllib.request, "urlopen", bug)
     with pytest.raises(TypeError):
-        dss._sidecar_healthy_uncached("http://x")
-
-
-def test_require_sidecar_db_outage_falls_back_to_env_with_traceback(monkeypatch, caplog):
-    from app.transcription import diar_sidecar_status as dss
-
-    monkeypatch.setenv("ENGINE_DIARIZER_REQUIRE_SIDECAR", "true")
-    monkeypatch.setattr("app.db.session_utils.session_scope", _db_down)
-    with caplog.at_level(logging.DEBUG):
-        assert dss.diarizer_require_sidecar() is True
-    assert _tb(caplog, "engine.diarizer_require_sidecar")
-
-
-# --- transcription/vram_budget.py (torch faked; real-CUDA proof is the Phase 3 -m gpu run) ---
-
-
-def test_vram_budget_cuda_runtime_error_disables_admission_with_traceback(monkeypatch, caplog):
-    from app.transcription import vram_budget
-
-    def boom(*a, **k):
-        raise RuntimeError("CUDA error: device-side assert")
-
-    cuda = types.SimpleNamespace(is_available=lambda: True, mem_get_info=boom)
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(cuda=cuda))
-    with caplog.at_level(logging.WARNING):
-        assert vram_budget.configure_from_device(0) is None
-    assert _tb(caplog, "could not read device memory")
-
-
-def test_vram_budget_programming_error_propagates(monkeypatch):
-    from app.transcription import vram_budget
-
-    def bug(*a, **k):
-        raise TypeError("bug")
-
-    cuda = types.SimpleNamespace(is_available=lambda: True, mem_get_info=bug)
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(cuda=cuda))
-    with pytest.raises(TypeError):
-        vram_budget.configure_from_device(0)
+        health._live_uncached("http://x")

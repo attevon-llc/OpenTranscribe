@@ -23,17 +23,10 @@ _HELPER = "declined_file_ids"
 #: it runs (``voiceprints_allowed_for_file`` gate at the pipeline entry, plus the file-aware
 #: write backstop), so there is no cross-file average to exclude from.
 AVERAGES_ONE_FILE = {
-    "tasks/embedding_consistency_repair.py": "per-speaker segment mean inside one file; its "
-    "writers call _voiceprints_allowed(file) first",
     "tasks/transcription/embeddings.py": "per-speaker mean of one file's diarizer centroids; "
     "gated by voiceprints_allowed(file_id) at the stage entry",
-    "services/speaker_embedding_service.py": "aggregate_embeddings over one speaker's segments",
     "services/speaker_matching/processing.py": "per-speaker aggregate of one file's embeddings; "
     "gated by the file-level policy before it stores",
-    "tasks/embedding_migration_v4_writer.py": "per-speaker mean of one file's re-extracted "
-    "segments; the migration skips a file its policy excludes before extracting it",
-    "utils/embedding_helpers.py": "pure vector helper; callers own the file scope",
-    "services/native_embedding_client.py": "tiles ONE audio clip's windows into one vector",
 }
 
 #: Averages something that is not a stored voiceprint, or reaches one only through a caller that

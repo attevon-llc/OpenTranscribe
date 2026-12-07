@@ -111,7 +111,7 @@ def test_profile_occurrences_statement_count_is_flat(db_session, normal_user):
             )
 
     def run():
-        svc = SpeakerMatchingService(db_session, None)
+        svc = SpeakerMatchingService(db_session)
         return find_speaker_occurrences(svc, profile.id, normal_user.id)
 
     sizes, small, large = _flat(db_session, build, run)

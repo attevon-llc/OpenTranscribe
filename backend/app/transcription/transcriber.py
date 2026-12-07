@@ -1,14 +1,14 @@
-"""Core transcription using faster-whisper BatchedInferencePipeline.
+"""CPU Whisper transcription with faster-whisper's BatchedInferencePipeline.
 
-This is the key module: uses BatchedInferencePipeline.transcribe() with
-word_timestamps=True to get batched speed (~76s for 3hr file) WITH
-word-level timestamps (95% speaker accuracy). WhisperX hardcodes
-word_timestamps off in its batched pipeline.
+The lightweight CPU task's decoder (int8 on CPU): ``BatchedInferencePipeline.transcribe()``
+with ``word_timestamps=True`` gives batched speed with word-level timestamps. GPU
+transcription runs in ``ot-engine``, not here.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
@@ -17,10 +17,7 @@ from typing import Any
 import numpy as np
 
 from app.core import stage_timing
-from app.core.env import env_int
 from app.core.pipeline_constants import MAX_WORD_DURATION
-from app.transcription import cuda_health
-from app.transcription import vram_budget
 from app.transcription.config import TranscriptionConfig
 
 if TYPE_CHECKING:
@@ -170,14 +167,6 @@ def _interpolate_low_confidence_words(words: list[dict], seg_start: float, seg_e
             words[j]["end"] = left_time + (offset + 1) * step
 
 
-#: Per-process count of OOM backoffs by stage, for the log line (issue #1081).
-_OOM_BACKOFFS: dict[str, int] = {}
-
-
-def _max_oom_halvings() -> int:
-    return max(0, env_int("GPU_OOM_MAX_HALVINGS", 2))
-
-
 def _collect_segments(
     segments_gen: Iterable[Segment], audio_duration: float
 ) -> tuple[list[dict], int]:
@@ -198,8 +187,8 @@ def _collect_segments(
         # The only unbounded loop in the hot path, so checking here bounds stand-down
         # latency to a single decode batch rather than to the whole file. This is also
         # the ONLY checkpoint the CPU leg reaches once it is under way
-        # (transcribe_cpu_task runs the legacy TranscriptionPipeline, not the engine
-        # stages), so #823's cancel depends on it for that leg.
+        # (transcribe_cpu_task's stage has no other loop), so #823's cancel depends on it
+        # for that leg.
         #
         # The per-task cancel half polls Redis at most once every
         # CANCEL_POLL_INTERVAL_S, not once per segment — see that constant's rationale.
@@ -253,8 +242,8 @@ class Transcriber:
     def __init__(self, config: TranscriptionConfig):
         self.config = config
         # Typed Optional[Any] rather than left to inference. faster_whisper is imported
-        # lazily inside load_model() (it drags in torch), so the concrete types are not
-        # available at module scope — but WITHOUT an annotation mypy infers `None` from
+        # lazily inside load_model() (lite ships no faster-whisper), so the concrete types are
+        # not available at module scope — but WITHOUT an annotation mypy infers `None` from
         # this assignment alone and then rejects every later assignment of a real
         # pipeline, including in tests that build a stub. `is_loaded` reads `_pipeline`,
         # so Optional is also the honest description: an unloaded Transcriber is a real,
@@ -287,13 +276,8 @@ class Transcriber:
             f"device={self.config.device}, compute_type={self.config.compute_type}"
         )
 
-        num_workers = self.config.concurrent_requests if self.config.concurrent_requests > 1 else 1
         self._model = WhisperModel(
-            model_id,
-            device=self.config.device,
-            device_index=self.config.device_index,
-            compute_type=self.config.compute_type,
-            num_workers=num_workers,
+            model_id, device=self.config.device, compute_type=self.config.compute_type
         )
         self._pipeline = BatchedInferencePipeline(model=self._model)
 
@@ -310,13 +294,6 @@ class Transcriber:
         decodes a task must pass that task's config (issue #1117). Without ``options`` the
         load config is used, which is right only for a transcriber built for one job.
 
-        On CUDA the decode first reserves its VRAM estimate from the worker's admission
-        budget (``vram_budget``), sized by the batch it is about to run. A CUDA OOM frees the
-        cached allocator memory, halves the batch and retries, at most
-        ``GPU_OOM_MAX_HALVINGS`` (default 2) times, before the error propagates (issue
-        #1081). The halved batch applies to this call only: the cached transcriber is
-        shared by every thread, so its configured batch size is left alone.
-
         Args:
             audio: Audio waveform as 16kHz mono float32 numpy array.
             options: The task's config. Defaults to the load config.
@@ -331,52 +308,7 @@ class Transcriber:
             raise RuntimeError("Transcriber model not loaded. Call load_model() first.")
 
         opts = options if options is not None else self.config
-        batch_size = opts.batch_size
-        halvings_left = _max_oom_halvings()
-        while True:
-            try:
-                with vram_budget.admit(
-                    "asr",
-                    device=self.config.device,
-                    batch_size=batch_size,
-                    device_index=self.config.device_index,
-                ):
-                    return self._transcribe_once(audio, batch_size, opts)
-            except Exception as exc:
-                if (
-                    self.config.device != "cuda"
-                    or halvings_left <= 0
-                    or batch_size <= 1
-                    or not self._is_memory_pressure(exc)
-                ):
-                    raise
-                smaller = max(1, batch_size // 2)
-                halvings_left -= 1
-                _OOM_BACKOFFS["asr"] = _OOM_BACKOFFS.get("asr", 0) + 1
-                logger.warning(
-                    "CUDA OOM in Whisper decode; freeing cached VRAM and retrying with "
-                    "batch_size %d -> %d (%d halving(s) left, %d OOM backoffs this process)",
-                    batch_size,
-                    smaller,
-                    halvings_left,
-                    _OOM_BACKOFFS["asr"],
-                )
-                cuda_health.free_cached_vram()
-                batch_size = smaller
-
-    def _is_memory_pressure(self, exc: BaseException) -> bool:
-        """An OOM, or a context-looking CUDA error while the context is in fact healthy.
-
-        CTranslate2 reports some decodes that collide with an OOM as ``cudaErrorInvalidDevice``
-        (see ``cuda_health.cuda_context_healthy``). Backing those off like an OOM recovers
-        them; a genuinely broken context fails the probe and propagates, so the task layer
-        can take the worker out of service.
-        """
-        if cuda_health.is_cuda_oom(exc):
-            return True
-        return cuda_health.is_context_poisoned_error(exc) and cuda_health.cuda_context_healthy(
-            self.config.device_index
-        )
+        return self._transcribe_once(audio, opts.batch_size, opts)
 
     def _transcribe_once(
         self, audio: np.ndarray, batch_size: int, opts: TranscriptionConfig
@@ -451,30 +383,32 @@ class Transcriber:
         return {"segments": segments, "language": info.language}
 
     def unload_model(self) -> None:
-        """Release model memory.
-
-        Explicitly releases torch allocator pool and runs GC so the
-        Whisper→diarization handoff leaves as little VRAM resident as
-        possible. See docs/diarization-vram-profile/whole-stack.md (A.6b).
-        """
-        import gc
-
-        if self._pipeline is not None:
-            del self._pipeline
-            self._pipeline = None
-        if self._model is not None:
-            # CTranslate2 does not expose an unload API on faster-whisper's
-            # WhisperModel wrapper, so rely on __del__ + allocator cleanup below.
-            del self._model
-            self._model = None
-        gc.collect()
-        try:
-            import torch
-
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-                torch.cuda.synchronize()
-        except (ImportError, RuntimeError):
-            # torch.cuda.OutOfMemoryError and CUDA driver failures are RuntimeErrors.
-            logger.debug("cuda cleanup skipped", exc_info=True)
+        """Release the model (CTranslate2 frees it when the last reference goes)."""
+        self._pipeline = None
+        self._model = None
         logger.info("Transcriber model unloaded")
+
+
+_cached: tuple[str, Transcriber] | None = None
+_cache_lock = threading.Lock()
+
+
+def get_transcriber(config: TranscriptionConfig) -> Transcriber:
+    """The worker's loaded transcriber for ``config``'s model, loaded once and reused.
+
+    A config with another model, compute type or device (``config_hash``) releases the old
+    model and loads the new one. Decode options are per call (``transcribe(options=)``), so
+    tasks sharing the model never share a task's settings.
+    """
+    global _cached
+    key = config.config_hash()
+    with _cache_lock:
+        if _cached is not None and _cached[0] == key:
+            return _cached[1]
+        if _cached is not None:
+            logger.info("Transcriber config changed, releasing the old model")
+            _cached[1].unload_model()
+        transcriber = Transcriber(config)
+        transcriber.load_model()
+        _cached = (key, transcriber)
+        return transcriber

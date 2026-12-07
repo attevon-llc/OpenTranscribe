@@ -13,26 +13,18 @@ from typing import TYPE_CHECKING
 from typing import NoReturn
 
 from celery.exceptions import Reject
-from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core import redis as redis_core
-from app.core.constants import DIAR_SIDECAR_MAX_RETRIES
-from app.core.constants import DIAR_SIDECAR_RETRY_BASE
-from app.core.constants import DIAR_SIDECAR_RETRY_MAX
-from app.core.env import env_int
 from app.db.session_utils import session_scope
 from app.services.error_categorization_service import NO_SPEECH_DETECTED_MESSAGE
 from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.pipeline_plan import PipelinePlan
-from app.transcription import cuda_health
 from app.utils.task_utils import update_task_status
 
 if TYPE_CHECKING:
     from celery import Task
 
     from app.services.asr.errors import ASRRateLimitedError
-    from app.transcription.diar_sidecar_status import DiarSidecarUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -47,46 +39,13 @@ def plan_of(stage_context: dict) -> PipelinePlan:
     return PipelinePlan.from_context(stage_context["pipeline_plan"])
 
 
-def retry_on_diar_sidecar_unavailable(
-    task: Task, exc: DiarSidecarUnavailableError, file_uuid: str
-) -> NoReturn:
-    """Shared retry-scheduling helper for issue #656 Step 5.
-
-    Used by both ``transcribe_gpu_task`` (``core.py``) and ``diarize_gpu_task``
-    (``diarize_task.py``) — extracted so each task's own ``except`` clause stays a single
-    call, keeping cyclomatic complexity under the repo's C901 gate rather than raising it.
-
-    ``task.retry()`` always raises ``celery.exceptions.Retry``, so this function never
-    returns normally; callers still write ``raise retry_on_diar_sidecar_unavailable(...)``
-    for readability even though the raise happens inside.
-
-    MUST be caught by an ``except DiarSidecarUnavailableError`` clause placed BEFORE the
-    task's generic ``except Exception`` — see both call sites' comments for why: raised from
-    inside the generic handler, ``_handle_transcription_failure`` would already have marked
-    the file ERROR and sent an error notification on every attempt, not just the last.
-    """
-    countdown = exc.retry_after or min(
-        DIAR_SIDECAR_RETRY_BASE * 2**task.request.retries, DIAR_SIDECAR_RETRY_MAX
-    )
-    logger.warning(
-        "diar-native sidecar unavailable (%s) for file %s (attempt %d/%d), retrying in %.0fs",
-        exc.reason,
-        file_uuid,
-        task.request.retries + 1,
-        DIAR_SIDECAR_MAX_RETRIES,
-        countdown,
-    )
-    raise task.retry(exc=exc, countdown=countdown, max_retries=DIAR_SIDECAR_MAX_RETRIES) from exc
-
-
 def retry_on_asr_rate_limit(task: Task, exc: ASRRateLimitedError, file_uuid: str) -> NoReturn:
     """Shared retry-scheduling helper for a cloud-ASR vendor throttle/quota response
-    (``ASRRateLimitedError``). Extracted alongside :func:`retry_on_diar_sidecar_unavailable`
-    for the same reason — keeping ``transcribe_gpu_task``'s own cyclomatic complexity under
-    the repo's C901 gate. Deliberately a SEPARATE policy from the task's
+    (``ASRRateLimitedError``), so ``transcribe_gpu_task``'s own ``except`` clause stays one
+    call. Deliberately a SEPARATE policy from the task's
     ``autoretry_for=(ConnectionError, TimeoutError)``: that one's ``retry_backoff_max=30`` /
-    ``max_retries=1`` are tuned for a GPU-path connection blip, far too short for a vendor
-    throttle, and ``autoretry_for`` cannot honor ``Retry-After``.
+    ``max_retries=1`` are tuned for a connection blip, far too short for a vendor throttle,
+    and ``autoretry_for`` cannot honor ``Retry-After``.
     """
     from app.core.queues import CLOUD_ASR_MAX_RETRIES
     from app.core.queues import CLOUD_ASR_RETRY_BASE
@@ -106,31 +65,15 @@ def retry_on_asr_rate_limit(task: Task, exc: ASRRateLimitedError, file_uuid: str
     raise task.retry(exc=exc, countdown=countdown, max_retries=CLOUD_ASR_MAX_RETRIES) from exc
 
 
-def retry_transcribe_gpu_exception(
-    task: Task, exc: ASRRateLimitedError | DiarSidecarUnavailableError, file_uuid: str
-) -> NoReturn:
-    """Single call site for ``transcribe_gpu_task``'s ``except (ASRRateLimitedError,
-    DiarSidecarUnavailableError)`` clause — dispatches to the matching ``retry_on_*`` helper.
-    Keeping the isinstance check here (rather than in the task body) keeps that function's
-    own cyclomatic complexity under the repo's C901 gate; always raises.
-    """
-    from app.transcription.diar_sidecar_status import DiarSidecarUnavailableError
-
-    if isinstance(exc, DiarSidecarUnavailableError):
-        retry_on_diar_sidecar_unavailable(task, exc, file_uuid)
-    else:
-        retry_on_asr_rate_limit(task, exc, file_uuid)
-
-
 def requeue_after_abort(file_uuid: str, abort: Exception, *, stage: str) -> NoReturn:
     """Stand a shutdown-aborted pipeline stage down without failing the file (#809).
 
-    THE single implementation, shared by all three tasks that can reach a cooperative-abort
-    checkpoint — ``transcribe_gpu_task`` (``core.py``), ``diarize_gpu_task``
-    (``diarize_task.py``) and ``transcribe_cpu_task`` (``cpu_task.py``). It lives here rather
-    than in any one of them because three copies of a "do NOT travel the failure path" rule is
-    three chances for one of them to drift into marking the file errored, which is the exact
-    defect this function exists to prevent.
+    THE single implementation, shared by every task that can reach a cooperative-abort
+    checkpoint — ``transcribe_gpu_task`` (``core.py``), ``engine_job`` (``engine_task.py``)
+    and ``transcribe_cpu_task`` (``cpu_task.py``). It lives here rather than in any one of
+    them because a copy per task of a "do NOT travel the failure path" rule is one more
+    chance for one of them to drift into marking the file errored, which is the exact defect
+    this function exists to prevent.
 
     The work was INTERRUPTED, not broken, so this deliberately does not travel the failure
     path -- no ``_handle_transcription_failure``, no error notification. Marking the file
@@ -188,61 +131,6 @@ def _requeue_at_front() -> bool:
 
     stage_id = _current_stage_id()
     return bool(stage_id) and requeue_own_delivery_to_front(str(stage_id))
-
-
-#: Redis counter of poisoned-context requeues per task, so a message that breaks every worker
-#: it lands on fails after a few attempts instead of cycling workers forever.
-_POISONED_REQUEUE_KEY = "gpu_poisoned_requeues:{task_id}"
-_POISONED_REQUEUE_TTL_S = 86_400
-
-
-def _poisoned_requeue_allowed(task_id: str) -> bool:
-    """Count one more poisoned-context requeue for ``task_id``; False once past the cap.
-
-    ``GPU_POISONED_MAX_REQUEUES`` (default 2). A Redis failure allows the requeue: Redis is
-    the broker, so if it is unreachable the requeue cannot loop anyway.
-    """
-    cap = env_int("GPU_POISONED_MAX_REQUEUES", 2, minimum=0, clamp=True)
-    key = _POISONED_REQUEUE_KEY.format(task_id=task_id)
-    try:
-        client = redis_core.get_redis()
-        count = int(client.incr(key))
-        client.expire(key, _POISONED_REQUEUE_TTL_S)
-    except (RedisError, OSError):  # fails open, see docstring
-        logger.warning("Could not count poisoned-context requeues for %s", task_id, exc_info=True)
-        return True
-    return count <= cap
-
-
-def requeue_if_context_poisoned(
-    task_id: str, file_uuid: str, exc: Exception, *, stage: str
-) -> None:
-    """Handle a GPU failure caused by a broken CUDA context (issue #1081).
-
-    Returns normally when ``exc`` is anything else, or when its message looks fatal but a
-    probe shows the context still works and the error is not recurring
-    (``cuda_health.recurring_context_error``), so the caller's failure path runs.
-    Otherwise this worker is taken out of service (it exits and is restarted, see
-    ``cuda_health.mark_context_poisoned``) and the task is requeued for a healthy worker:
-    the file is not at fault. Past ``GPU_POISONED_MAX_REQUEUES`` for the same task it
-    returns, so the file fails normally instead of cycling workers forever.
-    """
-    if not cuda_health.is_context_poisoned_error(exc):
-        return
-    # Every occurrence is counted, probe or not: the torch probe cannot see CTranslate2's
-    # state, so one that keeps recurring is poisoned whatever the probe says.
-    recurring = cuda_health.recurring_context_error()
-    if cuda_health.cuda_context_healthy() and not recurring:
-        return
-    cuda_health.mark_context_poisoned(str(exc))
-    if not _poisoned_requeue_allowed(task_id):
-        logger.error(
-            "%s for file %s hit a broken CUDA context again; not requeueing it any more",
-            stage,
-            file_uuid,
-        )
-        return
-    requeue_after_abort(file_uuid, exc, stage=f"{stage} (broken CUDA context)")
 
 
 @dataclass

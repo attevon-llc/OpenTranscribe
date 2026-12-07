@@ -81,7 +81,7 @@ def test_a_backlog_within_budget_is_still_read_completely(local_model_redis, que
     """The control: the bound changes nothing for an ordinary queue."""
     client = local_model_redis
     client.lpush(_key(queue, 0), _message("transcription.gpu_transcribe", "run-1"))
-    client.lpush(_key(queue, 4), _message("transcription.diarize_gpu", "run-2"))
+    client.lpush(_key(queue, 4), _message("transcription.cpu_transcribe", "run-2"))
     client.lpush(_key(queue, 9), _message("speaker_embedding_consistency_repair_batch", None))
 
     assert broker_orphans.read_queued_run_ids(client, queues=[queue]) == {"run-1", "run-2"}

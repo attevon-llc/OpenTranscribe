@@ -309,18 +309,17 @@ def test_unknown_source_is_a_programming_error():
 
 
 @pytest.mark.parametrize(
-    ("asr", "source", "backend", "expected"),
+    ("asr", "source", "expected"),
     [
-        ("local_gpu", "local", "native", frozenset()),
-        ("local_gpu", "local", "pyannote", ALL),
-        ("local_gpu", "pyannote", "native", ALL),
-        ("cloud_speakers", "provider", "native", frozenset()),
-        ("cloud_speakers", "asr_config", "native", frozenset({"num"})),
-        ("cloud_speakers", "off", "native", frozenset()),
+        ("local_gpu", "local", frozenset()),  # ot-engine drops the hints
+        ("local_gpu", "pyannote", ALL),
+        ("cloud_speakers", "provider", frozenset()),
+        ("cloud_speakers", "asr_config", frozenset({"num"})),
+        ("cloud_speakers", "off", frozenset()),
     ],
 )
-def test_speaker_hints_follow_the_engine_that_runs(asr, source, backend, expected):
-    plan = resolve_pipeline_plan(_inputs(asr, source, diarizer_backend=backend))
+def test_speaker_hints_follow_the_engine_that_runs(asr, source, expected):
+    plan = resolve_pipeline_plan(_inputs(asr, source))
     assert plan.diarization.speaker_hints == expected
     ignored = "speaker_hints_ignored" in {i.code for i in plan.issues}
     assert ignored == (source != "off" and not expected)
@@ -330,7 +329,10 @@ def test_speaker_hints_follow_the_engine_that_runs(asr, source, backend, expecte
 
 
 def test_queues_per_transcription_engine():
-    assert resolve_pipeline_plan(_inputs("local_gpu", "local")).transcription.queue == "gpu"
+    assert (
+        resolve_pipeline_plan(_inputs("local_gpu", "local")).transcription.queue
+        == CeleryQueues.ENGINE
+    )
     assert (
         resolve_pipeline_plan(_inputs("local_cpu", "off")).transcription.queue
         == CeleryQueues.CPU_TRANSCRIBE
@@ -341,13 +343,13 @@ def test_queues_per_transcription_engine():
     )
 
 
-def test_gpu_split_only_for_inline_local_diarization():
-    inline = resolve_pipeline_plan(_inputs("local_gpu", "local", gpu_split=True))
-    assert inline.transcription.queue == CeleryQueues.GPU_TRANSCRIBE
-    assert inline.diarization.queue == CeleryQueues.GPU_DIARIZE
+def test_inline_local_diarization_runs_inside_the_engine_job():
+    inline = resolve_pipeline_plan(_inputs("local_gpu", "local"))
+    assert inline.transcription.queue == CeleryQueues.ENGINE
+    assert inline.diarization.queue == CeleryQueues.ENGINE
 
-    post = resolve_pipeline_plan(_inputs("local_gpu", "pyannote", gpu_split=True))
-    assert post.transcription.queue == CeleryQueues.GPU
+    post = resolve_pipeline_plan(_inputs("local_gpu", "pyannote"))
+    assert post.transcription.queue == CeleryQueues.ENGINE
     assert post.diarization.queue == CeleryQueues.CLOUD_ASR
 
 

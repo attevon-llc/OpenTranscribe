@@ -512,7 +512,7 @@ def test_merging_clusters_leaves_a_corrected_member_behind_and_links_the_rest(
 def _matching_service(db):
     from app.services.speaker_matching_service import SpeakerMatchingService
 
-    return SpeakerMatchingService(db, None)
+    return SpeakerMatchingService(db)
 
 
 def test_profile_propagation_honours_the_blacklist(

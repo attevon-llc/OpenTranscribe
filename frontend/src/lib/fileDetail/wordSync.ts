@@ -55,8 +55,10 @@ export function segmentAtTime(
 }
 
 export interface WordSync {
-  /** Place the highlight again at the current time. The arguments are only what a caller's reactive
-   *  statement depends on (the toggle, the search, the editor, the timings); they are not read. */
+  /**
+   * Place the highlight again at the current time. The arguments are only what a caller's reactive
+   * statement depends on (the toggle, the search, the editor, the timings); they are not read.
+   */
   refresh(...inputs: readonly unknown[]): void;
   destroy(): void;
 }

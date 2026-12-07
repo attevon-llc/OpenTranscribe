@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use clap::Args;
 use ot_engine_config::{ConfigError, LoadInputs, Loaded, ProcessEnv, load};
 use ot_engine_server::card_rules::card_facts_system;
+use ot_engine_server::cpu::CpuBudget;
 use ot_engine_server::selftest::{self, SelftestCtx};
 use ot_engine_server::settings::Settings;
 use ot_engine_server::{healthcheck, logging, routes, secret::Secret, serve};
@@ -96,14 +97,19 @@ fn settings(
     Ok((loaded, settings))
 }
 
-fn runtime() -> Result<tokio::runtime::Runtime, ExitCode> {
-    tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .map_err(|e| {
-            let _ = writeln!(std::io::stderr(), "cannot start the runtime: {e}");
-            ExitCode::FAILURE
-        })
+/// The runtime under the CPU budget, on a thread already at the budget's niceness (both before
+/// any other thread starts, so every thread inherits the niceness).
+fn runtime(budget: &CpuBudget) -> Result<tokio::runtime::Runtime, ExitCode> {
+    let nice = budget.lower_priority().map_err(|e| {
+        let _ = writeln!(std::io::stderr(), "cannot lower the priority: {e}");
+        ExitCode::FAILURE
+    })?;
+    let rt = budget.runtime().map_err(|e| {
+        let _ = writeln!(std::io::stderr(), "cannot start the runtime: {e}");
+        ExitCode::FAILURE
+    })?;
+    tracing::info!(profile = ?budget.profile, threads = budget.cores.get(), nice, "cpu budget");
+    Ok(rt)
 }
 
 /// `serve`: refuses a configuration with pending values, then serves until SIGTERM.
@@ -113,7 +119,7 @@ pub(crate) fn serve(args: &ServeArgs) -> ExitCode {
         Err(code) => return code,
     };
     logging::init(settings.log_format);
-    let rt = match runtime() {
+    let rt = match runtime(&settings.cpu) {
         Ok(rt) => rt,
         Err(code) => return code,
     };

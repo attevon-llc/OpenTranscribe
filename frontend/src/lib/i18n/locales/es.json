@@ -6257,6 +6257,8 @@
   "settings.transcriptionDefaults.save": "Guardar valores predeterminados",
   "settings.transcriptionDefaults.saved": "Valores predeterminados de la instalación guardados",
   "settings.transcriptionDefaults.saveFailed": "No se pudieron guardar los valores predeterminados",
+  "settings.transcriptionDefaults.verbatimFillers": "Conservar muletillas (literal)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "Desactivado por defecto: las transcripciones de Parakeet omiten sonidos como «eh» y «mmm». Actívelo para conservar todos los sonidos, por ejemplo en transcripciones jurídicas o de investigación. Se aplica a los archivos transcritos a partir de ahora.",
   "settings.transcriptionDefaults.loadFailed": "No se pudieron cargar los valores predeterminados",
   "settings.mediaSources.privateHosts.title": "Hosts de medios privados",
   "settings.mediaSources.privateHosts.desc": "Los servidores de medios en una red privada, por ejemplo http://10.0.0.5:8080, se rechazan de forma predeterminada para que no sirvan para sondear su red. Indique los de confianza, uno por línea. Solo los superadministradores pueden cambiarlo.",

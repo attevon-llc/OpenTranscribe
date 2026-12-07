@@ -627,6 +627,7 @@ DIAR_NATIVE_MAX_INFLIGHT=2       # max concurrent diarization requests; also the
 #OT_ENGINE_SECRET_FILE=./secrets/ot_engine_internal_secret   # created by every launcher when missing
 #OT_ENGINE_IMAGE=opentranscribe-engine:dev
 #OT_ENGINE_GPU_PROFILE=auto
+#OT_ENGINE_CPU_PROFILE=server    # desktop: half the cores, lower priority (a laptop or desktop)
 #ENGINE_RESERVED_EXTERNAL_MB=
 #ENGINE_BUILD_JOBS=8
 #OT_FORBIDDEN_GPUS=0

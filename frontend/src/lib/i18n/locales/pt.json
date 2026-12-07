@@ -6257,6 +6257,8 @@
   "settings.transcriptionDefaults.save": "Salvar padrões",
   "settings.transcriptionDefaults.saved": "Padrões da instalação salvos",
   "settings.transcriptionDefaults.saveFailed": "Falha ao salvar os padrões",
+  "settings.transcriptionDefaults.verbatimFillers": "Manter palavras de preenchimento (literal)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "Desativado por padrão: as transcrições do Parakeet omitem sons como «hum» e «é». Ative para manter todos os sons, por exemplo em transcrições jurídicas ou de pesquisa. Vale para os arquivos transcritos a partir de agora.",
   "settings.transcriptionDefaults.loadFailed": "Falha ao carregar os padrões",
   "settings.mediaSources.privateHosts.title": "Hosts de mídia privados",
   "settings.mediaSources.privateHosts.desc": "Servidores de mídia em uma rede privada, por exemplo http://10.0.0.5:8080, são recusados por padrão para não servirem para sondar sua rede. Liste os de confiança, um por linha. Somente superadministradores podem alterar isto.",

@@ -187,7 +187,7 @@ class TimeSpan(_message.Message):
     end_s: float
     def __init__(self, start_s: _Optional[float] = ..., end_s: _Optional[float] = ...) -> None: ...
 
-class JobRequest(_message.Message):
+class SubmitRequest(_message.Message):
     __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "declared_duration_s", "asr", "diarization", "external_transcript", "assembly", "priority", "fairness_key", "deadline_s", "required_features", "return_waveform")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
@@ -328,6 +328,24 @@ class JobEvent(_message.Message):
     cancelled: Cancelled
     redact_result: RedactResult
     def __init__(self, accepted: _Optional[_Union[Accepted, _Mapping]] = ..., progress: _Optional[_Union[Progress, _Mapping]] = ..., result: _Optional[_Union[JobResult, _Mapping]] = ..., result_chunk: _Optional[_Union[ResultChunk, _Mapping]] = ..., error: _Optional[_Union[JobError, _Mapping]] = ..., cancelled: _Optional[_Union[Cancelled, _Mapping]] = ..., redact_result: _Optional[_Union[RedactResult, _Mapping]] = ...) -> None: ...
+
+class SubmitResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: JobEvent
+    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
+
+class GetResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: JobEvent
+    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
+
+class RedactResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: JobEvent
+    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
 
 class Accepted(_message.Message):
     __slots__ = ("queue_position", "reattached")
@@ -590,7 +608,7 @@ class CancelRequest(_message.Message):
     job_id: str
     def __init__(self, job_id: _Optional[str] = ...) -> None: ...
 
-class CancelReply(_message.Message):
+class CancelResponse(_message.Message):
     __slots__ = ("found",)
     FOUND_FIELD_NUMBER: _ClassVar[int]
     found: bool
@@ -608,7 +626,7 @@ class ForgetRequest(_message.Message):
     file_ref: str
     def __init__(self, file_ref: _Optional[str] = ...) -> None: ...
 
-class ForgetReply(_message.Message):
+class ForgetResponse(_message.Message):
     __slots__ = ("results_dropped", "journal_entries_dropped", "spool_files_removed")
     RESULTS_DROPPED_FIELD_NUMBER: _ClassVar[int]
     JOURNAL_ENTRIES_DROPPED_FIELD_NUMBER: _ClassVar[int]
@@ -646,7 +664,7 @@ class EmbedItem(_message.Message):
     windows: _containers.RepeatedCompositeFieldContainer[TimeSpan]
     def __init__(self, item_id: _Optional[str] = ..., windows: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ...) -> None: ...
 
-class EmbedReply(_message.Message):
+class EmbedResponse(_message.Message):
     __slots__ = ("vectors", "provenance")
     VECTORS_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
@@ -762,7 +780,7 @@ class RedactRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., intervals: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ..., style: _Optional[_Union[RedactStyle, str]] = ..., fade_ms: _Optional[int] = ..., container_hint: _Optional[str] = ..., output: _Optional[_Union[S3Object, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class MediaProbeRequest(_message.Message):
+class ProbeRequest(_message.Message):
     __slots__ = ("file_ref", "source", "deadline_s", "required_features")
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
@@ -813,7 +831,7 @@ class MediaStream(_message.Message):
     tags: _containers.ScalarMap[str, str]
     def __init__(self, kind: _Optional[_Union[MediaStreamKind, str]] = ..., codec: _Optional[str] = ..., sample_rate: _Optional[int] = ..., channels: _Optional[int] = ..., index: _Optional[int] = ..., bits_per_sample: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., frame_rate: _Optional[float] = ..., frame_count: _Optional[int] = ..., duration_s: _Optional[float] = ..., bit_rate: _Optional[int] = ..., is_default: _Optional[bool] = ..., tags: _Optional[_Mapping[str, str]] = ...) -> None: ...
 
-class MediaProbeResponse(_message.Message):
+class ProbeResponse(_message.Message):
     __slots__ = ("format_name", "major_brand", "duration_s", "streams", "format_long_name", "bit_rate", "tags")
     class TagsEntry(_message.Message):
         __slots__ = ("key", "value")
@@ -985,7 +1003,7 @@ class Gpu(_message.Message):
     profile: str
     def __init__(self, name: _Optional[str] = ..., total_mb: _Optional[int] = ..., profile: _Optional[str] = ...) -> None: ...
 
-class CapacityReply(_message.Message):
+class CapacityResponse(_message.Message):
     __slots__ = ("contract_version", "features", "engine_id", "engine_version", "gpu", "config_sha256", "free_audio_seconds", "queue_depth", "loaded_models", "live_slots_free")
     class QueueDepthEntry(_message.Message):
         __slots__ = ("key", "value")

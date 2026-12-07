@@ -6167,6 +6167,8 @@
   "settings.transcriptionDefaults.save": "Standaardwaarden opslaan",
   "settings.transcriptionDefaults.saved": "Standaardwaarden van de installatie opgeslagen",
   "settings.transcriptionDefaults.saveFailed": "Standaardwaarden opslaan mislukt",
+  "settings.transcriptionDefaults.verbatimFillers": "Stopwoorden behouden (woordelijk)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "Standaard uit: Parakeet-transcripties laten geluiden als \"eh\" en \"uhm\" weg. Zet aan om elk geluid te behouden, bijvoorbeeld voor juridische of onderzoekstranscripties. Geldt voor bestanden die vanaf nu worden getranscribeerd.",
   "settings.transcriptionDefaults.loadFailed": "Standaardwaarden laden mislukt",
   "settings.mediaSources.privateHosts.title": "Privé-mediahosts",
   "settings.mediaSources.privateHosts.desc": "Mediaservers op een privénetwerk, bijvoorbeeld http://10.0.0.5:8080, worden standaard geweigerd zodat ze niet kunnen dienen om uw netwerk af te tasten. Vermeld de servers die u vertrouwt, één per regel. Alleen superbeheerders kunnen dit wijzigen.",

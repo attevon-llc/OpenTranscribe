@@ -390,7 +390,7 @@ def _purge_external_copies(plan: dict[str, Any]) -> list[dict[str, Any]]:
 def _forget_engine_state(file_uuid: str) -> list[dict[str, Any]]:
     """Ask the engine to drop what it holds for the file: cached results, journal, spool.
 
-    One call to the deployment's engine (``Jobs.Forget``); nothing when no engine is mounted.
+    One call to the deployment's engine (``JobsService.Forget``); nothing when no engine is mounted.
     A failure is a residual error, which the erasure receipt reports as PARTIAL, and never
     carries the engine's own text.
     """

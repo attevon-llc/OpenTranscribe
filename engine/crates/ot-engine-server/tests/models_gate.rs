@@ -27,6 +27,11 @@ async fn healthz_and_readyz(dir: &std::path::Path) -> (serde_json::Value, (u16, 
     }));
     let health = serde_json::from_str(&http_get(http, "/healthz", None).await.1).unwrap();
     let ready = http_get(http, "/readyz", None).await;
+    assert_eq!(
+        http_get(http, "/startupz", None).await.0,
+        200,
+        "missing models finish startup: the startup probe must not restart the pod in a loop"
+    );
     let _ = stop.send(());
     done.await.unwrap();
     (health, ready)

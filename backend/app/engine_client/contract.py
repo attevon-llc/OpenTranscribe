@@ -44,7 +44,7 @@ def _same(message: str, fields: Iterable[str], feature: str | None) -> dict[str,
 #: capability of its own (``request_gender`` inside ``diarization``).
 FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same(
-        "JobRequest",
+        "SubmitRequest",
         (
             "job_id",
             "file_ref",
@@ -59,10 +59,10 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         ),
         None,
     ),
-    f"{_PKG}.JobRequest.diarization": "jobs.diarize",
-    f"{_PKG}.JobRequest.external_transcript": "jobs.external_transcript",
-    f"{_PKG}.JobRequest.assembly": "jobs.assembly",
-    f"{_PKG}.JobRequest.return_waveform": "result.waveform",
+    f"{_PKG}.SubmitRequest.diarization": "jobs.diarize",
+    f"{_PKG}.SubmitRequest.external_transcript": "jobs.external_transcript",
+    f"{_PKG}.SubmitRequest.assembly": "jobs.assembly",
+    f"{_PKG}.SubmitRequest.return_waveform": "result.waveform",
     **_same("Source", ("s3", "scratch_path", "presigned_url"), None),
     **_same("S3Object", ("bucket", "key", "version_id"), None),
     **_same("TimeSpan", ("start_s", "end_s"), None),
@@ -166,7 +166,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same("SentencesRequest", ("texts", "language"), "text.sentences"),
     # Media (the sandboxed ffmpeg child, DR-4): each request is one operation; its payload needs
     # the operation's feature, the deadline does not.
-    **_same("MediaProbeRequest", ("file_ref", "source"), "media.probe"),
+    **_same("ProbeRequest", ("file_ref", "source"), "media.probe"),
     **_same(
         "ThumbnailRequest",
         (
@@ -194,7 +194,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     **{
         f"{_PKG}.{message}.{name}": None
         for message in (
-            "MediaProbeRequest",
+            "ProbeRequest",
             "ThumbnailRequest",
             "RenderRequest",
             "StitchRequest",
@@ -217,7 +217,7 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
 }
 
 EngineRequest = (
-    pb.JobRequest
+    pb.SubmitRequest
     | pb.EmbedRequest
     | pb.ClusterRequest
     | pb.ClusterOptions
@@ -228,7 +228,7 @@ EngineRequest = (
     | pb.NerRequest
     | pb.DetectPiiRequest
     | pb.SentencesRequest
-    | pb.MediaProbeRequest
+    | pb.ProbeRequest
     | pb.ThumbnailRequest
     | pb.RenderRequest
     | pb.StitchRequest
@@ -257,11 +257,11 @@ class FeatureNotAdvertisedError(RuntimeError):
         self.missing = missing
 
 
-def check_capacity(reply: pb.CapacityReply) -> frozenset[str]:
+def check_capacity(reply: pb.CapacityResponse) -> frozenset[str]:
     """Return the engine's feature set; raise ``ContractMismatchError`` on another major.
 
     Args:
-        reply: The engine's ``Admin.Capacity`` answer.
+        reply: The engine's ``AdminService.Capacity`` answer.
 
     Returns:
         The features the engine serves.

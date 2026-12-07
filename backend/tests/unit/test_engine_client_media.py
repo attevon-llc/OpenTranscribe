@@ -20,7 +20,7 @@ SOURCE = media.presigned_source("http://minio:9000/media/a.avi?sig")
 
 
 def test_a_probe_maps_streams_and_keeps_absent_values_absent(fake_media_engine):
-    fake_media_engine.probe_reply = pb.MediaProbeResponse(
+    fake_media_engine.probe_reply = pb.ProbeResponse(
         format_name="avi",
         streams=[
             pb.MediaStream(kind=pb.MEDIA_STREAM_KIND_VIDEO, codec="mpeg4"),

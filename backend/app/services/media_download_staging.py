@@ -7,7 +7,6 @@ file moves. ``apply_download_to_media_file`` is the short write phase that follo
 
 from __future__ import annotations
 
-import io
 import logging
 import os
 import shutil
@@ -165,7 +164,7 @@ class MediaStagingMixin:
             imohash = _imohash_of(downloaded.file_path, size, request.url, stage)
             with stage("minio_put"), open(downloaded.file_path, "rb") as source:
                 upload_file_tuned(
-                    file_content=io.BytesIO(source.read()),
+                    file_content=source,
                     file_size=size,
                     object_name=storage_path,
                     content_type=technical.get("content_type", "video/mp4"),

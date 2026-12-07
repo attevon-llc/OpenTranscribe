@@ -81,12 +81,14 @@ struct Env {
     metrics: Arc<Counting>,
     recorder: Arc<Recorder>,
     scratch: tempfile::TempDir,
+    uploads: tempfile::TempDir,
     _spool: tempfile::TempDir,
     _work: tempfile::TempDir,
 }
 
 async fn env(object: Option<Vec<u8>>) -> Env {
     let scratch = tempfile::tempdir().unwrap();
+    let uploads = tempfile::tempdir().unwrap();
     let spool_tmp = tempfile::tempdir().unwrap();
     let store = Arc::new(InMemory::new());
     if let Some(bytes) = object {
@@ -99,6 +101,7 @@ async fn env(object: Option<Vec<u8>>) -> Env {
     let metrics = Arc::new(Counting::default());
     let cfg = IngestConfig {
         scratch_root: scratch.path().to_path_buf(),
+        upload_root: Some(uploads.path().to_path_buf()),
         ssrf: Arc::new(SsrfPolicy::default()),
         http: HttpTimeouts {
             connect: Duration::from_secs(1),
@@ -126,6 +129,7 @@ async fn env(object: Option<Vec<u8>>) -> Env {
         metrics,
         recorder,
         scratch,
+        uploads,
         _spool: spool_tmp,
         _work: work,
     }
@@ -277,6 +281,29 @@ async fn a_canonical_scratch_wav_is_adopted_without_starting_a_child() {
     assert!(
         env.recorder.reaped.lock().unwrap().is_empty(),
         "no child was started"
+    );
+}
+
+#[tokio::test]
+async fn an_upload_under_the_upload_root_is_read_and_cannot_escape_it() {
+    let env = env(None).await;
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../backend/tests/fixtures/media/sample_short.wav");
+    std::fs::copy(&fixture, env.uploads.path().join("up.wav")).unwrap();
+    let job = job();
+    let spec = SourceSpec::ScratchPath(env.uploads.path().join("up.wav"));
+    let fetched = env.ingest.fetch(&spec, &job.handle).await.unwrap();
+    let decoded = env
+        .ingest
+        .decode(fetched, params(PcmFormat::S16), &job.handle)
+        .await
+        .unwrap();
+    assert_eq!(decoded.spool.len_samples(), 160_000);
+    let escape = SourceSpec::ScratchPath(env.uploads.path().join("../../etc/passwd"));
+    let err = env.ingest.fetch(&escape, &job.handle).await.err();
+    assert!(
+        matches!(err, Some(IngestError::Decode(DecodeError::Source(_)))),
+        "{err:?}"
     );
 }
 

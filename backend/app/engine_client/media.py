@@ -120,12 +120,12 @@ def probe(source: pb.Source, *, timeout_s: float) -> ProbedMedia:
         EngineError: The call failed; ``EngineMediaError`` for a broken file.
     """
     require(FEATURE_PROBE)
-    reply = _call(get_client().media_probe, pb.MediaProbeRequest(source=source), timeout_s)
+    reply = _call(get_client().media_probe, pb.ProbeRequest(source=source), timeout_s)
     return probed_media(reply)
 
 
-def probed_media(reply: pb.MediaProbeResponse) -> ProbedMedia:
-    """The :class:`ProbedMedia` of a ``MediaProbeResponse``. Pure."""
+def probed_media(reply: pb.ProbeResponse) -> ProbedMedia:
+    """The :class:`ProbedMedia` of a ``ProbeResponse``. Pure."""
     return ProbedMedia(
         format_name=reply.format_name,
         major_brand=reply.major_brand if reply.HasField("major_brand") else None,

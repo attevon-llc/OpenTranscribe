@@ -6527,6 +6527,8 @@
   "settings.transcriptionDefaults.save": "حفظ القيم الافتراضية",
   "settings.transcriptionDefaults.saved": "تم حفظ القيم الافتراضية للنشر",
   "settings.transcriptionDefaults.saveFailed": "تعذّر حفظ القيم الافتراضية",
+  "settings.transcriptionDefaults.verbatimFillers": "الاحتفاظ بكلمات الحشو (حرفياً)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "متوقف افتراضياً: تحذف نصوص Parakeet أصواتاً مثل «اه» و«امم». فعّله للاحتفاظ بكل صوت، مثلاً في النصوص القانونية أو البحثية. ينطبق على الملفات التي تُفرَّغ من الآن فصاعداً.",
   "settings.transcriptionDefaults.loadFailed": "تعذّر تحميل القيم الافتراضية",
   "settings.mediaSources.privateHosts.title": "مضيفو الوسائط الخاصة",
   "settings.mediaSources.privateHosts.desc": "تُرفض افتراضيًا خوادم الوسائط الموجودة على شبكة خاصة، مثل http://10.0.0.5:8080، حتى لا تُستخدم في استكشاف شبكتك. اذكر الخوادم الموثوقة، واحدًا في كل سطر. يمكن للمسؤولين الأعلى فقط تغيير ذلك.",

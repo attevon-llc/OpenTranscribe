@@ -4,16 +4,16 @@
 use std::collections::{HashMap, HashSet};
 
 use ot_engine_proto::v1::{
-    AsrFamily, AsrOptions, Centroid, DiarizationOptions, DiarizeRecord, JobEvent, JobRequest,
-    JobResult, Priority, Provenance, S3Object, Segment, Source, StageTimings, TimeSpan, Transfer,
-    WaveformResolution, Word, job_event, source,
+    AsrFamily, AsrOptions, Centroid, DiarizationOptions, DiarizeRecord, JobEvent, JobResult,
+    Priority, Provenance, S3Object, Segment, Source, StageTimings, SubmitRequest, TimeSpan,
+    Transfer, WaveformResolution, Word, job_event, source,
 };
 use ot_engine_proto::{CONTRACT_VERSION, FEATURES};
 use proptest::prelude::*;
 use prost::Message;
 
-fn populated_request() -> JobRequest {
-    JobRequest {
+fn populated_request() -> SubmitRequest {
+    SubmitRequest {
         job_id: "5b0e6f9e-2d7c-4b8a-9a43-1f0c2d3e4f50".into(),
         file_ref: "0f8fad5b-d9cb-469f-a165-70867728950e".into(),
         source: Some(Source {
@@ -40,7 +40,7 @@ fn populated_request() -> JobRequest {
         deadline_s: 7200,
         required_features: vec!["jobs.diarize".into()],
         return_waveform: true,
-        ..JobRequest::default()
+        ..SubmitRequest::default()
     }
 }
 
@@ -99,7 +99,7 @@ fn populated_result() -> JobResult {
 #[test]
 fn job_request_round_trips() -> Result<(), prost::DecodeError> {
     let request = populated_request();
-    let decoded = JobRequest::decode(request.encode_to_vec().as_slice())?;
+    let decoded = SubmitRequest::decode(request.encode_to_vec().as_slice())?;
     assert_eq!(decoded, request);
     Ok(())
 }
@@ -187,7 +187,7 @@ fn contract_major_is_one() {
 proptest! {
     #[test]
     fn decoding_arbitrary_bytes_never_panics(bytes in proptest::collection::vec(any::<u8>(), 0..4096)) {
-        let _ = JobRequest::decode(bytes.as_slice());
+        let _ = SubmitRequest::decode(bytes.as_slice());
         let _ = JobEvent::decode(bytes.as_slice());
         let _ = JobResult::decode(bytes.as_slice());
     }

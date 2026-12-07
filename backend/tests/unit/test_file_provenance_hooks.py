@@ -332,7 +332,7 @@ def test_the_cpu_embedding_stage_records_the_extractor_that_ran(
     class _Engine:
         def embed(self, request, *, timeout_s):
             unit = [1.0] + [0.0] * 255
-            return pb.EmbedReply(
+            return pb.EmbedResponse(
                 vectors=[
                     pb.EmbedVector(item_id=i.item_id, vector=unit, windows_used=1)
                     for i in request.items

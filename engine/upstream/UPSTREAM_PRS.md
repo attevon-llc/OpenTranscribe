@@ -32,6 +32,7 @@ them as they are.
 | U2b | scriptrs, speakrs | — | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
 | U3 | speakrs | `v0.8.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
 | U4 | scriptrs | `v0.5.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
+| U14 | cudakit | `v0.3.0` (`ba44686394c7a030f617b11e79a186a6844ff865`) | `patches/cudakit/0001-int8-operands.patch` (commit `7d99658961d9838df0b70a1451f01a357840f3c3`, branch `ot/v080-int8-operands`; `package_dir = "crates/cudakit"`) | `c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2` | host: `matmul::tests::int8_specs_follow_the_cublaslt_imma_rules`; GPU (`CUDAKIT_REQUIRE_GPU=1`): `int8_products_are_exact_for_every_candidate`, `int8_products_accumulate_and_refuse_other_scales` | — | patch ready; **held** until our end-to-end build passes | start of Wave 3 |
 
 U5–U11 and U13 (scriptrs: per-request config on `submit`, a language in the result, a cancel
 handle; L2-A) are proposals with no patch yet. Each opens only on the trigger named in the proposals

@@ -26,6 +26,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.tenant_limits import effective_upload_ceiling
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
@@ -34,6 +35,8 @@ from app.models.watch_source import WatchSourceFile
 from app.services.imohash_service import compute_from_path
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.local_client import LocalWatchClient
+from app.utils.bounded_transfer import TransferBudget
+from app.utils.bounded_transfer import TransferLimitError
 from app.utils.file_hash import check_duplicate_by_imohash
 from app.utils.file_hash import import_tenant_predicate
 from app.utils.file_validation import validate_uploaded_file
@@ -165,7 +168,7 @@ def _mark_skipped(
     # Normalize: too_old → skipped_old, invalid → skipped_invalid
     if reason == "too_old":
         row.status = "skipped_old"
-    elif reason in ("invalid_type", "validation_failed"):
+    elif reason in ("invalid_type", "validation_failed", "too_large"):
         row.status = "skipped_invalid"
     row.skip_reason = reason
     if media_file_id:
@@ -181,7 +184,6 @@ def ingest_prepared_file(
     *,
     filename: str,
     row: WatchSourceFile,
-    size: int | None = None,
 ) -> WatchSourceFile:
     """Run a materialized local file through validate → dedup → MinIO → MediaFile.
 
@@ -199,13 +201,23 @@ def ingest_prepared_file(
     plain-data signature the rule asks for, which changes its public contract —
     tracked as a follow-up, not fixed here.
     """
-    file_size = int(size) if size is not None else os.path.getsize(local_path)
+    # The bytes on disk, never the listing's number: a share can list less than it delivers.
+    file_size = os.path.getsize(local_path)
 
     # 0. The owner must still belong to the tenant this source imports into.
     if disable_if_owner_left_org(db, source):
         row.status = "error"
         row.error_message = OWNER_LEFT_ORG_MESSAGE
         row.processed_at = datetime.now(UTC)
+        db.commit()
+        return row
+
+    # 0b. The file as delivered must fit the tenant's ceiling (a stitched file can be far
+    # larger than any part).
+    org_id_for_cap = int(source.organization_id) if source.organization_id else None
+    cap = effective_upload_ceiling(org_id_for_cap).max_bytes
+    if cap is not None and file_size > cap:
+        _mark_skipped(db, row, "too_large")
         db.commit()
         return row
 
@@ -403,10 +415,13 @@ def _finalize_media_ingest(
     return row
 
 
-def _claim_import(source_id: int, file_info: RemoteFileInfo) -> tuple[int, str, bool] | None:
+def _claim_import(
+    source_id: int, file_info: RemoteFileInfo
+) -> tuple[int, str, bool, int | None] | None:
     """Phase 1 — take the tracking row for this path in a short session.
 
-    Returns ``(row_id, source_type, delete_after_import)`` or ``None`` when the
+    Returns ``(row_id, source_type, delete_after_import, max_bytes)`` (``max_bytes`` is the
+    owner's tenant ceiling, ``None`` = unbounded) or ``None`` when the
     path is already terminal / the source has vanished. Plain scalars only: the
     download that follows must run with no session open.
     """
@@ -425,7 +440,13 @@ def _claim_import(source_id: int, file_info: RemoteFileInfo) -> tuple[int, str, 
             # exactly the window this session must NOT stay open for.
             row.status = "downloading"
         db.flush()
-        return int(row.id), source_type, bool(source.delete_after_import)
+        org_id = int(source.organization_id) if source.organization_id else None
+        return (
+            int(row.id),
+            source_type,
+            bool(source.delete_after_import),
+            effective_upload_ceiling(org_id).max_bytes,
+        )
 
 
 def import_single_file(
@@ -454,13 +475,14 @@ def import_single_file(
     claim = _claim_import(source_id, file_info)
     if claim is None:
         return None
-    row_id, source_type, delete_after_import = claim
+    row_id, source_type, delete_after_import, max_bytes = claim
 
     temp_path: str | None = None
 
     try:
         # Phase 2 — materialize the bytes locally. NO DB session is held here
         # (a no-op for local sources, which are read in place).
+        TransferBudget(max_bytes).check_declared(file_info.size)
         if source_type == "local":
             local_path = file_info.path
         else:
@@ -468,7 +490,7 @@ def import_single_file(
             temp_dir.mkdir(parents=True, exist_ok=True)
             ext = Path(file_info.name).suffix
             temp_path = str(temp_dir / f"watch_{source_id}_{uuid_pkg.uuid4().hex}{ext}")
-            written = client.download_file(file_info.path, temp_path)
+            written = client.download_file(file_info.path, temp_path, max_bytes=max_bytes)
             if written <= 0 or not os.path.exists(temp_path):
                 raise RuntimeError("download produced no bytes")
             local_path = temp_path
@@ -480,9 +502,7 @@ def import_single_file(
             row = db.query(WatchSourceFile).filter(WatchSourceFile.id == row_id).first()
             if source is None or row is None:
                 return None
-            result = ingest_prepared_file(
-                db, source, local_path, filename=file_info.name, row=row, size=file_info.size
-            )
+            result = ingest_prepared_file(db, source, local_path, filename=file_info.name, row=row)
             status = str(result.status)
 
         # Phase 4 — delete the local original if configured. NO session held;
@@ -495,6 +515,12 @@ def import_single_file(
 
         return status
 
+    except TransferLimitError as e:
+        # A file over the tenant's ceiling will be over it on every scan: a terminal skip,
+        # not an error that re-downloads it each time.
+        logger.warning("Watch import skipped %s: %s", file_info.path, e.detail)
+        _record_too_large(source_id, file_info.path)
+        return "skipped_invalid"
     except Exception as e:  # one bad file must not abort the whole scan
         logger.error("Watch import failed for %s: %s", file_info.path, e, exc_info=True)
         _record_error(source_id, file_info.path, str(e))
@@ -566,6 +592,26 @@ def _dispatch_pipeline(media_file: MediaFile, user_id: int, source: WatchSource)
         # still diagnosable via the log below.
         logger.exception("Pipeline dispatch failed for watch import %s", media_file.id)
         return f"Pipeline dispatch failed ({type(e).__name__})"
+
+
+def _record_too_large(source_id: int, remote_path: str) -> None:
+    """Persist the terminal ``too_large`` skip on the tracking row in a fresh transaction."""
+    from app.db.session_utils import session_scope
+
+    try:
+        with session_scope() as db:
+            row = (
+                db.query(WatchSourceFile)
+                .filter(
+                    WatchSourceFile.watch_source_id == source_id,
+                    WatchSourceFile.remote_path == remote_path,
+                )
+                .first()
+            )
+            if row:
+                _mark_skipped(db, row, "too_large")
+    except SQLAlchemyError:
+        logger.exception("Failed to record the oversize skip for %s", remote_path)
 
 
 def _record_error(source_id: int, remote_path: str, message: str) -> None:

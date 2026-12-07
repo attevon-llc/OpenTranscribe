@@ -7,6 +7,7 @@
 )]
 
 use std::collections::BTreeSet;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -23,6 +24,7 @@ const CFG: LaneConfig = LaneConfig {
     queue_size: 4,
     workers: 1,
     backfill_min_share: 0.05,
+    backfill_max_running: None,
 };
 
 fn ready() -> Readiness {
@@ -392,6 +394,53 @@ async fn backfill_yields_to_interactive_while_audio_work_is_queued() {
     busy.0.store(false, Ordering::SeqCst);
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(s.queue_depth(Role::Classify, Class::Backfill), 0);
+    gate.open();
+    assert!(first.await.unwrap().is_ok());
+    assert!(second.await.unwrap().is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_desktop_backfill_cap_holds_a_second_call_with_no_audio_work() {
+    // Two free workers and no audio work: without a cap both backfill calls would run.
+    let gate = Gate::closed();
+    let _release = OpenOnDrop(Arc::clone(&gate));
+    let backends = Backends {
+        classifiers: vec![Arc::new(FakeClassifier::gated("slow", Arc::clone(&gate)))],
+        ..Backends::default()
+    };
+    let idle = Arc::new(Busy(AtomicBool::new(false)));
+    let cfg = LaneConfig {
+        workers: 2,
+        backfill_max_running: NonZeroUsize::new(1),
+        ..CFG
+    };
+    let s = Arc::new(
+        TextService::start_with(
+            backends,
+            &RoleSelection::All,
+            cfg,
+            ready(),
+            idle as Arc<dyn AudioBacklog>,
+        )
+        .unwrap(),
+    );
+    let backfill = Admit {
+        class: Class::Backfill,
+        key: FairnessKey::default(),
+    };
+    let call = || {
+        let s = Arc::clone(&s);
+        tokio::spawn(async move { s.classify(backfill, "slow", vec!["a".into()]).await })
+    };
+    let first = call();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let second = call();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        s.queue_depth(Role::Classify, Class::Backfill),
+        1,
+        "the second backfill call waits for the first"
+    );
     gate.open();
     assert!(first.await.unwrap().is_ok());
     assert!(second.await.unwrap().is_ok());

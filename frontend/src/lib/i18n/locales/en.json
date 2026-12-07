@@ -6167,6 +6167,8 @@
   "settings.transcriptionDefaults.save": "Save defaults",
   "settings.transcriptionDefaults.saved": "Deployment defaults saved",
   "settings.transcriptionDefaults.saveFailed": "Failed to save the deployment defaults",
+  "settings.transcriptionDefaults.verbatimFillers": "Keep filler words (verbatim)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "Off by default: Parakeet transcripts leave out sounds such as \"um\" and \"uh\". Turn on to keep every sound, for example for legal or research transcripts. Applies to files transcribed from now on.",
   "settings.transcriptionDefaults.loadFailed": "Failed to load the deployment defaults",
   "settings.mediaSources.privateHosts.title": "Private media hosts",
   "settings.mediaSources.privateHosts.desc": "Media servers on a private network, for example http://10.0.0.5:8080, are refused by default so they cannot be used to probe your network. List the ones you trust, one per line. Only super administrators can change this.",

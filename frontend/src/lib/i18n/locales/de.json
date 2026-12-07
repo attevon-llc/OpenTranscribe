@@ -6167,6 +6167,8 @@
   "settings.transcriptionDefaults.save": "Standardwerte speichern",
   "settings.transcriptionDefaults.saved": "Standardwerte der Installation gespeichert",
   "settings.transcriptionDefaults.saveFailed": "Die Standardwerte konnten nicht gespeichert werden",
+  "settings.transcriptionDefaults.verbatimFillers": "Füllwörter beibehalten (wörtlich)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "Standardmäßig aus: Parakeet-Transkripte lassen Laute wie „äh“ und „ähm“ weg. Einschalten, um jeden Laut zu behalten, etwa für juristische oder wissenschaftliche Transkripte. Gilt für Dateien, die ab jetzt transkribiert werden.",
   "settings.transcriptionDefaults.loadFailed": "Die Standardwerte konnten nicht geladen werden",
   "settings.mediaSources.privateHosts.title": "Private Medienhosts",
   "settings.mediaSources.privateHosts.desc": "Medienserver in einem privaten Netzwerk, zum Beispiel http://10.0.0.5:8080, werden standardmäßig abgelehnt, damit sie nicht zum Ausspähen des Netzwerks dienen. Tragen Sie vertrauenswürdige Server ein, einen pro Zeile. Nur Super-Administratoren können dies ändern.",

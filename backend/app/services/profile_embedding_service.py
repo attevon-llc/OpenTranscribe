@@ -58,7 +58,8 @@ def _clear_profile_embedding_from_opensearch(profile_uuid: str) -> None:
     try:
         from app.services.opensearch_service import remove_profile_embedding
 
-        remove_profile_embedding(profile_uuid)
+        if not remove_profile_embedding(profile_uuid):
+            logger.warning(f"Profile {profile_uuid} embedding was not removed from OpenSearch")
     except _OPENSEARCH_ERRORS as e:
         logger.warning(
             f"Could not clear profile {profile_uuid} embedding from OpenSearch: {e}", exc_info=True

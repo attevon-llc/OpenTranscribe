@@ -92,29 +92,20 @@ def validate_file_size_for_tenant(file_size: int, organization_id: int | None) -
     if not file_size or file_size <= 0:
         return
 
-    from app.core.config import settings as app_settings
-    from app.core.tenant_limits import resolve_upload_limits
+    from app.core.tenant_limits import effective_upload_ceiling
 
-    ceiling = app_settings.MAX_UPLOAD_BYTES
+    ceiling = effective_upload_ceiling(organization_id)
+    if ceiling.max_bytes is None or file_size <= ceiling.max_bytes:
+        return
+
+    gigabytes = ceiling.max_bytes / (1024**3)
     detail = (
-        f"File exceeds the maximum upload size of {ceiling / (1024**3):.1f} GB." if ceiling else ""
+        f"File exceeds your plan's maximum upload size of {gigabytes:.1f} GB. "
+        "Upgrade your plan to upload larger files."
+        if ceiling.from_tier
+        else f"File exceeds the maximum upload size of {gigabytes:.1f} GB."
     )
-
-    limits = resolve_upload_limits(organization_id)
-    tier_ceiling = limits.max_file_bytes if limits is not None else None
-    # A per-tier ceiling only ever tightens the global one, never loosens it.
-    if tier_ceiling is not None and (ceiling is None or tier_ceiling < ceiling):
-        ceiling = tier_ceiling
-        detail = (
-            f"File exceeds your plan's maximum upload size of "
-            f"{ceiling / (1024**3):.1f} GB. Upgrade your plan to upload larger files."
-        )
-
-    if ceiling is not None and file_size > ceiling:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=detail,
-        )
+    raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=detail)
 
 
 def create_media_file_record(

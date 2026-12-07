@@ -6257,6 +6257,8 @@
   "settings.transcriptionDefaults.save": "Enregistrer les valeurs par défaut",
   "settings.transcriptionDefaults.saved": "Valeurs par défaut du déploiement enregistrées",
   "settings.transcriptionDefaults.saveFailed": "Échec de l'enregistrement des valeurs par défaut",
+  "settings.transcriptionDefaults.verbatimFillers": "Conserver les mots de remplissage (verbatim)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "Désactivé par défaut : les transcriptions Parakeet omettent les sons comme « euh » et « hum ». Activez pour conserver chaque son, par exemple pour des transcriptions juridiques ou de recherche. S'applique aux fichiers transcrits à partir de maintenant.",
   "settings.transcriptionDefaults.loadFailed": "Échec du chargement des valeurs par défaut",
   "settings.mediaSources.privateHosts.title": "Hôtes média privés",
   "settings.mediaSources.privateHosts.desc": "Les serveurs média situés sur un réseau privé, par exemple http://10.0.0.5:8080, sont refusés par défaut pour qu'ils ne servent pas à sonder votre réseau. Listez ceux de confiance, un par ligne. Seuls les super-administrateurs peuvent modifier ceci.",

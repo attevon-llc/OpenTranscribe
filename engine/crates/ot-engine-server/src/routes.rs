@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 
+use ot_engine_config::EngineRole;
 use ot_engine_core::dag::Pipeline;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::registry::Forgettable;
@@ -35,19 +36,19 @@ pub struct RouteCtx<'a> {
 /// What the registrations contribute.
 #[derive(Default)]
 pub struct Components {
-    /// The pipeline `Jobs.Submit` runs. At most one; `None` serves no jobs.
-    pub job_pipeline: Option<Pipeline<pb::JobRequest, pb::JobResult>>,
+    /// The pipeline `JobsService.Submit` runs. At most one; `None` serves no jobs.
+    pub job_pipeline: Option<Pipeline<pb::SubmitRequest, pb::JobResult>>,
     /// Features advertised beyond the server's own (`admin.capacity`, `jobs.forget`, and
     /// `result.chunked` with a job pipeline).
     pub features: Vec<&'static str>,
-    /// Holders of per-file data that `Jobs.Forget` must clear.
+    /// Holders of per-file data that `JobsService.Forget` must clear.
     pub forgetters: Vec<Arc<dyn Forgettable>>,
     /// Additional gRPC services (`Embed`, later `Media`), behind the internal secret.
     pub grpc: tonic::service::Routes,
     /// Additional HTTP routes (the compatible routes), behind the secret when
     /// `auth.compat_routes_require_secret` is set.
     pub http: axum::Router,
-    /// Models loaded and ready, for `/healthz` and `Admin.Capacity`.
+    /// Models loaded and ready, for `/healthz` and `AdminService.Capacity`.
     pub loaded_models: Vec<String>,
     /// Fields merged into the `/healthz` body (the diar-native compatible fields the backend
     /// client reads). A field the server itself writes is never overwritten.
@@ -58,6 +59,13 @@ pub struct Components {
     /// The diarizer's and recogniser's parts of the job pipeline, which `serve::bind` builds
     /// after every registration ([`crate::jobs::install`]).
     pub jobs: crate::jobs::JobParts,
+    /// The speech recognition models `POST /v1/audio/transcriptions` serves; the first is the
+    /// default (`whisper-1`).
+    pub transcription_models: Vec<String>,
+    /// The embedders `POST /v1/embeddings` serves, by model id.
+    pub embedding_models: Vec<String>,
+    /// Models served over the Open Inference Protocol v2 (`crate::oip`), REST and gRPC.
+    pub oip: Vec<Arc<dyn crate::oip::Model>>,
     /// The card and its VRAM governor, opened by the first registration that needs them and
     /// shared by every model after it.
     pub card: Option<crate::gpu_glue::CardLedger>,
@@ -66,16 +74,26 @@ pub struct Components {
     pub media: Option<Arc<crate::ingest::audio::AudioIngest>>,
 }
 
-/// The engine's registrations: the media child and the `Media` service (L1-D); speakrs
-/// diarization, `Embed` and the compatible routes (L1-E);
-/// native Whisper speech recognition (LN-D); the `Text` service by role (RF-T1).
+/// The engine's registrations: the media child and the `Media` service (L1-D), always; and, each
+/// only when `server.roles` serves its part, speakrs diarization, `Embed` and the compatible
+/// routes (L1-E), native Whisper speech recognition (LN-D) and the `Text` service by role
+/// (RF-T1). A part that is not served loads no model, so it neither holds VRAM nor keeps
+/// `/readyz` at 503.
 ///
 /// # Errors
 ///
 /// The first registration that fails.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     crate::media::register(ctx, components)?;
-    crate::diar::register(ctx, components)?;
-    crate::asr::register(ctx, components)?;
-    crate::text::register(ctx, components)
+    let roles = &ctx.settings.config.server.roles;
+    if EngineRole::Diarization.served_by(roles) {
+        crate::diar::register(ctx, components)?;
+    }
+    if EngineRole::Asr.served_by(roles) {
+        crate::asr::register(ctx, components)?;
+    }
+    if EngineRole::Text.served_by(roles) {
+        crate::text::register(ctx, components)?;
+    }
+    Ok(())
 }

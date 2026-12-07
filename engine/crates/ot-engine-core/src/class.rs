@@ -30,7 +30,7 @@ impl Class {
         }
     }
 
-    /// The label value used in metrics and in `CapacityReply.queue_depth`.
+    /// The label value used in metrics and in `CapacityResponse.queue_depth`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {

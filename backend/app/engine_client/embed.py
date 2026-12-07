@@ -1,4 +1,4 @@
-"""``Embed.Embed``: speaker vectors for windows of one stored recording (plan Wave E §1.3).
+"""``EmbedService.Embed``: speaker vectors for windows of one stored recording (plan Wave E §1.3).
 
 The one Python entry point to the engine's batched ``Embed`` call. The voiceprint upgrade, the
 review queue's re-embed and the engine voiceprint extractor all call :func:`embed_items`;
@@ -10,7 +10,7 @@ nothing else builds an ``EmbedRequest``.
 * The reply's provenance is the fingerprint (:class:`EmbedFingerprint`): ``diarization_model``
   is the engine's ``repository@revision`` of the community-1 export, which embeds too.
 * The call goes over the process's one ``EngineClient`` (``client.get_client``): one channel,
-  the cached and checked ``Admin.Capacity``, and the feature stamp. A failure raises the typed
+  the cached and checked ``AdminService.Capacity``, and the feature stamp. A failure raises the typed
   ``errors.EngineError`` that ``errors.error_from_rpc`` builds, carrying the gRPC status name
   and, when the engine attached ``google.rpc.RetryInfo``
   (https://grpc.io/docs/guides/error/), the delay it asked for. The caller maps statuses to
@@ -18,7 +18,7 @@ nothing else builds an ``EmbedRequest``.
 * The deadline is the gRPC call deadline (``timeout=``), which is how gRPC propagates one
   (https://grpc.io/docs/guides/deadlines/): ``EmbedRequest`` has no ``deadline_s`` field.
 * ``job_id`` is logged with the call. ``EmbedRequest`` has no idempotency key (unlike
-  ``JobRequest``), so a retried call recomputes; the upgrade stays idempotent because every
+  ``SubmitRequest``), so a retried call recomputes; the upgrade stays idempotent because every
   vector is written under its speaker's uuid.
 """
 
@@ -153,7 +153,7 @@ def embed_items(
     return _results(reply, [item.ref for item in items]), _fingerprint(reply.provenance)
 
 
-def _results(reply: pb.EmbedReply, refs: list[str]) -> list[EmbedResult]:
+def _results(reply: pb.EmbedResponse, refs: list[str]) -> list[EmbedResult]:
     by_ref = {vector.item_id: vector for vector in reply.vectors}
     out: list[EmbedResult] = []
     for ref in refs:

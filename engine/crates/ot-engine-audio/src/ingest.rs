@@ -48,6 +48,10 @@ pub enum SourceSpec {
 pub struct IngestConfig {
     /// `scratch.root`.
     pub scratch_root: PathBuf,
+    /// `openai.upload_dir`: the engine's own uploads (the OpenAI-compatible transcription
+    /// facade spools a request's file there). A scratch path under it is read from it, on the
+    /// scratch root's rules; `None` reads only the scratch root.
+    pub upload_root: Option<PathBuf>,
     /// The URL fence (`decode.allowed_hosts`).
     pub ssrf: Arc<SsrfPolicy>,
     /// Timeouts and retries of every HTTP call.
@@ -221,11 +225,11 @@ impl Ingest {
     ) -> Result<(Arc<dyn MediaSource>, Option<Arc<ScratchFileSource>>), DecodeError> {
         match spec {
             SourceSpec::ScratchPath(path) => {
-                let file = Arc::new(ScratchFileSource::open(
-                    &self.cfg.scratch_root,
-                    Path::new(path),
-                    bytes,
-                )?);
+                let root = match &self.cfg.upload_root {
+                    Some(uploads) if path.starts_with(uploads) => uploads,
+                    _ => &self.cfg.scratch_root,
+                };
+                let file = Arc::new(ScratchFileSource::open(root, Path::new(path), bytes)?);
                 Ok((Arc::clone(&file) as Arc<dyn MediaSource>, Some(file)))
             }
             SourceSpec::PresignedUrl(url) => {

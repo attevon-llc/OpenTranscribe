@@ -6257,6 +6257,8 @@
   "settings.transcriptionDefaults.save": "Salva i valori predefiniti",
   "settings.transcriptionDefaults.saved": "Valori predefiniti dell'installazione salvati",
   "settings.transcriptionDefaults.saveFailed": "Impossibile salvare i valori predefiniti",
+  "settings.transcriptionDefaults.verbatimFillers": "Mantieni i riempitivi (verbatim)",
+  "settings.transcriptionDefaults.verbatimFillersHelp": "Disattivato per impostazione predefinita: le trascrizioni di Parakeet omettono suoni come «ehm» e «mmm». Attivalo per mantenere ogni suono, ad esempio per trascrizioni legali o di ricerca. Vale per i file trascritti da ora in poi.",
   "settings.transcriptionDefaults.loadFailed": "Impossibile caricare i valori predefiniti",
   "settings.mediaSources.privateHosts.title": "Host multimediali privati",
   "settings.mediaSources.privateHosts.desc": "I server multimediali in una rete privata, ad esempio http://10.0.0.5:8080, sono rifiutati per impostazione predefinita perché non servano a sondare la rete. Elenca quelli di cui ti fidi, uno per riga. Solo i super amministratori possono modificarlo.",

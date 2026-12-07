@@ -898,6 +898,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/engine-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Engine Roles
+         * @description Each engine role's health and how many tasks wait on it.
+         */
+        get: operations["get_engine_roles_api_admin_engine_roles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/engine-settings": {
         parameters: {
             query?: never;
@@ -16840,6 +16860,37 @@ export interface components {
             email: string;
         };
         /**
+         * EngineRoleStatus
+         * @description One engine role as the admin sees it.
+         *
+         *     ``label`` and ``state_display`` are English display text; the SPA translates by ``role``
+         *     and ``state`` and falls back to them. ``detail`` is the engine's own reason, operators only.
+         */
+        EngineRoleStatus: {
+            /** Detail */
+            detail?: string | null;
+            /** Label */
+            label: string;
+            /** Ready */
+            ready: boolean;
+            /** Role */
+            role: string;
+            /** State */
+            state: string;
+            /** State Display */
+            state_display: string;
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * EngineRolesResponse
+         * @description Every role, in the engine contract's order.
+         */
+        EngineRolesResponse: {
+            /** Roles */
+            roles: components["schemas"]["EngineRoleStatus"][];
+        };
+        /**
          * EngineSettingValue
          * @description One engine setting's effective value and where it came from.
          */
@@ -27415,6 +27466,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_engine_roles_api_admin_engine_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineRolesResponse"];
                 };
             };
         };

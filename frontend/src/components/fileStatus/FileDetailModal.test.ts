@@ -161,3 +161,32 @@ describe('FileDetailModal — how the file was processed (#1229)', () => {
     expect(container.querySelector('.processing-provenance')).toBeNull();
   });
 });
+
+describe('FileDetailModal — a task waiting on an engine role', () => {
+  it('says which role and why, as waiting rather than as an error', () => {
+    const { container } = renderModal({
+      task_type: 'search_indexing',
+      status: 'waiting',
+      progress: null,
+      error_message: 'Waiting for search embeddings: the engine has not loaded it yet',
+      waiting_for: 'text.embed',
+      waiting_reason: 'not_ready',
+      waiting_display: 'Waiting for search embeddings: the engine has not loaded it yet',
+    });
+
+    const waiting = container.querySelector('.task-waiting');
+    expect(waiting?.textContent?.trim()).toBe(
+      'Waiting for search embeddings: the engine has not loaded it yet'
+    );
+    expect(container.querySelector('.task-error')).toBeNull();
+    const card = container.querySelector('.task-metadata-card');
+    expect(card?.querySelector('.status-badge')?.textContent?.trim()).toBe('Waiting');
+  });
+
+  it('still shows a plain failure as an error', () => {
+    const { container } = renderModal({ status: 'failed', error_message: 'Processing failed' });
+
+    expect(container.querySelector('.task-waiting')).toBeNull();
+    expect(container.querySelector('.task-error')?.textContent?.trim()).toBe('Processing failed');
+  });
+});

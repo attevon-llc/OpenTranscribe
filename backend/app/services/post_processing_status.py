@@ -53,7 +53,9 @@ logger = logging.getLogger(__name__)
 _KEY = "post_processing:{file_id}"
 _RUN_FIELD = "_run_at"
 
-_FAILED_STATUSES = frozenset({"error", "failed"})
+# "waiting": the step parked on an engine role (``engine_roles``). It did not finish, so the card
+# must not say it did; the file's task list names the role, and the re-driven run reports anew.
+_FAILED_STATUSES = frozenset({"error", "failed", "waiting"})
 _SKIPPED_STATUSES = frozenset({"skipped", "disabled", "not_configured", "not_found"})
 
 # Last write wins per task, and a write older than the run it would land in is dropped.

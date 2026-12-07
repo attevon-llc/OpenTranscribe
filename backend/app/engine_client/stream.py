@@ -8,6 +8,8 @@ iterates it: a small watcher thread reads them every ``poll_s`` and acts on the 
   within ``cancel_grace_s`` the stream is dropped here and the task still stands down.
 * **Worker shutdown.** The stream is detached (the engine keeps the job) and the task is
   requeued; the redelivery submits the same ``job_id`` and reattaches (contract: ``JobsService.Submit``).
+* **Any other early end** (an exception on this side, a broken stream, a typed engine failure):
+  ``JobsService.Cancel`` is sent, so a job nobody follows any more does not keep its GPU lease.
 """
 
 from __future__ import annotations
@@ -88,6 +90,21 @@ class _Watcher(threading.Thread):
             logger.warning("JobsService.Cancel for %s failed", self._job_id, exc_info=True)
 
 
+def _cancel_left_behind(client: EngineClient, job_id: str) -> None:
+    """Cancel a job this task stopped following for any reason but a worker shutdown.
+
+    Without it, a failure on this side (a progress write, a broken stream) failed the file while
+    the engine job kept running and held its GPU lease. Cancelling a job the engine already ended
+    is harmless; a failed cancel is logged, the task's own outcome is not changed by it.
+    """
+    try:
+        client.cancel(job_id)
+    except Exception:  # boundary: the caller's exception, or its result, must win
+        logger.warning(
+            "JobsService.Cancel for %s after the stream ended early failed", job_id, exc_info=True
+        )
+
+
 def consume_job(
     client: EngineClient,
     request: pb.SubmitRequest,
@@ -121,14 +138,17 @@ def consume_job(
         shutting_down=shutting_down,
     )
     watcher.start()
+    ended = False
     try:
         for event in stream:
             kind = event.WhichOneof("kind")
             if kind == "progress":
                 throttle.on_progress(event.progress)
             elif kind == "result":
+                ended = True
                 return event.result
             elif kind == "cancelled":
+                ended = True
                 raise TranscriptionCancelledError("cancelled by user; the engine ended the job")
     except EngineCancelledError as detached:
         if watcher.cancel_forwarded:
@@ -141,6 +161,8 @@ def consume_job(
     finally:
         watcher.stop()
         watcher.join(timeout=poll_s + 1)
+        if not (ended or watcher.cancel_forwarded or watcher.detached_for_shutdown):
+            _cancel_left_behind(client, request.job_id)
     raise EngineUnavailableError(
         "the engine's stream ended without a terminal event", status="UNAVAILABLE"
     )

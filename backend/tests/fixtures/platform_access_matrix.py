@@ -178,6 +178,12 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "allowlist; no mail configuration identity, credentials or tenant content (issue #1265)",
     ),
     (
+        r"^GET /api/admin/engine-roles$",
+        "platform-ops",
+        "per-role engine health and a count of tasks waiting on each role; role names, states "
+        "and counts only, never which files or whose",
+    ),
+    (
         r"^\w+ /api/admin/privacy-policy",
         "settings",
         "the deployment's voiceprint and gender switches and their purge (issue #1280); returns "

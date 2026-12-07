@@ -183,6 +183,38 @@ def test_file_detailed_status_task_rows_do_not_echo_the_raw_error(
     assert sentinel not in response.text
 
 
+def test_file_detailed_status_names_the_engine_role_a_task_waits_for(
+    client, user_token_headers, normal_user, db_session
+):
+    """A task parked on an engine role says which role and why, pre-formatted (engine_roles)."""
+    from app.models.media import Task
+
+    mf = _make_file(db_session, normal_user, file_status="completed", filename="waits.wav")
+    task = Task(
+        id=f"task-waiting-{uuid.uuid4()}",
+        user_id=normal_user.id,
+        media_file_id=mf.id,
+        task_type="search_indexing",
+        status="waiting",
+        error_message=(
+            "Waiting for search embeddings: the engine has not loaded it yet [text.embed/not_ready]"
+        ),
+    )
+    db_session.add(task)
+    db_session.commit()
+
+    response = client.get(f"/api/my-files/{mf.uuid}/status", headers=user_token_headers)
+
+    assert response.status_code == status.HTTP_200_OK
+    (row,) = response.json()["task_details"]
+    assert row["status"] == "waiting"
+    assert row["waiting_for"] == "text.embed"
+    assert row["waiting_reason"] == "not_ready"
+    expected = "Waiting for search embeddings: the engine has not loaded it yet"
+    assert row["waiting_display"] == expected
+    assert row["error_message"] == expected
+
+
 def test_file_detailed_status_other_user_is_concealed_as_404(
     client, other_user_auth_headers, normal_user, db_session
 ):

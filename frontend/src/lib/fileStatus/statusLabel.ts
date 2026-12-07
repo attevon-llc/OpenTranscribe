@@ -11,6 +11,7 @@ const STATUS_KEYS: Record<string, string> = {
   error: 'common.error',
   failed: 'fileStatus.failed',
   in_progress: 'fileStatus.inProgress',
+  waiting: 'fileStatus.waiting',
   cancelling: 'common.cancelling',
   cancelled: 'common.cancelled',
   orphaned: 'common.orphaned',

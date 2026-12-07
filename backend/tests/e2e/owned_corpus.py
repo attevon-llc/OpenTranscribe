@@ -46,7 +46,6 @@ uses ``owned_transcribed_file``, which goes through the real scan.
 
 from __future__ import annotations
 
-import time
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -144,48 +143,19 @@ CHUNKS_INDEXED_TIMEOUT_S = 120.0
 
 
 def _wait_for_chunks_indexed(file_uuid: str, timeout: float = CHUNKS_INDEXED_TIMEOUT_S) -> int:
-    """Poll OpenSearch directly until *file_uuid* has transcript chunks.
+    """Wait until *file_uuid* has transcript chunks; fail fast on a stuck indexing task.
 
-    Deliberately NOT ``GET /api/search``: OpenSearch is what converges, and the
-    search route once cached a "nothing indexed yet" answer for five minutes (that
-    cache was removed, concurrency audit L8). Same shape as
-    ``tests/fixtures/search_corpus_stack.py::_wait_for_indexed``.
+    ``tests/fixtures/index_wait.py`` polls OpenSearch directly (never ``GET /api/search``) and
+    stops at once, naming the row, when the file's indexing task is waiting on the engine or
+    failed. A search test running against an unindexed file would fail with a message about the
+    UI; failing here names the real cause.
 
     Returns:
         The chunk count once it is non-zero.
-
-    Raises:
-        AssertionError: on timeout, or when no OpenSearch client is configured.
-            A search test running against an unindexed file would fail with a
-            message about the UI; failing here names the real cause.
     """
-    from app.core.config import settings
-    from app.services.opensearch_service import get_opensearch_client
-    from app.services.search.plane_queries import chunk_plane_query
+    from tests.fixtures.index_wait import wait_for_chunks_indexed
 
-    client = get_opensearch_client()
-    assert client is not None, (
-        "OpenSearch client unavailable — the owned file cannot be verified as searchable"
-    )
-
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        client.indices.refresh(index=settings.OPENSEARCH_CHUNKS_INDEX)
-        count = int(
-            client.count(
-                index=settings.OPENSEARCH_CHUNKS_INDEX,
-                body={"query": chunk_plane_query(file_uuid)},
-            ).get("count", 0)
-        )
-        if count > 0:
-            return count
-        # Pure index polling — no Playwright page exists here, so there is no
-        # locator to auto-wait on and the sleep IS the poll interval (issue #431).
-        time.sleep(2.0)
-    raise AssertionError(
-        f"owned file {file_uuid} never got transcript chunks indexed within {timeout}s. "
-        "Search assertions against it would be measuring an empty index."
-    )
+    return wait_for_chunks_indexed([file_uuid], timeout=timeout)[file_uuid]
 
 
 @pytest.fixture(scope="session")

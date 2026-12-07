@@ -11,6 +11,7 @@ from kombu.exceptions import OperationalError as KombuOperationalError
 from redis.exceptions import RedisError
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
 from app.core.env import env_bool
@@ -26,26 +27,16 @@ _LEGAL_REFUSAL_CATEGORY = ErrorCategory.LEGAL_ACCEPTANCE_REQUIRED.value
 
 logger = logging.getLogger(__name__)
 
+#: Celery states of the active task that mean nothing is running for the file any more.
+_STUCK_STATES = frozenset({"FAILURE", "REVOKED", "RETRY"})
 
-def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> list[int]:
-    """Find files that appear to be stuck in processing or pending.
 
-    Uses a single SQL query with OR conditions instead of 4 separate queries,
-    and loads only the columns needed for the Celery status check.
-
-    Args:
-        db: Database session
-        stuck_threshold_hours: Hours (float) after which a file is considered stuck
-
-    Returns:
-        List of file IDs that appear stuck
-    """
+def _candidates(db: Session, stuck_threshold_hours: float) -> Query[MediaFile]:
+    """Files that may be stuck: the query both the scan and the one-file read start from."""
     from sqlalchemy.orm import load_only
 
     threshold_time = datetime.now(UTC) - timedelta(hours=stuck_threshold_hours)
-
-    # Single query: all candidate stuck files (processing, pending, error, orphaned)
-    candidates = (
+    return (
         db.query(MediaFile)
         .options(
             load_only(
@@ -53,6 +44,8 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
                 MediaFile.status,
                 MediaFile.active_task_id,
                 MediaFile.retry_count,
+                # Read by apply_processing_status when a SUCCESS is promoted.
+                MediaFile.is_quarantined,
             )
         )
         .filter(
@@ -73,39 +66,113 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
             # A file the legal processing gate refused would only be refused again.
             MediaFile.error_category.is_distinct_from(_LEGAL_REFUSAL_CATEGORY),
         )
-        .all()
     )
 
-    stuck_file_ids: list[int] = []
-    for file in candidates:
-        # For failed files, check retry eligibility
-        if file.status == FileStatus.ERROR and not system_settings_service.should_retry_file(
-            db, int(file.retry_count or 0)
-        ):
-            continue
 
-        # Double-check by querying Celery task status if we have an active task ID
-        active_task_id = file.active_task_id
-        if active_task_id:
-            try:
-                task_result = AsyncResult(str(active_task_id))
-                if task_result.state in ["FAILURE", "REVOKED", "RETRY"]:
-                    stuck_file_ids.append(int(file.id))
-                elif task_result.state == "SUCCESS":
-                    # Task completed but file status wasn't updated
-                    file.status = FileStatus.COMPLETED
-                    file.active_task_id = None
-                    file.task_started_at = None
-                    db.commit()
-            except (RedisError, KombuOperationalError, SQLAlchemyError) as e:
-                logger.warning(
-                    f"Could not check task status for {active_task_id}: {e}", exc_info=True
-                )
-                stuck_file_ids.append(int(file.id))
-        else:
+def _celery_state(file: MediaFile) -> str | None:
+    """Celery's state of the file's active task; None when there is no task or no answer."""
+    active_task_id = file.active_task_id
+    if not active_task_id:
+        return None
+    try:
+        task_result = AsyncResult(str(active_task_id))
+        return str(task_result.state)
+    except (RedisError, KombuOperationalError) as e:
+        logger.warning(f"Could not check task status for {active_task_id}: {e}", exc_info=True)
+        return None
+
+
+def _has_transcript(db: Session, file_id: int) -> bool:
+    from sqlalchemy import exists
+    from sqlalchemy import select
+
+    from app.models.media import TranscriptSegment
+
+    return bool(db.scalar(select(exists().where(TranscriptSegment.media_file_id == file_id))))
+
+
+def _retry_exhausted(db: Session, file: MediaFile) -> bool:
+    return file.status == FileStatus.ERROR and not system_settings_service.should_retry_file(
+        db, int(file.retry_count or 0)
+    )
+
+
+def is_file_stuck(db: Session, file_id: int, stuck_threshold_hours: float = 2.0) -> bool:
+    """Whether one file looks stuck, by the scan's own rules. Reads only; writes nothing.
+
+    For a request about one file: the deployment-wide :func:`check_for_stuck_files` asks Celery
+    about every candidate of every user and commits status changes, which is the recovery
+    sweep's job, not a GET's. A task that SUCCEEDED counts as stuck only without a transcript.
+    """
+    file = _candidates(db, stuck_threshold_hours).filter(MediaFile.id == file_id).first()
+    if file is None or _retry_exhausted(db, file):
+        return False
+    if not file.active_task_id:
+        return True
+    state = _celery_state(file)
+    if state is None or state in _STUCK_STATES:
+        return True
+    return state == "SUCCESS" and not _has_transcript(db, file_id)
+
+
+def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> list[int]:
+    """Find files that appear to be stuck in processing or pending; repair finished ones.
+
+    Uses a single SQL query with OR conditions instead of 4 separate queries,
+    and loads only the columns needed for the Celery status check. A file whose task
+    SUCCEEDED and whose transcript exists is marked COMPLETED here (and commits); the
+    read-only one-file form is :func:`is_file_stuck`.
+
+    Args:
+        db: Database session
+        stuck_threshold_hours: Hours (float) after which a file is considered stuck
+
+    Returns:
+        List of file IDs that appear stuck
+    """
+    stuck_file_ids: list[int] = []
+    for file in _candidates(db, stuck_threshold_hours).all():
+        if _retry_exhausted(db, file):
+            continue
+        if not file.active_task_id:
+            stuck_file_ids.append(int(file.id))
+            continue
+        state = _celery_state(file)
+        if state is None or state in _STUCK_STATES:
+            stuck_file_ids.append(int(file.id))
+        elif state == "SUCCESS" and not _promoted(db, file):
+            # SUCCESS of whatever task last made a row is not a transcript: several
+            # return a plain dict on cancel, supersede or error. Recovery takes it.
             stuck_file_ids.append(int(file.id))
 
     return stuck_file_ids
+
+
+def _promoted(db: Session, file: MediaFile) -> bool:
+    """:func:`_promote_if_transcribed`, with a failed write read as "not promoted" (stuck)."""
+    try:
+        return _promote_if_transcribed(db, file)
+    except SQLAlchemyError:
+        db.rollback()
+        logger.warning("Could not mark file %s completed", file.id, exc_info=True)
+        return False
+
+
+def _promote_if_transcribed(db: Session, file: MediaFile) -> bool:
+    """Mark ``file`` COMPLETED when its task succeeded AND its transcript exists; commits.
+
+    The write goes through ``apply_processing_status`` so a file under takedown keeps showing
+    QUARANTINED. Returns False, changing nothing, when there is no transcript.
+    """
+    from app.services.takedown_service import apply_processing_status
+
+    if not _has_transcript(db, int(file.id)):
+        return False
+    apply_processing_status(file, FileStatus.COMPLETED)
+    file.active_task_id = None
+    file.task_started_at = None
+    db.commit()
+    return True
 
 
 def _start_transcription_task(file_uuid: str, file_id: int, task_description: str) -> None:

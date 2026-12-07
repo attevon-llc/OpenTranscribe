@@ -11,6 +11,7 @@ from .endpoints import admin_audit_content_access
 from .endpoints import admin_audit_integrity
 from .endpoints import admin_audit_logs
 from .endpoints import admin_email_readiness
+from .endpoints import admin_engine_roles
 from .endpoints import admin_group_mappings
 from .endpoints import admin_hf_token
 from .endpoints import admin_holds
@@ -506,6 +507,10 @@ include_router_with_consistency(
 # Opt-in anonymous usage report (issue #1019, super_admin). Under /admin, so a support grant
 # is refused by prefix.
 include_router_with_consistency(admin_telemetry.router, prefix="/admin/telemetry", tags=["admin"])
+# Per-role engine health and the tasks waiting on each role (admin status page).
+include_router_with_consistency(
+    admin_engine_roles.router, prefix="/admin/engine-roles", tags=["admin"]
+)
 include_router_with_consistency(
     admin_hf_token.router,
     prefix="/admin/hf-token",

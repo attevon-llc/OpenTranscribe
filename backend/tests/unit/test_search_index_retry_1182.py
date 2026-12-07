@@ -400,6 +400,8 @@ def sweep_env(monkeypatch):
         patch("app.core.redis.get_redis", return_value=redis),
         patch("app.core.redis.get_request_redis", return_value=redis),
         patch("app.tasks.search_indexing_task.index_transcript_search_task", task_mock),
+        # The embedder is up; ``test_engine_role_self_healing`` covers the sweep's pause.
+        patch("app.services.engine_roles.targets.embedder_ready", return_value=True),
     ):
         yield redis, task_mock
 

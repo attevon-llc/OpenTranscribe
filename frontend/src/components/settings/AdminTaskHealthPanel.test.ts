@@ -6,6 +6,8 @@ vi.mock('$stores/locale', async () =>
 );
 const axiosMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: axiosMock }));
+// The engine-role card has its own suite (EngineRoleHealthCard.test.ts); here it reads no roles.
+vi.mock('$lib/api/engineRoles', () => ({ fetchEngineRoles: vi.fn().mockResolvedValue([]) }));
 vi.mock('$lib/api/adminSettings', () => ({
   AdminSettingsApi: {
     getRetryConfig: vi
@@ -168,8 +170,9 @@ describe('Recovery tab: lists and page consistency', () => {
   it('draws the retries card and the actions card with the same card component', async () => {
     const { container } = await renderLoaded();
     const cards = container.querySelectorAll('.tx-form .settings-section');
-    // retries + fair sharing + youtube policy + actions + stuck tasks + inconsistent files
-    expect(cards).toHaveLength(6);
+    // retries + fair sharing + youtube policy + engine roles + actions + stuck tasks +
+    // inconsistent files
+    expect(cards).toHaveLength(7);
     for (const card of cards) {
       expect(card.querySelector('h3.section-title')).not.toBeNull();
     }

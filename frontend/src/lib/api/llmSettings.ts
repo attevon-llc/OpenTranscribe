@@ -123,6 +123,8 @@ export interface ProviderDefaults {
   /** Suggestions for free-text fields (Bedrock: AWS regions and model ids). */
   suggested_regions?: string[];
   suggested_models?: string[];
+  /** Signs in as the server's own identity: only an admin may configure or test it. */
+  requires_admin?: boolean;
 }
 
 /**

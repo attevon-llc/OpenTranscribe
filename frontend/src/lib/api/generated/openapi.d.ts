@@ -20873,6 +20873,11 @@ export interface components {
              */
             rejected_params: string[];
             /**
+             * Requires Admin
+             * @default false
+             */
+            requires_admin: boolean;
+            /**
              * Requires Api Key
              * @default true
              */

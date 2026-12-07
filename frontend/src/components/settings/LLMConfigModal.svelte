@@ -473,7 +473,7 @@ let _llmConfigModalWasOpen = false;
             required
           >
             <option value="">{$t('llm.selectProvider')}</option>
-            {#each [...supportedProviders].sort((a, b) => llmProviderDisplayName(a.provider, $t).localeCompare(llmProviderDisplayName(b.provider, $t))) as provider (provider.provider)}
+            {#each [...supportedProviders].filter(p => !p.requires_admin || isAdmin || p.provider === formData.provider).sort((a, b) => llmProviderDisplayName(a.provider, $t).localeCompare(llmProviderDisplayName(b.provider, $t))) as provider (provider.provider)}
               <option value={provider.provider}>{llmProviderDisplayName(provider.provider, $t)}</option>
             {/each}
           </select>

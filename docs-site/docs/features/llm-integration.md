@@ -201,8 +201,11 @@ shares that identity. Set it up once:
 **Test Connection** makes a real one-token generation, which proves the service account may invoke
 the model. Vertex's OpenAI-compatible endpoint does not report token usage, so token counts are
 estimated. An access token lives an hour; OpenTranscribe refreshes it automatically and never logs
-or stores it. Because the identity is the server's, treat the right to create LLM configurations as
-the right to spend that identity's quota in any project it can reach.
+or stores it. Because the identity is the server's, **only an administrator can create, edit or test a Vertex AI
+connection** (the API answers 403 `llm_provider_admin_only` to anyone else, and the provider is
+hidden from their picker): otherwise any user could point it at any project the server can reach
+and spend that quota. An admin can share a Vertex connection with other users, who may then use it
+without being able to change or test it.
 
 ```bash
 LLM_PROVIDER=vertex

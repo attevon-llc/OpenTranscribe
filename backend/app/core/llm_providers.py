@@ -264,6 +264,9 @@ class ProviderSpec:
     catalog: CatalogEntry | None = None
     #: Prices are looked up in the first-party Anthropic table (``chat/pricing.py``).
     anthropic_rate_card: bool = False
+    #: Signs in with the SERVER's own identity (ambient credentials), so every user of the
+    #: deployment would spend the operator's account. Only an admin may configure or test it.
+    requires_admin: bool = False
 
     def chat_url(self, base_url: str | None) -> str | None:
         """The chat endpoint for ``base_url``, or ``None`` when one cannot be derived."""
@@ -543,6 +546,7 @@ _SPECS: tuple[ProviderSpec, ...] = (
         # model, which a list cannot.
         connection_test=ConnectionTest.CHAT_PING,
         supports_custom_url=False,
+        requires_admin=True,
         env_prefix="VERTEX",
         options=(
             OptionField(
@@ -765,6 +769,12 @@ def uses_adc_credentials(provider: object) -> bool:
     """Whether ``provider`` signs in with the server's Google Application Default Credentials."""
     found = find_spec(provider)
     return found is not None and found.credential is LLMCredentialKind.GCP_ADC
+
+
+def requires_admin(provider: object) -> bool:
+    """Whether configuring or testing ``provider`` is restricted to admins (server identity)."""
+    found = find_spec(provider)
+    return found is not None and found.requires_admin
 
 
 def providers_where(predicate: Callable[[ProviderSpec], bool]) -> frozenset[LLMProvider]:

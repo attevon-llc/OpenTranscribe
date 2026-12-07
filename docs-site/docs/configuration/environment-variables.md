@@ -1130,7 +1130,7 @@ AWS_ASR_MODEL=standard
 | `GEMINI_BASE_URL` | 🖥️ UI | URL | `https://generativelanguage.googleapis.com/v1beta/openai/` | Gemini's OpenAI-compatible root. |
 | `VERTEX_PROJECT_ID` | 🖥️ UI | Google Cloud project id | *(empty; falls back to `GOOGLE_CLOUD_PROJECT`)* | Required for the Vertex AI fallback. A Vertex configuration made in the UI carries its own project and region. |
 | `VERTEX_REGION` | 🖥️ UI | `global` or a region such as `us-central1` | `global` | Where Vertex serves the request. |
-| `VERTEX_MODEL_NAME` | 🖥️ UI | `google/<model>` | `google/gemini-3.8-flash` | Note the `google/` prefix. There is no API-key variable: the server signs in with Google Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS`, or the attached service account on Google Cloud). |
+| `VERTEX_MODEL_NAME` | 🖥️ UI | `google/<model>` | `google/gemini-3.8-flash` | Note the `google/` prefix. There is no API-key variable: the server signs in with Google Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS`, or the attached service account on Google Cloud). Vertex connections can be created, edited and tested only by an admin, because they spend the server's identity. |
 | `TINFOIL_API_KEY` | 🖥️ UI | string | *(empty)* | Tinfoil credential. |
 | `TINFOIL_MODEL_NAME` | 🖥️ UI | a Tinfoil chat model id | `gpt-oss-120b` | Tinfoil model. |
 | `TINFOIL_BASE_URL` | 🖥️ UI | URL | `https://inference.tinfoil.sh/v1` | Point at the local Tinfoil proxy (`http://127.0.0.1:3301/v1`, needs `LLM_ALLOW_PRIVATE_ENDPOINTS=true`) to have the enclave attestation verified; this server does not verify it itself. |

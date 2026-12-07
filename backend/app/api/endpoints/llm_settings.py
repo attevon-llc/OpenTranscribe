@@ -30,6 +30,7 @@ from app.api.endpoints.llm_config_helpers import _get_accessible_config
 from app.api.endpoints.llm_config_helpers import _public_view
 from app.api.endpoints.llm_config_helpers import _public_views
 from app.api.endpoints.llm_config_helpers import _set_active_configuration
+from app.api.endpoints.llm_config_helpers import assert_provider_allowed
 from app.api.endpoints.llm_endpoint_safety import _assert_safe_llm_endpoint
 from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
@@ -190,6 +191,7 @@ def create_user_llm_configuration(
     # "Test connection" button (issue #820) — otherwise a config saved without
     # ever being tested, or one written directly against this API, bypasses the
     # SSRF guard entirely.
+    assert_provider_allowed(current_user, settings_in.provider)
     _assert_safe_llm_endpoint(settings_in.base_url, "LLM configuration create")
 
     # All crypto runs before the first query below opens a transaction, so no pooled
@@ -266,6 +268,8 @@ def update_user_llm_configuration(
     )
 
     config_id = user_config.id
+    # Both the stored provider (no editing an admin's connection) and the requested one.
+    assert_provider_allowed(current_user, user_config.provider, settings_in.provider)
 
     # Refuse an unsafe base_url at the point of persistence, not only on the
     # "Test connection" button (issue #820). Only when this request actually

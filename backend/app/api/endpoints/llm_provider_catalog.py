@@ -29,6 +29,7 @@ def _get_provider_defaults() -> list[schemas.ProviderDefaults]:
             suggested_regions=list(entry.catalog.suggested_regions),
             suggested_models=list(entry.catalog.suggested_models),
             credential_kind=entry.credential,
+            requires_admin=entry.requires_admin,
             discovery=entry.discovery,
             base_url_hint=entry.catalog.base_url_hint,
             note_keys=list(entry.catalog.note_keys),

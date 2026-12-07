@@ -15,6 +15,8 @@ use crate::governor::{Governor, Lease, ModelId, Residency};
 pub(super) const MIN_RETRY: Duration = Duration::from_millis(50);
 /// The hint when nothing on the card will become evictable by itself (work in flight).
 const BUSY_RETRY: Duration = Duration::from_secs(1);
+/// The hint when a model can never fit: nothing changes by itself within a minute.
+pub(super) const NO_ROOM_RETRY: Duration = Duration::from_secs(60);
 
 /// The answer for a model that cannot load now: [`RegistryError::Wait`] inside
 /// `admission.load_wait_s`, [`RegistryError::ResourceExhausted`] after it.
@@ -30,6 +32,9 @@ pub(super) fn wait(
         RegistryError::ResourceExhausted {
             model: id.clone(),
             retry_after,
+            room: entries
+                .get(id)
+                .map_or_else(|| shared.gov.room(0), |e| shared.gov.room(load_need(e))),
         }
     } else {
         RegistryError::Wait {
@@ -179,7 +184,7 @@ pub(super) fn record_failure(
 }
 
 /// Weights plus what the adapter leases itself on its load.
-fn load_need(e: &Entry) -> u64 {
+pub(super) fn load_need(e: &Entry) -> u64 {
     e.loader
         .weights_bytes()
         .saturating_add(e.loader.load_bytes())

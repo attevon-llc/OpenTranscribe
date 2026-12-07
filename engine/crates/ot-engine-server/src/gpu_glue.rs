@@ -361,6 +361,71 @@ mod tests {
         assert_eq!(gov.effective_budget(), 10_468 * MIB);
     }
 
+    /// GPUM, 2026-12-06: `ot_engine_vram_bytes` and `ot_engine_gpu_memory_used_bytes` read 0 in
+    /// every run because nothing ran the sampler. The loop `serve` spawns (`NvmlSampler::run`)
+    /// moves them on its own, with no caller sampling by hand.
+    #[tokio::test]
+    async fn the_running_sampler_moves_the_vram_gauges_by_itself() {
+        use ot_engine_gpu::fake::FakeNvml;
+        use ot_engine_gpu::nvml::{NvmlDeviceInfo, NvmlReading};
+        const MIB: u64 = 1 << 20;
+        const UUID: &str = "GPU-0a1b2c3d-0000-1111-2222-333344445555";
+        let nvml = Arc::new(FakeNvml::new(vec![NvmlDeviceInfo {
+            name: "NVIDIA GeForce RTX 3080 Ti".to_owned(),
+            uuid: UUID.to_owned(),
+            total_bytes: 12_288 * MIB,
+            compute_capability: (8, 6),
+        }]));
+        nvml.set_reading(NvmlReading {
+            used_bytes: 5_136 * MIB,
+            total_bytes: 12_288 * MIB,
+            utilization_percent: 40,
+            own_bytes: None,
+        });
+        let budget = VramBudget {
+            vram_budget_mb: 11_908,
+            headroom_mb: 928,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 512,
+        };
+        let gov = Arc::new(EvictingGovernor::new(budget, Arc::new(Probe)).unwrap());
+        let metrics = Arc::new(EngineMetrics::default());
+        let sampler = sampler_over(
+            nvml as Arc<dyn NvmlSource>,
+            UUID,
+            gov as Arc<dyn Governor>,
+            std::time::Duration::from_millis(5),
+            &metrics,
+        )
+        .unwrap()
+        .unwrap();
+        let stop = tokio_util::sync::CancellationToken::new();
+        let task = tokio::spawn(sampler.run(stop.clone()));
+        let want = format!("ot_engine_gpu_memory_used_bytes {}", 5_136 * MIB);
+        let mut text = String::new();
+        for _ in 0..1_000 {
+            text = metrics.render().unwrap();
+            if text.contains(&want) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        stop.cancel();
+        task.await.unwrap();
+        assert!(text.contains(&want), "{text}");
+        assert!(
+            text.contains(&format!(
+                "ot_engine_vram_bytes{{kind=\"nvml_used\"}} {}",
+                5_136 * MIB
+            )),
+            "{text}"
+        );
+        assert!(
+            text.contains("ot_engine_gpu_utilization_ratio 0.4"),
+            "{text}"
+        );
+    }
+
     #[test]
     fn a_failed_load_counts_by_model_and_reason() {
         let metrics = Arc::new(EngineMetrics::default());

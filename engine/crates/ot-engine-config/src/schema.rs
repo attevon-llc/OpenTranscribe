@@ -505,8 +505,9 @@ pub struct NativeWhisperConfig {
     /// The storage of the exported weights `dir` holds: FP16, or the INT8 encoder products of
     /// the quantization plan (`docs/design/v080_quantization_plan.md` section 5).
     pub weights: NativeWeights,
-    /// The models volume the tuned GEMM algorithms persist under (`<volume>/engine/tune/`);
-    /// empty takes cuBLASLt's first heuristic at every start and stores nothing.
+    /// The volume the tuned GEMM algorithms persist under (`<volume>/engine/tune/`); it must be
+    /// writable by the engine and survive a restart (`scratch.spool_dir`'s volume by default).
+    /// Empty takes cuBLASLt's first heuristic at every start and stores nothing.
     pub tune_volume: String,
     /// Decode steps launched as captured CUDA graphs.
     pub graphs: bool,

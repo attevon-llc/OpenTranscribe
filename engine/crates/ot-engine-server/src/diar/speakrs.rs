@@ -43,6 +43,7 @@ mod real {
     };
     use ot_engine_core::metrics::{ModelLabel, ModelLabels};
     use ot_engine_diar::embed::WindowRule;
+    use ot_engine_diar::lease_watch::{LeasePeak, LeasePeakSink, LeaseWatch};
     use ot_engine_diar::load::{self, LoadSpec, Math, Mode};
     use ot_engine_diar::{Runner, RunnerConfig};
     use ot_engine_gpu::{Governor, ModelId, Residency, VramProbe};
@@ -187,13 +188,25 @@ mod real {
         let ingest: Arc<dyn Ingest> =
             Arc::new(AudioIngest::from_config(cfg, Arc::clone(ctx.metrics))?);
         let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;
-        report_lease_error(ctx, report.lease_error_bytes, report.leased_bytes);
         if spec.tune_file.is_some() && !report.tune_file_active {
             tracing::warn!(
                 tune_file = %m.tune_file,
                 "SPEAKRS_CUDA_TUNE_FILE does not name the configured tune file; speakrs ignores it"
             );
         }
+        // Read after the jobs, not after the load: the arenas have not grown yet at the load.
+        let watched = device_ledger
+            .as_ref()
+            .zip(report.free_before_load)
+            .map(|(c, free)| (Arc::clone(&c.device) as Arc<dyn VramProbe>, free));
+        let backend = LeaseWatch::new(
+            backend,
+            watched,
+            report.leased_bytes.0 + report.leased_bytes.1,
+            Arc::new(LeaseGauge {
+                metrics: Arc::clone(ctx.metrics),
+            }),
+        );
         let info = ModelInfo {
             caps: ot_engine_diar::DiarBackend::capabilities(&backend).clone(),
             models_dir: spec.dir.display().to_string(),
@@ -225,22 +238,28 @@ mod real {
         })
     }
 
-    /// Exports `ot_engine_vram_lease_error_bytes` and warns above 10% of what was leased.
-    fn report_lease_error(ctx: &RouteCtx<'_>, error: Option<i64>, leased: (u64, u64)) {
-        let Some(error) = error else { return };
-        ctx.metrics
-            .vram_lease_error_bytes
-            .get_or_create(&ModelLabels {
-                model: ModelLabel::SpeakrsCommunity1,
-            })
-            .set(error);
-        let total = leased.0 + leased.1;
-        if total > 0 && error.unsigned_abs() * 10 > total {
-            tracing::warn!(
-                error_bytes = error,
-                leased_bytes = total,
-                "the model took more or less VRAM than its lease: fix [models.speakrs-community1.vram]"
-            );
+    /// Exports `ot_engine_vram_lease_error_bytes` at each new high-water mark of what the model
+    /// took, and warns once a taking runs past its lease.
+    struct LeaseGauge {
+        metrics: Arc<ot_engine_core::metrics::EngineMetrics>,
+    }
+
+    impl LeasePeakSink for LeaseGauge {
+        fn peak(&self, peak: LeasePeak) {
+            self.metrics
+                .vram_lease_error_bytes
+                .get_or_create(&ModelLabels {
+                    model: ModelLabel::SpeakrsCommunity1,
+                })
+                .set(peak.error_bytes());
+            if peak.overruns() {
+                tracing::warn!(
+                    taken_bytes = peak.taken_bytes,
+                    leased_bytes = peak.leased_bytes,
+                    "the model took more VRAM than its lease (the card's free memory fell by more \
+                     than leased, other processes included): raise [models.speakrs-community1.vram]"
+                );
+            }
         }
     }
 }

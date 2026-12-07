@@ -410,6 +410,13 @@ impl AsrBackend for NativeWhisper {
         &self.capabilities
     }
 
+    fn admit(&self) -> Result<(), AsrError> {
+        match &self.registry {
+            Some((registry, id)) => registry.admit(id).map_err(AsrError::from),
+            None => Ok(()),
+        }
+    }
+
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
         Box::new(WhisperPlanner::new(SpeechRules::whisper(&opts.vad)))
     }

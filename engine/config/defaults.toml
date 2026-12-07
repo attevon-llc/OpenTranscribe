@@ -217,9 +217,13 @@ device = "cuda"
 # "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only; `dir` must
 # hold an `export-whisper --dtype i8` export, which the engine checks at load).
 weights = "f16"
-# The models volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per
-# card, cuBLASLt version and weights); "" takes cuBLASLt's first heuristic at every start.
-tune_volume = "/models"
+# The volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per card,
+# cuBLASLt version and weights); "" takes cuBLASLt's first heuristic at every start. It defaults to
+# the spool volume, the one directory every engine deployment already makes writable and keeps
+# across restarts (compose's engine_spool; scratch.spool_dir): the models root is read-only in the
+# image and not writable on a host, so a tune written there was lost at every start and
+# the lane planned its products again (GPUM, 2026-12-06).
+tune_volume = "/var/lib/ot-engine/spool"
 # Decode steps launched as captured CUDA graphs (one per span of groups).
 graphs = true
 # Decode steps between two host checks of the lane (where finished windows leave and new ones

@@ -18,6 +18,7 @@ pub mod gender;
 #[cfg(feature = "gender")]
 pub mod gender_model;
 pub mod h2d;
+pub mod lease_watch;
 #[cfg(feature = "backend")]
 pub mod load;
 pub mod result;

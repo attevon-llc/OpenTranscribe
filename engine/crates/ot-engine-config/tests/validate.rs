@@ -211,6 +211,40 @@ fn a_pinned_asr_model_counts_against_the_budget() {
     assert!(err.contains("over budget"), "{err}");
 }
 
+/// The committed 370 MB of `OVER_BUDGET`, plus a lazy Whisper of 1 000 + 2 000 MB that loads on
+/// the first job. GPUM, 2026-12-06: a budget of 5 860 MB passed `config check` ("4033 of 5860
+/// committed") although Whisper can never load beside the pinned models under it.
+fn lazy_whisper(budget_mb: u64, extra: &str) -> String {
+    format!(
+        "{}[models.whisper-large-v3-turbo.vram]\nweights_mb = 1000\nworkspace_mb = 2000\n{extra}",
+        OVER_BUDGET.replace("= 300", &format!("= {budget_mb}"))
+    )
+}
+
+#[test]
+fn a_budget_that_can_never_load_the_lazy_whisper_is_reported() {
+    let err = check_file(operator(&lazy_whisper(3_369, "")).path())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("models.whisper-large-v3-turbo.vram"), "{err}");
+    assert!(err.contains("never"), "{err}");
+    assert!(err.contains("3370"), "{err}");
+    let loaded = check_file(operator(&lazy_whisper(3_370, "")).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370));
+    assert_eq!(loaded.budget.lazy_asr_mb, Some(3_000));
+}
+
+#[test]
+fn a_process_that_serves_no_recognition_or_runs_it_on_the_host_needs_no_whisper_room() {
+    let diarization_only = lazy_whisper(400, "[server]\nroles = [\"diarization\"]\n");
+    assert!(check_file(operator(&diarization_only).path()).is_ok());
+    let host = lazy_whisper(
+        400,
+        "[models.whisper-large-v3-turbo.native]\ndevice = \"cpu\"\n",
+    );
+    assert!(check_file(operator(&host).path()).is_ok());
+}
+
 #[test]
 fn load_order_names_known_models_once() {
     let ok = operator(
@@ -422,4 +456,38 @@ fn parakeet_scriptrs_defaults_are_scriptrs_own_and_rows_must_hold_max_batch() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("models.parakeet-tdt-0_6b-v3.slices"), "{err}");
+}
+
+/// GPUM, 2026-12-06: the default `/models` is the read-only models root, so every start logged
+/// "the tuned GEMM algorithms were not saved" and planned its products again. The tune belongs on
+/// the volume the engine writes and keeps: the spool's.
+#[test]
+fn the_gemm_tune_defaults_to_the_writable_spool_volume_not_the_models_root() {
+    let c = check_file(operator("").path()).unwrap().config;
+    let tune = &c.models.whisper_large_v3_turbo.native.tune_volume;
+    assert_ne!(tune, "/models");
+    assert_eq!(tune, &c.scratch.spool_dir);
+}
+
+/// A.3 moved the 5270 MB of the retired Python worker out of the gate card's profile: the engine
+/// takes what other processes hold from NVML, so a declared reservation would count it twice.
+#[test]
+fn the_gate_card_profile_reserves_no_external_memory() {
+    let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles/rtx3080ti-12g.toml");
+    let c = check_file(&profile).unwrap().config;
+    assert_eq!(c.gpu.reserved_external_mb.value(), Some(&0));
+}
+
+/// The Whisper rows are the native lane's measured footprint (GPUM, 8 lane groups: more than 2967
+/// and at most 3167 MiB), not the CTranslate2-era 1545 + 2830.
+#[test]
+fn the_gate_card_profile_carries_the_native_whisper_footprint() {
+    let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles/rtx3080ti-12g.toml");
+    let c = check_file(&profile).unwrap().config;
+    let vram = &c.models.whisper_large_v3_turbo.vram;
+    let total = vram.weights_mb.value().unwrap() + vram.workspace_mb.value().unwrap();
+    assert_eq!(total, 3167);
+    assert_eq!(c.models.whisper_large_v3_turbo.native.lane.groups, 8);
 }

@@ -114,6 +114,18 @@ pub trait AsrBackend: Send + Sync {
     /// What the loaded backend can do.
     fn capabilities(&self) -> &AsrCapabilities;
 
+    /// Whether the backend can take work at all, asked before a job spends effort elsewhere (a
+    /// job that also diarizes would otherwise diarize first and lose it when recognition is
+    /// refused). Never blocks and loads nothing; a model that waits only for memory another
+    /// process holds is admitted, one that no budget could hold is not. The default admits.
+    ///
+    /// # Errors
+    ///
+    /// [`AsrError::NoRoom`] when the model can never be placed under the VRAM budget.
+    fn admit(&self) -> Result<(), AsrError> {
+        Ok(())
+    }
+
     /// A planner that turns newly final speech into windows for this backend. Pure and
     /// incremental; it never touches a device.
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner>;

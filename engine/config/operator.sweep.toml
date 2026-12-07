@@ -36,9 +36,12 @@ forbidden = ["00000000:03:00.0"]
 vram_budget_mb = 11200
 # SWEEP-ONLY (L0-G item 3a): slack for fragmentation, counted inside the budget.
 headroom_mb = 1000
-# SWEEP-ONLY (L0-G item 3a): what the Python GPU worker may hold on this card while it still runs Whisper. A
-# high guess on purpose: too high refuses a lease at load, too low overcommits the card.
-reserved_external_mb = 6000
+# SWEEP-ONLY (L0-G item 3a): 0, as the rtx3080ti-12g profile since A3 (2026-12-06). The 6000 MB
+# this row once guessed was the Python GPU worker that ran Whisper beside the engine; v0.8.0 has
+# no such process, and what other processes hold is taken off the budget from NVML at every
+# sample, so a declared reservation would count it twice (and, with the lazy Whisper's lease,
+# no longer fits the 11200 MB budget).
+reserved_external_mb = 0
 
 [decode]
 # SWEEP-ONLY (S8): half of a typical host's cores; the S8 default when the row is deferred.

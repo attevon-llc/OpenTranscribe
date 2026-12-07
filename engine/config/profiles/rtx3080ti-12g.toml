@@ -26,14 +26,14 @@ vram_budget_mb = 11908
 # 12 GB or sets BATCH_SIZE takes the next class; the headroom absorbs it. speakrs' own peak did
 # not move between runs (S1), so the engine's leases add no fragmentation slack of their own.
 headroom_mb = 928
-# A3 (wave-8 fix), 2026-12-06: 0. The 5270 MiB measured at L0-G item 3a was the Python GPU
-# worker that ran Whisper beside the engine in Waves 1-2; v0.8.0 has no Python ML process, so the
-# figure reserved memory for nobody and left the engine a 5198 MiB budget on a card with 7 GB
-# free (the search embedder then answered "out of device memory while loading" for hours). What
-# other processes hold is now measured, not declared: the engine's NVML sampler
-# (`observability.nvml_sample_ms`) takes whatever they hold off the budget at every sample and
-# gives it back when they exit. A deployment that shares the card with a process too bursty for
-# a 1 s sample sets ENGINE_RESERVED_EXTERNAL_MB to its peak.
+# A3 (wave-8 fix), 2026-12-06: 0. The 5270 MiB measured by L0-G item 3a (the whisper_batch_diag
+# sweep) was the Python GPU worker that ran Whisper beside the engine in Waves 1-2; v0.8.0 has no
+# Python ML process, so the figure reserved memory for nobody and left the engine a 5198 MiB
+# budget on a card with 7 GB free (the search embedder then answered "out of device memory while
+# loading" for hours). What other processes hold is now measured, not declared: the engine's NVML
+# sampler (`observability.nvml_sample_ms`) takes whatever they hold off the budget at every sample
+# and gives it back when they exit. A deployment that shares the card with a process too bursty
+# for a 1 s sample sets ENGINE_RESERVED_EXTERNAL_MB to its peak.
 reserved_external_mb = 0
 # N3 criterion (1), 2026-12-06, measured by the baseline-3 app run on GPU 1
 # (`scripts/benchmark_parallel.py --upload --pipeline-backend engine --asr-runtime native`, engine
@@ -101,15 +101,20 @@ max_windows_per_unit = 1
 max_queue_delay_us = 0
 
 [models.whisper-large-v3-turbo.vram]
-# S7, 2026-12-05, measured by the size of the CTranslate2 float16 weights the worker loads
-# (mobiuslabsgmbh/faster-whisper-large-v3-turbo model.bin, 1,617,884,929 B = 1543 MiB), held as
-# stored with compute type float16. Lazy, so not summed into the budget.
+# GPUM, 2026-12-06, measured by `[gpu] vram_budget_mb` steps over the native Whisper lane at the
+# default `native.lane.groups = 8` (docs/benchmark-results/v080/gpum/README.md, "#511: what low
+# VRAM already delivers"): beside the pinned 4033 MiB (speakrs 2593, the PCM arena 512, headroom
+# 928) a budget of 7000 refuses the lazy load and 7200 runs, so the lane takes more than 2967 and
+# at most 3167 MiB. The two rows sum to that upper bound. This one is the FP16 weights, the size of
+# the CTranslate2 file the earlier row measured (S7: 1545 MiB), which the native weights match.
+# It replaces the CTranslate2-era pair (1545 + 2830 MiB), which the native backend never leased.
 weights_mb = 1545
-# S3, measured by `whisper_batch_diag --batch-sizes 2,4,8,12,16,24,32` (docs/whisper-vram-profile/,
-# RTX A6000, 2026-04-26, recorded 2026-12-05): CTranslate2's peak above the loaded model at batch
-# 12 (max_batch below) is 6197 - 3371 = 2826 MiB; the pool grows ~928 MiB per 4-8 windows and
-# does not depend on the card. Re-measured on this card with the S7/S3 per-process rerun.
-workspace_mb = 2830
+# GPUM, 2026-12-06, measured by the same budget steps: 3167 MiB for the lane at 8 groups minus the
+# weights. The native lease is `ot_whisper::residency::resident_bytes` of the lane shape, so 4
+# groups take at most 2567 MiB in all and 2 groups at most 2167 MiB: a smaller lane takes its own
+# pair. Lazy, so not in the pinned sum; `config check` adds it and refuses a budget that cannot
+# hold it.
+workspace_mb = 1622
 
 [models.whisper-large-v3-turbo.batching]
 # S14, 2026-12-05, measured by `python -m app.scripts.whisper_batch_diag --audio

@@ -256,6 +256,65 @@ pub trait Governor: Send + Sync {
     fn observe_external(&self, bytes: u64);
 }
 
+/// What a request for device memory needs and what the governor's books have for it, in bytes:
+/// what a refusal says, so an operator can see which number to change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Room {
+    /// What the request asks for.
+    pub need_bytes: u64,
+    /// The profile's budget for leases, before what other processes hold.
+    pub budget_bytes: u64,
+    /// The budget now, after what other processes hold beyond `gpu.reserved_external_mb`.
+    pub effective_bytes: u64,
+    /// Bytes leased now.
+    pub leased_bytes: u64,
+    /// Of those, what eviction could give back (workspaces and lazy weights).
+    pub evictable_bytes: u64,
+}
+
+impl Room {
+    /// Whether it fits now, fits after eviction, or not even then.
+    pub fn pressure(&self) -> Pressure {
+        let shortfall = self
+            .leased_bytes
+            .saturating_add(self.need_bytes)
+            .saturating_sub(self.effective_bytes);
+        if shortfall == 0 {
+            Pressure::None
+        } else if shortfall <= self.evictable_bytes {
+            Pressure::Evict
+        } else {
+            Pressure::Shrink
+        }
+    }
+
+    /// Whether the request could not be held even with every evictable lease given back and
+    /// no other process on the card: only a bigger budget or fewer pinned models makes room.
+    pub fn never_fits(&self) -> bool {
+        self.leased_bytes
+            .saturating_sub(self.evictable_bytes)
+            .saturating_add(self.need_bytes)
+            > self.budget_bytes
+    }
+}
+
+impl fmt::Display for Room {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mib = |b: u64| b.div_ceil(MIB);
+        write!(
+            f,
+            "it needs {} MiB of VRAM; the budget for leases is {} MiB ({} MiB while other \
+             processes hold memory), of which {} MiB are leased and {} MiB of those could be \
+             given back",
+            mib(self.need_bytes),
+            mib(self.budget_bytes),
+            mib(self.effective_bytes),
+            mib(self.leased_bytes),
+            mib(self.evictable_bytes),
+        )
+    }
+}
+
 /// What a refused (or about to be refused) request needs, from the governor's books alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pressure {
@@ -420,23 +479,23 @@ impl EvictingGovernor {
 
     /// Whether `bytes` more fit, fit after eviction, or need a smaller batch class.
     pub fn pressure(&self, bytes: u64) -> Pressure {
+        self.room(bytes).pressure()
+    }
+
+    /// The books a request for `bytes` is judged by: what it needs, the budget now and before
+    /// other processes' use, and what is leased and could be given back.
+    pub fn room(&self, bytes: u64) -> Room {
         let ledger = lock(&self.ledger);
-        let leased = ledger.total(|_| true);
-        let shortfall = leased
-            .saturating_add(bytes)
-            .saturating_sub(self.effective_budget());
-        if shortfall == 0 {
-            return Pressure::None;
-        }
-        let evictable = ledger.total(|e| {
-            !e.fixed
-                && (e.info.kind == LeaseKind::Workspace
-                    || e.info.residency == Some(Residency::Lazy))
-        });
-        if shortfall <= evictable {
-            Pressure::Evict
-        } else {
-            Pressure::Shrink
+        Room {
+            need_bytes: bytes,
+            budget_bytes: self.usable,
+            effective_bytes: self.effective_budget(),
+            leased_bytes: ledger.total(|_| true),
+            evictable_bytes: ledger.total(|e| {
+                !e.fixed
+                    && (e.info.kind == LeaseKind::Workspace
+                        || e.info.residency == Some(Residency::Lazy))
+            }),
         }
     }
 

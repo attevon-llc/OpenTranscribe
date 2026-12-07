@@ -8,7 +8,7 @@
 //! - it is evicted when idle and another model needs the room, never while work is queued or in
 //!   flight, after the backfill models, and it reloads for the next job;
 //! - a failed load leaves no lease and fails only its windows; a load that never finds room
-//!   fails them `Busy`;
+//!   fails them `NoRoom`;
 //! - jobs and evictions churning from two threads never deadlock; `submit` never blocks the
 //!   async runtime while the model loads; the class priority of the batcher survives the
 //!   device thread.
@@ -469,8 +469,8 @@ fn a_load_that_never_finds_room_fails_its_window_busy() -> Res {
             (0, Class::Bulk),
         )?);
         match out.as_slice() {
-            [Err(f)] => assert!(matches!(f.error, AsrError::Busy { .. }), "{f:?}"),
-            other => return Err(format!("expected one Busy window, got {other:?}").into()),
+            [Err(f)] => assert!(matches!(f.error, AsrError::NoRoom { .. }), "{f:?}"),
+            other => return Err(format!("expected one NoRoom window, got {other:?}").into()),
         }
         assert!(started.elapsed() >= Duration::from_millis(300));
         assert_eq!(w.probe.builds(), 0);

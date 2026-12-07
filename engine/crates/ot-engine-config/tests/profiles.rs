@@ -178,6 +178,7 @@ fn every_3080ti_value_cites_its_row_date_and_command() {
             "S3",
             "S7",
             "N3",
+            "GPUM",
         ]
         .iter()
         .any(|r| comment.contains(r));

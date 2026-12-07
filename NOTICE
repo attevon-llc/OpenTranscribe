@@ -39,6 +39,22 @@ CC-BY-4.0 requires attribution, not open-sourcing of code that merely uses the m
 does not otherwise affect the AGPL-3.0 license under which OpenTranscribe's own source
 code is distributed.
 
+Third-party model attribution: speech recognition (CC-BY-4.0, MIT)
+--------------------------------------------------------------------
+
+The local transcription models an administrator can download are listed with their licences in
+the Local Transcription Models documentation page, generated from the model catalog.
+
+- NVIDIA Parakeet TDT 0.6B v2 and v3 (parakeet-tdt-0.6b-v2, parakeet-tdt-0.6b-v3), Copyright
+  NVIDIA Corporation, released under the Creative Commons Attribution 4.0 International
+  license (CC-BY-4.0): https://creativecommons.org/licenses/by/4.0/
+  (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3). The files OpenTranscribe downloads are
+  the safetensors builds published at avencera/parakeet-tdt-0.6b-v3-cuda and -v2-cuda.
+- OpenAI Whisper weights (tiny to large-v3 and the turbo build), MIT license.
+- CrisperWhisper (nyrahealth/faster_CrisperWhisper) is CC-BY-NC-4.0, non-commercial use only. It is
+  never bundled: an administrator of a self-hosted deployment may download it after
+  acknowledging the licence, and a hosted deployment does not offer it.
+
 Third-party software attribution (Apache-2.0)
 -----------------------------------------------
 

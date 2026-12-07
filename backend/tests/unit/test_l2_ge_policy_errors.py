@@ -187,9 +187,11 @@ def test_refuse_on_lite_raises_only_on_lite_and_endpoint_body(monkeypatch):
 def test_unservable_whisper_model_is_422(monkeypatch):
     from app.core.config import settings
     from app.services.asr import model_discovery
+    from app.services.local_models import catalog_profile
     from app.services.local_models import model_choice as wmc
     from app.transcription.config import LIGHTWEIGHT_MODELS
 
+    monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "full")
     monkeypatch.setattr(wmc, "deployment_model_name", lambda: "large-v3")
     monkeypatch.setattr(model_discovery, "resolve_loadable_model_name", lambda name: name)

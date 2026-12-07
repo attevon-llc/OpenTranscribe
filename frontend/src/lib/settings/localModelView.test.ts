@@ -25,6 +25,9 @@ const entry = (over: Partial<LocalModelEntry> = {}): LocalModelEntry => ({
   timestamp_grid_ms: 20,
   licence_id: 'MIT',
   licence_url: 'https://example.com/licence',
+  commercial_use: true,
+  restricted: false,
+  recommended_for: [],
   licence_acceptance_required: false,
   licence_accepted: true,
   licence_version: null,
@@ -250,6 +253,30 @@ describe('rowView and a licence that needs accepting (D15)', () => {
     );
     expect(errorKeyFor('licence_version_changed')).toBe(
       'settings.localModels.error.licence_version_changed'
+    );
+  });
+});
+
+describe('rowView and a restricted (non-commercial) model (D4)', () => {
+  const restricted = (over: Partial<LocalModelEntry> = {}) =>
+    entry({ commercial_use: false, restricted: true, licence_id: 'CC-BY-NC-4.0', ...over });
+
+  it('still offers Download, but asks for the licence to be acknowledged first', () => {
+    const view = rowView(restricted(), null);
+    expect(view.showDownload).toBe(true);
+    expect(view.acknowledgeBeforeDownload).toBe(true);
+  });
+
+  it('does not ask for an acknowledgement for a commercially usable model', () => {
+    expect(rowView(entry(), null).acknowledgeBeforeDownload).toBe(false);
+  });
+
+  it('knows the two refusal codes of the profile and the acknowledgement', () => {
+    expect(errorKeyFor('licence_not_acknowledged')).toBe(
+      'settings.localModels.error.licence_not_acknowledged'
+    );
+    expect(errorKeyFor('model_not_offered_in_profile')).toBe(
+      'settings.localModels.error.model_not_offered_in_profile'
     );
   });
 });

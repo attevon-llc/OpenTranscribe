@@ -7,11 +7,13 @@
   import Badge from '$components/ui/Badge.svelte';
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import LicenceAcceptDialog from './LicenceAcceptDialog.svelte';
+  import RestrictedDownloadDialog from './RestrictedDownloadDialog.svelte';
   import { t } from '$stores/locale';
   import {
     FAMILY_KEYS,
     formatModelBytes,
     LANGUAGE_KEYS,
+    RECOMMENDED_KEYS,
     rowView,
     STATUS_KEYS,
     type RowStatus,
@@ -35,6 +37,12 @@
   }>();
 
   let reviewing = false;
+  let acknowledging = false;
+
+  function startDownload() {
+    if (view.acknowledgeBeforeDownload) acknowledging = true;
+    else dispatch('download', entry.id);
+  }
 
   $: view = rowView(entry, download, { cacheWritable });
   $: variant = (
@@ -67,6 +75,16 @@
     <div class="identity">
       <span class="model-name">{entry.display_name}</span>
       <Badge variant={variant}>{statusText}</Badge>
+      <Badge variant={entry.commercial_use ? 'default' : 'warning'} title={entry.licence_id}>
+        {entry.commercial_use
+          ? entry.licence_id
+          : `${entry.licence_id} - ${$t('settings.localModels.licence.nonCommercial')}`}
+      </Badge>
+      {#each entry.recommended_for as task (task)}
+        <span data-testid="recommended-{task}">
+          <Badge variant="info">{$t(RECOMMENDED_KEYS[task])}</Badge>
+        </span>
+      {/each}
       {#if view.showReviewLicence}
         <Badge variant="warning">{$t('settings.localModels.licence.required')}</Badge>
       {/if}
@@ -109,7 +127,7 @@
         class="btn btn-primary"
         disabled={view.downloadDisabled}
         aria-label="{entry.partial ? $t('settings.localModels.resume') : $t('settings.localModels.download')} - {entry.display_name}"
-        on:click={() => dispatch('download', entry.id)}
+        on:click={startDownload}
       >
         {entry.partial ? $t('settings.localModels.resume') : $t('settings.localModels.download')}
       </button>
@@ -148,6 +166,15 @@
     <p class="row-error" role="alert">{shownError}</p>
   {/if}
 </li>
+
+<RestrictedDownloadDialog
+  entry={acknowledging ? entry : null}
+  on:confirm={(e) => {
+    acknowledging = false;
+    dispatch('download', e.detail);
+  }}
+  on:close={() => (acknowledging = false)}
+/>
 
 <LicenceAcceptDialog
   entry={reviewing ? entry : null}

@@ -5,14 +5,16 @@ Usage:
     backend/venv/bin/python scripts/generate-pipeline-docs.py --write   # regenerate
     backend/venv/bin/python scripts/generate-pipeline-docs.py --check   # verify (CI)
 
-Three Markdown partials under ``docs-site/docs/installation/_generated/`` are imported by the
-Deployment variants page. Each is computed from the code or script that decides it, so the
+Four Markdown partials under ``docs-site/docs/installation/_generated/`` are imported by the
+Deployment variants page (and, for ``model-licences.md``, by Local Transcription Models). Each is computed from the code or script that decides it, so the
 page cannot drift from what ships:
 
 - ``images.md``: ``./scripts/docker-build-push.sh list-platforms`` (component, capability,
   platforms) joined with ``./scripts/security-scan.sh list-repos`` (component, repository).
 - ``provider-speakers.md``: ``ASR_PROVIDER_CATALOG`` read through
   ``ASRProviderFactory.get_model_capabilities`` (the same call the pipeline plan uses).
+- ``model-licences.md``: ``core/local_asr_catalog`` (licence, commercial use, memory estimate,
+  languages, word-time grid, recommended tasks and what the hosted profile offers).
 - ``validity-matrix.md``: ``resolve_pipeline_plan`` run over fixed inputs, one cell per
   transcription kind x speaker-detection choice, for the full and the lite image. The cloud
   rows take their capabilities from the catalog, never from this file.
@@ -294,6 +296,40 @@ def _matrix_rows(mode: str) -> list[list[str]]:
     return rows
 
 
+def render_model_licences() -> str:
+    """The local model catalog as a licence table: what each model allows and recommends."""
+    _prepare_environment()
+    from app.core import local_asr_catalog as catalog
+
+    hosted = {m.id for m in catalog.offered_models('hosted')}
+    rows = []
+    for m in catalog.LOCAL_ASR_MODELS:
+        languages = 'English' if m.language_support == 'english_only' else str(m.language_count)
+        rows.append(
+            [
+                f'{m.display_name} (`{m.id}`)',
+                f'[{m.licence_id}]({m.licence_url})',
+                'Yes' if m.commercial_use else 'No',
+                'Yes' if m.id in hosted else 'No',
+                f'{m.vram_hint_gb:g} GB',
+                languages,
+                f'{m.timestamp_grid_ms} ms',
+                ', '.join(m.recommended_for) or 'none',
+            ]
+        )
+    header = [
+        'Model',
+        'Licence',
+        'Commercial use',
+        'Offered when hosted',
+        'GPU memory (estimate)',
+        'Languages',
+        'Word-time step',
+        'Recommended for',
+    ]
+    return HEADER.format(source='core/local_asr_catalog.LOCAL_ASR_MODELS') + _table(header, rows)
+
+
 def render_validity_matrix() -> str:
     _prepare_environment()
     header = ['Transcription \\ Speaker detection'] + [title for _s, title in COLUMNS]
@@ -308,6 +344,7 @@ def render_validity_matrix() -> str:
 GENERATORS: dict[str, Callable[[], str]] = {
     'images.md': render_images,
     'provider-speakers.md': render_provider_speakers,
+    'model-licences.md': render_model_licences,
     'validity-matrix.md': render_validity_matrix,
 }
 

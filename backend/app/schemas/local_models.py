@@ -45,6 +45,13 @@ class LocalModelEntry(BaseModel):
     timestamp_grid_ms: int = Field(description="Resolution of the model's word times.")
     licence_id: str
     licence_url: str
+    commercial_use: bool
+    restricted: bool = Field(
+        description="Non-commercial weights: the download needs the licence acknowledged."
+    )
+    recommended_for: list[str] = Field(
+        description="The tasks this model is the recommended pick for."
+    )
     licence_acceptance_required: bool = Field(
         description="The operator must accept the licence before the model is offered or loaded."
     )
@@ -64,6 +71,9 @@ class LocalModelCatalogResponse(BaseModel):
     """The catalog, the download in flight (if any) and the cache's free space."""
 
     models: list[LocalModelEntry]
+    profile: Literal["self_hosted", "hosted"] = Field(
+        description="The deployment's catalog profile; the list holds only models it offers."
+    )
     download: LocalModelDownloadState | None = None
     free_bytes: int
     cache_writable: bool
@@ -74,6 +84,12 @@ class LocalModelDownloadRequest(BaseModel):
     """Start downloading one catalog model."""
 
     model_id: str = Field(max_length=100)
+    acknowledged_licence_id: str | None = Field(
+        default=None,
+        max_length=100,
+        description="Required for a restricted (non-commercial) model: its licence id, echoed "
+        "back to show the administrator was shown the licence.",
+    )
 
 
 class LicenceAcceptanceRequest(BaseModel):

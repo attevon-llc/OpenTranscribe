@@ -666,6 +666,10 @@ ASR_CLOUD_PROVIDERS_FOR_USERS_KEY = "asr.cloud_providers_for_users"
 #: ``SystemSettings`` key: ``"true"``/``"false"``. Whether a plain user may save a cloud
 #: provider configuration (and key) of their own. Absent means true.
 ASR_USERS_OWN_KEYS_KEY = "asr.users_may_add_own_keys"
+#: ``SystemSettings`` key: ``self_hosted`` (every compatible local model) or ``hosted``
+#: (commercially usable models only). Absent means ``self_hosted``; the cloud edition is always
+#: ``hosted`` whatever is stored (``services/local_models/catalog_profile``).
+ASR_MODEL_CATALOG_PROFILE_KEY = "asr.model_catalog_profile"
 
 # --- DOCX / PDF transcript export (issue #1278) ------------------------------------------
 # Safety bounds, not tuning: a document export that exceeds one of them is refused, so none of

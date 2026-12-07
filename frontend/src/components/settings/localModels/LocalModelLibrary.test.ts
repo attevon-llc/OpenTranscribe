@@ -36,6 +36,9 @@ const model = (id: string, over: Record<string, unknown> = {}) => ({
   timestamp_grid_ms: 20,
   licence_id: 'MIT',
   licence_url: 'https://example.com/licence',
+  commercial_use: true,
+  restricted: false,
+  recommended_for: [],
   licence_acceptance_required: false,
   licence_accepted: true,
   licence_version: null,
@@ -52,6 +55,7 @@ const catalog = (over: Record<string, unknown> = {}) => ({
     model('tiny', { approx_bytes: 75_000_000, downloaded: true }),
     model('small', { downloaded: true, is_active: true }),
   ],
+  profile: 'self_hosted',
   download: null,
   free_bytes: 50_000_000_000,
   cache_writable: true,
@@ -305,5 +309,67 @@ describe('LocalModelLibrary activation', () => {
       await screen.findByText('settings.localModels.error.local_model_not_downloaded')
     ).toBeInTheDocument();
     expect(asr.restartGpuWorker).not.toHaveBeenCalled();
+  });
+  describe('licences, recommendations and the profile (D4)', () => {
+    const crisper = () =>
+      model('crisper', {
+        licence_id: 'CC-BY-NC-4.0',
+        licence_url: 'https://huggingface.co/nyrahealth/CrisperWhisper',
+        commercial_use: false,
+        restricted: true,
+      });
+
+    it('shows the licence on every row, marks a non-commercial one, and shows recommendations', async () => {
+      api.getLocalModelCatalog.mockResolvedValue(
+        catalog({
+          models: [model('large-v3', { recommended_for: ['translation'] }), crisper()],
+        })
+      );
+      render(LocalModelLibrary, { props: { locked: false } });
+      const open = await screen.findByTestId('local-model-large-v3');
+      expect(within(open).getByText('MIT')).toBeInTheDocument();
+      expect(within(open).getByTestId('recommended-translation')).toBeInTheDocument();
+      const blocked = screen.getByTestId('local-model-crisper');
+      expect(
+        within(blocked).getByText(/CC-BY-NC-4\.0 - settings\.localModels\.licence\.nonCommercial/)
+      ).toBeInTheDocument();
+      expect(within(blocked).queryByTestId(/^recommended-/)).toBeNull();
+    });
+
+    it('shows the profile, read-only', async () => {
+      api.getLocalModelCatalog.mockResolvedValue(catalog({ profile: 'hosted' }));
+      render(LocalModelLibrary, { props: { locked: false } });
+      expect(await screen.findByTestId('local-model-profile')).toHaveTextContent(
+        'settings.localModels.profile.hosted'
+      );
+    });
+
+    it('downloads a restricted model only after the licence is acknowledged, and sends its id', async () => {
+      api.getLocalModelCatalog.mockResolvedValue(catalog({ models: [crisper()] }));
+      api.startLocalModelDownload.mockResolvedValue(
+        state({ model_id: 'crisper', status: 'queued' })
+      );
+      render(LocalModelLibrary, { props: { locked: false } });
+      const row = await screen.findByTestId('local-model-crisper');
+      await fireEvent.click(
+        within(row).getByRole('button', { name: /settings.localModels.download/ })
+      );
+      expect(api.startLocalModelDownload).not.toHaveBeenCalled();
+
+      await fireEvent.click(await screen.findByTestId('restricted-confirm'));
+      await fireEvent.click(screen.getByTestId('restricted-download'));
+      expect(api.startLocalModelDownload).toHaveBeenCalledWith('crisper', 'CC-BY-NC-4.0');
+    });
+
+    it('cancelling the acknowledgement starts nothing', async () => {
+      api.getLocalModelCatalog.mockResolvedValue(catalog({ models: [crisper()] }));
+      render(LocalModelLibrary, { props: { locked: false } });
+      const row = await screen.findByTestId('local-model-crisper');
+      await fireEvent.click(
+        within(row).getByRole('button', { name: /settings.localModels.download/ })
+      );
+      await fireEvent.click(await screen.findByTestId('restricted-cancel'));
+      expect(api.startLocalModelDownload).not.toHaveBeenCalled();
+    });
   });
 });

@@ -16,6 +16,7 @@ from app.core import local_asr_catalog
 from app.core.exceptions import ConflictError
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UnprocessableInputError
+from app.services.local_models.catalog_profile import require_offered
 from app.transcription.config import LIGHTWEIGHT_MODELS
 from app.transcription.config import TranscriptionConfig
 
@@ -65,6 +66,9 @@ def require_servable_whisper_model(model: str | None) -> str | None:
     from app.utils.lite_mode import refuse_on_lite
 
     refuse_on_lite("local_asr_unavailable")
+    named = local_asr_catalog.find(model)
+    if named is not None:
+        require_offered(named)
     from app.transcription.diar_sidecar_status import engine_backend_active
 
     if engine_backend_active():

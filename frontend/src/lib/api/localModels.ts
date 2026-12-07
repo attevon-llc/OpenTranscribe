@@ -13,6 +13,10 @@ export type LanguageSupport = 'multilingual' | 'english_only' | 'english_optimiz
 
 export type ModelFamily = 'whisper' | 'parakeet';
 
+export type RecommendedTask = 'speed' | 'multilingual' | 'translation' | 'light_gpu' | 'cpu';
+
+export type CatalogProfile = 'self_hosted' | 'hosted';
+
 export interface LocalModelDownloadState {
   model_id: string;
   status: DownloadStatus;
@@ -37,6 +41,11 @@ export interface LocalModelEntry {
   timestamp_grid_ms: number;
   licence_id: string;
   licence_url: string;
+  commercial_use: boolean;
+  /** Non-commercial weights: the download needs the licence acknowledged first. */
+  restricted: boolean;
+  /** The tasks this model is the recommended pick for. */
+  recommended_for: RecommendedTask[];
   /** The operator must accept the licence before the model is offered or loaded (D15). */
   licence_acceptance_required: boolean;
   licence_accepted: boolean;
@@ -50,6 +59,8 @@ export interface LocalModelEntry {
 
 export interface LocalModelCatalog {
   models: LocalModelEntry[];
+  /** The deployment's profile; the list holds only the models it offers. */
+  profile: CatalogProfile;
   download: LocalModelDownloadState | null;
   free_bytes: number;
   cache_writable: boolean;
@@ -71,9 +82,14 @@ export async function getLocalModelCatalog(): Promise<LocalModelCatalog> {
   return response.data;
 }
 
-export async function startLocalModelDownload(modelId: string): Promise<LocalModelDownloadState> {
+/** `acknowledgedLicenceId` is required for a restricted (non-commercial) model, else omitted. */
+export async function startLocalModelDownload(
+  modelId: string,
+  acknowledgedLicenceId?: string
+): Promise<LocalModelDownloadState> {
   const response = await axiosInstance.post('/admin/local-models/download', {
     model_id: modelId,
+    ...(acknowledgedLicenceId ? { acknowledged_licence_id: acknowledgedLicenceId } : {}),
   });
   return response.data;
 }

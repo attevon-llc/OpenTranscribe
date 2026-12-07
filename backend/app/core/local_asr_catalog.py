@@ -40,6 +40,11 @@ LanguageSupport = Literal["multilingual", "english_only", "english_optimized"]
 Family = Literal["whisper", "parakeet"]
 Tier = Literal["default", "light", "restricted"]
 
+# The tasks a model can be the recommended pick for, in the order a UI lists them. ``live`` is
+# reserved for the live-streaming wave and is not a value yet.
+RECOMMENDED_TASKS: tuple[str, ...] = ("speed", "multilingual", "translation", "light_gpu", "cpu")
+PROFILES: tuple[str, ...] = ("self_hosted", "hosted")
+
 # The named language set of the engine descriptors for every multilingual Whisper build.
 WHISPER_LANGUAGES = "whisper-99"
 WHISPER_LANGUAGE_COUNT = 99
@@ -97,6 +102,9 @@ class LocalAsrModel:
             exports its weights from (``ot-engine models export-whisper``); ``None`` when the
             native runtime does not serve the model. Its manifest set is
             ``<engine_id>-native``.
+        recommended_for: The tasks (:data:`RECOMMENDED_TASKS`) this model is the one recommended
+            pick for. Provisional until the milestone-2 measurements confirm them; never set on a
+            ``restricted`` model.
     """
 
     id: str
@@ -126,6 +134,15 @@ class LocalAsrModel:
     is_default: bool = False
     engine_served: bool = False
     native_source: tuple[str, str] | None = None
+    recommended_for: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a recommendation that names an unknown task or sits on a restricted model."""
+        unknown = set(self.recommended_for) - set(RECOMMENDED_TASKS)
+        if unknown:
+            raise ValueError(f"{self.id}: unknown recommended task(s) {sorted(unknown)}")
+        if self.recommended_for and not self.commercial_use:
+            raise ValueError(f"{self.id}: a non-commercial model is never a recommended pick")
 
     @property
     def required_files(self) -> tuple[str, ...]:
@@ -157,6 +174,7 @@ def _whisper(
     tier: Tier,
     is_default: bool = False,
     native_source: tuple[str, str] | None = None,
+    recommended_for: tuple[str, ...] = (),
 ) -> LocalAsrModel:
     """Build a Whisper/CT2 entry; CrisperWhisper alone overrides the licence and normaliser.
 
@@ -195,6 +213,7 @@ def _whisper(
         is_default=is_default,
         engine_served=native_source is not None,
         native_source=native_source,
+        recommended_for=recommended_for,
     )
 
 
@@ -205,6 +224,7 @@ def _parakeet(
     languages: tuple[str, ...],
     files: tuple[str, ...],
     engine_served: bool = False,
+    recommended_for: tuple[str, ...] = (),
 ) -> LocalAsrModel:
     return LocalAsrModel(
         id=f"parakeet-tdt-0.6b-{version}",
@@ -231,6 +251,7 @@ def _parakeet(
         licence_url=_PARAKEET_URL.format(version),
         vram_weights_mb=approx_bytes // 1_000_000,
         engine_served=engine_served,
+        recommended_for=recommended_for,
     )
 
 
@@ -253,6 +274,7 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
             "openai/whisper-large-v3-turbo",
             "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
         ),
+        recommended_for=("multilingual",),
     ),
     _whisper(
         "large-v3",
@@ -264,6 +286,7 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         True,
         "edaa852ec7e145841d8ffdb056a99866b5f0a478",
         "default",
+        recommended_for=("translation",),
     ),
     _whisper(
         "large-v2",
@@ -319,6 +342,7 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         True,
         "536b0662742c02347bc0e980a01041f333bce120",
         "light",
+        recommended_for=("light_gpu", "cpu"),
     ),
     _whisper(
         "small.en",
@@ -398,6 +422,7 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         PARAKEET_V3_FILES,
         # The engine serves both on scriptrs (models.parakeet-tdt-0_6b-v{3,2}).
         engine_served=True,
+        recommended_for=("speed",),
     ),
     _parakeet(
         "v2",
@@ -408,6 +433,25 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         engine_served=True,
     ),
 )
+
+
+def offered_models(profile: str) -> tuple[LocalAsrModel, ...]:
+    """The models a deployment profile may list, download, select and run.
+
+    ``self_hosted`` offers every compatible model, restricted ones included (the operator
+    downloads those themselves and sees the licence). ``hosted`` offers only commercially usable
+    models that return word times.
+
+    Raises:
+        ValueError: ``profile`` is not one of :data:`PROFILES`; an unknown name is never read as
+            the open profile.
+    """
+    if profile not in PROFILES:
+        raise ValueError(f"unknown catalog profile {profile!r}; expected one of {PROFILES}")
+    if profile == "self_hosted":
+        return LOCAL_ASR_MODELS
+    return tuple(m for m in LOCAL_ASR_MODELS if m.commercial_use and m.timestamp_grid_ms > 0)
+
 
 LOCAL_ASR_MODEL_IDS: frozenset[str] = frozenset(m.id for m in LOCAL_ASR_MODELS)
 
@@ -469,6 +513,9 @@ def provider_model_dicts() -> list[dict]:
             "family": m.family,
             "language_count": m.language_count,
             "timestamp_grid_ms": m.timestamp_grid_ms,
+            "licence_id": m.licence_id,
+            "commercial_use": m.commercial_use,
+            "recommended_for": list(m.recommended_for),
             **({"languages": 1} if m.language_support == "english_only" else {}),
             **({"is_default": True} if m.is_default else {}),
         }

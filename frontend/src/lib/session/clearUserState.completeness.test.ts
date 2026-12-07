@@ -94,6 +94,16 @@ const EXEMPT: Record<string, string> = {
     'createIdleGuard() returns, and the only instance is held by ' +
     'lib/auth/sessionTimeouts, which IS registered (stopSessionTimeouts). The ' +
     'detector matched the `clearInterval(tick)` call inside the factory, not module state.',
+  'lib/fileDetail/wordSync':
+    'Pure factory: the ticker, segment lookup and highlighter live on the instance ' +
+    'createWordSync() returns, held only by TranscriptSegmentList.svelte, whose onDestroy ' +
+    'calls wordSync.destroy(). The detector matched the `clear()`-style members of the ' +
+    'instance interface, not module state.',
+  'lib/transcriptCore/wordHighlight':
+    'Pure factories: each Highlight registered in CSS.highlights belongs to the instance ' +
+    'createWordHighlighter()/createRangesHighlighter() returns, and TranscriptSegmentList.svelte ' +
+    'destroys both in onDestroy (destroy() clears the ranges and deletes the registration). ' +
+    'The detector matched the `clear(): void` interface member, not module state.',
   'lib/chat/revealPacer':
     'RevealPacer is a CLASS with instance state only — there is no module-level ' +
     'instance. Each ChatTracePanel constructs its own and it is discarded with the ' +

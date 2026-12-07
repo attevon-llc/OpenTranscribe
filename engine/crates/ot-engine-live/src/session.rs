@@ -748,7 +748,17 @@ impl<'a> Running<'a> {
         if let Some(i) = self.open.ident.as_mut() {
             i.on_stop();
         }
-        let archive = self.open.archive.take().map(|a| a.finish());
+        // A revoked session keeps nothing: its upload is aborted, not completed.
+        let archive = self.open.archive.take().map(|a| match ending.reason {
+            EndReason::Revoked => {
+                let aborted = a.abort();
+                Box::pin(async move {
+                    aborted.await;
+                    ArchiveOutcome::none()
+                }) as Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>
+            }
+            _ => a.finish(),
+        });
         self.sink.emit(
             ServerEvent::Ended {
                 reason: ending.reason,

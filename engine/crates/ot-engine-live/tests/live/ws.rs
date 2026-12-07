@@ -590,6 +590,9 @@ impl Archive for FakeArchive {
 
 impl ArchiveSession for FakeArchiveSession {
     fn on_frame(&mut self, _first_sample: u64, _samples: &[i16]) {}
+    fn abort(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(async {})
+    }
     fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
         Box::pin(async {
             ArchiveOutcome {
@@ -694,4 +697,60 @@ async fn finished_segments_are_checkpointed_once_retried_with_their_seq_and_not_
     let ended = h.control.ended.lock().unwrap();
     assert_eq!(ended.len(), 1);
     assert!(ended[0].1.tail.is_empty(), "{:?}", ended[0].1.tail);
+}
+
+/// An archive that records how its session ended it.
+#[derive(Clone, Default)]
+struct RecordingArchive(Arc<std::sync::Mutex<Vec<&'static str>>>);
+struct RecordingArchiveSession(Arc<std::sync::Mutex<Vec<&'static str>>>);
+
+impl Archive for RecordingArchive {
+    fn open(&self, _cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError> {
+        Ok(Box::new(RecordingArchiveSession(Arc::clone(&self.0))))
+    }
+}
+
+impl ArchiveSession for RecordingArchiveSession {
+    fn on_frame(&mut self, _first_sample: u64, _samples: &[i16]) {}
+    fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
+        self.0.lock().unwrap().push("finish");
+        Box::pin(async {
+            ArchiveOutcome {
+                object_key: "live/file-1/audio.wav".into(),
+                bytes: 44,
+                sha256: "ab".repeat(32),
+                complete: true,
+            }
+        })
+    }
+    fn abort(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+        self.0.lock().unwrap().push("abort");
+        Box::pin(async {})
+    }
+}
+
+#[tokio::test]
+async fn a_revoked_session_aborts_its_archive_and_reports_none() {
+    let archive = RecordingArchive::default();
+    let parts = LiveParts {
+        archive: Some(Arc::new(archive.clone())),
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let c = claims();
+    let mut ws = started(&h, &c).await;
+    let msg = format!(r#"{{"v":1,"sid":"{}"}}"#, c.sid);
+    assert_eq!(h.svc.revocations.apply(msg.as_bytes()), 1);
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(4004), "{events:?}");
+    for _ in 0..100 {
+        if !h.control.ended.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(*archive.0.lock().unwrap(), ["abort"]);
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended[0].1.reason.as_str(), "revoked");
+    assert_eq!(ended[0].1.archive, ArchiveOutcome::none());
 }

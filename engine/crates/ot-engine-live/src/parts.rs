@@ -177,6 +177,9 @@ pub trait ArchiveSession: Send {
     fn on_frame(&mut self, first_sample: u64, samples: &[i16]);
     /// The session ended: completes the archive and reports what it holds.
     fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>;
+    /// The session was revoked: the upload is aborted and its parts discarded, so nothing of a
+    /// revoked session is kept (and an erased one cannot reappear).
+    fn abort(self: Box<Self>) -> Pin<Box<dyn Future<Output = ()> + Send>>;
 }
 
 /// Everything a session is built from; one per engine process.

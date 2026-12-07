@@ -36,6 +36,12 @@ INIT = re.compile(
     r'rule3\{(?P<m3>true|false),\s*(?P<s3>[\d.]+),\s*(?P<u3>[\d.]+)\}'
 )
 F32 = np.float32
+COMMAND = 'backend/venv/bin/python scripts/live_goldens/gen_endpoint_rules.py'
+COMMENT = re.compile(
+    r'rule1 times out after ([\d.]+) seconds.*?rule2 times out after ([\d.]+) seconds.*?'
+    r'rule3 times out after the utterance is ([\d.]+) seconds',
+    re.S,
+)
 
 
 def defaults(header: Path) -> list[dict[str, Any]]:
@@ -43,7 +49,7 @@ def defaults(header: Path) -> list[dict[str, Any]]:
     m = INIT.search(header.read_text(encoding='utf-8'))
     if m is None:
         raise refs.RefError(f'{header}: the EndpointConfig() initialiser is not where it was')
-    return [
+    rules = [
         {
             'must_contain_nonsilence': m[f'm{i}'] == 'true',
             'min_trailing_silence': float(m[f's{i}']),
@@ -51,6 +57,16 @@ def defaults(header: Path) -> list[dict[str, Any]]:
         }
         for i in (1, 2, 3)
     ]
+    # The header also states the three numbers in prose; the two statements must agree.
+    said = COMMENT.search(header.read_text(encoding='utf-8'))
+    stated = [
+        rules[0]['min_trailing_silence'],
+        rules[1]['min_trailing_silence'],
+        rules[2]['min_utterance_length'],
+    ]
+    if said is None or [float(x) for x in said.groups()] != stated:
+        raise refs.RefError(f'{header}: the rule defaults and the comment describing them disagree')
+    return rules
 
 
 def rule_activated(rule: dict[str, Any], trailing: Any, utterance: Any) -> bool:
@@ -95,6 +111,7 @@ def grid(rules: list[dict[str, Any]]) -> list[list[Any]]:
 
 def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
     """Returns the golden documents, keyed by file name."""
+    golden_io.deterministic()
     root = refs.reference_root('sherpa_onnx', refs_dir)
     base = defaults(root / HEADER)
     configs = {
@@ -104,7 +121,7 @@ def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
     }
     doc = {
         'schema': 'ot-live-golden-endpoint-rules/v1',
-        **refs.provenance(['sherpa_onnx'], Path(__file__).resolve()),
+        **refs.provenance(['sherpa_onnx'], Path(__file__).resolve(), COMMAND, {}),
         'frame_shift_s': FRAME_SHIFT_S,
         'row': '[utterance_frames, trailing_silence_frames, [activated rules, 1-based], first or 0]',
         'configs': {name: {'rules': rules, 'rows': grid(rules)} for name, rules in configs.items()},
@@ -120,8 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     except refs.RefError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
-    cmd = 'backend/venv/bin/python scripts/live_goldens/gen_endpoint_rules.py'
-    return golden_io.finish(docs, args.out, args.check, cmd)
+    return golden_io.finish(docs, args.out, args.check, COMMAND)
 
 
 if __name__ == '__main__':

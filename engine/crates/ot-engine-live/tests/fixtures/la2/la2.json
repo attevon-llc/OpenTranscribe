@@ -12,9 +12,18 @@
  },
  "generator": {
   "path": "scripts/live_goldens/gen_la2.py",
-  "sha256": "1d27565138261104d642f9fc4b38af7fe1b88b387ba6fc5f0239b72d2275ff5b"
+  "sha256": "22c7b87f23d8e4415936e16c50e84e249b8a4b687d562aea758d6c1a5d96f76b"
  },
- "python": "3.12",
+ "versions": {
+  "python": "3.12",
+  "numpy": "2.4.6"
+ },
+ "seeds": {
+  "base": 20261206,
+  "seeded_NN": "base + NN"
+ },
+ "inputs": [],
+ "command": "backend/venv/bin/python scripts/live_goldens/gen_la2.py",
  "sample_rate": 16000,
  "step": "per update: the audio added, the buffer-relative hypothesis the decoder returned and its segment ends (inputs); the prompt passed to the decoder, the words committed, the tentative tail, the buffer offset and audio left after trimming (outputs)",
  "cases": [

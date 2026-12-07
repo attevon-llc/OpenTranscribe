@@ -28,6 +28,8 @@ REF_FILE = 'src/silero_vad/utils_vad.py'
 WINDOW = 512
 SAMPLE_RATE = 16000
 SEED = 20261206
+SEEDS = {'base': SEED, 'seeded_N': 'base + N'}
+COMMAND = 'CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_vad_iter.py'
 
 
 def runs(*parts: tuple[float, int]) -> list[float]:
@@ -171,12 +173,12 @@ def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
     root = refs.reference_root('silero_vad', refs_dir)
     import torch
 
+    golden_io.deterministic()
     module = golden_io.import_file('silero_vad_utils_vad', root / REF_FILE)
-    header = refs.provenance(['silero_vad'], Path(__file__).resolve())
+    header = refs.provenance(['silero_vad'], Path(__file__).resolve(), COMMAND, SEEDS)
     doc = {
         'schema': 'ot-live-golden-vad-iter/v1',
         **header,
-        'torch': torch.__version__.split('+')[0],
         'window_samples': WINDOW,
         'sample_rate': SAMPLE_RATE,
         'note': 'probs are float32-exact; the iterator compares them with python floats',
@@ -193,8 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     except refs.RefError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
-    cmd = 'CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_vad_iter.py'
-    return golden_io.finish(docs, args.out, args.check, cmd)
+    return golden_io.finish(docs, args.out, args.check, COMMAND)
 
 
 if __name__ == '__main__':

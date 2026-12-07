@@ -36,6 +36,8 @@ OUT = refs.REPO / 'engine' / 'crates' / 'ot-engine-live' / 'tests' / 'fixtures' 
 REF_FILE = 'whisper_online.py'
 RATE = 16000
 SEED = 20261206
+SEEDS = {'base': SEED, 'seeded_NN': 'base + NN'}
+COMMAND = 'backend/venv/bin/python scripts/live_goldens/gen_la2.py'
 VOCAB = [
     'the',
     'of',
@@ -359,13 +361,14 @@ def seeded_cases() -> list[dict[str, Any]]:
 
 def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
     """Returns the golden documents, keyed by file name."""
+    golden_io.deterministic()
     stub_audio_modules()
     root = refs.reference_root('whisper_streaming', refs_dir)
     wo = golden_io.import_file('whisper_online', root / REF_FILE)
     cases = [drive(wo, c) for c in textbook_cases() + seeded_cases()]
     doc = {
         'schema': 'ot-live-golden-la2/v1',
-        **refs.provenance(['whisper_streaming'], Path(__file__).resolve()),
+        **refs.provenance(['whisper_streaming'], Path(__file__).resolve(), COMMAND, SEEDS),
         'sample_rate': RATE,
         'step': (
             'per update: the audio added, the buffer-relative hypothesis the decoder returned and its '

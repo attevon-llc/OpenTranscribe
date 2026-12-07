@@ -16,6 +16,7 @@ from types import ModuleType
 from typing import Any
 
 import refs
+import threadpoolctl
 
 
 def _inline(value: list[Any]) -> bool:
@@ -107,3 +108,17 @@ def f32(x: float) -> float:
     import numpy as np
 
     return float(np.float32(x))
+
+
+def deterministic() -> None:
+    """Makes the numeric libraries single-threaded and deterministic, for the process.
+
+    BLAS and OpenMP pools are limited to one thread (a parallel reduction can change the last bit
+    of a sum), and torch, if it is imported, is set to deterministic algorithms on one thread. The
+    generators read local files only; fetching the references is ``fetch_refs.py``'s job.
+    """
+    threadpoolctl.threadpool_limits(limits=1)
+    torch = sys.modules.get('torch')
+    if torch is not None:
+        torch.use_deterministic_algorithms(True)
+        torch.set_num_threads(1)

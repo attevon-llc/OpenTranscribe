@@ -12,10 +12,19 @@
  },
  "generator": {
   "path": "scripts/live_goldens/gen_vad_iter.py",
-  "sha256": "0da3682ecad97bc470246f5712110cab9a947914541ab80aa10e5a6a246bf21b"
+  "sha256": "b2d412cac976064f0743ca7584320e8b0cf440abf122067b510910fd6ce8b9a7"
  },
- "python": "3.12",
- "torch": "2.11.0",
+ "versions": {
+  "python": "3.12",
+  "numpy": "2.4.6",
+  "torch": "2.11.0"
+ },
+ "seeds": {
+  "base": 20261206,
+  "seeded_N": "base + N"
+ },
+ "inputs": [],
+ "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_vad_iter.py",
  "window_samples": 512,
  "sample_rate": 16000,
  "note": "probs are float32-exact; the iterator compares them with python floats",

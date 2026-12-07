@@ -76,8 +76,33 @@ def fetch(ref_id: str, refs_dir: Path = DEFAULT_REFS_DIR, refs_toml: Path = REFS
     return reference_root(ref_id, refs_dir, refs_toml)
 
 
-def provenance(ref_ids: list[str], generator: Path, refs_toml: Path = REFS_TOML) -> dict[str, Any]:
-    """Returns the header every golden carries: the pins it was made from and the generator's hash."""
+NUMERIC_LIBRARIES = ('numpy', 'scipy', 'torch', 'pyannote.core')
+
+
+def versions() -> dict[str, str]:
+    """The Python minor version and the version of each numeric library already imported."""
+    found = {'python': f'{sys.version_info.major}.{sys.version_info.minor}'}
+    for name in NUMERIC_LIBRARIES:
+        module = sys.modules.get(name)
+        if module is not None:
+            found[name] = str(module.__version__).split('+')[0]
+    return found
+
+
+def provenance(
+    ref_ids: list[str],
+    generator: Path,
+    command: str,
+    seeds: dict[str, Any],
+    inputs: list[Path] | None = None,
+    refs_toml: Path = REFS_TOML,
+) -> dict[str, Any]:
+    """Returns the header every golden carries.
+
+    The pins it was made from, the generator and its hash, the library versions (of whatever the
+    generator has imported so far, so call it after the imports), the seeds, the input files with
+    their hashes, and the command line that regenerates it.
+    """
     refs = load_refs(refs_toml)
     return {
         'references': {
@@ -93,5 +118,10 @@ def provenance(ref_ids: list[str], generator: Path, refs_toml: Path = REFS_TOML)
             'path': generator.relative_to(REPO).as_posix(),
             'sha256': sha256_file(generator),
         },
-        'python': f'{sys.version_info.major}.{sys.version_info.minor}',
+        'versions': versions(),
+        'seeds': seeds,
+        'inputs': [
+            {'path': f.relative_to(REPO).as_posix(), 'sha256': sha256_file(f)} for f in inputs or []
+        ],
+        'command': command,
     }

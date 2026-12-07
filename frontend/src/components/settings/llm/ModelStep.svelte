@@ -136,7 +136,7 @@
         {:else if models && models.length === 0}
           {$t('llm.connections.model.none')}
         {:else if models}
-          {$t('llm.connections.model.count', { count: models.length })}
+          {$t('llm.connections.model.count', { total: models.length })}
         {/if}
       </div>
 
@@ -145,6 +145,7 @@
           <label for="llm-model-filter">{$t('llm.connections.model.filter')}</label>
           <input
             id="llm-model-filter"
+            dir="ltr"
             type="search"
             class="form-control"
             autocomplete="off"
@@ -168,7 +169,7 @@
           {/each}
         </fieldset>
         {#if matches.length > shown.length}
-          <p class="more">{$t('llm.connections.model.truncated', { count: shown.length })}</p>
+          <p class="more">{$t('llm.connections.model.truncated', { shown: shown.length })}</p>
         {/if}
       {/if}
     </section>

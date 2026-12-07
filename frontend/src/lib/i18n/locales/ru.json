@@ -781,7 +781,7 @@
   "llm.configName": "Имя конфигурации *",
   "llm.configNamePlaceholder": "Например: Мой сервер Ollama",
   "llm.provider": "Провайдер *",
-  "llm.baseUrl": "Базовый адрес URL *",
+  "llm.baseUrl": "Базовый адрес URL",
   "llm.baseUrlTooltipLocal": "Для локальных установок укажите IP-адрес вашего сервера (например, http://192.168.1.10:11434). Убедитесь, что порт открыт и доступен из вашей сети.",
   "llm.discovery.title": "Локальные серверы LLM",
   "llm.discovery.rescan": "Сканировать снова",

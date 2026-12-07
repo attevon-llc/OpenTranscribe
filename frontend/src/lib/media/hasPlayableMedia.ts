@@ -11,7 +11,7 @@ export interface FileOrigin {
 }
 
 /** The value the server stamps on an imported transcript. */
-export const SOURCE_KIND_IMPORT = 'import';
+const SOURCE_KIND_IMPORT = 'import';
 
 export function hasPlayableMedia(file: FileOrigin | null | undefined): boolean {
   return file?.source_kind !== SOURCE_KIND_IMPORT;

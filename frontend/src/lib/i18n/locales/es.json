@@ -879,7 +879,7 @@
   "llm.apiKeySaved": "Clave de API guardada",
   "llm.replaceApiKey": "Reemplazar clave",
   "llm.keepSavedApiKey": "Conservar la clave guardada",
-  "llm.baseUrl": "URL Base *",
+  "llm.baseUrl": "URL Base",
   "llm.discovery.title": "Servidores LLM locales",
   "llm.discovery.rescan": "Volver a escanear",
   "llm.discovery.rescanTooltip": "Buscar de nuevo servidores LLM en ejecución local",

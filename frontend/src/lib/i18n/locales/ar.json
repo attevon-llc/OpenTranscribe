@@ -783,7 +783,7 @@
   "llm.configName": "اسم التكوين *",
   "llm.configNamePlaceholder": "مثال: إعداد Ollama الخاص بي",
   "llm.provider": "المزوّد *",
-  "llm.baseUrl": "عنوان URL الأساسي *",
+  "llm.baseUrl": "عنوان URL الأساسي",
   "llm.baseUrlTooltipLocal": "بالنسبة إلى عمليات التثبيت المحلية، استخدم عنوان IP الخاص بخادمك (مثال: http://192.168.1.10:11434). تأكد من أن المنفذ مفتوح ويمكن الوصول إليه من شبكتك.",
   "llm.discovery.title": "خوادم LLM المحلية",
   "llm.discovery.rescan": "إعادة الفحص",

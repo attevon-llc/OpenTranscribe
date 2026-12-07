@@ -10,15 +10,10 @@ type Schemas = components['schemas'];
 // Wire types are the generated contract (`npm run generate:api-types`), never a second
 // hand-written copy: a provider or failure class the server adds appears here by itself.
 export type LLMProvider = Schemas['LLMProvider'];
-export type ConnectionStatus = Schemas['ConnectionStatus'];
 export type LLMTask = Schemas['LLMTask'];
 export type LLMErrorCode = Schemas['LLMErrorCode'];
 export type LLMTestReason = Schemas['LLMTestReason'];
 export type LLMCredentialKind = Schemas['LLMCredentialKind'];
-export type LLMModelDiscovery = Schemas['LLMModelDiscovery'];
-export type LLMBaseUrlHint = Schemas['LLMBaseUrlHint'];
-export type ConnectionHealth = Schemas['ConnectionHealthPublic'];
-export type ConnectionUsage30d = Schemas['ConnectionUsage30d'];
 export type UserLLMSettings = Schemas['UserLLMSettingsPublic'];
 /** Request shapes with the server-defaulted fields optional. */
 export type UserLLMSettingsCreate = Pick<

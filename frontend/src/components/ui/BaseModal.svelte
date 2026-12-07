@@ -20,6 +20,13 @@
    * (the legal reader over the first-run wizard).
    */
   const openStack: symbol[] = [];
+  /**
+   * Escapes a dialog already answered. A handler that opens another dialog (the "discard
+   * unsaved changes?" confirm) mounts it before the next window listener of the SAME event
+   * runs, so that new topmost dialog would otherwise take the key press that opened it and
+   * dismiss itself.
+   */
+  const answeredEscapes = new WeakSet<Event>();
 </script>
 
 <script lang="ts">
@@ -116,6 +123,8 @@
   function handleKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || !isOpen) return;
     if (openStack[openStack.length - 1] !== stackToken) return;
+    if (answeredEscapes.has(event)) return;
+    answeredEscapes.add(event);
     onClose();
   }
 </script>

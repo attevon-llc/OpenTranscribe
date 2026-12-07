@@ -58,7 +58,20 @@
     dispatch('select', { id });
   }
 
+  /**
+   * Escape belongs to the menu while it is open. The Settings dialog listens on `document`, which
+   * a handler on `window` is too late to stop, so the key is stopped where it is pressed: on a
+   * menu item, or on the button the menu returns focus to.
+   */
+  function onEscape(event: KeyboardEvent): boolean {
+    if (event.key !== 'Escape' || !open) return false;
+    event.stopPropagation();
+    close(true);
+    return true;
+  }
+
   function onMenuKeydown(event: KeyboardEvent) {
+    if (onEscape(event)) return;
     const entries = enabledItems();
     const at = entries.indexOf(document.activeElement as HTMLButtonElement);
     let next: number | null = null;
@@ -74,17 +87,7 @@
     event.preventDefault();
     entries[next]?.focus();
   }
-
-  function onWindowKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && open) {
-      event.stopPropagation();
-      close(true);
-    }
-  }
 </script>
-
-<!-- The panel is portaled to <body>, so Escape is heard on the window. -->
-<svelte:window on:keydown={onWindowKeydown} />
 
 <div
   class="card-menu"
@@ -101,6 +104,7 @@
     aria-label={label}
     title={label}
     {disabled}
+    on:keydown={onEscape}
     on:click={() => (open ? close(false) : void openMenu())}
   >
     <MenuIcon name="chevron-down" size={16} />

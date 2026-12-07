@@ -53,10 +53,25 @@ describe('LLMCardMenu', () => {
 
   it('closes on Escape and returns focus to the button', async () => {
     const { trigger } = await open();
-    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus());
+    await fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps Escape to itself: the Settings dialog listens on document and must not close too', async () => {
+    const outer = vi.fn();
+    document.addEventListener('keydown', outer);
+    try {
+      await open();
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus());
+      await fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(outer).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', outer);
+    }
   });
 
   it('raises the chosen item and closes, returning focus', async () => {

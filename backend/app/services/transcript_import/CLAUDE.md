@@ -19,8 +19,8 @@ side's logic into the other: move it here.
 | `parsers/` | `TranscriptParser` per format; `registry.get_parser(token)`; `base.assemble` is the one place cues become a `MeetingDoc` |
 
 Eval-only rows (`rag_eval` metadata, the injected content type, the "points at nothing" storage
-key, the corpus-record date) stay in `scripts/corpus_injection/eval_rows.py`; `CorpusInfo` and
-`InjectionRecord` in `scripts/corpus_injection/model.py`.
+key, the corpus-record date) stay in `backend/app/scripts/corpus_injection/eval_rows.py`; `CorpusInfo` and
+`InjectionRecord` in `backend/app/scripts/corpus_injection/model.py`.
 
 ## Rules that are not obvious
 

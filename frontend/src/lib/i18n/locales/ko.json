@@ -778,7 +778,7 @@
   "llm.configName": "구성 이름 *",
   "llm.configNamePlaceholder": "예: 내 Ollama 설정",
   "llm.provider": "공급자 *",
-  "llm.baseUrl": "기본 URL *",
+  "llm.baseUrl": "기본 URL",
   "llm.baseUrlTooltipLocal": "로컬 설치의 경우 서버의 IP 주소를 사용하세요 (예: http://192.168.1.10:11434). 포트가 열려 있고 네트워크에서 접근 가능한지 확인하세요.",
   "llm.discovery.title": "로컬 LLM 서버",
   "llm.discovery.rescan": "다시 검색",

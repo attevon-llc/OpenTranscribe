@@ -22,20 +22,41 @@ from app.services.llm_vertex_auth import AdcCredentialsError
 
 
 class _Session:
-    def __init__(self, status: int | None = None, error: Exception | None = None):
+    """The models-list GET answers ``status``/``error``; the completion POST answers ``completion``."""
+
+    def __init__(
+        self,
+        status: int | None = None,
+        error: Exception | None = None,
+        completion: int | Exception = 200,
+        posts: list[dict] | None = None,
+    ):
         self._status, self._error = status, error
+        self._completion = completion
+        self._posts = posts if posts is not None else []
 
     def get(self, *_args, **_kwargs):
         if self._error is not None:
             raise self._error
         return SimpleNamespace(status_code=self._status)
 
+    def post(self, *_args, **kwargs):
+        self._posts.append(kwargs["json"])
+        if isinstance(self._completion, Exception):
+            raise self._completion
+        return SimpleNamespace(status_code=self._completion)
+
 
 @pytest.fixture
 def dial(monkeypatch):
     """Make the models-list GET answer ``status`` or raise ``error``."""
 
-    def _dial(status: int | None = None, error: Exception | None = None) -> None:
+    def _dial(
+        status: int | None = None,
+        error: Exception | None = None,
+        completion: int | Exception = 200,
+    ) -> list[dict]:
+        posts: list[dict] = []
         target = SimpleNamespace(url="https://llm.example/v1/models", headers={})
         monkeypatch.setattr(
             "app.utils.url_validation.resolve_pinned_target", lambda *_a, **_k: (target, "")
@@ -43,9 +64,10 @@ def dial(monkeypatch):
 
         @contextlib.contextmanager
         def _session(_target):
-            yield _Session(status, error)
+            yield _Session(status, error, completion, posts)
 
         monkeypatch.setattr("app.utils.url_validation.pinned_requests_session", _session)
+        return posts
 
     return _dial
 
@@ -64,6 +86,40 @@ def test_a_working_endpoint_has_no_reason(dial):
     dial(status=200)
     check = _check()
     assert (check.success, check.reason) == (True, None)
+
+
+def test_the_chosen_model_is_asked_for_one_token(dial):
+    posts = dial(status=200)
+    _check()
+    assert len(posts) == 1
+    assert posts[0]["model"] == "m"
+    assert 1 in (posts[0].get("max_tokens"), posts[0].get("max_completion_tokens"))
+
+
+@pytest.mark.parametrize(
+    ("completion", "reason"),
+    [
+        (404, LLMTestReason.MODEL_NOT_FOUND),
+        (401, LLMTestReason.AUTH_FAILED),
+        (429, LLMTestReason.RATE_LIMITED),
+        (500, LLMTestReason.PROVIDER_ERROR),
+    ],
+)
+def test_a_model_that_will_not_answer_fails_even_though_the_list_worked(dial, completion, reason):
+    dial(status=200, completion=completion)
+    check = _check()
+    assert (check.success, check.reason) == (False, reason)
+
+
+def test_a_completion_timeout_is_named(dial):
+    dial(status=200, completion=requests.exceptions.ReadTimeout("x"))
+    assert _check().reason is LLMTestReason.TIMEOUT
+
+
+def test_the_model_is_not_asked_when_the_list_already_failed(dial):
+    posts = dial(status=401)
+    assert _check().reason is LLMTestReason.AUTH_FAILED
+    assert posts == []
 
 
 @pytest.mark.parametrize(

@@ -32,14 +32,14 @@ Open **Settings, AI & Chat, AI connections** and choose **Add connection**. With
 the page explains what an AI model is used for here and offers **Add connection**; it also says
 transcription works without one.
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/empty-state.png - AI connections page with no connection)
+![AI connections page with no connection](/img/screenshots/llm-connections/empty-state.png)
 
 The dialog has five steps, shown as a step indicator: **Provider**, **Connect**, **Model**, **Test**
 and **Save**. **Back** and **Next** move between them, and the whole dialog works from the keyboard.
 
 ### Step 1: Provider
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/provider-picker.png - provider picker with Cloud providers and Self-hosted groups)
+![Provider picker with Cloud providers and Self-hosted groups](/img/screenshots/llm-connections/provider-picker.png)
 
 Search or pick a card. Cards are grouped as **Cloud providers** and **Self-hosted and
 OpenAI-compatible**, and each shows what it needs: **API key**, **AWS credentials**, **Google Cloud
@@ -48,7 +48,7 @@ server-side setup shows **Needs setup by an administrator on the server.**
 
 ### Step 2: Connect
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/connect-step.png - Connect step for an API-key provider)
+![Connect step for an API-key provider](/img/screenshots/llm-connections/connect-step.png)
 
 Give the connection a **Connection name** (shown in lists and task menus), then fill what the
 provider needs.
@@ -81,7 +81,7 @@ or the API.
 
 ### Step 3: Model
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/model-step.png - Model step with the fetched model list)
+![Model step with the fetched model list](/img/screenshots/llm-connections/model-step.png)
 
 Where the provider can list its models, **Fetch models** shows them with a **Filter models** box.
 You can always type a **Model name** yourself, which is what to do when the list fails or is long.
@@ -92,8 +92,9 @@ not a cap on the reply) and the temperature.
 
 OpenTranscribe sends one very small request to check the provider accepts these settings.
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/test-success.png - test succeeded with latency)
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/test-failure.png - test failed with a reason and what to do)
+![Test succeeded with latency](/img/screenshots/llm-connections/test-success.png)
+
+![Test failed with a reason and what to do](/img/screenshots/llm-connections/test-failure.png)
 
 Success reads "Connected. (model) answered in (N) ms." A failure gives one sentence for the class of
 problem; these are the sentences, word for word. The provider's raw error text is never shown, because it can echo your prompt.
@@ -125,7 +126,7 @@ If you change a setting after a test, the result is marked stale; test again.
 
 ### Step 5: Save
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/connection-list.png - saved connection list with badges and health)
+![Saved connection list with badges and health](/img/screenshots/llm-connections/connection-list.png)
 
 **Save** is the normal path after a passing test. **Save without testing** is available if the test
 failed or you skipped it; the connection then shows **Not tested**, and features that use it may
@@ -155,7 +156,7 @@ that use it. The menu **Actions for (the connection name)** offers:
   Summaries. These tasks will use (the default connection's name) after deletion." If no default is
   left the message is "These tasks will stop working until you choose another connection."
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/delete-confirmation.png - delete confirmation naming the tasks that fall back)
+![Delete confirmation naming the tasks that fall back](/img/screenshots/llm-connections/delete-confirmation.png)
 
 **Health** on a card is **Healthy** (the last call succeeded), **Failing** with the reason and time
 (for example "Rate limited"), **Not tested**, or "Not used by any feature yet". **Usage** is the
@@ -169,7 +170,7 @@ authority. Per-user limits and the administrator's spend view are in
 By default every task uses your default connection. **Models for each task** lets you pick another
 connection per task, for example a large cloud model for summaries and a small local one for topics.
 
-[//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/task-panel.png - Models for each task panel)
+![Models for each task panel](/img/screenshots/llm-connections/task-panel.png)
 
 | Task | What it does |
 |---|---|

@@ -225,11 +225,21 @@ LISTED = [p for p in PROVIDERS if spec(p).discovery.value != "none"]
 
 
 @pytest.mark.parametrize("world", LISTED, indirect=True, ids=[p.value for p in LISTED])
-def test_the_connection_test_and_health_check_read_the_models_list(world: World) -> None:
+def test_the_connection_test_reads_the_list_then_asks_the_model_and_health_only_reads_the_list(
+    world: World,
+) -> None:
     ok, message = world.service.validate_connection()
 
     assert ok, message
+    assert [(r.method, r.path.rsplit("/", 1)[-1]) for r in world.server.requests] == [
+        ("GET", "models"),
+        ("POST", "completions"),
+    ]
+    (asked,) = world.server.chat_requests()
+    assert asked.body is not None and asked.body["model"] == MODEL[world.provider.value]
+
+    world.server.requests.clear()
     assert world.service.health_check() is True
-    paths = [r.path for r in world.server.requests]
-    assert paths
-    assert all(p.endswith("/models") for p in paths)
+    assert [(r.method, r.path.rsplit("/", 1)[-1]) for r in world.server.requests] == [
+        ("GET", "models")
+    ]

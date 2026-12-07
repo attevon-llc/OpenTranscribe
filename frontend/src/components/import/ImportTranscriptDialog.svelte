@@ -341,7 +341,7 @@
     display: flex;
     align-items: flex-start;
     gap: var(--space-2-5);
-    font-weight: var(--font-weight-normal);
+    font-weight: var(--font-weight-regular);
     cursor: pointer;
   }
 
@@ -359,7 +359,7 @@
 
   .error {
     margin: 0;
-    color: var(--error-color);
+    color: var(--error-text);
     font-size: var(--font-size-md);
   }
 </style>

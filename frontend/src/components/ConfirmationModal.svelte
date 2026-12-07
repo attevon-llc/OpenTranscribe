@@ -96,6 +96,8 @@
     margin: 0;
     color: var(--text-secondary);
     line-height: 1.5;
-    font-size: var(--font-size-base);
+    /* Dialog body text is the dense 14px of the forms around it; 16px made a confirmation
+       (the connection delete one) read larger than every other dialog. */
+    font-size: var(--font-size-md);
   }
 </style>

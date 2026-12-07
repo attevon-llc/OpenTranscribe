@@ -847,7 +847,7 @@
   "llm.apiKeySaved": "API-Schlüssel gespeichert",
   "llm.replaceApiKey": "Schlüssel ersetzen",
   "llm.keepSavedApiKey": "Gespeicherten Schlüssel behalten",
-  "llm.baseUrl": "Basis-URL *",
+  "llm.baseUrl": "Basis-URL",
   "llm.discovery.title": "Lokale LLM-Server",
   "llm.discovery.rescan": "Erneut suchen",
   "llm.discovery.rescanTooltip": "Erneut nach lokal laufenden LLM-Servern suchen",

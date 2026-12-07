@@ -391,11 +391,14 @@ nvenc_max_sessions = 2
 # Playback is GPU first: an "auto" session decodes with NVDEC, scales with scale_cuda and encodes
 # with NVENC when the card and the ffmpeg allow, and moves a step to the CPU when not (no card,
 # no VRAM to spare next to live transcription, a codec NVDEC cannot decode, every NVENC session
-# open). VRAM leased for one session that encodes on the card, MiB (declared; measure it on the
-# card with the GPU wave).
-nvenc_session_mib = 256
-# VRAM leased for one session that only decodes on the card (NVDEC, then libx264), MiB.
-nvdec_session_mib = 192
+# open). VRAM leased for one session that encodes on the card, MiB. Measured peak per child
+# (nvidia-smi, RTX 3080 Ti, driver 620.70, 1080p H.264 to 720p, CUDA context included): 391 for
+# NVDEC + scale_cuda + NVENC, 373 for NVDEC + NVENC, 307 for NVENC alone; about 15 % on top. A
+# 4K source needs more: the GPU wave measures it.
+nvenc_session_mib = 448
+# VRAM leased for one session that only decodes on the card (NVDEC, then libx264), MiB: 318
+# measured the same way.
+nvdec_session_mib = 384
 # Encoder threads of one job.
 threads_per_session = 2
 # RLIMIT_CPU of a job: max(120 s, remaining media seconds x cpu_rt_factor).

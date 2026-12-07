@@ -15,13 +15,13 @@ import { audioContextConstructor, openMicStream, releaseMicStream } from '$lib/a
 import { FRAME_SAMPLES, type FrameMessage, type ProcessorOptions } from '$lib/live/pcmFramer';
 import workletUrl from '$lib/live/workletUrl';
 
-export const CAPTURE_RATE = 16000;
+const CAPTURE_RATE = 16000;
 /**
  * Set explicitly so what the browser does to the audio is not a default that differs per browser
  * (plan F-3): echo cancellation on (speakers and a microphone in one room), noise suppression
  * and automatic gain off (they distort speech for ASR and diarization). MDN: MediaTrackConstraints.
  */
-export const MIC_CONSTRAINTS: MediaTrackConstraints = {
+const MIC_CONSTRAINTS: MediaTrackConstraints = {
   channelCount: 1,
   echoCancellation: true,
   noiseSuppression: false,

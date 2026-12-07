@@ -6,7 +6,7 @@
  */
 import { LOOP_KEY, PLAYER_HOTKEYS, isCharacterKeyPattern } from './hotkeys';
 
-export interface ShortcutKey {
+interface ShortcutKey {
   /** The key pattern as declared (`k`, `Space`, `ArrowLeft`, `0-9`). */
   pattern: string;
   /** Whether this key stops working when single-key shortcuts are turned off. */

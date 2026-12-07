@@ -5,7 +5,7 @@
  */
 
 /** Where the stream is: the session is being prepared, ready, refused (busy) or gone. */
-export type PlayerTransport = 'preparing' | 'ready' | 'busy' | 'unavailable';
+type PlayerTransport = 'preparing' | 'ready' | 'busy' | 'unavailable';
 
 /** `PlaybackMode` of the playback plan. */
 export type PlayerPlaybackMode =

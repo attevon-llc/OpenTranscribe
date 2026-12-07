@@ -9,7 +9,7 @@
  */
 import type { PendingIdentity } from '$stores/liveSession';
 
-export interface FileSpeaker {
+interface FileSpeaker {
   uuid: string;
   /** The diarizer's label, `SPEAKER_NN`; never rewritten by a rename. */
   name: string;

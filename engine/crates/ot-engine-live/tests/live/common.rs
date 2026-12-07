@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{KeySet, LiveClaims};
-use ot_engine_live::control::{ControlError, LiveControl, SessionEnd};
+use ot_engine_live::control::{Checkpoint, ControlError, LiveControl, SessionEnd};
 use ot_engine_live::parts::LiveParts;
 use ot_engine_live::protocol::{Captions, IdentityDisplay, LiveEngineKind};
 use ot_engine_live::revoke::Revocations;
@@ -56,6 +56,10 @@ pub(crate) struct FakeControl {
     pub(crate) refuse: bool,
     pub(crate) beats: Mutex<u32>,
     pub(crate) ended: Mutex<Vec<(String, SessionEnd)>>,
+    /// Every checkpoint call, stored or not.
+    pub(crate) checkpoints: Mutex<Vec<Checkpoint>>,
+    /// Checkpoint calls answered `Unavailable` before the first is stored.
+    pub(crate) fail_checkpoints: Mutex<u32>,
 }
 
 #[async_trait]
@@ -64,6 +68,16 @@ impl LiveControl for FakeControl {
         *self.beats.lock().unwrap() += 1;
         if self.refuse {
             return Err(ControlError::Refused("session ended".to_owned()));
+        }
+        Ok(())
+    }
+
+    async fn checkpoint(&self, _token: &str, checkpoint: &Checkpoint) -> Result<(), ControlError> {
+        self.checkpoints.lock().unwrap().push(checkpoint.clone());
+        let mut failing = self.fail_checkpoints.lock().unwrap();
+        if *failing > 0 {
+            *failing -= 1;
+            return Err(ControlError::Unavailable("down".to_owned()));
         }
         Ok(())
     }
@@ -119,6 +133,8 @@ pub(crate) async fn serve_with(
         refuse,
         beats: Mutex::new(0),
         ended: Mutex::new(Vec::new()),
+        checkpoints: Mutex::new(Vec::new()),
+        fail_checkpoints: Mutex::new(0),
     });
     let svc = Arc::new(LiveService {
         settings: settings.clone(),

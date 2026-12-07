@@ -39,7 +39,8 @@ pub struct SessionEnd {
     pub duration_s: f64,
     /// The archive; [`ArchiveOutcome::none`] when there is none.
     pub archive: ArchiveOutcome,
-    /// Every final segment of the session (no checkpoint has carried any yet).
+    /// The segments no acknowledged checkpoint carried, or every segment from the first one
+    /// that changed after it was sent (the relabel rule, `segments` module docs).
     pub tail: Vec<FinalSegment>,
     /// The ASR provider, e.g. `ot-engine/live`.
     pub asr_provider: String,
@@ -48,6 +49,27 @@ pub struct SessionEnd {
     /// The engine's version.
     pub engine_version: String,
 }
+
+/// What a `Checkpoint` carries (plan W4 §13.3). The archive's upload state is not sent: the API
+/// reads unfinished uploads from the bucket, which is the truth (`archive_recovery.py`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Checkpoint {
+    /// From 1, one more for every new checkpoint; a retry repeats it (the API keeps the first).
+    pub seq: u64,
+    /// Session length so far, seconds.
+    pub duration_s: f64,
+    /// The finished segments since the previous checkpoint (`segments` module docs).
+    pub segments: Vec<FinalSegment>,
+}
+
+/// Bound and retries of one `Checkpoint` call: an attempt answers within 5 s or is retried, three
+/// attempts in all. A checkpoint that still fails is sent again, same `seq`, on the next tick.
+/// The server also sends the attempt bound to the API as the call's gRPC deadline.
+pub const CHECKPOINT_RETRY: RetryPolicy = RetryPolicy {
+    timeout: Duration::from_secs(5),
+    attempts: 3,
+    backoff: Duration::from_millis(200),
+};
 
 /// The engine → Python calls the session loop makes. L4-E and L4-G add theirs.
 #[async_trait]
@@ -58,6 +80,18 @@ pub trait LiveControl: Send + Sync {
     ///
     /// [`ControlError`].
     async fn heartbeat(&self, session_token: &str, duration_s: f64) -> Result<(), ControlError>;
+
+    /// `Checkpoint`: finished segments so far. Idempotent on `(session, seq)` on the API's side,
+    /// so a retry is safe.
+    ///
+    /// # Errors
+    ///
+    /// [`ControlError`].
+    async fn checkpoint(
+        &self,
+        session_token: &str,
+        checkpoint: &Checkpoint,
+    ) -> Result<(), ControlError>;
 
     /// `SessionEnded`: the session is over. Idempotent on the API's side, so a retry is safe.
     ///

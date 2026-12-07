@@ -8,6 +8,7 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.internal_rpc.live_control import session_end_from_proto
 from app.services.live.draft import DraftSegment
 from app.services.live.draft import build_draft
+from app.services.live.draft import merge_tail
 
 pytestmark = pytest.mark.unit
 
@@ -55,3 +56,30 @@ def test_an_incomplete_archive_is_reported_as_no_archive() -> None:
     )
     ended = session_end_from_proto(request)
     assert ended.object_key == "" and ended.size_bytes == 0
+
+
+def test_a_tail_without_a_relabel_is_appended_to_the_checkpoints() -> None:
+    stored = [DraftSegment("a", 0.0, 1.0, speaker=1), DraftSegment("b", 1.5, 2.0, speaker=2)]
+    tail = [DraftSegment("c", 2.5, 3.0, speaker=1)]
+    assert merge_tail(stored, tail) == [*stored, *tail]
+
+
+def test_a_relabelled_tail_replaces_the_checkpointed_segments_from_its_first_start() -> None:
+    # Speaker 2 was merged into 1 after "b" was checkpointed: the engine re-sends "b" onwards.
+    stored = [
+        DraftSegment("a", 0.0, 1.0, speaker=1),
+        DraftSegment("b", 1.5, 2.0, speaker=2),
+        DraftSegment("c", 2.5, 3.0, speaker=2),
+    ]
+    tail = [
+        DraftSegment("b", 1.5, 2.0, speaker=1),
+        DraftSegment("c", 2.5, 3.0, speaker=1),
+        DraftSegment("d", 3.5, 4.0, speaker=1),
+    ]
+    merged = merge_tail(stored, tail)
+    assert [(s.text, s.speaker) for s in merged] == [("a", 1), ("b", 1), ("c", 1), ("d", 1)]
+
+
+def test_no_tail_keeps_every_checkpointed_segment() -> None:
+    stored = [DraftSegment("a", 0.0, 1.0, speaker=1)]
+    assert merge_tail(stored, []) == stored

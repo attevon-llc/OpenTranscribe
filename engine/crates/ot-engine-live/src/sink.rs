@@ -123,10 +123,23 @@ impl EventSink {
         (q.over_since, q.frames.len() >= HARD_LIMIT)
     }
 
-    /// The final segments emitted so far, with speaker relabels applied.
+    /// The finished segments no checkpoint carried yet; they are in flight until
+    /// [`Self::ack_checkpoint`] (`segments::SegmentLog::take_checkpoint`).
     #[must_use]
-    pub fn final_segments(&self) -> Vec<FinalSegment> {
-        self.lock().log.segments()
+    pub fn take_checkpoint(&self) -> Vec<FinalSegment> {
+        self.lock().log.take_checkpoint()
+    }
+
+    /// The API stored the checkpoint in flight.
+    pub fn ack_checkpoint(&self) {
+        self.lock().log.ack_checkpoint();
+    }
+
+    /// The segments `SessionEnded` carries, speaker relabels applied (the relabel rule in
+    /// `segments`).
+    #[must_use]
+    pub fn tail_segments(&self) -> Vec<FinalSegment> {
+        self.lock().log.tail()
     }
 
     /// Partials dropped so far.

@@ -652,3 +652,46 @@ async fn with_no_archive_configured_the_end_says_so() {
     assert_eq!(ended[0].1.archive, ArchiveOutcome::none());
     assert_eq!(ended[0].1.tail.len(), 1);
 }
+
+#[tokio::test]
+async fn finished_segments_are_checkpointed_once_retried_with_their_seq_and_not_in_the_tail() {
+    let mut s = settings();
+    s.checkpoint_every = Duration::from_millis(100);
+    let parts = LiveParts {
+        asr: vec![Arc::new(OneFinal)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, s, false).await;
+    *h.control.fail_checkpoints.lock().unwrap() = 1;
+    let mut ws = started(&h, &claims()).await;
+    ws.send(audio(0, 640)).await.unwrap();
+    for _ in 0..100 {
+        if h.control.checkpoints.lock().unwrap().len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // Two more ticks: nothing new is finished, so nothing more is sent.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    ws.send(Message::Text(r#"{"type":"stop"}"#.into()))
+        .await
+        .unwrap();
+    close_code(&mut ws).await;
+    for _ in 0..100 {
+        if !h.control.ended.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let sent = h.control.checkpoints.lock().unwrap().clone();
+    assert_eq!(sent.len(), 2, "one refused attempt, one stored: {sent:?}");
+    for cp in &sent {
+        assert_eq!(cp.seq, 1);
+        assert_eq!(cp.segments.len(), 1);
+        assert_eq!(cp.segments[0].text, "hello world");
+        assert_eq!(cp.segments[0].speaker, Some(3));
+    }
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended.len(), 1);
+    assert!(ended[0].1.tail.is_empty(), "{:?}", ended[0].1.tail);
+}

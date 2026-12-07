@@ -2723,6 +2723,7 @@ dependencies = [
  "futures-util",
  "jsonwebtoken",
  "ot-engine-core",
+ "proptest",
  "redis",
  "schemars",
  "serde",

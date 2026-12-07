@@ -6,6 +6,7 @@
 //! (`streaming.rs`) and L4-B2 (`redecode.rs`, `parakeet.rs`, `whisper.rs`) implement it; their model launches enter the
 //! model runners as class `Live`, above every batch class.
 
+pub mod agreement;
 pub mod decoder;
 
 use std::sync::Arc;

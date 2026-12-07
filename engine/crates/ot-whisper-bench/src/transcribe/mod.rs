@@ -5,7 +5,8 @@
 //! Input is the oracle's window dump ([`dump`]); the bench builds no prompt and no window plan.
 //! Features are the f64 host log-mel in faster-whisper's padding mode. `--device cuda` decodes on
 //! `ot_whisper::cuda::CudaLane` (FP16, step graphs, CTranslate2's FP16 search arithmetic, as the
-//! GPU baseline runs); `--device host` on the FP32 host reference. `--device-mel` computes the
+//! GPU baseline runs); `--device cpu` on the native CPU backend (`ot_whisper::cpu`, FP32, a pool
+//! of `--threads`); `--device host` on the FP32 host reference. `--device-mel` computes the
 //! features with the `wmel` kernels instead (plan section 5.4), read back for the lane until LN-C5
 //! makes its input device-resident. `--device-pcm` is that device-resident path (D16): the
 //! recording's PCM is uploaded once ([`device_pcm`]) and every window is gathered, featurised
@@ -28,11 +29,13 @@ mod output;
 pub(crate) mod words;
 
 use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 use cudakit::Tuning;
+use ot_whisper::cpu::{CpuModel, CpuStepper};
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
 use ot_whisper::cuda::{CudaLane, DeviceError, DeviceModel, StepLaunch};
 use ot_whisper::input::WindowSource;
@@ -46,7 +49,9 @@ use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::Arithmetic;
 use ot_whisper::weights::ModelWeights;
 
-use crate::lane_run::{CUDA_DEVICE, Decoded, HOST_DEVICE, Windows, batched_search, decode};
+use crate::lane_run::{
+    CPU_DEVICE, CUDA_DEVICE, Decoded, HOST_DEVICE, Windows, batched_search, decode,
+};
 use device_pcm::BenchPcm;
 pub(crate) use output::{FileTiming, write_side_files};
 
@@ -55,6 +60,11 @@ pub(crate) use output::{FileTiming, write_side_files};
 pub(crate) enum Device {
     /// The CUDA lane device on ordinal 0 of `CUDA_VISIBLE_DEVICES` (never GPU 0).
     Cuda,
+    /// The native CPU backend (`ot_whisper::cpu`) on a pool of `threads`.
+    Cpu {
+        /// Threads of the pool.
+        threads: NonZeroUsize,
+    },
     /// The FP32 host reference: exact, and hours per recording on a real model.
     Host,
 }
@@ -175,15 +185,17 @@ pub(crate) fn run(args: &Args) -> Result<String, TranscribeError> {
     let heads = weights.manifest().alignment_heads.clone();
     let shape = LaneShape::of_model(&dims, args.groups, args.beam).aligning(heads.len());
     match args.device {
-        Device::Host if args.device_mel => Err(TranscribeError::Usage(
+        Device::Host | Device::Cpu { .. } if args.device_mel => Err(TranscribeError::Usage(
             "--device-mel needs --device cuda: the log-mel kernels run on the GPU",
         )),
-        Device::Host if args.device_pcm => Err(TranscribeError::Usage(
+        Device::Host | Device::Cpu { .. } if args.device_pcm => Err(TranscribeError::Usage(
             "--device-pcm needs --device cuda: the device front end runs on the GPU",
         )),
-        Device::Host if args.tune_dir.is_some() => Err(TranscribeError::Usage(
-            "--tune-dir needs --device cuda: the tuned algorithms are cuBLASLt's",
-        )),
+        Device::Host | Device::Cpu { .. } if args.tune_dir.is_some() => {
+            Err(TranscribeError::Usage(
+                "--tune-dir needs --device cuda: the tuned algorithms are cuBLASLt's",
+            ))
+        }
         Device::Cuda if args.device_mel && args.device_pcm => Err(TranscribeError::Usage(
             "--device-pcm already computes the log-mel on the device; drop --device-mel",
         )),
@@ -206,53 +218,81 @@ pub(crate) fn run(args: &Args) -> Result<String, TranscribeError> {
                 )
             })
         }
-        Device::Cuda => {
-            let runtime = crate::gpu::open_runtime()?;
-            let counts = Arc::new(TransferCounts::default());
-            let options = ModelOptions {
-                observer: Arc::clone(&counts) as Arc<dyn ModelObserver>,
-                tune: args.tune_dir.clone().map(|models| TuneOptions {
-                    models,
-                    tuning: args.tune.then(Tuning::default),
-                }),
-            };
-            let model = DeviceModel::with_options(&runtime, &weights, options)?;
-            let mel = if args.device_mel {
-                let mel = DeviceMel::new(&runtime, dims.num_mel_bins)
-                    .map_err(crate::mel::MelBenchError::from)?;
-                Some((&runtime, mel))
-            } else {
-                None
-            };
+        Device::Cpu { threads } => {
+            let model = HostModel::new(&weights).map_err(|e| input(&args.model, e))?;
+            let model =
+                CpuModel::with_threads(model, threads).map_err(|e| input(&args.model, e))?;
             let backend = Backend {
-                device: if args.device_pcm {
-                    CUDA_DEVICE_PCM
-                } else if args.device_mel {
-                    CUDA_DEVICE_MEL
-                } else {
-                    CUDA_DEVICE
-                },
-                arithmetic: Arithmetic::F16,
-                mel: mel.as_ref().map(|(r, m)| (*r, m)),
-                pcm: args.device_pcm.then_some(&runtime),
-                counts: Some(&counts),
+                device: CPU_DEVICE,
+                arithmetic: Arithmetic::F32,
+                mel: None,
+                pcm: None,
+                counts: None,
             };
-            let system = transcribe_all(args, &weights, backend, |rules| {
-                let lane = CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?
-                    .with_alignment(&heads)?;
-                Ok(if args.device_pcm {
-                    lane.with_device_input()?
-                } else {
-                    lane
-                })
-            })?;
-            if let Some(origin) = model.tune_origin() {
-                let wrote = model.save_tuning()?;
-                eprintln!("{system}: tune file {origin:?}, written: {wrote}");
-            }
-            Ok(system)
+            transcribe_all(args, &weights, backend, |rules| {
+                let stepper = CpuStepper::new(&model, shape.rows(), shape.positions);
+                Ok(
+                    HostLane::new(stepper, shape, rules.clone())
+                        .with_alignment_heads(heads.clone()),
+                )
+            })
         }
+        Device::Cuda => cuda(args, &weights, shape, &heads),
     }
+}
+
+/// The CUDA arm of [`run`]: the lane on ordinal 0, with the device log-mel or PCM when asked.
+fn cuda(
+    args: &Args,
+    weights: &ModelWeights,
+    shape: LaneShape,
+    heads: &[[usize; 2]],
+) -> Result<String, TranscribeError> {
+    let dims = weights.manifest().dims;
+    let runtime = crate::gpu::open_runtime()?;
+    let counts = Arc::new(TransferCounts::default());
+    let options = ModelOptions {
+        observer: Arc::clone(&counts) as Arc<dyn ModelObserver>,
+        tune: args.tune_dir.clone().map(|models| TuneOptions {
+            models,
+            tuning: args.tune.then(Tuning::default),
+        }),
+    };
+    let model = DeviceModel::with_options(&runtime, weights, options)?;
+    let mel = if args.device_mel {
+        let mel =
+            DeviceMel::new(&runtime, dims.num_mel_bins).map_err(crate::mel::MelBenchError::from)?;
+        Some((&runtime, mel))
+    } else {
+        None
+    };
+    let backend = Backend {
+        device: if args.device_pcm {
+            CUDA_DEVICE_PCM
+        } else if args.device_mel {
+            CUDA_DEVICE_MEL
+        } else {
+            CUDA_DEVICE
+        },
+        arithmetic: Arithmetic::F16,
+        mel: mel.as_ref().map(|(r, m)| (*r, m)),
+        pcm: args.device_pcm.then_some(&runtime),
+        counts: Some(&counts),
+    };
+    let system = transcribe_all(args, weights, backend, |rules| {
+        let lane =
+            CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?.with_alignment(heads)?;
+        Ok(if args.device_pcm {
+            lane.with_device_input()?
+        } else {
+            lane
+        })
+    })?;
+    if let Some(origin) = model.tune_origin() {
+        let wrote = model.save_tuning()?;
+        eprintln!("{system}: tune file {origin:?}, written: {wrote}");
+    }
+    Ok(system)
 }
 
 /// The device label of a CUDA run whose log-mel ran on the device too.

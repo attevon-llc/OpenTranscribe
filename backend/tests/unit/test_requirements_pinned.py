@@ -1,17 +1,16 @@
 """Every requirements file must pin exactly, so the venv equals the container (#492).
 
 `requirements.txt` was **62 floors against 5 exact pins**, and a floor is a version
-number but **not a pin**: `nltk>=3.9.4` permits 3.9.4 *or* 3.10.3. Two installs
+number but **not a pin**: `starlette>=0.48` permits 0.48 *or* 1.6. Two installs
 performed at different times therefore resolve differently — and did. Measured
 between the host venv (where the pre-merge gate runs) and the running backend
 container: **120 packages apart, 18 at a MAJOR version** (starlette 0.48 vs 1.6,
 openai 2.44 vs 3.2, pandas 2.2 vs 3.0).
 
-That is not hypothetical. It is how the NLTK `pathsec` breakage reached production
-unseen: the venv got 3.9.4 and the image 3.10.3, and NLTK ≥3.10 refuses
-multiply-linked files, so `split_sentences_nltk` raised on every call in the
-backend and both transcription workers **while the host suite passed**. The gate
-was structurally incapable of seeing it.
+That is not hypothetical. It is how the NLTK `pathsec` breakage (the package is gone now)
+reached production unseen: the venv got 3.9.4 and the image 3.10.3, and NLTK ≥3.10 refused
+multiply-linked files, so sentence splitting raised on every call **while the host suite
+passed**. The gate was structurally incapable of seeing it.
 
 There is deliberately **no separate lock file**. Each environment has one
 requirements file, fully pinned, installed by both its container and (for the prod
@@ -277,12 +276,11 @@ def test_the_git_dependency_names_an_immutable_commit() -> None:
             )
 
 
-@pytest.mark.parametrize("package", ["nltk", "starlette", "torch", "openai"])
+@pytest.mark.parametrize("package", ["starlette", "torch", "openai"])
 def test_the_packages_that_actually_drifted_are_pinned(package: str) -> None:
     """Named explicitly, because these are the ones measured as divergent.
 
-    `nltk` is the one that broke production; `starlette`'s threadpool behaviour is
-    what #485 turned on. A regression here is not abstract.
+    `starlette`'s threadpool behaviour is what #485 turned on. A regression here is not abstract.
     """
     spec = _requirement_names("requirements.txt").get(_normalise(package))
     assert spec and "==" in spec, f"{package} is not exactly pinned: {spec!r}"

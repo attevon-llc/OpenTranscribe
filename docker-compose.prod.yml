@@ -57,7 +57,6 @@ services:
       # Production: only model cache, no code mounts
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       # No temp volume needed - temp files live in container only
 
@@ -78,12 +77,6 @@ services:
       context: ./backend
       dockerfile: Dockerfile.prod  # Production build
     pull_policy: always
-    # Volumes come from the base file and ARE needed: this worker chunks
-    # transcripts (`reindex_transcripts`, cpu queue) and extracts topics, both of
-    # which read the NLTK corpora. The comment here used to say "no volumes needed
-    # - CPU worker doesn't need model cache", which the base file has contradicted
-    # since #436; nothing in this overlay ever removed them, so the claim was
-    # merely wrong rather than harmful.
 
   celery-redaction:
     image: ${BACKEND_IMAGE:-davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}}
@@ -216,7 +209,6 @@ services:
       # Production: Model cache directories
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
 
@@ -233,7 +225,6 @@ services:
       # Production: Model cache directories
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
 
@@ -247,6 +238,5 @@ services:
       # Production: Model cache directories
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe

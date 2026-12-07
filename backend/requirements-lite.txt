@@ -35,9 +35,6 @@ bcrypt==4.3.0
 email-validator==2.4.0
 # OIDC JWKS caching (app/auth/oidc/discovery.py) — see requirements.txt for why this version.
 cachetools==8.0.2
-# Sentence tokenization for hybrid search (app/services/search/hybrid_search_service.py) —
-# see requirements.txt for the pathsec-hardening pin rationale (issue #491).
-nltk==3.10.4
 # Asynchronous Tasks
 celery==5.7.0
 redis==8.1.0
@@ -164,8 +161,6 @@ transformers==5.10.4
 huggingface-hub==1.17.0
 tokenizers==0.22.2
 sentence-transformers==5.7.0  # For semantic search embeddings (all-MiniLM-L6-v2)
-# Note: nltk is installed as transitive dependency from transformers
-# NLTK data files (punkt_tab) must be pre-downloaded for offline usage
 
 # Cloud ASR provider SDKs (lazily imported — only needed for configured provider)
 # deepgram-sdk<7.6.0 breaks under websockets>=15 — see backend/requirements.txt for the

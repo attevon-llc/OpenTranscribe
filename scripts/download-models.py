@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Download the NLTK corpora the backend reads, into ``$NLTK_DATA``.
+"""Download NLTK's punkt_tab parameters the engine reads, into ``$NLTK_DATA``.
 
 ``scripts/download-models.sh`` runs this in a one-shot container of the backend image, beside the
 engine's own provisioning (``ot-engine models pull | convert | export-whisper | verify``, which
 fetches every speech and text model and runs in the engine image). Nothing here downloads a
-model: the corpora (``punkt_tab``, ``stopwords``, ...) feed sentence splitting, chunking and
-keyphrase extraction, and an air-gapped deployment cannot fetch them at runtime. The downloader
-itself lives in the sibling ``model_download`` package.
+model: ``punkt_tab`` is plain data the engine's Punkt port reads for sentence splitting, chunking
+and word tokens, and an air-gapped deployment cannot fetch it at runtime. The downloader itself
+lives in the sibling ``model_download`` package.
 
 Exit status: 0 when every corpus is in place, 1 otherwise.
 """

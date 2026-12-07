@@ -16,7 +16,7 @@ starlette==1.10.0
 #
 # Small today, and pinned anyway: anyio is the async runtime starlette's threadpool runs
 # on, so "the gate and production run different concurrency code" is the same exposure
-# issue #492 describes — the one that let the nltk pathsec break reach production while
+# issue #492 describes — the one that let the (now removed) nltk pathsec break reach production while
 # the host suite stayed green. Pinned FORWARD to the image's version, never backward to
 # the venv's, per backend/CLAUDE.md's versions-move-forward rule.
 anyio==4.16.0
@@ -280,21 +280,6 @@ yt-dlp[default]==2026.10.26
 
 # Semantic search and NLP
 sentence-transformers==5.7.0  # For semantic search embeddings (all-MiniLM-L6-v2)
-# Required by whisperx>=3.7.6, also for SnowballStemmer.
-# 3.10.4 fixes GHSA-j456-xh4h-cpf2 (HIGH; WekaClassifier model path, which this app never
-# uses -- the bump is for the release scan gate and for the pathsec work that came with it).
-# ⚠️ 3.10.4 ALSO refuses a data directory or corpus file that is group/world-writable or
-# owned by neither the running user nor root, reading it as an ABSENT corpus (`LookupError`
-# -> every caller's degraded mode). A bind-mounted nltk_data made under umask 002 is exactly
-# that; `app.utils.nltk_offline.ensure_nltk_data_private` repairs it at API/worker start.
-# Floor is >=3.10.3 deliberately, to REQUIRE the `nltk/pathsec.py` hardening rather than
-# avoid it: 3.10 refuses to open multiply-linked data files (CWE-59). A hardlinked model
-# cache therefore breaks sentence splitting, and the fix is `ensure_nltk_data_unlinked`
-# in scripts/common.sh, which runs at every startup — not an older NLTK. The old
-# floor-only `>=3.9.4` also let host (3.9.4) and container (3.10.3) diverge silently,
-# which is how this reached production undetected (issue #491).
-nltk==3.10.4
-# NLTK data files (punkt_tab) must be pre-downloaded for offline usage
 
 # Cloud ASR provider SDKs (lazily imported — only needed for configured provider)
 # deepgram-sdk<7.6.0 breaks under websockets>=15: DeepgramClient.listen.v1 eagerly imports
@@ -410,14 +395,14 @@ click==8.5.1                # via uvicorn/celery — drifted 8.4.2 (venv) vs 8.5
 grpcio==1.85.3             # via google-cloud-speech, opensearch-protobufs, opentelemetry-exporter-otlp-proto-grpc — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
 grpcio-status==1.85.3      # imported by app/engine_client/errors.py; via google-api-core[grpc] — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
 kiwisolver==1.5.1          # via matplotlib — drifted 1.5.0 (venv) vs 1.5.1 (image), 2026-08-31
-regex==2026.11.19           # via nltk, transformers — drifted 2026.7.19 (venv) vs 2026.8.31 (image), 2026-08-31
+regex==2026.11.19           # via transformers — drifted 2026.7.19 (venv) vs 2026.8.31 (image), 2026-08-31
 wcwidth==0.9.4             # via prompt-toolkit — drifted 0.8.2 (venv) vs 0.8.3 (image), 2026-08-31
 wrapt==2.5.2               # via Deprecated, smart-open — drifted 2.3.0 (venv) vs 2.4.0 (image), 2026-08-31
 # joblib 1.6.0 added cloudpickle as a hard dependency; 1.5.3 had none. So this pair
 # drifted in BOTH ways at once — a version mismatch on joblib, and a package the image
 # had that the venv had never heard of. cloudpickle is pinned in its own right rather
 # than left to arrive with joblib, so a later joblib bump cannot silently move it.
-joblib==1.6.0              # via nltk, scikit-learn — drifted 1.5.3 (venv) vs 1.6.0 (image), 2026-08-31
+joblib==1.6.0              # via scikit-learn — drifted 1.5.3 (venv) vs 1.6.0 (image), 2026-08-31
 ml-dtypes==0.7.0          # via onnx, onnx-ir, onnxscript, onnxslim — drifted 0.6.0 (venv) vs 0.7.0 (image), 2026-11-27
 optuna==5.1.0             # via pyannote-pipeline — drifted 5.0.0 (venv) vs 5.1.0 (image), 2026-11-27
 pyyaml==6.0.4             # via huggingface_hub, transformers, omegaconf and others — drifted 6.0.3 (venv) vs 6.0.4 (image), 2026-11-27

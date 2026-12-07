@@ -193,9 +193,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # same file resolve to the same versions.
 #
 # It was 62 floors against 5 pins, and a floor is a version number but not a pin —
-# `nltk>=3.9.4` permits 3.9.4 or 3.10.3. The host venv (where the pre-merge gate
-# runs) and this image drifted 120 packages apart, 18 at a MAJOR version, which is
-# how the NLTK `pathsec` breakage reached production while the gate stayed green.
+# `starlette>=0.48` permits 0.48 or 1.6. The host venv (where the pre-merge gate
+# runs) and this image drifted 120 packages apart, 18 at a MAJOR version.
 #
 # All packages use cuDNN 9 for CUDA 12.8 compatibility.
 # --user installs to /root/.local, which the final stage copies.
@@ -301,7 +300,6 @@ RUN groupadd -r appuser && \
     chown appuser:appuser /models && \
     mkdir -p /home/appuser/.cache/huggingface \
              /home/appuser/.cache/torch \
-             /home/appuser/.cache/nltk_data \
              /home/appuser/.cache/sentence-transformers \
              /home/appuser/.cache/yt-dlp && \
     chown -R appuser:appuser /home/appuser/.cache
@@ -465,7 +463,6 @@ ENV PATH=/home/appuser/.local/bin:$PATH \
     LD_LIBRARY_PATH=/home/appuser/.local/lib/python3.13/site-packages/nvidia/cudnn/lib:/home/appuser/.local/lib/python3.13/site-packages/nvidia/cuda_runtime/lib:/home/appuser/.local/lib/python3.13/site-packages/nvidia/cublas/lib \
     HF_HOME=/home/appuser/.cache/huggingface \
     TORCH_HOME=/home/appuser/.cache/torch \
-    NLTK_DATA=/home/appuser/.cache/nltk_data \
     SENTENCE_TRANSFORMERS_HOME=/home/appuser/.cache/sentence-transformers
 
 # No third-party telemetry or update checks from a running container: pyannote's OTLP

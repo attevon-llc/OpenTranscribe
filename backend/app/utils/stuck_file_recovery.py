@@ -17,6 +17,7 @@ from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.models.media import exclude_open_live_files
 from app.services import system_settings_service
 from app.utils.error_classification import ErrorCategory
 from app.utils.file_retry import reset_file_for_retry
@@ -72,6 +73,8 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
             ),
             # A file the legal processing gate refused would only be refused again.
             MediaFile.error_category.is_distinct_from(_LEGAL_REFUSAL_CATEGORY),
+            # A live recording belongs to the live sweeper until its session has ended.
+            exclude_open_live_files(),
         )
         .all()
     )

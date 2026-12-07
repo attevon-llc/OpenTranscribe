@@ -28,6 +28,8 @@ from .hidden_media import UserHiddenMedia
 from .invitation import EmailVerificationToken
 from .invitation import UserInvitation
 from .legal_acceptance import LegalAcceptance
+from .live_session import LiveSession
+from .live_session import LiveSessionCheckpoint
 from .llm_token_budget import LLMTokenBudget
 from .media import Analytics
 from .media import Comment
@@ -141,6 +143,8 @@ __all__ = [
     "UploadBatch",
     "FilePipelineTiming",
     "PipelineStageRecord",
+    "LiveSession",
+    "LiveSessionCheckpoint",
     "VoiceprintUpgradeRun",
     "VoiceprintUpgradeItem",
     "SpeakerIdentityReview",

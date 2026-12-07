@@ -579,6 +579,9 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "files/multipart.py::sign_upload_parts",
             "files/prepare_upload.py::prepare_upload",
             "files/url_processing.py::process_media_url",
+            # A live session creates its own new recording; a fresh token touches no file.
+            "live.py::create_session",
+            "live.py::reissue_token",
         )
     },
     **{

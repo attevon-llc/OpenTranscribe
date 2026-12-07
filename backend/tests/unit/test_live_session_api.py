@@ -1,0 +1,386 @@
+"""``/api/live/*``: the gates in the plan's order, the token it mints and the rows it writes.
+
+Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``). The engine is the one
+substitute: a fake client answers ``Admin.Capacity`` with a real ``CapacityReply``. Plan
+``docs/design/v080_opt_wave4_plan.md`` sections 3.2 and 3.3.
+"""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import func
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core import constants
+from app.engine_client import http_auth
+from app.engine_client._gen import engine_pb2 as pb
+from app.models.live_session import LiveSession
+from app.models.media import FileStatus
+from app.models.media import MediaFile
+from app.models.system_settings import SystemSettings
+from app.services.live import engine_pick
+from app.services.live import tokens
+from tests.fixtures.service_tokens import bearer
+from tests.fixtures.service_tokens import make_service_account
+from tests.fixtures.service_tokens import make_token
+
+pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("legal_processing_gate_settings")]
+
+SESSIONS = "/api/live/sessions"
+TERMS = "opentranscribe-terms-of-use"
+
+
+class _FakeEngine:
+    def __init__(self) -> None:
+        self.reply = pb.CapacityReply(
+            engine_id="9b2e6c1e-process-uuid",
+            live_slots_free=2,
+            features=["live.parakeet", "live.whisper"],
+        )
+
+    def capacity_reply(self) -> pb.CapacityReply:
+        return self.reply
+
+
+@pytest.fixture
+def engine(monkeypatch) -> _FakeEngine:
+    fake = _FakeEngine()
+    monkeypatch.setattr(engine_pick, "get_client", lambda: fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def keys(tmp_path, monkeypatch):
+    """A private key for the token and a secret for the fairness HMAC."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    key_file = tmp_path / "live.key.pem"
+    key_file.write_bytes(
+        Ed25519PrivateKey.generate().private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    secret_file = tmp_path / "secret"
+    secret_file.write_text("test-internal-secret\n")
+    monkeypatch.setenv(tokens.KEY_FILE_ENV, str(key_file))
+    monkeypatch.setenv(http_auth.AUTH_FILE_ENV, str(secret_file))
+    monkeypatch.setattr(tokens, "_cached", None)
+    http_auth._read.cache_clear()
+
+
+def _start(client, auth_headers, **body):
+    return client.post(SESSIONS, json={"language": "en", **body}, headers=auth_headers)
+
+
+def _setting(db, key, value):
+    db.add(SystemSettings(key=key, value=value))
+    db.flush()
+
+
+def _claims(response):
+    return tokens.decode_live_token(response.json()["token"])
+
+
+def _session_count(db: Session) -> int:
+    return int(db.execute(select(func.count()).select_from(LiveSession)).scalar_one())
+
+
+# --- a service token is refused on every route -------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("post", SESSIONS),
+        ("post", f"{SESSIONS}/0190c9a2-0000-7000-8000-0000000000aa/token"),
+        ("get", f"{SESSIONS}/0190c9a2-0000-7000-8000-0000000000aa"),
+        ("get", "/api/live/engines"),
+    ],
+)
+def test_a_service_token_gets_403_on_every_live_route(client, db_session, engine, method, path):
+    account = make_service_account(db_session)
+    _row, raw = make_token(db_session, account)
+
+    response = getattr(client, method)(path, headers=bearer(raw))
+
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"]["code"] == "service_token_route_not_permitted"
+    assert _session_count(db_session) == 0
+
+
+# --- the happy path -----------------------------------------------------------------------
+
+
+def test_a_session_is_created_with_a_verifiable_token_and_its_rows(
+    client, auth_headers, db_session, engine
+):
+    response = _start(client, auth_headers, engine="parakeet", title="Standup")
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["ws_url"] == "/engine/ot-engine/v1/live"
+    assert body["subprotocol"] == "ot-live.v1"
+    assert body["engine_id"] == "ot-engine"
+    assert body["engines_available"] == ["parakeet", "whisper"]
+    claims = _claims(response)
+    assert claims.sid == body["session_uuid"]
+    assert claims.fid == body["file_uuid"]
+    assert claims.eng == "ot-engine"
+    assert claims.engs == ("parakeet", "whisper")
+    assert claims.lang == "en"
+    assert claims.exp - claims.iat <= 60
+    assert len(claims.fk) == 32
+
+    row = db_session.execute(select(LiveSession)).scalar_one()
+    assert (row.state, row.engine_requested, row.engine_resolved) == (
+        "minted",
+        "parakeet",
+        "parakeet",
+    )
+    media = db_session.get(MediaFile, row.media_file_id)
+    assert media.live is True
+    assert media.status == FileStatus.PROCESSING
+    assert media.title == "Standup"
+
+
+def test_auto_prefers_the_operator_default_then_the_fastest_offered(
+    client, auth_headers, db_session, engine
+):
+    first = _start(client, auth_headers)
+    assert first.status_code == 201
+    row = db_session.execute(select(LiveSession)).scalar_one()
+    assert row.engine_resolved == "parakeet"
+
+    row.state = "ended"
+    _setting(db_session, constants.LIVE_DEFAULT_ENGINE_KEY, "whisper")
+    second = _start(client, auth_headers)
+
+    assert second.status_code == 201
+    resolved = db_session.execute(
+        select(LiveSession.engine_resolved).where(LiveSession.state == "minted")
+    ).scalar_one()
+    assert resolved == "whisper"
+
+
+# --- the gates, in order ------------------------------------------------------------------
+
+
+def test_live_off_answers_403_before_anything_else(client, auth_headers, db_session, engine):
+    _setting(db_session, constants.LIVE_ENABLED_KEY, "false")
+
+    response = _start(client, auth_headers)
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "live_disabled"
+    assert _session_count(db_session) == 0
+
+
+def test_the_legal_gate_answers_403_and_writes_nothing(client, auth_headers, db_session, engine):
+    _setting(db_session, constants.LEGAL_PROCESSING_REQUIRED_KEYS_KEY, TERMS)
+
+    response = _start(client, auth_headers)
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "legal_acceptance_required"
+    assert _session_count(db_session) == 0
+
+
+def test_the_per_user_cap_answers_409(client, auth_headers, db_session, engine):
+    assert _start(client, auth_headers).status_code == 201
+
+    second = _start(client, auth_headers)
+
+    assert second.status_code == 409
+    assert second.json()["detail"]["code"] == "live_session_cap"
+    assert _session_count(db_session) == 1
+
+
+def test_a_finished_session_does_not_count_against_the_cap(
+    client, auth_headers, db_session, engine
+):
+    assert _start(client, auth_headers).status_code == 201
+    db_session.execute(select(LiveSession)).scalar_one().state = "ended"
+    db_session.flush()
+
+    assert _start(client, auth_headers).status_code == 201
+
+
+def test_no_free_slot_answers_503_with_retry_after_and_writes_nothing(
+    client, auth_headers, db_session, engine
+):
+    engine.reply.live_slots_free = 0
+
+    response = _start(client, auth_headers)
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == str(engine_pick.RETRY_AFTER_S)
+    assert _session_count(db_session) == 0
+
+
+def test_an_engine_the_catalog_does_not_offer_answers_422(client, auth_headers, db_session, engine):
+    response = _start(client, auth_headers, engine="nvidia_streaming")
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "live_engine_not_offered"
+    assert _session_count(db_session) == 0
+
+
+def test_an_unreachable_engine_answers_503(client, auth_headers, monkeypatch):
+    from app.engine_client.errors import EngineError
+
+    def _down():
+        raise EngineError("down", status="UNAVAILABLE")
+
+    monkeypatch.setattr(
+        engine_pick, "get_client", lambda: type("C", (), {"capacity_reply": staticmethod(_down)})()
+    )
+
+    response = _start(client, auth_headers)
+
+    assert response.status_code == 503
+    assert "Retry-After" in response.headers
+
+
+# --- the privacy claims -------------------------------------------------------------------
+
+
+def test_vp_is_true_when_voiceprints_are_allowed(client, auth_headers, engine):
+    claims = _claims(_start(client, auth_headers))
+
+    assert (claims.vp, claims.idp, claims.txt) == (True, "name_unconfirmed", "live")
+
+
+def test_vp_is_false_when_the_instance_switched_voiceprints_off(
+    client, auth_headers, db_session, engine
+):
+    _setting(db_session, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
+
+    claims = _claims(_start(client, auth_headers))
+
+    assert claims.vp is False
+    assert claims.idp == "suggestion_only"
+
+
+def test_vp_is_false_for_a_file_the_user_declined_voiceprints_on(client, auth_headers, engine):
+    claims = _claims(_start(client, auth_headers, voiceprint_consent="declined"))
+
+    assert claims.vp is False
+
+
+def test_the_identity_setting_can_only_weaken_the_display(client, auth_headers, db_session, engine):
+    _setting(db_session, constants.LIVE_IDENTITY_DISPLAY_KEY, "suggestion_only")
+
+    claims = _claims(_start(client, auth_headers))
+
+    assert (claims.vp, claims.idp) == (True, "suggestion_only")
+
+
+def test_a_forced_redaction_withholds_the_live_captions(client, auth_headers, db_session, engine):
+    _setting(db_session, "redaction.force_pii", "true")
+
+    response = _start(client, auth_headers)
+
+    assert response.json()["captions"] == "after_session"
+    assert _claims(response).txt == "after_session"
+
+
+# --- a fresh token, status, engines --------------------------------------------------------
+
+
+def test_a_token_can_be_reissued_for_a_session_that_has_not_opened(client, auth_headers, engine):
+    created = _start(client, auth_headers).json()
+
+    response = client.post(f"{SESSIONS}/{created['session_uuid']}/token", headers=auth_headers)
+
+    assert response.status_code == 200, response.text
+    fresh = tokens.decode_live_token(response.json()["token"])
+    assert fresh.sid == created["session_uuid"]
+    assert fresh.jti != tokens.decode_live_token(created["token"]).jti
+
+
+def test_a_token_is_not_reissued_once_the_session_opened(client, auth_headers, db_session, engine):
+    created = _start(client, auth_headers).json()
+    db_session.execute(select(LiveSession)).scalar_one().state = "open"
+    db_session.flush()
+
+    response = client.post(f"{SESSIONS}/{created['session_uuid']}/token", headers=auth_headers)
+
+    assert response.status_code == 409
+
+
+def test_a_strangers_session_is_a_404_for_status_and_token(
+    client, auth_headers, db_session, admin_token_headers, engine
+):
+    created = _start(client, auth_headers).json()
+    other = admin_token_headers
+
+    assert client.get(f"{SESSIONS}/{created['session_uuid']}", headers=other).status_code == 404
+    assert (
+        client.post(f"{SESSIONS}/{created['session_uuid']}/token", headers=other).status_code == 404
+    )
+
+
+def test_status_reports_the_state_and_the_file(client, auth_headers, engine):
+    created = _start(client, auth_headers).json()
+
+    response = client.get(f"{SESSIONS}/{created['session_uuid']}", headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "state": "minted",
+        "end_reason": None,
+        "file_uuid": created["file_uuid"],
+        "duration_s": None,
+    }
+
+
+def test_the_engine_list_marks_what_the_engine_offers(client, auth_headers, engine):
+    response = client.get("/api/live/engines", headers=auth_headers)
+
+    assert response.status_code == 200
+    rows = {row["engine"]: row for row in response.json()}
+    assert rows["parakeet"]["installed"] is True
+    assert rows["parakeet"]["capacity_free"] == 2
+    assert rows["nvidia_streaming"]["installed"] is False
+    assert rows["nvidia_streaming"]["capacity_free"] == 0
+
+
+# --- the transitions the engine's calls drive ----------------------------------------------
+
+
+def _created_row(client, auth_headers, db_session: Session) -> LiveSession:
+    assert _start(client, auth_headers).status_code == 201
+    row: LiveSession = db_session.execute(select(LiveSession)).scalar_one()
+    return row
+
+
+def test_the_first_heartbeat_opens_a_session_and_later_ones_only_touch_it(
+    client, auth_headers, db_session, engine
+):
+    from app.services.live import sessions
+
+    row = _created_row(client, auth_headers, db_session)
+    assert sessions.mark_open(db_session, row.uuid) is True
+    db_session.refresh(row)
+    opened_at = row.opened_at
+    assert (row.state, opened_at is not None) == ("open", True)
+
+    assert sessions.mark_open(db_session, row.uuid) is True
+    db_session.refresh(row)
+    assert row.opened_at == opened_at, "opened_at is the first heartbeat, never moved"
+
+
+def test_a_session_ends_once_and_only_from_minted_or_open(client, auth_headers, db_session, engine):
+    from app.services.live import sessions
+
+    row = _created_row(client, auth_headers, db_session)
+
+    assert sessions.mark_ending(db_session, row.uuid, "stop") is True
+    assert sessions.mark_ending(db_session, row.uuid, "max_duration") is False
+    assert sessions.mark_open(db_session, row.uuid) is False, "an ending session never reopens"
+    db_session.refresh(row)
+    assert (row.state, row.end_reason) == ("ending", "stop")

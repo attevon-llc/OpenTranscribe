@@ -22,6 +22,7 @@ FEATURES = [
     "jobs.external_transcript",
     "jobs.forget",
     "jobs.gender",
+    "media.align",
     "result.chunked",
     "result.waveform",
 ]
@@ -32,6 +33,7 @@ class FakeEngine(
     engine_pb2_grpc.AdminServiceServicer,
     engine_pb2_grpc.EmbedServiceServicer,
     engine_pb2_grpc.TextServiceServicer,
+    engine_pb2_grpc.MediaServiceServicer,
 ):
     """Scriptable: ``script(request, context)`` yields the events of a Submit,
     ``embed_script(request, context)`` returns the reply of an ``Embed``, and
@@ -64,6 +66,10 @@ class FakeEngine(
         self.rerank_script: Callable[..., pb.RerankResponse] = lambda request, context: (
             pb.RerankResponse(logits=[0.0 for _ in request.passages])
         )
+        self.align_script: Callable[..., pb.AlignResponse] = lambda request, context: (
+            pb.AlignResponse()
+        )
+        self.align_requests: list[pb.AlignRequest] = []
         self.text_requests: list[pb.DetectPiiRequest | pb.ClassifyRequest | pb.RerankRequest] = []
 
     def Capacity(self, request, context):  # noqa: N802 - generated servicer name
@@ -85,6 +91,10 @@ class FakeEngine(
     def Classify(self, request, context):  # noqa: N802 - generated servicer name
         self.text_requests.append(request)
         return self.classify_script(request, context)
+
+    def Align(self, request, context):  # noqa: N802 - generated servicer name
+        self.align_requests.append(request)
+        return self.align_script(request, context)
 
     def Embed(self, request, context):  # noqa: N802 - generated servicer name
         self.embed_requests.append(request)
@@ -115,6 +125,7 @@ def serve(engine: FakeEngine) -> tuple[grpc.Server, str]:
     engine_pb2_grpc.add_AdminServiceServicer_to_server(engine, server)
     engine_pb2_grpc.add_EmbedServiceServicer_to_server(engine, server)
     engine_pb2_grpc.add_TextServiceServicer_to_server(engine, server)
+    engine_pb2_grpc.add_MediaServiceServicer_to_server(engine, server)
     port = server.add_insecure_port("127.0.0.1:0")
     server.start()
     return server, f"127.0.0.1:{port}"

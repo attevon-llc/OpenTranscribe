@@ -32,6 +32,8 @@ from app.utils.speaker_labels import canonical_speaker_label
 from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.time_format import format_timestamp_simple as format_timestamp
 
+from .segment_edit_guard import refuse_masked_text_write
+
 logger = logging.getLogger(__name__)
 
 
@@ -329,9 +331,9 @@ def delete_media_file(
 
 
 def publish_text_edit_followups(
-    file_id: int, file_uuid: str, owner_id: int, rescan_owed: bool
+    file_id: int, file_uuid: str, owner_id: int, rescan_owed: bool, segment_uuid: str
 ) -> None:
-    """Queue the work a committed text edit owes: redaction re-scan, re-index, analytics.
+    """Queue the work a committed text edit owes: re-alignment, redaction re-scan, re-index, analytics.
 
     Each is debounced per file, so a burst of edits queues one of each. The text is what
     search/RAG chunks are built from (issue #666); word counts and talk time derive from it
@@ -341,8 +343,11 @@ def publish_text_edit_followups(
     from app.services.redaction.service import RedactionService
     from app.services.search.reindex_dispatch import dispatch_transcript_reindex
     from app.tasks.analytics_dispatch import dispatch_analytics
+    from app.tasks.segment_realign_task import realign_edited_segment
 
     for name, publish in (
+        # The edit cleared the word timings; the engine re-times the new text (E-2).
+        ("realign", lambda: realign_edited_segment.delay(segment_uuid)),
         ("rescan", lambda: rescan_owed and RedactionService.queue_rescan(file_id, owner_id)),
         (
             "reindex",
@@ -421,6 +426,17 @@ def update_single_transcript_segment(
     mutable_segment_fields = ("start_time", "end_time", "text")
     update_fields = segment_update.model_dump(exclude_unset=True)
     text_changed = "text" in update_fields and update_fields["text"] != segment.text
+    if text_changed:
+        # The editor opened on the masked rendering; writing that back would destroy the original.
+        refuse_masked_text_write(
+            db,
+            db_file,
+            segment,
+            str(update_fields["text"]),
+            current_user,
+            bypass=bypass,
+            organization_id=organization_id,
+        )
     for field in mutable_segment_fields:
         if field in update_fields:
             setattr(segment, field, update_fields[field])
@@ -438,6 +454,12 @@ def update_single_transcript_segment(
     if text_changed:
         from app.services.redaction.service import RedactionService
 
+        # The word timings describe the OLD text: a name added or moved by this edit would be
+        # muted on the wrong interval, or none (E-2). Cleared, not guessed at; the follow-up
+        # `realign_edited_segment` re-times them through the engine's `Align`, and media
+        # redaction refuses a segment without timings (`spans.strict_word_offsets`).
+        segment.words = None
+
         redetection = RedactionService.redetect_edited_segment(db, db_file, segment)
 
     # Read before the commit expires the row, so the dispatches below cost no SELECT.
@@ -452,10 +474,17 @@ def update_single_transcript_segment(
         # after the response (FastAPI BackgroundTasks) when the caller passes one.
         if background is not None:
             background.add_task(
-                publish_text_edit_followups, file_id, file_uuid, owner_id, redetection == "rescan"
+                publish_text_edit_followups,
+                file_id,
+                file_uuid,
+                owner_id,
+                redetection == "rescan",
+                str(segment.uuid),
             )
         else:
-            publish_text_edit_followups(file_id, file_uuid, owner_id, redetection == "rescan")
+            publish_text_edit_followups(
+                file_id, file_uuid, owner_id, redetection == "rescan", str(segment.uuid)
+            )
 
     if segment.speaker is not None:
         redact_speaker_rows(db, [segment.speaker])

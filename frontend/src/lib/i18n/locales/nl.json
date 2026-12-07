@@ -1655,6 +1655,7 @@
   "transcript.loadingMoreSegments": "Meer segmenten laden...",
   "transcript.segmentsLoaded": "{{loaded}} van {{total}} segmenten geladen",
   "transcript.editSegment": "Segment bewerken",
+  "transcript.editMaskedDisabled": "Geredigeerde tekst kan niet worden bewerkt. Maak het segment eerst zichtbaar.",
   "transcript.cancelSegmentTitle": "Bewerken van dit segment annuleren en wijzigingen verwerpen",
   "transcript.saveSegmentTitle": "Wijzigingen in dit segment opslaan",
   "transcript.export": "Exporteren",

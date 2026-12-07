@@ -1675,6 +1675,7 @@
   "transcript.loadingMoreSegments": "جارٍ تحميل المزيد من المقاطع...",
   "transcript.segmentsLoaded": "تم تحميل {{loaded}} من {{total}} مقطعًا",
   "transcript.editSegment": "تحرير المقطع",
+  "transcript.editMaskedDisabled": "لا يمكن تحرير النص المحجوب. اكشف المقطع أولاً.",
   "transcript.cancelSegmentTitle": "إلغاء تحرير هذا المقطع وتجاهل التغييرات",
   "transcript.saveSegmentTitle": "حفظ التغييرات على هذا المقطع",
   "transcript.export": "تصدير",

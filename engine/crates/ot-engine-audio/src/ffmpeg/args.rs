@@ -50,6 +50,17 @@ pub struct RenditionSpec {
     pub max_bytes: u64,
 }
 
+/// A stretch of one audio stream to decode (`MediaService.Align`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpanSpec {
+    /// Audio track (`-map 0:a:N`).
+    pub audio_stream: u32,
+    /// Where the stretch starts, seconds on the recording.
+    pub start_s: f64,
+    /// How long it is, seconds.
+    pub duration_s: f64,
+}
+
 /// What to run, without the input and output locations (the runner supplies those).
 #[derive(Debug, Clone)]
 pub struct Recipe {
@@ -68,6 +79,20 @@ impl Recipe {
     /// (`-vn -sn -dn` as input options) and never mapped, so no decoder but the one audio
     /// decoder is opened (plan §3.11.2).
     pub fn audio_decode(audio_stream: u32) -> Self {
+        Self::pcm_decode(audio_stream, None)
+    }
+
+    /// The same decode of only `[start_s, start_s + duration_s)` of the stream: `-ss` before the
+    /// input (ffmpeg's accurate seek, which decodes and discards up to the start, so a piped
+    /// input is read to that point) and `-t` after it, which ends the output at the duration.
+    /// The samples are those of the whole-file decode over that range, from the same decoder,
+    /// downmix and resampler.
+    pub fn audio_span(span: &SpanSpec) -> Self {
+        Self::pcm_decode(span.audio_stream, Some((span.start_s, span.duration_s)))
+    }
+
+    fn pcm_decode(audio_stream: u32, span: Option<(f64, f64)>) -> Self {
+        let mut input_options = strings(&["-vn", "-sn", "-dn"]);
         let mut output_options = strings(&["-map"]);
         output_options.push(format!("0:a:{audio_stream}").into());
         output_options.extend(strings(&[
@@ -80,11 +105,16 @@ impl Recipe {
             "16000",
             "-c:a",
             "pcm_s16le",
-            "-f",
-            "s16le",
         ]));
+        if let Some((start_s, duration_s)) = span {
+            input_options.extend(strings(&["-ss"]));
+            input_options.push(format!("{:.3}", start_s.max(0.0)).into());
+            output_options.extend(strings(&["-t"]));
+            output_options.push(format!("{:.3}", duration_s.max(0.0)).into());
+        }
+        output_options.extend(strings(&["-f", "s16le"]));
         Self {
-            input_options: strings(&["-vn", "-sn", "-dn"]),
+            input_options,
             output_options,
             output: OutputKind::Stdout,
         }
@@ -226,6 +256,34 @@ mod tests {
         assert!(line[..input].windows(3).any(|w| w == ["-vn", "-sn", "-dn"]));
         assert!(line.windows(2).any(|w| w == ["-map", "0:a:2"]));
         assert_eq!(line.last().map(String::as_str), Some("pipe:1"));
+    }
+
+    #[test]
+    fn a_span_decode_seeks_before_the_input_and_stops_after_its_duration() {
+        let span = SpanSpec {
+            audio_stream: 1,
+            start_s: 12.3456,
+            duration_s: 4.0,
+        };
+        let line: Vec<String> = Recipe::audio_span(&span)
+            .command_line(None, None)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        let input = line.iter().position(|a| a == "-i").unwrap_or(0);
+        let seek = line.iter().position(|a| a == "-ss").unwrap_or(usize::MAX);
+        assert!(seek < input, "-ss is an input option: {line:?}");
+        assert_eq!(line[seek + 1], "12.346");
+        let stop = line.iter().position(|a| a == "-t").unwrap_or(0);
+        assert!(stop > input, "-t is an output option: {line:?}");
+        assert_eq!(line[stop + 1], "4.000");
+        assert!(line.windows(2).any(|w| w == ["-map", "0:a:1"]));
+        let whole: Vec<String> = Recipe::audio_decode(1)
+            .command_line(None, None)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        assert!(!whole.iter().any(|a| a == "-ss" || a == "-t"));
     }
 
     #[test]

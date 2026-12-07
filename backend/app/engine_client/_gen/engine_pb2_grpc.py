@@ -381,6 +381,11 @@ class MediaServiceStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.FromString,
                 _registered_method=True)
+        self.Align = channel.unary_unary(
+                '/ot_engine.v1.MediaService/Align',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignResponse.FromString,
+                _registered_method=True)
         self.Probe = channel.unary_unary(
                 '/ot_engine.v1.MediaService/Probe',
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ProbeRequest.SerializeToString,
@@ -404,6 +409,15 @@ class MediaServiceServicer:
 
     def Redact(self, request, context):
         """Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Align(self, request, context):
+        """Re-times the words of one edited segment: forced alignment of `text` against the audio of
+        `span` (feature `media.align`). Unary and small; the words come back in the recording's
+        timeline.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -442,6 +456,11 @@ def add_MediaServiceServicer_to_server(servicer, server):
                     servicer.Redact,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.SerializeToString,
+            ),
+            'Align': grpc.unary_unary_rpc_method_handler(
+                    servicer.Align,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignResponse.SerializeToString,
             ),
             'Probe': grpc.unary_unary_rpc_method_handler(
                     servicer.Probe,
@@ -487,6 +506,33 @@ class MediaService:
             '/ot_engine.v1.MediaService/Redact',
             app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Align(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.MediaService/Align',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.AlignRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.AlignResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -95,6 +95,10 @@ service EmbedService {
 service MediaService {
   // Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
   rpc Redact(RedactRequest) returns (stream RedactResponse);
+  // Re-times the words of one edited segment: forced alignment of `text` against the audio of
+  // `span` (feature `media.align`). Unary and small; the words come back in the recording's
+  // timeline.
+  rpc Align(AlignRequest) returns (AlignResponse);
   // The container header of a recording (ffprobe's role in v0.7.0): format, brand, duration and
   // streams. Feature `media.probe`.
   rpc Probe(ProbeRequest) returns (ProbeResponse);
@@ -922,6 +926,35 @@ message RedactRequest {
   uint32 deadline_s = 12;
   // The features this request's populated fields need (versioning rule 2).
   repeated string required_features = 13;
+}
+
+// Word timings for the new text of one segment.
+message AlignRequest {
+  // Where to read the media.
+  Source source = 1;
+  // The audio stream to decode; unset: the default stream.
+  optional uint32 audio_stream_index = 2;
+  // The segment's span on the recording, in seconds. The audio outside it is not used.
+  TimeSpan span = 3;
+  // The segment's text as it now reads. Split on whitespace: one reply word per token.
+  string text = 4;
+  // The transcript's language (ISO 639-1); selects the alignment model.
+  string language = 5;
+  // Admission class.
+  Priority priority = 6;
+  // Opaque round-robin key inside a class.
+  bytes fairness_key = 7;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 8;
+}
+
+// The re-timed words.
+message AlignResponse {
+  // One per whitespace token of the request's text, in order, with start and end in seconds on
+  // the recording, inside `span`. `probability` is unused (zero).
+  repeated Word words = 1;
+  // `word_timing` names the model (`ctc-align:<repository>@<revision>`).
+  Provenance provenance = 2;
 }
 
 // What `MediaService.Probe` reads.

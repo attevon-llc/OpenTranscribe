@@ -1,4 +1,5 @@
-//! Media operations on the runner besides decoding: probe, thumbnail, playback rendition.
+//! Media operations on the runner besides a whole-recording decode: probe, thumbnail, playback
+//! rendition, and the decode of one span.
 //!
 //! Each is one recipe run in the sandboxed child, with its failure classified the way the decode
 //! classifies (`decode::classify`), so a user sees the same sentence whichever operation met the
@@ -8,7 +9,7 @@ use std::sync::Arc;
 
 use tokio::io::AsyncReadExt as _;
 
-use super::args::{Recipe, RenditionSpec, ThumbnailSpec};
+use super::args::{Recipe, RenditionSpec, SpanSpec, ThumbnailSpec};
 use super::decode::classify;
 use super::log::{Header, StreamKind};
 use super::runner::{Ended, Limits, Runner, StartError};
@@ -19,6 +20,9 @@ use crate::spool::SpoolError;
 
 /// Largest thumbnail read from the child, bytes.
 pub const MAX_THUMBNAIL_BYTES: usize = 8 << 20;
+
+/// Samples per second of the decoded PCM.
+const SAMPLE_RATE: f64 = 16_000.0;
 
 /// What a probe found.
 #[derive(Debug, Clone, PartialEq)]
@@ -175,4 +179,52 @@ pub async fn render(
         return Err(DecodeError::ZeroDuration);
     }
     Ok(output)
+}
+
+/// Decodes one span of one audio stream to 16 kHz mono f32 samples (`s16 / 32768.0`, the
+/// whole-file spool's conversion), in memory: the span is seconds, not a recording.
+///
+/// The child never produces more than the span plus a second of slack; more is a protocol
+/// failure, so the read is bounded by the request and not by the file.
+///
+/// # Errors
+/// [`DecodeError`] classified from the child's log; `ZeroDuration` when the span starts at or
+/// after the end of the stream.
+pub async fn decode_span(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    span: &SpanSpec,
+    limits: Limits,
+) -> Result<Vec<f32>, DecodeError> {
+    check_size(&*source)?;
+    let mut running = runner
+        .start(&Recipe::audio_span(span), source, limits)
+        .await
+        .map_err(start_error)?;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a span's sample count is far below u64"
+    )]
+    let max_bytes =
+        ((span.duration_s.max(0.0) * SAMPLE_RATE).ceil() as u64 + SAMPLE_RATE as u64) * 2;
+    let mut bytes = Vec::new();
+    let read = (&mut running.stdout)
+        .take(max_bytes + 1)
+        .read_to_end(&mut bytes)
+        .await;
+    let finished = running.finish().await;
+    if read.is_err() || !finished.succeeded() {
+        return Err(classify(&finished, span.audio_stream));
+    }
+    if bytes.len() as u64 > max_bytes || bytes.len() % 2 != 0 {
+        return Err(DecodeError::Child(FailureReason::Protocol));
+    }
+    if bytes.is_empty() {
+        return Err(DecodeError::ZeroDuration);
+    }
+    Ok(bytes
+        .chunks_exact(2)
+        .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
+        .collect())
 }

@@ -29,6 +29,7 @@ _REQUESTS = (
     pb.EmbedRequest.DESCRIPTOR,
     pb.ClusterRequest.DESCRIPTOR,
     pb.RedactRequest.DESCRIPTOR,
+    pb.AlignRequest.DESCRIPTOR,
     pb.ClassifyRequest.DESCRIPTOR,
     pb.RerankRequest.DESCRIPTOR,
     pb.EmbedTextRequest.DESCRIPTOR,

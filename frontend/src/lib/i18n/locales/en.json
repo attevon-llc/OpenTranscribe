@@ -1655,6 +1655,7 @@
   "transcript.loadingMoreSegments": "Loading more segments...",
   "transcript.segmentsLoaded": "{{loaded}} of {{total}} segments loaded",
   "transcript.editSegment": "Edit segment",
+  "transcript.editMaskedDisabled": "Redacted text cannot be edited. Reveal the segment first.",
   "transcript.cancelSegmentTitle": "Cancel editing this segment and discard changes",
   "transcript.saveSegmentTitle": "Save changes to this segment",
   "transcript.export": "Export",

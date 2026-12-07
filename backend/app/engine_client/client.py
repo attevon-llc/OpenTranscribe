@@ -269,6 +269,12 @@ class EngineClient:
             raise error_from_rpc(exc) from exc
         return reply
 
+    def align(self, request: pb.AlignRequest, *, timeout_s: float) -> pb.AlignResponse:
+        """One ``MediaService.Align`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.AlignResponse = self._unary(stub.Align, request, timeout_s)
+        return reply
+
     def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
         """One ``Text.Classify`` call, after the contract and feature check (see ``embed``)."""
         stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
@@ -328,13 +334,16 @@ class EngineClient:
 
     def _stamped(
         self,
-        request: pb.ClassifyRequest
-        | pb.DetectPiiRequest
-        | pb.RerankRequest
-        | pb.SentencesRequest
-        | pb.ProbeRequest
-        | pb.ThumbnailRequest
-        | pb.RenderRequest,
+        request: (
+            pb.AlignRequest
+            | pb.ClassifyRequest
+            | pb.DetectPiiRequest
+            | pb.ProbeRequest
+            | pb.RenderRequest
+            | pb.RerankRequest
+            | pb.SentencesRequest
+            | pb.ThumbnailRequest
+        ),
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:

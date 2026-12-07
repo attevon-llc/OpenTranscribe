@@ -775,6 +775,34 @@ class RedactRequest(_message.Message):
     required_features: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., intervals: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ..., style: _Optional[_Union[RedactStyle, str]] = ..., fade_ms: _Optional[int] = ..., container_hint: _Optional[str] = ..., output: _Optional[_Union[S3Object, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
+class AlignRequest(_message.Message):
+    __slots__ = ("source", "audio_stream_index", "span", "text", "language", "priority", "fairness_key", "required_features")
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
+    SPAN_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    source: Source
+    audio_stream_index: int
+    span: TimeSpan
+    text: str
+    language: str
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., span: _Optional[_Union[TimeSpan, _Mapping]] = ..., text: _Optional[str] = ..., language: _Optional[str] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class AlignResponse(_message.Message):
+    __slots__ = ("words", "provenance")
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    words: _containers.RepeatedCompositeFieldContainer[Word]
+    provenance: Provenance
+    def __init__(self, words: _Optional[_Iterable[_Union[Word, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ...) -> None: ...
+
 class ProbeRequest(_message.Message):
     __slots__ = ("file_ref", "source", "deadline_s", "required_features")
     FILE_REF_FIELD_NUMBER: _ClassVar[int]

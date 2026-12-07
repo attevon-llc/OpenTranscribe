@@ -75,10 +75,11 @@ pub struct Components {
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: the media child
-/// and the `MediaService` RPCs whenever a part that reads recordings is served (L1-D); speakrs
-/// diarization, `Embed` and the compatible routes (L1-E); native Whisper speech recognition
-/// (LN-D); the `Text` service by role (RF-T1). A part that is not served loads no model, so it
-/// neither holds VRAM nor keeps `/readyz` at 503.
+/// whenever a part that reads recordings is served (L1-D); speakrs diarization, `Embed` and the
+/// compatible routes (L1-E); native Whisper speech recognition and its alignment models (LN-D);
+/// the `Text` service by role (RF-T1); and last the `MediaService` RPCs, which share the
+/// alignment models. A part that is not served loads no model, so it neither holds VRAM nor
+/// keeps `/readyz` at 503.
 ///
 /// # Errors
 ///
@@ -99,6 +100,9 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
     }
     if EngineRole::Text.served_by(roles) {
         crate::text::register(ctx, components)?;
+    }
+    if diarization || asr {
+        crate::media::register_service(ctx, components)?;
     }
     Ok(())
 }

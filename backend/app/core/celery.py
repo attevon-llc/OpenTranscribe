@@ -201,6 +201,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.search_index_sweep_task",
         "app.tasks.search_reembed_task",
         "app.tasks.rename_propagation_task",
+        "app.tasks.segment_realign_task",
         "app.tasks.rename_digest_task",
         "app.tasks.redaction_task",
         "app.tasks.chat_retention",

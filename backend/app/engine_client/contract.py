@@ -153,6 +153,10 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         "media.redact",
     ),
     f"{_PKG}.RedactRequest.required_features": None,
+    **_same(
+        "AlignRequest", ("source", "audio_stream_index", "span", "text", "language"), "media.align"
+    ),
+    **_same("AlignRequest", ("priority", "fairness_key", "required_features"), None),
     # Text: each request is one role; its payload needs the role's feature, the admission
     # fields do not (as EmbedRequest).
     **_same("ClassifyRequest", ("model_id", "texts"), "text.classify"),

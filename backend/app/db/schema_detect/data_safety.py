@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task and v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task, v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token, and v490-v492's per-task LLM assignment, connection health and per-connection usage.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -51,6 +51,9 @@ class DataSafetyFacts:
     has_speaker_count_inputs: bool
     has_media_file_asr_task: bool
     has_removed_feature_leftovers: bool
+    has_llm_task_assignment: bool
+    has_llm_connection_health: bool
+    has_usage_event_llm_config: bool
 
 
 def _has_speaker_count_inputs(cat: Catalog, tables: list[str]) -> bool:
@@ -145,6 +148,12 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # leaves nothing to key on, so the arm needs their ABSENCE (the v379 shape). The settings
         # row is read only where system_settings exists, as v434's rows are.
         has_removed_feature_leftovers=_has_removed_feature_leftovers(cat, tables),
+        # v490-v492: per-task LLM assignment, connection health, per-connection usage. Each keys
+        # on the last constraint its revision creates; v492's index is built after the upgrade
+        # and is never probed.
+        has_llm_task_assignment=cat.has_constraint("ck_llm_task_assignment_task"),
+        has_llm_connection_health=cat.has_constraint("ck_user_llm_settings_provider_options"),
+        has_usage_event_llm_config=cat.has_constraint("fk_usage_event_llm_config"),
     )
 
 
@@ -246,7 +255,25 @@ def matches_v486(f: SchemaFacts) -> bool:
     return matches_v484(f) and not f.data_safety.has_removed_feature_leftovers
 
 
+def matches_v490(f: SchemaFacts) -> bool:
+    """v486 plus the per-task LLM assignment table."""
+    return matches_v486(f) and f.data_safety.has_llm_task_assignment
+
+
+def matches_v491(f: SchemaFacts) -> bool:
+    """v490 plus the connection health columns and provider options."""
+    return matches_v490(f) and f.data_safety.has_llm_connection_health
+
+
+def matches_v492(f: SchemaFacts) -> bool:
+    """v491 plus the usage event's connection key."""
+    return matches_v491(f) and f.data_safety.has_usage_event_llm_config
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v492, "v492_add_usage_event_llm_config"),
+    (matches_v491, "v491_add_llm_connection_health"),
+    (matches_v490, "v490_add_llm_task_assignment"),
     (matches_v486, "v486_drop_removed_feature_leftovers"),
     (matches_v484, "v484_add_media_file_asr_task"),
     (matches_v483, "v483_drop_speaker_count_inputs"),

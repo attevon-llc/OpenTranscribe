@@ -63,6 +63,11 @@ authority. See `backend/app/db/CLAUDE.md`.
   transcription session, one `media_file` per session (`media_file.live`). `state` is the lifecycle
   of `docs/design/v080_opt_wave4_plan.md` 3.1 (`STATES`; the row, not the token's `exp`, says whether
   a session is alive). All SQL is `services/live/session_queries.py`.
+- `llm_task_assignment.py` — `LLMTaskAssignment` (`v490`): which of a user's connections serves one `LLMTask`;
+  `UNIQUE (user_id, task)`, both FKs `ON DELETE CASCADE`, so a deleted connection leaves no dangling pointer.
+  SQL only in `services/llm_task_queries.py`. `user_llm_settings` also carries runtime health
+  (`last_used_at`, `last_error_at`, `last_error_code`, a closed `LLMErrorCode` set) and the non-secret
+  `provider_options` JSONB (`v491`); `usage_event.llm_config_id` (`v492`, `SET NULL`) says which connection served an LLM event.
 - `organization.py`, `usage_event.py` — cloud-edition seam tables; empty in self-host.
   Authorization reads `OrganizationMembership`, never the token's org claim alone.
 - `chat.py` — `ChatProject`, `ChatConversation`, `ChatMessage`. `ChatConversation.project_id`

@@ -22,6 +22,8 @@ from app.models.media import MediaFile
 from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
+from tests.unit._migration_detection import assert_foreign_keys_lead_an_index
+from tests.unit._migration_detection import assert_sql_creates_what_the_table_declares
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
 from tests.unit.test_v479_migration_consistency import _apply
@@ -52,16 +54,9 @@ def test_revision_chain_has_one_head():
 
 @pytest.mark.parametrize("cls", _TABLES, ids=lambda c: c.__tablename__)
 def test_the_revision_creates_everything_the_model_declares(cls):
-    sql = load_revision_module(REVISION).UPGRADE_SQL
-    table = cast(Table, cls.__table__)
-    flat = _flat(sql)
-    wanted: list[tuple[str, str]] = [
-        (f"CREATETABLEIFNOTEXISTS{table.name}", flat),
-        *((f"INDEXIFNOTEXISTS{index.name}", flat) for index in table.indexes),
-        *((str(c.name), sql) for c in table.constraints if c.name),
-        *((column.name, sql) for column in table.columns),
-    ]
-    assert [name for name, text_ in wanted if name not in text_] == []
+    assert_sql_creates_what_the_table_declares(
+        load_revision_module(REVISION).UPGRADE_SQL, cast(Table, cls.__table__)
+    )
 
 
 def test_the_value_check_has_the_models_body():
@@ -102,16 +97,7 @@ def test_the_state_and_engine_checks_carry_exactly_the_models_vocabularies():
 def test_every_foreign_key_column_leads_an_index():
     """A cascade from a parent must not scan the table (rules/database.md)."""
     for cls in _TABLES:
-        table = cast(Table, cls.__table__)
-        led = {list(index.columns)[0].name for index in table.indexes if len(index.columns)}
-        for constraint in table.constraints:
-            columns = list(getattr(constraint, "columns", []))
-            if columns and constraint.__class__.__name__ in ("UniqueConstraint",):
-                led.add(columns[0].name)
-        led |= {c.name for c in table.columns if c.unique}
-        foreign = {fk.parent.name for fk in table.foreign_keys}
-        assert foreign, f"control: {table.name} has foreign keys"
-        assert foreign <= led, f"{table.name}: no leading index on {sorted(foreign - led)}"
+        assert_foreign_keys_lead_an_index(cast(Table, cls.__table__))
 
 
 def test_detection_arm_returns_v480_or_later_on_current_schema(db_session):

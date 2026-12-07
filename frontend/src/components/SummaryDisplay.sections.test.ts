@@ -155,8 +155,8 @@ describe('SummaryDisplay search highlighting', () => {
 
     const marks = Array.from(container.querySelectorAll('mark'));
     expect(marks.map((m) => m.getAttribute('data-match-index'))).toEqual(['0', '1', '2', '3']);
-    expect(marks[0].textContent).toBe('Budget');
-    expect(marks[0].classList.contains('current-match')).toBe(true);
+    expect(marks[0]?.textContent).toBe('Budget');
+    expect(marks[0]?.classList.contains('current-match')).toBe(true);
     expect(container.querySelectorAll('mark.current-match')).toHaveLength(1);
   });
 });

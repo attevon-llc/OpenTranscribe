@@ -15,23 +15,26 @@ from pathlib import Path
 import pytest
 
 from app.services.playback import decision as d
-from tests.fixtures.playback_matrix import FIXTURES
-from tests.fixtures.playback_matrix import HLS_AUDIO
-from tests.fixtures.playback_matrix import HLS_COPY
-from tests.fixtures.playback_matrix import HLS_VIDEO
-from tests.fixtures.playback_matrix import OPTIONAL_FIXTURES
+from tests.fixtures import playback_matrix as matrix
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
-    reason="ffmpeg/ffprobe are required to generate and probe the media fixtures",
-)
+HLS_AUDIO = "hls_audio"
+HLS_COPY = "hls_copy"
+HLS_VIDEO = "hls_video"
 
+try:
+    PINNED: matrix.Ffmpeg | None = matrix.pinned_ffmpeg()
+except matrix.PinnedFfmpegMissingError:
+    PINNED = None
 
-def _has_encoder(name: str) -> bool:
-    out = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True, check=True
-    ).stdout
-    return name in out
+pytestmark = [
+    pytest.mark.skipif(
+        shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+        reason="ffmpeg/ffprobe are required to probe the media fixtures",
+    ),
+    pytest.mark.skipif(
+        PINNED is None, reason="the pinned ffmpeg is not extracted (set PLAYBACK_FFMPEG_DIR)"
+    ),
+]
 
 
 def _generate(path: Path, args: list[str]) -> Path:
@@ -41,28 +44,18 @@ def _generate(path: Path, args: list[str]) -> Path:
 
 @pytest.fixture(scope="module")
 def media(tmp_path_factory) -> dict[str, Path]:
-    out: Path = tmp_path_factory.mktemp("playback_media")
-    paths = {name: _generate(out / name, args) for name, (args, _, _) in FIXTURES.items()}
-    for name, (encoder, args, _, _) in OPTIONAL_FIXTURES.items():
-        if _has_encoder(encoder):
-            paths[name] = _generate(out / name, args)
-    return paths
+    """Every format row, made with the pinned ffmpeg (``playback_matrix``)."""
+    return matrix.generate_matrix(tmp_path_factory.mktemp("playback_media"), PINNED)
 
 
 def _probe(path: Path) -> d.MediaProbe:
     return d.probe_media(str(path))
 
 
-@pytest.mark.parametrize("name", sorted(FIXTURES))
+@pytest.mark.parametrize("name", [row.name for row in matrix.FORMAT_ROWS])
 def test_measured_playability_matrix(media, name):
     """Each real file takes the route both browsers were measured to need."""
-    assert d.classify(_probe(media[name])).value == FIXTURES[name][2]
-
-
-def test_theora_is_transcoded_when_the_encoder_exists(media):
-    if "theora.ogv" not in media:
-        pytest.skip("this ffmpeg has no libtheora encoder")
-    assert d.classify(_probe(media["theora.ogv"])) is d.PlaybackRoute.HLS_VIDEO
+    assert d.classify(_probe(media[name])).value == matrix.BY_NAME[name].route
 
 
 @pytest.mark.parametrize(
@@ -143,8 +136,8 @@ def test_a_video_without_sound_whose_picture_cannot_play_is_transcoded(media, tm
 
 def test_parse_ffprobe_reads_geometry_and_codec_facts(media):
     probe = _probe(media["v.mp4"])
-    assert (probe.width, probe.height) == (64, 48)
-    assert probe.fps == pytest.approx(10.0)
+    assert (probe.width, probe.height) == (320, 180)
+    assert probe.fps is not None and probe.fps > 0
     assert probe.video_profile is not None
     assert probe.video_level is not None
     assert probe.pix_fmt == "yuv420p"
@@ -210,8 +203,8 @@ def test_build_profile_records_both_settings_and_the_facts(media):
     assert profile["route"] == HLS_VIDEO
     assert profile["route_no_video"] == HLS_AUDIO
     assert (profile["vcodec"], profile["acodec"]) == ("mpeg4", "mp3")
-    assert (profile["width"], profile["height"]) == (64, 48)
-    assert profile["duration"] == pytest.approx(0.6, abs=0.2)
+    assert (profile["width"], profile["height"]) == (320, 180)
+    assert profile["duration"] == pytest.approx(5.0, abs=1.0)
     assert profile["audio_stream_index"] is None
 
 

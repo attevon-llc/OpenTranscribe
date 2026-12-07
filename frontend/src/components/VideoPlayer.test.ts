@@ -138,7 +138,7 @@ describe('playback rendition', () => {
     expect(container.querySelector('audio#player')).not.toBeNull();
     expect(container.querySelector('video')).toBeNull();
     expect(container.querySelector('#player source')?.getAttribute('type')).toBe('audio/mp4');
-    expect(container.querySelector('.audio-only-notice')?.textContent).toBe(
+    expect(container.querySelector('.playback-notice')?.textContent).toBe(
       'videoPlayer.audioOnlyPreview'
     );
   });
@@ -151,7 +151,7 @@ describe('playback rendition', () => {
     });
 
     expect(container.querySelector('#player source')?.getAttribute('type')).toBe('audio/mp4');
-    expect(container.querySelector('.audio-only-notice')).toBeNull();
+    expect(container.querySelector('.playback-notice')).toBeNull();
   });
 
   it('keeps a playable video in <video> with no notice', async () => {
@@ -162,6 +162,6 @@ describe('playback rendition', () => {
     });
 
     expect(container.querySelector('video#player')).not.toBeNull();
-    expect(container.querySelector('.audio-only-notice')).toBeNull();
+    expect(container.querySelector('.playback-notice')).toBeNull();
   });
 });

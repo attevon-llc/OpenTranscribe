@@ -9,7 +9,8 @@
  * This fails on any import of a player library outside its home, in source AND tests (a test
  * that mocks a library directly would keep testing the wrong thing): static and side-effect
  * imports, dynamic `import()`, `vi.mock`/`vi.doMock` and CSS `@import`. Plyr was removed in
- * #1327 and may not be imported anywhere, which stops it creeping back in.
+ * #1327 and may not be imported anywhere, which stops it creeping back in. hls.js (HLS playback
+ * sessions) is imported by `lib/player/hlsSource.ts` alone, and mocked by its own test.
  */
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
@@ -20,7 +21,11 @@ const SRC = resolve(__dirname, '../..');
 /** Directories (relative to src/) where the replacement library's packages may be imported. */
 const SUCCESSOR_HOMES = ['lib/player/', 'components/player/'];
 
+/** The only files that may name hls.js: the lazy loader and the test that fakes it. */
+const HLS_HOMES = ['lib/player/hlsSource.ts', 'lib/player/hlsSource.test.ts'];
+
 const PLYR = /^plyr(\/|$)/;
+const HLS = /^hls\.js(\/|$)/;
 const SUCCESSOR = /^(@videojs\/|video\.js(\/|$)|media-chrome(\/|$)|vidstack(\/|$)|@vidstack\/)/;
 
 const SPECIFIER_PATTERNS = [
@@ -44,6 +49,7 @@ export function importedSpecifiers(source: string): string[] {
 export function seamViolations(file: string, source: string): string[] {
   return importedSpecifiers(source).filter((specifier) => {
     if (PLYR.test(specifier)) return true;
+    if (HLS.test(specifier)) return !HLS_HOMES.includes(file);
     if (SUCCESSOR.test(specifier)) return !SUCCESSOR_HOMES.some((home) => file.startsWith(home));
     return false;
   });
@@ -88,6 +94,14 @@ describe('the scanner (guarding the guard)', () => {
     ]);
     expect(seamViolations('components/player/MediaPlayer.svelte', source)).toEqual([]);
     expect(seamViolations('lib/player/videojsPlayer.ts', source)).toEqual([]);
+  });
+
+  it('keeps hls.js behind hlsSource', () => {
+    const source = "const { default: Hls } = await import('hls.js');";
+    expect(seamViolations('components/VideoPlayer.svelte', source)).toEqual(['hls.js']);
+    expect(seamViolations('lib/player/hlsPlayback.ts', source)).toEqual(['hls.js']);
+    expect(seamViolations('lib/player/hlsSource.ts', source)).toEqual([]);
+    expect(seamViolations('components/Foo.svelte', "import x from 'hls.json';")).toEqual([]);
   });
 
   it('forbids Plyr everywhere, and ignores look-alike names', () => {

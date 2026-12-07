@@ -64,3 +64,19 @@ describe('system auto-summary switch', () => {
     expect(updated.ai_summary_enabled).toBe(false);
   });
 });
+
+describe('playback config', () => {
+  it('gets and updates the playback configuration', async () => {
+    mockInstance.get.mockResolvedValue({ data: { video_transcode: 'auto', max_height: 720 } });
+    const config = await AdminSettingsApi.getPlaybackConfig();
+    expect(mockInstance.get).toHaveBeenCalledWith('/admin/settings/playback');
+    expect(config).toEqual({ video_transcode: 'auto', max_height: 720 });
+
+    mockInstance.put.mockResolvedValue({ data: { video_transcode: 'off', max_height: 720 } });
+    const updated = await AdminSettingsApi.updatePlaybackConfig({ video_transcode: 'off' });
+    expect(mockInstance.put).toHaveBeenCalledWith('/admin/settings/playback', {
+      video_transcode: 'off',
+    });
+    expect(updated.video_transcode).toBe('off');
+  });
+});

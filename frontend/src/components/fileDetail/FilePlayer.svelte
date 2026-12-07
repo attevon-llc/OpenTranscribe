@@ -10,7 +10,8 @@
   import { afterUpdate, createEventDispatcher } from 'svelte';
   import VideoPlayer from '$components/VideoPlayer.svelte';
   import WaveformPlayer from '$components/WaveformPlayer.svelte';
-  import type { PlaybackMode } from '$lib/api/mediaUrl';
+  import type { PlaybackDelivery, PlaybackMode } from '$lib/api/mediaUrl';
+  import type { TransportState } from '$lib/player/transport';
   import { markActiveSegment, scrollToSegmentAtTime, type Schedule } from '$lib/fileDetail/segmentDom';
   import type { MediaFileDetail } from '$lib/types/media';
 
@@ -18,6 +19,9 @@
   export let videoUrl = '';
   export let streamContentType = '';
   export let playbackMode: PlaybackMode | null = null;
+  export let delivery: PlaybackDelivery = 'progressive';
+  /** What the stream is doing (preparing, busy, unavailable); the page sets it while it opens a session. */
+  export let transport: TransportState = 'ready';
   export let errorMessage = '';
   export let showOriginal = false;
   /** The page's cancellable `setTimeout` (`pageTimers.schedule`). */
@@ -101,10 +105,14 @@
   {videoUrl}
   {streamContentType}
   {playbackMode}
+  {delivery}
+  bind:transport
   {file}
   {errorMessage}
   {showOriginal}
   on:retry={() => dispatch('retry')}
+  on:reopen
+  on:download
   on:timeupdate={handleTimeUpdate}
 />
 

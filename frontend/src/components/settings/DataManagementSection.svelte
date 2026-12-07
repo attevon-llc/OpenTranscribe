@@ -119,6 +119,7 @@
         <LazySection load={sectionLoaders.cache} let:Component>
           <Component on:dirty={(e: CustomEvent<boolean>) => (cacheDirty = e.detail)} />
         </LazySection>
+        <LazySection load={sectionLoaders.playback} let:Component><Component /></LazySection>
       {/if}
     </div>
   {/if}

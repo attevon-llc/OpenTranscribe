@@ -154,10 +154,8 @@ multidict==6.9.1
 # =============================================================================
 
 # Supporting libraries
-ffmpeg-python==0.2.0
 global-gender-predictor==0.0.5
 psutil==7.2.2
-pyexiftool==0.5.6
 # [default] extras: mutagen (metadata), pycryptodomex (stream decryption),
 # websockets (WS-based extractors), brotli (compressed responses), certifi (SSL)
 yt-dlp[default]==2026.10.26
@@ -283,7 +281,7 @@ pyspnego==0.12.4           # via smbprotocol — drifted 0.12.1 (venv) vs 0.12.2
 idna==3.20                 # via requests, httpx, anyio, yarl
 argon2-cffi-bindings==26.2.0  # via argon2-cffi — drifted 25.1.0 (venv) vs 26.1.0 (image), 2026-08-21
 protobuf==7.36.2           # via grpcio-status, opensearch-protobufs — drifted 7.35.1 (venv) vs 7.36.0 (image), 2026-08-21
-scipy==1.18.1              # imported by tasks/transcription/waveform_generator.py (resample_poly) — drifted 1.18.0 (venv) vs 1.18.1 (image), 2026-08-21
+scipy==1.18.1              # imported by utils/diarization_metrics.py (linear_sum_assignment) — drifted 1.18.0 (venv) vs 1.18.1 (image), 2026-08-21
 click==8.5.1                # via uvicorn/celery — drifted 8.4.2 (venv) vs 8.5.0 (image), 2026-08-27
 grpcio==1.85.3             # via google-cloud-speech, opensearch-protobufs — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
 grpcio-status==1.85.3      # imported by app/engine_client/errors.py; via google-api-core[grpc] — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31

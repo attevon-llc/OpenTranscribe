@@ -74,7 +74,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Advanced Upload Manager**: Floating, draggable upload manager with real-time progress tracking
 - **Concurrent Upload Processing**: Multiple file uploads with queue management and retry logic
 - **Intelligent Upload System**: Duplicate detection, hash verification, and automatic recovery
-- **Metadata Extraction**: Comprehensive file information using ExifTool
+- **Metadata Extraction**: Comprehensive file information from the engine's ffprobe
 - **Subtitle Export**: Generate SRT/VTT files for accessibility; captions are cut by one server-side segmenter (broadcast line rules, per-script line breaking) shared by the player, subtitle downloads and burned-in video
 - **Transcript Documents**: Export Word (.docx) and PDF with numbered lines you can cite by page and line, with right-to-left and CJK support, plus Markdown (.md) with YAML front matter for note-taking tools. Redaction policy is applied server-side
 - **File Reprocessing**: Re-run AI analysis while preserving user comments and annotations

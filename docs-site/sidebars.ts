@@ -62,6 +62,8 @@ const sidebars: SidebarsConfig = {
         'features/privacy-controls',
         'features/document-export',
         'features/llm-integration',
+        'features/bring-your-own-model',
+        'features/transcript-import',
         'features/rag-chat',
         'features/usage-tracking',
         'features/watch-sources',

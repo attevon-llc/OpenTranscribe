@@ -199,10 +199,10 @@ fc_probe() {
             ;;
         thumbnail)
             case "$BREAK" in
-                thumb-none) echo '{"format": "webp", "path": null, "size": null, "magic": ""}' ;;
-                thumb-empty) echo '{"format": "webp", "path": "user_1/file_1/t.webp", "size": 0, "magic": ""}' ;;
-                thumb-wrong) echo '{"format": "webp", "path": "user_1/file_1/t.webp", "size": 900, "magic": "ffd8ffe000104a464946"}' ;;
-                *) echo '{"format": "webp", "path": "user_1/file_1/t.webp", "size": 900, "magic": "52494646840300005745425056503820"}' ;;
+                thumb-none) echo '{"path": null, "size": null, "magic": ""}' ;;
+                thumb-empty) echo '{"path": "user_1/file_1/t.webp", "size": 0, "magic": ""}' ;;
+                thumb-wrong) echo '{"path": "user_1/file_1/t.webp", "size": 900, "magic": "ffd8ffe000104a464946"}' ;;
+                *) echo '{"path": "user_1/file_1/t.webp", "size": 900, "magic": "52494646840300005745425056503820"}' ;;
             esac
             ;;
         embeddings)

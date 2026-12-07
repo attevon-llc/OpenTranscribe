@@ -70,7 +70,6 @@ def _drift(file_uuid: str) -> dict:
 
 
 def _thumbnail(file_uuid: str) -> dict:
-    from app.core.constants import THUMBNAIL_FORMAT
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
     from app.services.minio_service import object_exists_and_size, range_read
@@ -83,7 +82,7 @@ def _thumbnail(file_uuid: str) -> dict:
         path = media.thumbnail_path
     finally:
         db.close()
-    out: dict = {'format': THUMBNAIL_FORMAT, 'path': path, 'size': None, 'magic': ''}
+    out: dict = {'path': path, 'size': None, 'magic': ''}
     if not path:
         return out
     out['size'] = object_exists_and_size(path)

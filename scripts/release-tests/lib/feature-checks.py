@@ -411,7 +411,7 @@ def os_labels(raw: str, name: str, mode: str) -> Verdict:
 
 
 def thumbnail(raw: str) -> Verdict:
-    """The video's stored thumbnail is a real image in the configured ``THUMBNAIL_FORMAT``.
+    """The video's stored thumbnail is a real WebP image (the engine's Media service only draws WebP).
 
     Thumbnail failure is logged by the app, never raised, so only reading the stored object proves
     it. A build whose FFmpeg lacked libwebp stored nothing for every video (v0.7.0).
@@ -421,18 +421,12 @@ def thumbnail(raw: str) -> Verdict:
         return FAIL, f'probe failed: {body.get("error") if isinstance(body, dict) else raw[:80]}'
     if not body.get('path'):
         return FAIL, 'the video has no stored thumbnail (thumbnail generation failed)'
-    size, magic, fmt = body.get('size'), str(body.get('magic') or ''), body.get('format')
+    size, magic = body.get('size'), str(body.get('magic') or '')
     if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
         return FAIL, f'the stored thumbnail object is empty or missing (size={size!r})'
-    if fmt == 'webp':
-        ok = magic[:8] == '52494646' and magic[16:24] == '57454250'  # RIFF....WEBP
-    elif fmt == 'jpeg':
-        ok = magic[:6] == 'ffd8ff'
-    else:
-        return FAIL, f'unknown THUMBNAIL_FORMAT {fmt!r}'
-    if not ok:
-        return FAIL, f'{size}-byte thumbnail is not a {fmt} image (first bytes {magic})'
-    return PASS, f'{size}-byte {fmt} thumbnail'
+    if not (magic[:8] == '52494646' and magic[16:24] == '57454250'):  # RIFF....WEBP
+        return FAIL, f'{size}-byte thumbnail is not a webp image (first bytes {magic})'
+    return PASS, f'{size}-byte webp thumbnail'
 
 
 def embeddings(raw: str) -> Verdict:

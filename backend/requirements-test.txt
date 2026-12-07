@@ -31,12 +31,28 @@ pytest-timeout==2.4.0
 # there and the second test of that file dies with "unrecognized arguments". Same pin as CI.
 pytest-base-url==2.1.0
 
-# The accuracy scorers (tests/diarization_scoring.py): cpWER through meeteval, and the optimal
-# speaker mapping of WSER through scipy.optimize.linear_sum_assignment (scipy docs:
-# https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html).
-# Used by benchmarks and tests only, so they are test tooling: the production image carries
-# neither (tests/unit/test_scoring_deps_stay_out_of_app.py). cython and scipy are meeteval's own
-# requirements, pinned here like every transitive package (issue #492).
+# The accuracy scorers (tests/diarization_scoring.py, scripts/parity/): cpWER and WER through meeteval,
+# the optimal speaker mapping of WSER through scipy.optimize.linear_sum_assignment (scipy docs:
+# https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html),
+# and DER / JER / purity through pyannote.metrics (docs: https://pyannote.github.io/pyannote-metrics/).
+# pyannote.metrics is a torch-free scoring library, the one piece of the pyannote family the test
+# suite still needs; it used to arrive as a dependency of pyannote.audio and now has to be pinned
+# here (the note in scripts/parity/__init__.py). Used by benchmarks and tests only, so they are test
+# tooling: the production image carries none of it (tests/unit/test_scoring_deps_stay_out_of_app.py,
+# tests/unit/test_no_removed_ml_package.py). Every transitive package is pinned like the rest
+# (issue #492). meeteval and kaldialign ship as sdists only: backend/Dockerfile.test compiles
+# them in a builder stage, so the test image itself still carries no compiler.
 meeteval==0.4.3
 cython==3.3.1  # via meeteval
+kaldialign==0.12.0  # via meeteval
 scipy==1.18.1  # via meeteval; imported by tests/diarization_scoring.py
+pyannote-metrics==4.2.0
+pyannote-core==6.1.0  # via pyannote-metrics
+pyannote-database==6.2.0  # via pyannote-metrics
+sortedcontainers==2.4.0  # via pyannote-core
+pandas==3.1.1  # via pyannote-core
+python-dateutil==2.9.0.post0  # via pandas
+six==1.17.0  # via python-dateutil
+scikit-learn==1.9.1  # via pyannote-metrics
+joblib==1.6.0  # via scikit-learn
+threadpoolctl==3.8.0  # via scikit-learn

@@ -149,12 +149,19 @@ def test_interpreter_and_host_session_variables_stay_out(tmp_path: Path) -> None
 def test_niceness_becomes_cpu_weight(tmp_path: Path) -> None:
     env = {"PATH": os.environ["PATH"], "OT_GC_IMAGE": _IMAGE, "OT_GC_ROOT": str(_REPO),
            "OT_GC_MODEL_CACHE_DIR": str(tmp_path)}  # fmt: skip
+    # `nice -n 10` adds to the niceness this test already runs at (a lane runs it at 19, where
+    # the sum clamps), so the expected weight is read from what the shim's own `nice` will see.
+    effective = int(
+        subprocess.run(
+            ["nice", "-n", "10", "nice"], capture_output=True, text=True, check=True, timeout=30
+        ).stdout
+    )
     proc = subprocess.run(
         ["nice", "-n", "10", str(_SHIM), "--dry-run", "-m", "pytest"],
         env=env, capture_output=True, text=True, check=False, timeout=30,
     )  # fmt: skip
     words = _argv(proc)
-    assert words[words.index("--cpu-shares") + 1] == "512"
+    assert words[words.index("--cpu-shares") + 1] == str(1024 * (20 - effective) // 20)
 
 
 @pytest.mark.parametrize(
@@ -393,11 +400,13 @@ def test_container_runtime_is_the_default_and_host_is_opt_in() -> None:
 # --- backend/Dockerfile.test ----------------------------------------------------------------
 
 
-def test_dockerfile_default_target_is_still_the_plain_test_image() -> None:
+def test_dockerfile_default_target_is_the_gate_image() -> None:
+    """The `test` target (the GPU test image) left with the Python GPU diarization tests; the
+    gate stage is the file's last stage, so a bare `docker build` builds it too."""
     text = (_BACKEND / "Dockerfile.test").read_text(encoding="utf-8")
     froms = re.findall(r"^FROM\s+(\S+)(?:\s+AS\s+(\S+))?", text, re.M)
-    assert froms[-1] == ("test-base", "test")
-    assert ("test-base", "gate") in froms
+    assert froms[-1] == ("test-base", "gate")
+    assert all(stage != "test" for _, stage in froms)
 
 
 def test_gate_dev_tools_are_exactly_pinned_in_requirements_dev() -> None:

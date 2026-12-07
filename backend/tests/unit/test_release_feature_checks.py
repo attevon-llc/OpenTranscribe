@@ -257,7 +257,6 @@ def _drift(expected: list[str], indexed: list[str], drifted: int) -> str:
 
 
 _THUMB_WEBP = {
-    "format": "webp",
     "path": "user_1/file_2/thumbnail_clip.webp",
     "size": 900,
     "magic": "52494646840300005745425056503820",
@@ -526,15 +525,12 @@ CASES: list[tuple[str, tuple[str, ...], int]] = [
         "thumbnail",
         (_j(_with(_THUMB_WEBP, magic="ffd8ffe000104a464946")),),
         1,
-    ),  # JPEG, WebP configured
+    ),  # a JPEG: the engine only draws WebP
     (
         "thumbnail",
         (_j(_with(_THUMB_WEBP, magic="52494646840300004156494920202020")),),
         1,
     ),  # RIFF, not WEBP
-    ("thumbnail", (_j(_with(_THUMB_WEBP, format="jpeg", magic="ffd8ffe000104a464946")),), 0),
-    ("thumbnail", (_j(_with(_THUMB_WEBP, format="jpeg")),), 1),  # WebP bytes, JPEG configured
-    ("thumbnail", (_j(_with(_THUMB_WEBP, format="avif")),), 1),
     ("thumbnail", (_j({"error": "boom"}),), 1),
     ("embeddings", (_j(_EMBED_OK),), 0),
     ("embeddings", (_j(_with(_EMBED_OK, embedded=0)),), 1),  # every chunk text-only

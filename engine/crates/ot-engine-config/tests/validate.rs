@@ -406,3 +406,26 @@ fn parakeet_scriptrs_defaults_are_scriptrs_own_and_rows_must_hold_max_batch() {
         .to_string();
     assert!(err.contains("models.parakeet-tdt-0_6b-v3.slices"), "{err}");
 }
+
+/// A.3 moved the 5270 MB of the retired Python worker out of the gate card's profile: the engine
+/// takes what other processes hold from NVML, so a declared reservation would count it twice.
+#[test]
+fn the_gate_card_profile_reserves_no_external_memory() {
+    let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles/rtx3080ti-12g.toml");
+    let c = check_file(&profile).unwrap().config;
+    assert_eq!(c.gpu.reserved_external_mb.value(), Some(&0));
+}
+
+/// The Whisper rows are the native lane's measured footprint (GPUM, 8 lane groups: more than 2967
+/// and at most 3167 MiB), not the CTranslate2-era 1545 + 2830.
+#[test]
+fn the_gate_card_profile_carries_the_native_whisper_footprint() {
+    let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles/rtx3080ti-12g.toml");
+    let c = check_file(&profile).unwrap().config;
+    let vram = &c.models.whisper_large_v3_turbo.vram;
+    let total = vram.weights_mb.value().unwrap() + vram.workspace_mb.value().unwrap();
+    assert_eq!(total, 3167);
+    assert_eq!(c.models.whisper_large_v3_turbo.native.lane.groups, 8);
+}

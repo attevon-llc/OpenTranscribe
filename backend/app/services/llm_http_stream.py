@@ -31,8 +31,8 @@ from app.services.llm_stream import LLMStreamEvent
 from app.services.llm_stream import apply_stream_payload
 from app.services.llm_stream import get_stream_parser
 from app.services.llm_stream import parse_stream
+from app.services.llm_types import SDK_PROVIDERS
 from app.services.llm_types import LLMHost
-from app.services.llm_types import LLMProvider
 
 if TYPE_CHECKING:
     import requests
@@ -125,9 +125,9 @@ class LLMHttpStreamMixin(LLMHost):
         """
         from app.services.llm_service import LLMEndpointBlockedError
 
-        # Bedrock is an SDK call, not an HTTP endpoint we POST to, so it branches out
-        # ahead of the URL lookup below (its entry in `endpoints` is None by design).
-        if self.config.provider == LLMProvider.BEDROCK:
+        # An SDK provider (Bedrock, the only one) is not an HTTP endpoint we POST to, so it
+        # branches out ahead of the URL lookup below.
+        if self.config.provider in SDK_PROVIDERS:
             from app.services.bedrock_settings import resolve_region
             from app.services.llm_bedrock import stream_converse
 

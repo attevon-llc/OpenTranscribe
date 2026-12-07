@@ -10,11 +10,13 @@ a patch of any ``LLMService`` attribute effective for these call paths.
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
+from app.core.llm_providers import LLMCredentialKind
+from app.core.llm_providers import spec
+from app.core.llm_providers import uses_aws_credentials
 from app.services.bedrock_settings import BedrockConnection
 from app.services.bedrock_settings import connection_from_encrypted
 from app.services.bedrock_settings import resolve_region
@@ -133,7 +135,7 @@ class LLMFactoryMixin:
                 provider = LLMProvider(user_settings.provider)
             except ValueError:
                 raise LLMConfigurationError(LLMConfigFailure.UNKNOWN_PROVIDER) from None
-            if provider == LLMProvider.BEDROCK and not resolve_region(bedrock):
+            if uses_aws_credentials(provider) and not resolve_region(bedrock):
                 raise LLMConfigurationError(LLMConfigFailure.BEDROCK_REGION)
             config = LLMConfig(
                 provider=provider,
@@ -230,7 +232,7 @@ class LLMFactoryMixin:
             logger.error(f"Failed to decrypt stored credentials for user {user_id}")
             raise LLMConfigurationError(LLMConfigFailure.CREDENTIALS) from None
 
-        if provider == LLMProvider.BEDROCK and not resolve_region(bedrock):
+        if uses_aws_credentials(provider) and not resolve_region(bedrock):
             logger.warning(
                 f"Bedrock configuration for user {user_id} has no region and the server has "
                 "none either, refusing system fallback"
@@ -261,7 +263,7 @@ class LLMFactoryMixin:
         the key itself. A blob or key that will not decrypt raises ``ValueError``.
         """
         stored = user_settings.api_key
-        if str(user_settings.provider) == LLMProvider.BEDROCK.value:
+        if uses_aws_credentials(user_settings.provider):
             try:
                 connection = (
                     connection_from_encrypted(str(stored)) if stored else BedrockConnection()
@@ -392,55 +394,11 @@ class LLMFactoryMixin:
         Returns:
             Tuple of (model, api_key, base_url) if valid, None if validation fails.
         """
-        provider_settings: dict[LLMProvider, dict[str, Any]] = {
-            LLMProvider.VLLM: {
-                "model": settings.VLLM_MODEL_NAME,
-                "api_key": settings.VLLM_API_KEY,
-                "base_url": settings.VLLM_BASE_URL,
-                "requires_api_key": False,
-                "invalid_model_defaults": ["gpt-oss"],
-                "invalid_url_defaults": ["http://localhost:8012/v1"],
-            },
-            LLMProvider.OPENAI: {
-                "model": settings.OPENAI_MODEL_NAME,
-                "api_key": settings.OPENAI_API_KEY,
-                "base_url": settings.OPENAI_BASE_URL,
-                "requires_api_key": True,
-            },
-            LLMProvider.OLLAMA: {
-                "model": settings.OLLAMA_MODEL_NAME,
-                "api_key": None,
-                "base_url": settings.OLLAMA_BASE_URL,
-                "requires_api_key": False,
-            },
-            LLMProvider.CLAUDE: {
-                "model": settings.ANTHROPIC_MODEL_NAME,
-                "api_key": settings.ANTHROPIC_API_KEY,
-                "base_url": settings.ANTHROPIC_BASE_URL,
-                "requires_api_key": True,
-            },
-            LLMProvider.ANTHROPIC: {
-                "model": settings.ANTHROPIC_MODEL_NAME,
-                "api_key": settings.ANTHROPIC_API_KEY,
-                "base_url": settings.ANTHROPIC_BASE_URL,
-                "requires_api_key": True,
-            },
-            LLMProvider.OPENROUTER: {
-                "model": settings.OPENROUTER_MODEL_NAME,
-                "api_key": settings.OPENROUTER_API_KEY,
-                "base_url": settings.OPENROUTER_BASE_URL,
-                "requires_api_key": True,
-            },
-        }
-
-        if provider == LLMProvider.CUSTOM:
-            logger.info("Custom provider requires user-specific configuration via UI")
-            return None
-
-        if provider == LLMProvider.BEDROCK:
+        provider_spec = spec(provider)
+        if provider_spec.credential is LLMCredentialKind.AWS:
             # Bedrock has no `base_url`/`api_key` shape at all (SDK call, credentials via
             # the IAM chain — see `llm_bedrock.py`'s module docstring), so it does not fit
-            # the dict-driven validation below, which assumes an HTTP endpoint and casts
+            # the env-prefix validation below, which assumes an HTTP endpoint and casts
             # `base_url` to `str()` unconditionally. Validated instead against the two
             # things that actually gate a Bedrock call: a model ID, and a region for
             # boto3 to construct the client against (`_client` in `llm_bedrock.py` raises
@@ -454,37 +412,39 @@ class LLMFactoryMixin:
                 return None
             return model, None, None
 
-        if provider not in provider_settings:
-            logger.warning(f"Unsupported LLM provider: {provider}")
+        prefix = provider_spec.env_prefix
+        if prefix is None:
+            logger.info(f"{provider.value} provider requires user-specific configuration via UI")
             return None
 
-        cfg = provider_settings[provider]
-        model = str(cfg["model"])
-        api_key_value = cfg["api_key"]
+        # `<PREFIX>_MODEL_NAME` / `_BASE_URL` / `_API_KEY` (core/settings_providers.py).
+        model = str(getattr(settings, f"{prefix}_MODEL_NAME"))
+        api_key_value = (
+            getattr(settings, f"{prefix}_API_KEY")
+            if provider_spec.credential is LLMCredentialKind.API_KEY
+            else None
+        )
         api_key = str(api_key_value) if api_key_value else None
-        base_url = str(cfg["base_url"])
+        base_url = str(getattr(settings, f"{prefix}_BASE_URL"))
 
         # Validate model
         if not model or not model.strip():
             logger.info(f"{provider.value} provider configured but no model name set")
             return None
 
-        # Check for invalid model defaults (e.g., vLLM "gpt-oss")
-        invalid_models = cfg.get("invalid_model_defaults", [])
-        if model.strip() in invalid_models:
+        # Shipped placeholders mean "not configured" (e.g., vLLM "gpt-oss")
+        if model.strip() in provider_spec.env_placeholder_models:
             logger.info(f"{provider.value} provider configured but no valid model name set")
             return None
 
-        # Check for invalid URL defaults
-        invalid_urls = cfg.get("invalid_url_defaults", [])
-        if base_url in invalid_urls:
+        if base_url in provider_spec.env_placeholder_urls:
             logger.info(
                 f"{provider.value} provider configured but using default localhost endpoint (likely not available)"
             )
             return None
 
         # Validate API key if required
-        if cfg.get("requires_api_key") and (not api_key or not api_key.strip()):
+        if provider_spec.requires_api_key and (not api_key or not api_key.strip()):
             logger.info(f"{provider.value} provider configured but no API key set")
             return None
 

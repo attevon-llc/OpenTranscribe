@@ -5,9 +5,11 @@ import logging
 from typing import Any
 
 from app.core.exceptions import LLMResponseError
+from app.core.llm_providers import PayloadQuirk
+from app.core.llm_providers import StreamDialect
+from app.core.llm_providers import spec
 from app.services.llm_claude_capabilities import claude_capabilities
 from app.services.llm_types import LLMHost
-from app.services.llm_types import LLMProvider
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +43,7 @@ class LLMPayloadMixin(LLMHost):
         temperature, top_p, presence_penalty, or frequency_penalty parameters.
         These parameters must be omitted entirely from API requests.
         """
-        if self.config.provider not in [LLMProvider.OPENAI, LLMProvider.OPENROUTER]:
+        if PayloadQuirk.OPENAI_REASONING_MODELS not in spec(self.config.provider).payload_quirks:
             return False
 
         model_lower = self.config.model.lower()
@@ -164,7 +166,7 @@ class LLMPayloadMixin(LLMHost):
             )
 
         # Add vLLM-specific parameters
-        if self.config.provider == LLMProvider.VLLM:
+        if PayloadQuirk.VLLM_SAMPLING_AND_THINKING in spec(self.config.provider).payload_quirks:
             payload.update(
                 {
                     "top_p": kwargs.get("top_p", 0.9),
@@ -233,10 +235,11 @@ class LLMPayloadMixin(LLMHost):
             - JSON replies on Claude: an assistant "{" prefill on models that accept one,
               ``output_config.format`` when a schema is given, else a system instruction
         """
-        if self.config.provider in [LLMProvider.CLAUDE, LLMProvider.ANTHROPIC]:
+        dialect = spec(self.config.provider).stream_dialect
+        if dialect is StreamDialect.ANTHROPIC_SSE:
             return self._prepare_claude_payload(messages, **kwargs)
 
-        if self.config.provider == LLMProvider.OLLAMA:
+        if dialect is StreamDialect.OLLAMA_NDJSON:
             return self._prepare_ollama_payload(messages, **kwargs)
 
         return self._prepare_openai_payload(messages, **kwargs)
@@ -320,9 +323,9 @@ class LLMPayloadMixin(LLMHost):
 
     def _extract_response_content(self, data: dict) -> tuple[str, int | None, str | None]:
         """Extract content from response based on provider type."""
-        if self.config.provider in [LLMProvider.CLAUDE, LLMProvider.ANTHROPIC]:
+        dialect = spec(self.config.provider).stream_dialect
+        if dialect is StreamDialect.ANTHROPIC_SSE:
             return self._extract_claude_response(data)
-        elif self.config.provider == LLMProvider.OLLAMA:
+        if dialect is StreamDialect.OLLAMA_NDJSON:
             return self._extract_ollama_response(data)
-        else:
-            return self._extract_openai_response(data)
+        return self._extract_openai_response(data)

@@ -45,6 +45,12 @@ should import `app.api` or `app.services` at module scope.
   `scratch_paths.py` (pipeline scratch + engine shared-volume resolution), `languages.py`,
   `embedding_models.py` (`OPENSEARCH_EMBEDDING_MODELS` tiers, `get_speaker_index*`),
   `chat_defaults.py`, `llm_defaults.py` (incl. `LLM_REASONING_*`, Bedrock), `redaction_defaults.py`.
+- `llm_providers.py` — **the LLM provider registry** (v0.10.0, plan §4): one `ProviderSpec` per
+  `LLMProvider` member holding every static fact a seam reads (endpoint/URL builder, auth scheme,
+  credential kind, wire dialect, `stream_options`, discovery, health/connection-test style, env
+  prefix, payload quirks, catalog copy). Lives in `core` because `schemas` and `models` read it.
+  **Never** add an `if provider == ...` anywhere else: `tests/unit/test_no_provider_branches_outside_registry.py`
+  fails on it. Locality is NOT a field (`redaction.llm_guard.is_local_provider` is the authority).
   The env-reading runtime functions live with their module; import from the home, never via
   `constants`.
 - `celery.py` — `celery_app` and its config; queues/routes in `celery_routing.py`, beat in `celery_beat.py`, fork-init/preload hooks in `celery_worker_lifecycle.py`. Patches

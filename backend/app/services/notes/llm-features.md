@@ -8,6 +8,29 @@ Moved intact from `backend/app/services/CLAUDE.md`. Read before touching `llm_se
 `LLMProvider` = openai · vllm · ollama · anthropic · openrouter · bedrock · custom (`claude` is a
 deprecated alias for `anthropic`).
 
+- **Every provider fact lives in ONE place: `app/core/llm_providers.py` (the registry, v0.10.0
+  L-REG).** `PROVIDERS[provider]` is a frozen `ProviderSpec`: `chat_url(base_url)` (URL builder or
+  fixed endpoint), `auth_headers(api_key)` (bearer / Anthropic `x-api-key` / none; never from a
+  blank key), `credential` (`api_key` / `aws` blob / none), `stream_dialect` (request shape,
+  response shape and stream framing: OpenAI SSE, Anthropic SSE, Ollama NDJSON, or a vendor SDK),
+  `accepts_stream_usage_option`, `discovery`, `models_probe`, `connection_test`,
+  `env_prefix` (`<PREFIX>_MODEL_NAME/_BASE_URL/_API_KEY` for the system fallback) plus shipped
+  placeholders, `payload_quirks` (OpenAI reasoning models, vLLM sampling + `enable_thinking`) and
+  the `catalog` copy `GET /llm-settings/providers` is generated from. The seams
+  (`_build_endpoints`, `_get_headers`, `_get_provider_config`, `get_stream_parser`,
+  `apply_stream_payload`, `_prepare_payload`, `_extract_response_content`, health and connection
+  test, `credentials_from_row`, pricing, the topic-extraction prefill) read the spec;
+  `PROVIDERS_REQUIRING_API_KEY`, `SDK_PROVIDERS` and `USAGE_OPTION_PROVIDERS` are derived views.
+  **Adding a provider** = an `LLMProvider` member + one `ProviderSpec` (+ its env vars in
+  `core/settings_providers.py` / `.env.example` if it has an `env_prefix`); nothing else in the
+  service changes. Two guards: `test_llm_provider_registry.py` (every member resolves every seam;
+  the catalog is every member but `claude`; every provider outside vllm/ollama/custom is remote
+  for any `base_url`) and `test_no_provider_branches_outside_registry.py` (AST: no
+  `LLMProvider.X` reference or provider-string comparison outside the registry, allowlist with
+  reasons). `test_llm_seam_golden.py` pins what every seam produced before the refactor.
+  **Not registry facts:** locality (`llm_guard.is_local_provider` only) and the MEASURED
+  capability sets `llm_reasoning.PROBEABLE_PROVIDERS` / `llm_context_window.DISCOVERABLE_PROVIDERS`.
+
 - **Resolution order**: `create_from_user_settings(user_id)` → falls back to
   `create_from_system_settings()` (env `LLM_PROVIDER` + provider keys/endpoints) **only when the
   user has NO active config**; an active-but-unusable one (bad pointer, dangling id, unknown
@@ -39,7 +62,7 @@ deprecated alias for `anthropic`).
   re-detected every 10 minutes). Manual triggers and an explicit stage list (`speaker_llm` /
   `topic_extraction` via `dispatch_task_by_name` or `llm_requested=True`) never consult it. A new
   automatic dispatch of either step must go through the resolver.
-- **`bedrock` is the one SDK-based provider** (`SDK_PROVIDERS`, `llm_bedrock.py`): boto3's
+- **`bedrock` is the one SDK-based provider** (`StreamDialect.SDK` + `LLMCredentialKind.AWS` in the registry; `SDK_PROVIDERS`, `llm_bedrock.py`): boto3's
   Converse API, not an HTTP endpoint, no `base_url`. A configuration carries its OWN region and
   optional AWS credentials (access key id, secret, session token), stored as ONE encrypted JSON
   blob in the row's `api_key` column (no migration; `models.UserLLMSettings.has_api_key` is

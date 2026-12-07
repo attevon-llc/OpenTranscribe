@@ -49,13 +49,20 @@ from collections.abc import AsyncIterator
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from app.core.enums import LLMProvider
+from app.core.llm_providers import StreamDialect
+from app.core.llm_providers import find_spec
+from app.core.llm_providers import providers_where
+
 logger = logging.getLogger(__name__)
 
-# Providers whose payloads accept ``stream_options: {"include_usage": true}``.
-# Deliberately excludes "custom": many OpenAI-clone servers reject unknown
-# payload keys outright, and a 400 there would break chat for self-hosters.
-# Those providers fall back to estimated token counts.
-USAGE_OPTION_PROVIDERS = frozenset({"openai", "vllm", "openrouter"})
+#: Providers whose payloads accept ``stream_options: {"include_usage": true}``, derived from
+#: the registry (``ProviderSpec.accepts_stream_usage_option``). "custom" is off there: many
+#: OpenAI-clone servers reject unknown payload keys outright, and a 400 would break chat for
+#: self-hosters. Those providers fall back to estimated token counts.
+USAGE_OPTION_PROVIDERS: frozenset[LLMProvider] = providers_where(
+    lambda s: s.accepts_stream_usage_option
+)
 
 #: Anthropic's mid-stream ``error`` types that mean "at capacity, retry shortly".
 _ANTHROPIC_TRANSIENT_ERROR_TYPES = frozenset({"overloaded_error", "rate_limit_error"})
@@ -470,6 +477,14 @@ class OllamaNDJSONParser(StreamParser):
         return events
 
 
+#: Wire dialect -> the parser that reads its stream.
+_DIALECT_PARSERS: dict[StreamDialect, type[StreamParser]] = {
+    StreamDialect.OPENAI_SSE: OpenAISSEParser,
+    StreamDialect.ANTHROPIC_SSE: AnthropicSSEParser,
+    StreamDialect.OLLAMA_NDJSON: OllamaNDJSONParser,
+}
+
+
 def get_stream_parser(provider: str) -> type[StreamParser]:
     """Return the parser class for ``provider``.
 
@@ -479,11 +494,12 @@ def get_stream_parser(provider: str) -> type[StreamParser]:
     Returns:
         A :class:`StreamParser` subclass; build one per stream.
     """
-    if provider in ("anthropic", "claude"):
-        return AnthropicSSEParser
-    if provider == "ollama":
-        return OllamaNDJSONParser
-    return OpenAISSEParser
+    found = find_spec(provider)
+    if found is None:
+        return OpenAISSEParser
+    # An SDK dialect never reaches here (its streamer is dispatched before the HTTP path);
+    # the OpenAI parser is the inert fallback, as for an unknown provider string.
+    return _DIALECT_PARSERS.get(found.stream_dialect, OpenAISSEParser)
 
 
 def apply_stream_payload(payload: dict, provider: str) -> dict:

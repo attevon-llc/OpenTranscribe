@@ -17,6 +17,7 @@ from app.api.endpoints.llm_endpoint_safety import _pin_llm_endpoint
 from app.api.rate_limit import get_llm_outbound_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
+from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
 from app.services.llm_config_queries import find_own_llm_config_by_uuid
 from app.services.llm_settings_outage import llm_settings_outage_as_503
@@ -154,7 +155,7 @@ def _get_stored_api_key(db: Session, config_id: str, user_id: int) -> str | None
         config_uuid = uuid.UUID(config_id)
         with llm_settings_outage_as_503():
             config = find_own_llm_config_by_uuid(db, config_uuid, user_id)
-        if config and config.api_key and str(config.provider) != "bedrock":
+        if config and config.api_key and not uses_aws_credentials(config.provider):
             return decrypt_api_key(str(config.api_key))
     except SecretDecryptionError:
         raise  # an unreadable stored key is a 409 for the caller, not "no key"

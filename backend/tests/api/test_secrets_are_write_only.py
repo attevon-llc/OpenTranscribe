@@ -30,6 +30,7 @@ _ALLOWED = {
     ("User", "must_change_password"): "boolean flag",
     ("User", "password_changed_at"): "timestamp",
     ("ProviderDefaults", "requires_api_key"): "boolean catalog flag",
+    ("ProviderDefaults", "credential_kind"): "catalog enum naming the KIND (api_key/aws/none)",
     ("ProviderPolicyEntry", "shared_credentials"): "list of has_api_key flags, never values",
     ("ProtectedMediaAuthConfig", "hosts_with_stored_credentials"): "host names only",
 }

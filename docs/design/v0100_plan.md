@@ -144,7 +144,9 @@ isolated functions, and nearly all of them branch on the same handful of facts p
 
 ### 4.2 Design
 
-New module `backend/app/services/llm_providers.py` (pure data plus tiny accessors, no I/O, no
+New module `backend/app/core/llm_providers.py` (as built by L-REG: in `core`, not `services`,
+because `schemas` and `models` read it and the import-linter layer contract forbids them
+`app.services`; pure data plus tiny accessors, no I/O, no
 DB, importable without `llm_service`):
 
 ```python
@@ -158,10 +160,10 @@ class AuthScheme(StrEnum):
 class StreamDialect(StrEnum):
     OPENAI_SSE = "openai_sse"; ANTHROPIC_SSE = "anthropic_sse"; OLLAMA_NDJSON = "ollama_ndjson"; SDK = "sdk"
 
-class Discovery(StrEnum):
+class LLMModelDiscovery(StrEnum):
     OPENAI_MODELS = "openai_models"; OLLAMA_TAGS = "ollama_tags"; ANTHROPIC_MODELS = "anthropic_models"; NONE = "none"
 
-class CredentialKind(StrEnum):
+class LLMCredentialKind(StrEnum):
     API_KEY = "api_key"; AWS = "aws"; GCP_ADC = "gcp_adc"; NONE = "none"
 
 @dataclass(frozen=True)
@@ -170,11 +172,11 @@ class ProviderSpec:
     default_chat_url: str | None          # None = must come from base_url (vllm/custom) or is derived (vertex)
     url_builder: Callable[[str], str]     # base_url -> chat URL (openai-style or ollama-style)
     auth: AuthScheme
-    credential: CredentialKind
+    credential: LLMCredentialKind
     requires_api_key: bool
     stream_dialect: StreamDialect
     accepts_stream_usage_option: bool     # replaces USAGE_OPTION_PROVIDERS
-    discovery: Discovery
+    discovery: LLMModelDiscovery
     supports_custom_url: bool
     env_prefix: str | None                # "GROQ" -> GROQ_MODEL_NAME / GROQ_BASE_URL / GROQ_API_KEY
     extra_headers: Callable[[], dict[str, str]] | None = None   # OpenRouter referer/title
@@ -207,7 +209,7 @@ Rules:
    `max_context_length`, `default_model`). The UI renders every provider-specific affordance from
    the catalog (§9.6), so the frontend has no `formData.provider === 'x'` branches left.
 5. **`SDK_PROVIDERS` behaviour is dispatch, not equality.** The scattered `== LLMProvider.BEDROCK`
-   checks (§2 table) become `spec.credential is CredentialKind.AWS` or a small dispatch map
+   checks (§2 table) become `spec.credential is LLMCredentialKind.AWS` or a small dispatch map
    (`SDK_STREAMERS = {LLMProvider.BEDROCK: llm_bedrock.stream_converse}`), so a second SDK
    provider, if one ever comes, is one entry.
 
@@ -952,7 +954,7 @@ confidence would show.
 | Lane | Issues | Files (main) | Model / effort | Depends on | Tests (lane) |
 |---|---|---|---|---|---|
 | **L-SEC** | new security issue (§2) | `api/endpoints/llm_settings.py`, `frontend/src/lib/api/llmSettings.ts`, `LLMConfigModal.svelte` (populateForm only), openapi | sonnet / medium | none | API: route gone; whole-surface "no plaintext key in any response"; vitest: edit mode makes no key fetch |
-| **L-REG** | exit criterion 1 | `services/llm_providers.py` (new), `llm_types.py`, `llm_transport.py`, `llm_factory.py`, `llm_stream.py`, `llm_payloads.py`, `llm_health.py`, `llm_http_stream.py`, `llm_service.py`, `api/endpoints/llm_provider_catalog.py`, `llm_model_discovery.py`, `llm_connection_tests.py`, `schemas/llm_settings.py` (catalog fields) | **opus / high** (risky transport refactor) | none | golden seam test written first against old code; registry tests; AST guard (no provider branches outside registry); existing LLM suites green with import edits only |
+| **L-REG** | exit criterion 1 | `core/llm_providers.py` (new), `llm_types.py`, `llm_transport.py`, `llm_factory.py`, `llm_stream.py`, `llm_payloads.py`, `llm_health.py`, `llm_http_stream.py`, `llm_service.py`, `api/endpoints/llm_provider_catalog.py`, `llm_model_discovery.py`, `llm_connection_tests.py`, `schemas/llm_settings.py` (catalog fields) | **opus / high** (risky transport refactor) | none | golden seam test written first against old code; registry tests; AST guard (no provider branches outside registry); existing LLM suites green with import edits only |
 | **L-EGR** | owner rule, D1 | `services/redaction/llm_guard.py` (masking floor only, never the allow-list), `services/chat/masking.py`, `core/constants.py`, `services/redaction/detectors/llm.py`, admin setting UI toggle + i18n | **opus / high** (security) | L-REG | unit: remote + redaction off ⇒ masked (or `RedactionNotReadyError`); local ⇒ unchanged; LLM detector makes zero calls for remote; red-check tree for each |
 | **L-TPL1** | #562 phases 0-2 | `services/summary_envelope.py` (new), `services/summary_template_resolution.py` (new), `tasks/summarization.py`, `utils/prompt_manager.py`, the four dispatch sites, `services/file_provenance.py` + schema, migration v493 | sonnet / high | none | envelope property tests; four-sites enumeration test; resolver access test; fallback pin test; migration consistency test |
 | **L-IMP1** | #797 phases 0-2 | move `corpus_injection` modules to `services/transcript_import/`; `parsers/*`; `enrich.py` `media=False`; requirements (+`webvtt-py`) | sonnet / high | none | parser units (BOM, CRLF, overlapping cues, literal `-->` in text, end<start, voice spans, SRT name prefix); corpus-injection suites unchanged; enrich no-audio dispatch test (red before) |
@@ -1125,7 +1127,7 @@ no error text, round trip field presence.
 
 **New (backend)**
 
-- `backend/app/services/llm_providers.py` (L-REG)
+- `backend/app/core/llm_providers.py` (L-REG)
 - `backend/app/services/llm_vertex_auth.py` (L-PROV)
 - `backend/app/services/llm_connection_health.py` (L-TASK)
 - `backend/app/services/llm_task_queries.py` (L-TASK, SQL for assignments)

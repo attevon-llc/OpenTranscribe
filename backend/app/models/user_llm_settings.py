@@ -20,6 +20,7 @@ from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
+from app.core.llm_providers import uses_aws_credentials
 from app.db.base import Base
 from app.utils.uuid7 import uuid7
 
@@ -104,7 +105,7 @@ class UserLLMSettings(Base):
         A Bedrock row keeps its region and AWS credentials in the same column, but they are
         not an API key: ``has_aws_credentials`` reports those.
         """
-        return bool(self.api_key) and str(self.provider) != "bedrock"
+        return bool(self.api_key) and not uses_aws_credentials(self.provider)
 
     @property
     def aws_region(self) -> str | None:
@@ -117,7 +118,7 @@ class UserLLMSettings(Base):
         return self._bedrock_public()[1]
 
     def _bedrock_public(self) -> tuple[str | None, bool]:
-        if str(self.provider) != "bedrock" or not self.api_key:
+        if not uses_aws_credentials(self.provider) or not self.api_key:
             return None, False
         # Lazy: the blob format lives with the Bedrock service, and this keeps the models
         # package free of an import-time dependency on it.

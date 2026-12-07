@@ -8941,6 +8941,16 @@
         "title": "InvitationResponse",
         "type": "object"
       },
+      "LLMBaseUrlHint": {
+        "description": "What the settings UI should expect in the base-URL field.",
+        "enum": [
+          "local",
+          "cloud",
+          "none"
+        ],
+        "title": "LLMBaseUrlHint",
+        "type": "string"
+      },
       "LLMBudgetSettings": {
         "description": "The token limits (``0`` = unlimited) and this instance's standing against them.",
         "properties": {
@@ -9025,6 +9035,27 @@
         },
         "title": "LLMBudgetUpdate",
         "type": "object"
+      },
+      "LLMCredentialKind": {
+        "description": "What the configuration row's ``api_key`` column holds.",
+        "enum": [
+          "api_key",
+          "aws",
+          "none"
+        ],
+        "title": "LLMCredentialKind",
+        "type": "string"
+      },
+      "LLMModelDiscovery": {
+        "description": "Which model-listing route the settings UI calls for this provider.",
+        "enum": [
+          "openai_models",
+          "ollama_tags",
+          "anthropic_models",
+          "none"
+        ],
+        "title": "LLMModelDiscovery",
+        "type": "string"
       },
       "LLMProvider": {
         "description": "Supported LLM providers",
@@ -16324,6 +16355,12 @@
       "ProviderDefaults": {
         "description": "Default configuration for a provider",
         "properties": {
+          "base_url_hint": {
+            "$ref": "#/components/schemas/LLMBaseUrlHint"
+          },
+          "credential_kind": {
+            "$ref": "#/components/schemas/LLMCredentialKind"
+          },
           "default_base_url": {
             "anyOf": [
               {
@@ -16343,6 +16380,9 @@
             "title": "Description",
             "type": "string"
           },
+          "discovery": {
+            "$ref": "#/components/schemas/LLMModelDiscovery"
+          },
           "max_context_length": {
             "anyOf": [
               {
@@ -16353,6 +16393,14 @@
               }
             ],
             "title": "Max Context Length"
+          },
+          "note_keys": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Note Keys",
+            "type": "array"
           },
           "provider": {
             "$ref": "#/components/schemas/LLMProvider"
@@ -16387,7 +16435,10 @@
         "required": [
           "provider",
           "default_model",
-          "description"
+          "description",
+          "credential_kind",
+          "discovery",
+          "base_url_hint"
         ],
         "title": "ProviderDefaults",
         "type": "object"

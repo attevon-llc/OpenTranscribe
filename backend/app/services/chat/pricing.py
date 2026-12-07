@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from dataclasses import replace
 from decimal import Decimal
 
+from app.core.llm_providers import find_spec
+
 logger = logging.getLogger(__name__)
 
 #: When the rates below were last checked against the vendors' published pricing.
@@ -97,9 +99,6 @@ _ANTHROPIC_RATES: dict[str, ModelRate] = {
 #: configuration usually holds the alias; both are the same model at the same price.
 _SNAPSHOT_SUFFIX = re.compile(r"-\d{8}$")
 
-#: Providers whose model IDs are the first-party Anthropic strings.
-_ANTHROPIC_PROVIDERS = frozenset({"anthropic", "claude"})
-
 
 def get_rate(provider: str, model: str, *, local: bool | None = None) -> ModelRate | None:
     """Look up the rate for a provider/model pair, or None when unpriced.
@@ -117,18 +116,16 @@ def get_rate(provider: str, model: str, *, local: bool | None = None) -> ModelRa
     if local is True:
         return _r("0", "0")
 
-    if provider in _ANTHROPIC_PROVIDERS:
+    found = find_spec(provider)
+    if found is not None and found.anthropic_rate_card:
+        # The provider's model IDs are the first-party Anthropic strings.
         return _ANTHROPIC_RATES.get(model) or _ANTHROPIC_RATES.get(_SNAPSHOT_SUFFIX.sub("", model))
 
-    if provider == "bedrock":
-        # Bedrock is AWS-operated with its own rate card. We deliberately do NOT
-        # reuse the first-party table: the numbers differ, and quietly pricing a
-        # Bedrock call at Anthropic's rates would produce a confidently wrong
-        # figure. Bedrock usage reports tokens only until a rate table is added
-        # from AWS's published pricing (which also needs a model-ID normalizer,
-        # since Bedrock IDs carry geo/vendor prefixes and a dated version suffix).
-        return None
-
+    # Every other provider is unpriced. Bedrock in particular is AWS-operated with its own
+    # rate card: reusing the first-party table would produce a confidently wrong figure, so
+    # its usage reports tokens only until a table is added from AWS's published pricing
+    # (which also needs a model-ID normalizer: Bedrock IDs carry geo/vendor prefixes and a
+    # dated version suffix).
     return None
 
 

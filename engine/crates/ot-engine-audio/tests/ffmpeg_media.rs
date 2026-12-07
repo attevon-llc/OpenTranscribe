@@ -356,6 +356,19 @@ async fn the_probe_reports_what_ffprobe_reports() {
         assert_eq!(info.streams.len(), streams.len(), "{name}");
         for (ours, theirs) in info.streams.iter().zip(streams) {
             assert_eq!(ours.codec, theirs["codec_name"].as_str().unwrap(), "{name}");
+            // The playback decision builds RFC 6381 codec strings from these.
+            assert_eq!(
+                ours.profile.as_deref(),
+                theirs["profile"].as_str(),
+                "{name}"
+            );
+            let level = theirs["level"].as_i64().and_then(|l| u32::try_from(l).ok());
+            assert_eq!(ours.level, level, "{name}");
+            assert_eq!(
+                ours.pix_fmt.as_deref(),
+                theirs["pix_fmt"].as_str(),
+                "{name}"
+            );
         }
         assert_eq!(
             info.major_brand(),
@@ -443,6 +456,8 @@ async fn the_probe_reports_dimensions_rates_tags_and_track_languages() {
             "sine=f=440:d=2:r=44100",
             "-c:v",
             "libx264",
+            "-pix_fmt",
+            "yuv420p",
             "-c:a",
             "aac",
             "-metadata",
@@ -472,12 +487,60 @@ async fn the_probe_reports_dimensions_rates_tags_and_track_languages() {
         .find(|s| s.kind == StreamKind::Video)
         .unwrap();
     assert_eq!((video.width, video.height), (Some(640), Some(360)));
+    assert_eq!(video.profile.as_deref(), Some("High"));
+    assert!(video.level.is_some_and(|l| l > 0), "{:?}", video.level);
+    assert_eq!(video.pix_fmt.as_deref(), Some("yuv420p"));
     assert_eq!(video.frame_rate, Some(25.0));
     assert_eq!(video.frame_count, Some(50));
     let audio = info.audio(0).unwrap();
     assert_eq!((audio.channels, audio.sample_rate), (Some(1), Some(44_100)));
+    assert_eq!(audio.profile.as_deref(), Some("LC"));
     assert_eq!(audio.tags.get("language").map(String::as_str), Some("por"));
     assert!(audio.index > video.index);
+}
+
+#[tokio::test]
+async fn cover_art_is_reported_as_an_attached_picture() {
+    // An MP3's cover is a video stream to ffprobe; the playback route must judge the file as
+    // the audio it is, so the probe says which video stream is only a picture.
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let mp3 = make(
+        "cover.mp3",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=d=0.6:r=44100",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=s=16x16:d=0.1",
+            "-map",
+            "0",
+            "-map",
+            "1",
+            "-c:a",
+            "libmp3lame",
+            "-c:v",
+            "png",
+            "-frames:v",
+            "1",
+            "-disposition:v",
+            "attached_pic",
+            "-f",
+            "mp3",
+        ],
+    );
+    let info = info_of(&runner, mp3).await;
+    let cover = info
+        .streams
+        .iter()
+        .find(|s| s.kind == StreamKind::Video)
+        .unwrap();
+    assert!(cover.is_attached_picture, "{cover:?}");
+    assert!(!info.audio(0).unwrap().is_attached_picture);
 }
 
 #[tokio::test]

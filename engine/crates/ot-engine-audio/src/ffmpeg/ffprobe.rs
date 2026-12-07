@@ -40,6 +40,12 @@ pub struct StreamInfo {
     /// Pixel format of a video stream (`yuv420p`, `yuv420p10le`): the playback route reads
     /// its bit depth.
     pub pix_fmt: Option<String>,
+    /// The codec profile (`High`, `Main 10`, `LC`): the playback route names the codec with it
+    /// (RFC 6381).
+    pub profile: Option<String>,
+    /// The codec level of a video stream (`41`, `120`); absent when ffprobe reports it unknown
+    /// (`-99`, `FF_LEVEL_UNKNOWN`).
+    pub level: Option<u32>,
     /// `r_frame_rate` of a video stream, frames per second.
     pub frame_rate: Option<f64>,
     /// Frames of a video stream, when the container counts them.
@@ -50,6 +56,9 @@ pub struct StreamInfo {
     pub bit_rate: Option<u64>,
     /// `disposition.default`.
     pub is_default: bool,
+    /// `disposition.attached_pic`: a still picture attached to the file (an MP3's cover art), not
+    /// a video track.
+    pub is_attached_picture: bool,
     /// The stream's tags (`language`, `title`).
     pub tags: BTreeMap<String, String>,
 }
@@ -186,6 +195,15 @@ fn truncate(mut text: String) -> String {
     text
 }
 
+/// A `disposition` flag ffprobe prints as `0` or `1`.
+fn disposition(stream: &Value, flag: &str) -> bool {
+    stream
+        .get("disposition")
+        .and_then(|d| d.get(flag))
+        .and_then(Value::as_i64)
+        == Some(1)
+}
+
 fn stream(value: &Value) -> StreamInfo {
     let kind = match value.get("codec_type").and_then(Value::as_str) {
         Some("audio") => StreamKind::Audio,
@@ -206,15 +224,14 @@ fn stream(value: &Value) -> StreamInfo {
         width: small(value.get("width")).filter(|w| is_video && *w > 0),
         height: small(value.get("height")).filter(|h| is_video && *h > 0),
         pix_fmt: text(value.get("pix_fmt")).filter(|_| is_video),
+        profile: text(value.get("profile")),
+        level: small(value.get("level")).filter(|_| is_video),
         frame_rate: rate(value.get("r_frame_rate")).filter(|_| is_video),
         frame_count: whole(value.get("nb_frames")).filter(|n| is_video && *n > 0),
         duration_s: value.get("duration").and_then(number),
         bit_rate: whole(value.get("bit_rate")),
-        is_default: value
-            .get("disposition")
-            .and_then(|d| d.get("default"))
-            .and_then(Value::as_i64)
-            == Some(1),
+        is_default: disposition(value, "default"),
+        is_attached_picture: disposition(value, "attached_pic"),
         tags: tags(value.get("tags")),
     }
 }
@@ -250,10 +267,11 @@ mod tests {
     const SAMPLE: &str = r#"{
       "streams": [
         {"index": 0, "codec_name": "h264", "codec_type": "video", "width": 1920, "height": 1080,
-         "pix_fmt": "yuv420p10le",
+         "pix_fmt": "yuv420p10le", "profile": "High 10", "level": 41,
          "r_frame_rate": "30000/1001", "nb_frames": "300", "duration": "10.010000",
          "disposition": {"default": 1}, "tags": {"language": "und"}},
         {"index": 1, "codec_name": "aac", "codec_type": "audio", "sample_rate": "48000",
+         "profile": "LC",
          "channels": 2, "bits_per_sample": 0, "bits_per_raw_sample": "16",
          "r_frame_rate": "0/0", "disposition": {"default": 0},
          "tags": {"language": "por", "title": "Comentário"}}
@@ -281,6 +299,11 @@ mod tests {
         assert_eq!((video.width, video.height), (Some(1920), Some(1080)));
         assert_eq!(video.pix_fmt.as_deref(), Some("yuv420p10le"));
         assert_eq!(audio.pix_fmt, None);
+        assert_eq!(video.profile.as_deref(), Some("High 10"));
+        assert_eq!(video.level, Some(41));
+        assert_eq!(audio.profile.as_deref(), Some("LC"));
+        assert_eq!(audio.level, None);
+        assert!(!video.is_attached_picture);
         assert!((video.frame_rate.unwrap() - 29.97).abs() < 0.01);
         assert_eq!(video.frame_count, Some(300));
         assert!(video.is_default);
@@ -317,6 +340,22 @@ mod tests {
         assert_eq!(probe.streams[0].channels, None);
         assert_eq!(probe.streams[1].kind, StreamKind::Other);
         assert_eq!(probe.streams[1].codec, "");
+    }
+
+    #[test]
+    fn cover_art_is_marked_and_an_unknown_level_is_absent() {
+        let probe = parse(
+            br#"{"streams":[{"index":0,"codec_type":"audio","codec_name":"mp3"},
+                            {"index":1,"codec_type":"video","codec_name":"mjpeg",
+                             "profile":"Baseline","level":-99,
+                             "disposition":{"default":0,"attached_pic":1}}],
+                 "format":{"format_name":"mp3"}}"#,
+        )
+        .unwrap();
+        let cover = &probe.streams[1];
+        assert!(cover.is_attached_picture);
+        assert_eq!(cover.level, None, "ffprobe's -99 is FF_LEVEL_UNKNOWN");
+        assert!(!probe.streams[0].is_attached_picture);
     }
 
     #[test]

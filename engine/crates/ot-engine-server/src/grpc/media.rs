@@ -237,6 +237,10 @@ fn probe_stream(s: StreamInfo) -> pb::MediaStream {
         bit_rate: s.bit_rate,
         is_default: s.is_default,
         tags: s.tags.into_iter().collect(),
+        pix_fmt: s.pix_fmt,
+        profile: s.profile,
+        level: s.level,
+        is_attached_picture: s.is_attached_picture,
     }
 }
 

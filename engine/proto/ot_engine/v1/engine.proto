@@ -1014,7 +1014,8 @@ message MediaStream {
   optional uint32 channels = 4;
   // ffprobe's container-wide index of the stream.
   uint32 index = 5;
-  // Bits per sample of an audio stream, when it declares one.
+  // Bits per sample of an audio stream, when it declares one; for a video stream, the bit depth
+  // ffprobe reports as `bits_per_raw_sample` (8, 10), when the decoder knows it.
   optional uint32 bits_per_sample = 6;
   // Width of a video stream, pixels.
   optional uint32 width = 7;
@@ -1032,6 +1033,16 @@ message MediaStream {
   bool is_default = 13;
   // The stream's tags (`language`, `title`), bounded as the container's.
   map<string, string> tags = 14;
+  // Pixel format of a video stream (`yuv420p`, `yuv420p10le`), as ffprobe's `pix_fmt`.
+  optional string pix_fmt = 15;
+  // The codec profile (`High`, `Main 10`, `LC`), as ffprobe's `profile`.
+  optional string profile = 16;
+  // The codec level of a video stream, as ffprobe's `level` (`41` for H.264 4.1, `120` for HEVC
+  // 4); absent when ffprobe reports it unknown (-99).
+  optional uint32 level = 17;
+  // The stream is a still picture attached to the file (an MP3's or M4A's cover art,
+  // `disposition.attached_pic`), not a video track.
+  bool is_attached_picture = 18;
 }
 
 // The container header of a recording.

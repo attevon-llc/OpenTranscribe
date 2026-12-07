@@ -18,6 +18,7 @@ the row that says whether the session is alive.
 | The match bands sent to the engine (raw cosine; batch thresholds + `LIVE_SPEAKER_BAND_*`) | `bands.py` |
 | Which voiceprints a session may match against: scope, `scope_version`, the rows; SQL in `profile_scope_queries.py`; vectors by `mget` in `opensearch_service/profile_reads.py` | `profile_scope.py` |
 | The engine's `Checkpoint` (segments since the last one, archive state; unique on `(session, seq)`) and the draft read from them | `checkpoints.py`, SQL in `checkpoint_queries.py` |
+| Closing sessions nobody talks about (minted > 5 min and never opened; open/ending with no sign of life for `live.abandon_after_s`): bounded keyset sweep, claim then act, no transaction across the object store; Celery beat `live.sweep_sessions` every 60 s (`tasks/live_sweeper.py`); SQL in `sweeper_queries.py`; the multipart archive is completed (longest part run from 1) or aborted by `archive_recovery.py` (minio-py through `multipart_upload`, not boto3: the repo has one storage client) | `sweeper.py` |
 | All SQL for `live_session` | `session_queries.py` |
 | Stuck-file recovery's exclusion of an open live file | `models/media.exclude_open_live_files` |
 
@@ -59,5 +60,6 @@ the row that says whether the session is alive.
   of `CollectionShare`.
 - The private key is read from `OT_LIVE_TOKEN_KEY_FILE` (API container only). Public halves sit in
   `live-keys/<kid>.pub.pem` for the engine; `scripts/lib/live_keys.sh` makes both.
+- **A sweeper-closed session ends `abandoned`** (the engine's late `SessionEnded` is refused, so it ends `revoked`); `finalise_session(final_state="abandoned")` is the same end as the engine's, with the draft read from the checkpoints and no tail. The archive's WAV header keeps the placeholder length (header re-upload is unproven). The writers `finalise` needs above the service layer (`save_draft`, dispatch) are `tasks/live_handoff.PORTS`.
 - A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session
   ends (persistence lane); recovery selectors AND in `exclude_open_live_files()`.

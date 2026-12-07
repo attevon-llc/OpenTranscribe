@@ -8,7 +8,6 @@ import pytest
 from sqlalchemy import func
 from sqlalchemy import select
 
-from app.internal_rpc.live_control import PORTS
 from app.models.live_session import LiveSession
 from app.models.live_session import LiveSessionCheckpoint
 from app.models.media import TranscriptSegment
@@ -18,6 +17,7 @@ from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live.draft import DraftSegment
 from app.services.live.draft import build_draft
+from app.tasks.live_handoff import PORTS
 
 pytestmark = pytest.mark.unit
 

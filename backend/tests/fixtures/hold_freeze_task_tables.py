@@ -205,6 +205,7 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/trash.py::purge_trash_now",
             "tasks/voiceprint_retention.py::voiceprint_retention_sweep",
             "tasks/storage_orphan_sweep_task.py::storage_orphan_sweep_task",
+            "tasks/live_sweeper.py::sweep_live_sessions",
         )
     },
     **{

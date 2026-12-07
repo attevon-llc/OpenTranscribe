@@ -1,8 +1,8 @@
 """``LiveControlService.SessionEnded``: the engine reports that a live session is over.
 
 The servicer (the internal-rpc lane) has checked the internal secret and the live token and
-holds the session row; :func:`handle_session_ended` is what it calls. Transcript writes and the
-pipeline dispatch live in ``app.tasks``, above the service layer, so they are wired in here.
+holds the session row; :func:`handle_session_ended` is what it calls. The transcript writer and the
+pipeline dispatch live in ``app.tasks.live_handoff``, above the service layer.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from app.services.live import checkpoints
 from app.services.live import finalise
 from app.services.live.draft import DraftSegment
 from app.services.live.draft import DraftWord
+from app.tasks.live_handoff import PORTS
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -88,44 +89,6 @@ def session_end_from_proto(request: pb.SessionEndedRequest) -> finalise.SessionE
         asr_provider=request.provenance.asr_provider or "ot-engine",
         asr_model=request.provenance.asr_model,
     )
-
-
-def save_draft(
-    db: Session, session: LiveSession, draft: dict[str, Any], ended: finalise.SessionEnd
-) -> None:
-    """Save the draft through the transcript writers the batch pipeline uses (no second writer).
-
-    The speaker rows are the generic ``SPEAKER_XX`` ones with no profile: ``create_or_get_speaker``
-    links nothing, and no live suggestion is read here.
-    """
-    from app.tasks.transcription.speaker_processor import create_speaker_mapping
-    from app.tasks.transcription.speaker_processor import extract_unique_speakers
-    from app.tasks.transcription.speaker_processor import process_segments_with_speakers
-    from app.tasks.transcription.storage import save_transcript_segments
-    from app.tasks.transcription.storage import update_media_file_transcription_status
-
-    file_id, user_id = int(session.media_file_id), int(session.user_id)
-    segments = draft["segments"]
-    mapping = create_speaker_mapping(db, user_id, file_id, extract_unique_speakers(segments))
-    processed = process_segments_with_speakers(segments, mapping)
-    save_transcript_segments(db, file_id, processed)
-    update_media_file_transcription_status(
-        db,
-        file_id,
-        processed,
-        draft["language"],
-        asr_provider=ended.asr_provider,
-        asr_model=ended.asr_model or None,
-    )
-
-
-def _dispatch(file_uuid: str) -> str:
-    from app.tasks.transcription.dispatch import dispatch_transcription_pipeline
-
-    return dispatch_transcription_pipeline(file_uuid)
-
-
-PORTS = finalise.Ports(save_draft=save_draft, dispatch=_dispatch)
 
 
 def handle_session_ended(

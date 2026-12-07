@@ -59,6 +59,16 @@ def record_progress(
     )
 
 
+def last_checkpoint(db: Session, live_session_id: int) -> LiveSessionCheckpoint | None:
+    """The newest checkpoint of a session (the unique index read backwards), or ``None``."""
+    return db.execute(
+        select(LiveSessionCheckpoint)
+        .where(LiveSessionCheckpoint.live_session_id == live_session_id)
+        .order_by(LiveSessionCheckpoint.seq.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+
+
 def checkpoints_after(
     db: Session, live_session_id: int, after_seq: int, limit: int | None = None
 ) -> list[LiveSessionCheckpoint]:

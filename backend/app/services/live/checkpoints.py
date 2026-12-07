@@ -98,3 +98,14 @@ def stored_segments(db: Session, live_session_id: int) -> Iterator[DraftSegment]
         for row in page:
             yield from (segment_from_json(s) for s in row.payload["segments"])
         after = int(page[-1].seq)
+
+
+def last_duration_s(db: Session, live_session_id: int) -> float:
+    """The session length the newest checkpoint reported, ``0.0`` with none."""
+    newest = cq.last_checkpoint(db, live_session_id)
+    return 0.0 if newest is None else float(newest.payload["duration_s"])
+
+
+def has_checkpoints(db: Session, live_session_id: int) -> bool:
+    """Whether any checkpoint of the session is stored."""
+    return cq.last_checkpoint(db, live_session_id) is not None

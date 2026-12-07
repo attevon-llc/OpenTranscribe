@@ -14,6 +14,7 @@ from sqlalchemy import text
 
 from app.services.live import checkpoint_queries as cq
 from app.services.live import session_queries as q
+from app.services.live import sweeper_queries as sq
 from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
@@ -128,4 +129,23 @@ def test_the_next_page_of_checkpoints_reads_the_unique_index_in_seq_order(db_ses
     plan = plan_of(db_session, lambda: cq.checkpoints_after(db_session, checkpointed, 5, 10))
 
     assert "uq_live_session_checkpoint_seq" in plan, plan
+    assert "Seq Scan" not in plan and "Sort" not in plan, plan
+
+
+def test_the_sweepers_page_is_read_from_the_state_heartbeat_index_without_a_sort(
+    db_session, seeded
+):
+    from datetime import UTC
+    from datetime import datetime
+
+    cutoff = datetime(2100, 1, 1, tzinfo=UTC)
+    after = (datetime(2000, 1, 1, tzinfo=UTC), 0)
+    # Priced out as in the shape test above: the plan names the index only if it yields the
+    # (last_heartbeat_at, id) order the keyset cursor needs.
+    db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
+    db_session.execute(text("SET LOCAL enable_sort = off"))
+
+    plan = plan_of(db_session, lambda: sq.stale_page(db_session, "open", cutoff, after, 25))
+
+    assert "ix_live_session_state_heartbeat" in plan, plan
     assert "Seq Scan" not in plan and "Sort" not in plan, plan

@@ -61,7 +61,7 @@ def stubs(monkeypatch):
         calls.names.append("metadata")
         if extract_audio:
             calls.names.append("wav")
-        return "http://minio/x"
+        return None
 
     monkeypatch.setattr(preprocess, "_preprocess_media", _media)
     monkeypatch.setattr(

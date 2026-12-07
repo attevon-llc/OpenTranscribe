@@ -298,18 +298,19 @@ def test_a_client_that_cannot_play_the_original_is_demoted_to_hls(
 
 
 def test_a_file_without_a_profile_is_probed_and_stored_when_the_client_asks_for_hls(
-    client, user_token_headers, normal_user, db_session, engine, monkeypatch
+    client, user_token_headers, normal_user, db_session, engine, fake_media_engine, monkeypatch
 ):
-    from app.services.playback import decision
+    from app.engine_client._gen import engine_pb2 as pb
 
     row = _file(db_session, normal_user, None)
     monkeypatch.setattr(delivery, "get_internal_presigned_url", lambda key, **_k: f"http://m/{key}")
-    monkeypatch.setattr(
-        delivery,
-        "probe_media",
-        lambda _src: decision.MediaProbe(
-            formats=frozenset({"avi"}), audio_codec="mp3", video_codec="mpeg4", duration=12.0
-        ),
+    fake_media_engine.probe_reply = pb.ProbeResponse(
+        format_name="avi",
+        duration_s=12.0,
+        streams=[
+            pb.MediaStream(kind=pb.MEDIA_STREAM_KIND_VIDEO, codec="mpeg4"),
+            pb.MediaStream(kind=pb.MEDIA_STREAM_KIND_AUDIO, codec="mp3"),
+        ],
     )
 
     body = _open(client, user_token_headers, row, "media_error").json()
@@ -318,6 +319,8 @@ def test_a_file_without_a_profile_is_probed_and_stored_when_the_client_asks_for_
     db_session.refresh(row)
     assert row.playback_profile is not None
     assert row.playback_profile["route"] == "hls_video"
+    (request,) = fake_media_engine.requests
+    assert request.source.presigned_url == f"http://m/{row.storage_path}"
 
 
 def test_an_engine_without_playback_leaves_the_original_marked_unavailable(

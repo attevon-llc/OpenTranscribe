@@ -13,6 +13,7 @@ from unittest import mock
 import pytest
 from fastapi import status
 
+from app.engine_client.errors import EngineUnavailableError
 from app.models.speaker import Speaker
 from app.services.playback.delivery import Delivery
 from app.services.system_settings_service import set_setting
@@ -25,9 +26,9 @@ pytestmark = pytest.mark.xdist_group("redaction_system_settings")
 ORIGINAL_KEY = "media/test/original-amask.mp4"
 
 
-def _unprobeable(url: str):
-    """No engine and no ffprobe here: the file keeps no playback profile and plays directly."""
-    raise RuntimeError("not probed in these tests")
+def _unprobeable(url: str, **_kwargs):
+    """No engine here: the file keeps no playback profile and plays directly."""
+    raise EngineUnavailableError("not probed in these tests")
 
 
 @pytest.fixture(autouse=True)
@@ -47,7 +48,7 @@ def _storage(monkeypatch):
         monkeypatch.setattr(
             f"{module}.get_file_url", lambda key, **kw: f"https://media.invalid/{key}"
         )
-    monkeypatch.setattr("app.services.playback.delivery.probe_media", _unprobeable)
+    monkeypatch.setattr("app.services.playback.delivery.probe_original", _unprobeable)
     monkeypatch.setattr(
         "app.services.playback.delivery.get_internal_presigned_url",
         lambda key, **kw: f"https://media.invalid/{key}",

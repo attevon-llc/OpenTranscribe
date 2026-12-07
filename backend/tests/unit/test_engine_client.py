@@ -123,6 +123,46 @@ def test_cancel_and_forget_are_unary_calls(engine_and_client):
     assert client.erase_file_state("f1").results_dropped == 1 and engine.forgotten == ["f1"]
 
 
+def test_a_probe_refused_by_a_restarting_engine_is_sent_again_within_its_deadline(
+    engine_and_client,
+):
+    """``Media.Probe`` reads a header and changes nothing, so gRPC's own retry policy resends it."""
+    import grpc
+
+    refusals = [grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.RESOURCE_EXHAUSTED]
+
+    def probe(request, context):
+        if refusals:
+            context.abort(refusals.pop(0), "restarting")
+        return pb.ProbeResponse(format_name="matroska,webm")
+
+    engine = FakeEngine()
+    engine.features.append("media.probe")
+    engine.probe_script = probe
+    client = engine_and_client(engine)
+
+    reply = client.media_probe(pb.ProbeRequest(), timeout_s=10)
+
+    assert reply.format_name == "matroska,webm"
+    assert len(engine.probe_requests) == 3
+
+
+def test_a_probe_the_engine_rejects_is_not_sent_again(engine_and_client):
+    import grpc
+
+    def probe(request, context):
+        context.abort(grpc.StatusCode.INVALID_ARGUMENT, "not media")
+
+    engine = FakeEngine()
+    engine.features.append("media.probe")
+    engine.probe_script = probe
+    client = engine_and_client(engine)
+
+    with pytest.raises(errors.EngineError):
+        client.media_probe(pb.ProbeRequest(), timeout_s=10)
+    assert len(engine.probe_requests) == 1
+
+
 def test_a_failed_forget_is_a_typed_error(engine_and_client):
     import grpc
 

@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.engine_client import playback as engine_playback
+from app.engine_client.errors import EngineError
 from app.models.media import MediaFile
 from app.services.minio_service import get_file_url
 from app.services.minio_service import get_internal_presigned_url
@@ -24,7 +25,7 @@ from app.services.playback import session_service
 from app.services.playback.decision import PlaybackRoute
 from app.services.playback.decision import build_profile
 from app.services.playback.decision import effective_route
-from app.services.playback.decision import probe_media
+from app.services.playback.probe import probe_original
 from app.services.playback.settings import PlaybackSettings
 from app.services.playback.settings import get_settings
 from app.utils.media_types import normalize_media_content_type
@@ -75,15 +76,27 @@ class Delivery:
         }
 
 
+#: Deadline of the one probe a request may make: a legacy row with no profile, whose original the
+#: client just said it cannot play. The handlers that reach it are sync (FastAPI runs them in its
+#: threadpool), so the event loop never waits on it, and the engine reads only the header.
+REQUEST_PROBE_TIMEOUT_SECONDS = 15.0
+
+
 def ensure_profile(db: Session, media_file: MediaFile) -> dict[str, Any] | None:
-    """The file's profile, probing and storing it first when a legacy row has none."""
+    """The file's profile, probing (in the engine) and storing it first when a legacy row has none.
+
+    Only a row from before the playback backfill reached it has no profile, and only a client
+    that cannot play the original asks for it, so this probe is rare; it is bounded by
+    :data:`REQUEST_PROBE_TIMEOUT_SECONDS`. ``None`` when the engine cannot answer.
+    """
     if media_file.playback_profile:
         return dict(media_file.playback_profile)
     if not media_file.storage_path:
         return None
+    url = get_internal_presigned_url(str(media_file.storage_path), expires=600)
     try:
-        probe = probe_media(get_internal_presigned_url(str(media_file.storage_path), expires=600))
-    except RuntimeError:
+        probe = probe_original(url, timeout_s=REQUEST_PROBE_TIMEOUT_SECONDS)
+    except EngineError:
         logger.warning("Cannot probe file %s for playback", media_file.id, exc_info=True)
         return None
     profile = build_profile(probe, media_file.audio_stream_index)

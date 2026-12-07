@@ -79,6 +79,14 @@ class ProbedStream:
     bit_rate: int | None = None
     is_default: bool = False
     tags: Mapping[str, str] = field(default_factory=dict)
+    #: Pixel format of a video stream (``yuv420p10le``).
+    pix_fmt: str | None = None
+    #: The codec profile (``High``, ``Main 10``, ``LC``).
+    profile: str | None = None
+    #: The codec level of a video stream (``41``); ``None`` when ffprobe did not know it.
+    level: int | None = None
+    #: A still picture attached to the file (cover art), not a video track.
+    is_attached_picture: bool = False
 
 
 @dataclass(frozen=True)
@@ -209,6 +217,10 @@ def _probed_stream(s: pb.MediaStream) -> ProbedStream:
         bit_rate=s.bit_rate if s.HasField("bit_rate") else None,
         is_default=s.is_default,
         tags=dict(s.tags),
+        pix_fmt=s.pix_fmt if s.HasField("pix_fmt") else None,
+        profile=s.profile if s.HasField("profile") else None,
+        level=s.level if s.HasField("level") else None,
+        is_attached_picture=s.is_attached_picture,
     )
 
 

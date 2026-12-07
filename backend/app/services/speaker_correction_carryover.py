@@ -44,12 +44,12 @@ logger = logging.getLogger(__name__)
 #: inside the corrected speaker's spans.
 INHERIT_SHARE = 0.5
 
-_Spans = list[tuple[float, float]]
+Spans = list[tuple[float, float]]
 
 
-def _merged(spans: Iterable[tuple[float, float]]) -> _Spans:
+def merged_spans(spans: Iterable[tuple[float, float]]) -> Spans:
     """Sorted, non-overlapping, positive-length spans."""
-    out: _Spans = []
+    out: Spans = []
     for start, end in sorted((float(s), float(e)) for s, e in spans if e > s):
         if out and start <= out[-1][1]:
             out[-1] = (out[-1][0], max(out[-1][1], end))
@@ -58,11 +58,12 @@ def _merged(spans: Iterable[tuple[float, float]]) -> _Spans:
     return out
 
 
-def _length(spans: _Spans) -> float:
+def spans_length(spans: Spans) -> float:
+    """Total time a span list covers."""
     return sum(end - start for start, end in spans)
 
 
-def _overlap(a: _Spans, b: _Spans) -> float:
+def spans_overlap(a: Spans, b: Spans) -> float:
     """Total time two merged span lists share."""
     total, i, j = 0.0, 0, 0
     while i < len(a) and j < len(b):
@@ -76,7 +77,8 @@ def _overlap(a: _Spans, b: _Spans) -> float:
     return total
 
 
-def _spans_by_speaker(db: Session, media_file_id: int) -> dict[int, _Spans]:
+def spans_by_speaker(db: Session, media_file_id: int) -> dict[int, Spans]:
+    """Each speaker's merged spans of transcribed speech in a file, by speaker id."""
     from app.models.media import TranscriptSegment
 
     raw: dict[int, list[tuple[float, float]]] = defaultdict(list)
@@ -93,7 +95,7 @@ def _spans_by_speaker(db: Session, media_file_id: int) -> dict[int, _Spans]:
         if speaker_id is None:
             continue
         raw[int(speaker_id)].append((float(start), float(end)))
-    return {sid: _merged(spans) for sid, spans in raw.items()}
+    return {sid: merged_spans(spans) for sid, spans in raw.items()}
 
 
 def stash_file_corrections(db: Session, media_file_id: int) -> int:
@@ -153,7 +155,7 @@ def stash_file_corrections(db: Session, media_file_id: int) -> int:
     if not corrections:
         return 0
 
-    spans = _spans_by_speaker(db, media_file_id)
+    spans = spans_by_speaker(db, media_file_id)
     carried = 0
     for sid, profile_id, partner_id, reason in corrections:
         own = spans.get(sid)
@@ -203,17 +205,16 @@ def reapply_file_corrections(db: Session, media_file_id: int) -> int:
         int(r[0]) for r in db.query(Speaker.id).filter(Speaker.media_file_id == media_file_id)
     }
     spans = {
-        sid: own
-        for sid, own in _spans_by_speaker(db, media_file_id).items()
-        if sid in file_speakers
+        sid: own for sid, own in spans_by_speaker(db, media_file_id).items() if sid in file_speakers
     }
     applied = 0
     for row in rows:
-        corrected = _merged((float(s), float(e)) for s, e in row.spans)
+        corrected = merged_spans((float(s), float(e)) for s, e in row.spans)
         heirs = [
             sid
             for sid, own in spans.items()
-            if _length(own) > 0 and _overlap(own, corrected) >= INHERIT_SHARE * _length(own)
+            if spans_length(own) > 0
+            and spans_overlap(own, corrected) >= INHERIT_SHARE * spans_length(own)
         ]
         for sid in heirs:
             record_unassignment(

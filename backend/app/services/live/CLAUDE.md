@@ -61,5 +61,11 @@ the row that says whether the session is alive.
 - The private key is read from `OT_LIVE_TOKEN_KEY_FILE` (API container only). Public halves sit in
   `live-keys/<kid>.pub.pem` for the engine; `scripts/lib/live_keys.sh` makes both.
 - **A sweeper-closed session ends `abandoned`** (the engine's late `SessionEnded` is refused, so it ends `revoked`); `finalise_session(final_state="abandoned")` is the same end as the engine's, with the draft read from the checkpoints and no tail. The archive's WAV header keeps the placeholder length (header re-upload is unproven). The writers `finalise` needs above the service layer (`save_draft`, dispatch) are `tasks/live_handoff.PORTS`.
+- **A name a person confirmed on the draft follows the VOICE, not the label** (`identity_carry.py`, hooked into
+  `storage.save_transcript_segments`): the batch pass reuses the draft's speaker rows by label
+  and its numbering differs, so the draft's confirmed identities (`is_person_verified`, a name or
+  a profile) are stashed before the draft is replaced and given to the batch speaker with most
+  overlap (at least half of its own speech inside the confirmed spans, one each). Suggestions are
+  never stashed; a draft row left with no speech is deleted; a deleted profile has no `profile_id` to carry.
 - A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session
   ends (persistence lane); recovery selectors AND in `exclude_open_live_files()`.

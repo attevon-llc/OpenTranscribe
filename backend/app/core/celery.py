@@ -121,6 +121,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.speaker_attribute_task",
         "app.tasks.topic_extraction",
         "app.tasks.ingest_artifacts_task",
+        "app.tasks.transcript_import_task",
         "app.tasks.reindex_task",
         "app.tasks.chunk_rebuild_task",
         "app.tasks.chunk_copy_task",

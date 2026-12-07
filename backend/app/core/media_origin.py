@@ -31,6 +31,11 @@ NO_MEDIA_PREFIX: Final = "no-media/"
 IMPORTED_CONTENT_TYPE: Final = "text/vnd.opentranscribe.imported-transcript"
 
 
+def no_media_storage_path(user_id: int, file_id: int) -> str:
+    """The sentinel ``storage_path`` of an imported file: shaped like a key, never an object."""
+    return f"{NO_MEDIA_PREFIX}user_{user_id}/file_{file_id}.imported"
+
+
 def is_no_media_key(object_name: str | None) -> bool:
     """Whether ``object_name`` is a media-less sentinel rather than a storage key."""
     return bool(object_name) and str(object_name).startswith(NO_MEDIA_PREFIX)

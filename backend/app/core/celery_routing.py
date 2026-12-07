@@ -160,6 +160,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # rides the nlp pool because that is the CPU-only enrichment pool, not because
     # it calls a provider. It must still run when none is configured (#403 D6).
     "artifacts.generate_file_facts": {"queue": CeleryQueues.NLP},
+    # A transcript import (#797): parse and bulk-insert, no model and no LLM; the CPU pool.
+    "imports.ingest_transcript": {"queue": CeleryQueues.CPU},
     # Redaction Queue - Content moderation detection (dedicated CPU service)
     "redaction.detect": {"queue": CeleryQueues.REDACTION},
     "redaction.reindex_all": {"queue": CeleryQueues.REDACTION},

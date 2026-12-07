@@ -7543,6 +7543,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Transcript Formats
+         * @description The accepted transcript formats and the size limit, for the import dialog.
+         */
+        get: operations["get_transcript_formats_api_imports_formats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Transcript
+         * @description Import one transcript file as a library file with no media (202).
+         */
+        post: operations["import_transcript_api_imports_transcript_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legal/acknowledgments": {
         parameters: {
             query?: never;
@@ -14703,6 +14743,42 @@ export interface components {
              */
             force_regenerate: boolean;
         };
+        /** Body_import_transcript_api_imports_transcript_post */
+        Body_import_transcript_api_imports_transcript_post: {
+            /** Collection Uuid */
+            collection_uuid?: string | null;
+            /**
+             * File
+             * @description The transcript file.
+             */
+            file: string;
+            /**
+             * Format
+             * @description One of the tokens from GET /imports/formats.
+             */
+            format: string;
+            /** Language */
+            language?: string | null;
+            /**
+             * Recorded Date
+             * @description The recording's date, YYYY-MM-DD.
+             */
+            recorded_date?: string | null;
+            /**
+             * Run Summary
+             * @description Generate an AI summary when one is configured.
+             * @default true
+             */
+            run_summary: boolean;
+            /**
+             * Speaker Prefix Names
+             * @description Read 'Name:' at the start of a line as the speaker (SRT, SBV).
+             * @default false
+             */
+            speaker_prefix_names: boolean;
+            /** Title */
+            title?: string | null;
+        };
         /** Body_login_for_access_token_api_auth_login_post */
         Body_login_for_access_token_api_auth_login_post: {
             /** Client Id */
@@ -18886,6 +18962,8 @@ export interface components {
             resolution_height?: number | null;
             /** Resolution Width */
             resolution_width?: number | null;
+            /** Source Kind */
+            source_kind?: string | null;
             /** Source Url */
             source_url?: string | null;
             /** Speaker Summary */
@@ -19028,6 +19106,8 @@ export interface components {
             hold?: components["schemas"]["HoldSummary"];
             /** Imohash */
             imohash?: string | null;
+            /** Import Format */
+            import_format?: string | null;
             /** Is Hidden */
             is_hidden?: boolean | null;
             /**
@@ -19084,6 +19164,8 @@ export interface components {
             segment_limit?: number | null;
             /** Segment Offset */
             segment_offset?: number | null;
+            /** Source Kind */
+            source_kind?: string | null;
             /** Source Url */
             source_url?: string | null;
             /** Speaker Summary */
@@ -24604,6 +24686,90 @@ export interface components {
              * @default false
              */
             reveal_original: boolean;
+        };
+        /**
+         * TranscriptFormat
+         * @description One accepted format; the import dialog is built from these, with no list of its own.
+         */
+        TranscriptFormat: {
+            /**
+             * Carries Metadata
+             * @description The file can carry the recording's date, language, word times and summary.
+             */
+            carries_metadata: boolean;
+            /**
+             * Extensions
+             * @description File extensions, lower case, with the dot.
+             */
+            extensions: string[];
+            /**
+             * Label
+             * @description The format's name, which is not translated.
+             */
+            label: string;
+            /**
+             * Speaker Source
+             * @description How the format says who is speaking: `voice_tags` (WebVTT voice spans, always used), `name_prefix` (a 'Name:' at the start of a line, read only when `speaker_prefix_names` is true) or `speaker_table` (the file lists its speakers).
+             * @enum {string}
+             */
+            speaker_source: "voice_tags" | "name_prefix" | "speaker_table";
+            /**
+             * Token
+             * @description The value to send as `format`.
+             */
+            token: string;
+        };
+        /**
+         * TranscriptFormatsResponse
+         * @description ``GET /api/imports/formats``.
+         */
+        TranscriptFormatsResponse: {
+            /** Formats */
+            formats: components["schemas"]["TranscriptFormat"][];
+            /**
+             * Max Bytes
+             * @description The largest transcript file accepted, in bytes.
+             */
+            max_bytes: number;
+        };
+        /**
+         * TranscriptImportAccepted
+         * @description ``POST /api/imports/transcript``: the file parsed, and its import is queued.
+         */
+        TranscriptImportAccepted: {
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * File Uuid
+             * @description The file that appears in the library when it finishes.
+             */
+            file_uuid: string;
+            /**
+             * Import Uuid
+             * @description Names this import in the worker's log.
+             */
+            import_uuid: string;
+            /** Segment Count */
+            segment_count: number;
+            /**
+             * Speaker Count
+             * @description Distinct speakers found. One speaker in a meeting means none were named.
+             */
+            speaker_count: number;
+            /**
+             * Speakers
+             * @description The first speakers by name (at most 50).
+             */
+            speakers: string[];
+            /**
+             * Warnings
+             * @description Repairs made while reading, by kind (a cue that ended before it began, ...).
+             */
+            warnings?: {
+                [key: string]: number;
+            };
+            /** Word Count */
+            word_count: number;
         };
         /**
          * TranscriptSegment
@@ -37307,6 +37473,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_transcript_formats_api_imports_formats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptFormatsResponse"];
+                };
+            };
+        };
+    };
+    import_transcript_api_imports_transcript_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_transcript_api_imports_transcript_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptImportAccepted"];
+                };
+            };
+            /** @description The file is larger than the transcript size limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown format or language, an empty file, or a file that is not valid for its format. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The import could not be queued; nothing was stored. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -137,3 +137,36 @@ def test_transcript_derived_stages_still_run_on_an_imported_file(
         json={"stages": [stage]},
     )
     assert response.status_code == status.HTTP_200_OK, response.text
+
+
+def test_the_detail_says_what_the_file_is_and_offers_no_media_download(
+    client, user_token_headers, normal_user, db_session, imported
+):
+    imported.metadata_important = {"import": {"source_format": "srt"}}
+    db_session.commit()
+    uploaded = _make(db_session, normal_user, imported=False)
+
+    mine = client.get(f"/api/files/{imported.uuid}", headers=user_token_headers).json()
+    theirs = client.get(f"/api/files/{uploaded.uuid}", headers=user_token_headers).json()
+
+    assert mine["source_kind"] == "import"
+    assert mine["import_format"] == "srt"
+    assert mine["download_url"] is None
+    assert theirs["source_kind"] is None
+    assert theirs["import_format"] is None
+    assert theirs["download_url"] is not None, "control: an upload still gets its download"
+
+
+def test_the_gallery_can_filter_to_imported_transcripts(
+    client, user_token_headers, normal_user, db_session, imported
+):
+    uploaded = _make(db_session, normal_user, imported=False)
+
+    only = client.get("/api/files", headers=user_token_headers, params={"imported": "true"}).json()
+    media = client.get(
+        "/api/files", headers=user_token_headers, params={"imported": "false"}
+    ).json()
+
+    assert [f["uuid"] for f in only["items"]] == [str(imported.uuid)]
+    assert str(uploaded.uuid) in [f["uuid"] for f in media["items"]]
+    assert str(imported.uuid) not in [f["uuid"] for f in media["items"]]

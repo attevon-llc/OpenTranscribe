@@ -18,6 +18,7 @@ from app.core.db_overload import reraise_db_overload
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
+from app.core.media_origin import has_media
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
@@ -110,6 +111,15 @@ def get_file_tags(
     ]
 
 
+def imported_format(db_file: MediaFile) -> str | None:
+    """The format token an imported transcript was read from, ``None`` for any other file."""
+    if has_media(db_file.source_kind):
+        return None
+    recorded = (db_file.metadata_important or {}).get("import")
+    source = recorded.get("source_format") if isinstance(recorded, dict) else None
+    return source if isinstance(source, str) else None
+
+
 def get_file_collections(
     db: Session, file_id: int, user_id: int, organization_id: OrgScope = UNSCOPED
 ) -> list[dict]:
@@ -172,7 +182,7 @@ def set_file_urls(db_file: MediaFile, bypass: PlatformBypass = PlatformBypass.no
         db_file.thumbnail_url = None
         return
 
-    if db_file.storage_path:
+    if db_file.storage_path and has_media(db_file.source_kind):
         # Skip S3 operations in test environment
         if env_bool("SKIP_S3"):
             # download_url/thumbnail_url are response-only fields stapled onto the ORM
@@ -291,6 +301,7 @@ def _build_media_file_response(
     response.tags = tags
     track = transcribed_track(db_file.audio_streams, db_file.audio_stream_index)
     response.audio_track_language = track.get("language") if track else None
+    response.import_format = imported_format(db_file)
     response.audio_language_mismatch = language_mismatch(
         db_file.language, response.audio_track_language
     )

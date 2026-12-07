@@ -45,6 +45,7 @@ from .endpoints import engine_settings
 from .endpoints import erasure_receipts
 from .endpoints import first_run_wizard
 from .endpoints import groups
+from .endpoints import imports
 from .endpoints import legal
 from .endpoints import legal_processing_gate
 from .endpoints import live
@@ -169,6 +170,10 @@ def include_router_with_consistency(
 include_router_with_consistency(auth.router, prefix="/auth", tags=["auth"])
 include_router_with_consistency(files_router, prefix="/files", tags=["files"])
 include_router_with_consistency(file_management_router, prefix="/files", tags=["file-management"])
+# Content creation: no support-access grant reaches it (the whole router refuses one).
+include_router_with_consistency(
+    imports.router, prefix="/imports", tags=["imports"], refuse_under_grant=True
+)
 include_router_with_consistency(
     search.router, prefix="/search", tags=["search"], refuse_under_grant=True
 )

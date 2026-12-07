@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from collections.abc import Iterable
+from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import UTC
 from datetime import datetime
@@ -74,13 +75,15 @@ def upsert_media_file(
     user_id: int,
     filename: str,
     title: str,
-    language: str,
+    language: str | None,
     content_type: str,
     duration: float,
     metadata_important: dict[str, Any],
     storage_path_for: Callable[[int], str],
     date_candidates: Sequence[DateCandidate | None] = (),
     summary_status: str = "not_configured",
+    source_kind: str | None = None,
+    organization_id: int | None = None,
 ) -> tuple[MediaFile, str]:
     """Create or refresh the ``MediaFile`` for one media-less transcript.
 
@@ -92,7 +95,7 @@ def upsert_media_file(
         user_id: Owner.
         filename: Display filename; also a recorded-date source.
         title: Display title.
-        language: ISO language code.
+        language: ISO language code, ``None`` when nobody declared one.
         content_type: A deliberately non-``audio/*``/``video/*`` type: the row has no media
             and a MIME type claiming otherwise invites a player to try.
         duration: Seconds.
@@ -101,6 +104,10 @@ def upsert_media_file(
             after the first flush (as ``upload.py`` does).
         date_candidates: The writer's own recorded-date observations.
         summary_status: Initial ``summary_status``.
+        source_kind: ``media_file.source_kind`` (``import`` for the importer, ``None`` for the
+            eval injector, whose rows predate the column).
+        organization_id: The tenant a NEW row belongs to (``None`` = personal scope); an
+            existing row keeps its own.
 
     Returns:
         ``(media_file, "created" | "updated")``.
@@ -108,7 +115,9 @@ def upsert_media_file(
     existing = db.execute(select(MediaFile).where(MediaFile.uuid == file_uuid)).scalar_one_or_none()
     action = "updated" if existing else "created"
 
-    media_file = existing or MediaFile(uuid=file_uuid, user_id=user_id)
+    media_file = existing or MediaFile(
+        uuid=file_uuid, user_id=user_id, organization_id=organization_id
+    )
     media_file.filename = filename
     media_file.title = title
     media_file.language = language
@@ -119,6 +128,7 @@ def upsert_media_file(
     media_file.completed_at = None  # see the module docstring
     media_file.upload_time = datetime.now(UTC)
     media_file.is_public = False
+    media_file.source_kind = source_kind
     media_file.summary_status = summary_status
     media_file.metadata_important = metadata_important
     media_file.storage_path = media_file.storage_path or "pending"
@@ -139,6 +149,7 @@ def get_or_create_speakers(
     media_file: MediaFile,
     user_id: int,
     uuid_for: Callable[[str], UUID],
+    display_names: Mapping[str, str] | None = None,
 ) -> dict[str, int]:
     """One ``Speaker`` per distinct label, keyed the way production keys them.
 
@@ -154,6 +165,8 @@ def get_or_create_speakers(
         media_file: The file the speakers belong to.
         user_id: Owner.
         uuid_for: Deterministic public id for a label.
+        display_names: Label -> the name to show for it, for a source that states one (an
+            OpenTranscribe export). A name already set on an existing speaker is kept.
 
     Returns:
         Label -> ``speaker.id``.
@@ -173,6 +186,7 @@ def get_or_create_speakers(
                 user_id=user_id,
                 media_file_id=media_file.id,
                 name=label,
+                display_name=(display_names or {}).get(label),
                 verified=False,
             )
             db.add(speaker)

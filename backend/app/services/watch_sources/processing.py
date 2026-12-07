@@ -32,6 +32,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
+from app.services.file_created_event import notify_file_created as _notify_file_created
 from app.services.imohash_service import compute_from_path
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.local_client import LocalWatchClient
@@ -536,34 +537,6 @@ def _add_tags(db: Session, file_id: int, tag_names: list[str], user_id: int) -> 
     from app.services.upload_prepare_queries import add_tags_to_file
 
     add_tags_to_file(db, file_id, tag_names, user_id)
-
-
-def _notify_file_created(user_id: int, media_file: MediaFile) -> None:
-    """Send the live gallery ``file_created`` WS event (best-effort)."""
-    try:
-        from app.services.formatting_service import FormattingService
-        from app.utils.websocket_notify import send_ws_event_for_file
-
-        file_data = {
-            "id": str(media_file.uuid),
-            "filename": str(media_file.filename),
-            "status": media_file.status.value if media_file.status else "processing",
-            "display_status": FormattingService.format_status(media_file.status)
-            if media_file.status
-            else "Processing",
-            "content_type": str(media_file.content_type),
-            "file_size": int(media_file.file_size) if media_file.file_size else 0,
-            "title": str(media_file.title) if media_file.title else None,
-            "upload_time": media_file.upload_time.isoformat() if media_file.upload_time else None,
-        }
-        send_ws_event_for_file(
-            user_id,
-            "file_created",
-            {"file_id": str(media_file.uuid), "file": file_data},
-            file_uuid=media_file.uuid,
-        )
-    except Exception:  # notification boundary: the import already succeeded
-        logger.warning("file_created WS notify failed for %s", media_file.id, exc_info=True)
 
 
 def _dispatch_pipeline(media_file: MediaFile, user_id: int, source: WatchSource) -> str | None:

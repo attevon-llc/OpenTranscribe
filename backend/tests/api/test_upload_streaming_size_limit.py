@@ -146,6 +146,43 @@ class TestFilesUploadStreamingLimit:
         assert downstream.bytes_seen == 4 * 1024 * 1024
 
 
+class TestTranscriptImportStreamingLimit:
+    """``POST /api/imports/transcript`` is held to its own, much smaller ceiling (#797)."""
+
+    @pytest.fixture
+    def ceiling(self, monkeypatch):
+        monkeypatch.setattr(settings, "TRANSCRIPT_IMPORT_MAX_BYTES", 64 * 1024)
+        return 64 * 1024 + MULTIPART_OVERHEAD_BYTES
+
+    @pytest.mark.asyncio
+    async def test_an_oversized_chunked_body_is_cut_off_mid_stream(self, ceiling):
+        source = _ChunkSource(total=64 * 1024 * 1024)
+        downstream, status_code = await _run("/api/imports/transcript", source)
+
+        assert status_code == 413
+        assert source.pulled <= ceiling + CHUNK
+
+    @pytest.mark.asyncio
+    async def test_a_body_under_the_ceiling_is_passed_through(self, ceiling):
+        source = _ChunkSource(total=ceiling)
+        headers = [(b"content-length", str(ceiling).encode())]
+        downstream, status_code = await _run("/api/imports/transcript", source, headers)
+
+        assert status_code == 200
+        assert downstream.bytes_seen == ceiling
+
+    @pytest.mark.asyncio
+    async def test_the_media_upload_ceiling_does_not_apply(self, ceiling):
+        """Control: 4 MiB is fine for a media upload and far over a transcript's."""
+        source = _ChunkSource(total=4 * 1024 * 1024)
+        _, media_status = await _run("/api/files", source)
+        _, import_status = await _run(
+            "/api/imports/transcript", _ChunkSource(total=4 * 1024 * 1024)
+        )
+
+        assert (media_status, import_status) == (200, 413)
+
+
 class TestOverHttp:
     def test_an_oversized_chunked_upload_is_413_before_the_handler(
         self, client, user_token_headers, monkeypatch, one_mib_ceiling

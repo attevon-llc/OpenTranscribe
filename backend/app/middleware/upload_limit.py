@@ -14,6 +14,8 @@ routes that accept an ``UploadFile`` through the API:
   the body is parsed; it is still enforced by the handler, and it can only ever be
   tighter than the global one, so disk use stays bounded by the global ceiling.
 * ``POST /api/speaker-profiles/profiles/{uuid}/avatar`` — capped at the avatar limit.
+* ``POST /api/imports/transcript`` — a transcript file, capped at ``TRANSCRIPT_IMPORT_MAX_BYTES``
+  (8 MiB by default, so the body stays inside the bundled nginx ``/api/`` ceiling of 10m).
 
 A ``Content-Length`` over the ceiling is refused before a byte is read; otherwise the
 bytes are counted as they arrive and the request is cut off with 413 as soon as the
@@ -79,6 +81,12 @@ def _limit_for(path: str) -> tuple[int, str] | None:
         return (
             ceiling + MULTIPART_OVERHEAD_BYTES,
             f"File exceeds the maximum upload size of {ceiling / (1024**3):.1f} GB.",
+        )
+    if re.fullmatch(rf"{re.escape(prefix)}/imports/transcript/?", path):
+        ceiling = settings.TRANSCRIPT_IMPORT_MAX_BYTES
+        return (
+            ceiling + MULTIPART_OVERHEAD_BYTES,
+            f"The transcript file is larger than the {ceiling // (1024 * 1024)} MB limit.",
         )
     if re.fullmatch(rf"{re.escape(prefix)}/speaker-profiles/profiles/[^/]+/avatar/?", path):
         return (

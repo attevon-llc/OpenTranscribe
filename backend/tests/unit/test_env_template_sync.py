@@ -89,6 +89,11 @@ _ALLOWLIST: dict[str, str] = {
         "Internal container path default (/app/models). Base compose sets a differently-"
         "named MODELS_DIRECTORY instead, which nothing reads — not wired to any override."
     ),
+    "PWD": (
+        "Set by the POSIX shell, not by an operator. docker-compose.yml interpolates it only as "
+        "the per-tree default of ENGINE_TARGET_CACHE_ID (opentr.sh runs compose from the repo "
+        "root), so a .env value would only break that per-tree cache split."
+    ),
     "TEMP_DIR": (
         "Hardcoded to /app/temp by every service's `environment:` block in base compose — "
         "not sourced from host env, so a .env value would be silently ignored."

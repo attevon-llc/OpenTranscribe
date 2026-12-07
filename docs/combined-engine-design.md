@@ -1,5 +1,7 @@
 # OpenTranscribe Combined Engine — Design Reference
 
+> **Historical (v0.7.x).** The Python engine described here was replaced in v0.8.0 by the Rust engine (`engine/crates/`, configured by `engine/config/`).
+
 This document describes the `backend/app/transcription/engine/` package introduced in Phase 1a/1b
 of the GPU pipeline optimization work. It is intended for contributors maintaining or extending the
 engine after the initial implementation.
@@ -202,7 +204,7 @@ via `clean_segments()`, and calls `assign_speakers()` for the final segment-spea
 
 ## Parity Gate
 
-`scripts/benchmark_engine_compare.py` runs both `TranscriptionPipeline` and `Engine.process()` on
+The (since removed) `benchmark_engine_compare.py` script ran both `TranscriptionPipeline` and `Engine.process()` on
 the same audio files and asserts:
 
 - `segments`: byte-equal (JSON-stable)

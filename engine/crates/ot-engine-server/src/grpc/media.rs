@@ -60,6 +60,14 @@ pub struct Parts {
     pub readiness: Readiness,
 }
 
+impl std::fmt::Debug for Parts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Parts")
+            .field("readiness", &self.readiness)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Largest audio export, bytes (an `original` copy of a long recording, or its WAV).
 const MAX_EXPORT_BYTES: u64 = 16 << 30;
 
@@ -80,6 +88,16 @@ pub struct MediaGrpc {
     readiness: Readiness,
     features: Features,
     chunk_bytes: usize,
+}
+
+impl std::fmt::Debug for MediaGrpc {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MediaGrpc")
+            .field("readiness", &self.readiness)
+            .field("features", &self.features)
+            .field("chunk_bytes", &self.chunk_bytes)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The tonic server, with message sizes set from `server.max_message_bytes`.

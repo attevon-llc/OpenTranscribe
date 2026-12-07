@@ -27,7 +27,7 @@ import requests
 from a11y_lib import gated_violations
 from a11y_lib import run_axe
 from a11y_lib import set_theme
-from conftest import complete_first_run_wizard
+from first_run_gate import complete_first_run_wizard
 from playwright.sync_api import Browser
 from playwright.sync_api import Page
 from playwright.sync_api import expect

@@ -21,8 +21,12 @@ const SRC = resolve(__dirname, '../..');
 /** Directories (relative to src/) where the replacement library's packages may be imported. */
 const SUCCESSOR_HOMES = ['lib/player/', 'components/player/'];
 
-/** The only files that may name hls.js: the lazy loader and the test that fakes it. */
-const HLS_HOMES = ['lib/player/hlsSource.ts', 'lib/player/hlsSource.test.ts'];
+/** The only files that may name hls.js: the lazy loader, its type declaration and the test that fakes it. */
+const HLS_HOMES = [
+  'lib/player/hlsSource.ts',
+  'lib/player/hlsLight.d.ts',
+  'lib/player/hlsSource.test.ts',
+];
 
 const PLYR = /^plyr(\/|$)/;
 const HLS = /^hls\.js(\/|$)/;

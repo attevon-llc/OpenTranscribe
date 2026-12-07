@@ -30,6 +30,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILE_PROD = REPO_ROOT / "backend" / "Dockerfile.prod"
 DOCKERFILE_LITE = REPO_ROOT / "backend" / "Dockerfile.lite"
+DOCKERFILE_ENGINE = REPO_ROOT / "engine" / "docker" / "Dockerfile"
 
 _INTERPOLATION = re.compile(r"\$\{[^}]*\}")
 
@@ -60,13 +61,17 @@ def _compose_named_volumes(path: Path) -> set[str]:
 def _named_volume_mount_targets(service: dict, named_volumes: set[str]) -> set[str]:
     """Pipeline-scratch mount targets on *service* whose source is a named volume.
 
-    Not filtered by which image the service builds from: the base
-    `docker-compose.yml` sets neither `image:` nor `build:` on `backend` at all
-    (an overlay supplies it — dev's `docker-compose.override.yml`, prod's
-    `docker-compose.prod.yml`), so resolving "is this a backend-image service"
-    from the base file alone is unreliable. A bind mount (source starting with
+    The caller keeps the Rust engine out (`_is_engine_service`): the engine
+    image has its own Dockerfile and its own reservation, checked by
+    `test_every_engine_named_volume_is_reserved_in_the_engine_image`. Every
+    other service counts, whatever it builds from: the base `docker-compose.yml` sets
+    neither `image:` nor `build:` on `backend` at all (an overlay supplies it —
+    dev's `docker-compose.override.yml`, prod's `docker-compose.prod.yml`), so
+    resolving "is this a backend-image service" from the base file alone is
+    unreliable. A bind mount (source starting with
     `/`, `.`, or `${VAR}`) is never in `named_volumes`, so the model-cache mounts
-    under `/home/appuser/.cache/...` are excluded without needing their own rule.
+    under `/home/appuser/.cache/...` are excluded without needing their own rule. A
+    read-only (`:ro`) mount is skipped too: nothing writes through it.
     """
     targets: set[str] = set()
     for volume in service.get("volumes") or []:
@@ -77,13 +82,24 @@ def _named_volume_mount_targets(service: dict, named_volumes: set[str]) -> set[s
         if len(parts) < 2:
             continue
         source, target = parts[0].strip(), parts[1].strip()
+        if len(parts) > 2 and "ro" in parts[2].split(","):
+            continue
         if source in named_volumes and target.startswith(_PIPELINE_SCRATCH_PREFIXES):
             targets.add(target)
     return targets
 
 
-def _all_backend_named_volume_targets() -> set[str]:
+def _is_engine_service(service: dict) -> bool:
+    """True for a service built from, or pulling, the engine image (engine/docker/Dockerfile)."""
+    build = service.get("build")
+    dockerfile = build.get("dockerfile", "") if isinstance(build, dict) else str(build or "")
+    return "engine" in str(service.get("image", "")) or dockerfile.startswith("engine/")
+
+
+def _all_backend_named_volume_targets(*, engine: bool = False) -> set[str]:
     """Walk EVERY docker-compose*.yml, not a fixed subset.
+
+    ``engine=True`` returns the engine image's targets instead of the backend images'.
 
     A future overlay that declares and mounts its own scratch volume — the
     exact shape `docker-compose.diar-native.yml` added — must not be able to
@@ -93,7 +109,8 @@ def _all_backend_named_volume_targets() -> set[str]:
     for path in sorted(REPO_ROOT.glob("docker-compose*.yml")):
         named_volumes = _compose_named_volumes(path)
         for service in _compose_services(path).values():
-            targets |= _named_volume_mount_targets(service, named_volumes)
+            if _is_engine_service(service) == engine:
+                targets |= _named_volume_mount_targets(service, named_volumes)
     return targets
 
 
@@ -182,4 +199,28 @@ def test_every_backend_named_volume_is_reserved_with_correct_ownership(
         f"{dockerfile.name} does not `mkdir -p ... && chown appuser:appuser ...` these "
         f"named-volume mount points before USER appuser, so a freshly created volume "
         f"lands root-owned and unwritable by the non-root worker: {missing}"
+    )
+
+
+def test_every_engine_named_volume_is_reserved_in_the_engine_image() -> None:
+    """The engine image reserves its own scratch mounts, owned by the shared 1000:999 identity.
+
+    `ot-engine` mounts `playback_cache` at `/scratch/playback`; a fresh named volume is
+    initialised from the image's directory, so `engine/docker/Dockerfile` must create it with
+    `install -d -o 1000 -g 999` (the backend Dockerfiles do not and need not).
+    """
+    mounted = _all_backend_named_volume_targets(engine=True)
+    assert "/scratch/playback" in mounted, "the walk no longer finds the engine's playback volume"
+    text = DOCKERFILE_ENGINE.read_text(encoding="utf-8")
+    reserved = {
+        match.group(1)
+        for match in re.finditer(
+            r"^RUN install -d -o 1000 -g 999 (?:-m \S+ )?(\S+)$", text, re.MULTILINE
+        )
+    }
+    missing = sorted(mounted - reserved)
+    assert not missing, (
+        f"engine/docker/Dockerfile does not `install -d -o 1000 -g 999` these named-volume "
+        f"mount points, so a fresh volume lands root-owned and the non-root engine cannot "
+        f"write it: {missing}"
     )

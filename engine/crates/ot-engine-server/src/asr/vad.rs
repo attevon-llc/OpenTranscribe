@@ -124,6 +124,14 @@ pub struct LeasedVad {
     pool: Arc<VadPool>,
 }
 
+impl std::fmt::Debug for LeasedVad {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LeasedVad")
+            .field("leased", &self.model.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 impl VadModel for LeasedVad {
     fn push(&mut self, pcm: &[f32]) -> Result<&[f32], VadError> {
         match self.model.as_mut() {

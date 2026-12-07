@@ -10,8 +10,10 @@ Two ways this file can silently lie:
    self-hosted install.
 2. It stops crediting a component the repo actually ships. #663's own audit found the
    original NOTICE credited only pyannote and omitted speakrs (Apache-2.0, the diarization
-   engine, now built into ot-engine), WhisperX, faster-whisper/CTranslate2, and ONNX
-   Runtime.
+   engine, now built into ot-engine). WhisperX, faster-whisper/CTranslate2 and ONNX Runtime
+   were credited too while the Python stack shipped; v0.8.0 removed all three (the engine's
+   Cargo.lock carries no ort/ct2 crate and no requirements file pins them), so their credits
+   left NOTICE and are no longer required here.
 
 This is a static scan in the same style as scripts/audit-tests.py: a must-fire case (the
 guard trips on a mutated tree) and a must-stay-clean case (the real tree passes).
@@ -36,10 +38,7 @@ DOCKERFILE_LITE = REPO_ROOT / "backend" / "Dockerfile.lite"
 REQUIRED_CREDITS = {
     "pyannote": r"pyannote",
     "speakrs (Apache-2.0 diarization engine built into ot-engine)": r"speakrs",
-    "WhisperX": r"whisperx",
-    "faster-whisper / CTranslate2": r"faster-whisper|ctranslate2",
-    "ONNX Runtime": r"onnx runtime|onnxruntime",
-    # BSD-3-Clause, so unlike the four above its copyright notice MUST be reproduced in a
+    # BSD-3-Clause, so unlike the credits above, its copyright notice MUST be reproduced in a
     # binary redistribution -- and the images redistribute it inside the numpy/scipy wheels.
     "OpenBLAS": r"openblas",
     # The native engine image (engine/docker/Dockerfile) loads these from the speakrs model

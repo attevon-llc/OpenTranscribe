@@ -20,6 +20,7 @@ import { apiCache, CacheTTL } from '$lib/apiCache';
 import { capabilities } from '$stores/capabilities';
 import { peekSectionData, setSectionData } from '$lib/settings/sectionData';
 import { loadEffectivePrivacy } from '$stores/privacyPolicy';
+import { currentLiveSession, dispatchLive } from '$stores/liveSession';
 
 const privacyApi = vi.hoisted(() => ({ getEffective: vi.fn() }));
 vi.mock('$lib/api/privacy', () => ({ PrivacyApi: privacyApi }));
@@ -98,6 +99,21 @@ describe('clearUserState', () => {
     // stale 5,000,000) makes $lib/utils/uploadLimits fall back to its coded default
     // until the next user's fetch resolves.
     expect(state.maxUploadBytes).toBeUndefined();
+  });
+
+  it('drops a live session in progress, so User B never sees User A’s speaker choices', async () => {
+    // The live store holds the transcript, the speaker suggestions and the identity choices the
+    // user confirmed but that were not yet written to the saved draft; the controller holds the
+    // socket and the microphone. None of it may survive a session change.
+    dispatchLive({ type: 'start_requested' });
+    dispatchLive({ type: 'identity_confirmed', speaker: 1, profileUuid: 'profile-of-user-a' });
+    expect(currentLiveSession().phase).toBe('requesting');
+    expect(currentLiveSession().pendingIdentities).toHaveLength(1);
+
+    await clearUserState();
+
+    expect(currentLiveSession().phase).toBe('idle');
+    expect(currentLiveSession().pendingIdentities).toEqual([]);
   });
 
   it('removes the localStorage keys that hold user data', async () => {

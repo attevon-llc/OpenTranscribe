@@ -12,8 +12,9 @@
 //!   error.
 //!
 //! The scan and every job run through the engine's own backend, the sandboxed ffmpeg child; only
-//! the sources are made by a plain ffmpeg. The binary comes from `OT_ENGINE_TEST_FFMPEG`
-//! (default `/opt/ffmpeg/bin/ffmpeg`); a missing binary fails the test.
+//! the sources are made by a plain ffmpeg. The binary is the pinned build's `test` profile
+//! (`scripts/engine-test-ffmpeg.sh`; the image's own ffmpeg has no `lavfi` to make the sources
+//! with), named by `OT_ENGINE_TEST_FFMPEG`; a missing binary fails the test.
 
 #![expect(
     clippy::unwrap_used,
@@ -55,7 +56,7 @@ fn ffmpeg() -> PathBuf {
     );
     assert!(
         path.is_file(),
-        "the pinned ffmpeg is required at {} (set OT_ENGINE_TEST_FFMPEG)",
+        "the pinned test ffmpeg is required at {}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine-test-ffmpeg.sh`'s output",
         path.display()
     );
     path

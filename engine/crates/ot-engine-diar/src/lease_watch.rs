@@ -71,6 +71,16 @@ pub struct LeaseWatch<B> {
     sink: Arc<dyn LeasePeakSink>,
 }
 
+impl<B> std::fmt::Debug for LeaseWatch<B> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LeaseWatch")
+            .field("leased_bytes", &self.leased_bytes)
+            .field("high_water", &self.high_water)
+            .field("watching_card", &self.reading.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 impl<B: DiarBackend> LeaseWatch<B> {
     /// Watches `inner`. `card` is the probe and the free memory it reported before the model
     /// loaded; `None` (a CPU mode, or a probe that could not be read) watches nothing.

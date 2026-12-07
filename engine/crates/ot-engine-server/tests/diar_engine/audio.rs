@@ -13,6 +13,9 @@ use tonic::Code;
 use crate::common::{Bearer, SECRET, events, new_id};
 use crate::harness::{DiarEngine, Options, post, start};
 
+/// An ID3 header and then text: a name that promises audio over bytes that are none.
+const NOT_AUDIO_MP3: &[u8] = b"ID3\x03\0\0\0\0\0\0not really audio";
+
 /// A canonical WAV: 16 kHz, mono, s16, `seconds` of a quiet tone.
 fn wav(seconds: usize) -> Vec<u8> {
     let samples = seconds * 16_000;
@@ -39,11 +42,7 @@ fn wav(seconds: usize) -> Vec<u8> {
 
 async fn engine(dir: &tempfile::TempDir) -> DiarEngine {
     std::fs::write(dir.path().join("talk.wav"), wav(4)).expect("wav");
-    std::fs::write(
-        dir.path().join("talk.mp3"),
-        b"ID3\x03\0\0\0\0\0\0not really audio",
-    )
-    .expect("mp3");
+    std::fs::write(dir.path().join("talk.mp3"), NOT_AUDIO_MP3).expect("mp3");
     start(Options {
         scratch: Some(dir.path().to_path_buf()),
         ..Options::default()
@@ -89,14 +88,36 @@ async fn a_scratch_wav_is_diarized_end_to_end() {
     e.stop().await;
 }
 
+/// A decoder child that cannot run is the engine's fault, not the file's: the request is refused
+/// as unsupported (501), never judged a bad file. The condition is made here, by configuring an
+/// ffmpeg that does not exist, so the result does not depend on what the host's ffmpeg lacks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_needs_the_child_gets_the_typed_refusal_not_a_bad_file_verdict() {
+async fn what_needs_the_child_gets_the_typed_refusal_when_the_child_cannot_run() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let e = engine(&dir).await;
+    std::fs::write(dir.path().join("talk.mp3"), NOT_AUDIO_MP3).expect("mp3");
+    let e = start(Options {
+        scratch: Some(dir.path().to_path_buf()),
+        ffmpeg: Some(dir.path().join("no-such-ffmpeg")),
+        ..Options::default()
+    })
+    .await;
     let body = format!(r#"{{"wav_path":"{}"}}"#, path(&dir, "talk.mp3"));
     let r = post(e.http, "/diarize", &body, true, &[]).await;
     assert_eq!(r.status, 501, "{}", r.body);
     assert_eq!(r.json()["error_class"], "unsupported");
+    e.stop().await;
+}
+
+/// With a working child the same bytes are a bad file: the caller's error (400), with the file's
+/// own message and no refusal.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_is_not_audio_is_the_callers_error_when_the_child_runs() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let e = engine(&dir).await;
+    let body = format!(r#"{{"wav_path":"{}"}}"#, path(&dir, "talk.mp3"));
+    let r = post(e.http, "/diarize", &body, true, &[]).await;
+    assert_eq!(r.status, 400, "{}", r.body);
+    assert_eq!(r.json()["error_class"], "invalid_input");
     e.stop().await;
 }
 

@@ -30,6 +30,7 @@ pub struct RunOptions {
 }
 
 /// The live side's endpoint.
+#[derive(Debug)]
 pub struct LiveEndpoint {
     /// Where sessions get their URL and token.
     pub minter: Minter,

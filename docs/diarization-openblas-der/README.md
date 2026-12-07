@@ -1,8 +1,10 @@
 # OpenBLAS / diar-server DER — measured on amd64 AND arm64, closed by bundling (issue #721)
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 `diar-server` is built `openblas-system`: it carries an ELF `NEEDED` entry for
 `libopenblas.so.0` and links whatever the **host image** provides, not what upstream
-validated against. Upstream's `docs/DEPLOYMENT.md` reports that on **linux/arm64** an
+validated against. Upstream's `DEPLOYMENT.md` reports that on **linux/arm64** an
 OpenBLAS change moved AMI-16 full DER from **13.8% → 48.7%**, root-caused to 0.3.28/0.3.29's
 arm64-only GEMM→GEMV forwarding — and that `diar-server verify-models` passes all five
 stages throughout, so a plausible speaker count sits on badly wrong attribution. No smoke
@@ -80,7 +82,7 @@ Clip: `karpathy_10m.wav` (600 s, 2 speakers) against the maintainer's hand label
 | A′ — shipped, **after** the fix | `opentranscribe-backend:blas721` | `/opt/diar-native/lib/libopenblasp-r0.3.26.so` | 90 | 2 | **0.0669** | 0.0913 | 0.0729 |
 | CONTROL — broken | (arm A, all speech collapsed to 1 speaker) | — | 90 | 1 | 0.3301 | 0.3570 | 0.6449 |
 
-- **DER 6.69% on the shipped image**, against `backend/tests/integration/test_diarization_parity_gate.py`'s absolute ≤ 0.15 gate.
+- **DER 6.69% on the shipped image**, against `test_diarization_parity_gate.py`'s absolute ≤ 0.15 gate.
 - All three real arms are **bit-identical**: `segments`, `exclusive_segments` and `rttm` all
   equal, and the 2×256 PLDA centroids differ by **exactly 0.0**.
 - The **collapsed control** is the falsifiability check. Without it, "both arms agree" is
@@ -182,13 +184,13 @@ runs. Do not treat a green boundary-regression run as coverage for this hazard.
 
 ## Reproducing it, on any architecture
 
-`scripts/diar-openblas-der-ab.py` is the harness that produced the table above. It prints
+`diar-openblas-der-ab.py` is the harness that produced the table above. It prints
 `uname -m` and labels its result a claim about that architecture only, reads the mapped
 OpenBLAS out of `/proc/1/maps`, and includes the collapsed-speaker control.
 
 ```bash
 CLIP=benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU
-./scripts/diar-openblas-der-ab.py \
+./diar-openblas-der-ab.py \
     --audio "$CLIP/karpathy_10m.wav" --reference "$CLIP/reference.rttm" --seconds 600
 ```
 
@@ -241,7 +243,7 @@ this document is upstream's, from the measurement pass.
 The obvious cheaper fix is to add `/opt/diar-native/lib` to the `diar-native` compose
 service's existing `LD_LIBRARY_PATH`. It was rejected on evidence:
 
-- **`diar-server` runs from more than one place.** `app/transcription/native_provision.py`
+- **`diar-server` runs from more than one place.** `native_provision.py`
   runs `diar-server provision-models` as a **subprocess of the backend**, with
   `env=_subprocess_env()` = `dict(os.environ)` — the backend's environment, whose image-wide
   `LD_LIBRARY_PATH` names only the torch CUDA wheel directories. That subprocess is what
@@ -303,13 +305,13 @@ image and **DT_RPATH decides** which one `diar-server` gets — not load order, 
 
 ### How this is kept wired
 
-- `backend/tests/unit/test_diar_native_openblas_bundled.py` — fast, always-on, in CI. Asserts
+- `test_diar_native_openblas_bundled.py` — fast, always-on, in CI. Asserts
   the library COPY, the `--force-rpath` patch, that the **shipped** binary is the patched one,
   the soname link, single-version consistency across the file, that the bundled version
   predates 0.3.28, that the apt install survives, and that the private dir never lands on an
   image-wide `ENV LD_LIBRARY_PATH`. 12 of its 16 cases were watched failing against the
   pre-change tree; the other 4 are guards, and were watched failing under deliberate mutation.
-- `backend/tests/integration/test_diar_native_openblas_runtime.py` — the runtime half. Reads
+- `test_diar_native_openblas_runtime.py` — the runtime half. Reads
   `/proc/<pid>/maps` out of the running `diar-native` sidecar and out of a fresh `diar-server`
   started with no helpful environment, and separately asserts numpy/scipy still map their own
   vendored BLAS and still compute correctly.

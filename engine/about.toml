@@ -24,3 +24,8 @@ targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 # Our own crates carry their licence in Cargo.toml (D18), not in this inventory.
 private = { ignore = true }
+
+# deny.toml's per-crate exceptions, mirrored (the reason and retirement rule are written there).
+# ar_archive_writer needs none here: it is a build dependency, ignored above.
+[xxhash-rust]
+accepted = ["BSL-1.0"]

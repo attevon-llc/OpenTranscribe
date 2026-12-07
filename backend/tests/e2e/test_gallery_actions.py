@@ -34,9 +34,9 @@ from conftest import E2E_STORAGE_STATE_PREFIX
 from conftest import OWNED_MEDIA_PREFIX
 from conftest import TEST_ADMIN_EMAIL
 from conftest import TEST_ADMIN_PASSWORD
-from conftest import complete_first_run_wizard
 from conftest import delete_media_file
 from conftest import wait_for_stable_completion
+from first_run_gate import complete_first_run_wizard
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS

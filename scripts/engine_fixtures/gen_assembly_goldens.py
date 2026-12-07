@@ -7,13 +7,14 @@ transcript today. This script runs the **real Python functions** on each input c
 by stage, so each Rust module is tested against its own stage and the whole chain against the end:
 
 ====================  =========================================================================
-``split``             ``split_sentences_nltk(raw)`` (NLTK punkt, English)
+``split``             ``split_sentences(raw)`` over the recorded sentence spans
 ``dedup_clamp``       ``clean_segments(raw, enable_sentence_splitting=False)``
 ``clean``             ``clean_segments(raw)``: split, dedup, clamp
 ``assigned``          ``assign_speakers(turns, clean, granularity)``; no turns: ``SPEAKER_00``
 ``finalized_off``     ``finalize_segments(assigned)`` with boundary smoothing off
 ``finalized_on``      ``finalize_segments(assigned, smoothing)`` with it on
-``sentence_spans``    NLTK ``span_tokenize`` of every raw segment's stripped text (code points)
+``sentence_spans``    NLTK ``span_tokenize`` of every raw segment's stripped text (code points),
+                      recorded once and carried forward (below)
 ====================  =========================================================================
 
 Output goes to ``backend/tests/fixtures/engine_assembly/<case>.in.json`` and ``.out.json``. The
@@ -22,8 +23,14 @@ inputs of the two Karpathy cases are not copied: they name the frozen ``*.rawinf
 on disk (the unit test ``test_engine_assembly_goldens_current.py`` runs it), so the goldens cannot
 rot while the Python implementation exists.
 
-The oracle is the backend venv (nltk 3.10.4, numpy 2.4.6) with the NLTK ``punkt_tab`` English
-parameters from the model volume; their sha256 are recorded in every output. CPU only, offline::
+The ``sentence_spans`` stage is recorded data, not recomputed. The spans were written by NLTK 3.10.4
+with the ``punkt_tab`` English parameters whose sha256 every output's ``oracle`` records; since the
+backend splits sentences through the engine's ``Text.Sentences`` (42da9437d) and no longer has the
+nltk package (e6d8e9a0a), there is no Python Punkt left to re-run. The engine's Punkt port is held
+to these spans by ``sentence_split_points_equal_nltk`` in ``ot-engine-assemble``. Every other stage
+is re-derived from the live Python functions, with ``Text.Sentences`` answered from the recorded
+spans, so ``split`` and ``clean`` still check the Python word and time mapping. A new case has no
+recorded spans and is refused. CPU only, offline::
 
     backend/venv/bin/python scripts/engine_fixtures/gen_assembly_goldens.py            # write
     backend/venv/bin/python scripts/engine_fixtures/gen_assembly_goldens.py --check    # diff only
@@ -32,20 +39,18 @@ parameters from the model volume; their sha256 are recorded in every output. CPU
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
-import hashlib
 import json
 import os
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import nltk
 import numpy as np
 from assembly_cases import KARPATHY_FIXTURES, SMOOTHING_ON, synthetic_cases
-from nltk.data import find as nltk_find
-from nltk.data import load as nltk_load
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / 'backend' / 'tests' / 'fixtures' / 'engine_assembly'
@@ -61,14 +66,26 @@ def bootstrap_backend() -> None:
     os.environ.setdefault('TEMP_DIR', tempfile.mkdtemp(prefix='ot-assembly-goldens-'))
 
 
-def oracle_meta() -> dict[str, Any]:
-    """Versions and parameter hashes of the oracle; refuses to run without the punkt corpus."""
-    try:
-        params = Path(str(nltk_find('tokenizers/punkt_tab/english')))
-    except LookupError as exc:
-        raise SystemExit(f'NLTK punkt_tab (english) is not installed: {exc}') from exc
-    hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(params.iterdir())}
-    return {'nltk': nltk.__version__, 'numpy': np.__version__, 'punkt_tab_english_sha256': hashes}
+def recorded_output(case: str) -> dict[str, Any]:
+    """The committed output of ``case``, which holds its recorded sentence spans."""
+    path = DEFAULT_OUT / f'{case}.out.json'
+    if not path.exists():
+        raise SystemExit(
+            f'{case}: no recorded sentence spans ({path} is missing); the NLTK oracle that wrote '
+            'them is gone, so a new case needs its spans from an NLTK 3.10.4 punkt_tab run'
+        )
+    recorded: dict[str, Any] = json.loads(path.read_text())
+    return recorded
+
+
+def oracle_meta(recorded: dict[str, Any]) -> dict[str, Any]:
+    """The Punkt provenance the spans were recorded with, and the numpy that ran this pass."""
+    punkt = recorded['oracle']
+    return {
+        'nltk': punkt['nltk'],
+        'numpy': np.__version__,
+        'punkt_tab_english_sha256': punkt['punkt_tab_english_sha256'],
+    }
 
 
 def load_input(spec: dict[str, Any]) -> tuple[list[dict], list[dict]]:
@@ -117,24 +134,62 @@ def encode(segments: list[dict]) -> list[dict[str, Any]]:
     ]
 
 
-def sentence_spans(raw: list[dict]) -> list[list[list[int]] | None]:
-    """Punkt spans (code-point offsets) of each raw segment's stripped text; null if blank."""
-    splitter = nltk_load('tokenizers/punkt/english.pickle')
-    out: list[list[list[int]] | None] = []
-    for seg in raw:
-        text = seg.get('text', '').strip()
-        out.append([list(sp) for sp in splitter.span_tokenize(text)] if text else None)
-    return out
+def recorded_spans(case: str, raw: list[dict], recorded: dict[str, Any]) -> list[Any]:
+    """The recorded Punkt spans of each raw segment's stripped text; null where it is blank."""
+    spans: list[Any] = recorded['sentence_spans']
+    blank = [not seg.get('text', '').strip() for seg in raw]
+    if len(spans) != len(raw) or blank != [s is None for s in spans]:
+        raise SystemExit(f'{case}: the recorded sentence spans do not fit its raw segments')
+    return spans
 
 
-def run_case(spec: dict[str, Any]) -> dict[str, Any]:
+@contextlib.contextmanager
+def sentences_from(raw: list[dict], spans: list[Any]) -> Iterator[None]:
+    """Answer the backend's ``Text.Sentences`` calls with the recorded spans for the run."""
+    from app.engine_client import text as engine_text
+
+    by_text = {
+        seg.get('text', '').strip(): [(int(a), int(b)) for a, b in sp]
+        for seg, sp in zip(raw, spans, strict=True)
+        if sp is not None
+    }
+
+    def sentences(texts: list[str], _language: str | None, **_call: Any) -> Any:
+        return engine_text.SentencesResult('recorded-nltk-punkt', [by_text[t] for t in texts])
+
+    real = engine_text.sentences
+    engine_text.sentences = sentences
+    try:
+        yield
+    finally:
+        engine_text.sentences = real
+
+
+def run_case(name: str, spec: dict[str, Any], recorded: dict[str, Any]) -> dict[str, Any]:
     """Every stage of one case, by running the Python functions on private copies."""
+    raw, turns = load_input(spec)
+    spans = recorded_spans(name, raw, recorded)
+    with sentences_from(raw, spans):
+        stages = python_stages(spec, raw, turns)
+    for omitted in spec.get('omit_stages', []):
+        del stages[omitted]
+    return {
+        'stages': stages,
+        'sentence_spans': spans,
+        'split_stats': {
+            'segments': len(spans),
+            'multi_sentence': sum(1 for s in spans if s is not None and len(s) > 1),
+        },
+    }
+
+
+def python_stages(spec: dict[str, Any], raw: list[dict], turns: list[dict]) -> dict[str, Any]:
+    """``split`` through ``finalized_on``, from the live Python functions."""
     from app.transcription.boundary_resolver import BoundarySmoothingConfig
-    from app.transcription.segment_dedup import clean_segments, split_sentences_nltk
+    from app.transcription.segment_dedup import clean_segments, split_sentences
     from app.transcription.speaker_assigner import assign_speakers
     from app.utils.segment_postprocess import finalize_segments
 
-    raw, turns = load_input(spec)
     granularity = spec['granularity']
     clean = clean_segments(copy.deepcopy(raw))
     if turns:
@@ -149,30 +204,18 @@ def run_case(spec: dict[str, Any]) -> dict[str, Any]:
                 w['speaker'] = 'SPEAKER_00'
     off = finalize_segments(copy.deepcopy(assigned), BoundarySmoothingConfig(enabled=False))
     on = finalize_segments(copy.deepcopy(assigned), BoundarySmoothingConfig(**spec['smoothing_on']))
-    spans = sentence_spans(raw)
-    stages = {
-        'split': encode(split_sentences_nltk(copy.deepcopy(raw))),
+    return {
+        'split': encode(split_sentences(copy.deepcopy(raw))),
         'dedup_clamp': encode(clean_segments(copy.deepcopy(raw), enable_sentence_splitting=False)),
         'clean': encode(clean),
         'assigned': encode(assigned),
         'finalized_off': encode(off),
         'finalized_on': encode(on),
     }
-    for omitted in spec.get('omit_stages', []):
-        del stages[omitted]
-    return {
-        'stages': stages,
-        'sentence_spans': spans,
-        'split_stats': {
-            'segments': len(spans),
-            'multi_sentence': sum(1 for s in spans if s is not None and len(s) > 1),
-        },
-    }
 
 
 def case_files() -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
     """``{case: (in.json content, out.json content)}`` for every case."""
-    meta = oracle_meta()
     cases: dict[str, dict[str, Any]] = synthetic_cases()
     for name, rel in KARPATHY_FIXTURES.items():
         cases[name] = {
@@ -186,8 +229,14 @@ def case_files() -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
     files = {}
     for name, spec in sorted(cases.items()):
         body = {'schema': IN_SCHEMA, 'case': name, **spec}
-        out = {'schema': OUT_SCHEMA, 'case': name, 'generator': COMMAND, 'oracle': meta}
-        out.update(run_case(spec))
+        recorded = recorded_output(name)
+        out = {
+            'schema': OUT_SCHEMA,
+            'case': name,
+            'generator': COMMAND,
+            'oracle': oracle_meta(recorded),
+        }
+        out.update(run_case(name, spec, recorded))
         files[name] = (body, out)
     return files
 

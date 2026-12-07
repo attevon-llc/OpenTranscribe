@@ -18,16 +18,23 @@ from tests.unit._shell_extract import extract_function
 SETS = ["diar", "gender", "vad", "whisper-large-v3-turbo-native", "gliner-pii"]
 
 
-def _stub_docker(tmp_path: Path, body: str = "") -> Path:
+# `models list --gated` prints `name<TAB>licence@token<TAB>accepted|pending` for the optional sets
+# whose licence the operator must accept; none by default.
+GATED: list[str] = []
+
+
+def _stub_docker(tmp_path: Path, body: str = "", gated: list[str] = GATED) -> Path:
     calls = tmp_path / "calls"
     stub = tmp_path / "bin" / "docker"
     stub.parent.mkdir(exist_ok=True)
     listing = "\\n".join(SETS)
+    gated_listing = "".join(f"{line}\\n" for line in gated)
     stub.write_text(
         "#!/bin/bash\n"
         f'echo "$*" >> "{calls}"\n'
         f"{body}"
         'case "$*" in\n'
+        f'  *" models list --gated"*) printf "{gated_listing}" ;;\n'
         f'  *" models list"*) printf "{listing}\\n" ;;\n'
         "esac\n"
     )
@@ -44,6 +51,7 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
             'read_env_value() { echo ""; }',
             f'REPO_ROOT="{tmp_path}"',
             extract_function(DOWNLOADER, "resolve_engine_image"),
+            extract_function(DOWNLOADER, "pull_licensed_engine_sets"),
             extract_function(DOWNLOADER, "download_engine_models"),
             f'MODEL_CACHE_DIR="{tmp_path / "models"}"',
             "download_engine_models",
@@ -55,6 +63,8 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
         text=True,
         env={"PATH": f"{stub.parent}:/usr/bin:/bin", "HOME": str(tmp_path), **(env or {})},
         cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
         check=False,
     )
 
@@ -102,6 +112,32 @@ def test_a_set_that_does_not_verify_fails_the_step_and_names_the_set(tmp_path: P
     assert "gliner-pii" in done.stdout and "diar" not in done.stdout.split("ERR")[-1]
     calls = (tmp_path / "calls").read_text().splitlines()
     assert any(c.endswith("models verify --set vad") for c in calls), "every set is still checked"
+
+
+def test_a_licensed_set_is_skipped_unattended_and_pulled_once_named_or_accepted(
+    tmp_path: Path,
+) -> None:
+    """An unaccepted licensed set is never prompted for without a terminal (stdin is closed here, a
+    prompt would hang or fail), is installed when the operator names it, and an already accepted
+    one is pulled, converted and verified like any other set."""
+    gated = [
+        "nvidia-stream\tnvidia-open@0123456789ab\tpending",
+        "other\tcc-by@ba9876543210\taccepted",
+    ]
+    stub = _stub_docker(tmp_path, gated=gated)
+    done = _step(tmp_path, stub)
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert any(c.endswith("models pull --set other --method download-script") for c in calls), calls
+    assert not any("--set nvidia-stream" in c for c in calls), calls
+    assert any(c.endswith("models verify --set other") for c in calls), calls
+
+    named = _step(tmp_path, stub, {"OT_ENGINE_OPTIONAL_SETS": "nvidia-stream"})
+    assert named.returncode == 0, named.stdout + named.stderr
+    assert any(
+        "models pull --set nvidia-stream" in c
+        for c in (tmp_path / "calls").read_text().splitlines()
+    )
 
 
 def test_a_failed_pull_stops_before_anything_is_converted(tmp_path: Path) -> None:

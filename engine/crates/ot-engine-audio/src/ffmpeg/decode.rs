@@ -37,6 +37,15 @@ pub struct FfmpegDecoder {
     metrics: Arc<dyn DecodeMetrics>,
 }
 
+impl std::fmt::Debug for FfmpegDecoder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FfmpegDecoder")
+            .field("runner", &self.runner)
+            .field("first_audio_timeout", &self.first_audio_timeout)
+            .finish_non_exhaustive()
+    }
+}
+
 impl FfmpegDecoder {
     /// A decoder over `runner`; a child with no audio after `first_audio_timeout` is ended.
     pub fn new(

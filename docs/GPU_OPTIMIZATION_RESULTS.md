@@ -1,5 +1,7 @@
 # PyAnnote v4 GPU + MPS Optimization Results
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 ## Executive Summary
 
 Optimized PyAnnote speaker diarization achieves:
@@ -392,7 +394,7 @@ CPU diarization is **not viable** — PyAnnote requires GPU:
 - `/mnt/nvm/repos/pyannote-audio-fork/src/pyannote/audio/models/embedding/wespeaker/__init__.py` — direct model calls
 
 ### Benchmark Harness
-- `scripts/benchmark-pyannote-direct.py` — runs stock/optimized/optimized_cpu variants
+- `benchmark-pyannote-direct.py` — runs stock/optimized/optimized_cpu variants
 - `benchmark/results/benchmark_*.json` — saved results with stage-level timing
 
 ## Next Steps

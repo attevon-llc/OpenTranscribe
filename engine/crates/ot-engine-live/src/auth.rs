@@ -257,6 +257,16 @@ pub struct RedisJtiStore {
     timeout: Duration,
 }
 
+/// Never prints the client: its connection info carries the Redis password.
+impl std::fmt::Debug for RedisJtiStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RedisJtiStore")
+            .field("connected", &self.conn.initialized())
+            .field("timeout", &self.timeout)
+            .finish_non_exhaustive()
+    }
+}
+
 impl RedisJtiStore {
     /// A store over `client`.
     #[must_use]

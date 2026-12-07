@@ -352,6 +352,17 @@ def _facet_body(monkeypatch, *, quarantined: int, include_quarantined: bool) -> 
         yield _Rows()
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _scope)
+    # The space lookup builds the process-wide embedding provider on its first call, and that
+    # reads the configured model once (a cached settings read, not a quarantine read). Pin the
+    # personal scope's read alias so the count measures the quarantine alone, whichever test
+    # ran first in this process.
+    from app.services.search import chunk_index_topology
+
+    monkeypatch.setattr(
+        facets,
+        "resolve",
+        lambda _organization_id: SimpleNamespace(read_alias=chunk_index_topology.read_alias()),
+    )
     fake = _AggregationCluster({settings.OPENSEARCH_CHUNKS_INDEX: []})
     monkeypatch.setattr(suggestions._client, "opensearch_client", fake)
     monkeypatch.setattr(search_infra, "_index_verified", True)

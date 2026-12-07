@@ -137,7 +137,6 @@ PROJECT_DIR="opentranscribe"
 DETECTED_PLATFORM=""
 DETECTED_DEVICE=""
 COMPUTE_TYPE=""
-BATCH_SIZE=""
 DOCKER_RUNTIME=""
 USE_GPU_RUNTIME="false"
 # Cross-function globals read by the summary/HTTPS sections. Pre-initialised so
@@ -229,7 +228,6 @@ detect_cpu_cores() {
 use_cpu_defaults() {
     DETECTED_DEVICE="cpu"
     COMPUTE_TYPE="int8"
-    BATCH_SIZE="4"
 }
 
 # Check for an NVIDIA GPU (CUDA); sets the CUDA settings and ACCELERATOR_FOUND=true when
@@ -243,7 +241,6 @@ detect_nvidia_gpu() {
     nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader
     DETECTED_DEVICE="cuda"
     COMPUTE_TYPE="float16"
-    BATCH_SIZE="16"
     USE_GPU_RUNTIME="true"
 
     # Get count of available GPUs. Captured once and reused below, so the
@@ -278,7 +275,6 @@ detect_apple_silicon() {
     echo "✓ Apple Silicon detected (M1/M2)"
     DETECTED_DEVICE="mps"
     COMPUTE_TYPE="float32"
-    BATCH_SIZE="8"
 
     # Check macOS version for MPS support (requires macOS 12.3+)
     local macos_version
@@ -498,7 +494,6 @@ configure_docker_runtime() {
 fallback_to_cpu() {
     DETECTED_DEVICE="cpu"
     COMPUTE_TYPE="int8"
-    BATCH_SIZE="4"
     USE_GPU_RUNTIME="false"
     DOCKER_RUNTIME="default"
 }
@@ -1288,7 +1283,6 @@ _create_initial_env() {
     _replace_env_value OPENSEARCH_ADMIN_PASSWORD "$OPENSEARCH_ADMIN_PASSWORD"
     _replace_env_value FLOWER_PASSWORD "$FLOWER_PASSWORD"
     _replace_env_value MINIO_KMS_SECRET_KEY "$MINIO_KMS_KEY"
-    _replace_env_value BATCH_SIZE "$BATCH_SIZE"
     _replace_env_value COMPUTE_TYPE "$COMPUTE_TYPE"
     _replace_env_value MODEL_CACHE_DIR "${MODEL_CACHE_DIR:-./models}"
 

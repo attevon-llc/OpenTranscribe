@@ -36,6 +36,14 @@ pub struct NvmlProbe {
     index: u32,
 }
 
+impl std::fmt::Debug for NvmlProbe {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NvmlProbe")
+            .field("index", &self.index)
+            .finish_non_exhaustive()
+    }
+}
+
 impl NvmlProbe {
     /// Opens NVML and checks the card exists.
     ///
@@ -61,6 +69,7 @@ impl VramProbe for NvmlProbe {
 }
 
 /// A decimal number of bytes in a file, for a host where something else watches the card.
+#[derive(Debug)]
 pub struct FileProbe {
     path: PathBuf,
 }
@@ -112,6 +121,7 @@ pub struct Peak {
 }
 
 /// A running sampler.
+#[derive(Debug)]
 pub struct VramSampler {
     stop: Arc<AtomicBool>,
     thread: JoinHandle<Result<Peak, String>>,

@@ -44,6 +44,16 @@ pub struct GrpcTarget {
     features: Vec<String>,
 }
 
+/// Never prints the channel: its interceptor holds the bearer secret.
+impl std::fmt::Debug for GrpcTarget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GrpcTarget")
+            .field("spec", &self.spec)
+            .field("features", &self.features)
+            .finish_non_exhaustive()
+    }
+}
+
 impl GrpcTarget {
     /// Connects to `addr` (`host:port`) with `secret`, and checks the engine serves what `spec`
     /// asks for.

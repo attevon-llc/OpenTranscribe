@@ -42,6 +42,20 @@ GET_ROUTES_THAT_ENQUEUE: dict[str, str] = {
     "GET /api/files/{file_uuid}/captions": "redaction_gate.py: lazy redaction scan",
     "GET /api/files/{file_uuid}/export": "redaction_gate.py: lazy redaction scan",
     "GET /api/files/{file_uuid}/download-stream": "media_delivery.py: prepare_media_download",
+    "GET /api/files/{file_uuid}/stream-url": (
+        "masked_media_delivery.py: queue the masked-copy render for a reader whose redaction "
+        "policy masks the audio (once per file and interval set, Redis guard)"
+    ),
+    "GET /api/speaker-clusters/speakers/{speaker_uuid}/media-preview": (
+        "masked_media_delivery.py: the same masked-copy render queue as stream-url"
+    ),
+    "GET /api/files/{file_uuid}/waveform": (
+        "waveform.py: queue generate_waveform_data_task for a file with no stored waveform "
+        "(at most once per 120 s window)"
+    ),
+    "GET /api/files/{file_uuid}/waveform/peaks": (
+        "waveform.py: the same lazy waveform generation as /waveform"
+    ),
     "GET /api/admin/stats": "admin_system_metrics.py: on-demand system.update_gpu_stats",
     "GET /api/system/stats": "admin_system_metrics.py: on-demand system.update_gpu_stats",
     "GET /api/auth/oidc/callback": "group_file_index_service.py: access reindex on group sync",

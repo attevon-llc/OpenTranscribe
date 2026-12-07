@@ -113,6 +113,8 @@ def _segment() -> Any:
         start_time=1.0,
         end_time=2.0,
         text="before",
+        redactions=None,
+        words=None,
         speaker=None,
         speaker_id=None,
         media_file_id=41,

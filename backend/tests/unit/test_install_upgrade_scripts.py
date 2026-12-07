@@ -211,16 +211,31 @@ def test_installer_guards_every_interactive_section():
     )
 
 
-def test_downloader_never_prompts():
+def test_downloader_prompts_only_for_a_licence_on_a_terminal():
     """The model downloader is invoked by the installer and by the release harness.
 
     It is idempotent (a pull skips files already on disk with the pinned hash), so it has no
-    "skip the download?" question to ask, and a `read` would hang an unattended run for good.
+    "skip the download?" question to ask, and a stdin `read` would hang an unattended run for
+    good. The one question it may ask is whether to install an optional licensed engine set
+    (plan D15): it reads that answer from the terminal device, never from stdin, and only when
+    stdin and stderr are terminals and OPENTRANSCRIBE_UNATTENDED is unset. The loop that
+    parses `models list --gated` reads a here-string, not stdin.
     """
-    code = "\n".join(
-        line.split("#", 1)[0] for line in DOWNLOADER.read_text().splitlines() if line.strip()
-    )
-    assert not re.search(r"(^|[;&|\s])read\s", code), "download-models.sh must not read stdin"
+    lines = [
+        line
+        for line in DOWNLOADER.read_text().splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    reads = [i for i, line in enumerate(lines) if re.search(r"(^|[;&|\s])read\s", line)]
+    prompts = [i for i in reads if "</dev/tty" in lines[i]]
+    assert prompts, "the licensed-set prompt is gone: update this test with it"
+    for i in prompts:
+        guard = next(lines[j] for j in range(i, -1, -1) if re.match(r"\s*(el)?if\b", lines[j]))
+        assert "OPENTRANSCRIBE_UNATTENDED" in guard and "tty" in guard, guard
+    for i in set(reads) - set(prompts):
+        assert "IFS=" in lines[i] and any(
+            line.strip() == 'done <<<"$gated"' for line in lines[i:]
+        ), f"download-models.sh must not read stdin: {lines[i].strip()}"
 
 
 # --------------------------------------------------------------------------- #

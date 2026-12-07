@@ -27,23 +27,41 @@
 # verifies, the configure flags and the package lists; all backend images call it too. The
 # `engine` profile has no network protocols, no OpenSSL and no libavdevice.
 # -----------------------------------------------------------------------------
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ffmpeg
-# Parallel make jobs of the FFmpeg build; empty = every core. A shared host caps it.
-ARG FFMPEG_MAKE_JOBS=""
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ffmpeg-deps
 COPY backend/docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN apt-get update \
     && ot-ffmpeg install-build-packages engine \
     && rm -rf /var/lib/apt/lists/*
+
+FROM ffmpeg-deps AS ffmpeg
+# Parallel make jobs of the FFmpeg build; empty = every core. A shared host caps it.
+ARG FFMPEG_MAKE_JOBS=""
 RUN ot-ffmpeg build engine
 
+# The `test` profile (never part of the image): the engine's build plus the lavfi device and the
+# fixture components the engine's tests make their media with. `engine`'s package list is the
+# test profile's too, so the apt layer above is shared. Built only on request:
+# scripts/engine-test-ffmpeg.sh runs `docker build --target ffmpeg-test-export` and unpacks the
+# result for OT_ENGINE_TEST_FFMPEG (engine-cargo-hook.sh test, CI).
+FROM ffmpeg-deps AS ffmpeg-test
+ARG FFMPEG_MAKE_JOBS=""
+RUN ot-ffmpeg build test && ot-ffmpeg register && ot-ffmpeg verify test
+
+FROM scratch AS ffmpeg-test-export
+COPY --from=ffmpeg-test /opt/ffmpeg /
+
 # -----------------------------------------------------------------------------
-# Stage 1b: cuBLASLt. Native Whisper and the encoders (gender, text) plan their GEMMs with
-# cuBLASLt, which cudakit opens at run time (libcublasLt.so.12 or .13 through the ldconfig
-# cache); speakrs and scriptrs do not need it. The image installs no CUDA toolkit, so the one
-# library comes from NVIDIA's own redistributable wheel (pypi.org/project/nvidia-cublas, the
-# CUDA 13 build the host toolkit's parity runs used, 13.10.0.20), pinned by sha256. It needs
-# nothing beyond glibc (readelf NEEDED: librt, libpthread, libdl, libm, libc). Licence: NVIDIA
-# CUDA EULA, which lists cuBLAS among the redistributable runtime files; its text travels with it.
+# Stage 1b: cuBLAS. Native Whisper and the encoders (gender, text) run their GEMMs through
+# cudakit, which opens BOTH libraries at run time through the ldconfig cache: libcublas.so.12 or
+# .13 (the classic handle API: every device text role, embeddings, rerank, toxicity and PII, fails
+# to load without it: "could not load the cuBLAS shared library") and libcublasLt.so.12 or .13
+# (the planner; libcublas.so.13 itself needs it); speakrs and scriptrs need neither. The image
+# installs no CUDA toolkit, so both come from NVIDIA's own redistributable wheel
+# (pypi.org/project/nvidia-cublas, the CUDA 13 build the host toolkit's parity runs used,
+# 13.10.0.20), pinned by sha256. They need nothing beyond glibc (readelf NEEDED: librt, libpthread,
+# libdl, libm, libc, plus each other; RPATH $ORIGIN). Licence: NVIDIA CUDA EULA, which lists cuBLAS
+# among the redistributable runtime files; its text travels with it. The runtime stage fails the
+# build unless both resolve.
 # -----------------------------------------------------------------------------
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS cublas
 ARG CUBLAS_WHEEL_URL=https://files.pythonhosted.org/packages/b4/12/16628161ed8c109c8c73b38167df50cbc630a8a6e6548e2534d461526c3c/nvidia_cublas-13.10.0.20-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl
@@ -56,7 +74,8 @@ RUN apt-get update \
 RUN curl -fsSL --retry 3 -o /tmp/cublas.whl "${CUBLAS_WHEEL_URL}" \
     && echo "${CUBLAS_WHEEL_SHA256}  /tmp/cublas.whl" | sha256sum -c - \
     && mkdir -p /opt/cublas/lib /opt/cublas/share/doc \
-    && unzip -q -j -d /opt/cublas/lib /tmp/cublas.whl 'nvidia/cu13/lib/libcublasLt.so.13' \
+    && unzip -q -j -d /opt/cublas/lib /tmp/cublas.whl \
+        'nvidia/cu13/lib/libcublas.so.13' 'nvidia/cu13/lib/libcublasLt.so.13' \
     && unzip -q -j -d /opt/cublas/share/doc /tmp/cublas.whl '*/licenses/License.txt' \
     && rm /tmp/cublas.whl
 
@@ -75,6 +94,18 @@ ARG ENGINE_FEATURES=cuda-rtx30,cpu
 # Parallel rustc jobs of the engine build; empty = cargo's default (every core). A shared host
 # caps it (`ENGINE_BUILD_JOBS=8 ./opentr.sh start dev --with-engine`).
 ARG ENGINE_BUILD_JOBS=""
+# The target cache is keyed per source tree. A cache mount's `id` defaults to its `target` (Docker
+# docs, "RUN --mount=type=cache"), so without one every checkout and worktree shared a single
+# /src/engine/target, and cargo's mtime fingerprints of path crates then trusted another tree's
+# artifacts: a crate whose content changed but whose files were not newer than the cached output
+# shipped STALE (two engine stack starts failed on it). ENGINE_TARGET_CACHE_ID names the tree
+# (scripts/engine-image-build.sh and docker-compose.yml pass the checkout's path); an empty one is
+# refused rather than falling back to the shared cache. `sharing=locked` makes two builds of one
+# tree take turns instead of writing the same target dir at once. The registry and git caches hold
+# content-addressed downloads, so they stay shared.
+ARG ENGINE_TARGET_CACHE_ID=""
+RUN test -n "${ENGINE_TARGET_CACHE_ID}" \
+    || { echo "ENGINE_TARGET_CACHE_ID is empty: build with scripts/engine-image-build.sh or compose" >&2; exit 1; }
 # git: `cargo xtask upstream vendor` applies the committed upstream patches with `git apply`.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
@@ -101,7 +132,7 @@ WORKDIR /src/engine
 # entry other than the patched crates' must be what was committed, or the build fails.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/src/engine/target \
+    --mount=type=cache,id=${ENGINE_TARGET_CACHE_ID},target=/src/engine/target,sharing=locked \
     --mount=type=bind,from=scriptrs-src,target=/patched/scriptrs \
     --mount=type=bind,from=speakrs-src,target=/patched/speakrs \
     --mount=type=bind,from=cudakit-src,target=/patched/cudakit \
@@ -155,7 +186,10 @@ COPY --from=cublas /opt/cublas /opt/cublas
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN echo /opt/cublas/lib > /etc/ld.so.conf.d/ot-cublas.conf \
     && ldconfig \
-    && ldconfig -p | grep -q 'libcublasLt.so.13 '
+    && for lib in libcublas.so.13 libcublasLt.so.13; do \
+         ldconfig -p | grep -q "${lib} " || { echo "${lib} is not in the ldconfig cache" >&2; exit 1; }; \
+       done \
+    && ! ldd /opt/cublas/lib/libcublas.so.13 | grep -q 'not found'
 
 # 1000:999, the same non-root identity as the backend image, so a shared volume is writable by
 # both (root CLAUDE.md, "Model Caching").

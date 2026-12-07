@@ -391,7 +391,9 @@ jobs:
         uses: ./.github/actions/setup-backend-python
         with:
           cache: 'pip'
-          cache-dependency-path: backend/requirements-ci.txt
+          cache-dependency-path: |
+            backend/requirements-ci.txt
+            backend/requirements-test.txt
 
       # Downloaded .deb files, so a warm run does not re-download ffmpeg and its ~100 dependencies
       # (actions/cache docs: caching dependencies). `apt-get update` still runs, so the index is
@@ -428,7 +430,9 @@ jobs:
       - name: Install Python dependencies (CPU wheels)
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements-ci.txt
+          # requirements-test.txt carries the test-only scorers (pyannote.metrics, scipy, scikit-learn,
+          # meeteval) the DER parity tests need; one pip call so the resolver sees both files together.
+          pip install -r backend/requirements-ci.txt -r backend/requirements-test.txt
 
       - name: Verify app imports
         working-directory: backend
@@ -571,12 +575,16 @@ jobs:
         uses: ./.github/actions/setup-backend-python
         with:
           cache: 'pip'
-          cache-dependency-path: backend/requirements-ci.txt
+          cache-dependency-path: |
+            backend/requirements-ci.txt
+            backend/requirements-test.txt
 
       - name: Install Python dependencies (CPU wheels)
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements-ci.txt
+          # requirements-test.txt carries the test-only scorers (pyannote.metrics, scipy, scikit-learn,
+          # meeteval) the DER parity tests need; one pip call so the resolver sees both files together.
+          pip install -r backend/requirements-ci.txt -r backend/requirements-test.txt
 
       - name: Collect the whole suite, unsplit
         working-directory: backend

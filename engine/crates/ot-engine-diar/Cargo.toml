@@ -16,7 +16,7 @@ ot-engine-core.workspace = true
 ot-engine-gpu.workspace = true
 thiserror.workspace = true
 # The speaker bank files (src/bank.rs): safetensors vectors, JSONL rows, the sha256 key id.
-# Docs: https://docs.rs/safetensors/0.8.0/safetensors/ ; https://docs.rs/serde_json/1.0.154/serde_json/
+# Docs: https://docs.rs/safetensors/0.8.0/safetensors/ ; https://docs.rs/serde_json/1.0.157/serde_json/
 safetensors.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

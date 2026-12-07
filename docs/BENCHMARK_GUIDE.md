@@ -337,10 +337,8 @@ ENGINE_SHARED_VOLUME_PATH=/scratch/opentranscribe/engine
 ```
 
 ```bash
-python scripts/benchmark_engine_single.py \
-  --audio benchmark/test_audio/0.5h_1899s.wav \
-  --runs 3 \
-  --output /tmp/engine_single_gpu_split.csv
+# the Python engine benchmark script was removed in v0.8.0; use the Rust engine benchmark
+# (engine/crates/ot-engine-bench) on benchmark/test_audio/0.5h_1899s.wav, 3 runs
 ```
 
 - [ ] GPU split benchmark completed

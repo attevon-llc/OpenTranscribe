@@ -69,7 +69,7 @@ def test_fresh_env_only_changes_the_keys_the_installer_sets(tmp_path):
         tmp_path,
         "POSTGRES_PASSWORD=pg MINIO_ROOT_PASSWORD=mn JWT_SECRET=jw ENCRYPTION_KEY=en "
         "REDIS_PASSWORD=rd OPENSEARCH_PASSWORD=os OPENSEARCH_ADMIN_PASSWORD=oa "
-        "FLOWER_PASSWORD=fl MINIO_KMS_KEY=km BATCH_SIZE=7 COMPUTE_TYPE=int8 "
+        "FLOWER_PASSWORD=fl MINIO_KMS_KEY=km COMPUTE_TYPE=int8 "
         "DETECTED_DEVICE=cuda GPU_DEVICE_ID=2; "
         "_create_initial_env; _write_hardware_settings",
     )
@@ -85,7 +85,6 @@ def test_fresh_env_only_changes_the_keys_the_installer_sets(tmp_path):
         "OPENSEARCH_ADMIN_PASSWORD",
         "FLOWER_PASSWORD",
         "MINIO_KMS_SECRET_KEY",
-        "BATCH_SIZE",
         "COMPUTE_TYPE",
         "MODEL_CACHE_DIR",
         "OT_IMAGE_TAG",
@@ -98,7 +97,6 @@ def test_fresh_env_only_changes_the_keys_the_installer_sets(tmp_path):
     }
     changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
     assert changed <= intended, f"installer rewrote unrelated keys: {sorted(changed - intended)}"
-    assert after["BATCH_SIZE"] == "7"
     assert after["GPU_DEVICE_ID"] == "2"
     assert after["ENGINE_GPU_DEVICE_ID"] == before["ENGINE_GPU_DEVICE_ID"] == "1"
     assert after["SEARCH_BULK_BATCH_SIZE"] == before["SEARCH_BULK_BATCH_SIZE"]

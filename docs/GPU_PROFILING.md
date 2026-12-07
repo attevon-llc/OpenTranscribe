@@ -1,5 +1,7 @@
 # GPU VRAM Profiling & Benchmarks
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 > **v0.4.0 Status:** GPU memory leaks are fully fixed. The worker pool default changed from `prefork` to `threads` (`GPU_WORKER_POOL=threads`), which shares model weights across concurrent tasks and eliminates the per-process VRAM duplication that caused the leaks. All benchmark data below reflects the current production configuration.
 
 ## Overview
@@ -8,7 +10,7 @@ Tracks GPU VRAM usage across the transcription pipeline stages with benchmarks
 across different GPU hardware and audio durations. Used for optimizing concurrent
 processing and identifying VRAM bottlenecks.
 
-**Profiling infrastructure**: NVML via ctypes (`app/utils/nvml_monitor.py`) for
+**Profiling infrastructure**: NVML via ctypes (`nvml_monitor.py`) for
 true device-level memory that captures CTranslate2 and all non-PyTorch allocations.
 
 ## How to Reproduce
@@ -59,7 +61,7 @@ GET /api/admin/gpu-profiles
 ### Stage 1: Whisper Transcription (CTranslate2)
 
 **Source**: `faster_whisper.WhisperModel` → CTranslate2 engine
-**Our wrapper**: `app/transcription/transcriber.py`
+**Our wrapper**: `transcriber.py`
 
 #### Model Loading
 ```python
@@ -93,7 +95,7 @@ Longer audio = more batches processed sequentially, same peak VRAM per batch.
 
 **Source**: `pyannote.audio.pipelines.speaker_diarization.SpeakerDiarization.apply()`
 (`site-packages/pyannote/audio/pipelines/speaker_diarization.py`)
-**Our wrapper**: `app/transcription/diarizer.py`
+**Our wrapper**: `diarizer.py`
 
 This is where VRAM scales with audio duration. Three sub-stages:
 
@@ -297,7 +299,7 @@ _Pending: solo runs on GPU 1_
 ### CTranslate2 is Invisible to PyTorch
 - `torch.cuda.memory_allocated()` reports 0 MB for whisper model and inference
 - Must use NVML (`libnvidia-ml.so`) for accurate device-level tracking
-- Our `app/utils/nvml_monitor.py` wraps NVML via ctypes (no pip dependency)
+- Our `nvml_monitor.py` wraps NVML via ctypes (no pip dependency)
 
 ### Transcription VRAM is Constant (per batch_size)
 - Whisper inference uses fixed VRAM regardless of audio duration

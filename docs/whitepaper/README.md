@@ -4,8 +4,8 @@ The Rust engine paper. Numbers and figures are generated, never typed:
 
 ```bash
 backend/venv/bin/python scripts/paper_benchmark.py stats      # stats.json from the committed results
-backend/venv/bin/python scripts/paper_benchmark.py numbers --stats docs/benchmark-results/v080/paper/stats.json
-backend/venv/bin/python scripts/paper_benchmark.py figures --stats docs/benchmark-results/v080/paper/stats.json
+backend/venv/bin/python scripts/paper_benchmark.py numbers --stats <the stats.json written by `stats`>
+backend/venv/bin/python scripts/paper_benchmark.py figures --stats <the stats.json written by `stats`>
 scripts/paper_bench/build.sh                                 # all of the above, then latexmk
 ```
 

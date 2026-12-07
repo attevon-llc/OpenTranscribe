@@ -632,7 +632,6 @@ services:
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
       - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
-      - CPU_WORKER_CONCURRENCY=${CPU_WORKER_CONCURRENCY:-8}
       # Internal Docker network settings (same as backend)
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
@@ -1070,9 +1069,9 @@ services:
       # a connection; tests/unit/test_db_connection_budget.py counts it against max_connections.
       - DB_POOL_SIZE=4
       - DB_MAX_OVERFLOW=0
-      - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
+      - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
     healthcheck:
       # The gRPC port accepts a connection. (A gRPC health service needs grpcio-health-checking,
       # which is not a pinned dependency; a TCP connect is what the engine's own client needs.)
@@ -1128,6 +1127,9 @@ services:
       args:
         # Caps the build's rustc jobs on a shared host; empty = every core.
         ENGINE_BUILD_JOBS: ${ENGINE_BUILD_JOBS:-}
+        # The cargo target cache is per source tree (engine/docker/Dockerfile): a worktree must
+        # not build on another tree's artifacts. opentr.sh runs compose from the repo root.
+        ENGINE_TARGET_CACHE_ID: ${ENGINE_TARGET_CACHE_ID:-engine-target-${PWD}}
     # The image's own USER is 1000:999, the backend's identity, so the shared scratch volume and
     # the models directory are writable by both. CONTAINER_UID_GID follows the rest of the stack.
     user: "${CONTAINER_UID_GID:-1000:999}"

@@ -106,9 +106,12 @@ def test_force_cleanup_cancels_an_attached_task_first(
         active_task_id="abandoned-task",
     )
     cancelled: list[int] = []
-    monkeypatch.setattr(
-        "app.utils.task_cancel.cancel_active_task", lambda db, file_id: cancelled.append(file_id)
-    )
+
+    def cancel(db, file_id):
+        cancelled.append(file_id)
+        return True  # recorded, as cancel_active_task reports it
+
+    monkeypatch.setattr("app.utils.task_cancel.cancel_active_task", cancel)
 
     results = file_cleanup_cycle.cleanup_service.force_cleanup_orphaned_files(db_session)
 

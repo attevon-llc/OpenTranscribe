@@ -25,6 +25,15 @@ pub struct TestKey {
     public: [u8; 32],
 }
 
+/// Never prints the seed: it is the private key.
+impl std::fmt::Debug for TestKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TestKey")
+            .field("kid", &self.kid)
+            .finish_non_exhaustive()
+    }
+}
+
 impl TestKey {
     /// The key pair whose seed is 32 bytes of `seed`.
     #[must_use]
@@ -93,7 +102,7 @@ impl TestKey {
 }
 
 /// An in-memory `jti` store; [`MemJti::down`] is one that cannot be reached.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct MemJti {
     seen: Mutex<HashSet<String>>,
     fail: bool,

@@ -8,7 +8,7 @@ import { createStoredChoice } from '$lib/utils/storedChoice';
 export const CAPTION_SIZES = ['s', 'm', 'l', 'xl'] as const;
 export type CaptionSize = (typeof CAPTION_SIZES)[number];
 
-export const CAPTION_SIZE_KEY = 'opentr:captionSize';
+const CAPTION_SIZE_KEY = 'opentr:captionSize';
 
 /** The multiplier each size applies. */
 export const CAPTION_SCALE: Readonly<Record<CaptionSize, number>> = {

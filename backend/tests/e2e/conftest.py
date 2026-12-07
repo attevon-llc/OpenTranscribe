@@ -101,6 +101,7 @@ pytest_plugins = [
     # it the active configuration, undone afterwards. Same confcutdir reason as above.
     "tests.fixtures.mock_llm",
     "owned_corpus",
+    "first_run_gate",
     "privacy_fixtures",
 ]
 
@@ -1063,29 +1064,6 @@ def admin_token(backend_url: str) -> Iterator[str]:
             )
         except Exception as exc:  # best-effort teardown
             warnings.warn(f"admin_token teardown: logout call failed: {exc}", stacklevel=2)
-
-
-def complete_first_run_wizard(backend_url: str, token: str) -> None:
-    """Complete the super_admin's first-run wizard, as a real operator's first session ends.
-
-    The wizard mounts in the root layout and, on a fresh stack, opens a modal whose backdrop
-    intercepts every click. Its visibility is server-derived, so the only way past it is the
-    same endpoint the wizard's own finish/skip calls. Idempotent; fails loudly if refused.
-    """
-    response = requests.post(
-        f"{backend_url}/api/admin/first-run-wizard/complete",
-        headers={"Authorization": f"Bearer {token}"},
-        timeout=10,
-    )
-    assert response.status_code in (200, 204), (
-        f"first-run wizard completion refused: HTTP {response.status_code}"
-    )
-
-
-@pytest.fixture(scope="session")
-def first_run_wizard_completed(backend_url: str, admin_token: str) -> None:
-    """Session fixture form of :func:`complete_first_run_wizard` for admin UI flows."""
-    complete_first_run_wizard(backend_url, admin_token)
 
 
 @pytest.fixture(scope="session")

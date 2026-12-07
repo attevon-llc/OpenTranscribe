@@ -77,7 +77,7 @@ pub struct SegmentLog {
 }
 
 impl SegmentLog {
-    /// Gives the settled words of a `final` their speakers ([`Diarization::label_final`]), and
+    /// Gives the settled words of a `final` their speakers (`Diarization::label_final`), and
     /// the `final` its own when every word has one. Anything else is left as it is.
     pub fn label(&self, event: &mut ServerEvent) {
         if let ServerEvent::Final { words, speaker, .. } = event

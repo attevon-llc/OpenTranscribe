@@ -20,6 +20,7 @@ const POLL: Duration = Duration::from_millis(100);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// A running engine.
+#[derive(Debug)]
 pub struct EngineProc {
     child: Child,
     log: PathBuf,

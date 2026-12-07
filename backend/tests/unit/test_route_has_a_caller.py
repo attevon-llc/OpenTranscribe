@@ -79,6 +79,14 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     # The WebSocket handshake path itself — matched via `new WebSocket(...)`,
     # whose URL this scanner does not parse the same way as an HTTP call.
     "/api/ws": "Real caller: frontend/src/stores/websocket.ts (WebSocket, not axios/fetch)",
+    # HLS playback: server-provided URLs, never path literals in frontend/src. The playlist URL
+    # is minted by services/playback/session_service._url and returned in the `url` field of
+    # /stream-url and /playback-session; init.mp4 and seg/<n>.m4s are relative URIs inside that
+    # playlist (engine/crates/ot-engine-playback/src/playlist.rs), so the media stack resolves
+    # them against the playlist URL. No call site exists to scan, by design.
+    "/api/files/{file_uuid}/hls/{token}/main.m3u8": "Real caller: frontend/src/lib/player/hlsSource.ts (hls.loadSource(url), or media.src = url for native HLS) with the url /stream-url or /playback-session returned",
+    "/api/files/{file_uuid}/hls/{token}/init.mp4": "Real caller: hls.js or native HLS, resolving the playlist's EXT-X-MAP URI (playlist.rs INIT_URI) against the main.m3u8 URL",
+    "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": "Real caller: hls.js or native HLS, resolving the playlist's segment URIs (seg/<n>.m4s, playlist.rs) against the main.m3u8 URL",
     # /token is FastAPI's OAuth2PasswordBearer-conventional path (what Swagger's
     # "Authorize" button and any OAuth2-tooling client posts to); /login is the
     # same handler registered a second time "for frontend compatibility"
@@ -174,12 +182,6 @@ _VOICEPRINT_UPGRADE_REASON = (
     "xfail so the entry is deleted the moment the SPA calls the route."
 )
 
-_LIVE_REASON = (
-    "v0.8.0 issue #69 lane L4-A: the live session API ships before its UI, which is lane L4-F's "
-    "(docs/design/v080_opt_wave4_plan.md §3.2). Strict xfail so the entry is deleted the moment "
-    "the SPA calls the route."
-)
-
 _V3_V4_EMBEDDING_REASON = (
     "v0.8.0 Wave E: the voiceprint upgrade tab replaced EmbeddingMigrationSettings and "
     "EmbeddingConsistencySettings, and 1182d1bea deleted both panels, so these v3/v4 routes lost "
@@ -188,11 +190,6 @@ _V3_V4_EMBEDDING_REASON = (
 )
 
 _NOT_YET_VERIFIED: dict[str, str] = {
-    # --- live transcription (v0.8.0, issue #69): the session API, before lane L4-F's live view ---
-    "/api/live/engines": _LIVE_REASON,
-    "/api/live/sessions": _LIVE_REASON,
-    "/api/live/sessions/{session_uuid}": _LIVE_REASON,
-    "/api/live/sessions/{session_uuid}/token": _LIVE_REASON,
     # --- voiceprint upgrade (v0.8.0 Wave E): LE-C2's lib/api/voiceprintUpgrade.ts now calls
     # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
     # are gone. The CSV export is an href (UPGRADE_EXPORT_URLS), which this scanner cannot see.

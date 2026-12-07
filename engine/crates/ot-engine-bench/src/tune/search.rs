@@ -90,6 +90,19 @@ pub struct Tuner<'a> {
     finalists: Vec<Finalist>,
 }
 
+impl std::fmt::Debug for Tuner<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tuner")
+            .field("ctx", &self.ctx)
+            .field("constraints", &self.constraints)
+            .field("settings", &self.settings)
+            .field("budget_mb", &self.budget_mb)
+            .field("trace", &self.trace.len())
+            .field("finalists", &self.finalists.len())
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> Tuner<'a> {
     /// A tuner over `evaluator`.
     pub fn new(

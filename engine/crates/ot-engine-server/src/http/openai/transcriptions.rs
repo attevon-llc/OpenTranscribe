@@ -62,6 +62,16 @@ pub struct Facade {
     pub models: Vec<String>,
 }
 
+impl std::fmt::Debug for Facade {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Facade")
+            .field("upload_dir", &self.upload_dir)
+            .field("max_upload_bytes", &self.max_upload_bytes)
+            .field("models", &self.models)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Facade {
     /// Whether the route is mounted: the engine serves a recogniser and runs jobs.
     #[must_use]

@@ -44,8 +44,10 @@ async fn secret_never_appears_in_logs() {
         .capacity(pb::CapacityRequest {})
         .await
         .unwrap();
-    let mut wrong =
-        pb::admin_client::AdminClient::with_interceptor(e.channel().await, Bearer("guess-1234"));
+    let mut wrong = pb::admin_service_client::AdminServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer("guess-1234"),
+    );
     let _ = wrong.capacity(pb::CapacityRequest {}).await.unwrap_err();
     let auth = format!("Bearer {SECRET}");
     let _ = http_get(e.http, "/healthz", Some(&auth)).await;

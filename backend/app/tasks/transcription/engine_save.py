@@ -89,6 +89,7 @@ def _finalize_and_save(ctx: TranscriptionContext, engine_payload: dict) -> dict:
     result = finalize_raw_inference(raw, ctx.file_id, default_asr_model=None)
     result["asr_provider"] = provenance.get("asr_provider") or _DEFAULT_PROVIDER
     result["asr_model"] = provenance.get("asr_model")
+    result["asr_routing"] = provenance.get("asr_routing_reason")
     diarization_off = plan_of(engine_payload).diarization.engine == "off"
     saved = _validate_and_save_stage_result(ctx, result, engine_payload, diarization_off)
     if saved.get("status") == "success":

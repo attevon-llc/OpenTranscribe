@@ -1,4 +1,4 @@
-//! `AsrOptions`: exactly the `JobRequest.asr` fields of [MP §4.2], checked once before a job
+//! `AsrOptions`: exactly the `SubmitRequest.asr` fields of [MP §4.2], checked once before a job
 //! reaches a backend.
 
 use crate::error::AsrError;

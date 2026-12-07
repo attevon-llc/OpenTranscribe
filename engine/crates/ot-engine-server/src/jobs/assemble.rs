@@ -38,10 +38,14 @@ impl AssembleStage {
             (Some(diar), true) => diar.clone(),
             _ => self.base.clone(),
         };
-        if let (Some((provider, model)), Some((_, reason))) = (&self.asr, &worked.transcript) {
+        if let (Some((provider, model)), Some(transcript)) = (&self.asr, &worked.transcript) {
+            let (provider, model) = transcript
+                .served
+                .as_ref()
+                .map_or((provider, model), |s| (&s.provider, &s.model));
             p.asr_provider.clone_from(provider);
             p.asr_model.clone_from(model);
-            p.asr_routing_reason.clone_from(reason);
+            p.asr_routing_reason.clone_from(&transcript.reason);
         }
         p
     }
@@ -95,7 +99,7 @@ impl Stage for AssembleStage {
             audio_duration_s: worked.duration.0,
             ..pb::JobResult::default()
         };
-        if let Some((transcript, _)) = worked.transcript {
+        if let Some(transcript) = worked.transcript {
             result.language = transcript.language;
             result.segments = transcript.segments;
         }

@@ -130,7 +130,7 @@ class FakeEngine:
     error: EngineError | None = None
     calls: list[pb.EmbedRequest] = field(default_factory=list)
 
-    def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedReply:
+    def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedResponse:
         """Stand-in for ``EngineClient.embed`` (``embed_mod.get_client`` returns this)."""
         self.tracker.observe("engine.embed")
         self.calls.append(request)
@@ -147,7 +147,7 @@ class FakeEngine:
             if quality is not None:
                 vec.quality = quality
             vectors.append(vec)
-        return pb.EmbedReply(
+        return pb.EmbedResponse(
             vectors=vectors,
             provenance=pb.Provenance(
                 diarization_provider="ot-engine/speakrs",

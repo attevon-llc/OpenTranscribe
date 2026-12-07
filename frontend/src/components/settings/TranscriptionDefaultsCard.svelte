@@ -96,6 +96,20 @@
           bind:value={form.vad_speech_pad_ms}
         />
       </label>
+      <label class="field verbatim">
+        <span class="verbatim-row">
+          <input
+            type="checkbox"
+            id="default-verbatim-fillers"
+            bind:checked={form.verbatim_fillers}
+            aria-describedby="default-verbatim-fillers-help"
+          />
+          {$t('settings.transcriptionDefaults.verbatimFillers')}
+        </span>
+        <small id="default-verbatim-fillers-help" class="help">
+          {$t('settings.transcriptionDefaults.verbatimFillersHelp')}
+        </small>
+      </label>
       <div class="actions">
         <button type="button" class="btn btn-primary" on:click={save} disabled={saving || !changed}>
           {$t('settings.transcriptionDefaults.save')}
@@ -121,6 +135,17 @@
   }
   .form-input {
     padding: var(--space-1-5) var(--space-2);
+  }
+  .verbatim {
+    grid-column: 1 / -1;
+  }
+  .verbatim-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .help {
+    color: var(--text-secondary);
   }
   .actions {
     grid-column: 1 / -1;

@@ -34,8 +34,61 @@ pub struct EngineConfig {
     pub models: ModelsConfig,
     /// The voice activity model every ASR job is windowed with.
     pub vad: VadConfig,
+    /// Language identification, which routes a job to Parakeet or to Whisper.
+    pub lid: LidConfig,
     /// The `Text` service: roles and admission.
     pub text: TextConfig,
+    /// The CPU the engine may take from the machine it shares.
+    pub cpu: CpuConfig,
+    /// The OpenAI-compatible transcription facade.
+    pub openai: OpenAiConfig,
+}
+
+/// `POST /v1/audio/transcriptions` (the OpenAI-compatible facade).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenAiConfig {
+    /// Where an uploaded file is spooled while its job runs.
+    pub upload_dir: String,
+    /// Largest file accepted, bytes.
+    pub max_upload_bytes: u64,
+}
+
+/// The CPU budget: how much of the machine the engine's own threads take and at which
+/// priority. `profile` picks one of the two budgets; both are always written out, so an
+/// operator changes one number of one profile without restating the other.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CpuConfig {
+    /// Which budget applies.
+    pub profile: CpuProfile,
+    /// The budget of a dedicated host or a pod with its own CPU limit.
+    pub server: CpuBudgetConfig,
+    /// The budget of a laptop or workstation a person is using.
+    pub desktop: CpuBudgetConfig,
+}
+
+/// Which CPU budget applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CpuProfile {
+    /// `[cpu.server]`.
+    Server,
+    /// `[cpu.desktop]`.
+    Desktop,
+}
+
+/// One CPU budget.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CpuBudgetConfig {
+    /// Share of the cores the process may run on that its own CPU threads use (0 to 1).
+    pub cores_share: f64,
+    /// Scheduling niceness of every engine thread (0 normal to 19 lowest).
+    pub nice: u8,
+    /// Backfill calls each `Text` role runs at once, always; 0 throttles backfill only while
+    /// audio work is in flight.
+    pub backfill_max_running: u32,
 }
 
 /// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).
@@ -44,6 +97,19 @@ pub struct EngineConfig {
 pub struct VadConfig {
     /// faster-whisper 1.2.1's `silero_vad_v6.onnx`, checked by sha256 when it loads.
     pub model: String,
+}
+
+/// Language-ID routing (wave-2 plan section 12): Parakeet runs only for a language it has, so a
+/// job that could run on it is first checked with Whisper's language identification.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LidConfig {
+    /// A language counts as identified when its probability is at least this; below it the job
+    /// goes to Whisper (`auto`) or follows the request's `on_unsupported`.
+    pub min_confidence: f32,
+    /// Probes spread over the recording that can overturn a route to Parakeet (the job moves to
+    /// Whisper when most of them name a language outside Parakeet's set); 0 for none.
+    pub verify_probes: u32,
 }
 
 /// The `Text` service (full-pipeline plan sections 3.4 and 10.1).
@@ -264,6 +330,34 @@ pub struct ServerConfig {
     pub result_ttl_s: u64,
     /// Finished results kept at most.
     pub result_cache_max: u32,
+    /// The parts of the engine this process serves: `["all"]`, or a subset for a deployment
+    /// that scales each part as its own service.
+    pub roles: Vec<EngineRole>,
+}
+
+/// A part of the engine a process can serve on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum EngineRole {
+    /// Every part this build has.
+    #[serde(rename = "all")]
+    All,
+    /// Speaker diarization and voiceprints: `/diarize`, `/embed_window`, `Embed`, diarization jobs.
+    #[serde(rename = "diarization")]
+    Diarization,
+    /// Speech recognition: transcription jobs and `/v1/audio/transcriptions`.
+    #[serde(rename = "asr")]
+    Asr,
+    /// The `Text` service and `/v1/embeddings`; `text.roles` picks its capabilities.
+    #[serde(rename = "text")]
+    Text,
+}
+
+impl EngineRole {
+    /// Whether `roles` (a `server.roles` value) serves `self`.
+    #[must_use]
+    pub fn served_by(self, roles: &[Self]) -> bool {
+        roles.iter().any(|r| *r == Self::All || *r == self)
+    }
 }
 
 /// Internal authentication. Holds a path; the secret itself is never configuration.
@@ -316,15 +410,18 @@ pub struct ModelsConfig {
     /// Whisper large-v3-turbo (the default Whisper model).
     #[serde(rename = "whisper-large-v3-turbo")]
     pub whisper_large_v3_turbo: WhisperModelConfig,
-    /// Parakeet TDT 0.6B v3 (the default Parakeet model).
+    /// Parakeet TDT 0.6B v3 (the default Parakeet model, 25 European languages).
     #[serde(rename = "parakeet-tdt-0_6b-v3")]
     pub parakeet_tdt_0_6b_v3: ParakeetModelConfig,
+    /// Parakeet TDT 0.6B v2 (English only), served when it is named.
+    #[serde(rename = "parakeet-tdt-0_6b-v2")]
+    pub parakeet_tdt_0_6b_v2: ParakeetModelConfig,
 }
 
 impl ModelsConfig {
     /// Every model table, with its id: the registry's view of the config.
     #[must_use]
-    pub fn placements(&self) -> [(&'static str, Residency, &VramLease); 3] {
+    pub fn placements(&self) -> [(&'static str, Residency, &VramLease); 4] {
         [
             (
                 "speakrs-community1",
@@ -340,6 +437,11 @@ impl ModelsConfig {
                 "parakeet-tdt-0_6b-v3",
                 self.parakeet_tdt_0_6b_v3.residency,
                 &self.parakeet_tdt_0_6b_v3.vram,
+            ),
+            (
+                "parakeet-tdt-0_6b-v2",
+                self.parakeet_tdt_0_6b_v2.residency,
+                &self.parakeet_tdt_0_6b_v2.vram,
             ),
         ]
     }

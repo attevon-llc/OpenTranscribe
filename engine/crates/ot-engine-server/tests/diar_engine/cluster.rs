@@ -1,4 +1,4 @@
-//! The `Embed.Cluster` call over gRPC: a client stream of ids and vectors in, labels out.
+//! The `EmbedService.Cluster` call over gRPC: a client stream of ids and vectors in, labels out.
 
 use futures_util::stream;
 use ot_engine_proto::v1 as pb;
@@ -7,14 +7,17 @@ use tonic::Code;
 use crate::common::{Bearer, SECRET};
 use crate::harness::{DiarEngine, Options, start};
 
-type Client = pb::embed_client::EmbedClient<
+type Client = pb::embed_service_client::EmbedServiceClient<
     tonic::service::interceptor::InterceptedService<tonic::transport::Channel, Bearer>,
 >;
 
 const DIM: usize = 256;
 
 async fn client(e: &DiarEngine) -> Client {
-    pb::embed_client::EmbedClient::with_interceptor(e.channel().await, Bearer(SECRET))
+    pb::embed_service_client::EmbedServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    )
 }
 
 fn options(threshold: f64) -> pb::ClusterOptions {
@@ -212,8 +215,10 @@ async fn malformed_streams_are_refused_by_code() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn capacity_advertises_the_cluster_feature() {
     let e = start(Options::default()).await;
-    let mut admin =
-        pb::admin_client::AdminClient::with_interceptor(e.channel().await, Bearer(SECRET));
+    let mut admin = pb::admin_service_client::AdminServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
+    );
     let capacity = admin
         .capacity(pb::CapacityRequest {})
         .await

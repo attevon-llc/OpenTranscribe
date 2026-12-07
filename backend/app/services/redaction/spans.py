@@ -226,3 +226,39 @@ def map_char_span_to_words(
                 first = i
             last = i
     return first, last
+
+
+def shift_offsets_through_masks(
+    text: str,
+    applied: list[Any],
+    style: str,
+    offsets: list[tuple[int, int]],
+) -> list[tuple[int, int] | None]:
+    """Move ``[start, end)`` offsets in the original ``text`` to the masked text.
+
+    ``applied`` is what :func:`apply_redactions` returned (spans or dicts) for the same
+    ``text`` and ``style``. An offset that touches a masked span has no place in the masked
+    text and maps to ``None``; every other offset is shifted by the length change of the spans
+    before it.
+    """
+    if style not in VALID_STYLES:
+        style = "label"
+    spans = sorted(
+        (s for s in (_coerce(raw) for raw in applied) if s is not None),
+        key=lambda s: s.char_start,
+    )
+    deltas = [len(_placeholder(text, s, style)) - (s.char_end - s.char_start) for s in spans]
+    out: list[tuple[int, int] | None] = []
+    for start, end in offsets:
+        shift = 0
+        hit = False
+        for span, delta in zip(spans, deltas, strict=True):
+            if span.char_end <= start:
+                shift += delta
+            elif span.char_start < end:
+                hit = True
+                break
+            else:
+                break
+        out.append(None if hit else (start + shift, end + shift))
+    return out

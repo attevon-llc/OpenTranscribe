@@ -1,0 +1,589 @@
+From 7d99658961d9838df0b70a1451f01a357840f3c3 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Sun, 6 Dec 2026 11:21:37 -0500
+Subject: [PATCH] Add INT8 matmul operands with exact INT32 output
+
+cuBLASLt runs INT8 products on the integer tensor cores (IMMA) with
+CUBLAS_COMPUTE_32I. Operands::I8 (i8 buffers) and Output::I32 (i32
+buffers) expose the one combination the cuBLASLt docs list with an exact
+result for regular ordering ("cublasLtMatmul()", Table 1: computeType
+32I, scaleType CUDA_R_32I, Atype/Btype CUDA_R_8I, Ctype CUDA_R_32I,
+epilogue not supported).
+
+- The descriptor is created with the scale type that pairs with the
+  compute type, so INT8 products pass alpha and beta as INT32 scalars;
+  cudakit takes 0 and 1, the values the docs give for that scale type,
+  and refuses others
+- Matmul::geometry holds an INT8 spec to the IMMA rules for regular
+  ordering in row-major terms: b stored transposed and a not (cuBLASLt's
+  "TN", a Linear's layout), n, k and every row stride a multiple of 4,
+  no epilogue, INT32 output; INT8 operands need it and nothing else
+  writes it
+- INT32 partial sums are exact, so an INT32 output allows every split-K
+  reduction scheme, and every algorithm and row count gives the same
+  bits: quantized products are batch-invariant without pinning one
+  algorithm
+- Tuning fills INT8 scratch operands with cuMemsetD8Async
+- MatmulElement covers i8 and i32
+
+Tests: host checks of the spec rules and the INT32 scales; GPU tests
+that every heuristic candidate matches an i64 reference exactly at a
+48x96x256 shape and at 40x1280x5120 with sums of about 8.3e7 (past
+FP32's exact integers), that beta = 1 accumulates, that other scales are
+refused and that tune_matmul times INT8 candidates. Run on an RTX 3080 Ti
+(sm_86) with cuBLAS 13.10.0.20.
+---
+ CHANGELOG.md                   |  13 +++
+ crates/cudakit/src/matmul.rs   | 194 +++++++++++++++++++++++++++++----
+ crates/cudakit/tests/matmul.rs |  97 +++++++++++++++++
+ docs/guide.md                  |  17 +++
+ 4 files changed, 298 insertions(+), 23 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index f4625e2..3c43936 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,18 @@
+ # Changelog
+ 
++## Unreleased
++
++### cudakit
++
++Added:
++
++- `Operands::I8` and `Output::I32`: INT8 products on the integer tensor cores
++  (`CUBLAS_COMPUTE_32I`) with exact INT32 sums, so every algorithm and row count gives
++  the same bits. cudakit holds a spec to cuBLASLt's IMMA rules for regular ordering
++  (a `Linear`'s "TN" layout; `n`, `k` and row strides multiples of 4; no epilogue) and
++  passes `alpha` and `beta` as the INT32 scalars that scale type takes, 0 or 1.
++  `MatmulElement` covers `i8` and `i32`
++
+ ## 0.3.0
+ 
+ cuBLASLt matmul plans with a fixed or tuned algorithm and fused epilogues.
+diff --git a/crates/cudakit/src/matmul.rs b/crates/cudakit/src/matmul.rs
+index 6b61d97..17acef8 100644
+--- a/crates/cudakit/src/matmul.rs
++++ b/crates/cudakit/src/matmul.rs
+@@ -40,7 +40,7 @@ use crate::{Error, Gpu, Library, Math};
+ pub const MATMUL_ALIGNMENT: usize = 16;
+ 
+ /// Element type and multiply precision of a [`Matmul`]'s `a` and `b`; accumulation is
+-/// always FP32
++/// FP32, or exact INT32 for [`Operands::I8`]
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+ #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+ #[non_exhaustive]
+@@ -59,6 +59,18 @@ pub enum Operands {
+     F16,
+     /// BF16 `a` and `b` (`u16` buffers of BF16 bit patterns) on tensor cores
+     Bf16,
++    /// INT8 `a` and `b` (`i8` buffers) on integer tensor cores, summed exactly in INT32
++    /// (`CUBLAS_COMPUTE_32I`) into an [`Output::I32`]
++    ///
++    /// cuBLASLt runs these products only under its IMMA rules for regular ordering
++    /// ("cublasLtMatmul()", cuBLAS docs): in cudakit's row-major terms `b` stored
++    /// transposed and `a` not, as [`Matmul::linear`] has it, `n`, `k` and every row
++    /// stride a multiple of 4, and no epilogue. `alpha` and `beta` are INT32 scalars, of
++    /// which cudakit takes 0 and 1, the values cuBLASLt documents for that scale type.
++    /// The sums are exact while they fit in INT32, so every algorithm, split-K count and
++    /// row count gives the same bits; with values in -127..=127 that holds for `k` up to
++    /// 133,144
++    I8,
+ }
+ 
+ impl Operands {
+@@ -67,6 +79,7 @@ impl Operands {
+             Self::F32(_) | Self::F32Fast16Bf => cudaDataType::CUDA_R_32F,
+             Self::F16 => cudaDataType::CUDA_R_16F,
+             Self::Bf16 => cudaDataType::CUDA_R_16BF,
++            Self::I8 => cudaDataType::CUDA_R_8I,
+         }
+     }
+ 
+@@ -78,6 +91,16 @@ impl Operands {
+             }
+             Self::F32(Math::Tf32) => cublasComputeType_t::CUBLAS_COMPUTE_32F_FAST_TF32,
+             Self::F32Fast16Bf => cublasComputeType_t::CUBLAS_COMPUTE_32F_FAST_16BF,
++            Self::I8 => cublasComputeType_t::CUBLAS_COMPUTE_32I,
++        }
++    }
++
++    /// The type of `alpha` and `beta`: INT32 for integer compute, which takes
++    /// Ctype `CUDA_R_32I` only with scale type `CUDA_R_32I`, else FP32
++    fn scale_type(self) -> cudaDataType {
++        match self {
++            Self::I8 => cudaDataType::CUDA_R_32I,
++            _ => cudaDataType::CUDA_R_32F,
+         }
+     }
+ 
+@@ -85,6 +108,7 @@ impl Operands {
+         match self {
+             Self::F32(_) | Self::F32Fast16Bf => size_of::<f32>(),
+             Self::F16 | Self::Bf16 => size_of::<u16>(),
++            Self::I8 => size_of::<i8>(),
+         }
+     }
+ 
+@@ -94,6 +118,8 @@ impl Operands {
+             Self::F32(_) | Self::F32Fast16Bf => Output::F32.third(),
+             Self::F16 => Output::F16.third(),
+             Self::Bf16 => Output::Bf16.third(),
++            // integers have no 1/3; 1 keeps every tuning sum far inside INT32
++            Self::I8 => Fill::Byte(1),
+         }
+     }
+ }
+@@ -110,6 +136,8 @@ pub enum Output {
+     F16,
+     /// `u16` buffers of BF16 bits; needs [`Operands::Bf16`]
+     Bf16,
++    /// `i32` buffers; the only output of, and only for, [`Operands::I8`]
++    I32,
+ }
+ 
+ impl Output {
+@@ -118,6 +146,7 @@ impl Output {
+             Self::F32 => cudaDataType::CUDA_R_32F,
+             Self::F16 => cudaDataType::CUDA_R_16F,
+             Self::Bf16 => cudaDataType::CUDA_R_16BF,
++            Self::I32 => cudaDataType::CUDA_R_32I,
+         }
+     }
+ 
+@@ -125,15 +154,17 @@ impl Output {
+         match self {
+             Self::F32 => size_of::<f32>(),
+             Self::F16 | Self::Bf16 => size_of::<u16>(),
++            Self::I32 => size_of::<i32>(),
+         }
+     }
+ 
+     /// Split-K reductions allowed for this output: in-place and output-type schemes
+     /// keep partial sums in the output type, which loses FP32 accumulation for a
+-    /// 16-bit output and can overflow FP16 where the final sum would not
++    /// 16-bit output and can overflow FP16 where the final sum would not. INT32 partial
++    /// sums are exact, so an INT32 output allows every scheme
+     fn reductions(self) -> u32 {
+         match self {
+-            Self::F32 => Reduction::CUBLASLT_REDUCTION_SCHEME_MASK as u32,
++            Self::F32 | Self::I32 => Reduction::CUBLASLT_REDUCTION_SCHEME_MASK as u32,
+             Self::F16 | Self::Bf16 => Reduction::CUBLASLT_REDUCTION_SCHEME_COMPUTE_TYPE as u32,
+         }
+     }
+@@ -143,6 +174,7 @@ impl Output {
+             Self::F32 => Fill::Word(0x3eaa_aaab),
+             Self::F16 => Fill::Half(0x3555),
+             Self::Bf16 => Fill::Half(0x3eab),
++            Self::I32 => Fill::Word(1),
+         }
+     }
+ }
+@@ -194,16 +226,21 @@ impl Epilogue {
+     }
+ }
+ 
+-/// Element type of a [`Matmul`] buffer: `f32`, or `u16` holding FP16 or BF16 bits
++/// Element type of a [`Matmul`] buffer: `f32`, `u16` holding FP16 or BF16 bits, `i8`
++/// for [`Operands::I8`] or `i32` for [`Output::I32`]
+ pub trait MatmulElement: DeviceRepr + sealed::Sealed {}
+ 
+ impl MatmulElement for f32 {}
+ impl MatmulElement for u16 {}
++impl MatmulElement for i8 {}
++impl MatmulElement for i32 {}
+ 
+ mod sealed {
+     pub trait Sealed {}
+     impl Sealed for f32 {}
+     impl Sealed for u16 {}
++    impl Sealed for i8 {}
++    impl Sealed for i32 {}
+ }
+ 
+ /// A row-major product `c = epilogue(alpha * op(a) · op(b) + beta * c)` for a
+@@ -313,13 +350,15 @@ impl Matmul {
+             )));
+         }
+         let compatible = match self.output {
+-            Output::F32 => true,
++            Output::F32 => self.operands != Operands::I8,
+             Output::F16 => self.operands == Operands::F16,
+             Output::Bf16 => self.operands == Operands::Bf16,
++            Output::I32 => self.operands == Operands::I8,
+         };
+         if !compatible {
+             return Err(refuse(format!(
+-                "{:?} output needs operands of the same type, not {:?}",
++                "{:?} output needs operands of the same type, and INT8 operands an INT32 \
++                 output, not {:?}",
+                 self.output, self.operands
+             )));
+         }
+@@ -354,11 +393,48 @@ impl Matmul {
+         let a = if self.a_transposed { (k, m) } else { (m, k) };
+         let b = if self.b_transposed { (n, k) } else { (k, n) };
+         let (operand, output) = (self.operands.element_bytes(), self.output.element_bytes());
+-        Ok([
++        let stored = [
+             stored("a", a.0, a.1, self.a_stride, operand)?,
+             stored("b", b.0, b.1, self.b_stride, operand)?,
+             stored("c", m, n, self.c_stride, output)?,
+-        ])
++        ];
++        if self.operands == Operands::I8 {
++            self.imma_rules(&stored).map_err(refuse)?;
++        }
++        Ok(stored)
++    }
++
++    /// cuBLASLt's IMMA requirements for regular ordering ("cublasLtMatmul()", cuBLAS
++    /// docs) in cudakit's row-major terms: its "TN" format is `b` stored transposed and
++    /// `a` not (see [`Descriptors::new`]), its `m` and `k` are our `n` and `k`, and its
++    /// leading dimensions are our row strides. Integer compute takes no epilogue
++    fn imma_rules(&self, [a, b, c]: &[Stored; 3]) -> Result<(), String> {
++        if self.a_transposed || !self.b_transposed {
++            return Err(format!(
++                "INT8 products need `b` stored transposed and `a` not (cuBLASLt's TN \
++                 format), not a_transposed {} and b_transposed {}",
++                self.a_transposed, self.b_transposed
++            ));
++        }
++        if self.epilogue != Epilogue::None {
++            return Err(format!(
++                "INT8 products take no epilogue, not {:?}",
++                self.epilogue
++            ));
++        }
++        let fours = [
++            ("n", self.n),
++            ("k", self.k),
++            ("a's row stride", a.stride),
++            ("b's row stride", b.stride),
++            ("c's row stride", c.stride),
++        ];
++        match fours.iter().find(|(_, value)| !value.is_multiple_of(4)) {
++            Some((name, value)) => Err(format!(
++                "INT8 products need {name} to be a multiple of 4, not {value}"
++            )),
++            None => Ok(()),
++        }
+     }
+ }
+ 
+@@ -391,6 +467,17 @@ impl Scale {
+     pub const fn new(alpha: f32, beta: f32) -> Self {
+         Self { alpha, beta }
+     }
++
++    /// `alpha` and `beta` as the INT32 scalars of an [`Operands::I8`] product, when each
++    /// is 0 or 1, the only values cuBLASLt documents for its INT32 scale type
++    fn integers(self) -> Option<[i32; 2]> {
++        let integer = |value: f32| match value {
++            0.0 => Some(0),
++            1.0 => Some(1),
++            _ => None,
++        };
++        Some([integer(self.alpha)?, integer(self.beta)?])
++    }
+ }
+ 
+ /// A cuBLASLt algorithm and its configuration, as `cublasLtMatmulAlgo_t` stores them
+@@ -583,6 +670,7 @@ fn choose(times: &[Option<f32>], margin: f32) -> Option<usize> {
+ enum Fill {
+     Word(u32),
+     Half(u16),
++    Byte(u8),
+ }
+ 
+ struct Desc(cublasLtMatmulDesc_t);
+@@ -692,6 +780,8 @@ struct Descriptors {
+     second: Layout,
+     c: Layout,
+     geometry: [Stored; 3],
++    // the type of `alpha` and `beta` the descriptor was created with
++    scale_type: cudaDataType,
+     // bound in `drop` before the fields are destroyed, since a plan can drop on a
+     // thread where cudakit never made its context current
+     context: Arc<CudaContext>,
+@@ -712,16 +802,11 @@ impl Descriptors {
+         let geometry = spec.geometry()?;
+         let [a, b, c] = geometry;
+         let mut raw = std::ptr::null_mut();
+-        // SAFETY: `raw` is a writable slot; the scale type is FP32 for every compute
+-        // type cudakit uses
+-        unsafe {
+-            lt::cublasLtMatmulDescCreate(
+-                &mut raw,
+-                spec.operands.compute_type(),
+-                cudaDataType::CUDA_R_32F,
+-            )
+-        }
+-        .result()?;
++        let scale_type = spec.operands.scale_type();
++        // SAFETY: `raw` is a writable slot; the scale type is the one cuBLASLt pairs
++        // with the compute type and output (Table 1 of "cublasLtMatmul()")
++        unsafe { lt::cublasLtMatmulDescCreate(&mut raw, spec.operands.compute_type(), scale_type) }
++            .result()?;
+         let desc = Desc(raw);
+         let op = |transposed: bool| {
+             if transposed {
+@@ -786,6 +871,7 @@ impl Descriptors {
+             c: layout(spec.output.data_type(), c)?,
+             desc: Mutex::new(desc),
+             geometry,
++            scale_type,
+             context: gpu.context().clone(),
+         })
+     }
+@@ -1242,6 +1328,12 @@ impl Gpu {
+                         elements,
+                         stream.cu_stream(),
+                     ),
++                    Fill::Byte(value) => cudarc::driver::sys::cuMemsetD8Async(
++                        pointer,
++                        value,
++                        elements,
++                        stream.cu_stream(),
++                    ),
+                 }
+             }
+             .result()?;
+@@ -1449,20 +1541,37 @@ impl Gpu {
+         }
+ 
+         let (alpha, beta) = (scale.alpha, scale.beta);
++        let integers = scale.integers();
++        let (alpha_ptr, beta_ptr): (*const c_void, *const c_void) =
++            match (descriptors.scale_type, &integers) {
++                (cudaDataType::CUDA_R_32I, Some([alpha, beta])) => {
++                    ((&raw const *alpha).cast(), (&raw const *beta).cast())
++                }
++                (cudaDataType::CUDA_R_32I, None) => {
++                    return Err(Error::Unsupported {
++                        context: "matmul",
++                        reason: format!(
++                            "INT8 products take alpha and beta of 0 or 1, not {alpha} and {beta}"
++                        ),
++                    });
++                }
++                _ => ((&raw const alpha).cast(), (&raw const beta).cast()),
++            };
+         // SAFETY: the buffers hold the plan's layouts, as the callers check; every
+         // buffer and the workspace are device allocations ordered on this stream, and
+-        // `alpha` and `beta` are host FP32 scalars as the FP32 scale type takes. The
+-        // workspace and descriptor locks are held until the product is queued
++        // `alpha` and `beta` point at host scalars of the descriptor's scale type, which
++        // live until the call returns. The workspace and descriptor locks are held until
++        // the product is queued
+         unsafe {
+             lt::cublasLtMatmul(
+                 handle,
+                 desc.0,
+-                (&raw const alpha).cast(),
++                alpha_ptr,
+                 pointers.b as *const c_void,
+                 descriptors.first.0,
+                 pointers.a as *const c_void,
+                 descriptors.second.0,
+-                (&raw const beta).cast(),
++                beta_ptr,
+                 pointers.c as *const c_void,
+                 descriptors.c.0,
+                 pointers.c as *mut c_void,
+@@ -1534,7 +1643,7 @@ fn no_algorithm(spec: Matmul) -> Error {
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::{Epilogue, Matmul, Operands, Output, Stored, Tuning, choose};
++    use super::{Epilogue, Matmul, Operands, Output, Scale, Stored, Tuning, choose};
+     use crate::{Error, Math};
+ 
+     fn unsupported(result: Result<[Stored; 3], Error>, needle: &str) {
+@@ -1591,6 +1700,45 @@ mod tests {
+         assert!(half.geometry().is_ok());
+     }
+ 
++    #[test]
++    fn int8_specs_follow_the_cublaslt_imma_rules() {
++        let linear = |m, n, k| Matmul::linear(m, n, k, Operands::I8).with_output(Output::I32);
++        let [a, b, c] = linear(3, 8, 12).geometry().unwrap();
++        assert_eq!((a.span, b.span, c.span), (36, 96, 24));
++        // rows are cuBLASLt's n, which the rules leave free; wider rows of 4s are fine
++        assert!(linear(1, 4, 4).geometry().is_ok());
++        let strided = linear(4, 4, 4).with_strides(Some(8), Some(8), Some(12));
++        assert!(strided.geometry().is_ok());
++
++        // INT8 operands write INT32 and only INT8 operands do
++        unsupported(Matmul::linear(4, 4, 4, Operands::I8).geometry(), "INT32");
++        let f16 = Matmul::linear(4, 4, 4, Operands::F16).with_output(Output::I32);
++        unsupported(f16.geometry(), "same type");
++        // only cuBLASLt's TN format, which is a Linear's layout
++        let plain = Matmul::new(4, 4, 4, Operands::I8).with_output(Output::I32);
++        unsupported(plain.geometry(), "TN");
++        unsupported(linear(4, 4, 4).transposed(true, true).geometry(), "TN");
++        unsupported(
++            linear(4, 4, 4).with_epilogue(Epilogue::Bias).geometry(),
++            "epilogue",
++        );
++        unsupported(linear(4, 6, 4).geometry(), "n to be a multiple of 4");
++        unsupported(linear(4, 4, 6).geometry(), "k to be a multiple of 4");
++        let a_stride = linear(4, 4, 4).with_strides(Some(6), None, None);
++        unsupported(a_stride.geometry(), "a's row stride");
++        let c_stride = linear(4, 4, 4).with_strides(None, None, Some(5));
++        unsupported(c_stride.geometry(), "c's row stride");
++    }
++
++    #[test]
++    fn int8_products_take_alpha_and_beta_of_zero_or_one() {
++        assert_eq!(Scale::OVERWRITE.integers(), Some([1, 0]));
++        assert_eq!(Scale::ACCUMULATE.integers(), Some([1, 1]));
++        assert_eq!(Scale::new(0.0, 1.0).integers(), Some([0, 1]));
++        assert_eq!(Scale::new(2.0, 0.0).integers(), None);
++        assert_eq!(Scale::new(1.0, 0.5).integers(), None);
++    }
++
+     #[test]
+     fn tuning_keeps_the_first_candidate_unless_another_clears_the_margin() {
+         // within 5%: the heuristic's first stays, so near-ties do not flip on noise
+diff --git a/crates/cudakit/tests/matmul.rs b/crates/cudakit/tests/matmul.rs
+index 945bbd9..72e49af 100644
+--- a/crates/cudakit/tests/matmul.rs
++++ b/crates/cudakit/tests/matmul.rs
+@@ -391,6 +391,103 @@ fn split_k_sums_stay_in_fp32_for_a_16_bit_output() -> Result<(), Error> {
+ }
+ 
+ /// A split-K plan whose reduction reads the shared workspace, for `spec`
++/// INT8 values over the whole of -127..=127, `[rows][cols]`
++fn int8_values(len: usize, seed: usize) -> Vec<i8> {
++    (0..len)
++        .map(|index| (((index * 7 + seed * 13) % 255) as i32 - 127) as i8)
++        .collect()
++}
++
++/// `a · bᵀ` in i64 for row-major `a` `[m][k]` and `b` `[n][k]`, a Linear's layout
++fn int8_reference(m: usize, n: usize, k: usize, a: &[i8], b: &[i8]) -> Vec<i64> {
++    let mut c = vec![0; m * n];
++    for row in 0..m {
++        for col in 0..n {
++            c[row * n + col] = (0..k)
++                .map(|i| i64::from(a[row * k + i]) * i64::from(b[col * k + i]))
++                .sum();
++        }
++    }
++    c
++}
++
++#[test]
++fn int8_products_are_exact_for_every_candidate() -> Result<(), Error> {
++    let Some(gpu) = gpu() else {
++        return Ok(());
++    };
++    let stream = gpu.stream();
++
++    // a small product the heuristic offers split-K for, and a Whisper encoder fc2 shape
++    for (m, n, k) in [(48, 96, 256), (40, 1280, 5120)] {
++        let (mut a, mut b) = (int8_values(m * k, 3), int8_values(n * k, 4));
++        // rows of ±127 make sums of ±127² · k: at k = 5120 about 8.3e7, past FP32's 2^24
++        // exact integers, so only an exact INT32 sum matches the i64 reference there
++        a[..k].fill(127);
++        b[..k].fill(127);
++        b[k..2 * k].fill(-127);
++        let expected = int8_reference(m, n, k, &a, &b);
++        assert_eq!(expected[..2], [127 * 127 * k as i64, -127 * 127 * k as i64]);
++        let (a, b) = (stream.clone_htod(&a)?, stream.clone_htod(&b)?);
++        let spec = Matmul::linear(m, n, k, Operands::I8).with_output(Output::I32);
++        let candidates = gpu.matmul_candidates(spec, 16)?;
++        assert!(!candidates.is_empty(), "no algorithm for {spec:?}");
++        for candidate in candidates {
++            let config = gpu.matmul_algo_config(candidate.algo)?;
++            let plan = gpu.matmul_plan_with(spec, candidate.algo)?;
++            let mut c = stream.clone_htod(&vec![i32::MIN; m * n])?;
++            gpu.matmul(&plan, Scale::OVERWRITE, &a, &b, &mut c)?;
++            let c = stream.clone_dtoh(&c)?;
++            let wrong = c
++                .iter()
++                .zip(&expected)
++                .position(|(actual, expected)| i64::from(*actual) != *expected);
++            assert_eq!(wrong, None, "{spec:?} with {config}");
++        }
++    }
++    Ok(())
++}
++
++#[test]
++fn int8_products_accumulate_and_refuse_other_scales() -> Result<(), Error> {
++    let Some(gpu) = gpu() else {
++        return Ok(());
++    };
++    let stream = gpu.stream();
++
++    let (m, n, k) = (8, 16, 32);
++    let (a, b) = (int8_values(m * k, 1), int8_values(n * k, 2));
++    let product = int8_reference(m, n, k, &a, &b);
++    let start: Vec<i32> = (0..m * n).map(|index| index as i32 - 50).collect();
++    let (a, b) = (stream.clone_htod(&a)?, stream.clone_htod(&b)?);
++    let plan = gpu.matmul_plan(Matmul::linear(m, n, k, Operands::I8).with_output(Output::I32))?;
++    let mut c = stream.clone_htod(&start)?;
++    gpu.matmul(&plan, Scale::ACCUMULATE, &a, &b, &mut c)?;
++    let sums: Vec<i64> = start
++        .iter()
++        .zip(&product)
++        .map(|(start, product)| i64::from(*start) + product)
++        .collect();
++    let c: Vec<i64> = stream.clone_dtoh(&c)?.into_iter().map(i64::from).collect();
++    assert_eq!(c, sums);
++
++    // cuBLASLt documents only 0 and 1 for an INT32 scale type
++    for scale in [Scale::new(2.0, 0.0), Scale::new(1.0, 0.5)] {
++        let mut c = stream.clone_htod(&start)?;
++        match gpu.matmul(&plan, scale, &a, &b, &mut c) {
++            Err(Error::Unsupported { reason, .. }) => {
++                assert!(reason.contains("0 or 1"), "{reason}")
++            }
++            other => panic!("expected a refusal of {scale:?}, got {other:?}"),
++        }
++    }
++    // the tuner times INT8 candidates on its own scratch buffers too
++    let spec = Matmul::linear(64, 128, 256, Operands::I8).with_output(Output::I32);
++    let (tuned, _) = gpu.tune_matmul(spec, &Tuning::default())?;
++    assert_eq!(tuned.spec(), spec);
++    Ok(())
++}
++
+ fn split_plan(gpu: &Gpu, spec: Matmul) -> Result<cudakit::MatmulPlan, Error> {
+     for candidate in gpu.matmul_candidates(spec, 32)? {
+         let config = gpu.matmul_algo_config(candidate.algo)?;
+diff --git a/docs/guide.md b/docs/guide.md
+index 382139e..cb26314 100644
+--- a/docs/guide.md
++++ b/docs/guide.md
+@@ -182,6 +182,23 @@ the default FP32 output an FP32 one. GELU is the tanh approximation.
+ With TF32 operands on an RTX 5090, cuBLASLt ran GELU as the GEMM plus a separate
+ epilogue kernel, while bias alone fused; check nsys before counting on GELU fusing.
+ 
++`Operands::I8` runs `i8` operands on the integer tensor cores into an `Output::I32` of
++`i32`, the one INT8 combination cuBLASLt documents with an exact result
++("cublasLtMatmul()", Table 1). Its sums are exact INT32, so every algorithm, split-K count
++and row count gives the same bits: quantized products are batch-invariant without
++fixing an algorithm. cuBLASLt's rules for these products apply, and cudakit refuses a
++spec that breaks them: the layout must be a `Linear`'s (`Matmul::linear`, cuBLASLt's
++"TN"), `n`, `k` and every row stride a multiple of 4, no epilogue, and `Scale` 0 or 1.
++Scaling back to floating point, and any bias, is the caller's own pass over the INT32
++output:
++
++```rust
++// x: [rows][inputs] i8, w: [outputs][inputs] i8, acc: [rows][outputs] i32
++let spec = Matmul::linear(rows, outputs, inputs, Operands::I8).with_output(Output::I32);
++let plan = plans.plan(&runtime, spec)?;
++runtime.matmul(&plan, Scale::OVERWRITE, &x, &w, &mut acc)?;
++```
++
+ `with_strides` describes views with wider rows, such as one head's columns of a packed
+ QKV buffer. A stride below the row length would make rows overlap, which cuBLASLt
+ rejects, so cudakit refuses it with `Error::Unsupported`: express a sliding-window
+-- 
+2.43.0
+

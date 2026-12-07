@@ -87,6 +87,8 @@ export function purpleLiterals(text: string): string[] {
 const ALLOW: Record<string, string> = {
   'lib/utils/speakerColors.ts':
     'speaker identity palette (data visualisation): twenty-odd distinguishable swatches, a violet among them keeps neighbouring speakers apart. Flagged for the owner, not changed here.',
+  'styles/theme.css':
+    'speaker palette token 7 is the Okabe-Ito reddish purple, one of the eight colour-blind-safe hues; it is identity data on a badge that always carries a text label, not app chrome. No other purple is in the token file.',
   'lib/utils/classificationColors.ts':
     'CUI classification marking colour (NARA/ISOO standard marking), a regulatory colour, not app chrome; the one palette ClassificationBanner and LoginBanner share',
 };

@@ -21,8 +21,8 @@ use crate::diar::diarization_stage;
 pub struct Worked {
     /// Its duration.
     pub duration: AudioSeconds,
-    /// Recognition, with the routing reason, when it was asked for.
-    pub transcript: Option<(Transcript, String)>,
+    /// Recognition, when it was asked for.
+    pub transcript: Option<Transcript>,
     /// Diarization, when it was asked for, with whether overlap regions are returned.
     pub diarization: Option<(DiarDone<()>, bool)>,
     /// Waveform peaks from ingest.
@@ -108,8 +108,8 @@ impl Stage for WorkStage {
                 .recogniser
                 .as_ref()
                 .ok_or_else(|| missing("jobs.asr"))?;
-            let transcript = recogniser.run(ctx, Arc::clone(&pcm), ask.opts).await?;
-            Ok::<_, EngineError>(Some((transcript, ask.reason)))
+            let transcript = recogniser.run(ctx, Arc::clone(&pcm), ask).await?;
+            Ok::<_, EngineError>(Some(transcript))
         };
         let diarize = async {
             let Some(ask) = diar else {

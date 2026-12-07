@@ -136,10 +136,10 @@ _KINDS = {
 }
 
 
-def _reply_from_ffprobe(data: dict) -> pb.MediaProbeResponse:
+def _reply_from_ffprobe(data: dict) -> pb.ProbeResponse:
     """The engine's probe answer for ffprobe's facts (cover art is no video stream)."""
     fmt = data.get("format") or {}
-    reply = pb.MediaProbeResponse(format_name=str(fmt.get("format_name") or ""))
+    reply = pb.ProbeResponse(format_name=str(fmt.get("format_name") or ""))
     brand = (fmt.get("tags") or {}).get("major_brand")
     if brand:
         reply.major_brand = str(brand)

@@ -6,6 +6,7 @@
    * (https://videojs.org/docs/framework/html/guides/build-your-own-skin).
    */
   import { playerHotkeys } from '$lib/player/hotkeys';
+  import { singleKeyShortcuts } from '$lib/player/shortcutPrefs';
   import CaptionOverlay from './CaptionOverlay.svelte';
   import MediaControls from './MediaControls.svelte';
 
@@ -15,7 +16,12 @@
 
   // The file page owns its page, so its shortcuts are page-wide (`target="document"`);
   // the mini player's stay inside it. An omitted `value` is the element's own default.
-  $: hotkeys = playerHotkeys(variant === 'full' ? 'document' : 'player');
+  // WCAG 2.1.4 lets the viewer turn the page-wide character keys off; the mini player's act only
+  // while it has focus, which that criterion exempts, so they stay.
+  $: hotkeys =
+    variant === 'full'
+      ? playerHotkeys('document', $singleKeyShortcuts)
+      : playerHotkeys('player');
 </script>
 
 <media-container class="media-surface" class:audio>

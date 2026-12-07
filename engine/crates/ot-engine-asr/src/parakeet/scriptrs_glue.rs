@@ -48,6 +48,15 @@ impl Version {
         }
     }
 
+    /// The vocabulary file the checkpoint ships with, beside `model.safetensors`.
+    #[must_use]
+    pub fn vocab_file(self) -> String {
+        Path::new(self.deployment().layout().vocab())
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
     fn deployment(self) -> ParakeetDeployment {
         match self {
             Self::V2 => ParakeetDeployment::v2(),

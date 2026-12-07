@@ -7,7 +7,7 @@ ports of RF-P1/RF-P2, GLiNER of RF-E4, the toxicity classifiers); this module on
 and reads rows back.
 
 * **Two failure kinds, kept apart.** :class:`TextUnavailableError` means the engine could not
-  run the role at all: no engine registered, ``Admin.Capacity`` unreachable or of another
+  run the role at all: no engine registered, ``AdminService.Capacity`` unreachable or of another
   contract, the role's feature not advertised, the model not in ``loaded_models``, or the
   engine refusing with ``UNKNOWN_FEATURE`` / ``MODEL_NOT_SERVED`` (a restart with other
   roles). Nothing is ever substituted: the caller decides what "could not look" means. Any

@@ -6,7 +6,7 @@
 //! empty until the owner allows one. Parsing follows the `toml` crate's serde support
 //! (<https://docs.rs/toml/1.2.3/toml/>), and unknown keys are rejected so a typo cannot hide.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
@@ -32,6 +32,12 @@ pub(super) struct CrateEntry {
     pub upstream_tag: String,
     /// The commit that tag must resolve to.
     pub upstream_commit: String,
+    /// The crate's directory inside the upstream repository, such as `crates/cudakit` in a
+    /// workspace (empty: the repository root). The patches are made in the repository, so they
+    /// may also change files outside the crate (a changelog, a guide) that its crates.io
+    /// package does not ship; `vendor` applies only the changes under this directory.
+    #[serde(default)]
+    pub package_dir: String,
     /// Path of the local clone holding the patched branch (empty: no local clone).
     #[serde(default)]
     pub local_clone: String,
@@ -137,6 +143,16 @@ fn crate_problems(entry: &CrateEntry, layout: &Layout, proposals: &str) -> Vec<S
     if !entry.fork_repo.is_empty() || !entry.fork_rev.is_empty() {
         problems.push(format!(
             "{name}: fork_repo and fork_rev are reserved; no published fork is allowed yet"
+        ));
+    }
+    let relative = Path::new(&entry.package_dir)
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)));
+    if !relative || entry.package_dir.ends_with('/') {
+        problems.push(format!(
+            "{name}: package_dir {:?} must be a relative path inside the repository, without \
+             `..` or a trailing slash",
+            entry.package_dir
         ));
     }
     let listed: Vec<&str> = entry.patch.iter().map(|p| p.file.as_str()).collect();

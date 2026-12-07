@@ -204,6 +204,39 @@
   --highlight-current: rgba(249, 115, 22, 0.9);
   --highlight-search-ring: #a16207; /* 4.92:1 on white */
   --highlight-current-ring: #c2410c; /* 5.18:1 on white */
+  /* The word being spoken (transcriptCore/wordHighlight.ts): a pale primary-blue wash, painted
+     under unchanged text, so --text-color stays >= 4.5:1 on it (contrast-pairs.test.ts). */
+  --highlight-word-bg: rgba(37, 99, 235, 0.18);
+  /* Speaker palette, one tone per ordinal of first appearance (transcriptCore/speakerPalette.ts).
+     Hues are the Okabe-Ito colour-blind-safe set, tuned per theme. Three roles each:
+     -fill is the badge wash (text sits on it), -mark the swatch / bar / ring (>= 3:1 on every
+     surface, SC 1.4.11) and -text the label (>= 4.5:1 on the surface and on the wash, SC 1.4.3);
+     contrast-pairs.test.ts holds all three. Colour is never the only cue: a label always sits
+     beside it. */
+  --speaker-1-fill: rgba(182, 126, 0, 0.16); /* orange */
+  --speaker-1-mark: #b67e00;
+  --speaker-1-text: #815900;
+  --speaker-2-fill: rgba(69, 144, 186, 0.16); /* sky blue */
+  --speaker-2-mark: #4590ba;
+  --speaker-2-text: #316684;
+  --speaker-3-fill: rgba(0, 155, 113, 0.16); /* bluish green */
+  --speaker-3-mark: #009b71;
+  --speaker-3-text: #006c4f;
+  --speaker-4-fill: rgba(146, 139, 40, 0.16); /* yellow */
+  --speaker-4-mark: #928b28;
+  --speaker-4-text: #68631d;
+  --speaker-5-fill: rgba(0, 114, 178, 0.16); /* blue */
+  --speaker-5-mark: #0072b2;
+  --speaker-5-text: #006299;
+  --speaker-6-fill: rgba(213, 94, 0, 0.16); /* vermillion */
+  --speaker-6-mark: #d55e00;
+  --speaker-6-text: #9b4500;
+  --speaker-7-fill: rgba(188, 111, 154, 0.16); /* reddish purple */
+  --speaker-7-mark: #bc6f9a;
+  --speaker-7-text: #854f6d;
+  --speaker-8-fill: rgba(136, 136, 136, 0.16); /* grey */
+  --speaker-8-mark: #888888;
+  --speaker-8-text: #616161;
   /* Over an image or avatar so the white icon on it stays legible; not a modal backdrop. */
   --media-scrim: rgba(0, 0, 0, 0.45);
   --text-on-warning: #1e293b; /* label on the amber warning fill: 6.81:1 (white is 2.15:1) */
@@ -567,6 +600,31 @@
   /* Rings, dark: the full-strength hues, light on the dark card (9.55:1 and 5.22:1). */
   --highlight-search-ring: #facc15;
   --highlight-current-ring: #f97316;
+  --highlight-word-bg: rgba(96, 165, 250, 0.32);
+  --speaker-1-fill: rgba(230, 159, 0, 0.22); /* orange */
+  --speaker-1-mark: #e69f00;
+  --speaker-1-text: #f2cc78;
+  --speaker-2-fill: rgba(86, 180, 233, 0.22); /* sky blue */
+  --speaker-2-mark: #56b4e9;
+  --speaker-2-text: #aadaf4;
+  --speaker-3-fill: rgba(13, 163, 122, 0.22); /* bluish green */
+  --speaker-3-mark: #0da37a;
+  --speaker-3-text: #92d6c3;
+  --speaker-4-fill: rgba(240, 228, 66, 0.22); /* yellow */
+  --speaker-4-mark: #f0e442;
+  --speaker-4-text: #f2e85e;
+  --speaker-5-fill: rgba(69, 152, 199, 0.22); /* blue */
+  --speaker-5-mark: #4598c7;
+  --speaker-5-text: #a9d0e5;
+  --speaker-6-fill: rgba(219, 117, 36, 0.22); /* vermillion */
+  --speaker-6-mark: #db7524;
+  --speaker-6-text: #eebd96;
+  --speaker-7-fill: rgba(204, 121, 167, 0.22); /* reddish purple */
+  --speaker-7-mark: #cc79a7;
+  --speaker-7-text: #e7bfd5;
+  --speaker-8-fill: rgba(153, 153, 153, 0.22); /* grey */
+  --speaker-8-mark: #999999;
+  --speaker-8-text: #cdcdcd;
   --media-scrim: rgba(0, 0, 0, 0.45);
   --qr-surface: #ffffff; /* white in both themes on purpose, see :root */
   /* Tooltip, dark: a step lighter than the card, as a raised surface is in a dark theme

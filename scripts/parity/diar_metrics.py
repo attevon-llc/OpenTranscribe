@@ -17,6 +17,15 @@ Metrics (``report.py`` units: fractions in [0, 1]; ``n`` is reference speech sec
 reference speaker count for JER):
 ``der_collar_0.25``, ``der_collar_0`` with their ``_missed`` / ``_false_alarm`` / ``_confusion`` parts (each a
 fraction of reference speech), and ``jer``.
+
+Reference turns (``ref_turns``): ``rttm`` (default) scores against the reference RTTM, built from
+NXT segment boundaries, so a pause inside a segment counts as reference speech. ``words`` builds the
+reference from the reference word times instead, the construction of the BUT AMI-diarization-setup
+``only_words`` RTTMs (https://github.com/BUTSpeechFIT/AMI-diarization-setup, README intro): all
+words are speech, adjacent word segments of one speaker are merged, same-speaker segments
+separated by silence are never merged, vocal sounds are excluded. The README gives no numeric gap,
+so ``words_merge_gap_s`` (default 1 ms, float rounding only) is the one recorded choice. Published
+AMI diarization numbers use this kind of reference; the segment RTTM does not give comparable ones.
 """
 
 from __future__ import annotations
@@ -32,6 +41,8 @@ from parity.schema import Hypothesis, Reference, Turn
 if TYPE_CHECKING:
     from pyannote.core import Annotation
 
+REF_TURNS = ('rttm', 'words')
+WORDS_MERGE_GAP_S = 0.001
 DER_COLLARS = {'der_collar_0.25': 0.25, 'der_collar_0': 0.0}
 _DER_PARTS = {
     'missed': 'missed detection',
@@ -55,6 +66,33 @@ def _annotation(turns: list[Turn], uri: str) -> Annotation:
     for i, turn in enumerate(turns):
         if turn.end > turn.start:
             ann[Segment(turn.start, turn.end), i] = turn.speaker
+    return ann
+
+
+def words_annotation(
+    ref: Reference, uri: str, merge_gap_s: float = WORDS_MERGE_GAP_S
+) -> Annotation:
+    """Reference turns from the reference words: one segment per run of touching same-speaker words."""
+    from pyannote.core import Annotation, Segment
+
+    timed = sorted(
+        (w for w in ref.words if w.start is not None and w.end is not None and w.speaker),
+        key=lambda w: (w.start, w.end),
+    )
+    if not timed:
+        raise ValueError(f'{uri}: no timed, speaker-labelled reference words for --ref-turns words')
+    runs: dict[str, list[list[float]]] = {}
+    for w in timed:
+        spans = runs.setdefault(w.speaker, [])
+        if spans and w.start - spans[-1][1] <= merge_gap_s:
+            spans[-1][1] = max(spans[-1][1], w.end)
+        else:
+            spans.append([w.start, w.end])
+    ann = Annotation(uri=uri)
+    for speaker, spans in runs.items():
+        for i, (start, end) in enumerate(spans):
+            if end > start:
+                ann[Segment(start, end), f'{speaker}#{i}'] = speaker
     return ann
 
 
@@ -82,14 +120,24 @@ def _metrics() -> dict[str, Any]:
 
 
 def count_recording(
-    ref: Reference, hyp: Hypothesis, rttm_roots: list[Path], *, crop: bool = True
+    ref: Reference,
+    hyp: Hypothesis,
+    rttm_roots: list[Path],
+    *,
+    crop: bool = True,
+    ref_turns: str = 'rttm',
 ) -> DiarCounts:
     """Score one recording. ``crop=False`` skips the region (only the crop-trap test uses it)."""
     from pyannote.core import Segment, Timeline
     from rttm_io import read_rttm
 
+    if ref_turns not in REF_TURNS:
+        raise ValueError(f'ref_turns must be one of {REF_TURNS}, got {ref_turns!r}')
     region = effective_region(ref.scored_region, hyp.duration_s)
-    reference = read_rttm(resolve_rttm(ref.turns_rttm, rttm_roots))
+    if ref_turns == 'words':
+        reference = words_annotation(ref, ref.recording_id)
+    else:
+        reference = read_rttm(resolve_rttm(ref.turns_rttm, rttm_roots))
     hypothesis = _annotation(list(hyp.turns), hyp.recording_id)
     uem = Timeline([Segment(*region)]) if crop else None
     components = {

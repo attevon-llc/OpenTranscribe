@@ -51,6 +51,27 @@ viewing/editing/export UI and dispatch intent back up.
   the portal DOM builders `$lib/speakers/speakerMenuDom`; `SegmentNewSpeakerModal.svelte` is the
   create-speaker step. See `src/lib/speakers/CLAUDE.md`.
 
+- **Speaker colour is the ordinal of first appearance** (`ordinalsByFirstAppearance` over the loaded
+  segments, keyed by speaker uuid), drawn by `transcriptCore/SpeakerBadge` in the segment chip and the
+  edit-mode label; a rename never recolours. The loaded segments are a start-ordered prefix, so the
+  order equals the server's `speaker-timeline` ordinal for every speaker seen so far.
+
+- **Active word and click-to-seek** (plan F-a/F-b): `TranscriptDisplay` fetches word timings once per file
+  view (`$lib/fileDetail/segmentWords`, `segments?include=words`, again for the unmasked transcript) and
+  hands `wordTimings` + the page's `media` element to the list. `$lib/fileDetail/wordSync` moves one
+  `::highlight(ot-active-word)` Range per frame (`playbackTicker`: rVFC for video, rAF for audio, only
+  while playing and visible); it yields to a search and to an open editor, and a segment edited since the
+  fetch has no words (segment-level highlight only). A click on a word seeks exactly to it
+  (`transcriptCore/wordPick`); segment click and Enter keep the 0.5 s lead-in. The "Highlight words" toggle
+  is `$lib/fileDetail/transcriptPrefs`. The transcript header buttons share `.header-icon-button`.
+
+- **Follow playback** (plan F-c): the list drives `transcriptCore/followScroll` in `playback` mode. When
+  `currentTime` moves into a new `.active-segment` row the row is scrolled to one third of the list;
+  never while a search query or an open editor is active. A wheel, touch, key or scrollbar drag detaches
+  and the **Resume auto-scroll** pill (bottom of the list) re-attaches, as does a click on a row or the
+  header's "Jump to current" button (`scrollToCurrentSegment` now calls `resume()`). The header's follow
+  toggle (`aria-pressed`) is the WCAG 2.2.2 pause control for people who cannot scroll the region.
+
 ## Conventions / patterns
 
 - Import via `$components`, i18n via `$t` from `$stores/locale`; speaker labels through

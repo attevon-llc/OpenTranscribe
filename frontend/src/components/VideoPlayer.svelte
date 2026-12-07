@@ -75,6 +75,11 @@
     isSeeking = false;
   }
 
+  /** The page's media element, for the per-frame word clock (null before the player exists). */
+  export function getMedia(): HTMLMediaElement | null {
+    return mediaElement ?? player?.media ?? null;
+  }
+
   /**
    * Seek for the waveform, transcript, comment chips and the `?t=` deep link.
    *
@@ -258,9 +263,6 @@
 
 <div class="video-player-container">
   {#if videoUrl}
-    {#if playbackMode === 'audio_only'}
-      <p class="audio-only-notice" role="status">{$t('videoPlayer.audioOnlyPreview')}</p>
-    {/if}
     <MediaPlayer audio={playsAsAudio} variant="full" media={mediaElement}>
       {#if playsAsAudio}
         <audio bind:this={mediaElement} id="player" preload="metadata" playsinline>
@@ -350,17 +352,6 @@
   .error-message {
     color: var(--error-text);
     margin: var(--space-2-5) 0;
-    text-align: center;
-  }
-
-  .audio-only-notice {
-    margin: 0 0 var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-color);
-    background: var(--background-color);
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
     text-align: center;
   }
 

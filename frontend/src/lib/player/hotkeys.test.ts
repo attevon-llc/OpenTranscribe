@@ -4,7 +4,15 @@
  * https://videojs.org/docs/framework/html/guides/keyboard-shortcuts
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { PLAYER_HOTKEYS, SEEK_STEP_SECONDS, attachLoopHotkey, playerHotkeys } from './hotkeys';
+import {
+  LOOP_KEY,
+  PLAYER_HOTKEYS,
+  SEEK_STEP_SECONDS,
+  attachLoopHotkey,
+  attachShortcutsHotkey,
+  isCharacterKeyPattern,
+  playerHotkeys,
+} from './hotkeys';
 import { asMedia, fakeMedia } from './fakeVideojs';
 
 afterEach(() => {
@@ -111,5 +119,87 @@ describe('attachLoopHotkey', () => {
     dispose();
     press(document.body, { key: 'l' });
     expect(media.loop).toBe(false);
+  });
+});
+
+describe('single-key shortcuts off (WCAG 2.1.4)', () => {
+  it('classifies the declared patterns', () => {
+    for (const keys of ['k', 'm', 'f', 'c', 'i', '>', '<', '0-9', LOOP_KEY]) {
+      expect(isCharacterKeyPattern(keys), keys).toBe(true);
+    }
+    for (const keys of ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      expect(isCharacterKeyPattern(keys), keys).toBe(false);
+    }
+  });
+
+  it('keeps only Space and the arrow keys', () => {
+    expect(playerHotkeys('document', false).map((h) => h.keys)).toEqual([
+      'Space',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+    ]);
+  });
+
+  it('keeps every shortcut by default', () => {
+    expect(playerHotkeys('document')).toHaveLength(PLAYER_HOTKEYS.length);
+  });
+
+  it('does not toggle loop while the gate is closed, and does once it opens', () => {
+    document.body.innerHTML = '<div id="scope"><button id="in">x</button></div>';
+    const scope = document.getElementById('scope')!;
+    const target = document.getElementById('in')!;
+    const media = fakeMedia();
+    let enabled = false;
+    attachLoopHotkey(scope, asMedia(media), () => enabled);
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }));
+    expect(media.loop).toBe(false);
+    enabled = true;
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }));
+    expect(media.loop).toBe(true);
+  });
+});
+
+describe('attachShortcutsHotkey', () => {
+  const question = (target: Element, init: KeyboardEventInit = {}) => {
+    const e = new KeyboardEvent('keydown', {
+      key: '?',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(e);
+    return e;
+  };
+
+  it('opens on ? and claims the key', () => {
+    let opened = 0;
+    const dispose = attachShortcutsHotkey(
+      () => (opened += 1),
+      () => true
+    );
+    expect(question(document.body).defaultPrevented).toBe(true);
+    expect(opened).toBe(1);
+    dispose();
+  });
+
+  it('stays quiet while the single-key setting is off, while typing, and after dispose', () => {
+    document.body.innerHTML = '<input id="t" type="text">';
+    let opened = 0;
+    let on = false;
+    const dispose = attachShortcutsHotkey(
+      () => (opened += 1),
+      () => on
+    );
+    question(document.body);
+    on = true;
+    question(document.getElementById('t')!);
+    question(document.body, { ctrlKey: true });
+    expect(opened).toBe(0);
+    dispose();
+    question(document.body);
+    expect(opened).toBe(0);
   });
 });

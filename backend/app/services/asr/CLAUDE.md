@@ -79,6 +79,16 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   `transcription.default_asr_family` on `/admin/transcription-defaults`, coded default `auto` in
   `core/constants.py`; `_get_user_transcription_settings()["asr_family"]` is what the engine request
   builder reads. A deployment that locks model choice ignores a stored value.
+- **Which family runs a file** is decided inside the engine job (`engine/crates/ot-engine-server/src/asr/family.rs`,
+  table in its module docs; wave-2 plan section 12): `auto` is sent to the engine as `ASR_FAMILY_AUTO` while both
+  `parakeet` and `whisper` are enabled (else it is Whisper), Whisper identifies the language of the first speech, and
+  Parakeet runs only for a language in its descriptor's set (v3: the 25 of its model card, v2: English). Anything else
+  goes to Whisper with `Provenance.asr_routing_reason` (`user_choice`, `auto_speed`, `auto_task_translate`,
+  `auto_language_not_supported`, `lid_unsupported_language`, `lid_low_confidence`, `lid_recheck`). A model named for
+  one file is `on_unsupported = FAIL`: a language the model lacks fails the file instead of rerouting it. The reason is
+  stored as `routing` on the transcription step of `processing_provenance` (closed set `ROUTING_REASONS`, free text is
+  dropped) and shown in the file's Processing section. Row 11 of the table (a token-confidence safety net after
+  decoding) is not built.
 
 ## Adding a provider
 

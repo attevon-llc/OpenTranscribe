@@ -746,3 +746,36 @@ describe('naming the speaker inline (#1086)', () => {
     expect(create!.textContent).not.toContain('speaker.addSpeaker');
   });
 });
+
+describe('speaker colour is the ordinal (plan F-d)', () => {
+  const tone = (container: HTMLElement) =>
+    (container.querySelector('.speaker-badge') as HTMLElement).style.getPropertyValue('--sp-fill');
+
+  it('takes the colour of its ordinal through the palette tokens, never a hash of the name', () => {
+    const { container } = render(SegmentSpeakerDropdown, {
+      props: { segment: segment({ speaker: { uuid: 'u', name: 'SPEAKER_07' } }), ordinal: 3 },
+    });
+    expect(tone(container)).toBe('var(--speaker-3-fill)');
+  });
+
+  it('keeps the colour when the speaker is renamed', async () => {
+    const { container, rerender } = render(SegmentSpeakerDropdown, {
+      props: { segment: segment({ speaker: { uuid: 'u', name: 'SPEAKER_00' } }), ordinal: 2 },
+    });
+    expect(tone(container)).toBe('var(--speaker-2-fill)');
+    await rerender({
+      segment: segment({
+        speaker: { uuid: 'u', name: 'SPEAKER_00', display_name: 'Ada Lovelace' },
+      }),
+    });
+    expect(container.querySelector('.speaker-badge')?.textContent).toContain('Ada Lovelace');
+    expect(tone(container)).toBe('var(--speaker-2-fill)');
+  });
+
+  it('cycles through the eight tones for the ninth speaker', () => {
+    const { container } = render(SegmentSpeakerDropdown, {
+      props: { segment: segment(), ordinal: 9 },
+    });
+    expect(tone(container)).toBe('var(--speaker-1-fill)');
+  });
+});

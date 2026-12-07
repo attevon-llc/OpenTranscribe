@@ -42,8 +42,8 @@ def engine(monkeypatch):
     server.stop(0)
 
 
-def _reply(*vectors: pb.EmbedVector) -> pb.EmbedReply:
-    return pb.EmbedReply(vectors=list(vectors), provenance=pb.Provenance(engine_version="0.8.0"))
+def _reply(*vectors: pb.EmbedVector) -> pb.EmbedResponse:
+    return pb.EmbedResponse(vectors=list(vectors), provenance=pb.Provenance(engine_version="0.8.0"))
 
 
 def _vector(item_id: str, label: str | None, confidence: float = 0.9, windows: int = 2):

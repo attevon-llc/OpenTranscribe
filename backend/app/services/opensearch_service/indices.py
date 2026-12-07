@@ -349,7 +349,7 @@ def speaker_index_meta(migrated_from: str | None) -> dict[str, Any]:
 
     ``embedding_model`` / ``model_revision`` / ``model_sha256`` come from the single
     :data:`embedding_models.SPEAKER_EMBEDDING_MODEL` pin. ``math`` and ``engine_version`` are the
-    engine's (``Admin.Capacity``) and are filled in by :func:`update_speaker_index_meta` once the
+    engine's (``AdminService.Capacity``) and are filled in by :func:`update_speaker_index_meta` once the
     engine is reachable. ``migrated_from`` is the concrete index the alias pointed at just before
     this one existed (``None`` on a fresh install): the only record, once the alias has moved, of
     which legacy index the voiceprint upgrade must read.

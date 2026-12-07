@@ -44,7 +44,7 @@ class FakeMediaEngine:
     features: set[str] = field(
         default_factory=lambda: {"media.probe", "media.thumbnail", "media.rendition"}
     )
-    probe_reply: pb.MediaProbeResponse = field(default_factory=pb.MediaProbeResponse)
+    probe_reply: pb.ProbeResponse = field(default_factory=pb.ProbeResponse)
     webp: bytes = FAKE_WEBP
     rendition: bytes = b"\x00\x00\x00\x20ftypM4A fake rendition bytes"
     failure: errors.EngineError | None = None
@@ -58,9 +58,7 @@ class FakeMediaEngine:
         if self.failure is not None:
             raise self.failure
 
-    def media_probe(
-        self, request: pb.MediaProbeRequest, *, timeout_s: float
-    ) -> pb.MediaProbeResponse:
+    def media_probe(self, request: pb.ProbeRequest, *, timeout_s: float) -> pb.ProbeResponse:
         self._record(request)
         return self.probe_reply
 

@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.savepoint import isolated
+from app.schemas.processing_provenance import ROUTING_REASONS
 from app.schemas.processing_provenance import STEP_ORDER
 from app.schemas.processing_provenance import ProvenanceEntry
 from app.services.pipeline_plan import PYANNOTE_AI
@@ -131,19 +132,28 @@ def record_stage(
     return True
 
 
-def transcription_facts(asr_provider: str | None, asr_model: str | None) -> dict[str, Any]:
-    """Facts for the transcription step, from the provider id and model that ran."""
+def transcription_facts(
+    asr_provider: str | None, asr_model: str | None, asr_routing: str | None = None
+) -> dict[str, Any]:
+    """Facts for the transcription step, from the provider id and model that ran.
+
+    ``asr_routing`` is the engine's routing reason; it is kept only when it is one of the
+    closed set (the engine also words a "model not served" reroute as a sentence).
+    """
     if asr_provider is None:
         return {"model": asr_model}
     if asr_provider.startswith(ENGINE_PROVIDER_PREFIX):
         # ot-engine/<runtime>: this server's engine; every engine backend returns word times.
-        return {
+        facts: dict[str, Any] = {
             "provider": asr_provider,
             "model": asr_model,
             "where": "server",
             "engine": "local",
             "timing": "word",
         }
+        if asr_routing in ROUTING_REASONS:
+            facts["routing"] = asr_routing
+        return facts
     from app.services.asr.factory import ASRProviderFactory
 
     local = asr_provider == "local"
@@ -223,6 +233,7 @@ def record_transcription_run(
     diarization_engine: str | None = None,
     diarization_execution: str | None = None,
     diarization_merge: str | None = None,
+    asr_routing: str | None = None,
 ) -> None:
     """A transcript was saved: start a new run with its transcription and speaker steps.
 
@@ -232,7 +243,11 @@ def record_transcription_run(
     detector an id names (see :func:`diarization_facts`).
     """
     record_stage(
-        db, file_id, "transcription", new_run=True, **transcription_facts(asr_provider, asr_model)
+        db,
+        file_id,
+        "transcription",
+        new_run=True,
+        **transcription_facts(asr_provider, asr_model, asr_routing),
     )
     if diarization_disabled:
         record_stage(db, file_id, "diarization", engine="off")

@@ -68,17 +68,24 @@ class EngineRoute:
         return cls(**data) if data else None
 
 
-def _family_for(db: Session, user_id: int, whisper_model: str | None) -> str:
-    """The family a file runs on: its named model's catalog family, else the user's choice.
+def _family_for(
+    db: Session, user_id: int, whisper_model: str | None, enabled: frozenset[str]
+) -> str:
+    """The family a file asks the engine for: its named model's catalog family, else the user's.
 
-    ``auto`` (the deployment default) maps to Whisper; ``parakeet`` is only ever the user's or
-    the deployment's explicit choice, or a named Parakeet model.
+    ``auto`` stays ``auto`` while both families are enabled, so the engine picks per file:
+    Parakeet when it transcribes the language, Whisper otherwise (``asr.family`` AUTO, the
+    language-ID routing of the wave-2 plan section 12). It needs both because the engine cannot
+    send a file to a family this deployment has not enabled; with either off, ``auto`` is
+    Whisper (refused when Whisper is not enabled on the engine either).
     """
     named = local_asr_catalog.find(whisper_model) if whisper_model else None
     if named is not None:
         return named.family
-    chosen = _get_user_transcription_settings(db, user_id)["asr_family"]
-    return "parakeet" if chosen == "parakeet" else "whisper"
+    chosen: str = _get_user_transcription_settings(db, user_id)["asr_family"]
+    if chosen == "auto":
+        return "auto" if {"parakeet", "whisper"} <= enabled else "whisper"
+    return chosen
 
 
 def resolve_engine_route(
@@ -93,8 +100,9 @@ def resolve_engine_route(
     """
     if plan.transcription.engine != "local_gpu":
         return None
-    family = _family_for(db, user_id, whisper_model)
-    if family not in enabled_families(db):
+    enabled = enabled_families(db)
+    family = _family_for(db, user_id, whisper_model, enabled)
+    if family != "auto" and family not in enabled:
         raise DispatchBlockedError(
             detail={
                 "code": ASR_FAMILY_UNAVAILABLE,

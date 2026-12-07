@@ -1,4 +1,4 @@
-//! The `Media` service over the shared media child: `Probe`, `Thumbnail`, `Render`, `Stitch`,
+//! The `MediaService` over the shared media child: `Probe`, `Thumbnail`, `Render`, `Stitch`,
 //! `Waveform`.
 //!
 //! Each RPC checks `required_features`, waits for the ffmpeg check, opens the source the way a

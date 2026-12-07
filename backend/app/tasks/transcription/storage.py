@@ -137,6 +137,7 @@ def update_media_file_transcription_status(
     diarization_engine: str | None = None,
     diarization_execution: str | None = None,
     diarization_merge: str | None = None,
+    asr_routing: str | None = None,
 ) -> None:
     """
     Update media file with transcription completion metadata.
@@ -247,6 +248,7 @@ def update_media_file_transcription_status(
         diarization_engine=diarization_engine,
         diarization_execution=diarization_execution,
         diarization_merge=diarization_merge,
+        asr_routing=asr_routing,
     )
     db.commit()
     logger.info(f"Updated media file {file_id} transcription status")

@@ -4,8 +4,8 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, ParakeetModelConfig,
-    Residency, TextRole,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, DecodeConfig, EngineConfig, EngineRole, LidConfig,
+    ParakeetModelConfig, Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -99,29 +99,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     k.at_least_one("pipeline.edges.fetch_decode", e.fetch_decode.into());
     k.at_least_one("pipeline.edges.decode_diar", e.decode_diar.into());
     k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
-    let d = &c.decode;
-    k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
-    k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
-    k.range(
-        "decode.first_audio_timeout_s",
-        d.first_audio_timeout_s,
-        1,
-        600,
-    );
-    if d.min_rt_factor <= 0.0 || !d.min_rt_factor.is_finite() {
-        k.fail(
-            "decode.min_rt_factor",
-            d.min_rt_factor,
-            "must be a positive number",
-        );
-    }
-    k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
-    k.range(
-        "decode.input_spool_max_mib",
-        d.input_spool_max_mib,
-        1,
-        1 << 30,
-    );
+    decode(k, &c.decode);
     k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
     let s = &c.server;
     k.bind("server.http_bind", &s.http_bind);
@@ -174,11 +152,56 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
             "parakeet-tdt-0_6b-v3",
             &c.models.parakeet_tdt_0_6b_v3.batching,
         ),
+        (
+            "parakeet-tdt-0_6b-v2",
+            &c.models.parakeet_tdt_0_6b_v2.batching,
+        ),
     ] {
         batching(k, &format!("models.{id}.batching"), b);
     }
     runtimes(k, c);
-    parakeet(k, &c.models.parakeet_tdt_0_6b_v3);
+    parakeet(k, "parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3);
+    parakeet(k, "parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2);
+    lid(k, &c.lid);
+}
+
+/// The decode child: concurrency, read size, the first-audio and speed watchdogs, its
+/// address space and the input spool cap.
+fn decode(k: &mut Checker<'_>, d: &DecodeConfig) {
+    k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
+    k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
+    k.range(
+        "decode.first_audio_timeout_s",
+        d.first_audio_timeout_s,
+        1,
+        600,
+    );
+    if d.min_rt_factor <= 0.0 || !d.min_rt_factor.is_finite() {
+        k.fail(
+            "decode.min_rt_factor",
+            d.min_rt_factor,
+            "must be a positive number",
+        );
+    }
+    k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
+    k.range(
+        "decode.input_spool_max_mib",
+        d.input_spool_max_mib,
+        1,
+        1 << 30,
+    );
+}
+
+/// `lid.min_confidence` is a probability and the probe count is small.
+fn lid(k: &mut Checker<'_>, l: &LidConfig) {
+    if !(l.min_confidence > 0.0 && l.min_confidence <= 1.0) {
+        k.fail(
+            "lid.min_confidence",
+            l.min_confidence,
+            "must be a probability above 0 and at most 1",
+        );
+    }
+    k.range("lid.verify_probes", l.verify_probes.into(), 0, 8);
 }
 
 /// Each model names a runtime of its family, and the native lane is a shape the device search
@@ -214,19 +237,24 @@ fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
             "must name the exported model directory",
         );
     }
-    if c.models.parakeet_tdt_0_6b_v3.backend != AsrRuntime::Scriptrs {
-        k.fail(
-            "models.parakeet-tdt-0_6b-v3.backend",
-            format!("{:?}", c.models.parakeet_tdt_0_6b_v3.backend).to_lowercase(),
-            "Parakeet runs on \"scriptrs\"",
-        );
+    for (id, m) in [
+        ("parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3),
+        ("parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2),
+    ] {
+        if m.backend != AsrRuntime::Scriptrs {
+            k.fail(
+                &format!("models.{id}.backend"),
+                format!("{:?}", m.backend).to_lowercase(),
+                "Parakeet runs on \"scriptrs\"",
+            );
+        }
     }
 }
 
 /// scriptrs refuses `decoder_rows < max_batch` and `min_batch > max_batch` at its first request;
 /// here they fail at load. The slice bounds keep a slice's host `f32` and the cut window sane.
-fn parakeet(k: &mut Checker<'_>, m: &ParakeetModelConfig) {
-    let p = "models.parakeet-tdt-0_6b-v3";
+fn parakeet(k: &mut Checker<'_>, id: &str, m: &ParakeetModelConfig) {
+    let p = &format!("models.{id}");
     let s = &m.scriptrs;
     for (key, v) in [
         ("decoder_rows", s.decoder_rows),

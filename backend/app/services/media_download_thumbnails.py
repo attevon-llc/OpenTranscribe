@@ -169,7 +169,7 @@ def _get_thumbnail_with_fallback(
 
     The source thumbnail pull is attempted inline because it's a single ~60 KB request to the
     upstream CDN, faster than a Celery round trip. When it fails, ``generate_thumbnail_task``
-    is queued: the engine draws a frame from the stored object (``Media.Thumbnail``), so the
+    is queued: the engine draws a frame from the stored object (``MediaService.Thumbnail``), so the
     download worker never decodes video.
 
     Args:

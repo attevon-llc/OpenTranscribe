@@ -34,6 +34,8 @@ pub struct EngineConfig {
     pub models: ModelsConfig,
     /// The voice activity model every ASR job is windowed with.
     pub vad: VadConfig,
+    /// Language identification, which routes a job to Parakeet or to Whisper.
+    pub lid: LidConfig,
     /// The `Text` service: roles and admission.
     pub text: TextConfig,
     /// The CPU the engine may take from the machine it shares.
@@ -95,6 +97,19 @@ pub struct CpuBudgetConfig {
 pub struct VadConfig {
     /// faster-whisper 1.2.1's `silero_vad_v6.onnx`, checked by sha256 when it loads.
     pub model: String,
+}
+
+/// Language-ID routing (wave-2 plan section 12): Parakeet runs only for a language it has, so a
+/// job that could run on it is first checked with Whisper's language identification.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LidConfig {
+    /// A language counts as identified when its probability is at least this; below it the job
+    /// goes to Whisper (`auto`) or follows the request's `on_unsupported`.
+    pub min_confidence: f32,
+    /// Probes spread over the recording that can overturn a route to Parakeet (the job moves to
+    /// Whisper when most of them name a language outside Parakeet's set); 0 for none.
+    pub verify_probes: u32,
 }
 
 /// The `Text` service (full-pipeline plan sections 3.4 and 10.1).
@@ -395,15 +410,18 @@ pub struct ModelsConfig {
     /// Whisper large-v3-turbo (the default Whisper model).
     #[serde(rename = "whisper-large-v3-turbo")]
     pub whisper_large_v3_turbo: WhisperModelConfig,
-    /// Parakeet TDT 0.6B v3 (the default Parakeet model).
+    /// Parakeet TDT 0.6B v3 (the default Parakeet model, 25 European languages).
     #[serde(rename = "parakeet-tdt-0_6b-v3")]
     pub parakeet_tdt_0_6b_v3: ParakeetModelConfig,
+    /// Parakeet TDT 0.6B v2 (English only), served when it is named.
+    #[serde(rename = "parakeet-tdt-0_6b-v2")]
+    pub parakeet_tdt_0_6b_v2: ParakeetModelConfig,
 }
 
 impl ModelsConfig {
     /// Every model table, with its id: the registry's view of the config.
     #[must_use]
-    pub fn placements(&self) -> [(&'static str, Residency, &VramLease); 3] {
+    pub fn placements(&self) -> [(&'static str, Residency, &VramLease); 4] {
         [
             (
                 "speakrs-community1",
@@ -419,6 +437,11 @@ impl ModelsConfig {
                 "parakeet-tdt-0_6b-v3",
                 self.parakeet_tdt_0_6b_v3.residency,
                 &self.parakeet_tdt_0_6b_v3.vram,
+            ),
+            (
+                "parakeet-tdt-0_6b-v2",
+                self.parakeet_tdt_0_6b_v2.residency,
+                &self.parakeet_tdt_0_6b_v2.vram,
             ),
         ]
     }

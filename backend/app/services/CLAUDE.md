@@ -167,9 +167,9 @@ tasks should stay thin and call in here.
   it before this).
 - **Browser playback renditions** — `playback_rendition.py`. Every format is accepted, but
   AIFF, WMA, ALAC, AC-3, MP2 and ADPCM audio, and AVI/WMV/MPEG/TS/FLV/3GP/MPEG-4-Part-2/
-  Theora video, don't play in Firefox or Chromium. The engine probes the original (`Media.Probe`)
+  Theora video, don't play in Firefox or Chromium. The engine probes the original (`MediaService.Probe`)
   and, only for those, `media.create_playback_rendition` (CPU queue) has it encode an AAC/M4A
-  copy (`Media.Render`; thumbnails: `Media.Thumbnail`; no backend ffmpeg) stored at
+  copy (`MediaService.Render`; thumbnails: `MediaService.Thumbnail`; no backend ffmpeg) stored at
   `<storage_path>.playback.m4a` and recorded in `media_file.playback_path`. For video, the copy is the audio track only.
   `resolve_playback` is the one place that picks what plays; `/stream-url` and the
   speaker-preview URL both call it. The playability tables were measured with Playwright

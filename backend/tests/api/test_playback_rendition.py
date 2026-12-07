@@ -5,7 +5,7 @@ The player sat at 00:00, because Firefox and Chromium cannot decode them (issue 
 matrix). Nothing produced a playable copy. The only ffmpeg transcodes were download-only.
 
 Every fixture is a real file that ffmpeg generates at test time (WebM is remuxed from a\ncommitted fixture: the shipped ffmpeg has no VP9 encoder, see ``tests/fixtures/ffmpeg_encoders.py``). Since v0.8.0 the
-probe and the encode run in the engine (``Media.Probe``, ``Media.Render``; DR-4). Here a
+probe and the encode run in the engine (``MediaService.Probe``, ``MediaService.Render``; DR-4). Here a
 reference engine (:class:`ReferenceMediaEngine`) answers them from the real files with ffprobe
 and v0.7.0's encode command, so the playability rules are still exercised against real probe
 output, not hand-written dicts; that the engine's own probe names containers and codecs as
@@ -158,7 +158,7 @@ def _reply_from_ffprobe(data: dict) -> pb.ProbeResponse:
 
 
 class ReferenceMediaEngine(FakeMediaEngine):
-    """``Media.Probe`` and ``Media.Render`` answered from the real file the URL names.
+    """``MediaService.Probe`` and ``MediaService.Render`` answered from the real file the URL names.
 
     The probe is ffprobe's; the rendition is v0.7.0's encode command, which the engine's
     recipe reproduces (``ffmpeg/args.rs``). URLs are ``fake://<object name>`` into the store.

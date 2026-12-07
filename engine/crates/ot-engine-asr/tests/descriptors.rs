@@ -30,6 +30,11 @@ fn descriptors_min_fixture_parses() -> Result<(), DescriptorError> {
     assert_eq!(parakeet.timing_offset_ms, -40);
     assert!(matches!(&parakeet.languages, LanguageSet::Codes(c) if c.len() == 25));
     assert_eq!(parakeet.licence.id, "CC-BY-4.0");
+    assert!(parakeet.speaks("de") && !parakeet.speaks("ja"));
+    assert!(
+        turbo.speaks("ja"),
+        "a named set is every language of the family"
+    );
 
     assert_eq!(
         d.by_engine_id("nope"),

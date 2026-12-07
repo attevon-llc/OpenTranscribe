@@ -157,7 +157,7 @@ impl AudioIngest {
         &self.runner
     }
 
-    /// Opens `source` the way a job's fetch stage does (scratch root, URL fence), for the `Media`
+    /// Opens `source` the way a job's fetch stage does (scratch root, URL fence), for the `MediaService`
     /// RPCs.
     ///
     /// # Errors
@@ -241,7 +241,7 @@ impl AudioIngest {
         Ok((waveforms(&decoded), decoded.facts.audio_s))
     }
 
-    /// The child's limits for one `Media` RPC: the CPU limit of an unknown duration, the
+    /// The child's limits for one `MediaService` RPC: the CPU limit of an unknown duration, the
     /// configured address space, and the request's deadline as wall clock.
     #[must_use]
     pub fn limits(&self, deadline: Duration) -> Limits {

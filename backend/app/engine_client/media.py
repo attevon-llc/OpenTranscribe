@@ -1,4 +1,4 @@
-"""The backend's calls to the engine's ``Media`` service: probe, thumbnail, rendition, WAV, stitch, waveform.
+"""The backend's calls to the engine's ``MediaService``: probe, thumbnail, rendition, WAV, stitch, waveform.
 
 Since v0.8.0 the engine is the only process that runs ffmpeg on an uploaded file (decision record
 DR-4: the pinned ffmpeg CLI in a sandboxed child, ``engine/crates/ot-engine-audio/src/ffmpeg``).
@@ -86,7 +86,7 @@ class ProbedMedia:
 
 @dataclass(frozen=True)
 class Waveform:
-    """The stored waveform peaks of one audio track (``Media.Waveform``).
+    """The stored waveform peaks of one audio track (``MediaService.Waveform``).
 
     ``peaks`` is keyed ``small`` / ``medium`` / ``large``, as a job result's waveform; each
     value carries ``data`` (0 to 255), ``samples``, ``duration`` and ``sample_rate``.
@@ -155,7 +155,7 @@ def _call[Req, Reply](send: Callable[..., Reply], request: Req, timeout_s: float
 
 
 def probe(source: pb.Source, *, timeout_s: float) -> ProbedMedia:
-    """The container header of the media (``Media.Probe``).
+    """The container header of the media (``MediaService.Probe``).
 
     Raises:
         MediaUnavailableError: No engine serves ``media.probe``.
@@ -199,7 +199,7 @@ def _probed_stream(s: pb.MediaStream) -> ProbedStream:
 
 
 def thumbnail(source: pb.Source, settings: ThumbnailSettings, *, timeout_s: float) -> bytes | None:
-    """One WebP thumbnail (``Media.Thumbnail``); ``None`` when the media has no frame.
+    """One WebP thumbnail (``MediaService.Thumbnail``); ``None`` when the media has no frame.
 
     Raises:
         MediaUnavailableError: No engine serves ``media.thumbnail``.
@@ -227,7 +227,7 @@ def render_rendition(
     bitrate_kbps: int,
     timeout_s: float,
 ) -> int:
-    """Write an AAC/M4A playback rendition to ``out`` (``Media.Render``); its size in bytes.
+    """Write an AAC/M4A playback rendition to ``out`` (``MediaService.Render``); its size in bytes.
 
     The size and SHA-256 the engine reports on the last chunk are checked against what arrived.
 
@@ -248,7 +248,7 @@ def render_rendition(
 def render_wav(
     source: pb.Source, out: BinaryIO, *, audio_stream_index: int | None, timeout_s: float
 ) -> int:
-    """Write the audio track as a 16 kHz mono 16-bit WAV to ``out`` (``Media.Render``).
+    """Write the audio track as a 16 kHz mono 16-bit WAV to ``out`` (``MediaService.Render``).
 
     The recording diarization and cloud providers read. A track the file lacks is an
     ``EngineMediaError`` with its fixed sentence, as every decode.
@@ -265,7 +265,7 @@ def render_wav(
 
 
 def stitch(parts: Iterable[str], out: BinaryIO, *, extension: str, timeout_s: float) -> int:
-    """Join the scratch files ``parts`` in order into ``out`` (``Media.Stitch``).
+    """Join the scratch files ``parts`` in order into ``out`` (``MediaService.Stitch``).
 
     Args:
         parts: Paths of the parts under the shared scratch volume, in playing order.
@@ -287,7 +287,7 @@ def stitch(parts: Iterable[str], out: BinaryIO, *, extension: str, timeout_s: fl
 
 
 def waveform(source: pb.Source, *, audio_stream_index: int | None, timeout_s: float) -> Waveform:
-    """The stored waveform peaks of one audio track (``Media.Waveform``).
+    """The stored waveform peaks of one audio track (``MediaService.Waveform``).
 
     Args:
         source: Where the engine reads the media.

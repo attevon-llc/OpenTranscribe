@@ -1,0 +1,6 @@
+/* Active-word highlight (CSS Custom Highlight API). Loaded by lib/transcriptCore/wordHighlight.ts,
+   so only the routes that highlight words pay for it. The range paints a background only: text
+   colour, weight and size are unchanged, so nothing reflows. */
+::highlight(ot-active-word) {
+  background-color: var(--highlight-word-bg);
+}

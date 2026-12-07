@@ -929,7 +929,7 @@ message RedactRequest {
   repeated string required_features = 13;
 }
 
-// What `Media.Probe` reads.
+// What `MediaService.Probe` reads.
 message ProbeRequest {
   // The media file's public UUID.
   string file_ref = 1;
@@ -1004,7 +1004,7 @@ message ProbeResponse {
   map<string, string> tags = 7;
 }
 
-// What `Media.Thumbnail` draws: the caller's thumbnail settings, applied as given.
+// What `MediaService.Thumbnail` draws: the caller's thumbnail settings, applied as given.
 message ThumbnailRequest {
   // The media file's public UUID.
   string file_ref = 1;
@@ -1034,7 +1034,7 @@ message ThumbnailResponse {
   bytes webp = 1;
 }
 
-// The file `Media.Render` writes.
+// The file `MediaService.Render` writes.
 enum RenderKind {
   // Refused with INVALID_ARGUMENT.
   RENDER_KIND_UNSPECIFIED = 0;
@@ -1044,7 +1044,7 @@ enum RenderKind {
   RENDER_KIND_WAV_16K_MONO = 2;
 }
 
-// What `Media.Render` writes.
+// What `MediaService.Render` writes.
 message RenderRequest {
   // The media file's public UUID.
   string file_ref = 1;
@@ -1062,7 +1062,7 @@ message RenderRequest {
   RenderKind kind = 7;
 }
 
-// What `Media.Stitch` joins.
+// What `MediaService.Stitch` joins.
 message StitchRequest {
   // The parts in order, each a `scratch_path` source under the engine's scratch root; at most
   // 256.
@@ -1076,7 +1076,7 @@ message StitchRequest {
   repeated string required_features = 4;
 }
 
-// What `Media.Waveform` draws.
+// What `MediaService.Waveform` draws.
 message WaveformRequest {
   // The media file's public UUID.
   string file_ref = 1;
@@ -1098,7 +1098,7 @@ message WaveformResponse {
   double audio_duration_s = 2;
 }
 
-// One chunk of the file `Media.Render` wrote, in order.
+// One chunk of the file `MediaService.Render` wrote, in order.
 message RenderResponse {
   // The next bytes of the file.
   bytes data = 1;
@@ -1110,7 +1110,7 @@ message RenderResponse {
   string sha256 = 4;
 }
 
-// One chunk of the file `Media.Stitch` wrote, in order.
+// One chunk of the file `MediaService.Stitch` wrote, in order.
 message StitchResponse {
   // The next bytes of the file.
   bytes data = 1;

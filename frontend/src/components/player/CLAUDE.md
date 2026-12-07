@@ -25,6 +25,9 @@ elements' API: they render their own `<video>`/`<audio>` and take a `PlayerHandl
 - `CaptionOverlay.svelte` — draws the showing track's active cues from `getCueAsHTML()`, so the
   server's `<c.speaker>` keeps its colour in Firefox (`::cue(.speaker)` is unsupported there);
   hides the browser's own cue painting with `video::cue { visibility: hidden }`.
+- `PlayerStatusOverlay.svelte` — the media-area status (preparing, busy, unavailable, audio only,
+  transcoded); state names are mapped in one file, `lib/player/playerStatus.ts`. Pointer-transparent
+  except its retry/download action. Hosted by `FilePlayer` today (a wrapper over `VideoPlayer`).
 - `MiniPlayer.svelte` — the floating search / speaker preview (`FloatingPreviewPlayer`).
   `<audio-player>` or `<video-player>` around our own `<audio>`/`<video>`; play, time,
   timeline, mute, volume (audio only, as before), a speed menu (0.5x to 4x) and fullscreen

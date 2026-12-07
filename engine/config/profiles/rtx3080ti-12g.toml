@@ -148,3 +148,22 @@ max_batch = 32
 # and raised compute p95 (65 ms at 0 ms, up to 160 ms at 5 ms with cap 2); a file's windows
 # arrive together, so 0, Triton's default.
 max_queue_delay_us = 0
+
+[models.parakeet-tdt-0_6b-v2.vram]
+# S7, 2026-12-05, measured by the size of the pinned scriptrs bundle (avencera/parakeet-tdt-0.6b-v2-cuda
+# at ff259a90, model.safetensors 2,471,715,672 B in FP32) held as FP16, scriptrs' default encoder
+# precision: 1178 MiB, inside v3's 1200 MB lease.
+weights_mb = 1200
+# S7, 2026-12-05, measured by v3's run (`spike-batching-asr ... scriptrs --model v3`: process peak
+# 3774 MiB minus the weights). v2 runs the same scriptrs scheduler at the same cache budget, so it
+# takes v3's figure; the same run with `--model v2` has not been made.
+workspace_mb = 2580
+
+[models.parakeet-tdt-0_6b-v2.batching]
+# S14, 2026-12-05, measured by v3's `spike-batching-asr` run (see the v3 table above): 32 windows
+# is the saturated cap of scriptrs' scheduler, which v2 shares; not re-run for v2.
+preferred_batch_sizes = [32]
+# S14, 2026-12-05, measured by the same v3 run: 32.
+max_batch = 32
+# S14, 2026-12-05, measured by the same v3 run: a delay formed no batch, so 0, Triton's default.
+max_queue_delay_us = 0

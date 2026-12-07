@@ -21,6 +21,29 @@ Only models on this list can be downloaded or selected. Typing a Hugging Face re
 - **Parakeet** is the fastest; files in a language it does not cover go to Whisper.
 - **Whisper** covers about 99 languages and is the only family that translates to English.
 
+### How a file is routed
+
+Parakeet has no "I do not know this language" answer: given Japanese it writes fluent, wrong text. So whenever Parakeet could transcribe a file, the server first identifies the spoken language with Whisper (the first 30 seconds of speech, then three more samples spread over the recording) and runs Parakeet only for a language it has:
+
+| You chose | The file | Result | Shown as |
+|---|---|---|---|
+| Whisper | any | Whisper | your choice |
+| Auto | translate to English | Whisper | "Translating to English needs Whisper" |
+| Auto | a language you set that Parakeet lacks | Whisper, without a language check | "You set a language that Parakeet does not support" |
+| Auto | Parakeet's language, identified with confidence | Parakeet | speed |
+| Auto or Parakeet | another language, identified with confidence | Whisper | "The language of this file is not supported by Parakeet" |
+| Auto or Parakeet | language not identified with confidence | Whisper | "The language could not be identified with confidence" |
+| Auto or Parakeet | most of the later samples name a language Parakeet lacks | Whisper | "A later check of the audio found a different language" |
+
+The Whisper fallback is the default. A model you name for one file is the exception: if you pick a Parakeet model for a file and its language is not one the model has, the file fails with a message that says so instead of being transcribed by a model you did not pick. The result is the same shape either way: words with start and end times, assigned to speakers by the same step, so transcripts, search and exports do not depend on which family ran. The file's **Processing** section names the family and, when Whisper ran where Parakeet could have, why. A language identification counts as confident from a probability of 0.5 (`[lid] min_confidence` in the engine configuration); this value has not yet been tuned on non-European speech. A language change after the first minutes is only caught by the three samples, not per passage.
+
+The two Parakeet models and their languages, as NVIDIA's model cards list them:
+
+- **Parakeet TDT 0.6B v3** ([model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)): 25 European languages: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish, Russian and Ukrainian. It is the model used when you choose Parakeet or Auto.
+- **Parakeet TDT 0.6B v2** ([model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)): English only. Choose it for one file from the model list on upload or reprocess.
+
+Both are CC-BY-4.0.
+
 An administrator can set the deployment default under the transcription defaults; your own choice wins. The choice only takes effect where the engine backend serves transcription. On a server that still transcribes with the single Whisper model an administrator pinned, the options are disabled and say so.
 
 ## Choose a model for one file

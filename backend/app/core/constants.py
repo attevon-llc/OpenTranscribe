@@ -29,7 +29,7 @@ THUMBNAIL_MAX_SEEK_SECONDS = 30.0  # Never seek deeper than this, however long t
 THUMBNAIL_SAMPLE_FPS = 2  # Candidate frames per second of media
 THUMBNAIL_CANDIDATE_FRAMES = 20  # Batch size handed to the ``thumbnail`` filter (10 s window)
 THUMBNAIL_BLACK_PERCENT = 98  # A frame at least this % black is not a candidate (blackframe)
-# The engine draws the thumbnail (Media.Thumbnail); a slow source read fails it, not the upload.
+# The engine draws the thumbnail (MediaService.Thumbnail); a slow source read fails it, not the upload.
 THUMBNAIL_ENGINE_TIMEOUT_S = 120.0
 
 # Speaker matching confidence thresholds

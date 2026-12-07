@@ -217,7 +217,7 @@ def media_probe_from_engine(probed: engine_media.ProbedMedia) -> MediaProbe:
 
 
 def probe_media(presigned_url: str) -> MediaProbe:
-    """Probe the original behind ``presigned_url`` in the engine (``Media.Probe``).
+    """Probe the original behind ``presigned_url`` in the engine (``MediaService.Probe``).
 
     Raises:
         RuntimeError: The engine could not probe it (no engine, or the file is unreadable).
@@ -247,7 +247,7 @@ def encode_audio_rendition(
     probe: MediaProbe,
     audio_stream_index: int | None = None,
 ) -> None:
-    """Have the engine encode the rendition of one audio track (``Media.Render``) to a file.
+    """Have the engine encode the rendition of one audio track (``MediaService.Render``) to a file.
 
     The engine runs v0.7.0's command: AAC, ``-aac_coder fast`` (measured on a 60-minute
     44.1 kHz stereo AIFF: 56 s against 157 s for the default coder at the same bitrate),

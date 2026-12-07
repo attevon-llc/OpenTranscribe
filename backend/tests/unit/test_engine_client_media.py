@@ -1,6 +1,6 @@
 """``engine_client.media``: the backend's only way to probe, thumbnail, render, stitch and draw media.
 
-Against the fake ``Media`` service (``fixtures/fake_media_engine.py``): the reply mapping, the
+Against the fake ``MediaService`` (``fixtures/fake_media_engine.py``): the reply mapping, the
 size-and-digest check of every file stream, and the refusal when no engine serves the feature. The real
 child is proven by the engine's own tests (``ot-engine-audio/tests/ffmpeg_media.rs``).
 """

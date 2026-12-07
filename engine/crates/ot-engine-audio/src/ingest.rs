@@ -108,7 +108,7 @@ impl Fetched {
         self.size
     }
 
-    /// The opened source, for a reader other than the decode stage (the `Media` RPCs).
+    /// The opened source, for a reader other than the decode stage (the `MediaService` RPCs).
     pub fn source(&self) -> Arc<dyn MediaSource> {
         Arc::clone(&self.source)
     }

@@ -66,7 +66,7 @@ def _names(stages) -> list[str]:
 def test_by_default_every_family_is_enabled_and_the_chain_is_the_engines(settings_map):
     plan = make_plan("local_gpu")
     route = resolve_engine_route(_DB, plan, whisper_model=None)
-    assert route == EngineRoute(family="whisper", explicit_model=False)
+    assert route == EngineRoute(family="auto", explicit_model=False)
     stages = dispatch._transcribe_stages(plan, route, 2, 3)
     assert _names(stages) == ["transcription.engine_job", "transcription.engine_save"]
     assert [s.options["queue"] for s in stages] == [CeleryQueues.ENGINE, CeleryQueues.CPU]
@@ -197,12 +197,39 @@ def test_the_users_parakeet_family_is_refused_when_parakeet_is_not_enabled(
     assert err.value.status_code == 409
 
 
-@pytest.mark.parametrize("family", ["auto", "whisper"])
-def test_auto_and_whisper_families_route_to_whisper(settings_map, user_family, family):
+def test_the_whisper_family_routes_to_whisper_even_when_parakeet_is_enabled(
+    settings_map, user_family
+):
     settings_map.update({"engine.engine_families": "parakeet,whisper"})
-    user_family["asr_family"] = family
+    user_family["asr_family"] = "whisper"
     route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
     assert route == EngineRoute(family="whisper", explicit_model=False)
+
+
+def test_auto_lets_the_engine_pick_the_family_per_file_once_parakeet_is_enabled(
+    settings_map, user_family
+):
+    settings_map.update({"engine.engine_families": "parakeet,whisper"})
+    user_family["asr_family"] = "auto"
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert route == EngineRoute(family="auto", explicit_model=False)
+
+
+def test_auto_is_whisper_while_parakeet_is_not_enabled(settings_map, user_family):
+    settings_map.update({"engine.engine_families": "whisper"})
+    user_family["asr_family"] = "auto"
+    route = resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert route == EngineRoute(family="whisper", explicit_model=False)
+
+
+def test_auto_with_only_parakeet_enabled_is_refused_for_lack_of_a_whisper_fallback(
+    settings_map, user_family
+):
+    settings_map.update({"engine.engine_families": "parakeet"})
+    user_family["asr_family"] = "auto"
+    with pytest.raises(DispatchBlockedError) as err:
+        resolve_engine_route(_DB, make_plan("local_gpu"), whisper_model=None)
+    assert err.value.status_code == 409
 
 
 def test_a_model_named_for_the_file_wins_over_the_users_family(settings_map, user_family):

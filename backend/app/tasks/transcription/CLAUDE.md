@@ -179,7 +179,9 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   `services/engine_switch.enabled_families` also requires the engine secret to be mounted, so a
   deployment without an engine never routes to one. Only `local_gpu` transcription is a candidate;
   CPU models and cloud providers keep their own links. A Parakeet model while Parakeet is not
-  enabled is refused at dispatch: 409 `asr_family_unavailable`.
+  enabled is refused at dispatch: 409 `asr_family_unavailable`. The family sent is the user's `asr_family`: `auto` stays
+  `auto` when both `parakeet` and `whisper` are enabled and the engine picks per file by
+  language (`services/asr/CLAUDE.md`), else it is `whisper`.
 - **Chain:** `preprocess` (lite: no ffmpeg WAV, no temp object, no waveform task) -> `engine_job`
   (queue `engine`, consumed by `celery-cloud-asr-worker`; a gRPC stream, no GPU slot, heartbeat,
   cancel poll, typed failures in `engine_client/errors.py`) -> `engine_save` (cpu: the SAME

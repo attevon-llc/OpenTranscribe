@@ -1,4 +1,4 @@
-"""A fake engine ``Media`` service: the client surface of ``engine_client.media``, no ffmpeg.
+"""A fake engine ``MediaService``: the client surface of ``engine_client.media``, no ffmpeg.
 
 Probes, thumbnails, playback renditions, WAVs, stitches and waveforms run in the engine's
 sandboxed ffmpeg child (DR-4); the backend reaches them through ``app.engine_client.media``,
@@ -30,7 +30,7 @@ FAKE_WEBP = b"RIFF\x1a\x00\x00\x00WEBPVP8 fake-frame"
 
 @dataclass
 class FakeMediaEngine:
-    """Scripted answers of the ``Media`` service.
+    """Scripted answers of the ``MediaService``.
 
     Attributes:
         features: What ``capacity`` advertises.

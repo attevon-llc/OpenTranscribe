@@ -620,7 +620,10 @@ def test_every_store_name_minted_under_backend_tests_is_registered() -> None:
             key = f"{path.relative_to(_REPO_ROOT)}:{lineno}"
             if not _registered(plane, sample) and key not in _NOT_SWEPT:
                 unregistered[key] = f"{plane} {sample!r}"
-    assert {"index", "pipeline", "bucket", "tmp-prefix", "speaker-base"} <= seen_planes, (
+    # No test mints a named ingest pipeline any more (b35a57915 seeds the hybrid indexes through the
+    # engine), so "pipeline" is not demanded of the real tree; the synthetic source in
+    # test_the_registration_scanner_fires_on_each_plane keeps the scanner honest on that plane.
+    assert {"index", "bucket", "tmp-prefix", "speaker-base"} <= seen_planes, (
         f"the scan stopped seeing a whole plane ({seen_planes}); it matches nothing there"
     )
     assert unregistered == {}, (

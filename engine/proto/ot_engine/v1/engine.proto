@@ -626,6 +626,9 @@ message Provenance {
   string embedding_math = 9;
   // Embedding window rule, `tile_to_10s` or `native_length`.
   string embed_window_rule = 10;
+  // The task the recogniser ran: the request's, unless the family cannot do it (a family
+  // without translation transcribes, and `asr_routing_reason` says why).
+  AsrTask asr_task = 11;
 }
 
 // Per-job measurements (the per-job home of the efficiency budgets).

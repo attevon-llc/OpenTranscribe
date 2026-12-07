@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use ot_engine_asr::{
     AsrBackend, AsrOptions, LanguageIdentifier, ModelDescriptor, PcmRead, PcmSource, Segment,
-    Submission, WindowSpec, window_channel,
+    Submission, Task, WindowSpec, window_channel,
 };
 use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
@@ -24,6 +24,8 @@ pub struct Transcript {
     pub language: String,
     /// Every window's segments, in order.
     pub segments: Vec<pb::Segment>,
+    /// The task the decoder ran (`Provenance.asr_task`).
+    pub task: pb::AsrTask,
 }
 
 /// The loaded model, its language identification and the VAD it windows by.
@@ -107,10 +109,18 @@ impl Recogniser {
             language: Some(language.clone()),
             ..opts
         };
+        let task = match opts.task {
+            Task::Translate => pb::AsrTask::Translate,
+            Task::Transcribe => pb::AsrTask::Transcribe,
+        };
         let segments = self.decode(ctx, pcm, opts, windows).await?;
         ctx.meter
             .add_stage(StageName::Asr, started.elapsed().as_secs_f64());
-        Ok(Transcript { language, segments })
+        Ok(Transcript {
+            language,
+            segments,
+            task,
+        })
     }
 
     async fn plan(

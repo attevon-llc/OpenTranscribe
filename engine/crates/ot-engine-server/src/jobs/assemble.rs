@@ -38,10 +38,13 @@ impl AssembleStage {
             (Some(diar), true) => diar.clone(),
             _ => self.base.clone(),
         };
-        if let (Some((provider, model)), Some((_, reason))) = (&self.asr, &worked.transcript) {
+        if let (Some((provider, model)), Some((transcript, reason))) =
+            (&self.asr, &worked.transcript)
+        {
             p.asr_provider.clone_from(provider);
             p.asr_model.clone_from(model);
             p.asr_routing_reason.clone_from(reason);
+            p.asr_task = transcript.task.into();
         }
         p
     }

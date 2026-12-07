@@ -90,6 +90,7 @@ pub struct Bound {
     http_router: axum::Router,
     grpc_extra: tonic::service::Routes,
     secret: Secret,
+    live: Option<crate::live::LiveMount>,
 }
 
 async fn listen(addr: SocketAddr) -> Result<TcpListener, ServeError> {
@@ -115,6 +116,7 @@ pub async fn bind(
         config_sha256: settings.config_sha256.clone(),
         engine_version: env!("CARGO_PKG_VERSION").to_owned(),
     }));
+    let live = crate::live::mount(&settings.config.live, &metrics, &secret);
     let readiness = Readiness::new();
     let admission = Admission::new(
         settings.admission,
@@ -147,11 +149,7 @@ pub async fn bind(
         oip,
         card: _,
     } = components;
-    let mut served = vec!["admin.capacity", "jobs.forget"];
-    if job_pipeline.is_some() {
-        served.push("result.chunked");
-    }
-    served.extend(features);
+    let served = served_features(job_pipeline.is_some(), features, live.as_ref());
     let jobs = job_pipeline.map(|pipeline| {
         JobRegistry::start(
             settings.registry.clone(),
@@ -181,18 +179,23 @@ pub async fn bind(
         health,
         not_ready,
         oip: crate::oip::Repository::new(oip),
+        live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
     });
     let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
     let http_router = standard_routes(&shared, &settings, http_routes, transcription_models)
         .await
         .map(|r| r.merge(http::openai::models::router(listed(openai_models))))
         .map_err(ServeError::Register)?;
-    let http_router = http::router(
+    let mut http_router = http::router(
         Arc::clone(&shared),
         http_router,
         secret.clone(),
         settings.compat_routes_require_secret,
     );
+    if let Some(m) = &live {
+        // Not behind the internal secret: the live token authenticates the browser.
+        http_router = http_router.merge(m.router.clone());
+    }
     Ok(Bound {
         settings,
         shared,
@@ -201,7 +204,26 @@ pub async fn bind(
         http_router,
         grpc_extra,
         secret,
+        live,
     })
+}
+
+/// The features this process advertises: the always-on ones, chunked results when jobs run, what
+/// the registrations added, and the live kinds that can open a session.
+fn served_features(
+    jobs_run: bool,
+    registered: Vec<&'static str>,
+    live: Option<&crate::live::LiveMount>,
+) -> Vec<&'static str> {
+    let mut served = vec!["admin.capacity", "jobs.forget"];
+    if jobs_run {
+        served.push("result.chunked");
+    }
+    served.extend(registered);
+    if let Some(m) = live {
+        served.extend(m.features());
+    }
+    served
 }
 
 /// The models of `GET /v1/models`, served since now.
@@ -308,6 +330,7 @@ impl Bound {
             http_router,
             grpc_extra,
             secret,
+            live,
         } = self;
         let stop = CancellationToken::new();
         let tasks = TaskTracker::new();
@@ -333,6 +356,9 @@ impl Bound {
             "grpc",
             grpc::serve(grpc, parts, stop.clone().cancelled_owned()),
         ));
+        if let Some(m) = &live {
+            m.spawn_background(&tasks, &stop);
+        }
         tasks.close();
 
         if let Some(reason) = &shared.not_ready {
@@ -349,6 +375,10 @@ impl Bound {
             }
         };
         shared.readiness.start_draining();
+        if let Some(m) = &live {
+            // Open sessions end `engine_shutdown` now and new handshakes get 503.
+            m.svc.shutdown.cancel();
+        }
         if let Some(jobs) = &shared.jobs {
             let report = jobs.drain(settings.drain).await;
             tracing::info!(aborted = report.aborted, "drained");

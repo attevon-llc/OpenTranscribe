@@ -1,0 +1,124 @@
+//! The seams the other Wave 4 lanes plug into (§3.7), besides the ASR seam in `asr`.
+//!
+//! A part that is `None` in [`LiveParts`] is a real product state, not a stub: no ASR engine
+//! for the language means diarization only (MP §6.3), `vp = false` means no matcher, and an
+//! engine with no archive configured keeps no copy. Every part that does model work owns an OS
+//! thread and is fed over bounded channels; the calls below come from the session task and
+//! must not block.
+
+use std::sync::Arc;
+
+use crate::asr::LiveAsr;
+use crate::clock::SessionTime;
+use crate::error::LiveError;
+use crate::protocol::{EndReason, IdentityDisplay};
+use crate::ring::PcmRing;
+use crate::sink::EventSink;
+
+/// What a session's diarizer needs (L4-C).
+#[derive(Debug, Clone)]
+pub struct DiarSessionCfg {
+    /// The live session uuid.
+    pub session_uuid: String,
+    /// Where events go.
+    pub sink: EventSink,
+}
+
+/// Online diarization (L4-C).
+pub trait LiveDiarizer: Send + Sync {
+    /// Opens a session.
+    fn open(&self, cfg: &DiarSessionCfg) -> Box<dyn DiarSession>;
+}
+
+/// One session's diarizer.
+pub trait DiarSession: Send {
+    /// New audio is in the ring up to `now`. Must not block.
+    fn on_audio(&mut self, ring: &PcmRing, now: SessionTime);
+    /// The session is stopping.
+    fn on_stop(&mut self);
+}
+
+/// What a session's voiceprint matcher needs (L4-G).
+#[derive(Debug, Clone)]
+pub struct IdSessionCfg {
+    /// The live token, presented to Python on every `LiveControl` call.
+    pub session_token: String,
+    /// How a HIGH match is shown.
+    pub identity_display: IdentityDisplay,
+    /// Where events go.
+    pub sink: EventSink,
+}
+
+/// The voiceprint matcher (L4-G).
+pub trait IdentityMatcher: Send + Sync {
+    /// Opens a session (loads or shares the owner's index).
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError`] when the index cannot be loaded.
+    fn open(&self, cfg: &IdSessionCfg) -> Result<Box<dyn IdSession>, LiveError>;
+}
+
+/// One session's matcher.
+pub trait IdSession: Send {
+    /// The user confirmed (or cleared) `profile_uuid` for generic speaker `speaker`.
+    fn on_pin(&mut self, speaker: u32, profile_uuid: Option<&str>);
+    /// The session is stopping.
+    fn on_stop(&mut self);
+}
+
+/// What a session's archive needs (L4-E).
+#[derive(Debug, Clone)]
+pub struct ArchiveCfg {
+    /// The live session uuid.
+    pub session_uuid: String,
+    /// The media file uuid.
+    pub file_uuid: String,
+    /// The live token, presented to Python on `Checkpoint` and `SessionEnded`.
+    pub session_token: String,
+}
+
+/// The session archive and checkpoints (L4-E).
+pub trait Archive: Send + Sync {
+    /// Opens a session's archive.
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError`] when the object store refuses the upload.
+    fn open(&self, cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError>;
+}
+
+/// One session's archive: it receives every sample, including spans ASR skipped.
+pub trait ArchiveSession: Send {
+    /// A frame written to the ring. Must not block.
+    fn on_frame(&mut self, first_sample: u64, samples: &[i16]);
+    /// The session ended.
+    fn on_end(&mut self, reason: EndReason, now: SessionTime);
+}
+
+/// Everything a session is built from; one per engine process.
+#[derive(Clone, Default)]
+pub struct LiveParts {
+    /// The ASR engines this process serves (empty: diarization only).
+    pub asr: Vec<Arc<dyn LiveAsr>>,
+    /// Online diarization.
+    pub diar: Option<Arc<dyn LiveDiarizer>>,
+    /// The voiceprint matcher.
+    pub ident: Option<Arc<dyn IdentityMatcher>>,
+    /// The archive.
+    pub archive: Option<Arc<dyn Archive>>,
+}
+
+impl std::fmt::Debug for LiveParts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveParts")
+            .field(
+                "asr",
+                &self.asr.iter().map(|a| a.kind()).collect::<Vec<_>>(),
+            )
+            .field("diar", &self.diar.is_some())
+            .field("ident", &self.ident.is_some())
+            .field("archive", &self.archive.is_some())
+            .finish()
+    }
+}

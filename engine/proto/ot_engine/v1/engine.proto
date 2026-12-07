@@ -1200,3 +1200,181 @@ message CodePointRange {
   // One past the last code point.
   uint32 end = 2;
 }
+
+// ---------------------------------------------------------------------------------------------
+// LiveControlService: the engine calls the API during a live session (issue #69). The direction
+// is reversed: the API serves it on `internal-rpc:8720`, on the
+// internal network only, and the engine is the client. Every call carries the internal secret
+// (`authorization: Bearer <secret>`, the rule of every other service here) and the session's
+// live token in `session_token`. The API checks the token's signature and audience, that its
+// session row is `minted`, `open` or `ending`, and that `eng` is the calling engine; it does not
+// check `exp` (the session row is the authority on liveness). A session the API no longer
+// considers live is answered PERMISSION_DENIED, and the engine ends it `revoked`. Each RPC has
+// its own request and response message (buf STANDARD lint), so either can grow alone.
+service LiveControlService {
+  // The session is open; every 10 s.
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  // The voiceprint rows the session's owner may match against, in chunks.
+  rpc GetProfileCentroids(GetProfileCentroidsRequest) returns (stream GetProfileCentroidsResponse);
+  // Whether a loaded index still matches the owner's scope.
+  rpc ValidateIndexVersion(ValidateIndexVersionRequest) returns (ValidateIndexVersionResponse);
+  // New final segments and the archive's parts so far; every 30 s.
+  rpc Checkpoint(CheckpointRequest) returns (CheckpointResponse);
+  // The session ended; idempotent on the session id.
+  rpc SessionEnded(SessionEndedRequest) returns (SessionEndedResponse);
+}
+
+// Heartbeat of an open session.
+message HeartbeatRequest {
+  // The session's live token.
+  string session_token = 1;
+  // Session length so far, s.
+  double duration_s = 2;
+}
+
+// The API accepted the heartbeat. Refusals are gRPC statuses.
+message HeartbeatResponse {}
+
+// Voiceprint rows for a session's owner.
+message GetProfileCentroidsRequest {
+  // The session's live token.
+  string session_token = 1;
+  // Profile uuids (16 bytes each); empty asks for the whole scope.
+  repeated bytes profile_uuids = 2;
+}
+
+// One chunk of voiceprint rows.
+message GetProfileCentroidsResponse {
+  // Opaque; equal for sessions with the same owner scope.
+  string scope_key = 1;
+  // Opaque 16 bytes; compared for equality only.
+  bytes scope_version = 2;
+  // The embedding model the vectors come from.
+  string embedding_model = 3;
+  // Its revision.
+  string model_revision = 4;
+  // The vector math (e.g. "fp32").
+  string math = 5;
+  // The match bands; first chunk only.
+  LiveBands bands = 6;
+  // At most 2000 rows per chunk.
+  repeated ProfileRow rows = 7;
+  // Requested uuids the owner may not (or no longer) see.
+  repeated bytes not_visible = 8;
+  // The last chunk.
+  bool last = 9;
+}
+
+// One voiceprint.
+message ProfileRow {
+  // Profile uuid, 16 bytes.
+  bytes profile_uuid = 1;
+  // Row version.
+  uint64 version = 2;
+  // 256 little-endian f32, L2-normalised.
+  bytes vector_f32le = 3;
+}
+
+// Match bands of live identification.
+message LiveBands {
+  // HIGH band floor.
+  float high = 1;
+  // MEDIUM band floor.
+  float medium = 2;
+  // Required margin over the second best.
+  float margin = 3;
+  // Hysteresis below a band before an identity is withdrawn.
+  float hysteresis = 4;
+  // Ticks a band must hold.
+  uint32 hold_ticks = 5;
+  // Speech evidence needed, s.
+  float min_evidence_s = 6;
+}
+
+// Is a loaded index current?
+message ValidateIndexVersionRequest {
+  // The session's live token.
+  string session_token = 1;
+  // The index's scope version.
+  bytes scope_version = 2;
+}
+
+// Whether the index is current and voiceprints are still allowed.
+message ValidateIndexVersionResponse {
+  // The scope version is current.
+  bool current = 1;
+  // The session may still use voiceprints.
+  bool voiceprints_allowed = 2;
+}
+
+// A periodic checkpoint.
+message CheckpointRequest {
+  // The session's live token.
+  string session_token = 1;
+  // Checkpoint sequence number.
+  uint64 seq = 2;
+  // Session length so far, s.
+  double duration_s = 3;
+  // New final segments since seq - 1, in JobResult.segments' shape, generic speaker numbers.
+  repeated Segment segments = 4;
+  // The archive so far.
+  LiveArchive archive = 5;
+}
+
+// The API stored the checkpoint.
+message CheckpointResponse {}
+
+// A multipart upload in progress.
+message LiveArchive {
+  // Object key.
+  string object_key = 1;
+  // Multipart upload id.
+  string upload_id = 2;
+  // Parts uploaded.
+  repeated ArchivePart parts = 3;
+}
+
+// One uploaded part.
+message ArchivePart {
+  // Part number.
+  uint32 number = 1;
+  // Its ETag.
+  string etag = 2;
+  // Its size.
+  uint64 bytes = 3;
+}
+
+// The session ended.
+message SessionEndedRequest {
+  // The session's live token.
+  string session_token = 1;
+  // The protocol's `ended.reason`.
+  string reason = 2;
+  // Session length, s.
+  double duration_s = 3;
+  // The archive's object key.
+  string object_key = 4;
+  // Its size.
+  uint64 bytes = 5;
+  // Its SHA-256, hex.
+  string sha256 = 6;
+  // Whether every sample is in the archive.
+  bool archive_complete = 7;
+  // Final segments since the last checkpoint.
+  repeated Segment tail_segments = 8;
+  // What produced the segments.
+  Provenance provenance = 9;
+  // Identities the user confirmed during the session.
+  repeated LivePin pins = 10;
+}
+
+// The API recorded the end (also for a repeated call).
+message SessionEndedResponse {}
+
+// An identity the user confirmed for a generic speaker (the client's `pin`).
+message LivePin {
+  // Generic speaker number.
+  uint32 speaker = 1;
+  // Profile uuid, 16 bytes; empty when the pin was cleared.
+  bytes profile_uuid = 2;
+}

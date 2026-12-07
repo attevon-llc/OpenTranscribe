@@ -1,0 +1,38 @@
+# app/services/live — live transcription sessions (issue #69)
+
+Plan: `docs/design/v080_opt_wave4_plan.md` (§3 contracts, §4 this lane). The browser sends audio
+straight to the engine; Python only decides whether a session may start, mints the token and keeps
+the row that says whether the session is alive.
+
+## Where things live
+
+| Concern | Home |
+|---|---|
+| Token: mint (`EdDSA`, `typ ot-live+jwt`), decode, `verify_live_token_for_control` | `tokens.py` |
+| Start / re-issue / `mark_open` / `mark_ending`, the gate order | `sessions.py` |
+| Which engine kind, from `AdminService.Capacity` (`live_slots_free`, `live.<kind>` features); the session is bound to the engine's HOST NAME (`DIAR_NATIVE_URL`), never `CapacityResponse.engine_id` (a per-process uuid nginx cannot route) | `engine_pick.py` |
+| The engine selector's rows | `engine_catalog.py` |
+| `vp`, `idp`, `txt`, `max_s` claims | `claims_policy.py` |
+| All SQL for `live_session` | `session_queries.py` |
+| Stuck-file recovery's exclusion of an open live file | `models/media.exclude_open_live_files` |
+
+## Rules
+
+- **Gate order** (cheapest and most final first): service token (closed by default, no scope is
+  declared) -> `live.enabled` -> legal processing gate (both in `api/endpoints/live.py`: the legal
+  gate reaches `app.tasks`, which a service may not import) -> per-user cap under a `FOR UPDATE` on
+  the user row -> engine pick (503 + `Retry-After`, 422) -> rows -> privacy claims -> token.
+- **`exp` bounds only the connect.** `verify_live_token_for_control` checks signature, `aud`, `iss`,
+  `typ`, `kid`, that `sid` is `minted|open|ending` and that `eng` is the caller; never `exp`. It
+  uses `jwt.BaseClaimsRegistry`, not `JWTClaimsRegistry`, because the latter applies `exp`/`nbf`.
+- **`joserfc` quirks (1.8.0):** `EdDSA` is not "recommended" so it is listed in `algorithms` on
+  both sides, and it warns it is deprecated by RFC 9864 (`Ed25519` is the fully-specified name).
+  The plan fixes `EdDSA` for the engine's `jsonwebtoken` crate; the one warning is filtered.
+- **Privacy only restricts.** `vp` is the file layer plus every policy layer
+  (`privacy/policy.voiceprint_decision_for_file`), evaluated on the file row the session just
+  wrote; `idp` is `name_unconfirmed` only when `vp` and `live.identity_display = follow_batch`;
+  `txt` is `after_session` while an administrator lock forces redaction.
+- The private key is read from `OT_LIVE_TOKEN_KEY_FILE` (API container only). Public halves sit in
+  `live-keys/<kid>.pub.pem` for the engine; `scripts/lib/live_keys.sh` makes both.
+- A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session
+  ends (persistence lane); recovery selectors AND in `exclude_open_live_files()`.

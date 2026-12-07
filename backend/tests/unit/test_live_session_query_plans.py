@@ -1,0 +1,105 @@
+"""The live session queries use their indexes (issue #69). Needs Postgres.
+
+Each repository call is captured, then EXPLAINed with ``enable_seqscan = off``
+(``tests/query_plan.py``): a plan that still reads ``live_session`` sequentially has no usable
+index for that query. The table is seeded so the planner has more than one page to weigh.
+"""
+
+from __future__ import annotations
+
+import uuid as uuid_pkg
+
+import pytest
+from sqlalchemy import text
+
+from app.services.live import session_queries as q
+from tests.query_plan import plan_of
+
+pytestmark = pytest.mark.unit
+
+ROWS = 3000
+
+
+@pytest.fixture
+def seeded(db_session, normal_user):
+    db_session.execute(
+        text(
+            "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, content_type, live) "
+            "SELECT gen_random_uuid(), :uid, 'f' || n, 'plan/' || n, 1, 'audio/wav', n % 10 = 0 "
+            "FROM generate_series(1, :n) n"
+        ),
+        {"uid": normal_user.id, "n": ROWS},
+    )
+    db_session.execute(
+        text(
+            "INSERT INTO live_session (uuid, media_file_id, user_id, engine_id, state, language, "
+            "engine_requested, engine_resolved, last_heartbeat_at) "
+            "SELECT gen_random_uuid(), m.id, :uid, 'e', "
+            "(ARRAY['ended','ended','ended','open','minted'])[1 + m.id % 5], 'en', 'auto', "
+            "'parakeet', now() - (m.id % 500) * interval '1 second' "
+            "FROM media_file m WHERE m.live"
+        ),
+        {"uid": normal_user.id},
+    )
+    db_session.execute(text("ANALYZE live_session"))
+    db_session.execute(text("ANALYZE media_file"))
+    return normal_user
+
+
+def test_the_per_user_cap_uses_the_user_state_index(db_session, seeded):
+    plan = plan_of(db_session, lambda: q.count_unfinished_sessions(db_session, seeded.id))
+
+    assert "ix_live_session_user_state" in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_a_session_by_its_public_id_uses_the_unique_index(db_session, seeded):
+    some = db_session.execute(text("SELECT uuid FROM live_session LIMIT 1")).scalar_one()
+
+    plan = plan_of(
+        db_session,
+        lambda: q.get_session_by_uuid_in_states(db_session, some, ("minted", "open", "ending")),
+    )
+
+    assert "live_session_uuid_key" in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_the_owners_status_read_is_two_primary_lookups(db_session, seeded):
+    some = db_session.execute(text("SELECT uuid FROM live_session LIMIT 1")).scalar_one()
+
+    plan = plan_of(db_session, lambda: q.get_status_row(db_session, seeded.id, some))
+
+    assert "live_session_uuid_key" in plan, plan
+    assert "Seq Scan" not in plan, plan
+
+
+def test_the_sweeper_page_reads_one_state_in_heartbeat_order_from_the_index(db_session, seeded):
+    """The sweeper (lane L4-E) pages ``(last_heartbeat_at, id)`` of one state. The statement is
+    written here, in the shape the plan fixes, so the index it needs is proven now and the
+    sweeper cannot arrive to a table with the wrong index."""
+    # At this table size the planner may prefer a scan of another index plus a Sort (it did: the
+    # per-user index, filtered, then sorted). With sequential scans, bitmap scans and sorts all
+    # priced out, only an index that yields (last_heartbeat_at, id) order is left to win, so the
+    # plan names that index only if it serves the ORDER BY.
+    db_session.execute(text("SET LOCAL enable_seqscan = off"))
+    db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
+    db_session.execute(text("SET LOCAL enable_sort = off"))
+    plan = "\n".join(
+        row[0]
+        for row in db_session.execute(
+            text(
+                "EXPLAIN SELECT id FROM live_session WHERE state = 'open' "
+                "AND (last_heartbeat_at, id) > (now() - interval '10 minutes', 0) "
+                "ORDER BY last_heartbeat_at, id LIMIT 100"
+            )
+        )
+    )
+
+    assert "ix_live_session_state_heartbeat" in plan, plan
+    assert "Sort" not in plan, "the index already yields (last_heartbeat_at, id) order\n" + plan
+
+
+def test_a_session_uuid_is_a_uuid_and_never_an_integer_key(db_session, seeded):
+    assert q.get_owned_session(db_session, seeded.id, "12345") is None
+    assert q.get_owned_session(db_session, seeded.id, uuid_pkg.uuid4()) is None

@@ -35,6 +35,7 @@ from app.schemas.media import MediaFilePublicInfo
 from app.schemas.media import MediaFileUpdate
 from app.services.content_audit import KIND_STREAM_URL
 from app.services.content_audit import record_file_event
+from app.services.playback.delivery import original_content_type
 from app.services.playback.delivery import resolve_delivery
 from app.services.request_context import RequestContext
 from app.services.tag_scope import TagWriteRights
@@ -253,12 +254,10 @@ def get_media_file_stream_url(
         )
     else:
         # The original, or an on-demand HLS session when no browser plays it
-        # (services/playback/delivery, which also normalises the stored type: rows from
-        # before issue #1044 can hold an alias such as audio/vnd.wave that the player's
-        # <source type> rejects).
+        # (services/playback/delivery decides; the type here is the original's).
         storage_path = db_file.storage_path
         expires_seconds = settings.MEDIA_URL_EXPIRE_SECONDS
-        content_type = "application/octet-stream"
+        content_type = original_content_type(db_file)
 
     if not storage_path:
         raise HTTPException(

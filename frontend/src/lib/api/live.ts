@@ -75,10 +75,4 @@ export class LiveApi {
     });
     return response.data;
   }
-
-  /** `status` of the file a live session saved; `completed` once the batch refinement is done. */
-  static async fileStatus(fileUuid: string): Promise<string> {
-    const response = await axiosInstance.get(`/files/${fileUuid}`);
-    return response.data.status;
-  }
 }

@@ -16,6 +16,8 @@ The browser side of `/v1/live` (plan `docs/design/v080_opt_wave4_plan.md` §3.4 
   whether an engine identity may show as an "unconfirmed" name).
 - `sessionController.ts` — microphone first (the token lives 60 s), then the session API, then the socket; owns
   teardown. State is in `$stores/liveSession` (pure reducer). `liveAvailability` (store) hides the entry points.
+- `refinement.ts` — `isRefinementComplete(notifications, fileUuid)`: the batch pass after Stop is done when the file's
+  `transcription_status` notification says completed (the realtime socket the app already holds; nothing is polled).
 - `engineChoices.ts`, `failureCopy.ts`, `speakerDisplay.ts` — what the selector, the notices and the badges show.
 
 `$lib/api/live.ts` aliases the generated OpenAPI types (`LiveSessionCreated` and the rest), like every other client.

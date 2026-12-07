@@ -34,10 +34,12 @@
   } from '$lib/live/sessionController';
   import { describeSpeaker, speakingNow, talkTimes, type SpeakerDisplay } from '$lib/live/speakerDisplay';
   import { failureCopy } from '$lib/live/failureCopy';
+  import { isRefinementComplete } from '$lib/live/refinement';
   import { buildTurnBlocks, type TurnBlock } from '$lib/live/turnBlocks';
   import { createAnnouncer, type Announcer } from '$lib/transcriptCore/announcer';
   import type { FollowScroll } from '$lib/transcriptCore/followScroll';
   import { dispatchLive, liveSession } from '$stores/liveSession';
+  import { websocketStore } from '$stores/websocket';
 
   const RUNNING = ['connecting', 'live', 'recording_only', 'ending'];
   const NO_SPACE_LANGUAGES = new Set(['ja', 'zh', 'ko', 'th']);
@@ -58,7 +60,6 @@
   let leaving: { url: URL } | null = null;
   let uploading = false;
   let uploadFailed = false;
-  let refineTimer: ReturnType<typeof setInterval> | null = null;
 
   $: state = $liveSession;
   $: phase = state.phase;
@@ -213,19 +214,14 @@
   $: announceSuggestions(chips, names);
   $: if (readAloud) speakNewLines(blocks);
 
-  // After Stop the batch pass refines the transcript; mark it done when the file completes.
-  $: if (phase === 'refining' && state.ended && refineTimer === null) {
-    const uuid = state.ended.fileUuid;
-    refineTimer = setInterval(async () => {
-      try {
-        if ((await LiveApi.fileStatus(uuid)) === 'completed') dispatchLive({ type: 'refined' });
-      } catch {
-        // The next tick asks again.
-      }
-    }, 5000);
-  } else if (phase !== 'refining' && refineTimer !== null) {
-    clearInterval(refineTimer);
-    refineTimer = null;
+  // After Stop the batch pass refines the transcript; the file's own status notifications say
+  // when it is done, so nothing is polled.
+  $: if (
+    phase === 'refining' &&
+    state.ended &&
+    isRefinementComplete($websocketStore.notifications, state.ended.fileUuid)
+  ) {
+    dispatchLive({ type: 'refined' });
   }
 
   onMount(() => {
@@ -235,7 +231,6 @@
   onDestroy(() => {
     announcer?.destroy();
     if (frameHandle) cancelAnimationFrame(frameHandle);
-    if (refineTimer !== null) clearInterval(refineTimer);
     void resetLive();
   });
 </script>

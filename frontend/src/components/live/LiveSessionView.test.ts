@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import type { LiveSessionCreated } from '$lib/api/live';
 import { dispatchLive, idleLiveSession, liveSession } from '$stores/liveSession';
+import { websocketStore } from '$stores/websocket';
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
@@ -28,7 +29,6 @@ vi.mock('$lib/api/live', async (orig) => ({
   ...(await orig<typeof import('$lib/api/live')>()),
   LiveApi: {
     listEngines: vi.fn(async () => []),
-    fileStatus: vi.fn(async () => 'processing'),
     recoverSession: vi.fn(),
   },
 }));
@@ -170,6 +170,53 @@ describe('LiveSessionView', () => {
     expect(screen.getByTestId('live-end-refining')).toBeInTheDocument();
     expect(screen.getByTestId('live-open-file')).toBeInTheDocument();
     expect(get(liveSession).phase).toBe('refining');
+  });
+
+  describe('refinement from file-status notifications', () => {
+    const endSession = () => {
+      toLive();
+      dispatchLive({ type: 'stop_requested' });
+      dispatchLive({
+        type: 'frame',
+        frame: {
+          type: 'ended',
+          seq: 9,
+          t: 5,
+          reason: 'client_stop',
+          duration_s: 5,
+          file_uuid: 'f-1',
+          final_words: 3,
+        } as never,
+      });
+    };
+    const status = (fileId: string, state: string) =>
+      websocketStore.addNotification({
+        type: 'transcription_status',
+        title: 't',
+        message: 'm',
+        status: state as 'processing' | 'completed',
+        data: { file_id: fileId, status: state },
+      });
+
+    beforeEach(() => websocketStore.clearAll());
+
+    it('moves to ended when the file reports its transcription completed', async () => {
+      render(LiveSessionView);
+      endSession();
+      await screen.findByTestId('live-end-refining');
+      status('f-1', 'completed');
+      await vi.waitFor(() => expect(get(liveSession).phase).toBe('ended'));
+    });
+
+    it('keeps refining for another file and for a file still processing', async () => {
+      render(LiveSessionView);
+      endSession();
+      await screen.findByTestId('live-end-refining');
+      status('f-2', 'completed');
+      status('f-1', 'processing');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(get(liveSession).phase).toBe('refining');
+    });
   });
 
   it('offers the browser backup after a lost connection', async () => {

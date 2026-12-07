@@ -8,8 +8,9 @@
    */
   import { createEventDispatcher } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
+  import ConnectionSummary from './ConnectionSummary.svelte';
   import { t } from '$stores/locale';
-  import { llmProviderDisplayName, type ConnectionTestResponse } from '$lib/api/llmSettings';
+  import type { ConnectionTestResponse } from '$lib/api/llmSettings';
   import type { LLMFormData } from '$lib/settings/llmConfigForm';
   import LLMTestResult from './LLMTestResult.svelte';
 
@@ -28,22 +29,7 @@
 <div class="test-step">
   <p class="intro">{$t('llm.connections.test.intro')}</p>
 
-  <dl class="summary">
-    <div>
-      <dt>{$t('llm.connections.save.provider')}</dt>
-      <dd>{llmProviderDisplayName(form.provider, $t)}</dd>
-    </div>
-    <div>
-      <dt>{$t('llm.connections.save.model')}</dt>
-      <dd dir="ltr">{form.model_name}</dd>
-    </div>
-    {#if form.base_url}
-      <div>
-        <dt>{$t('llm.baseUrl')}</dt>
-        <dd dir="ltr">{form.base_url}</dd>
-      </div>
-    {/if}
-  </dl>
+  <ConnectionSummary {form} />
 
   <div class="actions">
     <button
@@ -82,33 +68,5 @@
     margin: 0;
     font-size: var(--font-size-md);
     color: var(--text-secondary);
-  }
-
-  .summary {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: var(--space-3);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--card-background);
-  }
-
-  .summary div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  dt {
-    min-width: 7rem;
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-  }
-
-  dd {
-    margin: 0;
-    font-size: var(--font-size-sm);
-    overflow-wrap: anywhere;
   }
 </style>

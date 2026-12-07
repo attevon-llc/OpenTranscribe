@@ -9,8 +9,9 @@
    */
   import Banner from '$components/ui/Banner.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
+  import ConnectionSummary from './ConnectionSummary.svelte';
   import { t } from '$stores/locale';
-  import { llmProviderDisplayName, type ProviderDefaults } from '$lib/api/llmSettings';
+  import type { ProviderDefaults } from '$lib/api/llmSettings';
   import { catalogEgress } from '$lib/settings/llmCatalog';
   import type { LLMFormData } from '$lib/settings/llmConfigForm';
 
@@ -25,26 +26,7 @@
 </script>
 
 <div class="save-step">
-  <dl class="summary">
-    <div>
-      <dt>{$t('llm.connections.connect.name')}</dt>
-      <dd dir="auto">{form.name}</dd>
-    </div>
-    <div>
-      <dt>{$t('llm.connections.save.provider')}</dt>
-      <dd>{llmProviderDisplayName(form.provider, $t)}</dd>
-    </div>
-    <div>
-      <dt>{$t('llm.connections.save.model')}</dt>
-      <dd dir="ltr">{form.model_name}</dd>
-    </div>
-    {#if form.base_url}
-      <div>
-        <dt>{$t('llm.baseUrl')}</dt>
-        <dd dir="ltr">{form.base_url}</dd>
-      </div>
-    {/if}
-  </dl>
+  <ConnectionSummary {form} showName />
 
   <p class="where">
     {local ? $t('llm.connections.egress.localNote') : $t('llm.connections.egress.remoteNote')}
@@ -76,34 +58,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .summary {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: var(--space-3);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--card-background);
-  }
-
-  .summary div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  dt {
-    min-width: 7rem;
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-  }
-
-  dd {
-    margin: 0;
-    font-size: var(--font-size-sm);
-    overflow-wrap: anywhere;
   }
 
   .where {

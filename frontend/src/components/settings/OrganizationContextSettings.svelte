@@ -1,6 +1,7 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
+  import AdminBadge from './AdminBadge.svelte';
   import { onMount } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import {
@@ -306,7 +307,7 @@
                 <div class="shared-card-info">
                   <span class="shared-owner">{shared.owner_name}</span>
                   {#if shared.owner_role === 'admin' || shared.owner_role === 'super_admin'}
-                    <span class="admin-badge">{$t('settings.sharing.adminBadge')}</span>
+                    <AdminBadge />
                   {/if}
                   {#if shared.is_active}
                     <span class="active-badge">{$t('settings.orgContext.activeLabel')}</span>
@@ -469,19 +470,6 @@
     font-weight: var(--font-weight-medium);
     font-size: var(--font-size-md);
     color: var(--text-color);
-  }
-
-  .admin-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px var(--space-1-5);
-    border-radius: var(--radius-xl);
-    font-size: var(--font-size-2xs);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    background: rgba(var(--warning-color-rgb), 0.12);
-    color: var(--warning-text);
   }
 
   .active-badge {

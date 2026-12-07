@@ -3,8 +3,8 @@
 Celery keeps the job layer (heartbeat, cancel, retry, recovery); the engine does the work. This
 task holds a ``JobsService.Submit`` stream open and is I/O bound: it holds no GPU slot, opens no
 database session per progress frame and writes nothing to the transcript. It returns the
-engine's result in the ``RawInferenceResult`` shape; ``transcription.engine_save`` (CPU queue)
-finalizes and saves it with the same functions the GPU task uses.
+engine's result in the ``EngineResult`` shape; ``transcription.engine_save`` (CPU queue) saves
+it with the function the cloud task uses.
 
 Failure policy (``engine_client.errors.Outcome``, plan section 4.3):
 
@@ -46,7 +46,7 @@ from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import Outcome
 from app.engine_client.http_auth import engine_secret
-from app.engine_client.mapping import job_result_to_raw_inference
+from app.engine_client.mapping import job_result_to_engine_result
 from app.engine_client.progress import ProgressThrottle
 from app.engine_client.request_builder import EngineJobInputs
 from app.engine_client.request_builder import build_job_request
@@ -54,6 +54,7 @@ from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.transcription_defaults import get_deployment_verbatim_fillers
+from app.transcription.boundary_resolver import BoundarySmoothingConfig
 from app.transcription.engine.audio_loader import cleanup_shared_volume_wav
 from app.utils.task_utils import update_task_status
 
@@ -105,6 +106,7 @@ def _job_inputs(
         media = db.query(MediaFile).filter(MediaFile.id == ctx.file_id).one()
         owner_uuid = str(db.query(User.uuid).filter(User.id == ctx.user_id).scalar())
         verbatim_fillers = get_deployment_verbatim_fillers(db)
+        smoothing = BoundarySmoothingConfig.from_db_env(db)
         return EngineJobInputs(
             job_id=ctx.task_id,
             file_ref=ctx.file_uuid,
@@ -123,6 +125,7 @@ def _job_inputs(
             return_waveform=not media.waveform_data,
             scratch_path=preprocess_context.get("local_wav_path") or "",
             verbatim_fillers=verbatim_fillers,
+            smoothing=smoothing,
         )
 
 
@@ -204,15 +207,9 @@ def run_engine_job(
         engine_version=result.provenance.engine_version or None,
         provenance=_provenance(result),
     )
-    raw = job_result_to_raw_inference(
-        result,
-        task_id=ctx.task_id,
-        config_snapshot=dict(inputs.snapshot),
-        verbatim_fillers=inputs.verbatim_fillers,
-    )
     return {
         **preprocess_context,
-        "engine_result": raw.serialize(),
+        "engine_result": job_result_to_engine_result(result, task_id=ctx.task_id).serialize(),
         "engine_provenance": _provenance(result),
         # ``None``: the file already has its waveform and none was asked for.
         "engine_waveform": _waveform(result) if inputs.return_waveform else None,

@@ -168,7 +168,8 @@ def _process_and_save_critical(
     """Process speakers and save the transcript to DB. Returns chain context."""
     post_start = time.perf_counter()
 
-    # Boundary smoothing (issue #193) → resegment → merge, via the shared chokepoint.
+    # Boundary smoothing (issue #193) → resegment → merge, via the shared chokepoint. A result
+    # whose segments are already final (the engine's ``ASSIGNED`` transcript) skips it.
     from app.transcription.boundary_resolver import BoundarySmoothingConfig
     from app.utils.segment_postprocess import finalize_segments
 
@@ -180,9 +181,10 @@ def _process_and_save_critical(
         stage=TranscriptionStage.FINALIZE,
     )
     pre_merge_count = len(result["segments"])
-    with session_scope() as db:
-        smoothing_cfg = BoundarySmoothingConfig.from_db_env(db)
-    result["segments"] = finalize_segments(result["segments"], smoothing_cfg)
+    if not result.get("segments_final"):
+        with session_scope() as db:
+            smoothing_cfg = BoundarySmoothingConfig.from_db_env(db)
+        result["segments"] = finalize_segments(result["segments"], smoothing_cfg)
     post_merge_speakers = {s.get("speaker") for s in result["segments"] if s.get("speaker")}
     logger.info(
         "Segment processing: %d pre-merge → %d post-merge, speakers: %s (file %d)",

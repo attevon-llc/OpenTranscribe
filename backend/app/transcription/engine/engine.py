@@ -1,8 +1,6 @@
-"""Engine: the two stages Python still runs around transcription.
+"""Engine: the lightweight CPU Whisper task Python still runs end to end.
 
-``process`` is the lightweight CPU Whisper task end to end; ``run_cpu_finalize`` is the dedup
-and speaker assignment of an ``ot-engine`` job's result. GPU transcription and speaker
-detection run in ``ot-engine``.
+GPU transcription, speaker detection and the assembly of the transcript run in ``ot-engine``.
 """
 
 from __future__ import annotations
@@ -14,7 +12,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from app.transcription.engine.job import JobResult
     from app.transcription.engine.job import JobSpec
-    from app.transcription.engine.job import RawInferenceResult
 
 from app.transcription.engine.config import EngineConfig
 
@@ -46,23 +43,3 @@ class Engine:
         from app.transcription.engine.stages import _CpuStage
 
         return _CpuStage().run(job, self.config, adapt_legacy(progress_callback))
-
-    def run_cpu_finalize(
-        self,
-        raw: RawInferenceResult,
-        progress_callback: Callable[[float, str], None] | None = None,
-    ) -> JobResult:
-        """Dedup segments and assign speakers to an engine job's result.
-
-        Args:
-            raw: RawInferenceResult mapped from the engine's JobResult.
-            progress_callback: Optional legacy (float, str) callback.
-
-        Returns:
-            JobResult with fully assigned segments and embeddings.
-        """
-        from app.transcription.engine.progress import adapt_legacy
-        from app.transcription.engine.stages import _FinalizeStage
-
-        stage_config = EngineConfig.from_snapshot(raw.config_snapshot)
-        return _FinalizeStage().run(raw, stage_config, adapt_legacy(progress_callback))

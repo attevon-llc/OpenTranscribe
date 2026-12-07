@@ -66,7 +66,7 @@ def _names(stages) -> list[str]:
 def test_by_default_every_family_is_enabled_and_the_chain_is_the_engines(settings_map):
     plan = make_plan("local_gpu")
     route = resolve_engine_route(_DB, plan, whisper_model=None)
-    assert route == EngineRoute(family="whisper", explicit_model=False)
+    assert route == EngineRoute(family="auto", explicit_model=False)
     stages = dispatch._transcribe_stages(plan, route, 2, 3)
     assert _names(stages) == ["transcription.engine_job", "transcription.engine_save"]
     assert [s.options["queue"] for s in stages] == [CeleryQueues.ENGINE, CeleryQueues.CPU]

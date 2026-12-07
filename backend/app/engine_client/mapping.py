@@ -1,9 +1,10 @@
 """Engine results onto the backend's own types.
 
-``job_result_to_raw_inference`` turns an engine ``JobResult`` into the ``RawInferenceResult`` the
-CPU finalize stage already consumes, so everything downstream of the GPU stage keeps working
-unchanged. Every value is copied, never recomputed. Speaker centroids are taken by their label:
-speakrs can omit a speaker's centroid, so a position in the list says nothing about the speaker.
+``job_result_to_engine_result`` turns an engine ``JobResult`` into the ``EngineResult`` the save
+stage consumes. The engine assigned the speakers (``ASSIGNED`` assembly), so nothing downstream
+of it re-runs that work. Every value is copied, never recomputed. Speaker centroids are taken by
+their label: speakrs can omit a speaker's centroid, so a position in the list says nothing about
+the speaker.
 
 ``ResultAssembler`` rebuilds a ``JobResult`` the engine sent as ordered ``ResultChunk`` events
 because its encoding was larger than one message may be.
@@ -20,8 +21,7 @@ from google.protobuf.message import DecodeError
 
 from app.core.enums import TranscriptionStage
 from app.engine_client._gen import engine_pb2 as pb
-from app.engine_client.filler_words import drop_fillers
-from app.transcription.engine.job import RawInferenceResult
+from app.transcription.engine.job import EngineResult
 
 #: The engine's progress stages as the notification card's stages (fetch and decode are the
 #: card's "prepare", assembly its "finalize").
@@ -36,44 +36,30 @@ PROGRESS_STAGES: Final[Mapping[int, TranscriptionStage]] = MappingProxyType(
 )
 
 
-def job_result_to_raw_inference(
-    result: pb.JobResult,
-    *,
-    task_id: str,
-    config_snapshot: dict[str, Any],
-    verbatim_fillers: bool = True,
-) -> RawInferenceResult:
-    """Map an engine result onto the GPU-stage handoff the finalize stage reads.
+def job_result_to_engine_result(result: pb.JobResult, *, task_id: str) -> EngineResult:
+    """Map an engine result onto the handoff the save stage reads.
 
     Args:
         result: The engine's result.
         task_id: The Celery task id of the job (the engine's ``job_id``).
-        config_snapshot: The frozen configuration the job was submitted with.
-        verbatim_fillers: ``False`` drops hesitation sounds ("um", "uh") from a Parakeet result;
-            another model's result is never filtered. The default keeps every word, for callers
-            whose words are not Parakeet's (a transcript handed in for diarization).
 
     Returns:
-        The handoff. ``audio_path`` is empty because the engine owns the audio; absent planes
-        map to the values the pipeline uses for "not produced" (``None`` or ``{}``).
+        The handoff. A result of an ``ASSIGNED`` job carries its transcript in ``segments``; a
+        diarization-only job has none. Absent planes map to the values the pipeline uses for "not
+        produced" (``None`` or ``{}``). Every value is copied, never recomputed.
     """
     provenance = result.provenance
-    segments = [_segment(seg) for seg in result.segments]
-    if not verbatim_fillers and provenance.asr_model.startswith("parakeet"):
-        segments = drop_fillers(segments)
-    return RawInferenceResult(
+    return EngineResult(
         task_id=task_id,
-        audio_path="",
         audio_duration_s=result.audio_duration_s,
         language=result.language,
-        raw_segments=segments,
+        segments=[_segment(seg) for seg in result.assigned_segments],
         diarize_records=[
             {"start": rec.start_s, "end": rec.end_s, "speaker": rec.speaker}
             for rec in result.diarize_records
         ],
         overlap_info=_overlap(result),
         native_speaker_embeddings={c.label: list(c.vector) for c in result.centroids} or None,
-        config_snapshot=config_snapshot,
         stage_timings=dict(result.stage_timings.seconds),
         speaker_gender={
             label: {"label": g.label, "confidence": g.confidence, "windows": g.windows}
@@ -85,13 +71,20 @@ def job_result_to_raw_inference(
     )
 
 
-def _segment(seg: pb.Segment) -> dict[str, Any]:
+def _segment(seg: pb.AssignedSegment) -> dict[str, Any]:
     return {
         "text": seg.text,
         "start": seg.start_s,
         "end": seg.end_s,
+        "speaker": seg.speaker,
         "words": [
-            {"word": w.word, "start": w.start_s, "end": w.end_s, "probability": w.probability}
+            {
+                "word": w.word,
+                "start": w.start_s,
+                "end": w.end_s,
+                "probability": w.probability,
+                "speaker": w.speaker,
+            }
             for w in seg.words
         ],
     }

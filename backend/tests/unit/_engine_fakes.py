@@ -18,6 +18,7 @@ FEATURES = [
     "embed.windows",
     "jobs.asr",
     "jobs.assembly",
+    "jobs.assembly.assigned",
     "jobs.diarize",
     "jobs.external_transcript",
     "jobs.forget",

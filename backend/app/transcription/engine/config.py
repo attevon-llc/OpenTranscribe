@@ -30,8 +30,7 @@ class EngineConfig:
 
     Engine-side settings live here; the per-job model and decode settings live on the wrapped
     TranscriptionConfig. ``to_snapshot`` freezes both into the job request
-    (``engine_client/request_builder``) and the finalize stage rebuilds them with
-    ``from_snapshot``.
+    (``engine_client/request_builder``).
     """
 
     # Boundary acoustic re-check (issue #193, Phase 3). DB-controlled via
@@ -136,45 +135,3 @@ class EngineConfig:
             "repetition_penalty": tc.repetition_penalty,
             "vocabulary": list(tc.vocabulary) if tc.vocabulary else None,
         }
-
-    @classmethod
-    def from_snapshot(cls, snapshot: dict) -> EngineConfig:
-        """Rebuild the EngineConfig a job was sent with; no DB or env reads."""
-        from app.transcription.config import TranscriptionConfig
-
-        tc = TranscriptionConfig(
-            model_name=snapshot.get("model_name", "large-v3-turbo"),
-            beam_size=snapshot.get("beam_size", 5),
-            enable_diarization=snapshot.get("enable_diarization", True),
-            enable_dedup=snapshot.get("enable_dedup", True),
-            enable_native_embeddings=snapshot.get("enable_native_embeddings", True),
-            request_gender=snapshot.get("request_gender", True),
-            enable_overlap_detection=snapshot.get("enable_overlap_detection", True),
-            source_language=snapshot.get("source_language", "auto"),
-            translate_to_english=snapshot.get("translate_to_english", False),
-            min_speakers=snapshot.get("min_speakers", 1),
-            max_speakers=snapshot.get("max_speakers", 20),
-            num_speakers=snapshot.get("num_speakers"),
-            overlap_min_duration=snapshot.get("overlap_min_duration", 0.25),
-            vad_threshold=snapshot.get("vad_threshold", 0.5),
-            vad_min_silence_ms=snapshot.get("vad_min_silence_ms", 2000),
-            vad_min_speech_ms=snapshot.get("vad_min_speech_ms", 250),
-            vad_speech_pad_ms=snapshot.get("vad_speech_pad_ms", 400),
-            hallucination_silence_threshold=snapshot.get("hallucination_silence_threshold"),
-            repetition_penalty=snapshot.get("repetition_penalty", 1.0),
-            vocabulary=tuple(snapshot["vocabulary"]) if snapshot.get("vocabulary") else None,
-        )
-        engine = cls(
-            boundary_acoustic_recheck_enabled=snapshot.get(
-                "boundary_acoustic_recheck_enabled", False
-            ),
-            boundary_acoustic_cosine_margin=snapshot.get(
-                "boundary_acoustic_cosine_margin", DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN
-            ),
-            boundary_acoustic_max_word_dur=snapshot.get(
-                "boundary_acoustic_max_word_dur", DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
-            ),
-            shared_volume_path=snapshot.get("shared_volume_path", ENGINE_SHARED_VOLUME_DEFAULT),
-        )
-        engine._transcription_config = tc
-        return engine

@@ -8,34 +8,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import type { HlsAttachOptions } from '$lib/player/hlsSource';
+import type { HlsAttachment } from '$testMocks/playerMocks';
 
-vi.mock('$lib/player/videojsPlayer', async () => {
-  const { createFakePlayer } = await import('$lib/player/fakePlayer');
-  return {
-    createVideojsPlayer: (media: HTMLMediaElement) =>
-      createFakePlayer(media, { variant: 'full', audio: media.tagName === 'AUDIO' }),
-  };
-});
+vi.mock('$lib/player/videojsPlayer', async () =>
+  (await import('$testMocks/playerMocks')).fakeVideojsPlayerModule()
+);
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
-const hls = vi.hoisted(() => ({
-  attachments: [] as Array<{
-    media: HTMLMediaElement;
-    url: string;
-    options: HlsAttachOptions;
-    destroy: ReturnType<typeof import('vitest').vi.fn>;
-  }>,
-}));
-vi.mock('$lib/player/hlsSource', () => ({
-  attachHls: (media: HTMLMediaElement, url: string, options: HlsAttachOptions) => {
-    const attachment = { media, url, options, destroy: vi.fn() };
-    hls.attachments.push(attachment);
-    return attachment;
-  },
-}));
+const hls = vi.hoisted(() => ({ attachments: [] as HlsAttachment[] }));
+vi.mock('$lib/player/hlsSource', async () =>
+  (await import('$testMocks/playerMocks')).recordingHlsSourceModule(hls.attachments)
+);
 
 import VideoPlayer from './VideoPlayer.svelte';
 

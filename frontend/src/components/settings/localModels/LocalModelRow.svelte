@@ -6,6 +6,7 @@
   import { createEventDispatcher } from 'svelte';
   import Badge from '$components/ui/Badge.svelte';
   import ProgressBar from '$components/ui/ProgressBar.svelte';
+  import LicenceAcceptDialog from './LicenceAcceptDialog.svelte';
   import { t } from '$stores/locale';
   import {
     FAMILY_KEYS,
@@ -26,7 +27,14 @@
   /** Translated sentence for an error that belongs to this row (e.g. a refused start). */
   export let errorText = '';
 
-  const dispatch = createEventDispatcher<{ download: string; cancel: void; activate: string }>();
+  const dispatch = createEventDispatcher<{
+    download: string;
+    cancel: void;
+    activate: string;
+    licenceAccepted: void;
+  }>();
+
+  let reviewing = false;
 
   $: view = rowView(entry, download, { cacheWritable });
   $: variant = (
@@ -59,6 +67,9 @@
     <div class="identity">
       <span class="model-name">{entry.display_name}</span>
       <Badge variant={variant}>{statusText}</Badge>
+      {#if view.showReviewLicence}
+        <Badge variant="warning">{$t('settings.localModels.licence.required')}</Badge>
+      {/if}
       <span class="sr-only" role="status" aria-live="polite">{announced}</span>
     </div>
     <div class="facts">
@@ -80,6 +91,16 @@
     {#if view.showCancel}
       <button type="button" class="btn btn-secondary" on:click={() => dispatch('cancel')}>
         {$t('settings.localModels.cancel')}
+      </button>
+    {/if}
+    {#if view.showReviewLicence}
+      <button
+        type="button"
+        class="btn btn-primary"
+        aria-label="{$t('settings.localModels.licence.review')} - {entry.display_name}"
+        on:click={() => (reviewing = true)}
+      >
+        {$t('settings.localModels.licence.review')}
       </button>
     {/if}
     {#if view.showDownload}
@@ -127,6 +148,15 @@
     <p class="row-error" role="alert">{shownError}</p>
   {/if}
 </li>
+
+<LicenceAcceptDialog
+  entry={reviewing ? entry : null}
+  on:accepted={() => {
+    reviewing = false;
+    dispatch('licenceAccepted');
+  }}
+  on:close={() => (reviewing = false)}
+/>
 
 <style>
   .model-row {

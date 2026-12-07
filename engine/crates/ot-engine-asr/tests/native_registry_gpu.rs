@@ -30,56 +30,31 @@
 #[expect(dead_code, reason = "helpers of the other native tests")]
 mod native_support;
 
-use std::os::unix::fs::symlink;
-use std::path::PathBuf;
+mod native_gpu_support;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use native_gpu_support::{model_dir, number, open_card};
 use native_support::{Res, audio, batcher, descriptor, run, windows};
 use ot_engine_asr::testing::FakePcm;
 use ot_engine_asr::whisper::native::{
     Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper, OnFault,
-    TOKENIZER_FILE,
 };
 use ot_engine_asr::{WindowResult, WindowSpec};
 use ot_engine_core::Class;
 use ot_engine_gpu::{
-    CudaDevice, DeviceSelection, EvictingGovernor, ModelId, ModelRegistry, ModelState, NvmlLib,
-    NvmlSource, RegistrySettings, Residency, SystemClock, VramBudget, VramProbe,
+    CudaDevice, EvictingGovernor, ModelId, ModelRegistry, ModelState, NvmlLib, NvmlSource,
+    RegistrySettings, Residency, SystemClock, VramBudget, VramProbe,
 };
 
 const MIB: u64 = 1024 * 1024;
 const MODEL: &str = "whisper-large-v3-turbo";
-const PENDING: &str = "pending wave: needs a real GPU, the turbo export and its tokenizer";
 /// How far the process's device memory may sit from the floor once the model is evicted (WN N3
 /// criterion 5).
 const FLOOR_TOLERANCE: u64 = 64 * MIB;
 /// The longest one eviction may take to be possible and to finish.
 const EVICT_WAIT: Duration = Duration::from_secs(60);
-
-fn var(name: &str) -> Res<String> {
-    std::env::var(name).map_err(|_| format!("{PENDING}: set {name}").into())
-}
-
-fn number(name: &str, default: u64) -> Res<u64> {
-    match std::env::var(name) {
-        Ok(v) => v.parse().map_err(|e| format!("{name}={v}: {e}").into()),
-        Err(_) => Ok(default),
-    }
-}
-
-/// The native export and the tokenizer side by side, as the backend loads them: the weights stay
-/// where they are, linked into a scratch directory.
-fn model_dir() -> Res<tempfile::TempDir> {
-    let src = PathBuf::from(var("OT_ENGINE_TEST_WHISPER_DIR")?);
-    let tokenizer = PathBuf::from(var("OT_ENGINE_TEST_WHISPER_TOKENIZER")?);
-    let dir = tempfile::tempdir()?;
-    for name in ["manifest.json", "weights.safetensors"] {
-        symlink(src.join(name), dir.path().join(name))?;
-    }
-    symlink(tokenizer, dir.path().join(TOKENIZER_FILE))?;
-    Ok(dir)
-}
 
 /// The card, selected as the engine selects it (host card 0 refused), and how much of it this
 /// process holds according to NVML.
@@ -91,15 +66,7 @@ struct Card {
 
 impl Card {
     fn open() -> Res<Self> {
-        let ordinal = u32::try_from(number("OT_ENGINE_TEST_GPU_ORDINAL", u64::MAX)?)
-            .map_err(|_| format!("{PENDING}: set OT_ENGINE_TEST_GPU_ORDINAL"))?;
-        let mut selection = DeviceSelection::new(ordinal);
-        if let Ok(host) = std::env::var("OT_ENGINE_TEST_GPU_HOST_INDEX") {
-            selection.declared = Some(ot_engine_gpu::CardRef::HostIndex(host.parse()?));
-        }
-        let selected = selection.resolve_system()?;
-        eprintln!("card: {}", selected.card());
-        let device = Arc::new(CudaDevice::open(&selected)?);
+        let device = open_card()?;
         let uuid = device.uuid()?;
         let nvml = NvmlLib::load()?.ok_or("NVML is present where CUDA is")?;
         Ok(Self { device, nvml, uuid })

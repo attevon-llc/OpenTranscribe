@@ -353,7 +353,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "asr_connection_tests.py::test_asr_connection",
             "asr_connection_tests.py::test_saved_asr_config",
             "asr_local_model.py::set_active_local_model",
-            "asr_local_model.py::restart_gpu_worker",
             "asr_provider_policy.py::put_provider_policy",
             "asr_settings.py::create_asr_config",
             "asr_settings.py::update_asr_config",

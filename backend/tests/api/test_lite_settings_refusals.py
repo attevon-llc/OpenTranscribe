@@ -295,61 +295,6 @@ def test_lite_never_offers_this_server_as_a_speaker_detector(
     assert {"provider", "pyannote", "off"} <= set(sources)
 
 
-def test_lite_restart_refuses_without_signalling_any_worker(
-    client, super_admin_token_headers, pipeline_env, monkeypatch
-):
-    """On lite the restart used to fall through to a shutdown BROADCAST to every worker."""
-    from app.core.celery import celery_app
-
-    calls: list[str] = []
-
-    class _Control:
-        def inspect(self, timeout=None):
-            calls.append("inspect")
-            raise AssertionError("inspected the workers")
-
-        def broadcast(self, *args, **kwargs):
-            calls.append("broadcast")
-
-    monkeypatch.setattr(celery_app, "control", _Control())
-    pipeline_env("lite")
-
-    response = client.post(f"{_ASR}/local-model/restart", headers=super_admin_token_headers)
-
-    assert response.status_code == status.HTTP_409_CONFLICT, response.text
-    assert response.json()["detail"]["code"] == LOCAL_ASR
-    assert calls == []
-
-
-def test_full_restart_reaches_the_worker_control(client, super_admin_token_headers, monkeypatch):
-    """Control for the lite refusal: on the full image the same request reaches celery."""
-    from app.core.celery import celery_app
-
-    calls: list[str] = []
-
-    class _Inspector:
-        def ping(self):
-            calls.append("ping")
-            return {"gpu-transcription@w1": {"ok": "pong"}}
-
-        def active(self):
-            return {}
-
-    class _Control:
-        def inspect(self, timeout=None):
-            return _Inspector()
-
-        def broadcast(self, *args, **kwargs):
-            calls.append("broadcast")
-
-    monkeypatch.setattr(celery_app, "control", _Control())
-
-    response = client.post(f"{_ASR}/local-model/restart", headers=super_admin_token_headers)
-
-    assert response.status_code == status.HTTP_200_OK, response.text
-    assert calls == ["ping", "broadcast"]
-
-
 # --- the per-file Whisper model -----------------------------------------------------------
 
 

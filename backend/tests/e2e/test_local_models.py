@@ -11,8 +11,7 @@ Scripted routes (a fixed-sentence UI must work from the error *code* alone):
     POST /api/admin/local-models/download        202 queued
     POST /api/admin/local-models/download/cancel 200 downloading (the backend's real reply)
     POST /api/asr-settings/local-model/set       200
-    POST /api/asr-settings/local-model/restart   200 with the worker names and the request time
-    GET  /api/asr-settings/local-model/active    loaded models, ready after the restart
+    GET  /api/asr-settings/local-model/active    the active model
 
 The library polls every 3 s while a download runs, so a scripted download finishes in ~7 s.
 
@@ -29,7 +28,6 @@ import json
 import re
 from datetime import UTC
 from datetime import datetime
-from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -76,7 +74,6 @@ class ScriptedBackend:
         self.download: dict[str, Any] | None = None
         self.polls_since_start = 0
         self.cancelled = False
-        self.restart_at: datetime | None = None
         self.calls: list[str] = []
 
     def catalog(self) -> dict[str, Any]:
@@ -155,32 +152,7 @@ def _install(context: BrowserContext, script: ScriptedBackend) -> None:
         script.active = json.loads(route.request.post_data or "{}")["model_name"]
         _json(route, {"model_name": script.active, "message": "ok"})
 
-    def restart(route: Route) -> None:
-        script.calls.append("POST restart")
-        script.restart_at = datetime.now(UTC)
-        _json(
-            route,
-            {
-                "status": "restart_signaled",
-                "model": script.active,
-                "workers": ["gpu-transcription@e2e"],
-                "active_tasks": 2,
-                "restart_requested_at": script.restart_at.isoformat(),
-                "message": "scripted",
-            },
-        )
-
     def active(route: Route) -> None:
-        loaded = []
-        if script.restart_at is not None:
-            ready = script.restart_at + timedelta(seconds=30)
-            loaded = [
-                {
-                    "worker": "gpu-transcription@e2e",
-                    "model": script.active,
-                    "ready_at": ready.isoformat(),
-                }
-            ]
         _json(
             route,
             {
@@ -194,7 +166,6 @@ def _install(context: BrowserContext, script: ScriptedBackend) -> None:
                     "supports_diarization": True,
                     "language_support": "multilingual",
                 },
-                "loaded_models": loaded,
             },
         )
 
@@ -203,7 +174,6 @@ def _install(context: BrowserContext, script: ScriptedBackend) -> None:
     context.route(re.compile(r".*/api/admin/local-models/download$"), start)
     context.route(re.compile(r".*/api/admin/local-models/download/cancel$"), cancel)
     context.route(re.compile(r".*/api/asr-settings/local-model/set$"), set_model)
-    context.route(re.compile(r".*/api/asr-settings/local-model/restart$"), restart)
     context.route(re.compile(r".*/api/asr-settings/local-model/active$"), active)
 
 
@@ -235,7 +205,7 @@ def _open_library(page: Page) -> None:
 
 
 def test_download_then_activate_a_model(library_page) -> None:
-    """Download shows progress and completes; activating warns, sets, restarts, then confirms."""
+    """Download shows progress and completes; activating sets the model with no restart."""
     page, script = library_page
     _open_library(page)
     row = page.get_by_test_id("local-model-large-v3")
@@ -266,15 +236,12 @@ def test_download_then_activate_a_model(library_page) -> None:
     assert "POST set" not in script.calls
 
     activate.click()
-    dialog = page.get_by_role("dialog", name="Switch transcription model")
-    expect(dialog).to_contain_text("restarts the transcription worker")
-    expect(dialog).to_contain_text("Jobs that are running finish first")
-    assert "POST set" not in script.calls  # nothing happens before the explicit confirmation
-    dialog.get_by_role("button", name="Restart worker and switch").click()
 
-    expect(page.get_by_text("Jobs running now, which finish first: 2")).to_be_visible(timeout=10000)
-    expect(page.get_by_text("Running large-v3")).to_be_visible(timeout=20000)
-    assert script.calls.index("POST set") < script.calls.index("POST restart")
+    # The engine loads models per job, so there is no confirmation and no worker restart: the
+    # model is set and the row becomes the active one.
+    expect(activate).to_have_count(0, timeout=10000)
+    assert "POST set" in script.calls
+    assert not any("restart" in call for call in script.calls)
 
 
 def test_cancel_a_running_download(library_page) -> None:

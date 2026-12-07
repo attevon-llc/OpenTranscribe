@@ -224,11 +224,7 @@ class TestThroughputBenchmark:
 
             # I/O phase: download + DB query
             io_start = time.time()
-            try:
-                prepared = prepare_file(file_uuid)
-            except Exception as e:
-                print(f"    [{i + 1}/{len(sample)}] {file_uuid}: I/O FAILED - {e}")
-                continue
+            prepared = prepare_file(file_uuid)
             io_time = time.time() - io_start
 
             if prepared is None:
@@ -246,16 +242,10 @@ class TestThroughputBenchmark:
 
         # Phase 3: Process all prepared files through the pipeline
         if not prepared_files:
-            if skipped == len(sample):
-                # Every sampled file legitimately has no speakers to benchmark — a real
-                # (if unhelpful) environment state, not a broken one.
-                pytest.skip(
-                    f"None of the {len(sample)} sampled completed files have speakers to benchmark"
-                )
-            pytest.fail(
-                f"No files were prepared successfully out of {len(sample)} sampled "
-                f"({skipped} skipped for no speakers, {len(sample) - skipped} hit I/O "
-                "errors — see the per-file log above for the exceptions)"
+            # Every sampled file legitimately has no speakers to benchmark; a prepare_file
+            # failure propagates instead, so an I/O error can no longer land here.
+            pytest.skip(
+                f"None of the {len(sample)} sampled completed files have speakers to benchmark"
             )
 
         runner = MultiModelRunner([EmbeddingModelAdapter(embedding_service)])

@@ -132,10 +132,6 @@ unit/test_opensearch_snapshot.py::test_ensure_repository_recreates_on_location_m
 # (the value a caller removes from the user's remaining codes) was being discarded into
 # `_`. `test_totp_window_zero_only_accepts_current` never tested the ONLY half at all.
 # The seven below were read in that pass and deliberately NOT repaired; each says why.
-e2e/test_pki.py::test_no_cert_shows_login_page::weak-only  # BACKLOG(#431): PKI/mTLS runs only on the prod+nginx overlay (`./opentr.sh start prod --build --with-pki`, https://localhost:5182) because Vite cannot do mTLS, so this cannot be executed against a dev stack at all. The repair shape is `test_login.py::test_wrong_password`'s, but an unrunnable e2e repair is a worse trade than a deferred one.
-e2e/test_pki.py::test_cert_info_visible_in_settings::weak-only  # BACKLOG(#431): same overlay requirement, and this one additionally needs a client certificate (`scripts/pki/test-certs/clients/*.p12`) loaded into the browser context before the assertion means anything.
-e2e/test_pki.py::test_cert_shows_subject_dn::weak-only  # BACKLOG(#431): same again — and the assertion worth making is that the rendered DN MATCHES the cert that was presented, which requires reading the fixture's subject. Not derivable without the PKI stack up.
-integration/test_diarizer_lifecycle.py::test_model_manager_sequential_handoff::weak-only  # BACKLOG(#431): `assert transcriber.is_loaded` / `assert diarizer.is_loaded` on REAL model objects — this may well be an ACCEPT rather than a repair, since "both models load in sequence without an OOM" is the claim and the VRAM half is `test_handoff_residue_within_gate`'s job. Left backlogged rather than accepted because it is `gpu`-marked and needs the worker container plus GPU 1, so neither reading could be confirmed by running it.
 
 # --- mock-only (51)
 # Empty by triage, not by neglect (issue #476 Group 10, J4). All 51 were read one at a
@@ -162,7 +158,6 @@ integration/test_diarizer_lifecycle.py::test_model_manager_sequential_handoff::w
 # auditor — `python3 scripts/audit-tests.py backend/tests` prints the deferred count on every
 # single run, and a stale entry fails the run outright, so the list cannot silently disagree
 # with reality the way a hand-written tally can.
-test_embedding_migration_integration.py::test_throughput_benchmark::error-swallowed  # BACKLOG(#431): `except ...: pass`/return/log inside a test body — the assertions in the `try` silently stop running and nobody is told. Needs the exception to propagate or be asserted on. UNTRIAGED.
 
 # --- broad-raises (5)
 # `pytest.raises(Exception)` asserts that the block raised, not that the code refused. The
@@ -189,7 +184,6 @@ test_embedding_migration_integration.py::test_throughput_benchmark::error-swallo
 # duration; each fails differently on a loaded machine than on an idle one. The fifth
 # sleep-sync finding (unit/test_watch_fs_event_watchdog.py) is ACCEPTED above — it asserts a
 # negative, where a bounded wait is the only shape available.
-integration/test_diarizer_lifecycle.py::test_handoff_residue_within_gate::sleep-sync  # BACKLOG(#431): `time.sleep(0.5)  # let NVML settle` between `torch.cuda.synchronize()` and the NVML residue reading that the gate asserts on. If the driver has not settled the measurement is taken anyway and the test reports a VRAM regression that is really a timing artefact — and on an idle GPU it passes for the wrong reason. Fix: poll `_nvml_used_mb()` until two consecutive readings agree, or until it drops below the gate. UNTRIAGED.
 integration/test_idle_in_transaction_backstop.py::_outcome_of_idling::sleep-sync  # ACCEPTED, not deferred: the sleep IS the subject under test. `idle_in_transaction_session_timeout` fires only on a transaction that is running NO query, so polling to "check readiness" would issue a query, RE-ARM the timer, and make the test unable to fail — the exact failure mode this detector exists to prevent, arrived at by satisfying the detector. There is nothing to poll: the observable is the ABSENCE of activity for a duration. The wait is bounded at 4x a 500 ms timeout (2 s), not a guess at a service boot, and the test carries its own control (same sleep, no GUC -> the connection survives), so a sleep that were too short would fail the with-GUC assertion rather than pass silently.
 integration/test_idle_in_transaction_backstop.py::test_set_local_exempts_one_transaction_and_does_not_leak_to_the_next::sleep-sync  # ACCEPTED, not deferred: same reason as `_outcome_of_idling` above — the test asserts that a transaction SURVIVES being idle past the timeout, so the idling is the stimulus, not a wait for something to become ready. Polling would re-arm the timer and the test would pass whether or not `SET LOCAL` worked.
 api/test_prepare_upload_event_loop.py::_heartbeat::sleep-sync  # ACCEPTED, not deferred: the sleep IS the probe. The heartbeat measures how late the event loop wakes it after a fixed sleep; that lateness is the stall the test asserts on (#1169). There is no readiness to poll for.

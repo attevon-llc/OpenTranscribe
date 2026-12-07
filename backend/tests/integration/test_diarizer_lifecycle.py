@@ -33,6 +33,7 @@ Refs: plan i-need-a-full-stateful-origami.md D.2.
 from __future__ import annotations
 
 import os
+import time
 import wave
 from pathlib import Path
 
@@ -83,6 +84,31 @@ def _load_audio(path: Path) -> np.ndarray:
         )
 
 
+def _read_settled(
+    co_tenants: frozenset[int], timeout_s: float = 10.0, tolerance_mb: float = 1.0
+) -> gpu_memory.GpuMemory:
+    """Poll NVML until two consecutive readings of our own usage agree.
+
+    Replaces a fixed sleep: the driver releases freed pages asynchronously, so the reading
+    is only a measurement once it stops moving. Raises if it never does.
+    """
+    deadline = time.monotonic() + timeout_s
+    previous = gpu_memory.read()
+    while time.monotonic() < deadline:
+        current = gpu_memory.read()
+        if (
+            abs(
+                gpu_memory.usage_excluding(current, co_tenants)
+                - gpu_memory.usage_excluding(previous, co_tenants)
+            )
+            <= tolerance_mb
+        ):
+            return current
+        previous = current
+        time.sleep(0.1)
+    raise AssertionError(f"NVML reading did not settle within {timeout_s}s")
+
+
 def test_handoff_residue_within_gate(
     ensure_container: None,
     torch_cuda: object,
@@ -90,7 +116,6 @@ def test_handoff_residue_within_gate(
 ) -> None:
     """Transcriber -> release must not leave > RESIDUE_GATE_MB above baseline."""
     import gc
-    import time
 
     import torch
 
@@ -127,9 +152,7 @@ def test_handoff_residue_within_gate(
     gc.collect()
     torch.cuda.empty_cache()
     torch.cuda.synchronize()
-    time.sleep(0.5)  # let NVML settle
-
-    after = gpu_memory.read()
+    after = _read_settled(co_tenants)
     # Raises rather than reporting ~0 if the baseline was taken too late to be a baseline.
     gpu_memory.assert_self_is_measured(after, co_tenants)
     post_release = gpu_memory.usage_excluding(after, co_tenants)
@@ -204,11 +227,14 @@ def test_model_manager_sequential_handoff(
     mm.release_all()  # clean slate
 
     transcriber = mm.get_transcriber(cfg)
-    assert transcriber.is_loaded
+    assert transcriber.is_loaded is True
     mm.release_transcriber()
+    assert transcriber.is_loaded is False, "release_transcriber left the model resident"
     torch.cuda.empty_cache()
 
     diarizer = mm.get_diarizer(cfg)
-    assert diarizer.is_loaded
+    assert diarizer.is_loaded is True
+    assert transcriber.is_loaded is False, "loading the diarizer reloaded the transcriber"
     mm.release_all()
+    assert diarizer.is_loaded is False, "release_all left the diarizer resident"
     torch.cuda.empty_cache()

@@ -43,13 +43,6 @@ pinned like the model name — so an admin toggle and a recovered sidecar both t
 a worker restart. The old ad-hoc `DIARIZER_ENGINE` env reads are gone (#58); setting it does
 nothing.
 
-- The sidecar client is split by concern. `diarizer_native.py` holds `NativeSpeakerDiarizer` and
-  `post_json`; `diar_sidecar_status.py` holds the TTL-cached probes (`sidecar_ready`,
-  `sidecar_healthy`, `sidecar_status`), `describe_diarizer_status`, `DiarSidecarUnavailableError`
-  and `diarizer_require_sidecar`; the reuse-WAV containment check is `utils/scratch_volume.is_on_scratch_volume` (boundary
-  `scratch_volume.SCRATCH_ROOT_REAL`).
-  The client calls the probes as attributes of `diar_sidecar_status`, so one patch on that module
-  covers both the client path and the manager/admin path.
 - `ModelManager._build_diarizer` constructs `NativeSpeakerDiarizer` (`diarizer_native.py`) for
   `native` and falls back to the in-process `SpeakerDiarizer` on **any** exception, logging
   `Native diarizer unavailable (...); falling back to PyAnnote`.

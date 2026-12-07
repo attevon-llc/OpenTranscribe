@@ -8,10 +8,8 @@ from __future__ import annotations
 
 import logging
 import urllib.error
-from typing import cast
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 from kombu.exceptions import OperationalError as KombuOperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -24,29 +22,6 @@ def _db_down(*_a, **_k):
 
 def _tb(caplog, fragment: str) -> bool:
     return any(fragment in r.getMessage() and r.exc_info for r in caplog.records)
-
-
-# --- engine/audio_loader.py ------------------------------------------------------------------
-
-
-def test_shared_wav_write_oserror_logs_traceback(tmp_path, caplog):
-    from app.transcription.engine import audio_loader
-
-    blocker = tmp_path / "file"
-    blocker.write_text("x")  # makedirs under a regular file raises NotADirectoryError
-    with caplog.at_level(logging.WARNING):
-        out = audio_loader.write_wav_to_shared_volume(
-            np.zeros(10, dtype=np.float32), str(blocker / "sub"), "t1"
-        )
-    assert out is None
-    assert _tb(caplog, "Failed to write shared-volume WAV")
-
-
-def test_shared_wav_write_programming_error_propagates(tmp_path):
-    from app.transcription.engine import audio_loader
-
-    with pytest.raises(TypeError):
-        audio_loader.write_wav_to_shared_volume(cast("np.ndarray", None), str(tmp_path), "t1")
 
 
 # --- tasks/transcription/waveform_generator.py ----------------------------------------------

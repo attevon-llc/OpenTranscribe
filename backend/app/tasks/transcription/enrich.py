@@ -170,14 +170,19 @@ def _dispatch_speaker_attributes(
     detect_speaker_attributes_task); with detection off it is queued directly, so the two
     features stay independent (issue #1148). Either way the LLM step's own dispatcher
     reports it, so only the attribute step is returned for the plan.
+
+    A selective stage list (a reprocess) that does not name ``speaker_llm`` asked for other
+    stages only, so nothing is dispatched and nothing is added to the plan.
     """
+    if downstream_tasks is not None and "speaker_llm" not in downstream_tasks:
+        return {}
     try:
         from app.tasks.speaker_attribute_task import dispatch_speaker_attribute_pipeline
 
         queued = dispatch_speaker_attribute_pipeline(
             str(file_uuid),
             user_id,
-            llm_requested=downstream_tasks is not None and "speaker_llm" in downstream_tasks,
+            llm_requested=downstream_tasks is not None,
         )
     except Exception:  # boundary: per-dispatch isolation, one failure must not starve the rest
         logger.exception("Failed to dispatch speaker attribute detection")

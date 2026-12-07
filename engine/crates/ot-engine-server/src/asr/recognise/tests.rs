@@ -370,7 +370,7 @@ fn installing_a_recogniser_gives_live_sessions_whisper_and_the_default_parakeet(
     Ok(())
 }
 
-/// Parakeet's waiter threads finish a job's slices in whatever order the device does (W9B: an
+/// Parakeet's waiter threads finish a job's slices in whatever order the device does (an
 /// 839 s English file failed with `window 5 arrived where 4 was due`). This backend answers
 /// through a `FakeBackend` and hands each batch's results back last first, as `submit`'s
 /// contract allows ("results arrive on `work.sink` in any order").

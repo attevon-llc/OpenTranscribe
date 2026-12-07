@@ -96,26 +96,26 @@ OpenTranscribe sends one very small request to check the provider accepts these 
 [//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/test-failure.png - test failed with a reason and what to do)
 
 Success reads "Connected. (model) answered in (N) ms." A failure gives one sentence for the class of
-problem. The provider's raw error text is never shown, because it can echo your prompt.
+problem; these are the sentences, word for word. The provider's raw error text is never shown, because it can echo your prompt.
 
-| Reason | What it means | What to do |
-|---|---|---|
-| `auth_failed` | The provider rejected the key. | Check the key is correct, active and allowed to use this model. |
-| `key_required` | This provider needs an API key. | Enter one and test again. |
-| `stored_key_unreadable` | The saved key cannot be decrypted. | Use **Replace API key** and enter it again. |
-| `model_not_found` | The provider does not know this model for your account. | Check the model name and that your account may use it. |
-| `endpoint_not_found` | The server answered, but not at this address. | Check the base URL; many servers end it with `/v1`. |
-| `unreachable` | The server could not be reached. | Check the URL, that the server is running, and that this deployment can reach it. |
-| `timeout` | The provider took too long. | Try again; check the server is running and reachable. |
-| `rate_limited` | The provider is limiting requests. | Wait a moment and test again. |
-| `quota_exceeded` | The account has no quota or credit left. | Check the provider's billing. |
-| `endpoint_blocked` | The address is on a private network. | Ask an administrator to set `LLM_ALLOW_PRIVATE_ENDPOINTS=true`. |
-| `adc_unavailable` | The server has no Google Cloud credentials (Vertex). | An administrator sets up Application Default Credentials on the server. |
-| `credentials_unavailable` | No AWS credentials were found (Bedrock). | Enter an access key, or run the server with an AWS role. |
-| `config_invalid` | The provider does not accept these settings. | Check the region and the model ID. |
-| `empty_response` | The provider answered with no text. | Check the model name and try again. |
-| `provider_error` | The provider reported an error. | Try again later. |
-| `unknown` | The failure is not recognized. | Check the settings and try again. |
+| Reason | What the dialog says |
+|---|---|
+| `auth_failed` | The provider rejected the API key. Check that the key is correct, active and allowed to use this model. |
+| `key_required` | This provider needs an API key. Enter one and test again. |
+| `stored_key_unreadable` | The saved API key cannot be read. Enter the key again. |
+| `model_not_found` | The provider does not know this model for your account. Check the model name and that your account may use it. |
+| `endpoint_not_found` | The server answered, but not at this address. Check the base URL (many servers end it with /v1). |
+| `unreachable` | The server could not be reached. Check the base URL, that the server is running, and that this deployment can reach it. |
+| `timeout` | The provider took too long to answer. Try again, or check that the server is running and reachable. |
+| `rate_limited` | The provider is limiting requests right now. Wait a moment and test again. |
+| `quota_exceeded` | The provider reports that the account has no quota or credit left. Check its billing. |
+| `endpoint_blocked` | This address is blocked because it points to a private network. Ask an administrator to allow private endpoints for this deployment. (The setting is `LLM_ALLOW_PRIVATE_ENDPOINTS=true`.) |
+| `adc_unavailable` | The server has no Google Cloud credentials to sign in with. An administrator needs to set up Application Default Credentials on the server. |
+| `credentials_unavailable` | No AWS credentials were found. Enter an access key, or run the server with an AWS role. |
+| `config_invalid` | The provider does not accept these settings. Check the region and the model ID. |
+| `empty_response` | The provider answered without any text. Check the model name and try again. |
+| `provider_error` | The provider reported an error. Try again later. |
+| `unknown` | The test failed for a reason that is not recognized. Check the settings and try again. |
 
 The same classes (`auth_failed`, `rate_limited`, `model_not_found`, `quota_exceeded`, `timeout`,
 `provider_error`, plus `budget_refused` and `egress_refused`) are what a connection's health shows
@@ -135,20 +135,25 @@ without its own choice uses, and **Choose models per task** opens the task panel
 ## Manage connections
 
 Each card shows the name, provider, model, the local or cloud badge, health, usage, and the tasks
-that use it. The menu **Actions for** (the connection name)* offers:
+that use it. The menu **Actions for (the connection name)** offers:
 
 - **Edit** reopens the steps with the saved values; the key is not shown.
 - **Replace API key**: a write-only field. Enter the new key; it is saved at once and then tested
   (**Replace and test**). The old key is gone for good, which is why the old one cannot be shown.
   Leaving the key empty on any edit keeps the stored one.
 - **Test now** re-runs the test with the stored credentials.
-- **Disable / Enable**: a disabled connection is skipped. Any task that was assigned to it falls
-  back to your default connection, and the card says so. Enabling brings it back with its settings
-  intact.
+- **Disable / Enable**: a disabled connection is skipped. Any task that was assigned to it uses your
+  default connection instead, and the card says "Disabled. The tasks that used it use your default
+  connection." (the task row says "The connection chosen for this task is disabled, so your default
+  is used."). Enabling brings it back with its settings intact. The default connection cannot be
+  disabled ("Make another connection the default before disabling this one."), and a disabled
+  connection cannot be made the default ("Enable this connection before making it the default.").
+  Through the API these are `409` answers with the codes `llm_default_connection_cannot_be_disabled`
+  and `llm_connection_disabled`.
 - **Set as default**.
 - **Delete** asks for confirmation and names the tasks affected, for example "Used for Chat and
-  Summaries. These tasks will use (default) after deletion." If no default is left they stop working
-  until you choose another connection.
+  Summaries. These tasks will use (the default connection's name) after deletion." If no default is
+  left the message is "These tasks will stop working until you choose another connection."
 
 [//]: # (TODO-SCREENSHOT docs-site/static/img/screenshots/llm-connections/delete-confirmation.png - delete confirmation naming the tasks that fall back)
 
@@ -169,10 +174,10 @@ connection per task, for example a large cloud model for summaries and a small l
 | Task | What it does |
 |---|---|
 | **Summaries** | Writes the AI summary of a recording. |
-| **Chat** | Answers questions about your recordings. A conversation keeps the model it started with. |
+| **Chat** | Answers questions about your recordings in chat. A conversation keeps the model it started with. |
 | **Speaker suggestions** | Suggests who is speaking. Suggestions are never applied automatically. |
-| **Topics** | Finds the main topics and tag suggestions. |
-| **Personal data detection** | Finds personal information so it can be masked. Local connections only. |
+| **Topics** | Finds the main topics of a recording. |
+| **Personal data detection** | Finds personal information in transcripts so it can be masked. Local connections only. |
 
 Locality is judged per call, so a summary on a local server and chat on a cloud provider each follow
 their own rule. A row whose assigned connection cannot be used right now says the task will not run

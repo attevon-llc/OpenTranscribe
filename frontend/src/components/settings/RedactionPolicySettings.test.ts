@@ -59,6 +59,8 @@ describe('RedactionPolicySettings: remote-LLM PII floor', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
 
     await waitFor(() => expect(api.updateRedactionPolicy).toHaveBeenCalledTimes(1));
-    expect(api.updateRedactionPolicy.mock.calls[0][0].mask_pii_for_remote_llm).toBe(false);
+    expect(api.updateRedactionPolicy).toHaveBeenCalledWith(
+      expect.objectContaining({ mask_pii_for_remote_llm: false })
+    );
   });
 });

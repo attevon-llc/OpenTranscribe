@@ -20,7 +20,7 @@ rendering. The server decides every outcome; these modules pick copy, tabs and w
   `llmModelDiscovery.ts`, `llmConfigForm.ts`.
 - Prompt library: `promptList.ts`, `promptForm.ts`, `shareState.ts` (optimistic share toggle, shared
   with the LLM config list).
-- Credentials and privacy: `hfToken.ts`, `pyannoteCredential.ts`, `privacyPolicy.ts`.
+- Credentials and privacy: `pyannoteCredential.ts`, `privacyPolicy.ts`.
 
 ## Conventions / patterns
 

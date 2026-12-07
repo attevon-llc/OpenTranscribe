@@ -22,6 +22,7 @@ from app.models.media import MediaFile
 from app.services.hold_guard import LEGAL_HOLD_REFUSAL
 from app.services.hold_guard import hold_state
 from app.services.opensearch_erasure import _cleanup_opensearch_for_file
+from app.services.playback.purge_service import queue_purge as queue_playback_purge
 from app.services.storage_versions import UNVERIFIED_VERSIONS_ERROR
 
 if TYPE_CHECKING:
@@ -351,6 +352,9 @@ def _purge_external_copies(plan: dict[str, Any]) -> list[dict[str, Any]]:
     """
     file_uuid = plan["file_uuid"]
     residual: list[dict[str, Any]] = []
+
+    # The engine's cache of this file (spooled original, transcoded segments) is a copy too.
+    queue_playback_purge(file_uuid)
 
     unverified: list[str] = []
     storage_ok = delete_file_storage_artifacts(

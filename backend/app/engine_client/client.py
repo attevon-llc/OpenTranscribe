@@ -48,6 +48,7 @@ from app.engine_client.errors import error_from_rpc
 from app.engine_client.http_auth import AUTH_FILE_ENV
 from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_auth_headers
+from app.engine_client.http_auth import engine_http_base_url
 from app.engine_client.mapping import ResultAssembler
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,7 @@ def engine_registered() -> bool:
 
 def engine_target() -> str:
     """``host:port`` of the engine's gRPC listener (same host as the sidecar URL)."""
-    return grpc_target(env_str("DIAR_NATIVE_URL", "http://ot-engine:8710"))
+    return grpc_target(engine_http_base_url())
 
 
 class SubmitStream:

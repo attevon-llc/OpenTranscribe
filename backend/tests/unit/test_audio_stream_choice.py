@@ -14,21 +14,12 @@ import subprocess
 import numpy as np
 import pytest
 
-from app.services.playback_rendition import MediaProbe
 from app.utils.audio_stream import AUDIO_MAP_SPEC
 from app.utils.audio_stream import audio_map_args
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
 
 SR = 16000
-_PROBE = MediaProbe(
-    formats=frozenset({"matroska"}),
-    audio_codec="pcm_s16le",
-    video_codec=None,
-    channels=1,
-    sample_rate=SR,
-    duration=3.0,
-)
 APP = pathlib.Path(__file__).resolve().parents[2] / "app"
 
 
@@ -154,14 +145,6 @@ def test_waveform_generator_reads_first_track(two_track):
     assert _dominant_hz(raw, gen.WAVEFORM_SAMPLE_RATE) == pytest.approx(440, abs=5)
 
 
-def test_playback_rendition_reads_first_track(two_track, tmp_path):
-    from app.services.playback_rendition import build_encode_command
-
-    cmd = build_encode_command(two_track, str(tmp_path / "r.m4a"), _PROBE)
-    subprocess.run(cmd, check=True, capture_output=True, timeout=60)
-    assert _pcm_hz(str(tmp_path / "r.m4a")) == pytest.approx(440, abs=8)
-
-
 def test_audio_extraction_command_reads_first_track(two_track, tmp_path):
     from app.services.audio_extraction import _build_audio_extract_command
 
@@ -190,7 +173,6 @@ GUARDED = [
     "tasks/transcription/audio_processor.py",
     "tasks/transcription/waveform_generator.py",
     "services/speaker_embedding_service.py",
-    "services/playback_rendition.py",
     "services/audio_segment_utils.py",
     "services/audio_extraction.py",
 ]

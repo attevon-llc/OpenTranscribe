@@ -2275,6 +2275,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Playback Settings
+         * @description Read how undecodable media plays (admin only).
+         */
+        get: operations["get_playback_settings_api_admin_settings_playback_get"];
+        /**
+         * Update Playback Settings
+         * @description Change how undecodable media plays; an omitted field keeps its value (admin only).
+         */
+        put: operations["update_playback_settings_api_admin_settings_playback_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings/retention-config": {
         parameters: {
             query?: never;
@@ -6749,6 +6773,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_uuid}/hls/{token}/init.mp4": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hls Init
+         * @description The rendition's fMP4 initialisation segment.
+         */
+        get: operations["hls_init_api_files__file_uuid__hls__token__init_mp4_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{file_uuid}/hls/{token}/main.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hls Playlist
+         * @description The session's VOD playlist (the engine answers once it is ready).
+         */
+        get: operations["hls_playlist_api_files__file_uuid__hls__token__main_m3u8_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hls Segment
+         * @description One media segment; ``Range`` is passed through.
+         */
+        get: operations["hls_segment_api_files__file_uuid__hls__token__seg__number__m4s_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_uuid}/identify-speakers": {
         parameters: {
             query?: never;
@@ -6809,6 +6893,26 @@ export interface paths {
         get: operations["get_media_file_info_api_files__file_uuid__info_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{file_uuid}/playback-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Playback Session
+         * @description Open how a file plays: HLS when the original cannot play, the original otherwise.
+         */
+        post: operations["open_playback_session_api_files__file_uuid__playback_session_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7059,12 +7163,17 @@ export interface paths {
          *         media_type: Type of media to stream - "video", "thumbnail", or "audio"
          *
          *     Returns:
-         *         url: Presigned URL for direct MinIO access
+         *         url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser
+         *             plays the original (``delivery`` says which)
          *         expires_in: Seconds until URL expires
          *         content_type: MIME type of the content
-         *         playback: For media, what the URL serves: "original", "converted" (a
-         *             browser-playable copy of an audio original), or "audio_only" (the audio
-         *             track of a video no browser decodes). None for a thumbnail.
+         *         playback: For media, what the URL serves: "original", "transcoded" (an on-demand
+         *             HLS transcode), "converted" (audio an HLS stream carries because no browser
+         *             decodes the original), "audio_only" (the sound of a video that is not
+         *             transcoded) or "unavailable" (the original, because the engine cannot serve
+         *             playback). None for a thumbnail.
+         *         delivery: "progressive" (a plain file URL) or "hls" (a playlist). Media only.
+         *         mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.
          *         is_public: Whether the file is public
          */
         get: operations["get_media_file_stream_url_api_files__file_uuid__stream_url_get"];
@@ -20022,6 +20131,68 @@ export interface components {
             steps: components["schemas"]["PipelineStepOut"][];
         };
         /**
+         * PlaybackSessionRequest
+         * @description Why the player wants a session: the server's own route, or a client-side failure.
+         */
+        PlaybackSessionRequest: {
+            /**
+             * Reason
+             * @default server_route
+             * @enum {string}
+             */
+            reason: "server_route" | "client_codec" | "media_error" | "expired";
+        };
+        /**
+         * PlaybackSessionResponse
+         * @description What to load: a presigned original (``progressive``) or an HLS playlist URL (``hls``).
+         */
+        PlaybackSessionResponse: {
+            /** Content Type */
+            content_type: string;
+            /**
+             * Delivery
+             * @enum {string}
+             */
+            delivery: "progressive" | "hls";
+            /** Expires In */
+            expires_in: number;
+            /** Mime */
+            mime?: string | null;
+            /**
+             * Playback
+             * @enum {string}
+             */
+            playback: "original" | "transcoded" | "converted" | "audio_only" | "unavailable";
+            /** Url */
+            url: string;
+        };
+        /**
+         * PlaybackSettingsResponse
+         * @description The instance's playback settings (the admin card).
+         */
+        PlaybackSettingsResponse: {
+            /**
+             * Max Height
+             * @enum {integer}
+             */
+            max_height: 480 | 720 | 1080;
+            /**
+             * Video Transcode
+             * @enum {string}
+             */
+            video_transcode: "auto" | "off";
+        };
+        /**
+         * PlaybackSettingsUpdate
+         * @description A partial update; an omitted field keeps its value.
+         */
+        PlaybackSettingsUpdate: {
+            /** Max Height */
+            max_height?: (480 | 720 | 1080) | null;
+            /** Video Transcode */
+            video_transcode?: ("auto" | "off") | null;
+        };
+        /**
          * PlaylistProcessingResponse
          * @description Response model for YouTube playlist processing requests.
          */
@@ -25423,6 +25594,8 @@ export interface components {
             vad_speech_pad_ms: number;
             /** Vad Threshold */
             vad_threshold: number;
+            /** Verbatim Fillers */
+            verbatim_fillers: boolean;
         };
         /**
          * VadDefaultsUpdate
@@ -25439,6 +25612,8 @@ export interface components {
             vad_speech_pad_ms?: number | null;
             /** Vad Threshold */
             vad_threshold?: number | null;
+            /** Verbatim Fillers */
+            verbatim_fillers?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -29488,6 +29663,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_playback_settings_api_admin_settings_playback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_playback_settings_api_admin_settings_playback_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaybackSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -35515,6 +35743,109 @@ export interface operations {
             };
         };
     };
+    hls_init_api_files__file_uuid__hls__token__init_mp4_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                file_uuid: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hls_playlist_api_files__file_uuid__hls__token__main_m3u8_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                file_uuid: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hls_segment_api_files__file_uuid__hls__token__seg__number__m4s_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                file_uuid: string;
+                token: string;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     identify_speakers_api_files__file_uuid__identify_speakers_post: {
         parameters: {
             query?: never;
@@ -35575,6 +35906,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    open_playback_session_api_files__file_uuid__playback_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaybackSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackSessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The engine is at its session limit (code playback_busy). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

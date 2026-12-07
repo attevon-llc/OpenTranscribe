@@ -15,6 +15,7 @@ from app.api.endpoints.auth import get_current_active_user
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
 from app.db.base import get_db
+from app.engine_client.playback import PlaybackBusyError
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.user import User
@@ -27,7 +28,7 @@ from app.schemas.speaker_cluster import SpeakerClusterUpdate
 from app.services.file_availability import unavailable_list_exempt
 from app.services.permission_service import file_ids_in_scope
 from app.services.permission_service import org_scope_pred
-from app.services.playback_rendition import resolve_playback
+from app.services.playback.delivery import resolve_delivery
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import hide_machine_identities
 from app.services.privacy.redact_view import require_voiceprints
@@ -257,24 +258,21 @@ def get_speaker_media_preview(
     if is_unavailable_for(ctx.bypass, media_file):
         raise HTTPException(status_code=404, detail="Speaker not found")
 
-    # Presigned URL for source media (shared media-streaming TTL)
+    # The original's presigned URL, or an HLS playlist URL when no browser plays the original
+    # (shared media-streaming TTL; the same decision as /stream-url).
     from app.core.config import settings
-    from app.services.minio_service import get_file_url
 
-    # The browser-playable rendition when the original has one (AIFF, WMA, AVI, ...).
-    source = resolve_playback(
-        media_file.content_type, media_file.storage_path, media_file.playback_path
-    )
-    media_presigned_url = None
-    if source is not None:
+    delivery = None
+    if media_file.storage_path:
         try:
-            media_presigned_url = get_file_url(
-                source.object_name,
-                expires=ctx.bypass.presign_ttl(settings.MEDIA_URL_EXPIRE_SECONDS),
-                content_type=source.content_type,
+            delivery = resolve_delivery(
+                db,
+                media_file,
+                viewer_id=int(current_user.id),
+                ttl_seconds=ctx.bypass.presign_ttl(settings.MEDIA_URL_EXPIRE_SECONDS),
             )
-        except StorageError:
-            logger.exception("Failed to generate presigned URL for %s", source.object_name)
+        except (StorageError, PlaybackBusyError):
+            logger.exception("Failed to resolve playback for file %s", media_file.id)
 
     best_seg = longest_segment_of_speaker(db, speaker.id)
     seg_start = float(best_seg.start_time) if best_seg else 0.0
@@ -291,11 +289,13 @@ def get_speaker_media_preview(
         "file_name": media_file.filename,
         # Display title (matches search results); falls back to the raw filename.
         "title": media_file.title or media_file.filename,
-        "content_type": (source.content_type if source else media_file.content_type)
+        "content_type": (delivery.content_type if delivery else media_file.content_type)
         or "audio/unknown",
         "start_time": seg_start,
         "end_time": seg_end,
-        "media_url": media_presigned_url,
+        "media_url": delivery.url if delivery else None,
+        "delivery": delivery.delivery if delivery else None,
+        "playback": delivery.playback if delivery else None,
     }
 
 

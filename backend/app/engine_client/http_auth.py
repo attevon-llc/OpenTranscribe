@@ -17,6 +17,9 @@ from app.core.env import env_str
 logger = logging.getLogger(__name__)
 
 AUTH_FILE_ENV = "OT_ENGINE_INTERNAL_SECRET_FILE"
+#: The engine's HTTP listener, the same host the diar-native sidecar URL names.
+HTTP_URL_ENV = "DIAR_NATIVE_URL"
+DEFAULT_HTTP_URL = "http://ot-engine:8710"
 
 
 class EngineSecretError(RuntimeError):
@@ -64,3 +67,8 @@ def engine_secret() -> str | None:
     """
     path = env_str(AUTH_FILE_ENV).strip()
     return _read(path) if path else None
+
+
+def engine_http_base_url() -> str:
+    """Base URL of the engine's HTTP routes (``DIAR_NATIVE_URL``, which names the same host)."""
+    return env_str(HTTP_URL_ENV, DEFAULT_HTTP_URL)

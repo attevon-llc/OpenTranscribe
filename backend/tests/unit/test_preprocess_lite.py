@@ -2,7 +2,7 @@
 
 An engine that advertises ``source.media`` reads the original by object key, so the ffmpeg WAV,
 its MinIO and shared-volume staging and the waveform task are skipped; metadata extraction and
-the playback rendition stay. An engine without it (no decoder child yet) gets the 16 kHz WAV on
+the playback profile stay. An engine without it (no decoder child yet) gets the 16 kHz WAV on
 the shared volume, still without the waveform task (the engine returns the peaks). A run the
 Python path serves is unchanged (the last part of this file).
 """
@@ -50,9 +50,7 @@ def stubs(monkeypatch):
     monkeypatch.setattr("app.services.uuid_helpers.get_file_by_uuid", lambda db, u: media)
     monkeypatch.setattr(preprocess, "update_task_status", lambda *_a, **_k: None)
     monkeypatch.setattr(preprocess, "send_progress_notification", lambda *_a, **_k: None)
-    monkeypatch.setattr(
-        preprocess, "_dispatch_playback_rendition_if_needed", calls.hit("rendition")
-    )
+    monkeypatch.setattr(preprocess, "_store_playback_profile", calls.hit("profile"))
     monkeypatch.setattr(preprocess, "_dispatch_waveform_if_missing", calls.hit("waveform"))
     monkeypatch.setattr(preprocess, "stage_engine_shared_volume_wav", calls.hit("shared_wav"))
     monkeypatch.setattr("app.services.minio_service.upload_temp_audio", calls.hit("upload_temp"))
@@ -107,7 +105,7 @@ def test_an_engine_run_extracts_no_audio_stages_no_wav_and_dispatches_no_wavefor
         "copy_wav",
     }
     assert forbidden.isdisjoint(calls.names), calls.names
-    assert {"metadata", "rendition"} <= set(calls.names)
+    assert {"metadata", "profile"} <= set(calls.names)
     assert context["audio_temp_path"] == "" and context["local_wav_path"] == ""
     assert context["engine_route"] == ROUTE
 
@@ -118,7 +116,7 @@ def test_a_python_run_still_extracts_stages_and_dispatches_the_waveform(stubs, c
     media.content_type = content_type
     media.filename = "file.mp4" if content_type.startswith("video") else "file.mp3"
     context = _run(None)
-    assert {"upload_temp", "shared_wav", "waveform", "metadata", "rendition"} <= set(calls.names)
+    assert {"upload_temp", "shared_wav", "waveform", "metadata", "profile"} <= set(calls.names)
     assert {"ffmpeg_video", "ffmpeg_audio"} & set(calls.names)
     assert context["audio_temp_path"] == "<upload_temp>"
     assert context["engine_route"] is None
@@ -133,7 +131,7 @@ def test_an_engine_that_cannot_decode_gets_the_staged_wav_and_no_waveform_task(
     media.content_type = content_type
     media.filename = "file.mp4" if content_type.startswith("video") else "file.mp3"
     context = _run(ROUTE)
-    assert {"shared_wav", "metadata", "rendition"} <= set(calls.names), calls.names
+    assert {"shared_wav", "metadata", "profile"} <= set(calls.names), calls.names
     assert {"ffmpeg_video", "ffmpeg_audio"} & set(calls.names)
     assert "waveform" not in calls.names
     assert context["local_wav_path"] == "<shared_wav>"

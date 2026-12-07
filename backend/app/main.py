@@ -63,6 +63,7 @@ from app.startup.maintenance import _clear_stale_task_state
 from app.startup.maintenance import _run_availability_reconcile
 from app.startup.maintenance import _run_imohash_recompute
 from app.startup.maintenance import _run_one_time_embedding_normalization
+from app.startup.maintenance import _run_playback_migration
 from app.startup.maintenance import _run_search_maintenance
 from app.startup.maintenance import _run_startup_recovery
 from app.startup.maintenance import _run_tag_tenant_repair
@@ -117,6 +118,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
 
     configure_api_threadpool()
 
+    from app.engine_client.playback import close_async_client as close_playback_proxy_client
     from app.services import audit_spool
 
     # Audit events are recorded in PostgreSQL and indexed off the request. Also in test mode:
@@ -255,6 +257,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     search_maintenance = asyncio.create_task(_run_search_maintenance())
     availability_reconcile = asyncio.create_task(_run_availability_reconcile())
     thumbnail_migration = asyncio.create_task(_run_thumbnail_migration())
+    playback_migration = asyncio.create_task(_run_playback_migration())
     neural_search_task = asyncio.create_task(_initialize_neural_search())
     embedding_migration = asyncio.create_task(_run_one_time_embedding_normalization())
     imohash_recompute_task = asyncio.create_task(_run_imohash_recompute())
@@ -267,6 +270,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
 
     await _drain_websockets()
     await asyncio.to_thread(audit_spool.shutdown)
+    await close_playback_proxy_client()
 
     for task in [
         minio_task,
@@ -274,6 +278,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
         search_maintenance,
         availability_reconcile,
         thumbnail_migration,
+        playback_migration,
         neural_search_task,
         embedding_migration,
         imohash_recompute_task,

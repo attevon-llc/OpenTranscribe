@@ -78,6 +78,7 @@ from .post_processing import router as post_processing_router
 from .reprocess import process_file_reprocess
 from .segments import router as segments_router
 from .speaker_timeline import router as speaker_timeline_router
+from .stage_timings import router as stage_timings_router
 from .streaming import get_thumbnail_streaming_response
 from .streaming import validate_file_exists
 from .subtitles import router as subtitles_router
@@ -166,6 +167,7 @@ router.include_router(speaker_timeline_router, prefix="", tags=["files"])
 router.include_router(captions_router, prefix="", tags=["files"])
 router.include_router(summary_status_router, prefix="", tags=["summary"])
 router.include_router(post_processing_router, prefix="", tags=["files"])
+router.include_router(stage_timings_router, prefix="", tags=["files"])
 
 
 @router.post("", response_model=MediaFileSchema, dependencies=[media_submit_grant_refusal])

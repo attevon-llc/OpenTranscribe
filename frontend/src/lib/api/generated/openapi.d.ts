@@ -18176,6 +18176,12 @@ export interface components {
             free_bytes: number;
             /** Models */
             models: components["schemas"]["LocalModelEntry"][];
+            /**
+             * Profile
+             * @description The deployment's catalog profile; the list holds only models it offers.
+             * @enum {string}
+             */
+            profile: "self_hosted" | "hosted";
         };
         /**
          * LocalModelDownloadRequest
@@ -18221,6 +18227,8 @@ export interface components {
         LocalModelEntry: {
             /** Approx Bytes */
             approx_bytes: number;
+            /** Commercial Use */
+            commercial_use: boolean;
             /** Display Name */
             display_name: string;
             /** Downloaded */
@@ -18275,8 +18283,18 @@ export interface components {
             partial: boolean;
             /** Present Bytes */
             present_bytes: number;
+            /**
+             * Recommended For
+             * @description The tasks this model is the recommended pick for.
+             */
+            recommended_for: string[];
             /** Repo Id */
             repo_id: string;
+            /**
+             * Restricted
+             * @description Non-commercial weights: the download needs the licence acknowledged.
+             */
+            restricted: boolean;
             /** Supports Translation */
             supports_translation: boolean;
             /**

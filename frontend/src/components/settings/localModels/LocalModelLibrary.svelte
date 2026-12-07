@@ -29,6 +29,7 @@
     errorKeyFor,
     formatModelBytes,
     isDownloadActive,
+    PROFILE_KEYS,
   } from '$lib/settings/localModelView';
   import { activateLocalModel } from '$lib/settings/localModelActivation';
   import { toastStore } from '$stores/toast';
@@ -130,7 +131,12 @@
     rowErrors = { ...rowErrors, [modelId]: '' };
     notice = '';
     try {
-      adopt(await startLocalModelDownload(modelId));
+      const entry = catalog?.models.find((m) => m.id === modelId);
+      adopt(
+        entry?.restricted
+          ? await startLocalModelDownload(modelId, entry.licence_id)
+          : await startLocalModelDownload(modelId)
+      );
     } catch (err) {
       rowErrors = { ...rowErrors, [modelId]: sentenceFor(err) };
       const code = apiErrorCode(err);
@@ -216,6 +222,9 @@
         {$t('settings.localModels.retry')}
       </button>
     {:else if catalog}
+      <p class="hint profile" data-testid="local-model-profile">
+        {$t(PROFILE_KEYS[catalog.profile])}
+      </p>
       <p class="hint free-space">
         {$t('settings.localModels.freeSpace', { free: formatModelBytes(catalog.free_bytes, $locale) })}
       </p>

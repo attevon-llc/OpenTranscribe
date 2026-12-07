@@ -12,6 +12,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+ot-diart.workspace = true
 ot-engine-asr.workspace = true
 ot-engine-audio.workspace = true
 ot-engine-core.workspace = true

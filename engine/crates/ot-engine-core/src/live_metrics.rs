@@ -142,6 +142,9 @@ pub struct LiveMetrics {
     /// `ot_engine_live_voiceprint_ticks_dropped_total`: ticks the matcher was too far behind to
     /// queue.
     pub voiceprint_ticks_dropped: Counter,
+    /// `ot_engine_live_diar_tick_seconds`: one online diarization tick that ran windows (both
+    /// model calls and the clustering of every session).
+    pub diar_tick_seconds: Histogram,
 }
 
 impl Default for LiveMetrics {
@@ -157,6 +160,7 @@ impl Default for LiveMetrics {
             voiceprint_index_bytes: Gauge::default(),
             voiceprint_profiles: Gauge::default(),
             voiceprint_ticks_dropped: Counter::default(),
+            diar_tick_seconds: live_buckets(),
         }
     }
 }
@@ -208,6 +212,11 @@ impl LiveMetrics {
             "live_voiceprint_ticks_dropped",
             "Speaker ticks dropped because the voiceprint matcher was behind",
             self.voiceprint_ticks_dropped.clone(),
+        );
+        r.register(
+            "live_diar_tick_seconds",
+            "Seconds of one online diarization tick that ran windows",
+            self.diar_tick_seconds.clone(),
         );
     }
 

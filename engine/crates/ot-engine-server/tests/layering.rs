@@ -27,12 +27,16 @@ const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 /// through the `AsrBackend` trait of ot-engine-asr (no backend feature) and read them through
 /// ot-engine-audio's `PcmRead`. L4-V: a session's speech start and end come from the shared
 /// endpointer, which lives in ot-engine-vad beside the probability stream it reads
-/// (docs/design/v080_live_prior_art_plan.md, V-1).
+/// (docs/design/v080_live_prior_art_plan.md, V-1). L4-C1B: online diarization runs diart's
+/// clustering from ot-diart, which is pure (no model, no engine crate) and has the live crate as
+/// its one consumer; the models stay behind the live crate's `LiveDiarModels` trait, which the
+/// server implements over the speakrs runner, so the live crate still names no GPU crate.
 const LIVE_DEPS: &[&str] = &[
     "ot-engine-core",
     "ot-engine-asr",
     "ot-engine-audio",
     "ot-engine-vad",
+    "ot-diart",
 ];
 
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).

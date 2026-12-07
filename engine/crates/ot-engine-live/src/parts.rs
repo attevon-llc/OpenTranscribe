@@ -26,6 +26,8 @@ pub struct DiarSessionCfg {
     pub session_uuid: String,
     /// Where events go.
     pub sink: EventSink,
+    /// The session's PCM ring, which the diarizer reads its windows from.
+    pub ring: Arc<PcmRing>,
     /// Where the diarizer publishes its speakers' running centroids every tick, for the
     /// voiceprint matcher.
     pub centroids: CentroidFeed,

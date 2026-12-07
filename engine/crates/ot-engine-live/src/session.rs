@@ -368,6 +368,7 @@ fn open_session(
         d.open(&DiarSessionCfg {
             session_uuid: claims.sid.clone(),
             sink: sink.clone(),
+            ring: Arc::clone(&ring),
             centroids: feed,
         })
     });

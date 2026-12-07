@@ -3049,6 +3049,7 @@ dependencies = [
  "jsonwebtoken",
  "ndarray",
  "object_store",
+ "ot-diart",
  "ot-engine-asr",
  "ot-engine-audio",
  "ot-engine-core",

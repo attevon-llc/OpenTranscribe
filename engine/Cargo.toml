@@ -255,6 +255,7 @@ ot-pii = { path = "crates/ot-pii" }
 ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-engine-text = { path = "crates/ot-engine-text" }
 ot-cluster = { path = "crates/ot-cluster" }
+ot-diart = { path = "crates/ot-diart" }
 ot-engine-live = { path = "crates/ot-engine-live" }
 
 [workspace.lints.rust]

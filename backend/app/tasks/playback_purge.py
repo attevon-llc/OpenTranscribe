@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task(
     name="media.purge_playback_cache",
-    priority=CPUPriority.USER_TRIGGERED,
+    priority=CPUPriority.SYSTEM,
     acks_late=True,
     reject_on_worker_lost=True,
     autoretry_for=(engine_playback.PlaybackUnavailableError,),

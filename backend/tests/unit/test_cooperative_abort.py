@@ -251,14 +251,6 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "One HTTP DELETE to the engine's playback cache; it never constructs an Engine stage, "
         "so no checkpoint is reachable."
     ),
-    "app.tasks.playback_migration::media.retire_legacy_playback_renditions": (
-        "Pages media_file rows, probes originals and deletes stored objects; it never constructs "
-        "an Engine stage, so no checkpoint is reachable."
-    ),
-    "app.tasks.playback_migration::media.backfill_playback_profiles": (
-        "Pages media_file rows and probes originals; it never constructs an Engine stage, so no "
-        "checkpoint is reachable."
-    ),
     "app.tasks.speaker_clustering::speaker.recluster_all": (
         "Corpus-wide variant of speaker.cluster_for_file — same embedding/OpenSearch-only call "
         "graph, no engine stage."

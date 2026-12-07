@@ -1,0 +1,13 @@
+WEBVTT
+
+NOTE a comment block is not a cue
+
+00:00:01.000 --> 00:00:03.500
+<v Alice>Welcome to the weekly sync.</v>
+
+00:00:03.500 --> 00:00:06.000
+<v Bob>Thanks. Two items today,
+the launch and the budget.</v>
+
+00:00:06.000 --> 00:00:08.000
+<v Alice>Launch first.</v>

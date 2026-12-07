@@ -128,6 +128,10 @@ tasks should stay thin and call in here.
   LLM and no OpenSearch**. It is what gives an `LLM_PROVIDER`-empty deployment a summary
   tier (#403 D6), and the digest sizing is derived from a *measured* 128-wordpiece
   embedding window, not from the plan's assumed 256.
+- **Transcripts that did not come from our ASR** — `transcript_import/` (**own CLAUDE.md**, #797): the shared
+  `MeetingDoc` model, timings, row construction, the media-less `MediaFile`/`Speaker`/segment writer, and the
+  SRT/WebVTT/SBV/JSON parsers. The eval-corpus injector (`app/scripts/corpus_injection`) writes through it too.
+  `enrich_and_dispatch(media=False)` is the fan-out for such a file (no speaker attributes or clustering).
 - **Redaction** — `redaction/` (**own CLAUDE.md**). **Watch sources** — `watch_sources/`
   (**own CLAUDE.md**).
 - **Media in/out** — `media_download_service.py` (yt-dlp), `media_mirror_*.py`, `protected_media_providers.py`

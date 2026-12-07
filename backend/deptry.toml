@@ -15,6 +15,7 @@ extend_exclude = ["venv", "tests"]
 python-multipart = "multipart"
 opensearch-py = "opensearchpy"
 python-docx = "docx"
+webvtt-py = "webvtt"
 smbprotocol = ["smbclient", "smbprotocol"]
 python3-saml = "onelogin"
 fpdf2 = "fpdf"

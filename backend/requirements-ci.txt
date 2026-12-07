@@ -41,6 +41,9 @@ fpdf2==2.9.0
 uharfbuzz==0.57.0
 fonttools==4.68.0
 lxml==6.1.3
+# Transcript import (issue #797, services/transcript_import/parsers/captions.py): reads SRT,
+# WebVTT and SBV (and WebVTT <v Speaker> spans). MIT, no dependencies.
+webvtt-py==0.9.0
 passlib[bcrypt]==1.7.4
 # See requirements.txt for why this can't go to bcrypt 5.0.0 (passlib incompatibility).
 bcrypt==4.3.0

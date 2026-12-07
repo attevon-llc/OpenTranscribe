@@ -21,6 +21,20 @@ const CUDA_BANNED_CRATES: [&str; 5] = [
 ];
 const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 
+/// L4-A (Wave 4 plan section 3.7): live sessions. The metric families live in the core
+/// registry; the server turns `[live]` into its settings and wires the model parts in, so the
+/// crate itself names no config or GPU crate. L4-B2: the re-decode adapters submit live windows
+/// through the `AsrBackend` trait of ot-engine-asr (no backend feature) and read them through
+/// ot-engine-audio's `PcmRead`. L4-V: a session's speech start and end come from the shared
+/// endpointer, which lives in ot-engine-vad beside the probability stream it reads
+/// (docs/design/v080_live_prior_art_plan.md, V-1).
+const LIVE_DEPS: &[&str] = &[
+    "ot-engine-core",
+    "ot-engine-asr",
+    "ot-engine-audio",
+    "ot-engine-vad",
+];
+
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).
 fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>> {
     BTreeMap::from([
@@ -74,15 +88,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             ),
         ),
         ("ot-engine-assemble", Some(&[][..])),
-        // L4-A (Wave 4 plan section 3.7): live sessions. The metric families live in the core
-        // registry; the server turns `[live]` into its settings and wires the model parts in,
-        // so the crate itself names no config or GPU crate. L4-B2: the re-decode adapters
-        // submit live windows through the `AsrBackend` trait of ot-engine-asr (no backend
-        // feature) and read them through ot-engine-audio's `PcmRead`.
-        (
-            "ot-engine-live",
-            Some(&["ot-engine-core", "ot-engine-asr", "ot-engine-audio"][..]),
-        ),
+        ("ot-engine-live", Some(LIVE_DEPS)),
         // L4-J: the live load harness is a leaf tool that speaks the wire protocol and shares
         // no engine code (its fake server is for tests; nothing in the engine depends on it).
         ("ot-engine-bench", Some(&[][..])),

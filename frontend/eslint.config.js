@@ -34,6 +34,8 @@ export default tseslint.config(
       'ffmpeg-wasm-build/src/',
       // Generated from backend/openapi.json (`npm run generate:api-types`).
       'src/lib/api/generated/',
+      // Generated from the live protocol schema (`npm run generate:live-types`).
+      'src/lib/live/generated/',
     ],
   },
   {

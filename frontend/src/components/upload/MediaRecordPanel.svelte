@@ -1,6 +1,9 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { t } from '$stores/locale';
+  import { liveAvailable } from '$stores/liveAvailability';
   import { RECORDING_QUALITY_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { recordingStore, recordingManager, isRecording, recordingDuration, audioLevel } from '$stores/recording';
   import { settingsModalStore } from '$stores/settingsModalStore';
@@ -113,6 +116,11 @@
           </svg>
           {$t('uploader.startRecording')}
         </button>
+        {#if $liveAvailable}
+          <button type="button" class="text-btn live-entry" on:click={() => void goto(resolve('/live'))} data-testid="record-live-entry">
+            {$t('live.entry.fromRecorder')}
+          </button>
+        {/if}
 
       {:else if $isRecording}
         <!-- Active recording -->

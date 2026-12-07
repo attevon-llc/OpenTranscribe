@@ -31,6 +31,14 @@ export const notificationsPanelMock = () => ({
   toggleNotificationsPanel: vi.fn(),
 });
 
+/** The one availability flag behind the mocked `$stores/liveAvailability`; tests drive it directly. */
+export const liveAvailableFlag = writable(false);
+
+export const liveAvailabilityMock = () => ({
+  liveAvailable: liveAvailableFlag,
+  loadLiveAvailability: vi.fn(),
+});
+
 export const recordingMock = () => ({
   recordingStore: readable({ hasActiveRecording: false }),
   recordingManager: {},
@@ -51,4 +59,5 @@ export const resetNavbarState = (edition: 'cloud' | 'community') => {
     maxUploadBytes: undefined,
   });
   supportGate.set({ active: false, readOnly: false });
+  liveAvailableFlag.set(false);
 };

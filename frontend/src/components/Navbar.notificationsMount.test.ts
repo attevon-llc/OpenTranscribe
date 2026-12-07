@@ -37,6 +37,9 @@ vi.mock('$stores/websocket', async () => {
     },
   };
 });
+vi.mock('$stores/liveAvailability', async () =>
+  (await import('$testMocks/navbarMocks')).liveAvailabilityMock()
+);
 vi.mock('$stores/recording', async () => (await import('$testMocks/navbarMocks')).recordingMock());
 vi.mock('$stores/uploads', () => ({ uploadsStore: {} }));
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());

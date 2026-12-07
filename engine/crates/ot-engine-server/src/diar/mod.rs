@@ -134,6 +134,7 @@ pub fn install(
     components.speaker_model = Some(crate::live_voiceprint::speaker_model(
         &info.caps.model_revision,
     ));
+    components.live_diar = Some(runner.clone());
     let info = Arc::new(info);
     let provenance = health::provenance(&info, window_rule, &ctx.settings.config);
     let core = Arc::new(Core {

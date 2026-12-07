@@ -573,6 +573,29 @@ attempts = 3
 # Wait before the second attempt, ms; doubled after each later one.
 backoff_ms = 500
 
+[live.diar]
+# Online diarization of live sessions: diart's method (constrained incremental clustering, Hamming
+# delayed aggregation, binarise; docs/design/v080_live_prior_art_plan.md section 2.5) on the
+# loaded speakrs segmentation and embedding models. Active only while those models are loaded.
+# Wall time between two ticks, ms. Every tick runs one segmentation call and one embedding call
+# for every session's due windows.
+tick_ms = 500
+# Audio between two windows of a session, ms (diart step 0.5 s).
+step_ms = 500
+# How far behind a window's end the region it answers for lies, ms (diart latency; plan C-3).
+latency_ms = 1000
+# diart's AMI thresholds (its README), the starting point plan C-6 names; re-tune on AMI dev
+# (M4 rows T8/T9), never on test.
+tau_active = 0.507
+rho_update = 0.006
+delta_new = 1.057
+# A cap on speakers per session; 0 is no cap: diarization finds any number of speakers.
+max_speakers = 0
+# Windows one session may run in one tick when it fell behind (catch-up, in order).
+max_windows_per_tick = 4
+# Bound on each model call of a tick, ms; a call past it is cancelled and retried next tick.
+call_deadline_ms = 2000
+
 [live.endpoint]
 # Speech start and end are Silero's VADIterator; an utterance's end is sherpa-onnx's three endpoint
 # rules (docs/design/v080_live_prior_art_plan.md section 2.2).

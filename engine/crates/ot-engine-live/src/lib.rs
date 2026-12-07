@@ -9,6 +9,7 @@
 //!   refused at once, never queued behind batch work;
 //! - [`ring`], [`clock`], [`sink`]: the PCM ring, session time and the clock offset, and the
 //!   bounded outbound event channel;
+//! - [`diar`]: online diarization, diart's method on the speakrs models (L4-C);
 //! - [`voiceprint`]: the host voiceprint index, its sync with the API and the live speaker
 //!   matcher (L4-G1);
 //! - `session` and [`ws`]: the session loop and the route;
@@ -24,6 +25,7 @@ pub mod asr;
 pub mod auth;
 pub mod clock;
 pub mod control;
+pub mod diar;
 pub mod error;
 pub mod parts;
 pub mod persist;

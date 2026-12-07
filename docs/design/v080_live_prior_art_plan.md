@@ -325,6 +325,26 @@ call per tick, an assignment crate instead of a hand-written Hungarian.
 **Do not hand-roll.** Clustering, aggregation, binarisation (port S7, parity-tested). The
 assignment solver (crate). The models (speakrs). No new consolidation scheme in the first build.
 
+**As built (L4-C1B, 2026-12-07).** `ot-engine-live/src/diar/` runs the loop; the server feeds it
+from the speakrs runner (`ot-engine-server/src/live_diar.rs`), behind the live crate's
+`LiveDiarModels` trait, so the live crate still names no GPU crate.
+
+- Window = the segmentation model's own (10 s, `SegmentationModel::window_samples`), not a key.
+  diart only answers once it holds a full window; here the stream is the session's audio after
+  `window - step` seconds of silence, so the first window ends 0.5 s into the session and the
+  loop is otherwise diart's (window `k` starts at `k * step` in diarizer time).
+- Audio the ring no longer holds is read as silence, so windows always tile the stream. A session
+  that falls behind runs up to `max_windows_per_tick` windows per tick, in order.
+- One runner unit per call per tick: speakrs 0.8.1 has no public multi-recording window batch,
+  so inside the unit each window is one `SegmentationModel::run`; the masked embeddings are one
+  `EmbeddingModel::embed_batch`. The 7-class powerset is decoded by a stated table
+  (`PowersetMapping` is exported only under speakrs' private `_metrics` feature).
+- Embeddings are L2-normalised before clustering (diart's embedding block does the same).
+- Keys in `[live.diar]`: `tick_ms`, `step_ms`, `latency_ms`, the three thresholds (C-6 values),
+  `max_speakers` (0 = no cap), `max_windows_per_tick`, `call_deadline_ms`.
+- Still to measure (wave): T8/T9 DER and label latency on real audio, the threshold sweep on AMI
+  dev, and the tick time with real models on GPU 1.
+
 ### 2.6 Live speaker ID against the voiceprint index (L4-H2, L4-G1; L4-G2 deferred)
 
 **Proven design.** Open-set speaker identification is cosine scoring of an L2-normalised

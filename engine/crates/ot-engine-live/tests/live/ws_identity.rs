@@ -49,7 +49,7 @@ impl DiarSession for OneVoiceSession {
     fn on_stop(&mut self) {}
 }
 
-fn matcher(owner: &str) -> Arc<VoiceprintMatcher> {
+pub(crate) fn matcher(owner: &str) -> Arc<VoiceprintMatcher> {
     let metrics = Arc::new(EngineMetrics::default());
     let vp = crate::voiceprint_common::settings();
     let store = IndexStore::new(vp.store, Arc::clone(&metrics));

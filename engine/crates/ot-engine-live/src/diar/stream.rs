@@ -1,0 +1,218 @@
+//! One session's diarization stream: which windows are due, their audio, and what one window's
+//! segmentation and embeddings turn into (`ot-diart`'s clustering, aggregation and binarisation,
+//! then the generic numbers and turns of its `Labeller`).
+//!
+//! **Time.** diart's loop starts with a full window at time 0 (`rearrange_audio_stream` emits
+//! the first chunk once it holds `duration` seconds). A live session cannot wait 10 s for its
+//! first speaker, so the stream is the session's audio after `lead = window - step` seconds of
+//! silence: window `k` ends at session sample `(k + 1) * step`, the first one after half a
+//! second of audio, and the part of a window before the session's sample 0 is zeros. In
+//! diarizer time this is diart's loop exactly (window `k` starts at `k * step`); events are
+//! moved back by `lead` into session time. Audio the ring no longer holds is read as silence,
+//! so the windows always tile the stream and the aggregation stays diart's.
+
+use std::sync::Arc;
+
+use ot_diart::{
+    DiartError, Embeddings, LabelEvent, Labeller, OnlineDiarizer as DiartStream, Segmentation,
+    TickOutput,
+};
+
+use super::models::LocalSegmentation;
+use crate::clock::SessionTime;
+use crate::parts::SpeakerCentroid;
+use crate::protocol::{SAMPLE_RATE, ServerEvent};
+use crate::ring::PcmRing;
+
+/// The window geometry every stream of one diarizer shares.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Geometry {
+    /// Samples of one window.
+    pub(super) window: u64,
+    /// Samples between two windows.
+    pub(super) step: u64,
+}
+
+impl Geometry {
+    /// Silence ahead of the session's audio: the first window ends `step` into the session.
+    fn lead(self) -> u64 {
+        self.window.saturating_sub(self.step)
+    }
+
+    fn lead_s(self) -> f64 {
+        seconds(self.lead())
+    }
+
+    /// Session sample one past the end of window `k`.
+    fn end_of(self, k: u64) -> u64 {
+        (k + 1) * self.step
+    }
+}
+
+fn seconds(samples: u64) -> f64 {
+    samples as f64 / f64::from(SAMPLE_RATE)
+}
+
+/// One window of one stream, read out of the ring for this tick.
+#[derive(Debug)]
+pub(super) struct DueWindow {
+    /// Its index in the stream.
+    pub(super) k: u64,
+    /// Its audio, `window` samples, f32 in `[-1, 1)`.
+    pub(super) audio: Arc<[f32]>,
+}
+
+/// One session's stream.
+#[derive(Debug)]
+pub(super) struct Stream {
+    geometry: Geometry,
+    diart: DiartStream,
+    labels: Labeller,
+    ring: Arc<PcmRing>,
+    /// The next window to run.
+    next: u64,
+}
+
+impl Stream {
+    /// A stream at its start; `diart` is a fresh diarizer of the session's settings.
+    pub(super) fn new(geometry: Geometry, diart: DiartStream, ring: Arc<PcmRing>) -> Self {
+        Self {
+            geometry,
+            diart,
+            labels: Labeller::new(),
+            ring,
+            next: 0,
+        }
+    }
+
+    /// The windows complete by session sample `heard`, oldest first, at most `max`.
+    pub(super) fn due(&self, heard: u64, max: usize) -> Vec<DueWindow> {
+        let g = self.geometry;
+        (self.next..)
+            .take(max)
+            .take_while(|&k| g.end_of(k) <= heard)
+            .map(|k| DueWindow {
+                k,
+                audio: self.read(k),
+            })
+            .collect()
+    }
+
+    /// Window `k`'s audio: zeros before the session's sample 0 and wherever the ring has
+    /// already dropped the span.
+    fn read(&self, k: u64) -> Arc<[f32]> {
+        let g = self.geometry;
+        let window = usize::try_from(g.window).unwrap_or(usize::MAX);
+        let mut out = vec![0.0_f32; window];
+        let end = g.end_of(k);
+        let start = end.saturating_sub(g.window);
+        let pad = usize::try_from(g.window - (end - start)).unwrap_or(0);
+        let read = self.ring.read_from(start, window - pad);
+        let offset = pad + usize::try_from(read.start - start).unwrap_or(0);
+        for (slot, s) in out[offset.min(window)..].iter_mut().zip(&read.samples) {
+            *slot = f32::from(*s) / 32_768.0;
+        }
+        out.into()
+    }
+
+    /// Runs window `k` (the next one) through diart and returns the events it settles, in
+    /// session time. A window the clustering rejects is skipped with nothing emitted.
+    pub(super) fn apply(
+        &mut self,
+        k: u64,
+        seg: &Segmentation,
+        emb: &Embeddings,
+    ) -> Result<Vec<ServerEvent>, DiartError> {
+        self.next = k + 1;
+        let start = seconds(k * self.geometry.step);
+        let tick = self.diart.step(start, seg, emb)?;
+        Ok(self.events(&tick))
+    }
+
+    /// Passes over window `k` without running it.
+    pub(super) fn pass(&mut self, k: u64) {
+        self.next = self.next.max(k + 1);
+    }
+
+    fn events(&mut self, tick: &TickOutput) -> Vec<ServerEvent> {
+        let lead = self.geometry.lead_s();
+        self.labels
+            .ingest(tick)
+            .into_iter()
+            .filter_map(|e| session_event(e, lead))
+            .collect()
+    }
+
+    /// Session time of the newest window run.
+    pub(super) fn at(&self) -> SessionTime {
+        SessionTime::from_sample(
+            self.next
+                .checked_sub(1)
+                .map_or(0, |k| self.geometry.end_of(k)),
+        )
+    }
+
+    /// Every numbered speaker's running centroid, for the voiceprint matcher.
+    pub(super) fn centroids(&self) -> Vec<SpeakerCentroid> {
+        self.labels
+            .centroids(self.diart.clustering())
+            .into_iter()
+            .map(|c| SpeakerCentroid {
+                speaker: c.speaker,
+                sum: c.sum.iter().map(|&v| v as f32).collect(),
+                evidence_s: c.evidence_s as f32,
+            })
+            .collect()
+    }
+
+    /// The session ends: every open turn is confirmed.
+    pub(super) fn finish(&mut self) -> Vec<ServerEvent> {
+        let lead = self.geometry.lead_s();
+        self.labels
+            .finish()
+            .into_iter()
+            .filter_map(|e| session_event(e, lead))
+            .collect()
+    }
+}
+
+/// A label event moved back by `lead` into session time; a turn wholly inside the silence
+/// before the session (where nothing can be heard) is dropped.
+fn session_event(e: LabelEvent, lead: f64) -> Option<ServerEvent> {
+    match e {
+        LabelEvent::Speaker {
+            speaker,
+            first_heard,
+        } => Some(ServerEvent::Speaker {
+            speaker,
+            first_heard: (first_heard - lead).max(0.0),
+        }),
+        LabelEvent::Turn {
+            start,
+            end,
+            speaker,
+            provisional,
+        } => (end > lead).then(|| ServerEvent::Turn {
+            start: (start - lead).max(0.0),
+            end: end - lead,
+            speaker,
+            provisional,
+        }),
+    }
+}
+
+/// A window's local segmentation as diart reads it; a window with none is silence (one local
+/// speaker that is never active), `frames` long.
+///
+/// # Errors
+///
+/// [`DiartError::Shape`] when the model's matrix is not `frames x speakers`.
+pub(super) fn segmentation(
+    seg: Option<&LocalSegmentation>,
+    frames: usize,
+) -> Result<Segmentation, DiartError> {
+    match seg {
+        Some(s) => Segmentation::new(s.frames, s.speakers, s.values.clone()),
+        None => Segmentation::new(frames, 1, vec![0.0; frames]),
+    }
+}

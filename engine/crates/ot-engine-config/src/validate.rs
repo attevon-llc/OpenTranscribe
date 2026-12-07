@@ -5,8 +5,8 @@ use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
     AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig,
-    LiveArchiveConfig, LiveConfig, LiveEndpointConfig, LiveRedecodeConfig, LiveRetryConfig,
-    LiveVoiceprintConfig, ParakeetModelConfig, Residency, TextRole,
+    LiveArchiveConfig, LiveConfig, LiveDiarConfig, LiveEndpointConfig, LiveRedecodeConfig,
+    LiveRetryConfig, LiveVoiceprintConfig, ParakeetModelConfig, Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -145,6 +145,41 @@ fn live_voiceprint(k: &mut Checker<'_>, v: &LiveVoiceprintConfig) {
     live_retry(k, "live.voiceprint.load", &v.load);
 }
 
+fn live_diar(k: &mut Checker<'_>, d: &LiveDiarConfig) {
+    k.range("live.diar.tick_ms", d.tick_ms.into(), 20, 5_000);
+    k.range("live.diar.step_ms", d.step_ms.into(), 100, 5_000);
+    // The latency is a whole number of steps inside the 10 s window (diart rounds it to one).
+    k.range(
+        "live.diar.latency_ms",
+        d.latency_ms.into(),
+        d.step_ms.into(),
+        10_000,
+    );
+    if d.step_ms > 0 && !d.latency_ms.is_multiple_of(d.step_ms) {
+        k.fail(
+            "live.diar.latency_ms",
+            d.latency_ms,
+            "must be a whole number of live.diar.step_ms",
+        );
+    }
+    positive(k, "live.diar.tau_active", d.tau_active, 1.0);
+    positive(k, "live.diar.rho_update", d.rho_update, 1.0);
+    positive(k, "live.diar.delta_new", d.delta_new, 2.0);
+    k.range("live.diar.max_speakers", d.max_speakers.into(), 0, 10_000);
+    k.range(
+        "live.diar.max_windows_per_tick",
+        d.max_windows_per_tick.into(),
+        1,
+        64,
+    );
+    k.range(
+        "live.diar.call_deadline_ms",
+        d.call_deadline_ms.into(),
+        100,
+        60_000,
+    );
+}
+
 /// A finite number in `(0, hi]`.
 fn positive(k: &mut Checker<'_>, key: &str, value: f64, hi: f64) {
     if !(value.is_finite() && value > 0.0 && value <= hi) {
@@ -255,6 +290,7 @@ fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     live_redecode(k, &l.redecode);
     live_endpoint(k, &l.endpoint);
     live_voiceprint(k, &l.voiceprint);
+    live_diar(k, &l.diar);
     let routable = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     if !l.engine_name.chars().all(routable) {
         k.fail(

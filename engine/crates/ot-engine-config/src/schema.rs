@@ -132,6 +132,38 @@ pub struct LiveConfig {
     pub endpoint: LiveEndpointConfig,
     /// The bounds of the live voiceprint matcher.
     pub voiceprint: LiveVoiceprintConfig,
+    /// Online diarization of live sessions.
+    pub diar: LiveDiarConfig,
+}
+
+/// Online diarization of live sessions (L4-C): diart's method on the loaded speakrs models
+/// (docs/design/v080_live_prior_art_plan.md section 2.5). The window is the segmentation model's
+/// own (10 s for segmentation-3.0), not a key. The thresholds start at diart's AMI row (plan
+/// C-6) and are re-tuned on AMI dev, never on test.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveDiarConfig {
+    /// Wall time between two ticks, ms.
+    pub tick_ms: u32,
+    /// Audio between two windows of a session, ms (diart `step`).
+    pub step_ms: u32,
+    /// How far behind a window's end the region it answers for lies, ms (diart `latency`).
+    pub latency_ms: u32,
+    /// Peak activation that makes a local speaker active (diart `tau_active`).
+    pub tau_active: f64,
+    /// Mean activation over a window that lets a speaker create or update a centre (diart
+    /// `rho_update`).
+    pub rho_update: f64,
+    /// Cosine distance at or past which a speaker is not matched to a centre (diart
+    /// `delta_new`).
+    pub delta_new: f64,
+    /// A cap on speakers per session; 0 is no cap (the default: any number of speakers).
+    pub max_speakers: u32,
+    /// Windows one session may run in one tick when it fell behind.
+    pub max_windows_per_tick: u32,
+    /// Bound on each of a tick's two model calls, ms; a call past it is cancelled and the
+    /// windows are tried again next tick.
+    pub call_deadline_ms: u32,
 }
 
 /// The bounds of the live voiceprint matcher (L4-G1): the host indexes it holds, and how its

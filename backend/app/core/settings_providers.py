@@ -92,6 +92,13 @@ class ProviderSettings(BaseSettings):
     VERTEX_REGION: str = os.getenv("VERTEX_REGION", "global")
     VERTEX_MODEL_NAME: str = os.getenv("VERTEX_MODEL_NAME", "google/gemini-3.8-flash")
 
+    # Tinfoil (OpenAI-compatible; confidential-computing enclaves). This server does NOT verify
+    # the enclave attestation; to have it verified, run the Tinfoil proxy and point
+    # TINFOIL_BASE_URL at it (http://127.0.0.1:3301/v1, which needs LLM_ALLOW_PRIVATE_ENDPOINTS).
+    TINFOIL_MODEL_NAME: str = os.getenv("TINFOIL_MODEL_NAME", "gpt-oss-120b")
+    TINFOIL_BASE_URL: str = os.getenv("TINFOIL_BASE_URL", "https://inference.tinfoil.sh/v1")
+    TINFOIL_API_KEY: str = os.getenv("TINFOIL_API_KEY", "")
+
     # ===== Amazon Bedrock =====
     # AWS-native LLM access via the Converse API. There is deliberately NO API-key
     # setting: boto3 resolves credentials through the standard chain (instance role,

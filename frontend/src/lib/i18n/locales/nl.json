@@ -868,6 +868,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Aangepaste provider",
+  "llm.provider.tinfoil": "Tinfoil",
+  "llm.note.tinfoil.attestation": "Verzoeken gaan naar de confidential-computing-enclaves van Tinfoil, maar deze server controleert de attestatie van de enclave niet. Start de Tinfoil-proxy en gebruik die als basis-URL om dat wel te doen.",
   "llm.provider.vertex": "Google Vertex AI",
   "llm.note.vertex.credentials": "Vertex AI meldt zich aan met de eigen Google Cloud-inloggegevens van deze server (Application Default Credentials), niet met een API-sleutel. Het serviceaccount van de server heeft de rol Vertex AI User nodig. Het aantal tokens is een schatting, omdat dit eindpunt het niet meldt.",
   "llm.option.vertex.projectId": "Google Cloud-project-ID",

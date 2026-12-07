@@ -131,6 +131,17 @@
     "supports_custom_url": false
    },
    {
+    "default_base_url": "https://inference.tinfoil.sh/v1",
+    "default_model": "gpt-oss-120b",
+    "description": "Tinfoil - open-weight models inside confidential-computing enclaves. This server does not verify the enclave attestation.",
+    "max_context_length": 131072,
+    "provider": "tinfoil",
+    "requires_api_key": true,
+    "suggested_models": [],
+    "suggested_regions": [],
+    "supports_custom_url": true
+   },
+   {
     "default_base_url": null,
     "default_model": "",
     "description": "Any OpenAI-compatible endpoint not covered above \u2014 point it at a self-hosted or third-party server by base URL and model name.",
@@ -152,6 +163,7 @@
    "groq",
    "gemini",
    "vertex",
+   "tinfoil",
    "custom"
   ]
  },
@@ -1148,6 +1160,108 @@
   "openrouter|v1|key|validate_dialled": [
    "https://llm.example.test/v1/models"
   ],
+  "tinfoil|none|blank|health": false,
+  "tinfoil|none|blank|health_dialled": [
+   "https://inference.tinfoil.sh/v1/models"
+  ],
+  "tinfoil|none|blank|probe_url": "https://inference.tinfoil.sh/v1/models",
+  "tinfoil|none|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "tinfoil|none|blank|raw_dialled": [
+   "https://inference.tinfoil.sh/v1/chat/completions"
+  ],
+  "tinfoil|none|blank|validate": [
+   false,
+   "An API key is required for tinfoil. Add one in Settings before testing the connection."
+  ],
+  "tinfoil|none|blank|validate_dialled": [],
+  "tinfoil|none|key|health": false,
+  "tinfoil|none|key|health_dialled": [
+   "https://inference.tinfoil.sh/v1/models"
+  ],
+  "tinfoil|none|key|probe_url": "https://inference.tinfoil.sh/v1/models",
+  "tinfoil|none|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "tinfoil|none|key|raw_dialled": [
+   "https://inference.tinfoil.sh/v1/chat/completions"
+  ],
+  "tinfoil|none|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "tinfoil|none|key|validate_dialled": [
+   "https://inference.tinfoil.sh/v1/models"
+  ],
+  "tinfoil|ollama_native|blank|health": false,
+  "tinfoil|ollama_native|blank|health_dialled": [
+   "http://ollama.example.test:11434/v1/models"
+  ],
+  "tinfoil|ollama_native|blank|probe_url": "http://ollama.example.test:11434/v1/models",
+  "tinfoil|ollama_native|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "tinfoil|ollama_native|blank|raw_dialled": [
+   "http://ollama.example.test:11434/v1/chat/completions"
+  ],
+  "tinfoil|ollama_native|blank|validate": [
+   false,
+   "An API key is required for tinfoil. Add one in Settings before testing the connection."
+  ],
+  "tinfoil|ollama_native|blank|validate_dialled": [],
+  "tinfoil|ollama_native|key|health": false,
+  "tinfoil|ollama_native|key|health_dialled": [
+   "http://ollama.example.test:11434/v1/models"
+  ],
+  "tinfoil|ollama_native|key|probe_url": "http://ollama.example.test:11434/v1/models",
+  "tinfoil|ollama_native|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "tinfoil|ollama_native|key|raw_dialled": [
+   "http://ollama.example.test:11434/v1/chat/completions"
+  ],
+  "tinfoil|ollama_native|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "tinfoil|ollama_native|key|validate_dialled": [
+   "http://ollama.example.test:11434/v1/models"
+  ],
+  "tinfoil|v1|blank|health": false,
+  "tinfoil|v1|blank|health_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
+  "tinfoil|v1|blank|probe_url": "https://llm.example.test/v1/models",
+  "tinfoil|v1|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "tinfoil|v1|blank|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "tinfoil|v1|blank|validate": [
+   false,
+   "An API key is required for tinfoil. Add one in Settings before testing the connection."
+  ],
+  "tinfoil|v1|blank|validate_dialled": [],
+  "tinfoil|v1|key|health": false,
+  "tinfoil|v1|key|health_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
+  "tinfoil|v1|key|probe_url": "https://llm.example.test/v1/models",
+  "tinfoil|v1|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "tinfoil|v1|key|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "tinfoil|v1|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "tinfoil|v1|key|validate_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
   "vertex|none|blank": {
    "construct": "ValueError"
   },
@@ -1388,6 +1502,17 @@
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
   ],
+  "complete|tinfoil|provider_config": [
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
+  "complete|tinfoil|system_provider": [
+   "tinfoil",
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
   "complete|vertex|provider_config": [
    "env-vertex-model",
    null,
@@ -1446,6 +1571,10 @@
    null,
    null
   ],
+  "credentials_from_row|tinfoil|no_key": [
+   null,
+   null
+  ],
   "credentials_from_row|vertex|no_key": [
    null,
    null
@@ -1490,6 +1619,8 @@
   "no_keys|openai|system_provider": null,
   "no_keys|openrouter|provider_config": null,
   "no_keys|openrouter|system_provider": null,
+  "no_keys|tinfoil|provider_config": null,
+  "no_keys|tinfoil|system_provider": null,
   "no_keys|vertex|provider_config": [
    "env-vertex-model",
    null,
@@ -1539,6 +1670,8 @@
   "no_models|openai|system_provider": null,
   "no_models|openrouter|provider_config": null,
   "no_models|openrouter|system_provider": null,
+  "no_models|tinfoil|provider_config": null,
+  "no_models|tinfoil|system_provider": null,
   "no_models|vertex|provider_config": null,
   "no_models|vertex|system_provider": null,
   "no_models|vllm|provider_config": null,
@@ -1632,6 +1765,17 @@
    "env-openrouter-model",
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
+  ],
+  "no_project|tinfoil|provider_config": [
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
+  "no_project|tinfoil|system_provider": [
+   "tinfoil",
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
   ],
   "no_project|vertex|provider_config": null,
   "no_project|vertex|system_provider": null,
@@ -1736,6 +1880,17 @@
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
   ],
+  "no_referer|tinfoil|provider_config": [
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
+  "no_referer|tinfoil|system_provider": [
+   "tinfoil",
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
   "no_referer|vertex|provider_config": [
    "env-vertex-model",
    null,
@@ -1838,6 +1993,17 @@
    "env-openrouter-model",
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
+  ],
+  "no_region|tinfoil|provider_config": [
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
+  "no_region|tinfoil|system_provider": [
+   "tinfoil",
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
   ],
   "no_region|vertex|provider_config": [
    "env-vertex-model",
@@ -1951,6 +2117,17 @@
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
   ],
+  "placeholder_vllm_url|tinfoil|provider_config": [
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
+  "placeholder_vllm_url|tinfoil|system_provider": [
+   "tinfoil",
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
   "placeholder_vllm_url|vertex|provider_config": [
    "env-vertex-model",
    null,
@@ -2053,6 +2230,17 @@
    "env-openrouter-model",
    "env-openrouter-key",
    "https://openrouter.example.test/api/v1"
+  ],
+  "placeholder_vllm|tinfoil|provider_config": [
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
+  ],
+  "placeholder_vllm|tinfoil|system_provider": [
+   "tinfoil",
+   "env-tinfoil-model",
+   "env-tinfoil-key",
+   "https://tinfoil.example.test/v1"
   ],
   "placeholder_vllm|vertex|provider_config": [
    "env-vertex-model",
@@ -2250,6 +2438,26 @@
    "Content-Type": "application/json"
   },
   "openrouter|none|referer=True": {
+   "Content-Type": "application/json"
+  },
+  "tinfoil|blank|referer=False": {
+   "Content-Type": "application/json"
+  },
+  "tinfoil|blank|referer=True": {
+   "Content-Type": "application/json"
+  },
+  "tinfoil|key|referer=False": {
+   "Authorization": "Bearer <key>",
+   "Content-Type": "application/json"
+  },
+  "tinfoil|key|referer=True": {
+   "Authorization": "Bearer <key>",
+   "Content-Type": "application/json"
+  },
+  "tinfoil|none|referer=False": {
+   "Content-Type": "application/json"
+  },
+  "tinfoil|none|referer=True": {
    "Content-Type": "application/json"
   },
   "vertex|blank|referer=False": {
@@ -10127,6 +10335,873 @@
    "include_usage": true
   },
   "openrouter|parser": "OpenAISSEParser",
+  "tinfoil|claude-3-5-sonnet|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-3-5-sonnet|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-3-5-sonnet|default|stream_options": null,
+  "tinfoil|claude-3-5-sonnet|is_reasoning": false,
+  "tinfoil|claude-3-5-sonnet|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-3-5-sonnet|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-3-5-sonnet|ollama_format|stream_options": null,
+  "tinfoil|claude-3-5-sonnet|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-3-5-sonnet|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-3-5-sonnet|penalties|stream_options": null,
+  "tinfoil|claude-3-5-sonnet|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-3-5-sonnet|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-3-5-sonnet|prefill_json|stream_options": null,
+  "tinfoil|claude-3-5-sonnet|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "tinfoil|claude-3-5-sonnet|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "tinfoil|claude-3-5-sonnet|sampling|stream_options": null,
+  "tinfoil|claude-3-5-sonnet|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-3-5-sonnet|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-3-5-sonnet|thinking_control|stream_options": null,
+  "tinfoil|claude-3-5-sonnet|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-3-5-sonnet|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-3-5-sonnet|thinking_off|stream_options": null,
+  "tinfoil|claude-haiku-4-5|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-haiku-4-5|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-haiku-4-5|default|stream_options": null,
+  "tinfoil|claude-haiku-4-5|is_reasoning": false,
+  "tinfoil|claude-haiku-4-5|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-haiku-4-5|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-haiku-4-5|ollama_format|stream_options": null,
+  "tinfoil|claude-haiku-4-5|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-haiku-4-5|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-haiku-4-5|penalties|stream_options": null,
+  "tinfoil|claude-haiku-4-5|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-haiku-4-5|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-haiku-4-5|prefill_json|stream_options": null,
+  "tinfoil|claude-haiku-4-5|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "tinfoil|claude-haiku-4-5|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "tinfoil|claude-haiku-4-5|sampling|stream_options": null,
+  "tinfoil|claude-haiku-4-5|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-haiku-4-5|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-haiku-4-5|thinking_control|stream_options": null,
+  "tinfoil|claude-haiku-4-5|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|claude-haiku-4-5|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|claude-haiku-4-5|thinking_off|stream_options": null,
+  "tinfoil|extract|claude_shape": {
+   "raised": "LLMResponseError"
+  },
+  "tinfoil|extract|ollama_shape": {
+   "raised": "LLMResponseError"
+  },
+  "tinfoil|extract|openai_shape": [
+   "oa",
+   7,
+   "stop"
+  ],
+  "tinfoil|golden-model|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|golden-model|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|golden-model|default|stream_options": null,
+  "tinfoil|golden-model|is_reasoning": false,
+  "tinfoil|golden-model|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|golden-model|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|golden-model|ollama_format|stream_options": null,
+  "tinfoil|golden-model|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|golden-model|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|golden-model|penalties|stream_options": null,
+  "tinfoil|golden-model|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|golden-model|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|golden-model|prefill_json|stream_options": null,
+  "tinfoil|golden-model|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "tinfoil|golden-model|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "tinfoil|golden-model|sampling|stream_options": null,
+  "tinfoil|golden-model|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|golden-model|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|golden-model|thinking_control|stream_options": null,
+  "tinfoil|golden-model|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|golden-model|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|golden-model|thinking_off|stream_options": null,
+  "tinfoil|gpt-5-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|gpt-5-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|gpt-5-mini|default|stream_options": null,
+  "tinfoil|gpt-5-mini|is_reasoning": false,
+  "tinfoil|gpt-5-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|gpt-5-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|gpt-5-mini|ollama_format|stream_options": null,
+  "tinfoil|gpt-5-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|gpt-5-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|gpt-5-mini|penalties|stream_options": null,
+  "tinfoil|gpt-5-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|gpt-5-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|gpt-5-mini|prefill_json|stream_options": null,
+  "tinfoil|gpt-5-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "tinfoil|gpt-5-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "tinfoil|gpt-5-mini|sampling|stream_options": null,
+  "tinfoil|gpt-5-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|gpt-5-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|gpt-5-mini|thinking_control|stream_options": null,
+  "tinfoil|gpt-5-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|gpt-5-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|gpt-5-mini|thinking_off|stream_options": null,
+  "tinfoil|o3-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|o3-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|o3-mini|default|stream_options": null,
+  "tinfoil|o3-mini|is_reasoning": false,
+  "tinfoil|o3-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|o3-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|o3-mini|ollama_format|stream_options": null,
+  "tinfoil|o3-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|o3-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|o3-mini|penalties|stream_options": null,
+  "tinfoil|o3-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|o3-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|o3-mini|prefill_json|stream_options": null,
+  "tinfoil|o3-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "tinfoil|o3-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "tinfoil|o3-mini|sampling|stream_options": null,
+  "tinfoil|o3-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|o3-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|o3-mini|thinking_control|stream_options": null,
+  "tinfoil|o3-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "tinfoil|o3-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "tinfoil|o3-mini|thinking_off|stream_options": null,
+  "tinfoil|parser": "OpenAISSEParser",
   "vertex|claude-3-5-sonnet|default": {
    "max_tokens": 4000,
    "messages": [
@@ -12315,6 +13390,9 @@
   "openrouter|claude-haiku-4-5": null,
   "openrouter|claude-haiku-4-5-20251001": null,
   "openrouter|gpt-4o-mini": null,
+  "tinfoil|claude-haiku-4-5": null,
+  "tinfoil|claude-haiku-4-5-20251001": null,
+  "tinfoil|gpt-4o-mini": null,
   "unknown|claude-haiku-4-5": null,
   "unknown|claude-haiku-4-5-20251001": null,
   "unknown|gpt-4o-mini": null,
@@ -12338,6 +13416,7 @@
   "groq",
   "gemini",
   "vertex",
+  "tinfoil",
   "custom",
   "claude"
  ],
@@ -12393,6 +13472,12 @@
   "openrouter|False|has_api_key": false,
   "openrouter|True|has_api_key": true,
   "openrouter|aws_public": [
+   null,
+   false
+  ],
+  "tinfoil|False|has_api_key": false,
+  "tinfoil|True|has_api_key": true,
+  "tinfoil|aws_public": [
    null,
    false
   ],
@@ -12527,6 +13612,19 @@
     "<documents>\n<documen"
    ]
   },
+  "tinfoil": {
+   "count": 2,
+   "kwargs": [
+    [
+     "temperature",
+     0.1
+    ]
+   ],
+   "tail": [
+    "user",
+    "<documents>\n<documen"
+   ]
+  },
   "vertex": {
    "count": 2,
    "kwargs": [
@@ -12619,6 +13717,13 @@
     "root": true,
     "v1": true
    },
+   "tinfoil": {
+    "none": true,
+    "ollama_native": true,
+    "padded": true,
+    "root": true,
+    "v1": true
+   },
    "vertex": {
     "none": false,
     "ollama_native": true,
@@ -12645,6 +13750,7 @@
     "ollama": "http://localhost:11434/api/chat",
     "openai": "https://api.openai.com/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+    "tinfoil": "https://inference.tinfoil.sh/v1/chat/completions",
     "vertex": null,
     "vllm": null
    },
@@ -12658,6 +13764,7 @@
     "ollama": "http://ollama.example.test:11434/api/chat",
     "openai": "http://ollama.example.test:11434/v1/chat/completions",
     "openrouter": "http://ollama.example.test:11434/v1/chat/completions",
+    "tinfoil": "http://ollama.example.test:11434/v1/chat/completions",
     "vertex": "http://ollama.example.test:11434/chat/completions",
     "vllm": "http://ollama.example.test:11434/v1/chat/completions"
    },
@@ -12671,6 +13778,7 @@
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
+    "tinfoil": "https://llm.example.test/v1/chat/completions",
     "vertex": "https://llm.example.test/v1/chat/completions",
     "vllm": "https://llm.example.test/v1/chat/completions"
    },
@@ -12684,6 +13792,7 @@
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
+    "tinfoil": "https://llm.example.test/v1/chat/completions",
     "vertex": "https://llm.example.test/chat/completions",
     "vllm": "https://llm.example.test/v1/chat/completions"
    },
@@ -12697,6 +13806,7 @@
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
+    "tinfoil": "https://llm.example.test/v1/chat/completions",
     "vertex": "https://llm.example.test/v1/chat/completions",
     "vllm": "https://llm.example.test/v1/chat/completions"
    }

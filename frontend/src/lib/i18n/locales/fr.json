@@ -944,6 +944,8 @@
   "llm.provider.claude": "Claude (Anthropic)",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Fournisseur personnalisé",
+  "llm.provider.tinfoil": "Tinfoil",
+  "llm.note.tinfoil.attestation": "Les requêtes sont envoyées aux enclaves de calcul confidentiel de Tinfoil, mais ce serveur ne vérifie pas l'attestation de l'enclave. Pour la vérifier, lancez le proxy Tinfoil et utilisez son adresse comme URL de base.",
   "llm.provider.vertex": "Google Vertex AI",
   "llm.note.vertex.credentials": "Vertex AI s'authentifie avec les identifiants Google Cloud propres à ce serveur (Application Default Credentials), et non avec une clé d'API. Le compte de service du serveur doit avoir le rôle Vertex AI User. Le nombre de tokens est estimé, car ce point de terminaison ne le fournit pas.",
   "llm.option.vertex.projectId": "ID du projet Google Cloud",

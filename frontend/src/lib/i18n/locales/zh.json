@@ -838,6 +838,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "自定义提供商",
+  "llm.provider.tinfoil": "Tinfoil",
+  "llm.note.tinfoil.attestation": "请求会发送到 Tinfoil 的机密计算 enclave，但此服务器不会验证 enclave 的证明 (attestation)。若要验证，请运行 Tinfoil 代理并将其地址设为基础 URL。",
   "llm.provider.vertex": "Google Vertex AI",
   "llm.note.vertex.credentials": "Vertex AI 使用此服务器自身的 Google Cloud 凭据 (Application Default Credentials) 登录，而不是 API 密钥。服务器的服务账号需要 Vertex AI User 角色。此端点不会返回令牌数，因此令牌数为估算值。",
   "llm.option.vertex.projectId": "Google Cloud 项目 ID",

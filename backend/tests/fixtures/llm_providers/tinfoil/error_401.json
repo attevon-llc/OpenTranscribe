@@ -1,0 +1,6 @@
+{
+  "error": {
+    "message": "Invalid API key",
+    "code": "invalid_api_key"
+  }
+}

@@ -598,6 +598,38 @@ _SPECS: tuple[ProviderSpec, ...] = (
         ),
     ),
     ProviderSpec(
+        provider=LLMProvider.TINFOIL,
+        default_chat_url="https://inference.tinfoil.sh/v1/chat/completions",
+        url_builder=openai_chat_url,
+        auth=AuthScheme.BEARER,
+        credential=LLMCredentialKind.API_KEY,
+        requires_api_key=True,
+        stream_dialect=StreamDialect.OPENAI_SSE,
+        # Off until one live call shows the usage chunk (plan section 8.4, 16.6).
+        accepts_stream_usage_option=False,
+        # GET /v1/models is public; each entry carries a ``type`` and discovery keeps ``chat``.
+        discovery=LLMModelDiscovery.OPENAI_MODELS,
+        models_probe=ModelsProbe.LIST,
+        connection_test=ConnectionTest.MODELS_PROBE,
+        # So an operator can point it at the local Tinfoil proxy (http://127.0.0.1:3301/v1),
+        # which does the connection-time attestation this server does not. It stays REMOTE
+        # either way: the provider name decides, never the address (plan section 6.1, R1).
+        supports_custom_url=True,
+        env_prefix="TINFOIL",
+        catalog=CatalogEntry(
+            # A US-lab open-weight model with 131,072 context on https://inference.tinfoil.sh/v1/models.
+            default_model="gpt-oss-120b",
+            default_base_url="https://inference.tinfoil.sh/v1",
+            max_context_length=131072,
+            description=(
+                "Tinfoil - open-weight models inside confidential-computing enclaves. "
+                "This server does not verify the enclave attestation."
+            ),
+            base_url_hint=LLMBaseUrlHint.CLOUD,
+            note_keys=("llm.note.tinfoil.attestation",),
+        ),
+    ),
+    ProviderSpec(
         provider=LLMProvider.CUSTOM,
         default_chat_url=None,
         url_builder=openai_chat_url,

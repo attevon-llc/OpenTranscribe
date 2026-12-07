@@ -9084,6 +9084,7 @@
           "groq",
           "gemini",
           "vertex",
+          "tinfoil",
           "custom",
           "claude"
         ],

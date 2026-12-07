@@ -872,6 +872,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "مزوّد مخصص",
+  "llm.provider.tinfoil": "Tinfoil",
+  "llm.note.tinfoil.attestation": "تُرسل الطلبات إلى بيئات الحوسبة السرية (enclaves) لدى Tinfoil، لكن هذا الخادم لا يتحقق من شهادة التصديق (attestation) الخاصة بالبيئة. للتحقق منها، شغّل وكيل Tinfoil واستخدمه كعنوان URL أساسي.",
   "llm.provider.vertex": "Google Vertex AI",
   "llm.note.vertex.credentials": "يسجّل Vertex AI الدخول ببيانات اعتماد Google Cloud الخاصة بهذا الخادم (Application Default Credentials) وليس بمفتاح API. يحتاج حساب الخدمة الخاص بالخادم إلى الدور Vertex AI User. عدد الرموز (tokens) تقديري لأن نقطة النهاية هذه لا تُبلغ عنه.",
   "llm.option.vertex.projectId": "معرّف مشروع Google Cloud",

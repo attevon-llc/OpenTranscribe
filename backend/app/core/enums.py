@@ -334,6 +334,9 @@ class LLMProvider(enum.StrEnum):
     #: Google Vertex AI through its OpenAI-compatible endpoint, signed in with the server's
     #: Application Default Credentials (``services/llm_vertex_auth.py``); no API key.
     VERTEX = "vertex"
+    #: Tinfoil's confidential-computing inference (OpenAI-compatible; this server does not
+    #: verify the enclave attestation, see the provider note).
+    TINFOIL = "tinfoil"
     CUSTOM = "custom"
     # Legacy - kept for backward compatibility with existing database records
     CLAUDE = "claude"  # Deprecated: use ANTHROPIC instead

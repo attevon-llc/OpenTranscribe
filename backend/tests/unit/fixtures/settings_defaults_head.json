@@ -1456,6 +1456,18 @@
    "annotation": "<class 'int'>",
    "default": "900"
   },
+  "TINFOIL_API_KEY": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "TINFOIL_BASE_URL": {
+   "annotation": "<class 'str'>",
+   "default": "'https://inference.tinfoil.sh/v1'"
+  },
+  "TINFOIL_MODEL_NAME": {
+   "annotation": "<class 'str'>",
+   "default": "'gpt-oss-120b'"
+  },
   "TOKEN_REVOCATION_ENABLED": {
    "annotation": "<class 'bool'>",
    "default": "True"

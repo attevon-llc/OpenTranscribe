@@ -203,6 +203,18 @@ def _extract_raw_models(data: Any) -> tuple[list | None, str | None]:
     return None, error_msg
 
 
+def _chat_models_only(raw_models: list) -> list:
+    """Keep ``type == "chat"`` entries when the list types its models (Tinfoil does).
+
+    A list whose entries carry no ``type`` (OpenAI, vLLM, Groq) is returned whole, and so is
+    one that types its entries but names no chat model, so a vendor's new label cannot empty
+    the picker.
+    """
+    typed = [m for m in raw_models if isinstance(m, dict) and "type" in m]
+    chat = [m for m in typed if m.get("type") == "chat"]
+    return chat if chat else raw_models
+
+
 def _parse_model_entry(model: Any) -> dict | None:
     """Parse a single model entry into standardized format."""
     if isinstance(model, dict):
@@ -361,7 +373,8 @@ async def _fetch_and_parse_models(
             return _model_discovery_response(False, message=error_msg)
 
         # Parse each model entry
-        model_list = [parsed for m in (raw_models or []) if (parsed := _parse_model_entry(m))]
+        raw_models = _chat_models_only(raw_models or [])
+        model_list = [parsed for m in raw_models if (parsed := _parse_model_entry(m))]
         if provider_spec is not None:
             for entry in model_list:
                 entry["id"] = provider_spec.callable_model_id(str(entry["id"]))

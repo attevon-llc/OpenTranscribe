@@ -840,6 +840,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Provedor personalizado",
+  "llm.provider.tinfoil": "Tinfoil",
+  "llm.note.tinfoil.attestation": "Os pedidos vão para os enclaves de computação confidencial da Tinfoil, mas este servidor não verifica a atestação do enclave. Para a verificar, execute o proxy da Tinfoil e use-o como URL base.",
   "llm.provider.vertex": "Google Vertex AI",
   "llm.note.vertex.credentials": "O Vertex AI autentica-se com as credenciais Google Cloud do próprio servidor (Application Default Credentials), não com uma chave de API. A conta de serviço do servidor precisa da função Vertex AI User. A contagem de tokens é estimada porque este endpoint não a comunica.",
   "llm.option.vertex.projectId": "ID do projeto Google Cloud",

@@ -17808,7 +17808,7 @@ export interface components {
          * @description Supported LLM providers
          * @enum {string}
          */
-        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "vertex" | "custom" | "claude";
+        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "vertex" | "tinfoil" | "custom" | "claude";
         /**
          * LLMSettingsStatus
          * @description Status information about user's LLM settings

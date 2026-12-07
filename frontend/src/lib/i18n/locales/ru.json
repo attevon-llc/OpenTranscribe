@@ -870,6 +870,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Другой провайдер",
+  "llm.provider.tinfoil": "Tinfoil",
+  "llm.note.tinfoil.attestation": "Запросы уходят в анклавы конфиденциальных вычислений Tinfoil, но этот сервер не проверяет аттестацию анклава. Чтобы проверять её, запустите прокси Tinfoil и укажите его адрес в качестве базового URL.",
   "llm.provider.vertex": "Google Vertex AI",
   "llm.note.vertex.credentials": "Vertex AI авторизуется с помощью собственных учётных данных Google Cloud этого сервера (Application Default Credentials), а не ключа API. Сервисному аккаунту сервера нужна роль Vertex AI User. Число токенов оценивается приблизительно, так как эта конечная точка его не сообщает.",
   "llm.option.vertex.projectId": "ID проекта Google Cloud",

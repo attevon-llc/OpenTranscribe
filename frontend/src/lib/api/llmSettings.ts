@@ -14,6 +14,7 @@ export type LLMProvider =
   | 'groq'
   | 'gemini'
   | 'vertex'
+  | 'tinfoil'
   | 'custom';
 
 type ConnectionStatus = 'success' | 'failed' | 'pending' | 'untested';
@@ -248,6 +249,7 @@ const LLM_PROVIDER_DISPLAY_KEYS: Record<string, string> = {
   groq: 'llm.provider.groq',
   gemini: 'llm.provider.gemini',
   vertex: 'llm.provider.vertex',
+  tinfoil: 'llm.provider.tinfoil',
   custom: 'llm.provider.custom',
 };
 

@@ -867,6 +867,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "사용자 지정 공급자",
+  "llm.provider.tinfoil": "Tinfoil",
+  "llm.note.tinfoil.attestation": "요청은 Tinfoil의 기밀 컴퓨팅 엔클레이브로 전송되지만, 이 서버는 엔클레이브 증명(attestation)을 검증하지 않습니다. 검증하려면 Tinfoil 프록시를 실행하고 그 주소를 기본 URL로 지정하세요.",
   "llm.provider.vertex": "Google Vertex AI",
   "llm.note.vertex.credentials": "Vertex AI는 API 키가 아니라 이 서버 자체의 Google Cloud 자격 증명(Application Default Credentials)으로 로그인합니다. 서버의 서비스 계정에 Vertex AI User 역할이 필요합니다. 이 엔드포인트는 토큰 수를 알려 주지 않으므로 토큰 수는 추정값입니다.",
   "llm.option.vertex.projectId": "Google Cloud 프로젝트 ID",

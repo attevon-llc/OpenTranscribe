@@ -173,13 +173,14 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
 ## The engine chain (plan `docs/design/v080_opt_wave2_plan.md` section 8)
 
 - **Routing is decided once, at dispatch** (`engine_routing.resolve_engine_route`, next to the
-  pipeline plan) and rides the stage context as `engine_route`. `engine.pipeline_backend`
-  (`python` default | `engine`) and `engine.engine_families` (`parakeet`, `whisper`, `external`;
-  default none) are DB-backed `SystemSettings` (admin API `POST /api/admin/engine-settings/update`);
+  pipeline plan) and rides the stage context as `engine_route`. The engine is the only local
+  runtime: `engine.engine_families` (`parakeet`, `whisper`, `external`; default all) is a
+  DB-backed kill switch (admin API `POST /api/admin/engine-settings/update`), and
   `services/engine_switch.enabled_families` also requires the engine secret to be mounted, so a
-  deployment without an engine never routes to one. Only `local_gpu` transcription is a candidate;
-  CPU models and cloud providers keep their own links. A Parakeet model while Parakeet is not
-  enabled is refused at dispatch: 409 `asr_family_unavailable`. The family sent is the user's `asr_family`: `auto` stays
+  deployment without an engine has no family. Every local model, a per-file tiny/base included,
+  is an engine job (`local_gpu`: this server's engine, on GPU or CPU threads); cloud providers
+  keep their own links. A family that is off, or a deployment with no engine, is refused at
+  dispatch (409 `asr_family_unavailable`), never run elsewhere. The family sent is the user's `asr_family`: `auto` stays
   `auto` when both `parakeet` and `whisper` are enabled and the engine picks per file by
   language (`services/asr/CLAUDE.md`), else it is `whisper`.
 - **Chain:** `preprocess` (lite: no ffmpeg WAV, no temp object, no waveform task) -> `engine_job`

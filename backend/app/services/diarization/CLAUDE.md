@@ -6,11 +6,10 @@ Speaker segmentation decoupled from ASR. Same skeleton as `../asr/` (`base.py` +
 `factory.py` + one module per vendor) — read **`../asr/CLAUDE.md`** for the shared pattern and the
 "register in the factory, never branch at a call site" rule. This file covers only what differs.
 
-⚠️ **This package is one of two independent axes and they are constantly confused.** *This* one
-picks **where** diarization runs, per user (`transcription_diarization_source`). The other,
-`TranscriptionConfig.diarizer_backend` (`native` | `pyannote`), picks **which local engine**
-runs once the answer here is "on our own GPU" — see `app/transcription/CLAUDE.md`. Changing one
-never changes the other.
+This package picks **where** diarization runs, per user (`transcription_diarization_source`).
+When the answer is "this server", it runs in `ot-engine` (speakrs); there is no second local
+engine to choose and no `diarizer_backend` setting (both were removed with the in-process
+diarizer in v0.8.0).
 
 ## What a source MEANS is decided in one place: `services/pipeline_plan.py` (#1224)
 

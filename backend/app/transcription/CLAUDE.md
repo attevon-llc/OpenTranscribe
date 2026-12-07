@@ -1,23 +1,23 @@
-# app/transcription — CPU Whisper, speaker assignment and boundary smoothing
+# app/transcription — engine config, speaker assignment and boundary smoothing
 
 ## Purpose
 
 What Python still runs around the models. **`ot-engine` is the only model runtime** (transcription,
 speaker detection, embeddings, clustering, redaction detectors; in every stack, no fallback). The
 backend orchestrates: `app/engine_client/` talks to it and `app/tasks/transcription/` chains the
-stages. This package holds the CPU Whisper path that has not moved yet (lane CPU-W), the merge of
-speaker turns into text, and the post-processing both routes share.
+stages. This package holds the engine job's configuration and result handoff, the merge of speaker
+turns into text (the cloud-ASR route and speaker re-detection; the engine assembles its own
+transcript), and the post-processing both routes share. There is no Python Whisper runtime: a CPU
+model runs in the engine too.
 
 | Module | Role |
 |---|---|
-| `transcriber.py` | CPU Whisper with faster-whisper's `BatchedInferencePipeline`; the decode loop calls the stand-down checkpoint |
-| `audio.py` | audio loading for that path |
 | `config.py` (`TranscriptionConfig`) | per-job settings both routes read; resolves the model name |
-| `engine/` | `Engine.process` (the CPU Whisper job), `run_cpu_finalize` (dedup and speaker assignment of an `ot-engine` result), the job/result dataclasses and progress types |
+| `engine/` | `EngineConfig` (the frozen job settings), `EngineResult` (engine result -> save stage handoff), `JobResult`, and the shared-volume WAV cleanup |
+| `segment_dedup.py` | segment dedup and cleanup for transcripts assembled in Python |
 | `speaker_assigner.py` | the one merge of speaker turns into words and segments (numpy; nearest-midpoint fill) |
 | `boundary_resolver.py` | boundary smoothing of per-word speaker labels |
 | `diarize_result.py` | the struct-of-arrays the assigner consumes |
-| `crisperwhisper_normalize.py` | CrisperWhisper output to the standard word shape |
 
 Speaker detection on this server is `services/diarization/engine_provider.py` over the engine
 (`app/engine_client/health.py` answers whether it is reachable); read `app/services/diarization/CLAUDE.md`.
@@ -40,13 +40,6 @@ Default: `large-v3-turbo`. Resolution order is pinned value → `SystemSettings`
 Those figures and the `supports_translation` flags come from `ASR_PROVIDER_CATALOG` in
 `services/asr/catalog.py` — the same catalog the settings UI reads. Keep them in sync there,
 not here.
-
-**Translation gotcha:** requesting "Translate to English" on a model that cannot translate does
-**not** silently transcribe. `transcriber._resolve_task_and_language` consults
-`ASRProviderFactory.get_model_capabilities`, logs `does not support translation — falling back
-to transcribe`, and downgrades the task. Same safety net forces `language="en"` for
-`english_only` models. The user still gets an untranslated transcript, so the UI guard matters —
-the log line is the only signal at this layer.
 
 ## Boundary correction (issue #193)
 
@@ -77,15 +70,15 @@ Docs: `docs-site/docs/features/boundary-correction.md`,
 - `EngineConfig` is deliberately **DB-free**: settings are resolved and passed in, never read from the DB
   inside the engine. Keep it that way so it stays unit-testable.
 - **⚠️ There is ONE stand-down checkpoint and it answers TWO triggers** (#809 + #823).
-  `core/task_cancellation.stand_down_if_requested(where)` is what the boundaries in
-  `engine/stages.py`, `transcriber.py`'s decode loop and the engine tasks (`tasks/transcription/engine_task.py`) call. It consults, in this order:
+  `core/task_cancellation.stand_down_if_requested(where)` is what the boundaries in the engine
+  tasks (`tasks/transcription/engine_task.py`) call. It consults, in this order:
   1. **A user cancel of THIS file** (#823) → `TranscriptionCancelledError` → the task layer's
      `tasks/transcription/cancellation.finish_cancelled` → file `CANCELLED`, message **acked**,
      **no requeue**. Signal: a Redis key `transcription_cancel:{task_id}` set by the API,
      read through a per-thread `ContextVar` scope each task binds around its body. Per-run, so
      cancelling one file cannot stand down a sibling running on the same `--pool=threads`
-     worker; polled at most every `CANCEL_POLL_INTERVAL_S` (2 s) so the decode loop does not
-     hit the broker per segment.
+     worker; polled at most every `CANCEL_POLL_INTERVAL_S` (2 s) so a caller in a loop does not
+     hit the broker on every pass.
   2. **Worker shutdown** (#809) → `TranscriptionAbortedError` → requeue, as below.
 
   Cancel is checked **first**: honouring the shutdown would requeue a job the user just

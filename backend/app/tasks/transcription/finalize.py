@@ -230,10 +230,9 @@ def _process_and_save_critical(
     )
     whisper_model = settings.WHISPER_MODEL
     diarization_disabled = result.get("diarization_disabled", False)
-    # The engine that ACTUALLY served diarization (issue #706), resolved after any in-process
-    # fallback — the engine stages set these on JobResult/RawInferenceResult from the diarizer
-    # instance's own last_provider/last_model, never from tc.diarizer_backend (the CONFIGURED
-    # value). The cloud-ASR path sets them too, from the DiarizeResult (cloud_asr.py).
+    # The engine that ACTUALLY served diarization (issue #706): the engine path copies them from
+    # the engine result's provenance (engine_client/mapping.py), never from configuration. The
+    # cloud-ASR path sets them too, from the DiarizeResult (cloud_asr.py).
     #
     # ⚠️ Both are read WITHOUT a default, on purpose (issue #28). `diarization_model` used to
     # fall back to a hardcoded "pyannote/speaker-diarization-community-1" for the cloud-ASR

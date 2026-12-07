@@ -30,7 +30,7 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": True,
-        # The widest set; pipeline_plan resolves the real one per deployment (engine.diarizer_backend).
+        # The widest set; pipeline_plan resolves the real one per deployment.
         "speaker_count_hints": ["min", "max", "num"],
         "timestamp_granularity": "word",
         "supports_vocabulary": True,

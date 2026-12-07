@@ -75,5 +75,5 @@ def test_the_sampler_is_built_with_the_systems_containers(monkeypatch):
     made: list[tuple] = []
     monkeypatch.setattr(run.gt, "GpuTelemetrySampler", lambda gpu, names: made.append((gpu, names)))
     monkeypatch.setattr(plan, "service_containers", lambda spec: [f"c-{spec.id}"])
-    run._sampler_factory(run.Options(dry_run=False, window_id="w", gpu=1), SYSTEMS["C"])()
+    run.sampler_factory(run.Options(dry_run=False, window_id="w", gpu=1), SYSTEMS["C"])()
     assert made == [(1, ["c-C"])]

@@ -43,6 +43,7 @@ def _options(args: argparse.Namespace) -> run.Options:
         skip_preflight=args.dry_run,
         worktree_root=args.worktree_root,
         env_source=args.env_source,
+        bin_dir=args.engine_bin_dir,
         forced_alignment=tuple(x for x in (args.forced_alignment or '').split(',') if x),
     )
 
@@ -218,6 +219,16 @@ def _cmd_forced_alignment(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_api_url(_: argparse.Namespace) -> int:
+    """Print the backend URL of the stack ``COMPOSE_PROJECT_NAME`` names."""
+    try:
+        print(admin.api_url())
+    except admin.AdminError as exc:
+        print(f'api-url: {exc}', file=sys.stderr)
+        return admin.EXIT_UNREACHABLE
+    return 0
+
+
 def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--dry-run', action='store_true', help='print every step, run none')
     p.add_argument('--only', help='comma-separated recording ids (a small selection)')
@@ -232,6 +243,11 @@ def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--freeze-tag', help='annotated tag of the engine freeze (system C)')
     p.add_argument(
         '--worktree-root', type=Path, help='holds the paper-v070* and paper-v080 worktrees'
+    )
+    p.add_argument(
+        '--engine-bin-dir',
+        type=Path,
+        help='holds ot-live-sim and ot-engine-bench (default: <paper-v080>/engine/target/release)',
     )
     p.add_argument(
         '--forced-alignment',
@@ -302,6 +318,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--stats', type=Path, required=True)
     p.add_argument('--out-dir', type=Path, default=REPO / 'docs' / 'whitepaper' / 'figures')
     p.set_defaults(func=_cmd_figures)
+    p = sub.add_parser(
+        'api-url', help='print the backend URL of the stack COMPOSE_PROJECT_NAME names'
+    )
+    p.set_defaults(func=_cmd_api_url)
     p = sub.add_parser(
         'forced-alignment',
         help='set or reset engine.forced_alignment_languages on a stack (admin API)',

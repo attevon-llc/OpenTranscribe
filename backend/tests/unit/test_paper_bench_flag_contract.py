@@ -170,3 +170,11 @@ def test_the_removed_pipeline_backend_flag_is_no_longer_passed():
 
 def test_the_v070_systems_start_from_the_pinned_commit():
     assert V070_COMMIT.startswith("b4df535d1")
+
+
+def test_the_check_itself_catches_a_flag_no_tool_has():
+    script = str(_SCRIPTS / "benchmark_parallel.py")
+    bad = steps.Step("x", (sys.executable, script, "--no-such-flag", "--upload"))
+    assert _check(bad) == [f"x: {script} has no --no-such-flag"]
+    assert _check(steps.Step("y", ("ot-live-sim", "run", "--no-such-flag"))) != []
+    assert _check(steps.Step("z", ("./opentr.sh", "start", "--no-such-flag"))) != []

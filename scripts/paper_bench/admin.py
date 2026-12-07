@@ -46,3 +46,12 @@ def set_forced_alignment(languages: list[str]) -> str:
 def reset_forced_alignment() -> None:
     """Revert the setting to its default (off)."""
     _call('DELETE', f'/api/admin/engine-settings/{SETTING}')
+
+
+def api_url() -> str:
+    """The backend URL of the stack ``COMPOSE_PROJECT_NAME`` names (the port it publishes)."""
+    from bench_parallel import backend_api
+
+    if not backend_api.BACKEND_URL:
+        raise AdminError('the stack publishes no backend port')
+    return str(backend_api.BACKEND_URL)

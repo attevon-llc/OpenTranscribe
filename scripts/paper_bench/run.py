@@ -34,7 +34,8 @@ from paper_bench.systems import (
 CAP_VARIABLE = 'OT_ENGINE__GPU__VRAM_BUDGET_MB'
 
 
-def _now() -> str:
+def now() -> str:
+    """Current UTC time as the run files write it."""
     return datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
@@ -52,6 +53,8 @@ class Options:
     worktree_root: Path | None = None
     #: The ``.env`` copied into a v0.7.0 system's worktree (default: the main checkout's).
     env_source: Path | None = None
+    #: Directory of the engine's Rust bench binaries (live, load).
+    bin_dir: Path | None = None
     freeze_tag: str | None = None
     #: Timed passes per level; ``None`` takes the window's own number.
     timed_passes: int | None = None
@@ -75,11 +78,13 @@ class _Pass:
     start_utc: str = ''
 
 
-def _worktree(opts: Options, spec: SystemSpec, main: Path) -> Path:
+def worktree_of(opts: Options, spec: SystemSpec, main: Path) -> Path:
+    """The worktree directory a system runs from."""
     return (opts.worktree_root or main / '.claude' / 'worktrees') / spec.worktree
 
 
-def _code_commit(worktree: Path, dry_run: bool) -> str:
+def code_commit(worktree: Path, dry_run: bool) -> str:
+    """HEAD of a worktree (a placeholder in a dry-run)."""
     if dry_run:
         return '<commit of the worktree>'
     return subprocess.run(
@@ -91,7 +96,9 @@ def _code_commit(worktree: Path, dry_run: bool) -> str:
     ).stdout.strip()
 
 
-def _preflight_step(opts: Options, rules: hostcheck.Rules, state: dict[str, Any]) -> Step:
+def preflight_step(opts: Options, rules: hostcheck.Rules, state: dict[str, Any]) -> Step:
+    """The host check that refuses a leg on a busy host (verdict recorded in ``state``)."""
+
     def check(_: Context) -> None:
         if hostcheck.hold_in_effect():
             raise StepError('HOLD opentranscribe is posted in overlap.owner: no heavy start now')
@@ -110,7 +117,7 @@ def _preflight_step(opts: Options, rules: hostcheck.Rules, state: dict[str, Any]
     return Step('preflight', call=check)
 
 
-def _leftover_step(opts: Options) -> Step:
+def leftover_step(opts: Options) -> Step:
     """Print what still runs on the card after the stack is down (the owner's orphan check)."""
 
     def show(_: Context) -> None:
@@ -120,7 +127,7 @@ def _leftover_step(opts: Options) -> Step:
     return Step('leftover-check', call=show)
 
 
-def _sampler_factory(opts: Options, spec: SystemSpec) -> Callable[[], Any]:
+def sampler_factory(opts: Options, spec: SystemSpec) -> Callable[[], Any]:
     """A sampler of the card and of the system's service cgroups, built once the stack is up."""
     return lambda: gt.GpuTelemetrySampler(opts.gpu, plan.service_containers(spec))
 
@@ -144,14 +151,14 @@ def _leg_name(leg_id: str, align_on: list[Step]) -> str:
     return f'{leg_id}-align' if align_on else leg_id
 
 
-def _prepare_steps(spec: SystemSpec, worktree: Path, main: Path, opts: Options) -> list[Step]:
+def prepare_steps(spec: SystemSpec, worktree: Path, main: Path, opts: Options) -> list[Step]:
     """Create the system's worktree if missing and give a v0.7.0 system its own ``.env``."""
     steps = [worktrees.worktree_step(spec, worktree, main, opts.freeze_tag)]
     env_step = worktrees.env_file_step(spec, worktree, opts.env_source or main / '.env')
     return [*steps, *([env_step] if env_step else [])]
 
 
-def _identity_steps(spec: SystemSpec, shared: dict[str, Any]) -> list[Step]:
+def identity_steps(spec: SystemSpec, shared: dict[str, Any]) -> list[Step]:
     """Read the GPU worker's environment and refuse a system that is not what it claims."""
     return [plan.env_probe_step(spec), _verify_env_step(spec, shared)] if spec.expect_env else []
 
@@ -309,11 +316,11 @@ def _assemble_step(
                 'concurrency': concurrency,
                 'batch_wall_s': batch_walls if concurrency > 1 else [],
                 'start_utc': state.start_utc,
-                'end_utc': _now(),
+                'end_utc': now(),
             },
             'system': {
                 'id': spec.id,
-                'code_commit': _code_commit(worktree, False),
+                'code_commit': code_commit(worktree, False),
                 'freeze_tag': opts.freeze_tag,
                 'images': identity['stack'].get('images', {}),
                 'env_effective': {
@@ -350,7 +357,7 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
     align_on, align_off = plan.alignment_steps(spec, _alignment(opts, spec))
     leg_id = _leg_name(leg_id, align_on)
     main = main_checkout()
-    worktree = _worktree(opts, spec, main)
+    worktree = worktree_of(opts, spec, main)
     paths = plan.LegPaths(
         (opts.raw_root or main / 'benchmark' / 'results' / 'v080' / 'paper')
         / leg_id
@@ -370,14 +377,14 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
     if not groups:
         out('no recordings selected')
         return 2
-    runner = Runner(opts.dry_run, out, _sampler_factory(opts, spec))
-    state, shared = _Pass(start_utc=_now()), {}
-    commit = _code_commit(worktree, opts.dry_run)
+    runner = Runner(opts.dry_run, out, sampler_factory(opts, spec))
+    state, shared = _Pass(start_utc=now()), {}
+    commit = code_commit(worktree, opts.dry_run)
     body: list[Step] = [
-        *_prepare_steps(spec, worktree, main, opts),
-        _preflight_step(opts, hostcheck.SHARED, shared),
+        *prepare_steps(spec, worktree, main, opts),
+        preflight_step(opts, hostcheck.SHARED, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu),
-        *_identity_steps(spec, shared),
+        *identity_steps(spec, shared),
         *align_on,
     ]
     for group in groups:
@@ -409,14 +416,14 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
             _alignment(opts, spec),
         )
     )
-    teardown = [*align_off, *plan.stack_down_steps(spec, worktree), _leftover_step(opts)]
+    teardown = [*align_off, *plan.stack_down_steps(spec, worktree), leftover_step(opts)]
     line = hostcheck.overlap_line(
-        f'paper {leg_id}: accuracy leg on GPU {opts.gpu}', opts.cores, _now()
+        f'paper {leg_id}: accuracy leg on GPU {opts.gpu}', opts.cores, now()
     )
     if not opts.dry_run:
         hostcheck.add_overlap(line)
     try:
-        return _execute(runner, body, teardown, out)
+        return execute(runner, body, teardown, out)
     finally:
         if not opts.dry_run:
             hostcheck.remove_overlap(line)
@@ -436,7 +443,7 @@ def timing_session(
     spec = SYSTEMS[session.system]
     timed = opts.timed_passes or win.timed
     main = main_checkout()
-    worktree = _worktree(opts, spec, main)
+    worktree = worktree_of(opts, spec, main)
     align = _alignment(opts, spec, session.align)
     align_on, align_off = plan.alignment_steps(spec, align)
     leg_id = _leg_name(session.leg or f'T-{spec.id}', align_on)
@@ -456,9 +463,9 @@ def timing_session(
         timed=timed,
         levels=session.levels,
     )
-    runner = Runner(opts.dry_run, out, _sampler_factory(opts, spec))
+    runner = Runner(opts.dry_run, out, sampler_factory(opts, spec))
     shared: dict[str, Any] = {}
-    commit = _code_commit(worktree, opts.dry_run)
+    commit = code_commit(worktree, opts.dry_run)
     cap_env = (
         {CAP_VARIABLE: str(session.cap_mb), 'ENGINE_RESERVED_EXTERNAL_MB': '0'}
         if session.cap_mb
@@ -467,16 +474,16 @@ def timing_session(
     merged = plan.Group(win.set_name, 'mixed', tuple(e for g in groups for e in g.entries))
     audio, link_step = plan.audio_root(groups, main, paths.raw / 'audio')
     body: list[Step] = [
-        *_prepare_steps(spec, worktree, main, opts),
+        *prepare_steps(spec, worktree, main, opts),
         *([link_step] if link_step else []),
-        _preflight_step(opts, hostcheck.TIMING, shared),
+        preflight_step(opts, hostcheck.TIMING, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu, cap_env),
-        *_identity_steps(spec, shared),
+        *identity_steps(spec, shared),
         *_cap_steps(spec, session.cap_mb, worktree, shared),
         *align_on,
     ]
     for p in passes:
-        state = _Pass(start_utc=_now())
+        state = _Pass(start_utc=now())
         label = f'{leg_id}-{window}-{p.kind}{p.index}'
         # One benchmark call per chunk of ``concurrency`` files in the seeded order (one call at 1).
         pieces = [p.order] if p.concurrency == 1 else plan.chunks(p.order, p.concurrency)
@@ -527,15 +534,15 @@ def timing_session(
                 cap_mb=session.cap_mb,
             )
         )
-    return _execute(
+    return execute(
         runner,
         body,
-        [*align_off, *plan.stack_down_steps(spec, worktree), _leftover_step(opts)],
+        [*align_off, *plan.stack_down_steps(spec, worktree), leftover_step(opts)],
         out,
     )
 
 
-def _execute(
+def execute(
     runner: Runner, body: list[Step], teardown: list[Step], out: Callable[[str], None]
 ) -> int:
     """Run ``body``, then always ``teardown`` (a stack is never left up); the first failure is reported."""

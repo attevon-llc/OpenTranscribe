@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from paper_bench import run, schedule
+from paper_bench import run, schedule, tool_legs
 from paper_bench.systems import ACCURACY_LEGS, TIMING_LEGS
 
 #: Window a timing leg is seeded with when none is named (the seed only fixes the pass orders).
@@ -13,7 +13,9 @@ DEFAULT_WINDOW = 'W1'
 #: Runner of each session kind that is not a timing session; filled by the modules that own them.
 SESSION_RUNNERS: dict[
     str, Callable[[str, schedule.Session, run.Options, Callable[[str], None]], int]
-] = {}
+] = {
+    'tool': tool_legs.tool_session,
+}
 
 
 def run_session(

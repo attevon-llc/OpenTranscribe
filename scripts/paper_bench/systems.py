@@ -169,3 +169,6 @@ ACCURACY_LEGS: dict[str, AccuracyLeg] = {
 }
 TIMING_SET = 'paper_timing_t3'
 TIMING_LEGS = {f'T-{sid}': sid for sid in SYSTEMS}
+#: Legs whose results the pre-registered statistics read. Every other leg (forced alignment on, other
+#: timing sets, concurrency, memory caps, ...) is descriptive and lives under its own leg directory.
+STATS_LEGS = frozenset([*ACCURACY_LEGS, *TIMING_LEGS])

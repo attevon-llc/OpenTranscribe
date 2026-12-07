@@ -326,6 +326,26 @@ def test_stats_document_from_synthetic_results(tmp_path: Path):
     assert doc["n_run_files"] == 4
 
 
+def test_results_of_legs_outside_the_pre_registration_never_reach_the_statistics(tmp_path: Path):
+    _write_scores(tmp_path)
+    _write_timing_runs(tmp_path)
+    thresholds = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+    before = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
+    # a forced-alignment leg of system C: ten times slower, errors ten times higher
+    doc = json.loads((tmp_path / "T-C" / "W1" / "run-1.json").read_text())
+    doc["leg"] = "T-C-align"
+    for f in doc["files"]:
+        f["wall_s"] *= 10
+    schema.write_run(tmp_path / "T-C-align" / "W6" / "run-1.json", doc)
+    (tmp_path / "A-C-align").mkdir()
+    (tmp_path / "A-C-align" / "scores_C_paper_tonight_ami8_ami_asr.json").write_text(
+        json.dumps(_score_doc("C", "asr", {"r1": (900.0, 1000.0)}))
+    )
+    after = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
+    assert after == before | {"n_run_files": before["n_run_files"]}
+    assert after["n_run_files"] == 4
+
+
 def test_numbers_tex_has_letters_only_macro_names_and_the_values(tmp_path: Path):
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)

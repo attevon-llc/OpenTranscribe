@@ -663,17 +663,20 @@ def get_presigned_download_url(
     return rewrite_public_host(str(url))
 
 
-def get_internal_presigned_url(object_name: str, expires: int = 3600) -> str:
+def get_internal_presigned_url(
+    object_name: str, expires: int = 3600, *, bucket_name: str | None = None
+) -> str:
     """Get a presigned URL for server-to-server access (no hostname rewriting).
 
     Deliberately stays on the ROOT client, never the restricted presign identity: this is
     for server-to-server pipeline fetches that never reach a browser, and must not wedge
-    on a takedown mid-job (issue #907).
+    on a takedown mid-job (issue #907). ``bucket_name`` defaults to the media bucket; the
+    derived cache (a masked copy the engine reads) passes its own.
     """
     delta = datetime.timedelta(seconds=clamp_presigned_expiry(expires))
     return str(
         minio_client.presigned_get_object(
-            bucket_name=settings.MEDIA_BUCKET_NAME,
+            bucket_name=bucket_name or settings.MEDIA_BUCKET_NAME,
             object_name=object_name,
             expires=delta,
         )

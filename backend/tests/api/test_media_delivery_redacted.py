@@ -20,6 +20,7 @@ from app.services.system_settings_service import set_setting
 from app.services.video_processing_service import VideoProcessingService
 from tests.fixtures.masked_media_files import make_masked_file
 from tests.fixtures.masked_media_files import opt_in_to_audio_masking
+from tests.fixtures.masked_media_files import opt_in_to_redaction
 
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
 
@@ -227,18 +228,61 @@ def test_export_locked_ignores_a_download_reveal(
     assert "_amask_" in body["url"], body
 
 
-def test_the_burned_in_export_is_refused_while_the_audio_is_masked(
-    client, user_token_headers, normal_user, db_session, dispatched
-):
-    media_file = _file(db_session, normal_user)
-    _opt_in(db_session, normal_user)
+def _prepare_burn_in(client, headers, media_file, monkeypatch) -> tuple[dict, list[str]]:
+    from app.api.endpoints.files import media_delivery
+
+    variants: list[str] = []
+    monkeypatch.setattr(
+        media_delivery,
+        "_ensure_prepare_enqueued",
+        lambda _file, _user, _mode, variant="": variants.append(variant),
+    )
+    monkeypatch.setattr(
+        "app.services.video_processing_service.VideoProcessingService.is_video_cached",
+        lambda self, key: False,
+    )
     response = client.post(
         f"/api/files/{media_file.uuid}/prepare-download",
         params={"mode": "video_subtitles"},
-        headers=user_token_headers,
+        headers=headers,
     )
-    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.status_code == status.HTTP_200_OK, response.text
+    return response.json(), variants
+
+
+def test_the_burned_in_export_of_a_masked_reader_is_rendered_over_the_masked_audio(
+    client, user_token_headers, normal_user, db_session, dispatched, monkeypatch
+):
+    """It used to be refused (409); its worker now renders over the masked copy, keyed apart."""
+    from app.services.redaction.config import resolve_effective_config
+    from app.services.redaction.export_policy import export_policy_fingerprint
+
+    media_file = _file(db_session, normal_user)
+    _opt_in(db_session, normal_user)
+    text_only = export_policy_fingerprint(resolve_effective_config(db_session, normal_user.id))
+
+    body, variants = _prepare_burn_in(client, user_token_headers, media_file, monkeypatch)
+
+    assert body["status"] == "processing"
+    (variant,) = variants
+    assert variant and variant != text_only, "the masked audio must be part of the variant"
     dispatched.assert_not_called()
+
+
+def test_a_burned_in_export_with_the_original_sound_keeps_the_text_variant(
+    client, user_token_headers, normal_user, db_session, dispatched, monkeypatch
+):
+    """CONTROL: redaction on, audio masking off: the variant is the text policy's alone."""
+    from app.services.redaction.config import resolve_effective_config
+    from app.services.redaction.export_policy import export_policy_fingerprint
+
+    media_file = _file(db_session, normal_user)
+    opt_in_to_redaction(db_session, normal_user)
+    text_only = export_policy_fingerprint(resolve_effective_config(db_session, normal_user.id))
+
+    _body, variants = _prepare_burn_in(client, user_token_headers, media_file, monkeypatch)
+
+    assert variants == [text_only] and text_only
 
 
 def test_a_reader_who_did_not_opt_in_gets_the_playback_route(

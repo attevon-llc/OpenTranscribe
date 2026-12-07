@@ -47,7 +47,8 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   engine's `MediaService.Redact` through `engine_client/media_redact.py`; the engine streams the copy back and the backend uploads it
   (the engine has no storage write credentials). The routes are `api/masked_media_delivery.py`: stream URL (`playback: "redacted"`,
   202 + `Retry-After` while rendering, `forced` tells the client whether to block), downloads (every recording mode is answered with the copy;
-  burned-in export is 409), speaker preview. `export_locked` removes every download reveal. Tests: `tests/redaction/test_audio_mask_intervals.py`,
+  the burned-in export is rendered OVER the copy by its worker, `video_subtitle_burn`, never over the original, and its variant
+  and cache key carry the audio fingerprint, `masked_media.burn_in_fingerprint`), speaker preview. `export_locked` removes every download reveal. Tests: `tests/redaction/test_audio_mask_intervals.py`,
   `test_masked_media_decision.py`.
 - `rescan_coordination.py` — the hand-off between a segment edit and the worker's full re-scan:
   the row-locked status re-read, the conditional terminal write, the debounced re-queue.

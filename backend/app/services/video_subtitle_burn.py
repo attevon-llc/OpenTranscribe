@@ -1,16 +1,27 @@
 """Subtitle embedding (mixin of ``VideoProcessingService``).
 
 Split out of ``video_processing_service``. The engine muxes the SRT into a copy of the video
-(``MediaService.Render``, a subtitle mux), reading the original through a presigned URL, so
-nothing is downloaded here. Same session-lifetime contract as there: the two reads (the reader's
-export policy, the transcript for the SRT) each open their **own** short session, so no
-transaction spans the engine call.
+(``MediaService.Render``, a subtitle mux), reading the source through a presigned URL, so
+nothing is downloaded here. Same session-lifetime contract as there: the reads (the reader's
+export policy, the masked-audio plan, the transcript for the SRT) each open their **own** short
+session, so no transaction spans the engine call.
+
+**Masked audio (#1196 phase 2, the L3-A seam).** When the reader's policy masks audio, the source
+is the reader's audio-masked copy (``redaction/masked_render``: the original's picture, the masked
+sound), rendered first if the derived cache does not hold it, never the original: a subtitled
+video carries its sound to disk, so it gets the sound the reader is allowed to hear. A copy that
+cannot be made fails the export; there is no fall-back to the original. The plan is decided at run
+time from the reader's policy, like the subtitles' masking, and its fingerprint is part of the
+cache key (``masked_media.burn_in_fingerprint``).
 """
+
+from __future__ import annotations
 
 import logging
 import os
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.db.session_utils import session_scope
@@ -20,8 +31,13 @@ from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.export_policy import export_policy_fingerprint
+from app.services.redaction.masked_media import burn_in_fingerprint
 from app.services.subtitle_service import SubtitleService
 from app.services.video_processing_host import VideoProcessingHost
+
+if TYPE_CHECKING:
+    # masked_render imports VideoProcessingService, which mixes this module in.
+    from app.services.redaction.masked_render import MaskedCopyJob
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +46,10 @@ SUBTITLE_MUX_TIMEOUT_SECONDS = 1800.0
 
 #: The containers a subtitle embed can write; anything else is MP4.
 _CONTAINERS = frozenset({"mp4", "mkv"})
+
+
+class MaskedAudioUnavailableError(RuntimeError):
+    """The reader's masked audio could not be produced; the export is refused, never unmasked."""
 
 
 class VideoSubtitleBurnMixin(VideoProcessingHost):
@@ -113,6 +133,8 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         output_format: str,
         cache_key: str,
         redaction_cfg: EffectiveRedactionConfig,
+        masked_audio: MaskedCopyJob | None,
+        audio_reader_id: int,
     ) -> str:
         """Mux the subtitles into the video in the engine and cache the result."""
         container = output_format.lower() if output_format.lower() in _CONTAINERS else "mp4"
@@ -120,7 +142,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         subtitles = self._generate_subtitles(file_id, include_speakers, redaction_cfg)
         self._notify_progress(user_id, file_id, "processing", 30)
         source = engine_media.presigned_source(
-            get_internal_presigned_url(original_object_name, expires=3600)
+            self._source_url(original_object_name, masked_audio, audio_reader_id)
         )
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -143,6 +165,49 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
 
             return cache_key
 
+    @staticmethod
+    def _masked_audio_job(file_id: int, redaction_user_id: int) -> MaskedCopyJob | None:
+        """The reader's masked-audio copy this render must carry, or ``None`` (original sound).
+
+        Decided at run time from the reader's policy under the FILE's tenant floor, as the
+        subtitles' masking is (:meth:`_resolve_export_policy`). Nothing is revealed: the burned-in
+        export has no reveal for its text either.
+
+        Raises:
+            ExportRedactionNotReadyError: The policy masks audio and the scan has not finished.
+        """
+        from app.models.media import MediaFile
+        from app.services.redaction.masked_render import masked_copy_job
+
+        with session_scope() as db:
+            organization_id = (
+                db.query(MediaFile.organization_id).filter(MediaFile.id == file_id).scalar()
+            )
+        return masked_copy_job(file_id, redaction_user_id, organization_id, [])
+
+    def _source_url(
+        self, original_object_name: str, masked_audio: MaskedCopyJob | None, reader_id: int
+    ) -> str:
+        """Where the engine reads the video: the masked copy when the reader's audio is masked.
+
+        Raises:
+            MaskedAudioUnavailableError: The masked copy could not be stored (a takedown removed
+                it); the export fails rather than carry the original sound.
+            EngineError: The masked copy could not be rendered.
+        """
+        if masked_audio is None:
+            return get_internal_presigned_url(original_object_name, expires=3600)
+        from app.services.redaction.masked_render import render_copy
+
+        copy = render_copy(masked_audio, reader_id)
+        if copy is None:
+            raise MaskedAudioUnavailableError(
+                "The redacted audio for this video is not available, so it was not exported."
+            )
+        return get_internal_presigned_url(
+            copy.object_key, expires=3600, bucket_name=self.cache_bucket
+        )
+
     def embed_subtitles_in_video(
         self,
         file_id: int,
@@ -153,6 +218,8 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         original_filename: str | None = None,
         *,
         redaction_cfg: EffectiveRedactionConfig,
+        masked_audio: MaskedCopyJob | None,
+        audio_reader_id: int,
     ) -> str:
         """
         Embed subtitles into a video file through the engine.
@@ -173,6 +240,10 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
                 the embedded subtitles are masked with it, and its fingerprint keys
                 the cache so one reader's render is never served to another whose
                 policy differs (issue #85).
+            masked_audio: The reader's masked-audio copy (:meth:`_masked_audio_job`), or
+                ``None`` for the original sound. Required: forgetting it is how an export
+                carries unmasked audio.
+            audio_reader_id: Whose copy is rendered (the takedown re-check names them).
 
         Returns:
             The cache key of the processed video file with embedded subtitles
@@ -182,7 +253,10 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
             file_id,
             filename,
             include_speakers,
-            redaction_fingerprint=export_policy_fingerprint(redaction_cfg),
+            redaction_fingerprint=burn_in_fingerprint(
+                export_policy_fingerprint(redaction_cfg),
+                masked_audio.plan.fingerprint if masked_audio else None,
+            ),
         )
 
         # Return cached version if available
@@ -202,6 +276,8 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
                 output_format,
                 cache_key,
                 redaction_cfg,
+                masked_audio,
+                audio_reader_id,
             )
         except Exception as e:
             logger.error(f"Video processing error for file {file_id}: {e}")
@@ -246,6 +322,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         # Resolved BEFORE the cache probe: the fingerprint is part of the key, and a
         # file whose scan is still running must be refused rather than served.
         redaction_cfg = self._resolve_export_policy(file_id, redaction_user_id)
+        masked_audio = self._masked_audio_job(file_id, redaction_user_id)
         filename = self._media_filename(file_id)
         return self.embed_subtitles_in_video(
             file_id=file_id,
@@ -255,4 +332,6 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
             output_format=output_format,
             original_filename=filename,
             redaction_cfg=redaction_cfg,
+            masked_audio=masked_audio,
+            audio_reader_id=redaction_user_id,
         )

@@ -33,7 +33,7 @@ def wiring(monkeypatch) -> dict[str, Any]:
         seen["variant"].append(organization_id)
         return "fp-reader"
 
-    def _ready(db_file, mode, redaction_fingerprint=""):
+    def _ready(db_file, mode, redaction_fingerprint="", masked=None):
         seen["ready"].append(redaction_fingerprint)
         return {"url": "u", "filename": "f"}
 

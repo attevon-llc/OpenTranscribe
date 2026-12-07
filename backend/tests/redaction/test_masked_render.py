@@ -145,3 +145,128 @@ def test_export_locked_drops_every_reveal(db_session, sample_user, engine):
     masked_render.render_masked_media(media_file.id, sample_user.id, None, ["profanity"])
 
     assert len(calls) == 1
+
+
+# ------------------------------------------------------ the burned-in export over masked audio
+
+
+@pytest.fixture
+def burn(engine, monkeypatch, db_session, fake_media_engine):
+    """The burned-in export with the real policy and spans; the engine and storage are fakes.
+
+    Every presigned URL the engine is handed names its bucket, so the test can tell the original
+    (media bucket) from the reader's masked copy (cache bucket).
+    """
+    from app.services import video_processing_service as vps
+    from app.services import video_subtitle_burn
+
+    @contextlib.contextmanager
+    def _scope():
+        yield db_session
+
+    for module in (video_subtitle_burn, vps):
+        monkeypatch.setattr(module, "session_scope", _scope)
+    monkeypatch.setattr(
+        video_subtitle_burn,
+        "get_internal_presigned_url",
+        lambda key, expires=3600, bucket_name=None: f"{bucket_name or 'media'}:{key}",
+    )
+    return fake_media_engine
+
+
+def _burn(media_file, reader) -> str:
+    from app.services.minio_bucket_admin import MinIOService
+
+    # The ``engine`` fixture swaps both constructors for the recording stand-ins.
+    service = VideoProcessingService(MinIOService())
+    return service.process_video_with_subtitles(
+        int(media_file.id), str(media_file.storage_path), redaction_user_id=int(reader.id)
+    )
+
+
+def _mux_source(fake_media_engine) -> str:
+    (mux,) = [r for r in fake_media_engine.requests if r.subtitles]
+    return str(mux.source.presigned_url)
+
+
+def test_the_burned_in_export_carries_the_readers_masked_audio_never_the_original(
+    db_session, sample_user, engine, burn
+):
+    """DEFECT: the subtitled video re-encoded the ORIGINAL sound for a reader whose audio is masked."""
+    calls, storage = engine
+    media_file = _file(db_session, sample_user)
+    _opt_in(db_session, sample_user)
+
+    key = _burn(media_file, sample_user)
+
+    source = _mux_source(burn)
+    assert source.startswith("cache:derived/") and "_amask_" in source, source
+    assert source != f"media:{media_file.storage_path}"
+    assert len(calls) == 1, "the masked copy is rendered first"
+    masked_copy = storage.uploads[0][0]
+    assert source == f"cache:{masked_copy}"
+    assert key == storage.uploads[1][0] and key != masked_copy
+
+
+def test_a_reader_whose_audio_is_not_masked_gets_the_original_sound(
+    db_session, sample_user, engine, burn
+):
+    """CONTROL: no audio mask, no copy: the export reads the original as before."""
+    calls, _storage = engine
+    media_file = _file(db_session, sample_user)
+
+    _burn(media_file, sample_user)
+
+    assert _mux_source(burn) == f"media:{media_file.storage_path}"
+    assert calls == []
+
+
+def test_a_masked_copy_that_cannot_be_rendered_fails_the_export_rather_than_unmask_it(
+    db_session, sample_user, engine, burn, monkeypatch
+):
+    from app.engine_client.errors import EngineUnavailableError
+
+    def _down(*_a, **_k):
+        raise EngineUnavailableError("engine restarting")
+
+    monkeypatch.setattr(masked_render, "redact_media", _down)
+    media_file = _file(db_session, sample_user)
+    _opt_in(db_session, sample_user)
+
+    with pytest.raises(EngineUnavailableError):
+        _burn(media_file, sample_user)
+
+    assert [r for r in burn.requests if r.subtitles] == [], "nothing was muxed"
+
+
+def test_a_masked_copy_a_takedown_removed_fails_the_export(
+    db_session, sample_user, engine, burn, monkeypatch
+):
+    from app.services.video_subtitle_burn import MaskedAudioUnavailableError
+
+    monkeypatch.setattr(
+        "app.services.media_revocation_cache.remove_if_quarantined", lambda *a, **k: True
+    )
+    media_file = _file(db_session, sample_user)
+    _opt_in(db_session, sample_user)
+
+    with pytest.raises(MaskedAudioUnavailableError):
+        _burn(media_file, sample_user)
+
+    assert [r for r in burn.requests if r.subtitles] == []
+
+
+def test_masked_and_unmasked_burns_of_one_file_never_share_a_cache_object(
+    db_session, sample_user, other_user, engine, burn
+):
+    """Same text policy, audio masked or not: two renders, two keys (the audio is in the key)."""
+    from tests.fixtures.masked_media_files import opt_in_to_redaction
+
+    media_file = _file(db_session, sample_user)
+    opt_in_to_redaction(db_session, other_user)
+    _opt_in(db_session, sample_user)
+
+    plain = _burn(media_file, other_user)
+    masked = _burn(media_file, sample_user)
+
+    assert plain != masked

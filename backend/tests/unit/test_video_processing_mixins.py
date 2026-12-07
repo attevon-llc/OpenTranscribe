@@ -67,7 +67,7 @@ def _presigned_original(monkeypatch):
     for module in ("app.services.audio_extraction", "app.services.video_subtitle_burn"):
         monkeypatch.setattr(
             f"{module}.get_internal_presigned_url",
-            lambda key, expires=3600: f"https://objects.example/{key}?sig",
+            lambda key, expires=3600, bucket_name=None: f"https://objects.example/{key}?sig",
         )
 
 
@@ -195,6 +195,8 @@ def test_embed_subtitles_sends_the_masked_srt_and_uploads_the_engines_file(
         output_format="mkv",
         original_filename="talk.mkv",
         redaction_cfg=EffectiveRedactionConfig(enabled=False),
+        masked_audio=None,
+        audio_reader_id=1,
     )
 
     assert key == "derived/9_talk_with_speakers.mp4"
@@ -216,6 +218,8 @@ def test_embed_subtitles_sends_the_masked_srt_and_uploads_the_engines_file(
             output_format="mkv",
             original_filename="talk.mkv",
             redaction_cfg=EffectiveRedactionConfig(enabled=False),
+            masked_audio=None,
+            audio_reader_id=1,
         )
         == key
     )
@@ -232,6 +236,8 @@ def test_an_unknown_output_format_is_muxed_as_mp4(fake_media_engine, monkeypatch
         output_format="avi",
         original_filename="talk.avi",
         redaction_cfg=EffectiveRedactionConfig(enabled=False),
+        masked_audio=None,
+        audio_reader_id=1,
     )
 
     assert fake_media_engine.requests[0].subtitle_container == pb.SUBTITLE_CONTAINER_MP4

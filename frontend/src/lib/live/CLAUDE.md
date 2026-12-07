@@ -18,5 +18,4 @@ The browser side of `/v1/live` (plan `docs/design/v080_opt_wave4_plan.md` §3.4 
   teardown. State is in `$stores/liveSession` (pure reducer). `liveAvailability` (store) hides the entry points.
 - `engineChoices.ts`, `failureCopy.ts`, `speakerDisplay.ts` — what the selector, the notices and the badges show.
 
-`$lib/api/live.ts` mirrors `backend/app/schemas/live.py` by hand until the live routes are in `backend/openapi.json`;
-then it becomes aliases of the generated types like every other client.
+`$lib/api/live.ts` aliases the generated OpenAPI types (`LiveSessionCreated` and the rest), like every other client.

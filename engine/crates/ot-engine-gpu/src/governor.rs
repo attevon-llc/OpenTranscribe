@@ -24,6 +24,7 @@ pub use external::{ExternalLease, MemoryProbe, Overrun};
 
 use crate::GpuError;
 use crate::caps::ClassCap;
+use crate::registry::FailureReason;
 
 const MIB: u64 = 1024 * 1024;
 
@@ -238,6 +239,15 @@ pub trait Governor: Send + Sync {
     /// The budget or the device cannot hold `bytes` more.
     fn lease_workspace(&self, model: &ModelId, bytes: u64) -> Result<Lease, VramError>;
 
+    /// Lease workspace memory that no eviction can give back while its holder lives: an arena
+    /// shared by several models (the text encoders' activations), held from the first load on.
+    /// It counts against the budget like any lease but never as evictable ([`Pressure`]).
+    ///
+    /// # Errors
+    ///
+    /// The budget or the device cannot hold `bytes` more.
+    fn lease_fixed(&self, model: &ModelId, bytes: u64) -> Result<Lease, VramError>;
+
     /// Budget, leases by kind, and what the device reports.
     fn snapshot(&self) -> VramSnapshot;
 
@@ -265,6 +275,8 @@ pub trait ModelEvents: Send + Sync {
     fn vram_overrun(&self, model: &ModelId);
     /// A model became ready (`true`) or was unloaded (`false`).
     fn model_loaded(&self, model: &ModelId, loaded: bool);
+    /// A model's load did not succeed (`ot_engine_model_load_failures_total{model,reason}`).
+    fn load_failed(&self, model: &ModelId, reason: FailureReason);
 }
 
 /// Records nothing: the governor and registry of tests and of a server without metrics.
@@ -274,6 +286,7 @@ pub struct NoEvents;
 impl ModelEvents for NoEvents {
     fn vram_overrun(&self, _model: &ModelId) {}
     fn model_loaded(&self, _model: &ModelId, _loaded: bool) {}
+    fn load_failed(&self, _model: &ModelId, _reason: FailureReason) {}
 }
 
 /// A grant of device memory; released when dropped.
@@ -301,9 +314,10 @@ impl Drop for Lease {
 #[derive(Debug)]
 struct Entry {
     info: LeaseInfo,
-    /// Held for an allocator the engine does not own ([`ExternalLease`]); the registry cannot
-    /// give it back, so it never counts as evictable.
-    external: bool,
+    /// Held for an allocator the engine does not own ([`ExternalLease`]) or an arena shared by
+    /// several models ([`Governor::lease_fixed`]); the registry cannot give it back, so it never
+    /// counts as evictable.
+    fixed: bool,
 }
 
 #[derive(Debug, Default)]
@@ -415,7 +429,7 @@ impl EvictingGovernor {
             return Pressure::None;
         }
         let evictable = ledger.total(|e| {
-            !e.external
+            !e.fixed
                 && (e.info.kind == LeaseKind::Workspace
                     || e.info.residency == Some(Residency::Lazy))
         });
@@ -457,7 +471,7 @@ impl EvictingGovernor {
         ))
     }
 
-    fn lease(&self, info: LeaseInfo, external: bool) -> Result<Lease, VramError> {
+    fn lease(&self, info: LeaseInfo, fixed: bool) -> Result<Lease, VramError> {
         // The lock is held across the probe so two leases cannot both pass the free check
         // for the same bytes.
         let mut ledger = lock(&self.ledger);
@@ -484,7 +498,7 @@ impl EvictingGovernor {
         let id = ledger.next_id;
         ledger.next_id = ledger.next_id.wrapping_add(1);
         let bytes = info.bytes;
-        ledger.leases.insert(id, Entry { info, external });
+        ledger.leases.insert(id, Entry { info, fixed });
         Ok(Lease {
             ledger: Arc::clone(&self.ledger),
             id,
@@ -508,6 +522,10 @@ impl Governor for EvictingGovernor {
 
     fn lease_workspace(&self, model: &ModelId, bytes: u64) -> Result<Lease, VramError> {
         self.lease(info(model, LeaseKind::Workspace, None, bytes), false)
+    }
+
+    fn lease_fixed(&self, model: &ModelId, bytes: u64) -> Result<Lease, VramError> {
+        self.lease(info(model, LeaseKind::Workspace, None, bytes), true)
     }
 
     fn snapshot(&self) -> VramSnapshot {

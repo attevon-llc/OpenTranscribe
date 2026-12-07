@@ -5,7 +5,10 @@ use std::time::{Duration, Instant};
 
 use ot_engine_core::Class;
 
-use super::{Entries, Entry, ModelState, RegistryError, Shared, can_evict_for, lease_weights};
+use super::{
+    Entries, Entry, FailureReason, LoadFailure, ModelState, RegistryError, Shared, can_evict_for,
+    lease_weights,
+};
 use crate::governor::{Governor, Lease, ModelId, Residency};
 
 /// The shortest retry hint, so a caller never spins.
@@ -102,6 +105,8 @@ pub(super) fn check_order(
 }
 
 /// The weights lease of `id`, evicting per rule 3 when the governor says eviction can help.
+/// Room is made for the weights and what the adapter leases itself on the load
+/// ([`super::ModelLoader::load_bytes`]), so a load is not started into memory it cannot finish in.
 pub(super) fn weights_with_room(
     shared: &Shared,
     entries: &mut Entries,
@@ -110,18 +115,81 @@ pub(super) fn weights_with_room(
     now: Instant,
 ) -> Option<Lease> {
     let e = entries.get(id)?;
-    if let Some(lease) = lease_weights(&shared.gov, id, e) {
+    let need = load_need(e);
+    if shared.gov.available_bytes() >= need
+        && let Some(lease) = lease_weights(&shared.gov, id, e)
+    {
         return Some(lease);
     }
-    let bytes = e.loader.weights_bytes();
-    if !can_evict_for(&shared.gov, bytes) {
+    if !can_evict_for(&shared.gov, need) {
         return None;
     }
-    let waived = e
-        .load_time
-        .is_some_and(|t| now.saturating_duration_since(waiting_since) > t.saturating_mul(2));
-    evict(shared, entries, bytes, Some(id), waived);
-    lease_weights(&shared.gov, id, entries.get(id)?)
+    let waived = waived(e, waiting_since, now);
+    evict(shared, entries, need, Some(id), waived);
+    let e = entries.get(id)?;
+    if shared.gov.available_bytes() < need {
+        return None;
+    }
+    lease_weights(&shared.gov, id, e)
+}
+
+/// After the adapter's allocator refused a load the governor's books had room for (the
+/// device holds less than they say: fragmentation, memory nobody leased): give back idle
+/// memory worth another whole load of `id` beyond what is available now. Returns whether
+/// anything was given back, so the load is worth trying once more.
+pub(super) fn evict_after_oom(
+    shared: &Shared,
+    entries: &mut Entries,
+    id: &ModelId,
+    waiting_since: Instant,
+    now: Instant,
+) -> bool {
+    let Some(e) = entries.get(id) else {
+        return false;
+    };
+    let need = load_need(e);
+    let waived = waived(e, waiting_since, now);
+    let before = shared.gov.available_bytes();
+    evict(
+        shared,
+        entries,
+        before.saturating_add(need),
+        Some(id),
+        waived,
+    );
+    shared.gov.available_bytes() > before
+}
+
+/// Records why `id`'s load did not succeed; the next load that does clears it.
+pub(super) fn record_failure(
+    shared: &Shared,
+    entries: &mut Entries,
+    id: &ModelId,
+    reason: FailureReason,
+    err: &RegistryError,
+) {
+    let Some(e) = entries.get_mut(id) else { return };
+    tracing::warn!(model = %id, %reason, error = %err, "a model could not be loaded");
+    e.failure = Some(LoadFailure {
+        reason,
+        message: err.to_string(),
+        at: shared.clock.now(),
+    });
+    shared.gov.events().load_failed(id, reason);
+}
+
+/// Weights plus what the adapter leases itself on its load.
+fn load_need(e: &Entry) -> u64 {
+    e.loader
+        .weights_bytes()
+        .saturating_add(e.loader.load_bytes())
+}
+
+/// Whether the request has waited more than twice `e`'s measured load time, which lifts the
+/// minimum residency of the models it would evict.
+fn waived(e: &Entry, waiting_since: Instant, now: Instant) -> bool {
+    e.load_time
+        .is_some_and(|t| now.saturating_duration_since(waiting_since) > t.saturating_mul(2))
 }
 
 /// A workspace for a `class`-item unit: the cached one if it is big enough, else a new lease,

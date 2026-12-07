@@ -334,9 +334,9 @@ embed = ["embed-minilm-l6"]
 ner = ["gliner-pii"]
 # The spaCy set Ner and DetectPii run on ("" for none).
 spacy = "spacy"
-# NLTK's punkt_tab directory (a directory per language; `english` is required), which Sentences
-# reads ("" for none).
-punkt_dir = "/models/nltk_data/tokenizers/punkt_tab"
+# NLTK's punkt_tab root (a directory per language; `english` is required), which Sentences reads ("" for none): the pinned `punkt-tab` set
+# of engine/models/manifest.toml under the engine's models root, provisioned with every other set.
+punkt_dir = "/models/engine/punkt-tab/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/punkt_tab"
 # "cuda": the card the process sees as ordinal 0, FP16; "cpu": the host, FP32.
 device = "cuda"
 # Calls one encoder forward pass may join.

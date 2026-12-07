@@ -47,6 +47,8 @@ _QUERY_READ_TIMEOUT_S = 1.5
 _INFO_READ_TIMEOUT_S = 5.0
 #: Upper bound on inputs per request; TEI's own ``max_client_batch_size`` lowers it.
 _MAX_BATCH = 32
+#: How much of a refusal's body an error message carries.
+_ERROR_BODY_CHARS = 300
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,11 @@ def _session(retries: int) -> requests.Session:
     session.mount("http://", adapter)
     session.mount("https://", adapter)
     return session
+
+
+def _body_excerpt(response: requests.Response) -> str:
+    """The server's own refusal text, bounded: it names why (a model that did not load)."""
+    return " ".join(response.text.split())[:_ERROR_BODY_CHARS] or response.reason or "no body"
 
 
 def parse_urls(raw: str) -> list[str]:
@@ -164,7 +171,7 @@ class RemoteEmbeddingProvider:
             ) from exc
         if response.status_code != 200:
             raise EmbeddingProviderError(
-                f"Embedding server answered {response.status_code}",
+                f"Embedding server answered {response.status_code}: {_body_excerpt(response)}",
                 reason=f"http_{response.status_code}",
             )
         try:

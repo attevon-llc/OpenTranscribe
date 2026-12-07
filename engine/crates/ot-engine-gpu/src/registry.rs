@@ -16,6 +16,14 @@
 //!   A model registered without one is `bulk`.
 //! - **Idle eviction** ([`ModelRegistry::evict_idle`]): a lazy model unused for longer than the
 //!   caller's idle limit gives its memory back without waiting for another load to need it.
+//! - **Room for the whole load.** An adapter that leases more than its weights on its load (the
+//!   shared encoder arena a card's first text model opens) says so ([`ModelLoader::load_bytes`]),
+//!   and the registry makes room for weights and that together before it loads. A load the
+//!   allocator still refuses (`LoadError::OutOfMemory`) evicts idle memory and is tried once
+//!   more; after that the request waits like any other, so an out-of-memory load is a
+//!   retryable answer, never a failure that sticks.
+//! - **Health** ([`ModelRegistry::health`]): each model's state and the last load that did not
+//!   succeed, cleared by the next one that does.
 //! - **A load waits instead of thrashing.** A model to evict that is still inside its minimum
 //!   residency is evicted only once the waiting request has waited more than twice the
 //!   measured load time of the model it needs. Past `admission.load_wait_s` the answer is
@@ -35,6 +43,7 @@
 //! (`docs/user_guide/model_management.md`); its explicit mode does not evict, so the eviction
 //! policy here is the engine's own (wave-2 plan section 3.2).
 
+mod health;
 mod policy;
 
 use std::any::Any;
@@ -48,6 +57,8 @@ use ot_engine_core::{Class, EngineError, RejectReason};
 
 use crate::clock::Clock;
 use crate::governor::{EvictingGovernor, Governor, Lease, ModelId, Pressure, Residency};
+
+pub use health::{FailureReason, LoadFailure, ModelHealth};
 
 /// Where a model is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +98,12 @@ pub trait ModelLoader: Send + Sync {
     fn weights_bytes(&self) -> u64;
     /// Device bytes a unit of `class` items needs beyond the weights.
     fn workspace_bytes(&self, class: u32) -> u64;
+    /// Device bytes the next [`Self::load`] leases from the governor itself beyond the weights
+    /// (a shared arena opened on a card's first load); 0 when it leases nothing more. The
+    /// registry makes room for them before it loads.
+    fn load_bytes(&self) -> u64 {
+        0
+    }
     /// Load the weights into memory covered by `weights`. Blocking.
     ///
     /// # Errors
@@ -270,6 +287,7 @@ struct Entry {
     work: usize,
     last_used: Instant,
     load_time: Option<Duration>,
+    failure: Option<LoadFailure>,
 }
 
 type Entries = BTreeMap<ModelId, Entry>;
@@ -407,6 +425,7 @@ impl ModelRegistry {
                 work: 0,
                 last_used: now,
                 load_time: None,
+                failure: None,
             },
         );
         Ok(())
@@ -456,16 +475,63 @@ impl ModelRegistry {
     /// request started waiting for it: it bounds the wait (`admission.load_wait_s`) and lifts
     /// the minimum residency of an idle model once it exceeds twice the measured load time.
     ///
+    /// A load the allocator refuses evicts idle memory and is tried once more; if that does
+    /// not make room either, the answer is the same retryable wait as for a load the budget
+    /// refuses. A load that does not succeed is recorded in [`Self::health`] until one does.
+    ///
     /// # Errors
     ///
     /// [`RegistryError::Wait`] while room cannot be made yet, then
     /// [`RegistryError::ResourceExhausted`]; [`RegistryError::LoadOrder`];
-    /// [`RegistryError::Load`] when the adapter fails.
+    /// [`RegistryError::Load`] when the adapter fails for another reason than memory.
     pub fn acquire(
         &self,
         id: &ModelId,
         waiting_since: Instant,
     ) -> Result<ModelHandle, RegistryError> {
+        let mut evicted = false;
+        loop {
+            match self.attempt(id, waiting_since) {
+                Ok(Attempt::Ready(handle)) => return Ok(handle),
+                Ok(Attempt::OutOfMemory) => {
+                    let shared = &self.0;
+                    let now = shared.clock.now();
+                    let mut entries = shared.lock();
+                    if !evicted
+                        && policy::evict_after_oom(shared, &mut entries, id, waiting_since, now)
+                    {
+                        evicted = true;
+                        continue;
+                    }
+                    let err = policy::wait(shared, &entries, id, waiting_since, now);
+                    policy::record_failure(
+                        shared,
+                        &mut entries,
+                        id,
+                        FailureReason::OutOfMemory,
+                        &err,
+                    );
+                    return Err(err);
+                }
+                Err(err) => {
+                    let reason = match &err {
+                        RegistryError::ResourceExhausted { .. } => {
+                            FailureReason::InsufficientMemory
+                        }
+                        RegistryError::Load { .. } => FailureReason::LoadFailed,
+                        _ => return Err(err),
+                    };
+                    policy::record_failure(&self.0, &mut self.0.lock(), id, reason, &err);
+                    return Err(err);
+                }
+            }
+        }
+    }
+
+    /// One try at [`Self::acquire`]: the model if it is ready or loads now, or
+    /// [`Attempt::OutOfMemory`] when the adapter's allocator refused the load (nothing of it
+    /// stays allocated, the weights lease is given back).
+    fn attempt(&self, id: &ModelId, waiting_since: Instant) -> Result<Attempt, RegistryError> {
         let shared = &self.0;
         let now = shared.clock.now();
         let mut entries = shared.lock();
@@ -475,7 +541,7 @@ impl ModelRegistry {
         match (e.state, e.model.clone()) {
             (ModelState::Ready, Some(model)) => {
                 e.work += 1;
-                return Ok(self.handle(id, model));
+                return Ok(Attempt::Ready(self.handle(id, model)));
             }
             (ModelState::Absent, _) => {}
             _ => return Err(policy::wait(shared, &entries, id, waiting_since, now)),
@@ -508,17 +574,21 @@ impl ModelRegistry {
                 e.model = Some(Arc::clone(&model));
                 e.load_time = Some(done.saturating_duration_since(started));
                 e.last_used = done;
+                e.failure = None;
                 drop(entries);
                 shared.gov.events().model_loaded(id, true);
-                Ok(self.handle(id, model))
+                Ok(Attempt::Ready(self.handle(id, model)))
             }
             Err(error) => {
                 e.state = ModelState::Absent;
                 e.work = e.work.saturating_sub(1);
-                Err(RegistryError::Load {
-                    model: id.clone(),
-                    error,
-                })
+                match error {
+                    LoadError::OutOfMemory => Ok(Attempt::OutOfMemory),
+                    LoadError::Failed(_) => Err(RegistryError::Load {
+                        model: id.clone(),
+                        error,
+                    }),
+                }
             }
         }
     }
@@ -547,6 +617,24 @@ impl ModelRegistry {
                 answer => return answer,
             }
         }
+    }
+
+    /// Every registered model's health, by id.
+    pub fn health(&self) -> Vec<(ModelId, ModelHealth)> {
+        self.0
+            .lock()
+            .iter()
+            .map(|(id, e)| {
+                (
+                    id.clone(),
+                    ModelHealth {
+                        state: e.state,
+                        class: e.class,
+                        failure: e.failure.clone(),
+                    },
+                )
+            })
+            .collect()
     }
 
     /// Now, on the registry's clock: the time a caller measures a `waiting_since` from.
@@ -640,6 +728,14 @@ impl ModelRegistry {
             work: self.guard(id),
         }
     }
+}
+
+/// One try of [`ModelRegistry::acquire`].
+enum Attempt {
+    /// The model, with one unit of work counted.
+    Ready(ModelHandle),
+    /// The adapter's allocator refused the load.
+    OutOfMemory,
 }
 
 /// Whether evicting can make room for `bytes` at all, from the governor's books; when it

@@ -28,8 +28,14 @@ elif a[0] == "inspect":
     print("[{}]")
 elif a[0] == "top":
     print("PID\n4242")
+elif a[0] == "cp":
+    sys.exit(0)
 elif a[0] == "exec":
     rest = a[2:]
+    if rest[:3] == ["python", "-m", "app.scripts.engine_role_probe"]:
+        open(os.environ["FAKE_ENGINE_STATE"] + ".args", "w").write(" ".join(a[1:]))
+        print("\n".join(st["probe_lines"]))
+        sys.exit(st["probe_rc"])
     if rest[:2] == ["ot-engine", "healthcheck"]:
         sys.exit(0 if st["ready"] else 1)
     if rest[:3] == ["ot-engine", "models", "list"]:
@@ -45,7 +51,7 @@ elif a[0] == "exec":
 
 
 def _run(
-    tmp_path: Path, *, nvidia: str | None = "", **state: object
+    tmp_path: Path, *, nvidia: str | None = "", backend: bool = True, **state: object
 ) -> subprocess.CompletedProcess[str]:
     base = {
         "restarts": 0,
@@ -53,6 +59,11 @@ def _run(
         "sets": ["diarize", "embed"],
         "unverified": [],
         "profile": "cpu",
+        "probe_rc": 0,
+        "probe_lines": [
+            "ok         embeddings           0.05s  sentence-transformers/all-MiniLM-L6-v2 384d",
+            "ok         transcribe_diarize   1.20s  1 segments, 1 speaker turns",
+        ],
     }
     base.update(state)
     bindir = tmp_path / "bin"
@@ -63,7 +74,14 @@ def _run(
     for f in bindir.iterdir():
         f.chmod(0o755)
     (tmp_path / "model.json").write_text(
-        json.dumps([{"name": "ot-engine-1", "project": "p", "service": "ot-engine"}])
+        json.dumps(
+            [
+                {"name": "ot-engine-1", "project": "p", "service": "ot-engine"},
+                {"name": "backend-1", "project": "p", "service": "backend"},
+            ]
+        )
+        if backend
+        else json.dumps([{"name": "ot-engine-1", "project": "p", "service": "ot-engine"}])
     )
     (tmp_path / "state.json").write_text(json.dumps(base))
     env = {k: v for k, v in os.environ.items() if k != "COMPOSE_PROJECT_NAME"}
@@ -108,6 +126,39 @@ def test_a_gpu_profile_with_a_resident_engine_pid_passes(tmp_path):
     assert proc.returncode == 0, proc.stderr
 
 
+def test_a_broken_role_fails_the_smoke_and_names_itself_with_the_engines_text(tmp_path):
+    proc = _run(
+        tmp_path,
+        probe_rc=1,
+        probe_lines=[
+            "ok         rerank               0.10s  m",
+            "failed     embeddings           http_503  3.02s  Embedding server answered 503: "
+            "unavailable: loading embed-minilm-l6: out of device memory while loading",
+        ],
+    )
+    assert proc.returncode == 1
+    assert "embeddings" in proc.stderr and "out of device memory while loading" in proc.stderr
+    assert "rerank" not in proc.stderr, "a role that answered is not blamed"
+
+
+def test_the_role_probe_runs_strict_with_the_fixture_audio_in_the_backend_container(tmp_path):
+    proc = _run(tmp_path)
+    assert proc.returncode == 0, proc.stderr
+    args = (tmp_path / "state.json.args").read_text(encoding="utf-8")
+    assert args.startswith("backend-1 python -m app.scripts.engine_role_probe")
+    assert "--strict" in args and "--audio" in args
+
+
+def test_a_probe_that_exits_0_having_called_no_role_cannot_pass(tmp_path):
+    proc = _run(tmp_path, probe_lines=[])
+    assert proc.returncode == 1 and "called nothing" in proc.stderr
+
+
+def test_a_stack_with_no_backend_container_is_not_measured_never_a_pass(tmp_path):
+    proc = _run(tmp_path, backend=False)
+    assert proc.returncode == 4 and "backend" in proc.stderr
+
+
 def test_an_unresolvable_project_is_not_measured_never_a_pass(tmp_path):
     (tmp_path / "bin").mkdir()
     bindir = tmp_path / "bin"
@@ -131,13 +182,33 @@ def test_an_unresolvable_project_is_not_measured_never_a_pass(tmp_path):
     assert proc.returncode == 4, (proc.returncode, proc.stderr)
 
 
-def test_the_pre_merge_gate_fails_on_any_engine_smoke_exit_and_never_skips_it():
-    """The engine is in every stack, so NOT MEASURED (4) is a gate failure (was issue #669's
-    "expected sidecar" rule, which no longer has a "not expected" branch)."""
+def test_the_pre_merge_gate_runs_the_smoke_before_every_suite_and_aborts_on_any_failure():
+    """The engine is in every stack, so NOT MEASURED (4) is a gate failure, and a broken engine
+    ends the run before the suites that would wait 900 s per test on it."""
     source = (REPO / "scripts" / "run-integration-tests.sh").read_text(encoding="utf-8")
-    start = source.index('engine-smoke.sh" || engine_smoke_rc=$?')
-    window = source[start : start + 700]
+    call = source.index('engine-smoke.sh" || engine_smoke_rc=$?')
+    window = source[call : call + 1200]
 
-    assert 'FAILED_PHASES+=("engine readiness and residency")' in window
+    assert call < source.index('run_phase_watching_skips "Unit/API suite"')
+    assert call < source.index('run_phase_watching_skips "Integration-marked tests"')
+    assert "exit 1" in window, "a failed smoke must abort the run"
     assert "SKIPPED_PHASES" not in window, "an absent engine must not be filed as a skip"
     assert "== 4" not in window, "exit 4 must not get its own lenient branch"
+    assert source.count('scripts/engine-smoke.sh" ||') == 1, (
+        "one smoke per run, not a second after the GPU phase"
+    )
+
+
+def test_the_dev_gate_smokes_the_engine_first_and_does_not_start_the_phases_that_need_it():
+    source = (REPO / "scripts" / "run-dev-tests.sh").read_text(encoding="utf-8")
+    phase = (REPO / "scripts" / "lib" / "engine-smoke-phase.sh").read_text(encoding="utf-8")
+    smoke = source.index("engine_smoke_phase ||")
+
+    assert smoke < source.index('run_phase "backend (run-integration-tests.sh')
+    assert smoke < source.index('run_phase "e2e (run-e2e.sh, full suite)"')
+    assert source.count("! $ENGINE_SMOKE_FAILED") == 2, "backend and e2e both wait on the smoke"
+    assert '"$REPO_ROOT/scripts/engine-smoke.sh"' in phase
+    assert "OT_ENGINE_SMOKE_AT_ENTRY=parent" in phase
+    assert "OT_ENGINE_SMOKE_AT_ENTRY" in (REPO / "scripts" / "run-integration-tests.sh").read_text(
+        encoding="utf-8"
+    ), "the integration gate must honour the wrapper's marker"

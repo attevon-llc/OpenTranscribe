@@ -136,7 +136,7 @@ fn lease_error(governor: &dyn Governor, spec: &LoadSpec) -> Result<(Lease, Lease
         .lease_weights(&spec.model, spec.weights_bytes, spec.residency)
         .map_err(|e| DiarError::Load(format!("the VRAM ledger refused the weights lease: {e}")))?;
     let workspace = governor
-        .lease_workspace(&spec.model, spec.workspace_bytes)
+        .lease_fixed(&spec.model, spec.workspace_bytes)
         .map_err(|e| {
             DiarError::Load(format!("the VRAM ledger refused the workspace lease: {e}"))
         })?;

@@ -20,20 +20,21 @@ kernel_tier = "sm86"
 # 12288 MiB total minus 380 MiB the driver reserves = 11908 MiB the processes on the card can
 # use. No display runs on this card.
 vram_budget_mb = 11908
-# L0-G item 3a, 2026-12-05, measured by the same whisper_batch_diag sweep as reserved_external_mb:
+# L0-G item 3a, 2026-12-05, measured by the whisper_batch_diag sweep of the Python worker:
 # one batch class more in the worker (8 -> 12) adds 928 MiB at peak. This card reports 11.77 GiB,
 # just under the 12 GB step of hardware_detection._batch_for_model, so a worker that reads it as
 # 12 GB or sets BATCH_SIZE takes the next class; the headroom absorbs it. speakrs' own peak did
 # not move between runs (S1), so the engine's leases add no fragmentation slack of their own.
 headroom_mb = 928
-# L0-G item 3a, measured by `python -m app.scripts.whisper_batch_diag --model large-v3-turbo`
-# (NVML, 100 ms; docs/whisper-vram-profile/, RTX A6000, 2026-04-26): the Python GPU worker that
-# still runs Whisper in Waves 1-2 peaks at 5269 MiB with large-v3-turbo at batch 8, the batch
-# hardware_detection picks for this card (11.77 GiB); that figure includes its CUDA context and
-# the pyannote models it preloads. The same harness rerun on this card on 2026-12-05 read NVML
-# device 0, not the card it ran on (app.utils.nvml_monitor ignores CUDA_VISIBLE_DEVICES), so only
-# its timings are this card's; the per-process rerun waited for GPU 1, which other stacks held.
-reserved_external_mb = 5270
+# A3 (wave-8 fix), 2026-12-06: 0. The 5270 MiB measured at L0-G item 3a was the Python GPU
+# worker that ran Whisper beside the engine in Waves 1-2; v0.8.0 has no Python ML process, so the
+# figure reserved memory for nobody and left the engine a 5198 MiB budget on a card with 7 GB
+# free (the search embedder then answered "out of device memory while loading" for hours). What
+# other processes hold is now measured, not declared: the engine's NVML sampler
+# (`observability.nvml_sample_ms`) takes whatever they hold off the budget at every sample and
+# gives it back when they exit. A deployment that shares the card with a process too bursty for
+# a 1 s sample sets ENGINE_RESERVED_EXTERNAL_MB to its peak.
+reserved_external_mb = 0
 # N3 criterion (1), 2026-12-06, measured by the baseline-3 app run on GPU 1
 # (`scripts/benchmark_parallel.py --upload --pipeline-backend engine --asr-runtime native`, engine
 # /metrics after; benchmark/results/v080/baseline3/v080-engine-app/README.json): with 512 MB every

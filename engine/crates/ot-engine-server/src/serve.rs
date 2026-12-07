@@ -32,7 +32,10 @@ use tokio_util::task::TaskTracker;
 use tonic_health::ServingStatus;
 use tonic_health::server::HealthReporter;
 
+use ot_engine_gpu::NvmlSampler;
+
 use crate::http::openai::transcriptions::Facade;
+use crate::role_health::RoleHealth;
 use crate::routes::{Components, RouteCtx, RouteError};
 use crate::secret::Secret;
 use crate::settings::Settings;
@@ -90,6 +93,7 @@ pub struct Bound {
     http_router: axum::Router,
     grpc_extra: tonic::service::Routes,
     secret: Secret,
+    sampler: Option<Arc<NvmlSampler>>,
 }
 
 async fn listen(addr: SocketAddr) -> Result<TcpListener, ServeError> {
@@ -145,13 +149,12 @@ pub async fn bind(
         transcription_models,
         embedding_models,
         oip,
-        card: _,
+        card,
+        roles,
     } = components;
-    let mut served = vec!["admin.capacity", "jobs.forget"];
-    if job_pipeline.is_some() {
-        served.push("result.chunked");
-    }
-    served.extend(features);
+    let sampler = nvml_sampler(card.as_ref(), &settings, &metrics);
+    let roles = RoleHealth::new(roles, card.map(|c| c.registry));
+    let served = served_features(features, job_pipeline.is_some());
     let jobs = job_pipeline.map(|pipeline| {
         JobRegistry::start(
             settings.registry.clone(),
@@ -181,6 +184,7 @@ pub async fn bind(
         health,
         not_ready,
         oip: crate::oip::Repository::new(oip),
+        roles,
     });
     let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
     let http_router = standard_routes(&shared, &settings, http_routes, transcription_models)
@@ -201,7 +205,36 @@ pub async fn bind(
         http_router,
         grpc_extra,
         secret,
+        sampler,
     })
+}
+
+/// The features this engine answers `Capacity` with: the always-on ones, `result.chunked` when
+/// it runs jobs, and what the registrations added.
+fn served_features(
+    registered: impl IntoIterator<Item = &'static str>,
+    runs_jobs: bool,
+) -> Vec<&'static str> {
+    let mut served = vec!["admin.capacity", "jobs.forget"];
+    if runs_jobs {
+        served.push("result.chunked");
+    }
+    served.extend(registered);
+    served
+}
+
+/// The live NVML sampler of the card's registry budget, or none when NVML cannot be read.
+fn nvml_sampler(
+    card: Option<&crate::gpu_glue::CardLedger>,
+    settings: &Settings,
+    metrics: &Arc<EngineMetrics>,
+) -> Option<Arc<NvmlSampler>> {
+    card?
+        .sampler(&settings.config, metrics)
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "NVML cannot be sampled: the VRAM budget will not follow other processes");
+            None
+        })
 }
 
 /// The models of `GET /v1/models`, served since now.
@@ -308,9 +341,13 @@ impl Bound {
             http_router,
             grpc_extra,
             secret,
+            sampler,
         } = self;
         let stop = CancellationToken::new();
         let tasks = TaskTracker::new();
+        if let Some(sampler) = sampler {
+            tasks.spawn(sampler.run(stop.clone()));
+        }
         let (reporter, health) = grpc::health();
         tasks.spawn(mirror_health(
             reporter,

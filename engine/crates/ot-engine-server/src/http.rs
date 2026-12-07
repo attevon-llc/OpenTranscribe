@@ -3,10 +3,17 @@
 //!
 //! - `/healthz` is 200 in every state while the process serves (the diar-native guarantee
 //!   [A §5.1]); its JSON is the version oracle [MP §3.9].
-//! - `/readyz` is 200 only in `Ready`, 503 otherwise.
+//! - `/readyz` is 200 only in `Ready`, 503 otherwise ([`not_ready_reason`] is the one rule). While
+//!   ready, a configured role that cannot serve right now ([`crate::role_health`]) is named in
+//!   the body (`ready; degraded roles: text.embed degraded`), and `/readyz?verbose` lists every
+//!   role, one `[+]`/`[-]` line each. A degraded role does not make the engine unready: the
+//!   other roles keep serving.
+//! - `/healthz` carries `roles`: each configured role's `state` (`ready`, `degraded`,
+//!   `unavailable`), `reason`, `retryable` and `models`.
 //! - `/startupz` is 200 once startup has finished: the engine is ready, draining, or not ready
 //!   for a reason a restart does not fix (its models are not provisioned); 503 while it starts.
-//! - `/metrics` is the Prometheus text format.
+//! - `/metrics` is the Prometheus text format; `ot_engine_role_state{role,state}` is set at each
+//!   scrape.
 //! - `/v2`, `/v2/health/live` and `/v2/health/ready` are the Open Inference Protocol's server
 //!   metadata and health (`crate::oip::rest`), on the same rules.
 //!
@@ -34,7 +41,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::{RawQuery, Request, State};
 use axum::http::{HeaderMap, HeaderName, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
@@ -48,6 +55,7 @@ use tower_http::timeout::TimeoutLayer;
 pub mod compat;
 pub mod openai;
 
+use crate::role_health::RoleHealth;
 use crate::secret::{AUTHORIZATION, Secret};
 use crate::state::Shared;
 
@@ -109,6 +117,7 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
         "config_sha256": s.info.config_sha256,
         "features": s.features.names(),
         "loaded_models": s.loaded_models,
+        "roles": RoleHealth::json(&s.roles.report()),
     });
     if let Some(fields) = body.as_object_mut() {
         for (key, value) in &s.health {
@@ -133,11 +142,24 @@ pub fn not_ready_reason(s: &Shared) -> Option<String> {
     Some(format!("{}{reason}", state_name(&state)))
 }
 
-async fn readyz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
-    match not_ready_reason(&s) {
-        Some(why) => (StatusCode::SERVICE_UNAVAILABLE, why),
-        None => (StatusCode::OK, state_name(&ReadyState::Ready).to_owned()),
+async fn readyz(State(s): State<Arc<Shared>>, RawQuery(query): RawQuery) -> (StatusCode, String) {
+    if let Some(why) = not_ready_reason(&s) {
+        return (StatusCode::SERVICE_UNAVAILABLE, why);
     }
+    let verbose = query.is_some_and(|q| {
+        q.split('&')
+            .any(|p| p == "verbose" || p.starts_with("verbose="))
+    });
+    let reports = s.roles.report();
+    let body = if verbose {
+        format!("{}readyz check passed\n", RoleHealth::verbose(&reports))
+    } else {
+        match RoleHealth::summary(&reports) {
+            Some(roles) => format!("ready; degraded roles: {roles}"),
+            None => state_name(&ReadyState::Ready).to_owned(),
+        }
+    };
+    (StatusCode::OK, body)
 }
 
 /// Startup has finished unless the engine is still `Starting` with nothing holding it there.
@@ -167,6 +189,7 @@ pub fn degraded(metrics: &EngineMetrics) -> Option<String> {
 }
 
 async fn metrics(State(s): State<Arc<Shared>>) -> Response {
+    RoleHealth::export(&s.roles.report(), &s.metrics);
     match s.metrics.render() {
         Ok(text) => ([(header::CONTENT_TYPE, EngineMetrics::CONTENT_TYPE)], text).into_response(),
         Err(e) => {

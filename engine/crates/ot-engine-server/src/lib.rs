@@ -19,6 +19,7 @@ pub mod logging;
 pub mod models;
 pub mod oip;
 pub mod parakeet;
+pub mod role_health;
 pub mod routes;
 pub mod secret;
 pub mod selftest;

@@ -15,6 +15,7 @@ mod vad;
 use std::sync::Arc;
 
 use ot_engine_config::{EngineConfig, Residency};
+use ot_engine_core::metrics::RoleLabel;
 
 pub use load::load_from_config;
 pub use recognise::{Recogniser, Transcript};
@@ -132,6 +133,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
             if components.card.is_none() {
                 components.card = card;
             }
+            components.roles.served_by(RoleLabel::JobsAsr, ENGINE_ID);
             let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_none() {
                 Some(Arc::new(AudioIngest::from_config(
                     cfg,
@@ -153,6 +155,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
         Err(reason) => {
             let reason = format!("models.{ENGINE_ID}: {reason}");
             tracing::error!(%reason, "speech recognition is not served");
+            components.roles.missing(RoleLabel::JobsAsr, reason.clone());
             components
                 .health
                 .insert("asr_state".into(), serde_json::json!("unavailable"));

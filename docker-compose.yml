@@ -1322,11 +1322,6 @@ services:
       - pipeline_scratch:/scratch/opentranscribe:ro
       - engine_spool:/var/lib/ot-engine/spool
       - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
-      # NLTK's punkt_tab models, which `Text.Sentences` (search chunking) reads from
-      # `text.punkt_dir`. Read-only: the engine only loads them. The download-models `nltk`
-      # group puts them there; until the engine's own provisioning pins them, a deployment
-      # without this tree serves no `text.sentences` and chunking refuses to run.
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/models/nltk_data:ro
     secrets:
       - ot_engine_internal_secret
     healthcheck:

@@ -60,7 +60,7 @@ def _bench_block(source: str) -> str:
     match = re.search(r"\n  [a-z][a-z|-]*\)\n", remainder)
     end = start + len("  bench)") + (match.start() if match else len(remainder))
     block = source[start:end]
-    assert "engine)" in block, "the bench block slice missed the arms it is meant to cover"
+    assert "all|phase)" in block, "the bench block slice missed the arms it is meant to cover"
     return block
 
 
@@ -92,47 +92,6 @@ def test_no_bench_arm_gates_on_the_dev_stacks_container_names():
     )
 
 
-def test_the_worker_presence_gate_names_a_bench_container():
-    """The specific check whose inversion was the dangerous one.
-
-    Asserted positively as well as negatively: a gate deleted outright would satisfy the
-    "no dev names" test above while removing the safety check entirely.
-    """
-    source = _opentr_source()
-    block = _bench_block(source)
-    assignments = re.findall(r'WORKER="([^"]+)"', block)
-    assert assignments, "the bench block no longer sets WORKER — the presence gate is gone"
-
-    # Resolve `${BENCH_CONTAINER_PREFIX}` from its own assignment in the script,
-    # the way audit-route-coverage.py resolves module-level constants. #399 fixed
-    # this gate by replacing the literal "otbench" with the variable — which is
-    # the better code and which a literal startswith() would reject. Resolving
-    # keeps the check exactly as strong: a WORKER naming the DEV container still
-    # fails, and an unresolvable prefix fails loudly rather than passing.
-    prefix_match = re.search(r'^BENCH_CONTAINER_PREFIX="([^"]+)"', source, re.MULTILINE)
-    assert prefix_match, "BENCH_CONTAINER_PREFIX is no longer assigned a literal in opentr.sh"
-    shell_prefix = prefix_match.group(1)
-    # `_BENCH_PREFIX` carries the separator ("otbench-"); the shell variable does not
-    # ("otbench"), because the separator lives in the assignment that uses it. So the
-    # test's expectation must START WITH the shell value, not equal it — and a rename
-    # of the bench stack still fails here rather than silently passing.
-    assert _BENCH_PREFIX.startswith(shell_prefix), (
-        f"BENCH_CONTAINER_PREFIX is {shell_prefix!r}, which does not match this test's "
-        f"expected {_BENCH_PREFIX!r} — the bench stack was renamed and this is stale"
-    )
-
-    for worker in assignments:
-        resolved = worker.replace("${BENCH_CONTAINER_PREFIX}", shell_prefix)
-        assert "${" not in resolved, (
-            f'WORKER="{worker}" expands a variable this test cannot resolve, so it cannot '
-            "prove the gate names a bench container. Resolve it here or inline the prefix."
-        )
-        assert resolved.startswith(_BENCH_PREFIX), (
-            f'WORKER="{worker}" resolves to {resolved!r} and must name a bench container; '
-            "gating on the dev worker passes whenever the dev stack happens to be up"
-        )
-
-
 def _bench_arms(block: str) -> set[str]:
     """Every subcommand word handled by the bench ``case``, minus the fallback."""
     arms: set[str] = set()
@@ -162,7 +121,7 @@ def test_every_bench_arm_is_listed_in_the_top_level_help():
     )
 
 
-@pytest.mark.parametrize("arm", ["start", "stop", "clean", "run", "engine", "status"])
+@pytest.mark.parametrize("arm", ["start", "stop", "clean", "run", "status"])
 def test_the_help_does_not_advertise_an_arm_that_was_removed(arm):
     """The other direction: help promising a subcommand the script no longer implements.
 

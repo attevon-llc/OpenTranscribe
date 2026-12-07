@@ -67,11 +67,12 @@ def test_the_request_asks_for_the_family_and_reroute_policy_given(
     from app.engine_client._gen import engine_pb2 as pb
 
     request = engine_baseline3._request(
-        frozenset({"jobs.asr", "jobs.assembly", "jobs.diarize"}),
+        frozenset({"jobs.asr", "jobs.assembly", "jobs.assembly.assigned", "jobs.diarize"}),
         "/scratch/a.wav",
         family,
         "",
         reroute,
+        (),
     )
     assert request.asr.family == getattr(pb, enum_family)
     assert request.asr.on_unsupported == getattr(pb, enum_policy)
@@ -153,3 +154,37 @@ def test_a_recording_without_a_concurrent_result_or_an_empty_run_fails() -> None
         "a: no concurrent transcript to compare"
     ]
     assert engine_baseline3.identity_failures({}) == ["no recording was compared"]
+
+
+def test_the_hypothesis_reads_the_transcript_the_engine_assembled() -> None:
+    """``hyp`` scores what the app stores: the engine's ASSIGNED segments, mapped by the app."""
+    from app.engine_client._gen import engine_pb2 as pb
+
+    word = pb.AssignedWord(
+        word=" Hi", start_s=1.0, end_s=1.4, probability=0.9, speaker="SPEAKER_01"
+    )
+    result = pb.JobResult(
+        assigned_segments=[
+            pb.AssignedSegment(
+                text=" Hi", start_s=1.0, end_s=1.4, speaker="SPEAKER_01", words=[word]
+            )
+        ]
+    )
+    segments = engine_baseline3._assigned(result, "rec")
+    assert segments == [
+        {
+            "text": " Hi",
+            "start": 1.0,
+            "end": 1.4,
+            "speaker": "SPEAKER_01",
+            "words": [
+                {
+                    "word": " Hi",
+                    "start": 1.0,
+                    "end": 1.4,
+                    "probability": pytest.approx(0.9),
+                    "speaker": "SPEAKER_01",
+                }
+            ],
+        }
+    ]

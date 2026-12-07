@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Baseline-3 through the Rust engine (LN-D): the app's own request, result mapping and finalize.
+r"""Baseline-3 through the Rust engine (LN-D): the app's own request and result mapping.
 
 ``run-baseline3-engine.sh`` starts an engine and calls this; it can also be run by hand against a
 running engine. Run it with the backend venv's interpreter (it imports the app's engine client).
@@ -17,9 +17,9 @@ source pointing at the scratch path. It runs every file alone (``solo``), then a
 (RF-AL), and writes each ``JobResult`` (``results/<mode>/<id>.pb``), the walls and the
 peak VRAM of the engine process (``nvidia-smi``, sampled every 0.25 s) to ``run.json``.
 
-``hyp`` maps the solo results with ``job_result_to_raw_inference`` and the CPU finalize stage of
-the app (dedup, speaker assignment), and writes ``ot-parity-hyp/v1``: ``hyp/engine`` (the app's
-turns) and ``hyp/engine-rawdiar`` (the engine's diarize records as turns, comparable to v0.7.0's
+``hyp`` maps the solo results with ``job_result_to_engine_result`` (the transcript the engine
+assembled: dedup and speaker assignment run in the engine, ASSIGNED assembly), and writes
+``ot-parity-hyp/v1``: ``hyp/engine`` (the app's turns) and ``hyp/engine-rawdiar`` (the engine's diarize records as turns, comparable to v0.7.0's
 raw sidecar RTTM). It also checks that every concurrent transcript equals its solo one.
 
 ``table`` prints the engine beside v0.7.0 and writes ``summary.json``: WER, cpWER, word starts
@@ -42,7 +42,6 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
@@ -218,13 +217,11 @@ def _load(path: Path) -> Any:
     return result
 
 
-def _finalized(result: Any, rid: str) -> list[dict]:
-    from app.engine_client.mapping import job_result_to_raw_inference
-    from app.transcription.engine.stages import _FinalizeStage
+def _assigned(result: Any, rid: str) -> list[dict]:
+    """The transcript the engine assembled (ASSIGNED assembly), as the app's save path reads it."""
+    from app.engine_client.mapping import job_result_to_engine_result
 
-    raw = job_result_to_raw_inference(result, task_id=rid, config_snapshot=SNAPSHOT)
-    config = SimpleNamespace(transcription_config=SimpleNamespace(enable_dedup=True))
-    return _FinalizeStage().run(raw, config).segments
+    return job_result_to_engine_result(result, task_id=rid).segments
 
 
 def _doc(rid: str, result: Any, words: list, turns: list, meta: dict) -> dict:
@@ -305,7 +302,7 @@ def cmd_hyp(a: argparse.Namespace) -> int:
         solo = _load(path)
         together = a.out / 'results' / 'concurrent' / path.name
         identity[rid] = _same(solo, _load(together)) if together.is_file() else None
-        segments = _finalized(solo, rid)
+        segments = _assigned(solo, rid)
         words = _words(segments)
         raw_turns = [
             {'start': r.start_s, 'end': r.end_s, 'speaker': r.speaker} for r in solo.diarize_records
@@ -454,7 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         default='',
         help='comma separated codes for AsrOptions.align_languages (RF-AL); empty: Whisper times',
     )
-    h = sub.add_parser('hyp', help='ot-parity-hyp/v1 files through the app finalize')
+    h = sub.add_parser('hyp', help='ot-parity-hyp/v1 files from the engine-assembled transcripts')
     h.add_argument('--out', type=Path, required=True)
     t = sub.add_parser('table', help='the engine beside v0.7.0')
     t.add_argument('--out', type=Path, required=True)

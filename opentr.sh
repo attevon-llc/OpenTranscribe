@@ -309,7 +309,6 @@ show_help() {
   echo "  bench stop                               - Stop bench stack (keep volumes)"
   echo "  bench clean                              - Stop bench stack and wipe all bench volumes"
   echo "  bench run [output.csv] [fixtures_dir]    - Run upload-speed benchmark on current branch"
-  echo "  bench engine                             - Run engine split-stage benchmarks (Phase 2 gate)"
   echo "  bench rag --fresh <name> [args]          - Retrieval quality (nDCG/recall/MRR) over an injected eval corpus"
   echo "  bench parity --set S --family F --system L --run DIR --db-container C - Export, score, gate a run"
   echo "  bench status                             - Show bench containers, GPU state, volumes"
@@ -3265,9 +3264,9 @@ BENCH_CONTAINER_PREFIX="otbench"
 
 # Poll the bench backend container until it reports healthy (deterministic
 # replacement for blind `sleep`s in the bench flow).
-# Usage: wait_for_bench_backend_health [timeout_seconds]
+# Usage: wait_for_bench_backend_health   (gives up after 180 s)
 wait_for_bench_backend_health() {
-  local timeout="${1:-180}"
+  local timeout=180
   local interval=3
   local elapsed=0
   local status
@@ -3875,129 +3874,6 @@ case "$1" in
         exit $?
         ;;
 
-      engine)
-        # Run engine split-stage benchmarks on the current branch.
-        # Uses the bench stack (fresh named volumes — never touches NAS/prod data).
-        # Audio: benchmark/test_audio/ WAV files (mounted read-only inside container).
-        # Results: docs/engine-benchmark-results/*.csv
-        TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-        AUDIO_DIR="/app/benchmark/test_audio"
-        FAST_AUDIO="${AUDIO_DIR}/0.5h_1899s.wav"  # 30-minute file for single-stage timing
-        SINGLE_CSV="engine_single_${TIMESTAMP}.csv"
-        QUEUE_CSV="engine_queue_${TIMESTAMP}.csv"
-        RESULTS_DIR="docs/engine-benchmark-results"
-        WORKER="${BENCH_CONTAINER_PREFIX}-celery-worker"
-
-        echo "🔬 Engine benchmark — branch: $(git branch --show-current)"
-        echo "   Using bench stack (fresh volumes, never touches NAS/prod data)"
-        echo ""
-
-        # GPU safety check
-        if ! nvidia-smi --query-gpu=index,name,memory.used,utilization.gpu \
-            --format=csv,noheader 2>/dev/null; then
-          echo "❌ nvidia-smi failed — check GPU state before benchmarking. Aborting."
-          exit 1
-        fi
-        echo ""
-
-        # Wipe bench volumes for a clean slate
-        echo "🗑  Wiping bench volumes for clean run..."
-        ot_drain_gpu_workers "${BENCH_COMPOSE:?set by bench_stack_env}"
-        # shellcheck disable=SC2086
-        docker compose ${BENCH_COMPOSE:?set by bench_stack_env} down --remove-orphans 2>/dev/null || true
-        docker volume rm \
-          "${BENCH_VOLUME_PREFIX}_postgres_bench_data" \
-          "${BENCH_VOLUME_PREFIX}_minio_bench_data" \
-          "${BENCH_VOLUME_PREFIX}_redis_bench_data" \
-          "${BENCH_VOLUME_PREFIX}_opensearch_bench_data" \
-          "${BENCH_VOLUME_PREFIX}_flower_bench_data" \
-          "${BENCH_VOLUME_PREFIX}_app_bench_data" \
-          "${BENCH_VOLUME_PREFIX}_audit_fallback_bench_data" 2>/dev/null || true
-
-        # Build and start bench stack on current branch.
-        # Build the full backend service set (every worker sharing the backend
-        # image, so the bench stack never silently drifts from what
-        # rebuild-backend rebuilds) plus infra — skip docs/frontend (they don't
-        # affect AI processing and docs has an MDX build step that can fail on
-        # unrelated content changes).
-        echo "🚀 Building bench stack from current branch (backend + infra only)..."
-        # shellcheck disable=SC2086
-        if ! docker compose ${BENCH_COMPOSE:?set by bench_stack_env} build \
-          backend celery-worker celery-download-worker celery-cpu-worker \
-          celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker \
-          celery-beat flower; then
-          echo "❌ Bench image build failed -- not starting the stack on stale images."
-          exit 1
-        fi
-        # shellcheck disable=SC2086
-        if ! docker compose ${BENCH_COMPOSE:?set by bench_stack_env} up -d --no-build \
-          postgres redis minio opensearch \
-          backend celery-worker celery-download-worker celery-cpu-worker \
-          celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker \
-          celery-beat flower; then
-          echo "❌ Bench stack failed to start -- see the output above."
-          exit 1
-        fi
-
-        echo ""
-        echo "⏳ Waiting for bench stack to be ready (DB migrations, model pre-load)..."
-        wait_for_bench_backend_health 240
-        docker ps --format 'table {{.Names}}\t{{.Status}}' | grep "$BENCH_CONTAINER_PREFIX"
-
-        # Verify the worker is up
-        if [ "$(docker ps --format '{{.Names}}' | grep -c "^${WORKER}$")" -eq 0 ]; then
-          echo "❌ Worker container '${WORKER}' not running — check logs."
-          # shellcheck disable=SC2086
-          docker compose ${BENCH_COMPOSE:?set by bench_stack_env} logs --tail=30 celery-worker
-          exit 1
-        fi
-
-        echo ""
-        echo "▶  [1/2] Per-stage latency (3 runs on 0.5h file)..."
-        if ! docker exec -e PYTHONPATH=/app "$WORKER" \
-          python /app/scripts/benchmark_engine_single.py \
-            --audio "$FAST_AUDIO" \
-            --runs 3 \
-            --output "/tmp/${SINGLE_CSV}"; then
-          echo "❌ Per-stage benchmark failed -- no results to copy. Bench stack left running for inspection."
-          exit 1
-        fi
-
-        echo ""
-        echo "▶  [2/2] Queue throughput (concurrency=3, max 5 files)..."
-        if ! docker exec -e PYTHONPATH=/app "$WORKER" \
-          python /app/scripts/benchmark_engine_queue.py \
-            --audio-dir "$AUDIO_DIR" \
-            --max-files 5 \
-            --concurrency 3 \
-            --output "/tmp/${QUEUE_CSV}"; then
-          echo "❌ Queue benchmark failed -- no results to copy. Bench stack left running for inspection."
-          exit 1
-        fi
-
-        # Copy results out
-        mkdir -p "$RESULTS_DIR"
-        docker cp "${WORKER}:/tmp/${SINGLE_CSV}" "${RESULTS_DIR}/${SINGLE_CSV}" \
-          && docker cp "${WORKER}:/tmp/${QUEUE_CSV}" "${RESULTS_DIR}/${QUEUE_CSV}" \
-          || { echo "❌ Could not copy the benchmark results out of ${WORKER}."; exit 1; }
-
-        echo ""
-        echo "✅ Results saved to:"
-        echo "   ${RESULTS_DIR}/${SINGLE_CSV}"
-        echo "   ${RESULTS_DIR}/${QUEUE_CSV}"
-        echo ""
-        echo "📊 Gate criteria:"
-        echo "   Stage 1 (preprocess):            < 30 s per file"
-        echo "   Stage 2 GPU (transcribe+diarize): ≥ 20× realtime"
-        echo "   Stage 3 (finalize):              <  5 s per file"
-        echo "   GPU idle between tasks (conc=3):  <  5 s"
-        echo ""
-        echo "🛑 Stopping bench stack (volumes kept for inspection)..."
-        ot_drain_gpu_workers "${BENCH_COMPOSE:?set by bench_stack_env}"
-        # shellcheck disable=SC2086
-        docker compose ${BENCH_COMPOSE:?set by bench_stack_env} stop
-        ;;
-
       all|phase)
         # End-to-end engine benchmark orchestrator (scripts/run_benchmark.py).
         # Fully self-contained: it stands up the isolated otbench stack, uploads
@@ -4046,7 +3922,6 @@ case "$1" in
         echo "  bench stop                               - Stop bench stack (keep volumes)"
         echo "  bench clean                              - Stop bench stack and wipe all bench volumes"
         echo "  bench run [output.csv] [fixtures_dir]    - Run upload-speed benchmark on current branch"
-        echo "  bench engine                             - Run engine split-stage benchmarks (Phase 2 gate)"
         echo "  bench rag --fresh <name> [args]          - Retrieval quality (nDCG/recall/MRR) over an injected eval corpus"
         echo "  bench parity --set S --family F --system L --run DIR --db-container C - Export, score, gate a run (--help)"
         echo "  bench status                             - Show bench containers, GPU state, volumes"

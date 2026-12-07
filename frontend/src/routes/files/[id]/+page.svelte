@@ -60,6 +60,7 @@
   import FocusModeButton from '$components/fileDetail/FocusModeButton.svelte';
   import { focusMode } from '$lib/fileDetail/focusMode';
   import RedactionControls from '$components/fileDetail/RedactionControls.svelte';
+  import MediaPreparingNotice from '$components/fileDetail/MediaPreparingNotice.svelte';
   import RedactionPendingPanel from '$components/fileDetail/RedactionPendingPanel.svelte';
   import SpeakerProfileConfirmModal from '$components/fileDetail/SpeakerProfileConfirmModal.svelte';
   import { isLLMAvailable, isLLMSettingsUnavailable } from '$stores/llmStatus';
@@ -386,16 +387,21 @@
   // Presigned media URL, refreshed before it expires during long playback.
   const mediaStream = createMediaStream((newUrl) => (videoUrl = newUrl));
 
-  async function setupVideoUrl(targetFileId: string, keepCached = false) {
+  // Set while the redacted copy of the recording renders (`forced`: the administrator's mask,
+  // which blocks playback; otherwise the reader's own opt-in, which may play the original).
+  let mediaPreparing: { forced: boolean } | null = null;
+
+  async function setupVideoUrl(targetFileId: string, keepCached = false, redact = true) {
     try {
-      const stream = await mediaStream.open(targetFileId, keepCached);
+      const stream = await mediaStream.open(targetFileId, keepCached, redact);
+      mediaPreparing = stream.preparing;
       // Content type and mode first, so the player picks <audio> vs <video> correctly.
       streamContentType = stream.contentType;
       playbackMode = stream.playbackMode;
       videoUrl = stream.url;
     } catch (error) {
-      console.error('Failed to get video URL:', error);
       videoUrl = '';
+      console.error('Failed to get video URL:', error);
       videoErrorMessage = 'Video not available for this file';
     }
   }
@@ -654,6 +660,13 @@
         </div>
 
         <div class="player-block">
+          {#if mediaPreparing}
+            <MediaPreparingNotice
+              forced={mediaPreparing.forced}
+              onRetry={() => void setupVideoUrl(fileId)}
+              onPlayOriginal={() => void setupVideoUrl(fileId, false, false)}
+            />
+          {/if}
           <FilePlayer
             bind:this={filePlayer}
             bind:currentTime
@@ -795,6 +808,7 @@
               {redactionStatus}
               {showOriginal}
               {redactionToggleBusy}
+              {playbackMode}
               on:rescan={triggerRedaction}
               on:toggleOriginal={toggleShowOriginal}
             />

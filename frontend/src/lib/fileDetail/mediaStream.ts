@@ -7,6 +7,7 @@ import {
   createUrlRefresher,
   getCachedUrlInfo,
   getMediaStreamUrl,
+  MediaPreparingError,
   type PlaybackMode,
 } from '$lib/api/mediaUrl';
 
@@ -19,6 +20,11 @@ export interface MediaStreamTarget {
    */
   contentType: string;
   playbackMode: PlaybackMode | null;
+  /**
+   * Set (with an empty `url`) while the redacted copy renders. `forced` is the administrator's
+   * mask, which blocks playback; otherwise the reader's own opt-in may play the original.
+   */
+  preparing: { forced: boolean } | null;
 }
 
 /**
@@ -38,15 +44,34 @@ export function createMediaStream(onRefresh: (url: string) => void) {
    * Resolve the stream URL for `fileId` and (re)start its refresher. Rejects when the media
    * is unavailable; the previous refresher is stopped either way.
    *
+   * @param redact false plays the original (the owner's audited reveal), which the page offers
+   *   only while the reader's own redacted copy is still rendering.
    * @param keepCached First load only. The only cached entry can then be the gallery's hover
    *   prefetch (seconds old, and `getMediaStreamUrl` already refuses one near expiry);
    *   clearing it made a second identical request.
    */
-  async function open(fileId: string, keepCached = false): Promise<MediaStreamTarget> {
+  async function open(
+    fileId: string,
+    keepCached = false,
+    redact = true
+  ): Promise<MediaStreamTarget> {
     stop();
     if (!keepCached) clearMediaUrlCache(fileId);
 
-    const url = await getMediaStreamUrl(fileId, 'video');
+    let url: string;
+    try {
+      url = await getMediaStreamUrl(fileId, 'video', { redact });
+    } catch (error) {
+      if (error instanceof MediaPreparingError) {
+        return {
+          url: '',
+          contentType: '',
+          playbackMode: null,
+          preparing: { forced: error.forced },
+        };
+      }
+      throw error;
+    }
     const info = getCachedUrlInfo(fileId, 'video');
 
     // Refresh on the URL's real expiry (MEDIA_URL_EXPIRE_SECONDS) rather than a hardcoded
@@ -54,7 +79,12 @@ export function createMediaStream(onRefresh: (url: string) => void) {
     const expiresIn = info ? Math.max(60, Math.floor((info.expiresAt - Date.now()) / 1000)) : 300;
     urlRefresher = createUrlRefresher(fileId, onRefresh, expiresIn);
 
-    return { url, contentType: info?.contentType ?? '', playbackMode: info?.playback ?? null };
+    return {
+      url,
+      contentType: info?.contentType ?? '',
+      playbackMode: info?.playback ?? null,
+      preparing: null,
+    };
   }
 
   return { open, stop };

@@ -53,6 +53,20 @@ describe('RedactionControls', () => {
     expect(getByText('player.redaction.audioNotRedacted')).toBeTruthy();
   });
 
+  it('says the audio is redacted when the player serves the masked copy', () => {
+    const { getByText, queryByText } = render(RedactionControls, {
+      props: {
+        showRedactionToggle: true,
+        showOriginal: false,
+        redactionEnabled: true,
+        playbackMode: 'redacted',
+      },
+    });
+
+    expect(getByText('player.redaction.audioRedacted')).toBeTruthy();
+    expect(queryByText('player.redaction.audioNotRedacted')).toBeNull();
+  });
+
   it('omits the audio notice when redaction is not applied to the shown transcript', () => {
     const original = render(RedactionControls, {
       props: { showRedactionToggle: true, showOriginal: true, redactionEnabled: true },

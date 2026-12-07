@@ -4112,6 +4112,7 @@
   "settings.contentRedaction.showingRedacted": "正在显示已脱敏的转录文本",
   "settings.contentRedaction.scopeNote": "脱敏适用于转录文本、摘要、搜索片段和文本导出，不会更改音频和视频。",
   "player.redaction.audioNotRedacted": "音频未脱敏",
+  "player.captionSize": "字幕大小",
   "settings.contentRedaction.showingOriginal": "正在显示原文（未脱敏）",
   "settings.contentRedaction.exportRedactedNote": "此导出中的敏感内容已被脱敏。",
   "settings.contentRedaction.exportOriginalHint": "请使用转录文本上方的“显示原文”来导出未审查版本。",

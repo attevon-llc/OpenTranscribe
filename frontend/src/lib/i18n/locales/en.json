@@ -4170,6 +4170,7 @@
   "settings.contentRedaction.showingRedacted": "Showing redacted transcript",
   "settings.contentRedaction.scopeNote": "Redaction applies to the transcript text, summaries, search snippets and text exports. The audio and video are not changed.",
   "player.redaction.audioNotRedacted": "Audio is not redacted",
+  "player.captionSize": "Caption size",
   "settings.contentRedaction.showingOriginal": "Showing original (unredacted)",
   "settings.contentRedaction.exportRedactedNote": "Sensitive content is redacted in this export.",
   "settings.contentRedaction.exportOriginalHint": "Use \"Show original\" above the transcript to export the uncensored version.",

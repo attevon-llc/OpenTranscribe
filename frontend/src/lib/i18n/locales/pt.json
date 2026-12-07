@@ -4228,6 +4228,7 @@
   "settings.contentRedaction.showingRedacted": "Exibindo a transcrição com ocultação",
   "settings.contentRedaction.scopeNote": "A ocultação aplica-se ao texto da transcrição, aos resumos, aos trechos de pesquisa e às exportações de texto. O áudio e o vídeo não são alterados.",
   "player.redaction.audioNotRedacted": "O áudio não está ocultado",
+  "player.captionSize": "Tamanho das legendas",
   "settings.contentRedaction.showingOriginal": "Exibindo o original (sem ocultação)",
   "settings.contentRedaction.exportRedactedNote": "O conteúdo sensível é ocultado nesta exportação.",
   "settings.contentRedaction.exportOriginalHint": "Use \"Mostrar original\" acima da transcrição para exportar a versão sem censura.",

@@ -4170,6 +4170,7 @@
   "settings.contentRedaction.showingRedacted": "Gemaskeerd transcript wordt getoond",
   "settings.contentRedaction.scopeNote": "Maskering geldt voor de transcripttekst, samenvattingen, zoekfragmenten en tekstexports. De audio en video worden niet gewijzigd.",
   "player.redaction.audioNotRedacted": "Audio is niet gemaskeerd",
+  "player.captionSize": "Grootte van ondertitels",
   "settings.contentRedaction.showingOriginal": "Origineel (ongemaskeerd) wordt getoond",
   "settings.contentRedaction.exportRedactedNote": "Gevoelige inhoud is gemaskeerd in deze export.",
   "settings.contentRedaction.exportOriginalHint": "Gebruik \"Origineel tonen\" boven het transcript om de ongecensureerde versie te exporteren.",

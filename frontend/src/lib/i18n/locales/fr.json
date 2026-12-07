@@ -4228,6 +4228,7 @@
   "settings.contentRedaction.showingRedacted": "Affichage de la transcription expurgée",
   "settings.contentRedaction.scopeNote": "L'expurgation s'applique au texte de la transcription, aux résumés, aux extraits de recherche et aux exports texte. L'audio et la vidéo ne sont pas modifiés.",
   "player.redaction.audioNotRedacted": "L'audio n'est pas expurgé",
+  "player.captionSize": "Taille des sous-titres",
   "settings.contentRedaction.showingOriginal": "Affichage de l'original (non expurgé)",
   "settings.contentRedaction.exportRedactedNote": "Le contenu sensible est expurgé dans cet export.",
   "settings.contentRedaction.exportOriginalHint": "Utilisez « Show original » au-dessus de la transcription pour exporter la version non censurée.",

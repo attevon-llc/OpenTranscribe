@@ -4228,6 +4228,7 @@
   "settings.contentRedaction.showingRedacted": "Mostrando la transcripción redactada",
   "settings.contentRedaction.scopeNote": "La redacción se aplica al texto de la transcripción, los resúmenes, los fragmentos de búsqueda y las exportaciones de texto. El audio y el vídeo no se modifican.",
   "player.redaction.audioNotRedacted": "El audio no está redactado",
+  "player.captionSize": "Tamaño de los subtítulos",
   "settings.contentRedaction.showingOriginal": "Mostrando el original (sin redactar)",
   "settings.contentRedaction.exportRedactedNote": "El contenido sensible está redactado en esta exportación.",
   "settings.contentRedaction.exportOriginalHint": "Usa \"Mostrar original\" sobre la transcripción para exportar la versión sin censura.",

@@ -15,6 +15,7 @@
    * choice all apply with no extra state here.
    */
   import { onDestroy } from 'svelte';
+  import { CAPTION_SCALE, captionSize } from '$lib/player/captionSize';
   import { captionTracks } from '$lib/player/videojsStore';
 
   export let media: HTMLMediaElement | null = null;
@@ -71,7 +72,11 @@
   onDestroy(() => detach?.());
 </script>
 
-<div class="caption-overlay" class:has-cues={cues.length > 0}>
+<div
+  class="caption-overlay"
+  class:has-cues={cues.length > 0}
+  style:--caption-scale={CAPTION_SCALE[$captionSize]}
+>
   {#each cues as cue (cue)}
     <span class="caption-cue" use:cueContent={cue}></span>
   {/each}
@@ -91,7 +96,7 @@
     flex-direction: column;
     align-items: center;
     padding-inline: 4%;
-    font-size: clamp(var(--font-size-md), 2.6cqi, var(--font-size-2xl));
+    font-size: calc(clamp(var(--font-size-md), 2.6cqi, var(--font-size-2xl)) * var(--caption-scale));
     text-align: center;
     unicode-bidi: plaintext;
     pointer-events: none;

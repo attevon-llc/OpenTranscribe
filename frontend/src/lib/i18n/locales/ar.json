@@ -4402,6 +4402,7 @@
   "settings.contentRedaction.showingRedacted": "يُعرض النص المحجوب",
   "settings.contentRedaction.scopeNote": "يُطبَّق الحجب على نص النسخ والملخصات ومقتطفات البحث وصادرات النص. لا يتم تغيير الصوت والفيديو.",
   "player.redaction.audioNotRedacted": "الصوت غير محجوب",
+  "player.captionSize": "حجم الترجمة",
   "settings.contentRedaction.showingOriginal": "يُعرض النص الأصلي (غير محجوب)",
   "settings.contentRedaction.exportRedactedNote": "يُحجب المحتوى الحساس في هذا التصدير.",
   "settings.contentRedaction.exportOriginalHint": "استخدم \"إظهار النص الأصلي\" أعلى النص المفرغ لتصدير النسخة غير المحجوبة.",

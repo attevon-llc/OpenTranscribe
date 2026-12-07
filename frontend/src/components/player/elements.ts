@@ -39,6 +39,7 @@ import '@videojs/html/ui/menu';
 import '@videojs/html/ui/menu-content';
 import '@videojs/html/ui/menu-item';
 import '@videojs/html/ui/menu-separator';
+import '@videojs/html/ui/menu-radio-group';
 import '@videojs/html/ui/menu-radio-item';
 import '@videojs/html/ui/menu-item-indicator';
 import '@videojs/html/ui/playback-rate-radio-group';

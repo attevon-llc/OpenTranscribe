@@ -4228,6 +4228,7 @@
   "settings.contentRedaction.showingRedacted": "Visualizzazione trascrizione redatta",
   "settings.contentRedaction.scopeNote": "La redazione si applica al testo della trascrizione, ai riepiloghi, agli estratti di ricerca e alle esportazioni di testo. Audio e video non vengono modificati.",
   "player.redaction.audioNotRedacted": "L'audio non è redatto",
+  "player.captionSize": "Dimensione dei sottotitoli",
   "settings.contentRedaction.showingOriginal": "Visualizzazione originale (non redatta)",
   "settings.contentRedaction.exportRedactedNote": "I contenuti sensibili sono redatti in questa esportazione.",
   "settings.contentRedaction.exportOriginalHint": "Usa \"Mostra originale\" sopra la trascrizione per esportare la versione non censurata.",

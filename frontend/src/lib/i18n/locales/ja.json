@@ -4112,6 +4112,7 @@
   "settings.contentRedaction.showingRedacted": "マスク済みの文字起こしを表示中",
   "settings.contentRedaction.scopeNote": "マスク処理は、文字起こしのテキスト、要約、検索スニペット、テキストエクスポートに適用されます。音声と動画は変更されません。",
   "player.redaction.audioNotRedacted": "音声はマスクされていません",
+  "player.captionSize": "字幕のサイズ",
   "settings.contentRedaction.showingOriginal": "元の文字起こし（マスクなし）を表示中",
   "settings.contentRedaction.exportRedactedNote": "このエクスポートでは機密コンテンツがマスクされています。",
   "settings.contentRedaction.exportOriginalHint": "検閲されていないバージョンをエクスポートするには、文字起こしの上にある「元のテキストを表示」を使用してください。",

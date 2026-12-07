@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { setCaptionSize } from '$lib/player/captionSize';
 import CaptionOverlay from './CaptionOverlay.svelte';
 
 /** A cue as `getCueAsHTML()` returns it for `<c.speaker>Name</c>: text`. */
@@ -95,5 +96,17 @@ describe('CaptionOverlay', () => {
     old.dispatchEvent(new Event('cuechange'));
     await tick();
     expect(lines(container)).toEqual(['Bob: new']);
+  });
+
+  it('scales the text with the remembered caption size', async () => {
+    const { media } = mediaWith(track('captions', 'showing', [cue('Alice', 'hello')]));
+    const { container } = render(CaptionOverlay, { props: { media } });
+    const overlay = container.querySelector('.caption-overlay') as HTMLElement;
+    expect(overlay.style.getPropertyValue('--caption-scale')).toBe('1');
+
+    setCaptionSize('xl');
+    await tick();
+    expect(overlay.style.getPropertyValue('--caption-scale')).toBe('2');
+    setCaptionSize('s');
   });
 });

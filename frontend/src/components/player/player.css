@@ -341,6 +341,13 @@
   gap: var(--space-0-5);
 }
 
+.media-player .menu-heading {
+  padding-inline: var(--space-2);
+  padding-block: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 .media-player .menu-row {
   display: flex;
   align-items: center;

@@ -4170,6 +4170,7 @@
   "settings.contentRedaction.showingRedacted": "Geschwärztes Transkript wird angezeigt",
   "settings.contentRedaction.scopeNote": "Die Schwärzung gilt für den Transkripttext, Zusammenfassungen, Suchausschnitte und Textexporte. Audio und Video bleiben unverändert.",
   "player.redaction.audioNotRedacted": "Audio ist nicht geschwärzt",
+  "player.captionSize": "Untertitelgröße",
   "settings.contentRedaction.showingOriginal": "Original (ungeschwärzt) wird angezeigt",
   "settings.contentRedaction.exportRedactedNote": "Sensible Inhalte sind in diesem Export geschwärzt.",
   "settings.contentRedaction.exportOriginalHint": "Verwenden Sie „Original anzeigen“ oberhalb des Transkripts, um die unzensierte Version zu exportieren.",

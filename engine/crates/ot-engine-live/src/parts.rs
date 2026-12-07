@@ -10,6 +10,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use tokio::sync::watch;
+
 use crate::asr::LiveAsr;
 use crate::clock::SessionTime;
 use crate::error::LiveError;
@@ -24,6 +26,41 @@ pub struct DiarSessionCfg {
     pub session_uuid: String,
     /// Where events go.
     pub sink: EventSink,
+    /// Where the diarizer publishes its speakers' running centroids every tick, for the
+    /// voiceprint matcher.
+    pub centroids: CentroidFeed,
+}
+
+/// One diarization tick's running centroids.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CentroidTick {
+    /// Session time of the tick.
+    pub at: SessionTime,
+    /// Every speaker heard so far, with its running sum.
+    pub speakers: Vec<SpeakerCentroid>,
+}
+
+/// The diarizer's side of the hand-off to the voiceprint matcher: a
+/// [`tokio::sync::watch`] channel, which keeps only the newest tick. A centroid is a running
+/// sum, so a tick the session has not forwarded yet is superseded by the next one, never
+/// queued behind it. Publishing never blocks and is safe from any thread.
+///
+/// Docs: <https://docs.rs/tokio/1.54.1/tokio/sync/watch/index.html>.
+#[derive(Debug, Clone)]
+pub struct CentroidFeed(watch::Sender<CentroidTick>);
+
+impl CentroidFeed {
+    /// A feed and the receiver the session task forwards from.
+    #[must_use]
+    pub fn channel() -> (Self, watch::Receiver<CentroidTick>) {
+        let (tx, rx) = watch::channel(CentroidTick::default());
+        (Self(tx), rx)
+    }
+
+    /// A tick at `at` with every speaker's running centroid. Call it every diarization tick.
+    pub fn publish(&self, at: SessionTime, speakers: Vec<SpeakerCentroid>) {
+        self.0.send_replace(CentroidTick { at, speakers });
+    }
 }
 
 /// Online diarization (L4-C).

@@ -72,14 +72,14 @@ async fn connect_via_proxy(
     }
 }
 
-async fn connect(h: &Harness, c: &LiveClaims) -> Ws {
+pub(crate) async fn connect(h: &Harness, c: &LiveClaims) -> Ws {
     connect_with(h, "/v1/live", Some(ORIGIN), &h.key.sign(c).unwrap())
         .await
         .unwrap()
 }
 
 /// The next server event, skipping Pings; `Err(code)` when the socket closed.
-async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
+pub(crate) async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
     loop {
         let msg = tokio::time::timeout(Duration::from_secs(5), ws.next())
             .await
@@ -94,7 +94,7 @@ async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
 }
 
 /// Reads until the close; returns its code and the events seen.
-async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
+pub(crate) async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
     let mut seen = Vec::new();
     loop {
         match next(ws).await {
@@ -104,7 +104,7 @@ async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
     }
 }
 
-fn audio(first: u64, payload_bytes: usize) -> Message {
+pub(crate) fn audio(first: u64, payload_bytes: usize) -> Message {
     let mut f = AudioHeader {
         first_sample_index: first,
         send_unix_us: 0,
@@ -115,7 +115,7 @@ fn audio(first: u64, payload_bytes: usize) -> Message {
     Message::Binary(f.into())
 }
 
-async fn started(h: &Harness, c: &LiveClaims) -> Ws {
+pub(crate) async fn started(h: &Harness, c: &LiveClaims) -> Ws {
     let mut ws = connect(h, c).await;
     ws.send(Message::Text(START.into())).await.unwrap();
     let ready = next(&mut ws).await.unwrap();

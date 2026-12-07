@@ -6,11 +6,12 @@
 //! stops reading cannot stall the reader. Timers: `start` within 5 s (4408), Ping every 10 s
 //! with two misses ending `client_lost`, `Heartbeat` to Python every 10 s, `max_s`
 //! (`max_duration`), no audio for `live.max_session_idle_ms` (`idle`), unsent `final`s for
-//! 10 s (4408, `client_lost`), revocation (4004) and engine shutdown.
+//! 10 s (4408, `client_lost`), revocation (4004) and engine shutdown. Every centroid tick the
+//! diarizer publishes is handed to the voiceprint matcher as it arrives.
 //!
 //! Docs: <https://docs.rs/tokio/1.54.1/tokio/macro.select.html> (every branch below is
 //! cancellation safe: `StreamExt::next`, `Interval::tick`, `Sleep`, `WaitForCancellationFuture`,
-//! a `JoinHandle`), <https://docs.rs/tokio/1.54.1/tokio/time/enum.MissedTickBehavior.html>.
+//! a `JoinHandle`, `watch::Receiver::changed`), <https://docs.rs/tokio/1.54.1/tokio/time/enum.MissedTickBehavior.html>.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -21,7 +22,7 @@ use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
 use ot_engine_core::live_metrics::{PhaseLabels, StartPhase};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{MissedTickBehavior, interval};
 use tokio_util::sync::CancellationToken;
@@ -31,8 +32,8 @@ use crate::auth::LiveClaims;
 use crate::clock::{ClockEstimator, SessionTime};
 use crate::control::{ControlError, RetryPolicy, SessionEnd, with_retry};
 use crate::parts::{
-    ArchiveCfg, ArchiveOutcome, ArchiveSession, DiarSession, DiarSessionCfg, IdSession,
-    IdSessionCfg,
+    ArchiveCfg, ArchiveOutcome, ArchiveSession, CentroidFeed, CentroidTick, DiarSession,
+    DiarSessionCfg, IdSession, IdSessionCfg,
 };
 use crate::protocol::{
     AudioFormat, AudioHeader, BusyReason, ClientMsg, CloseCode, CommitPolicy, DegradedWhat,
@@ -88,6 +89,8 @@ struct Open {
     asr: Option<Box<dyn AsrSession>>,
     diar: Option<Box<dyn DiarSession>>,
     ident: Option<Box<dyn IdSession>>,
+    /// The diarizer's centroid ticks, forwarded to `ident`.
+    centroids: Option<watch::Receiver<CentroidTick>>,
     archive: Option<Box<dyn ArchiveSession>>,
     lease: SlotLease<LiveEngineKind>,
     /// The VRAM cap's permit, returned with the slot when the session ends.
@@ -357,13 +360,17 @@ fn open_session(
             None
         }
     };
+    let (feed, centroids) = CentroidFeed::channel();
     let diar = svc.parts.diar.as_ref().map(|d| {
         d.open(&DiarSessionCfg {
             session_uuid: claims.sid.clone(),
             sink: sink.clone(),
+            centroids: feed,
         })
     });
     let ident = open_ident(svc, claims, token, sink);
+    // Only a session with both a diarizer and a matcher has ticks to forward.
+    let centroids = (diar.is_some() && ident.is_some()).then_some(centroids);
     let archive = open_archive(svc, claims, token);
     let ready = ready_event(
         claims,
@@ -394,6 +401,7 @@ fn open_session(
         asr,
         diar,
         ident,
+        centroids,
         archive,
         lease,
         _permit: permit,
@@ -502,6 +510,7 @@ impl<'a> Running<'a> {
                 _ = ping.tick() => self.on_ping(ctl),
                 _ = beat.tick() => { self.start_heartbeat(); None }
                 r = poll_heartbeat(&mut self.heartbeat) => on_heartbeat(r),
+                t = next_centroids(&mut self.open.centroids) => { self.on_centroids(&t); None }
                 _ = check.tick() => self.on_check(),
                 () = &mut max => Some(Ending::normal(EndReason::MaxDuration)),
                 () = registration.cancelled() => Some(Ending::new(EndReason::Revoked, CloseCode::Revoked, "revoked")),
@@ -620,6 +629,14 @@ impl<'a> Running<'a> {
         None
     }
 
+    /// A diarization tick: its centroids go to the voiceprint matcher, which queues them and
+    /// returns at once.
+    fn on_centroids(&mut self, tick: &CentroidTick) {
+        if let Some(id) = self.open.ident.as_mut() {
+            id.on_centroids(tick.at, &tick.speakers);
+        }
+    }
+
     fn on_ping(&mut self, ctl: &mpsc::Sender<Control>) -> Option<Ending> {
         if self.pings_unanswered >= 2 {
             return Some(Ending::normal(EndReason::ClientLost));
@@ -713,6 +730,19 @@ async fn report_end(svc: Arc<LiveService>, token: String, report: EndReport) {
             tracing::warn!(error = %e, "SessionEnded not delivered; the API's sweeper finalises it")
         }
     }
+}
+
+/// The diarizer's next centroid tick; pending for ever once there is none to wait for.
+/// `watch::Receiver::changed` is cancel safe, so this is a safe `select!` branch.
+async fn next_centroids(rx: &mut Option<watch::Receiver<CentroidTick>>) -> CentroidTick {
+    if let Some(r) = rx.as_mut() {
+        if r.changed().await.is_ok() {
+            return r.borrow_and_update().clone();
+        }
+        // The diarizer is gone: nothing more will come.
+        *rx = None;
+    }
+    std::future::pending().await
 }
 
 async fn poll_heartbeat(

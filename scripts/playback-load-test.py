@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import os
 import random
 import re
@@ -155,9 +156,11 @@ class Stack:
     def upload(self, path: Path) -> str:
         """Upload ``path`` under the load-test prefix and return the file uuid."""
         name = f'{UPLOAD_PREFIX}{uuid.uuid4().hex[:8]}{path.suffix}'
+        # The API refuses a part with no declared type (400); a browser always sends one.
+        mime = mimetypes.guess_type(name)[0] or 'application/octet-stream'
         with path.open('rb') as handle:
             response = self.http.post(
-                f'{self.base}/api/files', files={'file': (name, handle)}, timeout=600
+                f'{self.base}/api/files', files={'file': (name, handle, mime)}, timeout=600
             )
         response.raise_for_status()
         return str(response.json()['uuid'])

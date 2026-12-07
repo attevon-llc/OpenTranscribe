@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+import requests
+from requests.adapters import BaseAdapter
 
 _SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "playback-load-test.py"
 _spec = importlib.util.spec_from_file_location("playback_load_test", _SCRIPT)
@@ -135,3 +138,49 @@ class TestCommandLine:
             ["--sessions", "3", "--video", str(video), "--transcribe-file", str(speech)]
         )
         assert (options.sessions, options.max_sessions, options.seek_every) == (3, 2, 8)
+
+
+class _Capture(BaseAdapter):
+    """Records the request the session would put on the wire; answers like ``POST /api/files``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.sent: list[requests.PreparedRequest] = []
+
+    def send(
+        self,
+        request: requests.PreparedRequest,
+        stream: bool = False,
+        timeout: float | tuple[float | None, float | None] | None = None,
+        verify: bool | str = True,
+        cert: str | tuple[str, str] | None = None,
+        proxies: Mapping[str, str] | None = None,
+    ) -> requests.Response:
+        self.sent.append(request)
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b'{"uuid": "11111111-1111-1111-1111-111111111111"}'
+        response.request = request
+        return response
+
+    def close(self) -> None:
+        return None
+
+
+class TestUpload:
+    def test_the_file_part_declares_its_mime_type(self, tmp_path: Path) -> None:
+        # The first run of L-1 exited "not measured": POST /api/files answered 400 to a part with
+        # no Content-Type, which requests omits for a bare (name, handle) tuple.
+        video = tmp_path / "load_long.avi"
+        video.write_bytes(b"RIFF....AVI ")
+        capture = _Capture()
+        stack = load.Stack.__new__(load.Stack)
+        stack.base = "http://stack.test"
+        stack.http = requests.Session()
+        stack.http.mount("http://", capture)
+
+        assert stack.upload(video) == "11111111-1111-1111-1111-111111111111"
+
+        (request,) = capture.sent
+        assert isinstance(request.body, bytes)
+        assert b"Content-Type: video/x-msvideo" in request.body

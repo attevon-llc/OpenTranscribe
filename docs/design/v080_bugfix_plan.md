@@ -37,6 +37,7 @@ done with its commit when the lane's branch merges into `integration/v080-w9`.
 | E-7 | Engine result echoes the ASR task that ran; `translated_text` is dead | after L1D-M merges | MP (new) |
 | U-13 | Scratch WAV sent with `audio_stream_index > 0` | with the engine decode path | MP (new) |
 | U-14 | Subtitle burn-in and audio export still Python FFmpeg | after L1D-M + PB-E | PB follow-up |
+| SPK-N | Batch diarization defaults to `max_speakers = 20` (`DEFAULT_TRANSCRIPTION_MAX_SPEAKERS`), so meetings with more speakers get merged. Owner rule (2026-12-06): detect any number; `min_speakers`/`max_speakers`/`num_speakers` removed end to end (engine proto fields reserved, backend, settings + migration, API, UI, i18n, docs) | coding | SPKN |
 
 ## New lanes this plan adds
 

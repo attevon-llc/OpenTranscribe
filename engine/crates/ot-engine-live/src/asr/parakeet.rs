@@ -10,59 +10,15 @@
 //! Parakeet takes no prompt, so [`DecodeRequest::prompt`] is ignored. Its segment ends are the
 //! backend's calibrated segments ([`ot_engine_asr::Segment`]); the commit policy trims at them.
 
-use std::ops::Range;
 use std::sync::Arc;
 
-use ot_engine_asr::{
-    AsrBackend, AsrError, AsrOptions, Family, LanguageSet, PcmError, PcmRead, Segment, Submission,
-    VadOptions, WindowResult, WindowSpec, window_channel,
-};
-use ot_engine_audio::spool::check_range;
-use ot_engine_core::JobCtx;
+use ot_engine_asr::{AsrBackend, AsrOptions, Family, LanguageSet, VadOptions};
 
 use super::LanguageCover;
-use super::decoder::{DecodeRequest, Decoded, FamilyDecoder, TimedWord};
+use super::backend_windows::{JobSource, WindowJob, decoded, primary_language, run_windows};
+use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
 use crate::error::LiveError;
 use crate::protocol::LiveEngineKind;
-
-/// Makes the context of one window's job. Each context needs a fresh job id: the backend keeps
-/// a job's results channel for the job's life. Admission, class `Live` and the deadline are the
-/// server's to decide.
-pub type JobSource = Arc<dyn Fn() -> Result<JobCtx, LiveError> + Send + Sync>;
-
-/// One window's samples as the spool the backend reads.
-struct WindowPcm(Vec<i16>);
-
-impl PcmRead for WindowPcm {
-    fn watermark(&self) -> u64 {
-        self.0.len() as u64
-    }
-
-    fn is_complete(&self) -> bool {
-        true
-    }
-
-    fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
-        let src = self.slice(&range, out.len())?;
-        for (o, s) in out.iter_mut().zip(src) {
-            *o = f32::from(*s) / 32768.0;
-        }
-        Ok(())
-    }
-
-    fn read_s16(&self, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
-        out.copy_from_slice(self.slice(&range, out.len())?);
-        Ok(())
-    }
-}
-
-impl WindowPcm {
-    fn slice(&self, range: &Range<u64>, want: usize) -> Result<&[i16], PcmError> {
-        check_range(range, want, self.watermark())?;
-        let start = usize::try_from(range.start).unwrap_or(usize::MAX);
-        Ok(&self.0[start..start + want])
-    }
-}
 
 /// Parakeet on the engine's Parakeet backend.
 pub struct ParakeetDecoder {
@@ -111,13 +67,8 @@ impl ParakeetDecoder {
     }
 
     fn options(language: &str) -> AsrOptions {
-        let primary = language
-            .split('-')
-            .next()
-            .unwrap_or(language)
-            .to_lowercase();
         AsrOptions {
-            language: (language != "auto").then_some(primary),
+            language: (language != "auto").then(|| primary_language(language)),
             beam: 1,
             // The endpointer already decided what is speech; the window is decoded whole.
             vad: VadOptions {
@@ -127,59 +78,6 @@ impl ParakeetDecoder {
             ..AsrOptions::default()
         }
     }
-
-    fn submit(&self, batch: &[DecodeRequest<'_>]) -> Result<Vec<Option<WindowResult>>, LiveError> {
-        let (sink, mut stream) = window_channel(batch.len());
-        let mut sent = 0;
-        let mut failures: Vec<Option<LiveError>> = batch.iter().map(|_| None).collect();
-        for (i, req) in batch.iter().enumerate() {
-            let outcome = (self.jobs)().and_then(|ctx| {
-                let span = 0..req.samples.len() as u64;
-                let spec = WindowSpec {
-                    index: u32::try_from(i).unwrap_or(u32::MAX),
-                    spans: Vec::from([span]),
-                };
-                self.backend
-                    .submit_shared(
-                        &ctx,
-                        Arc::new(WindowPcm(req.samples.to_vec())),
-                        &Self::options(req.language),
-                        Submission {
-                            windows: vec![spec],
-                            sink: sink.clone(),
-                        },
-                    )
-                    .map_err(|e| failed(&e))
-            });
-            match outcome {
-                Ok(()) => sent += 1,
-                Err(e) => failures[i] = Some(e),
-            }
-        }
-        drop(sink);
-        let mut results: Vec<Option<WindowResult>> = batch.iter().map(|_| None).collect();
-        let mut errors = failures;
-        for _ in 0..sent {
-            let Some(outcome) = stream.blocking_recv() else {
-                break;
-            };
-            match outcome {
-                Ok(r) => {
-                    let at = r.index as usize;
-                    results[at] = Some(r);
-                }
-                Err(f) => errors[f.index as usize] = Some(failed(&f.error)),
-            }
-        }
-        match errors.into_iter().flatten().next() {
-            Some(e) if results.iter().all(Option::is_none) => Err(e),
-            _ => Ok(results),
-        }
-    }
-}
-
-fn failed(e: &AsrError) -> LiveError {
-    LiveError::Failed(e.to_string())
 }
 
 impl FamilyDecoder for ParakeetDecoder {
@@ -200,34 +98,16 @@ impl FamilyDecoder for ParakeetDecoder {
     }
 
     fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>> {
-        match self.submit(batch) {
-            Ok(results) => results
-                .into_iter()
-                .map(|r| {
-                    r.map(|r| decoded(r.segments.as_slice()))
-                        .ok_or_else(|| LiveError::Failed("the window had no answer".to_owned()))
-                })
-                .collect(),
-            Err(e) => batch.iter().map(|_| Err(e.clone())).collect(),
-        }
-    }
-}
-
-/// The backend's segments as the commit policy's input: window-relative words (spans start at
-/// sample 0, so the backend's times already are) and where each segment ends.
-fn decoded(segments: &[Segment]) -> Decoded {
-    let words = segments
-        .iter()
-        .flat_map(|s| &s.words)
-        .map(|w| TimedWord {
-            start: w.start_s,
-            end: w.end_s,
-            text: w.text.trim().to_owned(),
-            conf: w.probability,
-        })
-        .collect();
-    Decoded {
-        words,
-        segment_ends: segments.iter().map(|s| s.end_s).collect(),
+        let windows: Vec<WindowJob<'_>> = batch
+            .iter()
+            .map(|r| WindowJob {
+                samples: r.samples,
+                opts: Self::options(r.language),
+            })
+            .collect();
+        run_windows(&*self.backend, &self.jobs, &windows)
+            .into_iter()
+            .map(|r| r.map(|r| decoded(r.segments.as_slice(), |t| t.trim().to_owned())))
+            .collect()
     }
 }

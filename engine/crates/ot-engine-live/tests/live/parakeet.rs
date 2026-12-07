@@ -11,8 +11,9 @@ use ot_engine_asr::{
     PcmSource, Submission, WindowPlanner,
 };
 use ot_engine_core::{Class, FairnessKey, JobCtx};
+use ot_engine_live::asr::backend_windows::JobSource;
 use ot_engine_live::asr::decoder::{DecodeRequest, FamilyDecoder};
-use ot_engine_live::asr::parakeet::{JobSource, ParakeetDecoder};
+use ot_engine_live::asr::parakeet::ParakeetDecoder;
 use ot_engine_live::error::LiveError;
 use tokio_util::sync::CancellationToken;
 

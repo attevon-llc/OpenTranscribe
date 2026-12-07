@@ -18,9 +18,9 @@ import pytest
 import requests
 from conftest import COMMITTED_SAMPLE_MEDIA
 from conftest import OWNED_MEDIA_PREFIX
-from conftest import complete_first_run_wizard
 from conftest import delete_media_file
 from conftest import wait_for_stable_completion
+from first_run_gate import complete_first_run_wizard
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 

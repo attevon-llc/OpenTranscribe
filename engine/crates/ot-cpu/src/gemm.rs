@@ -7,9 +7,15 @@
 //! ([`ndarray::ArrayView2::from_shape`]), so no `unsafe` is needed here.
 //!
 //! **Each output element is the same sum whatever else is in the call.** The micro-kernel
-//! accumulates over `k` in blocks fixed by `k` alone, and an edge tile runs the same kernel on a
-//! zero-padded panel, so a row's result does not depend on how many rows share the product or on
-//! how a caller splits them across threads (`tests/compute.rs` pins it).
+//! accumulates over `k` in blocks fixed by `k` alone (`kc`, `matrixmultiply`'s
+//! `archparam_defaults.rs`), and an edge tile runs the same kernel on a zero-padded panel
+//! (`gemm.rs` `masked_kernel`), so an element does not depend on how many rows or columns share
+//! the product or on how a caller splits them across threads (`tests/compute.rs` pins it). The
+//! products here keep `alpha = 1`, where a full tile's `fma(1, ab, c)` and an edge tile's
+//! `c + ab` round the same. `gemm` 0.19.0 does not have this property: a product of at most 256
+//! outputs with depth-contiguous operands takes its horizontal dot-product kernels
+//! (`gemm-common` 0.19.0 `src/gemm.rs:260`), another summation order
+//! (`docs/design/v080_cpu_whisper_plan.md` section 2.2).
 //!
 //! Docs: <https://docs.rs/ndarray/0.17.2/ndarray/linalg/fn.general_mat_mul.html>,
 //! <https://docs.rs/matrixmultiply/0.3.11/matrixmultiply/fn.sgemm.html>.

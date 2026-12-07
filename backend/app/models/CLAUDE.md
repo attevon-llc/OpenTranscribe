@@ -68,6 +68,7 @@ authority. See `backend/app/db/CLAUDE.md`.
   SQL only in `services/llm_task_queries.py`. `user_llm_settings` also carries runtime health
   (`last_used_at`, `last_error_at`, `last_error_code`, a closed `LLMErrorCode` set) and the non-secret
   `provider_options` JSONB (`v491`); `usage_event.llm_config_id` (`v492`, `SET NULL`) says which connection served an LLM event.
+- `media.py` `MediaFile.source_kind` (`v494`): `NULL` = an upload, `import` = a transcript with no media (`core/media_origin.py` holds the values, the `no-media/` storage sentinel and the content type). Imported files are refused by the reprocess, waveform, download and playback surfaces and by the storage seam.
 - `organization.py`, `usage_event.py` — cloud-edition seam tables; empty in self-host.
   Authorization reads `OrganizationMembership`, never the token's org claim alone.
 - `chat.py` — `ChatProject`, `ChatConversation`, `ChatMessage`. `ChatConversation.project_id`

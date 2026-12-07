@@ -43052,6 +43052,24 @@
             }
           },
           {
+            "description": "true = only imported transcripts, false = only files uploaded as media",
+            "in": "query",
+            "name": "imported",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = only imported transcripts, false = only files uploaded as media",
+              "title": "Imported"
+            }
+          },
+          {
             "description": "Field to sort by: upload_time, completed_at, filename, duration, file_size",
             "in": "query",
             "name": "sort_by",

@@ -186,6 +186,11 @@ def list_media_files(
     held: bool | None = Query(
         None, description="Legal hold: true = only held files, false = only files not held"
     ),
+    # Imported transcripts (v494): only those without media (true) or only files with media (false).
+    imported: bool | None = Query(
+        None,
+        description="true = only imported transcripts, false = only files uploaded as media",
+    ),
     # Sort parameters (after filters to avoid parameter shifting)
     sort_by: str = Query(
         "upload_time",
@@ -242,6 +247,7 @@ def list_media_files(
         "status": status,
         "transcript_search": transcript_search,
         "held": held,
+        "imported": imported,
         "user_id": effective_user_id,
         "owner_user_ids": resolve_owner_user_ids(db, owner),
         "organization_id": org_scope,

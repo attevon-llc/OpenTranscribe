@@ -34592,6 +34592,8 @@ export interface operations {
                 hidden?: string;
                 /** @description Legal hold: true = only held files, false = only files not held */
                 held?: boolean | null;
+                /** @description true = only imported transcripts, false = only files uploaded as media */
+                imported?: boolean | null;
                 /** @description Field to sort by: upload_time, completed_at, filename, duration, file_size */
                 sort_by?: string;
                 /** @description Sort order: asc or desc */

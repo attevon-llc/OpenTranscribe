@@ -14,6 +14,7 @@ from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
 from app.core.constants import FILE_TYPE_MIME_PREFIXES
+from app.core.media_origin import SOURCE_KIND_IMPORT
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
@@ -469,6 +470,26 @@ def apply_hold_filter(query: Query, held: bool | None) -> Query:
     return query.filter(MediaFile.id.in_(held_file_ids()) if held else not_held_pred())
 
 
+def apply_imported_filter(query: Query, imported: bool | None) -> Query:
+    """Keep only imported transcripts (``True``) or only files that arrived as media (``False``).
+
+    ``True`` is the v494 partial index's query (``source_kind = 'import'``); ``False`` is its
+    complement (``IS DISTINCT FROM``, so an upload's ``NULL`` is kept).
+
+    Args:
+        query: Base query, already scoped to the caller's accessible files.
+        imported: ``True`` imported only, ``False`` media only, ``None`` no filter.
+
+    Returns:
+        Filtered query.
+    """
+    if imported is None:
+        return query
+    if imported:
+        return query.filter(MediaFile.source_kind == SOURCE_KIND_IMPORT)
+    return query.filter(MediaFile.source_kind.is_distinct_from(SOURCE_KIND_IMPORT))
+
+
 def get_accessible_owners(
     db: Session,
     user_id: int,
@@ -571,6 +592,7 @@ def apply_all_filters(query: Query, filters: dict) -> Query:
     query = apply_search_filter(query, filters.get("search"))
     # An indexed flag plus an EXISTS on the hold tables: cheap next to the subqueries below.
     query = apply_hold_filter(query, filters.get("held"))
+    query = apply_imported_filter(query, filters.get("imported"))
 
     # More expensive filters — subqueries / external service
     query = apply_tag_filter(query, filters.get("tag"))

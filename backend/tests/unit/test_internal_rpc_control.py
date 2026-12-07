@@ -7,9 +7,7 @@ state-transition half is covered against Postgres in ``test_live_heartbeat.py``.
 
 from __future__ import annotations
 
-import contextlib
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 import grpc
 import pytest
@@ -20,74 +18,35 @@ from grpc import aio
 
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client._gen import engine_pb2_grpc as pb_grpc
-from app.internal_rpc import auth
+from app.internal_rpc import auth as rpc_auth
 from app.internal_rpc import servicer as servicer_mod
 from app.internal_rpc.auth import InternalSecretInterceptor
-from app.internal_rpc.server import build_server
-from app.internal_rpc.servicer import LiveControlServicer
 from app.services.live import tokens
-from app.services.live.tokens import LiveTokenClaims
+from tests.unit._internal_rpc_harness import SECRET
+from tests.unit._internal_rpc_harness import SID
+from tests.unit._internal_rpc_harness import FakeScope
+from tests.unit._internal_rpc_harness import auth
+from tests.unit._internal_rpc_harness import claims
+from tests.unit._internal_rpc_harness import code_of
+from tests.unit._internal_rpc_harness import serving
 
 pytestmark = pytest.mark.unit
 
-SECRET = "s3cret-value"
-ENGINE = "engine-a"
-SID = "0190c9a2-0000-7000-8000-0000000000aa"
-
-
-class _Db:
-    commits = 0
-
-    def commit(self) -> None:
-        self.commits += 1
-
-
-class _Scope:
-    """Stands in for ``session_scope``: one fake session per call."""
-
-    def __init__(self) -> None:
-        self.db = _Db()
-
-    @contextlib.contextmanager
-    def __call__(self):
-        yield self.db
-
 
 @pytest.fixture
-def scope() -> _Scope:
-    return _Scope()
+def scope() -> FakeScope:
+    return FakeScope()
 
 
 @pytest_asyncio.fixture
 async def channel(scope):
-    executor = ThreadPoolExecutor(max_workers=2)
-    server = build_server(SECRET, LiveControlServicer(ENGINE, executor, scope), 4)
-    port = server.add_insecure_port("127.0.0.1:0")
-    await server.start()
-    async with aio.insecure_channel(f"127.0.0.1:{port}") as ch:
+    async with serving(scope) as ch:
         yield ch
-    await server.stop(None)
-    executor.shutdown(wait=True)
 
 
-def _auth(secret: str = SECRET) -> tuple[tuple[str, str], ...]:
-    return (("authorization", f"Bearer {secret}"),)
-
-
-def _claims(**override) -> LiveTokenClaims:
-    now = int(time.time())
-    values = {
-        "sub": "u-1", "sid": SID, "fid": "f-1", "eng": ENGINE, "jti": "j-1", "iat": now,
-        "nbf": now, "exp": now + 60, "lang": "en", "engs": ("parakeet",), "max_s": 7200,
-        "vp": True, "idp": "name_unconfirmed", "txt": "live", "fk": "ab" * 16,
-    }  # fmt: skip
-    return LiveTokenClaims(**{**values, **override})
-
-
-async def _code(call) -> grpc.StatusCode:
-    with pytest.raises(aio.AioRpcError) as caught:
-        await call
-    return caught.value.code()
+_auth = auth
+_claims = claims
+_code = code_of
 
 
 def _heartbeat(channel, token: str = "tok", metadata=None):
@@ -169,7 +128,7 @@ async def test_a_good_heartbeat_is_answered_ok_and_records_the_duration(
     channel, scope, monkeypatch
 ):
     seen: dict[str, object] = {}
-    monkeypatch.setattr(auth, "require_session", lambda db, tok, eng, states=None: _claims())
+    monkeypatch.setattr(rpc_auth, "require_session", lambda db, tok, eng, states=None: _claims())
 
     def record(db, claims, duration_s):
         seen.update(db=db, sid=claims.sid, duration=duration_s)
@@ -184,7 +143,7 @@ async def test_a_good_heartbeat_is_answered_ok_and_records_the_duration(
 async def test_a_refused_heartbeat_is_permission_denied_and_keeps_the_move_to_ending(
     channel, scope, monkeypatch
 ):
-    monkeypatch.setattr(auth, "require_session", lambda db, tok, eng, states=None: _claims())
+    monkeypatch.setattr(rpc_auth, "require_session", lambda db, tok, eng, states=None: _claims())
     monkeypatch.setattr(
         servicer_mod.heartbeat_service, "record_heartbeat", lambda db, c, d: "max_duration"
     )
@@ -199,7 +158,7 @@ async def test_a_refused_heartbeat_is_permission_denied_and_keeps_the_move_to_en
 @pytest.mark.asyncio
 async def test_a_heartbeat_that_outruns_its_deadline_is_deadline_exceeded(channel, monkeypatch):
     monkeypatch.setattr(servicer_mod, "HEARTBEAT_TIMEOUT_S", 0.05)
-    monkeypatch.setattr(auth, "require_session", lambda db, tok, eng, states=None: _claims())
+    monkeypatch.setattr(rpc_auth, "require_session", lambda db, tok, eng, states=None: _claims())
     monkeypatch.setattr(
         servicer_mod.heartbeat_service, "record_heartbeat", lambda db, c, d: time.sleep(0.5)
     )
@@ -210,7 +169,7 @@ async def test_a_heartbeat_that_outruns_its_deadline_is_deadline_exceeded(channe
 async def test_session_ended_calls_the_finalise_handler_with_the_session_row(channel, monkeypatch):
     row = object()
     got: dict[str, object] = {}
-    monkeypatch.setattr(auth, "require_session", lambda db, tok, eng, states=None: _claims())
+    monkeypatch.setattr(rpc_auth, "require_session", lambda db, tok, eng, states=None: _claims())
     monkeypatch.setattr(
         servicer_mod.q, "get_session_by_uuid_in_states", lambda db, sid, states: row
     )
@@ -232,7 +191,7 @@ async def test_session_ended_calls_the_finalise_handler_with_the_session_row(cha
 
 @pytest.mark.asyncio
 async def test_session_ended_for_a_session_that_is_gone_is_permission_denied(channel, monkeypatch):
-    monkeypatch.setattr(auth, "require_session", lambda db, tok, eng, states=None: _claims())
+    monkeypatch.setattr(rpc_auth, "require_session", lambda db, tok, eng, states=None: _claims())
     monkeypatch.setattr(
         servicer_mod.q, "get_session_by_uuid_in_states", lambda db, sid, states: None
     )

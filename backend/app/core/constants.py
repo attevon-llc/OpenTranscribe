@@ -952,6 +952,20 @@ DEFAULT_LIVE_DEFAULT_ENGINE = "auto"
 #: administrator raises it to ``follow_batch`` once HIGH-band precision >= 0.95 is measured (T11).
 LIVE_IDENTITY_DISPLAY_KEY = "live.identity_display"
 DEFAULT_LIVE_IDENTITY_DISPLAY = "suggestion_only"
+# The live match bands are the batch bands (SPEAKER_CONFIDENCE_*) shifted by an offset, in RAW
+# cosine, sent to the engine per session (it keeps no threshold of its own). The offsets and the
+# matcher parameters are uncalibrated starting values: spike S10 has no result, so they are zero
+# and the numbers below are the plan's (hold_ticks) or a conservative guess (the rest) until T11.
+LIVE_SPEAKER_BAND_HIGH_OFFSET = 0.0
+LIVE_SPEAKER_BAND_MEDIUM_OFFSET = 0.0
+#: HIGH needs this much margin over the second best profile.
+LIVE_SPEAKER_BAND_MARGIN = 0.05
+#: A shown identity is withdrawn only below its band minus this.
+LIVE_SPEAKER_BAND_HYSTERESIS = 0.05
+#: Consecutive diarization ticks the same top profile must hold before it is shown.
+LIVE_SPEAKER_BAND_HOLD_TICKS = 3
+#: Clean speech of one speaker needed before a match is considered.
+LIVE_SPEAKER_BAND_MIN_EVIDENCE_S = 3.0
 #: Seconds without a heartbeat before the sweeper finalises an open session.
 LIVE_ABANDON_AFTER_S_KEY = "live.abandon_after_s"
 DEFAULT_LIVE_ABANDON_AFTER_S = 120

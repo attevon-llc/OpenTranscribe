@@ -10,6 +10,8 @@ Status mapping, one for every refusal so a caller learns nothing about which che
 * ``PERMISSION_DENIED``: the token is invalid, names another engine, or its session is over, or
   the session may not go on. The engine ends the session ``revoked``.
 * ``DEADLINE_EXCEEDED``: the work outran the server's own bound.
+* ``UNAVAILABLE``: the speaker index cannot be read right now (retryable).
+* ``FAILED_PRECONDITION`` and ``INVALID_ARGUMENT``: see :mod:`app.internal_rpc.profile_control`.
 """
 
 from __future__ import annotations
@@ -29,13 +31,19 @@ from app.db.session_utils import session_scope
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client._gen import engine_pb2_grpc as pb_grpc
 from app.internal_rpc import auth
+from app.internal_rpc import profile_control
 from app.internal_rpc.live_control import handle_session_ended
 from app.models.live_session import CONTROL_STATES
+from app.services.live import bands
 from app.services.live import heartbeat as heartbeat_service
+from app.services.live import profile_scope
 from app.services.live import session_queries as q
 from app.services.live.tokens import LiveTokenError
+from app.services.opensearch_service.client import OpenSearchUnavailableError
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+    from collections.abc import Awaitable
     from collections.abc import Callable
 
     from sqlalchemy.orm import Session
@@ -47,12 +55,17 @@ T = TypeVar("T")
 HEARTBEAT_TIMEOUT_S = 5.0
 #: Finalising writes the draft and hands the recording to the pipeline.
 SESSION_ENDED_TIMEOUT_S = 60.0
+#: Building a scope reads the owner's accessible profiles and their voiceprint rows.
+SCOPE_TIMEOUT_S = 30.0
+#: One slice of voiceprints: one ``mget`` of 1 000 profiles and normalising them.
+CENTROID_CHUNK_TIMEOUT_S = 30.0
+VALIDATE_TIMEOUT_S = 30.0
 #: ``SessionEnded`` is idempotent, so a retry after the session is over is answered, not refused.
 ENDED_OK_STATES = (*CONTROL_STATES, "ended")
 
 
 class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
-    """The engine's calls into the API: ``Heartbeat`` and ``SessionEnded``."""
+    """The engine's calls into the API: liveness, the end of a session and the voiceprint scope."""
 
     def __init__(
         self,
@@ -71,6 +84,11 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         self._executor = executor
         self._session_factory = session_factory
 
+    async def _in_pool(self, call: Callable[[], T], timeout_s: float) -> T:
+        """Run ``call`` on the bounded pool, bounded by ``timeout_s``."""
+        loop = asyncio.get_running_loop()
+        return await asyncio.wait_for(loop.run_in_executor(self._executor, call), timeout_s)
+
     async def _run(self, work: Callable[[Session], T], timeout_s: float) -> T:
         """Run ``work`` with one session on the pool, bounded by ``timeout_s``."""
 
@@ -78,8 +96,7 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
             with self._session_factory() as db:
                 return work(db)
 
-        loop = asyncio.get_running_loop()
-        return await asyncio.wait_for(loop.run_in_executor(self._executor, call), timeout_s)
+        return await self._in_pool(call, timeout_s)
 
     @override
     async def Heartbeat(
@@ -121,10 +138,80 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         self, work: Callable[[Session], T], timeout_s: float, context: aio.ServicerContext
     ) -> T:
         """:meth:`_run` with the token and deadline failures mapped to statuses."""
+        return await self._aborting(self._run(work, timeout_s), context)
+
+    @staticmethod
+    async def _aborting(pending: Awaitable[T], context: aio.ServicerContext) -> T:
+        """Await ``pending``; a refusal or a bound that was hit becomes the call's status."""
         try:
-            return await self._run(work, timeout_s)
+            return await pending
         except LiveTokenError:
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, auth.REFUSAL_DETAIL)
         except TimeoutError:
             await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "the API took too long")
+        except (OpenSearchUnavailableError, profile_scope.ProfileScopeUnavailableError):
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "the voiceprint index is unavailable")
         raise AssertionError("unreachable: abort raises")  # pragma: no cover
+
+    async def _scope(
+        self, token: str, timeout_s: float, context: aio.ServicerContext
+    ) -> profile_scope.ProfileScope | None:
+        """The scope of the session ``token`` names; ``None`` when voiceprints are not allowed."""
+
+        def work(db: Session) -> profile_scope.ProfileScope | None:
+            claims = auth.require_session(db, token, self._engine_id)
+            return profile_scope.scope_for(db, claims)
+
+        return await self._guarded(work, timeout_s, context)
+
+    async def _pin(self, timeout_s: float, context: aio.ServicerContext) -> profile_scope.ModelPin:
+        """The embedding model of the index (cached read, no database session held)."""
+        return await self._aborting(self._in_pool(profile_scope.model_pin, timeout_s), context)
+
+    @override
+    async def GetProfileCentroids(
+        self, request: pb.GetProfileCentroidsRequest, context: aio.ServicerContext
+    ) -> AsyncIterator[pb.GetProfileCentroidsResponse]:
+        """Stream the voiceprints the token's session may match against.
+
+        The scope comes from the session the token names; the request only narrows it.
+        """
+        scope = await self._scope(request.session_token, SCOPE_TIMEOUT_S, context)
+        if scope is None:
+            await context.abort(
+                grpc.StatusCode.FAILED_PRECONDITION, "voiceprints are not allowed for this session"
+            )
+            raise AssertionError("unreachable: abort raises")  # pragma: no cover
+        try:
+            only = profile_control.parse_profile_uuids(request.profile_uuids)
+        except profile_control.InvalidProfileRequestError as exc:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
+        pin = await self._pin(SCOPE_TIMEOUT_S, context)
+        version = profile_scope.scope_version(scope, pin)
+        chunks = profile_scope.iter_centroids(scope, only)
+        first = True
+        while True:
+            chunk = await self._aborting(
+                self._in_pool(lambda: next(chunks, None), CENTROID_CHUNK_TIMEOUT_S), context
+            )
+            if chunk is None:
+                return
+            yield profile_control.centroid_message(
+                chunk,
+                scope=scope,
+                version=version,
+                pin=pin,
+                bands=bands.live_bands() if first else None,
+            )
+            first = False
+
+    @override
+    async def ValidateIndexVersion(
+        self, request: pb.ValidateIndexVersionRequest, context: aio.ServicerContext
+    ) -> pb.ValidateIndexVersionResponse:
+        """Whether a loaded index still equals the session's scope, and may still be used."""
+        scope = await self._scope(request.session_token, VALIDATE_TIMEOUT_S, context)
+        if scope is None:
+            return profile_control.voiceprints_denied_reply()
+        pin = await self._pin(VALIDATE_TIMEOUT_S, context)
+        return profile_control.index_reply(scope, pin, request.scope_version)

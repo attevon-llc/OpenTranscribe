@@ -9,7 +9,9 @@ port 8720, **no published port**).
 |---|---|
 | Server wiring, bounds (`maximum_concurrent_rpcs`, message size, keepalive, grace stop), `serve()` | `server.py` |
 | Internal-secret interceptor (constant-time compare), `require_session` (token check) | `auth.py` |
-| `Heartbeat`, `SessionEnded` handlers: thin, one DB session per call, bounded thread pool, deadlines, status mapping | `servicer.py` |
+| `Heartbeat`, `SessionEnded`, `GetProfileCentroids`, `ValidateIndexVersion` handlers: thin, one DB session per call, bounded thread pool, deadlines, status mapping | `servicer.py` |
+| Request checks and wire messages of the two voiceprint RPCs | `profile_control.py` |
+| What a voiceprint scope is, its version, the rows | `services/live/profile_scope.py` (+ `profile_scope_queries.py`, `bands.py`) |
 | What `SessionEnded` does (draft, finalise, batch hand-off) | `live_control.py` |
 | What a heartbeat does to the row | `services/live/heartbeat.py` |
 
@@ -27,7 +29,22 @@ port 8720, **no published port**).
   (`revoked`, `max_duration`) and commits, so a later heartbeat cannot revive it.
 - **Handlers never block the loop.** Database work runs on a `ThreadPoolExecutor` smaller than the
   SQL pool, each call bounded by `asyncio.wait_for` (`DEADLINE_EXCEEDED`).
-- Methods not served here (`GetProfileCentroids`, `ValidateIndexVersion`, `Checkpoint`) answer
-  `UNIMPLEMENTED` from the generated base class until their lanes land.
+- Methods not served here (`Checkpoint`) answer `UNIMPLEMENTED` from the generated base class
+  until their lane lands.
+- **Voiceprint scope (contract for the engine's host index, L4-G1, and the checkpoint lane).**
+  The scope is derived from the session row the token names; the request's `profile_uuids` can
+  only narrow it (empty = the whole scope). `GetProfileCentroids` streams messages that all carry
+  `scope_key`, `scope_version`, `embedding_model`, `model_revision`, `math`; `bands` is on the
+  first only; rows are <= 1000 per message, L2-normalised 256 x f32 little-endian, `version` =
+  microseconds of the profile's last voiceprint rebuild; the final message has `last = true`
+  and `not_visible` (requested ids outside the scope or without a vector now: tombstone them).
+  `ValidateIndexVersion` answers `current` (equality with the scope's version, which also covers
+  the model revision) and `voiceprints_allowed`; `false` means drop the index.
+  Statuses: `FAILED_PRECONDITION` = voiceprints are not allowed for this session (run without
+  identity, do **not** end the session); `UNAVAILABLE` = the speaker index cannot be read
+  (retry, do not treat as "no voiceprints"); `INVALID_ARGUMENT` = a profile id is not 16 bytes
+  or more than 5000 are named; `PERMISSION_DENIED` as for every call.
+- The match bands are raw cosine and come from Python only (`services/live/bands.py`); the
+  default display is `suggestion_only` until `live.identity_display` is raised (H-2).
 - The engine is single per deployment today: the caller's identity is the configured engine name,
   not a per-call header. A second engine needs the engine to send its name as call metadata.

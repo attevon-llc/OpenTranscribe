@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fixtures.engine_object_source import PresignCalls
 
 from app.engine_client import contract
 from app.engine_client import request_builder as rb
@@ -72,7 +73,7 @@ def _build(inputs=None, features=FEATURES):
 
 def test_every_snapshot_option_lands_in_its_field():
     req = _build()
-    assert req.source.s3.bucket == "media" and req.source.s3.key == "user_7/file_9.mp3"
+    assert req.source.presigned_url == PresignCalls.url("media", "user_7/file_9.mp3")
     assert req.audio_stream_index == 1 and req.declared_duration_s == 3600.0
     assert req.return_waveform is True
     asr = req.asr
@@ -218,14 +219,15 @@ def test_an_external_transcript_is_carried_with_its_words():
 
 def test_a_staged_scratch_wav_is_the_source_instead_of_the_object():
     """An engine that cannot decode the original reads the 16 kHz WAV preprocess staged on the
-    shared scratch volume; without one the object is named by bucket and key."""
+    shared scratch volume; without one the object is named by a presigned URL of it."""
     staged = "/scratch/opentranscribe/engine/task-1.wav"
     req = rb.build_job_request(_inputs(scratch_path=staged), secret="s", engine_features=FEATURES)
     assert req.source.WhichOneof("location") == "scratch_path"
     assert req.source.scratch_path == staged
     plain = rb.build_job_request(_inputs(), secret="s", engine_features=FEATURES)
-    assert plain.source.WhichOneof("location") == "s3"
-    assert plain.source.s3.key == "user_7/file_9.mp3"
+    assert plain.source.WhichOneof("location") == "presigned_url"
+    assert plain.source.presigned_url == PresignCalls.url("media", "user_7/file_9.mp3")
+    assert not plain.source.HasField("s3")
 
 
 def test_a_staged_scratch_wav_never_carries_the_original_track_index():

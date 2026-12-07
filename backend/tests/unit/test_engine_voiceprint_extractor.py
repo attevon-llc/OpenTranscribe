@@ -8,6 +8,7 @@ transcoded), at ``INTERACTIVE`` priority, with the §1.4 windows per speaker, an
 from __future__ import annotations
 
 import pytest
+from fixtures.engine_object_source import PresignCalls
 
 from app.engine_client import embed as embed_mod
 from app.engine_client import errors
@@ -69,7 +70,7 @@ def test_the_engine_gets_the_object_key_interactive_priority_and_the_window_rule
     voiceprints = get_voiceprint_extractor().extract(_SOURCE, turns)
 
     (request,) = engine.requests
-    assert (request.source.s3.bucket, request.source.s3.key) == ("media", _SOURCE.key)
+    assert request.source.presigned_url == PresignCalls.url("media", _SOURCE.key)
     assert request.audio_stream_index == 1
     assert request.priority == pb.PRIORITY_INTERACTIVE
     windows = {i.item_id: [(w.start_s, w.end_s) for w in i.windows] for i in request.items}

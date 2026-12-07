@@ -24,6 +24,7 @@ from app.services.transcript_export_markdown import MarkdownMeta
 from app.services.transcript_export_service import build_export_content
 from app.services.transcript_import.parsers.base import ParseHints
 from app.services.transcript_import.parsers.opentranscribe_json import OpenTranscribeJsonParser
+from app.services.transcript_import.parsers.opentranscribe_json import _ExportV1
 
 pytestmark = pytest.mark.unit
 
@@ -129,8 +130,19 @@ def test_the_v1_fields_keep_their_meaning_and_the_v1_reader_still_reads_it() -> 
     document = json.loads(text)
     assert document["filename"] == "standup.wav"
     assert document["duration"] == 12.5
+    # The v1 segment fields keep their meaning: ``speaker`` is the name shown for the speaker.
+    assert [s["speaker"] for s in document["segments"]] == ["Sarah Chen", "Speaker"]
+    # A reader written for v1 (it ignores what it does not know) still reads the v2 document.
+    legacy = _ExportV1.model_validate_json(text)
+    assert [(s.speaker, s.text) for s in legacy.segments] == [
+        ("Sarah Chen", "Hello there."),
+        ("Speaker", "No speaker."),
+    ]
+    # Our own importer reads v2 by speaker label and carries the display name beside it, so a
+    # round trip keeps both.
     imported = OpenTranscribeJsonParser().parse(text.encode(), hints=ParseHints())
-    assert [t.speaker for t in imported.turns] == ["Sarah Chen", "Speaker"]
+    assert [t.speaker for t in imported.turns] == ["SPEAKER_00", "Speaker"]
+    assert imported.declared.speaker_display_names == {"SPEAKER_00": "Sarah Chen"}
 
 
 def test_no_summary_means_no_summary_key() -> None:

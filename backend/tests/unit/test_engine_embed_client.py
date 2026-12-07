@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import grpc
 import pytest
+from fixtures.engine_object_source import PresignCalls
 from google.protobuf import any_pb2
 from google.protobuf import duration_pb2
 from google.rpc import error_details_pb2
@@ -78,7 +79,7 @@ def test_one_request_per_file_with_one_item_per_speaker_and_the_backfill_class(e
         deadline_s=120.0,
     )
     (request,) = engine.embed_requests
-    assert request.source.s3.bucket == "media" and request.source.s3.key == "u/1/file.wav"
+    assert request.source.presigned_url == PresignCalls.url("media", "u/1/file.wav")
     assert request.audio_stream_index == 2 and request.priority == pb.PRIORITY_BACKFILL
     assert [(i.item_id, [(w.start_s, w.end_s) for w in i.windows]) for i in request.items] == [
         ("a", [(0.0, 3.0), (5.0, 9.5)]),

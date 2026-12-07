@@ -36,6 +36,11 @@ from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import EngineFeatureMissingError
 from app.engine_client.errors import EnginePreconditionError
+from app.services.minio_service import get_internal_presigned_url
+
+#: How long the URL of an object source stays valid: a decode reads it for the whole job, and
+#: the longest recordings take minutes to decode, not hours.
+OBJECT_SOURCE_TTL_S: Final = 3600
 
 FEATURE_PROBE: Final = "media.probe"
 FEATURE_THUMBNAIL: Final = "media.thumbnail"
@@ -140,6 +145,22 @@ _KINDS: Final[dict[int, str]] = {
 def presigned_source(url: str) -> pb.Source:
     """A ``Source`` the engine reads by ranged GETs from a presigned URL."""
     return pb.Source(presigned_url=url)
+
+
+def object_source(key: str, *, bucket: str | None = None) -> pb.Source:
+    """A ``Source`` for a stored object: a short-lived internal presigned URL of it.
+
+    The engine does not read the object store itself (``pb.S3Object`` needs credentials the
+    engine server is not given; it answers ``unavailable: source unavailable``), so every call
+    that names a stored recording sends this instead.
+
+    Args:
+        key: The object key (the file's ``storage_path``).
+        bucket: The bucket; the media bucket when ``None``.
+    """
+    return presigned_source(
+        get_internal_presigned_url(key, expires=OBJECT_SOURCE_TTL_S, bucket_name=bucket)
+    )
 
 
 def scratch_source(path: str) -> pb.Source:

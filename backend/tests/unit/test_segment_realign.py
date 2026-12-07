@@ -10,8 +10,10 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from fixtures.engine_object_source import PresignCalls
 
 from app.api.endpoints.files import crud
+from app.core.config import settings
 from app.engine_client import align as engine_align
 from app.engine_client import client as engine_client
 from app.engine_client import errors
@@ -78,7 +80,10 @@ def test_the_engine_call_carries_the_span_text_language_and_stream(monkeypatch):
         "Call",
         "en",
     )
-    assert sent.source.s3.key == "k.wav" and sent.audio_stream_index == 2
+    assert (
+        sent.source.presigned_url == PresignCalls.url(settings.MEDIA_BUCKET_NAME, "k.wav")
+        and sent.audio_stream_index == 2
+    )
     assert list(sent.required_features) == ["media.align"]
     assert words == [engine_align.AlignedWord("Call", 10.0, 10.5)]
     assert timing == "ctc-align:m@r"

@@ -13,6 +13,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
+from fixtures.engine_object_source import PresignCalls
 from redis.exceptions import RedisError
 
 from app.engine_client import client as engine_client
@@ -76,7 +77,10 @@ def test_one_embed_call_carries_the_selected_windows_per_speaker_and_asks_for_ge
 
     (request,) = engine.embed_requests
     assert request.request_gender and "embed.gender" in request.required_features
-    assert request.source.s3.key == "u/1/f.wav" and request.audio_stream_index == 1
+    assert (
+        request.source.presigned_url == PresignCalls.url("media", "u/1/f.wav")
+        and request.audio_stream_index == 1
+    )
     assert request.priority == pb.PRIORITY_BACKFILL
     windows = {i.item_id: [(w.start_s, w.end_s) for w in i.windows] for i in request.items}
     assert windows == {"7": [(0.0, 9.0)], "8": [(20.0, 26.0)]}, (

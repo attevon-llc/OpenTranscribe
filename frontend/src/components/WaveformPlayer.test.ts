@@ -391,3 +391,44 @@ describe('keyboard seek', () => {
     expect(onSeek).toHaveBeenCalledWith(expect.objectContaining({ detail: { time: 0 } }));
   });
 });
+
+describe('WaveformPlayer while the server generates the waveform', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    HTMLCanvasElement.prototype.getContext = (() => ctx) as never;
+    ctx = fakeCtx();
+    mockAxios.get.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+  });
+
+  it('asks again after a 202 instead of reporting "no data"', async () => {
+    mockAxios.get
+      .mockResolvedValueOnce({ status: 202, data: { status: 'generating' } })
+      .mockResolvedValueOnce({ status: 200, data: { waveform: [1, 2, 3] } });
+
+    const { container, queryByText } = render(WaveformPlayer, { props: { fileId: 'f1' } });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(queryByText('waveform.noData')).toBeNull();
+    expect(mockAxios.get).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(mockAxios.get).toHaveBeenCalledTimes(2);
+    expect(queryByText('waveform.noData')).toBeNull();
+    expect(canvasOf(container)).not.toBeNull();
+  });
+
+  it('gives up with the no-data message after the retries are used', async () => {
+    mockAxios.get.mockResolvedValue({ status: 202, data: { status: 'generating' } });
+
+    const { queryByText } = render(WaveformPlayer, { props: { fileId: 'f2' } });
+    await vi.advanceTimersByTimeAsync(3000 * 12);
+
+    expect(mockAxios.get).toHaveBeenCalledTimes(11);
+    expect(queryByText('waveform.noData')).not.toBeNull();
+  });
+});

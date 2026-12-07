@@ -34,8 +34,6 @@ const ALLOWED: Record<string, string> = {
     'a docked full-height side drawer (top/right/bottom: 0), not a panel anchored to a trigger',
   'components/transcript/SpeakerEditorPanel.svelte':
     'two hover-only informational popups (legend, match preview) revealed by CSS :hover, not interactive menus',
-  'components/settings/LLMConfigModal.svelte':
-    'info-tooltip pseudo-element (::after) revealed on hover, not a panel',
   'components/settings/PromptSettings.svelte':
     'info-tooltip pseudo-element (::after) revealed on hover, not a panel',
   'components/fileDetail/SpeakerTimeline.svelte':

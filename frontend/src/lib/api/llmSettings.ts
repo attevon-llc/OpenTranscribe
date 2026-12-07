@@ -3,17 +3,41 @@
  */
 
 import axiosInstance from '$lib/axios';
+import type { components } from '$lib/api/generated/openapi';
 
-export type LLMProvider =
-  | 'openai'
-  | 'vllm'
-  | 'ollama'
-  | 'anthropic'
-  | 'openrouter'
-  | 'bedrock'
-  | 'custom';
+type Schemas = components['schemas'];
 
-type ConnectionStatus = 'success' | 'failed' | 'pending' | 'untested';
+// Wire types are the generated contract (`npm run generate:api-types`), never a second
+// hand-written copy: a provider or failure class the server adds appears here by itself.
+export type LLMProvider = Schemas['LLMProvider'];
+export type ConnectionStatus = Schemas['ConnectionStatus'];
+export type LLMTask = Schemas['LLMTask'];
+export type LLMErrorCode = Schemas['LLMErrorCode'];
+export type LLMTestReason = Schemas['LLMTestReason'];
+export type LLMCredentialKind = Schemas['LLMCredentialKind'];
+export type LLMModelDiscovery = Schemas['LLMModelDiscovery'];
+export type LLMBaseUrlHint = Schemas['LLMBaseUrlHint'];
+export type ConnectionHealth = Schemas['ConnectionHealthPublic'];
+export type ConnectionUsage30d = Schemas['ConnectionUsage30d'];
+export type UserLLMSettings = Schemas['UserLLMSettingsPublic'];
+/** Request shapes with the server-defaulted fields optional. */
+export type UserLLMSettingsCreate = Pick<
+  Schemas['UserLLMSettingsCreate'],
+  'name' | 'provider' | 'model_name'
+> &
+  Partial<Omit<Schemas['UserLLMSettingsCreate'], 'name' | 'provider' | 'model_name'>>;
+export type UserLLMSettingsUpdate = Partial<Schemas['UserLLMSettingsUpdate']>;
+export type ConnectionTestRequest = Schemas['ConnectionTestRequest'];
+export type ConnectionTestResponse = Schemas['app__schemas__llm_settings__ConnectionTestResponse'];
+export type ProviderDefaults = Schemas['ProviderDefaults'];
+export type SupportedProvidersResponse = Schemas['SupportedProvidersResponse'];
+export type LocalEndpointStatus = Schemas['LocalEndpointStatus'];
+export type LocalEndpointsResponse = Schemas['LocalEndpointsResponse'];
+export type ContextWindowStatus = Schemas['ContextWindowStatus'];
+export type ContextWindowCapability = Schemas['ContextWindowCapability'];
+export type ReasoningOffSwitch = Schemas['ReasoningOffSwitch'];
+export type ReasoningCapability = Schemas['ReasoningCapability'];
+export type BedrockServerCredentialStatus = Schemas['BedrockServerCredentialStatus'];
 
 /**
  * Client timeout for the reasoning probe. Three real generations ran 107 s on a small local
@@ -23,173 +47,6 @@ type ConnectionStatus = 'success' | 'failed' | 'pending' | 'untested';
  * `backend/tests/unit/test_llm_reasoning_probe_bounds.py` pins all three numbers together.
  */
 export const REASONING_PROBE_TIMEOUT_MS = 270_000;
-
-export interface UserLLMSettings {
-  uuid: string; // UUID - primary identifier from backend
-  user_id: string; // UUID
-  name: string;
-  provider: LLMProvider;
-  model_name: string;
-  base_url?: string;
-  max_tokens: number;
-  temperature: string;
-  is_active: boolean;
-  last_tested?: string;
-  test_status?: ConnectionStatus;
-  test_message?: string;
-  has_api_key: boolean;
-  /** Bedrock only: the configuration's AWS region (not a secret). */
-  aws_region?: string | null;
-  /** Bedrock only: whether it stores its own AWS key pair. The key itself is never returned. */
-  has_aws_credentials?: boolean;
-  is_shared?: boolean;
-  shared_at?: string;
-  owner_name?: string;
-  owner_role?: string;
-  is_own?: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface UserLLMSettingsCreate {
-  name: string;
-  provider: LLMProvider;
-  model_name: string;
-  api_key?: string;
-  base_url?: string;
-  max_tokens?: number;
-  temperature?: string;
-  is_active?: boolean;
-  is_shared?: boolean;
-  /** Bedrock only. Write-only: sent on save/test, never returned by any endpoint. */
-  aws_region?: string;
-  aws_access_key_id?: string;
-  aws_secret_access_key?: string;
-  aws_session_token?: string;
-}
-
-export interface UserLLMSettingsUpdate {
-  name?: string;
-  provider?: LLMProvider;
-  model_name?: string;
-  api_key?: string;
-  base_url?: string;
-  max_tokens?: number;
-  temperature?: string;
-  is_active?: boolean;
-  is_shared?: boolean;
-  /** Bedrock only. Write-only: sent on save/test, never returned by any endpoint. */
-  aws_region?: string;
-  aws_access_key_id?: string;
-  aws_secret_access_key?: string;
-  aws_session_token?: string;
-  /** Bedrock only: drop the stored key pair so the configuration uses the server's credentials. */
-  clear_aws_credentials?: boolean;
-}
-
-export interface ConnectionTestRequest {
-  provider: LLMProvider;
-  model_name: string;
-  api_key?: string;
-  base_url?: string;
-  config_id?: string; // For edit mode - uses stored API key
-  /** Bedrock only. Write-only: sent on save/test, never returned by any endpoint. */
-  aws_region?: string;
-  aws_access_key_id?: string;
-  aws_secret_access_key?: string;
-  aws_session_token?: string;
-}
-
-export interface ConnectionTestResponse {
-  success: boolean;
-  status: ConnectionStatus;
-  message: string;
-  response_time_ms?: number;
-  model_info?: Record<string, unknown>;
-}
-
-export interface ProviderDefaults {
-  provider: LLMProvider;
-  default_model: string;
-  default_base_url?: string;
-  requires_api_key: boolean;
-  supports_custom_url: boolean;
-  max_context_length?: number;
-  description: string;
-  /** Suggestions for free-text fields (Bedrock: AWS regions and model ids). */
-  suggested_regions?: string[];
-  suggested_models?: string[];
-}
-
-/**
- * Whether the SERVER's own AWS credential chain resolves (admin only). `source` is the KIND of
- * credential source, never a value; `region` is the deployment's region, if any.
- */
-type BedrockCredentialSource =
-  | 'environment'
-  | 'shared_profile'
-  | 'assumed_role'
-  | 'instance_role'
-  | 'container_role'
-  | 'other';
-
-export interface BedrockServerCredentialStatus {
-  found: boolean;
-  source: BedrockCredentialSource | null;
-  region: string | null;
-}
-
-export interface SupportedProvidersResponse {
-  providers: ProviderDefaults[];
-}
-
-/**
- * A model's MEASURED reasoning off-switch capability (issue #64).
- *
- * Only `'works'` may render a user-facing control. `'absent'` means the server
- * probed the model and the "off" request was indistinguishable from not asking
- * — showing a toggle there would tell the user reasoning is off while the model
- * reasons anyway. `'unknown'` (also: a uuid missing from the map) means it was
- * never probed.
- */
-export type ReasoningOffSwitch = 'unknown' | 'unsupported' | 'no_reasoning' | 'absent' | 'works';
-
-export interface ReasoningCapability {
-  off_switch: ReasoningOffSwitch;
-  probeable: boolean;
-  probed_at?: string | null;
-  reasoning_chars_on: number;
-  reasoning_chars_off: number;
-  reasoning_chars_omitted: number;
-  detail: string;
-}
-
-/**
- * A model's MEASURED maximum context window (issue #533).
- *
- * Only `'measured'` carries a `context_window`. `relation` compares it to the
- * configuration's `max_tokens` — which IS the context window the app drives
- * the model at: `'below'` means chat is leaving context (and transcript
- * excerpts) unused; `'above'` means requests will fail or silently truncate.
- * Every other status leaves the configured value standing — the server never
- * guesses.
- */
-export type ContextWindowStatus =
-  | 'unknown'
-  | 'unsupported'
-  | 'not_found'
-  | 'unreachable'
-  | 'measured';
-
-export interface ContextWindowCapability {
-  status: ContextWindowStatus;
-  discoverable: boolean;
-  context_window?: number | null;
-  configured_max_tokens?: number | null;
-  relation?: 'below' | 'above' | 'match' | null;
-  probed_at?: string | null;
-  detail: string;
-}
 
 export interface UserLLMConfigurationsList {
   configurations: UserLLMSettings[];
@@ -207,46 +64,9 @@ export interface UserLLMConfigurationsList {
 }
 
 /**
- * One row of the fixed-allowlist local-endpoint discovery table (issue #644).
- *
- * `base_url` is always a container-network address (a compose service name), never a
- * host-side `127.0.0.1:<port>` — see `LocalEndpointsResponse`'s note. `reachable` is a
- * bare boolean by design: the server never reports why an endpoint is unreachable, so
- * this can never become a network-probe UI.
- */
-export interface LocalEndpointStatus {
-  id: string;
-  label: string;
-  base_url: string;
-  provider: LLMProvider;
-  reachable: boolean;
-  models: string[];
-  start_command: string;
-}
-
-export interface LocalEndpointsResponse {
-  endpoints: LocalEndpointStatus[];
-  /**
-   * Mirrors this deployment's OWN `LLM_ALLOW_PRIVATE_ENDPOINTS` setting — it says
-   * nothing about any specific target. A reachable local server is still refused at
-   * save/dial time until this is `true` and the backend has restarted.
-   */
-  private_endpoints_allowed: boolean;
-}
-
-const LLM_PROVIDER_DISPLAY_KEYS: Record<string, string> = {
-  openai: 'llm.provider.openai',
-  vllm: 'llm.provider.vllm',
-  ollama: 'llm.provider.ollama',
-  claude: 'llm.provider.claude',
-  anthropic: 'llm.provider.anthropic',
-  openrouter: 'llm.provider.openrouter',
-  bedrock: 'llm.provider.bedrock',
-  custom: 'llm.provider.custom',
-};
-
-/**
- * Get user-friendly provider name for display.
+ * User-friendly provider name for display: the `llm.provider.<id>` string when this build has
+ * one, else the provider id itself (a catalog provider the locale files have no name for yet).
+ * No provider is named here, so a provider the server adds needs no change in this file.
  *
  * `translate` must be passed in (e.g. `$t`) rather than read via `get(t)` internally so
  * Svelte 5 templates track it as a reactive dependency and re-render on language switch.
@@ -255,8 +75,9 @@ export function llmProviderDisplayName(
   provider: string,
   translate: (key: string) => string
 ): string {
-  const key = LLM_PROVIDER_DISPLAY_KEYS[provider];
-  return key ? translate(key) : provider;
+  const key = `llm.provider.${provider}`;
+  const name = translate(key);
+  return name && name !== key ? name : provider;
 }
 
 export class LLMSettingsApi {
@@ -445,11 +266,14 @@ export class LLMSettingsApi {
    * @param baseUrl - The base URL of the API
    * @param apiKey - Optional API key (for new configs)
    * @param configId - Optional config ID (for edit mode - uses stored key)
+   * @param provider - Optional provider; the server then uses that vendor's own models URL and
+   *   id spelling (Gemini's root is not `/v1`)
    */
   static async getOpenAICompatibleModels(
     baseUrl: string,
     apiKey?: string,
-    configId?: string
+    configId?: string,
+    provider?: LLMProvider
   ): Promise<{
     success: boolean;
     models: Array<{
@@ -466,6 +290,7 @@ export class LLMSettingsApi {
         base_url: baseUrl,
         api_key: apiKey,
         config_id: configId,
+        provider,
       },
     });
     return response.data;

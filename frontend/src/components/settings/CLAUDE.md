@@ -75,17 +75,35 @@ AdminTaskHealthPanel).
 - `PromptSettings.svelte` — the prompt library panel. Its rules live in `$lib/settings/promptList`
   (own vs shared, default activation), `promptForm` (form shape, validity) and `shareState`
   (optimistic share toggle, shared with the LLM list); `PromptCopyButton.svelte` is the copy control.
-  `LLMSettings.svelte` — the LLM provider panel; view rules are `$lib/settings/llmSettingsView`
-  (active config, stored-test verdict, which load failures surface) and `llmProbes` (connection,
-  do-not-reason and context-window probes).
-- `*Modal.svelte` (ASRConfigModal, LLMConfigModal) — nested editors opened from a panel.
-  `LLMConfigModal` delegates two blocks: `LLMLocalDiscovery` (the local-server detection, an
-  `ExpandableSection` disclosure: hidden for openai/anthropic/openrouter/bedrock, collapsed with its
-  result in the summary for ollama/vllm/custom, expanded only with no provider chosen and a reachable
-  endpoint; the parent keeps `useDiscoveredEndpoint` and its `await tick()` ordering) and
-  `LLMBedrockFields` (region + write-only AWS key; credentials are never pre-filled, a blank field is
-  not sent, `clear_aws_credentials` is the only way to drop a saved key, an admin also sees the
-  server-credential status).
+  `LLMSettings.svelte` — the AI connections panel, the **owner of the data and every call**; it composes
+  `llm/LLMConnectionList` (cards, empty state), `llm/LLMTaskAssignments` ("Models for each task"),
+  `llm/LLMSummaryToggles`, the `llm/ConnectionStepper` dialog and `llm/ReplaceKeyDialog`. View rules are
+  `$lib/settings/llmSettingsView` (default configuration, which load failures surface),
+  `llmConnectionView` (health line, delete text), `llmProbes` (test, do-not-reason and context-window
+  probes) and `llmCatalog` (what the catalog says to draw).
+- **`llm/` is the connection UI (v0.10.0, plan section 9).** Everything in it is presentational and draws
+  from the provider catalog (`GET /llm-settings/providers`): `connectFields(provider)` decides the
+  key/AWS/base-URL/options fields, `groupProviders` the picker, `discovery` the model-list route,
+  `note_keys` and `options[].label_key/help_key` the copy the server names. **No component compares a
+  provider with a string literal** (`llmNoProviderLiterals.test.ts` fails on it), so a provider the server
+  adds appears with no UI change; `requires_admin`, when the catalog sends it, shows the provider disabled
+  to a non-admin with the reason. `ConnectionStepper` is the add/edit dialog (Provider, Connect, Model, Test,
+  Save, then a saved panel): `BaseModal` gives the dialog role, focus trap and focus return, `ui/Stepper` the
+  progress list, and the **step heading takes focus on every step change**. A test result is tied to the
+  settings it ran for (`testFingerprint`), so editing a field withdraws it; a connection can be saved
+  untested (the card then says "Not tested"). The key is write-only: an edit shows "API key saved" and
+  Replace key, and the card menu's Replace key opens `ReplaceKeyDialog` (saves, then tests). The test
+  result sentence comes from the server's `reason_code` (`llm.connections.reason.*`, one per
+  `LLMTestReason`, pinned against `openapi.json` by `llmConnectionKeys.test.ts`); the English `message` is
+  only "Technical details". `egress` (local/remote), `health`, `tasks` and `usage_30d` on a card are the
+  server's. **There is no Disable/Enable**: `is_active` is the exclusive "default" mirror, not an enabled
+  flag (`llm_settings.update` ignores `false`), so it needs its own column first.
+- `*Modal.svelte` (ASRConfigModal) — nested editors opened from a panel. The local-server detection
+  (`LLMLocalDiscovery`, an `ExpandableSection` disclosure) now sits on the provider step: collapsed with its
+  result in the summary, expanded only when a server is reachable, and "Use this" starts the Connect step with
+  the provider, URL and first model filled. `LLMBedrockFields` (region + write-only AWS key; credentials are
+  never pre-filled, a blank field is not sent, `clear_aws_credentials` is the only way to drop a saved key,
+  an admin also sees the server-credential status) draws on the Connect step for the `aws` credential kind.
 
 ## Conventions / patterns
 

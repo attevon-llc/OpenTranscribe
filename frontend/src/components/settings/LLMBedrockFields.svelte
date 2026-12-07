@@ -26,11 +26,8 @@
   /** The configuration being edited already stores its own key pair. */
   export let hasSavedCredentials = false;
   export let regions: string[] = [];
-  export let models: string[] = [];
   export let isAdmin = false;
   export let disabled = false;
-
-  export const modelListId = 'bedrock-model-suggestions';
 
   let serverStatus: BedrockServerCredentialStatus | null = null;
 
@@ -167,12 +164,6 @@
       <span>{$t('llm.bedrock.removeCredentials')}</span>
     </label>
   {/if}
-
-  <datalist id={modelListId}>
-    {#each models as suggestion (suggestion)}
-      <option value={suggestion}></option>
-    {/each}
-  </datalist>
 </div>
 
 <style>

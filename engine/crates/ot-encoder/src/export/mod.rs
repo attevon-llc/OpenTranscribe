@@ -99,8 +99,10 @@ struct Stored {
 }
 
 impl Stored {
-    fn new(dtype: WeightDtype, shape: Vec<usize>, values: &[f32]) -> Self {
-        match dtype {
+    /// The tensor in `dtype`; INT8 is the Whisper encoder's storage (`ot_whisper::quant`), not an
+    /// encoder export's.
+    fn new(dtype: WeightDtype, shape: Vec<usize>, values: &[f32]) -> Result<Self, ExportError> {
+        Ok(match dtype {
             WeightDtype::F32 => Self {
                 dtype: Dtype::F32,
                 shape,
@@ -117,7 +119,12 @@ impl Stored {
                     values: halves.iter().map(|h| h.to_f32()).collect(),
                 }
             }
-        }
+            WeightDtype::I8 => {
+                return Err(ExportError::Unsupported(
+                    "INT8 storage is Whisper's W8A8 encoder; an encoder exports f16 or f32".into(),
+                ));
+            }
+        })
     }
 }
 
@@ -363,7 +370,7 @@ fn finish(
     let mut tensors = BTreeMap::new();
     let mut entries = BTreeMap::new();
     for (name, shape, values) in converted {
-        let stored = Stored::new(options.dtype, shape, &values);
+        let stored = Stored::new(options.dtype, shape, &values)?;
         entries.insert(
             name.clone(),
             TensorEntry {

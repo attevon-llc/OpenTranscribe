@@ -10,22 +10,23 @@ use std::sync::Arc;
 
 use cudakit::cudarc::driver::{CudaSlice, CudaStream, CudaView};
 use half::f16;
+use safetensors::Dtype;
 
 use super::DeviceError;
 use crate::layout;
-use crate::manifest::{Dims, WeightDtype};
+use crate::manifest::Dims;
 use crate::weights::{ModelWeights, WeightsError};
 
-/// One tensor's values as FP16 bits: the stored bits of an FP16 export, an FP32 export rounded
+/// One tensor's values as FP16 bits: the stored bits of an FP16 tensor, an FP32 tensor rounded
 /// to nearest even.
 ///
 /// # Errors
 ///
-/// [`WeightsError::Mismatch`] for a name the model does not have or a stored length that is not
-/// whole values.
+/// [`WeightsError::Mismatch`] for a name the model does not have, a stored length that is not
+/// whole values, or an INT8 tensor (which has no FP16 copy).
 pub fn fp16_bits(weights: &ModelWeights, name: &str) -> Result<Vec<u16>, WeightsError> {
-    match weights.manifest().dtype {
-        WeightDtype::F16 => {
+    match weights.dtype(name)? {
+        Dtype::F16 => {
             let bytes = weights.bytes(name)?;
             if !bytes.len().is_multiple_of(2) {
                 return Err(WeightsError::Mismatch(format!(
@@ -37,11 +38,14 @@ pub fn fp16_bits(weights: &ModelWeights, name: &str) -> Result<Vec<u16>, Weights
                 .map(|b| u16::from_le_bytes([b[0], b[1]]))
                 .collect())
         }
-        WeightDtype::F32 => Ok(weights
+        Dtype::F32 => Ok(weights
             .f32(name)?
             .into_iter()
             .map(|v| f16::from_f32(v).to_bits())
             .collect()),
+        other => Err(WeightsError::Mismatch(format!(
+            "`{name}` is stored as {other:?}, which has no FP16 device copy"
+        ))),
     }
 }
 

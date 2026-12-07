@@ -17,7 +17,7 @@ use thiserror::Error;
 
 use crate::export::hex;
 use crate::layout;
-use crate::manifest::{MANIFEST_FORMAT, Manifest, ManifestError, WEIGHTS_FILE, WeightDtype};
+use crate::manifest::{MANIFEST_FORMAT, Manifest, ManifestError, WEIGHTS_FILE};
 use crate::st::{MappedSafetensors, StError, view_to_f32};
 
 /// Weights that cannot be used, with the tensor that failed.
@@ -89,7 +89,20 @@ impl ModelWeights {
         Ok(view.data())
     }
 
-    /// One tensor as `f32` (exact from either storage type), for the host reference.
+    /// One tensor's stored type.
+    ///
+    /// # Errors
+    ///
+    /// [`WeightsError::Mismatch`] for a name the model does not have.
+    pub fn dtype(&self, name: &str) -> Result<Dtype, WeightsError> {
+        let parsed = self.file.tensors()?;
+        let view = parsed
+            .tensor(name)
+            .map_err(|e| WeightsError::Mismatch(format!("`{name}`: {e}")))?;
+        Ok(view.dtype())
+    }
+
+    /// One tensor as `f32` (exact from either float storage type), for the host reference.
     ///
     /// # Errors
     ///
@@ -112,10 +125,10 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
             "metadata format is {format:?}, expected {MANIFEST_FORMAT}"
         ));
     }
-    let expected = layout::tensor_shapes(&manifest.dims);
+    let expected = layout::stored_tensors(&manifest.dims, manifest.dtype);
     let listed: BTreeSet<&str> = manifest.tensors.keys().map(String::as_str).collect();
     let in_file: BTreeSet<&str> = parsed.names().into_iter().collect();
-    let in_layout: BTreeSet<&str> = expected.iter().map(|(n, _)| n.as_str()).collect();
+    let in_layout: BTreeSet<&str> = expected.iter().map(|(n, _, _)| n.as_str()).collect();
     if let Some(name) = in_layout.symmetric_difference(&listed).next() {
         return mismatch(format!(
             "`{name}` is in only one of the layout and the manifest"
@@ -126,12 +139,8 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
             "`{name}` is in only one of the file and the manifest"
         ));
     }
-    let dtype = match manifest.dtype {
-        WeightDtype::F16 => Dtype::F16,
-        WeightDtype::F32 => Dtype::F32,
-    };
     let mut table = Sha256::new();
-    for (name, shape) in &expected {
+    for (name, shape, dtype) in &expected {
         let entry = &manifest.tensors[name];
         let view = parsed
             .tensor(name)
@@ -143,7 +152,7 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
                 entry.shape
             ));
         }
-        if view.dtype() != dtype {
+        if view.dtype() != *dtype {
             return mismatch(format!(
                 "`{name}` is {:?}, the manifest says {dtype:?}",
                 view.dtype()

@@ -4,7 +4,9 @@
 //! calls it at provisioning. It reads `config.json`, `generation_config.json`, `tokenizer.json`
 //! and the safetensors weights (one file or an index of shards), applies the layout of
 //! [`crate::layout`], rounds to the requested type (`half::f16::from_f32`, round to nearest
-//! even), and writes `weights.safetensors` and `manifest.json` with a sha256 per tensor.
+//! even; an INT8 export quantizes [`crate::layout::int8_products`] per row by
+//! [`crate::quant`] and stores each scale beside its weight), and writes `weights.safetensors`
+//! and `manifest.json` with a sha256 per tensor. The same snapshot gives the same bytes.
 //!
 //! [`snapshot`] holds the parts every snapshot exporter of the workspace shares (`ot-encoder`
 //! exports through them too).
@@ -14,7 +16,7 @@ mod hf;
 pub mod snapshot;
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use safetensors::{Dtype, View};
@@ -28,6 +30,7 @@ use crate::manifest::{
     WeightDtype,
 };
 use crate::st::StError;
+use crate::{layout, quant};
 
 /// An export that failed, with what failed.
 #[derive(Debug, Error)]
@@ -114,11 +117,14 @@ pub fn export_whisper(
     let source = provenance(model_dir, options)?;
     let weights = snapshot::HfWeights::open(model_dir, &["model.", ""], "encoder.conv1.weight")?;
     let tensors = convert::convert(&dims, &weights)?;
+    let int8: BTreeSet<String> = match options.dtype {
+        WeightDtype::I8 => layout::int8_products(&dims).into_iter().collect(),
+        WeightDtype::F16 | WeightDtype::F32 => BTreeSet::new(),
+    };
 
-    let mut stored = Vec::with_capacity(tensors.len());
+    let mut stored = Vec::with_capacity(tensors.len() + int8.len());
     let mut entries = BTreeMap::new();
-    for (name, shape, values) in tensors {
-        let tensor = Stored::new(options.dtype, shape, &values);
+    let mut keep = |name: String, tensor: Stored| {
         let sha256 = hex(&Sha256::digest(&tensor.bytes));
         entries.insert(
             name.clone(),
@@ -128,6 +134,17 @@ pub fn export_whisper(
             },
         );
         stored.push((name, tensor));
+    };
+    for (name, shape, values) in tensors {
+        if int8.contains(&name) {
+            let (q, scales) = quant::quantize_rows(&values, shape[1]);
+            keep(layout::qscale(&name), Stored::f32(vec![shape[0]], &scales));
+            keep(name, Stored::i8(shape, &q));
+        } else if options.dtype == WeightDtype::F32 {
+            keep(name, Stored::f32(shape, &values));
+        } else {
+            keep(name, Stored::f16(shape, &values));
+        }
     }
     let manifest = Manifest {
         format: MANIFEST_FORMAT.into(),
@@ -187,24 +204,31 @@ struct Stored {
 }
 
 impl Stored {
-    fn new(dtype: WeightDtype, shape: Vec<usize>, values: &[f32]) -> Self {
-        let (dtype, bytes) = match dtype {
-            WeightDtype::F32 => (
-                Dtype::F32,
-                values.iter().flat_map(|v| v.to_le_bytes()).collect(),
-            ),
-            WeightDtype::F16 => (
-                Dtype::F16,
-                values
-                    .iter()
-                    .flat_map(|v| half::f16::from_f32(*v).to_le_bytes())
-                    .collect(),
-            ),
-        };
+    fn f32(shape: Vec<usize>, values: &[f32]) -> Self {
         Self {
-            dtype,
+            dtype: Dtype::F32,
             shape,
-            bytes,
+            bytes: values.iter().flat_map(|v| v.to_le_bytes()).collect(),
+        }
+    }
+
+    /// Rounded to nearest even.
+    fn f16(shape: Vec<usize>, values: &[f32]) -> Self {
+        Self {
+            dtype: Dtype::F16,
+            shape,
+            bytes: values
+                .iter()
+                .flat_map(|v| half::f16::from_f32(*v).to_le_bytes())
+                .collect(),
+        }
+    }
+
+    fn i8(shape: Vec<usize>, values: &[i8]) -> Self {
+        Self {
+            dtype: Dtype::I8,
+            shape,
+            bytes: values.iter().flat_map(|v| v.to_le_bytes()).collect(),
         }
     }
 }

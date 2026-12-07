@@ -10,7 +10,7 @@ import axiosInstance from '$lib/axios';
 type RedactionStyle = 'label' | 'asterisks' | 'first_letter' | 'blur';
 
 /** How a redacted passage sounds in the audio you play and download. */
-export type AudioMaskStyle = 'mute' | 'tone';
+type AudioMaskStyle = 'mute' | 'tone';
 
 /** A user's redaction preferences. */
 export interface RedactionSettings {

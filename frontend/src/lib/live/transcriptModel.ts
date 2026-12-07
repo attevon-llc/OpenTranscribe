@@ -27,9 +27,9 @@ import {
   type SpeakerState,
 } from '$lib/live/speakerModel';
 
-export type { SpeakerChip, SpeakerIdentity, SpeakerSuggestion } from '$lib/live/speakerModel';
+export type { SpeakerChip } from '$lib/live/speakerModel';
 
-export interface Utterance {
+interface Utterance {
   utt: number;
   committed: readonly Word[];
   tail: readonly Word[];
@@ -61,7 +61,7 @@ export interface TranscriptState extends SpeakerState {
   lastSeq: number;
 }
 
-export interface LineWord {
+interface LineWord {
   text: string;
   start: number;
   end: number;

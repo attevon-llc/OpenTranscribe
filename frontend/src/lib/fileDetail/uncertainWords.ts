@@ -15,7 +15,7 @@ import type { WordTimings } from './segmentWords';
 export const UNCERTAIN_WORD_HIGHLIGHT = 'ot-low-conf';
 
 /** A word scoring below this is underlined. */
-export const UNCERTAIN_BELOW = 0.5;
+const UNCERTAIN_BELOW = 0.5;
 
 export interface UncertainWordsOptions {
   /** The element holding the rendered segments (`[data-segment-id]`). */

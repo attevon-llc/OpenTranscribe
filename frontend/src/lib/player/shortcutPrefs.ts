@@ -9,7 +9,7 @@
  */
 import { createStoredFlag } from '$lib/utils/storedFlag';
 
-export const SINGLE_KEY_SHORTCUTS_KEY = 'opentr:singleKeyShortcuts';
+const SINGLE_KEY_SHORTCUTS_KEY = 'opentr:singleKeyShortcuts';
 
 const flag = createStoredFlag(SINGLE_KEY_SHORTCUTS_KEY, true);
 

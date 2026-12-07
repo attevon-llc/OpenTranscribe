@@ -20,7 +20,7 @@ export interface WaterfallRow {
   widthPct: number;
 }
 
-export const MIN_BAR_PCT = 0.5;
+const MIN_BAR_PCT = 0.5;
 
 export function buildWaterfall(records: StageRecord[]): { rows: WaterfallRow[]; totalMs: number } {
   if (!records.length) return { rows: [], totalMs: 0 };
@@ -58,7 +58,7 @@ export function formatStageMs(ms: number): string {
 
 const OTHER_STAGE_LABEL_KEY = 'fileProcessing.waterfall.stage.other';
 
-export const STAGE_LABEL_KEYS: Record<string, string> = {
+const STAGE_LABEL_KEYS: Record<string, string> = {
   queue: 'fileProcessing.waterfall.stage.queue',
   fetch: 'fileProcessing.waterfall.stage.fetch',
   decode: 'fileProcessing.waterfall.stage.decode',
@@ -82,7 +82,7 @@ export function stageLabelKey(stage: string): string {
 }
 
 /** The device a stage ran on (`pipeline_stage_record.device`, CHECK `cpu`/`gpu`). */
-export const DEVICE_LABEL_KEYS: Record<string, string> = {
+const DEVICE_LABEL_KEYS: Record<string, string> = {
   cpu: 'fileProcessing.waterfall.device.cpu',
   gpu: 'fileProcessing.waterfall.device.gpu',
 };

@@ -79,6 +79,7 @@ export async function purgeTenantDataCaches(): Promise<void> {
  * - Presigned media URL cache
  * - In-memory notification panel
  * - Recording blob (if in progress)
+ * - Live session (socket, microphone, transcript, pending speaker identities)
  * - Previous upload values (localStorage)
  */
 export async function clearUserState(): Promise<void> {
@@ -105,6 +106,11 @@ export async function clearUserState(): Promise<void> {
     import('$stores/supportSession').then(({ supportSession }) => supportSession.end('logout')),
     import('$stores/groups').then(({ groupsStore }) => groupsStore.reset()),
     import('$stores/downloads').then(({ downloadStore }) => downloadStore.reset()),
+    // A live session in progress belongs to the user who started it: close its socket and
+    // microphone (resetLive) and empty the transcript, speaker suggestions and unsaved
+    // identity choices (the store's own reset, so it also holds if the controller import fails).
+    import('$lib/live/sessionController').then(({ resetLive }) => resetLive()),
+    import('$stores/liveSession').then(({ dispatchLive }) => dispatchLive({ type: 'reset' })),
     import('$stores/notificationsPanel').then(({ clearAllNotifications }) =>
       clearAllNotifications()
     ),

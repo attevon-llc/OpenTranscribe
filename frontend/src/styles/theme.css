@@ -414,6 +414,8 @@
   --player-buffer: rgba(255, 255, 255, 0.45);
   --player-caption-bg: rgba(0, 0, 0, 0.78);
   --player-caption-speaker: #ffe58a;
+  /* Caption size multiplier (S/M/L/XL = 1/1.25/1.5/2); CaptionOverlay sets the chosen step inline. */
+  --caption-scale: 1;
 
   /* Font stacks */
   --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;

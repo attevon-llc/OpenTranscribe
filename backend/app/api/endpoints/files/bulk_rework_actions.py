@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.files.bulk_action_handlers import BulkActionResult
 from app.core.env import env_bool
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
+from app.core.pipeline_stages import ReprocessStage
 from app.models.media import FileStatus
 from app.services import system_settings_service
 from app.services.file_route_queries import get_file_by_id
@@ -94,7 +95,7 @@ def _handle_reprocess_action(
     file_uuid: str,
     file_id: int,
     is_admin: bool,
-    stages: list[str] | None = None,
+    stages: list[ReprocessStage] | None = None,
     min_speakers: int | None = None,
     max_speakers: int | None = None,
     num_speakers: int | None = None,

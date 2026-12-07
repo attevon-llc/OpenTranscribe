@@ -39,6 +39,7 @@ from app.api.endpoints.files.bulk_trash_actions import TRASH_BULK_ACTIONS
 from app.api.endpoints.files.bulk_trash_actions import handle_trash_action
 from app.api.endpoints.files.crud import get_media_file_by_uuid
 from app.core.exceptions import DomainError
+from app.core.pipeline_stages import ReprocessStage
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.base import get_db
@@ -77,7 +78,7 @@ class BulkActionRequest(BaseModel):
     # Must be set for add_tag / remove_tag; ignored by every other action.
     tag_name: str | None = None
     # Selective reprocessing (optional, used when action='reprocess')
-    stages: list[str] = Field(default_factory=list)
+    stages: list[ReprocessStage] = Field(default_factory=list)
     min_speakers: int | None = None
     max_speakers: int | None = None
     num_speakers: int | None = None
@@ -113,7 +114,7 @@ def _process_single_file_action(
     is_admin: bool,
     bypass: PlatformBypass,
     reset_retry_count: bool,
-    stages: list[str] | None = None,
+    stages: list[ReprocessStage] | None = None,
     min_speakers: int | None = None,
     max_speakers: int | None = None,
     num_speakers: int | None = None,

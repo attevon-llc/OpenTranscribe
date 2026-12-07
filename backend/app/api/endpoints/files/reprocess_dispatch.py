@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from collections.abc import Sequence
 
 from sqlalchemy.orm import Session
 
@@ -214,7 +215,7 @@ def _dispatch_manual_rediarize(
 
 def dispatch_selective_tasks(
     file_uuid: str,
-    stages: list[str],
+    stages: Sequence[str],
     min_speakers: int | None = None,
     max_speakers: int | None = None,
     num_speakers: int | None = None,

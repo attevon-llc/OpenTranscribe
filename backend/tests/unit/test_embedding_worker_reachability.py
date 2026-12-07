@@ -1,21 +1,15 @@
-"""Issue #660: `celery-cpu-worker` must be an accounted-for consumer of the
-diar-native sidecar, not silently absent from any wiring inventory.
+"""Issue #660: `celery-cpu-worker` must be an accounted-for consumer of the engine, not silently
+absent from any wiring inventory.
 
-`test_diar_native_overlay_wiring.py` (#655) enumerates workers that can run a
-*diarization* queue against the services `docker-compose.diar-native.yml`
-patches with ``DIAR_NATIVE_URL``. That inventory is deliberately not extended
-here: speaker-EMBEDDING extraction (``extract_speaker_embeddings``, issue #571)
-routes to ``CeleryQueues.CPU`` — NOT the `gpu`/`gpu-transcribe`/`gpu-diarize`
-queues #655 tracks — and reaches the sidecar by a completely different
-mechanism: the coded default URL in ``diarizer_native.py``
-(``http://diar-native:8701``) plus ``env_file: .env``, resolved by Docker DNS.
-No overlay ``environment:`` patch is involved, so a scan for `DIAR_NATIVE_URL`
-in the overlay's YAml would (correctly) find nothing and (incorrectly) read as
-"unwired".
+`test_engine_wiring_reaches_every_diarize_worker.py` (#655) enumerates workers that can run a
+*diarization* queue and checks they carry ``OT_ENGINE_URL``. That inventory is deliberately not
+extended here: speaker-EMBEDDING extraction (``extract_speaker_embeddings``, issue #571) routes to
+``CeleryQueues.CPU`` — NOT the `gpu`/`gpu-transcribe`/`gpu-diarize` queues #655 tracks. A scan
+for the diarize queues would (correctly) not list it and (incorrectly) read as "unwired".
 
 This is the gist's misnamed service, corrected: `celery-embedding-worker`
 (``-Q embedding``) is search-indexing (sentence-transformers), and has nothing
-to do with speaker embeddings or the sidecar.
+to do with speaker embeddings or the engine.
 """
 
 from __future__ import annotations
@@ -33,14 +27,13 @@ EMBEDDING_CAPABLE_QUEUES = {"cpu"}
 
 QUEUE_FLAG_RE = re.compile(r"-Q\s+(\S+)")
 
-#: Services reachable from the sidecar by DNS + coded default + env_file,
-#: rather than an overlay environment patch — each with the reason it needs
-#: no `docker-compose.diar-native.yml` entry of its own.
-DNS_REACHABLE: dict[str, str] = {
+#: Speaker-embedding-capable services, each with the reason it is wired to the engine even
+#: though it consumes none of the diarization queues.
+EMBEDDING_WORKERS: dict[str, str] = {
     "celery-cpu-worker": (
         "extract_speaker_embeddings routes to CeleryQueues.CPU, served by "
         "celery-cpu-worker (`-Q cpu,utility,cpu-transcribe`). It reaches the "
-        "engine through docker-compose.yml's DIAR_NATIVE_URL=http://ot-engine:8710 "
+        "engine through docker-compose.yml's OT_ENGINE_URL=http://ot-engine:8710 "
         "and the internal secret, like every worker. Under --lite this is the "
         "ONLY speaker-embedding-capable worker (issue #660); the gpu queue "
         "has zero consumers there (both GPU workers are replicas: 0)."
@@ -80,17 +73,17 @@ def test_every_speaker_embedding_capable_worker_is_listed_or_exempt():
         "regex or the scanned compose file is stale; this must not silently "
         "pass with zero matches"
     )
-    unlisted = capable - set(DNS_REACHABLE)
+    unlisted = capable - set(EMBEDDING_WORKERS)
     assert not unlisted, (
         f"these celery workers can run extract_speaker_embeddings "
-        f"({sorted(unlisted)}) but are not accounted for in DNS_REACHABLE — "
-        f"under --lite this task has nowhere documented to reach the sidecar"
+        f"({sorted(unlisted)}) but are not accounted for in EMBEDDING_WORKERS — "
+        f"under --lite this task has nowhere documented to reach the engine"
     )
 
 
 def test_celery_cpu_worker_is_present_under_the_lite_overlay_too():
     """The service must still exist (re-imaged, not removed) once docker-compose.lite.yml
-    is layered on — the DNS_REACHABLE claim is worthless if lite drops the service."""
+    is layered on — the EMBEDDING_WORKERS claim is worthless if lite drops the service."""
     lite_doc = _load_compose(REPO_ROOT / "docker-compose.lite.yml")
     assert "celery-cpu-worker" in (lite_doc.get("services") or {}), (
         "docker-compose.lite.yml no longer re-images celery-cpu-worker — the "
@@ -107,19 +100,18 @@ def test_celery_cpu_worker_is_present_under_the_lite_overlay_too():
 def test_this_inventory_would_catch_a_removed_entry():
     """Guard the guard: an unlisted embedding-capable worker must fail the assertion."""
     capable = _embedding_capable_services(["docker-compose.yml"])
-    reachable_minus_cpu_worker = set(DNS_REACHABLE) - {"celery-cpu-worker"}
+    reachable_minus_cpu_worker = set(EMBEDDING_WORKERS) - {"celery-cpu-worker"}
     unlisted = capable - reachable_minus_cpu_worker
     assert "celery-cpu-worker" in unlisted, (
-        "removing celery-cpu-worker from DNS_REACHABLE did not surface it as "
+        "removing celery-cpu-worker from EMBEDDING_WORKERS did not surface it as "
         "unlisted — the detector cannot see this class of regression"
     )
 
 
-def test_the_embedding_path_needs_no_shared_volume_on_the_lite_worker():
-    """Load-bearing (#660): unlike /diarize, /embed_window carries its audio base64
-    in the request body (native_embedding_client.py). Do NOT mount diar-native-tmp
-    or transcription-temp onto celery-cpu-worker under lite — that would imply lite
-    diarizes, which asr/factory.py's cloud-ASR-only guard guarantees it does not."""
+def test_the_lite_worker_mounts_none_of_the_retired_scratch_volumes():
+    """Load-bearing (#660): the lite embedding worker reaches the engine over the network and
+    mounts no per-feature scratch volume; the retired `transcription-temp` volume must not come
+    back onto it, which would imply (incorrectly) that lite diarizes."""
     base_doc = _load_compose(REPO_ROOT / "docker-compose.yml")
     lite_doc = _load_compose(REPO_ROOT / "docker-compose.lite.yml")
     lite_cpu_worker = (lite_doc.get("services") or {}).get("celery-cpu-worker") or {}
@@ -127,9 +119,8 @@ def test_the_embedding_path_needs_no_shared_volume_on_the_lite_worker():
     # docker-compose.lite.yml does not declare a `volumes:` key for celery-cpu-worker
     # at all, so under compose's file-merge semantics the BASE service's `volumes:`
     # list stays in effect once `--lite` is layered on. Checking lite's own (absent)
-    # `volumes:` key — as this test used to — compares against "", which makes the
-    # forbidden-mount assertion below pass vacuously regardless of what's mounted.
-    # Guard that assumption explicitly, then check the list that's ACTUALLY effective.
+    # `volumes:` key would compare against "" and pass vacuously, so guard that
+    # assumption explicitly, then check the list that is ACTUALLY effective.
     assert "volumes" not in lite_cpu_worker, (
         "docker-compose.lite.yml now declares its own `volumes:` for celery-cpu-worker "
         "— under compose merge semantics that list REPLACES (not appends to) the base "
@@ -142,10 +133,7 @@ def test_the_embedding_path_needs_no_shared_volume_on_the_lite_worker():
         "celery-cpu-worker has no volumes at all in docker-compose.yml — the "
         "forbidden-mount check below would vacuously pass against an empty list"
     )
-    volume_text = "\n".join(effective_volumes)
-    for forbidden in ("diar-native-tmp", "transcription-temp"):
-        assert forbidden not in volume_text, (
-            f"celery-cpu-worker mounts '{forbidden}' (effective under --lite, since "
-            f"lite adds no volumes of its own) — the embedding path needs no shared "
-            f"volume; this implies (incorrectly) that lite diarizes"
-        )
+    assert "transcription-temp" not in "\n".join(effective_volumes), (
+        "celery-cpu-worker mounts 'transcription-temp' (effective under --lite, since lite "
+        "adds no volumes of its own)"
+    )

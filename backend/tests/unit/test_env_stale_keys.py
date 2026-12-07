@@ -111,15 +111,15 @@ def test_current_engine_shared_volume_path_is_not_flagged(tmp_path: Path):
 
 def test_gpu_scale_workers_exceeding_max_inflight_is_flagged(tmp_path: Path):
     out = _check_stale_env_values_snippet(
-        "GPU_SCALE_WORKERS=4\nDIAR_NATIVE_MAX_INFLIGHT=2\n", tmp_path
+        "GPU_SCALE_WORKERS=4\nOT_ENGINE_MAX_INFLIGHT=2\n", tmp_path
     )
     assert "GPU_SCALE_WORKERS=4" in out
-    assert "DIAR_NATIVE_MAX_INFLIGHT" in out
+    assert "OT_ENGINE_MAX_INFLIGHT" in out
 
 
 def test_gpu_scale_workers_within_max_inflight_is_not_flagged(tmp_path: Path):
     out = _check_stale_env_values_snippet(
-        "GPU_SCALE_WORKERS=2\nDIAR_NATIVE_MAX_INFLIGHT=2\n", tmp_path
+        "GPU_SCALE_WORKERS=2\nOT_ENGINE_MAX_INFLIGHT=2\n", tmp_path
     )
     assert out == ""
 
@@ -215,7 +215,7 @@ def test_check_stale_env_values_never_writes_to_the_env_file(tmp_path: Path):
     original = (
         "ENGINE_SHARED_VOLUME_PATH=/tmp/transcription\n"
         "GPU_SCALE_WORKERS=4\n"
-        "DIAR_NATIVE_MAX_INFLIGHT=2\n"
+        "OT_ENGINE_MAX_INFLIGHT=2\n"
         "BACKEND_LITE_IMAGE=davidamacey/opentranscribe-backend-lite:latest\n"
     )
     env_file.write_text(original)

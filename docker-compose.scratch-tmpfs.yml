@@ -11,19 +11,13 @@
 # concurrent handoff size is `inflight x largest_file`, independent of how many jobs are
 # queued behind it — a queued job costs only Celery/Postgres metadata until it is actually
 # dispatched, not scratch-volume bytes. So the tmpfs cap should be sized off
-# DIAR_NATIVE_MAX_INFLIGHT (.env.example default: 2) times a generous per-file ceiling for
+# OT_ENGINE_MAX_INFLIGHT (.env.example default: 2) times a generous per-file ceiling for
 # one in-flight preprocessed 16 kHz mono WAV (well under 1 GB even for multi-hour audio),
 # not off queue depth. The 2g default here covers 2 in-flight jobs with headroom; raise
-# SCRATCH_TMPFS_SIZE if DIAR_NATIVE_MAX_INFLIGHT is raised on a RAM-rich host.
+# SCRATCH_TMPFS_SIZE if OT_ENGINE_MAX_INFLIGHT is raised on a RAM-rich host.
 #
-# Issue #661 E2 makes this bound HONEST rather than aspirational: before the consolidation,
-# this tmpfs override only put the `<file_uuid>/` namespace's WAV in RAM — the engine
-# handoff WAV (`transcription-temp`, a separate volume this file never touched) and the
-# sidecar's own-copy fallback (`diar-native-tmp`, also untouched) stayed on disk
-# regardless, so a job's real peak footprint was never actually RAM-bound by this knob.
-# All three now live on this one volume, so the multiplier is `DIAR_NATIVE_MAX_INFLIGHT x
-# 2 x largest_file` — the `x2` is the own-copy fallback (``_post_own_copy``) transiently
-# holding BOTH the `engine/`-linked name and its own `diar/` copy at once, worst case.
+# The `<file_uuid>/` WAV and the engine's handoff WAV (`engine/`) live on this one volume (issue
+# #661 E2), so the multiplier is `OT_ENGINE_MAX_INFLIGHT x largest_file`.
 #
 # A FULL tmpfs fails the one job that overflows it with ENOSPC — loud, and scoped to that
 # job — rather than the host paging or the OOM killer picking a victim process, which is

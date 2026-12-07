@@ -1,7 +1,7 @@
 """The default search embedder is the engine's ``/v1/embeddings`` (RF-R4, owner decision FD-7).
 
 ``SEARCH_EMBEDDING_PROVIDER`` defaults to ``remote``. With no ``SEARCH_EMBEDDING_REMOTE_URLS`` the
-endpoint is the engine's HTTP listener (``DIAR_NATIVE_URL``) and the bearer token is the engine's
+endpoint is the engine's HTTP listener (``OT_ENGINE_URL``) and the bearer token is the engine's
 internal secret, read from its file, never an environment variable. An operator's own server
 (text-embeddings-inference, an explicit URL) is untouched, and never receives the engine's secret.
 """
@@ -33,8 +33,8 @@ def secret_file(tmp_path, monkeypatch):
 
 @pytest.fixture
 def configured(monkeypatch):
-    """Settings the endpoint reads, set one by one; ``DIAR_NATIVE_URL`` points at the engine."""
-    monkeypatch.setenv("DIAR_NATIVE_URL", ENGINE + "/")
+    """Settings the endpoint reads, set one by one; ``OT_ENGINE_URL`` points at the engine."""
+    monkeypatch.setenv("OT_ENGINE_URL", ENGINE + "/")
 
     def set_(urls: str = "", key: str = "") -> None:
         monkeypatch.setattr(endpoint.settings, "SEARCH_EMBEDDING_REMOTE_URLS", urls)

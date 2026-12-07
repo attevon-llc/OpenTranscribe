@@ -445,7 +445,7 @@ Multi-GPU scaling runs multiple parallel pipelines on one GPU:
 # The --gpu-scale flag is what enables scaling — GPU_SCALE_ENABLED in .env does
 # NOT turn it on (it only affects which GPU the system-stats display queries).
 GPU_SCALE_DEVICE_ID=2       # Which GPU to use (default: 2)
-GPU_SCALE_WORKERS=4         # Number of parallel workers (unset = derived from DIAR_NATIVE_MAX_INFLIGHT, which falls back to 2)
+GPU_SCALE_WORKERS=4         # Number of parallel workers (unset = derived from OT_ENGINE_MAX_INFLIGHT, which falls back to 2)
 
 # Start with GPU scaling
 ./opentr.sh start dev --gpu-scale
@@ -453,7 +453,7 @@ GPU_SCALE_WORKERS=4         # Number of parallel workers (unset = derived from D
 
 # Example: GPU 2 (A6000) runs 4 parallel workers; GPU 0/1 handle other tasks
 ```
-**Best for:** High file throughput — processes `GPU_SCALE_WORKERS` videos simultaneously on one GPU. Keep it at or below `DIAR_NATIVE_MAX_INFLIGHT` (the engine's concurrent diarization requests), or the extra jobs just queue on the engine.
+**Best for:** High file throughput — processes `GPU_SCALE_WORKERS` videos simultaneously on one GPU. Keep it at or below `OT_ENGINE_MAX_INFLIGHT` (the engine's concurrent diarization requests), or the extra jobs just queue on the engine.
 
 > 📖 **Deployment reference:** For a full table of every deployment type and its exact `./opentr.sh` command — plus the first-init healthcheck model, the cross-worker scratch-volume contract, both GPU modes, the security posture (loopback infra ports, `no-new-privileges`, secret generation), and the NAS/NVMe storage overlay — see the [Deployment Configuration](docs-site/docs/operations/deployment-configuration.md) operations guide.
 

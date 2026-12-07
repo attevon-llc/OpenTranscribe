@@ -3571,7 +3571,7 @@ case "$1" in
     add_nas_overlay
 
     # The engine's secret, models directory and GPU file. The workers' engine wiring is in
-    # docker-compose.yml, so a rebuilt worker always keeps DIAR_NATIVE_URL and the secret.
+    # docker-compose.yml, so a rebuilt worker always keeps OT_ENGINE_URL and the secret.
     engine_configure
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as

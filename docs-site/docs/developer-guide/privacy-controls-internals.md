@@ -64,10 +64,9 @@ working in, so a settings page never shows a speaker-recognition step as enabled
 organization forbids it. A real recording is judged in the organization stored on its own row,
 whichever organization the person who started the job has active.
 
-Two behaviors are independent of the switches. First, the gender comparison is never added to the
+One behavior is independent of the switches: the gender comparison is never added to the
 speaker-name prompt for a **remote** LLM provider, even when gender inference is on; a local model
-(a loopback, private-network or compose-hostname endpoint) still receives it. Second, the
-`DIAR_NATIVE_GENDER` environment switch of the diarization sidecar remains an additional hard off.
+(a loopback, private-network or compose-hostname endpoint) still receives it.
 
 **What stays visible.** Named speaker profiles, avatars, speaker assignments that a person verified
 and genders that a person confirmed are user assertions, not inferred data. Switching a layer off

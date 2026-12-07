@@ -51,7 +51,7 @@ def test_the_base_worker_carries_no_device_or_model_knob():
 
 def test_the_base_file_hands_the_redaction_worker_the_engine():
     env = _env(_services("docker-compose.yml")["celery-redaction"])
-    assert env["DIAR_NATIVE_URL"] == "http://ot-engine:8710"
+    assert env["OT_ENGINE_URL"] == "http://ot-engine:8710"
     assert env["OT_ENGINE_INTERNAL_SECRET_FILE"] == "/run/secrets/ot_engine_internal_secret"
 
 

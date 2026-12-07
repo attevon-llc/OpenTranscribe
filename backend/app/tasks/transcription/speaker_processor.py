@@ -433,10 +433,8 @@ def apply_sidecar_gender_for_user(
     honoured here, at the write (issue #1200): "speaker attribute detection" and "gender
     detection" must both be on for the file's owner, AND the privacy policy (platform,
     instance, organization; issue #1280) must allow it for the file's organization. A
-    verdict that arrives while any of those is off is dropped, not stored: the sidecar may
-    have been asked before the switch flipped, and the switch is the authority. The
-    diarizer's own ``DIAR_NATIVE_GENDER`` env switch stays an additional hard off (nothing
-    arrives in ``speaker_gender`` when it is off).
+    verdict that arrives while any of those is off is dropped, not stored: the engine may
+    have been asked before the switch flipped, and the switch is the authority.
     """
     if not speaker_gender:
         return 0

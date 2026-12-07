@@ -386,7 +386,7 @@ Only the seven models listed under Available Models can be selected. A model tha
 
 `SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed. Since v0.8.0 the default is
 `remote`, and with `SEARCH_EMBEDDING_REMOTE_URLS` left blank the server is the engine's own
-OpenAI-compatible `POST /v1/embeddings` (the engine at `DIAR_NATIVE_URL`, authenticated with the
+OpenAI-compatible `POST /v1/embeddings` (the engine at `OT_ENGINE_URL`, authenticated with the
 engine's internal secret file; no ML Commons model is registered and no libtorch model is
 downloaded). `opensearch` is the legacy path described above, kept for an install that chooses
 it. To use your own server instead, list its URLs in `SEARCH_EMBEDDING_REMOTE_URLS` (and its key

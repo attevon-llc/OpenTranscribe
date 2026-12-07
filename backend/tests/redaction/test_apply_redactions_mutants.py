@@ -14,7 +14,7 @@ afternoon:
   Any value failing ``style not in VALID_STYLES`` is immediately normalised back
   to ``"label"``, so a corrupted default repairs itself one line later.
 * The fallback ``style = "label"`` → ``None`` / ``"LABEL"`` / ``"XXlabelXX"``
-  (7, 8, 9). ``_placeholder`` dispatches on ``asterisks`` / ``first_letter`` /
+  (7, 8, 9). ``placeholder`` dispatches on ``asterisks`` / ``first_letter`` /
   ``blur`` and **falls through to the label form for anything else**, including
   ``None``.
 * ``not text or not spans`` → ``and`` (3). With ``and``, a non-empty text with no
@@ -79,7 +79,7 @@ def test_an_unrecognised_style_falls_back_to_label(bogus: str) -> None:
 
     The case-variant inputs matter: the check is
     a membership test, so ``"LABEL"`` is NOT valid and must be normalised — a
-    fallback that assigned ``None`` would reach `_placeholder` with a style it
+    fallback that assigned ``None`` would reach `placeholder` with a style it
     cannot dispatch.
 
     Whatever it does, it must still MASK: the failure that matters here is not a

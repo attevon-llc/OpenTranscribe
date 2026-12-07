@@ -292,7 +292,7 @@ def shift_offsets_through_masks(
         (s for s in (_coerce(raw) for raw in applied) if s is not None),
         key=lambda s: s.char_start,
     )
-    deltas = [len(_placeholder(text, s, style)) - (s.char_end - s.char_start) for s in spans]
+    deltas = [len(placeholder(text, s, style)) - (s.char_end - s.char_start) for s in spans]
     out: list[tuple[int, int] | None] = []
     for start, end in offsets:
         shift = 0

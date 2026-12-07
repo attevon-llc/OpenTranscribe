@@ -122,6 +122,8 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/playback_migration.py::retire_legacy_playback_renditions",
             "tasks/playback_migration.py::backfill_playback_profiles",
             "tasks/playback_purge.py::purge_playback_cache_task",
+            "tasks/playback_pre_render.py::pre_render_playback",
+            "tasks/playback_pre_render.py::backfill_pre_render_playback",
             "tasks/privacy_label_resync_task.py::privacy_label_resync_task",
             "tasks/reindex_task.py::reindex_transcripts_task",
             "tasks/reindex_task.py::reindex_batch_task",

@@ -148,6 +148,12 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "One HTTP DELETE to the engine's playback cache; it never constructs an Engine stage, "
         "so no checkpoint is reachable."
     ),
+    "app.tasks.playback_pre_render::media.pre_render_playback": (
+        "One short step per run (register, poll, store a finished render) through "
+        "services/playback/pre_render_service.advance; the engine renders out of process, the "
+        "task constructs no Engine stage, has no generic except and never sets a file's status, "
+        "so no checkpoint is reachable and an interrupted run is simply redelivered."
+    ),
     "app.tasks.speaker_clustering::speaker.recluster_all": (
         "Corpus-wide variant of speaker.cluster_for_file — same embedding/OpenSearch-only call "
         "graph, no engine stage."

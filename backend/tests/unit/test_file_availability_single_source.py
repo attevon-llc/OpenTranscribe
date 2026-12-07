@@ -86,6 +86,11 @@ ALLOWED: dict[str, str] = {
         "and still hides quarantined ones from callers the quarantine hides them from."
     ),
     "services/trash_purge.py": _DESTROY,
+    "utils/stuck_file_recovery.py::_candidates": (
+        "LOADS is_quarantined (load_only, not a filter) so apply_processing_status, the takedown "
+        "action, can report it on a promoted file without a lazy load per row; which rows are "
+        "recovered is decided by status, not availability."
+    ),
     "api/endpoints/files/trash.py::_row": (
         "REPORTS deleted_at on a trash list row the trash lookup already selected."
     ),

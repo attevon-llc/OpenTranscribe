@@ -19,16 +19,21 @@ fn config(min_silence_ms: u32, rule2_silence_s: f32) -> EndpointConfig {
     }
 }
 
-/// The index of every window on which an endpoint fired, with the rule.
+/// The index of every window on which an endpoint fired, with the rule. As an engine does,
+/// `decoded` is cleared once an endpoint has ended the utterance that held the decoded word.
 fn endpoints(
     ep: &mut Endpointer,
     probs: impl Iterator<Item = f32>,
-    decoded: bool,
+    mut decoded: bool,
 ) -> Vec<(usize, Rule)> {
-    probs
-        .enumerate()
-        .filter_map(|(i, p)| ep.push(p, decoded).endpoint.map(|r| (i, r)))
-        .collect()
+    let mut fired = Vec::new();
+    for (i, p) in probs.enumerate() {
+        if let Some(rule) = ep.push(p, decoded).endpoint {
+            fired.push((i, rule));
+            decoded = false;
+        }
+    }
+    fired
 }
 
 #[test]

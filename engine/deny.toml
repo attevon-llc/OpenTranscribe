@@ -61,6 +61,14 @@ confidence-threshold = 0.9
 crate = "ar_archive_writer"
 allow = ["Apache-2.0 WITH LLVM-exception"]
 
+# xxhash-rust is a required dependency of redis (its client-side cache and cluster slot hashing),
+# which the live sessions use for single-use token ids and the revocation channel. BSL-1.0 (Boost)
+# is OSI-approved and permissive, and unlike MIT it asks for no notice in binary distributions.
+# Added 2026-12-06 with redis 1.8.4 (L4-A); retired if redis drops it or it is relicensed.
+[[licenses.exceptions]]
+crate = "xxhash-rust"
+allow = ["BSL-1.0"]
+
 [licenses.private]
 # Workspace crates are `publish = false`, so their own AGPL-3.0-or-later (D18) is not checked
 # against the list above.

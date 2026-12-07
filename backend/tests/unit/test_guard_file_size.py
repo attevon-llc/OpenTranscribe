@@ -239,6 +239,7 @@ def test_tighten_never_adds_a_new_violation(tmp_path: Path) -> None:
         "frontend/src/lib/i18n/locales/en.ts",
         "backend/alembic/versions/v1_big.py",
         "backend/mutants/m.py",
+        "backend/app/engine_client/_gen/engine_pb2_grpc.py",
         "node_modules/pkg/a.js",
         "docs/other.py",
         "frontend/src/lib/a.json",

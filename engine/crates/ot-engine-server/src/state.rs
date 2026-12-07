@@ -106,4 +106,7 @@ pub struct Shared {
     pub not_ready: Option<String>,
     /// The models served over the Open Inference Protocol v2.
     pub oip: crate::oip::Repository,
+    /// The live sequence slots, when live sessions are configured.
+    pub live_slots:
+        Option<ot_engine_live::slots::SlotTable<ot_engine_live::protocol::LiveEngineKind>>,
 }

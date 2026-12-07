@@ -25,6 +25,7 @@ use prometheus_client::registry::Registry;
 
 use crate::admission::RejectReason;
 use crate::class::Class;
+use crate::live_metrics::LiveMetrics;
 use crate::stage::StageName;
 use crate::transfer::{Direction, HostMemory, TransferKind};
 
@@ -447,6 +448,8 @@ pub struct EngineMetrics {
     pub gpu_utilization_ratio: FloatGauge,
     /// `ot_engine_gpu_memory_used_bytes`.
     pub gpu_memory_used_bytes: Gauge<i64, AtomicI64>,
+    /// The `ot_engine_live_*` families (Wave 4).
+    pub live: LiveMetrics,
 }
 
 impl EngineMetrics {
@@ -497,6 +500,7 @@ impl EngineMetrics {
             vram_overrun: Family::default(),
             gpu_utilization_ratio: FloatGauge::default(),
             gpu_memory_used_bytes: Gauge::default(),
+            live: LiveMetrics::default(),
         }
     }
 
@@ -505,6 +509,7 @@ impl EngineMetrics {
         self.register_decode(r);
         self.register_models(r);
         self.register_gpu(r);
+        self.live.register(r);
         r.register(
             "config",
             "Active profile, config hash and engine version",
@@ -688,6 +693,7 @@ impl EngineMetrics {
 
     /// Creates the zero series of every small label space (module docs).
     fn prefill(&self) {
+        self.live.prefill();
         for &outcome in JobOutcome::ALL {
             drop(self.jobs.get_or_create(&OutcomeLabels { outcome }));
         }

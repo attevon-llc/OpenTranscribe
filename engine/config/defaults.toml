@@ -384,3 +384,32 @@ upload_dir = "/var/lib/ot-engine/spool/uploads"
 # Largest file the facade accepts, bytes (1 GiB); a larger one is refused with 413 while it
 # streams in. OpenAI's own limit is 25 MB; recordings sent to a self-hosted engine run longer.
 max_upload_bytes = 1073741824
+
+[live]
+# Live sessions (Wave 4 plan, docs/design/v080_opt_wave4_plan.md sections 3.9 and 4.3). The
+# user-facing switches (live.enabled, per-user cap, engine choice) are DB-backed settings on the
+# API; these are the engine's infrastructure. Every slot count 0 means no live route at all.
+# This engine's routable name: the `eng` claim of its live tokens and the <engine> of the
+# same-origin proxy path /engine/<engine>/v1/live (a-z, 0-9, -): the engine's host name on the
+# compose network, which the API reads from DIAR_NATIVE_URL and nginx resolves.
+engine_name = "ot-engine"
+# Sequence slots (one per session for its whole life, no queue: a session that finds none is
+# told `busy`). The GPU profiles set their measured capacity (G0 rows S6 and S6b).
+max_streams = 0
+# Re-decode sessions per engine (Parakeet, Whisper).
+max_redecode_sessions = { parakeet = 0, whisper = 0 }
+# No audio from the socket for this long ends the session `idle` and frees its slot.
+max_session_idle_ms = 30000
+# Seconds of audio in each session's PCM ring; a consumer further behind skips the oldest span
+# for ASR and diarization only (the archive keeps every sample).
+ring_s = 30
+# Origins allowed to open a live socket; the SPA's own origin. Exact match.
+allowed_origins = ["http://localhost:5173"]
+# The API's Ed25519 public keys, one <kid>.pub.pem each, mounted read-only (scripts/lib/live_keys.sh).
+keys_dir = "/run/live-keys"
+# The API's internal LiveControl endpoint (internal network only).
+control_url = "http://internal-rpc:8720"
+# Redis: single-use token ids (SET NX EX) and the live_control revocation channel.
+redis_url = "redis://redis:6379/0"
+# File holding the Redis password ("" for none).
+redis_password_file = ""

@@ -1,0 +1,1064 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LiveWire",
+  "description": "The whole protocol, the root of the exported schema.",
+  "type": "object",
+  "properties": {
+    "client": {
+      "description": "A text frame from the client.",
+      "$ref": "#/$defs/ClientMsg"
+    },
+    "server": {
+      "description": "A text frame from the server.",
+      "$ref": "#/$defs/ServerFrame"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "client",
+    "server"
+  ],
+  "$defs": {
+    "AudioFormat": {
+      "description": "Audio encoding of the binary frames; v1 has one.",
+      "oneOf": [
+        {
+          "description": "Signed 16-bit little-endian PCM, mono.",
+          "type": "string",
+          "const": "pcm_s16le"
+        }
+      ]
+    },
+    "Band": {
+      "description": "Confidence band of a suggestion.",
+      "oneOf": [
+        {
+          "description": "HIGH band.",
+          "type": "string",
+          "const": "high"
+        },
+        {
+          "description": "MEDIUM band.",
+          "type": "string",
+          "const": "medium"
+        }
+      ]
+    },
+    "BusyReason": {
+      "description": "Why the engine answered `busy`.",
+      "oneOf": [
+        {
+          "description": "No free sequence slot.",
+          "type": "string",
+          "const": "live_slots"
+        },
+        {
+          "description": "No VRAM for the session.",
+          "type": "string",
+          "const": "vram"
+        },
+        {
+          "description": "The model is still loading.",
+          "type": "string",
+          "const": "model_loading"
+        }
+      ]
+    },
+    "Captions": {
+      "description": "When captions are shown (the token's `txt`).",
+      "oneOf": [
+        {
+          "description": "`partial` and `final` are sent.",
+          "type": "string",
+          "const": "live"
+        },
+        {
+          "description": "No text events; speaker events still are.",
+          "type": "string",
+          "const": "after_session"
+        }
+      ]
+    },
+    "ClientMsg": {
+      "description": "A text frame from the browser.",
+      "oneOf": [
+        {
+          "description": "Opens the session; must arrive within 5 s of the upgrade.",
+          "type": "object",
+          "properties": {
+            "engine": {
+              "description": "The engine asked for.",
+              "$ref": "#/$defs/EngineChoice"
+            },
+            "format": {
+              "description": "Must be `pcm_s16le`.",
+              "$ref": "#/$defs/AudioFormat"
+            },
+            "frame_ms": {
+              "description": "The client's frame duration, ms (20–200).",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "language": {
+              "description": "BCP-47 language or `auto`.",
+              "type": "string"
+            },
+            "lookahead_ms": {
+              "description": "Look-ahead the client accepts for partials, ms.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "sample_rate": {
+              "description": "Must be [`SAMPLE_RATE`].",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "start"
+            },
+            "v": {
+              "description": "Protocol version; must be [`VERSION`].",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "v",
+            "language",
+            "engine",
+            "lookahead_ms",
+            "sample_rate",
+            "format",
+            "frame_ms"
+          ]
+        },
+        {
+          "description": "Clock probe; answered with a server `clock` event.",
+          "type": "object",
+          "properties": {
+            "t0_us": {
+              "description": "Client send time, Unix µs.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "clock"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "t0_us"
+          ]
+        },
+        {
+          "description": "The user confirmed (or cleared) an identity for a generic speaker through the Python API.",
+          "type": "object",
+          "properties": {
+            "profile_uuid": {
+              "description": "The confirmed profile, or `null` to clear.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "speaker": {
+              "description": "Generic speaker number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "pin"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "speaker"
+          ]
+        },
+        {
+          "description": "Ends the session normally. A struct variant so that `deny_unknown_fields` holds for it\ntoo (serde ignores extra fields beside the tag of a unit variant).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "stop"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "CommitPolicy": {
+      "description": "How the session's ASR commits words.",
+      "oneOf": [
+        {
+          "description": "The streaming model's own finals.",
+          "type": "string",
+          "const": "streaming"
+        },
+        {
+          "description": "Re-decode with LocalAgreement-2.",
+          "type": "string",
+          "const": "local_agreement2"
+        },
+        {
+          "description": "No ASR (diarization only).",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "DegradedWhat": {
+      "description": "What a `degraded` event reports.",
+      "oneOf": [
+        {
+          "description": "Partials were not produced for a span.",
+          "type": "string",
+          "const": "partials_skipped"
+        },
+        {
+          "description": "A span was skipped for ASR and diarization (the archive kept it).",
+          "type": "string",
+          "const": "asr_skipped"
+        },
+        {
+          "description": "No ASR engine serves the language; diarization only.",
+          "type": "string",
+          "const": "no_engine_for_language"
+        }
+      ]
+    },
+    "EndReason": {
+      "description": "Why a session ended.",
+      "oneOf": [
+        {
+          "description": "The client sent `stop`.",
+          "type": "string",
+          "const": "client_stop"
+        },
+        {
+          "description": "`max_s` reached.",
+          "type": "string",
+          "const": "max_duration"
+        },
+        {
+          "description": "No audio for `live.max_session_idle_ms`.",
+          "type": "string",
+          "const": "idle"
+        },
+        {
+          "description": "Revoked on `live_control`.",
+          "type": "string",
+          "const": "revoked"
+        },
+        {
+          "description": "The engine is shutting down.",
+          "type": "string",
+          "const": "engine_shutdown"
+        },
+        {
+          "description": "The socket or the reader was lost.",
+          "type": "string",
+          "const": "client_lost"
+        }
+      ]
+    },
+    "EngineChoice": {
+      "description": "The engine the client asks for in `start`.",
+      "oneOf": [
+        {
+          "description": "The engine picks from the token's `engs` (resolution table in `asr`).",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "The NVIDIA streaming model.",
+          "type": "string",
+          "const": "nvidia_streaming"
+        },
+        {
+          "description": "Parakeet re-decode.",
+          "type": "string",
+          "const": "parakeet"
+        },
+        {
+          "description": "Whisper re-decode.",
+          "type": "string",
+          "const": "whisper"
+        }
+      ]
+    },
+    "IdentityDisplay": {
+      "description": "How a HIGH match is shown (D17; the token's `idp`).",
+      "oneOf": [
+        {
+          "description": "HIGH shows the name, marked unconfirmed.",
+          "type": "string",
+          "const": "name_unconfirmed"
+        },
+        {
+          "description": "Every match is a suggestion needing a click.",
+          "type": "string",
+          "const": "suggestion_only"
+        }
+      ]
+    },
+    "LatencyClass": {
+      "description": "Expected latency of the chosen engine.",
+      "oneOf": [
+        {
+          "description": "Streaming.",
+          "type": "string",
+          "const": "low"
+        },
+        {
+          "description": "Parakeet re-decode.",
+          "type": "string",
+          "const": "medium"
+        },
+        {
+          "description": "Whisper re-decode.",
+          "type": "string",
+          "const": "high"
+        }
+      ]
+    },
+    "Limits": {
+      "description": "Limits announced in `ready`.",
+      "type": "object",
+      "properties": {
+        "max_frame_ms": {
+          "description": "Largest audio frame, ms.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "max_s": {
+          "description": "Hard session duration, s.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "send_buffer_ms": {
+          "description": "Audio the client may keep unsent, ms.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "max_s",
+        "max_frame_ms",
+        "send_buffer_ms"
+      ]
+    },
+    "LiveEngineKind": {
+      "description": "A live ASR engine a session can run on.",
+      "oneOf": [
+        {
+          "description": "The NVIDIA streaming model (D3, opt-in).",
+          "type": "string",
+          "const": "nvidia_streaming"
+        },
+        {
+          "description": "Parakeet, re-decoded with LocalAgreement-2.",
+          "type": "string",
+          "const": "parakeet"
+        },
+        {
+          "description": "Whisper, re-decoded with LocalAgreement-2.",
+          "type": "string",
+          "const": "whisper"
+        }
+      ]
+    },
+    "RelabelReason": {
+      "description": "Why a speaker number changed.",
+      "oneOf": [
+        {
+          "description": "Periodic consolidation.",
+          "type": "string",
+          "const": "consolidation"
+        },
+        {
+          "description": "Two speakers merged.",
+          "type": "string",
+          "const": "merge"
+        }
+      ]
+    },
+    "ServerFrame": {
+      "description": "What goes on the wire: an event with its sequence number and emission time.",
+      "type": "object",
+      "properties": {
+        "seq": {
+          "description": "Strictly increasing per session.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "t": {
+          "description": "Session seconds at emission.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "Sent once after `start`.",
+          "type": "object",
+          "properties": {
+            "captions": {
+              "description": "When captions are shown.",
+              "$ref": "#/$defs/Captions"
+            },
+            "commit_policy": {
+              "description": "How words are committed.",
+              "$ref": "#/$defs/CommitPolicy"
+            },
+            "engine": {
+              "description": "The ASR engine, or `null` when the session is diarization only.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LiveEngineKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "engine_reason": {
+              "description": "Why that engine (the `auto` resolution row, or `requested`).",
+              "type": "string"
+            },
+            "identity_display": {
+              "description": "How identities are shown.",
+              "$ref": "#/$defs/IdentityDisplay"
+            },
+            "latency_class": {
+              "description": "Expected latency.",
+              "$ref": "#/$defs/LatencyClass"
+            },
+            "limits": {
+              "description": "Session limits.",
+              "$ref": "#/$defs/Limits"
+            },
+            "model": {
+              "description": "The model id.",
+              "type": "string"
+            },
+            "session_uuid": {
+              "description": "The live session.",
+              "type": "string"
+            },
+            "tick_ms": {
+              "description": "The session tick, ms.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "ready"
+            },
+            "voiceprints": {
+              "description": "Voiceprint state at start.",
+              "$ref": "#/$defs/VoiceprintState"
+            }
+          },
+          "required": [
+            "type",
+            "session_uuid",
+            "engine_reason",
+            "model",
+            "tick_ms",
+            "commit_policy",
+            "latency_class",
+            "voiceprints",
+            "identity_display",
+            "captions",
+            "limits"
+          ]
+        },
+        {
+          "description": "The unstable tail of an utterance; replaces the previous partial of that `utt`.",
+          "type": "object",
+          "properties": {
+            "rev": {
+              "description": "Revision of this utterance's partial.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "text": {
+              "description": "The text.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "partial"
+            },
+            "utt": {
+              "description": "Utterance number.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "words": {
+              "description": "The words.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Word"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "utt",
+            "rev",
+            "text",
+            "words"
+          ]
+        },
+        {
+          "description": "Committed words, appended at word index `idx`. Immutable.",
+          "type": "object",
+          "properties": {
+            "eou": {
+              "description": "End of utterance.",
+              "type": "boolean"
+            },
+            "idx": {
+              "description": "Index of the first word in the utterance.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "speaker": {
+              "description": "Generic speaker number, when known.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "final"
+            },
+            "utt": {
+              "description": "Utterance number.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "words": {
+              "description": "The words.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Word"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "utt",
+            "idx",
+            "words",
+            "eou"
+          ]
+        },
+        {
+          "description": "Who spoke when.",
+          "type": "object",
+          "properties": {
+            "end": {
+              "description": "End, session seconds.",
+              "type": "number",
+              "format": "double"
+            },
+            "provisional": {
+              "description": "Still subject to change.",
+              "type": "boolean"
+            },
+            "speaker": {
+              "description": "Generic speaker number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "start": {
+              "description": "Start, session seconds.",
+              "type": "number",
+              "format": "double"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn"
+            }
+          },
+          "required": [
+            "type",
+            "start",
+            "end",
+            "speaker",
+            "provisional"
+          ]
+        },
+        {
+          "description": "A new generic speaker number.",
+          "type": "object",
+          "properties": {
+            "first_heard": {
+              "description": "When first heard, session seconds.",
+              "type": "number",
+              "format": "double"
+            },
+            "speaker": {
+              "description": "The number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "speaker"
+            }
+          },
+          "required": [
+            "type",
+            "speaker",
+            "first_heard"
+          ]
+        },
+        {
+          "description": "The only way a speaker number changes.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "description": "Old number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "reason": {
+              "description": "Why.",
+              "$ref": "#/$defs/RelabelReason"
+            },
+            "to": {
+              "description": "New number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "speaker_relabel"
+            }
+          },
+          "required": [
+            "type",
+            "from",
+            "to",
+            "reason"
+          ]
+        },
+        {
+          "description": "A HIGH match shown with its name, unconfirmed (`idp = name_unconfirmed`).",
+          "type": "object",
+          "properties": {
+            "confidence": {
+              "description": "Score.",
+              "type": "number",
+              "format": "float"
+            },
+            "profile_uuid": {
+              "description": "The matched profile.",
+              "type": "string"
+            },
+            "speaker": {
+              "description": "Generic speaker number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "speaker_identity"
+            },
+            "unconfirmed": {
+              "description": "Always `true`.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "speaker",
+            "profile_uuid",
+            "confidence",
+            "unconfirmed"
+          ]
+        },
+        {
+          "description": "A match the user must confirm.",
+          "type": "object",
+          "properties": {
+            "band": {
+              "description": "Band.",
+              "$ref": "#/$defs/Band"
+            },
+            "confidence": {
+              "description": "Score.",
+              "type": "number",
+              "format": "float"
+            },
+            "evidence_s": {
+              "description": "Speech evidence, s.",
+              "type": "number",
+              "format": "float"
+            },
+            "margin": {
+              "description": "Margin over the second best.",
+              "type": "number",
+              "format": "float"
+            },
+            "profile_uuid": {
+              "description": "The suggested profile.",
+              "type": "string"
+            },
+            "speaker": {
+              "description": "Generic speaker number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "speaker_suggestion"
+            }
+          },
+          "required": [
+            "type",
+            "speaker",
+            "profile_uuid",
+            "confidence",
+            "band",
+            "margin",
+            "evidence_s"
+          ]
+        },
+        {
+          "description": "Remove a shown identity or suggestion now.",
+          "type": "object",
+          "properties": {
+            "profile_uuid": {
+              "description": "The withdrawn profile.",
+              "type": "string"
+            },
+            "reason": {
+              "description": "Why.",
+              "$ref": "#/$defs/WithdrawReason"
+            },
+            "speaker": {
+              "description": "Generic speaker number.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "speaker_identity_withdrawn"
+            }
+          },
+          "required": [
+            "type",
+            "speaker",
+            "profile_uuid",
+            "reason"
+          ]
+        },
+        {
+          "description": "The voiceprint index state changed.",
+          "type": "object",
+          "properties": {
+            "profiles": {
+              "description": "Profiles loaded.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "state": {
+              "description": "New state.",
+              "$ref": "#/$defs/VoiceprintState"
+            },
+            "type": {
+              "type": "string",
+              "const": "voiceprints"
+            }
+          },
+          "required": [
+            "type",
+            "state",
+            "profiles"
+          ]
+        },
+        {
+          "description": "Non-terminal degradation; the batch pass covers the gap.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "description": "Span start, session seconds.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "to": {
+              "description": "Span end, session seconds.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "type": {
+              "type": "string",
+              "const": "degraded"
+            },
+            "what": {
+              "description": "What degraded.",
+              "$ref": "#/$defs/DegradedWhat"
+            }
+          },
+          "required": [
+            "type",
+            "what"
+          ]
+        },
+        {
+          "description": "Reply to a client `clock`.",
+          "type": "object",
+          "properties": {
+            "t0_us": {
+              "description": "The client's send stamp, echoed.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "t1_us": {
+              "description": "Server receive time, Unix µs.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "t2_us": {
+              "description": "Server send time, Unix µs.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "clock"
+            }
+          },
+          "required": [
+            "type",
+            "t0_us",
+            "t1_us",
+            "t2_us"
+          ]
+        },
+        {
+          "description": "No capacity; followed by close 1013.",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "description": "Why.",
+              "$ref": "#/$defs/BusyReason"
+            },
+            "retry_after_ms": {
+              "description": "Retry hint, ms.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "busy"
+            }
+          },
+          "required": [
+            "type",
+            "retry_after_ms",
+            "reason"
+          ]
+        },
+        {
+          "description": "An error; fatal ones are followed by a close.",
+          "type": "object",
+          "properties": {
+            "code": {
+              "description": "Machine-readable code.",
+              "type": "string"
+            },
+            "fatal": {
+              "description": "Whether a close follows.",
+              "type": "boolean"
+            },
+            "message": {
+              "description": "Human-readable message (English, for logs).",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "error"
+            }
+          },
+          "required": [
+            "type",
+            "code",
+            "message",
+            "fatal"
+          ]
+        },
+        {
+          "description": "The session ended; followed by close 1000.",
+          "type": "object",
+          "properties": {
+            "duration_s": {
+              "description": "Session length, s.",
+              "type": "number",
+              "format": "double"
+            },
+            "file_uuid": {
+              "description": "The media file of the session.",
+              "type": "string"
+            },
+            "final_words": {
+              "description": "Words committed.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "reason": {
+              "description": "Why.",
+              "$ref": "#/$defs/EndReason"
+            },
+            "type": {
+              "type": "string",
+              "const": "ended"
+            }
+          },
+          "required": [
+            "type",
+            "reason",
+            "duration_s",
+            "file_uuid",
+            "final_words"
+          ]
+        }
+      ],
+      "required": [
+        "seq",
+        "t"
+      ]
+    },
+    "VoiceprintState": {
+      "description": "State of the session's voiceprint matching.",
+      "oneOf": [
+        {
+          "description": "Matching.",
+          "type": "string",
+          "const": "ready"
+        },
+        {
+          "description": "The index is loading.",
+          "type": "string",
+          "const": "loading"
+        },
+        {
+          "description": "Paused (index stale, being re-validated).",
+          "type": "string",
+          "const": "paused"
+        },
+        {
+          "description": "Not used in this session.",
+          "type": "string",
+          "const": "off"
+        }
+      ]
+    },
+    "WithdrawReason": {
+      "description": "Why a shown identity was withdrawn.",
+      "oneOf": [
+        {
+          "description": "The score fell below the band minus hysteresis.",
+          "type": "string",
+          "const": "hysteresis"
+        },
+        {
+          "description": "The profile was deleted.",
+          "type": "string",
+          "const": "profile_deleted"
+        },
+        {
+          "description": "The index no longer matches the owner's scope.",
+          "type": "string",
+          "const": "index_stale"
+        }
+      ]
+    },
+    "Word": {
+      "description": "One word with its times in session seconds.",
+      "type": "object",
+      "properties": {
+        "conf": {
+          "description": "Confidence 0–1.",
+          "type": "number",
+          "format": "float"
+        },
+        "end": {
+          "description": "End, session seconds.",
+          "type": "number",
+          "format": "double"
+        },
+        "start": {
+          "description": "Start, session seconds.",
+          "type": "number",
+          "format": "double"
+        },
+        "w": {
+          "description": "The word text.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "w",
+        "start",
+        "end",
+        "conf"
+      ]
+    }
+  }
+}

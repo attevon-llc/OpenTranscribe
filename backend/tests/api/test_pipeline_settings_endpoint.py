@@ -59,7 +59,7 @@ def test_default_user_runs_everything_on_this_server(client, user_token_headers)
     assert transcription["audio_leaves_server"] is False
     diarization = _step(view, "diarization")
     assert (diarization["engine"], diarization["execution"]) == ("local", "inline_local")
-    assert diarization["provider"] == "native"
+    assert diarization["provider"] == "ot-engine"
     assert _step(view, "speaker_id")["engine"] == "inline_native"
 
 

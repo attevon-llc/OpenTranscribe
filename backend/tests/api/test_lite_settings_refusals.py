@@ -298,14 +298,19 @@ def test_lite_never_offers_this_server_as_a_speaker_detector(
 # --- the per-file Whisper model -----------------------------------------------------------
 
 
-@pytest.mark.parametrize("model", ["tiny", "base.en"])
-def test_lite_refuses_a_per_file_whisper_model(pipeline_env, model):
+@pytest.mark.parametrize(
+    ("model", "repo"),
+    [("tiny", "Systran/faster-whisper-tiny"), ("base.en", "Systran/faster-whisper-base.en")],
+)
+def test_lite_refuses_a_per_file_whisper_model(pipeline_env, hf_cache, model, repo):
     """The one chokepoint upload (prepare/complete/URL) and reprocess call (A7)."""
 
     from app.core.exceptions import ConflictError
     from app.services.local_models.model_choice import require_servable_whisper_model
 
-    assert require_servable_whisper_model(model) == model  # full image: the CPU route
+    # The full-image control serves only a downloaded catalog model (#1246).
+    make_complete_repo(hf_cache, repo)
+    assert require_servable_whisper_model(model) == model  # full image: the engine serves it
 
     pipeline_env("lite")
     with pytest.raises(ConflictError) as refused:

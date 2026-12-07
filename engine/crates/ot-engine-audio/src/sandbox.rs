@@ -74,6 +74,10 @@ pub struct SandboxPolicy {
     pub writable_file: Option<PathBuf>,
     /// `RLIMIT_FSIZE` in bytes for a child with a writable file; 0 for any other.
     pub max_output_bytes: u64,
+    /// The niceness the child runs at (`setpriority(2)`), at least: a parent that is nicer
+    /// already keeps its own (an unprivileged process cannot lower its niceness). 0 leaves the
+    /// child as it is.
+    pub nice: i32,
 }
 
 /// Seconds between the soft CPU limit (SIGXCPU) and the hard one (SIGKILL from the kernel).
@@ -168,6 +172,7 @@ pub struct Prepared {
     ruleset: OwnedFd,
     programs: Vec<BpfProgram>,
     limits: [(Resource, u64, u64); 5],
+    nice: i32,
     parent_pid: i32,
 }
 
@@ -196,6 +201,7 @@ impl Prepared {
                 (Resource::Core, 0, 0),
                 (Resource::Fsize, fsize, fsize),
             ],
+            nice: policy.nice,
             parent_pid,
         })
     }
@@ -218,6 +224,11 @@ impl Prepared {
                     maximum: Some(hard),
                 },
             )?;
+        }
+        // Playback children must not take CPU from live work. Raise only: lowering the
+        // niceness of an already nicer parent needs a privilege the child does not have.
+        if self.nice > rustix::process::getpriority_process(None)? {
+            rustix::process::setpriority_process(None, self.nice)?;
         }
         rustix::thread::set_no_new_privs(true)?;
         rustix::process::set_parent_process_death_signal(Some(Signal::TERM))?;

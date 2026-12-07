@@ -93,6 +93,7 @@ fn settings(dir: &Path) -> PlaybackSettings {
         threads_per_session: 1,
         cpu_rt_factor: 3.0,
         address_space_mib: 3072,
+        nice: 10,
     }
 }
 

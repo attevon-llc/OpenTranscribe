@@ -375,6 +375,7 @@ fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
         256,
         1 << 20,
     );
+    k.range("playback.nice", p.nice.into(), 0, 19);
 }
 
 /// `text.roles` names each role once and `all` alone; the lane sizes are bounded.

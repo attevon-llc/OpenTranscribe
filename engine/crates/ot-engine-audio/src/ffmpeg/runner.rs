@@ -68,6 +68,9 @@ pub struct Limits {
     pub address_space_mib: u32,
     /// Wall clock of the whole run.
     pub wall_clock: Duration,
+    /// Niceness of the child at least ([`SandboxPolicy::nice`]); 0 for a job that is not
+    /// background work.
+    pub nice: i32,
 }
 
 /// Why a child could not be started.
@@ -231,6 +234,7 @@ impl Runner {
             cpu_seconds: 30,
             address_space_mib: 1024,
             wall_clock: Duration::from_secs(30),
+            nice: 0,
         };
         let mut command = self.command(&Recipe::audio_decode(0), None, None, limits);
         command.args = vec!["-hide_banner".into(), flag.into()];
@@ -269,6 +273,7 @@ impl Runner {
                 readable_files: input.map(Path::to_owned).into_iter().collect(),
                 writable_file: output.map(Path::to_owned),
                 max_output_bytes,
+                nice: limits.nice,
             },
         }
     }

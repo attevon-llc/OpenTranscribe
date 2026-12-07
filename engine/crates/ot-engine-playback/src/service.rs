@@ -402,6 +402,7 @@ impl Playback {
         JobLimits {
             cpu_seconds: cpu,
             address_space_mib: self.settings.address_space_mib,
+            nice: self.settings.nice,
         }
     }
 

@@ -71,6 +71,7 @@ pub fn settings(c: &PlaybackConfig) -> PlaybackSettings {
         threads_per_session: c.threads_per_session,
         cpu_rt_factor: c.cpu_rt_factor,
         address_space_mib: u32::try_from(c.address_space_mib).unwrap_or(u32::MAX),
+        nice: i32::try_from(c.nice).unwrap_or(19),
     }
 }
 

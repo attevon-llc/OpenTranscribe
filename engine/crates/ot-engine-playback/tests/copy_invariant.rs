@@ -158,6 +158,7 @@ fn backend(dir: &Path) -> ChildBackend {
 const JOB_LIMITS: JobLimits = JobLimits {
     cpu_seconds: 120,
     address_space_mib: 3072,
+    nice: 10,
 };
 
 async fn read_all(mut output: ChildOutput) -> Vec<u8> {

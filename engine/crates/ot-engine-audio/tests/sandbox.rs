@@ -123,3 +123,31 @@ async fn an_aborting_child_dies_of_sigabrt_not_of_the_filter() {
     let (status, _) = run(&["abort"], b"").await;
     assert_eq!(status.signal(), Some(SIGABRT), "{status:?}");
 }
+
+/// The nice value of process `pid`: field 19 of `/proc/<pid>/stat`, counted after the command
+/// name, which may itself hold spaces and parentheses (proc(5)).
+fn nice_of(pid: u32) -> i32 {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+    let after_comm = &stat[stat.rfind(')').unwrap() + 2..];
+    after_comm.split(' ').nth(16).unwrap().parse().unwrap()
+}
+
+#[tokio::test]
+async fn the_child_runs_at_least_as_nice_as_the_policy_says() {
+    let parent = nice_of(std::process::id());
+    let mut p = policy(30);
+    p.nice = 10;
+    let command = ChildCommand {
+        program: PROBE.into(),
+        args: vec!["echo".into()],
+        env: vec![("OT_PROBE".into(), "1".into())],
+        sandbox: p,
+    };
+    let mut spawned = spawn_child(&command).await.unwrap();
+    let niceness = nice_of(spawned.child.id().unwrap());
+    drop(spawned.child.stdin.take());
+    spawned.child.wait().await.unwrap();
+    // An unprivileged process cannot lower its niceness: a parent already nicer than the
+    // policy stays where it is.
+    assert_eq!(niceness, parent.max(10));
+}

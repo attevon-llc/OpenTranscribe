@@ -145,6 +145,7 @@ async fn job(source: &Path, route: Route, start: u32) -> Vec<Piece> {
     let limits = JobLimits {
         cpu_seconds: 300,
         address_space_mib: 3072,
+        nice: 10,
     };
     let mut output = backend.start(source, &spec, limits).await.unwrap();
     let mut stream = Vec::new();

@@ -79,6 +79,7 @@ impl Decoder for FfmpegDecoder {
                 cpu_seconds: run.req.limits.cpu_seconds,
                 address_space_mib: run.req.limits.address_space_mib,
                 wall_clock: run.req.limits.wall_clock,
+                nice: 0,
             };
             let recipe = Recipe::audio_decode(run.req.audio_stream_index);
             let started = tokio::select! {

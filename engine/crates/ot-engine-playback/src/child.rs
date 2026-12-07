@@ -28,6 +28,7 @@ const PROBE_LIMITS: Limits = Limits {
     cpu_seconds: 30,
     address_space_mib: 1024,
     wall_clock: Duration::from_secs(60),
+    nice: 0,
 };
 
 /// Slack on a job's wall clock beyond its CPU limit: a throttled job sits blocked on its pipe
@@ -73,6 +74,7 @@ impl ChildBackend {
             cpu_seconds: limits.cpu_seconds,
             address_space_mib: limits.address_space_mib,
             wall_clock: Duration::from_secs(u64::from(limits.cpu_seconds) * JOB_WALL_FACTOR),
+            nice: limits.nice,
         };
         let running = self
             .runner

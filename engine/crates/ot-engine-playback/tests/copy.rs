@@ -185,6 +185,7 @@ fn settings(dir: &Path, copy_max_segment_s: u32) -> PlaybackSettings {
         threads_per_session: 1,
         cpu_rt_factor: 3.0,
         address_space_mib: 3072,
+        nice: 10,
     }
 }
 

@@ -86,6 +86,8 @@ pub struct PlaybackConfig {
     pub cpu_rt_factor: f64,
     /// Address-space limit of a playback child, MiB.
     pub address_space_mib: u64,
+    /// Niceness of a playback child (0 to 19): background work next to live transcription.
+    pub nice: u32,
 }
 
 /// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).

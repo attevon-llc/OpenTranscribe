@@ -69,6 +69,8 @@ pub struct JobLimits {
     pub cpu_seconds: u32,
     /// `RLIMIT_AS`, MiB.
     pub address_space_mib: u32,
+    /// Niceness of the child at least: playback is background work next to live transcription.
+    pub nice: i32,
 }
 
 /// The stdout of a running child. Dropping it ends the child (the runner closes its pipes,

@@ -393,3 +393,5 @@ threads_per_session = 2
 cpu_rt_factor = 3.0
 # Address-space limit of a playback child, MiB.
 address_space_mib = 3072
+# Niceness of a playback child (0 to 19): background work next to live transcription.
+nice = 10

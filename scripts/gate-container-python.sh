@@ -131,6 +131,14 @@ if [[ -n "${OT_ENGINE_INTERNAL_SECRET_FILE:-}" && -f "$OT_ENGINE_INTERNAL_SECRET
     "$OT_ENGINE_INTERNAL_SECRET_FILE" != "$root"/* ]]; then
     args+=(--mount "type=bind,src=$OT_ENGINE_INTERNAL_SECRET_FILE,dst=$OT_ENGINE_INTERNAL_SECRET_FILE,readonly")
 fi
+# The engine's test ffmpeg (lavfi device; scripts/engine-test-ffmpeg.sh) is an install tree
+# <key>/{bin,lib}: mount the tree read-only at its own path. Tests put its lib/ on the child's
+# LD_LIBRARY_PATH themselves (tests/fixtures/lavfi_ffmpeg.py), never this container's.
+if [[ -n "${OT_ENGINE_TEST_FFMPEG:-}" && -x "$OT_ENGINE_TEST_FFMPEG" ]]; then
+    _gc_ffmpeg_tree="$(dirname "$(dirname "$OT_ENGINE_TEST_FFMPEG")")"
+    [[ "$_gc_ffmpeg_tree" == "$root"/* ]] ||
+        args+=(--mount "type=bind,src=$_gc_ffmpeg_tree,dst=$_gc_ffmpeg_tree,readonly")
+fi
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
     IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"
     for d in "${_gc_extra[@]}"; do

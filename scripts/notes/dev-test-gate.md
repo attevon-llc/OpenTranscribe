@@ -115,10 +115,17 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   the image's interpreter instead of the host venv's. Python, app packages and ffmpeg are the
   base image's, untouched. The default target is still the plain diarization test image.
 - **What the shipped ffmpeg cannot do.** `backend/docker/ffmpeg.sh` links only the external
-  libraries the app uses, so there is no libvorbis, libopus or libvpx: the product decodes
-  Vorbis, Opus and VP9 natively and never encodes them. Test media must use FFmpeg's native
-  encoders or a committed fixture (`backend/tests/fixtures/ffmpeg_encoders.py`); never widen the
-  shipped ffmpeg for a test.
+  libraries the app uses, so there is no libvorbis, libopus or libvpx and no native
+  Vorbis or Opus encoder: the product decodes Vorbis, Opus and VP9 and never encodes them. Test
+  media for those is a committed fixture remuxed with `-c copy`
+  (`backend/tests/fixtures/ffmpeg_encoders.py`); never widen the shipped ffmpeg for a test.
+  **It has no `lavfi` device either**, which a fixture that synthesises its input needs
+  (`-f lavfi -i sine=...`). The gate uses the engine's test ffmpeg for that, not a second build:
+  `scripts/engine-test-ffmpeg.sh` (the same pinned release and flags as the image's, plus lavfi
+  and the fixture components) is run once by `run-integration-tests.sh`, and the shim mounts its
+  install read-only and forwards `OT_ENGINE_TEST_FFMPEG`; `tests/fixtures/lavfi_ffmpeg.py` turns
+  that into an argv and environment (its `lib/` goes on `LD_LIBRARY_PATH` for that child only,
+  never the container). A test that needs lavfi and finds none FAILS.
 - **Running.** Each phase calls `scripts/gate-container-python.sh` in place of `venv/bin/python`.
   It `docker run`s the gate image with:
   - `--network host`: conftest pins `POSTGRES_HOST=localhost` and probes the stack's

@@ -205,6 +205,19 @@ source "$SCRIPT_DIR/lib/gate-container.sh"
 source "$SCRIPT_DIR/lib/gate-synonyms-dir.sh"
 gc_setup "$PYTEST_RUNTIME" "$_backend" || { echo -e "${RED}pytest runtime not ready (--host-venv for a quick host run)${NC}"; exit 1; }
 
+# Fixtures that synthesise their input (`-f lavfi -i sine=...`) need an ffmpeg with the lavfi device;
+# the image's pinned ffmpeg has no devices. Use the engine's test build of the SAME release
+# (scripts/engine-test-ffmpeg.sh, built once per ffmpeg.sh and shared by every worktree), not a
+# second one. Its install is mounted into the gate container by gate-container-python.sh. A build
+# that fails is reported, and the tests that need it fail with their own message.
+if [ -z "${OT_ENGINE_TEST_FFMPEG:-}" ]; then
+    if _test_ffmpeg="$("$SCRIPT_DIR/engine-test-ffmpeg.sh" | tail -n 1)" && [ -x "$_test_ffmpeg" ]; then
+        export OT_ENGINE_TEST_FFMPEG="$_test_ffmpeg"
+    else
+        echo -e "${YELLOW}⚠ could not provide the engine's test ffmpeg; tests that synthesise media with lavfi will fail${NC}"
+    fi
+fi
+
 cd "$PROJECT_ROOT/backend"
 
 COV_ARGS=()

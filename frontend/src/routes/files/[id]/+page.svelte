@@ -744,7 +744,7 @@
               {file}
               bind:showMetadata
             />
-            <ProcessingSection steps={file?.processing_steps ?? []} />
+            <ProcessingSection steps={file?.processing_steps ?? []} fileUuid={file?.uuid ?? ''} />
           {/if}
         </div>
       </section>

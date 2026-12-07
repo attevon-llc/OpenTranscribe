@@ -7,9 +7,11 @@
   import { t } from '$stores/locale';
   import type { ProcessingStep } from '$lib/types/media';
   import ProcessingProvenance from '$components/ProcessingProvenance.svelte';
+  import StageWaterfall from '$components/fileDetail/StageWaterfall.svelte';
 
   export let steps: ProcessingStep[] = [];
   export let expanded = false;
+  export let fileUuid = '';
 
   const regionId = 'file-processing-section';
 </script>
@@ -43,6 +45,9 @@
     {#if expanded}
       <div class="section-content" id={regionId} transition:slide={{ duration: 200 }}>
         <ProcessingProvenance {steps} />
+        {#if fileUuid}
+          <StageWaterfall {fileUuid} />
+        {/if}
       </div>
     {/if}
   </div>

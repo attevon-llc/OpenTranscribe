@@ -7059,6 +7059,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_uuid}/stage-timings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stage Timings
+         * @description The file's stage records in start order (queue wait, run time, outcome, device).
+         *
+         *     Gated like every file read: a file the caller cannot open is a 404, never a 403 (#1213).
+         */
+        get: operations["get_stage_timings_api_files__file_uuid__stage_timings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_uuid}/status-detail": {
         parameters: {
             query?: never;
@@ -22939,6 +22961,50 @@ export interface components {
             verified?: boolean | null;
         };
         /**
+         * StageRecordOut
+         * @description One run of one stage. ``rtf`` is audio seconds per wall second, when both are known.
+         */
+        StageRecordOut: {
+            /** Audio Seconds */
+            audio_seconds: number | null;
+            /** Device */
+            device: string | null;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Outcome */
+            outcome: string;
+            /** Rtf */
+            rtf: number | null;
+            /** Source */
+            source: string;
+            /** Stage */
+            stage: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Task Id */
+            task_id: string;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * StageTimingsResponse
+         * @description A page of a file's stage records in start order; ``next_after`` continues the list.
+         */
+        StageTimingsResponse: {
+            /** File Id */
+            file_id: string;
+            /** Next After */
+            next_after: string | null;
+            /** Records */
+            records: components["schemas"]["StageRecordOut"][];
+        };
+        /**
          * StartMove
          * @description Which model a tenant moves to (a catalog name from the allow-list).
          */
@@ -36121,6 +36187,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stage_timings_api_files__file_uuid__stage_timings_get: {
+        parameters: {
+            query?: {
+                /** @description uuid of the last record of the previous page */
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                file_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageTimingsResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

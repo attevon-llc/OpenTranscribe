@@ -6998,5 +6998,8 @@
   "live.busy.vramTitle": "لا تتوفر لدى الخادم سعة حرة لجلسة مباشرة أخرى.",
   "live.busy.vramHint": "ذاكرة الرسوميات ممتلئة. حاول لاحقاً، أو سجّل الآن وارفع التسجيل للحصول على نص عادي.",
   "live.busy.modelLoadingTitle": "لا يزال نموذج النسخ المباشر قيد التحميل.",
-  "live.busy.modelLoadingHint": "يستغرق هذا عادةً أقل من دقيقة. حاول مرة أخرى بعد قليل."
+  "live.busy.modelLoadingHint": "يستغرق هذا عادةً أقل من دقيقة. حاول مرة أخرى بعد قليل.",
+  "live.identity.nameThis": "تسمية هذا المتحدث",
+  "live.identity.namePlaceholder": "ابحث في ملفات المتحدثين…",
+  "live.identity.nameLabel": "اسم {{speaker}}"
 }

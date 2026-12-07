@@ -6543,5 +6543,8 @@
   "live.busy.vramTitle": "서버에 다른 실시간 세션을 처리할 여유 용량이 없습니다.",
   "live.busy.vramHint": "그래픽 메모리가 가득 찼습니다. 나중에 다시 시도하거나, 지금 녹음한 뒤 업로드하여 일반 전사본을 받으세요.",
   "live.busy.modelLoadingTitle": "실시간 전사 모델을 아직 불러오는 중입니다.",
-  "live.busy.modelLoadingHint": "보통 1분 이내에 끝납니다. 잠시 후 다시 시도하세요."
+  "live.busy.modelLoadingHint": "보통 1분 이내에 끝납니다. 잠시 후 다시 시도하세요.",
+  "live.identity.nameThis": "이 화자 이름 지정",
+  "live.identity.namePlaceholder": "화자 프로필 검색…",
+  "live.identity.nameLabel": "{{speaker}}의 이름"
 }

@@ -6725,5 +6725,8 @@
   "live.busy.vramTitle": "Le serveur n'a plus de capacité libre pour une autre session en direct.",
   "live.busy.vramHint": "Sa mémoire graphique est pleine. Réessayez plus tard, ou enregistrez maintenant et importez l'enregistrement pour une transcription normale.",
   "live.busy.modelLoadingTitle": "Le modèle de transcription en direct est encore en cours de chargement.",
-  "live.busy.modelLoadingHint": "Cela prend généralement moins d'une minute. Réessayez dans un instant."
+  "live.busy.modelLoadingHint": "Cela prend généralement moins d'une minute. Réessayez dans un instant.",
+  "live.identity.nameThis": "Nommer ce locuteur",
+  "live.identity.namePlaceholder": "Rechercher des profils de locuteurs…",
+  "live.identity.nameLabel": "Nom pour {{speaker}}"
 }

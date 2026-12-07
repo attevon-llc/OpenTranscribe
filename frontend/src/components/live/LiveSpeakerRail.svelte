@@ -10,6 +10,7 @@
   import LiveSpeakerCard from '$components/live/LiveSpeakerCard.svelte';
   import LiveSpeakerChip from '$components/live/LiveSpeakerChip.svelte';
   import { watchWideRail } from '$lib/live/railLayout';
+  import type { ProfileOption } from '$lib/live/profileSearch';
   import type { SpeakerDisplay } from '$lib/live/speakerDisplay';
   import type { SpeakerChip } from '$lib/live/transcriptModel';
 
@@ -20,6 +21,8 @@
   export let speaking: number | null = null;
   export let ringing: ReadonlySet<number> = new Set();
   export let generic: (speaker: number) => string;
+  /** The profiles "Name this speaker" can pick from. */
+  export let profiles: readonly ProfileOption[] = [];
 
   let wide = true;
   let opened: number | null = null;
@@ -53,8 +56,10 @@
           share={total > 0 ? (talk.get(chip.speaker) ?? 0) / total : 0}
           speaking={chip.speaker === speaking}
           ring={ringing.has(chip.speaker)}
+          {profiles}
           on:confirm
           on:dismiss
+          on:name
         />
       {/each}
     </ul>
@@ -84,8 +89,10 @@
           share={total > 0 ? (talk.get(openChip.speaker) ?? 0) / total : 0}
           speaking={openChip.speaker === speaking}
           ring={ringing.has(openChip.speaker)}
+          {profiles}
           on:confirm
           on:dismiss
+          on:name
         />
       </ul>
     {/if}

@@ -78,7 +78,8 @@
   $: talk = talkTimes(state.transcript.turns);
   $: failure = state.failure;
   $: showRecover = phase === 'error' && failure !== null && failureCopy(failure).offersBackup;
-  $: if (!namesRequested && chips.some((c) => c.identity || c.suggestion)) void loadNames();
+  $: if (running && !namesRequested) void loadNames();
+  $: profiles = [...names].map(([uuid, name]) => ({ uuid, name }));
   // Rebuild the blocks at most once per animation frame, however many events arrived.
   $: scheduleBlocks(state);
 
@@ -320,6 +321,8 @@
         {generic}
         on:confirm={(e) => confirmSpeaker(e.detail.speaker, e.detail.profileUuid)}
         on:dismiss={(e) => dismissSpeakerSuggestion(e.detail.speaker, e.detail.profileUuid)}
+        on:name={(e) => confirmSpeaker(e.detail.speaker, e.detail.profileUuid)}
+        {profiles}
       />
     </div>
   {/if}

@@ -6634,5 +6634,8 @@
   "live.busy.vramTitle": "Der Server hat keine freie Kapazität für eine weitere Live-Sitzung.",
   "live.busy.vramHint": "Der Grafikspeicher ist voll. Versuche es später erneut oder nimm jetzt auf und lade die Aufnahme für ein normales Transkript hoch.",
   "live.busy.modelLoadingTitle": "Das Live-Transkriptionsmodell wird noch geladen.",
-  "live.busy.modelLoadingHint": "Das dauert meist weniger als eine Minute. Versuche es gleich noch einmal."
+  "live.busy.modelLoadingHint": "Das dauert meist weniger als eine Minute. Versuche es gleich noch einmal.",
+  "live.identity.nameThis": "Diesen Sprecher benennen",
+  "live.identity.namePlaceholder": "Sprecherprofile durchsuchen…",
+  "live.identity.nameLabel": "Name für {{speaker}}"
 }

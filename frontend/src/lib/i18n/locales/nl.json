@@ -6634,5 +6634,8 @@
   "live.busy.vramTitle": "De server heeft geen vrije capaciteit voor nog een live-sessie.",
   "live.busy.vramHint": "Het grafische geheugen is vol. Probeer het later opnieuw, of neem nu op en upload de opname voor een gewoon transcript.",
   "live.busy.modelLoadingTitle": "Het live-transcriptiemodel wordt nog geladen.",
-  "live.busy.modelLoadingHint": "Dit duurt meestal minder dan een minuut. Probeer het zo opnieuw."
+  "live.busy.modelLoadingHint": "Dit duurt meestal minder dan een minuut. Probeer het zo opnieuw.",
+  "live.identity.nameThis": "Geef deze spreker een naam",
+  "live.identity.namePlaceholder": "Sprekersprofielen zoeken…",
+  "live.identity.nameLabel": "Naam voor {{speaker}}"
 }

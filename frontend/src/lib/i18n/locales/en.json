@@ -6634,5 +6634,8 @@
   "live.busy.vramTitle": "The server has no free capacity for another live session.",
   "live.busy.vramHint": "Its graphics memory is full. Try again later, or record now and upload the recording for a normal transcript.",
   "live.busy.modelLoadingTitle": "The live transcription model is still loading.",
-  "live.busy.modelLoadingHint": "This usually takes under a minute. Try again shortly."
+  "live.busy.modelLoadingHint": "This usually takes under a minute. Try again shortly.",
+  "live.identity.nameThis": "Name this speaker",
+  "live.identity.namePlaceholder": "Search speaker profiles…",
+  "live.identity.nameLabel": "Name for {{speaker}}"
 }

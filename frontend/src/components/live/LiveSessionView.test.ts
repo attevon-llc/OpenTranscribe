@@ -14,6 +14,7 @@ vi.mock('$lib/i18n', () => ({
 }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
 const startLive = vi.fn();
+const confirmSpeaker = vi.fn();
 const stopLive = vi.fn(async () => undefined);
 const resetLive = vi.fn(async () => {
   dispatchLive({ type: 'reset' });
@@ -22,7 +23,7 @@ vi.mock('$lib/live/sessionController', () => ({
   startLive: (...a: unknown[]) => startLive(...a),
   stopLive: () => stopLive(),
   resetLive: () => resetLive(),
-  confirmSpeaker: vi.fn(),
+  confirmSpeaker: (...a: unknown[]) => confirmSpeaker(...a),
   dismissSpeakerSuggestion: vi.fn(),
 }));
 vi.mock('$lib/api/live', async (orig) => ({
@@ -88,6 +89,7 @@ beforeEach(() => {
   liveSession.set(idleLiveSession());
   Element.prototype.scrollTo = vi.fn();
   startLive.mockClear();
+  confirmSpeaker.mockClear();
   announce.mockClear();
 });
 
@@ -172,70 +174,20 @@ describe('LiveSessionView', () => {
     expect(get(liveSession).phase).toBe('refining');
   });
 
-  describe('refinement from file-status notifications', () => {
-    const endSession = () => {
-      toLive();
-      dispatchLive({ type: 'stop_requested' });
-      dispatchLive({
-        type: 'frame',
-        frame: {
-          type: 'ended',
-          seq: 9,
-          t: 5,
-          reason: 'client_stop',
-          duration_s: 5,
-          file_uuid: 'f-1',
-          final_words: 3,
-        } as never,
-      });
-    };
-    const status = (fileId: string, state: string) =>
-      websocketStore.addNotification({
-        type: 'transcription_status',
-        title: 't',
-        message: 'm',
-        status: state as 'processing' | 'completed',
-        data: { file_id: fileId, status: state },
-      });
-
-    beforeEach(() => websocketStore.clearAll());
-
-    it('moves to ended when the file reports its transcription completed', async () => {
-      render(LiveSessionView);
-      endSession();
-      await screen.findByTestId('live-end-refining');
-      status('f-1', 'completed');
-      await vi.waitFor(() => expect(get(liveSession).phase).toBe('ended'));
+  it('confirms the profile the user picks under "Name this speaker", and pins nothing else', async () => {
+    render(LiveSessionView);
+    toLive();
+    dispatchLive({
+      type: 'frame',
+      frame: { type: 'speaker', seq: 2, t: 2, speaker: 1, first_heard: 0 } as never,
     });
-
-    it('keeps refining for another file and for a file still processing', async () => {
-      render(LiveSessionView);
-      endSession();
-      await screen.findByTestId('live-end-refining');
-      status('f-2', 'completed');
-      status('f-1', 'processing');
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(get(liveSession).phase).toBe('refining');
-    });
-  });
-
-  describe('caption stage', () => {
-    it('opens from the status bar and closes from Exit captions', async () => {
-      render(LiveSessionView);
-      toLive();
-      await fireEvent.click(await screen.findByTestId('live-captions-open'));
-      expect(await screen.findByTestId('live-caption-stage')).toBeInTheDocument();
-      await fireEvent.click(screen.getByTestId('live-captions-exit'));
-      expect(screen.queryByTestId('live-caption-stage')).toBeNull();
-    });
-
-    it('is not offered when the transcript comes after the session', async () => {
-      render(LiveSessionView);
-      toLive();
-      liveSession.update((s) => ({ ...s, ready: { ...ready, captions: 'after_session' } }));
-      await screen.findByTestId('live-after-session');
-      expect(screen.queryByTestId('live-captions-open')).toBeNull();
-    });
+    // The test environment reports a narrow screen: the speaker is a chip until it is opened.
+    await fireEvent.click(await screen.findByTestId('live-speaker-chip-1'));
+    await fireEvent.click(await screen.findByTestId('live-name-speaker-open'));
+    await fireEvent.input(screen.getByRole('combobox'), { target: { value: 'ada' } });
+    await fireEvent.click(await screen.findByRole('option', { name: 'Ada Lovelace' }));
+    expect(confirmSpeaker).toHaveBeenCalledTimes(1);
+    expect(confirmSpeaker).toHaveBeenCalledWith(1, 'p-1');
   });
 
   it('offers the browser backup after a lost connection', async () => {
@@ -245,6 +197,72 @@ describe('LiveSessionView', () => {
     dispatchLive({ type: 'socket_closed', code: 1006, expected: false });
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(/safe in this browser/i);
     expect(screen.getByTestId('live-recover-upload')).toBeEnabled();
+  });
+});
+
+describe('refinement from file-status notifications', () => {
+  const endSession = () => {
+    toLive();
+    dispatchLive({ type: 'stop_requested' });
+    dispatchLive({
+      type: 'frame',
+      frame: {
+        type: 'ended',
+        seq: 9,
+        t: 5,
+        reason: 'client_stop',
+        duration_s: 5,
+        file_uuid: 'f-1',
+        final_words: 3,
+      } as never,
+    });
+  };
+  const status = (fileId: string, state: string) =>
+    websocketStore.addNotification({
+      type: 'transcription_status',
+      title: 't',
+      message: 'm',
+      status: state as 'processing' | 'completed',
+      data: { file_id: fileId, status: state },
+    });
+
+  beforeEach(() => websocketStore.clearAll());
+
+  it('moves to ended when the file reports its transcription completed', async () => {
+    render(LiveSessionView);
+    endSession();
+    await screen.findByTestId('live-end-refining');
+    status('f-1', 'completed');
+    await vi.waitFor(() => expect(get(liveSession).phase).toBe('ended'));
+  });
+
+  it('keeps refining for another file and for a file still processing', async () => {
+    render(LiveSessionView);
+    endSession();
+    await screen.findByTestId('live-end-refining');
+    status('f-2', 'completed');
+    status('f-1', 'processing');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(get(liveSession).phase).toBe('refining');
+  });
+});
+
+describe('caption stage', () => {
+  it('opens from the status bar and closes from Exit captions', async () => {
+    render(LiveSessionView);
+    toLive();
+    await fireEvent.click(await screen.findByTestId('live-captions-open'));
+    expect(await screen.findByTestId('live-caption-stage')).toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('live-captions-exit'));
+    expect(screen.queryByTestId('live-caption-stage')).toBeNull();
+  });
+
+  it('is not offered when the transcript comes after the session', async () => {
+    render(LiveSessionView);
+    toLive();
+    liveSession.update((s) => ({ ...s, ready: { ...ready, captions: 'after_session' } }));
+    await screen.findByTestId('live-after-session');
+    expect(screen.queryByTestId('live-captions-open')).toBeNull();
   });
 });
 

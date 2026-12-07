@@ -10,7 +10,8 @@ Route `/live` (`routes/live/+page.svelte`, route-scoped: nothing here is in the 
   `LiveTurnBlock` (committed text is ONE text node that only grows; the tail differs only in colour),
   `LiveSpeakerRail` / `LiveSpeakerCard` (Confirm / Dismiss; a suggestion never appears in a label). From 1024 px the rail
   lists cards; narrower, it lists `LiveSpeakerChip`s (`$lib/live/railLayout` watches the width) and a pressed chip opens
-  that speaker's card under the strip, one at a time.
+  that speaker's card under the strip, one at a time. A card also offers "Name this speaker" (a search over the profiles the view
+  loaded, `$lib/live/profileSearch`): a pick is the user's own decision, so it is confirmed like Confirm is, never inferred.
 - `LiveCaptionStage` — the large-text caption overlay (plan §4), loaded with a dynamic `import()` from the status bar's
   Captions view button: dark tokens on a black stage, two rolling lines (`$lib/live/captionLines`), the speaker label in
   its tone, size in three steps remembered in `localStorage` (`$lib/live/captionPrefs`), Escape or Exit returns focus.

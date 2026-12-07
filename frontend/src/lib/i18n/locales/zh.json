@@ -6543,5 +6543,8 @@
   "live.busy.vramTitle": "服务器没有空闲容量来处理另一个实时会话。",
   "live.busy.vramHint": "显存已满。请稍后重试，或现在录音并上传录音以获得常规转写。",
   "live.busy.modelLoadingTitle": "实时转写模型仍在加载。",
-  "live.busy.modelLoadingHint": "通常不到一分钟。请稍后重试。"
+  "live.busy.modelLoadingHint": "通常不到一分钟。请稍后重试。",
+  "live.identity.nameThis": "为此说话人命名",
+  "live.identity.namePlaceholder": "搜索说话人档案…",
+  "live.identity.nameLabel": "{{speaker}} 的名称"
 }

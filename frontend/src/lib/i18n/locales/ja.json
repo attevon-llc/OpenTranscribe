@@ -6543,5 +6543,8 @@
   "live.busy.vramTitle": "サーバーに、もう1つのライブセッションを処理する空き容量がありません。",
   "live.busy.vramHint": "グラフィックスメモリが一杯です。後でもう一度お試しいただくか、今すぐ録音して、通常の文字起こしのために録音をアップロードしてください。",
   "live.busy.modelLoadingTitle": "ライブ文字起こしモデルはまだ読み込み中です。",
-  "live.busy.modelLoadingHint": "通常は1分もかかりません。しばらくしてからもう一度お試しください。"
+  "live.busy.modelLoadingHint": "通常は1分もかかりません。しばらくしてからもう一度お試しください。",
+  "live.identity.nameThis": "この話者に名前を付ける",
+  "live.identity.namePlaceholder": "話者プロファイルを検索…",
+  "live.identity.nameLabel": "{{speaker}} の名前"
 }

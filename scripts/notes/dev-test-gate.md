@@ -204,6 +204,20 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   those carries `host_venv_only`: the container runtime deselects it in the unit phase (printed at
   the start of the phase) and the host venv and CI run it; a module that only needs a package for
   a type hint imports it under `TYPE_CHECKING` (`tests/e2e/media_matrix.py`).
+- **The mutation ratchet phase is a reader, not a measurement.** Phase 7 (`run-mutation-tests.sh
+  --check-baseline`, in `scripts/lib/gate-tail-phases.sh`) compares the last 30-90 minute run per
+  module, kept in the MAIN checkout's `.mutation/` (`<key>.log` plus a `<key>.meta` of the source
+  and test hashes it was measured against), with `scripts/mutation-baselines.tsv`. A module whose
+  source or test list changed since its run is NOT MEASURED (exit 4), and the phase is NOT MEASURED
+  unless every module is measured (a partial pass is refused on purpose). That is the correct
+  answer for a tree that changed those files; it is not a harness fault, and no gate run produces
+  the evidence (the opt-in `--with-mutation-tests` measures one module). To make the phase
+  measure, the coordinator runs the stale modules ONCE on the merged tree, beside the wave and
+  never inside a lane (CPU-bound, Postgres and Redis from a `--fresh` stack, no GPU):
+  `OT_MUTATION_OUT_DIR=<main checkout>/.mutation ./scripts/run-mutation-tests.sh --fresh <name>
+  --parallel --modules <the keys the phase named>`, then `--clean`. The 2026-12-07 run named
+  `dependencies external_token lifecycle_gates security session spans`
+  (last measured 2026-11-29).
 - **Unchanged ceilings.** No skip ceiling moved for this. A test that needed a host tool the
   gate image still lacks now skips or fails visibly, and the phase reports NOT MEASURED or red.
   Add the tool to the `gate` target; never raise a ceiling for it.

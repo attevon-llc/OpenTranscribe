@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ot_engine_asr::{AsrBackend, AsrOptions, Family, LanguageIdentifier, PcmSource, VadOptions};
 
 use super::backend_windows::{
-    JobSource, WindowJob, WindowPcm, decoded, failed, primary_language, run_windows,
+    JobSource, WindowJob, WindowPcm, decoded, failed, primary_language, run_windows, seconds_of,
 };
 use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
 use crate::error::LiveError;
@@ -127,7 +127,7 @@ impl WhisperDecoder {
 
     /// Identifies the language of one window.
     fn identify(&self, samples: &[i16]) -> Result<String, LiveError> {
-        let ctx = (self.jobs)()?;
+        let ctx = (self.jobs)(seconds_of(samples))?;
         let pcm = WindowPcm::new(samples);
         let spec = pcm.spec();
         let scores = self

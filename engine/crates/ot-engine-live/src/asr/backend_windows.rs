@@ -11,19 +11,26 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ot_engine_asr::{
-    AsrBackend, AsrError, AsrOptions, PcmError, PcmRead, Segment, Submission, WindowResult,
-    WindowSpec, window_channel,
+    AsrBackend, AsrError, AsrOptions, DeadlineElapsed, PcmError, PcmRead, Segment, Submission,
+    WindowResult, WindowSpec, window_channel,
 };
 use ot_engine_audio::spool::check_range;
 use ot_engine_core::JobCtx;
 
 use super::decoder::{Decoded, TimedWord};
 use crate::error::LiveError;
+use crate::protocol::SAMPLE_RATE;
 
-/// Makes the context of one window's job. Each context needs a fresh job id: the backend keeps
-/// a job's results channel for the job's life. Admission, class `Live` and the deadline are the
-/// server's to decide.
-pub type JobSource = Arc<dyn Fn() -> Result<JobCtx, LiveError> + Send + Sync>;
+/// Makes the context of one window's job, given the seconds of audio the window holds. Each
+/// context needs a fresh job id: the backend keeps a job's results channel for the job's life.
+/// Admission (what the window is charged), class `Live` and the deadline are the server's to
+/// decide; the deadline is the one the decoder waits to.
+pub type JobSource = Arc<dyn Fn(f64) -> Result<JobCtx, LiveError> + Send + Sync>;
+
+/// The seconds of audio in `samples`, for [`JobSource`].
+pub(super) fn seconds_of(samples: &[i16]) -> f64 {
+    samples.len() as f64 / f64::from(SAMPLE_RATE)
+}
 
 /// One window's samples as the spool the backend reads.
 pub(super) struct WindowPcm(Vec<i16>);
@@ -78,7 +85,8 @@ pub(super) struct WindowJob<'a> {
 }
 
 /// Runs every window as a job on `backend`; the result at index `i` answers `windows[i]`. A
-/// window that could not be queued or failed carries its own error.
+/// window that could not be queued or failed carries its own error; one still unanswered at its
+/// job's deadline is failed, and its job cancelled so the backend stops work on it.
 pub(super) fn run_windows(
     backend: &dyn AsrBackend,
     jobs: &JobSource,
@@ -88,7 +96,7 @@ pub(super) fn run_windows(
         .iter()
         .map(|w| {
             let (sink, stream) = window_channel(1);
-            let ctx = jobs()?;
+            let ctx = jobs(seconds_of(w.samples))?;
             let pcm = WindowPcm::new(w.samples);
             let spec = pcm.spec();
             backend
@@ -102,17 +110,23 @@ pub(super) fn run_windows(
                     },
                 )
                 .map_err(|e| failed(&e))?;
-            Ok(stream)
+            Ok((ctx, stream))
         })
         .collect();
     queued
         .into_iter()
         .map(|queued| {
-            let mut stream = queued?;
-            match stream.blocking_recv() {
-                Some(Ok(result)) => Ok(result),
-                Some(Err(f)) => Err(failed(&f.error)),
-                None => Err(LiveError::Failed("the window had no answer".to_owned())),
+            let (ctx, mut stream) = queued?;
+            match stream.blocking_recv_until(ctx.deadline.into_std()) {
+                Ok(Some(Ok(result))) => Ok(result),
+                Ok(Some(Err(f))) => Err(failed(&f.error)),
+                Ok(None) => Err(LiveError::Failed("the window had no answer".to_owned())),
+                Err(DeadlineElapsed) => {
+                    ctx.cancel.cancel();
+                    Err(LiveError::Failed(
+                        "the window was not answered before its deadline".to_owned(),
+                    ))
+                }
             }
         })
         .collect()

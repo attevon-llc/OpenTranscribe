@@ -57,7 +57,7 @@ fn backend(family: Family) -> Arc<AsParakeet> {
 
 fn jobs() -> JobSource {
     let next = AtomicU64::new(1);
-    Arc::new(move || {
+    Arc::new(move |_seconds| {
         let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
         job_ctx_for(
             id,

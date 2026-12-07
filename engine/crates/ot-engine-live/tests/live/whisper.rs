@@ -94,7 +94,7 @@ fn rig_of(family: Family) -> Result<Rig, LiveError> {
     });
     let identifier = Arc::new(Identifier::default());
     let next = AtomicU64::new(1);
-    let jobs: JobSource = Arc::new(move || {
+    let jobs: JobSource = Arc::new(move |_seconds| {
         let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
         job_ctx_for(
             id,

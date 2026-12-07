@@ -185,6 +185,31 @@ def test_playback_streaming_muxers_are_required() -> None:
     assert {"libx264", "h264_nvenc", "aac"} <= _required("encoders")
 
 
+#: What the engine's startup check (L1D-M2, ``ot-engine-audio`` ``ffmpeg/verify.rs``
+#: ``REQUIRED_ENCODERS`` / ``REQUIRED_MUXERS``) refuses to serve media without: a binary missing
+#: one marks the media role unhealthy, so the image build must already have it. ``segment`` is the
+#: playback lanes' segment muxer; the subtitle mux writes ``mov_text`` (MP4) and ``srt`` (MKV).
+ENGINE_STARTUP_ENCODERS = {
+    "pcm_s16le",
+    "aac",
+    "libwebp",
+    "libx264",
+    "libmp3lame",
+    "mov_text",
+    "srt",
+}
+ENGINE_STARTUP_MUXERS = {"s16le", "wav", "mp4", "ipod", "mp3", "matroska", "webp", "hls", "segment"}
+
+
+def test_the_engine_startup_check_finds_everything_it_requires() -> None:
+    assert not ENGINE_STARTUP_ENCODERS - _required("encoders"), sorted(
+        ENGINE_STARTUP_ENCODERS - _required("encoders")
+    )
+    assert not ENGINE_STARTUP_MUXERS - _required("muxers"), sorted(
+        ENGINE_STARTUP_MUXERS - _required("muxers")
+    )
+
+
 def test_every_filter_named_or_inserted_is_required() -> None:
     needed = _filters_named() | IMPLICIT_FILTERS
     assert not needed - _required("filters"), sorted(needed - _required("filters"))

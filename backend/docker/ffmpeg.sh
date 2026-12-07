@@ -71,10 +71,12 @@ REQUIRED_ENCODERS=(
     mov_text srt
 )
 # Muxers: the formats the code writes with -f, the containers its output names imply
-# (.wav, .mp3, .m4a, .mp4, .mkv, the "original" audio download), HLS for playback, and one muxer
-# per upload extension, because a stitched multipart recording keeps its parts' extension.
+# (.wav, .mp3, .m4a, .mp4, .mkv, the "original" audio download), HLS and segment for playback,
+# and one muxer per upload extension, because a stitched multipart recording keeps its parts'
+# extension. The engine refuses to serve media unless every encoder and muxer its recipes name is
+# present (ot-engine-audio ffmpeg/verify.rs): libmp3lame, mov_text, srt, mp3, matroska, segment.
 REQUIRED_MUXERS=(
-    s16le f32le wav mp3 ipod mp4 mov matroska webm hls webp mjpeg
+    s16le f32le wav mp3 ipod mp4 mov matroska webm hls segment webp mjpeg
     3gp 3g2 f4v ogg oga ogv opus spx avi mp2 adts flac aiff asf mpegts mpeg vob ac3 eac3 flv amr
 )
 # Filters the code names, plus the ones the ffmpeg CLI and libavfilter insert by themselves

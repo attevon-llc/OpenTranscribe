@@ -78,10 +78,13 @@ def test_the_sweeper_page_reads_one_state_in_heartbeat_order_from_the_index(db_s
     """The sweeper (lane L4-E) pages ``(last_heartbeat_at, id)`` of one state. The statement is
     written here, in the shape the plan fixes, so the index it needs is proven now and the
     sweeper cannot arrive to a table with the wrong index."""
-    # A bitmap scan sorts afterwards: at this table size the planner may prefer one, so only the
-    # ordered index scan is left to judge whether the index serves the ORDER BY.
+    # At this table size the planner may prefer a scan of another index plus a Sort (it did: the
+    # per-user index, filtered, then sorted). With sequential scans, bitmap scans and sorts all
+    # priced out, only an index that yields (last_heartbeat_at, id) order is left to win, so the
+    # plan names that index only if it serves the ORDER BY.
     db_session.execute(text("SET LOCAL enable_seqscan = off"))
     db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
+    db_session.execute(text("SET LOCAL enable_sort = off"))
     plan = "\n".join(
         row[0]
         for row in db_session.execute(

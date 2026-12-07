@@ -111,12 +111,7 @@ pub async fn bind(
 ) -> Result<Bound, ServeError> {
     let http_listener = listen(settings.http_bind).await?;
     let grpc_listener = listen(settings.grpc_bind).await?;
-    let metrics = Arc::new(EngineMetrics::new(ConfigInfo {
-        profile: settings.profile.clone(),
-        config_sha256: settings.config_sha256.clone(),
-        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
-    }));
-    let live = crate::live::mount(&settings.config.live, &metrics, &secret);
+    let metrics = Arc::new(EngineMetrics::new(config_info(&settings)));
     let readiness = Readiness::new();
     let admission = Admission::new(
         settings.admission,
@@ -147,8 +142,19 @@ pub async fn bind(
         transcription_models,
         embedding_models,
         oip,
-        card: _,
+        card,
+        live_asr,
     } = components;
+    let live = crate::live::mount(
+        &settings.config,
+        &metrics,
+        &secret,
+        card.as_ref(),
+        crate::live_asr::LiveAsrDeps {
+            admission: &admission,
+            sources: &live_asr,
+        },
+    );
     let served = served_features(job_pipeline.is_some(), features, live.as_ref());
     let jobs = job_pipeline.map(|pipeline| {
         JobRegistry::start(
@@ -168,12 +174,7 @@ pub async fn bind(
         admission,
         jobs,
         features: Features::new(served)?,
-        info: EngineInfo {
-            engine_id: uuid::Uuid::new_v4().to_string(),
-            engine_version: env!("CARGO_PKG_VERSION"),
-            profile: settings.profile.clone(),
-            config_sha256: settings.config_sha256.clone(),
-        },
+        info: engine_info(&settings),
         result_chunk_bytes: settings.result_chunk_bytes,
         loaded_models,
         health,
@@ -181,17 +182,15 @@ pub async fn bind(
         oip: crate::oip::Repository::new(oip),
         live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
     });
-    let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
-    let http_router = standard_routes(&shared, &settings, http_routes, transcription_models)
-        .await
-        .map(|r| r.merge(http::openai::models::router(listed(openai_models))))
-        .map_err(ServeError::Register)?;
-    let mut http_router = http::router(
-        Arc::clone(&shared),
-        http_router,
-        secret.clone(),
-        settings.compat_routes_require_secret,
-    );
+    let mut http_router = secured_http_routes(
+        &shared,
+        &settings,
+        &secret,
+        http_routes,
+        [transcription_models, embedding_models],
+    )
+    .await
+    .map_err(ServeError::Register)?;
     if let Some(m) = &live {
         // Not behind the internal secret: the live token authenticates the browser.
         http_router = http_router.merge(m.router.clone());
@@ -234,15 +233,38 @@ fn listed(ids: Vec<String>) -> http::openai::models::Listed {
     http::openai::models::Listed { ids, created }
 }
 
-/// The registered routes plus the standard-API routes that need the shared state: the Open
-/// Inference Protocol's model endpoints and the OpenAI transcription facade (whose upload
-/// directory is created here).
-async fn standard_routes(
+/// The configuration the metrics report this process runs.
+fn config_info(settings: &Settings) -> ConfigInfo {
+    ConfigInfo {
+        profile: settings.profile.clone(),
+        config_sha256: settings.config_sha256.clone(),
+        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
+    }
+}
+
+/// This process's identity: a fresh id, the build's version, and the profile and configuration
+/// hash it runs.
+fn engine_info(settings: &Settings) -> EngineInfo {
+    EngineInfo {
+        engine_id: uuid::Uuid::new_v4().to_string(),
+        engine_version: env!("CARGO_PKG_VERSION"),
+        profile: settings.profile.clone(),
+        config_sha256: settings.config_sha256.clone(),
+    }
+}
+
+/// The HTTP routes behind the internal secret, as [`http::router`] places them: the registered
+/// routes and the standard-API routes that need the shared state (the Open Inference Protocol's
+/// model endpoints, the OpenAI transcription facade, whose upload directory is created here, and
+/// `GET /v1/models` over the `[transcription, embedding]` models).
+async fn secured_http_routes(
     shared: &Arc<Shared>,
     settings: &Settings,
+    secret: &Secret,
     registered: axum::Router,
-    transcription_models: Vec<String>,
+    [transcription_models, embedding_models]: [Vec<String>; 2],
 ) -> Result<axum::Router, RouteError> {
+    let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
     let facade = Facade {
         shared: Arc::clone(shared),
         upload_dir: settings.config.openai.upload_dir.clone().into(),
@@ -250,12 +272,19 @@ async fn standard_routes(
         models: transcription_models,
     };
     facade.prepare().await?;
-    Ok(registered
+    let standard = registered
         .merge(crate::oip::rest::model_router(
             Arc::clone(shared),
             settings.max_message_bytes,
         ))
-        .merge(http::openai::transcriptions::router(facade)))
+        .merge(http::openai::transcriptions::router(facade))
+        .merge(http::openai::models::router(listed(openai_models)));
+    Ok(http::router(
+        Arc::clone(shared),
+        standard,
+        secret.clone(),
+        settings.compat_routes_require_secret,
+    ))
 }
 
 /// How often the degraded check is re-read; readiness itself is mirrored on every change.

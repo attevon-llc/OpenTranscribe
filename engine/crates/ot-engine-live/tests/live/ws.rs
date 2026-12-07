@@ -8,9 +8,9 @@ use ot_engine_live::asr::{AsrInfo, AsrSession, AsrSessionCfg, LiveAsr};
 use ot_engine_live::auth::LiveClaims;
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::error::LiveError;
-use ot_engine_live::parts::LiveParts;
+use ot_engine_live::parts::{Archive, ArchiveCfg, ArchiveOutcome, ArchiveSession, LiveParts};
 use ot_engine_live::protocol::{
-    AudioHeader, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
+    AudioHeader, BusyReason, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
 };
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
@@ -22,7 +22,9 @@ use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-use crate::common::{Harness, ORIGIN, claims, serve, settings};
+use ot_engine_live::service::SessionAdmission;
+
+use crate::common::{Harness, ORIGIN, claims, serve, serve_with, settings};
 
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -243,6 +245,34 @@ async fn with_every_slot_held_a_session_gets_busy_then_1013_and_the_slot_frees_o
     assert_eq!(h.svc.slots.free(LiveEngineKind::Parakeet), 1);
 }
 
+/// Refuses every session for want of VRAM.
+struct NoVram;
+
+impl SessionAdmission for NoVram {
+    fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason> {
+        Err(BusyReason::Vram)
+    }
+}
+
+#[tokio::test]
+async fn a_session_the_vram_cap_refuses_gets_busy_vram_and_holds_no_slot() {
+    let h = serve_with(
+        1,
+        LiveParts::default(),
+        settings(),
+        false,
+        Some(Arc::new(NoVram)),
+    )
+    .await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(START.into())).await.unwrap();
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(1013));
+    assert_eq!(events[0]["type"], "busy");
+    assert_eq!(events[0]["reason"], "vram");
+    assert_eq!(h.svc.slots.free(LiveEngineKind::Parakeet), 1);
+}
+
 #[tokio::test]
 async fn audio_and_clock_flow_and_stop_ends_client_stop() {
     let h = serve(1, LiveParts::default(), settings(), false).await;
@@ -340,6 +370,9 @@ impl LiveAsr for Flood {
             latency_class: LatencyClass::Medium,
         }
     }
+    fn serves(&self, _language: &str) -> bool {
+        true
+    }
     fn open(
         &self,
         cfg: &AsrSessionCfg,
@@ -411,4 +444,211 @@ async fn a_client_that_answers_no_ping_is_dropped() {
         .await
         .expect("a client without Pongs kept its slot");
     drop(ws);
+}
+
+/// A Parakeet part that transcribes English only; no session reaches `open` in the tests that
+/// use it.
+struct EnglishOnly;
+
+impl LiveAsr for EnglishOnly {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: "english-only".into(),
+            tick_ms: 40,
+            commit_policy: CommitPolicy::LocalAgreement2,
+            latency_class: LatencyClass::Medium,
+        }
+    }
+    fn serves(&self, language: &str) -> bool {
+        language == "en"
+    }
+    fn open(
+        &self,
+        _cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Err(LiveError::Failed("not opened in this test".into()))
+    }
+}
+
+fn start_for(language: &str, engine: &str) -> String {
+    START
+        .replace(r#""language":"en""#, &format!(r#""language":"{language}""#))
+        .replace(r#""engine":"auto""#, &format!(r#""engine":"{engine}""#))
+}
+
+#[tokio::test]
+async fn an_explicit_engine_that_cannot_serve_the_language_is_refused_on_the_socket() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(EnglishOnly)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(start_for("de", "parakeet").into()))
+        .await
+        .unwrap();
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(4400), "{events:?}");
+    let error = events.first().expect("an error event first");
+    assert_eq!(error["type"], "error", "{events:?}");
+    assert_eq!(error["code"], "engine_language");
+    assert_eq!(error["fatal"], true);
+    assert!(
+        events.iter().all(|e| e["type"] != "ready"),
+        "no session was opened on another engine: {events:?}"
+    );
+    assert_eq!(
+        h.svc.slots.free(LiveEngineKind::Parakeet),
+        1,
+        "no slot held"
+    );
+}
+
+#[tokio::test]
+async fn the_same_language_on_auto_runs_diarization_only_instead_of_being_refused() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(EnglishOnly)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(start_for("de", "auto").into()))
+        .await
+        .unwrap();
+    let ready = next(&mut ws).await.unwrap();
+    assert_eq!(ready["type"], "ready", "{ready}");
+    assert_eq!(ready["engine_reason"], "no_engine_for_language");
+    let degraded = next(&mut ws).await.unwrap();
+    assert_eq!(degraded["what"], "no_engine_for_language");
+}
+
+struct OneFinal;
+struct OneFinalSession(EventSink, bool);
+
+impl LiveAsr for OneFinal {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: "one-final".into(),
+            tick_ms: 40,
+            commit_policy: CommitPolicy::LocalAgreement2,
+            latency_class: LatencyClass::Medium,
+        }
+    }
+    fn serves(&self, _language: &str) -> bool {
+        true
+    }
+    fn open(
+        &self,
+        cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Ok(Box::new(OneFinalSession(cfg.sink.clone(), false)))
+    }
+}
+
+impl AsrSession for OneFinalSession {
+    fn on_audio(&mut self, _ring: &PcmRing, now: SessionTime) {
+        if std::mem::replace(&mut self.1, true) {
+            return;
+        }
+        let word = |w: &str, start, end| Word {
+            w: w.into(),
+            start,
+            end,
+            conf: 0.9,
+        };
+        self.0.emit(
+            ServerEvent::Final {
+                utt: 0,
+                idx: 0,
+                words: vec![word("hello", 0.0, 0.2), word("world", 0.2, 0.4)],
+                speaker: Some(3),
+                eou: true,
+            },
+            now,
+        );
+    }
+    fn on_stop(&mut self) {}
+}
+
+struct FakeArchive;
+struct FakeArchiveSession;
+
+impl Archive for FakeArchive {
+    fn open(&self, cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError> {
+        assert_eq!(cfg.file_uuid, "file-1");
+        Ok(Box::new(FakeArchiveSession))
+    }
+}
+
+impl ArchiveSession for FakeArchiveSession {
+    fn on_frame(&mut self, _first_sample: u64, _samples: &[i16]) {}
+    fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
+        Box::pin(async {
+            ArchiveOutcome {
+                object_key: "live/file-1/audio.wav".into(),
+                bytes: 44,
+                sha256: "ab".repeat(32),
+                complete: true,
+            }
+        })
+    }
+}
+
+async fn run_one_session(parts: LiveParts) -> Harness {
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = started(&h, &claims()).await;
+    ws.send(audio(0, 640)).await.unwrap();
+    ws.send(Message::Text(r#"{"type":"stop"}"#.into()))
+        .await
+        .unwrap();
+    close_code(&mut ws).await;
+    for _ in 0..100 {
+        if !h.control.ended.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    h
+}
+
+#[tokio::test]
+async fn a_finished_session_reports_its_tail_and_archive_once() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(OneFinal)],
+        archive: Some(Arc::new(FakeArchive)),
+        ..LiveParts::default()
+    };
+    let h = run_one_session(parts).await;
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended.len(), 1);
+    let (token, end) = &ended[0];
+    assert!(!token.is_empty());
+    assert_eq!(end.reason.as_str(), "client_stop");
+    assert_eq!(end.archive.object_key, "live/file-1/audio.wav");
+    assert!(end.archive.complete);
+    assert_eq!(end.asr_model, "one-final");
+    assert_eq!(end.tail.len(), 1);
+    assert_eq!(end.tail[0].text, "hello world");
+    assert_eq!(end.tail[0].speaker, Some(3));
+}
+
+#[tokio::test]
+async fn with_no_archive_configured_the_end_says_so() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(OneFinal)],
+        ..LiveParts::default()
+    };
+    let h = run_one_session(parts).await;
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0].1.archive, ArchiveOutcome::none());
+    assert_eq!(ended[0].1.tail.len(), 1);
 }

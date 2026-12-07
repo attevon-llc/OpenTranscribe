@@ -32,6 +32,7 @@ pub mod registry;
 pub mod runner;
 #[cfg(feature = "kernels-sm75")]
 pub mod runtime;
+pub mod sched;
 pub mod select;
 pub mod staging;
 pub mod topk;

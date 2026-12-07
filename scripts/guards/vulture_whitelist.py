@@ -135,8 +135,16 @@ WHITELIST = (
     # [framework-dispatch] The fake GLiNER model of scripts/pii_oracle/gliner_fake.py: Presidio's
     # GLiNERRecognizer calls self.gliner.predict_entities by name, never this module.
     _.predict_entities,
+    # [framework-dispatch] The scripted stand-ins of scripts/live_goldens/: the reference code under test
+    # calls ts_words and segments_end_ts (whisper_streaming's ASRBase) and reset_states (silero's model
+    # contract) by name, so no caller of ours exists to find.
+    _.ts_words,
+    _.segments_end_ts,
+    _.reset_states,
     # [extension-seam] Lane L4-H's internal servicer (plan docs/design/v080_opt_wave4_plan.md 3.5, 11.3) calls the live token check on every LiveControl RPC. Delete this entry when it lands.
     _.verify_live_token_for_control,
     # [extension-seam] Called by whoever ends a live session administratively (plan 3.3); the engine closes the socket with 4004 on its `live_control` message. Delete this entry when the caller lands.
     _.publish_live_session_revocation,
+    # [extension-seam] Lane L4-H's internal servicer calls this from its SessionEnded RPC after it has checked the secret and the live token (plan docs/design/v080_opt_wave4_plan.md 3.5, 13.3). Delete this entry when the servicer lands.
+    _.handle_session_ended,
 )

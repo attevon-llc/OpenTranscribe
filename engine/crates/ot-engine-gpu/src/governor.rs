@@ -24,6 +24,7 @@ pub use external::{ExternalLease, MemoryProbe, Overrun};
 
 use crate::GpuError;
 use crate::caps::ClassCap;
+use crate::runner::Gate;
 
 const MIB: u64 = 1024 * 1024;
 
@@ -244,6 +245,10 @@ pub trait Governor: Send + Sync {
     /// What other processes hold on the card now (NVML used minus this process's own use),
     /// from each NVML sample. The part beyond `gpu.reserved_external_mb` comes off the budget.
     fn observe_external(&self, bytes: u64);
+
+    /// The card's live gate: every model runner on the card reads it, so one open live session
+    /// caps every batch model at once ([`crate::sched`]).
+    fn live_gate(&self) -> Arc<Gate>;
 }
 
 /// What a refused (or about to be refused) request needs, from the governor's books alone.
@@ -346,6 +351,7 @@ pub struct EvictingGovernor {
     ledger: Arc<Mutex<Ledger>>,
     caps: Mutex<BTreeMap<ModelId, ClassCap>>,
     events: Arc<dyn ModelEvents>,
+    live_gate: Arc<Gate>,
 }
 
 impl fmt::Debug for EvictingGovernor {
@@ -372,6 +378,7 @@ impl EvictingGovernor {
             ledger: Arc::default(),
             caps: Mutex::default(),
             events: Arc::new(NoEvents),
+            live_gate: Arc::default(),
         })
     }
 
@@ -520,6 +527,10 @@ impl Governor for EvictingGovernor {
             leases: ledger.leases.values().map(|e| e.info.clone()).collect(),
             device,
         }
+    }
+
+    fn live_gate(&self) -> Arc<Gate> {
+        Arc::clone(&self.live_gate)
     }
 
     fn observe_external(&self, bytes: u64) {

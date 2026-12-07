@@ -186,6 +186,17 @@ impl Recogniser {
         self
     }
 
+    /// What live sessions need of this recogniser: its backend, its language identification and
+    /// the VAD pool their endpointers lease models from.
+    #[must_use]
+    pub fn live_source(&self) -> crate::live_asr::LiveAsrSource {
+        crate::live_asr::LiveAsrSource {
+            backend: Arc::clone(&self.backend),
+            identifier: Arc::clone(&self.lid),
+            vad: Arc::clone(&self.vad),
+        }
+    }
+
     /// The Whisper model.
     #[must_use]
     pub fn descriptor(&self) -> &ModelDescriptor {

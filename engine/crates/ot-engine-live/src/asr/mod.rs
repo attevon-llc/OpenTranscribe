@@ -3,8 +3,18 @@
 //! One [`LiveAsr`] per engine kind, shared by all its sessions; it owns an OS thread (GPU work
 //! never runs on a tokio worker) and each [`AsrSession`] hands it ticks over a bounded channel.
 //! `on_audio` and `on_stop` are called from the session task and must not block. L4-B1
-//! (`streaming.rs`) and L4-B2 (`redecode.rs`) implement it; their model launches enter the
+//! (`streaming.rs`) and L4-B2 (`redecode.rs`, `parakeet.rs`, `whisper.rs`) implement it; their model launches enter the
 //! model runners as class `Live`, above every batch class.
+
+pub mod agreement;
+pub mod backend_windows;
+pub mod decoder;
+pub mod oldest;
+pub mod parakeet;
+pub mod redecode;
+pub mod speech;
+pub mod whisper;
+pub mod window;
 
 use std::sync::Arc;
 
@@ -51,6 +61,9 @@ pub trait LiveAsr: Send + Sync {
     fn kind(&self) -> LiveEngineKind;
     /// What `ready` reports.
     fn info(&self) -> AsrInfo;
+    /// Whether the engine transcribes `language` (a BCP-47 tag, or `auto` for language
+    /// identification). An engine that is not usable now (licence not accepted) serves none.
+    fn serves(&self, language: &str) -> bool;
     /// Opens a session on the slot `lease`.
     ///
     /// # Errors
@@ -71,27 +84,204 @@ pub trait AsrSession: Send {
     fn on_stop(&mut self);
 }
 
-/// The order `auto` tries engines in, lowest latency first.
-pub const AUTO_ORDER: [LiveEngineKind; 3] = [
-    LiveEngineKind::NvidiaStreaming,
-    LiveEngineKind::Parakeet,
-    LiveEngineKind::Whisper,
-];
+/// The languages an engine transcribes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguageCover {
+    codes: Option<Vec<String>>,
+    auto: bool,
+}
 
-/// Resolves the engine a session runs on: the one asked for, if the token allows it, else
-/// for `auto` the first of [`AUTO_ORDER`] the token allows and `has_slot` accepts. Returns the
-/// kind and the reason `ready.engine_reason` reports.
+impl LanguageCover {
+    /// Every language, and `auto` (Whisper: it identifies the language itself).
+    #[must_use]
+    pub const fn every() -> Self {
+        Self {
+            codes: None,
+            auto: true,
+        }
+    }
+
+    /// Exactly these primary language codes (`de`, `fr`); never `auto`.
+    #[must_use]
+    pub fn only<I: IntoIterator<Item = S>, S: Into<String>>(codes: I) -> Self {
+        Self {
+            codes: Some(codes.into_iter().map(|c| c.into().to_lowercase()).collect()),
+            auto: false,
+        }
+    }
+
+    /// Whether `language` is covered; a region subtag (`pt-BR`) is ignored.
+    #[must_use]
+    pub fn covers(&self, language: &str) -> bool {
+        if language == "auto" {
+            return self.auto;
+        }
+        let primary = language
+            .split('-')
+            .next()
+            .unwrap_or(language)
+            .to_lowercase();
+        self.codes.as_ref().is_none_or(|c| c.contains(&primary))
+    }
+}
+
+/// Why no engine could be resolved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ResolveError {
+    /// The token does not allow the engine asked for.
+    #[error("the token does not allow the engine")]
+    NotAllowed,
+    /// The engine asked for cannot serve the language; refused, never swapped for another.
+    #[error("the engine cannot serve the language")]
+    EngineLanguage,
+    /// No installed engine the token allows covers the language.
+    #[error("no engine serves the language")]
+    NoEngine,
+    /// An engine would serve the session but has no free slot.
+    #[error("no free slot")]
+    NoSlot,
+}
+
+/// The `auto` table (Wave 4 plan section 8.3): the engine for a session language, given which
+/// engines are usable for it. `serves(kind)` is true when the engine is installed, accepted and
+/// covers the language.
+///
+/// | Session language | Result |
+/// |---|---|
+/// | explicit, the streaming model serves it | `nvidia_streaming` |
+/// | explicit, Parakeet serves it | `parakeet` |
+/// | explicit, otherwise | `whisper` |
+/// | `auto` | `whisper`; its identification runs once and locks the language |
+///
+/// `None` when no engine serves the language: the session is diarization only.
 #[must_use]
+pub fn resolve_auto(
+    language: &str,
+    serves: impl Fn(LiveEngineKind) -> bool,
+) -> Option<(LiveEngineKind, &'static str)> {
+    let rows: &[(LiveEngineKind, &str)] = if language == "auto" {
+        &[(LiveEngineKind::Whisper, "auto_language_whisper")]
+    } else {
+        &[
+            (LiveEngineKind::NvidiaStreaming, "streaming_serves_language"),
+            (LiveEngineKind::Parakeet, "parakeet_serves_language"),
+            (LiveEngineKind::Whisper, "whisper_serves_language"),
+        ]
+    };
+    rows.iter()
+        .find(|(kind, _)| serves(*kind))
+        .map(|(kind, reason)| (*kind, *reason))
+}
+
+/// Resolves the engine a session runs on: the one asked for, if the token allows it and it
+/// serves the language, else [`resolve_auto`] over the engines the token allows. `has_slot`
+/// says whether a slot of that kind is free. Returns the kind and the reason
+/// `ready.engine_reason` reports.
+///
+/// # Errors
+///
+/// [`ResolveError`]: the token refuses the engine, the engine cannot serve the language, no
+/// engine serves it, or the engine that would serve it is full.
 pub fn resolve(
     asked: Option<LiveEngineKind>,
+    language: &str,
     allowed: &[LiveEngineKind],
+    serves: impl Fn(LiveEngineKind) -> bool,
     has_slot: impl Fn(LiveEngineKind) -> bool,
-) -> Option<(LiveEngineKind, &'static str)> {
+) -> Result<(LiveEngineKind, &'static str), ResolveError> {
     match asked {
-        Some(kind) => allowed.contains(&kind).then_some((kind, "requested")),
-        None => AUTO_ORDER
-            .into_iter()
-            .find(|k| allowed.contains(k) && has_slot(*k))
-            .map(|k| (k, "auto")),
+        Some(kind) if !allowed.contains(&kind) => Err(ResolveError::NotAllowed),
+        Some(kind) if !serves(kind) => Err(ResolveError::EngineLanguage),
+        Some(kind) if !has_slot(kind) => Err(ResolveError::NoSlot),
+        Some(kind) => Ok((kind, "requested")),
+        None => {
+            let usable = |k: LiveEngineKind| allowed.contains(&k) && serves(k);
+            if resolve_auto(language, usable).is_none() {
+                return Err(ResolveError::NoEngine);
+            }
+            resolve_auto(language, |k| usable(k) && has_slot(k)).ok_or(ResolveError::NoSlot)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use LiveEngineKind::{NvidiaStreaming, Parakeet, Whisper};
+
+    use super::*;
+
+    const ALL: [LiveEngineKind; 3] = [NvidiaStreaming, Parakeet, Whisper];
+
+    fn parakeet_v3() -> LanguageCover {
+        LanguageCover::only(["en", "de", "fr", "es"])
+    }
+
+    fn serves_with(streaming: bool) -> impl Fn(LiveEngineKind, &str) -> bool {
+        move |kind, lang| match kind {
+            NvidiaStreaming => streaming && LanguageCover::only(["en"]).covers(lang),
+            Parakeet => parakeet_v3().covers(lang),
+            Whisper => LanguageCover::every().covers(lang),
+        }
+    }
+
+    fn pick(lang: &str, streaming: bool) -> Result<(LiveEngineKind, &'static str), ResolveError> {
+        let serves = serves_with(streaming);
+        resolve(None, lang, &ALL, |k| serves(k, lang), |_| true)
+    }
+
+    #[test]
+    fn every_row_of_the_auto_table() {
+        assert_eq!(pick("en", true).map(|r| r.0), Ok(NvidiaStreaming));
+        assert_eq!(pick("en", false).map(|r| r.0), Ok(Parakeet));
+        assert_eq!(pick("de", true).map(|r| r.0), Ok(Parakeet));
+        assert_eq!(pick("ja", true).map(|r| r.0), Ok(Whisper));
+        assert_eq!(pick("auto", true).map(|r| r.0), Ok(Whisper));
+        assert_eq!(pick("pt-BR", false).map(|r| r.0), Ok(Whisper));
+        assert_eq!(pick("fr-CA", false).map(|r| r.0), Ok(Parakeet));
+    }
+
+    #[test]
+    fn no_installed_engine_for_the_language_is_no_engine() {
+        let serves = |k, lang: &str| k == Parakeet && parakeet_v3().covers(lang);
+        let r = resolve(None, "ja", &ALL, |k| serves(k, "ja"), |_| true);
+        assert_eq!(r, Err(ResolveError::NoEngine));
+        // `auto` needs Whisper's identification; Parakeet alone cannot serve it.
+        let r = resolve(None, "auto", &ALL, |k| serves(k, "auto"), |_| true);
+        assert_eq!(r, Err(ResolveError::NoEngine));
+    }
+
+    #[test]
+    fn an_explicit_engine_that_cannot_serve_the_language_is_refused_not_swapped() {
+        let serves = serves_with(true);
+        let r = resolve(Some(Parakeet), "ja", &ALL, |k| serves(k, "ja"), |_| true);
+        assert_eq!(r, Err(ResolveError::EngineLanguage));
+        let r = resolve(
+            Some(Whisper),
+            "ja",
+            &[Parakeet],
+            |k| serves(k, "ja"),
+            |_| true,
+        );
+        assert_eq!(r, Err(ResolveError::NotAllowed));
+        let r = resolve(Some(Whisper), "ja", &ALL, |k| serves(k, "ja"), |_| true);
+        assert_eq!(r, Ok((Whisper, "requested")));
+    }
+
+    #[test]
+    fn auto_falls_to_the_next_engine_with_a_free_slot_and_reports_a_full_one() {
+        let serves = serves_with(true);
+        let no_streaming_slot = |k| k != NvidiaStreaming;
+        let r = resolve(None, "en", &ALL, |k| serves(k, "en"), no_streaming_slot);
+        assert_eq!(r.map(|r| r.0), Ok(Parakeet));
+        let r = resolve(None, "auto", &ALL, |k| serves(k, "auto"), |_| false);
+        assert_eq!(r, Err(ResolveError::NoSlot));
+    }
+
+    #[test]
+    fn language_cover_ignores_region_and_case() {
+        let c = LanguageCover::only(["DE"]);
+        assert!(c.covers("de-AT") && c.covers("DE"));
+        assert!(!c.covers("auto") && !c.covers("en"));
+        assert!(LanguageCover::every().covers("auto"));
     }
 }

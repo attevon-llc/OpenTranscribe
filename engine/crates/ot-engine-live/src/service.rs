@@ -62,6 +62,18 @@ impl LiveSettings {
     }
 }
 
+/// Admission of one more session beyond the sequence slots: the engine's VRAM cap. It lives in
+/// `ot-engine-server` because the GPU layer must not be a dependency of this crate (the layering
+/// test). The returned guard is held for the life of the session.
+pub trait SessionAdmission: Send + Sync {
+    /// Admit a session, or say why `busy`.
+    ///
+    /// # Errors
+    ///
+    /// The [`BusyReason`] the client is told.
+    fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason>;
+}
+
 /// The live service of one engine process.
 pub struct LiveService {
     /// Limits and timers.
@@ -72,6 +84,8 @@ pub struct LiveService {
     pub jti: Arc<dyn JtiStore>,
     /// The sequence slots.
     pub slots: SlotTable<LiveEngineKind>,
+    /// The VRAM cap on top of the slots; `None` on a host without a card.
+    pub admission: Option<Arc<dyn SessionAdmission>>,
     /// The parts sessions are built from.
     pub parts: LiveParts,
     /// Engine → Python calls.

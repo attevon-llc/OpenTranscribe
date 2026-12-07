@@ -6,12 +6,14 @@
 //! thread and is fed over bounded channels; the calls below come from the session task and
 //! must not block.
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use crate::asr::LiveAsr;
 use crate::clock::SessionTime;
 use crate::error::LiveError;
-use crate::protocol::{EndReason, IdentityDisplay};
+use crate::protocol::IdentityDisplay;
 use crate::ring::PcmRing;
 use crate::sink::EventSink;
 
@@ -88,12 +90,38 @@ pub trait Archive: Send + Sync {
     fn open(&self, cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError>;
 }
 
+/// What an archive holds when its session is over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArchiveOutcome {
+    /// Object key; empty when there is no archive object.
+    pub object_key: String,
+    /// Object size, bytes.
+    pub bytes: u64,
+    /// SHA-256 of the object, hex.
+    pub sha256: String,
+    /// Every sample is in the object and the upload completed.
+    pub complete: bool,
+}
+
+impl ArchiveOutcome {
+    /// No archive object (none configured, or the upload failed).
+    #[must_use]
+    pub const fn none() -> Self {
+        Self {
+            object_key: String::new(),
+            bytes: 0,
+            sha256: String::new(),
+            complete: false,
+        }
+    }
+}
+
 /// One session's archive: it receives every sample, including spans ASR skipped.
 pub trait ArchiveSession: Send {
     /// A frame written to the ring. Must not block.
     fn on_frame(&mut self, first_sample: u64, samples: &[i16]);
-    /// The session ended.
-    fn on_end(&mut self, reason: EndReason, now: SessionTime);
+    /// The session ended: completes the archive and reports what it holds.
+    fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>;
 }
 
 /// Everything a session is built from; one per engine process.

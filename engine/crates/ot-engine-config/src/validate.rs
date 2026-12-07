@@ -4,8 +4,9 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig, LiveConfig,
-    ParakeetModelConfig, Residency, TextRole,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig,
+    LiveArchiveConfig, LiveConfig, LiveEndpointConfig, LiveRedecodeConfig, ParakeetModelConfig,
+    Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -80,8 +81,101 @@ pub fn validate(
     }
 }
 
+fn live_archive(k: &mut Checker<'_>, a: &LiveArchiveConfig) {
+    if !a.enabled() {
+        return;
+    }
+    for (key, value) in [
+        ("live.archive.bucket", &a.bucket),
+        ("live.archive.access_key_file", &a.access_key_file),
+        ("live.archive.secret_key_file", &a.secret_key_file),
+    ] {
+        if value.is_empty() {
+            k.fail(key, value, "must be set when live.archive.endpoint is");
+        }
+    }
+    k.range(
+        "live.archive.request_timeout_s",
+        a.request_timeout_s,
+        1,
+        600,
+    );
+    k.range("live.archive.max_retries", a.max_retries.into(), 0, 10);
+}
+
+/// A finite number in `(0, hi]`.
+fn positive(k: &mut Checker<'_>, key: &str, value: f64, hi: f64) {
+    if !(value.is_finite() && value > 0.0 && value <= hi) {
+        k.fail(key, value, format!("must be above 0 and at most {hi}"));
+    }
+}
+
+fn live_redecode(k: &mut Checker<'_>, r: &LiveRedecodeConfig) {
+    k.range("live.redecode.hop_ms", r.hop_ms.into(), 100, 10_000);
+    k.range(
+        "live.redecode.prompt_chars",
+        r.prompt_chars.into(),
+        0,
+        1_000,
+    );
+    k.range(
+        "live.redecode.window_deadline_ms",
+        r.window_deadline_ms,
+        1_000,
+        60_000,
+    );
+    positive(k, "live.redecode.preroll_s", r.preroll_s, 5.0);
+    positive(k, "live.redecode.trim_buffer_s", r.trim_buffer_s, 30.0);
+    positive(
+        k,
+        "live.redecode.language_lock_voiced_s",
+        r.language_lock_voiced_s,
+        30.0,
+    );
+}
+
+fn live_endpoint(k: &mut Checker<'_>, e: &LiveEndpointConfig) {
+    positive(k, "live.endpoint.threshold", e.threshold, 1.0);
+    positive(k, "live.endpoint.neg_threshold", e.neg_threshold, 1.0);
+    if e.neg_threshold > e.threshold {
+        k.fail(
+            "live.endpoint.neg_threshold",
+            e.neg_threshold,
+            "must not exceed live.endpoint.threshold",
+        );
+    }
+    k.range(
+        "live.endpoint.speech_pad_ms",
+        e.speech_pad_ms.into(),
+        0,
+        5_000,
+    );
+    positive(k, "live.endpoint.rule1_silence_s", e.rule1_silence_s, 60.0);
+    positive(
+        k,
+        "live.endpoint.rule3_max_utterance_s",
+        e.rule3_max_utterance_s,
+        300.0,
+    );
+    positive(k, "live.endpoint.preroll_s", e.preroll_s, 30.0);
+    let r = &e.redecode;
+    k.range(
+        "live.endpoint.redecode.min_silence_ms",
+        r.min_silence_ms.into(),
+        0,
+        10_000,
+    );
+    positive(
+        k,
+        "live.endpoint.redecode.rule2_silence_s",
+        r.rule2_silence_s,
+        60.0,
+    );
+}
+
 fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     k.range("live.max_streams", l.max_streams.into(), 0, 1024);
+    k.range("live.stream_vram_mb", l.stream_vram_mb, 1, 1024);
     let r = &l.max_redecode_sessions;
     k.range(
         "live.max_redecode_sessions.parakeet",
@@ -115,6 +209,9 @@ fn live(k: &mut Checker<'_>, l: &LiveConfig) {
             k.fail(key, value, "must be set while live slots are configured");
         }
     }
+    live_archive(k, &l.archive);
+    live_redecode(k, &l.redecode);
+    live_endpoint(k, &l.endpoint);
     let routable = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     if !l.engine_name.chars().all(routable) {
         k.fail(

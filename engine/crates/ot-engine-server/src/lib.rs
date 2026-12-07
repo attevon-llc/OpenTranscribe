@@ -16,6 +16,8 @@ pub mod http;
 pub mod ingest;
 pub mod jobs;
 mod live;
+pub mod live_asr;
+mod live_cap;
 pub mod logging;
 pub mod models;
 pub mod oip;

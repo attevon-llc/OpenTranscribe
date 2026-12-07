@@ -7,10 +7,17 @@
     reason = "test helpers outside #[test] functions: a failure there is a failed test"
 )]
 
+mod agreement;
+mod agreement_prop;
 mod auth;
 mod common;
+mod deadline;
+mod parakeet;
 mod protocol;
+mod redecode;
 mod ring;
 mod sink;
 mod slots;
+mod speech;
+mod whisper;
 mod ws;

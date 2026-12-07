@@ -74,6 +74,19 @@ Third-party software attribution (Apache-2.0)
   `prost` instead of scriptrs' safetensors format, no `unsafe` AVX path, single-threaded encoder.
   The Silero VAD model itself (https://github.com/snakers4/silero-vad) is MIT-licensed.
 
+- Silero VAD `VADIterator` — https://github.com/snakers4/silero-vad (`src/silero_vad/utils_vad.py`,
+  commit 446da2ad95fc). The engine's shared endpointer
+  (`engine/crates/ot-engine-vad/src/endpoint/vad_iter.rs`) is a port of it, Copyright (c)
+  2020-present Silero Team, MIT license. No changes to the algorithm; it reads probabilities the
+  engine already computed instead of calling a model.
+
+- sherpa-onnx endpoint rules — https://github.com/k2-fsa/sherpa-onnx (`sherpa-onnx/csrc/endpoint.cc`
+  and `endpoint.h`, commit f9313978dfe3). The engine's endpoint rules
+  (`engine/crates/ot-engine-vad/src/endpoint/rules.rs`) are a port of them, Copyright 2022
+  Pingfeng Luo, 2022-2023 Xiaomi Corporation, licensed under the Apache License, Version 2.0
+  (text above). Changes: thresholds are parameters, and "contains non-silence" is supplied by the
+  caller instead of derived from decoder blank frames.
+
 Models loaded by the native engine (`opentranscribe-engine`)
 -----------------------------------------------------------
 

@@ -70,8 +70,13 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-engine-assemble", Some(&[][..])),
         // L4-A (Wave 4 plan section 3.7): live sessions. The metric families live in the core
         // registry; the server turns `[live]` into its settings and wires the model parts in,
-        // so the crate itself names no config, model or GPU crate.
-        ("ot-engine-live", Some(&["ot-engine-core"][..])),
+        // so the crate itself names no config or GPU crate. L4-B2: the re-decode adapters
+        // submit live windows through the `AsrBackend` trait of ot-engine-asr (no backend
+        // feature) and read them through ot-engine-audio's `PcmRead`.
+        (
+            "ot-engine-live",
+            Some(&["ot-engine-core", "ot-engine-asr", "ot-engine-audio"][..]),
+        ),
         ("ot-engine-server", None),
         // WN-10: the native Whisper runtime stands alone so it can be measured and handed
         // upstream without the engine.

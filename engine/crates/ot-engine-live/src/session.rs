@@ -12,6 +12,8 @@
 //! cancellation safe: `StreamExt::next`, `Interval::tick`, `Sleep`, `WaitForCancellationFuture`,
 //! a `JoinHandle`), <https://docs.rs/tokio/1.54.1/tokio/time/enum.MissedTickBehavior.html>.
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,9 +29,10 @@ use tokio_util::sync::CancellationToken;
 use crate::asr::{self, AsrSession, AsrSessionCfg};
 use crate::auth::LiveClaims;
 use crate::clock::{ClockEstimator, SessionTime};
-use crate::control::{ControlError, RetryPolicy, with_retry};
+use crate::control::{ControlError, RetryPolicy, SessionEnd, with_retry};
 use crate::parts::{
-    ArchiveCfg, ArchiveSession, DiarSession, DiarSessionCfg, IdSession, IdSessionCfg,
+    ArchiveCfg, ArchiveOutcome, ArchiveSession, DiarSession, DiarSessionCfg, IdSession,
+    IdSessionCfg,
 };
 use crate::protocol::{
     AudioFormat, AudioHeader, BusyReason, ClientMsg, CloseCode, CommitPolicy, DegradedWhat,
@@ -37,6 +40,7 @@ use crate::protocol::{
     VoiceprintState,
 };
 use crate::ring::PcmRing;
+use crate::segments::FinalSegment;
 use crate::service::LiveService;
 use crate::sink::EventSink;
 use crate::slots::SlotLease;
@@ -86,8 +90,30 @@ struct Open {
     ident: Option<Box<dyn IdSession>>,
     archive: Option<Box<dyn ArchiveSession>>,
     lease: SlotLease<LiveEngineKind>,
+    /// The VRAM cap's permit, returned with the slot when the session ends.
+    _permit: Option<Box<dyn Send + Sync>>,
     ring: Arc<PcmRing>,
+    /// The ASR model serving the session; empty with none.
+    model: String,
 }
+
+/// What `SessionEnded` is built from once the archive has settled.
+struct EndReport {
+    reason: EndReason,
+    duration_s: f64,
+    tail: Vec<FinalSegment>,
+    model: String,
+    archive: Option<Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>>,
+}
+
+/// The ASR provider recorded on a session's draft.
+const ASR_PROVIDER: &str = "ot-engine/live";
+/// `SessionEnded` is retried for about a minute; the API's sweeper covers a miss.
+const END_RETRY: RetryPolicy = RetryPolicy {
+    timeout: Duration::from_secs(10),
+    attempts: 6,
+    backoff: Duration::from_millis(500),
+};
 
 /// Runs a session on an upgraded socket whose token was verified and burnt.
 pub(crate) async fn run(
@@ -107,12 +133,13 @@ pub(crate) async fn run(
         () = registration.cancelled() => Err(Ending::new(EndReason::Revoked, CloseCode::Revoked, "revoked")),
         s = await_start(&mut rx, svc.settings.start_timeout) => s,
     };
+    let mut report = None;
     let ending = match start {
         Ok(start) => match open_session(&svc, &claims, &token, &start, &sink) {
             Ok(open) => {
                 let mut running = Running::new(&svc, &claims, &token, sink.clone(), open);
                 let ending = running.run(&mut rx, &ctl_tx, &registration).await;
-                running.finish(ending);
+                report = Some(running.finish(ending));
                 ending
             }
             Err(ending) => ending,
@@ -120,6 +147,9 @@ pub(crate) async fn run(
         Err(ending) => ending,
     };
     sink.close();
+    if let Some(report) = report {
+        tokio::spawn(report_end(Arc::clone(&svc), token.clone(), report));
+    }
     if ending.abandon {
         stop_writer.cancel();
     } else if ctl_tx
@@ -191,6 +221,87 @@ fn parse_start(text: &str) -> Option<Start> {
     })
 }
 
+/// The `ready` event: what the session runs on and how it was resolved.
+fn ready_event(
+    claims: &LiveClaims,
+    engine: Option<LiveEngineKind>,
+    why: &str,
+    info: Option<&asr::AsrInfo>,
+    voiceprints: bool,
+) -> ServerEvent {
+    ServerEvent::Ready {
+        session_uuid: claims.sid.clone(),
+        engine,
+        engine_reason: why.to_owned(),
+        model: info.map_or_else(String::new, |i| i.model.clone()),
+        tick_ms: info.map_or(0, |i| i.tick_ms),
+        commit_policy: info.map_or(CommitPolicy::None, |i| i.commit_policy),
+        latency_class: info.map_or(LatencyClass::High, |i| i.latency_class),
+        voiceprints: if voiceprints {
+            VoiceprintState::Loading
+        } else {
+            VoiceprintState::Off
+        },
+        identity_display: claims.idp,
+        captions: claims.txt,
+        limits: Limits {
+            max_s: claims.max_s,
+            max_frame_ms: MAX_FRAME_MS,
+            send_buffer_ms: SEND_BUFFER_MS,
+        },
+    }
+}
+
+/// The engine the session runs on: the one asked for, or the `auto` table's pick.
+fn resolve_engine(
+    svc: &LiveService,
+    claims: &LiveClaims,
+    start: &Start,
+) -> Result<(LiveEngineKind, &'static str), asr::ResolveError> {
+    let serves = |k: LiveEngineKind| {
+        svc.parts
+            .asr
+            .iter()
+            .any(|a| a.kind() == k && a.serves(&start.language))
+    };
+    let has_slot = |k: LiveEngineKind| svc.slots.free(k) > 0;
+    match asr::resolve(
+        start.engine,
+        &start.language,
+        &claims.engs,
+        serves,
+        has_slot,
+    ) {
+        // No engine serves the language: the session still runs, diarization only, on a slot
+        // of the first engine kind the token allows.
+        Err(asr::ResolveError::NoEngine) => claims
+            .engs
+            .iter()
+            .copied()
+            .find(|k| has_slot(*k))
+            .map(|k| (k, "no_engine_for_language"))
+            .ok_or(asr::ResolveError::NoSlot),
+        resolved => resolved,
+    }
+}
+
+/// An engine asked for that cannot serve the language is refused, never swapped for another.
+fn refuse_engine_language(sink: &EventSink) -> Ending {
+    sink.emit(
+        ServerEvent::Error {
+            code: "engine_language".to_owned(),
+            message: "the engine asked for cannot serve the session language".to_owned(),
+            fatal: true,
+        },
+        SessionTime::default(),
+    );
+    Ending::new(
+        EndReason::ClientLost,
+        CloseCode::Protocol,
+        "engine cannot serve the language",
+    )
+}
+
 /// Resolves the engine, reserves its slot, opens the parts and sends `ready`.
 fn open_session(
     svc: &LiveService,
@@ -211,15 +322,22 @@ fn open_session(
         );
         Ending::new(EndReason::ClientLost, CloseCode::Busy, "busy")
     };
-    let Some((kind, why)) = asr::resolve(start.engine, &claims.engs, |k| svc.slots.free(k) > 0)
-    else {
-        return Err(busy(BusyReason::LiveSlots));
+    let (kind, why) = match resolve_engine(svc, claims, start) {
+        Ok(found) => found,
+        Err(asr::ResolveError::EngineLanguage) => return Err(refuse_engine_language(sink)),
+        Err(_) => return Err(busy(BusyReason::LiveSlots)),
     };
     let lease = svc
         .slots
         .reserve(kind, &claims.sid, Instant::now())
         .map_err(|_| busy(BusyReason::LiveSlots))?;
     svc.publish_slots();
+    let permit = svc
+        .admission
+        .as_ref()
+        .map(|a| a.admit())
+        .transpose()
+        .map_err(&busy)?;
     let ring = Arc::new(PcmRing::new(svc.settings.ring_samples));
     let cfg = AsrSessionCfg {
         session_uuid: claims.sid.clone(),
@@ -247,31 +365,13 @@ fn open_session(
     });
     let ident = open_ident(svc, claims, token, sink);
     let archive = open_archive(svc, claims, token);
-    let ready = ServerEvent::Ready {
-        session_uuid: claims.sid.clone(),
-        engine: asr.as_ref().map(|_| kind),
-        engine_reason: why.to_owned(),
-        model: info.as_ref().map_or_else(String::new, |i| i.model.clone()),
-        tick_ms: info.as_ref().map_or(0, |i| i.tick_ms),
-        commit_policy: info
-            .as_ref()
-            .map_or(CommitPolicy::None, |i| i.commit_policy),
-        latency_class: info
-            .as_ref()
-            .map_or(LatencyClass::High, |i| i.latency_class),
-        voiceprints: if ident.is_some() {
-            VoiceprintState::Loading
-        } else {
-            VoiceprintState::Off
-        },
-        identity_display: claims.idp,
-        captions: claims.txt,
-        limits: Limits {
-            max_s: claims.max_s,
-            max_frame_ms: MAX_FRAME_MS,
-            send_buffer_ms: SEND_BUFFER_MS,
-        },
-    };
+    let ready = ready_event(
+        claims,
+        asr.as_ref().map(|_| kind),
+        why,
+        info.as_ref(),
+        ident.is_some(),
+    );
     sink.emit(ready, SessionTime::default());
     if asr.is_none() {
         sink.emit(
@@ -296,7 +396,9 @@ fn open_session(
         ident,
         archive,
         lease,
+        _permit: permit,
         ring,
+        model: info.as_ref().map_or_else(String::new, |i| i.model.clone()),
     })
 }
 
@@ -554,8 +656,8 @@ impl<'a> Running<'a> {
         (idle || !self.open.lease.is_held()).then(|| Ending::normal(EndReason::Idle))
     }
 
-    /// `Stopping → Ended`: flush the parts, then `ended`.
-    fn finish(&mut self, ending: Ending) {
+    /// `Stopping → Ended`: flush the parts, then `ended`. Returns what `SessionEnded` needs.
+    fn finish(&mut self, ending: Ending) -> EndReport {
         if let Some(h) = self.heartbeat.take() {
             h.abort();
         }
@@ -569,9 +671,7 @@ impl<'a> Running<'a> {
         if let Some(i) = self.open.ident.as_mut() {
             i.on_stop();
         }
-        if let Some(a) = self.open.archive.as_mut() {
-            a.on_end(ending.reason, now);
-        }
+        let archive = self.open.archive.take().map(|a| a.finish());
         self.sink.emit(
             ServerEvent::Ended {
                 reason: ending.reason,
@@ -581,6 +681,36 @@ impl<'a> Running<'a> {
             },
             now,
         );
+        EndReport {
+            reason: ending.reason,
+            duration_s: now.seconds(),
+            tail: self.sink.final_segments(),
+            model: std::mem::take(&mut self.open.model),
+            archive,
+        }
+    }
+}
+
+/// Settles the archive, then tells the API the session is over.
+async fn report_end(svc: Arc<LiveService>, token: String, report: EndReport) {
+    let archive = match report.archive {
+        Some(done) => done.await,
+        None => ArchiveOutcome::none(),
+    };
+    let ended = SessionEnd {
+        reason: report.reason,
+        duration_s: report.duration_s,
+        archive,
+        tail: report.tail,
+        asr_provider: ASR_PROVIDER.to_owned(),
+        asr_model: report.model,
+        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
+    };
+    match with_retry(END_RETRY, || svc.control.session_ended(&token, &ended)).await {
+        Ok(()) => tracing::debug!("live session end recorded"),
+        Err(e) => {
+            tracing::warn!(error = %e, "SessionEnded not delivered; the API's sweeper finalises it")
+        }
     }
 }
 

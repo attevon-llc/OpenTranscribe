@@ -12,23 +12,32 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+ot-engine-asr.workspace = true
+ot-engine-audio.workspace = true
 ot-engine-core.workspace = true
+ot-engine-vad.workspace = true
 async-trait.workspace = true
+bytes.workspace = true
 axum = { workspace = true, features = ["tokio", "http1", "ws", "query"] }
 futures-util = { workspace = true, features = ["sink"] }
 jsonwebtoken.workspace = true
+object_store.workspace = true
 redis.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
 
 [dev-dependencies]
+ot-engine-asr = { workspace = true, features = ["test-fakes"] }
+ot-engine-vad = { workspace = true, features = ["test-fakes"] }
 base64.workspace = true
 ed25519-dalek.workspace = true
+proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time", "test-util", "net"] }
 tokio-tungstenite.workspace = true

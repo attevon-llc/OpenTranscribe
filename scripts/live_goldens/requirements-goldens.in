@@ -1,0 +1,20 @@
+# What the live golden generators need (scripts/live_goldens/). The versions that decide the
+# numbers (numpy, scipy, pyannote.core, torch) are exact and equal what the shared backend venv
+# holds, so the container and the venv write the same bytes. Compile the lock with:
+#
+#   uv pip compile scripts/live_goldens/requirements-goldens.in --generate-hashes \
+#     --python-version 3.12 --python-platform x86_64-manylinux_2_28 \
+#     --index-strategy unsafe-best-match \
+#     --extra-index-url https://download.pytorch.org/whl/cpu \
+#     -o scripts/live_goldens/requirements-goldens.txt
+#
+# Docs: https://docs.astral.sh/uv/pip/compile/
+numpy==2.4.6
+scipy==1.18.1
+pandas==3.1.1
+pyannote.core==6.1.0
+torch==2.11.0
+torchaudio==2.11.0
+threadpoolctl==3.8.0
+packaging
+httpx

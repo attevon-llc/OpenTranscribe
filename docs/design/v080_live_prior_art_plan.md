@@ -143,7 +143,7 @@ files. W4's 320 ms (streaming) and 600 ms (re-decode) lie inside the range above
 
 **CHANGE.**
 
-- V-1. New module `ot-engine-live/src/endpoint/` owned by **L4-V**, shared by every engine.
+- V-1. New module `endpoint/` owned by **L4-V**, shared by every engine. It lives in `ot-engine-vad/src/endpoint/` (built), not in `ot-engine-live`: it is pure logic over the probability stream the VAD crate already owns, it needs nothing of the session plumbing, and `ot-engine-live` depends on `ot-engine-vad` either way.
   `vad_iter.rs` is a faithful port of `VADIterator` over our probability stream. `rules.rs` is a
   faithful port of sherpa's three rules, with trailing silence taken from the VAD iterator.
   W4's `asr/endpoint.rs` (L4-B2) and the inline VAD timer in `asr/streaming.rs` (L4-B1) are
@@ -449,9 +449,9 @@ send).
 **Rule.** An algorithm we re-implement in Rust is done only when all of this holds:
 
 1. The reference file, repository, commit and the file's sha256 are recorded in
-   `scripts/parity/live/refs.toml`, and the port's module doc names them and the licence
+   `scripts/live_goldens/refs.toml`, and the port's module doc names them and the licence
    (attribution added to `engine/THIRD_PARTY_LICENSES.md`).
-2. A committed generator under `scripts/parity/live/` runs the **unmodified reference code** on
+2. A committed generator under `scripts/live_goldens/` runs the **unmodified reference code** on
    scripted inputs and writes golden files to `engine/crates/ot-engine-live/tests/fixtures/`.
    Each golden's header carries the reference commit and the generator's own sha256.
 3. A Rust test loads every golden and compares within the stated tolerance.
@@ -489,8 +489,8 @@ a stack or a database is a wave run.
 |---|---|---|---|---|---|---|
 | L4-A | In flight. Add T-1, T-2 to §3.4 | — | sonnet / high | `ot-engine-live/src/{protocol,ws,session}.rs` | idle end without a keep-alive message | T1, T2 |
 | L4-F | In flight. Add F-1, F-3, F-4 | L4-A schema | sonnet / high | `frontend/src/lib/live/{pcmFramer,capture,wsClient,transcriptModel}.ts` | framer at quanta 64 / 256 / varying; `idx` mismatch and `seq` gap stop live text and keep recording | X4 |
-| **L4-P** | Reference pins, generators, goldens P1–P5, P7 | — | sonnet / medium | `scripts/parity/live/{refs.toml,gen_la2_goldens.py,gen_vad_iter_goldens.py,gen_diart_goldens.py}`, `engine/crates/ot-engine-live/tests/fixtures/{la2,vad_iter,diart}/` | generator refuses a reference file whose sha256 differs from `refs.toml` | the diart generator container (coordinator) |
-| **L4-V** | `VADIterator` port, endpoint rules, pre-roll | L4-A, L4-P (P2) | sonnet / medium | `ot-engine-live/src/endpoint/{mod,vad_iter,rules}.rs`; `[live.endpoint]` in `ot-engine-config` | P2 and P3 goldens; red by setting `neg_threshold = threshold`; rule 2 never fires before a decoded word | — |
+| **L4-P** | Reference pins, generators, goldens P1–P5, P7 | — | sonnet / medium | `scripts/live_goldens/{refs.toml,gen_la2.py,gen_vad_iter.py,gen_endpoint_rules.py,gen_diart.py,gen_voiceprint.py,manifest.py}`, fixtures in `ot-engine-live/tests/fixtures/{la2,diart,voiceprint}/` and `ot-engine-vad/tests/fixtures/live/` (built: reproducibility, manifest and second checks in `scripts/live_goldens/GOLDENS.md`) | generator refuses a reference file whose sha256 differs from `refs.toml` | the diart generator container (coordinator) |
+| **L4-V** | `VADIterator` port, endpoint rules, pre-roll | L4-A, L4-P (P2) | sonnet / medium | `ot-engine-vad/src/endpoint/{mod,config,endpointer,vad_iter,rules}.rs`; `[live.endpoint]` in `ot-engine-config` once L4-A's `[live]` section is merged | P2 and P3 goldens; red by setting `neg_threshold = threshold`; rule 2 never fires before a decoded word | — |
 | **L4-B2a** | LocalAgreement-2, Oldest batching, Parakeet re-decode, `resolve_auto` | L4-A, L4-V, L4-P (P1) | sonnet / high | `ot-engine-live/src/asr/{agreement,oldest,redecode,parakeet}.rs`, `asr/mod.rs` table | P1 goldens (red: slack 0.1 → 0.2); proptest "committed is append-only" (red: commit the newest hypothesis); trim only inside committed text; no decode during VAD silence; W4 §8.4's `OldestFormer` and `resolve_auto` tests | T5 (1, 4 sessions), T7 |
 | **L4-C1** | diart port: online loop, clustering, aggregation, labels | L4-A, L4-P (P4, P5) | sonnet / high | `ot-engine-live/src/diar/{mod,online,cluster,aggregate,labels}.rs` | P4, P5 goldens (red: update centres from short speakers); unmatched short speaker maps to the nearest free centre and leaves it unchanged; numbers follow first appearance and are never reused; one segmentation and one embedding call per tick for N sessions | T8, T9, threshold sweep on AMI dev |
 | **L4-H1** | `internal-rpc` service, auth interceptor, `Heartbeat` | L4-A | sonnet / medium | `backend/app/internal_rpc/{__init__,server,auth,live_control}.py`, compose service | a call without the internal secret or with a token for another engine is refused | — |

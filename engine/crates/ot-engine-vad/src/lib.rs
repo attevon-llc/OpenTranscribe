@@ -4,7 +4,8 @@
 //!
 //! Both ASR families read the same probability stream: Whisper's planner applies
 //! faster-whisper's own window rules to it, Parakeet's planner cuts slices at silences, and
-//! Wave 4's endpointing reads the regions. Everything here runs on the CPU, on a blocking pool.
+//! Wave 4's live sessions read it through the shared [`endpoint`] module. Everything here runs on
+//! the CPU, on a blocking pool.
 //!
 //! # The VAD implementation decision (RF-V; Wave 2 plan section 4.3, superseded)
 //!
@@ -23,6 +24,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod endpoint;
 pub mod error;
 pub mod frames;
 pub mod model;

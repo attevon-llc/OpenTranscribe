@@ -69,6 +69,8 @@ pub struct Components {
     /// The card and its VRAM governor, opened by the first registration that needs them and
     /// shared by every model after it.
     pub card: Option<crate::gpu_glue::CardLedger>,
+    /// The loaded recognisers live sessions re-decode on, one per model family.
+    pub live_asr: Vec<crate::live_asr::LiveAsrSource>,
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: speakrs

@@ -470,6 +470,10 @@ engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
 # told `busy`). The GPU profiles set their measured capacity (G0 rows S6 and S6b).
 max_streams = 0
+# Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
+# session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
+# streaming state at FP16, S10 in docs/design/v080_live_prior_art_plan.md); S7 re-measures it.
+stream_vram_mb = 15
 # Re-decode sessions per engine (Parakeet, Whisper).
 max_redecode_sessions = { parakeet = 0, whisper = 0 }
 # No audio from the socket for this long ends the session `idle` and frees its slot.
@@ -487,3 +491,71 @@ control_url = "http://internal-rpc:8720"
 redis_url = "redis://redis:6379/0"
 # File holding the Redis password ("" for none).
 redis_password_file = ""
+
+[live.archive]
+# The S3-compatible store each session's audio is archived in, as live/<file_uuid>/audio.wav.
+# Empty endpoint: no archive (fail closed). SessionEnded then reports none and the browser's
+# backup is the only copy.
+endpoint = ""
+# Bucket name.
+bucket = ""
+# Region; MinIO accepts any value.
+region = "us-east-1"
+# File holding the access key id (credentials are read from files, never the environment).
+access_key_file = ""
+# File holding the secret access key.
+secret_key_file = ""
+# Plain http (the in-network MinIO).
+allow_http = true
+# One request, including a part body, seconds.
+request_timeout_s = 60
+# Retries object_store makes per request.
+max_retries = 3
+
+[live.redecode]
+# The re-decode engines (Parakeet, Whisper) re-decode the audio since the last trim every hop and
+# commit what two consecutive answers agree on (LocalAgreement-2, whisper_streaming,
+# arXiv:2307.14743). These are that reference's constants.
+# New audio between two windows of a session, ms (the reference's min-chunk-size).
+hop_ms = 1000
+# Audio before the voice activity's speech start that a window includes, seconds.
+preroll_s = 0.3
+# The audio buffer is trimmed at a segment end once it is longer than this, seconds.
+trim_buffer_s = 15.0
+# The prompt is the newest committed text before the buffer, up to this many characters (the
+# reference counts characters). Whisper only; Parakeet takes no prompt.
+prompt_chars = 200
+# How committed words are compared: "exact" (the reference) or "folded" (case and surrounding
+# punctuation ignored). Change only with a measurement.
+compare = "exact"
+# A session on language "auto" locks the language its first window identified only once the window
+# holds this many seconds of speech; earlier windows are identified again and nothing is locked.
+# No reference gives a figure: Whisper identifies on the first 30 s, whisper_streaming takes the
+# language as an argument. This is a floor under the 2-3 s below which an identification is not
+# trusted; the T6 measurement (docs/design/v080_live_prior_art_plan.md) sets it.
+language_lock_voiced_s = 3.0
+# A window's job is failed, and its decoder stops waiting, this long after it was queued, ms. A
+# newer window replaces a late partial; this only bounds a stuck model call.
+window_deadline_ms = 10000
+
+[live.endpoint]
+# Speech start and end are Silero's VADIterator; an utterance's end is sherpa-onnx's three endpoint
+# rules (docs/design/v080_live_prior_art_plan.md section 2.2).
+# Probabilities at or above this start speech.
+threshold = 0.5
+# While in speech, probabilities below this count as silence (Silero: threshold - 0.15).
+neg_threshold = 0.35
+# Padding put before a speech start and after an end, ms.
+speech_pad_ms = 30
+# Rule 1: trailing silence that ends an utterance even if nothing was decoded, seconds.
+rule1_silence_s = 2.4
+# Rule 3: the longest an utterance may grow, seconds. The only backstop on a long utterance.
+rule3_max_utterance_s = 20.0
+# Audio kept before a speech start while outside speech, seconds.
+preroll_s = 1.0
+
+[live.endpoint.redecode]
+# Silence that ends speech for the re-decode engines, ms.
+min_silence_ms = 600
+# Rule 2: trailing silence that ends an utterance after something was decoded, seconds.
+rule2_silence_s = 0.6

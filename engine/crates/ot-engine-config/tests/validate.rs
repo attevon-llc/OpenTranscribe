@@ -416,6 +416,10 @@ fn live_slots_without_a_key_directory_are_rejected() {
             "live.allowed_origins",
         ),
         ("[live]\nmax_streams = 1\nring_s = 1\n", "live.ring_s"),
+        (
+            "[live]\nmax_streams = 1\nstream_vram_mb = 0\n",
+            "live.stream_vram_mb",
+        ),
     ] {
         let err = check_file(operator(text).path()).unwrap_err();
         assert!(
@@ -423,4 +427,64 @@ fn live_slots_without_a_key_directory_are_rejected() {
             "{key}: {err}"
         );
     }
+}
+
+#[test]
+fn a_live_archive_endpoint_needs_its_bucket_and_credentials() {
+    let f = operator("[live]\nmax_streams = 1\n[live.archive]\nendpoint = \"http://minio:9000\"\n");
+    let err = check_file(f.path()).unwrap_err();
+    for key in [
+        "live.archive.bucket",
+        "live.archive.access_key_file",
+        "live.archive.secret_key_file",
+    ] {
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    // No endpoint: the archive is off and nothing else is asked of it.
+    check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+}
+
+#[test]
+fn the_live_redecode_and_endpoint_constants_are_checked() {
+    for (text, key) in [
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nhop_ms = 0\n",
+            "live.redecode.hop_ms",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nwindow_deadline_ms = 10\n",
+            "live.redecode.window_deadline_ms",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\npreroll_s = -0.1\n",
+            "live.redecode.preroll_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nlanguage_lock_voiced_s = 0.0\n",
+            "live.redecode.language_lock_voiced_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint]\nthreshold = 0.3\n",
+            "live.endpoint.neg_threshold",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint]\nrule3_max_utterance_s = nan\n",
+            "live.endpoint.rule3_max_utterance_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint.redecode]\nrule2_silence_s = 0.0\n",
+            "live.endpoint.redecode.rule2_silence_s",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    // The shipped defaults are the references' constants and pass.
+    check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
 }

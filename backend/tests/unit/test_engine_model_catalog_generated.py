@@ -144,13 +144,14 @@ def test_a_matching_set_passes(gen):
 
 def test_engine_served_marks_exactly_the_models_the_engine_configures():
     """The engine serves a catalog model when its config has a ``[models.<engine_id>]`` table
-    (``engine/config/defaults.toml``): native Whisper turbo and Parakeet v3 on scriptrs today.
+    (``engine/config/defaults.toml``): native Whisper turbo and Parakeet v2 and v3 on scriptrs
+    today.
     ``engine_served`` must say so, no more and no less."""
     defaults = tomllib.loads((REPO / "engine" / "config" / "defaults.toml").read_text("utf-8"))
     configured = set(defaults["models"])
     expected = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_id in configured}
     served = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_served}
-    assert expected == {"whisper-large-v3-turbo", "parakeet-tdt-0_6b-v3"}
+    assert expected == {"whisper-large-v3-turbo", "parakeet-tdt-0_6b-v2", "parakeet-tdt-0_6b-v3"}
     assert served == expected
 
 

@@ -178,8 +178,25 @@ else
 fi
 # Every phase that must NOT see the stack's Redis runs under this, so an operator's export
 # cannot reach it either.
-UNIT_ENV=(env -u REDIS_HOST -u REDIS_PORT -u REDIS_PASSWORD -u REDIS_URL -u CELERY_BROKER_URL)
+# They get no engine either (the default test environment has none, so the "no engine" refusal
+# paths stay reachable): the unit suites that need one install `fake_text_engine`.
+UNIT_ENV=(env -u REDIS_HOST -u REDIS_PORT -u REDIS_PASSWORD -u REDIS_URL -u CELERY_BROKER_URL -u OT_ENGINE_URL -u OT_ENGINE_INTERNAL_SECRET_FILE)
 # --- END stack-redis-env ---
+
+# The live phases (integration, gpu-marked) call the stack's engine through the app's own client,
+# which finds it by OT_ENGINE_URL + OT_ENGINE_INTERNAL_SECRET_FILE. Neither is in a gate
+# container's environment (the engine publishes no port), so resolve them from the stack's
+# ot-engine container: scripts/lib/gate-engine-env.sh. Only the secret's PATH is handled here.
+# --- BEGIN stack-engine-env ---
+# shellcheck source=lib/gate-engine-env.sh
+source "$SCRIPT_DIR/lib/gate-engine-env.sh"
+ENGINE_ENV=()
+_engine_kv=()
+while IFS= read -r _engine_line; do
+    [ -z "$_engine_line" ] || _engine_kv+=("$_engine_line")
+done < <(gate_engine_env)
+[ "${#_engine_kv[@]}" -eq 0 ] || ENGINE_ENV=(env "${_engine_kv[@]}")
+# --- END stack-engine-env ---
 
 # Every pytest phase invokes "$PYTEST_PY": backend/venv, or the stack's image via the shim.
 # shellcheck source=lib/gate-container.sh
@@ -697,7 +714,7 @@ else
     T4_PID=$!
     fi
     run_phase_watching_skips "Integration-marked tests" "$INTEGRATION_SKIP_CEILING" \
-        "${REDIS_ENV[@]}" "${INTEGRATION_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/test_selective_reprocess.py tests/eval/ \
+        "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${INTEGRATION_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/test_selective_reprocess.py tests/eval/ \
         "${INTEGRATION_LIVE_IGNORES[@]}" \
         -o addopts="" -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
         --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
@@ -765,7 +782,7 @@ if $RUN_GPU; then
     # these paths, so one added elsewhere cannot go silently unrun the way `gpu` itself did
     # before #297.
     run_phase_watching_skips "GPU-marked tests" "$GPU_SKIP_CEILING" \
-        "${REDIS_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/test_cuda_device_guard.py \
+        "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/test_cuda_device_guard.py \
         -o addopts="" -m "$GPU_SELECTION" -q --tb=short --strict-markers \
         --timeout="${GPU_TEST_TIMEOUT:-1800}" \
         "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gpu.xml"

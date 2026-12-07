@@ -124,6 +124,13 @@ if [[ -L "$root/backend/venv" ]] && _gc_venv_target="$(realpath -e -- "$root/bac
     [[ "$_gc_venv_target" != "$root"/* ]]; then
     args+=(--mount "type=bind,src=$_gc_venv_target,dst=$_gc_venv_target,readonly")
 fi
+# The engine's internal secret (OT_ENGINE_INTERNAL_SECRET_FILE, set by run-integration-tests.sh
+# for the phases that call the engine) lives under the stack's own checkout or .fresh/<name>/,
+# often outside this one. Mount it read-only at its own path; only the path is ever in argv.
+if [[ -n "${OT_ENGINE_INTERNAL_SECRET_FILE:-}" && -f "$OT_ENGINE_INTERNAL_SECRET_FILE" &&
+    "$OT_ENGINE_INTERNAL_SECRET_FILE" != "$root"/* ]]; then
+    args+=(--mount "type=bind,src=$OT_ENGINE_INTERNAL_SECRET_FILE,dst=$OT_ENGINE_INTERNAL_SECRET_FILE,readonly")
+fi
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
     IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"
     for d in "${_gc_extra[@]}"; do

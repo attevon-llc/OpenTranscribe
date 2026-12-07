@@ -143,6 +143,16 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
     exceptions are interpreter and session variables (`PATH`, `HOME`, `VIRTUAL_ENV`,
     `PYTHONPATH`, `CUDA_VISIBLE_DEVICES`, `HF_HOME`, `XDG_*`, `LC_*`, `DOCKER_HOST`, ...).
   - The phase's `nice` carried over as `--cpu-shares`.
+  - **The engine, for the live phases only.** The engine publishes no port and the app finds it
+    by `OT_ENGINE_URL` + `OT_ENGINE_INTERNAL_SECRET_FILE`, so `run-integration-tests.sh` resolves
+    both from the stack's `ot-engine` container (`scripts/lib/gate-engine-env.sh`: the container's
+    bridge address, which the host can route to, and the host path of its secret mount) and
+    prefixes the integration and gpu-marked phases with them (`ENGINE_ENV`). The shim mounts
+    that file read-only at its own path; only the path is ever in argv or the log. The unit and
+    FIPS phases run under `UNIT_ENV`, which unsets both: the default test environment has no
+    engine, so the "no engine" refusal paths stay reachable and a unit test that needs one
+    installs `fake_text_engine`. A test that needs the REAL engine's behaviour (Punkt
+    abbreviations, model output) is `integration`-marked and fails, never skips, without one.
 
   `--dry-run` prints the exact argv and exits 4, so it can never read as a pass.
 - ⚠️ **The gate container must never claim to be a stack member.** Compose stamps

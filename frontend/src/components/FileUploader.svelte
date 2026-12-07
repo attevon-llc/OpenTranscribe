@@ -19,16 +19,14 @@
   import type { AudioExtractionSettings } from '$lib/api/audioExtractionSettings';
   import {
     type TranscriptionSettings,
-    type TranscriptionSystemDefaults,
-    isLightweightModel,
-    speakerPrefill
+    isLightweightModel
   } from '$lib/api/transcriptionSettings';
   import { warrantsLargeUploadWarning } from '$lib/utils/uploadLimits';
   import { loadTags } from '$lib/gallery/filterData';
 
   import {
     defaultSteps, withExtractionStep, withoutExtractionStep, shouldOfferExtraction,
-    buildTranscriptionParams, type StepConfig
+    buildTranscriptionParams, visibleSteps, type StepConfig
   } from '$lib/upload/wizardSteps';
   import {
     restorePreviousValues, savePreviousValues as persistPreviousValues,
@@ -58,7 +56,7 @@
   let currentStepIndex = 0;
   let maxStepReached = 0;
 
-  $: activeSteps = steps.filter(s => !s.skipped && (s.id !== 'speakers' || speakerCountApplies));
+  $: activeSteps = visibleSteps(steps, { speakersApply, voiceprintsOn });
   $: currentStep = activeSteps[currentStepIndex];
   $: isFirstStep = currentStepIndex === 0;
   $: isLastStep = currentStepIndex === activeSteps.length - 1;
@@ -85,9 +83,6 @@
   let processingUrl = false;
 
   // ── Speaker Settings ──
-  let minSpeakers: number | null = null;
-  let maxSpeakers: number | null = null;
-  let numSpeakers: number | null = null;
   // The uploader's statement that the speakers agreed to voice identification (issue #1356).
   // Unchecked records nothing. Only offered while voiceprints are on for the caller.
   let voiceprintConsent = false;
@@ -96,13 +91,12 @@
   let selectedWhisperModel: string | null = null;
   let adminDefaultModel = 'large-v3-turbo';
   let transcriptionSettings: TranscriptionSettings | null = null;
-  let transcriptionSystemDefaults: TranscriptionSystemDefaults | null = null;
 
-  // The server discards the speaker range when speaker detection is off or the Fast (CPU) model
-  // runs, so the step that collects it is not offered rather than collecting a value to drop.
+  // The server discards the voice-identification consent when speaker detection is off or the
+  // Fast (CPU) model runs, so the step that collects it is not offered.
   $: speakerDetectionOff = transcriptionSettings?.diarization_source === 'off';
   $: fastModelChosen = isLightweightModel(selectedWhisperModel);
-  $: speakerCountApplies = !speakerDetectionOff && !fastModelChosen;
+  $: speakersApply = !speakerDetectionOff && !fastModelChosen;
 
   // ── Organization State ──
   let selectedCollections: Array<{uuid: string; name: string}> = [];
@@ -139,9 +133,6 @@
     (activeTab === 'url' && mediaUrl.trim() !== '' && MEDIA_URL_REGEX.test(mediaUrl.trim())) ||
     (activeTab === 'record' && recordedBlob !== null);
 
-  $: hasValidationError =
-    speakerCountApplies && minSpeakers !== null && maxSpeakers !== null && minSpeakers > maxSpeakers;
-
   $: tagsSkipped = steps.find(s => s.id === 'tags')?.skipped ?? false;
   $: collectionsSkipped = steps.find(s => s.id === 'collections')?.skipped ?? false;
 
@@ -172,10 +163,8 @@
     applyRecordingSettings();
 
     void loadAudioExtractionSettings().then((v) => { audioExtractionSettings = v; });
-    void loadTranscriptionPreferences().then(({ settings, systemDefaults }) => {
+    void loadTranscriptionPreferences().then((settings) => {
       transcriptionSettings = settings;
-      transcriptionSystemDefaults = systemDefaults;
-      applyTranscriptionPreferences();
     });
     void loadAdminDefaultModel().then((v) => { adminDefaultModel = v; });
 
@@ -221,15 +210,9 @@
   });
 
   // ── Transcription Preferences ──
-  function applyTranscriptionPreferences() {
-    if (!transcriptionSettings) return;
-    ({ minSpeakers, maxSpeakers } = speakerPrefill(transcriptionSettings));
-  }
-
   function getTranscriptionParams(): UploadTranscriptionParams {
     return buildTranscriptionParams({
-      speakerCountApplies, transcriptionSettings, transcriptionSystemDefaults,
-      minSpeakers, maxSpeakers, numSpeakers, selectedWhisperModel, skipSummary,
+      speakersApply, selectedWhisperModel, skipSummary,
       voiceprintConsent, voiceprintsOn
     });
   }
@@ -252,9 +235,6 @@
     if (!prev) return;
     if (prev.tags) { selectedTags = prev.tags; hasPreviousTags = true; }
     if (prev.collections) { selectedCollections = prev.collections; hasPreviousCollections = true; }
-    if (prev.minSpeakers !== undefined) minSpeakers = prev.minSpeakers;
-    if (prev.maxSpeakers !== undefined) maxSpeakers = prev.maxSpeakers;
-    if (prev.numSpeakers !== undefined) numSpeakers = prev.numSpeakers;
     if (prev.skipSummary) skipSummary = prev.skipSummary;
     if (prev.selectedWhisperModel !== undefined) selectedWhisperModel = prev.selectedWhisperModel;
     if (prev.steps) steps = prev.steps;
@@ -268,7 +248,7 @@
       collectionIds: selectedCollections.map(c => c.uuid),
       collectionNames: selectedCollections.map(c => c.name),
       tagNames: [...selectedTags],
-      minSpeakers, maxSpeakers, numSpeakers, skipSummary, selectedWhisperModel,
+      skipSummary, selectedWhisperModel,
       skippedSteps,
       timestamp: Date.now(),
     };
@@ -750,13 +730,7 @@
 
         {:else if currentStep?.id === 'speakers'}
           <UploadStepSpeakers
-            bind:minSpeakers
-            bind:maxSpeakers
-            bind:numSpeakers
             bind:voiceprintConsent
-            {voiceprintsOn}
-            {transcriptionSettings}
-            {transcriptionSystemDefaults}
           />
 
         {:else if currentStep?.id === 'model'}
@@ -774,15 +748,11 @@
             {mediaUrl}
             {selectedTags}
             {selectedCollections}
-            {minSpeakers}
-            {maxSpeakers}
-            {numSpeakers}
-            speakerCountNote={speakerDetectionOff ? 'off' : fastModelChosen ? 'fast' : null}
+            unusedNote={speakerDetectionOff ? 'off' : fastModelChosen ? 'fast' : null}
             {skipSummary}
-            voiceprintConsent={voiceprintConsent && voiceprintsOn && speakerCountApplies}
+            voiceprintConsent={voiceprintConsent && voiceprintsOn && speakersApply}
             {selectedWhisperModel}
             {adminDefaultModel}
-            {transcriptionSystemDefaults}
             {tagsSkipped}
             {collectionsSkipped}
             extractionChoice={needsExtraction ? extractionChoice : null}
@@ -824,7 +794,7 @@
           type="button"
           class="nav-btn nav-submit"
           on:click={handleSubmit}
-          disabled={hasValidationError || processingUrl}
+          disabled={processingUrl}
         >
           {getSubmitLabel()}
         </button>
@@ -833,8 +803,7 @@
           type="button"
           class="nav-btn nav-next"
           on:click={goNext}
-          disabled={(currentStep?.id === 'media' && !mediaReady) || hasValidationError}
-          title={hasValidationError ? $t('uploader.minMaxValidationError') : ''}
+          disabled={currentStep?.id === 'media' && !mediaReady}
         >
           {nextIsReview ? $t('uploader.stepReview') : $t('uploader.next')}
           <MenuIcon name="arrow-right" size={14} />

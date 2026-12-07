@@ -13,8 +13,8 @@ polling GET) is mocked, following the network-free provider-test pattern of
    the case where a turn matches no words, which must leave `avg_confidence` explicitly
    `None` rather than `0.0` or omitted.
 2. **`transcribe()`'s full 5-step orchestration**: the upload-URL request, the audio PUT to
-   that URL, job-submission body construction (`numSpeakers`/`minSpeakers`/`maxSpeakers`
-   logic), job-submission error handling via `_err_detail`, the polling loop (transport-error
+   that URL, job-submission body construction (no speaker-count options), job-submission error
+   handling via `_err_detail`, the polling loop (transport-error
    retry, non-200/non-401 retry, `status == "failed"`/`"canceled"` handling, progress-callback
    sequencing), and final `ASRResult`/`has_speakers` assembly.
 3. **The 300-second poll timeout — the SHORTEST of any provider in this codebase.**
@@ -395,31 +395,11 @@ def test_transcribe_audio_upload_put_failure_is_wrapped(tmp_path):
 # ── transcribe(): step 3 (job submission body + error handling) ────────────────────────
 
 
-def test_job_body_uses_num_speakers_hint_when_configured(tmp_path):
-    config = ASRConfig(language="en", num_speakers=3, min_speakers=1, max_speakers=20)
-    body = _run_transcribe_capture_job_body(tmp_path, config)
-    assert body["numSpeakers"] == 3
-    assert "minSpeakers" not in body
-    assert "maxSpeakers" not in body
-
-
-def test_job_body_uses_min_max_speaker_hints_when_num_speakers_not_set(tmp_path):
-    config = ASRConfig(language="en", num_speakers=None, min_speakers=2, max_speakers=5)
-    body = _run_transcribe_capture_job_body(tmp_path, config)
-    assert "numSpeakers" not in body
-    assert body["minSpeakers"] == 2
-    assert body["maxSpeakers"] == 5
-
-
-def test_job_body_omits_speaker_hints_at_library_defaults(tmp_path):
-    # ASRConfig()'s defaults are min_speakers=1, max_speakers=20, num_speakers=None —
-    # none of the three speaker-hint conditions fire.
+def test_job_body_has_no_speaker_count_option(tmp_path):
+    """pyannote.ai finds any number of speakers itself: the request names no count or range."""
     config = ASRConfig(language="en")
     body = _run_transcribe_capture_job_body(tmp_path, config)
-    assert "numSpeakers" not in body
-    assert "minSpeakers" not in body
-    assert "maxSpeakers" not in body
-    # Base fields are always present regardless of the speaker-hint branch taken.
+    assert not {"numSpeakers", "minSpeakers", "maxSpeakers"} & set(body)
     assert body["model"] == "precision-3"
     assert body["transcriptionConfig"] == {"model": "parakeet-tdt-0.6b-v3"}
     assert body["transcription"] is True

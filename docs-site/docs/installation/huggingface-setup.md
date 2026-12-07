@@ -261,7 +261,6 @@ practical result is a healthy-looking stack with **no working diarizer**, not a 
 - [ ] Models downloaded successfully (check logs)
 - [ ] Speaker detection in Settings → Speaker Identification is set to Automatic (with a local transcription model, or a text-only cloud model on the full image) or to this server, not Off, and was not skipped for the file
 - [ ] Audio file has multiple speakers
-- [ ] MIN_SPEAKERS and MAX_SPEAKERS configured correctly
 
 ## Security Considerations
 
@@ -363,10 +362,6 @@ HUGGINGFACE_TOKEN=hf_your_token_here
 
 # Model cache location
 MODEL_CACHE_DIR=./models
-
-# Speaker detection range
-MIN_SPEAKERS=1
-MAX_SPEAKERS=20
 ```
 
 ### Verification Commands

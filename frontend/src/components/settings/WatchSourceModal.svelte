@@ -447,15 +447,6 @@
         <FormField id="ws-ext" label={$t('settings.watchSources.fields.fileExtensions')} labelSize="md" hint={$t('settings.watchSources.extensionsHelp')} let:describedby>
           <input dir="ltr" id="ws-ext" aria-describedby={describedby} type="text" class="form-input" bind:value={form.file_extensions} placeholder=".mp4,.mp3,.wav" />
         </FormField>
-        <div class="form-row">
-          <FormField id="ws-min" label={$t('settings.watchSources.fields.minSpeakers')} labelSize="md">
-            <input id="ws-min" type="number" min="1" class="form-input" bind:value={form.min_speakers} placeholder={$t('settings.watchSources.fields.speakersPlaceholder')} />
-          </FormField>
-          <FormField id="ws-max" label={$t('settings.watchSources.fields.maxSpeakers')} labelSize="md">
-            <input id="ws-max" type="number" min="1" class="form-input" bind:value={form.max_speakers} placeholder={$t('settings.watchSources.fields.speakersPlaceholder')} />
-          </FormField>
-        </div>
-        <p class="field-hint">{$t('settings.watchSources.speakersHelp')}</p>
         <label class="checkbox-row">
           <input type="checkbox" bind:checked={form.recursive} />
           <span>{$t('settings.watchSources.fields.recursive')}</span>

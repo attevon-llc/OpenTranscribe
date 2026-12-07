@@ -23,8 +23,6 @@ def _l2(v: np.ndarray) -> np.ndarray:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--audio", required=True)
-    ap.add_argument("--min-speakers", type=int, default=2)
-    ap.add_argument("--max-speakers", type=int, default=2)
     args = ap.parse_args()
 
     import torch
@@ -34,9 +32,7 @@ def main() -> int:
     from app.transcription.diarizer import SpeakerDiarizer
 
     audio = load_audio(args.audio)
-    cfg = TranscriptionConfig.from_environment(
-        min_speakers=args.min_speakers, max_speakers=args.max_speakers
-    )
+    cfg = TranscriptionConfig.from_environment()
     diar = SpeakerDiarizer(cfg)
     diar.load_model()
     diarize_df, _overlap, centroids = diar.diarize(audio)

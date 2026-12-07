@@ -551,9 +551,6 @@ def _dispatch_pipeline(media_file: MediaFile, user_id: int, source: WatchSource)
             media_file,
             user_id=user_id,
             whisper_model=None,
-            min_speakers=source.min_speakers,
-            max_speakers=source.max_speakers,
-            num_speakers=None,
             task_id=None,
         )
         return None

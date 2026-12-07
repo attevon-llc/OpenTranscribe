@@ -52,7 +52,6 @@ pytestmark = pytest.mark.xdist_group("diar_native_state")
 
 
 class _Config:
-    num_speakers = None
     enable_overlap_detection = False
     enable_native_embeddings = False
 

@@ -415,9 +415,6 @@ async def process_file_upload(
     current_user: User,
     existing_file_uuid: str | None = None,
     client_file_hash: str | None = None,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     skip_summary: bool = False,
     whisper_model: str | None = None,
     organization_id: int | None = None,
@@ -432,9 +429,6 @@ async def process_file_upload(
         current_user: Current user
         existing_file_uuid: Optional UUID of existing file record from prepare_upload
         client_file_hash: Optional file hash calculated by the client (preferred method)
-        min_speakers: Optional minimum number of speakers for diarization
-        max_speakers: Optional maximum number of speakers for diarization
-        num_speakers: Optional fixed number of speakers for diarization
         whisper_model: Optional Whisper model override for this transcription
         organization_id: Active organization id (cloud org-scoped upload) or
             None for personal scope. Threaded onto the created MediaFile.
@@ -612,9 +606,6 @@ async def process_file_upload(
         db_file,
         user_id=user_id,
         whisper_model=whisper_model,
-        min_speakers=min_speakers,
-        max_speakers=max_speakers,
-        num_speakers=num_speakers,
         task_id=task_id,
     )
 

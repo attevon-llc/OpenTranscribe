@@ -45,11 +45,9 @@ vi.mock('$lib/api/audioExtractionSettings', async () =>
 const mockGetSettings = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('$lib/api/transcriptionSettings')>();
-  const { TRANSCRIPTION_SYSTEM_DEFAULTS } = await import('$testMocks/fileUploaderMocks');
   return {
     ...actual,
     getTranscriptionSettings: mockGetSettings,
-    getTranscriptionSystemDefaults: vi.fn().mockResolvedValue(TRANSCRIPTION_SYSTEM_DEFAULTS),
   };
 });
 
@@ -72,9 +70,6 @@ function remember(overrides: Record<string, unknown>) {
       collectionIds: [],
       collectionNames: [],
       tagNames: [],
-      minSpeakers: null,
-      maxSpeakers: null,
-      numSpeakers: null,
       skipSummary: false,
       selectedWhisperModel: null,
       skippedSteps: [],
@@ -132,34 +127,31 @@ beforeEach(() => {
 });
 
 describe('URL import carries the per-file choices (#1201)', () => {
-  it('sends the speaker range and the model the user picked', async () => {
-    remember({ minSpeakers: 3, maxSpeakers: 5, selectedWhisperModel: null });
+  it('sends the URL and no speaker-count key', async () => {
+    remember({ selectedWhisperModel: null });
     const { container } = render(FileUploader);
     await importUrl(container);
 
     await waitFor(() => expect(processUrlBody()).toBeDefined());
     expect(processUrlBody()).toMatchObject({
       url: 'https://example.com/talk',
-      min_speakers: 3,
-      max_speakers: 5,
     });
+    expect(Object.keys(processUrlBody()).filter((k) => /speakers/i.test(k))).toEqual([]);
   });
 
-  it('sends the Fast model, and no speaker range that model would discard', async () => {
-    remember({ minSpeakers: 3, maxSpeakers: 5, selectedWhisperModel: 'base' });
+  it('sends the Fast model the user picked', async () => {
+    remember({ selectedWhisperModel: 'base' });
     const { container } = render(FileUploader);
     await importUrl(container);
 
     await waitFor(() => expect(processUrlBody()).toBeDefined());
     expect(processUrlBody().whisper_model).toBe('base');
-    expect(processUrlBody().min_speakers).toBeUndefined();
-    expect(processUrlBody().max_speakers).toBeUndefined();
   });
 });
 
 describe('an in-wizard recording carries the per-file choices (#1201)', () => {
   it('hands the transcription params to addRecording', async () => {
-    remember({ minSpeakers: 2, maxSpeakers: 4, skipSummary: true });
+    remember({ skipSummary: true });
     recordingStore.update((s) => ({ ...s, recordedBlob: new Blob(['audio']) }));
     const { container } = render(FileUploader);
     await openTab(container, 'record');
@@ -167,7 +159,11 @@ describe('an in-wizard recording carries the per-file choices (#1201)', () => {
 
     await waitFor(() => expect(mockUploadsStore.addRecording).toHaveBeenCalledTimes(1));
     const args = mockUploadsStore.addRecording.mock.calls[0] as unknown[];
-    expect(args[4]).toMatchObject({ minSpeakers: 2, maxSpeakers: 4, skipSummary: true });
+    expect(args[4]).toEqual({
+      whisperModel: null,
+      skipSummary: true,
+      voiceprintConsent: null,
+    });
   });
 });
 
@@ -189,9 +185,8 @@ describe('the Speakers step is offered only when it can apply (#1201)', () => {
     expect(stepLabels(container)).toContain('uploader.stepModel');
   });
 
-  it('is absent once the Fast model is chosen, and a stale range is neither validated nor sent', async () => {
-    // 6 > 2 would disable Submit if the hidden step's range were still validated.
-    remember({ minSpeakers: 6, maxSpeakers: 2, selectedWhisperModel: 'base' });
+  it('is absent once the Fast model is chosen, and no consent is sent', async () => {
+    remember({ selectedWhisperModel: 'base' });
     const { container } = render(FileUploader);
     await waitFor(() => expect(stepLabels(container).length).toBeGreaterThan(0));
     expect(stepLabels(container)).not.toContain('uploader.stepSpeakers');
@@ -203,7 +198,11 @@ describe('the Speakers step is offered only when it can apply (#1201)', () => {
       File,
       Record<string, unknown>,
     ];
-    expect(params).toMatchObject({ whisperModel: 'base', minSpeakers: null, maxSpeakers: null });
+    expect(params).toEqual({
+      whisperModel: 'base',
+      skipSummary: false,
+      voiceprintConsent: null,
+    });
   });
 });
 

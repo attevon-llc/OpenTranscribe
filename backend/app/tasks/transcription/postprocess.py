@@ -373,26 +373,15 @@ def _dispatch_post_stage(gpu_result: dict, plan: PipelinePlan) -> bool:
     from app.services.pipeline_plan import post_stage_engine
     from app.tasks.rediarize_task import rediarize_task
 
-    from .user_settings import resolve_speaker_range_for_user
-
     file_id, user_id = gpu_result["file_id"], gpu_result["user_id"]
     send_progress_notification(
         user_id, file_id, 0.85, "Queuing speaker detection", stage=TranscriptionStage.SPEAKERS
     )
     issues = [issue.code for issue in plan.issues if issue.severity == "warning"]
     try:
-        speaker_range = resolve_speaker_range_for_user(
-            user_id,
-            gpu_result.get("min_speakers"),
-            gpu_result.get("max_speakers"),
-            gpu_result.get("num_speakers"),
-        )
         rediarize_task.apply_async(
             kwargs={
                 "file_uuid": str(gpu_result["file_uuid"]),
-                "min_speakers": speaker_range.min_speakers,
-                "max_speakers": speaker_range.max_speakers,
-                "num_speakers": speaker_range.num_speakers,
                 "downstream_tasks": gpu_result.get("downstream_tasks"),
                 "pipeline_completion": True,
                 "pipeline_task_id": gpu_result["task_id"],

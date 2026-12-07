@@ -40,6 +40,7 @@ DATA_REVISIONS = {
         "speaker_profile",
         "speaker_match",
     },
+    "v483_drop_speaker_count_inputs": {"user_setting"},
 }
 
 

@@ -8,24 +8,19 @@
     type PerFileFacts,
   } from '$lib/settings/perFileModel';
   import { t } from '$stores/locale';
-  import type { TranscriptionSystemDefaults } from '$lib/api/transcriptionSettings';
 
   export let activeTab: 'file' | 'url' | 'record' = 'file';
   export let fileName = '';
   export let mediaUrl = '';
   export let selectedTags: string[] = [];
   export let selectedCollections: Array<{uuid: string; name: string}> = [];
-  export let minSpeakers: number | null = null;
-  export let maxSpeakers: number | null = null;
-  export let numSpeakers: number | null = null;
-  /** Why the speaker count is not used for this file, or null when it is. */
-  export let speakerCountNote: 'off' | 'fast' | null = null;
+  /** Why speaker detection is not used for this file, or null when it is. */
+  export let unusedNote: 'off' | 'fast' | null = null;
   export let skipSummary = false;
   /** The uploader stated the speakers agreed to voice identification. */
   export let voiceprintConsent = false;
   export let selectedWhisperModel: string | null = null;
   export let adminDefaultModel = 'large-v3-turbo';
-  export let transcriptionSystemDefaults: TranscriptionSystemDefaults | null = null;
   export let tagsSkipped = false;
   export let collectionsSkipped = false;
   export let extractionChoice: 'extract' | 'full' | null = null;
@@ -43,14 +38,8 @@
   }
 
   function getSpeakerLabel(): string {
-    if (speakerCountNote === 'off') return $t('uploader.reviewSpeakersOff');
-    if (speakerCountNote === 'fast') return $t('uploader.reviewSpeakersFast');
-    if (numSpeakers !== null) return `${numSpeakers} (fixed)`;
-    if (minSpeakers !== null || maxSpeakers !== null) {
-      const min = minSpeakers ?? (transcriptionSystemDefaults?.min_speakers ?? 1);
-      const max = maxSpeakers ?? (transcriptionSystemDefaults?.max_speakers ?? 20);
-      return `${min} – ${max}`;
-    }
+    if (unusedNote === 'off') return $t('uploader.reviewSpeakersOff');
+    if (unusedNote === 'fast') return $t('uploader.reviewSpeakersFast');
     return $t('uploader.reviewDefaults');
   }
 
@@ -128,7 +117,7 @@
       <span class="review-value">{getSpeakerLabel()}</span>
     </div>
 
-    {#if speakerCountNote === null}
+    {#if unusedNote === null}
       <div class="review-row" data-testid="review-voiceprint-consent">
         <span class="review-label">{$t('uploader.voiceprintConsent.reviewLabel')}</span>
         <span class="review-value">

@@ -83,12 +83,6 @@ describe('audioTrackBodyField', () => {
 
 describe('buildReprocessBody with a track', () => {
   const base = {
-    showSpeakerSettings: false,
-    settings: null,
-    systemDefaults: null,
-    minSpeakers: null,
-    maxSpeakers: null,
-    numSpeakers: null,
     model: null,
     modelChoiceEnabled: false,
     audioStreams: [EN, PT],

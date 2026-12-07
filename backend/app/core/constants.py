@@ -7,7 +7,6 @@ magic numbers shared across the application. Domain groups live beside it:
 ``chat_defaults``, ``llm_defaults`` and ``redaction_defaults``.
 """
 
-from typing import Final
 from typing import Literal
 
 # File upload constants
@@ -274,11 +273,6 @@ SPEAKER_SHORT_SEGMENT_MIN_DURATION = (
 )
 
 # Transcription settings defaults
-DEFAULT_TRANSCRIPTION_MIN_SPEAKERS = 1
-DEFAULT_TRANSCRIPTION_MAX_SPEAKERS = 20
-DEFAULT_SPEAKER_PROMPT_BEHAVIOR: Final = (
-    "always_prompt"  # Final keeps the Literal type the schema needs
-)
 DEFAULT_GARBAGE_CLEANUP_ENABLED = True
 DEFAULT_GARBAGE_CLEANUP_THRESHOLD = 50
 # Per-user fairness in the transcription queues (services/transcription_fairness.py).
@@ -318,9 +312,6 @@ TRANSCRIPTION_SETTING_GROUPS: dict[str, tuple[str, ...]] = {
     "speakers": (
         "diarization_source",
         "diarization_asr_config_uuid",
-        "speaker_prompt_behavior",
-        "min_speakers",
-        "max_speakers",
     ),
     "engine": ("asr_family",),
 }
@@ -492,9 +483,6 @@ DEFAULT_VAD_SPEECH_PAD_MS = 400  # Padding around detected speech (ms)
 # Accuracy tuning defaults
 DEFAULT_HALLUCINATION_SILENCE_THRESHOLD: float | None = None  # None = disabled
 DEFAULT_REPETITION_PENALTY = 1.0  # 1.0 = no penalty
-
-# Valid speaker prompt behaviors
-VALID_SPEAKER_PROMPT_BEHAVIORS = ["always_prompt", "use_defaults", "use_custom"]
 
 # Diarization source options. What each one resolves to, per transcription engine and
 # deployment, is decided in one place: services/pipeline_plan.resolve_pipeline_plan.

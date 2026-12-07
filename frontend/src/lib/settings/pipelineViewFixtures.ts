@@ -26,7 +26,6 @@ export function step(overrides: Partial<PipelineStep> & Pick<PipelineStep, 'step
   } as const;
   return {
     ...BASE_STEP,
-    speaker_hints: [],
     where: 'server',
     engine: 'off',
     settings_section: sections[overrides.step],
@@ -61,7 +60,6 @@ export function fullLocalView(overrides: Partial<PipelineView> = {}): PipelineVi
         execution: 'inline_local',
         provider: 'native',
         provider_display: 'diar-native engine',
-        speaker_hints: [],
       }),
       step({
         step: 'speaker_id',
@@ -77,7 +75,7 @@ export function fullLocalView(overrides: Partial<PipelineView> = {}): PipelineVi
         model: 'qwen',
       }),
     ],
-    issues: [issue('speaker_hints_ignored', 'warning')],
+    issues: [issue('automatic_uses_server', 'warning')],
     deployment_mode: 'full',
     diarization_source_locked: false,
     ...overrides,

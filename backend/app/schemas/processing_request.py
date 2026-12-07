@@ -27,9 +27,6 @@ class ReprocessRequest(BaseModel):
 
     Attributes:
         stages: Pipeline stages to re-run. Empty list = full reprocess (backward compatible).
-        min_speakers: Optional minimum number of speakers for diarization
-        max_speakers: Optional maximum number of speakers for diarization
-        num_speakers: Optional fixed number of speakers for diarization (overrides min/max)
     """
 
     # Plain strings downstream: the stage names travel on to Celery task arguments.
@@ -40,15 +37,6 @@ class ReprocessRequest(BaseModel):
         description="Pipeline stages to re-run. Empty list = full reprocess (backward compatible)",
     )
 
-    min_speakers: int | None = Field(
-        None, description="Minimum number of speakers for diarization (positive integer)"
-    )
-    max_speakers: int | None = Field(
-        None, description="Maximum number of speakers for diarization (positive integer)"
-    )
-    num_speakers: int | None = Field(
-        None, description="Fixed number of speakers for diarization (overrides min/max when set)"
-    )
     disable_diarization: bool | None = Field(
         None,
         description=(
@@ -86,14 +74,6 @@ class ReprocessRequest(BaseModel):
         "lightweight CPU model (tiny, base); anything else is rejected with 422.",
         examples=["tiny", "base", "large-v3-turbo"],
     )
-
-    @field_validator("min_speakers", "max_speakers", "num_speakers")
-    @classmethod
-    def validate_speaker_count_positive(cls, v: int | None) -> int | None:
-        """Validate that speaker counts are positive integers (>= 1) if provided."""
-        if v is not None and v < 1:
-            raise ValueError("Speaker count must be at least 1")
-        return v
 
     @field_validator("whisper_model")
     @classmethod
@@ -143,20 +123,6 @@ class ReprocessRequest(BaseModel):
             )
         return self
 
-    @model_validator(mode="after")
-    def validate_min_max_speakers(self) -> "ReprocessRequest":
-        """Validate that min_speakers <= max_speakers if both are provided."""
-        if (
-            self.min_speakers is not None
-            and self.max_speakers is not None
-            and self.min_speakers > self.max_speakers
-        ):
-            raise ValueError(
-                f"min_speakers ({self.min_speakers}) must be less than or equal to "
-                f"max_speakers ({self.max_speakers})"
-            )
-        return self
-
 
 class PrepareUploadRequest(BaseModel):
     """Request schema for preparing a file upload.
@@ -169,9 +135,6 @@ class PrepareUploadRequest(BaseModel):
         content_type: MIME type of the file
         file_hash: Content fingerprint of the source, for duplicate detection
         extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)
-        min_speakers: Optional minimum number of speakers for diarization
-        max_speakers: Optional maximum number of speakers for diarization
-        num_speakers: Optional fixed number of speakers for diarization (overrides min/max)
         collection_ids: Optional collection UUIDs to add the file to after creation
         tag_names: Optional tag names to apply to the file after creation
     """
@@ -192,15 +155,6 @@ class PrepareUploadRequest(BaseModel):
     )
     extracted_from_video: dict[str, Any] | None = Field(
         None, description="Metadata from original video file if audio was extracted client-side"
-    )
-    min_speakers: int | None = Field(
-        None, description="Minimum number of speakers for diarization (positive integer)"
-    )
-    max_speakers: int | None = Field(
-        None, description="Maximum number of speakers for diarization (positive integer)"
-    )
-    num_speakers: int | None = Field(
-        None, description="Fixed number of speakers for diarization (overrides min/max when set)"
     )
     disable_diarization: bool | None = Field(
         None,
@@ -255,14 +209,6 @@ class PrepareUploadRequest(BaseModel):
         ),
     )
 
-    @field_validator("min_speakers", "max_speakers", "num_speakers")
-    @classmethod
-    def validate_speaker_count_positive(cls, v: int | None) -> int | None:
-        """Validate that speaker counts are positive integers (>= 1) if provided."""
-        if v is not None and v < 1:
-            raise ValueError("Speaker count must be at least 1")
-        return v
-
     @field_validator("whisper_model")
     @classmethod
     def validate_whisper_model(cls, v: str | None) -> str | None:
@@ -275,17 +221,3 @@ class PrepareUploadRequest(BaseModel):
                 f"Unknown Whisper model '{v}'. Valid models: {sorted(VALID_LOCAL_ASR_MODELS)}"
             )
         return v or None
-
-    @model_validator(mode="after")
-    def validate_min_max_speakers(self) -> "PrepareUploadRequest":
-        """Validate that min_speakers <= max_speakers if both are provided."""
-        if (
-            self.min_speakers is not None
-            and self.max_speakers is not None
-            and self.min_speakers > self.max_speakers
-        ):
-            raise ValueError(
-                f"min_speakers ({self.min_speakers}) must be less than or equal to "
-                f"max_speakers ({self.max_speakers})"
-            )
-        return self

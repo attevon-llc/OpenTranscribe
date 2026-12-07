@@ -68,7 +68,6 @@ def _diarizer_config(
         model=model,
         uuid=str(cfg.uuid),
         returns_speakers=provider != "local" and caps["supports_diarization"],
-        speaker_hints=frozenset(caps["speaker_count_hints"]),
     )
 
 
@@ -224,7 +223,6 @@ def load_plan_inputs(
         asr_model=model or None,
         asr_config_uuid=str(cfg.uuid) if cfg is not None else None,
         asr_returns_speakers=bool(caps["supports_diarization"]),
-        asr_speaker_hints=frozenset(caps["speaker_count_hints"]),
         asr_timing=caps["timestamp_granularity"],
         diarization_source=source,
         source_locked=locked,

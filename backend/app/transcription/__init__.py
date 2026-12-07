@@ -7,7 +7,7 @@ diarization and fast speaker assignment.
 Usage:
     from app.transcription import TranscriptionPipeline, TranscriptionConfig
 
-    config = TranscriptionConfig.from_environment(min_speakers=2, max_speakers=10)
+    config = TranscriptionConfig.from_environment()
     pipeline = TranscriptionPipeline(config)
     result = pipeline.process("/path/to/audio.wav", progress_callback=my_callback)
 

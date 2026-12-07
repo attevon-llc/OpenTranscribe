@@ -33,7 +33,6 @@ const PROVIDERS = [
     provider: 'deepgram',
     display_name: 'Deepgram',
     supports_diarization: true,
-    speaker_count_hints: [],
     timestamp_granularity: 'word',
     status: 'tested',
     models: [{ id: 'nova-3', display_name: 'nova-3' }],
@@ -120,10 +119,7 @@ describe('deleting a config that was the speaker detector', () => {
     asrApi.deleteConfig.mockResolvedValue({
       deleted: true,
       diarizer_source_reverted: false,
-      pipeline_issues: [
-        issue('asr_no_timing_for_speakers', 'error'),
-        issue('speaker_hints_ignored', 'warning'),
-      ],
+      pipeline_issues: [issue('asr_no_timing_for_speakers', 'error')],
       message: 'ok',
       config_uuid: null,
     });

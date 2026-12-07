@@ -41,9 +41,6 @@ import { fullLocalView } from '$lib/settings/pipelineViewFixtures';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
 
 const SETTINGS = {
-  min_speakers: 1,
-  max_speakers: 20,
-  speaker_prompt_behavior: 'always_prompt',
   diarization_source: 'provider',
 };
 const STATUS = {
@@ -67,8 +64,6 @@ beforeEach(() => {
   asrApi.getProviders.mockResolvedValue({ providers: [] });
   api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
   api.getTranscriptionSystemDefaults.mockResolvedValue({
-    min_speakers: 1,
-    max_speakers: 20,
     diarization_source_default: 'provider',
   });
   key.getPyannoteCredential.mockResolvedValue({ ...STATUS });
@@ -77,7 +72,7 @@ afterEach(() => resetCapabilities());
 
 async function renderLoaded() {
   const result = render(SpeakerDetectionSettings);
-  await waitFor(() => expect(result.container.querySelector('#speaker-behavior')).not.toBeNull());
+  await waitFor(() => expect(result.container.querySelector('#diarization-source')).not.toBeNull());
   return result;
 }
 const form = (c: HTMLElement) => c.querySelector('[data-testid="pyannote-credential-form"]');
@@ -169,8 +164,8 @@ describe('pyannote.ai key form in Speaker Detection', () => {
   it('keeps the generic message for a 409 that carries no code, whatever the source', async () => {
     api.updateTranscriptionSettings.mockRejectedValue({ response: { status: 409 } });
     const { container } = await renderLoaded();
-    await fireEvent.change(container.querySelector('#speaker-behavior') as HTMLSelectElement, {
-      target: { value: 'use_defaults' },
+    await fireEvent.change(container.querySelector('#diarization-source') as HTMLSelectElement, {
+      target: { value: 'off' },
     });
     await fireEvent.click(
       container.querySelector('[data-testid="form-actions-save"]') as HTMLButtonElement
@@ -181,7 +176,7 @@ describe('pyannote.ai key form in Speaker Detection', () => {
     );
   });
 
-  it('reloads the source select when removing the key reverted it, keeping other edits', async () => {
+  it('reloads the source select when removing the key reverted it', async () => {
     api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS, diarization_source: 'pyannote' });
     key.getPyannoteCredential.mockResolvedValue({ ...STATUS, configured: true });
     key.deletePyannoteCredential.mockResolvedValue({
@@ -192,9 +187,6 @@ describe('pyannote.ai key form in Speaker Detection', () => {
     const { container } = await renderLoaded();
     const select = container.querySelector('#diarization-source') as HTMLSelectElement;
     expect(select.value).toBe('pyannote');
-    await fireEvent.change(container.querySelector('#speaker-behavior') as HTMLSelectElement, {
-      target: { value: 'use_defaults' },
-    });
 
     api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS, diarization_source: 'provider' });
     const remove = Array.from(form(container)!.querySelectorAll('button')).find(
@@ -210,8 +202,5 @@ describe('pyannote.ai key form in Speaker Detection', () => {
     );
 
     await waitFor(() => expect(select.value).toBe('provider'));
-    expect((container.querySelector('#speaker-behavior') as HTMLSelectElement).value).toBe(
-      'use_defaults'
-    );
   });
 });

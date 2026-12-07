@@ -6,10 +6,8 @@ import { ASRSettingsApi } from '$lib/api/asrSettings';
 import { DEFAULT_RECORDING_SETTINGS as API_RECORDING_DEFAULTS } from '$lib/api/userSettings';
 import {
   getTranscriptionSettings,
-  getTranscriptionSystemDefaults,
   DEFAULT_TRANSCRIPTION_SETTINGS,
   type TranscriptionSettings,
-  type TranscriptionSystemDefaults,
 } from '$lib/api/transcriptionSettings';
 import { applySkippedSteps, type StepConfig } from './wizardSteps';
 
@@ -20,9 +18,6 @@ export interface UploadPreviousValues {
   collectionIds: string[];
   collectionNames: string[];
   tagNames: string[];
-  minSpeakers: number | null;
-  maxSpeakers: number | null;
-  numSpeakers: number | null;
   skipSummary: boolean;
   selectedWhisperModel: string | null;
   skippedSteps: string[]; // step IDs that were skipped (e.g. ['tags', 'collections'])
@@ -35,9 +30,6 @@ type NamedCollection = { uuid: string; name: string };
 export interface RestoredPreferences {
   tags?: string[];
   collections?: NamedCollection[];
-  minSpeakers?: number | null;
-  maxSpeakers?: number | null;
-  numSpeakers?: number | null;
   skipSummary?: boolean;
   selectedWhisperModel?: string | null;
   steps?: StepConfig[];
@@ -67,9 +59,6 @@ export function restorePreviousValues(
       if (valid.length > 0) out.collections = valid;
     }
 
-    if (prev.minSpeakers !== undefined) out.minSpeakers = prev.minSpeakers;
-    if (prev.maxSpeakers !== undefined) out.maxSpeakers = prev.maxSpeakers;
-    if (prev.numSpeakers !== undefined) out.numSpeakers = prev.numSpeakers;
     if (prev.skipSummary) out.skipSummary = prev.skipSummary;
     if (prev.selectedWhisperModel !== undefined) {
       out.selectedWhisperModel = prev.selectedWhisperModel;
@@ -126,28 +115,6 @@ const FALLBACK_AUDIO_EXTRACTION_SETTINGS: AudioExtractionSettings = {
   show_modal: true,
 };
 
-/** Used when the system-defaults endpoint cannot be reached. */
-const FALLBACK_TRANSCRIPTION_SYSTEM_DEFAULTS: TranscriptionSystemDefaults = {
-  min_speakers: 1,
-  max_speakers: 20,
-  garbage_cleanup_enabled: true,
-  garbage_cleanup_threshold: 50,
-  valid_speaker_prompt_behaviors: ['always_prompt', 'use_defaults', 'use_custom'],
-  available_source_languages: { auto: 'Auto-detect', en: 'English' },
-  available_llm_output_languages: { en: 'English' },
-  common_languages: ['auto', 'en'],
-  vad_threshold: 0.5,
-  vad_min_silence_ms: 2000,
-  vad_min_speech_ms: 250,
-  vad_speech_pad_ms: 400,
-  hallucination_silence_threshold: null,
-  repetition_penalty: 1.0,
-  diarization_source_default: 'provider',
-  valid_diarization_sources: ['provider', 'local', 'pyannote', 'off'],
-  asr_family_default: 'auto',
-  valid_asr_families: ['auto', 'parakeet', 'whisper'],
-};
-
 const DEFAULT_ADMIN_MODEL = 'large-v3-turbo';
 
 /** The user's audio-extraction preferences, or the built-in defaults when they cannot be had. */
@@ -163,22 +130,12 @@ export async function loadAudioExtractionSettings(): Promise<AudioExtractionSett
   }
 }
 
-/** User transcription settings plus system defaults; both fall back together on any failure. */
-export async function loadTranscriptionPreferences(): Promise<{
-  settings: TranscriptionSettings;
-  systemDefaults: TranscriptionSystemDefaults;
-}> {
+/** The user's transcription settings, or the client-side defaults when they cannot be had. */
+export async function loadTranscriptionPreferences(): Promise<TranscriptionSettings> {
   try {
-    const [settings, systemDefaults] = await Promise.all([
-      getTranscriptionSettings(),
-      getTranscriptionSystemDefaults(),
-    ]);
-    return { settings, systemDefaults };
+    return await getTranscriptionSettings();
   } catch {
-    return {
-      settings: { ...DEFAULT_TRANSCRIPTION_SETTINGS },
-      systemDefaults: FALLBACK_TRANSCRIPTION_SYSTEM_DEFAULTS,
-    };
+    return { ...DEFAULT_TRANSCRIPTION_SETTINGS };
   }
 }
 

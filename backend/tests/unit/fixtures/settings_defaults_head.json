@@ -504,10 +504,6 @@
    "annotation": "<class 'int'>",
    "default": "1048576"
   },
-  "MAX_SPEAKERS": {
-   "annotation": "<class 'int'>",
-   "default": "20"
-  },
   "MAX_UPLOAD_BYTES": {
    "annotation": "int | None",
    "default": "16106127360"
@@ -576,10 +572,6 @@
    "annotation": "<class 'bool'>",
    "default": "False"
   },
-  "MIN_SPEAKERS": {
-   "annotation": "<class 'int'>",
-   "default": "1"
-  },
   "MODEL_BASE_DIR": {
    "annotation": "<class 'pathlib.Path'>",
    "default": "PosixPath('/app/models')"
@@ -587,10 +579,6 @@
   "MULTIPART_THRESHOLD_MB": {
    "annotation": "<class 'int'>",
    "default": "512"
-  },
-  "NUM_SPEAKERS": {
-   "annotation": "int | None",
-   "default": "None"
   },
   "OIDC_ADMIN_ROLE": {
    "annotation": "<class 'str'>",

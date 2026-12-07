@@ -57,7 +57,6 @@ class _Diarizer:
 
 
 class _Config:
-    num_speakers = None
     enable_overlap_detection = False
     enable_native_embeddings = False
     diarizer_backend = "native"

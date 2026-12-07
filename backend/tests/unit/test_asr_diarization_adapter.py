@@ -25,6 +25,7 @@ from unittest.mock import patch
 import pytest
 
 from app.core.config import settings as app_settings
+from app.services.asr.aws_provider import AWS_MAX_SPEAKER_LABELS
 from app.services.asr.base import ASRProvider
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.asr.factory import ASRProviderFactory
@@ -42,7 +43,7 @@ from app.services.diarization.types import DiarizeResult
 #: Two speakers, each with two words; the second turn starts at 2.0 s.
 SECRET_TEXT = ("zylofenix", "quorbantle", "mivrastel", "plethorique")
 EXPECTED_TURNS = [(0.0, 1.0, "SPEAKER_00"), (2.0, 3.0, "SPEAKER_01")]
-CONFIG = DiarizeConfig(min_speakers=2, max_speakers=4)
+CONFIG = DiarizeConfig()
 
 SPEAKER_MODELS = [
     (provider, model["id"])
@@ -66,11 +67,8 @@ def _audio(tmp_path) -> str:
     return str(path)
 
 
-def _adapter(provider, provider_id: str, model: str) -> ASRDiarizationAdapter:
-    caps = ASRProviderFactory.get_model_capabilities(provider_id, model)
-    return ASRDiarizationAdapter(
-        provider, model_name=model, speaker_hints=caps["speaker_count_hints"]
-    )
+def _adapter(provider, model: str) -> ASRDiarizationAdapter:
+    return ASRDiarizationAdapter(provider, model_name=model)
 
 
 # --- one runner per vendor: (DiarizeResult, the request the module built) ------------------
@@ -92,9 +90,7 @@ def _deepgram(tmp_path, model, monkeypatch):
     with patch("deepgram.DeepgramClient") as client_cls:
         call = client_cls.return_value.listen.v1.media.transcribe_file
         call.return_value = response
-        result = _adapter(DeepgramProvider("k", model), "deepgram", model).diarize(
-            _audio(tmp_path), CONFIG
-        )
+        result = _adapter(DeepgramProvider("k", model), model).diarize(_audio(tmp_path), CONFIG)
         request = call.call_args.kwargs
     return result, {"diarize": request["diarize"]}
 
@@ -118,16 +114,14 @@ def _assemblyai(tmp_path, model, monkeypatch):
     )
     with patch("assemblyai.Transcriber") as transcriber_cls:
         transcriber_cls.return_value.transcribe.return_value = transcript
-        result = _adapter(AssemblyAIProvider("k", model), "assemblyai", model).diarize(
-            _audio(tmp_path), CONFIG
-        )
+        result = _adapter(AssemblyAIProvider("k", model), model).diarize(_audio(tmp_path), CONFIG)
         sdk_config = transcriber_cls.return_value.transcribe.call_args.kwargs["config"]
-    options = sdk_config.speaker_options
-    return result, {
-        "diarize": sdk_config.speaker_labels,
-        "min": options.min_speakers_expected,
-        "max": options.max_speakers_expected,
+    count_options = {
+        name: getattr(sdk_config, name)
+        for name in ("speaker_options", "speakers_expected")
+        if getattr(sdk_config, name) is not None
     }
+    return result, {"diarize": sdk_config.speaker_labels, "count_options": count_options}
 
 
 def _openai(tmp_path, model, monkeypatch):
@@ -147,7 +141,7 @@ def _openai(tmp_path, model, monkeypatch):
     )
     client = _fake_client(transcriptions_return=response)
     with _patched_openai(client), _patched_open():
-        result = _adapter(OpenAIASRProvider("k", model), "openai", model).diarize(
+        result = _adapter(OpenAIASRProvider("k", model), model).diarize(
             str(tmp_path / "a.wav"), CONFIG
         )
     request = client.audio.transcriptions.create.call_args.kwargs
@@ -182,13 +176,14 @@ def _google(tmp_path, model, monkeypatch):
     client = _mock_client(response)
     with patch.object(speech, "SpeechClient", return_value=client):
         provider = GoogleASRProvider(api_key=None, model_name=model, credentials_file=None)
-        result = _adapter(provider, "google", model).diarize(_audio(tmp_path), CONFIG)
+        result = _adapter(provider, model).diarize(_audio(tmp_path), CONFIG)
     dz = client.long_running_recognize.call_args.kwargs["config"].diarization_config
-    return result, {
-        "diarize": dz.enable_speaker_diarization,
-        "min": dz.min_speaker_count,
-        "max": dz.max_speaker_count,
+    count_options = {
+        name: value
+        for name, value in (("min", dz.min_speaker_count), ("max", dz.max_speaker_count))
+        if value
     }
+    return result, {"diarize": dz.enable_speaker_diarization, "count_options": count_options}
 
 
 def _azure(tmp_path, model, monkeypatch):
@@ -208,7 +203,7 @@ def _azure(tmp_path, model, monkeypatch):
     transcriber_cls = _transcriber_factory(queued_events=events)
     _install_fake_sdk_module(monkeypatch, _make_fake_sdk(transcriber_cls=transcriber_cls))
     provider = AzureASRProvider(api_key="k", region="eastus", model_name=model)
-    result = _adapter(provider, "azure", model).diarize(_audio(tmp_path), CONFIG)
+    result = _adapter(provider, model).diarize(_audio(tmp_path), CONFIG)
     return result, {"diarize": len(transcriber_cls.instances) == 1}
 
 
@@ -249,10 +244,13 @@ def _aws(tmp_path, model, monkeypatch):
         "MedicalTranscriptionJob": {"TranscriptionJobStatus": "COMPLETED"}
     }
     _wire_provider(provider, monkeypatch, s3, tc)
-    result = _adapter(provider, "aws", model).diarize(_audio(tmp_path), CONFIG)
+    result = _adapter(provider, model).diarize(_audio(tmp_path), CONFIG)
     start = tc.start_medical_transcription_job if model == "medical" else tc.start_transcription_job
     settings = start.call_args.kwargs["Settings"]
-    return result, {"diarize": settings["ShowSpeakerLabels"], "max": settings["MaxSpeakerLabels"]}
+    return result, {
+        "diarize": settings["ShowSpeakerLabels"],
+        "count_options": {"MaxSpeakerLabels": settings["MaxSpeakerLabels"]},
+    }
 
 
 def _speechmatics(tmp_path, model, monkeypatch):
@@ -287,7 +285,7 @@ def _speechmatics(tmp_path, model, monkeypatch):
 
     monkeypatch.setattr("speechmatics.batch.AsyncClient", _Client)
     provider = SpeechmaticsProvider("k", model)
-    result = _adapter(provider, "speechmatics", model).diarize(_audio(tmp_path), CONFIG)
+    result = _adapter(provider, model).diarize(_audio(tmp_path), CONFIG)
     return result, {"diarize": sent["config"].diarization == "speaker"}
 
 
@@ -332,7 +330,7 @@ def _gladia(tmp_path, model, monkeypatch):
     )
     monkeypatch.setattr("time.sleep", lambda *_a, **_k: None)
     provider = GladiaProvider(api_key="k", model_name=model)
-    result = _adapter(provider, "gladia", model).diarize(_audio(tmp_path), CONFIG)
+    result = _adapter(provider, model).diarize(_audio(tmp_path), CONFIG)
     return result, {"diarize": captured["body"]["diarization"]}
 
 
@@ -372,9 +370,12 @@ def _pyannote(tmp_path, model, monkeypatch):
         patch("time.sleep"),
     ):
         provider = PyAnnoteProvider("k", model)
-        result = _adapter(provider, "pyannote", model).diarize(_audio(tmp_path), CONFIG)
+        result = _adapter(provider, model).diarize(_audio(tmp_path), CONFIG)
     body = captured["body"]
-    return result, {"diarize": True, "min": body["minSpeakers"], "max": body["maxSpeakers"]}
+    count_options = {
+        key: body[key] for key in ("numSpeakers", "minSpeakers", "maxSpeakers") if key in body
+    }
+    return result, {"diarize": True, "count_options": count_options}
 
 
 RUNNERS: dict[str, Callable] = {
@@ -423,19 +424,15 @@ def test_turns_come_back_without_the_text(provider, model, tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize(("provider", "model"), SPEAKER_MODELS)
-def test_the_hints_the_catalog_names_reach_the_request(provider, model, tmp_path, monkeypatch):
-    hints = set(ASRProviderFactory.get_model_capabilities(provider, model)["speaker_count_hints"])
+def test_no_vendor_request_carries_a_speaker_count_option(provider, model, tmp_path, monkeypatch):
+    """Diarization finds any number of speakers: only AWS must name a ceiling, and it is fixed."""
     _result, request = RUNNERS[provider](tmp_path, model, monkeypatch)
 
-    sent = {hint for hint in ("min", "max") if hint in request}
-    assert sent == hints - {"num"}
-    if "min" in sent:
-        assert request["min"] == CONFIG.min_speakers
-    if "max" in sent:
-        assert request["max"] == CONFIG.max_speakers
+    expected = {"MaxSpeakerLabels": AWS_MAX_SPEAKER_LABELS} if provider == "aws" else {}
+    assert request.get("count_options", {}) == expected
 
 
-def test_a_fixed_count_is_forwarded_as_num_speakers():
+def test_the_adapter_asks_the_vendor_for_speakers_only():
     seen: list = []
 
     class _Recorder(_FakeASR):
@@ -443,11 +440,8 @@ def test_a_fixed_count_is_forwarded_as_num_speakers():
             seen.append(config)
             return _two_speaker_result()
 
-    _wrap(_Recorder()).diarize(
-        "a.wav", DiarizeConfig(min_speakers=1, max_speakers=9, num_speakers=3)
-    )
+    _wrap(_Recorder()).diarize("a.wav", DiarizeConfig())
     assert len(seen) == 1
-    assert (seen[0].num_speakers, seen[0].min_speakers, seen[0].max_speakers) == (3, 1, 9)
     assert seen[0].enable_diarization is True
     assert seen[0].translate_to_english is False
     assert seen[0].vocabulary is None

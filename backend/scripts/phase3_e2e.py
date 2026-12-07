@@ -14,12 +14,12 @@ import logging
 import os
 
 
-def _run(audio_path: str, min_spk: int, max_spk: int, model: str | None) -> dict[str, int]:
+def _run(audio_path: str, model: str | None) -> dict[str, int]:
     from app.transcription.engine.config import EngineConfig
     from app.transcription.engine.engine import Engine
     from app.transcription.engine.job import JobSpec
 
-    overrides: dict[str, object] = {"min_speakers": min_spk, "max_speakers": max_spk}
+    overrides: dict[str, object] = {}
     if model:
         overrides["model_name"] = model
     cfg = EngineConfig.from_environment(**overrides)
@@ -36,8 +36,6 @@ def _run(audio_path: str, min_spk: int, max_spk: int, model: str | None) -> dict
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--audio", required=True)
-    ap.add_argument("--min-speakers", type=int, default=2)
-    ap.add_argument("--max-speakers", type=int, default=2)
     ap.add_argument("--model", default=None, help="override WHISPER_MODEL (e.g. large-v3)")
     args = ap.parse_args()
 
@@ -45,11 +43,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     os.environ["ENGINE_BOUNDARY_ACOUSTIC_RECHECK_ENABLED"] = "false"
-    off = _run(args.audio, args.min_speakers, args.max_speakers, args.model)
+    off = _run(args.audio, args.model)
     print(f"OFF  word-label distribution: {off}")
 
     os.environ["ENGINE_BOUNDARY_ACOUSTIC_RECHECK_ENABLED"] = "true"
-    on = _run(args.audio, args.min_speakers, args.max_speakers, args.model)
+    on = _run(args.audio, args.model)
     print(f"ON   word-label distribution: {on}")
 
     moved = sum(abs(on.get(k, 0) - off.get(k, 0)) for k in set(off) | set(on))

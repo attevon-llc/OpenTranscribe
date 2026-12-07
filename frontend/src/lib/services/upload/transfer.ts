@@ -46,15 +46,6 @@ export async function sendBody<T>(run: (watchdog: StallWatchdog) => Promise<T>):
  */
 export function transcriptionHeaders(upload: UploadItem): Record<string, string> {
   const headers: Record<string, string> = {};
-  if (upload.minSpeakers !== null && upload.minSpeakers !== undefined) {
-    headers['X-Min-Speakers'] = upload.minSpeakers.toString();
-  }
-  if (upload.maxSpeakers !== null && upload.maxSpeakers !== undefined) {
-    headers['X-Max-Speakers'] = upload.maxSpeakers.toString();
-  }
-  if (upload.numSpeakers !== null && upload.numSpeakers !== undefined) {
-    headers['X-Num-Speakers'] = upload.numSpeakers.toString();
-  }
   if (upload.skipSummary) {
     headers['X-Skip-Summary'] = 'true';
   }

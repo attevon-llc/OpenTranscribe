@@ -78,9 +78,6 @@ class BulkActionRequest(BaseModel):
     tag_name: str | None = None
     # Selective reprocessing (optional, used when action='reprocess')
     stages: list[str] = Field(default_factory=list)
-    min_speakers: int | None = None
-    max_speakers: int | None = None
-    num_speakers: int | None = None
     disable_diarization: bool | None = None
 
     @model_validator(mode="after")
@@ -114,9 +111,6 @@ def _process_single_file_action(
     bypass: PlatformBypass,
     reset_retry_count: bool,
     stages: list[str] | None = None,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     disable_diarization: bool = False,
     organization_id: OrgScope = UNSCOPED,
     tagger: BulkTagger | None = None,
@@ -192,9 +186,6 @@ def _process_single_file_action(
             file_id,
             is_admin,
             stages,
-            min_speakers,
-            max_speakers,
-            num_speakers,
             disable_diarization,
             user_id=current_user.id,
         ),
@@ -283,9 +274,6 @@ def bulk_file_action(
                     bypass=ctx.bypass,
                     reset_retry_count=request.reset_retry_count,
                     stages=request.stages if request.stages else None,
-                    min_speakers=request.min_speakers,
-                    max_speakers=request.max_speakers,
-                    num_speakers=request.num_speakers,
                     disable_diarization=bool(request.disable_diarization),
                     organization_id=ctx.org_id,
                     tagger=tagger,

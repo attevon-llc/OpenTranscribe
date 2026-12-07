@@ -11,7 +11,7 @@ and realtime factor (audio_seconds / wall_seconds; higher = faster).
 
     docker compose exec -T celery-worker python -m scripts.compare_cloud_boundaries \
         --audio /tmp/karpathy_10m.wav --ref-rttm /tmp/karpathy_ref.rttm \
-        --cloud 849 --cloud 610 --max-speakers 2
+        --cloud 849 --cloud 610
 """
 
 from __future__ import annotations
@@ -71,8 +71,6 @@ def main() -> None:
     ap.add_argument("--audio", required=True)
     ap.add_argument("--ref-rttm", required=True)
     ap.add_argument("--cloud", type=int, action="append", default=[], help="user_asr_settings id")
-    ap.add_argument("--min-speakers", type=int, default=2)
-    ap.add_argument("--max-speakers", type=int, default=2)
     args = ap.parse_args()
 
     from app.transcription.audio import load_audio
@@ -84,13 +82,13 @@ def main() -> None:
     rows: list[tuple[str, dict[str, Any], float]] = []  # (name, score, wall_seconds)
 
     # ── Local engine: real warm GPU run, timed ───────────────────────────────────
-    off, on, local_seconds = _run_local_timed(args.audio, args.min_speakers, args.max_speakers)
+    off, on, local_seconds = _run_local_timed(args.audio)
     rows.append(("local (uncorrected/OFF)", _score(_flatten_segments(off), turns), local_seconds))
     rows.append(("local (smoothed/ON)", _score(_flatten_segments(on), turns), local_seconds))
 
     # ── Cloud providers: end-to-end API latency ──────────────────────────────────
     for config_id in args.cloud:
-        name, words, secs = _run_cloud(config_id, args.audio, args.min_speakers, args.max_speakers)
+        name, words, secs = _run_cloud(config_id, args.audio)
         rows.append((name, _score(words, turns), secs))
 
     # ── Report ───────────────────────────────────────────────────────────────────
@@ -110,9 +108,7 @@ def main() -> None:
     print("local time is warm-model GPU processing; cloud time is end-to-end API latency.")
 
 
-def _run_local_timed(
-    audio_path: str, min_speakers: int, max_speakers: int
-) -> tuple[list, list, float]:
+def _run_local_timed(audio_path: str) -> tuple[list, list, float]:
     """Run the real local engine warm and time the GPU stage. Returns (off, on, seconds)."""
     from app.transcription.boundary_resolver import BoundarySmoothingConfig
     from app.transcription.engine.config import EngineConfig
@@ -120,9 +116,7 @@ def _run_local_timed(
     from app.transcription.engine.job import JobSpec
     from app.utils.segment_postprocess import finalize_segments
 
-    cfg = EngineConfig.from_environment(
-        min_speakers=min_speakers, max_speakers=max_speakers, source_language="en"
-    )
+    cfg = EngineConfig.from_environment(source_language="en")
     eng = Engine(cfg)
     pre = eng.run_preprocess(JobSpec(audio_path=audio_path, task_id="cmp-warm"))
 
@@ -138,9 +132,7 @@ def _run_local_timed(
     return off, on, seconds
 
 
-def _run_cloud(
-    config_id: int, audio: str, min_speakers: int, max_speakers: int
-) -> tuple[str, list[dict[str, Any]], float]:
+def _run_cloud(config_id: int, audio: str) -> tuple[str, list[dict[str, Any]], float]:
     import os
 
     from app.db.session_utils import session_scope
@@ -195,12 +187,7 @@ def _run_cloud(
     t0 = time.perf_counter()
     result = provider.transcribe(
         audio,
-        ASRConfig(
-            language="en",
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            enable_diarization=True,
-        ),
+        ASRConfig(language="en", enable_diarization=True),
     )
     seconds = time.perf_counter() - t0
     return (f"{provider_name}/{model_name}", _flatten_asr(result), seconds)

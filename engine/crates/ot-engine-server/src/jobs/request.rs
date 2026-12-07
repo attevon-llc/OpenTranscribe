@@ -127,15 +127,12 @@ impl RequestStage {
         }
     }
 
-    fn diar(&self, ctx: &JobCtx, req: &pb::SubmitRequest) -> Result<Option<DiarAsk>, EngineError> {
+    fn diar(&self, req: &pb::SubmitRequest) -> Result<Option<DiarAsk>, EngineError> {
         let Some(d) = req.diarization.as_ref().filter(|d| d.enabled) else {
             return Ok(None);
         };
         if !self.diarizer {
             return Err(unsupported("diarization", "jobs.diarize"));
-        }
-        if d.num_speakers.is_some() || d.min_speakers.is_some() || d.max_speakers.is_some() {
-            tracing::warn!(job_id = %ctx.id, "speaker-count hints are logged and ignored");
         }
         Ok(Some(DiarAsk {
             opts: DiarOptions {
@@ -162,7 +159,7 @@ impl Stage for RequestStage {
         {
             return Err(unsupported("assigned assembly", "jobs.assembly"));
         }
-        let diar = self.diar(ctx, &req)?;
+        let diar = self.diar(&req)?;
         let source = req
             .source
             .as_ref()

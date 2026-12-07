@@ -19,7 +19,7 @@ There is no SQL bootstrap file: the legacy `database/init_db.sql` was removed in
   every probe, then the first matching arm of the newest-first ladder, or `v010_baseline`).
 - `schema_detect/` — one module per era, each with its probes (`probe(cat, tables)` → a frozen
   facts dataclass) and its slice of arms (`ARMS`, newest first): `legacy.py` v010-v366, `cloud_seams.py` v367-v376, `auth_identity.py` v377-v388,
-  `ingest_tenancy.py` v389-v433, `governance.py` v434-v462, `data_safety.py` v463-v479 (its arms
+  `ingest_tenancy.py` v389-v433, `governance.py` v434-v462, `data_safety.py` v463-v483 (v483 drops the speaker-count columns and saved keys, so its arm keys on their ABSENCE, reading `DETECT_SQL` through `governance.revision_module`; its arms
   build on `governance.matches_v462`). `ladder.py` runs every probe oldest era first and
   concatenates the slices newest era first (`LADDER`), pinned by `test_schema_detection_ladder.py`.
   Probes never write SQL: they ask `catalog.py`'s `Catalog` (`has_column`, `has_index`, ...;

@@ -46,8 +46,6 @@ def build_fixture(
     *,
     model_name: str,
     source_language: str = "en",
-    min_speakers: int = 1,
-    max_speakers: int = 20,
 ) -> dict:
     """Run preprocess + GPU stage and write the serialized RawInferenceResult to ``out_path``.
 
@@ -56,8 +54,6 @@ def build_fixture(
         out_path: Destination JSON fixture path.
         model_name: Whisper model to load (e.g. ``large-v3-turbo``).
         source_language: Source language code passed to the engine.
-        min_speakers: Diarization minimum speaker count.
-        max_speakers: Diarization maximum speaker count.
 
     Returns:
         The serialized ``RawInferenceResult`` dict that was written.
@@ -69,8 +65,6 @@ def build_fixture(
     cfg = EngineConfig.from_environment(
         model_name=model_name,
         source_language=source_language,
-        min_speakers=min_speakers,
-        max_speakers=max_speakers,
     )
     eng = Engine(cfg)
 
@@ -100,8 +94,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", required=True, help="Destination JSON fixture path")
     parser.add_argument("--model", required=True, help="Whisper model name (e.g. large-v3-turbo)")
     parser.add_argument("--source-language", default="en", help="Source language (default: en)")
-    parser.add_argument("--min-speakers", type=int, default=1)
-    parser.add_argument("--max-speakers", type=int, default=20)
     parser.add_argument("--log-level", default="INFO")
     args = parser.parse_args(argv)
 
@@ -116,8 +108,6 @@ def main(argv: list[str] | None = None) -> int:
         args.out,
         model_name=args.model,
         source_language=args.source_language,
-        min_speakers=args.min_speakers,
-        max_speakers=args.max_speakers,
     )
     return 0
 

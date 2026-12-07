@@ -60,9 +60,7 @@ def test_default_user_runs_everything_on_this_server(client, user_token_headers)
     diarization = _step(view, "diarization")
     assert (diarization["engine"], diarization["execution"]) == ("local", "inline_local")
     assert diarization["provider"] == "native"
-    assert diarization["speaker_hints"] == []
     assert _step(view, "speaker_id")["engine"] == "inline_native"
-    assert "speaker_hints_ignored" in {i["code"] for i in view["issues"]}
 
 
 def test_local_whisper_with_pyannote_ai_shows_audio_leaving_for_speakers_only(
@@ -79,7 +77,6 @@ def test_local_whisper_with_pyannote_ai_shows_audio_leaving_for_speakers_only(
     assert diarization["where"] == "cloud"
     assert diarization["audio_leaves_server"] is True
     assert diarization["provider_display"] == "pyannote.ai"
-    assert diarization["speaker_hints"] == ["max", "min", "num"]
     speaker_id = _step(view, "speaker_id")
     assert (speaker_id["where"], speaker_id["engine"]) == ("server", "embedding_stage")
     assert not [i for i in view["issues"] if i["severity"] == "error"]

@@ -57,16 +57,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--audio", required=True)
     ap.add_argument("--rttm", required=True)
-    ap.add_argument("--min-speakers", type=int)
-    ap.add_argument("--max-speakers", type=int)
     args = ap.parse_args()
 
-    overrides: dict = {}
-    if args.min_speakers:
-        overrides["min_speakers"] = args.min_speakers
-    if args.max_speakers:
-        overrides["max_speakers"] = args.max_speakers
-    eng = Engine(EngineConfig.from_environment(**overrides))
+    eng = Engine(EngineConfig.from_environment())
     assigned = eng.process(JobSpec(audio_path=args.audio, task_id="sweep")).segments  # GPU once
     turns = read_rttm(args.rttm)
 

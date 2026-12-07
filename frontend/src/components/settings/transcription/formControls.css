@@ -32,12 +32,6 @@
   color: var(--text-secondary);
 }
 
-.tx-form .speaker-range-row {
-  display: flex;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-}
-
 .tx-form .form-input {
   padding: var(--space-2) var(--space-2-5);
   border: 1px solid var(--border-color);

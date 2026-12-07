@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade and v482's playback profile.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v482's playback profile and v483's removal of the speaker-count inputs.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app.db.schema_detect.governance import matches_v462
+from app.db.schema_detect.governance import revision_module
 
 if TYPE_CHECKING:
     from app.db.schema_detect.catalog import Catalog
@@ -45,11 +46,21 @@ class DataSafetyFacts:
     has_voiceprint_upgrade_tables: bool
     has_speaker_profile_voice_state: bool
     has_media_playback_profile: bool
+    has_speaker_count_inputs: bool
+
+
+def _has_speaker_count_inputs(cat: Catalog, tables: list[str]) -> bool:
+    """Whether any column or saved setting v483 removes is still there."""
+    has_file_columns = cat.has_column("media_file", "requested_min_speakers")
+    has_source_columns = cat.has_column("watch_source", "min_speakers")
+    has_rows = "user_setting" in tables and cat.has_row(
+        revision_module("v483_drop_speaker_count_inputs").DETECT_SQL
+    )
+    return has_file_columns or has_source_columns or has_rows
 
 
 def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
     """Ask this era's questions of *cat*, in ladder order."""
-    del tables  # the catalog answers False for anything a database lacks
     return DataSafetyFacts(
         # v463: the trash state on media_file (issue #1101). Keyed on the all-or-nothing CHECK,
         # the last thing the revision creates.
@@ -103,6 +114,11 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v482: how a browser plays a file's original (on-demand playback). Keyed on the CHECK
         # the revision creates last.
         has_media_playback_profile=cat.has_constraint("ck_media_file_playback_profile_object"),
+        # v483: the speaker-count inputs are gone. It leaves nothing to key on, so the arm needs
+        # their ABSENCE (the v379 shape): any of the columns or saved rows it deletes still
+        # present means it has not run. The row query reads the revision's own predicate and is
+        # skipped, like v434's, on a database without the table.
+        has_speaker_count_inputs=_has_speaker_count_inputs(cat, tables),
     )
 
 
@@ -179,7 +195,13 @@ def matches_v482(f: SchemaFacts) -> bool:
     return matches_v479(f) and f.data_safety.has_media_playback_profile
 
 
+def matches_v483(f: SchemaFacts) -> bool:
+    """v483 leaves no marker: every column and saved row it removes must be gone."""
+    return matches_v482(f) and not f.data_safety.has_speaker_count_inputs
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v483, "v483_drop_speaker_count_inputs"),
     (matches_v482, "v482_add_media_playback_profile"),
     (matches_v479, "v479_add_voiceprint_upgrade"),
     (matches_v478, "v478_add_pipeline_stage_record"),

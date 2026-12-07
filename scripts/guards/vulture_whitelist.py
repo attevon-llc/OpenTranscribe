@@ -88,7 +88,6 @@ WHITELIST = (
     _.warmup,
     # [extension-seam] Abstract provider capability flags (ASR and diarization ABCs). Every provider and every test stub must implement them, and the provider catalog mirrors the same facts; nothing calls them yet.
     _.supports_vocabulary,
-    _.supports_speaker_count,
     # [extension-seam] Documented builder API in api/README.md and the unit tests, and test_no_exception_echo_in_response.py enumerates the ErrorHandler builder names, so removing one changes what that guard checks.
     _.handle_not_found,
     _.database_error,

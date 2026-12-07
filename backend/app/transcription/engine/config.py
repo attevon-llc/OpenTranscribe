@@ -238,9 +238,6 @@ class EngineConfig:
             "enable_overlap_detection": tc.enable_overlap_detection,
             "source_language": tc.source_language,
             "translate_to_english": tc.translate_to_english,
-            "min_speakers": tc.min_speakers,
-            "max_speakers": tc.max_speakers,
-            "num_speakers": tc.num_speakers,
             "overlap_min_duration": tc.overlap_min_duration,
             # Per-file decode settings (issue #1117). Without them the GPU stage rebuilt its
             # config from defaults and decoded every file with default VAD/accuracy settings
@@ -278,9 +275,6 @@ class EngineConfig:
             enable_overlap_detection=snapshot.get("enable_overlap_detection", True),
             source_language=snapshot.get("source_language", "auto"),
             translate_to_english=snapshot.get("translate_to_english", False),
-            min_speakers=snapshot.get("min_speakers", 1),
-            max_speakers=snapshot.get("max_speakers", 20),
-            num_speakers=snapshot.get("num_speakers"),
             overlap_min_duration=snapshot.get("overlap_min_duration", 0.25),
             diarizer_backend=snapshot.get("diarizer_backend", "native"),
             vad_threshold=snapshot.get("vad_threshold", 0.5),

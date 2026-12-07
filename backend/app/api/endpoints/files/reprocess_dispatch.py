@@ -15,9 +15,6 @@ logger = logging.getLogger(__name__)
 
 def start_reprocessing_task(
     file_uuid: str,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     downstream_tasks: list[str] | None = None,
     whisper_model: str | None = None,
     user_id: int | None = None,
@@ -33,9 +30,6 @@ def start_reprocessing_task(
 
     Args:
         file_uuid: UUID of the media file to reprocess
-        min_speakers: Optional minimum number of speakers for diarization
-        max_speakers: Optional maximum number of speakers for diarization
-        num_speakers: Optional fixed number of speakers for diarization
         downstream_tasks: Optional list of downstream pipeline stage names to run after transcription
         whisper_model: Optional Whisper model override for this transcription
         source_language: Language forced for this run (``None`` = the user's setting)
@@ -50,9 +44,6 @@ def start_reprocessing_task(
 
         dispatch_transcription_pipeline(
             file_uuid=file_uuid,
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             downstream_tasks=downstream_tasks,
             # False must reach the pipeline as "not asked": the bool is mapped to
             # diarization_source "provider" there, which would override the user's choice.
@@ -167,9 +158,6 @@ def _dispatch_manual_rediarize(
     file_uuid: str,
     owner_id: int,
     *,
-    min_speakers: int | None,
-    max_speakers: int | None,
-    num_speakers: int | None,
     downstream_tasks: list[str] | None,
 ) -> None:
     """Re-run speaker detection with the owner's CURRENT choice (plan decision Q9).
@@ -201,9 +189,6 @@ def _dispatch_manual_rediarize(
     rediarize_task.apply_async(
         args=[file_uuid],
         kwargs={
-            "min_speakers": min_speakers,
-            "max_speakers": max_speakers,
-            "num_speakers": num_speakers,
             "downstream_tasks": downstream_tasks,
             "engine": engine,
             "diarizer_config_uuid": plan.diarization.config_uuid,
@@ -215,9 +200,6 @@ def _dispatch_manual_rediarize(
 def dispatch_selective_tasks(
     file_uuid: str,
     stages: list[str],
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     file_id: int | None = None,
     user_id: int | None = None,
     whisper_model: str | None = None,
@@ -230,9 +212,6 @@ def dispatch_selective_tasks(
     Args:
         file_uuid: File UUID string.
         stages: List of pipeline stage names to dispatch.
-        min_speakers: Optional minimum speakers for diarization.
-        max_speakers: Optional maximum speakers for diarization.
-        num_speakers: Optional fixed speaker count for diarization.
         file_id: Internal file ID (passed to tasks that need it).
         user_id: Owner user ID (passed to tasks that need it).
         whisper_model: Optional Whisper model override for transcription.
@@ -250,9 +229,6 @@ def dispatch_selective_tasks(
         downstream = [s for s in stages if s not in MEDIA_REQUIRING_STAGES]
         start_reprocessing_task(
             file_uuid,
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             downstream_tasks=downstream if downstream else None,
             whisper_model=whisper_model,
             user_id=user_id,
@@ -266,9 +242,6 @@ def dispatch_selective_tasks(
         _dispatch_manual_rediarize(
             file_uuid,
             owner_id,
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             downstream_tasks=other_stages if other_stages else None,
         )
     else:

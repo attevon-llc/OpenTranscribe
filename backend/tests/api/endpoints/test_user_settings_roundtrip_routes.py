@@ -86,19 +86,16 @@ def test_download_put_rejects_an_unknown_field(client, user_token_headers):
 def test_transcription_round_trip_and_reset_to_system_default(client, user_token_headers):
     defaults = client.get(f"{_BASE}/transcription/system-defaults", headers=user_token_headers)
     assert defaults.status_code == status.HTTP_200_OK
-    system_min = defaults.json()["min_speakers"]
 
     put = client.put(
         f"{_BASE}/transcription",
-        json={"min_speakers": 2, "max_speakers": 7, "garbage_cleanup_threshold": 33},
+        json={"garbage_cleanup_threshold": 33},
         headers=user_token_headers,
     )
     assert put.status_code == status.HTTP_200_OK
 
     reread = client.get(f"{_BASE}/transcription", headers=user_token_headers)
     assert reread.status_code == status.HTTP_200_OK
-    assert reread.json()["min_speakers"] == 2
-    assert reread.json()["max_speakers"] == 7
     assert reread.json()["garbage_cleanup_threshold"] == 33
 
     reset = client.delete(f"{_BASE}/transcription", headers=user_token_headers)
@@ -106,18 +103,7 @@ def test_transcription_round_trip_and_reset_to_system_default(client, user_token
 
     after = client.get(f"{_BASE}/transcription", headers=user_token_headers)
     assert after.status_code == status.HTTP_200_OK
-    assert after.json()["min_speakers"] == system_min
     assert after.json()["garbage_cleanup_threshold"] == defaults.json()["garbage_cleanup_threshold"]
-
-
-def test_transcription_put_rejects_an_inverted_speaker_range(client, user_token_headers):
-    resp = client.put(
-        f"{_BASE}/transcription",
-        json={"min_speakers": 6, "max_speakers": 2},
-        headers=user_token_headers,
-    )
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.json()["detail"] == "min_speakers cannot be greater than max_speakers"
 
 
 def test_speaker_attributes_round_trip_and_reset(client, user_token_headers):

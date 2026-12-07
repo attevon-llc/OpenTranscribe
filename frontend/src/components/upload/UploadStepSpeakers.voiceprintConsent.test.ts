@@ -1,7 +1,8 @@
 /**
  * The upload checkbox records the UPLOADER'S statement that the speakers agreed (issue #1356).
- * It is unchecked by default, bound to the parent's state, and absent while voiceprints are off
- * (there is nothing to consent to). Its wording must not claim the product verified anything.
+ * It is unchecked by default and bound to the parent's state. The wizard shows the step only
+ * while voiceprints are on (wizardSteps.test.ts, FileUploader.test.ts). Its wording must not claim
+ * the product verified anything.
  */
 import { describe, it, expect } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
@@ -24,11 +25,6 @@ describe('UploadStepSpeakers voiceprint consent', () => {
     expect(box(container)!.checked).toBe(true);
     await fireEvent.click(box(container)!);
     expect(box(container)!.checked).toBe(false);
-  });
-
-  it('is not offered while voiceprints are off', () => {
-    const { container } = render(UploadStepSpeakers, { props: { voiceprintsOn: false } });
-    expect(box(container)).toBeNull();
   });
 });
 

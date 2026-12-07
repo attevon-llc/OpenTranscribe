@@ -134,12 +134,6 @@ def parse_args() -> argparse.Namespace:
         default=0,
         help='Repeat index for multi-run configs (informational).',
     )
-    p.add_argument(
-        '--num-speakers',
-        type=int,
-        default=None,
-        help='Optional explicit speaker count passed to the pipeline.',
-    )
     p.add_argument('--out', default=str(DEFAULT_OUT_DIR), help='Output directory for per-run JSON.')
     p.add_argument(
         '--smoke',
@@ -475,10 +469,7 @@ def run_one(args: argparse.Namespace) -> RunResult:
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         hook = build_stage_hook(stage_peaks, t_start)
-        kwargs: dict[str, Any] = {'hook': hook}
-        if args.num_speakers is not None:
-            kwargs['num_speakers'] = args.num_speakers
-        output = pipeline(audio, **kwargs)
+        output = pipeline(audio, hook=hook)
         # Pipeline returns DiarizeOutput (v4) or Annotation (legacy).
         annotation = getattr(output, 'speaker_diarization', output)
     except Exception as e:  # capture errors per-run instead of aborting the matrix

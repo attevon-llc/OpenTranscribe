@@ -202,12 +202,6 @@ If diarization split one speaker into several, open **Merge Speakers** in the sp
 
 ## Configuration
 
-### Adjust Speaker Detection Range
-
-Set the number of speakers to expect in **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50), or per file in the upload wizard's **Speakers** step and the reprocess dialog. An administrator can set the system default range with `MIN_SPEAKERS` and `MAX_SPEAKERS` in `.env`.
-
-**Note**: the range is a hint. pyannote.ai and the in-process PyAnnote engine apply it, and a cloud provider applies whatever part of it that provider supports. The default diar-native engine on this server counts speakers automatically and ignores it.
-
 ## Troubleshooting
 
 ### All Speakers Shown as "Speaker 1"
@@ -226,7 +220,7 @@ Set the number of speakers to expect in **Settings → Speaker Identification �
 ### Too Many/Few Speakers Detected
 
 **Solutions**:
-- Set a speaker range or exact count for the file when you upload or reprocess it. This has an effect only with a detector that uses the range (see the note under [Adjust Speaker Detection Range](#adjust-speaker-detection-range)).
+- Improve the audio; the number of speakers is detected automatically and cannot be set.
 - Merge duplicate speakers manually.
 
 ## Next Steps

@@ -35,8 +35,6 @@ const source = (over: Partial<WatchSource> = {}) =>
     skip_files_older_than_days: null,
     recursive: true,
     auto_transcribe: true,
-    min_speakers: null,
-    max_speakers: 4,
     multipart_enabled: true,
     multipart_regex: '',
     multipart_time_window_hours: 12,
@@ -57,7 +55,6 @@ describe('formFromSource', () => {
       smb_path: '/',
       file_extensions: '',
       skip_files_older_than_days: null,
-      max_speakers: 4,
       multipart_regex: DEFAULT_MULTIPART_REGEX,
     });
   });
@@ -122,19 +119,12 @@ describe('buildWatchSourcePayload', () => {
     expect(payload).not.toHaveProperty('smb_password');
   });
 
-  it('reads an emptied number input as null and a blank speaker range as the saved range', () => {
-    const payload = buildWatchSourcePayload(
-      { ...blank(), skip_files_older_than_days: '', min_speakers: null, max_speakers: 3 },
-      [],
-      []
-    );
-    expect(payload).toMatchObject({
-      skip_files_older_than_days: null,
-      min_speakers: null,
-      max_speakers: 3,
-    });
+  it('reads an emptied number input as null', () => {
+    const payload = buildWatchSourcePayload({ ...blank(), skip_files_older_than_days: '' }, [], []);
+    expect(payload).toMatchObject({ skip_files_older_than_days: null });
     expect(
       buildWatchSourcePayload({ ...blank(), skip_files_older_than_days: 0 }, [], [])
     ).toMatchObject({ skip_files_older_than_days: 0 });
+    expect(Object.keys(payload).filter((k) => /speakers/i.test(k))).toEqual([]);
   });
 });

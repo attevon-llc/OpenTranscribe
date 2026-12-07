@@ -5,7 +5,7 @@ connection (zero-cost), then runs a real transcription on a short clip and print
 segment/speaker/word summary. For verifying pyannote.ai + Deepgram against the live APIs.
 
     docker compose exec -T celery-worker python -m scripts.test_cloud_asr \
-        --config-id 849 --audio /tmp/clip30.wav --max-speakers 2
+        --config-id 849 --audio /tmp/clip30.wav
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config-id", type=int, required=True)
     ap.add_argument("--audio", required=True)
-    ap.add_argument("--max-speakers", type=int, default=2)
     ap.add_argument("--model", default=None, help="override the config's model_name")
     args = ap.parse_args()
 
@@ -81,7 +80,7 @@ def main() -> None:
     if not ok:
         raise SystemExit("connection validation failed — not running a paid transcription")
 
-    asr_cfg = ASRConfig(language="en", max_speakers=args.max_speakers, enable_diarization=True)
+    asr_cfg = ASRConfig(language="en", enable_diarization=True)
 
     def _progress(p: float, m: str) -> None:
         print(f"   …{p * 100:3.0f}% {m}")

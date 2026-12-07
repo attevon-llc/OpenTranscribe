@@ -55,7 +55,7 @@ reach it.
   blank to import all ages.
 - **File extensions** — comma-separated (e.g. `.mp4,.mp3`). Leave blank for all files; every
   file is still validated, so only real audio/video is imported.
-- **Min / Max speakers**, **Scan subfolders recursively**, and **Transcribe automatically on
+- **Scan subfolders recursively**, and **Transcribe automatically on
   import** (turn this off to import without running transcription yet).
 
 ### Step 3 — Advanced (multi-part stitching)

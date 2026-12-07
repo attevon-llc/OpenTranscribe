@@ -111,7 +111,6 @@ All benchmarks use NVIDIA RTX A6000 (49GB, Ampere). Full end-to-end pipeline ben
 | `WHISPER_BEAM_SIZE` | `5` | Beam search width (1=greedy, faster; 5=default, better quality) |
 | `WHISPER_COMPUTE_TYPE` | auto-detected | `float16`, `int8_float16`, `int8`, `float32` |
 | `SOURCE_LANGUAGE` | `auto` | ISO language code or `auto` for detection |
-| `MIN_SPEAKERS` / `MAX_SPEAKERS` | `1` / `20` | Speaker count range for diarization |
 | `HUGGINGFACE_TOKEN` | none | Required for PyAnnote model access |
 | `ENABLE_VRAM_PROFILING` | `false` | Log per-step GPU memory and timing |
 
@@ -306,7 +305,7 @@ These parameters affect transcription speed. Relevant for both native and whispe
 ## PyAnnote Diarization Notes
 
 - **Non-deterministic**: PyAnnote uses neural embeddings + agglomerative clustering. Small floating-point variations between runs can shift speaker boundaries, especially at edges.
-- **No hard speaker limit**: `AgglomerativeClustering` has no maximum — `MAX_SPEAKERS=50+` works for large events.
+- **No hard speaker limit**: `AgglomerativeClustering` has no maximum.
 - **VRAM scales with audio length**: ~5GB for short files, up to ~9GB for 3+ hour files.
 - **Model variants**: v4 community model (`pyannote/speaker-diarization-community-1`) preferred, with v3.1 fallback.
 

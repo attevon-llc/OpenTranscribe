@@ -1,10 +1,5 @@
 import type { AudioExtractionSettings } from '$lib/api/audioExtractionSettings';
 import type { UploadTranscriptionParams } from '$lib/services/uploadService';
-import { speakerSubmitRange } from '$lib/api/transcriptionSettings';
-import type {
-  TranscriptionSettings,
-  TranscriptionSystemDefaults,
-} from '$lib/api/transcriptionSettings';
 
 type StepId = 'media' | 'extraction' | 'tags' | 'collections' | 'speakers' | 'model' | 'review';
 
@@ -35,7 +30,7 @@ export function defaultSteps(): StepConfig[] {
     },
     { id: 'collections', labelKey: 'uploader.stepCollections', optional: true, skipped: false },
     // Model comes first: choosing the Fast model (or having speaker detection off) removes the
-    // Speakers step, so the user must not type a range before learning it would be discarded.
+    // Speakers step, so the user must not be asked for consent that would be discarded.
     { id: 'model', labelKey: 'uploader.stepModel', optional: false, skipped: false },
     { id: 'speakers', labelKey: 'uploader.stepSpeakers', optional: false, skipped: false },
     { id: 'review', labelKey: 'uploader.stepReview', optional: false, skipped: false },
@@ -61,6 +56,19 @@ export function applySkippedSteps(steps: StepConfig[], skippedIds: string[]): St
   return steps.map((s) => (s.optional && skippedIds.includes(s.id) ? { ...s, skipped: true } : s));
 }
 
+/**
+ * The steps the stepper walks: skipped optional steps drop out, and the Speakers step (only the
+ * voice-identification consent now) is shown only when speakers apply and voiceprints are on.
+ */
+export function visibleSteps(
+  steps: StepConfig[],
+  flags: { speakersApply: boolean; voiceprintsOn: boolean }
+): StepConfig[] {
+  return steps.filter(
+    (s) => !s.skipped && (s.id !== 'speakers' || (flags.speakersApply && flags.voiceprintsOn))
+  );
+}
+
 /** Whether a selected file is a large video that should get the audio-extraction step. */
 export function shouldOfferExtraction(
   file: File,
@@ -73,12 +81,8 @@ export function shouldOfferExtraction(
 }
 
 export interface TranscriptionChoices {
-  speakerCountApplies: boolean;
-  transcriptionSettings: TranscriptionSettings | null;
-  transcriptionSystemDefaults: TranscriptionSystemDefaults | null;
-  minSpeakers: number | null;
-  maxSpeakers: number | null;
-  numSpeakers: number | null;
+  /** False when speaker detection is off or the Fast model runs: nothing speaker-related is sent. */
+  speakersApply: boolean;
   selectedWhisperModel: string | null;
   skipSummary: boolean;
   voiceprintConsent: boolean;
@@ -91,22 +95,9 @@ export interface TranscriptionChoices {
  * has reset its own state, so a lazy read there would see the defaults.
  */
 export function buildTranscriptionParams(c: TranscriptionChoices): UploadTranscriptionParams {
-  // Nothing to send for a range the server would discard (see speakerCountApplies).
-  const range = c.speakerCountApplies
-    ? speakerSubmitRange(
-        c.transcriptionSettings,
-        c.transcriptionSystemDefaults,
-        { minSpeakers: c.minSpeakers, maxSpeakers: c.maxSpeakers },
-        c.numSpeakers
-      )
-    : { minSpeakers: null, maxSpeakers: null };
   return {
-    minSpeakers: range.minSpeakers,
-    maxSpeakers: range.maxSpeakers,
-    numSpeakers: c.speakerCountApplies ? c.numSpeakers : null,
     whisperModel: c.selectedWhisperModel,
     skipSummary: c.skipSummary,
-    voiceprintConsent:
-      c.voiceprintConsent && c.voiceprintsOn && c.speakerCountApplies ? 'granted' : null,
+    voiceprintConsent: c.voiceprintConsent && c.voiceprintsOn && c.speakersApply ? 'granted' : null,
   };
 }

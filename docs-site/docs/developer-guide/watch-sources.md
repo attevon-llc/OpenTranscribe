@@ -12,7 +12,7 @@ Migration `v366_add_watch_sources` creates four tables:
 
 - **`watch_source`** — one row per configured source, discriminated by `source_type`
   (`local` / `s3` / `smb`). Holds per-type connection fields, processing options
-  (polling interval, age skip, extensions, recursive, auto-transcribe, min/max speakers,
+  (polling interval, age skip, extensions, recursive, auto-transcribe,
   collections, tags), multi-part settings, and last-scan status columns. Secrets are stored
   AES-256-GCM encrypted (`encrypted_s3_secret_key`, `encrypted_smb_password`).
 - **`watch_source_file`** — every file the scanner has seen, with its content fingerprint

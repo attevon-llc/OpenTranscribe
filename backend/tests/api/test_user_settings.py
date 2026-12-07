@@ -186,9 +186,6 @@ def test_transcription_defaults_shape(client, user_token_headers):
     assert resp.status_code == status.HTTP_200_OK
     data = resp.json()
     for key in (
-        "min_speakers",
-        "max_speakers",
-        "speaker_prompt_behavior",
         "garbage_cleanup_enabled",
         "source_language",
         "translate_to_english",
@@ -201,13 +198,11 @@ def test_transcription_defaults_shape(client, user_token_headers):
 def test_transcription_update_round_trip(client, user_token_headers):
     resp = client.put(
         f"{_BASE}/transcription",
-        json={"min_speakers": 2, "max_speakers": 8, "source_language": "es"},
+        json={"source_language": "es"},
         headers=user_token_headers,
     )
     assert resp.status_code == status.HTTP_200_OK
     data = resp.json()
-    assert data["min_speakers"] == 2
-    assert data["max_speakers"] == 8
     assert data["source_language"] == "es"
 
 
@@ -221,27 +216,27 @@ def test_transcription_setting_groups_cover_every_updatable_field():
     assert set(grouped) == set(TranscriptionSettingsUpdate.model_fields)
 
 
-def test_transcription_reset_group_speakers_leaves_other_groups(client, user_token_headers):
+def test_transcription_reset_group_accuracy_leaves_other_groups(client, user_token_headers):
     put = client.put(
         f"{_BASE}/transcription",
-        json={"source_language": "de", "min_speakers": 3},
+        json={"source_language": "de", "repetition_penalty": 1.3},
         headers=user_token_headers,
     )
     assert put.status_code == status.HTTP_200_OK
-    assert put.json()["min_speakers"] == 3
+    assert put.json()["repetition_penalty"] == 1.3
 
-    resp = client.delete(f"{_BASE}/transcription?group=speakers", headers=user_token_headers)
+    resp = client.delete(f"{_BASE}/transcription?group=accuracy", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
 
     data = client.get(f"{_BASE}/transcription", headers=user_token_headers).json()
-    assert data["min_speakers"] != 3
+    assert data["repetition_penalty"] != 1.3
     assert data["source_language"] == "de"
 
 
-def test_transcription_reset_group_language_leaves_speakers(client, user_token_headers):
+def test_transcription_reset_group_language_leaves_accuracy(client, user_token_headers):
     client.put(
         f"{_BASE}/transcription",
-        json={"source_language": "de", "min_speakers": 3},
+        json={"source_language": "de", "repetition_penalty": 1.3},
         headers=user_token_headers,
     )
     resp = client.delete(f"{_BASE}/transcription?group=language", headers=user_token_headers)
@@ -249,7 +244,7 @@ def test_transcription_reset_group_language_leaves_speakers(client, user_token_h
 
     data = client.get(f"{_BASE}/transcription", headers=user_token_headers).json()
     assert data["source_language"] != "de"
-    assert data["min_speakers"] == 3
+    assert data["repetition_penalty"] == 1.3
 
 
 def test_transcription_reset_unknown_group_is_422(client, user_token_headers):
@@ -260,7 +255,7 @@ def test_transcription_reset_unknown_group_is_422(client, user_token_headers):
 def test_transcription_reset_without_group_resets_everything(client, user_token_headers):
     client.put(
         f"{_BASE}/transcription",
-        json={"source_language": "de", "min_speakers": 3},
+        json={"source_language": "de", "repetition_penalty": 1.3},
         headers=user_token_headers,
     )
     resp = client.delete(f"{_BASE}/transcription", headers=user_token_headers)
@@ -268,17 +263,7 @@ def test_transcription_reset_without_group_resets_everything(client, user_token_
 
     data = client.get(f"{_BASE}/transcription", headers=user_token_headers).json()
     assert data["source_language"] != "de"
-    assert data["min_speakers"] != 3
-
-
-def test_transcription_min_gt_max_is_400(client, user_token_headers):
-    resp = client.put(
-        f"{_BASE}/transcription",
-        json={"min_speakers": 9, "max_speakers": 3},
-        headers=user_token_headers,
-    )
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.json()["detail"] == "min_speakers cannot be greater than max_speakers"
+    assert data["repetition_penalty"] != 1.3
 
 
 def test_transcription_invalid_source_language_is_400(client, user_token_headers):
@@ -312,16 +297,6 @@ def test_transcription_invalid_diarization_source_is_422(client, user_token_head
     assert "Invalid diarization_source" in resp.json()["detail"]
 
 
-def test_transcription_speakers_below_min_is_422(client, user_token_headers):
-    """min_speakers Field is ge=1 → schema 422."""
-    resp = client.put(
-        f"{_BASE}/transcription",
-        json={"min_speakers": 0},
-        headers=user_token_headers,
-    )
-    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-
-
 def test_transcription_vad_threshold_out_of_range_is_422(client, user_token_headers):
     resp = client.put(
         f"{_BASE}/transcription",
@@ -335,7 +310,7 @@ def test_transcription_empty_update_returns_current(client, user_token_headers):
     """An all-None update is a no-op that returns current settings (200)."""
     resp = client.put(f"{_BASE}/transcription", json={}, headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
-    assert "min_speakers" in resp.json()
+    assert "source_language" in resp.json()
 
 
 def test_transcription_hallucination_disable_round_trip(client, user_token_headers):
@@ -349,7 +324,9 @@ def test_transcription_hallucination_disable_round_trip(client, user_token_heade
 
 
 def test_transcription_reset(client, user_token_headers):
-    client.put(f"{_BASE}/transcription", json={"min_speakers": 3}, headers=user_token_headers)
+    client.put(
+        f"{_BASE}/transcription", json={"repetition_penalty": 1.3}, headers=user_token_headers
+    )
     resp = client.delete(f"{_BASE}/transcription", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     assert "default_settings" in resp.json()
@@ -371,8 +348,6 @@ def test_transcription_system_defaults_shape(client, user_token_headers):
     resp = client.get(f"{_BASE}/transcription/system-defaults", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     data = resp.json()
-    assert "min_speakers" in data
-    assert "valid_speaker_prompt_behaviors" in data
     assert "available_source_languages" in data
 
 

@@ -27,7 +27,6 @@ W = NATIVE_EMBEDDING_WINDOW_SAMPLES
 
 
 class _Config:
-    num_speakers = None
     enable_overlap_detection = False
     enable_native_embeddings = True
 

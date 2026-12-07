@@ -544,21 +544,19 @@ def test_handle_playlist_result_dispatches_every_video_with_no_source_url_filter
 
 
 # --------------------------------------------------------------------------------------
-# 4. The per-file speaker range / model survive the download hop (issue #1201)
+# 4. The per-file model survives the download hop (issue #1201)
 # --------------------------------------------------------------------------------------
 
 
-def test_a_url_import_dispatches_the_range_and_model_the_user_entered(
+def test_a_url_import_dispatches_the_model_the_user_entered(
     monkeypatch, db_session, normal_user, yt_url_seams
 ):
     """The import endpoint records the request on the placeholder row; when the download
     finishes the worker dispatches transcription, and the first pipeline stage must be built
-    with those numbers, not with defaults. Dispatch is the real one, only the publish is stubbed."""
+    with that model, not with the default. Dispatch is the real one, only the publish is stubbed."""
     import app.tasks.transcription.dispatch as dispatch_module
 
     media_file = _make_media_file(db_session, normal_user)
-    media_file.requested_min_speakers = 3
-    media_file.requested_max_speakers = 5
     media_file.requested_whisper_model = "tiny"
     db_session.commit()
 
@@ -585,7 +583,6 @@ def test_a_url_import_dispatches_the_range_and_model_the_user_entered(
 
     assert result["status"] == "success"
     assert len(built) == 1
-    assert (built[0]["min_speakers"], built[0]["max_speakers"]) == (3, 5)
     assert built[0]["whisper_model"] == "tiny"
 
 
@@ -614,10 +611,9 @@ def test_every_video_of_a_playlist_is_stamped_with_the_requested_options(
         },
         normal_user.id,
         db_session,
-        transcription_options={"min_speakers": 2, "max_speakers": 4, "whisper_model": "base"},
+        transcription_options={"whisper_model": "base"},
     )
 
     for row in (first, second):
         db_session.refresh(row)
-        assert (row.requested_min_speakers, row.requested_max_speakers) == (2, 4)
         assert row.requested_whisper_model == "base"

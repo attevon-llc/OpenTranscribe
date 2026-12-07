@@ -250,9 +250,6 @@ def _run_pre_dispatch_gate(
 
 def dispatch_transcription_pipeline(
     file_uuid: str,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     downstream_tasks: list[str] | None = None,
     source_language: str | None = None,
     translate_to_english: bool | None = None,
@@ -271,9 +268,6 @@ def dispatch_transcription_pipeline(
 
     Args:
         file_uuid: UUID of the MediaFile to transcribe.
-        min_speakers: Min speakers for diarization (falls back to settings).
-        max_speakers: Max speakers for diarization (falls back to settings).
-        num_speakers: Fixed speaker count (falls back to settings).
         downstream_tasks: Optional list of post-transcription stages to run.
         source_language: Language forced for this run (an ISO code, or ``auto``); ``None``
             = the user's saved language setting. Stored on the file with the rest of the
@@ -315,17 +309,11 @@ def dispatch_transcription_pipeline(
             media_file,
             reuse_requested_options=reuse_requested_options,
             whisper_model=whisper_model,
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             disable_diarization=disable_diarization,
             source_language=source_language,
         )
         whisper_model = options.whisper_model
         source_language = options.source_language
-        min_speakers = options.min_speakers
-        max_speakers = options.max_speakers
-        num_speakers = options.num_speakers
 
         # Pre-dispatch gate (duration ceiling + before-dispatch hooks). A refusal
         # propagates BEFORE the task record is created, so a blocked job leaves no
@@ -359,9 +347,6 @@ def dispatch_transcription_pipeline(
             file_uuid=file_uuid,
             task_id=task_id,
             pipeline_plan=plan.to_context(),
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             downstream_tasks=downstream_tasks,
             source_language=source_language,
             translate_to_english=translate_to_english,

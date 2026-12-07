@@ -11,7 +11,6 @@ from fastapi import status
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import field_validator
-from pydantic import model_validator
 
 from app.core.constants import VALID_AUDIO_QUALITIES
 from app.core.constants import VALID_VIDEO_QUALITIES
@@ -75,21 +74,6 @@ class URLProcessingRequest(BaseModel):
         default=None,
         description="Audio bitrate override for this download (e.g., 'best', '320', '192', '128')",
     )
-    min_speakers: int | None = Field(
-        default=None,
-        ge=1,
-        description="Minimum speakers for diarization. None = the user's saved range.",
-    )
-    max_speakers: int | None = Field(
-        default=None,
-        ge=1,
-        description="Maximum speakers for diarization. None = the user's saved range.",
-    )
-    num_speakers: int | None = Field(
-        default=None,
-        ge=1,
-        description="Fixed speaker count for diarization (overrides min/max when set).",
-    )
     whisper_model: str | None = Field(
         default=None,
         description=(
@@ -101,17 +85,6 @@ class URLProcessingRequest(BaseModel):
     def media_credentials(self) -> MediaCredentials | None:
         """The site login sent with this request, or None when it carries none."""
         return MediaCredentials.of(self.media_username, self.media_password)
-
-    @model_validator(mode="after")
-    def validate_min_max_speakers(self) -> "URLProcessingRequest":
-        """min_speakers must not exceed max_speakers."""
-        if (
-            self.min_speakers is not None
-            and self.max_speakers is not None
-            and self.min_speakers > self.max_speakers
-        ):
-            raise ValueError("min_speakers must be less than or equal to max_speakers")
-        return self
 
     @field_validator("video_quality")
     @classmethod

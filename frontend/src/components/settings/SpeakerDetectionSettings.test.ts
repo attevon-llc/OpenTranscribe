@@ -42,9 +42,6 @@ import { fullLocalView } from '$lib/settings/pipelineViewFixtures';
 import { resetCapabilities } from '$stores/capabilities';
 
 const SETTINGS = {
-  min_speakers: 1,
-  max_speakers: 20,
-  speaker_prompt_behavior: 'always_prompt',
   garbage_cleanup_enabled: true,
   garbage_cleanup_threshold: 50,
   source_language: 'auto',
@@ -71,8 +68,6 @@ beforeEach(() => {
   asrApi.getProviders.mockResolvedValue({ providers: [] });
   api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
   api.getTranscriptionSystemDefaults.mockResolvedValue({
-    min_speakers: 1,
-    max_speakers: 20,
     garbage_cleanup_threshold: 50,
     diarization_source_default: 'provider',
     available_source_languages: { auto: 'Auto-detect', en: 'English' },
@@ -86,12 +81,12 @@ afterEach(() => resetCapabilities());
 
 async function renderLoaded() {
   const result = render(SpeakerDetectionSettings);
-  await waitFor(() => expect(result.container.querySelector('#speaker-behavior')).not.toBeNull());
+  await waitFor(() => expect(result.container.querySelector('#diarization-source')).not.toBeNull());
   return result;
 }
 
-async function changeBehavior(container: HTMLElement, value: string) {
-  const select = container.querySelector('#speaker-behavior') as HTMLSelectElement;
+async function changeSource(container: HTMLElement, value: string) {
+  const select = container.querySelector('#diarization-source') as HTMLSelectElement;
   await fireEvent.change(select, { target: { value } });
 }
 
@@ -104,36 +99,36 @@ async function clickSave(container: HTMLElement) {
 }
 
 describe('SpeakerDetectionSettings', () => {
-  it('saves exactly the four speaker fields and nothing from other groups', async () => {
+  it('saves only the detection source: no speaker count, range or prompt behaviour', async () => {
     const { container } = await renderLoaded();
-    await changeBehavior(container, 'use_defaults');
+    await changeSource(container, 'local');
     const payload = await clickSave(container);
-    expect(Object.keys(payload).sort()).toEqual([
-      'diarization_source',
-      'max_speakers',
-      'min_speakers',
-      'speaker_prompt_behavior',
-    ]);
-    expect(payload.speaker_prompt_behavior).toBe('use_defaults');
+    expect(Object.keys(payload)).toEqual(['diarization_source']);
+    expect(payload.diarization_source).toBe('local');
+  });
+
+  it('renders no speaker-count controls', async () => {
+    const { container } = await renderLoaded();
+    for (const id of ['#speaker-behavior', '#min-speakers', '#max-speakers', '#num-speakers']) {
+      expect(container.querySelector(id)).toBeNull();
+    }
+    expect(container.querySelectorAll('input[type="number"]')).toHaveLength(0);
   });
 
   it('resets only the speakers group and re-applies its defaults', async () => {
     api.resetTranscriptionSettings.mockResolvedValue({
       message: 'ok',
-      default_settings: { ...SETTINGS, speaker_prompt_behavior: 'always_prompt' },
+      default_settings: { ...SETTINGS, diarization_source: 'provider' },
     });
-    api.getTranscriptionSettings.mockResolvedValue({
-      ...SETTINGS,
-      speaker_prompt_behavior: 'use_defaults',
-    });
+    api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS, diarization_source: 'local' });
     const { container } = await renderLoaded();
     await fireEvent.click(
       container.querySelector('[data-testid="form-actions-reset"]') as HTMLButtonElement
     );
     await waitFor(() => expect(api.resetTranscriptionSettings).toHaveBeenCalledWith('speakers'));
     await waitFor(() =>
-      expect((container.querySelector('#speaker-behavior') as HTMLSelectElement).value).toBe(
-        'always_prompt'
+      expect((container.querySelector('#diarization-source') as HTMLSelectElement).value).toBe(
+        'provider'
       )
     );
   });
@@ -154,34 +149,5 @@ describe('SpeakerDetectionSettings', () => {
         'provider'
       )
     );
-  });
-
-  it('renders the speaker-count options from translation keys, not English literals', async () => {
-    const { container } = await renderLoaded();
-    const labels = Array.from(container.querySelectorAll('#speaker-behavior option')).map(
-      (o) => o.textContent?.trim()
-    );
-    expect(labels).toEqual([
-      'settings.speakerIdentification.countMode.alwaysPrompt',
-      'settings.speakerIdentification.countMode.useDefaults',
-      'settings.speakerIdentification.countMode.useCustom',
-    ]);
-  });
-
-  it('shows the min and max inputs only for a custom range and validates them', async () => {
-    const { container } = await renderLoaded();
-    expect(container.querySelector('#min-speakers')).toBeNull();
-    await changeBehavior(container, 'use_custom');
-    const min = container.querySelector('#min-speakers') as HTMLInputElement;
-    const max = container.querySelector('#max-speakers') as HTMLInputElement;
-    expect(max).not.toBeNull();
-    await fireEvent.input(min, { target: { value: '30' } });
-    await fireEvent.input(max, { target: { value: '5' } });
-    expect(container.querySelector('.validation-error')?.textContent).toContain(
-      'settings.speakerIdentification.validationMinMax'
-    );
-    expect(
-      (container.querySelector('[data-testid="form-actions-save"]') as HTMLButtonElement).disabled
-    ).toBe(true);
   });
 });

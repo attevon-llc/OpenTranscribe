@@ -20,7 +20,6 @@ beforeEach(() => {
         provider: 'gladia',
         display_name: 'Gladia',
         supports_diarization: true,
-        speaker_count_hints: [],
         timestamp_granularity: 'word',
         models: [],
       },

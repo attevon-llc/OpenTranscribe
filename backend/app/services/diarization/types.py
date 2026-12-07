@@ -23,9 +23,6 @@ class EngineJobRef:
 class DiarizeConfig:
     """Configuration passed to each diarization provider."""
 
-    min_speakers: int = 1
-    max_speakers: int = 20
-    num_speakers: int | None = None
     api_key: str | None = None
     model_name: str | None = None
     #: A WAV the diar-native sidecar can open directly (the pipeline scratch copy), so this

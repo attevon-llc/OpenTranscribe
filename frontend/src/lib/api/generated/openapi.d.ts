@@ -7045,7 +7045,7 @@ export interface paths {
         put?: never;
         /**
          * Reprocess Media File
-         * @description Reprocess a media file for transcription with optional speaker diarization settings
+         * @description Reprocess a media file for transcription with optional settings
          */
         post: operations["reprocess_media_file_api_files__file_uuid__reprocess_post"];
         delete?: never;
@@ -12666,12 +12666,10 @@ export interface paths {
          * @description Get user's transcription settings.
          *
          *     Returns settings with defaults for any values not customized by the user.
-         *     Defaults fall back to system-level settings from environment variables
-         *     for speaker counts, and application constants for other settings.
+         *     Defaults fall back to deployment and application constants.
          *
          *     Returns:
-         *         TranscriptionSettings containing min_speakers, max_speakers,
-         *         speaker_prompt_behavior, garbage_cleanup_enabled, garbage_cleanup_threshold,
+         *         TranscriptionSettings containing garbage_cleanup_enabled, garbage_cleanup_threshold,
          *         source_language, translate_to_english, and llm_output_language
          */
         get: operations["get_transcription_settings_api_user_settings_transcription_get"];
@@ -12684,7 +12682,6 @@ export interface paths {
          *
          *     Args:
          *         settings_data: TranscriptionSettingsUpdate with optional fields:
-         *             min_speakers, max_speakers, speaker_prompt_behavior,
          *             garbage_cleanup_enabled, garbage_cleanup_threshold,
          *             source_language, translate_to_english, llm_output_language
          *
@@ -12725,7 +12722,7 @@ export interface paths {
          * @description Get system-level transcription defaults.
          *
          *     Returns the system-wide default values from environment configuration
-         *     (MIN_SPEAKERS, MAX_SPEAKERS from .env) and application constants.
+         *     and application constants.
          *     This endpoint is useful for showing users what the default values are
          *     before they customize their settings.
          *
@@ -12734,8 +12731,7 @@ export interface paths {
          *     only system configuration, not user-specific data.
          *
          *     Returns:
-         *         TranscriptionSystemDefaults containing system min/max speakers,
-         *         garbage cleanup defaults, valid behavior options, and language options
+         *         TranscriptionSystemDefaults containing garbage cleanup defaults, and language options
          */
         get: operations["get_transcription_system_defaults_api_user_settings_transcription_system_defaults_get"];
         put?: never;
@@ -14953,12 +14949,6 @@ export interface components {
             disable_diarization?: boolean | null;
             /** File Uuids */
             file_uuids: string[];
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
-            /** Num Speakers */
-            num_speakers?: number | null;
             /**
              * Reset Retry Count
              * @default false
@@ -15894,12 +15884,6 @@ export interface components {
              * @description Client-observed size in bytes
              */
             file_size?: number | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
-            /** Num Speakers */
-            num_speakers?: number | null;
             /**
              * Parts
              * @description Uploaded parts; omitted means read them back from storage
@@ -20184,8 +20168,6 @@ export interface components {
              * @description Settings section id that changes this step
              */
             settings_section: string;
-            /** Speaker Hints */
-            speaker_hints?: ("min" | "max" | "num")[];
             /**
              * Step
              * @enum {string}
@@ -20381,9 +20363,6 @@ export interface components {
          *         content_type: MIME type of the file
          *         file_hash: Content fingerprint of the source, for duplicate detection
          *         extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)
-         *         min_speakers: Optional minimum number of speakers for diarization
-         *         max_speakers: Optional maximum number of speakers for diarization
-         *         num_speakers: Optional fixed number of speakers for diarization (overrides min/max)
          *         collection_ids: Optional collection UUIDs to add the file to after creation
          *         tag_names: Optional tag names to apply to the file after creation
          */
@@ -20430,21 +20409,6 @@ export interface components {
              * @description Name of the file to be uploaded
              */
             filename: string;
-            /**
-             * Max Speakers
-             * @description Maximum number of speakers for diarization (positive integer)
-             */
-            max_speakers?: number | null;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers for diarization (positive integer)
-             */
-            min_speakers?: number | null;
-            /**
-             * Num Speakers
-             * @description Fixed number of speakers for diarization (overrides min/max when set)
-             */
-            num_speakers?: number | null;
             /**
              * Tag Names
              * @description Tag names to apply to the file after creation
@@ -21544,9 +21508,6 @@ export interface components {
          *
          *     Attributes:
          *         stages: Pipeline stages to re-run. Empty list = full reprocess (backward compatible).
-         *         min_speakers: Optional minimum number of speakers for diarization
-         *         max_speakers: Optional maximum number of speakers for diarization
-         *         num_speakers: Optional fixed number of speakers for diarization (overrides min/max)
          */
         ReprocessRequest: {
             /**
@@ -21566,21 +21527,6 @@ export interface components {
              * @example auto
              */
             language?: string | null;
-            /**
-             * Max Speakers
-             * @description Maximum number of speakers for diarization (positive integer)
-             */
-            max_speakers?: number | null;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers for diarization (positive integer)
-             */
-            min_speakers?: number | null;
-            /**
-             * Num Speakers
-             * @description Fixed number of speakers for diarization (overrides min/max when set)
-             */
-            num_speakers?: number | null;
             /**
              * Stages
              * @description Pipeline stages to re-run. Empty list = full reprocess (backward compatible)
@@ -24640,11 +24586,8 @@ export interface components {
          *       "garbage_cleanup_enabled": true,
          *       "garbage_cleanup_threshold": 50,
          *       "llm_output_language": "en",
-         *       "max_speakers": 20,
-         *       "min_speakers": 1,
          *       "repetition_penalty": 1,
          *       "source_language": "auto",
-         *       "speaker_prompt_behavior": "always_prompt",
          *       "translate_to_english": false,
          *       "vad_min_silence_ms": 2000,
          *       "vad_min_speech_ms": 250,
@@ -24701,18 +24644,6 @@ export interface components {
              */
             llm_output_language: string;
             /**
-             * Max Speakers
-             * @description Maximum number of speakers to detect during diarization
-             * @default 20
-             */
-            max_speakers: number;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers to detect during diarization
-             * @default 1
-             */
-            min_speakers: number;
-            /**
              * Repetition Penalty
              * @description Penalize repetitive output (1.0=off, 1.1-1.3=recommended)
              * @default 1
@@ -24724,13 +24655,6 @@ export interface components {
              * @default auto
              */
             source_language: string;
-            /**
-             * Speaker Prompt Behavior
-             * @description How to handle speaker count prompts: always_prompt, use_defaults, or use_custom
-             * @default always_prompt
-             * @enum {string}
-             */
-            speaker_prompt_behavior: "always_prompt" | "use_defaults" | "use_custom";
             /**
              * Translate To English
              * @description Whether to translate non-English audio to English
@@ -24772,11 +24696,8 @@ export interface components {
          *       "garbage_cleanup_enabled": true,
          *       "garbage_cleanup_threshold": 40,
          *       "llm_output_language": "es",
-         *       "max_speakers": 10,
-         *       "min_speakers": 2,
          *       "repetition_penalty": 1.2,
          *       "source_language": "es",
-         *       "speaker_prompt_behavior": "use_custom",
          *       "translate_to_english": false,
          *       "vad_threshold": 0.3
          *     }
@@ -24818,16 +24739,6 @@ export interface components {
              */
             llm_output_language?: string | null;
             /**
-             * Max Speakers
-             * @description Maximum number of speakers to detect during diarization
-             */
-            max_speakers?: number | null;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers to detect during diarization
-             */
-            min_speakers?: number | null;
-            /**
              * Repetition Penalty
              * @description Penalize repetitive output
              */
@@ -24837,11 +24748,6 @@ export interface components {
              * @description Source language hint for transcription (ISO 639-1 code or 'auto')
              */
             source_language?: string | null;
-            /**
-             * Speaker Prompt Behavior
-             * @description How to handle speaker count prompts: always_prompt, use_defaults, or use_custom
-             */
-            speaker_prompt_behavior?: ("always_prompt" | "use_defaults" | "use_custom") | null;
             /**
              * Translate To English
              * @description Whether to translate non-English audio to English
@@ -24890,14 +24796,7 @@ export interface components {
          *         "de"
          *       ],
          *       "garbage_cleanup_enabled": true,
-         *       "garbage_cleanup_threshold": 50,
-         *       "max_speakers": 20,
-         *       "min_speakers": 1,
-         *       "valid_speaker_prompt_behaviors": [
-         *         "always_prompt",
-         *         "use_defaults",
-         *         "use_custom"
-         *       ]
+         *       "garbage_cleanup_threshold": 50
          *     }
          */
         TranscriptionSystemDefaults: {
@@ -24950,16 +24849,6 @@ export interface components {
              */
             hallucination_silence_threshold: number | null;
             /**
-             * Max Speakers
-             * @description System default maximum speakers (from MAX_SPEAKERS env var)
-             */
-            max_speakers: number;
-            /**
-             * Min Speakers
-             * @description System default minimum speakers (from MIN_SPEAKERS env var)
-             */
-            min_speakers: number;
-            /**
              * Repetition Penalty
              * @description System default repetition penalty
              */
@@ -25006,16 +24895,6 @@ export interface components {
              *     ]
              */
             valid_diarization_sources: string[];
-            /**
-             * Valid Speaker Prompt Behaviors
-             * @description List of valid speaker prompt behavior options
-             * @default [
-             *       "always_prompt",
-             *       "use_defaults",
-             *       "use_custom"
-             *     ]
-             */
-            valid_speaker_prompt_behaviors: string[];
         };
         /**
          * TrashPage
@@ -25115,11 +24994,6 @@ export interface components {
              */
             collection_ids?: string[] | null;
             /**
-             * Max Speakers
-             * @description Maximum speakers for diarization. None = the user's saved range.
-             */
-            max_speakers?: number | null;
-            /**
              * Media Password
              * @description Optional password for protected media sources. Held encrypted with a short expiry only until the import finishes or fails, then deleted; never returned and never written to the database
              */
@@ -25129,16 +25003,6 @@ export interface components {
              * @description Optional username for a protected media source (such as a MediaCMS site); used for this import only and overrides any stored username for that host
              */
             media_username?: string | null;
-            /**
-             * Min Speakers
-             * @description Minimum speakers for diarization. None = the user's saved range.
-             */
-            min_speakers?: number | null;
-            /**
-             * Num Speakers
-             * @description Fixed speaker count for diarization (overrides min/max when set).
-             */
-            num_speakers?: number | null;
             /**
              * Skip Summary
              * @description Skip AI summary generation for this download
@@ -25992,10 +25856,6 @@ export interface components {
             is_enabled: boolean;
             /** Local Path */
             local_path?: string | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
             /**
              * Multipart Enabled
              * @default false
@@ -26258,10 +26118,6 @@ export interface components {
             last_scan_status?: string | null;
             /** Local Path */
             local_path?: string | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
             /**
              * Multipart Enabled
              * @default false
@@ -26407,10 +26263,6 @@ export interface components {
             is_enabled?: boolean | null;
             /** Local Path */
             local_path?: string | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
             /** Multipart Enabled */
             multipart_enabled?: boolean | null;
             /** Multipart Regex */

@@ -30,7 +30,7 @@ describe('changeMessages (after deleting, activating or clearing an ASR config)'
     expect(
       changeMessages({
         pipeline_issues: [
-          issue('speaker_hints_ignored', 'warning'),
+          issue('source_locked', 'warning'),
           issue('source_locked', 'info'),
           issue('automatic_uses_server', 'info'),
         ],

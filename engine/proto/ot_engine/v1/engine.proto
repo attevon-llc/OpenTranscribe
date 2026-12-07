@@ -301,12 +301,11 @@ message DiarizationOptions {
   bool return_centroids = 2;
   // Classify each speaker's gender (biometric data; same gates).
   bool request_gender = 3;
-  // Speaker-count hints. Logged and ignored, as on today's native path.
-  optional uint32 min_speakers = 4;
-  // See `min_speakers`.
-  optional uint32 max_speakers = 5;
-  // See `min_speakers`.
-  optional uint32 num_speakers = 6;
+  // Speaker counts are not an input: the engine detects any number of speakers from embeddings
+  // and a similarity threshold. The former `min_speakers`, `max_speakers` and `num_speakers`
+  // hints were ignored and are gone.
+  reserved 4, 5, 6;
+  reserved "min_speakers", "max_speakers", "num_speakers";
   // Return overlapping-speech regions in `JobResult.overlap`.
   bool detect_overlap = 7;
   // Shortest overlap region returned, in seconds; unset: the engine's default.

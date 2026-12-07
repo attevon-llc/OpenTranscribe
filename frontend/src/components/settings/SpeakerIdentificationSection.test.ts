@@ -38,9 +38,6 @@ import { settingsModalStore } from '$stores/settingsModalStore';
 import { resetCapabilities } from '$stores/capabilities';
 
 const SETTINGS = {
-  min_speakers: 1,
-  max_speakers: 20,
-  speaker_prompt_behavior: 'always_prompt',
   diarization_source: 'provider',
 };
 const engineValue = (value: unknown) => ({ value, source: 'default' });
@@ -51,8 +48,6 @@ beforeEach(() => {
   settingsModalStore.reset();
   api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
   api.getTranscriptionSystemDefaults.mockResolvedValue({
-    min_speakers: 1,
-    max_speakers: 20,
     diarization_source_default: 'provider',
   });
   mockAxios.get.mockImplementation(async (url: string) => ({
@@ -142,21 +137,21 @@ describe('SpeakerIdentificationSection tabs by role', () => {
 describe('SpeakerIdentificationSection mounting and dirty state', () => {
   it('keeps the first panel mounted but hidden after switching tabs', async () => {
     const { container } = render(SpeakerIdentificationSection);
-    await waitFor(() => expect(container.querySelector('#speaker-behavior')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('#diarization-source')).not.toBeNull());
     await fireEvent.click(tab(container, 'spk-attributes') as HTMLElement);
 
     expect(panel(container, 'spk-detection').hidden).toBe(true);
-    expect(container.querySelector('#speaker-behavior')).not.toBeNull();
+    expect(container.querySelector('#diarization-source')).not.toBeNull();
     expect(panel(container, 'spk-attributes').hidden).toBe(false);
   });
 
   it('sets the speaker-identification dirty flag from a child change event, and clears it', async () => {
     const { container } = render(SpeakerIdentificationSection);
-    await waitFor(() => expect(container.querySelector('#speaker-behavior')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('#diarization-source')).not.toBeNull());
     expect(get(settingsModalStore).dirtyState['speaker-identification']).toBeFalsy();
 
-    const select = container.querySelector('#speaker-behavior') as HTMLSelectElement;
-    await fireEvent.change(select, { target: { value: 'use_custom' } });
+    const select = container.querySelector('#diarization-source') as HTMLSelectElement;
+    await fireEvent.change(select, { target: { value: 'off' } });
     await waitFor(() =>
       expect(get(settingsModalStore).dirtyState['speaker-identification']).toBe(true)
     );
@@ -164,7 +159,7 @@ describe('SpeakerIdentificationSection mounting and dirty state', () => {
       tab(container, 'spk-detection')?.querySelector('.tab-marker')?.getAttribute('data-marker')
     ).toBe('dot');
 
-    await fireEvent.change(select, { target: { value: 'always_prompt' } });
+    await fireEvent.change(select, { target: { value: 'provider' } });
     await waitFor(() =>
       expect(get(settingsModalStore).dirtyState['speaker-identification']).toBe(false)
     );

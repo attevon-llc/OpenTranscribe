@@ -22,7 +22,6 @@ function provider(id: string, overrides: Partial<ASRProviderInfo> = {}): ASRProv
     status: 'tested',
     status_note: '',
     diarization_quality: '',
-    speaker_count_hints: [],
     timestamp_granularity: 'word',
     models: [],
     ...overrides,

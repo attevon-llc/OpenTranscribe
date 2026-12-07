@@ -62,16 +62,11 @@ def test_the_range_and_model_are_recorded_on_the_placeholder(
         headers=user_token_headers,
         json={
             "url": URL,
-            "min_speakers": 3,
-            "max_speakers": 5,
-            "num_speakers": 4,
             "whisper_model": "tiny",
         },
     )
     assert response.status_code == status.HTTP_200_OK, response.text
     row = db_session.query(MediaFile).filter(MediaFile.uuid == response.json()["uuid"]).one()
-    assert (row.requested_min_speakers, row.requested_max_speakers) == (3, 5)
-    assert row.requested_num_speakers == 4
     assert row.requested_whisper_model == "tiny"
     assert len(url_seams.tasks) == 1
 
@@ -80,7 +75,6 @@ def test_nothing_entered_records_nothing(client, user_token_headers, db_session,
     response = client.post("/api/files/process-url", headers=user_token_headers, json={"url": URL})
     assert response.status_code == status.HTTP_200_OK, response.text
     row = db_session.query(MediaFile).filter(MediaFile.uuid == response.json()["uuid"]).one()
-    assert row.requested_min_speakers is None
     assert row.requested_whisper_model is None
 
 
@@ -88,10 +82,8 @@ def test_nothing_entered_records_nothing(client, user_token_headers, db_session,
     "extra",
     [
         {"whisper_model": "medium"},
-        {"min_speakers": 6, "max_speakers": 2},
-        {"min_speakers": 0},
     ],
-    ids=["unservable-model", "min-above-max", "non-positive"],
+    ids=["unservable-model"],
 )
 def test_bad_options_are_a_422_and_create_no_file(
     client, user_token_headers, normal_user, db_session, url_seams, extra
@@ -117,12 +109,9 @@ def test_a_playlist_carries_the_options_to_its_task(
     response = client.post(
         "/api/files/process-url",
         headers=user_token_headers,
-        json={"url": URL, "min_speakers": 2, "whisper_model": "base"},
+        json={"url": URL, "whisper_model": "base"},
     )
     assert response.status_code == status.HTTP_200_OK, response.text
     assert url_seams.playlists[0]["transcription_options"] == {
-        "min_speakers": 2,
-        "max_speakers": None,
-        "num_speakers": None,
         "whisper_model": "base",
     }

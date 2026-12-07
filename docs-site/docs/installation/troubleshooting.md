@@ -227,7 +227,6 @@ ls -lh models/huggingface/hub/ | grep -i whisper
 - [ ] The `pyannote/speaker-diarization-community-1` agreement accepted
 - [ ] Speaker detection in Settings > Speaker Identification is not Off
 - [ ] Audio has multiple speakers
-- [ ] MIN_SPEAKERS and MAX_SPEAKERS set correctly
 
 If a file shows a refusal such as `local_diarization_unavailable` or `asr_no_timing_for_speakers`, see [Deployment Variants](./deployment-variants.md#which-combinations-are-valid).
 
@@ -239,11 +238,7 @@ grep HUGGINGFACE_TOKEN .env
 # 2. Check model download
 ls -lh models/huggingface/hub/ | grep speaker-diarization-community-1
 
-# 3. Adjust speaker range for large meetings
-MIN_SPEAKERS=1
-MAX_SPEAKERS=30  # or 50+ for conferences
-
-# 4. Check logs
+# 3. Check logs
 ./opentranscribe.sh logs celery-worker | grep -i diarization
 ```
 

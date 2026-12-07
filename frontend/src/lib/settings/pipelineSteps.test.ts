@@ -53,19 +53,6 @@ describe('buildPipelineSteps', () => {
     expect(llm.engineText).toBeNull();
   });
 
-  it('says whether the speaker range is used only for the detection step that runs', () => {
-    const view = fullLocalView();
-    view.steps[1] = { ...view.steps[1], speaker_hints: ['min', 'max'] };
-    const { steps } = buildPipelineSteps(view);
-    expect(steps[1].hintsKey).toBe('settings.pipeline.hintsUsed');
-    expect(steps[0].hintsKey).toBeNull();
-    const ignored = buildPipelineSteps(fullLocalView()).steps[1];
-    expect(ignored.hintsKey).toBe('settings.pipeline.hintsIgnored');
-    const off = fullLocalView();
-    off.steps[1] = step({ step: 'diarization', enabled: false, where: null, engine: 'off' });
-    expect(buildPipelineSteps(off).steps[1].hintsKey).toBeNull();
-  });
-
   it('attaches each issue to its step, errors first, with fixed copy keyed by code', () => {
     const view = fullLocalView({
       issues: [
@@ -134,7 +121,6 @@ describe('buildPipelineSteps', () => {
         keys.add(s.titleKey);
         keys.add(s.purposeKey);
         if (s.engineLabelKey) keys.add(s.engineLabelKey);
-        if (s.hintsKey) keys.add(s.hintsKey);
         for (const i of s.issues) if (i.messageKey) keys.add(i.messageKey);
       }
     }

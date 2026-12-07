@@ -32,7 +32,7 @@ fn populated_request() -> SubmitRequest {
         diarization: Some(DiarizationOptions {
             enabled: true,
             return_centroids: true,
-            max_speakers: Some(4),
+            request_gender: true,
             ..DiarizationOptions::default()
         }),
         priority: Priority::Interactive.into(),

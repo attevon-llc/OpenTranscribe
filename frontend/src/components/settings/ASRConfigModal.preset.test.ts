@@ -19,7 +19,6 @@ const provider = (id: string) => ({
   display_name: id,
   requires_api_key: true,
   supports_diarization: false,
-  speaker_count_hints: [],
   timestamp_granularity: 'none',
   status: 'tested',
   sdk_available: true,

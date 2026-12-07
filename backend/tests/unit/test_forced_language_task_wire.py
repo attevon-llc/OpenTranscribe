@@ -78,9 +78,6 @@ def _run_task(provider, source_language, saved_language="en") -> None:
         "content_type": "audio/wav",
         "pipeline_plan": make_plan("cloud_speakers", "provider").to_context(),
         "source_language": source_language,
-        "min_speakers": None,
-        "max_speakers": None,
-        "num_speakers": None,
     }
 
     def _download(file_uuid, path):
@@ -96,10 +93,6 @@ def _run_task(provider, source_language, saved_language="en") -> None:
         patch(
             "app.tasks.transcription.cloud_asr._get_user_language_settings",
             return_value={"source_language": saved_language, "translate_to_english": False},
-        ),
-        patch(
-            "app.tasks.transcription.cloud_asr._get_user_transcription_settings",
-            return_value={"min_speakers": 1, "max_speakers": 20, "num_speakers": None},
         ),
         patch("app.tasks.transcription.cloud_asr.load_vocabulary_terms", return_value=[]),
         patch(f"{_CORE}.get_refreshed_object", return_value=None),

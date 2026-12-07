@@ -64,9 +64,6 @@ def _dispatch(media_file, owner_id):
     _dispatch_manual_rediarize(
         str(media_file.uuid),
         owner_id,
-        min_speakers=None,
-        max_speakers=None,
-        num_speakers=None,
         downstream_tasks=None,
     )
 

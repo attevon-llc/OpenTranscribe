@@ -107,9 +107,6 @@ def create_prepared_record(
 
     # The rest of the per-file request. /complete (or the legacy upload) reads these back
     # for anything it does not repeat, and a retry replays them.
-    db_file.requested_min_speakers = request.min_speakers
-    db_file.requested_max_speakers = request.max_speakers
-    db_file.requested_num_speakers = request.num_speakers
     db_file.requested_disable_diarization = True if request.disable_diarization else None
     # The track to transcribe in a multi-track file (issue #1263); None = the first.
     db_file.audio_stream_index = request.audio_stream_index

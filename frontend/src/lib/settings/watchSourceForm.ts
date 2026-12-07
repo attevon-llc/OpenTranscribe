@@ -34,8 +34,6 @@ export interface WatchSourceForm {
   skip_files_older_than_days: number | null | '';
   recursive: boolean;
   auto_transcribe: boolean;
-  min_speakers: number | null;
-  max_speakers: number | null;
   multipart_enabled: boolean;
   multipart_regex: string;
   multipart_time_window_hours: number;
@@ -75,8 +73,6 @@ function scanFields(src: WatchSource) {
     skip_files_older_than_days: src.skip_files_older_than_days ?? null,
     recursive: src.recursive,
     auto_transcribe: src.auto_transcribe,
-    min_speakers: src.min_speakers ?? null,
-    max_speakers: src.max_speakers ?? null,
   };
 }
 
@@ -108,9 +104,6 @@ export function blankWatchSourceForm(sourceType: SourceType): WatchSourceForm {
     skip_files_older_than_days: 30,
     recursive: true,
     auto_transcribe: true,
-    // Blank = use the owner's saved speaker range (issue #1198).
-    min_speakers: null,
-    max_speakers: null,
     multipart_enabled: false,
     multipart_regex: DEFAULT_MULTIPART_REGEX,
     multipart_time_window_hours: 24,
@@ -146,11 +139,6 @@ export function formFromSource(src: WatchSource, base: WatchSourceForm): WatchSo
 }
 
 const trimmedOrNull = (value: string | undefined): string | null => value?.trim() || null;
-
-// A blank speaker field is sent as null, which the server reads as "my saved range".
-function optionalCount(value: unknown): number | null {
-  return value === null || value === undefined || value === '' ? null : Number(value);
-}
 
 function secretIfTyped<K extends string>(key: K, value: string | undefined) {
   const trimmed = value?.trim();
@@ -210,8 +198,6 @@ export function buildWatchSourcePayload(
     skip_files_older_than_days: skipDays === null || skipDays === '' ? null : Number(skipDays),
     recursive: form.recursive,
     auto_transcribe: form.auto_transcribe,
-    min_speakers: optionalCount(form.min_speakers),
-    max_speakers: optionalCount(form.max_speakers),
     tag_names: tagNames,
     collection_ids: collectionIds,
     multipart_enabled: form.multipart_enabled,

@@ -14,7 +14,7 @@ import numpy as np
 
 
 def clustering_stages(
-    clustering: Any, embeddings: np.ndarray, binarized: Any, min_clusters: int, max_clusters: int
+    clustering: Any, embeddings: np.ndarray, binarized: Any
 ) -> dict[str, np.ndarray]:
     """``train_chunk_idx, train_speaker_idx, ahc_clusters, plda_features, plda_phi, vbx_gamma,
     vbx_pi, hard_clusters`` for one recording; ``clustering`` is ``pipeline.clustering``."""
@@ -32,9 +32,7 @@ def clustering_stages(
     gamma, pi = cluster_vbx(
         ahc, features, clustering.plda.phi, Fa=clustering.Fa, Fb=clustering.Fb, maxIters=20
     )
-    hard_clusters, _, _ = clustering(
-        embeddings, segmentations=binarized, min_clusters=min_clusters, max_clusters=max_clusters
-    )
+    hard_clusters, _, _ = clustering(embeddings, segmentations=binarized)
     return {
         'train_chunk_idx': np.asarray(chunk_idx, dtype=np.int64),
         'train_speaker_idx': np.asarray(speaker_idx, dtype=np.int64),

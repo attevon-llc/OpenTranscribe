@@ -72,8 +72,6 @@ def test_a_file_that_cannot_be_read_is_restricted_on_both(privacy_world):
 # ------------------------------------------------------------------ the pipeline builders
 
 USER_SETTINGS = {
-    "min_speakers": 1,
-    "max_speakers": 5,
     "vad_threshold": 0.4,
     "vad_min_silence_ms": 900,
     "vad_min_speech_ms": 200,
@@ -165,9 +163,7 @@ def _run(builder: str, ctx, builders):
     context = {"pipeline_plan": plan_context()}
     with pytest.raises(_StopError):
         if builder == "monolithic":
-            pipelines._run_transcription_pipeline(
-                ctx, "/scratch/a.wav", None, None, None, enable_diarization=True
-            )
+            pipelines._run_transcription_pipeline(ctx, "/scratch/a.wav", enable_diarization=True)
         elif builder == "engine":
             pipelines._run_engine_pipeline(ctx, "/scratch/a.wav", context)
         else:
@@ -228,7 +224,6 @@ def test_a_snapshot_without_the_keys_keeps_todays_defaults():
 class _SidecarConfig:
     """A STALE, permissive config: what a worker's shared diarizer was built with."""
 
-    num_speakers = None
     enable_overlap_detection = False
     enable_native_embeddings = True
 
@@ -408,9 +403,6 @@ def _pyannote_with_centroids():
 
     engine = _StubbedPipeline(
         _build(
-            num_speakers=None,
-            min_speakers=1,
-            max_speakers=4,
             diarization_device="cpu",
             device_index=0,
             enable_overlap_detection=False,

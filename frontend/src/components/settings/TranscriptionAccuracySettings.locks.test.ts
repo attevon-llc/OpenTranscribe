@@ -25,9 +25,6 @@ import TranscriptionAccuracySettings from './TranscriptionAccuracySettings.svelt
 import { capabilities, resetCapabilities } from '$stores/capabilities';
 
 const SETTINGS = {
-  min_speakers: 1,
-  max_speakers: 20,
-  speaker_prompt_behavior: 'always_prompt',
   garbage_cleanup_enabled: true,
   garbage_cleanup_threshold: 50,
   source_language: 'auto',
@@ -57,8 +54,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
   api.getTranscriptionSystemDefaults.mockResolvedValue({
-    min_speakers: 1,
-    max_speakers: 20,
     garbage_cleanup_threshold: 50,
     diarization_source_default: 'provider',
     available_source_languages: { auto: 'Auto-detect', en: 'English' },

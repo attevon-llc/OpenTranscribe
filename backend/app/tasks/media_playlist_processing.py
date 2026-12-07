@@ -353,9 +353,8 @@ def process_youtube_playlist_task(
             threaded through the task kwargs (issue #262c). Placeholders are
             stamped with this — never a first-membership guess. None =
             personal scope (always the case in the community edition).
-        transcription_options: Per-file speaker range / model the user chose for the
-            import (``min_speakers``, ``max_speakers``, ``num_speakers``,
-            ``whisper_model``); recorded on every created file.
+        transcription_options: Per-file model the user chose for the import
+            (``whisper_model``); recorded on every created file.
 
     Returns:
         Dict: Processing result containing status, message, and video counts.

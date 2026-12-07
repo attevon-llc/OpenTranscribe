@@ -87,9 +87,6 @@ def _cloud_language(user, **kwargs) -> str:
         cloud_asr._run_cloud_asr_pipeline(
             ctx,
             "/a.wav",
-            None,
-            None,
-            None,
             provider=provider,
             plan=make_plan("cloud_speakers"),
             **kwargs,
@@ -123,7 +120,7 @@ def test_local_asr_is_configured_with_the_forced_language(saved_english, monkeyp
     monkeypatch.setattr(pipelines, "_load_file_vocabulary", lambda ctx: None)
     ctx = MagicMock(task_id="t", file_id=1, user_id=saved_english.id)
     with pytest.raises(_StopError):
-        pipelines._run_transcription_pipeline(ctx, "/a.wav", None, None, None, source_language="fr")
+        pipelines._run_transcription_pipeline(ctx, "/a.wav", source_language="fr")
     assert seen[0]["source_language"] == "fr"
 
 

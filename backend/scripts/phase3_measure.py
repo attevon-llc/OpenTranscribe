@@ -16,8 +16,6 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--audio", required=True)
     ap.add_argument("--rttm", required=True)
-    ap.add_argument("--min-speakers", type=int, default=2)
-    ap.add_argument("--max-speakers", type=int, default=2)
     ap.add_argument("--cosine-margin", type=float, default=0.05)
     ap.add_argument("--max-word-dur", type=float, default=1.0)
     args = ap.parse_args()
@@ -38,9 +36,7 @@ def main() -> None:
     from app.utils.segment_postprocess import finalize_segments
 
     audio = load_audio(args.audio)
-    tc = TranscriptionConfig.from_environment(
-        min_speakers=args.min_speakers, max_speakers=args.max_speakers
-    )
+    tc = TranscriptionConfig.from_environment()
     mgr = ModelManager.get_instance()
     transcript = mgr.get_transcriber(tc).transcribe(audio)
     diarizer = mgr.get_diarizer(tc)

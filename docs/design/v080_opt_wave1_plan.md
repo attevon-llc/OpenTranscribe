@@ -210,7 +210,8 @@ engine/
                         (docs/design/v080_rust_full_pipeline_plan.md §3.3)      (RF-E1; RF-E2..E6)
     ot-encoder-bench    its export, reference, stages and run binary            (RF-E1, RF-E2)
     ot-engine-bench     the live load harness: paced simulated /v1/live streams, the
-                        run log, a scripted fake server; no internal deps       (L4-J)
+                        run log, a scripted fake server; and the profile tuner
+                        (`tune`); depends only on ot-engine-config              (L4-J, L5-D)
     ot-spacy-nn         spaCy en_core_web_sm thinc layers, tagger, parser and NER
                         transition systems on the CPU; no internal deps, no CUDA (RF-S2)
     ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,

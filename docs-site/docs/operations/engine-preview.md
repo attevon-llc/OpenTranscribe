@@ -137,8 +137,43 @@ The token key pair is created by the launcher next to the engine secret
 engine. A launcher that does not create it leaves live sessions answering 503 and everything else
 running.
 
-The shipped compose sets no `[live.archive]` store, so the engine does not archive a session's
-audio: the session's transcript is kept, but no recording is stored and no batch pass follows.
+### The session archive
+
+The engine writes every session's audio to `live/<file uuid>/audio.wav` in the media bucket
+(`MEDIA_BUCKET_NAME`, the bucket the API reads) by multipart upload while the session runs. When
+the session ends, the API points the file at that object and starts the normal batch pass, which
+replaces the live draft with a full transcript.
+
+The engine does **not** hold MinIO's root credential. It signs as its own user,
+`ot-engine-archive`, whose only policy (`ot-engine-live-archive`, the `ot_engine_archive_policy`
+config in `docker-compose.yml`) is:
+
+| Grant | Why |
+|---|---|
+| `s3:PutObject` on `arn:aws:s3:::<media bucket>/live/*` | Covers `CreateMultipartUpload`, `UploadPart` and `CompleteMultipartUpload` ([S3 multipart permissions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions)) |
+| `s3:AbortMultipartUpload` on the same prefix | A revoked session's upload is discarded, never completed |
+
+Nothing else: the engine cannot read, list or delete anything, nor write outside `live/`. The
+one-shot `minio-init` service creates the user and policy on every start, before the engine
+(`mc admin policy create`, `mc admin user add`, `mc admin policy attach`, all idempotent). It is
+the only container besides MinIO that sees the root credential, read from the same `.env` MinIO
+reads. On first start it generates the user's secret (32 random bytes) into the
+`engine_archive_credentials` volume as `access_key` and `secret_key` (mode 0600, owned by the
+engine's `CONTAINER_UID_GID`); the engine mounts that volume read-only and reads the two files
+(`live.archive.access_key_file`, `live.archive.secret_key_file`). The secret is never an
+environment value and never printed, and there is nothing to set in `.env`. Every deployment has
+its own: a `--fresh` stack gets its own volume, the offline package uses the MinIO image it
+already ships. To rotate the secret, stop the stack, remove the volume
+(`docker volume rm <project>_engine_archive_credentials`) and start it again: a new secret is
+generated and set on the user.
+
+With `STORAGE_BACKEND=s3` the media bucket is not the bundled MinIO, so this wiring does not
+apply: point `OT_ENGINE__LIVE__ARCHIVE__ENDPOINT`, `__BUCKET`, `__ACCESS_KEY_FILE` and
+`__SECRET_KEY_FILE` at your bucket and an IAM identity with the same two grants, or the engine
+writes to the bundled MinIO, where the API does not look. Without an archive a session's
+transcript is kept, but no recording is stored and no batch pass follows ("ended without an
+archive" in the API log); the browser's backup can still be attached with
+`POST /api/live/sessions/{uuid}/recover`.
 
 ## Check it
 

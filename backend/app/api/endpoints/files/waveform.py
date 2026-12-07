@@ -6,36 +6,40 @@ from audio and video files for use in the frontend player interface.
 """
 
 import logging
+import re
 from typing import Any
 
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
+from fastapi import Response
 from fastapi import status
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.error_handlers import ErrorHandler
 from app.core.exceptions import DomainError
+from app.core.redis import get_redis
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.file_route_queries import waveform_candidates
 from app.services.file_route_queries import waveform_counts
-from app.services.minio_service import download_file
 from app.services.request_context import RequestContext
-from app.tasks.transcription.waveform_generator import WaveformGenerator
 from app.tasks.waveform_generation import trigger_waveform_generation
-from app.utils.temp_file_utils import cleanup_temp_file
-from app.utils.temp_file_utils import download_to_temp_file
 
 from .crud import get_media_file_by_uuid
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_RESOLUTION_KEY = re.compile(r"waveform_(\d+)")
+# A worker finishes a waveform in seconds; clients re-ask every few seconds meanwhile.
+_ENQUEUE_WINDOW_S = 120
 
 
 def _validate_media_file_for_waveform(db_file: MediaFile) -> None:
@@ -71,42 +75,6 @@ def _validate_media_file_for_waveform(db_file: MediaFile) -> None:
         )
 
 
-def _get_cached_waveform(db_file: MediaFile, cache_key: str) -> dict | None:
-    """
-    Check for valid cached waveform data.
-
-    Args:
-        db_file: The media file to check
-        cache_key: The cache key to look for
-
-    Returns:
-        Cached waveform data with file_id added, or None if not found/outdated
-    """
-    if not db_file.waveform_data or not isinstance(db_file.waveform_data, dict):
-        return None
-
-    cached_data = db_file.waveform_data.get(cache_key)
-    if not cached_data or not isinstance(cached_data, dict) or not cached_data.get("waveform"):
-        return None
-
-    # Check if cached data was generated with old algorithm (missing new fields)
-    if "extracted_samples" not in cached_data or "expected_duration" not in cached_data:
-        logger.info(f"Cached waveform data for file {db_file.id} is outdated, regenerating")
-        return None
-
-    # Return cached data with file_id
-    result = cached_data.copy()
-    result["file_id"] = str(db_file.uuid)
-    result["cached"] = True
-    return result
-
-
-def _download_media_to_temp_file(storage_path: str) -> str:
-    """Download a stored object to a temp file and return its path (caller cleans up)."""
-    file_content_io, _, _ = download_file(storage_path)
-    return download_to_temp_file(file_content_io, suffix=".tmp")
-
-
 def _convert_waveform_to_peaks(waveform_data: list[int], height: int) -> list[int]:
     """
     Convert waveform samples to height-based peaks.
@@ -125,134 +93,86 @@ def _convert_waveform_to_peaks(waveform_data: list[int], height: int) -> list[in
     return peaks
 
 
-def _generate_and_cache_waveform(
-    db: Session, db_file: MediaFile, file_id: int, cache_key: str, samples: int
-) -> dict:
-    """
-    Generate waveform data and cache it in the database.
+def _stored_waveform(db_file: MediaFile, samples: int) -> dict[str, Any] | None:
+    """The stored waveform nearest to ``samples`` points, in the response shape.
 
-    Args:
-        db: Database session
-        db_file: The media file record
-        file_id: Internal file ID for logging
-        cache_key: Cache key for storing the waveform data
-        samples: Number of samples to extract
+    The pipeline and the engine store ``waveform_<N>`` entries carrying ``data``; the older
+    ffmpeg task stored the points under ``waveform``. Both are served, so a file the pipeline
+    already processed never needs the media object again.
 
     Returns:
-        Waveform data dictionary with file_id and cached flag
-
-    Raises:
-        HTTPException: If waveform generation fails
+        The entry with ``waveform``, ``file_id`` and ``cached`` set, or ``None`` when the file
+        has no usable stored waveform.
     """
-    temp_file_path = None
+    document = db_file.waveform_data
+    if not isinstance(document, dict):
+        return None
+    usable: dict[int, tuple[dict[str, Any], list[int]]] = {}
+    for key, entry in document.items():
+        resolution = _RESOLUTION_KEY.fullmatch(key)
+        if not resolution or not isinstance(entry, dict):
+            continue
+        points = entry.get("data") or entry.get("waveform")
+        if isinstance(points, list) and points:
+            usable[int(resolution.group(1))] = (entry, points)
+    if not usable:
+        return None
+    entry, points = usable[min(usable, key=lambda resolution: abs(resolution - samples))]
+    result = {name: value for name, value in entry.items() if name not in ("data", "waveform")}
+    result.update(
+        waveform=list(points), samples=len(points), file_id=str(db_file.uuid), cached=True
+    )
+    return result
+
+
+def _queue_generation(db_file: MediaFile, response: Response) -> dict[str, Any]:
+    """Answer 202 and queue waveform generation on a worker, once per window per file.
+
+    The request never decodes media: a worker downloads and decodes it, and the client asks
+    again.
+    """
+    file_uuid = str(db_file.uuid)
     try:
-        temp_file_path = _download_media_to_temp_file(str(db_file.storage_path))
-
-        # Extract waveform data using the WaveformGenerator
-        waveform_generator = WaveformGenerator()
-        waveform_data = waveform_generator._extract_single_waveform(temp_file_path, samples)
-
-        if not waveform_data:
-            raise ValueError("Failed to extract waveform data")
-
-        # Cache the waveform data in database
-        if not db_file.waveform_data:
-            db_file.waveform_data = {}
-        db_file.waveform_data[cache_key] = waveform_data.copy()
-        db.commit()
-
-        # Add file ID to response
-        waveform_data["file_id"] = str(db_file.uuid)
-        waveform_data["cached"] = False
-
-        logger.info(
-            f"Generated and cached waveform for file {file_id}: {len(waveform_data['waveform'])} samples"
+        first = bool(
+            get_redis().set(f"waveform_enqueued:{file_uuid}", "1", nx=True, ex=_ENQUEUE_WINDOW_S)
         )
-
-        return waveform_data
-
-    except (HTTPException, DomainError):
-        raise
-    except Exception as e:
-        # The real ffmpeg/librosa failure is logged, never returned (#859).
-        logger.exception(f"Error generating waveform for file {file_id}")
-        raise ErrorHandler.internal_error("Could not generate the waveform.") from e
-    finally:
-        cleanup_temp_file(temp_file_path)
-
-
-def _extract_waveform_from_file(storage_path: str, target_samples: int) -> dict:
-    """
-    Download a file and extract waveform data from it.
-
-    Args:
-        storage_path: The path in MinIO storage
-        target_samples: Number of samples to extract
-
-    Returns:
-        Waveform data dictionary
-
-    Raises:
-        ValueError: If waveform extraction fails
-    """
-    temp_file_path = None
-    try:
-        temp_file_path = _download_media_to_temp_file(storage_path)
-
-        waveform_generator = WaveformGenerator()
-        waveform_data = waveform_generator._extract_single_waveform(temp_file_path, target_samples)
-
-        if not waveform_data:
-            raise ValueError("Failed to extract waveform data")
-
-        return waveform_data
-    finally:
-        cleanup_temp_file(temp_file_path)
+    except RedisError:
+        # Without the guard a repeat request queues a duplicate; the task skips files that
+        # already have a waveform, so the cost is bounded.
+        logger.warning("waveform enqueue guard unavailable", exc_info=True)
+        first = True
+    if first:
+        trigger_waveform_generation(file_uuid=file_uuid, skip_existing=True)
+    response.status_code = status.HTTP_202_ACCEPTED
+    return {"status": "generating", "file_id": file_uuid}
 
 
 @router.get("/{file_uuid}/waveform")
 def get_audio_waveform(
+    response: Response,
     file_uuid: str,
     samples: int = Query(1000, description="Number of samples to return", ge=100, le=10000),
-    refresh_cache: bool = Query(False, description="Force refresh of cached waveform data"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Generate waveform visualization data for an audio or video file.
-    Uses caching to improve performance for repeated requests.
+    """Serve the stored waveform of an audio or video file.
 
-    Args:
-        file_uuid: UUID of the media file
-        samples: Number of waveform samples to return (100-10000)
-        refresh_cache: Force refresh of cached waveform data
-
-    Returns:
-        JSON response with waveform data and metadata
+    Returns 200 with the stored waveform nearest to ``samples`` points. A file without one
+    answers 202 and has its waveform generated by a worker; ask again shortly.
     """
-    # Get the media file and verify user access (tenant-gated via ctx.org_id)
     db_file = get_media_file_by_uuid(
         db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
     )
-    file_id = db_file.id
-
-    # Validate the file is suitable for waveform generation
     _validate_media_file_for_waveform(db_file)
 
-    # Check for cached waveform data (prioritize cached data)
-    cache_key = f"waveform_{samples}"
-    if not refresh_cache:
-        cached_result = _get_cached_waveform(db_file, cache_key)
-        if cached_result:
-            return cached_result
-
-    # Generate new waveform data
-    return _generate_and_cache_waveform(db, db_file, file_id, cache_key, samples)
+    stored = _stored_waveform(db_file, samples)
+    return stored if stored is not None else _queue_generation(db_file, response)
 
 
 @router.get("/{file_uuid}/waveform/peaks")
 def get_audio_waveform_peaks(
+    response: Response,
     file_uuid: str,
     width: int = Query(1000, description="Target width in pixels", ge=100, le=10000),
     height: int = Query(100, description="Target height in pixels", ge=50, le=500),
@@ -260,54 +180,29 @@ def get_audio_waveform_peaks(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Generate waveform peaks data optimized for a specific display size.
-    This endpoint provides more detailed control over the waveform visualization.
+    """Peaks for a display size, derived from the stored waveform.
 
-    Args:
-        file_uuid: UUID of the media file
-        width: Target display width in pixels
-        height: Target display height in pixels
-
-    Returns:
-        JSON response with peaks data optimized for display
+    Answers 202 and queues generation when the file has no stored waveform.
     """
-    # Get the media file and verify user access (tenant-gated via ctx.org_id)
     db_file = get_media_file_by_uuid(
         db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
     )
-    file_id = db_file.id
-
-    # Validate the file is suitable for waveform generation
     _validate_media_file_for_waveform(db_file)
 
-    # Calculate samples based on width (2 samples per pixel for better resolution)
-    target_samples = min(width * 2, 4000)
+    # Two samples per pixel for better resolution, capped.
+    stored = _stored_waveform(db_file, min(width * 2, 4000))
+    if stored is None:
+        return _queue_generation(db_file, response)
 
-    # Extract waveform data
-    try:
-        waveform_data = _extract_waveform_from_file(str(db_file.storage_path), target_samples)
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        # The real ffmpeg/librosa failure is logged, never returned (#859).
-        logger.exception(f"Error generating waveform peaks for file {file_id}")
-        raise ErrorHandler.internal_error("Could not generate the waveform peaks.") from e
-
-    # Convert waveform data to height-based peaks
-    peaks = _convert_waveform_to_peaks(waveform_data["waveform"], height)
-
+    peaks = _convert_waveform_to_peaks(stored["waveform"], height)
     return {
         "peaks": peaks,
-        "duration": waveform_data["duration"],
+        "duration": stored.get("duration"),
         "width": width,
         "height": height,
         "samples": len(peaks),
-        "sample_rate": waveform_data["sample_rate"],
-        "file_id": str(db_file.uuid),
+        "sample_rate": stored.get("sample_rate"),
+        "file_id": stored["file_id"],
     }
 
 

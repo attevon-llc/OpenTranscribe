@@ -1,6 +1,7 @@
 import type { AudioExtractionSettings } from '$lib/api/audioExtractionSettings';
 import type { UploadTranscriptionParams } from '$lib/services/uploadService';
 import { speakerSubmitRange } from '$lib/api/transcriptionSettings';
+import { DEFAULT_EXTRACTION_CONFIG } from '$lib/types/audioExtraction';
 import type {
   TranscriptionSettings,
   TranscriptionSystemDefaults,
@@ -61,7 +62,10 @@ export function applySkippedSteps(steps: StepConfig[], skippedIds: string[]): St
   return steps.map((s) => (s.optional && skippedIds.includes(s.id) ? { ...s, skipped: true } : s));
 }
 
-/** Whether a selected file is a large video that should get the audio-extraction step. */
+/**
+ * Whether a selected file is a large video that should get the audio-extraction step. Above
+ * the extractor's own size cap it would only fail, so it is not offered.
+ */
 export function shouldOfferExtraction(
   file: File,
   settings: AudioExtractionSettings | null
@@ -69,7 +73,8 @@ export function shouldOfferExtraction(
   const isVideo = file.type.startsWith('video/');
   const thresholdMb = settings?.extraction_threshold_mb || 100;
   const isLargeFile = file.size > thresholdMb * 1024 * 1024;
-  return settings?.auto_extract_enabled !== false && isVideo && isLargeFile;
+  const withinExtractorLimit = file.size <= DEFAULT_EXTRACTION_CONFIG.maxFileSize;
+  return settings?.auto_extract_enabled !== false && isVideo && isLargeFile && withinExtractorLimit;
 }
 
 export interface TranscriptionChoices {

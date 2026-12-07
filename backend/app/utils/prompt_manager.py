@@ -9,6 +9,7 @@ from sqlalchemy import and_
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.base import SessionLocal
 from app.models import SummaryPrompt
@@ -72,6 +73,40 @@ def get_user_active_prompt_info(
             db.close()
 
 
+def _usable_by(user_id: int) -> ColumnElement[bool]:
+    """Prompts ``user_id`` may run: a system default, their own, or one shared in their tenant.
+
+    The one predicate behind both the explicit ``prompt_uuid`` branch and the stored
+    active-prompt pointer. A pointer or a dispatched uuid outlives sharing and membership
+    changes, so it is re-checked at use, never trusted.
+    """
+    return or_(
+        SummaryPrompt.is_system_default,
+        shared_usable_by(
+            SummaryPrompt.user_id,
+            SummaryPrompt.is_shared,
+            user_id,
+            org_col=SummaryPrompt.organization_id,
+        ),
+    )
+
+
+def usable_prompt_by_uuid(
+    db: Session, prompt_uuid: str, user_id: int | None
+) -> SummaryPrompt | None:
+    """The active prompt ``prompt_uuid`` when ``user_id`` may run it, else None.
+
+    With no user (a job that has no owner) only a system default qualifies.
+    """
+    access = SummaryPrompt.is_system_default if user_id is None else _usable_by(user_id)
+    found: SummaryPrompt | None = (
+        db.query(SummaryPrompt)
+        .filter(SummaryPrompt.uuid == prompt_uuid, SummaryPrompt.is_active, access)
+        .first()
+    )
+    return found
+
+
 def _resolve_active_prompt_record(
     user_id: int | None,
     db: Session,
@@ -91,17 +126,15 @@ def _resolve_active_prompt_record(
     Returns:
         The resolved SummaryPrompt row, or None if no system default is available.
     """
-    # If a specific prompt UUID was provided, use it when valid.
+    # An explicit prompt UUID (collection default, manual pick, retry) is used when it is active
+    # AND the user may run it. The endpoint checks the caller; this is the gate for the paths
+    # that have no caller (workers, retries, recovery).
     if prompt_uuid:
-        prompt_by_uuid: SummaryPrompt | None = (
-            db.query(SummaryPrompt)
-            .filter(and_(SummaryPrompt.uuid == prompt_uuid, SummaryPrompt.is_active))
-            .first()
-        )
+        prompt_by_uuid = usable_prompt_by_uuid(db, prompt_uuid, user_id)
         if prompt_by_uuid:
             logger.info(f"Using prompt by UUID: {prompt_by_uuid.name} ({prompt_uuid})")
             return prompt_by_uuid
-        logger.warning(f"Prompt UUID {prompt_uuid} not found or inactive, falling back")
+        logger.warning(f"Prompt UUID {prompt_uuid} not found, inactive or not usable; falling back")
 
     # If no user specified, use the system default.
     if user_id is None:
@@ -130,15 +163,7 @@ def _resolve_active_prompt_record(
                 .filter(
                     SummaryPrompt.id == prompt_id,
                     SummaryPrompt.is_active,
-                    or_(
-                        SummaryPrompt.is_system_default,
-                        shared_usable_by(
-                            SummaryPrompt.user_id,
-                            SummaryPrompt.is_shared,
-                            user_id,
-                            org_col=SummaryPrompt.organization_id,
-                        ),
-                    ),
+                    _usable_by(user_id),
                 )
                 .first()
             )
@@ -254,21 +279,9 @@ def get_system_default_prompt_record(db: Session) -> SummaryPrompt | None:
             logger.info(f"Found general system prompt: {default_prompt.name}")
             return default_prompt
 
-        # Final fallback: any active system prompt
-        logger.warning("No general system prompt found, using any available system prompt")
-        any_system_prompt: SummaryPrompt | None = (
-            db.query(SummaryPrompt)
-            .filter(and_(SummaryPrompt.is_system_default, SummaryPrompt.is_active))
-            .first()
-        )
-
-        if any_system_prompt:
-            logger.warning(
-                f"Using fallback system prompt: {any_system_prompt.name} (type: {any_system_prompt.content_type})"
-            )
-            return any_system_prompt
-
-        logger.error("No active system default prompts found in database at all!")
+        # No "any active system prompt" last resort: the other system rows are internal
+        # (speaker_identification returns a different JSON shape and is not a summary template).
+        logger.error("No active general system prompt found in the database")
         return None
 
     except Exception as e:

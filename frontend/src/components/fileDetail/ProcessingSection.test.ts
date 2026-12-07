@@ -10,6 +10,9 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLookupLocale()
 );
 
+const { fetchStageTimings } = vi.hoisted(() => ({ fetchStageTimings: vi.fn() }));
+vi.mock('$lib/api/stageTimings', () => ({ fetchStageTimings }));
+
 import ProcessingSection from './ProcessingSection.svelte';
 
 const STEPS: ProcessingStep[] = [
@@ -43,5 +46,22 @@ describe('ProcessingSection', () => {
   it('renders nothing for a file whose payload has no rows', () => {
     const { container } = render(ProcessingSection, { steps: [] });
     expect(container.querySelector('button')).toBeNull();
+  });
+
+  it('mounts the stage waterfall under the steps once a file uuid is given (#1171)', async () => {
+    fetchStageTimings.mockResolvedValue([]);
+    const { container } = render(ProcessingSection, {
+      steps: STEPS,
+      fileUuid: 'f-1',
+      expanded: true,
+    });
+    expect(container.querySelector('.stage-waterfall')).not.toBeNull();
+    await screen.findByText('No stage timings were recorded for this file.');
+    expect(fetchStageTimings).toHaveBeenCalledWith('f-1');
+  });
+
+  it('shows no waterfall without a file uuid', () => {
+    const { container } = render(ProcessingSection, { steps: STEPS, expanded: true });
+    expect(container.querySelector('.stage-waterfall')).toBeNull();
   });
 });

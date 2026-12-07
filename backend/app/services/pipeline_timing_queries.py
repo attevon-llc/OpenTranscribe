@@ -81,3 +81,18 @@ def stage_waterfall_page(
             > tuple_(literal(after[0]), literal(after[1]))
         )
     return list(db.execute(stmt).all())
+
+
+def stage_record_position(
+    db: Session, file_id: int, record_uuid: uuid_pkg.UUID
+) -> tuple[datetime, int] | None:
+    """The ``(started_at, id)`` of the file's record named ``record_uuid``, or ``None``.
+
+    ``None`` means the record is not this file's, so another file's uuid never positions a page.
+    """
+    row = db.execute(
+        select(PipelineStageRecord.started_at, PipelineStageRecord.id).where(
+            PipelineStageRecord.file_id == file_id, PipelineStageRecord.uuid == record_uuid
+        )
+    ).one_or_none()
+    return (row[0], row[1]) if row else None

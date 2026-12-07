@@ -14,14 +14,19 @@
   let saving = false;
   let transcode: PlaybackConfig['video_transcode'] = 'auto';
   let height: PlaybackConfig['max_height'] = 720;
-  let saved: PlaybackConfig = { video_transcode: 'auto', max_height: 720 };
+  let encoder: PlaybackConfig['video_encoder'] = 'auto';
+  let saved: PlaybackConfig = { video_transcode: 'auto', max_height: 720, video_encoder: 'auto' };
 
-  $: hasChanges = transcode !== saved.video_transcode || height !== saved.max_height;
+  $: hasChanges =
+    transcode !== saved.video_transcode ||
+    height !== saved.max_height ||
+    encoder !== saved.video_encoder;
 
   function apply(config: PlaybackConfig) {
     saved = config;
     transcode = config.video_transcode;
     height = config.max_height;
+    encoder = config.video_encoder;
   }
 
   onMount(async () => {
@@ -42,6 +47,7 @@
         await AdminSettingsApi.updatePlaybackConfig({
           ...(transcode !== saved.video_transcode && { video_transcode: transcode }),
           ...(height !== saved.max_height && { max_height: height }),
+          ...(encoder !== saved.video_encoder && { video_encoder: encoder }),
         })
       );
       toastStore.success($t('settings.playback.saved'));
@@ -56,7 +62,7 @@
 
 <SettingsCard title={$t('settings.playback.title')} description={$t('settings.playback.description')}>
   {#if loading}
-    <SettingsSkeleton variant="form" count={2} label={$t('common.loading')} />
+    <SettingsSkeleton variant="form" count={3} label={$t('common.loading')} />
   {:else}
     <div class="settings-form">
       <FormField
@@ -94,6 +100,25 @@
           {#each HEIGHTS as option (option)}
             <option value={option}>{option}p</option>
           {/each}
+        </select>
+      </FormField>
+
+      <FormField
+        id="playback-encoder"
+        label={$t('settings.playback.encoderLabel')}
+        labelSize="md"
+        hint={$t('settings.playback.encoderHint')}
+        let:describedby
+      >
+        <select
+          id="playback-encoder"
+          aria-describedby={describedby}
+          bind:value={encoder}
+          disabled={transcode === 'off'}
+          class="form-select"
+        >
+          <option value="auto">{$t('settings.playback.encoderAuto')}</option>
+          <option value="cpu">{$t('settings.playback.encoderCpu')}</option>
         </select>
       </FormField>
 

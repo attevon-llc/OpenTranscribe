@@ -14,12 +14,19 @@
 import axiosInstance from '$lib/axios';
 
 /**
- * What a media stream URL serves: the original, an H.264/AAC transcode of a video no browser
- * decodes ('transcoded'), a playable copy of an audio original no browser decodes ('converted'),
+ * What a media stream URL serves: the original, the original's own picture re-wrapped as HLS
+ * with its sound re-encoded ('remuxed': the browser must decode that picture itself), an
+ * H.264/AAC transcode of a video no browser decodes ('transcoded'), a playable copy of an audio original no browser decodes ('converted'),
  * the audio track of a video ('audio_only'), or the original because the transcoder is not
  * reachable ('unavailable': the player says so and offers the download). Null for thumbnails.
  */
-export type PlaybackMode = 'original' | 'transcoded' | 'converted' | 'audio_only' | 'unavailable';
+export type PlaybackMode =
+  | 'original'
+  | 'remuxed'
+  | 'transcoded'
+  | 'converted'
+  | 'audio_only'
+  | 'unavailable';
 
 /** `progressive` is a presigned object URL; `hls` is a playback session's playlist URL. */
 export type PlaybackDelivery = 'progressive' | 'hls';
@@ -43,6 +50,8 @@ interface PlaybackSessionResponse {
   url: string;
   playback: PlaybackMode;
   delivery: 'hls';
+  /** RFC 6381 type of what the session streams (a remuxed picture), for the client check. */
+  mime?: string | null;
   expires_in: number;
 }
 
@@ -155,7 +164,7 @@ export async function openPlaybackSession(
     contentType: '',
     playback: data.playback,
     delivery: data.delivery,
-    mime: null,
+    mime: data.mime ?? null,
   });
   return data.url;
 }

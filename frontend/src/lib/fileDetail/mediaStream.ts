@@ -18,7 +18,7 @@ import {
   type PlaybackSessionReason,
   type CachedUrlInfo,
 } from '$lib/api/mediaUrl';
-import { cannotPlay } from '$lib/player/capabilities';
+import { cannotDecodeStream, cannotPlay } from '$lib/player/capabilities';
 import type { TransportState } from '$lib/player/transport';
 
 export interface MediaStreamTarget {
@@ -87,6 +87,12 @@ export function createMediaStream(onRefresh: (url: string) => void) {
     const info = getCachedUrlInfo(fileId, 'video');
     const directPlay = info?.delivery === 'progressive' && info.playback === 'original';
     if (directPlay && cannotPlay(info.mime)) {
+      return reopen(fileId, 'client_codec');
+    }
+    // A remuxed session streams the original's own picture: ask for the transcode instead when
+    // this browser has no decoder for it.
+    const remuxed = info?.delivery === 'hls' && info.playback === 'remuxed';
+    if (remuxed && cannotDecodeStream(info.mime)) {
       return reopen(fileId, 'client_codec');
     }
 

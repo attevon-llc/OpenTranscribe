@@ -29,11 +29,13 @@ export interface GarbageCleanupConfigUpdate {
 
 /**
  * Media playback (`playback.*` system settings): whether video the browser cannot decode is
- * transcoded on the fly or plays audio only, and the picture height of that transcode.
+ * transcoded on the fly or plays audio only, the picture height of that transcode, and whether it
+ * may use the card's hardware encoder (NVENC) while one is free.
  */
 export interface PlaybackConfig {
   video_transcode: 'auto' | 'off';
   max_height: 480 | 720 | 1080;
+  video_encoder: 'auto' | 'cpu';
 }
 
 export type PlaybackConfigUpdate = Partial<PlaybackConfig>;

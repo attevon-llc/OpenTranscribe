@@ -16,7 +16,7 @@ vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import PlaybackSettings from './PlaybackSettings.svelte';
 
-const CONFIG = { video_transcode: 'auto', max_height: 720 };
+const CONFIG = { video_transcode: 'auto', max_height: 720, video_encoder: 'auto' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,7 +47,7 @@ describe('PlaybackSettings', () => {
   });
 
   it('saves only what changed, as numbers, and shows the stored answer', async () => {
-    api.updatePlaybackConfig.mockResolvedValue({ video_transcode: 'auto', max_height: 1080 });
+    api.updatePlaybackConfig.mockResolvedValue({ ...CONFIG, max_height: 1080 });
     const { height, save, view } = await loaded();
 
     await fireEvent.change(height, { target: { value: '1080' } });
@@ -61,7 +61,7 @@ describe('PlaybackSettings', () => {
   });
 
   it('turns video conversion off', async () => {
-    api.updatePlaybackConfig.mockResolvedValue({ video_transcode: 'off', max_height: 720 });
+    api.updatePlaybackConfig.mockResolvedValue({ ...CONFIG, video_transcode: 'off' });
     const { transcode, save } = await loaded();
 
     await fireEvent.change(transcode, { target: { value: 'off' } });
@@ -69,6 +69,20 @@ describe('PlaybackSettings', () => {
 
     await waitFor(() =>
       expect(api.updatePlaybackConfig).toHaveBeenCalledWith({ video_transcode: 'off' })
+    );
+  });
+
+  it('saves the encoder choice on its own', async () => {
+    api.updatePlaybackConfig.mockResolvedValue({ ...CONFIG, video_encoder: 'cpu' });
+    const { view, save } = await loaded();
+    const encoder = view.getByLabelText('settings.playback.encoderLabel') as HTMLSelectElement;
+    expect([...encoder.options].map((o) => o.value)).toEqual(['auto', 'cpu']);
+
+    await fireEvent.change(encoder, { target: { value: 'cpu' } });
+    await fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(api.updatePlaybackConfig).toHaveBeenCalledWith({ video_encoder: 'cpu' })
     );
   });
 

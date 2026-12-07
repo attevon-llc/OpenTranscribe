@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cannotPlay } from './capabilities';
+import { cannotDecodeStream, cannotPlay } from './capabilities';
 
 function stubCanPlayType(answer: '' | 'maybe' | 'probably') {
   const spy = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation(() => answer);
@@ -30,5 +30,44 @@ describe('cannotPlay', () => {
     expect(cannotPlay(undefined)).toBe(false);
     expect(cannotPlay('')).toBe(false);
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('cannotDecodeStream', () => {
+  const HEVC = 'video/mp4; codecs="hvc1.1.6.L120.B0, mp4a.40.2"';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('asks Media Source Extensions, which hls.js appends through', () => {
+    const isTypeSupported = vi.fn().mockReturnValue(false);
+    vi.stubGlobal('MediaSource', { isTypeSupported });
+    expect(cannotDecodeStream(HEVC)).toBe(true);
+    expect(isTypeSupported).toHaveBeenCalledWith(HEVC);
+
+    isTypeSupported.mockReturnValue(true);
+    expect(cannotDecodeStream(HEVC)).toBe(false);
+  });
+
+  it('uses ManagedMediaSource where MediaSource is missing (iOS Safari 17.1+)', () => {
+    vi.stubGlobal('MediaSource', undefined);
+    vi.stubGlobal('ManagedMediaSource', { isTypeSupported: () => false });
+    expect(cannotDecodeStream(HEVC)).toBe(true);
+  });
+
+  it('falls back to canPlayType where neither exists (Safari playing HLS natively)', () => {
+    vi.stubGlobal('MediaSource', undefined);
+    vi.stubGlobal('ManagedMediaSource', undefined);
+    stubCanPlayType('');
+    expect(cannotDecodeStream(HEVC)).toBe(true);
+    stubCanPlayType('maybe');
+    expect(cannotDecodeStream(HEVC)).toBe(false);
+  });
+
+  it('trusts the server when it sent no type', () => {
+    vi.stubGlobal('MediaSource', { isTypeSupported: () => false });
+    expect(cannotDecodeStream(null)).toBe(false);
+    expect(cannotDecodeStream(undefined)).toBe(false);
   });
 });

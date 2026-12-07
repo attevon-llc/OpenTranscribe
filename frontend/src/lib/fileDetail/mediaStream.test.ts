@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   PlaybackBusyError: class PlaybackBusyError extends Error {},
 }));
 vi.mock('$lib/api/mediaUrl', () => mocks);
-const capabilities = vi.hoisted(() => ({ cannotPlay: vi.fn() }));
+const capabilities = vi.hoisted(() => ({ cannotPlay: vi.fn(), cannotDecodeStream: vi.fn() }));
 vi.mock('$lib/player/capabilities', () => capabilities);
 
 import { createMediaStream, createMediaStreamController } from './mediaStream';
@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   stopFns.length = 0;
   capabilities.cannotPlay.mockReturnValue(false);
+  capabilities.cannotDecodeStream.mockReturnValue(false);
   mocks.getMediaStreamUrl.mockResolvedValue('https://s3/x');
   mocks.createUrlRefresher.mockImplementation(() => {
     const stop = vi.fn();
@@ -155,6 +156,46 @@ describe('client capability check', () => {
     expect(await createMediaStream(vi.fn()).open('f1')).toMatchObject({
       playbackMode: 'unavailable',
       delivery: 'progressive',
+    });
+    expect(mocks.openPlaybackSession).not.toHaveBeenCalled();
+  });
+
+  it('asks for the transcode when the browser cannot decode a remuxed picture', async () => {
+    const remuxed = {
+      contentType: '',
+      playback: 'remuxed',
+      delivery: 'hls',
+      mime: 'video/mp4; codecs="hvc1.1.6.L120.B0, mp4a.40.2"',
+      expiresAt: Date.now() + 600_000,
+    };
+    capabilities.cannotDecodeStream.mockReturnValue(true);
+    mocks.getCachedUrlInfo
+      .mockReturnValueOnce(remuxed)
+      .mockReturnValueOnce({ ...remuxed, playback: 'transcoded', mime: null });
+    mocks.openPlaybackSession.mockResolvedValue('/api/files/f1/hls/t/main.m3u8');
+
+    const target = await createMediaStream(vi.fn()).open('f1');
+
+    expect(capabilities.cannotDecodeStream).toHaveBeenCalledWith(remuxed.mime);
+    expect(mocks.openPlaybackSession).toHaveBeenCalledWith('f1', 'client_codec');
+    expect(target).toMatchObject({ playbackMode: 'transcoded', delivery: 'hls' });
+  });
+
+  it('keeps a remuxed session the browser can decode, and checks no other HLS mode', async () => {
+    const info = (playback: string) => ({
+      contentType: '',
+      playback,
+      delivery: 'hls',
+      mime: HEVC,
+      expiresAt: Date.now() + 600_000,
+    });
+    mocks.getCachedUrlInfo.mockReturnValue(info('remuxed'));
+    expect(await createMediaStream(vi.fn()).open('f1')).toMatchObject({ playbackMode: 'remuxed' });
+
+    capabilities.cannotDecodeStream.mockReturnValue(true);
+    mocks.getCachedUrlInfo.mockReturnValue(info('transcoded'));
+    expect(await createMediaStream(vi.fn()).open('f1')).toMatchObject({
+      playbackMode: 'transcoded',
     });
     expect(mocks.openPlaybackSession).not.toHaveBeenCalled();
   });

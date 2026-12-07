@@ -56,7 +56,7 @@ def masked_segments(
     redaction_cfg: EffectiveRedactionConfig | None,
     reveal_categories: set | None,
 ) -> list[dict[str, Any]]:
-    """Return ``[{text, start_time, end_time, speaker_id}, ...]`` with masked text.
+    """Return ``[{text, start_time, end_time, speaker_id, words}, ...]`` with masked text.
 
     Mirrors ``SubtitleService._redact_segments_inplace``: masking is applied to a
     detached in-memory copy, never written back to the ORM session. This module never
@@ -102,6 +102,9 @@ def masked_segments(
                 "start_time": float(seg.start_time or 0.0),
                 "end_time": float(seg.end_time or 0.0),
                 "speaker_id": seg.speaker_id,
+                # The stored words are the ORIGINAL ones: offered only while the text they
+                # describe was not changed by masking (the JSON export writes them).
+                "words": seg.words if text == str(seg.text or "") else None,
             }
         )
     return out

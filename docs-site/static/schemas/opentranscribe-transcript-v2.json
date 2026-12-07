@@ -1,0 +1,412 @@
+{
+  "$defs": {
+    "ExportComment": {
+      "description": "A comment on the file.",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Seconds; null for a general comment.",
+          "title": "Timestamp"
+        },
+        "user": {
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user",
+        "text"
+      ],
+      "title": "ExportComment",
+      "type": "object"
+    },
+    "ExportFile": {
+      "description": "The recording the transcript belongs to.",
+      "properties": {
+        "duration": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Seconds.",
+          "title": "Duration"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "BCP-47 / ISO 639 language code.",
+          "title": "Language"
+        },
+        "recorded_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Calendar date, YYYY-MM-DD.",
+          "title": "Recorded Date"
+        },
+        "recorded_date_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where recorded_date came from (for example filename or manual).",
+          "title": "Recorded Date Source"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "uuid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The file's public id on the exporting server.",
+          "title": "Uuid"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "ExportFile",
+      "type": "object"
+    },
+    "ExportSegment": {
+      "description": "One transcript segment.",
+      "properties": {
+        "end_time": {
+          "minimum": 0,
+          "title": "End Time",
+          "type": "number"
+        },
+        "speaker": {
+          "description": "Display label of the speaker (v1 field, kept).",
+          "title": "Speaker",
+          "type": "string"
+        },
+        "speaker_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Key into speakers[]; null if unassigned.",
+          "title": "Speaker Key"
+        },
+        "start_time": {
+          "minimum": 0,
+          "title": "Start Time",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "words": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ExportWord"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Word timings, present only when the source had them for every word and none of the segment's text was masked.",
+          "title": "Words"
+        }
+      },
+      "required": [
+        "start_time",
+        "end_time",
+        "speaker",
+        "text"
+      ],
+      "title": "ExportSegment",
+      "type": "object"
+    },
+    "ExportSpeaker": {
+      "description": "One speaker of the recording. ``key`` is stable within this document only.",
+      "properties": {
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The name shown for this speaker, or null while it is only a label.",
+          "title": "Display Name"
+        },
+        "key": {
+          "description": "Referenced by segments[].speaker_key; not a database id.",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "description": "The diarization label, for example SPEAKER_00.",
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "title": "ExportSpeaker",
+      "type": "object"
+    },
+    "ExportSummary": {
+      "description": "The AI summary as the viewer is allowed to read it (masked like the transcript).",
+      "properties": {
+        "data": {
+          "additionalProperties": true,
+          "description": "The summary's own JSON, without processing metadata.",
+          "title": "Data",
+          "type": "object"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExportSummaryTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "ExportSummary",
+      "type": "object"
+    },
+    "ExportSummaryTemplate": {
+      "description": "Which note template and which prompt text made the summary.",
+      "properties": {
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "prompt_text_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SHA-256 of the prompt text; differs from the live template if edited.",
+          "title": "Prompt Text Sha256"
+        },
+        "uuid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uuid"
+        }
+      },
+      "title": "ExportSummaryTemplate",
+      "type": "object"
+    },
+    "ExportWord": {
+      "description": "One timed word.",
+      "properties": {
+        "end": {
+          "minimum": 0,
+          "title": "End",
+          "type": "number"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "number"
+        },
+        "word": {
+          "title": "Word",
+          "type": "string"
+        }
+      },
+      "required": [
+        "word",
+        "start",
+        "end"
+      ],
+      "title": "ExportWord",
+      "type": "object"
+    }
+  },
+  "$id": "https://docs.opentranscribe.app/schemas/opentranscribe-transcript-v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The whole document. Field order here is the order of the written JSON.",
+  "properties": {
+    "comments": {
+      "items": {
+        "$ref": "#/$defs/ExportComment"
+      },
+      "title": "Comments",
+      "type": "array"
+    },
+    "duration": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Seconds (v1 field, kept).",
+      "title": "Duration"
+    },
+    "file": {
+      "$ref": "#/$defs/ExportFile"
+    },
+    "filename": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Original file name (v1 field, kept).",
+      "title": "Filename"
+    },
+    "redacted": {
+      "description": "True when some enabled category was masked.",
+      "title": "Redacted",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "opentranscribe.transcript",
+      "title": "Schema",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/ExportSegment"
+      },
+      "title": "Segments",
+      "type": "array"
+    },
+    "speakers": {
+      "items": {
+        "$ref": "#/$defs/ExportSpeaker"
+      },
+      "title": "Speakers",
+      "type": "array"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExportSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "schema",
+    "schema_version",
+    "file",
+    "speakers",
+    "segments",
+    "redacted"
+  ],
+  "title": "TranscriptExportV2",
+  "type": "object"
+}

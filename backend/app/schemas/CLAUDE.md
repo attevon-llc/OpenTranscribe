@@ -37,8 +37,10 @@ Request/response shaping and validation only; logic lives in `app/services`. 42 
   Match the file you're in. `*Update` fields are all-Optional (except `sharing.py:20`, `group.py:33`).
 - ORM config is written three ways — `ConfigDict(...)`, raw `{"from_attributes": True}`, and v1-style
   `class Config:` (`auth_config`, `download_settings`, `transcription_settings`). All work.
-- **No aliases anywhere**: zero `Field(alias=)`, `serialization_alias`, `populate_by_name`. Wire names
-  always equal Python names.
+- **No aliases, with one reason-given exception**: `transcript_export_v2.py` aliases `schema_id` to the
+  wire name `schema` (a `BaseModel` attribute); it is the published export document, not an API body.
+  Everywhere else wire names equal Python names. (`transcript_export.py` is the DOCX/PDF request; the
+  JSON export model is `transcript_export_v2.py`.)
 - **Enums are local, not shared.** Few schemas import from `core/enums` (`media.py` imports `FileStatus`;
   `post_processing.py`, `llm_settings.py` and `takedown_notice.py` import the enums their wire shapes carry);
   `ASRProvider`, `SourceType`, `TaskStatus` etc. are each declared in their own schema module. A value set

@@ -3,31 +3,34 @@
 A pure function of already-masked data and caller labels (no DB, no session, no clock: the
 export timestamp arrives in :class:`MarkdownMeta`), so a batch collector can reuse it.
 
-Two safety rules carry the design. Every YAML scalar is written by :func:`yaml_scalar`, so a
-title with a colon, quote, ``#``, leading dash or newline cannot break a vault's front matter;
-and every piece of transcript text is escaped so a segment saying ``# not a heading`` or
-``---`` cannot become Markdown structure.
+Two safety rules carry the design (``transcript_export_markdown_text``). Every YAML scalar is
+written by ``yaml_scalar``, so a title with a colon, quote, ``#``, leading dash or newline cannot
+break a vault's front matter; and every piece of transcript text is escaped so a segment saying
+``# not a heading`` or ``---`` cannot become Markdown structure.
+
+When the caller passes a (masked) summary the document reads ``# Title``, ``## Summary`` (its
+sections in ``summary_envelope.ordered_sections`` order, drawn by
+``transcript_export_summary_markdown``), then ``## Transcript``, and the front matter names the
+template (``summary_template``). Without a summary the document is exactly what it was before.
 """
 
 from __future__ import annotations
 
-import json
-import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from typing import Any
 
+from app.services.transcript_export_markdown_text import escape_inline
+from app.services.transcript_export_markdown_text import escape_line
+from app.services.transcript_export_markdown_text import yaml_scalar
+from app.services.transcript_export_summary import template_name
+from app.services.transcript_export_summary_markdown import render_summary_markdown
 from app.services.transcript_export_turns import Turn
 from app.services.transcript_export_turns import comment_position
 from app.services.transcript_export_turns import format_clock
 from app.services.transcript_export_turns import merge_by_timestamp
-
-_INLINE_SPECIALS = re.compile(r"[\\*_`\[\]<>]")
-_LEADING_MARKER = re.compile(r"^(\s*)([#\-+|=~])")
-_LEADING_ORDINAL = re.compile(r"^(\s*\d+)([.)])")
-#: Characters a YAML parser rejects or treats as a line break inside a double-quoted scalar.
-_YAML_UNSAFE = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")
 
 
 @dataclass(frozen=True)
@@ -44,30 +47,9 @@ class MarkdownMeta:
     redacted: bool = False
 
 
-def yaml_scalar(value: str) -> str:
-    """A string as a double-quoted YAML scalar that parses back to exactly ``value``.
-
-    JSON strings are valid YAML, so ``json.dumps`` does the quoting; it leaves a handful of
-    characters raw that YAML refuses or folds (DEL, C1 controls, U+2028/2029, BOM), which are
-    written as ``\\uXXXX`` escapes instead.
-    """
-    quoted = json.dumps(value, ensure_ascii=False)
-    return _YAML_UNSAFE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", quoted)
-
-
-def escape_inline(text: str) -> str:
-    """Backslash-escape the characters that start inline Markdown constructs."""
-    return _INLINE_SPECIALS.sub(lambda m: "\\" + m.group(0), text)
-
-
-def escape_line(text: str) -> str:
-    """:func:`escape_inline` plus the markers that make a LINE a block (heading, list, rule)."""
-    text = escape_inline(text)
-    text = _LEADING_MARKER.sub(lambda m: f"{m.group(1)}\\{m.group(2)}", text)
-    return _LEADING_ORDINAL.sub(lambda m: f"{m.group(1)}\\{m.group(2)}", text)
-
-
-def _front_matter(meta: MarkdownMeta, participants: list[str]) -> str:
+def _front_matter(
+    meta: MarkdownMeta, participants: list[str], summary_template: str | None = None
+) -> str:
     lines = [f"title: {yaml_scalar(meta.title)}"]
     if meta.recorded_date:
         lines.append(f"date: {yaml_scalar(meta.recorded_date)}")
@@ -84,6 +66,8 @@ def _front_matter(meta: MarkdownMeta, participants: list[str]) -> str:
     if meta.exported_at is not None:
         stamp = meta.exported_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         lines.append(f"exported_at: {yaml_scalar(stamp)}")
+    if summary_template:
+        lines.append(f"summary_template: {yaml_scalar(summary_template)}")
     lines.append(f"redacted: {'true' if meta.redacted else 'false'}")
     return "---\n" + "\n".join(lines) + "\n---"
 
@@ -118,8 +102,13 @@ def build_markdown(
     include_speakers: bool,
     user_comment_label: str,
     default_speaker_label: str,
+    summary: Mapping[str, Any] | None = None,
 ) -> str:
-    """Render ``turns`` (+ comments) as a Markdown document with YAML front matter."""
+    """Render ``turns`` (+ comments) as a Markdown document with YAML front matter.
+
+    ``summary`` must already be masked for the viewer; it is written between the title and the
+    transcript when it has at least one section.
+    """
     participants: list[str] = []
     if include_speakers:
         for turn in turns:
@@ -131,5 +120,11 @@ def build_markdown(
         [(comment_position(c), _comment_block(c, user_comment_label)) for c in comment_rows],
     )
     heading = "# " + escape_inline(" ".join(meta.title.split()))
-    document = [_front_matter(meta, participants), heading, *blocks]
+    summary_md = render_summary_markdown(summary) if summary else None
+    template = template_name(summary) if summary and summary_md else None
+    front_matter = _front_matter(meta, participants, template)
+    document = [front_matter, heading]
+    if summary_md:
+        document += [summary_md, "## Transcript"]
+    document += blocks
     return "\n\n".join(document) + "\n"

@@ -111,8 +111,9 @@ def call_transcribe_diarize(audio: Path) -> str:
         EngineError: The engine failed the job.
         RuntimeError: The job finished with no audio duration or no recognised segment.
     """
-    job_id = f"engine-role-probe-{uuid.uuid4()}"
-    staged = Path(resolve_engine_shared_volume_path()) / f"{job_id}.wav"
+    # The engine parses job_id and file_ref as UUIDs (grpc/convert.rs `job_spec`).
+    job_id = str(uuid.uuid4())
+    staged = Path(resolve_engine_shared_volume_path()) / f"engine-role-probe-{job_id}.wav"
     os.makedirs(staged.parent, exist_ok=True)
     shutil.copyfile(audio, staged)
     try:

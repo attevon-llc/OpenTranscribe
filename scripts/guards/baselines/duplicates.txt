@@ -11,7 +11,6 @@ backend/app/models/user_asr_settings.py	3	pre-existing duplicated blocks of 100+
 backend/app/models/user_diarization_settings.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/models/user_llm_settings.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/models/user_media_source.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/app/schemas/processing_request.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/services/gdpr_erasure_steps.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/services/llm_reasoning.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/app/services/search/chunking_service.py	8	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
@@ -103,7 +102,6 @@ backend/tests/unit/test_collection_visibility_discipline.py	1	pre-existing dupli
 backend/tests/unit/test_container_error_echo_sanitization.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_env_file_permissions.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_file_availability_single_source.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/unit/test_forced_language_reaches_asr.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_gladia_provider.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_guard_ruff_ratchet.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_guard_vulture.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

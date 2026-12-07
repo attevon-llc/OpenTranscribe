@@ -1,0 +1,18 @@
+ok: profile (unnamed) sha256 96b061466a1a119098a15bfbe38172d2926882214fd89c50c1157aaa2b94a54b
+vram budget: 0 of 0 MB committed
+pending M0 row S8: decode.concurrency [built-in defaults]
+pending M0 row S14: models.parakeet-tdt-0_6b-v2.batching.max_batch [built-in defaults]
+pending M0 row S14: models.parakeet-tdt-0_6b-v2.batching.max_queue_delay_us [built-in defaults]
+pending M0 row S14: models.parakeet-tdt-0_6b-v2.batching.preferred_batch_sizes [built-in defaults]
+pending M0 row S14: models.parakeet-tdt-0_6b-v3.batching.max_batch [built-in defaults]
+pending M0 row S14: models.parakeet-tdt-0_6b-v3.batching.max_queue_delay_us [built-in defaults]
+pending M0 row S14: models.parakeet-tdt-0_6b-v3.batching.preferred_batch_sizes [built-in defaults]
+pending M0 row S1: models.speakrs-community1.diar.max_files_per_unit [built-in defaults]
+pending M0 row S14: models.speakrs-community1.diar.max_queue_delay_us [built-in defaults]
+pending M0 row S14: models.speakrs-community1.embed.max_queue_delay_us [built-in defaults]
+pending M0 row S14: models.speakrs-community1.embed.max_windows_per_unit [built-in defaults]
+pending M0 row S4b: models.speakrs-community1.embed.window_rule [built-in defaults]
+pending M0 row S14: models.whisper-large-v3-turbo.batching.max_batch [built-in defaults]
+pending M0 row S14: models.whisper-large-v3-turbo.batching.max_queue_delay_us [built-in defaults]
+pending M0 row S14: models.whisper-large-v3-turbo.batching.preferred_batch_sizes [built-in defaults]
+15 value(s) still pending

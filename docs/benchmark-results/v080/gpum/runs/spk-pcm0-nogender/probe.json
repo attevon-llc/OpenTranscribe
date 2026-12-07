@@ -1,0 +1,342 @@
+{
+ "features": [
+  "admin.capacity",
+  "embed.quality",
+  "embed.windows",
+  "jobs.asr",
+  "jobs.assembly",
+  "jobs.diarize",
+  "jobs.forget",
+  "result.chunked",
+  "result.waveform",
+  "speakers.cluster"
+ ],
+ "cells": [
+  {
+   "cell": "warm",
+   "ids": [
+    "ES2004a"
+   ],
+   "wall_s": 2.3283363599330187,
+   "peak_vram_mib": 2460,
+   "load_avg_before": [
+    58.70703125,
+    52.33349609375,
+    48.0986328125
+   ],
+   "load_avg_after": [
+    56.80859375,
+    52.04541015625,
+    48.02783203125
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 2.3279488780535758,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "queue": 6.8964e-05,
+      "decode": 0.858178407,
+      "diarization": 1.8624276229999999,
+      "fetch": 7.1872e-05
+     },
+     "asr_model": "",
+     "speakers": 5,
+     "diarize_records": 194
+    }
+   ],
+   "metric_deltas": {
+    "ot_engine_jobs_total{outcome=\"succeeded\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"asr\"}": 1.862431,
+    "ot_engine_stage_seconds_count{stage=\"asr\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"decode\"}": 0.429145,
+    "ot_engine_stage_seconds_count{stage=\"decode\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"assemble\"}": 0.030237,
+    "ot_engine_stage_seconds_count{stage=\"assemble\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"queue\"}": 6.9e-05,
+    "ot_engine_stage_seconds_count{stage=\"queue\"}": 1.0,
+    "ot_engine_model_queue_seconds_sum{model=\"speakrs-community1\",class=\"bulk\"}": 5.2e-05,
+    "ot_engine_model_queue_seconds_count{model=\"speakrs-community1\",class=\"bulk\"}": 1.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 1.555397,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 1.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 0.30418,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 1.0,
+    "ot_engine_model_batch_size_sum{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_batch_size_count{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_inference_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_exec_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_request_total{model=\"speakrs-community1\",outcome=\"success\"}": 1.0
+   },
+   "gauges_after": {
+    "ot_engine_model_loaded{model=\"rerank-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"whisper-large-v3-turbo\"}": 0.0,
+    "ot_engine_model_loaded{model=\"speakrs-community1\"}": 1.0,
+    "ot_engine_model_loaded{model=\"embed-minilm-l6\"}": 0.0,
+    "ot_engine_model_loaded{model=\"spacy\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-en\"}": 0.0,
+    "ot_engine_model_loaded{model=\"rerank-en\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_used\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_weights\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"external\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_total\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_workspace\"}": 0.0,
+    "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0,
+    "ot_engine_gpu_memory_used_bytes": 0.0
+   },
+   "repeat": 0
+  },
+  {
+   "cell": "s_ES2004a",
+   "ids": [
+    "ES2004a"
+   ],
+   "wall_s": 2.1424637039890513,
+   "peak_vram_mib": 2460,
+   "load_avg_before": [
+    56.80859375,
+    52.04541015625,
+    48.02783203125
+   ],
+   "load_avg_after": [
+    56.80859375,
+    52.04541015625,
+    48.02783203125
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 2.1421931160148233,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "queue": 9.1377e-05,
+      "decode": 0.781329715,
+      "diarization": 1.718981169,
+      "fetch": 6.0639e-05
+     },
+     "asr_model": "",
+     "speakers": 5,
+     "diarize_records": 194
+    }
+   ],
+   "metric_deltas": {
+    "ot_engine_jobs_total{outcome=\"succeeded\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"asr\"}": 1.718985,
+    "ot_engine_stage_seconds_count{stage=\"asr\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"decode\"}": 0.390715,
+    "ot_engine_stage_seconds_count{stage=\"decode\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"assemble\"}": 0.030772,
+    "ot_engine_stage_seconds_count{stage=\"assemble\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"queue\"}": 9.1e-05,
+    "ot_engine_stage_seconds_count{stage=\"queue\"}": 1.0,
+    "ot_engine_model_queue_seconds_sum{model=\"speakrs-community1\",class=\"bulk\"}": 2.8e-05,
+    "ot_engine_model_queue_seconds_count{model=\"speakrs-community1\",class=\"bulk\"}": 1.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 1.55581,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 1.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 0.163017,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 1.0,
+    "ot_engine_model_batch_size_sum{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_batch_size_count{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_inference_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_exec_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_request_total{model=\"speakrs-community1\",outcome=\"success\"}": 1.0
+   },
+   "gauges_after": {
+    "ot_engine_model_loaded{model=\"rerank-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"whisper-large-v3-turbo\"}": 0.0,
+    "ot_engine_model_loaded{model=\"speakrs-community1\"}": 1.0,
+    "ot_engine_model_loaded{model=\"embed-minilm-l6\"}": 0.0,
+    "ot_engine_model_loaded{model=\"spacy\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-en\"}": 0.0,
+    "ot_engine_model_loaded{model=\"rerank-en\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_used\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_weights\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"external\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_total\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_workspace\"}": 0.0,
+    "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0,
+    "ot_engine_gpu_memory_used_bytes": 0.0
+   },
+   "repeat": 0
+  },
+  {
+   "cell": "s_karpathy",
+   "ids": [
+    "karpathy_full"
+   ],
+   "wall_s": 8.064735581050627,
+   "peak_vram_mib": 2592,
+   "load_avg_before": [
+    56.80859375,
+    52.04541015625,
+    48.02783203125
+   ],
+   "load_avg_after": [
+    54.20166015625,
+    51.63427734375,
+    47.9365234375
+   ],
+   "jobs": [
+    {
+     "id": "karpathy_full",
+     "wall_s": 8.064037555013783,
+     "audio_s": 3991.2431875,
+     "stage_s": {
+      "queue": 7.2258e-05,
+      "decode": 2.5799854250000003,
+      "diarization": 6.702659806,
+      "fetch": 5.6327e-05
+     },
+     "asr_model": "",
+     "speakers": 2,
+     "diarize_records": 689
+    }
+   ],
+   "metric_deltas": {
+    "ot_engine_jobs_total{outcome=\"succeeded\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"asr\"}": 6.702664,
+    "ot_engine_stage_seconds_count{stage=\"asr\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"decode\"}": 1.290046,
+    "ot_engine_stage_seconds_count{stage=\"decode\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"assemble\"}": 0.066159,
+    "ot_engine_stage_seconds_count{stage=\"assemble\"}": 1.0,
+    "ot_engine_stage_seconds_sum{stage=\"queue\"}": 7.2e-05,
+    "ot_engine_stage_seconds_count{stage=\"queue\"}": 1.0,
+    "ot_engine_model_queue_seconds_sum{model=\"speakrs-community1\",class=\"bulk\"}": 0.000908,
+    "ot_engine_model_queue_seconds_count{model=\"speakrs-community1\",class=\"bulk\"}": 1.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 6.00002,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 1.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 0.701474,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 1.0,
+    "ot_engine_model_batch_size_sum{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_batch_size_count{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_inference_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_exec_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 1.0,
+    "ot_engine_model_request_total{model=\"speakrs-community1\",outcome=\"success\"}": 1.0
+   },
+   "gauges_after": {
+    "ot_engine_model_loaded{model=\"rerank-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"whisper-large-v3-turbo\"}": 0.0,
+    "ot_engine_model_loaded{model=\"speakrs-community1\"}": 1.0,
+    "ot_engine_model_loaded{model=\"embed-minilm-l6\"}": 0.0,
+    "ot_engine_model_loaded{model=\"spacy\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-en\"}": 0.0,
+    "ot_engine_model_loaded{model=\"rerank-en\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_used\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_weights\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"external\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_total\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_workspace\"}": 0.0,
+    "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0,
+    "ot_engine_gpu_memory_used_bytes": 0.0
+   },
+   "repeat": 0
+  },
+  {
+   "cell": "c3",
+   "ids": [
+    "ES2004a",
+    "IS1009a",
+    "karpathy_full"
+   ],
+   "wall_s": 9.825441851979122,
+   "peak_vram_mib": 2592,
+   "load_avg_before": [
+    54.20166015625,
+    51.63427734375,
+    47.9365234375
+   ],
+   "load_avg_after": [
+    50.9287109375,
+    51.01953125,
+    47.77587890625
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 2.0643086819909513,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "queue": 3.9713e-05,
+      "decode": 0.538768183,
+      "diarization": 1.7581558369999999,
+      "fetch": 4.5921e-05
+     },
+     "asr_model": "",
+     "speakers": 5,
+     "diarize_records": 194
+    },
+    {
+     "id": "IS1009a",
+     "wall_s": 3.2794389399932697,
+     "audio_s": 838.8333125,
+     "stage_s": {
+      "queue": 3.7019e-05,
+      "decode": 0.5455516840000001,
+      "diarization": 2.981806991,
+      "fetch": 4.9054e-05
+     },
+     "asr_model": "",
+     "speakers": 4,
+     "diarize_records": 170
+    },
+    {
+     "id": "karpathy_full",
+     "wall_s": 9.823919811984524,
+     "audio_s": 3991.2431875,
+     "stage_s": {
+      "queue": 0.000367764,
+      "fetch": 4.5636e-05,
+      "diarization": 8.755993682,
+      "decode": 1.9342983440000001
+     },
+     "asr_model": "",
+     "speakers": 2,
+     "diarize_records": 689
+    }
+   ],
+   "metric_deltas": {
+    "ot_engine_jobs_total{outcome=\"succeeded\"}": 3.0,
+    "ot_engine_stage_seconds_sum{stage=\"asr\"}": 13.495973,
+    "ot_engine_stage_seconds_count{stage=\"asr\"}": 3.0,
+    "ot_engine_stage_seconds_sum{stage=\"decode\"}": 1.509448,
+    "ot_engine_stage_seconds_count{stage=\"decode\"}": 3.0,
+    "ot_engine_stage_seconds_sum{stage=\"assemble\"}": 0.150479,
+    "ot_engine_stage_seconds_count{stage=\"assemble\"}": 3.0,
+    "ot_engine_stage_seconds_sum{stage=\"queue\"}": 0.000444,
+    "ot_engine_stage_seconds_count{stage=\"queue\"}": 3.0,
+    "ot_engine_model_queue_seconds_sum{model=\"speakrs-community1\",class=\"bulk\"}": 3.600822,
+    "ot_engine_model_queue_seconds_count{model=\"speakrs-community1\",class=\"bulk\"}": 3.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 8.784146,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"infer\"}": 3.0,
+    "ot_engine_model_compute_seconds_sum{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 1.107319,
+    "ot_engine_model_compute_seconds_count{model=\"speakrs-community1\",op=\"diarize\",phase=\"output\"}": 3.0,
+    "ot_engine_model_batch_size_sum{model=\"speakrs-community1\",op=\"diarize\"}": 3.0,
+    "ot_engine_model_batch_size_count{model=\"speakrs-community1\",op=\"diarize\"}": 3.0,
+    "ot_engine_model_inference_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 3.0,
+    "ot_engine_model_exec_count_total{model=\"speakrs-community1\",op=\"diarize\"}": 3.0,
+    "ot_engine_model_request_total{model=\"speakrs-community1\",outcome=\"success\"}": 3.0
+   },
+   "gauges_after": {
+    "ot_engine_model_loaded{model=\"rerank-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"whisper-large-v3-turbo\"}": 0.0,
+    "ot_engine_model_loaded{model=\"speakrs-community1\"}": 1.0,
+    "ot_engine_model_loaded{model=\"embed-minilm-l6\"}": 0.0,
+    "ot_engine_model_loaded{model=\"spacy\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-multi\"}": 0.0,
+    "ot_engine_model_loaded{model=\"toxicity-en\"}": 0.0,
+    "ot_engine_model_loaded{model=\"rerank-en\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_used\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_weights\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"external\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"nvml_total\"}": 0.0,
+    "ot_engine_vram_bytes{kind=\"leased_workspace\"}": 0.0,
+    "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0,
+    "ot_engine_gpu_memory_used_bytes": 0.0
+   },
+   "repeat": 0
+  }
+ ]
+}

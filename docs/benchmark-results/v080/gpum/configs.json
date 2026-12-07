@@ -1,0 +1,258 @@
+{
+ "common": {
+  "engine": "ot-engine release, --features cuda-rtx30, integration/v080-w9 00653a264 plus the scriptrs and cudakit patch files vendored by cargo xtask upstream vendor",
+  "card": "GPU 1, RTX 3080 Ti 12288 MiB, CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1, shared with the live v080w2 stack which held 5136 MiB (engine + celery worker) throughout",
+  "cpu": "flock -s heavy.lock, taskset -c 32-47, nice 19; host load average in every cell record",
+  "operator_file": "profile rtx3080ti-12g with [gpu] reserved_external_mb = 0 (A3's value; 5270 blocks the lazy Whisper load), [openai] upload_dir set, models from the v080w2 verified root",
+  "audio": {
+   "ES2004a": "AMI, 1049 s",
+   "IS1009a": "AMI, 839 s",
+   "karpathy_full": "3991 s"
+  },
+  "cells": "warm (first job, loads Whisper), s_<id> (one job alone), c2 (ES2004a+IS1009a together), c3 (all three together)",
+  "rust_log": "info,speakrs::timing=trace for runs with a summary of sub-stages"
+ },
+ "runs": {
+  "12g-a": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 11908,
+   "note": "first run, host load 45-69"
+  },
+  "12g-b": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 11908,
+   "note": "repeat, host load 44-48"
+  },
+  "8g-a": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 7812
+  },
+  "6g-a": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 5860
+  },
+  "4g-a": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 4033,
+   "note": "the smallest budget config check accepts with the default pcm arena and headroom"
+  },
+  "6g-l4-a": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 4,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 5860
+  },
+  "6g-l2-a": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 2,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 5860
+  },
+  "5g-l2-a": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 2,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 4900
+  },
+  "b6500": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 6500,
+   "cells": "one job"
+  },
+  "b7000": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 7000,
+   "cells": "one job"
+  },
+  "b7200": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 7200,
+   "cells": "one job"
+  },
+  "b7300": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 7300,
+   "cells": "one job"
+  },
+  "b7400": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 7400,
+   "cells": "one job"
+  },
+  "l2-b6200": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 2,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 6200,
+   "cells": "one job"
+  },
+  "l2-b6600": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 2,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 6600,
+   "cells": "one job"
+  },
+  "l4-b6600": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 4,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 6600,
+   "cells": "one job"
+  },
+  "l4-b7000": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 4,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 7000,
+   "cells": "one job"
+  },
+  "l2-b6200-full": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 2,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 6200
+  },
+  "l4-b6600-full": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 4,
+   "gender_model": true,
+   "family": "whisper",
+   "vram_budget_mb": 6600
+  },
+  "spk-ext": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "external",
+   "vram_budget_mb": 11908,
+   "note": "diarization only; Whisper never loads"
+  },
+  "spk-ext-b": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "external",
+   "vram_budget_mb": 11908,
+   "note": "repeat of spk-ext, speakrs timing trace on"
+  },
+  "spk-ext-4g": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 512,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "external",
+   "vram_budget_mb": 4033
+  },
+  "spk-pcm0": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 0,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "external",
+   "vram_budget_mb": 11908
+  },
+  "spk-pcm0-nogender": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 0,
+   "lane_groups": 8,
+   "gender_model": false,
+   "family": "external",
+   "vram_budget_mb": 11908,
+   "note": "CUDA context + speakrs only"
+  },
+  "spk-4gcard": {
+   "profile": "rtx3080ti-12g",
+   "reserved_external_mb": 0,
+   "pcm_arena_mb": 0,
+   "lane_groups": 8,
+   "gender_model": true,
+   "family": "external",
+   "vram_budget_mb": 3716,
+   "note": "what a 4096 MiB card leaves (12288 - 11908 = 380 MiB reserved)"
+  }
+ }
+}

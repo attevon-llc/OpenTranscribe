@@ -1,0 +1,177 @@
+{
+ "cells": [
+  {
+   "cell": "warm",
+   "repeat": 0,
+   "wall_s": 3.4,
+   "peak_vram_mib": 2886,
+   "load_avg_1m_before_after": [
+    47.5,
+    47.5
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 3.4,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "fetch": 0.0,
+      "decode": 1.23,
+      "queue": 0.0,
+      "diarization": 2.77
+     },
+     "diarization_over_asr": null,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {},
+   "engine_s": {
+    "diarize_infer": 1.573,
+    "diarize_cluster": 0.179,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.016
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_ES2004a",
+   "repeat": 0,
+   "wall_s": 2.9,
+   "peak_vram_mib": 2886,
+   "load_avg_1m_before_after": [
+    47.5,
+    47.5
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 2.9,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "fetch": 0.0,
+      "decode": 0.72,
+      "queue": 0.0,
+      "diarization": 2.52
+     },
+     "diarization_over_asr": null,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {},
+   "engine_s": {
+    "diarize_infer": 1.521,
+    "diarize_cluster": 0.28,
+    "diarize_queue": 0.0,
+    "assemble_stage": 0.016
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "s_karpathy",
+   "repeat": 0,
+   "wall_s": 8.3,
+   "peak_vram_mib": 3048,
+   "load_avg_1m_before_after": [
+    47.5,
+    45.3
+   ],
+   "jobs": [
+    {
+     "id": "karpathy_full",
+     "wall_s": 8.3,
+     "audio_s": 3991.2431875,
+     "stage_s": {
+      "fetch": 0.0,
+      "diarization": 7.09,
+      "queue": 0.0,
+      "decode": 2.37
+     },
+     "diarization_over_asr": null,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {},
+   "engine_s": {
+    "diarize_infer": 6.037,
+    "diarize_cluster": 0.601,
+    "diarize_queue": 0.002,
+    "assemble_stage": 0.069
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  },
+  {
+   "cell": "c3",
+   "repeat": 0,
+   "wall_s": 11.0,
+   "peak_vram_mib": 3048,
+   "load_avg_1m_before_after": [
+    45.3,
+    42.9
+   ],
+   "jobs": [
+    {
+     "id": "ES2004a",
+     "wall_s": 6.2,
+     "audio_s": 1049.3546875,
+     "stage_s": {
+      "fetch": 0.0,
+      "decode": 0.81,
+      "queue": 0.0,
+      "diarization": 5.78
+     },
+     "diarization_over_asr": null,
+     "error": null
+    },
+    {
+     "id": "IS1009a",
+     "wall_s": 3.5,
+     "audio_s": 838.8333125,
+     "stage_s": {
+      "fetch": 0.0,
+      "diarization": 3.19,
+      "queue": 0.0,
+      "decode": 0.63
+     },
+     "diarization_over_asr": null,
+     "error": null
+    },
+    {
+     "id": "karpathy_full",
+     "wall_s": 11.0,
+     "audio_s": 3991.2431875,
+     "stage_s": {
+      "fetch": 0.0,
+      "decode": 2.12,
+      "queue": 0.0,
+      "diarization": 9.92
+     },
+     "diarization_over_asr": null,
+     "error": null
+    }
+   ],
+   "speakrs_sub_stages": {},
+   "engine_s": {
+    "diarize_infer": 9.515,
+    "diarize_cluster": 0.859,
+    "diarize_queue": 3.465,
+    "assemble_stage": 0.106
+   },
+   "admission_rejections": 0.0,
+   "vram_overruns": 0.0
+  }
+ ],
+ "lease_error_bytes": {
+  "ot_engine_vram_lease_error_bytes{model=\"speakrs-community1\"}": -1945108480.0
+ },
+ "models_loaded_at_end": [
+  "ot_engine_model_loaded{model=\"speakrs-community1\"}"
+ ],
+ "engine_log_warn_error": {
+  "WARN ot_engine_server::text: a text model is not served": 6,
+  "WARN ot_engine_server::asr: a Parakeet model is not served": 2,
+  "WARN ot_engine_server::diar::speakrs::real: the model took more or less VRAM than its lease: fix [models.speakrs-community1.vram]": 1
+ }
+}

@@ -48,6 +48,7 @@ from app.schemas.local_models import LocalModelDownloadRequest
 from app.schemas.local_models import LocalModelDownloadState
 from app.schemas.local_models import LocalModelEntry
 from app.services.local_models import cache
+from app.services.local_models import catalog_profile
 from app.services.local_models import licence_acceptance
 from app.services.local_models.downloader import ERROR_MESSAGES
 from app.services.local_models.state import ACTIVE_STATUSES
@@ -126,7 +127,9 @@ def list_local_models(
     """The catalog with what is downloaded, the download in flight and the free disk space."""
     refuse_on_lite("local_asr_unavailable")
     active = catalog.canonical_id(_active_model())
-    accepted = licence_acceptance.accepted_map(db, catalog.LOCAL_ASR_MODELS)
+    profile = catalog_profile.catalog_profile(db)
+    offered = catalog.offered_models(profile)
+    accepted = licence_acceptance.accepted_map(db, offered)
     entries = [
         LocalModelEntry(
             id=m.id,
@@ -142,6 +145,9 @@ def list_local_models(
             timestamp_grid_ms=m.timestamp_grid_ms,
             licence_id=m.licence_id,
             licence_url=m.licence_url,
+            commercial_use=m.commercial_use,
+            restricted=m.tier == "restricted",
+            recommended_for=list(m.recommended_for),
             licence_acceptance_required=m.acceptance_required,
             licence_accepted=accepted.get(m.id, True),
             licence_version=m.licence_sha256 or None,
@@ -150,10 +156,11 @@ def list_local_models(
             present_bytes=cache.present_bytes(m.repo_id),
             is_active=m.id == active,
         )
-        for m in catalog.LOCAL_ASR_MODELS
+        for m in offered
     ]
     return LocalModelCatalogResponse(
         models=entries,
+        profile=profile,
         download=_current_download(),
         free_bytes=cache.free_bytes(),
         cache_writable=cache.cache_writable(),
@@ -176,6 +183,7 @@ def start_local_model_download(
     entry = catalog.get(model_id) if model_id else None
     if entry is None:
         raise _error(400, "unknown_local_model")
+    catalog_profile.require_offered(entry, db)
     if not licence_acceptance.is_accepted(db, entry):
         raise _error(409, "licence_not_accepted")
     if cache.is_complete(entry.repo_id, entry.required_files):

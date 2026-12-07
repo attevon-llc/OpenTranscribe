@@ -22,6 +22,14 @@ from app.services.local_models import model_choice as choice
 PARAKEET = "parakeet-tdt-0.6b-v3"
 
 
+@pytest.fixture(autouse=True)
+def _self_hosted_profile(monkeypatch):
+    """The profile is read from the database; these tests are about the model rules."""
+    from app.services.local_models import catalog_profile
+
+    monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
+
+
 @pytest.fixture
 def engine_path(monkeypatch):
     monkeypatch.setattr(

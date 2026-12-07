@@ -9747,10 +9747,20 @@
             },
             "title": "Models",
             "type": "array"
+          },
+          "profile": {
+            "description": "The deployment's catalog profile; the list holds only models it offers.",
+            "enum": [
+              "self_hosted",
+              "hosted"
+            ],
+            "title": "Profile",
+            "type": "string"
           }
         },
         "required": [
           "models",
+          "profile",
           "free_bytes",
           "cache_writable",
           "active_model"
@@ -9851,6 +9861,10 @@
             "title": "Approx Bytes",
             "type": "integer"
           },
+          "commercial_use": {
+            "title": "Commercial Use",
+            "type": "boolean"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -9933,9 +9947,22 @@
             "title": "Present Bytes",
             "type": "integer"
           },
+          "recommended_for": {
+            "description": "The tasks this model is the recommended pick for.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended For",
+            "type": "array"
+          },
           "repo_id": {
             "title": "Repo Id",
             "type": "string"
+          },
+          "restricted": {
+            "description": "Non-commercial weights: the download needs the licence acknowledged.",
+            "title": "Restricted",
+            "type": "boolean"
           },
           "supports_translation": {
             "title": "Supports Translation",
@@ -9965,6 +9992,9 @@
           "timestamp_grid_ms",
           "licence_id",
           "licence_url",
+          "commercial_use",
+          "restricted",
+          "recommended_for",
           "licence_acceptance_required",
           "licence_accepted",
           "downloaded",

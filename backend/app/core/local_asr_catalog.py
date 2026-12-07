@@ -43,6 +43,7 @@ Tier = Literal["default", "light", "restricted"]
 # The tasks a model can be the recommended pick for, in the order a UI lists them. ``live`` is
 # reserved for the live-streaming wave and is not a value yet.
 RECOMMENDED_TASKS: tuple[str, ...] = ("speed", "multilingual", "translation", "light_gpu", "cpu")
+PROFILES: tuple[str, ...] = ("self_hosted", "hosted")
 
 # The named language set of the engine descriptors for every multilingual Whisper build.
 WHISPER_LANGUAGES = "whisper-99"
@@ -431,6 +432,24 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         PARAKEET_V2_FILES,
     ),
 )
+
+
+def offered_models(profile: str) -> tuple[LocalAsrModel, ...]:
+    """The models a deployment profile may list, download, select and run.
+
+    ``self_hosted`` offers every compatible model, restricted ones included (the operator
+    downloads those themselves and sees the licence). ``hosted`` offers only commercially usable
+    models that return word times.
+
+    Raises:
+        ValueError: ``profile`` is not one of :data:`PROFILES`; an unknown name is never read as
+            the open profile.
+    """
+    if profile not in PROFILES:
+        raise ValueError(f"unknown catalog profile {profile!r}; expected one of {PROFILES}")
+    if profile == "self_hosted":
+        return LOCAL_ASR_MODELS
+    return tuple(m for m in LOCAL_ASR_MODELS if m.commercial_use and m.timestamp_grid_ms > 0)
 
 
 LOCAL_ASR_MODEL_IDS: frozenset[str] = frozenset(m.id for m in LOCAL_ASR_MODELS)

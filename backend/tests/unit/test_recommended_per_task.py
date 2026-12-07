@@ -21,6 +21,13 @@ def test_each_task_has_exactly_one_recommendation(task):
     assert len(picks) == 1, (task, picks)
 
 
+@pytest.mark.parametrize("profile", catalog.PROFILES)
+@pytest.mark.parametrize("task", catalog.RECOMMENDED_TASKS)
+def test_each_task_keeps_its_pick_in_every_profile(profile, task):
+    picks = [m.id for m in catalog.offered_models(profile) if task in m.recommended_for]
+    assert len(picks) == 1, (profile, task, picks)
+
+
 @pytest.mark.parametrize("model_id", IDS)
 def test_no_restricted_model_is_recommended(model_id):
     m = catalog.get(model_id)

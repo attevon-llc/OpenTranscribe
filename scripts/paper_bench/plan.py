@@ -24,6 +24,8 @@ BOOT_TIMEOUT_S = 1800
 STOP_TIMEOUT_S = 600
 SCORE_TIMEOUT_S = 1800
 COOLDOWN_S = 5
+#: tcpWER collar of the CHiME-7 DASR protocol (plan section 4.1).
+TCPWER_COLLAR_S = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -313,14 +315,16 @@ def score_steps(
     main: Path,
     whisper_spelling: Path | None,
 ) -> list[Step]:
-    """ASR (repo normaliser, plus Whisper's when a spelling map is pinned) and DER both ways."""
+    """ASR (repo normaliser, Whisper's on the pinned spelling map, tcpWER) and DER both ways."""
     rttm_root = dataset_spec(group.dataset, main).rttm_root
     ref = str(refs_dir / dataset_spec(group.dataset, main).refs_subdir)
     common = ('--hyp', str(hyp_dir), '--ref', ref)
     asr_extra = (
-        ('--normalizer', 'whisper', '--whisper-spelling', str(whisper_spelling))
-        if whisper_spelling
-        else ()
+        '--normalizer',
+        'whisper',
+        *(('--whisper-spelling', str(whisper_spelling)) if whisper_spelling else ()),
+        '--tcpwer-collar',
+        str(TCPWER_COLLAR_S),
     )
     asr = (sys.executable, str(SCRIPTS / 'score_asr_parity.py'))
     diar = (sys.executable, str(SCRIPTS / 'score_diar_parity.py'))

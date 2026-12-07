@@ -153,7 +153,11 @@ def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--window-id', help='label of this run (default: UTC timestamp)')
     p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED, help='schedule seed')
     p.add_argument('--timed-passes', type=int, default=schedule.TIMED_PASSES)
-    p.add_argument('--whisper-spelling', type=Path, help='english.json of the Whisper normaliser')
+    p.add_argument(
+        '--whisper-spelling',
+        type=Path,
+        help='another Whisper spelling map (default: the pinned one)',
+    )
     p.add_argument('--freeze-tag', help='annotated tag of the engine freeze (system C)')
     p.add_argument(
         '--worktree-root', type=Path, help='holds the paper-v070* and paper-v080 worktrees'

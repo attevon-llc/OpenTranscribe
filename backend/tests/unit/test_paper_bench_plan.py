@@ -125,6 +125,9 @@ def test_scores_cover_asr_and_der_against_segment_and_word_references():
     )
     assert len(got) == 3
     assert "--whisper-spelling" in got[0].argv
+    assert got[0].argv[got[0].argv.index("--tcpwer-collar") + 1] == "5"
+    default = plan.score_steps(SYSTEMS["C"], group, Path("/h"), Path("/refs"), paths, _MAIN, None)
+    assert "--whisper-spelling" not in default[0].argv and "whisper" in default[0].argv
     assert (
         "--ref-turns" not in got[1].argv
         and got[2].argv[got[2].argv.index("--ref-turns") + 1] == "words"

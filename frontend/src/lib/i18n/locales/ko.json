@@ -1767,6 +1767,8 @@
   "speaker.newSpeakerSlotHint": "{{label}} 슬롯에 생성됩니다.",
   "speaker.placeholderNameRejected": "SPEAKER_01 같은 이름은 자동 화자 분리 라벨용으로 예약되어 있습니다. 실제 이름을 입력하세요.",
   "speaker.unconfirmedSuggestion": "확인되지 않은 제안",
+  "live.identity.unconfirmed": "미확인",
+  "live.speaker.identifying": "식별 중…",
   "speaker.acceptSuggestionTitle": "이 제안을 화자 이름으로 적용",
   "metadata.fileDetails": "파일 세부 정보",
   "metadata.fileId": "파일 ID",

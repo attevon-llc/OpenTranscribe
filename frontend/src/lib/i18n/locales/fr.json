@@ -2099,6 +2099,8 @@
   "speaker.newSpeakerSlotHint": "Sera créé à la position {{label}}.",
   "speaker.placeholderNameRejected": "Les noms comme SPEAKER_01 sont réservés aux étiquettes de diarisation automatique. Saisissez un vrai nom.",
   "speaker.unconfirmedSuggestion": "Suggestion non confirmée",
+  "live.identity.unconfirmed": "non confirmé",
+  "live.speaker.identifying": "Identification…",
   "speaker.acceptSuggestionTitle": "Accepter cette suggestion comme nom de l'intervenant",
   "speaker.confirmMerge": "Confirmer la Fusion dans {{name}}",
   "speaker.helpText": "Sélectionnez 2 intervenants ou plus pour les fusionner. Tous les segments seront réaffectés à l'intervenant cible.",

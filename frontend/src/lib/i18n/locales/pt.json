@@ -1750,6 +1750,8 @@
   "speaker.newSpeakerSlotHint": "Será criado na posição {{label}}.",
   "speaker.placeholderNameRejected": "Nomes como SPEAKER_01 são reservados para rótulos automáticos de diarização. Digite um nome real.",
   "speaker.unconfirmedSuggestion": "Sugestão não confirmada",
+  "live.identity.unconfirmed": "não confirmado",
+  "live.speaker.identifying": "Identificando…",
   "speaker.acceptSuggestionTitle": "Aceitar esta sugestão como nome do palestrante",
   "metadata.fileDetails": "Detalhes do Arquivo",
   "metadata.fileId": "ID do arquivo",

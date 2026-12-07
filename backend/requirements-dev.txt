@@ -61,6 +61,11 @@ pillow==13.0.0
 playwright==1.65.2
 python-slugify==8.0.4  # tests/e2e/trace_capture.py names trace folders the way pytest-playwright does
 
+# NVML bindings (NVIDIA's official package, BSD-3-Clause) for the paper benchmark's GPU sampler
+# (scripts/bench_parallel/gpu_telemetry.py): per-process VRAM and the device energy counter. Venv
+# only; no app code and no image imports it.
+nvidia-ml-py==13.615.71
+
 # Development Utilities
 ipython==9.18.1  # Enhanced Python shell
 ipdb==0.13.13  # IPython debugger

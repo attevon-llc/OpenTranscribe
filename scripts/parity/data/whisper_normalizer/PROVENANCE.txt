@@ -1,0 +1,9 @@
+english.json: the English spelling map of OpenAI Whisper's EnglishTextNormalizer.
+Source:   https://github.com/openai/whisper/blob/ea1c266709125f68a89acdc0c6ddbde6773eb0ed/whisper/normalizers/english.json
+Commit:   ea1c266709125f68a89acdc0c6ddbde6773eb0ed (2023-01-18, the last commit that changed the file)
+sha256:   6607f948be9824d2e1b2fa2223cd94c06c45afa4e05ea0e3d5e1f2bdffde2465
+Licence:  MIT, Copyright (c) 2022 OpenAI (LICENSE in this directory, same commit)
+Used by:  scripts/score_asr_parity.py --normalizer whisper, through
+          transformers.models.whisper.english_normalizer.EnglishTextNormalizer (Radford et al. 2023, 4.1).
+Changes:  none; the bytes are the upstream file. Never edit it: a different map is a different metric.
+          test_paper_scorer_options.py checks the sha256 above.

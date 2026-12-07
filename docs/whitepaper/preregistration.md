@@ -88,3 +88,33 @@ the host (a failed preflight, a wrong system), recorded as such with its reason.
 ## Amendment log
 
 None yet.
+
+## Open items before T-1 (2026-12-07; no hypothesis, test, margin or bar above is changed)
+
+Found while bringing the paper to the v0.8.0 code (lane PAPER). Each is decided by the coordinator or
+the owner and written into this file **before** the first timing window; until then this file stays a
+draft and its hash is not quoted. The paper lists them in its deviations section.
+
+1. **Evaluation sets.** The table above fixes AMI-8 and ICSI-4 (the one-night compressed design).
+   Owner decision O-2 approved the full AMI test split (16 meetings, 9.06 h) and ICSI s8 (8 meetings,
+   8.03 h), and the run was moved to after all v0.8.0 coding, which removes the one-night limit.
+   Decide which family carries H2: (a) keep AMI-8 + ICSI-4 and report the other halves as a secondary,
+   pre-declared extension, or (b) replace the family with AMI-16 + ICSI-8 by a dated revision of the
+   table before T-1. Either way the choice is written here before any accuracy leg is scored.
+2. **v0.7.0 pin.** The table pins A/B to image `fba117751168`, but the driver starts a development build
+   of `b4df535d1` (same ML path, as the baseline-3 v0.7.0 run did). Either the driver gains a path that
+   runs the published image, or the pin is restated as "dev build of `b4df535d1`, image id recorded in
+   every run file".
+3. **Parakeet arm C-pk** (owner decision O-9, optional fourth arm) has no hypothesis here. If it runs,
+   its results are exploratory and are labelled so; adding a hypothesis for it is a revision of this
+   file before T-1, not after.
+4. **"v0.8.0 as shipped".** v0.8.0 routes confidently identified English audio to Parakeet by default
+   (`engine/crates/ot-engine-server/src/asr/family.rs`, row 4). System C pins Whisper so A, B and C
+   share the ASR model; the paper must not call C "v0.8.0 as shipped" for English.
+5. **Live and playback measurements** (first-word latency, concurrent live sessions, playback transcode)
+   are added to the paper as descriptive results with no hypothesis. The plan (section 1) had excluded
+   live transcription; nothing here makes a claim about it beyond the measured values.
+6. **Sampling.** O-7 approved `nvidia-ml-py`, but it is not installed; the protocol above (sampled
+   `nvidia-smi`, about 0.3 s) is what runs, and energy stays labelled as sampled.
+7. **Blockers.** The runbook (`docs/whitepaper/RUNBOOK.md`, section 1) lists defects that make C, A
+   and B-fp16 legs fail today; none changes a hypothesis, but no leg starts until they are fixed.

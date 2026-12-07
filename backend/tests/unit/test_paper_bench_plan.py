@@ -12,6 +12,7 @@ _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
+from paper_bench import admin
 from paper_bench import cli
 from paper_bench import plan
 from paper_bench import run
@@ -62,13 +63,16 @@ def test_system_c_starts_a_fresh_engine_stack_on_gpu_one():
 def test_system_a_has_no_sidecar_and_names_the_pytorch_diarizer():
     start = plan.stack_up_steps(SYSTEMS["A"], Path("/wt/paper-v070"))[0]
     assert "--no-diar-native" in start.argv
-    assert start.env == {"ENGINE_DIARIZER_BACKEND": "pyannote"}
+    assert SYSTEMS["A"].env_file["ENGINE_DIARIZER_BACKEND"] == "pyannote"
     assert "--no-diar-native" not in plan.stack_up_steps(SYSTEMS["B"], Path("/wt"))[0].argv
 
 
 def test_b_fp16_differs_from_b_only_in_the_compute_type():
     b, f = SYSTEMS["B"], SYSTEMS["B-fp16"]
-    assert f.start_env == {"WHISPER_COMPUTE_TYPE": "float16"} and b.start_env == {}
+    assert (
+        f.env_file["WHISPER_COMPUTE_TYPE"] == "float16"
+        and b.env_file["WHISPER_COMPUTE_TYPE"] is None
+    )
     assert (f.start_flags, f.bench_flags, f.diarization_provider) == (
         b.start_flags,
         b.bench_flags,
@@ -78,28 +82,36 @@ def test_b_fp16_differs_from_b_only_in_the_compute_type():
 
 def test_the_environment_probe_refuses_a_system_that_is_not_what_it_claims():
     spec = SYSTEMS["B-fp16"]
-    observed = plan.parse_env_probe("ENGINE_DIARIZER_BACKEND=native\nWHISPER_COMPUTE_TYPE=\n")
+    observed = plan.parse_env_probe(
+        "ENGINE_DIARIZER_BACKEND=native\nENGINE_DIARIZER_REQUIRE_SIDECAR=true\nWHISPER_COMPUTE_TYPE=\n"
+    )
     bad = plan.check_env(spec, observed)
     assert len(bad) == 1 and "WHISPER_COMPUTE_TYPE" in bad[0] and "float16" in bad[0]
     assert (
         plan.check_env(
-            spec, {"ENGINE_DIARIZER_BACKEND": "native", "WHISPER_COMPUTE_TYPE": "float16"}
+            spec,
+            {
+                "ENGINE_DIARIZER_BACKEND": "native",
+                "ENGINE_DIARIZER_REQUIRE_SIDECAR": "true",
+                "WHISPER_COMPUTE_TYPE": "float16",
+            },
         )
         == []
     )
 
 
-def test_bench_step_is_a_sequential_upload_pass_keeping_uploads_and_asks_the_engine_for_c():
+def test_bench_step_is_a_sequential_upload_pass_keeping_uploads_and_asks_for_whisper_native_on_c():
     step = plan.bench_step(
         SYSTEMS["C"], Path("c.json"), Path("/a"), Path("/o"), label="L", total_audio_s=1000
     )
     for flag in ("--upload", "--keep-uploads", "--sequential"):
         assert flag in step.argv
     assert step.argv[step.argv.index("--gpu-id") + 1] == "1"
-    assert step.argv[step.argv.index("--pipeline-backend") + 1] == "engine"
+    assert step.argv[step.argv.index("--asr-family") + 1] == "whisper"
+    assert step.argv[step.argv.index("--asr-runtime") + 1] == "native"
     assert step.sampled and step.env["COMPOSE_PROJECT_NAME"] == "otfresh-ppc"
     assert (
-        "--pipeline-backend"
+        "--asr-family"
         not in plan.bench_step(
             SYSTEMS["B"], Path("c"), Path("/a"), Path("/o"), label="L", total_audio_s=1
         ).argv
@@ -114,6 +126,9 @@ def test_scores_cover_asr_and_der_against_segment_and_word_references():
     )
     assert len(got) == 3
     assert "--whisper-spelling" in got[0].argv
+    assert got[0].argv[got[0].argv.index("--tcpwer-collar") + 1] == "5"
+    default = plan.score_steps(SYSTEMS["C"], group, Path("/h"), Path("/refs"), paths, _MAIN, None)
+    assert "--whisper-spelling" not in default[0].argv and "whisper" in default[0].argv
     assert (
         "--ref-turns" not in got[1].argv
         and got[2].argv[got[2].argv.index("--ref-turns") + 1] == "words"
@@ -212,9 +227,145 @@ def test_cli_run_and_window_dry_runs_exit_zero_and_unknown_legs_exit_two(capsys)
 def test_cli_schedule_prints_seeded_orders(capsys):
     assert cli.main(["schedule", "--window", "W1"]) == 0
     doc = json.loads(capsys.readouterr().out)
-    assert [s["system"] for s in doc["sessions"]] == list(schedule.WINDOWS["W1"])
+    assert [s["system"] for s in doc["sessions"]] == ["C", "B", "A"]
     assert [p["kind"] for p in doc["sessions"][0]["passes"]] == ["warmup", "timed", "timed"]
 
 
 def test_every_timing_leg_names_a_known_system():
     assert set(TIMING_LEGS.values()) == set(SYSTEMS)
+
+
+def test_forced_alignment_is_switched_on_after_the_stack_is_up_and_off_before_it_stops():
+    lines: list[str] = []
+    opts = run.Options(dry_run=True, window_id="w6", forced_alignment=("en",), only=("IS1009a",))
+    assert run.timing_session("W1", "C", opts, lines.append) == 0
+    text = "\n".join(lines).replace("'", "")
+    assert text.count("forced-alignment --languages en") == 1
+    assert text.count("forced-alignment --reset") == 1
+    order = [
+        text.index(x)
+        for x in (
+            "opentr.sh start dev --fresh ppc",
+            "forced-alignment --languages en",
+            "benchmark_parallel.py",
+            "forced-alignment --reset",
+            "opentr.sh stop --fresh ppc",
+        )
+    ]
+    assert order == sorted(order)
+    assert "/T-C-align/" in text and "T-C-align-W1-warmup0" in text
+
+
+def test_forced_alignment_is_ignored_for_a_v070_system_and_the_leg_keeps_its_name():
+    lines: list[str] = []
+    opts = run.Options(dry_run=True, window_id="w6", forced_alignment=("en",), only=("IS1009a",))
+    assert run.timing_session("W1", "B", opts, lines.append) == 0
+    text = "\n".join(lines)
+    assert "forced-alignment" not in text and "/T-B/" in text
+
+
+def test_forced_alignment_command_sets_and_resets_through_the_admin_api(monkeypatch, capsys):
+    calls: list[tuple[str, str, object]] = []
+
+    def fake(method, path, body=None):
+        calls.append((method, path, body))
+        return type("R", (), {"json": lambda self: {"forced_alignment_languages": "en,de"}})()
+
+    monkeypatch.setattr(admin, "_call", fake)
+    assert cli.main(["forced-alignment", "--languages", "en,de"]) == 0
+    assert cli.main(["forced-alignment", "--reset"]) == 0
+    assert calls == [
+        ("POST", "/api/admin/engine-settings/update", {"forced_alignment_languages": "en,de"}),
+        ("DELETE", "/api/admin/engine-settings/forced_alignment_languages", None),
+    ]
+    assert "en,de" in capsys.readouterr().out
+
+    def refuse(*_a, **_k):
+        raise admin.AdminError("down")
+
+    monkeypatch.setattr(admin, "_call", refuse)
+    assert cli.main(["forced-alignment", "--reset"]) == admin.EXIT_UNREACHABLE
+
+
+def _session_lines(window: str, system, **over) -> str:
+    lines: list[str] = []
+    opts = run.Options(dry_run=True, window_id="d", **over)
+    assert run.timing_session(window, system, opts, lines.append) == 0
+    return "\n".join(lines).replace("'", "")
+
+
+def test_concurrency_session_dispatches_chunks_of_c_files_without_the_sequential_flag():
+    text = _session_lines("W11", "C")
+    calls = [line for line in text.splitlines() if "benchmark_parallel.py" in line]
+    # warm-up at 4 (2 chunks), timed at 4 (2 chunks), timed at 8 (1 chunk)
+    assert len(calls) == 5
+    assert (
+        sum("--batches 4" in c for c in calls) == 4 and sum("--batches 8" in c for c in calls) == 1
+    )
+    assert not any("--sequential" in c for c in calls)
+    assert text.count("[python] write-run-") == 3 and "C-C-W11-timed" in text
+
+
+def test_the_t8_set_spans_three_audio_roots_so_the_pass_reads_through_symlinks():
+    text = _session_lines("W7", "C")
+    assert "[python] audio-links-audio (8 symlinks)" in text
+    assert text.index("audio-links") < text.index("opentr.sh start")
+    assert "--audio-dir" in text and "/audio " in text
+
+
+def test_a_set_on_one_audio_root_is_read_in_place():
+    assert "audio-links" not in _session_lines("W1", "C")
+
+
+def test_the_8_gb_session_passes_the_budget_through_and_proves_it_inside_the_engine():
+    session = schedule.WINDOWS["W12"].sessions[1]
+    text = _session_lines("W12", session)
+    assert session.leg == "M-2-8g" and text.count("--fresh ppc config check") == 1
+    assert "/M-2-12g/" not in text
+    assert "OT_ENGINE__GPU__VRAM_BUDGET_MB=7812" in text and "ENGINE_RESERVED_EXTERNAL_MB=0" in text
+    assert "verify-env-env_probe_engine" in text
+    plain = _session_lines("W12", schedule.WINDOWS["W12"].sessions[0])
+    assert "VRAM_BUDGET" not in plain and "/M-2-12g/" in plain
+
+
+def test_every_window_lists_in_a_dry_run_through_the_cli(capsys):
+    for number in (1, 2, 7, 8, 9, 10, 11, 12):
+        assert cli.main(["window", "--window", f"W{number}", "--dry-run"]) == 0, number
+    out = capsys.readouterr().out
+    assert "SKIP" not in out and out.count("opentr.sh start dev --fresh") >= 14
+
+
+def test_the_run_file_records_concurrency_and_the_cap():
+    doc = {
+        "schema": "ot-paper-run/v1",
+        "leg": "M-2-8g",
+        "window_id": "w",
+        "pass": {
+            "index": 1,
+            "kind": "timed",
+            "order_seed": 1,
+            "order": ["a"],
+            "concurrency": 4,
+            "batch_wall_s": [10.0, 12.5],
+            "start_utc": "a",
+            "end_utc": "b",
+        },
+        "system": {"id": "C", "code_commit": "abcdef0123"},
+        "identity": {"commit": "abcdef0123", "gpu": {"index": 1}},
+        "gpu": {"index": 1, "pci_bus_id": "x", "emulated": True, "budget_cap_mb": 7812},
+        "preflight": {"ok": True},
+        "files": [{"recording_id": "a", "duration_s": 1.0, "status": "completed", "wall_s": 0.1}],
+        "raw": {"dir": "/r"},
+    }
+    from paper_bench import schema
+
+    run_doc = schema.validate_run(doc)
+    assert run_doc.pass_.concurrency == 4 and run_doc.gpu.budget_cap_mb == 7812
+
+
+def test_list_names_every_window_and_session(capsys):
+    assert cli.main(["list"]) == 0
+    out = capsys.readouterr().out
+    for number in range(1, 14):
+        assert f"W{number} " in out
+    assert "M-2-8g on C" in out and "A-pk" in out

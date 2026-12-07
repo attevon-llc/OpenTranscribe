@@ -19,6 +19,8 @@ normaliser (``transformers.models.whisper.english_normalizer.EnglishTextNormaliz
 spelling map pinned by the caller) is applied to the whole cropped reference and hypothesis text.
 It is the only column to compare with published Whisper numbers (Radford et al. 2023, section 4.1);
 the repo's own normalisation stays the default for every gate.
+
+``tcpwer`` (optional, ``--tcpwer-collar S``): the time-constrained cpWER of ``parity/tcpwer.py``.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from parity import report
+from parity import report, tcpwer
 from parity._reuse import diarization_metrics
 from parity.align import align_words, timing_deltas
 from parity.normalize import Token, tokenize
@@ -65,6 +67,8 @@ class AsrCounts:
     substitutions: int
     whisper_errors: int = 0
     whisper_ref_words: int = 0
+    tcp_errors: int = 0
+    tcp_length: int = 0
     start_deltas: list[float] = field(default_factory=list)
     end_deltas: list[float] = field(default_factory=list)
     region: tuple[float, float] = (0.0, 0.0)
@@ -135,12 +139,18 @@ def _whisper_wer_counts(
 
 
 def count_recording(
-    ref: Reference, hyp: Hypothesis, whisper_normalizer: Callable[[str], str] | None = None
+    ref: Reference,
+    hyp: Hypothesis,
+    whisper_normalizer: Callable[[str], str] | None = None,
+    tcp_collar_s: float | None = None,
 ) -> AsrCounts:
     """Score one recording: crop to the effective region, align, count."""
     ref_tokens, hyp_tokens, region = _tokens(ref, hyp)
     whisper_errors, whisper_ref = (
         _whisper_wer_counts(ref, hyp, region, whisper_normalizer) if whisper_normalizer else (0, 0)
+    )
+    tcp_errors, tcp_length = (
+        tcpwer.tcp_counts(ref_tokens, hyp_tokens, tcp_collar_s) if tcp_collar_s else (0, 0)
     )
     pairs = align_words(ref_tokens, hyp_tokens)
     starts, ends = timing_deltas(ref_tokens, hyp_tokens, pairs)
@@ -164,6 +174,8 @@ def count_recording(
         substitutions=substitutions,
         whisper_errors=whisper_errors,
         whisper_ref_words=whisper_ref,
+        tcp_errors=tcp_errors,
+        tcp_length=tcp_length,
     )
 
 
@@ -228,6 +240,11 @@ def summarize(
     if whisper_ref:
         out['wer_whisper'] = report.metric(
             _rate(sum(c.whisper_errors for c in counts), whisper_ref), whisper_ref
+        )
+    tcp_length = sum(c.tcp_length for c in counts)
+    if tcp_length:
+        out['tcpwer'] = report.metric(
+            _rate(sum(c.tcp_errors for c in counts), tcp_length), tcp_length
         )
     # The WER split by kind, each over the reference words, so the three add up to ``wer``.
     for kind in ('insertion', 'deletion', 'substitution'):

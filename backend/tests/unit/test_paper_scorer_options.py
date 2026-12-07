@@ -23,6 +23,8 @@ from parity import asr_metrics
 from parity import diar_metrics
 from parity import schema
 
+_PINNED_SHA256 = "6607f948be9824d2e1b2fa2223cd94c06c45afa4e05ea0e3d5e1f2bdffde2465"
+
 
 def _w(text: str, start: float | None, end: float | None, speaker: str) -> dict[str, Any]:
     return {"w": text, "start": start, "end": end, "speaker": speaker}
@@ -188,7 +190,8 @@ def test_whisper_normaliser_equates_spellings_the_repo_normaliser_scores_as_erro
     assert normed["wer"] == plain["wer"]
 
 
-def test_whisper_normaliser_cli_needs_a_spelling_map(tmp_path: Path) -> None:
+def _one_word_pair(tmp_path: Path) -> list[str]:
+    """Write one reference and one matching hypothesis; return the scorer's common arguments."""
     ref_dir, hyp_dir = tmp_path / "ref", tmp_path / "hyp"
     ref_dir.mkdir()
     hyp_dir.mkdir()
@@ -219,7 +222,14 @@ def test_whisper_normaliser_cli_needs_a_spelling_map(tmp_path: Path) -> None:
             }
         )
     )
-    assert score_asr_parity.main([*base, "--normalizer", "whisper"]) == 2
+    return base
+
+
+def test_whisper_normaliser_cli_defaults_to_the_pinned_spelling_map(tmp_path: Path) -> None:
+    base = _one_word_pair(tmp_path)
+    assert score_asr_parity.main([*base, "--normalizer", "whisper"]) == 0
+    pinned = json.loads((tmp_path / "o.json").read_text())["options"]
+    assert pinned["whisper_spelling_sha256"] == _PINNED_SHA256
     spelling = tmp_path / "english.json"
     spelling.write_text(json.dumps(_SPELLING))
     assert (
@@ -229,5 +239,55 @@ def test_whisper_normaliser_cli_needs_a_spelling_map(tmp_path: Path) -> None:
         == 0
     )
     doc = json.loads((tmp_path / "o.json").read_text())
-    assert doc["options"] == {"normalizer": "whisper"}
+    assert doc["options"]["normalizer"] == "whisper"
+    assert doc["options"]["whisper_spelling_sha256"] != _PINNED_SHA256
     assert doc["aggregate"]["wer_whisper"]["value"] == 0.0
+
+
+def test_the_vendored_whisper_spelling_map_is_the_upstream_file_with_its_licence() -> None:
+    import hashlib
+
+    data = _SCRIPTS_DIR / "parity" / "data" / "whisper_normalizer"
+    assert hashlib.sha256((data / "english.json").read_bytes()).hexdigest() == _PINNED_SHA256
+    assert "MIT License" in (data / "LICENSE").read_text()
+    provenance = (data / "PROVENANCE.txt").read_text()
+    assert _PINNED_SHA256 in provenance and "ea1c266709125f68a89acdc0c6ddbde6773eb0ed" in provenance
+    assert data / "english.json" == score_asr_parity.PINNED_SPELLING
+    normalise = score_asr_parity.whisper_normalizer(score_asr_parity.PINNED_SPELLING)
+    assert normalise("Mr. Smith had 20mm, colour") == "mister smith had 20 mm color"
+
+
+def _timed(words: list[tuple[str, float, str]]) -> list[dict[str, Any]]:
+    return [_w(text, t, t + 0.4, spk) for text, t, spk in words]
+
+
+def test_tcpwer_counts_a_word_outside_the_collar_as_an_error_that_wer_does_not() -> None:
+    ref = _ref(_timed([("hello", 0.0, "A"), ("world", 1.0, "A"), ("again", 2.0, "A")]))
+    late = schema.parse_hypothesis(
+        {
+            "schema": "ot-parity-hyp/v1",
+            "recording_id": "REC1",
+            "system": "unit",
+            "system_meta": {},
+            "audio_sha256": None,
+            "duration_s": 30.0,
+            "words": _timed([("hello", 0.0, "1"), ("world", 1.0, "1"), ("again", 9.0, "1")]),
+            "turns": [],
+        }
+    )
+    counts = asr_metrics.count_recording(ref, late, None, 5.0)
+    plain = asr_metrics.count_recording(ref, late)
+    assert (counts.tcp_errors, counts.tcp_length) == (2, 3)
+    assert plain.wer_errors == 0 and "tcpwer" not in asr_metrics.summarize([plain])
+    agg = asr_metrics.summarize([counts])
+    assert agg["tcpwer"]["value"] == pytest.approx(2 / 3, abs=1e-6) and agg["tcpwer"]["n"] == 3
+    assert agg["cpwer"]["value"] == 0.0
+
+
+def test_tcpwer_option_is_recorded_and_off_by_default(tmp_path: Path) -> None:
+    base = _one_word_pair(tmp_path)
+    assert score_asr_parity.main(base) == 0
+    assert "tcpwer" not in json.loads((tmp_path / "o.json").read_text())["aggregate"]
+    assert score_asr_parity.main([*base, "--tcpwer-collar", "5"]) == 0
+    doc = json.loads((tmp_path / "o.json").read_text())
+    assert doc["options"] == {"tcpwer_collar_s": 5.0} and doc["aggregate"]["tcpwer"]["value"] == 0.0

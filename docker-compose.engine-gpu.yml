@@ -27,6 +27,9 @@ services:
       # Bare entry on purpose: unset means the key is absent, so the profile's value stands;
       # `:-` would define it empty.
       - OT_ENGINE__GPU__RESERVED_EXTERNAL_MB
+      # Also bare: set only to emulate a smaller card (the paper's 8 GB legs); unset, the profile's
+      # vram_budget_mb stands.
+      - OT_ENGINE__GPU__VRAM_BUDGET_MB
       # The card the engine must run on and the cards it must never open, as PCI bus ids that
       # opentr.sh reads from nvidia-smi for ENGINE_GPU_DEVICE_ID and OT_FORBIDDEN_GPUS. The engine
       # proves the card it opened by identity and refuses a different one (config `[gpu] declared`

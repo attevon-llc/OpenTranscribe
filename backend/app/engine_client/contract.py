@@ -181,14 +181,25 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         ),
         "media.thumbnail",
     ),
-    **_same(
-        "RenderRequest",
-        ("file_ref", "source", "audio_stream_index", "bitrate_kbps"),
-        "media.rendition",
-    ),
+    # A render's kind names its feature; the fields every kind shares need none of their own.
+    **_same("RenderRequest", ("file_ref", "source", "audio_stream_index"), None),
+    f"{_PKG}.RenderRequest.bitrate_kbps": "media.rendition",
+    f"{_PKG}.RenderRequest.kind": {
+        "RENDER_KIND_UNSPECIFIED": None,
+        "RENDER_KIND_PLAYBACK_AAC": "media.rendition",
+        "RENDER_KIND_WAV_16K_MONO": "media.wav",
+    },
+    **_same("StitchRequest", ("parts", "extension"), "media.stitch"),
+    **_same("WaveformRequest", ("file_ref", "source", "audio_stream_index"), "media.waveform"),
     **{
         f"{_PKG}.{message}.{name}": None
-        for message in ("MediaProbeRequest", "ThumbnailRequest", "RenderRequest")
+        for message in (
+            "MediaProbeRequest",
+            "ThumbnailRequest",
+            "RenderRequest",
+            "StitchRequest",
+            "WaveformRequest",
+        )
         for name in ("deadline_s", "required_features")
     },
     **{
@@ -220,6 +231,8 @@ EngineRequest = (
     | pb.MediaProbeRequest
     | pb.ThumbnailRequest
     | pb.RenderRequest
+    | pb.StitchRequest
+    | pb.WaveformRequest
 )
 
 

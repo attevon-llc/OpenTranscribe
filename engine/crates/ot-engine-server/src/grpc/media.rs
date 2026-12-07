@@ -1,4 +1,5 @@
-//! The `Media` service over the shared media child: `Probe`, `Thumbnail`, `Render`.
+//! The `Media` service over the shared media child: `Probe`, `Thumbnail`, `Render`, `Stitch`,
+//! `Waveform`.
 //!
 //! Each RPC checks `required_features`, waits for the ffmpeg check, opens the source the way a
 //! job does (scratch path or presigned URL, through the URL fence), and runs one recipe in the
@@ -8,9 +9,10 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
-use futures_util::Stream;
+use futures_util::{Stream, StreamExt as _};
 use ot_engine_audio::errors::DecodeError;
-use ot_engine_audio::ffmpeg::args::{RenditionSpec, ThumbnailSpec};
+use ot_engine_audio::ffmpeg::args::{RenditionSpec, StitchSpec, ThumbnailSpec};
+use ot_engine_audio::ffmpeg::ffprobe::StreamInfo;
 use ot_engine_audio::ffmpeg::log::StreamKind;
 use ot_engine_audio::ffmpeg::media;
 use ot_engine_audio::ingest::IngestError;
@@ -26,8 +28,15 @@ use crate::ingest::audio::AudioIngest;
 use crate::ingest::invalid;
 use crate::state::Features;
 
-/// Largest rendition, bytes (a 24-hour recording at 320 kb/s).
+/// Largest rendition or WAV, bytes (a 24-hour recording at 320 kb/s; 16 kHz mono s16 is 2.8 GB
+/// a day).
 const MAX_RENDITION_BYTES: u64 = 4 << 30;
+
+/// Largest stitched file, bytes.
+const MAX_STITCH_BYTES: u64 = 64 << 30;
+
+/// Parts of one stitch.
+const MAX_STITCH_PARTS: usize = 256;
 
 /// The service.
 pub struct MediaGrpc {
@@ -105,7 +114,39 @@ fn stream_kind(kind: StreamKind) -> pb::MediaStreamKind {
     }
 }
 
+fn probe_stream(s: StreamInfo) -> pb::MediaStream {
+    pb::MediaStream {
+        kind: stream_kind(s.kind).into(),
+        index: s.index,
+        codec: s.codec,
+        sample_rate: s.sample_rate,
+        channels: s.channels,
+        bits_per_sample: s.bits_per_sample,
+        width: s.width,
+        height: s.height,
+        frame_rate: s.frame_rate,
+        frame_count: s.frame_count,
+        duration_s: s.duration_s,
+        bit_rate: s.bit_rate,
+        is_default: s.is_default,
+        tags: s.tags.into_iter().collect(),
+    }
+}
+
+fn probe_response(info: media::MediaInfo) -> pb::MediaProbeResponse {
+    pb::MediaProbeResponse {
+        major_brand: info.major_brand().map(str::to_owned),
+        format_name: info.format_name,
+        duration_s: info.duration_s,
+        streams: info.streams.into_iter().map(probe_stream).collect(),
+        format_long_name: info.format_long_name,
+        bit_rate: info.bit_rate,
+        tags: info.tags.into_iter().collect(),
+    }
+}
+
 type RenditionStream = Pin<Box<dyn Stream<Item = Result<pb::RenderResponse, Status>> + Send>>;
+type StitchStream = Pin<Box<dyn Stream<Item = Result<pb::StitchResponse, Status>> + Send>>;
 type RedactStream = Pin<Box<dyn Stream<Item = Result<pb::JobEvent, Status>> + Send>>;
 
 /// Streams the rendition file in chunks; the last chunk carries its size and SHA-256. The file
@@ -179,10 +220,26 @@ where
     ))
 }
 
+/// The same chunks, as `Stitch` answers them.
+fn stitch_stream<P>(path: P, chunk_bytes: usize) -> StitchStream
+where
+    P: AsRef<std::path::Path> + Send + Sync + 'static,
+{
+    Box::pin(rendition_stream(path, chunk_bytes).map(|item| {
+        item.map(|c| pb::StitchResponse {
+            data: c.data,
+            last: c.last,
+            bytes: c.bytes,
+            sha256: c.sha256,
+        })
+    }))
+}
+
 #[tonic::async_trait]
 impl pb::media_server::Media for MediaGrpc {
     type RedactStream = RedactStream;
     type RenderStream = RenditionStream;
+    type StitchStream = StitchStream;
 
     async fn redact(
         &self,
@@ -204,21 +261,7 @@ impl pb::media_server::Media for MediaGrpc {
         let info = media::probe(self.ingest.runner(), source, limits)
             .await
             .map_err(|e| self.decode_status(e))?;
-        Ok(Response::new(pb::MediaProbeResponse {
-            format_name: info.format_name,
-            major_brand: info.major_brand,
-            duration_s: info.duration_s,
-            streams: info
-                .streams
-                .into_iter()
-                .map(|s| pb::MediaStream {
-                    kind: stream_kind(s.kind).into(),
-                    codec: s.codec,
-                    sample_rate: s.sample_rate,
-                    channels: s.channels,
-                })
-                .collect(),
-        }))
+        Ok(Response::new(probe_response(info)))
     }
 
     async fn thumbnail(
@@ -259,31 +302,113 @@ impl pb::media_server::Media for MediaGrpc {
         request: Request<pb::RenderRequest>,
     ) -> Result<Response<Self::RenderStream>, Status> {
         let r = request.into_inner();
-        if r.bitrate_kbps == 0 || r.bitrate_kbps > 512 {
+        let kind = r.kind();
+        if kind == pb::RenderKind::Unspecified {
+            return Err(self.status(&invalid("kind is required")));
+        }
+        if kind == pb::RenderKind::PlaybackAac && (r.bitrate_kbps == 0 || r.bitrate_kbps > 512) {
             return Err(self.status(&invalid("bitrate_kbps must be 1..=512")));
         }
         let (source, limits) = self
             .prepare(&r.required_features, r.source.as_ref(), r.deadline_s)
             .await?;
         let track = r.audio_stream_index.unwrap_or(0);
-        // The probe decides what v0.7.0 decided from ffprobe: stereo above two channels, 48 kHz
-        // above 48 kHz.
-        let info = media::probe(self.ingest.runner(), Arc::clone(&source), limits)
+        let path = if kind == pb::RenderKind::Wav16kMono {
+            media::wav(
+                self.ingest.runner(),
+                source,
+                track,
+                MAX_RENDITION_BYTES,
+                limits,
+            )
             .await
-            .map_err(|e| self.decode_status(e))?;
-        let audio = info.audio(track);
-        let spec = RenditionSpec {
-            audio_stream: track,
-            bitrate_kbps: r.bitrate_kbps,
-            downmix_to_stereo: audio.and_then(|a| a.channels).is_some_and(|c| c > 2),
-            resample_to_48k: audio
-                .and_then(|a| a.sample_rate)
-                .is_some_and(|s| s > 48_000),
-            max_bytes: MAX_RENDITION_BYTES,
-        };
-        let path = media::render(self.ingest.runner(), source, &spec, limits)
-            .await
-            .map_err(|e| self.decode_status(e))?;
+        } else {
+            // The probe decides what v0.7.0 decided from ffprobe: stereo above two channels,
+            // 48 kHz above 48 kHz.
+            let info = media::probe(self.ingest.runner(), Arc::clone(&source), limits)
+                .await
+                .map_err(|e| self.decode_status(e))?;
+            let audio = info.audio(track);
+            let spec = RenditionSpec {
+                audio_stream: track,
+                bitrate_kbps: r.bitrate_kbps,
+                downmix_to_stereo: audio.and_then(|a| a.channels).is_some_and(|c| c > 2),
+                resample_to_48k: audio
+                    .and_then(|a| a.sample_rate)
+                    .is_some_and(|s| s > 48_000),
+                max_bytes: MAX_RENDITION_BYTES,
+            };
+            media::render(self.ingest.runner(), source, &spec, limits).await
+        }
+        .map_err(|e| self.decode_status(e))?;
         Ok(Response::new(rendition_stream(path, self.chunk_bytes)))
+    }
+
+    async fn stitch(
+        &self,
+        request: Request<pb::StitchRequest>,
+    ) -> Result<Response<Self::StitchStream>, Status> {
+        let r = request.into_inner();
+        if r.parts.is_empty() || r.parts.len() > MAX_STITCH_PARTS {
+            return Err(self.status(&invalid("parts must hold 1..=256 sources")));
+        }
+        self.features.require(&r.required_features)?;
+        self.ingest
+            .ensure_verified()
+            .await
+            .map_err(|e| self.status(&e))?;
+        let deadline = crate::grpc::convert::deadline(r.deadline_s);
+        let limits = self.ingest.limits(deadline);
+        let mut paths = Vec::with_capacity(r.parts.len());
+        let mut infos = Vec::with_capacity(r.parts.len());
+        for part in &r.parts {
+            let (source, path) = self
+                .ingest
+                .open_scratch_part(part, deadline)
+                .await
+                .map_err(|e| self.status(&e))?;
+            infos.push(
+                media::probe(self.ingest.runner(), source, limits)
+                    .await
+                    .map_err(|e| self.decode_status(e))?,
+            );
+            paths.push(path);
+        }
+        let spec = StitchSpec::new(&r.extension, media::can_copy(&infos), MAX_STITCH_BYTES)
+            .ok_or_else(|| {
+                self.status(&invalid(
+                    "extension must be 1 to 8 lowercase letters or digits",
+                ))
+            })?;
+        let path = media::stitch(self.ingest.runner(), &paths, &spec, limits)
+            .await
+            .map_err(|e| self.decode_status(e))?;
+        Ok(Response::new(stitch_stream(path, self.chunk_bytes)))
+    }
+
+    async fn waveform(
+        &self,
+        request: Request<pb::WaveformRequest>,
+    ) -> Result<Response<pb::WaveformResponse>, Status> {
+        let r = request.into_inner();
+        self.features.require(&r.required_features)?;
+        self.ingest
+            .ensure_verified()
+            .await
+            .map_err(|e| self.status(&e))?;
+        let source = r
+            .source
+            .as_ref()
+            .ok_or_else(|| self.status(&invalid("source is required")))?;
+        let deadline = crate::grpc::convert::deadline(r.deadline_s);
+        let (waveform, audio_duration_s) = self
+            .ingest
+            .waveform(source, r.audio_stream_index.unwrap_or(0), deadline)
+            .await
+            .map_err(|e| self.status(&e))?;
+        Ok(Response::new(pb::WaveformResponse {
+            waveform: waveform.into_iter().collect(),
+            audio_duration_s,
+        }))
     }
 }

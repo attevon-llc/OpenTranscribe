@@ -396,6 +396,16 @@ class MediaStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.FromString,
                 _registered_method=True)
+        self.Stitch = channel.unary_stream(
+                '/ot_engine.v1.Media/Stitch',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchResponse.FromString,
+                _registered_method=True)
+        self.Waveform = channel.unary_unary(
+                '/ot_engine.v1.Media/Waveform',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformResponse.FromString,
+                _registered_method=True)
 
 
 class MediaServicer:
@@ -410,8 +420,9 @@ class MediaServicer:
         raise NotImplementedError('Method not implemented!')
 
     def Probe(self, request, context):
-        """The container header of a recording (ffprobe's role in v0.7.0): format, brand, duration and
-        streams. Feature `media.probe`.
+        """The container header of a recording (ffprobe's role in v0.7.0): format, tags, duration and
+        every stream with its codec, size, rates and tags, read by `ffprobe -of json` in the
+        sandboxed child. Feature `media.probe`.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -427,9 +438,27 @@ class MediaServicer:
         raise NotImplementedError('Method not implemented!')
 
     def Render(self, request, context):
-        """An AAC/M4A playback rendition of one audio track, streamed in chunks of at most
-        `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. Feature
-        `media.rendition`.
+        """One file the engine writes from one audio track, streamed in chunks of at most
+        `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. `kind` picks the
+        file: an AAC/M4A playback rendition (feature `media.rendition`) or a 16 kHz mono WAV
+        (feature `media.wav`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Stitch(self, request, context):
+        """Recordings joined in order into one file, by the concat demuxer: stream-copied when the
+        parts share their codecs, else re-encoded to H.264/AAC. Streamed as `Render` is. Feature
+        `media.stitch`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Waveform(self, request, context):
+        """The stored waveform peaks of one audio track, drawn from the decoded audio the way a job's
+        `return_waveform` draws them. Feature `media.waveform`.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -457,6 +486,16 @@ def add_MediaServicer_to_server(servicer, server):
                     servicer.Render,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.SerializeToString,
+            ),
+            'Stitch': grpc.unary_stream_rpc_method_handler(
+                    servicer.Stitch,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchResponse.SerializeToString,
+            ),
+            'Waveform': grpc.unary_unary_rpc_method_handler(
+                    servicer.Waveform,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -568,6 +607,60 @@ class Media:
             '/ot_engine.v1.Media/Render',
             app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Stitch(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_stream(
+            request,
+            target,
+            '/ot_engine.v1.Media/Stitch',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StitchRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StitchResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Waveform(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.Media/Waveform',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformResponse.FromString,
             options,
             channel_credentials,
             insecure,

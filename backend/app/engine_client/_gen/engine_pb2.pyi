@@ -94,6 +94,12 @@ class MediaStreamKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     MEDIA_STREAM_KIND_AUDIO: _ClassVar[MediaStreamKind]
     MEDIA_STREAM_KIND_VIDEO: _ClassVar[MediaStreamKind]
     MEDIA_STREAM_KIND_SUBTITLE: _ClassVar[MediaStreamKind]
+
+class RenderKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RENDER_KIND_UNSPECIFIED: _ClassVar[RenderKind]
+    RENDER_KIND_PLAYBACK_AAC: _ClassVar[RenderKind]
+    RENDER_KIND_WAV_16K_MONO: _ClassVar[RenderKind]
 PRIORITY_UNSPECIFIED: Priority
 PRIORITY_INTERACTIVE: Priority
 PRIORITY_BULK: Priority
@@ -149,6 +155,9 @@ MEDIA_STREAM_KIND_UNSPECIFIED: MediaStreamKind
 MEDIA_STREAM_KIND_AUDIO: MediaStreamKind
 MEDIA_STREAM_KIND_VIDEO: MediaStreamKind
 MEDIA_STREAM_KIND_SUBTITLE: MediaStreamKind
+RENDER_KIND_UNSPECIFIED: RenderKind
+RENDER_KIND_PLAYBACK_AAC: RenderKind
+RENDER_KIND_WAV_16K_MONO: RenderKind
 
 class S3Object(_message.Message):
     __slots__ = ("bucket", "key", "version_id")
@@ -766,28 +775,68 @@ class MediaProbeRequest(_message.Message):
     def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class MediaStream(_message.Message):
-    __slots__ = ("kind", "codec", "sample_rate", "channels")
+    __slots__ = ("kind", "codec", "sample_rate", "channels", "index", "bits_per_sample", "width", "height", "frame_rate", "frame_count", "duration_s", "bit_rate", "is_default", "tags")
+    class TagsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
     KIND_FIELD_NUMBER: _ClassVar[int]
     CODEC_FIELD_NUMBER: _ClassVar[int]
     SAMPLE_RATE_FIELD_NUMBER: _ClassVar[int]
     CHANNELS_FIELD_NUMBER: _ClassVar[int]
+    INDEX_FIELD_NUMBER: _ClassVar[int]
+    BITS_PER_SAMPLE_FIELD_NUMBER: _ClassVar[int]
+    WIDTH_FIELD_NUMBER: _ClassVar[int]
+    HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    FRAME_RATE_FIELD_NUMBER: _ClassVar[int]
+    FRAME_COUNT_FIELD_NUMBER: _ClassVar[int]
+    DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    BIT_RATE_FIELD_NUMBER: _ClassVar[int]
+    IS_DEFAULT_FIELD_NUMBER: _ClassVar[int]
+    TAGS_FIELD_NUMBER: _ClassVar[int]
     kind: MediaStreamKind
     codec: str
     sample_rate: int
     channels: int
-    def __init__(self, kind: _Optional[_Union[MediaStreamKind, str]] = ..., codec: _Optional[str] = ..., sample_rate: _Optional[int] = ..., channels: _Optional[int] = ...) -> None: ...
+    index: int
+    bits_per_sample: int
+    width: int
+    height: int
+    frame_rate: float
+    frame_count: int
+    duration_s: float
+    bit_rate: int
+    is_default: bool
+    tags: _containers.ScalarMap[str, str]
+    def __init__(self, kind: _Optional[_Union[MediaStreamKind, str]] = ..., codec: _Optional[str] = ..., sample_rate: _Optional[int] = ..., channels: _Optional[int] = ..., index: _Optional[int] = ..., bits_per_sample: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., frame_rate: _Optional[float] = ..., frame_count: _Optional[int] = ..., duration_s: _Optional[float] = ..., bit_rate: _Optional[int] = ..., is_default: _Optional[bool] = ..., tags: _Optional[_Mapping[str, str]] = ...) -> None: ...
 
 class MediaProbeResponse(_message.Message):
-    __slots__ = ("format_name", "major_brand", "duration_s", "streams")
+    __slots__ = ("format_name", "major_brand", "duration_s", "streams", "format_long_name", "bit_rate", "tags")
+    class TagsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
     FORMAT_NAME_FIELD_NUMBER: _ClassVar[int]
     MAJOR_BRAND_FIELD_NUMBER: _ClassVar[int]
     DURATION_S_FIELD_NUMBER: _ClassVar[int]
     STREAMS_FIELD_NUMBER: _ClassVar[int]
+    FORMAT_LONG_NAME_FIELD_NUMBER: _ClassVar[int]
+    BIT_RATE_FIELD_NUMBER: _ClassVar[int]
+    TAGS_FIELD_NUMBER: _ClassVar[int]
     format_name: str
     major_brand: str
     duration_s: float
     streams: _containers.RepeatedCompositeFieldContainer[MediaStream]
-    def __init__(self, format_name: _Optional[str] = ..., major_brand: _Optional[str] = ..., duration_s: _Optional[float] = ..., streams: _Optional[_Iterable[_Union[MediaStream, _Mapping]]] = ...) -> None: ...
+    format_long_name: str
+    bit_rate: int
+    tags: _containers.ScalarMap[str, str]
+    def __init__(self, format_name: _Optional[str] = ..., major_brand: _Optional[str] = ..., duration_s: _Optional[float] = ..., streams: _Optional[_Iterable[_Union[MediaStream, _Mapping]]] = ..., format_long_name: _Optional[str] = ..., bit_rate: _Optional[int] = ..., tags: _Optional[_Mapping[str, str]] = ...) -> None: ...
 
 class ThumbnailRequest(_message.Message):
     __slots__ = ("file_ref", "source", "seek_s", "sample_fps", "candidate_frames", "black_percent", "max_dimension", "quality", "deadline_s", "required_features")
@@ -820,22 +869,77 @@ class ThumbnailResponse(_message.Message):
     def __init__(self, webp: _Optional[bytes] = ...) -> None: ...
 
 class RenderRequest(_message.Message):
-    __slots__ = ("file_ref", "source", "audio_stream_index", "bitrate_kbps", "deadline_s", "required_features")
+    __slots__ = ("file_ref", "source", "audio_stream_index", "bitrate_kbps", "deadline_s", "required_features", "kind")
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
     BITRATE_KBPS_FIELD_NUMBER: _ClassVar[int]
     DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
     file_ref: str
     source: Source
     audio_stream_index: int
     bitrate_kbps: int
     deadline_s: int
     required_features: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., bitrate_kbps: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+    kind: RenderKind
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., bitrate_kbps: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., kind: _Optional[_Union[RenderKind, str]] = ...) -> None: ...
+
+class StitchRequest(_message.Message):
+    __slots__ = ("parts", "extension", "deadline_s", "required_features")
+    PARTS_FIELD_NUMBER: _ClassVar[int]
+    EXTENSION_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    parts: _containers.RepeatedCompositeFieldContainer[Source]
+    extension: str
+    deadline_s: int
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, parts: _Optional[_Iterable[_Union[Source, _Mapping]]] = ..., extension: _Optional[str] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class WaveformRequest(_message.Message):
+    __slots__ = ("file_ref", "source", "audio_stream_index", "deadline_s", "required_features")
+    FILE_REF_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    file_ref: str
+    source: Source
+    audio_stream_index: int
+    deadline_s: int
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class WaveformResponse(_message.Message):
+    __slots__ = ("waveform", "audio_duration_s")
+    class WaveformEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: WaveformResolution
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[WaveformResolution, _Mapping]] = ...) -> None: ...
+    WAVEFORM_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    waveform: _containers.MessageMap[str, WaveformResolution]
+    audio_duration_s: float
+    def __init__(self, waveform: _Optional[_Mapping[str, WaveformResolution]] = ..., audio_duration_s: _Optional[float] = ...) -> None: ...
 
 class RenderResponse(_message.Message):
+    __slots__ = ("data", "last", "bytes", "sha256")
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    LAST_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    last: bool
+    bytes: int
+    sha256: str
+    def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class StitchResponse(_message.Message):
     __slots__ = ("data", "last", "bytes", "sha256")
     DATA_FIELD_NUMBER: _ClassVar[int]
     LAST_FIELD_NUMBER: _ClassVar[int]

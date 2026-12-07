@@ -4,6 +4,15 @@
 use std::ffi::OsString;
 use std::path::Path;
 
+/// Which binary of the pinned build a recipe runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+    /// `ffmpeg`.
+    Ffmpeg,
+    /// `ffprobe`, next to it in the same `bin` directory.
+    Ffprobe,
+}
+
 /// Where the child's output goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputKind {
@@ -50,12 +59,46 @@ pub struct RenditionSpec {
     pub max_bytes: u64,
 }
 
+/// How a recording is stitched (`Media.Stitch`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StitchSpec {
+    /// Container of the result, as a file extension without the dot (`mp4`, `mkv`): ffmpeg picks
+    /// the muxer from it.
+    extension: String,
+    /// Stream-copy (the parts share their codecs) instead of re-encoding to H.264/AAC.
+    pub copy: bool,
+    /// Largest output, bytes (`RLIMIT_FSIZE` of the child).
+    pub max_bytes: u64,
+}
+
+impl StitchSpec {
+    /// A stitch into `extension`; `None` when it is not 1 to 8 lowercase letters or digits.
+    pub fn new(extension: &str, copy: bool, max_bytes: u64) -> Option<Self> {
+        let valid = (1..=8).contains(&extension.len())
+            && extension
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+        valid.then(|| Self {
+            extension: extension.to_owned(),
+            copy,
+            max_bytes,
+        })
+    }
+
+    /// The extension.
+    pub fn extension(&self) -> &str {
+        &self.extension
+    }
+}
+
 /// What to run, without the input and output locations (the runner supplies those).
 #[derive(Debug, Clone)]
 pub struct Recipe {
+    pub(crate) tool: Tool,
     pub(crate) input_options: Vec<OsString>,
     pub(crate) output_options: Vec<OsString>,
     pub(crate) output: OutputKind,
+    pub(crate) output_suffix: String,
 }
 
 fn strings(items: &[&str]) -> Vec<OsString> {
@@ -83,20 +126,96 @@ impl Recipe {
             "-f",
             "s16le",
         ]));
-        Self {
-            input_options: strings(&["-vn", "-sn", "-dn"]),
+        Self::ffmpeg(
+            strings(&["-vn", "-sn", "-dn"]),
             output_options,
-            output: OutputKind::Stdout,
-        }
+            OutputKind::Stdout,
+        )
     }
 
     /// Reads the input's header and stops (ffmpeg then exits with "At least one output file
     /// must be specified"; the caller reads the log).
     pub fn probe() -> Self {
+        Self::ffmpeg(Vec::new(), Vec::new(), OutputKind::None)
+    }
+
+    /// The container header as JSON on stdout (`ffprobe -show_format -show_streams`): format,
+    /// tags, and every stream with its dimensions, rates and tags.
+    pub fn probe_json() -> Self {
         Self {
+            tool: Tool::Ffprobe,
             input_options: Vec::new(),
-            output_options: Vec::new(),
-            output: OutputKind::None,
+            output_options: strings(&[
+                "-v",
+                "error",
+                "-of",
+                "json",
+                "-show_format",
+                "-show_streams",
+            ]),
+            output: OutputKind::Stdout,
+            output_suffix: String::new(),
+        }
+    }
+
+    /// Audio stream `audio_stream` as a 16 kHz mono s16 WAV file: the recording the
+    /// diarization and cloud providers read. Same stream selection and discarded streams as
+    /// [`Recipe::audio_decode`].
+    pub fn wav_16k_mono(audio_stream: u32, max_bytes: u64) -> Self {
+        let mut output_options = strings(&["-map"]);
+        output_options.push(format!("0:a:{audio_stream}").into());
+        output_options.extend(strings(&[
+            "-vn",
+            "-sn",
+            "-dn",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            "wav",
+        ]));
+        let mut recipe = Self::ffmpeg(
+            strings(&["-vn", "-sn", "-dn"]),
+            output_options,
+            OutputKind::File { max_bytes },
+        );
+        recipe.output_suffix = ".wav".into();
+        recipe
+    }
+
+    /// The parts listed in the input file, joined by the concat demuxer: every stream copied, or
+    /// re-encoded to H.264 and AAC when the parts differ (v0.7.0's `stitch_files`).
+    pub fn stitch(spec: &StitchSpec) -> Self {
+        let output_options = if spec.copy {
+            strings(&["-c", "copy"])
+        } else {
+            strings(&["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac"])
+        };
+        let mut recipe = Self::ffmpeg(
+            strings(&["-f", "concat", "-safe", "0"]),
+            output_options,
+            OutputKind::File {
+                max_bytes: spec.max_bytes,
+            },
+        );
+        recipe.output_suffix = format!(".{}", spec.extension);
+        recipe
+    }
+
+    fn ffmpeg(
+        input_options: Vec<OsString>,
+        output_options: Vec<OsString>,
+        output: OutputKind,
+    ) -> Self {
+        Self {
+            tool: Tool::Ffmpeg,
+            input_options,
+            output_options,
+            output,
+            output_suffix: String::new(),
         }
     }
 
@@ -123,11 +242,7 @@ impl Recipe {
         output_options.push(chain.into());
         output_options.extend(strings(&["-frames:v", "1", "-f", "webp", "-q:v"]));
         output_options.push(spec.quality.to_string().into());
-        Self {
-            input_options,
-            output_options,
-            output: OutputKind::Stdout,
-        }
+        Self::ffmpeg(input_options, output_options, OutputKind::Stdout)
     }
 
     /// An AAC/M4A playback rendition of one audio track, as v0.7.0's
@@ -154,13 +269,23 @@ impl Recipe {
             output_options.extend(strings(&["-ar", "48000"]));
         }
         output_options.extend(strings(&["-movflags", "+faststart", "-f", "ipod"]));
-        Self {
-            input_options: Vec::new(),
+        Self::ffmpeg(
+            Vec::new(),
             output_options,
-            output: OutputKind::File {
+            OutputKind::File {
                 max_bytes: spec.max_bytes,
             },
-        }
+        )
+    }
+
+    /// The binary the recipe runs.
+    pub fn tool(&self) -> Tool {
+        self.tool
+    }
+
+    /// The suffix of the output file (`.wav`), empty when the muxer is chosen by `-f`.
+    pub fn output_suffix(&self) -> &str {
+        &self.output_suffix
     }
 
     /// The output kind.
@@ -174,6 +299,17 @@ impl Recipe {
         input: Option<&Path>,
         output: Option<&Path>,
     ) -> Vec<OsString> {
+        let input_arg =
+            input.map_or_else(|| OsString::from("pipe:0"), |p| p.as_os_str().to_owned());
+        if self.tool == Tool::Ffprobe {
+            // ffprobe takes neither `-nostdin`, `-nostats` nor `-threads`.
+            let mut args = strings(&["-hide_banner"]);
+            args.extend(self.input_options.iter().cloned());
+            args.push("-i".into());
+            args.push(input_arg);
+            args.extend(self.output_options.iter().cloned());
+            return args;
+        }
         let mut args = strings(&[
             "-hide_banner",
             "-nostdin",
@@ -185,7 +321,7 @@ impl Recipe {
         ]);
         args.extend(self.input_options.iter().cloned());
         args.push("-i".into());
-        args.push(input.map_or_else(|| OsString::from("pipe:0"), |p| p.as_os_str().to_owned()));
+        args.push(input_arg);
         args.extend(self.output_options.iter().cloned());
         match (self.output, output) {
             (OutputKind::None, _) => {}
@@ -241,5 +377,83 @@ mod tests {
         assert!(line.windows(2).any(|w| w == ["-q:v", "75"]));
         let plain = Recipe::thumbnail(&spec, false).command_line(None, None);
         assert!(!format!("{plain:?}").contains("blackframe"));
+    }
+
+    fn text(line: Vec<OsString>) -> Vec<String> {
+        line.iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn the_json_probe_is_an_ffprobe_line_without_ffmpeg_only_options() {
+        let recipe = Recipe::probe_json();
+        assert_eq!(recipe.tool(), Tool::Ffprobe);
+        let line = text(recipe.command_line(None, None));
+        assert_eq!(
+            line,
+            [
+                "-hide_banner",
+                "-i",
+                "pipe:0",
+                "-v",
+                "error",
+                "-of",
+                "json",
+                "-show_format",
+                "-show_streams"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_wav_maps_one_stream_to_a_16k_mono_wav_file() {
+        let recipe = Recipe::wav_16k_mono(1, 1 << 30);
+        assert_eq!(recipe.output_suffix(), ".wav");
+        let line = text(recipe.command_line(None, Some(Path::new("/o/output-x.wav"))));
+        assert!(line.windows(2).any(|w| w == ["-map", "0:a:1"]));
+        assert!(line.windows(2).any(|w| w == ["-ar", "16000"]));
+        assert!(line.windows(2).any(|w| w == ["-f", "wav"]));
+        assert_eq!(line[line.len() - 2..], ["-y", "/o/output-x.wav"]);
+    }
+
+    #[test]
+    fn the_stitch_reads_a_concat_list_and_copies_or_reencodes() {
+        let copy = StitchSpec::new("mp4", true, 1 << 30).expect("mp4 is an extension");
+        let line = text(Recipe::stitch(&copy).command_line(
+            Some(Path::new("/o/list.txt")),
+            Some(Path::new("/o/output-x.mp4")),
+        ));
+        let input = line.iter().position(|a| a == "-i").unwrap_or(0);
+        assert_eq!(
+            line[..input],
+            [
+                "-hide_banner",
+                "-nostdin",
+                "-nostats",
+                "-loglevel",
+                "info",
+                "-threads",
+                "1",
+                "-f",
+                "concat",
+                "-safe",
+                "0"
+            ]
+        );
+        assert!(line.windows(2).any(|w| w == ["-c", "copy"]));
+        assert_eq!(Recipe::stitch(&copy).output_suffix(), ".mp4");
+        let encode = StitchSpec::new("mkv", false, 1 << 30).expect("mkv is an extension");
+        let line = text(Recipe::stitch(&encode).command_line(None, None));
+        assert!(line.windows(2).any(|w| w == ["-c:v", "libx264"]));
+        assert!(!line.iter().any(|a| a == "copy"));
+    }
+
+    #[test]
+    fn a_stitch_extension_is_a_short_lowercase_word() {
+        for bad in ["", "MP4", "mp.4", "mp4/../x", "toolongext", "m p4", "mp4\n"] {
+            assert!(StitchSpec::new(bad, true, 1).is_none(), "{bad:?}");
+        }
+        assert!(StitchSpec::new("m4v", true, 1).is_some());
     }
 }

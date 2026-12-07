@@ -14,7 +14,14 @@ use crate::ingest::audio::AudioIngest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The features the `Media` service serves (besides `media.redact`, which it does not yet).
-pub const FEATURES: [&str; 3] = ["media.probe", "media.rendition", "media.thumbnail"];
+pub const FEATURES: [&str; 6] = [
+    "media.probe",
+    "media.rendition",
+    "media.stitch",
+    "media.thumbnail",
+    "media.waveform",
+    "media.wav",
+];
 
 /// Builds the shared media child and registers the `Media` service. A spool directory or a
 /// `[decode]` value the child cannot use leaves the engine serving but not ready, with the

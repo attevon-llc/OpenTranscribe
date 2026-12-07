@@ -90,17 +90,26 @@ service Embed {
 service Media {
   // Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
   rpc Redact(RedactRequest) returns (stream JobEvent);
-  // The container header of a recording (ffprobe's role in v0.7.0): format, brand, duration and
-  // streams. Feature `media.probe`.
+  // The container header of a recording (ffprobe's role in v0.7.0): format, tags, duration and
+  // every stream with its codec, size, rates and tags, read by `ffprobe -of json` in the
+  // sandboxed child. Feature `media.probe`.
   rpc Probe(MediaProbeRequest) returns (MediaProbeResponse);
   // One WebP thumbnail of a video's representative frame, by v0.7.0's filter chain
   // (`services/thumbnail.py`). An empty `webp` means the media has no frame. Feature
   // `media.thumbnail`.
   rpc Thumbnail(ThumbnailRequest) returns (ThumbnailResponse);
-  // An AAC/M4A playback rendition of one audio track, streamed in chunks of at most
-  // `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. Feature
-  // `media.rendition`.
+  // One file the engine writes from one audio track, streamed in chunks of at most
+  // `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. `kind` picks the
+  // file: an AAC/M4A playback rendition (feature `media.rendition`) or a 16 kHz mono WAV
+  // (feature `media.wav`).
   rpc Render(RenderRequest) returns (stream RenderResponse);
+  // Recordings joined in order into one file, by the concat demuxer: stream-copied when the
+  // parts share their codecs, else re-encoded to H.264/AAC. Streamed as `Render` is. Feature
+  // `media.stitch`.
+  rpc Stitch(StitchRequest) returns (stream StitchResponse);
+  // The stored waveform peaks of one audio track, drawn from the decoded audio the way a job's
+  // `return_waveform` draws them. Feature `media.waveform`.
+  rpc Waveform(WaveformRequest) returns (WaveformResponse);
 }
 
 // Registry and dispatch information.
@@ -927,6 +936,26 @@ message MediaStream {
   optional uint32 sample_rate = 3;
   // Channels of an audio stream.
   optional uint32 channels = 4;
+  // ffprobe's container-wide index of the stream.
+  uint32 index = 5;
+  // Bits per sample of an audio stream, when it declares one.
+  optional uint32 bits_per_sample = 6;
+  // Width of a video stream, pixels.
+  optional uint32 width = 7;
+  // Height of a video stream, pixels.
+  optional uint32 height = 8;
+  // Frame rate of a video stream (`r_frame_rate`), frames per second.
+  optional double frame_rate = 9;
+  // Frames of a video stream, when the container counts them.
+  optional uint64 frame_count = 10;
+  // The stream's own duration, seconds.
+  optional double duration_s = 11;
+  // The stream's bit rate, bits per second.
+  optional uint64 bit_rate = 12;
+  // The container marks the stream as its default (`disposition.default`).
+  bool is_default = 13;
+  // The stream's tags (`language`, `title`), bounded as the container's.
+  map<string, string> tags = 14;
 }
 
 // The container header of a recording.
@@ -939,6 +968,13 @@ message MediaProbeResponse {
   optional double duration_s = 3;
   // The streams in container order.
   repeated MediaStream streams = 4;
+  // The long demuxer name, as ffprobe's `format_long_name` (`QuickTime / MOV`).
+  optional string format_long_name = 5;
+  // Container bit rate, bits per second.
+  optional uint64 bit_rate = 6;
+  // The container's tags (`creation_time`, `title`, `encoder`, `com.apple.quicktime.make`), at
+  // most 128, each value at most 2048 bytes.
+  map<string, string> tags = 7;
 }
 
 // What `Media.Thumbnail` draws: the caller's thumbnail settings, applied as given.
@@ -971,7 +1007,17 @@ message ThumbnailResponse {
   bytes webp = 1;
 }
 
-// What `Media.Render` encodes.
+// The file `Media.Render` writes.
+enum RenderKind {
+  // Refused with INVALID_ARGUMENT.
+  RENDER_KIND_UNSPECIFIED = 0;
+  // An AAC/M4A playback rendition at `bitrate_kbps` (feature `media.rendition`).
+  RENDER_KIND_PLAYBACK_AAC = 1;
+  // A 16 kHz mono signed 16-bit WAV (feature `media.wav`).
+  RENDER_KIND_WAV_16K_MONO = 2;
+}
+
+// What `Media.Render` writes.
 message RenderRequest {
   // The media file's public UUID.
   string file_ref = 1;
@@ -979,17 +1025,67 @@ message RenderRequest {
   Source source = 2;
   // The audio track (`0:a:N`); unset: the first.
   optional uint32 audio_stream_index = 3;
-  // AAC bitrate, kb/s.
+  // AAC bitrate, kb/s; only for `RENDER_KIND_PLAYBACK_AAC`.
   uint32 bitrate_kbps = 4;
   // Hard stop in seconds; 0: the engine's default.
   uint32 deadline_s = 5;
   // The features this request's populated fields need (versioning rule 2).
   repeated string required_features = 6;
+  // Which file to write.
+  RenderKind kind = 7;
 }
 
-// One chunk of a rendition, in order.
+// What `Media.Stitch` joins.
+message StitchRequest {
+  // The parts in order, each a `scratch_path` source under the engine's scratch root; at most
+  // 256.
+  repeated Source parts = 1;
+  // The extension of the result without its dot (`mp4`, `mkv`), 1 to 8 lowercase letters or
+  // digits: ffmpeg picks the container from it.
+  string extension = 2;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 3;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 4;
+}
+
+// What `Media.Waveform` draws.
+message WaveformRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // The audio track (`0:a:N`); unset: the first.
+  optional uint32 audio_stream_index = 3;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 4;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 5;
+}
+
+// The waveform peaks.
+message WaveformResponse {
+  // Peaks keyed `small`, `medium`, `large`, as a job's `JobResult.waveform`.
+  map<string, WaveformResolution> waveform = 1;
+  // Duration of the decoded audio, in seconds.
+  double audio_duration_s = 2;
+}
+
+// One chunk of the file `Media.Render` wrote, in order.
 message RenderResponse {
-  // The next bytes of the M4A file.
+  // The next bytes of the file.
+  bytes data = 1;
+  // Set on the last chunk, which carries the totals.
+  bool last = 2;
+  // Size of the whole file (last chunk only).
+  uint64 bytes = 3;
+  // Hex SHA-256 of the whole file (last chunk only).
+  string sha256 = 4;
+}
+
+// One chunk of the file `Media.Stitch` wrote, in order.
+message StitchResponse {
+  // The next bytes of the file.
   bytes data = 1;
   // Set on the last chunk, which carries the totals.
   bool last = 2;

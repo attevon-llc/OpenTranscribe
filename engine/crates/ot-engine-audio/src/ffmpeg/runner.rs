@@ -21,7 +21,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot, watch};
 use tokio::time::Instant;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use super::args::{OutputKind, Recipe};
+use super::args::{OutputKind, Recipe, Tool};
 use super::input::{InputError, feed, needs_seeking, spool};
 use super::log::{Header, LogParser};
 use crate::child::{ChildCommand, ExitKind, OsSupervisor, Spawned, Supervisor, reap, spawn_child};
@@ -68,6 +68,14 @@ pub struct Limits {
     pub address_space_mib: u32,
     /// Wall clock of the whole run.
     pub wall_clock: Duration,
+}
+
+/// The files a child is given to read: the one named on its command line, and the files that
+/// one lists (a concat list names the parts).
+#[derive(Default)]
+struct Files {
+    input: Option<PathBuf>,
+    also_readable: Vec<PathBuf>,
 }
 
 /// Why a child could not be started.
@@ -204,27 +212,40 @@ impl Runner {
             .map(|p| p.join("lib"))
     }
 
-    /// The sandboxed command of a query of the binary itself (`-version`, `-encoders`).
-    pub(crate) fn query_command(&self, flag: &str) -> ChildCommand {
+    /// The sandboxed command of a query of a binary itself (`-version`, `-encoders`).
+    pub(crate) fn query_command(&self, tool: Tool, flag: &str) -> ChildCommand {
         let limits = Limits {
             cpu_seconds: 30,
             address_space_mib: 1024,
             wall_clock: Duration::from_secs(30),
         };
-        let mut command = self.command(&Recipe::audio_decode(0), None, None, limits);
+        let recipe = match tool {
+            Tool::Ffmpeg => Recipe::audio_decode(0),
+            Tool::Ffprobe => Recipe::probe_json(),
+        };
+        let mut command = self.command(&recipe, &Files::default(), None, limits);
         command.args = vec!["-hide_banner".into(), flag.into()];
         command
+    }
+
+    /// The binary of `tool`: `ffprobe` is `ffmpeg`'s sibling in the same `bin` directory.
+    fn program(&self, tool: Tool) -> PathBuf {
+        match tool {
+            Tool::Ffmpeg => self.settings.ffmpeg.clone(),
+            Tool::Ffprobe => self.settings.ffmpeg.with_file_name("ffprobe"),
+        }
     }
 
     fn command(
         &self,
         recipe: &Recipe,
-        input: Option<&Path>,
+        files: &Files,
         output: Option<&Path>,
         limits: Limits,
     ) -> ChildCommand {
+        let program = self.program(recipe.tool());
         let mut runtime_paths: Vec<PathBuf> = SYSTEM_RUNTIME.iter().map(PathBuf::from).collect();
-        runtime_paths.push(self.settings.ffmpeg.clone());
+        runtime_paths.push(program.clone());
         let mut env = Vec::new();
         if let Some(lib) = self.prefix_lib().filter(|l| l.is_dir()) {
             env.push((
@@ -237,22 +258,25 @@ impl Runner {
             OutputKind::File { max_bytes } => max_bytes,
             OutputKind::Stdout | OutputKind::None => 0,
         };
+        let mut readable_files: Vec<PathBuf> = files.input.iter().cloned().collect();
+        readable_files.extend(files.also_readable.iter().cloned());
         ChildCommand {
-            program: self.settings.ffmpeg.clone(),
-            args: recipe.command_line(input, output),
+            program,
+            args: recipe.command_line(files.input.as_deref(), output),
             env,
             sandbox: SandboxPolicy {
                 cpu_seconds: limits.cpu_seconds,
                 address_space_mib: limits.address_space_mib,
                 runtime_paths,
-                readable_files: input.map(Path::to_owned).into_iter().collect(),
+                readable_files,
                 writable_file: output.map(Path::to_owned),
                 max_output_bytes,
             },
         }
     }
 
-    /// Starts `recipe` over `source`.
+    /// Starts `recipe` over `source`, which the child reads from a pipe unless its container
+    /// needs seeking.
     ///
     /// # Errors
     /// [`StartError`]; nothing is left running.
@@ -262,12 +286,35 @@ impl Runner {
         source: Arc<dyn MediaSource>,
         limits: Limits,
     ) -> Result<Running, StartError> {
+        self.start_input(recipe, source, limits, false).await
+    }
+
+    /// As [`Runner::start`], but the child always reads a seekable copy: for a question a pipe
+    /// cannot answer (the length of a WAV or an MP3, which a container only knows from its
+    /// size). Refused with `InputError::TooLarge` past `decode.input_spool_max_mib`.
+    ///
+    /// # Errors
+    /// [`StartError`]; nothing is left running.
+    pub async fn start_seekable(
+        &self,
+        recipe: &Recipe,
+        source: Arc<dyn MediaSource>,
+        limits: Limits,
+    ) -> Result<Running, StartError> {
+        self.start_input(recipe, source, limits, true).await
+    }
+
+    async fn start_input(
+        &self,
+        recipe: &Recipe,
+        source: Arc<dyn MediaSource>,
+        limits: Limits,
+        force_copy: bool,
+    ) -> Result<Running, StartError> {
         let deadline = Instant::now() + limits.wall_clock;
-        let permit = tokio::time::timeout_at(deadline, Arc::clone(&self.slots).acquire_owned())
-            .await
-            .map_err(|_| StartError::NoSlot)?
-            .map_err(|_| StartError::NoSlot)?;
-        let spooled = if needs_seeking(&*source).await.map_err(InputError::from)? {
+        let permit = self.slot(deadline).await?;
+        let copy = force_copy || needs_seeking(&*source).await.map_err(InputError::from)?;
+        let spooled = if copy {
             Some(
                 spool(
                     &*source,
@@ -280,13 +327,106 @@ impl Runner {
         } else {
             None
         };
+        let files = Files {
+            input: spooled.as_ref().map(|file| file.path().to_owned()),
+            also_readable: Vec::new(),
+        };
+        let feeder = spooled
+            .is_none()
+            .then_some((source, self.settings.read_chunk_bytes));
+        self.launch(
+            recipe,
+            &files,
+            feeder,
+            Box::new(spooled),
+            limits,
+            deadline,
+            permit,
+        )
+        .await
+    }
+
+    /// Starts `recipe` (a concat recipe) over `parts`, which the child reads in place: the list
+    /// the concat demuxer reads is written here, so no caller text reaches a command line.
+    ///
+    /// # Errors
+    /// [`StartError`]; `Spawn` for a part whose path cannot be written to a concat list.
+    pub async fn start_concat(
+        &self,
+        recipe: &Recipe,
+        parts: &[PathBuf],
+        limits: Limits,
+    ) -> Result<Running, StartError> {
+        let deadline = Instant::now() + limits.wall_clock;
+        let permit = self.slot(deadline).await?;
+        let list = self.concat_list(parts)?;
+        let files = Files {
+            input: Some(list.path().to_owned()),
+            also_readable: parts.to_vec(),
+        };
+        self.launch(
+            recipe,
+            &files,
+            None,
+            Box::new(list),
+            limits,
+            deadline,
+            permit,
+        )
+        .await
+    }
+
+    async fn slot(&self, deadline: Instant) -> Result<OwnedSemaphorePermit, StartError> {
+        tokio::time::timeout_at(deadline, Arc::clone(&self.slots).acquire_owned())
+            .await
+            .map_err(|_| StartError::NoSlot)?
+            .map_err(|_| StartError::NoSlot)
+    }
+
+    /// The list file of the concat demuxer (`file '<path>'` lines). Its format has no escape for
+    /// a line break, so a path holding one is refused.
+    fn concat_list(&self, parts: &[PathBuf]) -> Result<tempfile::NamedTempFile, StartError> {
+        let mut text = String::new();
+        for part in parts {
+            let path = part
+                .to_str()
+                .filter(|p| !p.contains(['\n', '\r', '\0']))
+                .ok_or_else(|| {
+                    StartError::Spawn(std::io::Error::other("a part path cannot be listed"))
+                })?;
+            text.push_str(&format!("file '{}'\n", path.replace('\'', "'\\''")));
+        }
+        std::fs::create_dir_all(&self.settings.input_spool_dir).map_err(StartError::Spawn)?;
+        let mut list = tempfile::Builder::new()
+            .prefix("concat-")
+            .suffix(".txt")
+            .tempfile_in(&self.settings.input_spool_dir)
+            .map_err(StartError::Spawn)?;
+        std::io::Write::write_all(&mut list, text.as_bytes()).map_err(StartError::Spawn)?;
+        Ok(list)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one launch path for a pipe input and a concat list"
+    )]
+    async fn launch(
+        &self,
+        recipe: &Recipe,
+        files: &Files,
+        feeder: Option<(Arc<dyn MediaSource>, u32)>,
+        held: Box<dyn std::any::Any + Send>,
+        limits: Limits,
+        deadline: Instant,
+        permit: OwnedSemaphorePermit,
+    ) -> Result<Running, StartError> {
         let output = match recipe.output() {
             OutputKind::Stdout | OutputKind::None => None,
-            OutputKind::File { .. } => Some(self.output_file()?),
+            OutputKind::File { .. } => Some(self.output_file(recipe.output_suffix())?),
         };
         let command = self.command(
             recipe,
-            spooled.as_ref().map(tempfile::NamedTempFile::path),
+            files,
             output.as_ref().map(tempfile::TempPath::as_ref),
             limits,
         );
@@ -311,16 +451,16 @@ impl Runner {
             cancel: cancel.clone(),
             deadline,
         };
-        let feeder = if spooled.is_none() {
-            let chunk = self.settings.read_chunk_bytes;
-            Some((source, stdin, chunk))
-        } else {
-            drop(stdin);
-            None
+        let feeder = match feeder {
+            Some((source, chunk)) => Some((source, stdin, chunk)),
+            None => {
+                drop(stdin);
+                None
+            }
         };
         tokio::spawn(async move {
-            // The input copy lives as long as the child.
-            let _spooled = spooled;
+            // The input copy or list lives as long as the child.
+            let _held = held;
             let io = ChildIo {
                 feeder,
                 stderr,
@@ -338,10 +478,11 @@ impl Runner {
         })
     }
 
-    fn output_file(&self) -> Result<tempfile::TempPath, StartError> {
+    fn output_file(&self, suffix: &str) -> Result<tempfile::TempPath, StartError> {
         std::fs::create_dir_all(&self.settings.output_dir).map_err(StartError::Spawn)?;
         tempfile::Builder::new()
             .prefix("output-")
+            .suffix(suffix)
             .tempfile_in(&self.settings.output_dir)
             .map(tempfile::NamedTempFile::into_temp_path)
             .map_err(StartError::Spawn)

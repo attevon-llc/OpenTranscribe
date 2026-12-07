@@ -235,6 +235,18 @@ def test_nvenc_is_built_and_nothing_nonfree(profile: str) -> None:
     assert not flags & banned, flags & banned
 
 
+@pytest.mark.parametrize("profile", ["engine", "backend"])
+def test_gpu_playback_decodes_and_scales_on_the_card_without_nonfree_tools(profile: str) -> None:
+    """Playback is GPU first: NVDEC decode, scale_cuda, NVENC (the engine's playback pipeline).
+    The CUDA filters' kernels are compiled by clang (``--enable-cuda-llvm``), never by nvcc."""
+    flags = set(_flags(profile))
+    assert {"--enable-nvdec", "--enable-cuda-llvm"} <= flags
+    assert {"scale_cuda", "hwupload_cuda"} <= _required("filters")
+    source = FFMPEG_SH.read_text()
+    verify = source[source.index("cmd_verify() {") :]
+    assert "-h decoder=h264" in verify, "verify must prove NVDEC is built in"
+
+
 def test_verify_checks_every_required_kind_in_the_binary() -> None:
     source = FFMPEG_SH.read_text()
     verify = source[source.index("cmd_verify() {") :]

@@ -25,6 +25,12 @@
 # nv-codec-headers loader, so a host without an NVIDIA GPU runs the same binary and only that
 # encoder fails to open. The headers need driver >= NV_CODEC_HEADERS_MIN_DRIVER (their README).
 #
+# GPU playback (NVDEC decode, scale_cuda, NVENC) is built in the same way: --enable-nvdec adds the
+# per-codec NVDEC hwaccels (libnvcuvid is loaded at run time too), and --enable-cuda-llvm compiles
+# the CUDA filters' kernels (scale_cuda, hwupload_cuda) to PTX with clang, which the driver
+# JIT-compiles for the card. clang is a build-stage package only. --enable-cuda-nvcc (the CUDA
+# toolkit's compiler) and libnpp are nonfree and stay off: the build remains GPL.
+#
 # Source verification: FFMPEG_SHA256 is checked on every build. It was taken once from a tarball
 # whose detached signature (ffmpeg-<v>.tar.xz.asc) verified with the FFmpeg release signing key,
 # fingerprint FFMPEG_SIGNING_KEY_FPR, cross-checked against ffmpeg.org/download.html and
@@ -80,6 +86,7 @@ REQUIRED_FILTERS=(
     fps blackframe metadata thumbnail scale
     null anull format aformat aresample trim atrim crop transpose hflip vflip rotate apad
     premultiply_dynamic
+    scale_cuda hwupload_cuda
 )
 REQUIRED_PROTOCOLS_ENGINE=(file pipe)
 REQUIRED_PROTOCOLS_BACKEND=(file pipe http https tcp tls crypto httpproxy)
@@ -140,6 +147,8 @@ COMMON_FLAGS=(
     --enable-iconv
     --enable-ffnvcodec
     --enable-nvenc
+    --enable-nvdec
+    --enable-cuda-llvm
 )
 ENGINE_FLAGS=(
     --disable-network
@@ -153,7 +162,7 @@ BACKEND_FLAGS=(
 
 # Package names are identical on Debian trixie and Ubuntu 24.04 (the Blackwell base).
 COMMON_BUILD_PACKAGES=(
-    build-essential ca-certificates curl nasm pkg-config xz-utils
+    build-essential ca-certificates clang curl nasm pkg-config xz-utils
     libx264-dev libmp3lame-dev libdav1d-dev libwebp-dev zlib1g-dev libbz2-dev liblzma-dev
 )
 COMMON_RUNTIME_PACKAGES=(
@@ -354,6 +363,10 @@ cmd_verify() {
 
     missing="$(unresolved_libs "${FFMPEG_PREFIX}"/bin/* "${FFMPEG_PREFIX}"/lib/*.so.*)"
     [[ -z "$missing" ]] || die "unresolved libraries:"$'\n'"${missing}"
+
+    # NVDEC: the decoder lists the cuda device type once its hwaccel is built in.
+    grep -q '^ *Supported hardware devices:.* cuda' <<<"$(ffmpeg -hide_banner -h decoder=h264)" ||
+        die "the h264 decoder has no NVDEC hwaccel (--enable-nvdec)"
 
     printf '%s\n' "${REQUIRED_ENCODERS[@]}" | require_built encoders
     printf '%s\n' "${REQUIRED_MUXERS[@]}" | require_built muxers

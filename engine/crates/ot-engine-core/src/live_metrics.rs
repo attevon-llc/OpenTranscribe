@@ -131,6 +131,17 @@ pub struct LiveMetrics {
     pub session_start_seconds: HistFamily<PhaseLabels>,
     /// `ot_engine_live_ingress_seconds`: ring write − (client send + clock offset).
     pub ingress_seconds: Histogram,
+    /// `ot_engine_live_voiceprint_lookup_seconds`: one batched index lookup.
+    pub voiceprint_lookup_seconds: Histogram,
+    /// `ot_engine_live_voiceprint_sync_seconds`: Python's publish of a change to its application.
+    pub voiceprint_sync_seconds: Histogram,
+    /// `ot_engine_live_voiceprint_index_bytes`: memory of every held index.
+    pub voiceprint_index_bytes: Gauge,
+    /// `ot_engine_live_voiceprint_profiles`: profiles in every held index.
+    pub voiceprint_profiles: Gauge,
+    /// `ot_engine_live_voiceprint_ticks_dropped_total`: ticks the matcher was too far behind to
+    /// queue.
+    pub voiceprint_ticks_dropped: Counter,
 }
 
 impl Default for LiveMetrics {
@@ -141,6 +152,11 @@ impl Default for LiveMetrics {
             busy: Family::default(),
             session_start_seconds: Family::new_with_constructor(live_buckets),
             ingress_seconds: live_buckets(),
+            voiceprint_lookup_seconds: Histogram::new(exponential_buckets(0.000_05, 2.0, 14)),
+            voiceprint_sync_seconds: live_buckets(),
+            voiceprint_index_bytes: Gauge::default(),
+            voiceprint_profiles: Gauge::default(),
+            voiceprint_ticks_dropped: Counter::default(),
         }
     }
 }
@@ -167,6 +183,31 @@ impl LiveMetrics {
             "live_ingress_seconds",
             "Seconds from the client's send stamp to the ring write",
             self.ingress_seconds.clone(),
+        );
+        r.register(
+            "live_voiceprint_lookup_seconds",
+            "Seconds of one batched voiceprint index lookup",
+            self.voiceprint_lookup_seconds.clone(),
+        );
+        r.register(
+            "live_voiceprint_sync_seconds",
+            "Seconds from Python publishing a voiceprint change to the engine applying it",
+            self.voiceprint_sync_seconds.clone(),
+        );
+        r.register(
+            "live_voiceprint_index_bytes",
+            "Bytes held by the voiceprint indexes",
+            self.voiceprint_index_bytes.clone(),
+        );
+        r.register(
+            "live_voiceprint_profiles",
+            "Profiles held by the voiceprint indexes",
+            self.voiceprint_profiles.clone(),
+        );
+        r.register(
+            "live_voiceprint_ticks_dropped",
+            "Speaker ticks dropped because the voiceprint matcher was behind",
+            self.voiceprint_ticks_dropped.clone(),
         );
     }
 

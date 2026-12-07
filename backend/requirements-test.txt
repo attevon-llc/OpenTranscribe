@@ -56,3 +56,18 @@ six==1.17.0  # via python-dateutil
 scikit-learn==1.9.1  # via pyannote-metrics
 joblib==1.6.0  # via scikit-learn
 threadpoolctl==3.8.0  # via scikit-learn
+
+# Test tooling that reads and writes files the engine's tools make, not model runtimes: the product
+# image carries neither (tests/unit/test_no_removed_ml_package.py keeps both out of the runtime files).
+#  - safetensors: the container format of the speaker-bank vectors and the encoder oracle references
+#    (scripts/speaker_bank/, scripts/model_parity/); a Rust-backed reader with no torch behind it.
+#    ~25 unit modules import those scripts.
+#  - matplotlib: the paper benchmark's PDF figures (scripts/paper_bench/figures.py). Its transitive
+#    packages are pinned like the rest (issue #492); numpy, pillow, fonttools, packaging and
+#    python-dateutil are already in the image.
+safetensors==0.8.0
+matplotlib==3.11.2
+contourpy==1.4.0  # via matplotlib
+cycler==0.12.1  # via matplotlib
+kiwisolver==1.5.1  # via matplotlib
+pyparsing==3.3.3  # via matplotlib

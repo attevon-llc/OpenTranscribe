@@ -12,6 +12,7 @@ default fast-suite selection, which is the state the guard must produce.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -43,10 +44,14 @@ def test_the_default_selection_has_no_visible_cuda_device() -> None:
     else:
         assert os.environ.get("CUDA_VISIBLE_DEVICES") == _GUARD_SENTINEL
 
-    import torch
+    # The product image carries no torch (the engine is the only model runtime), so the proof that
+    # the sentinel really hides every card is made where torch exists (the host venv, CI).
+    # The sentinel assertion above is the guard's own claim and holds everywhere.
+    if importlib.util.find_spec("torch") is not None:
+        import torch
 
-    assert torch.cuda.device_count() == 0
-    assert torch.cuda.is_available() is False
+        assert torch.cuda.device_count() == 0
+        assert torch.cuda.is_available() is False
 
 
 @pytest.mark.gpu

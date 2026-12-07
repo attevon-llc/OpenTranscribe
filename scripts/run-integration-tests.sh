@@ -556,12 +556,21 @@ fi
 if ! $OVERLAY_ONLY; then
 # 1. The main suite (default config: -n auto, -m 'not integration and not gpu')
 #
+# `host_venv_only` tests need a package the gate image deliberately lacks (transformers for the paper
+# scorer's normaliser), so the CONTAINER runtime deselects them, visibly, like `multi_gpu` below, and
+# keeps pyproject's default expression otherwise. The host venv and CI run them.
+UNIT_SELECTION=()
+if [ "$PYTEST_RUNTIME" = container ]; then
+    UNIT_SELECTION=(-m "not integration and not gpu and not host_venv_only")
+    echo -e "${YELLOW}host_venv_only tests DESELECTED in the container runtime (they need a package the gate image does not carry)${NC}"
+fi
+
 # ⚠️ `run_phase_watching_skips`, not `run_phase`. This is 13,622 of the gate's ~14,200 tests and
 # it had NO skip ceiling at all, so a stack outage that made thousands of suites skip still
 # printed `✓ Unit/API suite passed` and exited 0. It is also the phase whose `-rs` output is the
 # only attribution any of those skips has.
 run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
-    "${UNIT_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
+    "${UNIT_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
     --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
 
 # 2. The security suites again, this time under FIPS_MODE=true.

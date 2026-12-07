@@ -196,6 +196,14 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   `pytest-playwright`/`playwright` out of every container on purpose. Headed runs need the
   host's X display (`DISPLAY=:11`). e2e drives the deployed stack over HTTP and the browser
   against its frontend, so the Python it runs in is not what it measures.
+- **Packages the test image carries, and the ones it does not.** `requirements-test.txt` is the
+  list: pytest and its plugins, the accuracy scorers (meeteval, pyannote-metrics, scipy),
+  `safetensors` (the speaker-bank and oracle files) and `matplotlib` (the paper figures). The
+  engine is the only model runtime, so torch and transformers stay out
+  (`test_no_removed_ml_package.py`) and Playwright stays on the host. A test that needs one of
+  those carries `host_venv_only`: the container runtime deselects it in the unit phase (printed at
+  the start of the phase) and the host venv and CI run it; a module that only needs a package for
+  a type hint imports it under `TYPE_CHECKING` (`tests/e2e/media_matrix.py`).
 - **Unchanged ceilings.** No skip ceiling moved for this. A test that needed a host tool the
   gate image still lacks now skips or fails visibly, and the phase reports NOT MEASURED or red.
   Add the tool to the `gate` target; never raise a ceiling for it.

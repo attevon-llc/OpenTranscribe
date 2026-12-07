@@ -152,8 +152,8 @@ def masked_media_offer(
             never a grant: only the owner's non-locked categories are revealed, audited.
         for_download: A copy the reader keeps. ``export_locked`` then removes every reveal.
         download_mode: The download mode a render started here should announce its result for.
-        dispatch: Start the render when one is due. False only asks (the burned-in export, which
-            must not queue a copy it will not serve).
+        dispatch: Start the render when one is due. False only asks (the burned-in export, whose
+            worker renders the copy itself).
 
     Raises:
         HTTPException: 503 when the policy cannot be resolved; 409 when the copy cannot be
@@ -249,12 +249,6 @@ def masked_stream_response(
     }
 
 
-BURN_IN_WITHHELD_DETAIL = (
-    "A burned-in subtitle video would carry the original audio. Download the redacted "
-    "recording instead, or turn audio masking off."
-)
-
-
 @dataclass(frozen=True)
 class MaskedDownload:
     """A masked copy a download hands out in place of what the mode names."""
@@ -280,15 +274,15 @@ def masked_download_for(
 
     Every mode that would hand out the recording (the original, or audio extracted from it) is
     answered with the AAC copy: the format the reader asked for would need the original audio.
-    The burned-in subtitle export (``video_subtitles``) is refused with 409 while the audio is
-    masked: it re-encodes the original, and rendering it from the copy belongs to the export
-    pipeline that owns it.
+    The burned-in subtitle export (``video_subtitles``) is not answered with the copy: its worker
+    renders the subtitles over that copy itself (``video_subtitle_burn``), and
+    :func:`burn_in_audio_fingerprint` names it in the download's variant.
 
     Raises:
-        HTTPException: 409 for the burned-in export of a masked file; the errors of
-            :func:`masked_media_offer`.
+        HTTPException: The errors of :func:`masked_media_offer`.
     """
-    burn_in = mode == "video_subtitles"
+    if mode == "video_subtitles":
+        return None
     offer = masked_media_offer(
         db,
         db_file,
@@ -299,12 +293,9 @@ def masked_download_for(
         reveal_requested=reveal_requested,
         for_download=True,
         download_mode=mode,
-        dispatch=not burn_in,
     )
     if offer.kind is OfferKind.ORIGINAL:
         return None
-    if burn_in:
-        raise HTTPException(status_code=409, detail=BURN_IN_WITHHELD_DETAIL)
     if offer.object_key is None or offer.plan is None:
         raise RuntimeError("a masked download carries the copy's key and plan")
     return MaskedDownload(
@@ -313,3 +304,36 @@ def masked_download_for(
         content_type=offer.plan.content_type,
         variant=download_variant(offer.plan.fingerprint),
     )
+
+
+def burn_in_audio_fingerprint(
+    db: Session,
+    db_file: MediaFile,
+    user: User,
+    *,
+    organization_id: int | None,
+    under_grant: bool,
+    admin_reveal_allowed: bool,
+) -> str | None:
+    """The masked-audio fingerprint a burned-in export for this reader is rendered over, or ``None``.
+
+    Nothing is revealed (the burned-in export has no reveal) and nothing is dispatched: the
+    export's own worker renders the copy at run time from the reader's policy.
+
+    Raises:
+        HTTPException: The errors of :func:`masked_media_offer` (409 while the scan is unfinished).
+    """
+    offer = masked_media_offer(
+        db,
+        db_file,
+        user,
+        organization_id=organization_id,
+        under_grant=under_grant,
+        admin_reveal_allowed=admin_reveal_allowed,
+        reveal_requested=False,
+        for_download=True,
+        dispatch=False,
+    )
+    if offer.kind is OfferKind.ORIGINAL or offer.plan is None:
+        return None
+    return offer.plan.fingerprint

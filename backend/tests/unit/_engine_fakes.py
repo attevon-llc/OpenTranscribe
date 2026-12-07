@@ -41,7 +41,7 @@ class FakeEngine(
     ``embed_script(request, context)`` returns the reply of an ``Embed``,
     ``cluster_script(chunks, context)`` the reply of a ``Cluster`` (its received chunks), and
     ``pii_script`` / ``classify_script`` / ``rerank_script`` the replies of ``Text.DetectPii`` /
-    ``Text.Classify`` / ``Text.Rerank``."""
+    ``Text.Classify`` / ``Text.Rerank``, and ``probe_script`` the reply of ``Media.Probe``."""
 
     def __init__(self, script: Callable[..., Iterator[pb.JobEvent]] | None = None, major: int = 1):
         self.script = script or (lambda request, context: iter(()))
@@ -78,6 +78,10 @@ class FakeEngine(
         )
         self.align_requests: list[pb.AlignRequest] = []
         self.text_requests: list[pb.DetectPiiRequest | pb.ClassifyRequest | pb.RerankRequest] = []
+        self.probe_script: Callable[..., pb.ProbeResponse] = lambda request, context: (
+            pb.ProbeResponse()
+        )
+        self.probe_requests: list[pb.ProbeRequest] = []
 
     def Capacity(self, request, context):  # noqa: N802 - generated servicer name
         self.capacity_calls += 1
@@ -102,6 +106,10 @@ class FakeEngine(
     def Align(self, request, context):  # noqa: N802 - generated servicer name
         self.align_requests.append(request)
         return self.align_script(request, context)
+
+    def Probe(self, request, context):  # noqa: N802 - generated servicer name
+        self.probe_requests.append(request)
+        return self.probe_script(request, context)
 
     def Embed(self, request, context):  # noqa: N802 - generated servicer name
         self.embed_requests.append(request)

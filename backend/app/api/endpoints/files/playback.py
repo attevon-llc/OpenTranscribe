@@ -5,7 +5,8 @@ route, or HLS because the client cannot play the original). The three ``GET`` ro
 HLS URLs it hands back. The engine stays on the internal network: the backend authorises every
 request (signed path token, then one indexed SELECT against the file's row), forwards it, and
 streams the answer back without buffering a segment whole (``docs/design/v080_media_playback_plan.md``
-section 2).
+section 2). A token minted for a stored pre-render (``source = stored``) is answered from object
+storage instead, after the same checks (``pre_render_storage.open_part``).
 
 Every failure that could reveal whether a file exists (a bad or expired token, a revoked or deleted
 file, a segment out of range, an engine 404) answers the same ``404 {"detail": "Not found"}``. The
@@ -37,6 +38,7 @@ from app.api.masked_media_delivery import OfferKind
 from app.api.masked_media_delivery import masked_media_offer
 from app.auth.audit_events import AuditEventType
 from app.core.config import settings
+from app.core.exceptions import StorageError
 from app.db.base import get_db
 from app.engine_client import playback as engine_playback
 from app.models.user import User
@@ -44,6 +46,7 @@ from app.schemas.playback import PlaybackSessionRequest
 from app.schemas.playback import PlaybackSessionResponse
 from app.services.content_audit import KIND_PLAYBACK_SESSION
 from app.services.content_audit import record_file_event
+from app.services.playback import pre_render_storage
 from app.services.playback import session_service
 from app.services.playback import tokens
 from app.services.playback.delivery import PlaybackReason
@@ -156,6 +159,8 @@ async def _proxy(
     if storage_path is None:
         return _not_found()
     range_value = range_header if range_header and _RANGE.match(range_header) else None
+    if token.source == tokens.SOURCE_STORED:
+        return await _stored(storage_path, path, range_value)
     try:
         upstream = await engine_playback.open_stream(token.session_id, path, range_value)
         if upstream.status_code == status.HTTP_404_NOT_FOUND:
@@ -169,6 +174,26 @@ async def _proxy(
         logger.warning("Engine playback unavailable while serving %s", path, exc_info=True)
         return _retry("playback_unavailable", "Playback is not available right now.")
     return await _relay(upstream)
+
+
+async def _stored(storage_path: str, path: str, range_value: str | None) -> Response:
+    """Serve one object of the file's stored pre-render from object storage.
+
+    A render retired since the token was minted is the uniform 404 (the player asks for a new
+    session); a storage outage is a 503 the player retries. The body is a sync iterator, which
+    Starlette's ``StreamingResponse`` reads in its threadpool.
+    """
+    try:
+        part = await run_in_threadpool(
+            pre_render_storage.open_part, storage_path, path, range_value
+        )
+    except StorageError:
+        logger.warning("Object storage unavailable while serving %s", path, exc_info=True)
+        return _retry("playback_unavailable", "Playback is not available right now.")
+    if part is None:
+        return _not_found()
+    headers = {**part.headers, "Cache-Control": "private, max-age=3600"}
+    return StreamingResponse(part.chunks, status_code=part.status_code, headers=headers)
 
 
 async def _relay(upstream) -> Response:

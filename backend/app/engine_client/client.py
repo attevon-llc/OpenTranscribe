@@ -62,16 +62,21 @@ CAPACITY_TTL_S: Final = 30.0
 UNARY_TIMEOUT_S: Final = 5.0
 FORGET_TIMEOUT_S: Final = 20.0
 
-#: gRPC's own retry for the ``Text`` service (https://grpc.io/docs/guides/retry/, the
-#: ``retryPolicy`` of https://github.com/grpc/grpc/blob/master/doc/service_config.md). Every
-#: ``Text`` call is a pure function of its request, so a call refused at admission
-#: (``RESOURCE_EXHAUSTED``, a full class queue) or by a restarting engine (``UNAVAILABLE``) is
-#: safe to send again. Jobs and Embed keep their own outcome table and are not retried here.
-_TEXT_RETRY_CONFIG: Final = json.dumps(
+#: gRPC's own retry for the calls that are a pure function of their request
+#: (https://grpc.io/docs/guides/retry/, the ``retryPolicy`` of
+#: https://github.com/grpc/grpc/blob/master/doc/service_config.md): every ``Text`` call, and
+#: ``Media.Probe``, which reads a container header and changes nothing. A call refused at
+#: admission (``RESOURCE_EXHAUSTED``, a full class queue) or by a restarting engine
+#: (``UNAVAILABLE``) is safe to send again; the attempts and their backoff all fall inside the
+#: call's own deadline. Jobs and Embed keep their own outcome table and are not retried here.
+_RETRY_CONFIG: Final = json.dumps(
     {
         "methodConfig": [
             {
-                "name": [{"service": "ot_engine.v1.TextService"}],
+                "name": [
+                    {"service": "ot_engine.v1.TextService"},
+                    {"service": "ot_engine.v1.MediaService", "method": "Probe"},
+                ],
                 "retryPolicy": {
                     "maxAttempts": 4,
                     "initialBackoff": "0.5s",
@@ -90,7 +95,7 @@ _CHANNEL_OPTIONS: Final = (
     # A silent peer is found in 40 s, not at the call deadline (hours for a long file).
     ("grpc.keepalive_time_ms", 30_000),
     ("grpc.keepalive_timeout_ms", 10_000),
-    ("grpc.service_config", _TEXT_RETRY_CONFIG),
+    ("grpc.service_config", _RETRY_CONFIG),
 )
 
 

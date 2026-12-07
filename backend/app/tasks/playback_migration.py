@@ -29,7 +29,7 @@ from app.services.minio_service import delete_file
 from app.services.minio_service import get_internal_presigned_url
 from app.services.playback import queries
 from app.services.playback.decision import build_profile
-from app.services.playback.decision import probe_media
+from app.services.playback.probe import probe_original
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def _profile_of(row: queries.MigrationRow) -> dict[str, Any] | None:
         return None
     try:
         url = get_internal_presigned_url(row.storage_path, expires=_PROBE_URL_TTL_SECONDS)
-        return build_profile(probe_media(url), row.audio_stream_index)
+        return build_profile(probe_original(url), row.audio_stream_index)
     except Exception:  # per-file isolation: one unreadable original never stops the pass
         logger.warning("Cannot probe file %s for playback", row.id, exc_info=True)
         return None

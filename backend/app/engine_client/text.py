@@ -21,7 +21,7 @@ and reads rows back.
   and all; the app's entity mapping and filters stay with the caller, as they did when
   Presidio ran in this process.
 * The call goes over the process's one ``EngineClient`` (``client.get_client``), which checks
-  the contract, stamps the features and retries a refused admission (``client._TEXT_RETRY_CONFIG``).
+  the contract, stamps the features and retries a refused admission (``client._RETRY_CONFIG``).
 """
 
 from __future__ import annotations

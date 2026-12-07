@@ -13,6 +13,7 @@ import uuid
 
 import pytest
 
+from app.engine_client.errors import EngineMediaError
 from app.models.media import MediaFile
 from app.services.playback import decision
 from app.services.playback import queries
@@ -45,13 +46,13 @@ def world(monkeypatch, db_session):
             raise RuntimeError("storage refused")
         world.deleted.append(key)
 
-    def _probe(url):
+    def _probe(url, **_kwargs):
         world.probes.append(url)
         return _AVI
 
     monkeypatch.setattr(migration, "session_scope", _scope)
     monkeypatch.setattr(migration, "delete_file", _delete)
-    monkeypatch.setattr(migration, "probe_media", _probe)
+    monkeypatch.setattr(migration, "probe_original", _probe)
     monkeypatch.setattr(
         migration, "get_internal_presigned_url", lambda key, **_k: f"http://m/{key}"
     )
@@ -137,10 +138,10 @@ def test_a_rendition_that_cannot_be_deleted_keeps_its_path_for_the_next_boot(
 def test_an_unprobeable_original_still_retires_the_rendition_and_leaves_the_profile_null(
     world, db_session, normal_user, monkeypatch
 ):
-    def _boom(_url):
-        raise RuntimeError("ffprobe failed")
+    def _boom(_url, **_kwargs):
+        raise EngineMediaError("not media")
 
-    monkeypatch.setattr(migration, "probe_media", _boom)
+    monkeypatch.setattr(migration, "probe_original", _boom)
     row = _file(db_session, normal_user, legacy=True)
     db_session.commit()
 

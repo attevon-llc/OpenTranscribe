@@ -5,7 +5,9 @@ same rendition a viewer would get, and polling ``GET`` drives it (``engine_clien
 :func:`advance` is one step of that conversation, so a Celery task can wait on the engine with
 retries instead of a sleeping worker. When the engine reports ``done`` the playlist, init segment
 and segments are read back and stored under ``<storage_path>.hls/``, and ``media_file.playback_path``
-points at the playlist (``pre_render_storage``).
+points at the playlist with a record of the route, track and height it was made for
+(``pre_render_storage``). A stored render made for other settings (an admin changed
+``playback.max_height`` or the transcode setting) is retired and rendered again.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import enum
 import io
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 from kombu.exceptions import KombuError
 
@@ -28,6 +31,7 @@ from app.services.playback import pre_render_storage
 from app.services.playback import queries
 from app.services.playback.decision import PlaybackRoute
 from app.services.playback.decision import effective_route
+from app.services.playback.settings import PlaybackSettings
 from app.services.playback.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -37,11 +41,6 @@ RENDER_TASK = "media.pre_render_playback"
 BACKFILL_TASK = "media.backfill_pre_render_playback"
 
 _SOURCE_URL_TTL_SECONDS = 3600
-_CONTENT_TYPES = {
-    ".m3u8": "application/vnd.apple.mpegurl",
-    ".mp4": "video/mp4",
-    ".m4s": "video/iso.segment",
-}
 
 
 class Step(enum.StrEnum):
@@ -79,7 +78,7 @@ def _spec(
 
 
 def _upload(key: str, data: bytes) -> None:
-    content_type = _CONTENT_TYPES.get(key[key.rfind(".") :], "application/octet-stream")
+    content_type = pre_render_storage.content_type_of(key)
     minio_service.upload_file(io.BytesIO(data), len(data), key, content_type)
 
 
@@ -97,11 +96,42 @@ def _store(row: queries.PreRenderRow, total: int) -> None:
     )
 
 
+def needs_render(row: queries.PreRenderRow, settings: PlaybackSettings) -> bool:
+    """Whether ``row`` needs a (new) stored render under ``settings``: an HLS route, no fresh one."""
+    route = effective_route(row.playback_profile, settings.video_transcode)
+    if route is PlaybackRoute.DIRECT:
+        return False
+    return _fresh(row, route, settings) is None
+
+
+def _fresh(
+    row: queries.PreRenderRow, route: PlaybackRoute, settings: PlaybackSettings
+) -> int | None:
+    return pre_render_storage.fresh_segments(
+        row.playback_profile,
+        row.playback_path,
+        route=route,
+        max_height=settings.max_height,
+        audio_stream_index=row.audio_stream_index,
+    )
+
+
+def _retire(row: queries.PreRenderRow) -> None:
+    """Unlink a stored render made for other settings, then delete its objects."""
+    stale = str(row.playback_path)
+    with session_scope() as db:
+        unlinked = queries.retire_stored_render(db, row.id, stale)
+    if unlinked:
+        pre_render_storage.delete_playback_artifact(stale)
+        logger.info("Retired the stale stored render of file %s", row.id)
+
+
 def advance(file_uuid: str) -> Advance:
     """Take one step toward a stored render of ``file_uuid``.
 
     Registers the render with the engine (idempotent), asks how far it is and, once it is done,
-    stores it. The caller repeats while the answer is ``PENDING``.
+    stores it. A stored render made for other settings is retired first. The caller repeats
+    while the answer is ``PENDING``.
 
     Raises:
         PlaybackUnavailableError: The engine is unreachable or refused; the caller retries.
@@ -111,9 +141,11 @@ def advance(file_uuid: str) -> Advance:
         settings = get_settings(db)
     if row is None:
         return Advance(Step.GONE)
-    if pre_render_storage.is_stored_render(row.playback_path):
-        return Advance(Step.ALREADY)
     route = effective_route(row.playback_profile, settings.video_transcode)
+    if pre_render_storage.is_stored_render(row.playback_path):
+        if route is not PlaybackRoute.DIRECT and _fresh(row, route, settings) is not None:
+            return Advance(Step.ALREADY)
+        _retire(row)
     if route is PlaybackRoute.DIRECT:
         return Advance(Step.NOT_NEEDED)
 
@@ -128,14 +160,10 @@ def advance(file_uuid: str) -> Advance:
         return Advance(Step.PENDING, progress.done, progress.total)
 
     _store(row, progress.total)
-    with session_scope() as db:
-        still_there = queries.pre_render_row(db, file_uuid) is not None
-        if still_there:
-            # False when another run linked it first: the same objects, nothing to undo.
-            queries.set_pre_render_path(
-                db, row.id, pre_render_storage.playlist_key(row.storage_path)
-            )
-    if not still_there:
+    record = pre_render_storage.render_record(
+        route, settings.max_height, row.audio_stream_index, progress.total
+    )
+    if not _link(row, record):
         # The file was deleted while this ran: leave no orphan objects behind.
         pre_render_storage.delete_playback_artifact(
             pre_render_storage.playlist_key(row.storage_path)
@@ -144,6 +172,18 @@ def advance(file_uuid: str) -> Advance:
     engine_playback.close_session(row.uuid)
     logger.info("Stored the pre-rendered playback of file %s (%d segments)", row.id, progress.total)
     return Advance(Step.STORED, progress.total, progress.total)
+
+
+def _link(row: queries.PreRenderRow, record: dict[str, Any]) -> bool:
+    """Point the file at its stored render; ``False`` when the file is gone."""
+    with session_scope() as db:
+        if queries.pre_render_row(db, row.uuid) is None:
+            return False
+        # False when another run linked it first: the same objects, nothing to undo.
+        queries.set_pre_render_path(
+            db, row.id, pre_render_storage.playlist_key(row.storage_path), record
+        )
+    return True
 
 
 def queue_pre_render(file_uuid: str) -> None:
@@ -173,7 +213,31 @@ def queue_pre_render_if_enabled(file_id: int) -> None:
 def queue_backfill() -> None:
     """Queue the admin backfill: every available file that still needs a stored render.
 
+    "Needs" includes a render made for settings that have changed since (:func:`needs_render`).
+
     Raises:
         KombuError, OSError: The broker is unreachable; the admin sees the failure and retries.
     """
     celery_app.send_task(BACKFILL_TASK, priority=CPUPriority.MAINTENANCE, retry=False)
+
+
+def rerender_after_change(before: PlaybackSettings, after: PlaybackSettings) -> bool:
+    """Queue the backfill when an admin change makes stored renders stale. Never raises.
+
+    Under ``pre_render``, a new ``max_height`` (or a transcode setting that changes the route) makes
+    every render made under the old value stale; the backfill renders exactly those again
+    (:func:`needs_render`). A broker outage is logged: the admin's own backfill action still works.
+
+    Returns:
+        Whether the backfill was queued.
+    """
+    if after.storage_mode != "pre_render":
+        return False
+    if (before.max_height, before.video_transcode) == (after.max_height, after.video_transcode):
+        return False
+    try:
+        queue_backfill()
+    except (KombuError, OSError):
+        logger.warning("Could not queue the re-render after a playback change", exc_info=True)
+        return False
+    return True

@@ -23,6 +23,7 @@ admin-forced mask blocks playback, a user's opt-in offers the original with a no
 from __future__ import annotations
 
 import enum
+import hashlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Protocol
@@ -55,6 +56,20 @@ def download_variant(fingerprint: str) -> str:
     receive each other's copy, exactly as two burned-in-subtitle policies must not (#85).
     """
     return f"amask-{fingerprint}"
+
+
+def burn_in_fingerprint(text_fingerprint: str, audio_fingerprint: str | None) -> str:
+    """The redaction fingerprint a burned-in-subtitle render is keyed and routed by. Pure.
+
+    The text policy's own fingerprint (``export_policy_fingerprint``) when the reader hears the
+    original; otherwise a digest of it and the masked copy's audio fingerprint, so a render over
+    the masked sound never shares a cache object, a dispatch guard or an event with one over the
+    original (or over other silenced intervals). Hex, as the derived-cache sweep expects.
+    """
+    if not audio_fingerprint:
+        return text_fingerprint
+    material = f"{text_fingerprint}|{audio_fingerprint}".encode()
+    return hashlib.sha256(material).hexdigest()[:12]
 
 
 def download_filename(original_filename: str, container: str) -> str:

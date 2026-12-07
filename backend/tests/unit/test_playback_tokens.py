@@ -100,3 +100,20 @@ def test_a_payload_missing_fields_is_refused_even_when_signed():
 def test_verify_defaults_to_the_wall_clock():
     assert tokens.verify(tokens.issue(_token(expires_at=int(time.time()) + 60))) is not None
     assert tokens.verify(tokens.issue(_token(expires_at=int(time.time()) - 1))) is None
+
+
+def test_a_stored_render_token_says_so_and_a_token_without_a_source_is_an_engine_session():
+    """The proxy reads ``source`` to pick object storage over the engine: it is signed like the rest."""
+    stored = tokens.verify(tokens.issue(_token(source=tokens.SOURCE_STORED)), now=_NOW)
+    assert stored is not None and stored.source == tokens.SOURCE_STORED
+
+    payload = json.loads(base64.urlsafe_b64decode(tokens.issue(_BASE).split(".")[0] + "=="))
+    del payload["r"]
+    body = json.dumps(payload, separators=(",", ":")).encode()
+    legacy = f"{tokens._b64(body)}.{tokens._sign(body)}"
+    verified = tokens.verify(legacy, now=_NOW)
+    assert verified is not None and verified.source == tokens.SOURCE_ENGINE
+
+
+def test_a_signed_token_with_an_unknown_source_is_refused():
+    assert tokens.verify(tokens.issue(_token(source="somewhere")), now=_NOW) is None

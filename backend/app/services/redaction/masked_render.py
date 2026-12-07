@@ -29,6 +29,7 @@ from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.masked_media import CONTAINER_VIDEO
+from app.services.redaction.masked_media import MaskedMediaPlan
 from app.services.redaction.masked_media import audio_mask_applies
 from app.services.redaction.masked_media import download_filename
 from app.services.redaction.masked_media import is_maskable_media
@@ -56,27 +57,38 @@ class RenderedCopy:
     fingerprint: str
 
 
-def render_masked_media(
+@dataclass(frozen=True)
+class MaskedCopyJob:
+    """What rendering one reader's masked copy needs, read with no session held after it."""
+
+    file_id: int
+    file_uuid: str
+    filename: str
+    storage_path: str
+    audio_index: int
+    duration: float
+    plan: MaskedMediaPlan
+
+
+def masked_copy_job(
     file_id: int, user_id: int, organization_id: int | None, revealed_categories: list[str]
-) -> RenderedCopy | None:
-    """Render and store the masked copy this reader would be served; its cache key.
+) -> MaskedCopyJob | None:
+    """The masked copy this reader would be served, decided now (DB only, one short session).
 
     Args:
         file_id: Internal media file id.
         user_id: The reader whose policy decides what is silenced.
-        organization_id: The reader's tenant scope (``ctx.org_id``), for the org floor.
+        organization_id: The tenant scope whose floor applies.
         revealed_categories: Categories the owner asked to hear. Narrowed again here: never
             more than the policy lets this reader reveal now, and nothing under ``export_locked``.
 
     Returns:
-        The stored copy, or ``None`` when nothing needs silencing for this reader any more (the
-        policy changed, or there are no spans in this file) or a takedown removed the copy.
+        The job, or ``None`` when nothing needs silencing for this reader (the policy does not
+        mask audio, or no interval of this file is masked).
 
     Raises:
         ExportRedactionNotReadyError: The file's span scan has not finished.
-        EngineError: The engine failed (``MediaUnavailableError`` when none serves the render).
     """
-    # Phase 1: DB only; plain values leave the scope.
     with session_scope() as db:
         media_file = db.get(MediaFile, file_id)
         if media_file is None or not is_maskable_media(media_file):
@@ -96,34 +108,48 @@ def render_masked_media(
         plan = plan_masked_media(db, media_file, cfg, revealed=revealed)
         if plan is None:
             return None
-        filename = str(media_file.filename)
-        file_uuid = str(media_file.uuid)
-        storage_path = str(media_file.storage_path)
-        audio_index = effective_audio_index(media_file.audio_stream_index)
-        duration = float(media_file.duration or 0)
+        return MaskedCopyJob(
+            file_id=file_id,
+            file_uuid=str(media_file.uuid),
+            filename=str(media_file.filename),
+            storage_path=str(media_file.storage_path),
+            audio_index=effective_audio_index(media_file.audio_stream_index),
+            duration=float(media_file.duration or 0),
+            plan=plan,
+        )
 
-    # Phase 2: storage and engine; no session is held.
+
+def render_copy(job: MaskedCopyJob, user_id: int) -> RenderedCopy | None:
+    """Render (or find in the derived cache) the copy ``job`` describes. No session is held.
+
+    Returns:
+        The stored copy, or ``None`` when a takedown removed it while it rendered.
+
+    Raises:
+        EngineError: The engine failed (``MediaUnavailableError`` when none serves the render).
+    """
+    plan = job.plan
     service = VideoProcessingService(MinIOService())
-    key = service.audio_mask_cache_key(file_id, filename, plan.fingerprint, plan.container)
+    key = service.audio_mask_cache_key(job.file_id, job.filename, plan.fingerprint, plan.container)
     copy = RenderedCopy(
         key,
         plan.content_type,
-        download_filename(filename, plan.container),
-        file_uuid,
+        download_filename(job.filename, plan.container),
+        job.file_uuid,
         plan.fingerprint,
     )
     if service.is_video_cached(key):
         return copy
-    timeout_s = ENCODE_TIMEOUT_FLOOR_SECONDS + duration * 0.25
+    timeout_s = ENCODE_TIMEOUT_FLOOR_SECONDS + job.duration * 0.25
     with tempfile.TemporaryDirectory(prefix="amask-") as scratch:
         out_path = Path(scratch) / f"masked.{plan.container}"
         with out_path.open("wb") as out:
             redact_media(
-                presigned_source(get_internal_presigned_url(storage_path)),
+                presigned_source(get_internal_presigned_url(job.storage_path)),
                 out,
                 intervals=plan.intervals,
                 style=plan.style,
-                audio_stream_index=audio_index,
+                audio_stream_index=job.audio_index,
                 copy_video=plan.container == CONTAINER_VIDEO,
                 bitrate_kbps=MASKED_AUDIO_BITRATE_KBPS,
                 timeout_s=timeout_s,
@@ -138,7 +164,27 @@ def render_masked_media(
     # one existed: delete it again rather than leave it addressable.
     from app.services.media_revocation_cache import remove_if_quarantined
 
-    if remove_if_quarantined([file_id], key, requester_id=user_id):
+    if remove_if_quarantined([job.file_id], key, requester_id=user_id):
         return None
-    logger.info("Rendered the audio-masked copy of file %s (%s)", file_id, plan.fingerprint)
+    logger.info("Rendered the audio-masked copy of file %s (%s)", job.file_id, plan.fingerprint)
     return copy
+
+
+def render_masked_media(
+    file_id: int, user_id: int, organization_id: int | None, revealed_categories: list[str]
+) -> RenderedCopy | None:
+    """Render and store the masked copy this reader would be served; its cache key.
+
+    Phase 1 (:func:`masked_copy_job`, DB only) then phase 2 (:func:`render_copy`, storage and
+    engine, no session held).
+
+    Returns:
+        The stored copy, or ``None`` when nothing needs silencing for this reader any more (the
+        policy changed, or there are no spans in this file) or a takedown removed the copy.
+
+    Raises:
+        ExportRedactionNotReadyError: The file's span scan has not finished.
+        EngineError: The engine failed (``MediaUnavailableError`` when none serves the render).
+    """
+    job = masked_copy_job(file_id, user_id, organization_id, revealed_categories)
+    return None if job is None else render_copy(job, user_id)

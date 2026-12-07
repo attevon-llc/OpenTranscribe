@@ -167,14 +167,16 @@ tasks should stay thin and call in here.
   it before this).
 - **Browser playback** — `playback/` (plan `docs/design/v080_media_playback_plan.md`). Some originals do
   not play in Firefox or Chromium (AIFF, WMA, ALAC, AC-3 audio; AVI/WMV/MPEG/TS/FLV/3GP/ProRes video; a video
-  whose sound does not play). Nothing is stored for them: `decision.py` (measured tables, run on real ffprobe
-  output) picks `direct | hls_copy | hls_video | hls_audio` (copy keeps the picture, re-encodes the sound) into `media_file.playback_profile`;
+  whose sound does not play). Nothing is stored for them: `decision.py` (measured tables over ffprobe's names; the facts come from the
+  engine's `MediaService.Probe` via `probe.py`, the backend runs no ffprobe) picks `direct | hls_copy | hls_video | hls_audio` (copy keeps the picture, re-encodes the sound) into `media_file.playback_profile`;
   `delivery.resolve_delivery` turns profile, settings and the engine's `playback.v1` feature into what the
   player loads (`/stream-url`, `POST /files/{uuid}/playback-session`, the speaker preview). HLS sessions live
   on the engine (`engine_client/playback.py`); `api/endpoints/files/playback.py` proxies them behind an HMAC
   path token (`tokens.py`) and one indexed SELECT per request, with one uniform 404. No engine, or an old
   one, means `playback: "unavailable"` and the original. `playback_path` stays a third media object (the
-  `pre_render` playlist `<storage_path>.hls/main.m3u8`, deleted only by `pre_render_storage.delete_playback_artifact`, whole prefix): purge, takedown tag/untag and the quarantine backfill handle it. Delete,
+  `pre_render` playlist `<storage_path>.hls/main.m3u8`, deleted only by `pre_render_storage.delete_playback_artifact`, whole prefix;
+  its render record `playback_profile["render"]` names route, track and `max_height`, and only a render that fits the current
+  settings is served, from storage through the same proxy with a `stored` token; a stale one is retired and re-rendered): purge, takedown tag/untag and the quarantine backfill handle it. Delete,
   erasure, takedown and a track change queue `media.purge_playback_cache` (`purge_service.queue_purge`);
   `tasks/playback_migration.py` retires old `.playback.m4a` objects (once the engine serves playback).
 - **No Hugging Face token.** Every catalog and engine model is ungated, so downloads are anonymous

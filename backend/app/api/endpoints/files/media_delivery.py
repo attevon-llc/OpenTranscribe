@@ -24,6 +24,7 @@ from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth import get_optional_current_user
 from app.api.masked_media_delivery import MaskedDownload
+from app.api.masked_media_delivery import burn_in_audio_fingerprint
 from app.api.masked_media_delivery import masked_download_for
 from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
@@ -33,6 +34,7 @@ from app.models.user import User
 from app.services.content_audit import KIND_DOWNLOAD_PREPARE
 from app.services.content_audit import KIND_DOWNLOAD_STREAM
 from app.services.content_audit import record_file_event
+from app.services.redaction.masked_media import burn_in_fingerprint
 from app.services.request_context import RequestContext
 from app.utils.media_types import file_extension
 from app.utils.media_types import normalize_media_content_type
@@ -203,6 +205,38 @@ def _download_redaction_variant(
     return export_policy_fingerprint(cfg)
 
 
+def _download_variant(
+    db: Session,
+    db_file: MediaFile,
+    user: User,
+    ctx: RequestContext,
+    mode: str,
+    masked: MaskedDownload | None,
+) -> str:
+    """The routing variant of this reader's download (cache key, dispatch guard, events).
+
+    A masked copy's own variant; for the burned-in export, the text policy's fingerprint
+    combined with the masked audio it is rendered over (``masked_media.burn_in_fingerprint``),
+    so a render over the masked sound is never handed to a reader who hears the original.
+    """
+    if masked is not None:
+        return masked.variant
+    variant = _download_redaction_variant(
+        db, db_file, int(user.id), mode, organization_id=ctx.org_id
+    )
+    if mode != "video_subtitles" or db_file.status != "completed":
+        return variant
+    audio = burn_in_audio_fingerprint(
+        db,
+        db_file,
+        user,
+        organization_id=ctx.org_id,
+        under_grant=ctx.bypass.under_grant,
+        admin_reveal_allowed=ctx.bypass.admin_reveal_allowed,
+    )
+    return burn_in_fingerprint(variant, audio)
+
+
 def _ensure_prepare_enqueued(
     db_file: MediaFile, user_id: int, mode: str, variant: str = ""
 ) -> None:
@@ -262,7 +296,7 @@ def prepare_download(
       progress and the final presigned URL.
 
     A reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)
-    whatever recording mode they chose; the burned-in subtitle export is 409 for them.
+    whatever recording mode they chose; their burned-in subtitle export is rendered over it.
     """
     if mode not in _DOWNLOAD_MODES:
         raise HTTPException(status_code=400, detail=f"Invalid download mode: {mode}")
@@ -281,13 +315,7 @@ def prepare_download(
         mode=mode,
         reveal_requested=not redact,
     )
-    variant = (
-        masked.variant
-        if masked
-        else _download_redaction_variant(
-            db, db_file, current_user.id, mode, organization_id=ctx.org_id
-        )
-    )
+    variant = _download_variant(db, db_file, current_user, ctx, mode, masked)
 
     # Each request for a download is a distinct copy leaving the system: never collapsed.
     record_file_event(
@@ -421,11 +449,7 @@ def download_stream(
         mode=mode,
         reveal_requested=not redact,
     )
-    variant = (
-        masked.variant
-        if masked
-        else _download_redaction_variant(db, db_file, user_id, mode, organization_id=ctx.org_id)
-    )
+    variant = _download_variant(db, db_file, current_user, ctx, mode, masked)
     record_file_event(
         db,
         request,

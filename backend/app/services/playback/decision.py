@@ -12,8 +12,9 @@ preprocess, which of four routes plays it, and stores the answer as
 * ``hls_video``: an on-demand HLS transcode (H.264 / AAC) by the engine.
 * ``hls_audio``: an on-demand HLS audio-only stream by the engine.
 
-The playability tables below were measured with Playwright Firefox and Chromium against real
-ffmpeg-generated files. An entry is "playable" only when both browsers played it with sound
+The facts come from the engine's probe of the original (``probe.media_probe``): this module never
+reads a file. The playability tables below were measured with Playwright Firefox and Chromium
+against real ffmpeg-generated files. An entry is "playable" only when both browsers played it with sound
 (and, for video, with a picture). Anything not listed is routed to HLS. That is the safe
 direction: an unneeded session still plays, while a missing one leaves the player stuck at 00:00.
 
@@ -24,13 +25,9 @@ promote one, so :func:`classify` is the one server-side rule set.
 from __future__ import annotations
 
 import enum
-import json
-import subprocess
 from dataclasses import dataclass
 from typing import Any
 from typing import Literal
-
-PROBE_TIMEOUT_SECONDS = 120
 
 #: Version of the stored profile document; bump when a key changes meaning.
 PROFILE_VERSION = 1
@@ -365,110 +362,3 @@ def effective_route(
         return PlaybackRoute(profile.get(key) or profile["route"])
     except (KeyError, ValueError):
         return PlaybackRoute.DIRECT
-
-
-# --- ffprobe ----------------------------------------------------------------------------------
-
-
-def _int_or_none(value: object) -> int | None:
-    if not isinstance(value, int | float | str):
-        return None
-    try:
-        return int(value)
-    except ValueError:
-        return None
-
-
-def _float_or_none(value: object) -> float | None:
-    if not isinstance(value, int | float | str):
-        return None
-    try:
-        return float(value)
-    except ValueError:
-        return None
-
-
-def _frame_rate(value: object) -> float | None:
-    """Read ffprobe's ``"30000/1001"`` as a float; ``"0/0"`` (unknown) is None."""
-    if not isinstance(value, str) or "/" not in value:
-        return _float_or_none(value)
-    num, _, den = value.partition("/")
-    try:
-        denominator = float(den)
-        return round(float(num) / denominator, 3) if denominator else None
-    except ValueError:
-        return None
-
-
-def _lower(value: object) -> str | None:
-    return str(value).lower() if value else None
-
-
-def parse_ffprobe(data: dict) -> MediaProbe:
-    """Build a :class:`MediaProbe` from ``ffprobe -show_format -show_streams`` JSON. Pure.
-
-    An attached picture (the cover art in an MP3, M4A or FLAC) is a video stream as far as
-    ffprobe is concerned. It is skipped, so the file is judged as the audio it is.
-    """
-    fmt = data.get("format") or {}
-    formats = frozenset(
-        part.strip().lower() for part in str(fmt.get("format_name") or "").split(",") if part
-    )
-    audio = None
-    video = None
-    for stream in data.get("streams") or []:
-        kind = stream.get("codec_type")
-        if kind == "audio" and audio is None:
-            audio = stream
-        elif kind == "video" and video is None:
-            if (stream.get("disposition") or {}).get("attached_pic"):
-                continue
-            video = stream
-    tags = {str(k).lower(): v for k, v in (fmt.get("tags") or {}).items()}
-    return MediaProbe(
-        formats=formats,
-        audio_codec=(
-            str(audio["codec_name"]).lower() if audio and audio.get("codec_name") else None
-        ),
-        video_codec=(
-            str(video["codec_name"]).lower() if video and video.get("codec_name") else None
-        ),
-        major_brand=str(tags["major_brand"]) if tags.get("major_brand") else None,
-        channels=_int_or_none(audio.get("channels")) if audio else None,
-        sample_rate=_int_or_none(audio.get("sample_rate")) if audio else None,
-        duration=_float_or_none(fmt.get("duration")),
-        width=_int_or_none(video.get("width")) if video else None,
-        height=_int_or_none(video.get("height")) if video else None,
-        fps=_frame_rate(video.get("avg_frame_rate")) if video else None,
-        video_profile=str(video["profile"]) if video and video.get("profile") else None,
-        video_level=_int_or_none(video.get("level")) if video else None,
-        pix_fmt=_lower(video.get("pix_fmt")) if video else None,
-        audio_profile=str(audio["profile"]) if audio and audio.get("profile") else None,
-    )
-
-
-def probe_media(source: str) -> MediaProbe:
-    """Run ffprobe on a local path or URL.
-
-    Raises:
-        RuntimeError: ffprobe failed or timed out.
-    """
-    cmd = [
-        "ffprobe",
-        "-v",
-        "error",
-        "-print_format",
-        "json",
-        "-show_format",
-        "-show_streams",
-        source,
-    ]
-    try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell  # nosec B603
-            cmd, capture_output=True, timeout=PROBE_TIMEOUT_SECONDS, check=False
-        )
-    except subprocess.TimeoutExpired as e:
-        raise RuntimeError("ffprobe timed out") from e
-    if result.returncode != 0:
-        raise RuntimeError(f"ffprobe failed: {result.stderr.decode(errors='replace')[:500]}")
-    return parse_ffprobe(json.loads(result.stdout or b"{}"))

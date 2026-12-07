@@ -1,61 +1,97 @@
-"""Which route plays each upload format: the measured matrix, judged from real ffprobe output.
+"""Which route plays each upload format: the measured tables of ``playback.decision``.
 
 DEFECT THIS CATCHES: AIFF, WMA, ALAC and AVI uploads transcribed fine but never played; and a
 video whose picture plays but whose sound does not ("picture, no sound": AC-3 in MKV, PCM in MOV)
-was classified as playable. Every fixture is a real file ffmpeg generates at test time, so the
-rules run against ffprobe's real output, not hand-written dicts.
+was classified as playable. The probes below carry the names ffprobe prints for those files
+(``format_name``, ``codec_name``, ``major_brand``, ``profile``, ``level``); the engine passes them
+on unchanged (``ot-engine-audio/tests/ffmpeg_media.rs::the_probe_reports_what_ffprobe_reports``)
+and ``unit/test_playback_probe.py`` maps its answer. The real files through the real engine are
+the e2e matrix (``e2e/test_media_playback.py``).
 """
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-from pathlib import Path
-
 import pytest
 
 from app.services.playback import decision as d
-from tests.fixtures import playback_matrix as matrix
 
 HLS_AUDIO = "hls_audio"
 HLS_COPY = "hls_copy"
 HLS_VIDEO = "hls_video"
 
-try:
-    PINNED: matrix.Ffmpeg | None = matrix.pinned_ffmpeg()
-except matrix.PinnedFfmpegMissingError:
-    PINNED = None
+_ISO = frozenset({"mov", "mp4", "m4a", "3gp", "3g2", "mj2"})
+_MKV = frozenset({"matroska", "webm"})
 
-pytestmark = [
-    pytest.mark.skipif(
-        shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
-        reason="ffmpeg/ffprobe are required to probe the media fixtures",
+#: Probes as ffprobe describes the measured matrix rows (``fixtures/playback_matrix.py``).
+PROBES: dict[str, d.MediaProbe] = {
+    "a.mp3": d.MediaProbe(formats=frozenset({"mp3"}), audio_codec="mp3", video_codec=None),
+    "a.wav": d.MediaProbe(formats=frozenset({"wav"}), audio_codec="pcm_s16le", video_codec=None),
+    "a.flac": d.MediaProbe(formats=frozenset({"flac"}), audio_codec="flac", video_codec=None),
+    "a.aiff": d.MediaProbe(formats=frozenset({"aiff"}), audio_codec="pcm_s16be", video_codec=None),
+    "v.mp4": d.MediaProbe(
+        formats=_ISO,
+        audio_codec="aac",
+        video_codec="h264",
+        major_brand="isom",
+        video_profile="High",
+        video_level=13,
+        pix_fmt="yuv420p",
+        audio_profile="LC",
     ),
-    pytest.mark.skipif(
-        PINNED is None, reason="the pinned ffmpeg is not extracted (set PLAYBACK_FFMPEG_DIR)"
+    "v.webm": d.MediaProbe(
+        formats=_MKV, audio_codec="opus", video_codec="vp9", pix_fmt="yuv420p", video_profile="0"
     ),
-]
+    "v.mkv": d.MediaProbe(
+        formats=_MKV,
+        audio_codec="aac",
+        video_codec="h264",
+        video_profile="High",
+        video_level=13,
+        audio_profile="LC",
+    ),
+    "v.avi": d.MediaProbe(
+        formats=frozenset({"avi"}),
+        audio_codec="mp3",
+        video_codec="mpeg4",
+        width=320,
+        height=180,
+        duration=5.0,
+    ),
+    "prores.mov": d.MediaProbe(
+        formats=_ISO, audio_codec="pcm_s16le", video_codec="prores", major_brand="qt  "
+    ),
+    "v.ts": d.MediaProbe(formats=frozenset({"mpegts"}), audio_codec="aac", video_codec="h264"),
+    "v.3gp": d.MediaProbe(formats=_ISO, audio_codec="aac", video_codec="h264", major_brand="3gp4"),
+    "ac3.mkv": d.MediaProbe(formats=_MKV, audio_codec="ac3", video_codec="h264"),
+    "alac.mov": d.MediaProbe(
+        formats=_ISO, audio_codec="alac", video_codec="h264", major_brand="qt  "
+    ),
+    "silent.avi": d.MediaProbe(formats=frozenset({"avi"}), audio_codec=None, video_codec="mpeg4"),
+}
 
 
-def _generate(path: Path, args: list[str]) -> Path:
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args, str(path)], check=True, timeout=60)
-    return path
-
-
-@pytest.fixture(scope="module")
-def media(tmp_path_factory) -> dict[str, Path]:
-    """Every format row, made with the pinned ffmpeg (``playback_matrix``)."""
-    return matrix.generate_matrix(tmp_path_factory.mktemp("playback_media"), PINNED)
-
-
-def _probe(path: Path) -> d.MediaProbe:
-    return d.probe_media(str(path))
-
-
-@pytest.mark.parametrize("name", [row.name for row in matrix.FORMAT_ROWS])
-def test_measured_playability_matrix(media, name):
-    """Each real file takes the route both browsers were measured to need."""
-    assert d.classify(_probe(media[name])).value == matrix.BY_NAME[name].route
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("a.mp3", "direct"),
+        ("a.wav", "direct"),
+        ("a.flac", "direct"),
+        ("a.aiff", HLS_AUDIO),
+        ("v.mp4", "direct"),
+        ("v.webm", "direct"),
+        ("v.mkv", "direct"),
+        # No browser decodes MPEG-4 Part 2 or ProRes: picture and sound re-encoded.
+        ("v.avi", HLS_VIDEO),
+        ("prores.mov", HLS_VIDEO),
+        # A picture a browser decodes in a container or with a sound it does not: copied.
+        ("v.ts", HLS_COPY),
+        ("v.3gp", HLS_COPY),
+        ("ac3.mkv", HLS_COPY),
+        ("alac.mov", HLS_COPY),
+    ],
+)
+def test_measured_playability(name, expected):
+    assert d.classify(PROBES[name]).value == expected
 
 
 @pytest.mark.parametrize(
@@ -76,13 +112,13 @@ def test_measured_playability_matrix(media, name):
         ("v.mp4", "direct"),
     ],
 )
-def test_video_transcode_off_never_encodes_a_picture(media, name, expected):
-    assert d.classify(_probe(media[name]), video_transcode="off").value == expected
+def test_video_transcode_off_never_encodes_a_picture(name, expected):
+    assert d.classify(PROBES[name], video_transcode="off").value == expected
 
 
-def test_a_non_first_audio_track_always_leaves_direct(media):
-    audio = _probe(media["a.mp3"])
-    video = _probe(media["v.mp4"])
+def test_a_non_first_audio_track_always_leaves_direct():
+    audio = PROBES["a.mp3"]
+    video = PROBES["v.mp4"]
     assert d.classify(audio, audio_stream_index=1) is d.PlaybackRoute.HLS_AUDIO
     assert d.classify(video, audio_stream_index=1) is d.PlaybackRoute.HLS_COPY
     assert (
@@ -97,36 +133,8 @@ def test_a_non_first_track_on_a_file_without_audio_is_ignored():
     assert d.classify(probe, audio_stream_index=1) is d.PlaybackRoute.DIRECT
 
 
-def test_cover_art_does_not_turn_audio_into_video(media, tmp_path):
-    """An MP3 with embedded cover art has a video stream to ffprobe. It is still audio."""
-    cover = tmp_path / "cover.png"
-    subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=32x32"]
-        + ["-frames:v", "1", str(cover)],
-        check=True,
-        timeout=30,
-    )
-    tagged = tmp_path / "with_cover.mp3"
-    subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-i", str(media["a.mp3"]), "-i", str(cover)]
-        + ["-map", "0:a", "-map", "1:v", "-c", "copy", "-disposition:v", "attached_pic"]
-        + [str(tagged)],
-        check=True,
-        timeout=30,
-    )
-    probe = _probe(tagged)
-
-    assert probe.video_codec is None
-    assert d.classify(probe) is d.PlaybackRoute.DIRECT
-
-
-def test_a_video_without_sound_whose_picture_cannot_play_is_transcoded(media, tmp_path):
-    silent = _generate(
-        tmp_path / "silent.avi",
-        ["-f", "lavfi", "-i", "testsrc=size=64x48:rate=10:duration=0.6", "-c:v", "mpeg4"],
-    )
-    probe = _probe(silent)
-    assert probe.audio_codec is None
+def test_a_video_without_sound_whose_picture_cannot_play_is_transcoded():
+    probe = PROBES["silent.avi"]
     assert d.classify(probe) is d.PlaybackRoute.HLS_VIDEO
     assert d.classify(probe, video_transcode="off") is d.PlaybackRoute.DIRECT
 
@@ -134,34 +142,16 @@ def test_a_video_without_sound_whose_picture_cannot_play_is_transcoded(media, tm
 # --------------------------------------------------------------------------- the profile
 
 
-def test_parse_ffprobe_reads_geometry_and_codec_facts(media):
-    probe = _probe(media["v.mp4"])
-    assert (probe.width, probe.height) == (320, 180)
-    assert probe.fps is not None and probe.fps > 0
-    assert probe.video_profile is not None
-    assert probe.video_level is not None
-    assert probe.pix_fmt == "yuv420p"
-
-
-def test_frame_rate_fraction_and_unknown():
-    assert d._frame_rate("30000/1001") == pytest.approx(29.97)
-    assert d._frame_rate("0/0") is None
-    assert d._frame_rate(None) is None
-
-
-def test_the_real_h264_mp4_names_an_exact_rfc6381_type(media):
-    mime = d.codecs_mime(_probe(media["v.mp4"]))
-    assert mime is not None
-    assert mime.startswith('video/mp4; codecs="avc1.')
-    assert mime.endswith(', mp4a.40.2"')
+def test_an_h264_mp4_names_an_exact_rfc6381_type():
+    assert d.codecs_mime(PROBES["v.mp4"]) == 'video/mp4; codecs="avc1.64000D, mp4a.40.2"'
 
 
 @pytest.mark.parametrize(
     ("name", "expected"),
     [("a.mp3", "audio/mpeg"), ("a.wav", "audio/wav"), ("a.flac", "audio/flac")],
 )
-def test_bare_audio_containers_carry_no_codecs_parameter(media, name, expected):
-    assert d.codecs_mime(_probe(media[name])) == expected
+def test_bare_audio_containers_carry_no_codecs_parameter(name, expected):
+    assert d.codecs_mime(PROBES[name]) == expected
 
 
 def test_hevc_in_mp4_names_the_hvc1_string():
@@ -188,28 +178,24 @@ def test_an_unnameable_codec_gives_no_type_so_the_client_trusts_the_server():
     assert d.codecs_mime(probe) is None
 
 
-def test_webm_is_named_webm_and_matroska_x_matroska(media):
-    webm = d.codecs_mime(_probe(media["v.webm"]))
-    mkv = d.codecs_mime(_probe(media["v.mkv"]))
-    assert webm is not None
-    assert webm.startswith('video/webm; codecs="vp09.')
-    assert mkv is not None
-    assert mkv.startswith('video/x-matroska; codecs="avc1.')
+def test_webm_is_named_webm_and_matroska_x_matroska():
+    assert d.codecs_mime(PROBES["v.webm"]) == 'video/webm; codecs="vp09.00.10.08, opus"'
+    assert d.codecs_mime(PROBES["v.mkv"]) == 'video/x-matroska; codecs="avc1.64000D, mp4a.40.2"'
 
 
-def test_build_profile_records_both_settings_and_the_facts(media):
-    profile = d.build_profile(_probe(media["v.avi"]), audio_stream_index=None)
+def test_build_profile_records_both_settings_and_the_facts():
+    profile = d.build_profile(PROBES["v.avi"], audio_stream_index=None)
     assert profile["v"] == d.PROFILE_VERSION
     assert profile["route"] == HLS_VIDEO
     assert profile["route_no_video"] == HLS_AUDIO
     assert (profile["vcodec"], profile["acodec"]) == ("mpeg4", "mp3")
     assert (profile["width"], profile["height"]) == (320, 180)
-    assert profile["duration"] == pytest.approx(5.0, abs=1.0)
+    assert profile["duration"] == 5.0
     assert profile["audio_stream_index"] is None
 
 
-def test_the_admin_setting_picks_the_route_without_a_reprobe(media):
-    profile = d.build_profile(_probe(media["v.avi"]))
+def test_the_admin_setting_picks_the_route_without_a_reprobe():
+    profile = d.build_profile(PROBES["v.avi"])
     assert d.effective_route(profile, "auto") is d.PlaybackRoute.HLS_VIDEO
     assert d.effective_route(profile, "off") is d.PlaybackRoute.HLS_AUDIO
 

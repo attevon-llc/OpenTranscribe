@@ -7,7 +7,8 @@
   re-queues the task and counts against ``max_retries``). Asking the engine is what drives its job,
   so the polling is the work. An unreachable engine retries the same way.
 * ``media.backfill_pre_render_playback``: the admin's "convert existing videos" action. It pages
-  files by ``media_file.id`` cursor, queues a render for each one whose profile needs HLS, and
+  files by ``media_file.id`` cursor, queues a render for each one whose profile needs HLS and that
+  has no stored render made for the current settings (``pre_render_service.needs_render``), and
   chains itself until the end of the library. Three phases per batch (``app/tasks/CLAUDE.md``): read
   the rows, decide, dispatch; no session is held across the dispatches.
 
@@ -26,8 +27,6 @@ from app.db.session_utils import session_scope
 from app.engine_client import playback as engine_playback
 from app.services.playback import pre_render_service
 from app.services.playback import queries
-from app.services.playback.decision import PlaybackRoute
-from app.services.playback.decision import effective_route
 from app.services.playback.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -67,8 +66,7 @@ def backfill_pre_render_playback(
 
     queued = 0
     for row in rows:
-        route = effective_route(row.playback_profile, settings.video_transcode)
-        if route is not PlaybackRoute.DIRECT:
+        if pre_render_service.needs_render(row, settings):
             pre_render_service.queue_pre_render(row.uuid)
             queued += 1
 

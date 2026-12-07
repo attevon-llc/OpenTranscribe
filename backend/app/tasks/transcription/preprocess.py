@@ -30,6 +30,7 @@ from app.core.scratch_paths import resolve_engine_shared_volume_path
 from app.core.task_liveness import run_heartbeat
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
+from app.engine_client import media as engine_media
 from app.models.media import MediaFile
 from app.utils import benchmark_timing
 from app.utils import scratch_volume
@@ -229,7 +230,7 @@ def _run_preprocess(
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_audio_path = os.path.join(temp_dir, "audio.wav")
 
-            media_source = _preprocess_media(
+            probed = _preprocess_media(
                 storage_path,
                 temp_audio_path,
                 file_id,
@@ -241,7 +242,7 @@ def _run_preprocess(
                 extract_audio=decode_here,
             )
 
-            _store_playback_profile(file_id, media_source, audio_stream_index)
+            _store_playback_profile(file_id, probed, audio_stream_index)
 
             audio_temp_path = ""
             local_wav_path = ""
@@ -333,7 +334,7 @@ def _preprocess_media(
     *,
     is_video: bool,
     extract_audio: bool,
-) -> str:
+) -> engine_media.ProbedMedia | None:
     """Read the metadata and, when asked, have the engine write the 16 kHz WAV.
 
     Both calls go to the engine against a presigned URL of the stored original, so the engine
@@ -342,7 +343,8 @@ def _preprocess_media(
     its own failures, so only the WAV's failure propagates (pipeline-fatal).
 
     With ``extract_audio=False`` (the engine decodes the original itself) only the metadata is
-    read. Returns the presigned URL both read, for the playback-profile probe.
+    read. Returns the engine's probe of the original (``None`` when it could not be read), which
+    the playback profile reuses instead of probing the file again.
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -358,12 +360,11 @@ def _preprocess_media(
         )
     source_url = get_internal_presigned_url(storage_path, expires=3600)
 
-    def _metadata() -> None:
-        _extract_metadata_best_effort(file_id, content_type, source_url, task_id)
+    def _metadata() -> engine_media.ProbedMedia | None:
+        return _extract_metadata_best_effort(file_id, content_type, source_url, task_id)
 
     if not extract_audio:
-        _metadata()
-        return source_url
+        return _metadata()
 
     def _wav() -> None:
         with benchmark_timing.stage(task_id, "ffmpeg"):
@@ -375,25 +376,25 @@ def _preprocess_media(
         wav_future.result()
         # Wait for the metadata so its wall-clock joins the preprocess window rather than
         # racing into the next stage's markers.
-        metadata_future.result()
-    return source_url
+        return metadata_future.result()
 
 
 def _extract_metadata_best_effort(
     file_id: int, content_type: str, source_url: str, task_id: str | None = None
-) -> None:
+) -> engine_media.ProbedMedia | None:
     """Probe the original in the engine and store its metadata. Failures never stop the pipeline.
 
     One ``MediaService.Probe`` answers everything the file row keeps from the container: the technical
-    fields, the container's duration and the audio-track list the UI's track picker offers.
+    fields, the container's duration and the audio-track list the UI's track picker offers. The
+    probe is returned (``None`` when the engine could not read the file) for the playback profile.
     """
     from app.utils.audio_stream import audio_streams_from_probe
 
     with benchmark_timing.stage(task_id, "metadata"):
+        probed = probe_source(source_url)
+        if probed is None:
+            return None
         try:
-            probed = probe_source(source_url)
-            if probed is None:
-                return
             metadata = metadata_from_probe(probed)
             duration = container_duration(probed)
             audio_streams = audio_streams_from_probe(probed.streams)
@@ -414,6 +415,7 @@ def _extract_metadata_best_effort(
             logger.warning(
                 "Metadata extraction failed for file %s (non-fatal)", file_id, exc_info=True
             )
+    return probed
 
 
 def _dispatch_waveform_if_missing(
@@ -447,27 +449,32 @@ def _dispatch_waveform_if_missing(
         logger.warning("Waveform dispatch from preprocess failed (non-fatal)", exc_info=True)
 
 
-def _store_playback_profile(file_id: int, source: str, audio_stream_index: int | None) -> None:
-    """Probe the original once and store how a browser plays it (``media_file.playback_profile``).
+def _store_playback_profile(
+    file_id: int, probed: engine_media.ProbedMedia | None, audio_stream_index: int | None
+) -> None:
+    """Store how a browser plays the original (``media_file.playback_profile``).
 
-    One ffprobe of a source preprocessing already holds (tens of milliseconds). Nothing is
-    encoded here and nothing extra is stored: a viewer who needs HLS gets an on-demand session
-    from the engine (``services/playback``); under ``playback.storage_mode = pre_render`` the file
-    is also queued for a stored render. The probe runs with no session open. Never raises:
-    a file without a profile still transcribes, and reads as ``direct`` until the playback
-    backfill reaches it.
+    ``probed`` is the engine probe the metadata step already made, so the original is not read a
+    second time. Nothing is encoded here and nothing extra is stored: a viewer who needs HLS gets
+    an on-demand session from the engine (``services/playback``); under
+    ``playback.storage_mode = pre_render`` the file is also queued for a stored render. Never
+    raises: a file without a profile (the engine could not read it) still transcribes, and reads
+    as ``direct`` until the playback backfill reaches it.
     """
     from app.services.playback import pre_render_service
     from app.services.playback import queries
     from app.services.playback.decision import build_profile
-    from app.services.playback.decision import probe_media
+    from app.services.playback.probe import media_probe
 
+    if probed is None:
+        logger.warning("No probe of file %s: its playback profile waits for the backfill", file_id)
+        return
     try:
-        profile = build_profile(probe_media(source), audio_stream_index)
+        profile = build_profile(media_probe(probed), audio_stream_index)
         with session_scope() as db:
             queries.store_profile(db, file_id, profile)
         pre_render_service.queue_pre_render_if_enabled(file_id)
-    except (SQLAlchemyError, RuntimeError, ValueError, OSError):
+    except (SQLAlchemyError, ValueError, OSError):
         logger.warning(
             "Playback profile could not be stored for file %s (non-fatal)", file_id, exc_info=True
         )

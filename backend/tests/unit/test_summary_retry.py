@@ -272,7 +272,7 @@ class TestRetrySummaryIfAvailable:
         monkeypatch.setattr(
             summarization.summarize_transcript_task,
             "delay",
-            lambda file_uuid: calls.append(file_uuid),
+            lambda file_uuid, prompt_uuid=None: calls.append(file_uuid),
             raising=True,
         )
 
@@ -314,7 +314,7 @@ class TestRetrySummaryIfAvailable:
         monkeypatch.setattr(
             summarization.summarize_transcript_task,
             "delay",
-            lambda file_uuid: calls.append(file_uuid),
+            lambda file_uuid, prompt_uuid=None: calls.append(file_uuid),
             raising=True,
         )
         mf = make_media_file(status=FileStatus.COMPLETED, summary_status="failed")
@@ -336,7 +336,7 @@ class TestRetrySummaryIfAvailable:
         monkeypatch.setattr(
             summarization.summarize_transcript_task,
             "delay",
-            lambda file_uuid: calls.append(file_uuid),
+            lambda file_uuid, prompt_uuid=None: calls.append(file_uuid),
             raising=True,
         )
         mf = make_media_file(
@@ -380,7 +380,7 @@ class TestRetrySummaryIfAvailable:
             summary_data={"bluf": "should survive a failed retry"},
         )
 
-        def _boom(file_uuid):
+        def _boom(file_uuid, prompt_uuid=None):
             raise BrokerUnavailableError("broker unreachable")
 
         monkeypatch.setattr(summarization.summarize_transcript_task, "delay", _boom, raising=True)

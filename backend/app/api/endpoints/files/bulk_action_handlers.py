@@ -31,6 +31,7 @@ from app.services.dispatch_priority import nlp_priority
 from app.services.file_route_queries import get_file_by_id
 from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 from app.services.platform_bypass import PlatformBypass
+from app.services.summary_template_resolution import template_for_redispatch
 from app.services.tag_bulk import BulkTagOutcome
 from app.services.tag_bulk import BulkTagResult
 from app.tasks.summarization import summarize_transcript_task
@@ -245,7 +246,11 @@ def _handle_summarize_action(
 
     if not env_bool("SKIP_CELERY"):
         task = summarize_transcript_task.apply_async(
-            kwargs={"file_uuid": file_uuid, "force_regenerate": False},
+            kwargs={
+                "file_uuid": file_uuid,
+                "force_regenerate": False,
+                "prompt_uuid": template_for_redispatch(db, db_file),
+            },
             priority=nlp_priority(db, user_id, base=NLPPriority.USER_TRIGGERED, bulk=bulk),
         )
         message = f"Summarization started (task: {task.id})"

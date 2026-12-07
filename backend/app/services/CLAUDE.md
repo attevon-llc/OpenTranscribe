@@ -339,6 +339,10 @@ transcription-step error), `GET /user-settings/pipeline`, and every pipeline
 stage (#1225: dispatch resolves it once and carries it in the chain context; what each cell
 then does is pinned by `tests/unit/test_pipeline_execution_matrix.py`).
 
+## Note templates (#562)
+
+A note template IS a `SummaryPrompt`. The envelope (`summary_envelope.py`), the template stamp, `template_for_redispatch` (every summary dispatch states its template; an AST test fails on one that does not) and the resolver's access rule: `backend/app/services/notes/note-templates.md`.
+
 ## Per-file processing provenance (#1229): one writer, one reader
 
 `media_file.processing_provenance` (JSONB, `v437`, `{"v": 1, "steps": {<step>: {...}}}`, shape

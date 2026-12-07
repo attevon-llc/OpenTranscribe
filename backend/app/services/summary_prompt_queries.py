@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.models.collection import Collection
+from app.models.collection import CollectionMember
 from app.utils.pagination import paginate
 
 ACTIVE_PROMPT_SETTING_KEY = "active_summary_prompt_id"
@@ -254,3 +255,23 @@ def shared_library_tags(db: Session, visible: ColumnExpressionArgument[bool]) ->
         .all()
     )
     return [row[0] for row in rows]
+
+
+def collection_default_prompt_uuid(db: Session, file_id: int) -> str | None:
+    """The default summary prompt uuid of the file's first collection (by ``added_at``), if active.
+
+    A worker-path read for the file's own summary: no collection is named to any caller, and
+    whether the file's owner may run the prompt is the resolver's call, not this query's.
+    """
+    found = (
+        db.query(models.SummaryPrompt.uuid)
+        .join(Collection, Collection.default_summary_prompt_id == models.SummaryPrompt.id)
+        .join(CollectionMember, CollectionMember.collection_id == Collection.id)
+        .filter(
+            CollectionMember.media_file_id == file_id,
+            models.SummaryPrompt.is_active,
+        )
+        .order_by(CollectionMember.added_at.asc())
+        .first()
+    )
+    return str(found[0]) if found else None

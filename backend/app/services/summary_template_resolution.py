@@ -1,15 +1,25 @@
-"""Which note template a summary was made with.
+"""Which note template a summary was made with, and which one to reuse when it is made again.
 
 A summary records the template that produced it (:func:`template_stamp`, written into
-``summary_data.metadata.template`` by ``tasks/summarization._persist_summary``): the template's
-uuid and name, and the digest of the text that was run, so a later edit of the template is
-detectable (``docs/design/v0100_plan.md`` section 10.3).
+``summary_data.metadata.template`` by ``tasks/summarization._persist_summary``). Every path that
+dispatches a summary without a person choosing a template (retry, bulk action, reprocess,
+stuck-file recovery) asks :func:`template_for_redispatch` and passes the answer as
+``prompt_uuid``, so the second summary of a file is made with the template of the first, not with
+whatever the owner's default has become (``docs/design/v0100_plan.md`` section 10.3).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
 from app.models.prompt import prompt_text_sha256
+from app.services.summary_prompt_queries import collection_default_prompt_uuid
+from app.utils.prompt_manager import usable_prompt_by_uuid
 
 
 def template_stamp(prompt: SummaryPrompt) -> dict[str, str | None]:
@@ -25,3 +35,46 @@ def template_stamp(prompt: SummaryPrompt) -> dict[str, str | None]:
         "content_type": prompt.content_type,
         "prompt_text_sha256": digest,
     }
+
+
+def stamped_template_uuid(summary_data: Mapping[str, Any] | None) -> str | None:
+    """The template uuid a stored summary names in ``metadata.template``, if any."""
+    metadata = (summary_data or {}).get("metadata")
+    template = metadata.get("template") if isinstance(metadata, Mapping) else None
+    found = template.get("uuid") if isinstance(template, Mapping) else None
+    return found if isinstance(found, str) and found else None
+
+
+def recorded_template_uuid(processing_provenance: Mapping[str, Any] | None) -> str | None:
+    """The template uuid the file's provenance records for its summary step, if any.
+
+    This outlives the summary itself: reprocess clears ``summary_data`` before it dispatches, but
+    the provenance document is only restarted by a new transcription run.
+    """
+    steps = (processing_provenance or {}).get("steps")
+    entry = steps.get("summary") if isinstance(steps, Mapping) else None
+    found = entry.get("template_uuid") if isinstance(entry, Mapping) else None
+    return found if isinstance(found, str) and found else None
+
+
+def template_for_redispatch(db: Session, media_file: MediaFile) -> str | None:
+    """The ``prompt_uuid`` to hand a summary task that nobody chose a template for.
+
+    Order: the template the file's current summary names, then the one its provenance recorded
+    for the summary step (reprocess clears the summary first, the provenance survives), then the
+    default of the file's first collection. A candidate counts only while it is active and its owner-of-the-file may still
+    run it (the resolver's own rule), so a template that was deleted, deactivated or unshared
+    since falls through to the next. ``None`` means "no template to pin": the worker then
+    resolves the owner's own default, which is the third step of the order.
+
+    Call it BEFORE anything clears ``summary_data`` (a retry resets the summary first).
+    """
+    owner_id = int(media_file.user_id)
+    for candidate in (
+        stamped_template_uuid(media_file.summary_data),
+        recorded_template_uuid(media_file.processing_provenance),
+        collection_default_prompt_uuid(db, int(media_file.id)),
+    ):
+        if candidate and usable_prompt_by_uuid(db, candidate, owner_id) is not None:
+            return candidate
+    return None

@@ -157,7 +157,7 @@ ALLOWLIST: dict[str, str] = {
         "its one caller (api/endpoints/admin_holds.py::place_admin_hold) is behind "
         "get_current_admin_user, and a platform hold reaches every tenant by design"
     ),
-    "tasks/transcription/downstream.py::_get_collection_prompt_uuid": (
+    "services/summary_prompt_queries.py::collection_default_prompt_uuid": (
         "A: applies the default summary prompt of a collection the file is already in, for the "
         "file's own summary; no collection is named to any caller"
     ),

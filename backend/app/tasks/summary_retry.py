@@ -16,6 +16,7 @@ from app.models.media import MediaFile
 from app.services.llm_service import is_llm_available
 from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 from app.services.llm_settings_outage import llm_settings_outage_as_503
+from app.services.summary_template_resolution import template_for_redispatch
 from app.tasks.summarization import summarize_transcript_task
 
 logger = logging.getLogger(__name__)
@@ -131,13 +132,17 @@ def _reset_and_queue(db: Session, file_uuid: str, file_id: int) -> bool:
     previous_summary_opensearch_id = media_file.summary_opensearch_id
     previous_summary_status = media_file.summary_status
 
+    # Read BEFORE the reset clears the summary that names the template. The reset commits,
+    # which expires ``media_file``; the stored value is plain text and survives.
+    prompt_uuid = template_for_redispatch(db, media_file)
+
     # Reset summary status and clear existing data
     if not reset_summary_for_retry(db, file_uuid):
         return False
 
     try:
         # Queue summarization task
-        summarize_transcript_task.delay(file_uuid)
+        summarize_transcript_task.delay(file_uuid, prompt_uuid=prompt_uuid)
         logger.info(f"Queued summary retry for file {file_id}")
         return True
 

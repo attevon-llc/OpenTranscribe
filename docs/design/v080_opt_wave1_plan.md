@@ -213,8 +213,11 @@ engine/
                         arena); no engine crate
                         (docs/design/v080_rust_full_pipeline_plan.md §3.3)      (RF-E1; RF-E2..E6)
     ot-encoder-bench    its export, reference, stages and run binary            (RF-E1, RF-E2)
-    ot-engine-bench     the live load harness: paced simulated /v1/live streams, the
-                        run log, a scripted fake server; no internal deps       (L4-J)
+    ot-engine-bench     the load harness: paced simulated /v1/live streams, the run log,
+                        scripted fake servers (live and batch); the load generator
+                        (`load`: batch over gRPC plus live, seeded, latency report);
+                        the profile tuner (`tune`) and its cell runner (`cell`);
+                        depends only on ot-engine-config and ot-engine-proto    (L4-J, L5-A, L5-D)
     ot-spacy-nn         spaCy en_core_web_sm thinc layers, tagger, parser and NER
                         transition systems on the CPU; no internal deps, no CUDA (RF-S2)
     ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,

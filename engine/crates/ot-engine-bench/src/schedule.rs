@@ -64,7 +64,7 @@ pub enum PlanError {
 }
 
 /// A stable 64-bit draw for `(seed, index, label)`.
-fn draw(seed: u64, index: usize, label: &str) -> u64 {
+pub(crate) fn draw(seed: u64, index: usize, label: &str) -> u64 {
     let mut h = Sha256::new();
     h.update(seed.to_le_bytes());
     h.update((index as u64).to_le_bytes());

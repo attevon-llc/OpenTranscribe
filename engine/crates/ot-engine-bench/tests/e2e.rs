@@ -8,6 +8,7 @@
 )]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ot_engine_bench::client::{Audio, Config, RunClock, run_session};
 use ot_engine_bench::fake_engine::{Script, serve};
@@ -150,4 +151,83 @@ async fn a_connection_without_the_token_subprotocol_is_refused() {
     let plain = tokio_tungstenite::connect_async(format!("ws://{addr}/v1/live")).await;
     assert!(plain.is_err());
     assert!(run_session(&cfg, &audio, RunClock::now(), tx).await.is_ok());
+}
+
+struct Counting(Arc<AtomicUsize>);
+
+impl ot_engine_bench::sim::LineSink for Counting {
+    fn accept(&mut self, _line: &Line) -> std::io::Result<()> {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+}
+
+struct Broken;
+
+impl ot_engine_bench::sim::LineSink for Broken {
+    fn accept(&mut self, _line: &Line) -> std::io::Result<()> {
+        Err(std::io::Error::other("disk full"))
+    }
+}
+
+#[tokio::test]
+async fn a_played_plan_feeds_every_sink_and_a_broken_sink_is_reported_not_fatal() {
+    use ot_engine_bench::schedule::{Meeting, Plan};
+    use ot_engine_bench::sim::{Minter, Options, RunLog, Source, play_plan};
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(serve(listener, Arc::new(script(10))));
+    let file = wav(2);
+    let meetings: Vec<Meeting> = ["M1", "M2"]
+        .iter()
+        .map(|id| Meeting {
+            recording_id: (*id).into(),
+            audio: file.path().to_path_buf(),
+            duration_s: 2.0,
+        })
+        .collect();
+    let plan = Plan::from_seed(1, &meetings, 2, 0.1, &["auto"]).unwrap();
+    let minter = Minter {
+        source: Source::Local {
+            key: ed25519_dalek::SigningKey::from_bytes(&[7_u8; 32]),
+            ws_url: format!("ws://{addr}/v1/live"),
+        },
+        language: "en".into(),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("run.jsonl");
+    let clock = RunClock::now();
+    let log = RunLog::create(&path, &plan, clock).unwrap();
+    let seen = Arc::new(AtomicUsize::new(0));
+    let opts = Options {
+        frame_ms: 40,
+        max_seconds: None,
+    };
+    let result = play_plan(
+        plan,
+        &minter,
+        opts,
+        clock,
+        vec![
+            Box::new(log),
+            Box::new(Counting(Arc::clone(&seen))),
+            Box::new(Broken),
+        ],
+    )
+    .await;
+    let message = result.unwrap_err().to_string();
+    assert!(message.contains("log: disk full"), "{message}");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(
+        lines[0].contains("\"schema\":\"ot-live-run/v1\""),
+        "{}",
+        lines[0]
+    );
+    assert!(lines.last().unwrap().starts_with("{\"k\":\"end\""));
+    // Two sessions of 50 frames each, plus their events: the counting sink saw every line the
+    // file did, less its header and end.
+    assert_eq!(seen.load(Ordering::Relaxed), lines.len() - 2);
+    assert!(lines.len() > 100);
 }

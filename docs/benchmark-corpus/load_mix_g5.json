@@ -1,0 +1,55 @@
+{
+  "schema": "ot-load-mix/v1",
+  "name": "g5",
+  "seed": 1,
+  "batch": {
+    "arrival": {
+      "kind": "closed_loop",
+      "clients": 4
+    },
+    "source": {
+      "kind": "scratch_path"
+    },
+    "class": "bulk",
+    "asr": {
+      "family": "auto",
+      "language": "en"
+    },
+    "diarize": true,
+    "corpora": [
+      {
+        "manifest": "parity_ami_test16.json",
+        "root": "/mnt/nas/datasets/speech"
+      }
+    ]
+  },
+  "live": [
+    {
+      "engine": "nvidia_streaming",
+      "sessions": 32,
+      "stagger_s": 10.0,
+      "corpus": {
+        "manifest": "parity_ami_test16.json",
+        "root": "/mnt/nas/datasets/speech"
+      }
+    },
+    {
+      "engine": "parakeet",
+      "sessions": 8,
+      "stagger_s": 10.0,
+      "corpus": {
+        "manifest": "parity_ami_test16.json",
+        "root": "/mnt/nas/datasets/speech"
+      }
+    },
+    {
+      "engine": "whisper",
+      "sessions": 4,
+      "stagger_s": 10.0,
+      "corpus": {
+        "manifest": "parity_ami_test16.json",
+        "root": "/mnt/nas/datasets/speech"
+      }
+    }
+  ]
+}

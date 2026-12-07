@@ -10,6 +10,7 @@ changes a file.
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.files.bulk_action_handlers import BulkActionResult
+from app.api.endpoints.files.media_less_guard import media_less_refusal
 from app.core.env import env_bool
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.pipeline_stages import ReprocessStage
@@ -141,6 +142,12 @@ def _handle_reprocess_action(
                 message=ceiling_message,
                 error="RETRY_CEILING_REACHED",
             )
+
+    # An imported transcript has no recording to re-run (the single-file route says the same).
+    if (refusal := media_less_refusal(db_file, stages)) is not None:
+        return BulkActionResult(
+            file_uuid=file_uuid, success=False, message=refusal, error="NO_MEDIA"
+        )
 
     # Issue #872: this is the bulk gallery action, so one click can reach many
     # files. Mirror the single-file endpoint's refusal — `reset_file_for_retry`

@@ -23,6 +23,7 @@ from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth import get_optional_current_user
+from app.api.endpoints.files.media_less_guard import require_media
 from app.api.masked_media_delivery import MaskedDownload
 from app.api.masked_media_delivery import burn_in_audio_fingerprint
 from app.api.masked_media_delivery import masked_download_for
@@ -304,6 +305,7 @@ def prepare_download(
     db_file = get_media_file_by_uuid(
         db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
     )
+    require_media(db_file)
 
     masked = masked_download_for(
         db,
@@ -436,6 +438,7 @@ def download_stream(
     db_file = get_media_file_by_uuid(
         db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
     )
+    require_media(db_file)
     user_id = current_user.id
     # Resolved once, on the request thread, while the request's session is open: the
     # generator below runs on the event loop and its DB work is threadpooled.

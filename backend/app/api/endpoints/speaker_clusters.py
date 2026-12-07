@@ -17,6 +17,7 @@ from app.api.masked_media_delivery import masked_media_offer
 from app.api.masked_media_delivery import masked_stream_response
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
+from app.core.media_origin import has_media
 from app.db.base import get_db
 from app.engine_client.playback import PlaybackBusyError
 from app.models.speaker import Speaker
@@ -282,7 +283,7 @@ def get_speaker_media_preview(
             delivery_kind, playback = masked["delivery"], masked["playback"]
         else:
             redaction = "preparing"
-    elif media_file.storage_path:
+    elif media_file.storage_path and has_media(media_file.source_kind):
         # The original's presigned URL, or an HLS playlist URL when no browser plays the
         # original (shared media-streaming TTL; the same decision as /stream-url).
         try:

@@ -20,6 +20,7 @@ from app.services import minio_service
 from app.services import storage_presign_identity
 from app.services.minio_service import STORAGE_CLIENT_ERRORS
 from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.minio_service import refuse_no_media_key
 from app.services.minio_service import storage_failure
 from app.services.storage_backend import clamp_presigned_expiry
 from app.services.storage_backend import rewrite_public_host
@@ -87,6 +88,7 @@ class MinIOService:
         self, object_name: str, file_path: str, bucket_name: str | None = None
     ) -> None:
         """Download a file from MinIO to local path."""
+        refuse_no_media_key(object_name)
         bucket = bucket_name or settings.MEDIA_BUCKET_NAME
         try:
             self.client.fget_object(bucket, object_name, file_path)
@@ -105,6 +107,7 @@ class MinIOService:
         (not ``self.client``, which is the root client) so a takedown's quarantine tag
         can revoke this URL after it's already been handed out.
         """
+        refuse_no_media_key(object_name)
         try:
             url = storage_presign_identity.presign_client().presigned_get_object(
                 bucket_name=bucket_name,
@@ -151,6 +154,7 @@ class MinIOService:
         review and the thumbnail proxy route depend on this staying unaffected by
         takedown.
         """
+        refuse_no_media_key(object_name)
         try:
             return self.client.get_object(bucket_name, object_name)
         except STORAGE_CLIENT_ERRORS as e:

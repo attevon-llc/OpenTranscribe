@@ -34,6 +34,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
+from app.api.endpoints.files.media_less_guard import require_media
 from app.api.masked_media_delivery import OfferKind
 from app.api.masked_media_delivery import masked_media_offer
 from app.auth.audit_events import AuditEventType
@@ -104,6 +105,7 @@ def open_playback_session(
     db_file = get_media_file_by_uuid(
         db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
     )
+    require_media(db_file)
     if not db_file.storage_path:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Video not found for this file")
     # The audio mask is decided before playback delivery, as /stream-url and the speaker preview

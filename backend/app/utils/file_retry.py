@@ -12,6 +12,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.env import env_bool
+from app.core.media_origin import has_media
 from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
@@ -117,6 +118,10 @@ def media_object_is_resolvable(media_file: MediaFile) -> bool:
     Returns:
         True only when the object was confirmed present.
     """
+    if not has_media(media_file.source_kind):
+        # An imported transcript: its storage_path is a sentinel naming no object.
+        return False
+
     storage_path = media_file.storage_path
     if not storage_path:
         # The repo's own "this row has no media" convention (four writers, eight

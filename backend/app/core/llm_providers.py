@@ -438,6 +438,21 @@ def find_spec(provider: object) -> ProviderSpec | None:
         return None
 
 
+def env_model_name(provider: object) -> str:
+    """The system-fallback model for ``provider`` (``<PREFIX>_MODEL_NAME``), or ``""``.
+
+    ``""`` when the provider has no environment fallback (custom, Bedrock, an unknown
+    string) or the setting is blank. Read lazily so the registry stays importable without
+    the settings object.
+    """
+    found = find_spec(provider)
+    if found is None or found.env_prefix is None:
+        return ""
+    from app.core.config import settings
+
+    return str(getattr(settings, f"{found.env_prefix}_MODEL_NAME", "") or "")
+
+
 def providers_where(predicate: Callable[[ProviderSpec], bool]) -> frozenset[LLMProvider]:
     """The providers whose spec satisfies ``predicate`` (for derived membership views)."""
     return frozenset(p for p, s in PROVIDERS.items() if predicate(s))

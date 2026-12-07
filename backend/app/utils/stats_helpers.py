@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import Label
 
+from app.core.llm_providers import env_model_name
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.media import TranscriptSegment
@@ -499,17 +500,7 @@ def get_models_info() -> dict[str, dict[str, Any]]:
     # LLM provider (system-level config)
     llm_provider = getattr(settings, "LLM_PROVIDER", "")
     if llm_provider:
-        model_name = ""
-        provider_map = {
-            "vllm": "VLLM_MODEL_NAME",
-            "openai": "OPENAI_MODEL_NAME",
-            "ollama": "OLLAMA_MODEL_NAME",
-            "anthropic": "ANTHROPIC_MODEL_NAME",
-            "openrouter": "OPENROUTER_MODEL_NAME",
-        }
-        attr = provider_map.get(llm_provider, "")
-        if attr:
-            model_name = getattr(settings, attr, "")
+        model_name = env_model_name(llm_provider)
 
         models["llm"] = {
             "name": model_name or "User-configured",

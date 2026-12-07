@@ -27,14 +27,28 @@
 # verifies, the configure flags and the package lists; all backend images call it too. The
 # `engine` profile has no network protocols, no OpenSSL and no libavdevice.
 # -----------------------------------------------------------------------------
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ffmpeg
-# Parallel make jobs of the FFmpeg build; empty = every core. A shared host caps it.
-ARG FFMPEG_MAKE_JOBS=""
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ffmpeg-deps
 COPY backend/docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN apt-get update \
     && ot-ffmpeg install-build-packages engine \
     && rm -rf /var/lib/apt/lists/*
+
+FROM ffmpeg-deps AS ffmpeg
+# Parallel make jobs of the FFmpeg build; empty = every core. A shared host caps it.
+ARG FFMPEG_MAKE_JOBS=""
 RUN ot-ffmpeg build engine
+
+# The `test` profile (never part of the image): the engine's build plus the lavfi device and the
+# fixture components the engine's tests make their media with. `engine`'s package list is the
+# test profile's too, so the apt layer above is shared. Built only on request:
+# scripts/engine-test-ffmpeg.sh runs `docker build --target ffmpeg-test-export` and unpacks the
+# result for OT_ENGINE_TEST_FFMPEG (engine-cargo-hook.sh test, CI).
+FROM ffmpeg-deps AS ffmpeg-test
+ARG FFMPEG_MAKE_JOBS=""
+RUN ot-ffmpeg build test && ot-ffmpeg register && ot-ffmpeg verify test
+
+FROM scratch AS ffmpeg-test-export
+COPY --from=ffmpeg-test /opt/ffmpeg /
 
 # -----------------------------------------------------------------------------
 # Stage 1b: cuBLASLt. Native Whisper and the encoders (gender, text) plan their GEMMs with

@@ -14,12 +14,22 @@
 #   - no device library, no ffplay, no docs. The engine profile has no network at all: the
 #     decoder child runs with network syscalls denied and reads a pipe or a local file.
 #
-# Two profiles, one source release (`./configure --help` of the release lists every switch):
+# Three profiles, one source release (`./configure --help` of the release lists every switch):
 #   engine   the engine image. --disable-network, file and pipe only, no OpenSSL, no libavdevice.
 #   backend  the backend images while their Python media code lives. It opens MinIO presigned
 #            URLs (thumbnails, ffprobe, preprocessing, segment seeks) and yt-dlp may hand it
 #            HLS, so it keeps the network protocols and OpenSSL for TLS, and libavdevice because
 #            PyAV 18 links it (its setup.py FFMPEG_LIBRARIES), with no device compiled in.
+#   test     NEVER shipped. The engine profile plus what the engine's test fixtures need and
+#            the engine itself must not have: the lavfi input device (the tests make their media
+#            with `-f lavfi -i sine=...` / `testsrc=...`) and the few extra encoders, muxers and
+#            filters that fixture commands name (TEST_FIXTURE_* below). Same version, same
+#            sources, same configure flags otherwise, so a test sees the codecs, muxers and
+#            protocols the engine image has. scripts/engine-test-ffmpeg.sh builds it (through the
+#            image's `ffmpeg-test-export` stage) for `engine-cargo-hook.sh test` and CI; tests find
+#            it through OT_ENGINE_TEST_FFMPEG. Why not checked-in fixtures: the tests need ~50
+#            differently shaped sources, and a generated fixture can be made to fail by design
+#            where a committed binary cannot be told from its intent.
 #
 # NVENC (h264_nvenc) is built into both: FFmpeg loads libnvidia-encode at run time through the
 # nv-codec-headers loader, so a host without an NVIDIA GPU runs the same binary and only that
@@ -92,6 +102,17 @@ REQUIRED_FILTERS=(
     scale_cuda hwupload_cuda
 )
 REQUIRED_PROTOCOLS_ENGINE=(file pipe)
+
+# The `test` profile's additions (names are the run-time ones; backend/tests/unit/
+# test_engine_test_ffmpeg.py keeps them equal to what the engine's tests name, no more, no less).
+# Encoders and filters for fixtures the engine's recipes never write; muxers for the checks that
+# hash or discard a decode (-f md5, -f null) and the raw video probe. The two muxers that carry
+# video need an encoder of their own: `-f null` wraps frames in wrapped_avframe and `-f rawvideo`
+# writes them with rawvideo (ffmpeg: "Default encoder for format null ... is probably disabled").
+TEST_FIXTURE_ENCODERS=(flac alac ac3 mp2 wmav2 pcm_s16be adpcm_ms mpeg4 wrapped_avframe rawvideo)
+TEST_FIXTURE_MUXERS=(null md5 rawvideo)
+TEST_FIXTURE_FILTERS=(sine testsrc testsrc2 color aevalsrc pan concat astats)
+TEST_FIXTURE_INDEVS=(lavfi)
 REQUIRED_PROTOCOLS_BACKEND=(file pipe http https tcp tls crypto httpproxy)
 
 # The ./configure name of a component whose run-time name (the one `ffmpeg -muxers` prints and
@@ -158,6 +179,18 @@ ENGINE_FLAGS=(
     --disable-avdevice
     "--enable-protocol=$(configure_list protocol "${REQUIRED_PROTOCOLS_ENGINE[@]}")"
 )
+# The engine's flags with libavdevice back, the lavfi device compiled in and the fixture
+# components added. `--enable-X=a,b` is additive in ./configure, so the REQUIRED_* lists of
+# COMMON_FLAGS stay in force.
+TEST_FLAGS=(
+    --disable-network
+    --enable-avdevice
+    "--enable-indev=$(configure_list indev "${TEST_FIXTURE_INDEVS[@]}")"
+    "--enable-encoder=$(configure_list encoder "${TEST_FIXTURE_ENCODERS[@]}")"
+    "--enable-muxer=$(configure_list muxer "${TEST_FIXTURE_MUXERS[@]}")"
+    "--enable-filter=$(configure_list filter "${TEST_FIXTURE_FILTERS[@]}")"
+    "--enable-protocol=$(configure_list protocol "${REQUIRED_PROTOCOLS_ENGINE[@]}")"
+)
 BACKEND_FLAGS=(
     --enable-openssl
     "--enable-protocol=$(configure_list protocol "${REQUIRED_PROTOCOLS_BACKEND[@]}")"
@@ -174,9 +207,10 @@ COMMON_RUNTIME_PACKAGES=(
 
 usage() {
     cat <<EOF
-Usage: $(basename "$0") <command> [engine|backend]
+Usage: $(basename "$0") <command> [engine|backend|test]
 
-Commands taking a profile (engine: no network, no OpenSSL, no libavdevice; backend: adds them):
+Commands taking a profile (engine: no network, no OpenSSL, no libavdevice; backend: adds them;
+test: the engine's build plus the lavfi device and the fixture components, never shipped):
   build-packages    print the apt packages the build needs
   runtime-packages  print the apt packages the built libraries link against
   install-build-packages, install-runtime-packages
@@ -194,7 +228,8 @@ Commands taking a profile (engine: no network, no OpenSSL, no libavdevice; backe
 Commands without a profile:
   register          add ${FFMPEG_PREFIX}/lib to the loader cache and put ffmpeg/ffprobe on PATH
   required <kind>   print a REQUIRED_* list: encoders, muxers, filters, protocols-engine,
-                    protocols-backend
+                    protocols-backend; or a TEST_FIXTURE_* list: test-encoders, test-muxers,
+                    test-filters, test-indevs
   check-signature   (host-side, needs gpg and git) download the release, verify its detached
                     signature against the pinned signing-key fingerprint, compare the sha256 with
                     the pin; prove the nv-codec-headers tarball is the pinned upstream tag's tree
@@ -211,35 +246,35 @@ die() {
 # wrong build silently.
 take_profile() {
     case "${1:-}" in
-        engine | backend) PROFILE="$1" ;;
-        *) die "the command needs a profile: engine or backend" ;;
+        engine | backend | test) PROFILE="$1" ;;
+        *) die "the command needs a profile: engine, backend or test" ;;
     esac
 }
 
 configure_flags() {
     printf '%s\n' "${COMMON_FLAGS[@]}"
-    if [[ "$PROFILE" == engine ]]; then
-        printf '%s\n' "${ENGINE_FLAGS[@]}"
-    else
-        printf '%s\n' "${BACKEND_FLAGS[@]}"
-    fi
+    case "$PROFILE" in
+        engine) printf '%s\n' "${ENGINE_FLAGS[@]}" ;;
+        test) printf '%s\n' "${TEST_FLAGS[@]}" ;;
+        backend) printf '%s\n' "${BACKEND_FLAGS[@]}" ;;
+    esac
 }
 
 build_packages() {
     printf '%s\n' "${COMMON_BUILD_PACKAGES[@]}"
-    [[ "$PROFILE" == engine ]] || echo libssl-dev
+    [[ "$PROFILE" != backend ]] || echo libssl-dev
 }
 
 runtime_packages() {
     printf '%s\n' "${COMMON_RUNTIME_PACKAGES[@]}"
-    [[ "$PROFILE" == engine ]] || echo libssl3t64
+    [[ "$PROFILE" != backend ]] || echo libssl3t64
 }
 
 required_protocols() {
-    if [[ "$PROFILE" == engine ]]; then
-        printf '%s\n' "${REQUIRED_PROTOCOLS_ENGINE[@]}"
-    else
+    if [[ "$PROFILE" == backend ]]; then
         printf '%s\n' "${REQUIRED_PROTOCOLS_BACKEND[@]}"
+    else
+        printf '%s\n' "${REQUIRED_PROTOCOLS_ENGINE[@]}"
     fi
 }
 
@@ -250,6 +285,10 @@ cmd_required() {
         filters) printf '%s\n' "${REQUIRED_FILTERS[@]}" ;;
         protocols-engine) printf '%s\n' "${REQUIRED_PROTOCOLS_ENGINE[@]}" ;;
         protocols-backend) printf '%s\n' "${REQUIRED_PROTOCOLS_BACKEND[@]}" ;;
+        test-encoders) printf '%s\n' "${TEST_FIXTURE_ENCODERS[@]}" ;;
+        test-muxers) printf '%s\n' "${TEST_FIXTURE_MUXERS[@]}" ;;
+        test-filters) printf '%s\n' "${TEST_FIXTURE_FILTERS[@]}" ;;
+        test-indevs) printf '%s\n' "${TEST_FIXTURE_INDEVS[@]}" ;;
         *) die "required: unknown kind '${1:-}'" ;;
     esac
 }
@@ -375,10 +414,16 @@ cmd_verify() {
     printf '%s\n' "${REQUIRED_MUXERS[@]}" | require_built muxers
     printf '%s\n' "${REQUIRED_FILTERS[@]}" | require_built filters
     required_protocols | require_built protocols
-    if [[ "$PROFILE" == engine ]]; then
+    if [[ "$PROFILE" == test ]]; then
+        printf '%s\n' "${TEST_FIXTURE_ENCODERS[@]}" | require_built encoders
+        printf '%s\n' "${TEST_FIXTURE_MUXERS[@]}" | require_built muxers
+        printf '%s\n' "${TEST_FIXTURE_FILTERS[@]}" | require_built filters
+        printf '%s\n' "${TEST_FIXTURE_INDEVS[@]}" | require_built devices
+    fi
+    if [[ "$PROFILE" != backend ]]; then
         protocols="$(built_components protocols)"
         [[ "$protocols" == "$(required_protocols | sort -u)" ]] ||
-            die "the engine build has protocols beyond file and pipe:"$'\n'"${protocols}"
+            die "the ${PROFILE} build has protocols beyond file and pipe:"$'\n'"${protocols}"
     fi
 
     distro="$(dpkg-query -W -f '${Package}\n' 2>/dev/null | awk '/^(ffmpeg|libav(codec|format|filter|device|util)[0-9]+|libsw(scale|resample)[0-9]+|libpostproc[0-9]+)$/')"

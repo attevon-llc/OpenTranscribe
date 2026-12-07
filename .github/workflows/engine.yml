@@ -25,6 +25,8 @@ on:
     paths:
       - 'engine/**'
       - 'scripts/engine-cargo-hook.sh'
+      - 'scripts/engine-test-ffmpeg.sh'
+      - 'backend/docker/ffmpeg.sh'
       - '.github/workflows/engine.yml'
 
 # A new push to the same PR supersedes the running one; a merge_group run is never cancelled.
@@ -84,6 +86,20 @@ jobs:
 
       - name: clippy (workspace, then the kernels feature)
         run: scripts/engine-cargo-hook.sh clippy
+
+      # The media tests make their fixtures with the pinned FFmpeg's `test` profile (lavfi device
+      # plus fixture components, backend/docker/ffmpeg.sh), built through the engine Dockerfile's
+      # own FFmpeg stage. Keyed on the script that defines the build, so it is rebuilt only when
+      # the pin, a flag or a component list changes; the test step below finds it again through
+      # the same script (scripts/engine-cargo-hook.sh test), so the two cannot disagree.
+      - name: Cache the pinned test ffmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .claude/tmp/engine-test-ffmpeg
+          key: engine-test-ffmpeg-${{ hashFiles('backend/docker/ffmpeg.sh') }}
+
+      - name: Build the pinned test ffmpeg
+        run: scripts/engine-test-ffmpeg.sh
 
       - name: test (workspace incl. the layering test, then the kernels feature)
         run: scripts/engine-cargo-hook.sh test

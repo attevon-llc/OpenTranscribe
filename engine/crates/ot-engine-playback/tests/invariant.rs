@@ -14,15 +14,17 @@
 //!   hls.js's `maxBufferHole`, for every other segment).
 //!
 //! Every job and probe runs through [`ChildBackend`], the pinned ffmpeg in `ot-engine-audio`'s
-//! sandbox, as the engine runs it; only the fixtures and the final decode check run ffmpeg directly. The binary comes from `OT_ENGINE_TEST_FFMPEG` (default
-//! `/opt/ffmpeg/bin/ffmpeg`, the image's), as in `ot-engine-audio`'s tests; a missing binary
+//! sandbox, as the engine runs it; only the fixtures and the final decode check run ffmpeg directly. The binary is the pinned build's `test` profile
+//! (`scripts/engine-test-ffmpeg.sh`; the image's own ffmpeg has no `lavfi` to make the fixtures
+//! with), named by `OT_ENGINE_TEST_FFMPEG` as in `ot-engine-audio`'s tests; a missing binary
 //! fails the test rather than skipping it.
 //!
 //! The GPU leg runs the same check for each card pipeline (`PlaybackPipeline`) the GPU ffmpeg
 //! can run, in the sandbox's GPU profile, only with `OT_PLAYBACK_REQUIRE_GPU=1`, and then it
 //! fails rather than skips without NVENC; it refuses a `CUDA_VISIBLE_DEVICES` that names GPU 0.
-//! Its jobs run `OT_ENGINE_TEST_GPU_FFMPEG` (default: the same binary; a minimal build without
-//! `lavfi` cannot make the fixtures):
+//! Its jobs run `OT_ENGINE_TEST_GPU_FFMPEG` (default: the same binary, whose `test` profile
+//! carries NVENC and NVDEC like the image's; another build, such as a minimal one without
+//! `lavfi`, can only run jobs, not make fixtures):
 //!
 //!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_PLAYBACK_REQUIRE_GPU=1 \
 //!     OT_ENGINE_TEST_GPU_FFMPEG=<ffmpeg with nvenc> cargo test -p ot-engine-playback \
@@ -63,7 +65,7 @@ fn ffmpeg() -> PathBuf {
     );
     assert!(
         path.is_file(),
-        "the pinned ffmpeg is required at {} (set OT_ENGINE_TEST_FFMPEG)",
+        "the pinned test ffmpeg is required at {}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine-test-ffmpeg.sh`'s output",
         path.display()
     );
     path

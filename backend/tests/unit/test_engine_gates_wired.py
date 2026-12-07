@@ -106,7 +106,15 @@ def test_engine_image_is_non_root_and_pinned() -> None:
     lines = DOCKERFILE.read_text(encoding="utf-8").splitlines()
     froms = [ln for ln in lines if ln.startswith("FROM ")]
     assert len(froms) > 1, "the engine image must be multi-stage"
-    unpinned = [ln for ln in froms if "@sha256:" not in ln and ln.split()[1] != "scratch"]
+    # `FROM scratch` and `FROM <an earlier stage>` carry no registry image to pin.
+    stages: set[str] = {"scratch"}
+    unpinned = []
+    for ln in froms:
+        words = ln.split()
+        if "@sha256:" not in ln and words[1] not in stages:
+            unpinned.append(ln)
+        if "AS" in words:
+            stages.add(words[words.index("AS") + 1])
     assert not unpinned, f"every FROM must be pinned by digest: {unpinned}"
     users = [ln.split()[1] for ln in lines if ln.startswith("USER ")]
     assert users, "the runtime stage has no USER"

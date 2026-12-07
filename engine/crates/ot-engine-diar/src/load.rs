@@ -108,9 +108,10 @@ pub struct LoadSpec {
 /// What loading measured.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadReport {
-    /// Device memory the load took beyond what it leased (measured minus leased), when the
-    /// device could be probed. Exported as `ot_engine_vram_lease_error_bytes`.
-    pub lease_error_bytes: Option<i64>,
+    /// The card's free memory just before the models loaded, when the device could be probed:
+    /// the baseline [`crate::lease_watch::LeaseWatch`] measures what the jobs take from. The
+    /// load itself is not measured against the lease: the arenas have not grown yet.
+    pub free_before_load: Option<u64>,
     /// `SPEAKRS_CUDA_TUNE_FILE` named the configured tune file.
     pub tune_file_active: bool,
     /// The leases the backend holds, in bytes (weights, workspace).
@@ -212,18 +213,11 @@ pub fn load(
     let plda = PldaTransform::from_dir(bundle.plda_dir())
         .map_err(|e| DiarError::Load(format!("PLDA parameters: {e}")))?;
 
-    let free_after = probe.and_then(|p| p.mem_info().ok()).map(|(free, _)| free);
     let leased = leases
         .as_ref()
         .map_or((0, 0), |(w, s)| (w.bytes(), s.bytes()));
-    let lease_error_bytes = match (free_before, free_after, leases.is_some()) {
-        (Some(before), Some(after), true) => {
-            let taken = i64::try_from(before.saturating_sub(after)).unwrap_or(i64::MAX);
-            let leased_total = i64::try_from(leased.0 + leased.1).unwrap_or(i64::MAX);
-            Some(taken - leased_total)
-        }
-        _ => None,
-    };
+    // Only a model that leased from a ledger has a lease to compare with.
+    let free_before_load = free_before.filter(|_| leases.is_some());
     let tune_file_active = spec.tune_file.as_deref().is_some_and(|f| {
         std::env::var_os("SPEAKRS_CUDA_TUNE_FILE").is_some_and(|v| Path::new(&v) == f)
     });
@@ -257,7 +251,7 @@ pub fn load(
     Ok((
         backend,
         LoadReport {
-            lease_error_bytes,
+            free_before_load,
             tune_file_active,
             leased_bytes: leased,
         },

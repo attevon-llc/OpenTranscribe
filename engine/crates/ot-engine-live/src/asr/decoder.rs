@@ -65,4 +65,7 @@ pub trait FamilyDecoder: Send + Sync {
     fn max_batch(&self) -> usize;
     /// Decodes every request; the result at index `i` answers `batch[i]`.
     fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>>;
+    /// The session will send no more windows: a decoder that keeps per-session state (a locked
+    /// language) drops it. Called once per session, from whichever thread releases it last.
+    fn end_session(&self, _session_uuid: &str) {}
 }

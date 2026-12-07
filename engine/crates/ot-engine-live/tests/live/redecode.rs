@@ -211,3 +211,56 @@ fn a_session_that_shows_no_captions_decodes_nothing() {
     session.on_stop();
     assert_eq!((engine.windows_decoded(), sink.drain().len()), (0, 0));
 }
+
+/// A decoder that records which sessions it was told have ended.
+#[derive(Clone, Default)]
+struct Watching {
+    ended: Arc<Mutex<Vec<String>>>,
+}
+
+impl FamilyDecoder for Watching {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Whisper
+    }
+    fn model(&self) -> &str {
+        "watching"
+    }
+    fn word_separator(&self) -> &'static str {
+        ""
+    }
+    fn max_batch(&self) -> usize {
+        1
+    }
+    fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>> {
+        batch.iter().map(|_| Ok(Decoded::default())).collect()
+    }
+    fn end_session(&self, session_uuid: &str) {
+        self.ended.lock().unwrap().push(session_uuid.to_owned());
+    }
+}
+
+#[test]
+fn a_session_that_is_released_tells_the_decoder_once() {
+    let watching = Watching::default();
+    let speech: SpeechFactory = Arc::new(|| Box::new(Voice::default()));
+    let engine = RedecodeEngine::start(
+        Arc::new(watching.clone()),
+        RedecodeConfig::default(),
+        LanguageCover::every(),
+        speech,
+    )
+    .unwrap();
+    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    let sink = EventSink::new();
+    let slots = SlotTable::new([(LiveEngineKind::Whisper, 1)], Duration::from_secs(30));
+    let lease = slots
+        .reserve(LiveEngineKind::Whisper, "s1", Instant::now())
+        .unwrap();
+    let mut session = engine
+        .open(&cfg(Captions::Live, &ring, &sink), &lease)
+        .unwrap();
+    session.on_stop();
+    assert!(watching.ended.lock().unwrap().is_empty(), "still held");
+    drop(session);
+    assert_eq!(*watching.ended.lock().unwrap(), ["s1"]);
+}

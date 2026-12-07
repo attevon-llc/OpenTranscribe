@@ -211,6 +211,40 @@ fn a_pinned_asr_model_counts_against_the_budget() {
     assert!(err.contains("over budget"), "{err}");
 }
 
+/// The committed 370 MB of `OVER_BUDGET`, plus a lazy Whisper of 1 000 + 2 000 MB that loads on
+/// the first job. GPUM, 2026-12-06: a budget of 5 860 MB passed `config check` ("4033 of 5860
+/// committed") although Whisper can never load beside the pinned models under it.
+fn lazy_whisper(budget_mb: u64, extra: &str) -> String {
+    format!(
+        "{}[models.whisper-large-v3-turbo.vram]\nweights_mb = 1000\nworkspace_mb = 2000\n{extra}",
+        OVER_BUDGET.replace("= 300", &format!("= {budget_mb}"))
+    )
+}
+
+#[test]
+fn a_budget_that_can_never_load_the_lazy_whisper_is_reported() {
+    let err = check_file(operator(&lazy_whisper(3_369, "")).path())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("models.whisper-large-v3-turbo.vram"), "{err}");
+    assert!(err.contains("never"), "{err}");
+    assert!(err.contains("3370"), "{err}");
+    let loaded = check_file(operator(&lazy_whisper(3_370, "")).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370));
+    assert_eq!(loaded.budget.lazy_asr_mb, Some(3_000));
+}
+
+#[test]
+fn a_process_that_serves_no_recognition_or_runs_it_on_the_host_needs_no_whisper_room() {
+    let diarization_only = lazy_whisper(400, "[server]\nroles = [\"diarization\"]\n");
+    assert!(check_file(operator(&diarization_only).path()).is_ok());
+    let host = lazy_whisper(
+        400,
+        "[models.whisper-large-v3-turbo.native]\ndevice = \"cpu\"\n",
+    );
+    assert!(check_file(operator(&host).path()).is_ok());
+}
+
 #[test]
 fn load_order_names_known_models_once() {
     let ok = operator(

@@ -59,9 +59,34 @@ fn the_measured_3080ti_profile_lists_nothing_pending_and_fits_its_budget() {
     let stdout = text(&out.stdout);
     assert!(!stdout.contains("pending"), "{stdout}");
     assert!(
-        stdout.contains("vram budget: 4033 of 11908 MB committed"),
+        stdout.contains("vram budget: 4033 of 11908 MB committed, 7200 MB with the lazy Whisper"),
         "{stdout}"
     );
+}
+
+/// GPUM's 6 GB card: the pinned models fit a 5860 MB budget, the lazy Whisper never does.
+#[test]
+fn check_rejects_a_budget_the_lazy_whisper_can_never_load_under() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = std::fs::read_to_string(profile("rtx3080ti-12g"))
+        .unwrap()
+        .replace("vram_budget_mb = 11908", "vram_budget_mb = 5860");
+    let out = engine(&[
+        "config",
+        "check",
+        write(&dir, "six-gb.toml", &body).to_str().unwrap(),
+    ]);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out.stdout));
+    let stderr = text(&out.stderr);
+    assert!(stderr.contains("could never load"), "{stderr}");
+    assert!(stderr.contains("7200"), "{stderr}");
+    let fits = body.replace("vram_budget_mb = 5860", "vram_budget_mb = 7200");
+    let out = engine(&[
+        "config",
+        "check",
+        write(&dir, "eight-gb.toml", &fits).to_str().unwrap(),
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
 }
 
 #[test]

@@ -94,7 +94,11 @@ fn report(loaded: &Loaded, out: &mut dyn Write) -> std::io::Result<()> {
     )?;
     match (loaded.budget.committed_mb, loaded.budget.budget_mb) {
         (Some(used), Some(budget)) => {
-            writeln!(out, "vram budget: {used} of {budget} MB committed")?
+            write!(out, "vram budget: {used} of {budget} MB committed")?;
+            match loaded.budget.lazy_asr_mb {
+                Some(asr) => writeln!(out, ", {} MB with the lazy Whisper loaded", used + asr)?,
+                None => writeln!(out)?,
+            }
         }
         _ => writeln!(out, "vram budget: not evaluated, a term is pending")?,
     }

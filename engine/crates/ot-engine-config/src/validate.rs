@@ -4,7 +4,7 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig, NativeDevice,
     ParakeetModelConfig, Residency, TextRole,
 };
 
@@ -15,6 +15,9 @@ pub struct BudgetSummary {
     pub budget_mb: Option<u64>,
     /// Pinned weights + workspaces + arena + headroom + external reservation, if all known.
     pub committed_mb: Option<u64>,
+    /// What the lazy native Whisper takes when its first job loads it, beyond `committed_mb`, if
+    /// this process serves recognition on the card and the figure is known.
+    pub lazy_asr_mb: Option<u64>,
 }
 
 struct Checker<'a> {
@@ -567,8 +570,52 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
             ),
         );
     }
+    let lazy_asr_mb = lazy_asr(k, c, budget_mb, committed_mb);
     BudgetSummary {
         budget_mb,
         committed_mb,
+        lazy_asr_mb,
     }
+}
+
+/// The lazy native Whisper's lease on the card: it is not in the sum of what starts pinned, but
+/// the first recognition job loads it, and a budget that cannot hold it beside the pinned models
+/// refuses every such job (GPUM, 2026-12-06). The rows are the profile's, measured at the default
+/// lane shape (`models.whisper-large-v3-turbo.native.lane`); a smaller lane takes its own rows.
+fn lazy_asr(
+    k: &mut Checker<'_>,
+    c: &EngineConfig,
+    budget_mb: Option<u64>,
+    committed_mb: Option<u64>,
+) -> Option<u64> {
+    let m = &c.models.whisper_large_v3_turbo;
+    let on_the_card = m.backend == AsrRuntime::Native
+        && m.native.device == NativeDevice::Cuda
+        && m.residency == Residency::Lazy
+        && EngineRole::Asr.served_by(&c.server.roles);
+    if !on_the_card {
+        return None;
+    }
+    let lease = m
+        .vram
+        .weights_mb
+        .value()
+        .zip(m.vram.workspace_mb.value())
+        .map(|(w, ws)| w + ws)?;
+    if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
+        && committed + lease > budget
+    {
+        k.fail(
+            "models.whisper-large-v3-turbo.vram",
+            lease,
+            format!(
+                "speech recognition could never load: the lazy Whisper needs {lease} MB beside \
+                 the {committed} MB committed, {} MB, and gpu.vram_budget_mb is {budget}; raise \
+                 the budget, shrink models.whisper-large-v3-turbo.native.lane, or serve only \
+                 the diarization role",
+                committed + lease,
+            ),
+        );
+    }
+    Some(lease)
 }

@@ -14,6 +14,8 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
+from app.services.live import voiceprint_events
+
 logger = logging.getLogger(__name__)
 
 
@@ -165,6 +167,8 @@ def delete_speaker_docs_by_query(
 
     if deleted:
         logger.info(f"Erased {deleted} voiceprint doc(s) for {label or 'a scope'}")
+        # A query cannot name the profiles it removed: every engine re-validates its indexes.
+        voiceprint_events.publish_scope_changed()
     return deleted
 
 
@@ -214,6 +218,7 @@ def delete_speaker_docs_by_ids(
         )
     if also is not None:
         deleted += delete_speaker_docs_by_query({"query": also}, errors=errors, label=label)
+    voiceprint_events.publish_profile_deletes_by_doc_id(ids)
     return deleted
 
 

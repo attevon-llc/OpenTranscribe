@@ -6,7 +6,8 @@ Each is decided from the layers the batch pipeline already honours and only ever
   organization, user, the file's own consent, the consent hooks). An error denies.
 * ``idp``: ``name_unconfirmed`` only when voiceprints are allowed AND ``live.identity_display``
   is ``follow_batch`` (D17: live is never stronger than batch). Anything else, including an
-  unknown stored value, is ``suggestion_only``.
+  unknown stored value and the default of a fresh install (H-2: no band is measured on live
+  windows yet), is ``suggestion_only``.
 * ``txt``: ``after_session`` when an administrator lock forces redaction for this reader. The
   engine sends text straight to the browser and cannot mask it, so a forced redaction withholds
   the live captions (plan section 19, DV-9); the saved draft is masked on read as usual.

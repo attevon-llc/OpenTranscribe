@@ -145,6 +145,8 @@ WHITELIST = (
     # routes each RPC to the method of the same name, and the server invokes the interceptor.
     _.Heartbeat,
     _.SessionEnded,
+    _.GetProfileCentroids,
+    _.ValidateIndexVersion,
     _.intercept_service,
     # [extension-seam] Called by whoever ends a live session administratively (plan 3.3); the engine closes the socket with 4004 on its `live_control` message. Delete this entry when the caller lands.
     _.publish_live_session_revocation,

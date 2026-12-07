@@ -1,6 +1,8 @@
 ---
 ---
 
+import ModelLicences from '../installation/_generated/model-licences.md';
+
 # Local Transcription Models
 
 A super admin can download and switch the local Whisper model from **Settings → Transcription → Provider & Model → Local models**, without stopping the stack. The same list of models is used by the Settings screen, by the server's checks, and by `scripts/download-models.py` for first-time setup, so they cannot disagree.
@@ -10,6 +12,16 @@ A super admin can download and switch the local Whisper model from **Settings �
 Fifteen models are offered in two families: thirteen faster-whisper (CTranslate2) **Whisper** models, from `tiny` to `large-v3` and the turbo and CrisperWhisper builds, and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). Every model downloads at a fixed Hugging Face revision, so two installations get the same files. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
 
 The default model is `large-v3-turbo`.
+
+## Licences, profiles and recommended models
+
+Every row shows the model's licence (a link to the publisher's text) and a **Recommended** chip where the model is the pick for a task: **fastest** (Parakeet v3), **many languages** (Large V3 Turbo), **translation** (Large V3), **small GPUs** and **CPU-only servers** (Small). The picks are provisional until they are confirmed by measurement.
+
+A model published for non-commercial use only (today: CrisperWhisper) is marked **Non-commercial**. On a self-hosted deployment an administrator may still download it: choosing **Download** first shows the licence and asks for an acknowledgement, and the server refuses the download without it (the audit log records that it was acknowledged). A model whose licence the model manifest pins by hash additionally needs the recorded acceptance described under first-time setup.
+
+The deployment's **model profile** decides which models exist at all. `self_hosted` (the default) offers every compatible model. `hosted` offers only commercially usable models with word timestamps: a model outside it is not listed, cannot be downloaded or made active, and a per-file choice of it is refused with `403 model_not_offered_in_profile`. The cloud edition is always `hosted`; an administrator of a community deployment can tighten the profile to `hosted` with the `asr.model_catalog_profile` system setting, but nothing loosens a cloud build. The Local models panel shows the active profile, read-only.
+
+<ModelLicences />
 
 Only models on this list can be downloaded or selected. Typing a Hugging Face repository name is refused. A deployment that already runs another model keeps running it, but the switch buttons only accept listed models.
 

@@ -19,6 +19,9 @@ import pytest
 
 from app import models
 from app import schemas
+from app.core.llm_providers import LLMBaseUrlHint
+from app.core.llm_providers import LLMCredentialKind
+from app.core.llm_providers import LLMModelDiscovery
 from app.utils.encryption import decrypt_api_key
 from app.utils.encryption import encrypt_api_key
 
@@ -435,6 +438,9 @@ class TestLLMSettingsSchemas:
             supports_custom_url=True,
             max_context_length=128000,
             description="OpenAI's GPT models",
+            credential_kind=LLMCredentialKind.API_KEY,
+            discovery=LLMModelDiscovery.OPENAI_MODELS,
+            base_url_hint=LLMBaseUrlHint.CLOUD,
         )
 
         assert defaults.provider == "openai"

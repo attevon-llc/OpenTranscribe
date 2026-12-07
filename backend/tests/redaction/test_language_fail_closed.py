@@ -30,6 +30,7 @@ working LLM detector must still be recorded as covered.
 from __future__ import annotations
 
 import uuid as uuid_pkg
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -60,6 +61,8 @@ class _FakeLLMService:
     def __init__(self, content: str = "[]", *, raise_on_chat: bool = False) -> None:
         self._content = content
         self._raise_on_chat = raise_on_chat
+        # A model on this deployment: the detector refuses to send raw text to a remote one.
+        self.config = SimpleNamespace(provider="custom", base_url="http://127.0.0.1:8000/v1")
 
     def chat_completion(self, messages: list[dict[str, str]], **kwargs: Any) -> _FakeLLMResponse:
         if self._raise_on_chat:

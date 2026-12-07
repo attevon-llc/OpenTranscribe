@@ -235,7 +235,7 @@ impl Runner {
         }
         let max_output_bytes = match recipe.output() {
             OutputKind::File { max_bytes } => max_bytes,
-            OutputKind::Stdout => 0,
+            OutputKind::Stdout | OutputKind::None => 0,
         };
         ChildCommand {
             program: self.settings.ffmpeg.clone(),
@@ -281,7 +281,7 @@ impl Runner {
             None
         };
         let output = match recipe.output() {
-            OutputKind::Stdout => None,
+            OutputKind::Stdout | OutputKind::None => None,
             OutputKind::File { .. } => Some(self.output_file()?),
         };
         let command = self.command(

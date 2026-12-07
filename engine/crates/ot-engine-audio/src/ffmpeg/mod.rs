@@ -14,5 +14,6 @@ pub mod args;
 pub mod decode;
 pub mod input;
 pub mod log;
+pub mod media;
 pub mod runner;
 pub mod verify;

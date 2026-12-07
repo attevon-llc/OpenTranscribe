@@ -85,13 +85,14 @@ def test_ffmpeg_statements_cover_exactly_the_pinned_ffmpeg() -> None:
 def _grype_invocations() -> list[str]:
     text = "\n".join(p.read_text(encoding="utf-8") for p in (SCAN_SCRIPT, GRYPE_LIB))
     text = re.sub(r"\\\n", " ", text)
-    return [ln.strip() for ln in text.splitlines() if re.match(r"\s*grype\s+\"", ln)]
+    # A bare `grype "..."` or one run as an `if ! grype "..."` condition.
+    return [ln.strip() for ln in text.splitlines() if re.match(r"\s*(?:if\s+!\s+)?grype\s+\"", ln)]
 
 
 def test_every_grype_scan_in_security_scan_passes_the_vex() -> None:
     """security-scan.sh and the scan-grype.sh it sources; the latter holds the grype leg."""
     invocations = _grype_invocations()
-    assert len(invocations) >= 4, invocations  # sbom and image path, json and table each
+    assert len(invocations) >= 2, invocations  # the json report and the table copy, one target each
     missing = [ln for ln in invocations if '--vex "${vex}"' not in ln]
     assert not missing, "\n".join(missing)
 

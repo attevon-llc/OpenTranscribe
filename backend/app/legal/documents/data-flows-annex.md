@@ -54,7 +54,7 @@ receives at most GitHub's and Docker Hub's aggregate download statistics.
 | --- | --- | --- | --- | --- |
 | Model downloads | Hugging Face Hub | Model requests (IP address, HF library user-agent; HF token for gated pyannote models) | `scripts/download-models.py` (run by setup); `backend/app/transcription/native_provision.py`; `HF_HUB_OFFLINE=0` default in `.env.example` | Offline mode, or pre-load models |
 | Search model downloads | `artifacts.opensearch.org` | Model file requests | `backend/app/services/search/model_downloader.py`, `neural_bootstrap.py` | Offline package |
-| NLTK data | GitHub-hosted NLTK data | Data file requests | `scripts/download-models.py` lines ~415-425 | (none; the download is skipped when `punkt_tab` is present) |
+| NLTK data | GitHub-hosted NLTK data | Data file requests | `scripts/download-models.py` lines ~415-425 | `NLTK_OFFLINE` |
 | Base images | Docker Hub, quay.io | Image pulls (postgres, redis, opensearch, minio, nginx) | `docker-compose.yml` | Private registry mirror |
 
 **Third-party telemetry that is OFF by default** (`backend/app/core/privacy_env.py`

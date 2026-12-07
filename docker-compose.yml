@@ -1073,6 +1073,7 @@ services:
       - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
+      - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
     healthcheck:
       # The gRPC port accepts a connection. (A gRPC health service needs grpcio-health-checking,
       # which is not a pinned dependency; a TCP connect is what the engine's own client needs.)

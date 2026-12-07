@@ -402,7 +402,6 @@ GROUP_PERSONAS: dict[str, tuple[str, ...]] = {
 EXCLUDED_GROUPS: dict[str, str] = {
     '-': 'container health probes (/health, /health/ready), polled by Docker, not by people',
     'admin-storage-integrity': 'an operator storage audit that walks object storage',
-    'combined-speaker-migration': 'one-off administrator data migration that rewrites speakers',
     'directory-sync': 'needs a configured LDAP/SCIM directory to sync from',
     'embedding-migration': 'one-off administrator re-embedding of every voiceprint',
     'scim': 'machine-to-machine user provisioning with a SCIM bearer token, not a browser user',

@@ -84,11 +84,23 @@ pub(crate) fn diarize_the_fixture(mode: Mode) {
     }
 }
 
+/// The fox fixture repeated to `seconds`, so every speakrs chunk but the last holds real audio.
+fn fox_for(seconds: usize) -> Vec<f32> {
+    let fox = fox();
+    fox.iter().copied().cycle().take(seconds * 16_000).collect()
+}
+
 /// A separate `Embed` over a speaker's own turn points the way the inline centroid does.
+///
+/// The recording is 30 s, not the 3 s fixture: speakrs embeds 10 s chunks and zero-pads the
+/// last one, and the WeSpeaker filterbank subtracts each window's mean, so the one chunk of a
+/// 3 s file (70 % padding) yields an embedding no unpadded window matches (measured cosine
+/// -0.0085, while the masked `Embed` of that same padded chunk equals the inline vector). With
+/// whole chunks the inline centroid and the `Embed` of a turn agree (measured 0.99 on the CPU).
 pub(crate) fn embed_equals_inline_centroid_direction(mode: Mode) {
     let dir = models_dir().expect("OT_ENGINE_TEST_MODELS");
     let (mut backend, _) = load(&spec(&dir, mode), None, None).unwrap();
-    let audio = fox();
+    let audio = fox_for(30);
     let input = DiarInput {
         audio: &audio,
         file_id: "fox",
@@ -103,7 +115,8 @@ pub(crate) fn embed_equals_inline_centroid_direction(mode: Mode) {
     let turn = d
         .exclusive
         .iter()
-        .find(|t| t.speaker == centroid.label)
+        .filter(|t| t.speaker == centroid.label)
+        .max_by(|a, b| (a.end - a.start).total_cmp(&(b.end - b.start)))
         .unwrap();
     let span = &audio[(turn.start * 16_000.0) as usize..(turn.end * 16_000.0) as usize];
     let windows =

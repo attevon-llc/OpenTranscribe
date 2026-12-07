@@ -8,10 +8,10 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from app.core.config import settings
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.client import get_client
 from app.engine_client.embed import Priority
+from app.engine_client.media import object_source
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def align_span(
         EngineError: The call failed (typed by its status).
     """
     request = pb.AlignRequest(
-        source=pb.Source(s3=pb.S3Object(bucket=settings.MEDIA_BUCKET_NAME, key=key)),
+        source=object_source(key),
         span=pb.TimeSpan(start_s=start_s, end_s=end_s),
         text=text,
         language=language,

@@ -555,6 +555,9 @@ pytest_plugins = [
     # `fake_media_engine`: the engine Media service (Probe, Thumbnail, Render) with scripted
     # answers, for tests of the thumbnail and rendition callers; production has no fake path.
     "fixtures.fake_media_engine",
+    # `object_presign`: the source URL of a stored object, signed without a MinIO round trip, for
+    # tests of the requests the engine receives (`engine_client.media.object_source`). Autouse.
+    "fixtures.engine_object_source",
     # `as_owner` / `as_guest`: the two test users bundled with the client, session and auth
     # headers, so a request reads `as_guest.post(url)`. Opt-in; nothing autouse.
     "fixtures.api_actor",

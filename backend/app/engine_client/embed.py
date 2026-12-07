@@ -33,6 +33,7 @@ from typing import Literal
 
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.client import get_client
+from app.engine_client.media import object_source
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +136,7 @@ def embed_items(
         EngineError: The call failed (``status`` name, and ``retry_after_s`` when given).
     """
     request = pb.EmbedRequest(
-        source=pb.Source(s3=pb.S3Object(bucket=bucket, key=key)),
+        source=object_source(key, bucket=bucket),
         items=[
             pb.EmbedItem(
                 item_id=item.ref,

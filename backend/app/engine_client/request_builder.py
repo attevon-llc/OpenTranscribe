@@ -23,6 +23,8 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.contract import FeatureNotAdvertisedError
 from app.engine_client.contract import stamp_required_features
 from app.engine_client.errors import EngineFeatureMissingError
+from app.engine_client.media import object_source
+from app.engine_client.media import scratch_source
 from app.transcription.boundary_resolver import BoundarySmoothingConfig
 
 logger = logging.getLogger(__name__)
@@ -63,7 +65,8 @@ class EngineJobInputs:
     external_segments: Sequence[Mapping[str, Any]] | None = None
     external_language: str = ""
     #: The 16 kHz WAV preprocess staged on the shared scratch volume for an engine that does not
-    #: decode the original itself; empty = the engine reads the object by ``bucket``/``key``.
+    #: decode the original itself; empty = the engine reads the object at ``bucket``/``key`` through
+    #: a presigned URL.
     scratch_path: str = ""
     #: Keep Parakeet's hesitation sounds in the result (``transcription.verbatim_fillers``).
     verbatim_fillers: bool = False
@@ -79,10 +82,10 @@ def fairness_key(secret: str, owner_uuid: str) -> bytes:
 
 
 def _source(inputs: EngineJobInputs) -> pb.Source:
-    """The staged scratch WAV when there is one, else the object by bucket and key."""
+    """The staged scratch WAV when there is one, else a presigned URL of the object."""
     if inputs.scratch_path:
-        return pb.Source(scratch_path=inputs.scratch_path)
-    return pb.Source(s3=pb.S3Object(bucket=inputs.bucket, key=inputs.key))
+        return scratch_source(inputs.scratch_path)
+    return object_source(inputs.key, bucket=inputs.bucket or None)
 
 
 def build_job_request(

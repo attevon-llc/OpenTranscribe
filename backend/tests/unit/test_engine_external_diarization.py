@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fixtures.engine_object_source import PresignCalls
 
 from app.engine_client import client as engine_client
 from app.engine_client._gen import engine_pb2 as pb
@@ -72,7 +73,7 @@ def test_the_job_is_external_with_no_transcript_and_reads_the_original_by_key(en
     assert request.asr.family == pb.ASR_FAMILY_EXTERNAL
     assert not request.HasField("external_transcript")
     assert request.assembly.mode == pb.ASSEMBLY_MODE_RAW
-    assert (request.source.s3.bucket, request.source.s3.key) == ("media", "user_7/file_9.mp3")
+    assert request.source.presigned_url == PresignCalls.url("media", "user_7/file_9.mp3")
     assert request.job_id == JOB.job_id and request.audio_stream_index == 2
     assert request.diarization.enabled is True
     assert set(request.required_features) == {"jobs.diarize", "jobs.assembly", "jobs.gender"}

@@ -94,126 +94,27 @@ reach Docker Hub. For air-gapped hosts see
 
 GPU not detected, CUDA out-of-memory errors and slow GPU performance are covered in [GPU Setup](./gpu-setup.md#troubleshooting). A quick first check is `nvidia-smi`, then `./opentranscribe.sh compose-files` (it should list `docker-compose.gpu.yml`) and `FORCE_CPU_MODE` in `.env` (it must not be `true`).
 
-## HuggingFace / Speaker Diarization Issues
+## Models / Speaker Diarization Issues
 
-### Gated Repository Error
+### Engine Not Ready: Models Missing
 
 **Symptoms**:
-- `Cannot access gated repository`
-- `'NoneType' object has no attribute 'eval'`
-- Speaker diarization fails
+- The engine container is up but never reports ready
+- Speaker detection on this server fails, or transcription of every file errors early
+- A download error in the logs while fetching a model set
 
-**Cause**: Model agreements not accepted or token invalid.
+**Cause**: The engine's model sets are not in `models/engine` (the download was skipped or interrupted), or a set failed its sha256 check. Every set is ungated, so no token or agreement is involved: a failed download is a network problem, a proxy, or a full disk.
 
 **Solution**:
 
-1. **Accept the model agreement** for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1), the one required gated repo. Other gated PyAnnote repos are optional (see [HuggingFace Setup](./huggingface-setup.md)). The agreement must be accepted by the same account that issued the token.
-
-2. **Verify token in `.env`**:
-   ```bash
-   grep HUGGINGFACE_TOKEN .env
-   # Should show: HUGGINGFACE_TOKEN=hf_xxxxx
-   ```
-
-3. **Regenerate token if needed**:
-   - Visit [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-   - Create new read token
-   - Update `.env`
-   - Restart: `./opentranscribe.sh restart`
-
-See [HuggingFace Setup](./huggingface-setup.md) for detailed guide.
-
-### Models Download on Every Restart
-
-**Symptoms**:
-- Models re-download after restart
-- Long startup times
-- Wasted bandwidth
-
-**Cause**: Model cache not persisting.
-
-**Solution**:
 ```bash
-# 1. Check MODEL_CACHE_DIR in .env
-grep MODEL_CACHE_DIR .env
-
-# 2. Verify directory exists and has correct permissions
-ls -la models/
-sudo chown -R 1000:999 models/
-
-# 3. Restart services
+# Fetch and verify every set again (resumable; checks each file against its pinned sha256)
+./opentranscribe.sh download-models     # production install
+bash scripts/download-models.sh         # source checkout
 ./opentranscribe.sh restart
 ```
 
-## Transcription Issues
-
-### Transcription Stuck/Hanging
-
-**Symptoms**:
-- Transcription shows "Processing..." for hours
-- Progress stops at specific percentage
-- No errors in logs
-
-If progress stalls, check which stage is stuck from the worker logs. See [How Your Files Are Processed](../user-guide/uploading-files.md#how-your-files-are-processed).
-
-**Solutions**:
-
-**1. Check container status**:
-```bash
-./opentranscribe.sh status
-```
-
-**2. Check worker logs** (look for TIMING entries to identify the stuck stage):
-```bash
-./opentranscribe.sh logs celery-worker | grep TIMING
-```
-
-**3. Restart worker**:
-```bash
-./opentranscribe.sh restart
-```
-
-**4. Check Flower dashboard for task state**:
-```bash
-# http://localhost:5175/flower
-# Login with FLOWER_USER/FLOWER_PASSWORD from .env
-# Check queue depths and active tasks
-```
-
-**5. Full restart**:
-```bash
-./opentranscribe.sh restart
-```
-
-### Incorrect Transcription Results
-
-**Symptoms**:
-- Poor accuracy
-- Wrong language detected
-- Gibberish output
-
-**Solutions**:
-
-**1. Use larger model**:
-```bash
-# Edit .env
-WHISPER_MODEL=large-v3  # instead of small/medium
-```
-
-**2. Check audio quality**:
-- Ensure audio is clear
-- Remove background noise
-- Check audio format (WAV/FLAC best, MP3 okay)
-
-**3. Force language** (if auto-detection fails):
-```bash
-# In UI: Select specific language instead of "Auto-detect"
-```
-
-**4. Check model downloaded correctly**:
-```bash
-ls -lh models/huggingface/hub/ | grep -i whisper
-```
+See [Offline Installation](./offline-installation.md) for hosts with no internet access.
 
 ### Speaker Diarization Not Working
 
@@ -223,8 +124,7 @@ ls -lh models/huggingface/hub/ | grep -i whisper
 - Diarization skipped
 
 **Checklist**:
-- [ ] HuggingFace token configured
-- [ ] The `pyannote/speaker-diarization-community-1` agreement accepted
+- [ ] The engine is ready and its models are present (`./opentranscribe.sh download-models`)
 - [ ] Speaker detection in Settings > Speaker Identification is not Off
 - [ ] Audio has multiple speakers
 - [ ] MIN_SPEAKERS and MAX_SPEAKERS set correctly
@@ -233,17 +133,14 @@ If a file shows a refusal such as `local_diarization_unavailable` or `asr_no_tim
 
 **Solutions**:
 ```bash
-# 1. Verify token
-grep HUGGINGFACE_TOKEN .env
+# 1. Check the engine's models are downloaded and verified
+./opentranscribe.sh download-models
 
-# 2. Check model download
-ls -lh models/huggingface/hub/ | grep speaker-diarization-community-1
-
-# 3. Adjust speaker range for large meetings
+# 2. Adjust speaker range for large meetings
 MIN_SPEAKERS=1
 MAX_SPEAKERS=30  # or 50+ for conferences
 
-# 4. Check logs
+# 3. Check logs
 ./opentranscribe.sh logs celery-worker | grep -i diarization
 ```
 

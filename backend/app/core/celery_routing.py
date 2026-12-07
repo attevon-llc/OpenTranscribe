@@ -24,14 +24,8 @@ from app.core.queues import gpu_preferred_queue
 # checked for. Local transcription is deliberately NOT here — see
 # gpu_preferred_queue()'s docstring for why work that REQUIRES a GPU must stay put.
 GPU_PREFERRED_TASKS: tuple[str, ...] = (
-    "rediarize",
     "update_speaker_embedding_on_reassignment",
-    "extract_v4_embeddings",
-    "extract_v4_embeddings_batch",
-    "speaker.recluster_all",
     "detect_speaker_attributes_batch",
-    "analyze_speakers_combined_batch",
-    "speaker_embedding_consistency_repair_batch",
 )
 
 # Resolved once here because `task_routes` is a static dict built at import time.
@@ -65,6 +59,11 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # the set and its routing rule cannot drift apart.
     **{name: {"queue": _GPU_PREFERRED_QUEUE} for name in GPU_PREFERRED_TASKS},
     "speaker.cluster_for_file": {"queue": CeleryQueues.CPU},
+    # The engine computes the clusters (Embed.Cluster); the task only orchestrates.
+    "speaker.recluster_all": {"queue": CeleryQueues.CPU},
+    # The post stage calls the engine and holds no GPU slot, like ``transcription.engine_job``.
+    # Publishers pass the plan's queue explicitly; this is the fallback for one that does not.
+    "rediarize": {"queue": CeleryQueues.ENGINE},
     # Download Queue - Network I/O tasks (concurrency=3, no GPU)
     "download.media_url": {"queue": CeleryQueues.DOWNLOAD},
     "download.media_playlist": {"queue": CeleryQueues.DOWNLOAD},
@@ -79,11 +78,9 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "analytics.analyze_transcript": {"queue": CeleryQueues.CPU},
     "detect_speaker_attributes": {"queue": CeleryQueues.CPU},
     "migrate_speaker_attributes": {"queue": CeleryQueues.CPU},
-    # detect_speaker_attributes_batch / analyze_speakers_combined_batch are in
-    # GPU_PREFERRED_TASKS above (they were pinned to 'gpu' here).
-    "migrate_speakers_combined": {"queue": CeleryQueues.CPU},
+    # detect_speaker_attributes_batch is in GPU_PREFERRED_TASKS above (it was pinned to
+    # 'gpu' here).
     "system.update_gpu_stats": {"queue": CeleryQueues.CPU},
-    "migrate_speaker_embeddings_to_v4": {"queue": CeleryQueues.CPU},
     "migration.normalize_embeddings": {"queue": CeleryQueues.CPU},
     "generate_thumbnail": {"queue": CeleryQueues.CPU},
     "migrate_thumbnails_to_webp": {"queue": CeleryQueues.CPU},
@@ -118,14 +115,12 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # (issue #1280). A person asked for it, so it is not scheduled maintenance.
     "privacy.purge_voiceprints": {"queue": CeleryQueues.CPU},
     "privacy.label_resync": {"queue": CeleryQueues.CPU},
-    "speaker_embedding_consistency_check": {"queue": CeleryQueues.CPU},
     # The voiceprint upgrade (Wave E): its continuation and the review queue's re-embed run on
     # their own queue so a long run never queues behind (or ahead of) pipeline CPU work; the
     # watchdog is a cheap beat check.
     "voiceprint_upgrade.step": {"queue": CeleryQueues.VOICEPRINT_UPGRADE},
     "voiceprint_upgrade.reembed_speaker": {"queue": CeleryQueues.VOICEPRINT_UPGRADE},
     "voiceprint_upgrade.watchdog": {"queue": CeleryQueues.UTILITY},
-    # speaker_embedding_consistency_repair_batch is in GPU_PREFERRED_TASKS above.
     "process_speaker_update_background": {"queue": CeleryQueues.CPU},
     # Rename propagation into the chunk plane (issue #405). Lightweight
     # update_by_query, but user-visible latency matters (chat and search go
@@ -142,11 +137,10 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # 'celery' queue silently — see `_validate_task_routes` below.
     "regenerate_rename_digests": {"queue": CeleryQueues.CPU},
     "process_speaker_merge_background": {"queue": CeleryQueues.CPU},
-    # CPU, not GPU: this task only extracts embeddings from already-known
-    # segments (no diarization model pass) — SpeakerEmbeddingService resolves
-    # its device via hardware_detection.py, so it runs fine on CPU. Lite mode
-    # (docker-compose.lite.yml) scales the GPU worker to zero replicas, so
-    # pinning this to 'gpu' left it queued forever there (issue #584).
+    # CPU, not GPU: this task asks the engine's Embed RPC for the vectors of
+    # already-known segments, so it holds no GPU. Lite mode (docker-compose.lite.yml)
+    # scales the GPU worker to zero replicas, so pinning this to 'gpu' left it queued
+    # forever there (issue #584).
     "extract_speaker_embeddings": {"queue": CeleryQueues.CPU},
     # One-off operator backfill (priority CPUPriority.MAINTENANCE).
     "tenant_backfill_organization_id": {"queue": CeleryQueues.CPU},
@@ -191,7 +185,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "cleanup.emergency_recovery": {"queue": CeleryQueues.UTILITY},
     "cleanup.scratch_janitor": {"queue": CeleryQueues.CPU},
     "cleanup.orphan_upload_sweeper": {"queue": CeleryQueues.UTILITY},
-    "check_migration_status": {"queue": CeleryQueues.UTILITY},
     "finalize_v4_migration": {"queue": CeleryQueues.UTILITY},
     "export_transcript_baseline": {"queue": CeleryQueues.UTILITY},
     "compare_transcript_baseline": {"queue": CeleryQueues.UTILITY},
@@ -260,17 +253,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
 #: which both the worker-startup warning and ``tests/unit/test_task_routes_complete.py``
 #: use, so the runtime check and the test cannot drift apart (issue #1268).
 INTENTIONALLY_UNROUTED_TASKS: dict[str, str] = {
-    "transcription.gpu_transcribe": "dispatch.py routes it to 'gpu' or 'cloud-asr' per plan",
+    "transcription.gpu_transcribe": "dispatch.py routes it to 'cloud-asr' (cloud ASR plans)",
     "transcription.cpu_transcribe": "dispatch.py routes it to 'cpu-transcribe' at call time",
-    # Dispatched from exactly one place — _dispatch_gpu_split_diarize_chain in
-    # tasks/transcription/core.py — which always .set(queue=GPU_DIARIZE) explicitly.
-    # Deliberately NOT given a static route: "gpu-diarize" is only consumed under the
-    # gpu-split compose profile, so a static default would send an accidental bare
-    # dispatch to a queue with no consumer on every NON-split deployment, which is
-    # precisely issue #703's failure mode (a reserved worker doing no work while files
-    # sit in `processing` forever). An unrouted accident lands on 'celery' and is at
-    # least visible; a wrongly-routed one is silent.
-    "transcription.diarize_gpu": "gpu-split only; core.py sets gpu-diarize, or gpu if unstaffed",
 }
 
 
@@ -279,11 +263,6 @@ INTENTIONALLY_UNROUTED_TASKS: dict[str, str] = {
 #: list. ``tests/unit/test_broker_orphans_queued_runs.py`` fails if a stage listed above is
 #: missing here.
 UNROUTED_STAGE_QUEUES: dict[str, tuple[str, ...]] = {
-    "transcription.gpu_transcribe": (
-        CeleryQueues.GPU,
-        CeleryQueues.CLOUD_ASR,
-        CeleryQueues.GPU_TRANSCRIBE,
-    ),
+    "transcription.gpu_transcribe": (CeleryQueues.CLOUD_ASR,),
     "transcription.cpu_transcribe": (CeleryQueues.CPU_TRANSCRIBE,),
-    "transcription.diarize_gpu": (CeleryQueues.GPU_DIARIZE, CeleryQueues.GPU),
 }

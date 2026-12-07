@@ -10,7 +10,6 @@ from minio.error import S3Error
 
 import app.startup.maintenance as maintenance
 import app.startup.warmups as warmups
-from app.scripts.probe_torch_thread_scope import _run_on_thread
 
 
 def _s3_error(code: str) -> S3Error:
@@ -58,19 +57,3 @@ def test_redaction_probe_failure_is_logged_with_traceback(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger=warmups.__name__):
         warmups._start_redaction_probe()
     assert any(r.exc_info for r in caplog.records)
-
-
-def test_probe_thread_error_reaches_the_caller():
-    def _boom():
-        raise KeyError("from the worker thread")
-
-    with pytest.raises(KeyError):
-        _run_on_thread("probe-test", _boom)
-
-
-def test_probe_thread_returns_value_on_a_fresh_thread():
-    import threading
-
-    assert _run_on_thread("probe-test", lambda: threading.current_thread().name).startswith(
-        "probe-test"
-    )

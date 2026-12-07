@@ -571,10 +571,6 @@ architecture list:
 | `opentranscribe-frontend` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 | `opentranscribe-docs` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 
-A fifth table row, `blackwell` (arm64, GPU-generation-gated), appears in `list-platforms` but is
-built only by an explicit `docker-build-push.sh blackwell`; `build` and `publish` skip it, so a
-release never publishes it and it never carries `:vX.Y.Z` or `:latest`.
-
 `vX.Y.Z-cuda-arm64` is **reserved in the grammar but not built**: there is no aarch64 CUDA
 torch wheel at the pinned version, `onnxruntime-gpu` publishes no aarch64 wheels at all, and
 the engine ships no CUDA arm64 build. So the full image is **amd64-only**, and
@@ -772,8 +768,6 @@ matrix runs the release twice.
   with `./scripts/setup-remote-builder.sh --host <user>@<current-ip>` (or
   `docker context update remote-arm64 --docker host=ssh://<user>@<current-ip>`) and
   confirm `docker buildx ls` shows the node `running`.
-- **`HUGGINGFACE_TOKEN`** in `scripts/release-tests/.env.test-secrets`, or both
-  rehearsal scenarios fail at their first transcription — hours in.
 - **Model fixtures**: `./scripts/release-tests/provision-test-media.sh` derives
   two short real-speech clips from an asset already in the repo. The scenarios
   assert a **non-empty** transcript, so a silent or synthetic fixture fails for a

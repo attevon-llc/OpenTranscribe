@@ -26,7 +26,7 @@ _spec = importlib.util.spec_from_file_location(
 assert _spec and _spec.loader
 image_parity = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(image_parity)
-BACKEND_DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite", "Dockerfile.blackwell"]
+BACKEND_DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
 # Third-party images that ship their own curl and are probed with it.
 #: The text-embeddings-* services run Hugging Face's TEI image (cpu-1.10.1 and 86-1.10.1, as
 #: pinned in docker-compose.embeddings*.yml), not a backend image; both ship /usr/bin/curl

@@ -145,13 +145,10 @@ def _stat_dev(path: str) -> int | None:
 
 # Root of the consolidated pipeline scratch volume (issue #661 E2) — one named volume,
 # ``pipeline_scratch``, three namespaces: ``<file_uuid>/`` (scratch_volume.py, per-file),
-# ``engine/`` (ENGINE_SHARED_VOLUME_DEFAULT above, per-task), and ``diar/``
-# (DIAR_NATIVE_SHARED_DIR_DEFAULT below, the sidecar's own-copy fallback). Same filesystem is
+# ``engine/`` (ENGINE_SHARED_VOLUME_DEFAULT above, per-task), and the retired ``diar/``
+# (an older volume may still hold it; the janitor leaves it alone). Same filesystem is
 # what makes the engine handoff an ``os.link`` instead of a cross-filesystem copy.
 PIPELINE_SCRATCH_DEFAULT = "/scratch/opentranscribe"
-
-# Sidecar's own-copy fallback directory when it cannot reuse a hard-linked WAV (diarizer_native.py).
-DIAR_NATIVE_SHARED_DIR_DEFAULT = "/scratch/opentranscribe/diar"
 
 # Top-level directory names inside PIPELINE_SCRATCH_DEFAULT that are NOT per-file UUID dirs.
 # The janitor (scratch_volume.sweep_expired) must sweep files INSIDE these by their own mtime

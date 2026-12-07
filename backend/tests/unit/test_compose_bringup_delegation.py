@@ -13,7 +13,7 @@ Both own compose-file selection for their side. A script that hand-builds
 and this repo has now shipped that bug twice:
 
 * the release rehearsals hardcoded ``-f docker-compose.yml -f docker-compose.prod.yml
-  [-f docker-compose.gpu.yml]``, so ``get_compose_files()`` — GPU vs Blackwell vs CPU-only,
+  [-f docker-compose.gpu.yml]``, so ``get_compose_files()`` — GPU vs CPU-only,
   nginx, backup — was dead code at rehearsal time
   (``scripts/release-tests/REHEARSAL_ALIGNMENT_PLAN.md``);
 * ``run-auth-e2e.sh`` started the LDAP and Keycloak IdPs with a bare

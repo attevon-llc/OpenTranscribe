@@ -98,9 +98,6 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 | `MIN_SPEAKERS` | Minimum number of speakers to detect | `1` |
 | `MAX_SPEAKERS` | Maximum number of speakers to detect (can be 50+ for large events) | `20` |
 | `NUM_SPEAKERS` | Force an exact speaker count, overriding the min/max range | (empty) |
-| `ENGINE_DIARIZER_BACKEND` | `native` (diar-native sidecar) or `pyannote` (in-process fork) | `native` |
-| `ENGINE_DIARIZER_REQUIRE_SIDECAR` | Strict mode: fail a diarization task instead of falling back to in-process PyAnnote when the sidecar cannot serve | `false` |
-| `HUGGINGFACE_TOKEN` | HuggingFace token for the gated diarization model; a super admin can instead save one in Settings, which takes precedence | (empty) |
 | `MODEL_CACHE_DIR` | Host directory to cache downloaded models | `./models` |
 | `DEPLOYMENT_MODE` | `full` or `lite` (`lite` = GPU-free, cloud ASR) | `full` |
 
@@ -117,10 +114,8 @@ OpenTranscribe automatically caches AI models for persistence across container r
 
 Models are downloaded once on first use and automatically reused. Set `MODEL_CACHE_DIR` in your `.env` to specify the host directory for model storage.
 
-#### HuggingFace Authentication
-You must obtain a HuggingFace API token to use the speaker diarization functionality. Create an account at [HuggingFace](https://huggingface.co/) and generate a token at https://huggingface.co/settings/tokens.
-
-You also need to accept the user agreement for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) (click "Agree and access repository"; it is auto-approved). It is the only gated model either diarization engine loads.
+#### HuggingFace
+No HuggingFace account or token is needed: every model the engine provisions is ungated (`scripts/download-models.sh` fetches and verifies them).
 
 #### Troubleshooting AI Processing
 - **High GPU Memory Usage**: Try reducing `BATCH_SIZE` or changing `COMPUTE_TYPE` to `int8`
@@ -169,7 +164,7 @@ backend/
 ├── third_party/               # Vendored assets (bundled fonts)
 ├── openapi.json               # Generated API snapshot (CI checks it is current)
 ├── requirements*.txt          # Pinned dependency sets (see CLAUDE.md for which image uses which)
-├── Dockerfile.prod            # Production image (multi-stage, non-root); also .lite, .blackwell, .test
+├── Dockerfile.prod            # Production image (multi-stage, non-root); also .lite, .test
 └── README.md                  # This file
 ```
 

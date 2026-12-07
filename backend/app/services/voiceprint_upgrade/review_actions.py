@@ -123,7 +123,7 @@ def _accept(db: Session, review: ReviewRow, speaker: Speaker, user_id: int) -> S
     _close(db, review, ReviewResolution.ACCEPTED, user_id)
     try:
         # Commits the link and the review's resolution together.
-        SpeakerMatchingService(db, None).assign_speaker_to_profile(
+        SpeakerMatchingService(db).assign_speaker_to_profile(
             int(speaker.id),
             candidate,
             user_id=user_id,

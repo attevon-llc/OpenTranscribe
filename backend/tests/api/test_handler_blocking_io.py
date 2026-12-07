@@ -46,7 +46,6 @@ import app.api.endpoints.auth.oidc as auth_oidc
 import app.api.endpoints.auth.pki as auth_pki
 import app.api.endpoints.auth_config as auth_config
 import app.api.endpoints.auth_config_connection_tests as auth_config_connection_tests
-import app.api.endpoints.combined_speaker_migration as combined_speaker_migration
 import app.api.endpoints.embedding_migration as embedding_migration
 import app.api.endpoints.files as files_endpoints
 import app.api.endpoints.files.listing as files_listing
@@ -122,7 +121,6 @@ HARDENED_MODULES = [
     auth_oidc,
     auth_methods,
     auth_pki,
-    combined_speaker_migration,
     embedding_migration,
     files_endpoints,
     files_listing,
@@ -255,9 +253,7 @@ HARDENED_HANDLERS = [
     # `test_auth_connection`, which has been a coroutine since issue #320.
     (auth_methods, "get_auth_methods"),
     (auth_pki, "pki_login"),
-    (combined_speaker_migration, "get_combined_migration_status"),
     (embedding_migration, "get_migration_status"),
-    (embedding_migration, "start_migration"),
     (files_media_delivery, "download_stream"),
     (llm_connection_tests, "test_llm_connection"),
     (llm_connection_tests, "test_active_configuration"),

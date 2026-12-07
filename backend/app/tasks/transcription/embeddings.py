@@ -75,7 +75,7 @@ def _process_speaker_embeddings_native(
             db, ctx.user_id, ctx.file_id
         )
 
-        matching_service = SpeakerMatchingService(db, embedding_service=None)
+        matching_service = SpeakerMatchingService(db)
         logger.info(
             f"Starting native speaker matching for {len(db_embeddings)} speakers "
             f"(dim={next(iter(db_embeddings.values())).shape[0]})"

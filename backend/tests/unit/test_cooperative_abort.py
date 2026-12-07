@@ -1,8 +1,7 @@
 """Cooperative abort on worker shutdown (issue #809).
 
-#782 gave a stopping GPU worker a measured 30s grace period and a handler that releases the
-GPU. That covers an idle or between-stages worker. A worker MID-DECODE was still SIGKILLed,
-because every GPU worker runs ``--pool=threads`` and celery's warm shutdown calls
+A stopping worker gets a grace period. That covers an idle or between-stages worker. A worker
+MID-DECODE was still SIGKILLed, because a ``--pool=threads`` worker's warm shutdown calls
 ``executor.shutdown(wait=True)`` — which blocks ``worker_shutdown`` until the running task
 returns. No signal handler can preempt a decode already in flight, so the task has to stand
 down on its own.
@@ -20,11 +19,8 @@ from __future__ import annotations
 
 import ast
 import inspect
-import re
 import sys
 import textwrap
-import threading
-import time
 from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -131,13 +127,10 @@ class TestTaskLayerTranslation:
     def test_an_abort_becomes_reject_requeue_and_does_not_fail_the_file(self):
         from app.tasks.transcription import core
 
-        with (
-            patch.object(core, "_handle_transcription_failure") as failed,
-            patch.object(core, "_cleanup_wav_quietly"),
-        ):
+        with patch.object(core, "_handle_transcription_failure") as failed:
             with pytest.raises(Reject) as raised:
                 core._finish_failed_or_aborted(
-                    MagicMock(), "task-1", "file-uuid-1", "", ws.TranscriptionAbortedError("x")
+                    MagicMock(), "task-1", "file-uuid-1", ws.TranscriptionAbortedError("x")
                 )
 
         assert raised.value.requeue is True, (
@@ -151,63 +144,13 @@ class TestTaskLayerTranslation:
         test above while silently converting every genuine failure into an infinite requeue."""
         from app.tasks.transcription import core
 
-        boom = RuntimeError("cuda oom")
-        with (
-            patch.object(core, "_handle_transcription_failure") as failed,
-            patch.object(core, "_cleanup_wav_quietly"),
-        ):
+        boom = RuntimeError("provider exploded")
+        with patch.object(core, "_handle_transcription_failure") as failed:
             with pytest.raises(RuntimeError) as raised:
-                core._finish_failed_or_aborted(MagicMock(), "task-2", "file-uuid-2", "", boom)
+                core._finish_failed_or_aborted(MagicMock(), "task-2", "file-uuid-2", boom)
 
         assert raised.value is boom
         failed.assert_called_once()
-
-    def test_the_wav_survives_an_abort(self):
-        """#809: an abort must NOT delete the preprocessed WAV, for two separate reasons.
-
-        This test replaces one that asserted the WAV was cleaned up on *both* paths. That was
-        the behaviour, and it was wrong:
-
-        1. The redelivered task needs the WAV. ``preprocess`` has already returned and will not
-           rewrite it, so deleting it forces a full MinIO re-download and ffmpeg re-run.
-        2. ``_AsyncDiarization``'s thread may still be reading it — the stage's bounded join
-           (``_SHUTDOWN_JOIN_BUDGET_S``) can abandon that thread mid-request during a shutdown,
-           so unlinking here can pull the file out from under a live reader.
-        """
-        from app.tasks.transcription import core
-
-        with (
-            patch.object(core, "_handle_transcription_failure"),
-            patch.object(core, "_cleanup_wav_quietly") as cleanup,
-        ):
-            with pytest.raises(Reject):
-                core._finish_failed_or_aborted(
-                    MagicMock(),
-                    "t",
-                    "file-uuid",
-                    "wav-sentinel-path",
-                    ws.TranscriptionAbortedError("x"),
-                )
-
-        cleanup.assert_not_called()
-
-    def test_the_wav_is_still_cleaned_up_on_a_real_failure(self):
-        """The control, and the half of the old behaviour that was always correct: a genuinely
-        broken run is not going to be resumed, so leaving its WAV on the shared volume is a
-        leak. Without this test, `_finish_failed_or_aborted` could stop cleaning up entirely
-        and the test above would still pass."""
-        from app.tasks.transcription import core
-
-        with (
-            patch.object(core, "_handle_transcription_failure"),
-            patch.object(core, "_cleanup_wav_quietly") as cleanup,
-        ):
-            with pytest.raises(RuntimeError):
-                core._finish_failed_or_aborted(
-                    MagicMock(), "t", "file-uuid", "wav-sentinel-path", RuntimeError("boom")
-                )
-
-        cleanup.assert_called_once_with("wav-sentinel-path")
 
 
 # ── The registry gate ────────────────────────────────────────────────────────────────────
@@ -300,8 +243,7 @@ def _module_handles_abort(source: str) -> bool:
 
     Two accepted shapes, because the codebase legitimately uses both:
 
-    1. ``except TranscriptionAbortedError`` — a dedicated handler (``cpu_task``,
-       ``diarize_task``).
+    1. ``except TranscriptionAbortedError`` — a dedicated handler (``cpu_task``).
     2. ``isinstance(exc, TranscriptionAbortedError)`` — a type dispatch inside a terminal
        handler. ``core.py``'s ``_finish_failed_or_aborted`` takes this shape deliberately:
        ``transcribe_gpu_task``'s body sits at the C901 ceiling, so the abort/failure split
@@ -528,31 +470,6 @@ _ABORT_PROBE_CONTEXT = {
 
 
 @pytest.fixture
-def diarize_seams():
-    """Silence ``diarize_gpu_task``'s DB/notification edges and hand back the failure-path spy.
-
-    One fixture rather than a ``with`` stack per test: the four tests below share an identical
-    seam set, and the only thing that varies between them is which exception the stage raises.
-    Patching the same six names in each body made the DIFFERENCE between an abort and a failure
-    — the entire point — the least visible thing in the test.
-
-    ``_handle_transcription_failure`` is deliberately the ONLY seam yielded: it is the
-    observable that distinguishes the two outcomes (an abort must not touch it, a failure must),
-    so the assertions read against one object instead of six.
-    """
-    from app.tasks.transcription import diarize_task as dt
-
-    with (
-        patch.object(dt, "session_scope"),
-        patch.object(dt, "update_task_status"),
-        patch.object(dt, "send_progress_notification"),
-        patch.object(dt, "benchmark_timing"),
-        patch.object(dt, "_handle_transcription_failure") as failed,
-    ):
-        yield failed
-
-
-@pytest.fixture
 def cpu_seams():
     """``transcribe_cpu_task``'s equivalent of :func:`diarize_seams`."""
     from app.tasks.transcription import cpu_task as ct
@@ -566,45 +483,14 @@ def cpu_seams():
         yield failed
 
 
-class TestTheTwoNewlyProtectedTasks:
-    """#809 P0-1 behaviour, at the two tasks that had no abort branch at all.
+class TestTheCpuTask:
+    """#809 P0-1 behaviour, at the CPU task that had no abort branch at all.
 
     Driven through each task's real ``except`` chain — the handlers are what the fix added, so
     a test that called ``requeue_after_abort`` directly would pass with the branch deleted.
     Each test raises from the first real call the task makes after entering its ``try``, which
     is where a stage checkpoint's abort would surface from.
     """
-
-    def test_diarize_task_requeues_instead_of_failing_the_file(self, diarize_seams):
-        from app.tasks.transcription import diarize_task as dt
-
-        with patch(
-            "app.transcription.engine.job.RawTranscriptResult.deserialize",
-            side_effect=ws.TranscriptionAbortedError("stood down"),
-        ):
-            with pytest.raises(Reject) as raised:
-                dt.diarize_gpu_task.run({}, dict(_ABORT_PROBE_CONTEXT))
-
-        assert raised.value.requeue is True, (
-            "requeue=False acks the message under acks_late=True and loses the diarization"
-        )
-        # Interrupted work is not broken work: no ERROR status, no error notification.
-        diarize_seams.assert_not_called()
-
-    def test_diarize_task_still_fails_the_file_on_a_real_error(self, diarize_seams):
-        """The control. Without it, a handler that Rejected on everything would pass the test
-        above while converting every genuine diarization failure into an endless requeue."""
-        from app.tasks.transcription import diarize_task as dt
-
-        boom = RuntimeError("cuda oom")
-        with patch(
-            "app.transcription.engine.job.RawTranscriptResult.deserialize", side_effect=boom
-        ):
-            with pytest.raises(RuntimeError) as raised:
-                dt.diarize_gpu_task.run({}, dict(_ABORT_PROBE_CONTEXT))
-
-        assert raised.value is boom
-        diarize_seams.assert_called_once()
 
     def test_cpu_task_requeues_instead_of_failing_the_file(self, cpu_seams):
         from app.tasks.transcription import cpu_task as ct
@@ -623,7 +509,8 @@ class TestTheTwoNewlyProtectedTasks:
         cpu_seams.assert_not_called()
 
     def test_cpu_task_still_fails_the_file_on_a_real_error(self, cpu_seams):
-        """The control, for the same reason as the diarize one above."""
+        """The control. Without it, a handler that Rejected on everything would pass the test
+        above while converting every genuine failure into an endless requeue."""
         from app.tasks.transcription import cpu_task as ct
 
         boom = RuntimeError("decoder exploded")
@@ -635,307 +522,58 @@ class TestTheTwoNewlyProtectedTasks:
         cpu_seams.assert_called_once()
 
 
-class TestTheBoundedDiarizationJoin:
-    """#809 P0-2: the ``finally`` that could swallow the whole abort.
-
-    Both overlapping GPU stages wrap their checkpoint-carrying body in
-    ``try: ... finally: async_diarization.close()``. Unbounded, that join can block for
-    ``DIAR_NATIVE_TIMEOUT_S`` (1800s by default) waiting on the diar-native sidecar — 60x
-    docker's 30s grace period — so the worker is SIGKILLed mid-CUDA and the cooperative abort
-    accomplishes nothing. These tests drive REAL threads rather than a mocked ``join``, because
-    the property under test is "does close() actually return", which a mock cannot show.
-    """
-
-    @staticmethod
-    def _async_diarization(diarizer, thread):
-        """An ``_AsyncDiarization`` around a pre-built thread.
-
-        ``__new__`` plus the four attributes ``close()`` reads, rather than the real
-        ``__init__``: that constructor calls ``manager.get_diarizer()`` and starts a diarization
-        against real audio, which would make this a GPU test.
-        """
-        from app.transcription.engine import diarization_overlap as stages
-
-        ad = stages._AsyncDiarization.__new__(stages._AsyncDiarization)
-        ad._diarizer = diarizer
-        ad._thread = thread
-        ad._task_id = "task-under-shutdown"
-        ad._value = None
-        ad._error = None
-        return ad
-
-    @staticmethod
-    def _sidecar_client():
-        """A real ``NativeSpeakerDiarizer`` instance (uninitialised — only its TYPE matters
-        to the safety predicate, and constructing one properly would probe a live sidecar)."""
-        from app.transcription.diarizer_native import NativeSpeakerDiarizer
-
-        return NativeSpeakerDiarizer.__new__(NativeSpeakerDiarizer)
-
-    @staticmethod
-    def _in_process_pyannote():
-        """A real in-process ``SpeakerDiarizer`` — the engine that CAN hold a CUDA context."""
-        from app.transcription.diarizer import SpeakerDiarizer
-
-        return SpeakerDiarizer.__new__(SpeakerDiarizer)
-
-    def test_a_sidecar_thread_is_abandoned_once_the_bound_elapses(self):
-        """The fix. A thread blocked on the sidecar must not hold the abort past its budget."""
-        release = threading.Event()
-        thread = threading.Thread(target=release.wait, daemon=True)
-        thread.start()
-        try:
-            ad = self._async_diarization(self._sidecar_client(), thread)
-
-            started = time.monotonic()
-            ad.close(timeout=0.2)
-            elapsed = time.monotonic() - started
-
-            assert thread.is_alive(), (
-                "precondition: the thread must still be running, or this test would pass "
-                "against an unbounded join that simply had nothing to wait for"
-            )
-            assert elapsed < 2.0, (
-                f"close() took {elapsed:.2f}s against a 0.2s bound — it is still joining "
-                "without a timeout, so a shutdown would block here until docker SIGKILLs"
-            )
-        finally:
-            release.set()
-            thread.join(timeout=5.0)
-
-    def test_a_cuda_holding_thread_is_never_abandoned_even_under_a_bound(self):
-        """The safety gate, and the reason the bound is conditional rather than unconditional.
-
-        ``_AsyncDiarization`` is only built when ``_overlap_diarization_enabled`` saw a ready
-        sidecar — but that probe is TTL-cached, and ``ModelManager._build_diarizer`` falls back
-        to the in-process PyAnnote engine on ANY exception, so this thread CAN be running a
-        local CUDA model. Abandoning that risks orphaning a CUDA context, which on this hardware
-        has twice required a full machine restart. The timeout must be ignored.
-        """
-        # The "diarization" blocks until this test releases it, so it is provably still running
-        # while close() is called. close() therefore runs on its own thread: if the bound were
-        # (wrongly) honoured it would return immediately, and `closer_returned` would be set.
-        release_the_worker = threading.Event()
-        closer_returned = threading.Event()
-
-        worker = threading.Thread(target=release_the_worker.wait, daemon=True)
-        worker.start()
-        ad = self._async_diarization(self._in_process_pyannote(), worker)
-
-        def _close_under_a_bound():
-            ad.close(timeout=0.01)
-            closer_returned.set()
-
-        closer = threading.Thread(target=_close_under_a_bound, daemon=True)
-        closer.start()
-        try:
-            # A condition wait, not a fixed sleep: it returns the instant close() returns, so a
-            # regression fails this in milliseconds rather than after the full window.
-            assert not closer_returned.wait(timeout=2.0), (
-                "close() returned while the in-process diarization thread was still running, "
-                "despite that thread potentially holding a CUDA context. Abandoning it can "
-                "orphan the context and wedge the GPU — the bound must apply to the sidecar "
-                "client ONLY."
-            )
-            assert worker.is_alive(), (
-                "precondition: the worker must still be running, or close() returning would "
-                "prove nothing about whether the bound was honoured"
-            )
-
-            release_the_worker.set()
-            assert closer_returned.wait(timeout=5.0), (
-                "close() never returned even after the diarization thread finished — the "
-                "unbounded join is now hanging outright, which is a different bug"
-            )
-        finally:
-            release_the_worker.set()
-            worker.join(timeout=5.0)
-            closer.join(timeout=5.0)
-
-    def test_the_predicate_separates_the_two_engines(self):
-        """Guard the guard: if `_holds_no_local_cuda` answered the same for both engines, one
-        of the two tests above would be vacuous and neither would say which."""
-        sidecar = self._async_diarization(
-            self._sidecar_client(), threading.Thread(target=lambda: None)
-        )
-        local = self._async_diarization(
-            self._in_process_pyannote(), threading.Thread(target=lambda: None)
-        )
-
-        assert sidecar._holds_no_local_cuda is True
-        assert local._holds_no_local_cuda is False
-
-    def test_a_healthy_worker_still_joins_without_a_bound(self):
-        """Outside a shutdown the bound must not apply: abandoning a live diarization thread
-        would reintroduce the issue #661 phase 1.1 hazard (the thread still references a WAV
-        the caller is about to unlink) for no benefit, since there is no deadline to race."""
-        from app.transcription.engine import diarization_overlap as stages
-
-        assert not ws._SHUTDOWN.is_set(), (
-            "precondition: the autouse fixture hands us a healthy worker"
-        )
-        assert stages._shutdown_join_timeout() is None
-
-        ws.mark_shutting_down()
-        assert stages._shutdown_join_timeout() == stages._SHUTDOWN_JOIN_BUDGET_S
-
-
-class TestTheJoinBudgetArithmetic:
-    """The constant is DERIVED from two others. Pin the derivation, not the number — otherwise
-    raising the release watchdog or lowering the compose grace period silently makes the join
-    budget unsatisfiable, and the only symptom is a SIGKILL in production.
-    """
-
-    @staticmethod
-    def _compose_grace_seconds() -> int:
-        compose = Path(__file__).resolve().parents[3] / "docker-compose.yml"
-        matches = set(
-            re.findall(r"\$\{OT_STOP_GRACE_GPU:-(\d+)\}s", compose.read_text(encoding="utf-8"))
-        )
-        assert len(matches) == 1, (
-            f"expected exactly one OT_STOP_GRACE_GPU default in docker-compose.yml, got {matches}"
-        )
-        return int(matches.pop())
-
-    def test_the_join_budget_and_the_release_watchdog_both_fit_in_the_grace_period(self):
-        from app.transcription.engine import diarization_overlap as stages
-
-        grace = self._compose_grace_seconds()
-        release_budget = ws._BUDGET_S
-        join_budget = stages._SHUTDOWN_JOIN_BUDGET_S
-
-        assert join_budget + release_budget < grace, (
-            f"the abandon-the-diarization-thread budget ({join_budget}s) plus the model-release "
-            f"watchdog ({release_budget}s) is {join_budget + release_budget}s, which does not "
-            f"fit inside docker's {grace}s stop_grace_period. The worker would be SIGKILLed "
-            "mid-CUDA — the exact outcome #809 exists to prevent. Lower the join budget, or "
-            "raise OT_STOP_GRACE_GPU in docker-compose.yml."
-        )
-
-    def test_the_join_budget_leaves_room_for_the_rest_of_the_abort_path(self):
-        """The join is only one step. The abort still has to unwind out of the stage, reach the
-        task layer, raise Reject, and let celery drain the pool — so the join may claim at most
-        half of what is left after the release watchdog."""
-        from app.transcription.engine import diarization_overlap as stages
-
-        headroom = self._compose_grace_seconds() - ws._BUDGET_S
-
-        assert headroom / 2 >= stages._SHUTDOWN_JOIN_BUDGET_S, (
-            f"join budget {stages._SHUTDOWN_JOIN_BUDGET_S}s claims more than half of the "
-            f"{headroom}s left after the release watchdog, leaving too little for the abort to "
-            "unwind, Reject to travel, and celery to drain the pool"
-        )
-
-
 class TestStageBoundaryCheckpoints:
-    """#809 P1: every long GPU stage stands down at its boundaries.
+    """#809 P1: the CPU stage stands down at its entry boundary.
 
-    Each test arms the flag, drives the real ``run()`` with mocked collaborators, and asserts
-    BOTH that the abort surfaced AND that the expensive call sitting immediately after the
-    checkpoint was never made. The second half is what makes these must-fire tests: without it
-    they would pass against a stage that raised for some unrelated reason, and — more likely —
-    against a checkpoint accidentally placed *after* the model load it exists to prevent.
+    The test arms the flag, drives the real ``run()`` with mocked collaborators, and asserts
+    BOTH that the abort surfaced AND that the expensive calls right after the checkpoint (the
+    audio read and the model load) were never made. The second half is what makes this a
+    must-fire test: without it, it would pass against a stage that raised for some unrelated
+    reason, or against a checkpoint accidentally placed *after* the load it exists to prevent.
     """
 
     @pytest.fixture
-    def engine_collaborators(self):
-        """Patch the four seams every stage entry touches, and expose the expensive ones.
+    def collaborators(self):
+        """The two expensive calls the stage makes, patched at their DEFINING module.
 
-        Every one of these is imported INSIDE each ``run()``, so they must be patched at their
-        DEFINING module — patching a name on ``stages`` would create an attribute the stage
-        never reads, and the test would pass while the real collaborator ran.
+        Both are imported INSIDE ``run()``, so patching a name on ``stages`` would create an
+        attribute the stage never reads, and the test would pass while the real one ran.
         """
-        manager = MagicMock()
         with (
-            patch(
-                "app.transcription.model_manager.ModelManager.get_instance", return_value=manager
-            ),
-            patch("app.utils.hardware_detection.detect_hardware", return_value=MagicMock()),
-            patch("app.utils.vram_profiler.VRAMProfiler", return_value=MagicMock()),
-            patch("app.transcription.engine.audio_loader.load_from_shared_volume") as loader,
+            patch("app.transcription.audio.load_audio") as load_audio,
+            patch("app.transcription.transcriber.get_transcriber") as get_transcriber,
         ):
-            yield {"manager": manager, "load_from_shared_volume": loader}
+            yield {"load_audio": load_audio, "get_transcriber": get_transcriber}
 
     @staticmethod
-    def _config(enable_diarization: bool = True):
-        config = MagicMock()
-        tc = config.transcription_config
-        tc.enable_diarization = enable_diarization
-        tc.concurrent_requests = 1
-        tc.device = "cpu"
-        tc.diarizer_backend = "native"
-        return config
+    def _run():
+        from app.transcription.engine.job import JobSpec
+        from app.transcription.engine.stages import _CpuStage
 
-    def test_gpu_stage_stands_down_before_loading_the_model(self, engine_collaborators):
-        from app.transcription.engine.gpu_stages import _GpuStage
+        return _CpuStage().run(JobSpec(audio_path="/scratch/a.wav", task_id="t"), MagicMock())
 
-        ws.mark_shutting_down()
-        with pytest.raises(ws.TranscriptionAbortedError) as exc:
-            _GpuStage().run(MagicMock(), self._config())
-
-        assert "_GpuStage.run entry" in str(exc.value)
-        engine_collaborators["manager"].get_transcriber.assert_not_called()
-        engine_collaborators["manager"].get_diarizer.assert_not_called()
-
-    def test_gpu_raw_stage_stands_down_before_loading_the_model(self, engine_collaborators):
-        from app.transcription.engine.gpu_stages import _GpuRawStage
-
-        ws.mark_shutting_down()
-        with pytest.raises(ws.TranscriptionAbortedError) as exc:
-            _GpuRawStage().run(MagicMock(), self._config())
-
-        assert "_GpuRawStage.run entry" in str(exc.value)
-        engine_collaborators["manager"].get_transcriber.assert_not_called()
-        (
-            engine_collaborators["load_from_shared_volume"].assert_not_called(),
-            (
-                "the WAV must not even be read — the whole point of an ENTRY checkpoint is to "
-                "refuse before paying for the audio"
-            ),
-        )
-
-    def test_transcribe_only_stage_stands_down_before_loading_the_model(self, engine_collaborators):
-        from app.transcription.engine.split_stages import _TranscribeOnlyStage
-
-        ws.mark_shutting_down()
-        with pytest.raises(ws.TranscriptionAbortedError) as exc:
-            _TranscribeOnlyStage().run(MagicMock(), self._config())
-
-        assert "_TranscribeOnlyStage.run entry" in str(exc.value)
-        engine_collaborators["manager"].get_transcriber.assert_not_called()
-
-    def test_diarizer_only_stage_stands_down_before_loading_the_diarizer(
-        self, engine_collaborators
+    def test_the_cpu_stage_stands_down_before_reading_audio_or_loading_the_model(
+        self, collaborators
     ):
-        """⚠️ This checkpoint is only safe because diarize_gpu_task can requeue the abort —
-        see TestEveryAcksLateTaskHandlesTheAbort. It was sequenced after that fix on purpose."""
-        from app.transcription.engine.split_stages import _DiarizerOnlyStage
-
         ws.mark_shutting_down()
         with pytest.raises(ws.TranscriptionAbortedError) as exc:
-            _DiarizerOnlyStage().run(MagicMock(), self._config())
+            self._run()
 
-        assert "_DiarizerOnlyStage.run entry" in str(exc.value)
-        engine_collaborators["manager"].get_diarizer.assert_not_called()
+        assert "_CpuStage.run entry" in str(exc.value)
+        collaborators["load_audio"].assert_not_called()
+        collaborators["get_transcriber"].assert_not_called()
 
-    def test_every_stage_runs_normally_while_the_worker_is_healthy(self, engine_collaborators):
-        """The control that stops all four tests above from passing against a stage that aborts
-        UNCONDITIONALLY. A checkpoint that fired regardless of the flag would break every
-        transcription on the host, and the must-fire tests alone cannot tell the difference.
+    def test_the_stage_runs_normally_while_the_worker_is_healthy(self, collaborators):
+        """The control that stops the test above from passing against a stage that aborts
+        UNCONDITIONALLY. A checkpoint that fired regardless of the flag would break every CPU
+        transcription on the host, and the must-fire test alone cannot tell the difference.
 
-        Asserted at the boundary each checkpoint guards: with the flag clear, ``run()`` must get
-        PAST it — here, far enough to load audio — rather than raising TranscriptionAbortedError.
+        With the flag clear, ``run()`` must get PAST the checkpoint, far enough to read audio.
         """
-        from app.transcription.engine.split_stages import _DiarizerOnlyStage
-
         assert not ws._SHUTDOWN.is_set(), "precondition: a healthy worker"
-        engine_collaborators["load_from_shared_volume"].return_value = None
+        collaborators["load_audio"].side_effect = OSError("sentinel: audio was read")
 
-        # RuntimeError (the stage's own "WAV unreadable" guard, reached only AFTER the entry
-        # checkpoint) proves the checkpoint let this run through.
-        with pytest.raises(RuntimeError) as exc:
-            _DiarizerOnlyStage().run(MagicMock(), self._config())
+        with pytest.raises(OSError, match="sentinel"):
+            self._run()
 
-        assert not isinstance(exc.value, ws.TranscriptionAbortedError), (
-            "the entry checkpoint fired on a HEALTHY worker — it is not reading the flag"
-        )
+        collaborators["load_audio"].assert_called_once()

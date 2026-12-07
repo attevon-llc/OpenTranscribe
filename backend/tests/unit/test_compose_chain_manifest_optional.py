@@ -1,6 +1,6 @@
 """`cc_manifest_compose_overlays` must honor the manifest's `optional` flag.
 
-`release-manifest.txt` marks `docker-compose.blackwell.yml` and `docker-compose.backup.yml`
+`release-manifest.txt` marks `docker-compose.backup.yml` (among others)
 `optional` — a release build is allowed not to carry them. `test-upgrade.sh`'s
 `_replay_release_manifest` (the function that stages a deployment's after-tree from the
 manifest, mirroring `./opentranscribe.sh update-full`) already honors that: it skips an
@@ -10,8 +10,8 @@ NON-optional entry that is missing.
 `scripts/release-tests/lib/compose-chain.sh`'s `cc_manifest_compose_overlays` reads the
 exact same file to build the list `cc_assert_chain` checks was "downloaded" into a rehearsed
 install. It ignored `optional` entirely — every `docker-compose*.yml` line was reported
-regardless of the flag. Currently harmless (both optional entries exist in this checkout),
-but the day either one is genuinely absent from a release's source tree, this reader would
+regardless of the flag. Currently harmless (the optional entries exist in this checkout),
+but the day one is genuinely absent from a release's source tree, this reader would
 still demand it, while `_replay_release_manifest` would have silently skipped staging it —
 producing a false FAIL for behavior the manifest format itself says is allowed.
 
@@ -67,9 +67,9 @@ def test_optional_overlay_absent_from_the_source_tree_is_skipped(tmp_path: Path)
     fake_repo = tmp_path / "repo"
     _write_manifest(
         fake_repo,
-        "docker-compose.yml\ndocker-compose.prod.yml\ndocker-compose.blackwell.yml\toptional\n",
+        "docker-compose.yml\ndocker-compose.prod.yml\ndocker-compose.backup.yml\toptional\n",
     )
-    # Only create the non-optional files — blackwell is declared optional and absent,
+    # Only create the non-optional files — backup is declared optional and absent,
     # exactly the "release build does not carry it" case.
     (fake_repo / "docker-compose.yml").touch()
     (fake_repo / "docker-compose.prod.yml").touch()
@@ -77,7 +77,7 @@ def test_optional_overlay_absent_from_the_source_tree_is_skipped(tmp_path: Path)
     overlays = _run(fake_repo)
 
     assert overlays == ["docker-compose.yml", "docker-compose.prod.yml"], overlays
-    assert "docker-compose.blackwell.yml" not in overlays, (
+    assert "docker-compose.backup.yml" not in overlays, (
         "an optional overlay absent from the source tree must not be demanded — "
         "this is the exact false-FAIL the fix prevents"
     )
@@ -90,14 +90,14 @@ def test_optional_overlay_present_is_still_reported(tmp_path: Path) -> None:
     fake_repo = tmp_path / "repo"
     _write_manifest(
         fake_repo,
-        "docker-compose.yml\ndocker-compose.blackwell.yml\toptional\n",
+        "docker-compose.yml\ndocker-compose.backup.yml\toptional\n",
     )
     (fake_repo / "docker-compose.yml").touch()
-    (fake_repo / "docker-compose.blackwell.yml").touch()
+    (fake_repo / "docker-compose.backup.yml").touch()
 
     overlays = _run(fake_repo)
 
-    assert overlays == ["docker-compose.yml", "docker-compose.blackwell.yml"], overlays
+    assert overlays == ["docker-compose.yml", "docker-compose.backup.yml"], overlays
 
 
 @pytest.mark.unit
@@ -117,14 +117,11 @@ def test_non_optional_overlay_is_always_reported_even_if_absent(tmp_path: Path) 
 
 
 @pytest.mark.unit
-def test_against_the_real_manifest_both_optional_entries_currently_exist(tmp_path: Path) -> None:
-    """Sanity check against the actual repo: today's release-manifest.txt has both
-    optional entries present on disk, so the fix must not change today's real output."""
+def test_against_the_real_manifest_the_backup_overlay_currently_exists(tmp_path: Path) -> None:
+    """Sanity check against the actual repo: today's release-manifest.txt has its
+    optional backup entry present on disk, so the fix must not change today's real output."""
     overlays = _run(REPO_ROOT)
 
-    assert "docker-compose.blackwell.yml" in overlays, (
-        "docker-compose.blackwell.yml exists in this checkout — it must still be reported"
-    )
     assert "docker-compose.backup.yml" in overlays, (
         "docker-compose.backup.yml exists in this checkout — it must still be reported"
     )

@@ -49,7 +49,7 @@ def test_admin_sees_each_role_and_its_waiting_work(
 ):
     _waiting_row(db_session, admin_user)
 
-    with patch("app.transcription.diar_sidecar_status.sidecar_status", return_value=_HEALTHZ):
+    with patch("app.engine_client.health.engine_health", return_value=_HEALTHZ):
         response = client.get("/api/admin/engine-roles", headers=admin_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
@@ -66,7 +66,7 @@ def test_admin_sees_each_role_and_its_waiting_work(
 
 
 def test_engine_down_reads_unreachable(client, admin_token_headers):
-    with patch("app.transcription.diar_sidecar_status.sidecar_status", return_value={}):
+    with patch("app.engine_client.health.engine_health", return_value={}):
         response = client.get("/api/admin/engine-roles", headers=admin_token_headers)
 
     assert response.status_code == status.HTTP_200_OK

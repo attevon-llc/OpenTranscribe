@@ -249,7 +249,7 @@ The default BLUF summary includes:
 
 - **Check your Speaker detection choice** - under **Settings → Speaker Identification → Speaker Detection**, make sure it is not **Off**, then look at the file's **Processing** section to see who detected speakers
 - **Check the transcription model** - some cloud models return text only or segment timing only; a speaker change inside a segment is then not detected
-- **Check HuggingFace token** - needed when speakers are detected on this server (the full image), because the speaker models are downloaded from HuggingFace
+- **Check the engine's models** - when speakers are detected on this server (the full image), the engine needs its model sets; run `./scripts/download-models.sh` if they are missing
 - **Clear audio** - speakers need distinct voices
 - **Adjust MIN/MAX speakers** - honoured by pyannote.ai, the PyAnnote engine and some cloud providers; this server's default engine counts speakers itself and ignores them
 - **Manual editing** - edit speaker labels manually if needed

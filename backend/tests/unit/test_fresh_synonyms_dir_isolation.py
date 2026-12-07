@@ -36,7 +36,7 @@ def _run(
             "set -e",
             overlay.group(0),
             _body(text, "fresh_sanitize_name"),
-            _body(text, "fresh_prepare_diar_native_models_dir"),
+            _body(text, "fresh_prepare_owned_dir"),
             f'source "{LIB}"',
             flags,
         ]

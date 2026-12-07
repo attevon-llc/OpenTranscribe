@@ -44,7 +44,7 @@ def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str
     _exe(
         s / "security-scan.sh",
         'if [[ "$1" == list-repos ]]; then\n'
-        "  printf 'backend\\ttest/ot-backend\\nblackwell\\ttest/ot-backend\\ndocs\\ttest/ot-docs\\n'\n"
+        "  printf 'backend\\ttest/ot-backend\\ndocs\\ttest/ot-docs\\n'\n"
         "  exit 0\nfi\n"
         'mkdir -p "$OUTPUT_DIR"\n'
         'case "$1" in backend) arches=amd64; repo=test/ot-backend ;;'
@@ -56,8 +56,7 @@ def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str
     )
     _exe(
         s / "docker-build-push.sh",
-        "printf 'backend\\tcuda\\tlinux/amd64\\nblackwell\\tblackwell\\tlinux/arm64\\n"
-        "docs\\tmultiarch\\tlinux/amd64,linux/arm64\\n'\n",
+        "printf 'backend\\tcuda\\tlinux/amd64\\ndocs\\tmultiarch\\tlinux/amd64,linux/arm64\\n'\n",
     )
     log = tmp_path / "hygiene.log"
     cases = "".join(

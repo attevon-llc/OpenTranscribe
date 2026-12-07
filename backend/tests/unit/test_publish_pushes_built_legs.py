@@ -51,7 +51,6 @@ pytestmark = [
 VERSION = "v9.9.9"
 FAKE_PLATFORMS = (
     "backend\tcuda\tlinux/amd64\n"
-    "blackwell\tblackwell\tlinux/arm64\n"
     "frontend\tmultiarch\tlinux/amd64,linux/arm64\n"
     "lite\tcpu\tlinux/amd64,linux/arm64\n"
 )

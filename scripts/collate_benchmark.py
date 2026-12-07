@@ -230,7 +230,7 @@ def write_summary_md(rows: list[dict], out: Path, per_file: dict | None = None) 
     for r in rows:
         by_phase.setdefault(r['phase'], []).append(r)
 
-    order = ['a6000_solo', 'ti_solo', 'dual_gpu_scale', 'gpu_split', 'dual_a6000', 'duration_curve']
+    order = ['a6000_solo', 'ti_solo', 'dual_gpu_scale', 'dual_a6000', 'duration_curve']
     phases = [p for p in order if p in by_phase] + [p for p in by_phase if p not in order]
 
     md = [

@@ -361,7 +361,7 @@ The frontend container reads `FLOWER_USER` and `FLOWER_PASSWORD` when it starts 
 ### Queue Architecture
 
 Each workload type has its own queue and worker (`gpu`, `download`, `cpu`, `redaction`, `cloud-asr`,
-`nlp`, `embedding`, and `gpu-transcribe` / `gpu-diarize` with the GPU-split overlay). The queue-to-worker
+`nlp`, and `embedding`). The queue-to-worker
 table with default concurrency is in
 [Performance Tuning: Worker Configuration](./performance-tuning.md#worker-configuration).
 
@@ -425,27 +425,6 @@ watch -n 1 nvidia-smi
 
 # Compact output with utilization and memory
 nvidia-smi --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits
-```
-
-### VRAM Profiling
-
-OpenTranscribe includes built-in VRAM profiling that uses NVML (not PyTorch) for accurate device-level memory tracking. This captures memory used by CTranslate2, which is invisible to `torch.cuda.memory_allocated()`.
-
-Enable profiling:
-
-```bash
-# In .env
-ENABLE_VRAM_PROFILING=true
-```
-
-View profiling results:
-
-```bash
-# Via Admin API
-curl http://localhost:5174/api/admin/gpu-profiles
-
-# Via profiling test script
-./scripts/gpu-profile-test.sh --results
 ```
 
 ### Key GPU Metrics

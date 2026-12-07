@@ -353,8 +353,7 @@ SEARCH_QUALITY_SKIP_CEILING="${SEARCH_QUALITY_SKIP_CEILING:-0}"
 #: backend/pyproject.toml with the reason it exists.
 #:
 #: ⚠️ Deselection is CONDITIONAL, not permanent. `multi_gpu` tests need a running
-#: celery-worker-gpu-scaled / celery-worker-gpu-diarize — a topology `--gpu-scale` /
-#: `--gpu-split` creates — and NOT merely a second card, so deselecting them unconditionally
+#: celery-worker-gpu-scaled — the topology `--gpu-scale` creates — and NOT merely a second card, so deselecting them unconditionally
 #: would hide real coverage on a host that can run them (root CLAUDE.md: GPU 2 is usable by
 #: this project, and treating this host as single-GPU is a documented cost, not a safe
 #: default). So the topology is DETECTED, and the choice is printed: a deselection nobody can
@@ -365,7 +364,6 @@ source "$SCRIPT_DIR/lib/compose-project.sh"
 assert_fresh_stack_isolated
 multi_gpu_topology_present() {
     [[ -n "$(overlay_container_name celery-worker-gpu-scaled)" ]] && return 0
-    [[ -n "$(overlay_container_name celery-worker-gpu-diarize)" ]] && return 0
     return 1
 }
 if multi_gpu_topology_present; then
@@ -373,7 +371,7 @@ if multi_gpu_topology_present; then
     echo -e "${GREEN}multi-GPU worker topology detected — multi_gpu tests WILL run${NC}"
 else
     MULTI_GPU_FILTER=" and not multi_gpu"
-    echo -e "${YELLOW}no celery-worker-gpu-scaled/-gpu-diarize container — multi_gpu tests"
+    echo -e "${YELLOW}no celery-worker-gpu-scaled container — multi_gpu tests"
     echo -e "  DESELECTED (not skipped). Run them with: ./opentr.sh start dev --gpu-scale${NC}"
 fi
 #: `opt_in_gate` tests are deselected unless the run explicitly asks for them. Today only
@@ -655,7 +653,6 @@ else
         tests/integration/test_dbs_wait_for_table_settled.py
         tests/integration/test_scheduled_backup_restore_roundtrip.py
         tests/integration/test_opentr_restore_roundtrip.py
-        tests/integration/test_dockerfile_targetarch_build.py
         tests/integration/test_image_hygiene_real_docker.py
         tests/integration/test_cleanup_test_data_isolated.py
         tests/integration/test_cleanup_test_users_isolated_db.py

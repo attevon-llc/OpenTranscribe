@@ -47,7 +47,7 @@ OT_STOP_GRACE_GPU="${OT_STOP_GRACE_GPU:-30}"
 # Scoped to the CUDA-holding SERVICES ONLY — deliberately never a global `down -t N`,
 # which would also hand OpenSearch/Postgres/MinIO N seconds to hang in and make an IDLE
 # stop slower (issue #782 AC#3). `COMPOSE_PROFILES="*"` so a chain that does not happen to
-# activate the gpu-scale/gpu-split profile for THIS invocation still reaches a service
+# activate the gpu-scale profile for THIS invocation still reaches a service
 # defined under it — the same reasoning `fresh_destroy()`'s `down` call already uses.
 #
 # $1 is a pre-split "-f a.yml -f b.yml" compose-files chain, unquoted at the call site on
@@ -58,7 +58,7 @@ ot_drain_gpu_workers() {
   local chain="$1"
   # shellcheck disable=SC2086
   COMPOSE_PROFILES="*" docker compose $chain stop -t "$OT_STOP_GRACE_GPU" \
-    celery-worker celery-worker-gpu-transcribe celery-worker-gpu-diarize \
+    celery-worker \
     celery-worker-gpu-scaled celery-redaction celery-cpu-worker \
     2>/dev/null || true
 }
@@ -124,9 +124,9 @@ check_docker() {
 #   parser used to miss (verified with `docker compose config` against a real compose file):
 #   leading whitespace before the key (`  KEY=value`) and an `export ` prefix (`export
 #   KEY=value`). Missing either meant the CONTAINER got the value while this function read
-#   back empty — e.g. a leading-space `ENGINE_DIARIZER_BACKEND=pyannote` ran pyannote in the
-#   container while every gate here still saw "" and defaulted to native, starting/guarding
-#   for an engine nothing was using. Stripped ONCE up front so `^${key}=` keeps anchoring on
+#   back empty — e.g. a leading-space `GPU_DEVICE_ID=1` ran on card 1 in the
+#   container while every gate here still saw "" and defaulted to card 0, starting/guarding
+#   for a device nothing was using. Stripped ONCE up front so `^${key}=` keeps anchoring on
 #   the bare key, rather than growing a second regex per caller.
 read_env_value() {
   local key="$1" env_file="${2:-.env}"
@@ -290,20 +290,17 @@ fix_model_cache_permissions() {
   # Check if model cache directory exists
   if [ ! -d "$MODEL_CACHE_DIR" ]; then
     echo "📁 Creating model cache directory: $MODEL_CACHE_DIR"
-    mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers"
+    mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data"
   fi
 
   # Ensure all required subdirectories exist.
   #
-  # ⚠️ diar-native MUST be created here, before `compose up`, even though nothing has
-  # written to it yet. It is a bind-mount source: if it does not exist when the container
-  # starts, dockerd creates it **root-owned**, and the backend — which runs as appuser and
-  # is the process that exports the model set into it — then fails with
-  # `provision-models` exit 7 (NOT_WRITABLE) on every fresh install. Reproduced live: a
-  # fresh-install rehearsal left a root:root empty models/diar-native and the sidecar
-  # silently served nothing. The ownership loop below only repairs directories that
-  # exist, so creating it is what lets the repair reach it.
-  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/torch" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/sentence-transformers" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/diar-native" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
+  # ⚠️ These MUST be created here, before `compose up`, even though nothing has written to
+  # them yet. Each is a bind-mount source: if it does not exist when the container starts,
+  # dockerd creates it **root-owned**, and the container user (appuser) then cannot write it.
+  # The ownership loop below only repairs directories that exist, so creating them is what
+  # lets the repair reach them.
+  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
 
   # Check ownership of parent AND all subdirectories (subdirs may be root-owned
   # even if the parent is correctly owned by UID 1000)
@@ -359,8 +356,8 @@ fix_model_cache_permissions() {
 # `cp -al` / `rsync --link-dest`, arrives fully hardlinked; every punkt read then raises
 # and `split_sentences_nltk` fails for every transcription on the box.
 #
-# ⚠️ Scoped to nltk_data ON PURPOSE. The huggingface/torch/sentence-transformers caches
-# are also commonly hardlinked, but nothing reads them through pathsec, and those caches
+# ⚠️ Scoped to nltk_data ON PURPOSE. The huggingface cache
+# is also commonly hardlinked, but nothing reads them through pathsec, and those caches
 # dedupe deliberately — breaking their links can double tens of GB on disk. nltk_data is
 # ~45 MB, so rewriting it is free.
 #
@@ -561,8 +558,7 @@ ensure_nltk_corpora() {
   mkdir -p "$nltk_dir"
 
   # NLTK_DATA is passed explicitly and the downloader honours it, so the corpora
-  # land in the mounted directory whatever the image's $HOME happens to be —
-  # Dockerfile.blackwell runs as `user`, not `appuser`.
+  # land in the mounted directory whatever the image's $HOME happens to be.
   local _nltk_rc=0
   docker run --rm \
       -e NLTK_DATA=/nltk_data \

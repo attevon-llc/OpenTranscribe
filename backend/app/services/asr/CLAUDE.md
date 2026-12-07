@@ -69,7 +69,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   entry with `engine_served=True` has no set. A lane that makes the engine serve a model adds its
   manifest set and flips `engine_served`; hashes live in the manifest only.
 - **Per-file model on the engine path** (`services/local_models/model_choice.py`,
-  `require_servable_whisper_model`): where `diar_sidecar_status.engine_backend_active()` says the
+  `require_servable_whisper_model`): where `engine_client.health.engine_backend_active()` says the
   engine serves transcription, any catalog id (alias resolved) whose files are in the cache is
   honoured; unknown is a 400 `unknown_local_model`, not downloaded a 409
   `local_model_not_downloaded`. The Python path keeps its rule (pinned model or lightweight).

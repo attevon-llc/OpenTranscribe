@@ -379,7 +379,6 @@ class TestForkedChildLeavesParentConnectionsAlone:
 
             monkeypatch.setattr(db_base, "engine", parent_engine)
             monkeypatch.setattr(lifecycle_module, "publish_hf_token_to_environment", lambda: False)
-            monkeypatch.setattr(lifecycle_module, "_cap_torch_threads_to_cpu_quota", lambda: None)
 
             child = os.fork()
             if child == 0:  # runs in the forked child

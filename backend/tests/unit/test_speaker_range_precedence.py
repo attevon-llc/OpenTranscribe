@@ -27,8 +27,6 @@ from app.tasks.transcription import postprocess
 from app.tasks.transcription.user_settings import SpeakerRange
 from app.tasks.transcription.user_settings import resolve_speaker_range
 from app.tasks.transcription.user_settings import resolve_speaker_range_for_user
-from app.transcription.config import TranscriptionConfig
-from app.transcription.engine.config import EngineConfig
 from tests.unit._plan_contexts import make_plan
 from tests.unit._plan_contexts import plan_context
 
@@ -85,49 +83,23 @@ class _StopError(Exception):
     pass
 
 
-def _capture_overrides(monkeypatch) -> list[dict]:
-    """Stop each local builder at the point it hands its overrides to a config factory."""
-    seen: list[dict] = []
-
-    def _record(cls, **overrides):
-        seen.append(overrides)
-        raise _StopError
-
-    monkeypatch.setattr(TranscriptionConfig, "from_environment", classmethod(_record))
-    monkeypatch.setattr(EngineConfig, "from_environment", classmethod(_record))
-    monkeypatch.setattr(pipelines, "update_task_status", lambda *a, **k: None)
-    monkeypatch.setattr(pipelines, "send_progress_notification", lambda *a, **k: None)
-    monkeypatch.setattr(pipelines, "_resolve_language_settings", lambda c, s, t: ("en", False))
-    monkeypatch.setattr(pipelines, "_load_file_vocabulary", lambda ctx: None)
-    return seen
-
-
-@pytest.mark.parametrize("builder", ["monolithic", "engine", "transcribe_only"])
 @pytest.mark.parametrize(
     ("per_file", "expected"),
     [((None, None, None), (3, 5)), ((2, None, None), (2, 5)), ((None, 9, None), (3, 9))],
     ids=["none", "min-only", "max-only"],
 )
-def test_local_paths_resolve_the_range_per_file_then_saved(
-    saved_range, monkeypatch, builder, per_file, expected
+def test_the_engine_job_resolves_the_range_per_file_then_saved(
+    saved_range, monkeypatch, per_file, expected
 ):
-    seen = _capture_overrides(monkeypatch)
+    monkeypatch.setattr(pipelines, "_resolve_language_settings", lambda c, s, t: ("en", False))
+    monkeypatch.setattr(pipelines, "_load_file_vocabulary", lambda ctx: None)
     ctx = MagicMock(task_id="t", file_id=1, user_id=saved_range.id)
-    with pytest.raises(_StopError):
-        if builder == "monolithic":
-            pipelines._run_transcription_pipeline(ctx, "/a.wav", *per_file)
-        else:
-            run = (
-                pipelines._run_engine_pipeline
-                if builder == "engine"
-                else pipelines._run_transcribe_only_stage
-            )
-            context = dict(
-                zip(("min_speakers", "max_speakers", "num_speakers"), per_file, strict=True)
-            )
-            context["pipeline_plan"] = plan_context()
-            run(ctx, "/a.wav", context)
-    assert (seen[0]["min_speakers"], seen[0]["max_speakers"]) == expected
+    context = dict(zip(("min_speakers", "max_speakers", "num_speakers"), per_file, strict=True))
+    context["pipeline_plan"] = plan_context()
+
+    overrides = pipelines._build_stage_overrides(ctx, context)
+
+    assert (overrides["min_speakers"], overrides["max_speakers"]) == expected
 
 
 # -- cloud ASR ---------------------------------------------------------------------------------
@@ -236,7 +208,9 @@ def test_cloud_plus_local_rediarize_prefers_the_files_own_range(saved_range, fin
 # -- re-diarize --------------------------------------------------------------------------------
 
 
-def test_rediarize_resolves_a_blank_range_to_the_saved_one(saved_range, db_session, monkeypatch):
+def test_rediarize_resolves_a_blank_range_to_the_saved_one(
+    saved_range, db_session, monkeypatch, engine_deployed
+):
     """The stage a user re-runs from the reprocess dialog with the range fields left blank."""
     import uuid
 
@@ -266,7 +240,7 @@ def test_rediarize_resolves_a_blank_range_to_the_saved_one(saved_range, db_sessi
     db_session.commit()
     captured: list[SpeakerRange] = []
 
-    def _detect(engine, detector, audio_file_path, speaker_range, sidecar_wav_path, **_privacy):
+    def _detect(engine, detector, audio_file_path, speaker_range, **_privacy):
         captured.append(speaker_range)
         raise _StopError
 

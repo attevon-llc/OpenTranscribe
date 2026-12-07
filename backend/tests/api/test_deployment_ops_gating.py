@@ -121,16 +121,6 @@ OPS = (
     ),
     Op(
         "POST",
-        "/api/admin/embedding-consistency/repair",
-        "app.tasks.speaker_embedding_consistency.get_embedding_consistency_status",
-    ),
-    Op(
-        "POST",
-        "/api/admin/embedding-consistency/stop",
-        "app.tasks.speaker_embedding_consistency.stop_consistency_repair",
-    ),
-    Op(
-        "POST",
         "/api/admin/profile-embeddings/repair",
         "app.services.profile_embedding_service.ProfileEmbeddingService.batch_update_profile_embeddings",
         needs_profile=True,

@@ -3,7 +3,7 @@ Speaker Clustering Service for pre-clustering unnamed speakers across files.
 
 Uses a hybrid approach:
 - Real-time: kNN against cluster centroids in OpenSearch + threshold assignment
-- Batch: GPU-accelerated cosine similarity (PyTorch) with AHC (complete linkage)
+- Batch: complete-linkage clusters from the engine (``Embed.Cluster``), one call per tenant
 
 Cluster centroids are stored in OpenSearch with document_type="cluster".
 """
@@ -180,7 +180,6 @@ class SpeakerClusteringService:
     _bulk_add_speakers_to_cluster = assignment.bulk_add_speakers_to_cluster
     _create_singleton_cluster = assignment.create_singleton_cluster
 
-    largest_recluster_partition = recluster.largest_recluster_partition
     batch_recluster = recluster.batch_recluster
     _compute_similarity_groups = similarity.compute_similarity_groups
 

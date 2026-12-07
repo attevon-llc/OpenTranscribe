@@ -64,8 +64,6 @@ backend/tests/integration/test_cleanup_test_data_isolated.py	1	pre-existing dupl
 backend/tests/integration/test_cleanup_test_users_isolated_db.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_dbs_wait_for_speaker_attributes.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_dbs_wait_for_table_settled.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/integration/test_diarization_regression.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/integration/test_diarizer_lifecycle.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_digest_plane_opensearch.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_org_audit_export_opensearch.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/integration/test_quarantine_index_lifecycle_opensearch.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
@@ -103,9 +101,7 @@ backend/tests/unit/test_check_public_headers.py	1	pre-existing duplicated blocks
 backend/tests/unit/test_check_public_headers_tls.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_cluster_inbox_query_shape.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_collection_visibility_discipline.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/unit/test_combined_speaker_analysis_task.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_container_error_echo_sanitization.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/unit/test_embedding_migration_v4.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_env_file_permissions.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_file_availability_single_source.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_forced_language_reaches_asr.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
@@ -137,7 +133,6 @@ backend/tests/unit/test_semantic_confidence_threshold.py	2	pre-existing duplicat
 backend/tests/unit/test_session_cap_sweep.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_session_ceiling.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_similarity_service_cosine_range.py	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-backend/tests/unit/test_speaker_attribute_migration_task.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_speaker_identity_provenance_writes.py	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_speaker_identity_rules_moves.py	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 backend/tests/unit/test_speaker_provenance_writes.py	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

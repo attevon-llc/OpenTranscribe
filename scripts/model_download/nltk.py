@@ -117,11 +117,9 @@ def download_nltk_data():
         # Honour $NLTK_DATA, which is what the images actually set (issue #491).
         #
         # This was hardcoded to `Path.home()/.cache/nltk_data`, and it matched the
-        # image only by luck of $HOME: Dockerfile.prod and Dockerfile.lite run as
-        # `appuser`, but Dockerfile.blackwell runs as `user` and sets
-        # NLTK_DATA=/home/user/.cache/nltk_data. So on the Blackwell image this
-        # fetched the corpora into a directory nothing reads, reported success,
-        # and left the deployment to discover the gap at runtime.
+        # image only by luck of $HOME, so an image whose NLTK_DATA differed got the
+        # corpora fetched into a directory nothing reads, reported success, and left
+        # the deployment to discover the gap at runtime.
         nltk_data_path = Path(os.environ.get('NLTK_DATA') or (Path.home() / '.cache' / 'nltk_data'))
         nltk_data_path.mkdir(parents=True, exist_ok=True)
 

@@ -219,7 +219,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Runtime-Tunable Engine Settings**: Super admins adjust runtime-safe transcription/diarization engine settings — boundary-correction toggles and knobs, transcriber/diarizer backend selection — via Settings → Speaker Identification → Speaker Engine with no container restart
 
 ### ⚡ **Performance & Scaling**
-- **Multi-GPU Worker Scaling**: Optional parallel processing on dedicated GPUs for high-throughput systems, including an optional ASR/diarization **GPU split** (`--with-gpu-split`) that runs transcription and diarization on separate GPUs
+- **Multi-GPU Worker Scaling**: Optional parallel processing on dedicated GPUs for high-throughput systems
 - **Hybrid Mode**: Automatic CPU transcription + GPU diarization for small-VRAM GPUs (Linux/WSL2 with an NVIDIA GPU only — a containerized deployment on Apple Silicon has no Docker Metal passthrough and runs CPU-only via the `--lite` image, not MPS)
 - **Combined Transcription Engine**: Unified, backend-pluggable engine with admin-tunable runtime settings and per-worker metrics
 - **Fast Uploads**: Presigned direct-to-MinIO uploads (the default path; the API-proxied route is a fallback that `API_MEDIATED_UPLOAD_ENABLED=false` removes) with content-hash (imohash) deduplication, and a shared-volume WAV handoff that removes redundant downloads from the processing pipeline
@@ -232,7 +232,6 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Accurate GPU Monitoring**: nvidia-smi integration for real-time system-wide memory tracking
 - **VRAM-Aware GPU Admission**: Each GPU stage reserves its estimated VRAM and waits when it does not fit, GPU concurrency is capped by host memory, and a CUDA out-of-memory error retries with a smaller batch; files held by a worker that died are recovered rather than stranded
 - **Data Integrity Tools**: Settings → Data & Storage → Data Integrity finds and removes orphaned search documents and stored files, and a delete leaves nothing behind in any store
-- **Blackwell GPU Support**: NVIDIA GB10x/GB20x (DGX Spark) detected automatically (compute capability 12.x) and run on the dedicated `:blackwell` image; build it with `scripts/docker-build-push.sh --blackwell backend`
 
 ### 📱 **Enhanced User Experience**
 - **Installable Web App**: Add to home screen via the web app manifest. OpenTranscribe needs the server for every screen, so there is no offline mode and it ships no service worker
@@ -328,8 +327,7 @@ Then follow the on-screen instructions. The setup script will:
 - Detect your hardware (NVIDIA GPU, Apple Silicon, or CPU)
 - Download the production Docker Compose file
 - Configure environment variables with optimal settings for your hardware
-- **Prompt for your HuggingFace token** (required for speaker diarization)
-- **Automatically download and cache AI models** (several GB; the size depends on your Whisper model choice) if a token is provided
+- **Automatically download and cache AI models** (several GB; the size depends on your Whisper and neural-search model choices) with `scripts/download-models.sh`; no account or token is needed
 - Set up the management script (`opentranscribe.sh`)
 
 **🧮 CPU-only install (`--cpu`):** for a machine where GPU containers cannot run, most often
@@ -367,14 +365,7 @@ On a host with no NVIDIA GPU you can choose either `--lite` or `--cpu`. arm64 ho
 automatically — the full CUDA image publishes no arm64 leg, so on Apple Silicon and other aarch64
 machines the lite image is the only backend available.
 
-**⚠️ IMPORTANT - HuggingFace Setup:**
-The script will prompt you for your HuggingFace token during setup. **BEFORE running the installer:**
-
-1. **Get a FREE token:** Visit [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-2. **Accept the gated model agreement** (required for speaker diarization): [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) - Click "Agree and access repository" (this is the only repo OpenTranscribe actually gates on; it's auto-approved)
-3. **Enter your token** when prompted by the installer
-
-If you provide a valid token with the model agreement accepted, AI models will be downloaded and cached before Docker starts, ensuring the app is ready to use immediately. If you skip this step, models will download on first use (10-30 minute delay).
+**Model downloads:** every model the engine uses is ungated and pinned by sha256, so there is no Hugging Face account, token or license agreement to set up. The installer fetches the engine's model sets before Docker starts, so the app is ready to use immediately. If that step is skipped, run `./scripts/download-models.sh` later; until the engine's models are present it reports not ready.
 
 Once setup is complete, start OpenTranscribe with:
 
@@ -409,7 +400,6 @@ Access the web interface at http://localhost:5173
 
    # Edit .env file with your settings (optional for development)
    # Key variables:
-   # - HUGGINGFACE_TOKEN (required for speaker diarization)
    # - GPU settings for optimal performance
    ```
 
@@ -448,9 +438,9 @@ The `opentr.sh` script provides comprehensive management for all application ope
 
 ### **Multi-GPU Options (Optional)**
 
-Two independent scaling modes are available — choose based on your hardware and workload:
+Multi-GPU scaling runs multiple parallel pipelines on one GPU:
 
-**Option A — GPU Scale** (multiple parallel pipelines on one GPU):
+**GPU Scale** (multiple parallel pipelines on one GPU):
 ```bash
 # The --gpu-scale flag is what enables scaling — GPU_SCALE_ENABLED in .env does
 # NOT turn it on (it only affects which GPU the system-stats display queries).
@@ -465,20 +455,7 @@ GPU_SCALE_WORKERS=4         # Number of parallel workers (unset = derived from D
 ```
 **Best for:** High file throughput — processes `GPU_SCALE_WORKERS` videos simultaneously on one GPU. Keep it at or below `DIAR_NATIVE_MAX_INFLIGHT` (the engine's concurrent diarization requests), or the extra jobs just queue on the engine.
 
-**Option B — GPU Split** (transcription and diarization on separate GPUs):
-```bash
-# Configure in .env
-GPU_TRANSCRIBE_DEVICE_ID=0   # GPU for WhisperX (transcription)
-GPU_DIARIZE_DEVICE_ID=1      # GPU for PyAnnote (diarization)
-ENGINE_SHARED_VOLUME_PATH=/scratch/opentranscribe/engine  # per-task handoff dir on the pipeline_scratch volume
-
-# Start with GPU split
-./opentr.sh start dev --with-gpu-split
-./opentr.sh reset dev --with-gpu-split
-```
-**Best for:** Two-GPU setups where you want dedicated VRAM per model — one GPU purely for Whisper, one purely for PyAnnote.
-
-> 📖 **Deployment reference:** For a full table of every deployment type and its exact `./opentr.sh` command — plus the first-init healthcheck model, the cross-worker scratch-volume contract, all three GPU modes, the security posture (loopback infra ports, `no-new-privileges`, secret generation), and the NAS/NVMe storage overlay — see the [Deployment Configuration](docs-site/docs/operations/deployment-configuration.md) operations guide.
+> 📖 **Deployment reference:** For a full table of every deployment type and its exact `./opentr.sh` command — plus the first-init healthcheck model, the cross-worker scratch-volume contract, both GPU modes, the security posture (loopback infra ports, `no-new-privileges`, secret generation), and the NAS/NVMe storage overlay — see the [Deployment Configuration](docs-site/docs/operations/deployment-configuration.md) operations guide.
 
 ### **Watch Sources (Auto-Import)**
 ```bash
@@ -810,9 +787,6 @@ See detailed setup guides: [LDAP](docs/LDAP_AUTH.md) | [OIDC](docs/OIDC_SETUP.md
 
 #### **AI Processing**
 ```bash
-# Required for speaker diarization - see setup instructions below
-HUGGINGFACE_TOKEN=your_huggingface_token_here
-
 # Model configuration
 WHISPER_MODEL=large-v3-turbo        # large-v3-turbo (default), large-v3, large-v2, medium, small, base
 COMPUTE_TYPE=auto                   # auto (default), float16, int8
@@ -898,10 +872,8 @@ OpenTranscribe automatically downloads and caches AI models for optimal performa
 **Directory Structure:**
 ```
 ./models/
-├── huggingface/          # Whisper transcription models and other HuggingFace downloads
-├── torch/                # PyTorch cache (PyAnnote diarization models)
-├── nltk_data/
-├── sentence-transformers/
+├── huggingface/          # faster-whisper weights for the CPU Whisper path
+├── nltk_data/            # sentence tokenizer corpora
 └── engine/               # engine models (./scripts/download-models.sh)
 ```
 
@@ -916,49 +888,17 @@ MODEL_CACHE_DIR=/mnt/storage/models  # Network storage
 MODEL_CACHE_DIR=./cache              # Project subdirectory
 ```
 
-**Storage Requirements** (approximate; the installer asks only which Whisper model to use, the engine's other models come from its pinned manifest):
+**Storage Requirements** (approximate; the installer's model prompts show the exact choices):
 - **Whisper models**: roughly 1.5GB for the default `large-v3-turbo`; varies with the model you pick
 - **Diarization models**: roughly 500MB
-- **Engine text models** (embeddings, reranker, redaction detectors): a few hundred MB, pinned by the engine's manifest, with no installer prompt
+- **Neural-search embedding models**: 80MB for the default, up to about 2.6GB if you download all six
 - **Total**: several GB for a complete setup
 
-### **🔑 HuggingFace Token Setup**
+### **Models and Hugging Face**
 
-OpenTranscribe requires a HuggingFace token for speaker diarization and voice fingerprinting features. Follow these steps:
+OpenTranscribe needs no Hugging Face account. Every model the engine provisions (transcription, speaker detection, embeddings, redaction) is ungated and pinned by sha256 in `engine/models/manifest.toml`; `./scripts/download-models.sh` fetches and verifies them. The speaker model files are CC-BY-4.0 and require no agreement.
 
-#### **1. Generate HuggingFace Token**
-1. Visit [HuggingFace Settings > Access Tokens](https://huggingface.co/settings/tokens)
-2. Click "New token" and select "Read" access
-3. Copy the generated token
-
-#### **2. Accept Model User Agreement** ⚠️ **CRITICAL**
-
-**You MUST accept the user agreement for the PyAnnote diarization model or speaker diarization will fail:**
-
-1. **Speaker Diarization Model** (Required):
-   - Visit: [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) — this is the only repo OpenTranscribe actually gates on (auto-approved, CC-BY-4.0)
-   - Click: **"Agree and access repository"**
-
-> **⚠️ Common Issue:** If the agreement isn't accepted, downloads will fail with `'NoneType' object has no attribute 'eval'` or an HTTP 403/PermissionError. Older docs mentioned `pyannote/segmentation-3.0` and `pyannote/speaker-diarization-3.1` — that pair is optional and only helps the in-process PyAnnote engine's internal last-resort fallback; it is never a substitute for accepting `community-1`.
-
-#### **3. Configure Token**
-Add your token to the environment configuration:
-
-**For Production Installation:**
-```bash
-# The setup script will prompt you for your token
-curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
-```
-
-**For Manual Installation:**
-```bash
-# Add to .env file
-echo "HUGGINGFACE_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" >> .env
-```
-
-A super admin can also save the token in the UI, under **Settings → Speaker Identification → Speaker Engine** (a token saved there takes precedence over `.env`).
-
-**Note:** Without a valid HuggingFace token, local speaker diarization cannot download its models, so speakers will not be detected on this server (a cloud provider can still detect them) or matched across media files.
+`HUGGINGFACE_TOKEN` is read only by two optional operator overlays: `docker-compose.llm-test.yml` (gated vLLM models) and `docker-compose.embeddings.yml` (the TEI embedding servers).
 
 #### **Performance Tuning**
 ```bash

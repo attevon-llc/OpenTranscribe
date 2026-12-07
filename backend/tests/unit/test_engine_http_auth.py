@@ -1,4 +1,4 @@
-"""The internal secret on HTTP calls to the engine: present when configured, absent otherwise, never logged."""
+"""The internal secret on HTTP probes of the engine: present when configured, absent otherwise, never logged."""
 
 from __future__ import annotations
 
@@ -11,14 +11,13 @@ from pathlib import Path
 
 import pytest
 
+from app.engine_client import health
 from app.engine_client import http_auth
 from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_auth_headers
-from app.transcription import diar_sidecar_status
-from app.transcription.diarizer_native import post_json
 from tests.fixtures.net import free_port
 
-pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("diar_native_state")]
+pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("engine_health_state")]
 
 SECRET = "s3cr3t-value-0123456789abcdef"
 
@@ -27,8 +26,8 @@ SECRET = "s3cr3t-value-0123456789abcdef"
 def _clean(monkeypatch):
     monkeypatch.delenv(http_auth.AUTH_FILE_ENV, raising=False)
     http_auth._read.cache_clear()
-    diar_sidecar_status._ready_cache.clear()
-    diar_sidecar_status._status_cache.clear()
+    health._ready_cache.clear()
+    health._status_cache.clear()
     yield
     http_auth._read.cache_clear()
 
@@ -106,9 +105,8 @@ def test_an_empty_or_missing_file_fails_loudly_without_the_secret(tmp_path, monk
 def test_the_secret_never_appears_in_a_log_record_or_an_error(secret_file, caplog, server):
     handler, url = server
     caplog.set_level(logging.DEBUG)
-    post_json(f"{url}/diarize", {"wav_path": "/x.wav"}, timeout=5)
-    diar_sidecar_status.sidecar_status(url)
-    diar_sidecar_status.sidecar_ready(url)
+    health.engine_health(url)
+    health.engine_ready(url)
     assert handler.seen, "premise: the calls reached the server"
     assert SECRET not in caplog.text
     assert all(SECRET not in repr(r.__dict__) for r in caplog.records)
@@ -119,21 +117,18 @@ def test_the_secret_never_appears_in_a_log_record_or_an_error(secret_file, caplo
     assert SECRET not in str(err.value)
 
 
-def test_post_json_sends_the_bearer_when_configured_and_nothing_otherwise(server, monkeypatch):
+def test_the_probes_carry_the_bearer_when_configured(secret_file, server):
     handler, url = server
-    post_json(f"{url}/embed_window", {"samples_b64": ""}, timeout=5)
-    assert handler.seen[-1] == ("/embed_window", None)
-
-    monkeypatch.setenv(http_auth.AUTH_FILE_ENV, "/dev/null")
-    with pytest.raises(EngineSecretError):
-        post_json(f"{url}/embed_window", {}, timeout=5)
-
-
-def test_post_json_and_the_probes_carry_the_same_header(secret_file, server):
-    handler, url = server
-    post_json(f"{url}/diarize", {}, timeout=5)
-    diar_sidecar_status.sidecar_status(url)
-    assert diar_sidecar_status.sidecar_healthy(url) is True
-    assert diar_sidecar_status.sidecar_ready(url) is True
-    assert {p for p, _ in handler.seen} == {"/diarize", "/healthz", "/readyz"}
+    health.engine_health(url)
+    assert health.engine_live(url) is True
+    assert health.engine_ready(url) is True
+    assert {p for p, _ in handler.seen} == {"/healthz", "/readyz"}
     assert {h for _, h in handler.seen} == {f"Bearer {SECRET}"}
+
+
+def test_the_probes_send_no_authorization_without_a_configured_secret(server):
+    handler, url = server
+    health.engine_health(url)
+    health.engine_ready(url)
+    assert handler.seen
+    assert {h for _, h in handler.seen} == {None}

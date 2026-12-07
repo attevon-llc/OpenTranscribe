@@ -1,78 +1,56 @@
-"""
-High-performance similarity computation service using PyTorch and OpenSearch.
+"""Speaker voiceprint similarity: the in-process cosine of two vectors and OpenSearch kNN.
 
-This service provides GPU-accelerated similarity calculations optimized for production:
-1. OpenSearch native kNN with cosine similarity (primary method)
-2. PyTorch GPU-accelerated vectorized operations
-3. Advanced batching and tensor operations
-
-No fallbacks - requires modern dependencies for optimal performance.
+Both methods report RAW cosine in ``[-1, 1]`` (issue #690). The pairwise cosine is two dot
+products and two norms, so it is plain numpy in float64; the engine owns every model and every
+batched computation (the cross-file clustering is its ``Embed.Cluster`` call).
 """
 
 import logging
 from typing import Any
 
 import numpy as np
-import torch
-from torch.nn import functional as nn_functional
 
-from app.core.env import env_bool
 from app.services.search.availability_field import exclude_unavailable_clause
 from app.utils.cosine_space import opensearch_score_from_raw_cosine
 from app.utils.cosine_space import raw_cosine_from_opensearch_score
 
 logger = logging.getLogger(__name__)
 
+#: Smallest norm a vector is divided by, so a zero vector scores 0.0 against anything (the
+#: ``eps`` of the PyTorch ``cosine_similarity`` this replaced).
+NORM_EPS = 1e-8
+
 
 class SimilarityService:
-    """GPU-accelerated similarity service leveraging PyTorch and OpenSearch."""
-
-    # Use GPU only on GPU workers to avoid CUDA context leaks in CPU worker children.
-    _is_gpu_worker = env_bool("PRELOAD_GPU_MODELS", False)
-    device = torch.device("cuda" if _is_gpu_worker and torch.cuda.is_available() else "cpu")
+    """Voiceprint similarity: numpy for one pair, OpenSearch kNN for a library."""
 
     @staticmethod
     def cosine_similarity(
-        embedding1: np.ndarray | torch.Tensor, embedding2: np.ndarray | torch.Tensor
+        embedding1: np.ndarray | list[float], embedding2: np.ndarray | list[float]
     ) -> float:
-        """
-        Compute cosine similarity using PyTorch's optimized implementation.
-
-        Uses GPU acceleration when available for maximum performance.
+        """Cosine similarity of two vectors, in float64.
 
         Args:
-            embedding1: First embedding vector (numpy array or torch tensor)
-            embedding2: Second embedding vector (numpy array or torch tensor)
+            embedding1: First embedding vector.
+            embedding2: Second embedding vector, of the same length.
 
         Returns:
-            Cosine similarity in ``[-1, 1]`` — the same space as
+            Cosine similarity in ``[-1, 1]``: the same space as
             :meth:`opensearch_similarity_search`'s ``similarity`` and as the
             ``SPEAKER_CONFIDENCE_*`` constants. Negatives are real and are
-            preserved (issue #690).
+            preserved (issue #690). A zero vector scores 0.0.
         """
-        # Convert to torch tensors and move to appropriate device
-        if isinstance(embedding1, np.ndarray):
-            embedding1 = torch.from_numpy(embedding1).float()
-        if isinstance(embedding2, np.ndarray):
-            embedding2 = torch.from_numpy(embedding2).float()
-
-        embedding1 = embedding1.to(SimilarityService.device)
-        embedding2 = embedding2.to(SimilarityService.device)
-
-        # Use PyTorch's optimized cosine similarity
-        similarity = nn_functional.cosine_similarity(
-            embedding1.unsqueeze(0), embedding2.unsqueeze(0), dim=1
-        ).item()
-
-        # Bound float32 rounding to cosine's real domain — NOT to [0, 1].
-        # Clamping the negative half to 0.0 made "opposite" and "orthogonal"
-        # indistinguishable and put this method in a different space from
-        # `opensearch_similarity_search` on the same class (issue #690).
-        return float(max(-1.0, min(1.0, similarity)))
+        a = np.asarray(embedding1, dtype=np.float64).ravel()
+        b = np.asarray(embedding2, dtype=np.float64).ravel()
+        norms = max(float(np.linalg.norm(a)), NORM_EPS) * max(float(np.linalg.norm(b)), NORM_EPS)
+        similarity = float(a @ b) / norms
+        # Bound float rounding to cosine's real domain — NOT to [0, 1]. Clamping the negative
+        # half to 0.0 made "opposite" and "orthogonal" indistinguishable (issue #690).
+        return max(-1.0, min(1.0, similarity))
 
     @staticmethod
     def opensearch_similarity_search(
-        embedding: list[float] | np.ndarray | torch.Tensor,
+        embedding: list[float] | np.ndarray,
         user_id: int,
         index_name: str = "speakers",
         min_raw_cosine: float = 0.7,
@@ -115,13 +93,7 @@ class SimilarityService:
         from app.services.opensearch_service import _speaker_org_filter_clauses
         from app.services.opensearch_service import opensearch_client
 
-        # Convert embedding to list format for OpenSearch
-        if isinstance(embedding, torch.Tensor):
-            embedding_list = embedding.cpu().numpy().tolist()
-        elif isinstance(embedding, np.ndarray):
-            embedding_list = embedding.tolist()
-        else:
-            embedding_list = embedding
+        embedding_list = embedding.tolist() if isinstance(embedding, np.ndarray) else embedding
 
         # Build advanced query with multiple filters (incl. tenant gate)
         must_filters = [

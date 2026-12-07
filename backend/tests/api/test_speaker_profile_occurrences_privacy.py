@@ -101,7 +101,7 @@ def test_each_occurrence_is_judged_in_its_own_files_scope(db_session, normal_use
     _, off_org_human = _linked(db_session, normal_user, profile, "human", org=org)
     db_session.commit()
 
-    rows = SpeakerMatchingService(db_session, None).find_speaker_occurrences(
+    rows = SpeakerMatchingService(db_session).find_speaker_occurrences(
         int(profile.id), int(normal_user.id)
     )
 

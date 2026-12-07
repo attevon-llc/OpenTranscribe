@@ -120,12 +120,8 @@ def assign_speaker_to_profile(
         profile_id = profile.id
 
         # assign_speaker_to_profile is a DB write (updates the speaker row, commits, then
-        # flushes the rename tracker) — never construct SpeakerEmbeddingService here: it
-        # imports pyannote and loads the embedding model, which the API/CI image doesn't
-        # ship (→ 500 on every call) and which would load a full GPU model per request even
-        # where it does, despite assign_speaker_to_profile never touching
-        # self.embedding_service at all. Same pattern as get_speaker_occurrences below.
-        matching_service = SpeakerMatchingService(db, None)
+        # flushes the rename tracker); no embedding model is involved.
+        matching_service = SpeakerMatchingService(db)
 
         # Assign speaker to profile
         updated_speaker = matching_service.assign_speaker_to_profile(
@@ -227,7 +223,7 @@ def _get_embedding_suggestions(
 
         for match in profile_matches:
             confidence = match["similarity"]
-            matching_service = SpeakerMatchingService(db, None)
+            matching_service = SpeakerMatchingService(db)
             confidence_level = matching_service.get_confidence_level(float(confidence))
             auto_accept = confidence >= SPEAKER_CONFIDENCE_HIGH
 
@@ -283,7 +279,7 @@ def _get_llm_suggestions(
             user_id=current_user.id,
         )
 
-        matching_service = SpeakerMatchingService(db, None)
+        matching_service = SpeakerMatchingService(db)
         confidence_level = matching_service.get_confidence_level(float(speaker.confidence))
 
         if suggested_profile:

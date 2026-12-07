@@ -43,13 +43,11 @@ pytestmark = pytest.mark.unit
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: Production Dockerfiles that install OS packages into the shipped image.
-#: `blackwell` is built only on request and never published, but is included so the
-#: three backend Dockerfiles cannot drift — that drift is exactly how `.lite` became
-#: the only one with no upgrade at all.
+#: Both backend Dockerfiles are listed so they cannot drift — that drift is exactly how `.lite`
+#: became the only one with no upgrade at all.
 DEBIAN_IMAGES = [
     Path("backend/Dockerfile.prod"),
     Path("backend/Dockerfile.lite"),
-    Path("backend/Dockerfile.blackwell"),
 ]
 ALPINE_IMAGES = [
     Path("frontend/Dockerfile.prod"),
@@ -84,7 +82,7 @@ def test_the_dockerfiles_this_scans_exist():
     scanned = DEBIAN_IMAGES + ALPINE_IMAGES
     # Asserted OUTSIDE the loop: an empty list would satisfy the per-file checks
     # below while proving nothing — the exact shape this guard exists to catch.
-    assert len(scanned) == 5, f"expected 5 production Dockerfiles, got {len(scanned)}"
+    assert len(scanned) == 4, f"expected 4 production Dockerfiles, got {len(scanned)}"
 
     missing = [str(rel) for rel in scanned if not (REPO_ROOT / rel).is_file()]
     assert not missing, f"production Dockerfiles missing from the tree: {missing}"

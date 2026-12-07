@@ -1,16 +1,11 @@
 """Transcription pipeline dispatch — Celery chain orchestration.
 
-Builds a 3-stage chain for maximum GPU utilization:
-  CPU preprocess → GPU transcribe+diarize → CPU postprocess
+Builds a 3-stage chain per file:
+  CPU preprocess -> transcription (ot-engine job + save, a CPU model, or a cloud provider)
+  -> CPU postprocess
 
-For batch processing (1000+ files), dispatch individual chains per file.
-The CPU queue (concurrency=8) preprocesses multiple files ahead, ensuring
-the GPU always has work ready. The GPU processes one file at a time while
-the next file's audio is already prepared.
-
-    File 1:  [CPU preprocess] → [GPU transcribe+diarize] → [CPU postprocess]
-    File 2:       [CPU preprocess] → [GPU transcribe+diarize] → ...
-    File 3:            [CPU preprocess] → ...
+For batch processing (1000+ files), dispatch individual chains per file. The CPU queue
+preprocesses files ahead, so the engine always has work ready.
 """
 
 import contextlib
@@ -29,7 +24,6 @@ from app.core.exceptions import PipelinePlanRefusedError
 from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority
-from app.core.queues import gpu_split_enabled
 from app.core.task_liveness import mark_queued
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
@@ -46,7 +40,6 @@ from .hooks import DispatchBlockedError
 from .hooks import LegalAcceptanceRequiredError
 from .hooks import QuotaExceededError
 from .pipeline_error import on_pipeline_error
-from .queue_consumers import _gpu_transcribe_consumer_present
 from .requested_options import resolve_dispatch_options
 
 logger = logging.getLogger(__name__)
@@ -59,7 +52,7 @@ def _plan_for_dispatch(
 
     Computed ONCE per run, here, and carried to every stage in the task context. The plan
     names the transcription queue (``cloud-asr`` for a vendor, ``cpu-transcribe`` for a
-    per-file lightweight model, ``gpu``/``gpu-transcribe`` for local Whisper) and every
+    per-file lightweight model, ``engine`` for a local GPU model) and every
     later step. A plan with a blocking issue is refused exactly like the #865 refusal it
     generalises: the file is marked ERROR with the issue's fixed sentence (classified as a
     permanent configuration failure, so nothing retries it) and no task record is created.
@@ -70,34 +63,16 @@ def _plan_for_dispatch(
     from app.services.error_categorization_service import ErrorCategorizationService
     from app.services.pipeline_plan_inputs import plan_for_user
 
-    def _plan(gpu_split: bool) -> PipelinePlan:
-        return plan_for_user(
-            db,
-            int(media_file.user_id),
-            whisper_model=whisper_model,
-            disable_diarization=skip_diarization,
-            gpu_split=gpu_split,
-            # The file's own tenant, from its row: the privacy policy is judged per
-            # (owner, organization), never from whoever dispatched.
-            organization_id=media_file.organization_id,
-            media_file_id=int(media_file.id),
-        )
-
-    plan = _plan(gpu_split_enabled())
-    if plan.transcription.queue == CeleryQueues.GPU_TRANSCRIBE and (
-        not _gpu_transcribe_consumer_present()
-    ):
-        # ``ENGINE_GPU_SPLIT`` is an ordinary ``.env`` knob that reaches every container
-        # whichever overlay is loaded, so it can be on with no celery-worker-gpu-transcribe
-        # running; routing on it alone black-holes every transcription (issue #703). The
-        # broker is asked only for a run the split would actually take.
-        logger.warning(
-            f"ENGINE_GPU_SPLIT is set but no worker is consuming "
-            f"'{CeleryQueues.GPU_TRANSCRIBE}' — routing to '{CeleryQueues.GPU}' instead "
-            f"of a queue nothing would drain. Start the stack with --with-gpu-split, "
-            f"or unset ENGINE_GPU_SPLIT if split topology isn't intended here."
-        )
-        plan = _plan(False)
+    plan = plan_for_user(
+        db,
+        int(media_file.user_id),
+        whisper_model=whisper_model,
+        disable_diarization=skip_diarization,
+        # The file's own tenant, from its row: the privacy policy is judged per
+        # (owner, organization), never from whoever dispatched.
+        organization_id=media_file.organization_id,
+        media_file_id=int(media_file.id),
+    )
     blocking = plan.blocking()
     if blocking:
         issue = blocking[0]
@@ -409,35 +384,27 @@ def _transcribe_stages(
 ) -> list[Signature]:
     """The chain's transcription links: the engine's two, or the plan's one.
 
-    A run the engine serves is ``engine_job`` on the I/O-bound ``engine`` queue (it holds no
-    GPU slot) then ``engine_save`` on the CPU queue; every other run keeps today's single link.
+    A local GPU run is ``engine_job`` on the I/O-bound ``engine`` queue (it holds no GPU slot)
+    then ``engine_save`` on the CPU queue. A lightweight CPU model runs
+    ``transcription.cpu_transcribe`` on ``cpu-transcribe``; a cloud provider runs
+    ``transcription.gpu_transcribe`` (the cloud-ASR body) on ``cloud-asr``.
     """
-    if route is None:
-        return [_transcribe_stage(plan, cpu_priority, gpu_priority)]
-    from .engine_save import engine_save
-    from .engine_task import engine_job
+    if route is not None:
+        from .engine_save import engine_save
+        from .engine_task import engine_job
 
-    return [
-        engine_job.s().set(queue=CeleryQueues.ENGINE, priority=cpu_priority),
-        engine_save.s().set(queue=CeleryQueues.CPU, priority=cpu_priority),
-    ]
-
-
-def _transcribe_stage(plan: PipelinePlan, cpu_priority: int, gpu_priority: int) -> Signature:
-    """The chain's single local or cloud transcription link, on the queue the plan names.
-
-    A per-file lightweight model (``local_cpu``) runs ``transcription.cpu_transcribe`` on
-    ``cpu-transcribe``; everything else runs ``transcription.gpu_transcribe`` on ``gpu``,
-    ``gpu-transcribe`` (split topology, inline speaker detection only) or ``cloud-asr``.
-    """
+        return [
+            engine_job.s().set(queue=CeleryQueues.ENGINE, priority=cpu_priority),
+            engine_save.s().set(queue=CeleryQueues.CPU, priority=cpu_priority),
+        ]
     from .core import transcribe_cpu_task
     from .core import transcribe_gpu_task
 
     queue = plan.transcription.queue
     if plan.transcription.engine == "local_cpu":
         logger.info(f"Routing to CPU transcription (model={plan.transcription.model})")
-        return transcribe_cpu_task.s().set(queue=queue, priority=cpu_priority)
-    return transcribe_gpu_task.s().set(queue=queue, priority=gpu_priority)
+        return [transcribe_cpu_task.s().set(queue=queue, priority=cpu_priority)]
+    return [transcribe_gpu_task.s().set(queue=queue, priority=gpu_priority)]
 
 
 def dispatch_batch_transcription(

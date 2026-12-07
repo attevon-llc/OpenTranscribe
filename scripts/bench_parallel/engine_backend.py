@@ -1,17 +1,15 @@
-"""The pipeline backend, ASR family and model a benchmark run asks for, and its proof.
+"""The ASR family and model a benchmark run asks for, and its proof.
 
-``--pipeline-backend engine`` switches the run to the Rust engine for ASR and diarization. The
-selection is written to the stack through the admin API before the first upload, recorded in
-``metrics.json``, and checked afterwards: every completed file's ``asr_provider`` must be the
-engine runtime the run asked for. A file served by the Python path marks the level
-``stable = 'fallback'`` and the run exits non-zero (the rule ``run_benchmark.py`` already applies
-to diarization, extended to ASR).
+The Rust engine is the only model runtime, so every run uses it. The selection is written to the
+stack through the admin API before the first upload, recorded in ``metrics.json``, and checked
+afterwards: every completed file's ``asr_provider`` must be the engine runtime the run asked for.
+A file served by anything else marks the level ``stable = 'fallback'`` and the run exits non-zero
+(the rule ``run_benchmark.py`` already applies to diarization, extended to ASR).
 
-Settings written (``docs/design/v080_opt_wave2_plan.md`` section 8.3): the admin settings
-``engine.pipeline_backend`` and ``engine.engine_families`` through
-``POST /api/admin/engine-settings/update``, and the user's ``asr_family`` through
-``PUT /api/user-settings/transcription``. The per-file model is sent as the upload's
-``whisper_model`` parameter.
+Settings written (``docs/design/v080_opt_wave2_plan.md`` section 8.3): the admin setting
+``engine.engine_families`` through ``POST /api/admin/engine-settings/update``, and the user's
+``asr_family`` through ``PUT /api/user-settings/transcription``. The per-file model is sent as the
+upload's ``whisper_model`` parameter.
 """
 
 from __future__ import annotations
@@ -22,7 +20,6 @@ from uuid import UUID
 
 import requests
 
-BACKENDS = ('python', 'engine')
 FAMILIES = ('auto', 'parakeet', 'whisper', 'light', 'external')
 #: Engine runtimes that serve each family; ``asr_provider`` is ``ot-engine/<runtime>``.
 FAMILY_RUNTIMES: dict[str, tuple[str, ...]] = {
@@ -33,7 +30,7 @@ FAMILY_RUNTIMES: dict[str, tuple[str, ...]] = {
 }
 PROVIDER_PREFIX = 'ot-engine/'
 _SETTINGS_TIMEOUT_S = 30
-#: benchmark_parallel's exit code for a run the engine was asked to serve but the Python path did.
+#: benchmark_parallel's exit code for a run the engine was asked to serve but something else did.
 EXIT_FALLBACK = 3
 
 
@@ -43,30 +40,23 @@ class SelectionError(ValueError):
 
 @dataclass(frozen=True)
 class Selection:
-    pipeline_backend: str = 'python'
-    asr_family: str = ''
+    """The ASR family, per-file model and engine runtime a run asks for."""
+
+    asr_family: str = 'auto'
     asr_model: str = ''
     asr_runtime: str = ''
 
     def __post_init__(self) -> None:
-        if self.pipeline_backend not in BACKENDS:
-            raise SelectionError(f'pipeline backend must be one of {BACKENDS}')
-        if self.asr_family and self.asr_family not in FAMILIES:
+        """Refuse a family or family/runtime pair the engine cannot serve."""
+        if self.asr_family not in FAMILIES:
             raise SelectionError(f'asr family must be one of {FAMILIES}')
-        if self.pipeline_backend == 'python' and (self.asr_family or self.asr_runtime):
-            raise SelectionError('--asr-family and --asr-runtime need --pipeline-backend engine')
-        if self.pipeline_backend == 'engine' and not self.asr_family:
-            raise SelectionError('--pipeline-backend engine needs --asr-family')
         if self.asr_runtime and self.asr_family == 'external':
             raise SelectionError('the external family has no engine ASR runtime')
 
     @property
-    def engine(self) -> bool:
-        return self.pipeline_backend == 'engine'
-
-    @property
     def uses_engine_asr(self) -> bool:
-        return self.engine and self.asr_family != 'external'
+        """Whether the engine runs the ASR (every family except ``external``)."""
+        return self.asr_family != 'external'
 
     def record(self) -> dict[str, str]:
         """What ``metrics.json`` stores under ``selection``."""
@@ -74,8 +64,6 @@ class Selection:
 
     def engine_families(self) -> list[str]:
         """The ``engine.engine_families`` value: the family under test, nothing else."""
-        if not self.engine:
-            return []
         return ['external'] if self.asr_family == 'external' else self._served_families()
 
     def _served_families(self) -> list[str]:
@@ -91,10 +79,7 @@ class Selection:
             'engine': (
                 'POST',
                 '/api/admin/engine-settings/update',
-                {
-                    'pipeline_backend': self.pipeline_backend,
-                    'engine_families': self.engine_families(),
-                },
+                {'engine_families': self.engine_families()},
             )
         }
         if self.uses_engine_asr:
@@ -148,19 +133,13 @@ def apply_selection(sel: Selection, token: str, base_url: str) -> None:
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """The four flags shared by ``benchmark_parallel.py`` and the ``run_benchmark.py`` orchestrator."""
-    parser.add_argument(
-        '--pipeline-backend',
-        choices=BACKENDS,
-        default='python',
-        help='python: the v0.7.0 path. engine: the Rust engine serves ASR and diarization; the '
-        'run sets engine.pipeline_backend / engine.engine_families / asr_family, records them in '
-        f'metrics.json, and exits {EXIT_FALLBACK} when any file was served by the Python path.',
-    )
+    """The three flags shared by ``benchmark_parallel.py`` and the ``run_benchmark.py`` orchestrator."""
     parser.add_argument(
         '--asr-family',
-        default='',
-        help='With --pipeline-backend engine: auto, parakeet, whisper, light or external.',
+        default='auto',
+        help='The ASR family the engine serves (auto, parakeet, whisper, light or external); the '
+        'run sets engine.engine_families / asr_family, records them in metrics.json, and exits '
+        f'{EXIT_FALLBACK} when any file was not served by the requested engine runtime.',
     )
     parser.add_argument('--asr-model', default='', help='Per-file ASR model id for every upload.')
     parser.add_argument(
@@ -172,15 +151,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def selection_from(args: argparse.Namespace) -> Selection:
-    return Selection(args.pipeline_backend, args.asr_family, args.asr_model, args.asr_runtime)
+    """Build the selection from the parsed flags."""
+    return Selection(args.asr_family, args.asr_model, args.asr_runtime)
 
 
 def cli_args(args: argparse.Namespace) -> list[str]:
-    """The flags to hand to a child ``benchmark_parallel.py`` (nothing for the python backend)."""
-    if args.pipeline_backend == 'python':
-        return []
+    """The flags to hand to a child ``benchmark_parallel.py``."""
     pairs = [
-        ('--pipeline-backend', args.pipeline_backend),
         ('--asr-family', args.asr_family),
         ('--asr-model', args.asr_model),
         ('--asr-runtime', args.asr_runtime),

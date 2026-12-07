@@ -226,7 +226,6 @@ Current CPU ONNX implementation only optimizes segmentation, leaving embeddings 
 
 ### Required
 ```bash
-HUGGINGFACE_TOKEN=hf_xxx  # For PyAnnote model access
 MODEL_CACHE_DIR=./models  # Location for ONNX cache
 ```
 

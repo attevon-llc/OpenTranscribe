@@ -6,7 +6,7 @@
 #
 # There are ~20 supported deployment shapes and nothing checked them. The last
 # audit was done by hand and found four genuinely broken ones (CHANGELOG:420):
-# gpu-split missing image/build in both overlays, offline and bench both missing
+# gpu-split (since retired) missing image/build in both overlays, offline and bench both missing
 # celery-redaction, lite duplicating ~30 env vars behind a non-existent external
 # network, and pki-dev clashing with Vite on a host port. Those had all shipped.
 #
@@ -90,7 +90,6 @@ DEPLOYMENTS=(
     "dev-lite|start dev --lite"
     "dev-no-nas|start dev --no-nas"
     "dev-gpu-scale|start dev --gpu-scale"
-    "dev-gpu-split|start dev --with-gpu-split"
     "dev-monitoring|start dev --with-monitoring"
     "dev-watch|start dev --with-watch"
     "dev-backup|start dev --with-backup"
@@ -105,7 +104,6 @@ DEPLOYMENTS=(
     "prod|start prod"
     "prod-pki|start prod --with-pki"
     "prod-nginx-pki|start prod --with-pki --no-nas"
-    "prod-gpu-split|start prod --with-gpu-split"
 )
 
 # Documented deployments that cannot be validated through `opentr.sh start`, with

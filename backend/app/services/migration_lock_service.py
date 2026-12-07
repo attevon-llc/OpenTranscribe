@@ -56,21 +56,6 @@ class MigrationLockService:
                 self._client = None
         return self._client
 
-    def activate(self) -> bool:
-        """Increment the lock reference count. Always succeeds.
-
-        Returns:
-            True if activated, False only if Redis unavailable.
-        """
-        client = self._redis
-        if not client:
-            return False
-
-        count = client.incr(_LOCK_KEY)
-        client.expire(_LOCK_KEY, _LOCK_TTL_SECONDS)
-        logger.info("Migration lock activated (ref_count=%d)", count)
-        return True
-
     def deactivate(self) -> bool:
         """Decrement the lock reference count. Removes key when zero.
 

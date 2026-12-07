@@ -149,12 +149,9 @@ NOTIFICATION_TYPE_REINDEX_STOPPED = "reindex_stopped"
 NOTIFICATION_TYPE_LOCAL_MODEL_DOWNLOAD = "local_model_download"
 
 # Celery node-name prefixes (``--hostname <prefix>%h`` in the compose files) of the workers that
-# load the pinned Whisper model, so the only ones a model switch restarts (#1246). ``gpu-diarize@``
-# is deliberately absent: it serves the diarization queue. If a topology ever puts Whisper there,
-# add its prefix here.
+# load the pinned Whisper model, so the only ones a model switch restarts (#1246).
 WHISPER_WORKER_PREFIXES: tuple[str, ...] = (
     "gpu-transcription@",
-    "gpu-transcribe@",
     "gpu-scaled@",
 )
 
@@ -172,17 +169,9 @@ NOTIFICATION_TYPE_CLUSTERING_FILE_COMPLETE = "clustering_file_complete"
 NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_PROGRESS = "attribute_migration_progress"
 NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_COMPLETE = "attribute_migration_complete"
 
-# Combined speaker migration notification types
-NOTIFICATION_TYPE_COMBINED_MIGRATION_PROGRESS = "combined_speaker_migration_progress"
-NOTIFICATION_TYPE_COMBINED_MIGRATION_COMPLETE = "combined_speaker_migration_complete"
-
 # Data integrity / orphan cleanup notification types
 NOTIFICATION_TYPE_DATA_INTEGRITY_PROGRESS = "data_integrity_progress"
 NOTIFICATION_TYPE_DATA_INTEGRITY_COMPLETE = "data_integrity_complete"
-
-# Embedding consistency / self-healing notification types
-NOTIFICATION_TYPE_EMBEDDING_CONSISTENCY_PROGRESS = "embedding_consistency_progress"
-NOTIFICATION_TYPE_EMBEDDING_CONSISTENCY_COMPLETE = "embedding_consistency_complete"
 
 # Progress tracking intervals
 PROGRESS_UPDATE_INTERVAL = 1000  # milliseconds
@@ -476,21 +465,6 @@ VALID_SPEAKER_PROMPT_BEHAVIORS = ["always_prompt", "use_defaults", "use_custom"]
 VALID_DIARIZATION_SOURCES = ("provider", "local", "pyannote", "asr_config", "off")
 DEFAULT_DIARIZATION_SOURCE = "provider"
 
-# Native diarizer (diar-native sidecar) model provisioning.
-#
-# The ONNX/PLDA set is exported locally from the gated pyannote weights — see
-# app/transcription/native_provision.py for why it cannot be shipped. These are coded
-# defaults so a deployment needs no .env entry to work; the matching DIAR_NATIVE_*
-# variables in .env.example only exist to override them.
-#
-# `fast` carries the batch-64 graphs; `small` is the laptop tier (issue #511).
-VALID_DIAR_NATIVE_MODEL_SETS = ("fast", "small")
-DEFAULT_DIAR_NATIVE_MODEL_SET = "fast"
-# A cold export writes ~484 MB and measured 137 s in this image. The budget is wide
-# because most of the wall clock is a HuggingFace download that a slow link can stretch;
-# it exists to bound a hang, not to pace a healthy run.
-DEFAULT_DIAR_NATIVE_PROVISION_TIMEOUT_S = 1800
-
 # Per-request /diarize timeout, DURATION-SCALED (issue #656 Step 4). A flat bound is wrong in
 # both directions: DIAR_NATIVE_TIMEOUT_S (env, ceiling only) is meaningless for a 30-second
 # memo and would fail a genuine multi-hour recording if raised naively. The real per-request
@@ -678,7 +652,7 @@ DOCUMENT_EXPORT_MAX_LINES = 60_000
 #: Celery soft time limit of one document render, in seconds. Never retried.
 DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S = 300
 #: Where the images carry the pinned Noto fonts the PDF renderer embeds (see the ``fonts``
-#: stage of ``Dockerfile.prod``/``Dockerfile.lite``/``Dockerfile.blackwell``).
+#: stage of ``Dockerfile.prod``/``Dockerfile.lite``).
 DOCUMENT_FONT_DIR = "/usr/share/fonts/opentranscribe"
 #: Expiry of the Redis guard that collapses a repeated identical export request onto one job.
 DOCUMENT_EXPORT_GUARD_TTL_S = 300
@@ -898,20 +872,14 @@ SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10
 # =============================================================================
 # Engine routing and the thin engine task (docs/design/v080_opt_wave2_plan.md section 8)
 # =============================================================================
-# Both keys are DB-backed ``SystemSettings`` read with ``get_setting``; no environment variable
-# and no restart. Every default deployment runs the engine (it is in docker-compose.yml); a
-# deployment without its secret mounted is not running one, and the families below then run on
-# the Python path.
-ENGINE_PIPELINE_BACKEND_KEY = "engine.pipeline_backend"
-ENGINE_PIPELINE_BACKEND_PYTHON = "python"
-ENGINE_PIPELINE_BACKEND_ENGINE = "engine"
-DEFAULT_ENGINE_PIPELINE_BACKEND = ENGINE_PIPELINE_BACKEND_PYTHON  # flips only at gate G3
-
-# A comma separated list. A family not named here runs on the Python path. Each is added by
-# the coordinator when it passes its G2 rows.
+# The engine is the only local model runtime: every local GPU transcription and this server's
+# speaker detection run there. ``engine.engine_families`` (a DB-backed ``SystemSettings`` read
+# with ``get_setting``; no environment variable, no restart) is an admin kill switch: a
+# comma separated list of the families the engine may serve. A family left out, or a
+# deployment with no engine secret mounted, is refused at dispatch, never rerouted.
 ENGINE_FAMILIES_KEY = "engine.engine_families"
 ENGINE_FAMILY_NAMES = ("parakeet", "whisper", "external")
-DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ()
+DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ENGINE_FAMILY_NAMES
 
 # Word re-timing by wav2vec2 CTC forced alignment on the engine path (lane RF-AL,
 # docs/design/v080_alignment_flag_plan.md): a comma separated list of ISO 639-1 codes, DB-backed

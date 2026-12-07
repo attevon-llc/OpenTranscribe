@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -281,10 +282,14 @@ def test_start_and_reset_hand_the_cpu_flag_to_apply_compute_mode(function: str):
 def _opentr_sandbox(tmp_path: Path) -> tuple[Path, Path]:
     """A minimal checkout on a host that reports a working NVIDIA runtime."""
     checkout = tmp_path / "checkout"
-    (checkout / "scripts").mkdir(parents=True)
+    checkout.mkdir()
     (checkout / "opentr.sh").write_text(OPENTR.read_text(encoding="utf-8"), encoding="utf-8")
-    (checkout / "scripts" / "common.sh").write_text(
-        COMMON.read_text(encoding="utf-8"), encoding="utf-8"
+    # opentr.sh sources its whole library set at the top; copy it so the script runs as shipped.
+    shutil.copytree(
+        COMMON.parent,
+        checkout / "scripts",
+        ignore=shutil.ignore_patterns("__pycache__", "*.py", "*.md"),
+        dirs_exist_ok=True,
     )
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
     for overlay in ("docker-compose.yml", "docker-compose.override.yml", "docker-compose.gpu.yml"):
@@ -332,7 +337,6 @@ def test_opentr_start_without_cpu_adds_the_gpu_overlay_on_an_nvidia_host(tmp_pat
 def test_opentr_start_cpu_skips_the_gpu_overlay_and_says_so(tmp_path: Path):
     chain, output = _dry_run_start(tmp_path, "--cpu")
     assert "docker-compose.gpu.yml" not in chain, chain
-    assert "docker-compose.blackwell.yml" not in chain, chain
     assert "CPU-only mode enabled" in output, output
     assert "Detecting hardware configuration" not in output, (
         "--cpu must skip detect_and_configure_hardware entirely"

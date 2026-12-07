@@ -201,16 +201,14 @@ show_help() {
   echo "  --build              - Build prod images locally (test before push)"
   echo "  --pull               - Force pull prod images from Docker Hub"
   echo "  --gpu-scale          - Enable multi-GPU worker scaling (multiple workers on one GPU)"
-  echo "  --with-gpu-split     - Enable GPU split: separate gpu-transcribe / gpu-diarize workers"
   echo "  --gpu-scale-default-worker 0|1 - With --gpu-scale: keep (1) or drop (0) the default celery-worker,"
   echo "                         applied AFTER .env (a pre-exported GPU_SCALE_DEFAULT_WORKER loses to .env)"
   echo "  --gpu-device N       - Run this stack's AI work on host GPU N, overriding .env AFTER it"
   echo "                         is sourced (a pre-exported GPU_DEVICE_ID cannot win — .env clobbers"
   echo "                         it — and editing .env moves the LIVE stack too)."
-  echo "                         Moves ALL FIVE device ids together, because a flag that"
-  echo "                         repoints one worker and leaves four behind just makes two stacks"
+  echo "                         Moves ALL THREE device ids together, because a flag that"
+  echo "                         repoints one worker and leaves two behind just makes two stacks"
   echo "                         fight over one card: GPU_DEVICE_ID, GPU_SCALE_DEVICE_ID,"
-  echo "                         GPU_TRANSCRIBE_DEVICE_ID, GPU_DIARIZE_DEVICE_ID,"
   echo "                         ENGINE_GPU_DEVICE_ID (the engine)."
   echo "                         Does NOT move LLM_TEST_GPU_DEVICE_ID (--with-llm-test keeps its own"
   echo "                         card on purpose — co-locating a multi-GB LLM with transcription is"
@@ -333,7 +331,6 @@ show_help() {
   echo "  ./opentr.sh start                            # Start in development mode"
   echo "  ./opentr.sh start dev --gpu-scale            # Dev with multi-GPU scaling (parallel workers)"
   echo "  ./opentr.sh start dev --gpu-scale --nas      # Multi-GPU + NAS/NVMe storage"
-  echo "  ./opentr.sh start dev --with-gpu-split       # Split transcribe/diarize across two GPUs"
   echo "  ./opentr.sh start dev --fresh t1 --gpu-device 2   # Isolated stack on GPU 2, .env untouched"
   echo "  ./opentr.sh start dev --lite                 # Cloud-only ASR mode (no GPU)"
   echo "  ./opentr.sh start dev --cpu                  # Local transcription on the CPU, no GPU overlay"
@@ -354,56 +351,6 @@ show_help() {
   echo "  ./opentr.sh restart-backend                  # Restart backend services only"
   echo "  ./opentr.sh restart-backend --fresh test1    # ...on the isolated 'test1' deployment"
   echo ""
-}
-
-# Resolve where the backend's diar-native ONNX/PLDA export lives (native_provision.py), and
-# EXPORT it: docker-compose.yml interpolates it for the backend's /models bind.
-#
-# Order: an explicit DIAR_NATIVE_MODELS_DIR wins; then the standard cache location
-# (${MODEL_CACHE_DIR}/diar-native, a sibling of huggingface/ and torch/, and where a
-# self-hosted export lands); then an optional pre-convention export directory named by
-# DIAR_NATIVE_LEGACY_MODELS_DIR (unset by default; a developer's machine-specific path).
-# Dropping that probe silently moved existing dev checkouts onto the PyAnnote fallback.
-#
-# This probe is dev-only on purpose: opentr.sh is deliberately not shipped
-# (test_opentr_sh_is_not_shipped_and_the_shipped_script_covers_it), and
-# opentranscribe.sh resolves the standard location only.
-# True when DIR holds a model export. Dotfiles do not count: native_provision.py creates
-# `.provision.lock` in the directory BEFORE it can fail (no HUGGINGFACE_TOKEN), so a directory
-# holding only that lock is not an export. Counting it made the next `start` of an isolated stack
-# (the PKI re-start in isolated-prod-env.sh) auto-load the sidecar, which exits 8 on an empty dir
-# and crash-looped under `restart: unless-stopped`.
-diar_native_models_present() {
-  [ -d "$1" ] && [ -n "$(ls "$1" 2>/dev/null)" ]
-}
-
-resolve_diar_native_models_dir() {
-  if [ -n "${DIAR_NATIVE_MODELS_DIR:-}" ]; then
-    export DIAR_NATIVE_MODELS_DIR
-    return 0
-  fi
-
-  local standard="${MODEL_CACHE_DIR:-./models}/diar-native"
-  local legacy="${DIAR_NATIVE_LEGACY_MODELS_DIR:-}"
-
-  # `-d` alone is not enough: Docker auto-creates an empty directory at a bind-mount
-  # source that doesn't exist yet, so a standard path that was never populated (or was
-  # only just created by a prior container start) would otherwise be silently preferred
-  # over a legacy path that genuinely has the export -- reproduced live: diar-native
-  # restart-looped on "File at /models/segmentation-3.0.onnx does not exist" the moment
-  # an empty ./models/diar-native existed. Matches opentranscribe.sh's own
-  # `[ -d ... ] && [ -n "$(ls -A ...)" ]` non-emptiness check.
-  if diar_native_models_present "$standard"; then
-    export DIAR_NATIVE_MODELS_DIR="$standard"
-  elif [ -n "$legacy" ] && [ -d "$legacy" ]; then
-    export DIAR_NATIVE_MODELS_DIR="$legacy"
-    # Announced, not silent: this path is a property of one machine, not of the repo,
-    # so it must never become invisible drift that only that machine benefits from.
-    echo "ℹ️  diar-native models found at the legacy path $legacy."
-    echo "   Set DIAR_NATIVE_MODELS_DIR in .env to pin it, or move the export to $standard."
-  else
-    export DIAR_NATIVE_MODELS_DIR="$standard"
-  fi
 }
 
 # Does the Docker daemon expose the NVIDIA container runtime?
@@ -517,17 +464,6 @@ detect_and_configure_hardware() {
     toolkit_rc=$?
     if [ "$toolkit_rc" -eq 0 ]; then
       echo "✅ NVIDIA Container Toolkit available"
-
-      # Detect Blackwell architecture (compute capability 12.x)
-      local compute_cap
-      compute_cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null \
-        | head -1 | tr -d '[:space:]')
-      if [[ "$compute_cap" == 12.* ]]; then
-        export IS_BLACKWELL_GPU="true"
-        echo "✅ Blackwell GPU detected (SM_${compute_cap//./_})"
-      else
-        export IS_BLACKWELL_GPU=""
-      fi
     else
       # "could not check" and "checked, no toolkit" are DIFFERENT outcomes and must
       # read differently — collapsing them is what made a transient daemon hiccup
@@ -589,21 +525,14 @@ apply_compute_mode() {
   export USE_GPU="false"
 }
 
-# Add GPU compose overlay(s) to COMPOSE_FILES.
-# Handles Blackwell detection — must be called after detect_environment().
+# Add the GPU compose overlay to COMPOSE_FILES. Must be called after detect_environment().
 # Usage: add_gpu_overlay
 add_gpu_overlay() {
   if [ "$DOCKER_RUNTIME" != "nvidia" ]; then
     return
   fi
 
-  if [ -n "$IS_BLACKWELL_GPU" ] && [ -f "docker-compose.blackwell.yml" ]; then
-    # Blackwell overlay includes GPU resources AND image override — no need
-    # for docker-compose.gpu.yml on top.
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.blackwell.yml"
-    echo "🎯 Adding Blackwell GPU overlay (SM_12x detected)"
-
-  elif [ -f "docker-compose.gpu.yml" ]; then
+  if [ -f "docker-compose.gpu.yml" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu.yml"
     echo "🎯 Adding GPU overlay (docker-compose.gpu.yml) for NVIDIA acceleration"
   fi
@@ -837,8 +766,8 @@ FRESH_OVERLAY_DIR=".fresh"
 
 # Services in docker-compose.yml that hard-code a container_name. These must be
 # re-pinned in fresh mode so `docker exec opentranscribe-postgres` can't hit the
-# wrong container and teardown stays deterministic. The gpu-split/gpu-scale
-# workers already use ${COMPOSE_PROJECT_NAME}-* in the base file, so the project
+# wrong container and teardown stays deterministic. The gpu-scale
+# worker already uses ${COMPOSE_PROJECT_NAME}-* in the base file, so the project
 # name namespaces those automatically — they're intentionally omitted here.
 FRESH_NAMED_SERVICES=(
   postgres minio redis opensearch migrate backend
@@ -873,36 +802,12 @@ FRESH_MOCK_LLM_SERVICES=(mock-llm)
 # overlay so a fresh stack cannot collide with the main one on port 5198.
 FRESH_MOCK_ASR_SERVICES=(mock-asr)
 
-# Adversarial-audit finding: container names, ports and named volumes are all
-# namespaced by COMPOSE_PROJECT_NAME automatically, but a HOST BIND MOUNT is
-# not — it is a literal path on disk. docker-compose.yml mounts
-# DIAR_NATIVE_MODELS_DIR into `backend` READ-WRITE (the backend is what EXPORTS
-# the model set, native_provision.py), so a --fresh stack that inherited the
-# live value could re-export over, or corrupt, the 462MB export the main stack
-# is serving from. A fresh
-# stack with a HUGGINGFACE_TOKEN provisions its OWN export here instead of
-# touching the live one, which is a real fresh-install rehearsal rather than a
-# read-only peek at somebody else's model set.
-#
-# Directory, not a bare path builder: kept as a function (not another
-# FRESH_*_PATH constant) because it has to derive from the already-sanitized
-# deployment name, same as fresh_project_name.
-fresh_diar_native_models_dir() {
-  echo "${FRESH_OVERLAY_DIR}/$(fresh_sanitize_name "$1")/diar-native-models"
-}
-
-# Create (idempotently) and correctly own a fresh deployment's isolated
-# diar-native export directory BEFORE `compose up` ever runs. Must happen
-# host-side, first: an absent bind-mount source is auto-created by dockerd as
-# root-owned the instant the container starts, and the backend (appuser, uid
-# 1000) then fails `provision-models` with exit 7 NOT_WRITABLE — the exact
-# ownership hazard scripts/common.sh's fix_model_cache_permissions was just
-# fixed to avoid for the main $MODEL_CACHE_DIR path. That fix does not cover
-# this directory: it is scoped to $MODEL_CACHE_DIR, and this one is
-# deliberately OUTSIDE it (see fresh_diar_native_models_dir above), so it
-# needs the same two-tier ownership fix (Docker helper container, then a
-# direct chown fallback) duplicated here rather than shared.
-fresh_prepare_diar_native_models_dir() {
+# Create (idempotently) and correctly own a host directory a fresh deployment bind-mounts
+# (its synonyms directory, its engine models directory) BEFORE `compose up` ever runs. Must
+# happen host-side, first: an absent bind-mount source is auto-created by dockerd as
+# root-owned the instant the container starts, and the container user (uid 1000) then cannot
+# write it. Two tiers: a Docker helper container, then a direct chown fallback.
+fresh_prepare_owned_dir() {
   local dir="$1"
   mkdir -p "$dir"
   # docker -v reads a relative source as a VOLUME NAME and refuses it, so the helper
@@ -920,8 +825,8 @@ fresh_prepare_diar_native_models_dir() {
   if chown -R "${CONTAINER_UID_GID:-1000:999}" "$dir" 2>/dev/null && chmod -R 755 "$dir" 2>/dev/null; then
     return 0
   fi
-  echo "⚠️  Warning: could not fix ownership of fresh diar-native models dir: $dir"
-  echo "   If provisioning fails with NOT_WRITABLE, chown it to ${CONTAINER_UID_GID:-1000:999} manually."
+  echo "⚠️  Warning: could not fix ownership of fresh directory: $dir"
+  echo "   If the container cannot write it, chown it to ${CONTAINER_UID_GID:-1000:999} manually."
   return 1
 }
 FRESH_SMB_SERVICES=(smb-test)
@@ -1021,14 +926,14 @@ fresh_generate_overlay() {
 # Services docker-compose.override.yml bind-mounts ./backend:/app into for
 # hot-reload (issue #55). --no-bindmount replaces each one's volumes so the
 # fresh stack runs the built image instead of whatever is on disk.
-# celery-worker-gpu-* are profile-gated (gpu-scale/gpu-split) and simply won't
+# celery-worker-gpu-scaled is profile-gated (gpu-scale) and simply won't
 # appear in `docker compose config` when their flag wasn't passed — no special
 # casing needed here for that.
 FRESH_BAKED_SERVICES=(
   migrate backend
   celery-worker celery-download-worker celery-cpu-worker celery-redaction
   celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat
-  celery-worker-gpu-scaled celery-worker-gpu-transcribe celery-worker-gpu-diarize
+  celery-worker-gpu-scaled
 )
 
 # Generate (idempotently) the "baked image" overlay for `--no-bindmount` and
@@ -1086,7 +991,7 @@ fresh_generate_baked_overlay() {
     local svc vols has_reload
     for svc in "${FRESH_BAKED_SERVICES[@]}"; do
       if ! jq -e --arg svc "$svc" '.services[$svc] != null' >/dev/null 2>&1 <<<"$resolved"; then
-        continue # not part of this deployment (e.g. a gpu-scale/gpu-split worker that's off)
+        continue # not part of this deployment (e.g. the gpu-scale worker when it's off)
       fi
       echo "  ${svc}:"
       vols="$(jq -r --arg svc "$svc" '
@@ -1739,21 +1644,15 @@ fresh_destroy() {
      "${FRESH_OVERLAY_DIR}/${name}.aux" \
      "${FRESH_OVERLAY_DIR}/${name}-ports.yml" \
      "${FRESH_OVERLAY_DIR}/${name}-baked.yml" 2>/dev/null | sed 's/^/     - /' || true
-  # The one host directory this deployment owns outright (fresh_diar_native_models_dir):
-  # its own diar-native export, not the live one. Listed separately from the
-  # generated-files glob above because it is a directory tree (up to ~462MB), not a
-  # small generated file, and deleting it is what stops a --fresh stack from leaking
-  # that export on every destroy the way llm-test's container used to leak a GPU (#347).
-  # The engine's own secret and models directory (engine_fresh_pin) are the same kind of tree.
-  local diar_dir engine_dir
-  diar_dir="$(fresh_diar_native_models_dir "$name")"
+  # The engine's own secret and models directory (engine_fresh_pin) are a directory tree,
+  # not a small generated file, so they are listed separately from the glob above; deleting
+  # them is what stops a --fresh stack from leaking that tree on every destroy (#347).
+  local engine_dir
   engine_dir="${FRESH_OVERLAY_DIR}/$(fresh_sanitize_name "$name")/engine"
-  for _d in "$diar_dir" "$engine_dir"; do
-    if [ -d "$_d" ]; then
-      echo "   Isolated models directory to remove:"
-      echo "     - $_d"
-    fi
-  done
+  if [ -d "$engine_dir" ]; then
+    echo "   Isolated models directory to remove:"
+    echo "     - $engine_dir"
+  fi
   # Project-scoped IMAGE TAGS (#759). A --fresh build writes
   # `opentranscribe-{backend,frontend,docs}:otfresh-<name>` because start_app() exports
   # OT_DEV_IMAGE_TAG="$FRESH_PROJECT"; without reclaiming them here, every fresh
@@ -1789,7 +1688,7 @@ fresh_destroy() {
   # COMPOSE_PROFILES="*" (supported since Compose v2.24) is load-bearing here, not
   # cosmetic: `docker compose down` only tears down services whose profile is ACTIVE
   # for THIS invocation, not services that merely exist in the project. A --fresh
-  # deployment started with --gpu-scale (or --with-gpu-split / any other
+  # deployment started with --gpu-scale (or any other
   # `profiles:`-gated service, e.g. celery-worker-gpu-scaled) leaves that container
   # AND its named volumes running after a `fresh-destroy` that printed success —
   # reproduced live 2026-09-05: `otfresh-xcard711-celery-worker-gpu-scaled` stayed
@@ -1866,41 +1765,37 @@ fresh_destroy() {
         "${FRESH_OVERLAY_DIR}/${name}-ports.yml" \
         "${FRESH_OVERLAY_DIR}/${name}-baked.yml" 2>/dev/null || true
 
-  # Reclaim the isolated diar-native export directory (see the listing comment above for
-  # why this is handled separately from the generated-files glob). A bare `rm -rf ... ||
-  # true` cannot remove a tree that `fresh_prepare_diar_native_models_dir` chowned to
-  # CONTAINER_UID_GID (root, on a host with no subuid mapping for that gid) — it fails
-  # AND leaves every byte in place, but the `|| true` swallowed that as if there had been
-  # nothing to do, so the ✅ line below printed success while up to 462MB stayed on disk.
-  # Adversarial-audit finding: reproduced with `BEFORE: 5.1M ... AFTER: 5.1M`, i.e. the
-  # very #347 leak this directory's isolation exists to close. Retry once with the same
-  # docker-busybox chown fix_model_cache_permissions uses for the identical ownership
-  # hazard on the main $MODEL_CACHE_DIR path, then report what is ACTUALLY true on disk —
-  # never a fixed success line regardless of outcome.
-  local diar_dir_left="" _d
-  for _d in "$diar_dir" "$engine_dir"; do
-    [ -d "$_d" ] || continue
-    rm -rf "$_d" 2>/dev/null || true
-    if [ -d "$_d" ] && command -v docker &>/dev/null; then
+  # Reclaim the isolated engine directory (see the listing comment above). A bare `rm -rf ...
+  # || true` cannot remove a tree that `fresh_prepare_owned_dir` chowned to CONTAINER_UID_GID
+  # (root, on a host with no subuid mapping for that gid) — it fails AND leaves every byte in
+  # place, but the `|| true` swallowed that as if there had been nothing to do, so the success
+  # line below printed while the tree stayed on disk (adversarial-audit finding: the #347
+  # leak). Retry once with the same docker-busybox chown fix_model_cache_permissions uses for
+  # the identical ownership hazard, then report what is ACTUALLY true on disk — never a
+  # fixed success line regardless of outcome.
+  local engine_dir_left=""
+  if [ -d "$engine_dir" ]; then
+    rm -rf "$engine_dir" 2>/dev/null || true
+    if [ -d "$engine_dir" ] && command -v docker &>/dev/null; then
       local dir_abs
-      dir_abs="$(cd "$_d" && pwd)"
+      dir_abs="$(cd "$engine_dir" && pwd)"
       docker run --rm -v "${dir_abs}:/reclaim" busybox:latest \
         chown -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
-      rm -rf "$_d" 2>/dev/null || true
+      rm -rf "$engine_dir" 2>/dev/null || true
     fi
-    [ -d "$_d" ] && diar_dir_left="${diar_dir_left:+$diar_dir_left }$_d"
-  done
+    [ -d "$engine_dir" ] && engine_dir_left="$engine_dir"
+  fi
   # Reclaim the synonyms directory, then drop the now-empty per-deployment parent
   # (.fresh/<name>/) too; `rmdir` refuses a non-empty directory (scripts/lib/fresh-synonyms.sh).
-  [ -n "$diar_dir_left" ] || fresh_synonyms_reclaim "$name"
+  [ -n "$engine_dir_left" ] || fresh_synonyms_reclaim "$name"
 
-  if [ -n "$diar_dir_left" ]; then
+  if [ -n "$engine_dir_left" ]; then
     echo "⚠️  Fresh deployment '${name}' destroy INCOMPLETE: containers, volumes and generated"
-    echo "   files were removed, but an isolated models directory (diar-native export or engine) could not be"
+    echo "   files were removed, but the isolated engine directory could not be"
     echo "   reclaimed — even after a docker-based chown attempt (likely root-owned from a"
     echo "   container that provisioned it, with no docker daemon access to fix it here):"
-    echo "     - $diar_dir_left"
-    echo "   Remove it by hand (e.g. 'sudo rm -rf ${diar_dir_left}') to reclaim the space."
+    echo "     - $engine_dir_left"
+    echo "   Remove it by hand (e.g. 'sudo rm -rf ${engine_dir_left}') to reclaim the space."
   else
     echo "✅ Fresh deployment '${name}' destroyed (containers + volumes + generated files)."
   fi
@@ -1915,7 +1810,6 @@ parse_stack_options() {
   shift
   BUILD_FLAG=""
   GPU_SCALE_FLAG=""
-  GPU_SPLIT_FLAG=""
   GPU_DEVICE_OVERRIDE=""
   GPU_SCALE_DEFAULT_WORKER_OVERRIDE=""
   NAS_FLAG=""
@@ -1970,10 +1864,6 @@ parse_stack_options() {
         ;;
       --gpu-scale)
         GPU_SCALE_FLAG="--gpu-scale"
-        shift
-        ;;
-      --with-gpu-split)
-        GPU_SPLIT_FLAG="--with-gpu-split"
         shift
         ;;
       --gpu-scale-default-worker)
@@ -2252,19 +2142,6 @@ start_app() {
       echo "   as the main stack. Point them at a scratch dir before continuing if that matters."
     fi
 
-    # Redirect the native diarizer's model export to a directory owned by THIS
-    # fresh deployment, unconditionally — even over an explicit .env
-    # DIAR_NATIVE_MODELS_DIR, the same way NAS is forced off a few lines above
-    # regardless of .env. An explicit value in .env is set for the MAIN stack;
-    # left alone here it would apply just as ambiently to every fresh stack,
-    # which is precisely the live-data hazard this exists to close (see
-    # fresh_diar_native_models_dir's comment for the full finding).
-    # resolve_diar_native_models_dir (called later in this function) treats an
-    # already-exported DIAR_NATIVE_MODELS_DIR as an explicit override and returns it
-    # unexamined, so setting it here is sufficient.
-    export DIAR_NATIVE_MODELS_DIR
-    DIAR_NATIVE_MODELS_DIR="$(fresh_diar_native_models_dir "$FRESH_NAME")"
-
     if [ -n "$DRY_RUN_FLAG" ]; then
       # A preview must not touch .fresh/: re-running `--fresh <name> --dry-run` against a
       # live deployment used to rewrite its recorded offset/aux files and its overlay.
@@ -2289,7 +2166,7 @@ start_app() {
     # its next restart-backend silently picks up this fresh deployment's code. Exporting
     # OT_DEV_IMAGE_TAG here (docker-compose.override.yml interpolates
     # `${OT_DEV_IMAGE_TAG:-latest}`) makes a fresh build write `opentranscribe-backend:otfresh-<name>`
-    # instead — same pattern as DIAR_NATIVE_MODELS_DIR a few lines above: force it unconditionally,
+    # instead — force it unconditionally,
     # not merely `:-`, because an ambient OT_DEV_IMAGE_TAG left over from a previous fresh shell
     # session must not leak into THIS one.
     export OT_DEV_IMAGE_TAG="$FRESH_PROJECT"
@@ -2303,7 +2180,6 @@ start_app() {
       echo "   Port offset: none — standard ports"
     fi
     echo "   Published ports:$(fresh_port_summary)"
-    echo "   diar-native models: ${DIAR_NATIVE_MODELS_DIR} (isolated copy, not the live export)"
     echo ""
 
     # Force NAS off in fresh mode regardless of .env.
@@ -2334,12 +2210,8 @@ start_app() {
     export OT_DEV_IMAGE_TAG="latest"
   fi
 
-  if [ -n "$GPU_SCALE_FLAG" ] && [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-scale,gpu-split"
-  elif [ -n "$GPU_SCALE_FLAG" ]; then
+  if [ -n "$GPU_SCALE_FLAG" ]; then
     export COMPOSE_PROFILES="gpu-scale"
-  elif [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-split"
   fi
 
   echo "🚀 Starting OpenTranscribe in ${ENVIRONMENT} mode..."
@@ -2354,10 +2226,6 @@ start_app() {
 
   if [ -n "$GPU_SCALE_FLAG" ]; then
     echo "🎯 Multi-GPU scaling enabled"
-  fi
-
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    echo "🔀 GPU split enabled (transcribe → GPU_TRANSCRIBE_DEVICE_ID=${GPU_TRANSCRIBE_DEVICE_ID:-0}, diarize → GPU_DIARIZE_DEVICE_ID=${GPU_DIARIZE_DEVICE_ID:-1})"
   fi
 
   if [ -n "$LITE_FLAG" ]; then
@@ -2378,7 +2246,7 @@ start_app() {
   # backend image when the cache is cold, which a validation loop must never do.
   # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only
   # and exports DOCKER_RUNTIME, which add_gpu_overlay() below uses to decide whether
-  # docker-compose.gpu.yml (and its Blackwell variant) gets added to COMPOSE_FILES —
+  # docker-compose.gpu.yml gets added to COMPOSE_FILES —
   # skipping it would validate a different overlay set than we run.
   if [ -z "$DRY_RUN_FLAG" ]; then
     # See require_env_file_or_die's own comment: a real (non-dry) start is
@@ -2391,16 +2259,6 @@ start_app() {
 
     # Fix model cache permissions for non-root container
     fix_model_cache_permissions
-
-    # fix_model_cache_permissions only reaches $MODEL_CACHE_DIR. A --fresh
-    # deployment's diar-native export lives OUTSIDE it by design (see
-    # fresh_diar_native_models_dir), so it needs this same ownership fix
-    # applied to its own directory, BEFORE `compose up` — never after, per
-    # fresh_prepare_diar_native_models_dir's own comment on the NOT_WRITABLE
-    # hazard of letting dockerd create the bind-mount source itself.
-    if [ -n "$FRESH_FLAG" ]; then
-      fresh_prepare_diar_native_models_dir "$DIAR_NATIVE_MODELS_DIR"
-    fi
 
     # Generate a real MinIO KMS secret key if .env still has .env.example's
     # shipped placeholder, so a genuinely fresh `cp .env.example .env` boots
@@ -2465,13 +2323,6 @@ start_app() {
   if [ -n "$GPU_SCALE_FLAG" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-scale.yml"
     echo "🎯 Adding GPU scaling overlay (docker-compose.gpu-scale.yml)"
-  fi
-  # gpu-split workers (celery-worker-gpu-transcribe / celery-worker-gpu-diarize) are defined
-  # in docker-compose.yml with profiles: [gpu-split] and activated via COMPOSE_PROFILES above.
-  # The gpu-split overlay grants each worker its dedicated GPU reservation.
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-split.yml"
-    echo "🔀 Adding GPU split overlay (docker-compose.gpu-split.yml)"
   fi
 
   # Add NAS/NVMe storage overlay if requested via --nas flag
@@ -2552,9 +2403,7 @@ start_app() {
   fi
 
   # The engine (in docker-compose.yml): its card, secret, models directory and GPU file.
-  # Shared with rebuild-backend. resolve_diar_native_models_dir exports the backend's /models
-  # bind source (its own native_provision.py export), which the base file interpolates.
-  resolve_diar_native_models_dir
+  # Shared with rebuild-backend.
   engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
@@ -2825,9 +2674,6 @@ start_app() {
   echo "- Frontend logs: docker compose logs -f frontend"
   if [ -n "$GPU_SCALE_FLAG" ]; then
     echo "- GPU scaled workers: docker compose logs -f celery-worker-gpu-scaled"
-  elif [ -n "$GPU_SPLIT_FLAG" ]; then
-    echo "- GPU transcribe worker: docker compose logs -f celery-worker-gpu-transcribe"
-    echo "- GPU diarize worker: docker compose logs -f celery-worker-gpu-diarize"
   elif [ -n "$LITE_FLAG" ]; then
     echo "- Cloud ASR worker logs: docker compose logs -f celery-cloud-asr-worker"
   else
@@ -2863,12 +2709,8 @@ reset_and_init() {
   parse_stack_options reset "$@"
 
 
-  if [ -n "$GPU_SCALE_FLAG" ] && [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-scale,gpu-split"
-  elif [ -n "$GPU_SCALE_FLAG" ]; then
+  if [ -n "$GPU_SCALE_FLAG" ]; then
     export COMPOSE_PROFILES="gpu-scale"
-  elif [ -n "$GPU_SPLIT_FLAG" ]; then
-    export COMPOSE_PROFILES="gpu-split"
   fi
 
   echo "🔄 Running reset and initialize for OpenTranscribe in ${ENVIRONMENT} mode..."
@@ -2883,10 +2725,6 @@ reset_and_init() {
 
   if [ -n "$GPU_SCALE_FLAG" ]; then
     echo "🎯 Multi-GPU scaling enabled"
-  fi
-
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    echo "🔀 GPU split enabled (transcribe → GPU_TRANSCRIBE_DEVICE_ID=${GPU_TRANSCRIBE_DEVICE_ID:-0}, diarize → GPU_DIARIZE_DEVICE_ID=${GPU_DIARIZE_DEVICE_ID:-1})"
   fi
 
   if [ -n "$LITE_FLAG" ]; then
@@ -2946,13 +2784,6 @@ reset_and_init() {
   if [ -n "$GPU_SCALE_FLAG" ]; then
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-scale.yml"
     echo "🎯 Adding GPU scaling overlay (docker-compose.gpu-scale.yml)"
-  fi
-  # gpu-split workers (celery-worker-gpu-transcribe / celery-worker-gpu-diarize) are defined
-  # in docker-compose.yml with profiles: [gpu-split] and activated via COMPOSE_PROFILES above.
-  # The gpu-split overlay grants each worker its dedicated GPU reservation.
-  if [ -n "$GPU_SPLIT_FLAG" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-split.yml"
-    echo "🔀 Adding GPU split overlay (docker-compose.gpu-split.yml)"
   fi
 
   # Add NAS/NVMe storage overlay if requested via --nas flag
@@ -3030,9 +2861,7 @@ reset_and_init() {
   fi
 
   # The engine (in docker-compose.yml): its card, secret, models directory and GPU file.
-  # Shared with rebuild-backend. resolve_diar_native_models_dir exports the backend's /models
-  # bind source (its own native_provision.py export), which the base file interpolates.
-  resolve_diar_native_models_dir
+  # Shared with rebuild-backend.
   engine_configure
 
   add_flag_overlay WITH_LLM_TEST_FLAG
@@ -3290,7 +3119,7 @@ restart_all() {
 # match previously stopped-and-removed an unrelated container ("opentranscribe-homepage",
 # a dashboard app from a different compose project sharing the name prefix by
 # coincidence) on this host. Matches by NAME SUBSTRING, not prefix, so it also reaches
-# gpu-scale's celery-worker-gpu-scaled, gpu-split's celery-worker-gpu-{transcribe,diarize},
+# gpu-scale's celery-worker-gpu-scaled,
 # a --fresh project's otfresh-<name>-celery-worker, and the engine's default
 # project-prefixed name (e.g. transcribe-app-ot-engine-1) -- none of which carry the
 # bare "opentranscribe-celery-worker" name a literal match would assume. Backgrounded +
@@ -3341,15 +3170,14 @@ stop_all_containers() {
   # container-driven rather than chain-driven here specifically.
   ot_drain_gpu_workers_by_container
 
-  # Dev compose chain. -f docker-compose.gpu-split.yml and COMPOSE_PROFILES="*" close
-  # issue #782's N5 finding: without them, this chain never named the services gpu-split
-  # defines, so celery-worker-gpu-{transcribe,diarize} and -gpu-scaled were reachable only by
-  # the straggler loop below
+  # Dev compose chain. COMPOSE_PROFILES="*" closes issue #782's N5 finding: without it, this
+  # chain never named the services a profile gates, so celery-worker-gpu-scaled was reachable
+  # only by the straggler loop below
   # (same fix shape fresh_destroy() already uses for the identical class of profile leak).
   # shellcheck disable=SC2086
   local dev_chain="-f docker-compose.yml -f docker-compose.override.yml \
-    -f docker-compose.gpu.yml -f docker-compose.blackwell.yml \
-    -f docker-compose.gpu-scale.yml -f docker-compose.gpu-split.yml \
+    -f docker-compose.gpu.yml \
+    -f docker-compose.gpu-scale.yml \
     -f docker-compose.nas.yml"
   ot_rm_anonymous_volumes "$1" $dev_chain
   COMPOSE_PROFILES="*" docker compose $dev_chain "$@" 2>/dev/null || true
@@ -3358,8 +3186,7 @@ stop_all_containers() {
   # shellcheck disable=SC2086
   local prod_chain="-f docker-compose.yml -f docker-compose.prod.yml \
     -f docker-compose.local.yml -f docker-compose.gpu.yml \
-    -f docker-compose.blackwell.yml -f docker-compose.gpu-scale.yml \
-    -f docker-compose.gpu-split.yml \
+    -f docker-compose.gpu-scale.yml \
     -f docker-compose.nas.yml \
     -f docker-compose.nginx.yml -f docker-compose.pki.yml"
   ot_rm_anonymous_volumes "$1" $prod_chain
@@ -3745,7 +3572,6 @@ case "$1" in
 
     # The engine's secret, models directory and GPU file. The workers' engine wiring is in
     # docker-compose.yml, so a rebuilt worker always keeps DIAR_NATIVE_URL and the secret.
-    resolve_diar_native_models_dir
     engine_configure
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as
@@ -3773,25 +3599,21 @@ case "$1" in
       exit 1
     fi
 
-    # celery-worker-gpu-scaled (profile gpu-scale) and celery-worker-gpu-transcribe/
-    # -diarize (profile gpu-split) share the same image too, but are scale:0 /
-    # profile-gated -- only rebuild them if they're actually running, so a plain
+    # celery-worker-gpu-scaled (profile gpu-scale) shares the same image too, but is scale:0 /
+    # profile-gated -- only rebuild it if it is actually running, so a plain
     # rebuild-backend never starts a GPU worker profile nobody activated.
-    for gpu_entry in "celery-worker-gpu-scaled:gpu-scale" "celery-worker-gpu-transcribe:gpu-split" "celery-worker-gpu-diarize:gpu-split"; do
-      gpu_service="${gpu_entry%%:*}"
-      gpu_profile="${gpu_entry##*:}"
-      container="${COMPOSE_PROJECT_NAME:-opentranscribe}-${gpu_service}"
-      # `-q` already emits ids only, so a non-empty capture IS the test — no grep, and
-      # therefore no `grep -q`/pipefail inversion (docker_runtime_has_nvidia's header).
-      if [ -n "$(docker ps --filter "name=^${container}$" --filter "status=running" -q)" ]; then
-        echo "🎯 ${gpu_service} is active — rebuilding it too"
-        # shellcheck disable=SC2086
-        if ! COMPOSE_PROFILES="$gpu_profile" docker compose $COMPOSE_FILES up -d --build --no-deps "$gpu_service"; then
-          echo "❌ Rebuild of ${gpu_service} failed -- it is still running the OLD image. See the output above."
-          exit 1
-        fi
+    gpu_service="celery-worker-gpu-scaled"
+    container="${COMPOSE_PROJECT_NAME:-opentranscribe}-${gpu_service}"
+    # `-q` already emits ids only, so a non-empty capture IS the test — no grep, and
+    # therefore no `grep -q`/pipefail inversion (docker_runtime_has_nvidia's header).
+    if [ -n "$(docker ps --filter "name=^${container}$" --filter "status=running" -q)" ]; then
+      echo "🎯 ${gpu_service} is active — rebuilding it too"
+      # shellcheck disable=SC2086
+      if ! COMPOSE_PROFILES="gpu-scale" docker compose $COMPOSE_FILES up -d --build --no-deps "$gpu_service"; then
+        echo "❌ Rebuild of ${gpu_service} failed -- it is still running the OLD image. See the output above."
+        exit 1
       fi
-    done
+    fi
 
     # Fix pipeline_scratch volume permissions in case it was recreated.
     fix_pipeline_scratch_permissions
@@ -4230,7 +4052,7 @@ case "$1" in
         echo "  bench status                             - Show bench containers, GPU state, volumes"
         echo "  bench compare <master.csv> <branch.csv>  - Print side-by-side speedup table"
         echo ""
-        echo "  Phases: a6000_solo, ti_solo, dual_gpu_scale, gpu_split, duration_curve"
+        echo "  Phases: a6000_solo, ti_solo, dual_gpu_scale, duration_curve"
         echo "  Tiers:  --smoke (validate, minutes) -> --quick (~10-15h) -> --full (~58h, paper)"
         echo "  Add --fresh to wipe prior results for a clean run; resume is automatic otherwise."
         ;;

@@ -14,7 +14,7 @@ exactly, and a negative cosine comes back **unclamped**. Independently,
 ``backend/app/services/CLAUDE.md`` records a measured different-speaker mean of
 **0.094** over 134 AMI ground-truth windows, *with real negatives*.
 
-These tests pin the restored invariant — the torch path and the OpenSearch path
+These tests pin the restored invariant — the in-process path and the OpenSearch path
 agree on the same vector pair, across the whole domain — and pin the removal of the
 ``boost_recent`` parameter, which documented a recency boost that was referenced
 nowhere in the body.
@@ -110,20 +110,58 @@ def test_the_clamp_still_bounds_float_rounding_to_the_cosine_domain():
     assert opposite == pytest.approx(-1.0, abs=1e-6)
 
 
+def test_a_zero_vector_scores_zero_not_nan():
+    """The norm floor (``NORM_EPS``) keeps a zero voiceprint at 0.0 against anything."""
+    assert SimilarityService.cosine_similarity(np.zeros(3), UNIT_X) == 0.0
+    assert SimilarityService.cosine_similarity(np.zeros(3), np.zeros(3)) == 0.0
+
+
+def test_float32_arrays_and_plain_lists_score_the_same_cosine():
+    """Stored voiceprints arrive as float32 arrays or JSON lists; the cosine is float64 both ways."""
+    other = [0.6, 0.8, 0.0]
+    as_float32 = SimilarityService.cosine_similarity(
+        UNIT_X.astype(np.float32), np.asarray(other, dtype=np.float32)
+    )
+    as_lists = SimilarityService.cosine_similarity(UNIT_X.tolist(), other)
+
+    assert as_float32 == pytest.approx(0.6, abs=1e-7)
+    assert as_lists == pytest.approx(0.6, abs=1e-12)
+
+
+def test_the_module_imports_no_torch():
+    """The pairwise cosine is numpy: the engine owns every model runtime (RF-R5)."""
+    import app.services.similarity_service as module
+
+    tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+    roots = {
+        name.split(".")[0]
+        for node in ast.walk(tree)
+        for name in (
+            [a.name for a in node.names]
+            if isinstance(node, ast.Import)
+            else [node.module or ""]
+            if isinstance(node, ast.ImportFrom)
+            else []
+        )
+    }
+    assert "numpy" in roots
+    assert "torch" not in roots
+
+
 # ---------------------------------------------------------------------------
 # The invariant being restored: both paths agree on the SAME vector pair
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(("label", "other", "expected"), COSINE_PAIRS)
-def test_the_torch_path_and_the_opensearch_path_agree_on_one_vector_pair(
+def test_the_in_process_path_and_the_opensearch_path_agree_on_one_vector_pair(
     fake_index, label, other, expected
 ):
     """The actual defect: the same pair scored two different numbers.
 
-    The in-process torch cosine and the ``cosinesimil`` round trip are two
+    The in-process cosine and the ``cosinesimil`` round trip are two
     implementations of one quantity. Before the fix they agreed on the positive
-    half and disagreed by the whole magnitude on the negative half — the torch
+    half and disagreed by the whole magnitude on the negative half — the in-process
     path saying ``0.0`` where OpenSearch said ``-0.6``.
     """
     other_vector = np.array(other, dtype=np.float64)
@@ -143,7 +181,7 @@ def test_the_torch_path_and_the_opensearch_path_agree_on_one_vector_pair(
     assert index.last_body is not None, f"{label}: no query reached OpenSearch"
     assert len(results) == 1, f"{label}: the candidate was gated out before it could be compared"
     assert results[0]["similarity"] == pytest.approx(in_process, abs=1e-6), (
-        f"{label}: the torch path and the OpenSearch path report different cosines"
+        f"{label}: the in-process path and the OpenSearch path report different cosines"
     )
     assert in_process == pytest.approx(expected, abs=1e-6), label
 

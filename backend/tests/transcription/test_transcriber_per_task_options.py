@@ -1,6 +1,6 @@
 """Per-task decode options on a shared, cached transcriber (issue #1117).
 
-A GPU worker preloads one ``Transcriber`` and every task reuses it. The decode options
+A CPU worker keeps one ``Transcriber`` (``get_transcriber``) and every task reuses it. The decode options
 (language, translate, beam size, VAD, accuracy settings and the custom vocabulary) belong to
 the task being processed, not to the config the weights were loaded with, so every decode
 call must receive the options of its own task: one after another, and on concurrent threads.
@@ -8,7 +8,6 @@ call must receive the options of its own task: one after another, and on concurr
 
 from __future__ import annotations
 
-import contextlib
 import threading
 from typing import TYPE_CHECKING
 from typing import Any
@@ -21,9 +20,8 @@ import pytest
 
 from app.transcription import transcriber as transcriber_mod
 from app.transcription.config import TranscriptionConfig
-from app.transcription.engine.job import PreprocessResult
-from app.transcription.model_manager import ModelManager
 from app.transcription.transcriber import Transcriber
+from app.transcription.transcriber import get_transcriber
 
 if TYPE_CHECKING:
     from app.transcription.engine.config import EngineConfig
@@ -56,18 +54,9 @@ class _RecordingPipeline:
         return iter([_segment()]), MagicMock(language=detected)
 
 
-@pytest.fixture(autouse=True)
-def _no_vram_admission(monkeypatch):
-    @contextlib.contextmanager
-    def _admit(stage, *, device, batch_size=None, **_kwargs):
-        yield 0
-
-    monkeypatch.setattr(transcriber_mod.vram_budget, "admit", _admit)
-
-
 @pytest.fixture
 def manager(monkeypatch):
-    """A ModelManager whose load_model installs a recording pipeline instead of weights."""
+    """The cached transcriber, with a load that installs a recording pipeline, not weights."""
     loads: list[TranscriptionConfig] = []
     pipeline = _RecordingPipeline()
 
@@ -77,12 +66,12 @@ def manager(monkeypatch):
         self._pipeline = pipeline
 
     monkeypatch.setattr(Transcriber, "load_model", _fake_load)
-    mgr = ModelManager()
-    return mgr, pipeline, loads
+    monkeypatch.setattr(transcriber_mod, "_cached", None)
+    return get_transcriber, pipeline, loads
 
 
 def _preload() -> TranscriptionConfig:
-    # What worker_ready builds: env defaults, no task overrides.
+    # What the worker's preload builds: env defaults, no task overrides.
     return TranscriptionConfig(model_name=MODEL, device="cpu", source_language="auto")
 
 
@@ -96,20 +85,20 @@ def _audio() -> np.ndarray:
     return np.zeros(16000, dtype=np.float32)
 
 
-def _decode(mgr: ModelManager, tc: TranscriptionConfig) -> dict:
-    """What every engine stage does: fetch the cached transcriber, decode this task."""
-    return mgr.get_transcriber(tc).transcribe(_audio(), options=tc)
+def _decode(get: Any, tc: TranscriptionConfig) -> dict:
+    """What the CPU stage does: fetch the cached transcriber, decode this task."""
+    result: dict = get(tc).transcribe(_audio(), options=tc)
+    return result
 
 
 def test_sequential_tasks_each_decode_with_their_own_language_and_task(manager):
-    mgr, pipeline, loads = manager
-    mgr.ensure_models_loaded = MagicMock()  # diarizer not under test
-    mgr.get_transcriber(_preload())
+    get, pipeline, loads = manager
+    get(_preload())
 
-    _decode(mgr, _task(source_language="en"))
-    _decode(mgr, _task(source_language="es", translate_to_english=True))
-    _decode(mgr, _task(source_language="es", translate_to_english=False))
-    _decode(mgr, _task(source_language="auto"))
+    _decode(get, _task(source_language="en"))
+    _decode(get, _task(source_language="es", translate_to_english=True))
+    _decode(get, _task(source_language="es", translate_to_english=False))
+    _decode(get, _task(source_language="auto"))
 
     assert len(loads) == 1, "per-task options must not reload the model"
     got = [(c["language"], c["task"]) for c in pipeline.calls]
@@ -124,18 +113,18 @@ def test_sequential_tasks_each_decode_with_their_own_language_and_task(manager):
 def test_auto_detect_returns_the_detected_language_even_when_preloaded_with_a_language(
     manager,
 ):
-    mgr, pipeline, _ = manager
-    mgr.get_transcriber(_task(source_language="en"))  # preload pinned to English
+    get, pipeline, _ = manager
+    get(_task(source_language="en"))  # preload pinned to English
 
-    result = _decode(mgr, _task(source_language="auto"))
+    result = _decode(get, _task(source_language="auto"))
 
     assert pipeline.calls[-1]["language"] is None
     assert result["language"] == "fr"  # what the (fake) model detected
 
 
 def test_other_per_task_decode_settings_reach_the_decode(manager):
-    mgr, pipeline, _ = manager
-    mgr.get_transcriber(_preload())
+    get, pipeline, _ = manager
+    get(_preload())
 
     tc = _task(
         source_language="de",
@@ -147,7 +136,7 @@ def test_other_per_task_decode_settings_reach_the_decode(manager):
         repetition_penalty=1.3,
         hallucination_silence_threshold=2.0,
     )
-    _decode(mgr, tc)
+    _decode(get, tc)
 
     call = pipeline.calls[-1]
     assert call["beam_size"] == 2
@@ -162,22 +151,22 @@ def test_other_per_task_decode_settings_reach_the_decode(manager):
 
 
 def test_each_task_decodes_with_its_own_vocabulary(manager):
-    mgr, pipeline, _ = manager
-    mgr.get_transcriber(_preload())
+    get, pipeline, _ = manager
+    get(_preload())
 
-    _decode(mgr, _task(source_language="en", vocabulary=("Kubernetes", "OpenTranscribe")))
-    _decode(mgr, _task(source_language="en", vocabulary=("myocardial infarction",)))
-    _decode(mgr, _task(source_language="en", vocabulary=None))
+    _decode(get, _task(source_language="en", vocabulary=("Kubernetes", "OpenTranscribe")))
+    _decode(get, _task(source_language="en", vocabulary=("myocardial infarction",)))
+    _decode(get, _task(source_language="en", vocabulary=None))
 
     hotwords = [c.get("hotwords") for c in pipeline.calls]
     assert hotwords == ["Kubernetes, OpenTranscribe", "myocardial infarction", None]
 
 
 def test_concurrent_threads_never_see_each_others_options(manager):
-    mgr, _, _ = manager
+    get, _, _ = manager
     threads_n = 4
     pipeline = _RecordingPipeline(barrier=threading.Barrier(threads_n))
-    transcriber = mgr.get_transcriber(_preload())
+    transcriber = get(_preload())
     transcriber._pipeline = pipeline
 
     tasks = {
@@ -191,7 +180,7 @@ def test_concurrent_threads_never_see_each_others_options(manager):
 
     def _run(key: str) -> None:
         try:
-            results[key] = _decode(mgr, tasks[key])
+            results[key] = _decode(get, tasks[key])
         except BaseException as exc:  # surfaced by the assert below
             errors.append(exc)
 
@@ -220,8 +209,8 @@ def test_concurrent_threads_never_see_each_others_options(manager):
 
 def test_without_options_the_load_config_still_drives_the_decode(manager):
     """Single-shot callers (probe scripts) that build one transcriber per run still work."""
-    mgr, pipeline, _ = manager
-    t = mgr.get_transcriber(_task(source_language="it"))
+    get, pipeline, _ = manager
+    t = get(_task(source_language="it"))
     t.transcribe(_audio())
     assert pipeline.calls[-1]["language"] == "it"
 
@@ -231,35 +220,14 @@ def test_without_options_the_load_config_still_drives_the_decode(manager):
 # --------------------------------------------------------------------------- #
 
 
-def _pre() -> PreprocessResult:
-    return PreprocessResult(
-        task_id="task-1117",
-        file_id=1,
-        user_id=1,
-        local_wav_path="/scratch/task-1117.wav",
-        minio_temp_object="",
-        audio_duration_s=1.0,
-        audio_sample_rate=16000,
-        audio_channels=1,
-        audio_size_bytes=32000,
-        vad_regions=None,
-        config_snapshot={},
-        stage1_timings={},
-    )
-
-
 class _StubEngineConfig:
-    boundary_acoustic_recheck_enabled = False
-
     def __init__(self, tc: TranscriptionConfig):
         self.transcription_config = tc
 
 
-@pytest.mark.parametrize("stage_name", ["_GpuRawStage", "_TranscribeOnlyStage", "_GpuStage"])
-def test_engine_stages_pass_the_task_config_to_the_decode(stage_name):
-    from app.transcription.engine import gpu_stages
-    from app.transcription.engine import split_stages
+def test_the_cpu_stage_passes_the_task_config_to_the_decode():
     from app.transcription.engine.job import JobSpec
+    from app.transcription.engine.stages import _CpuStage
 
     tc = _task(source_language="es", translate_to_english=True, enable_diarization=False)
     decoded_with: list[TranscriptionConfig | None] = []
@@ -269,25 +237,12 @@ def test_engine_stages_pass_the_task_config_to_the_decode(stage_name):
             decoded_with.append(options)
             return {"segments": [], "language": "es"}
 
-    mgr = MagicMock()
-    mgr.get_transcriber.return_value = _SharedTranscriber()
-
     with (
-        patch("app.transcription.model_manager.ModelManager.get_instance", return_value=mgr),
-        patch(
-            "app.transcription.engine.audio_loader.load_from_shared_volume",
-            return_value=_audio(),
-        ),
+        patch("app.transcription.transcriber.get_transcriber", return_value=_SharedTranscriber()),
         patch("app.transcription.audio.load_audio", return_value=_audio()),
-        patch("app.utils.hardware_detection.detect_hardware", return_value=MagicMock()),
     ):
-        stage_module = split_stages if stage_name == "_TranscribeOnlyStage" else gpu_stages
-        stage = getattr(stage_module, stage_name)()
         config = cast("EngineConfig", _StubEngineConfig(tc))
-        if stage_name == "_GpuStage":
-            stage.run(JobSpec(audio_path="/scratch/x.wav", task_id="task-1117"), config)
-        else:
-            stage.run(_pre(), config)
+        _CpuStage().run(JobSpec(audio_path="/scratch/x.wav", task_id="task-1117"), config)
 
     assert decoded_with == [tc]
     assert decoded_with[0] is tc

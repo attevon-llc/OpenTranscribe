@@ -232,7 +232,7 @@ stages:
     description: Every published container, on every architecture leg, was actually looked at
     criteria:
       - id: every-published-repo-scanned
-        description: Every repo from `security-scan.sh list-repos` was scanned (blackwell excluded — never published by all/auto)
+        description: Every repo from `security-scan.sh list-repos` was scanned
         severity: blocking
 
       - id: every-arch-leg-scanned
@@ -446,7 +446,7 @@ stages:
         severity: blocking
 
       - id: every-declared-leg-built
-        description: Every non-blackwell component x platform from the table built successfully
+        description: Every component x platform from the table built successfully
         severity: blocking
 
       - id: baked-version-host-leg
@@ -816,9 +816,7 @@ stages:
           One <component>-<arch>-sbom.json exists (in the resolved scan dir)
           for every leg docker-build-push.sh list-platforms declares for a
           repo that published-repos.sh says this release actually publishes.
-          blackwell is excluded — it is in the platform table but publishes
-          no vX.Y.Z tag, so it is never in the published-repos set this
-          derives from. A platform table or repo list that cannot be read
+          A platform table or repo list that cannot be read
           derives ZERO legs, which is COULD NOT CHECK, never "nothing to
           ship" — same rule the scan stage's own legs_expected==0 branch
           applies to the identical question.

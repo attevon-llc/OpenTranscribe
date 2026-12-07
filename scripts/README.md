@@ -91,8 +91,8 @@ uses the repo-root `VERSION` file, else `dev-<git-sha>` (see
 ./scripts/build-all.sh 2.1.0                # Specific version (image tags + offline package name)
 ./scripts/build-all.sh -i 2.1.0             # Interactive with version
 
-# Background execution (the offline phase still prompts for Whisper/OpenSearch model
-# selection; run it interactively unless you have verified those prompts are satisfied)
+# Background execution (the offline phase still asks whether to compress the package;
+# run it interactively unless you have verified that prompt is satisfied)
 nohup ./scripts/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
 
 # Fast mode (testing)
@@ -106,27 +106,23 @@ SKIP_SECURITY_SCAN=true PLATFORMS=linux/amd64 ./scripts/build-all.sh
 
 When using `--interactive` or `-i`, the script will:
 1. Check Docker login status
-2. Validate HuggingFace token configuration
-3. Verify sufficient disk space (100GB+)
-4. Prompt for version tag (optional)
-5. Display configuration summary
-6. Ask for confirmation before starting build
-7. Show estimated completion time
+2. Verify sufficient disk space (100GB+)
+3. Prompt for version tag (optional)
+4. Display configuration summary
+5. Ask for confirmation before starting build
+6. Show estimated completion time
 
 Example:
 ```
 ./scripts/build-all.sh --interactive
 
-[1/4] Checking Docker login...
+[1/3] Checking Docker login...
 ✅ Docker logged in as: davidamacey
 
-[2/4] Checking HuggingFace token...
-✅ HuggingFace token configured
-
-[3/4] Checking disk space...
+[2/3] Checking disk space...
 ✅ Sufficient disk space: 150GB
 
-[4/4] Version configuration...
+[3/3] Version configuration...
 Current git commit: a1b2c3d
 Enter version tag (or press Enter to use git commit SHA): 2.1.0
 ✅ Version: 2.1.0
@@ -142,7 +138,6 @@ Start build pipeline? (y/N) y
 ### Prerequisites
 
 - Docker logged in: `docker login`
-- HuggingFace token: `export HUGGINGFACE_TOKEN=hf_...` or in `.env`
 - 100GB+ free disk space
 
 ### Output
@@ -166,7 +161,6 @@ Create complete offline installation packages for air-gapped deployments.
 **Internet-connected build system:**
 - Docker (running) and Docker Compose v2+
 - At least 80 GB free disk space (the script warns and asks to continue below that)
-- HuggingFace account and token (`HUGGINGFACE_TOKEN`, from the environment or `.env`)
 - `tar`, `xz`, `git` installed
 - An NVIDIA GPU is used for the model-download container by default (`--gpus all`, or
   `--gpus device=$GPU_DEVICE_ID` when that is set)
@@ -174,9 +168,6 @@ Create complete offline installation packages for air-gapped deployments.
 ### Usage
 
 ```bash
-# Set your HuggingFace token
-export HUGGINGFACE_TOKEN=your_token_here
-
 # Run the builder
 ./scripts/build-offline-package.sh [version] [--local]
 
@@ -190,8 +181,9 @@ export HUGGINGFACE_TOKEN=your_token_here
 ./scripts/build-offline-package.sh 2.0.1 --local
 ```
 
-The script prompts interactively for the Whisper model and the OpenSearch neural-search models
-(helpers in `offline-common.sh`), and for the GPU to use. Set `OT_IMAGE_TAG` to pin which
+The package carries the engine's pinned model sets (`download-models.sh`), so there is no model
+to choose; the script asks only whether to continue on low disk space and whether to compress the
+package. Set `OT_IMAGE_TAG` to pin which
 application image tag is pulled (default `latest`); the packaged `docker-compose.offline.yml` is
 rewritten to the same tag. `INCLUDE_PASSWORD_BLOCKLIST=false` skips building the breached-password
 list (otherwise a multi-hour, resumable API-driven step).
@@ -212,7 +204,7 @@ list (otherwise a multi-hour, resumable API-driven step).
    `.env.example`, `frontend/nginx.conf`) and the scripts
 5. **Creates** checksums, `package-info.json` and the compressed archive (multi-threaded `xz -9`)
 
-Sizes depend on the model selection (the script's own banner estimates 15-20 GB compressed,
+Sizes are dominated by the model sets (the script's own banner estimates 15-20 GB compressed,
 ~60 GB uncompressed, and 5-40 GB of models); check `du -sh` on the output. The script asks
 whether to compress at the end; answering no leaves only the directory and the per-file
 `.sha256`.
@@ -315,9 +307,8 @@ take 10-20 minutes).
    sudo nano /opt/opentranscribe/.env
    ```
 
-2. Review the generated settings. No `HUGGINGFACE_TOKEN` is needed on the target system: the
-   models are pre-installed and the installer sets `HF_HUB_OFFLINE=1` (the token is only needed on the
-   internet-connected machine that builds the package).
+2. Review the generated settings. No Hugging Face token is needed, here or on the build machine:
+   the models are pre-installed, ungated, and the installer sets `HF_HUB_OFFLINE=1`.
 
 3. Start services:
    ```bash
@@ -400,7 +391,7 @@ to download for WhisperX, PyAnnote, wav2vec2, sentence-transformers or the redac
   each set (a set whose upstream publishes only a PyTorch pickle, GLiNER-PII, is written as the
   manifest's pinned safetensors), `models export-whisper` for each `<model>-native` set, and
   `models verify`, which writes the marker the engine reads at start. Every set is ungated and
-  pinned by sha256; no Hugging Face token is needed.
+  pinned by sha256; no Hugging Face token is needed (`HF_ENDPOINT` and `HF_TOKEN` are optional and forwarded to `models pull` for a Hub mirror or a private repository).
 - **The NLTK corpora** the backend reads (`punkt_tab`, `stopwords`, ...), in a one-shot container
   of the backend image running `download-models.py`.
 
@@ -761,7 +752,6 @@ publish images.
 | `backend` | full/CUDA backend (`opentranscribe-backend`) |
 | `lite` | CPU backend (`opentranscribe-backend-lite`) |
 | `frontend` / `docs` | frontend / docs image |
-| `blackwell` | Blackwell arm64 backend; only on request, never by `all`/`auto` |
 | `auto` | only components whose files changed in git (a `backend` change builds backend and lite) |
 | `scan` | security scan only (pulls the published images; no build) |
 | `cleanup` | delete old partial version tags (`vX`, `vX.X`) from Docker Hub |
@@ -964,9 +954,6 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `download-password-blocklist.sh` | Builds the breached-password list under `<model_cache_dir>/password-blocklist/`. |
 | `diagnose-file-integrity.sh` | Diagnostic for files stuck or inconsistent in the database. |
 | `bulk-processing-cheatsheet.sh` | Cheatsheet of commands for monitoring large batch imports. |
-| `apply-pyannote-patch.sh` | Apply/revert PyAnnote optimization patches inside the GPU worker container. |
-| `compare-patch-results.sh` | Compare diarization output before and after a patch. |
-| `gpu-profile-test.sh` | Reprocesses videos of varied length to record per-stage VRAM (readable via `GET /api/admin/gpu-profiles`). |
 | `gpu-device-order-probe.py` | Prints the CUDA ordinal to physical card mapping without touching a GPU. |
 | `inject-eval-corpus.sh`, `fetch-rag-eval-data.sh`, `reindex_eval_corpus.py`, `verify-eval-corpus-settled.py`, `rag-eval-manifests/` | RAG evaluation corpus fetch, injection (no ASR), reindex and settle-wait, with corpus manifests. |
 | `lib/env_reader.py` | python-dotenv `.env` reader shared by the shell scripts. Dev/CI only; not shipped in the install manifest. |
@@ -993,11 +980,8 @@ orchestrator. They upload files to the live stack and generally do not delete th
 | Script | Purpose |
 |--------|---------|
 | `run_benchmark.py`, `collate_benchmark.py`, `compare_baseline.py` | Engine-optimization benchmark orchestrator, master-table collation, and the upload-speed A/B comparison. `run_benchmark.py` runs `docker compose down -v` on project `otbench` only (its legacy `transcribe-app` cleanup was removed). |
-| `benchmark_e2e.py`, `benchmark_parallel.py`, `benchmark_concurrency_sweep.sh`, `benchmark_concurrent_uploads.py`, `benchmark_upload_baseline.py`, `benchmark_upload_matrix.py`, `benchmark_transcription.sh`, `benchmark-thorough.py`, `benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
+| `benchmark_e2e.py`, `benchmark_parallel.py`, `benchmark_concurrency_sweep.sh`, `benchmark_concurrent_uploads.py`, `benchmark_upload_baseline.py`, `benchmark_upload_matrix.py`, `benchmark_transcription.sh`, `benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
 | `benchmark_engine_compare.py`, `benchmark_engine_queue.py`, `benchmark_engine_single.py` | Engine-vs-pipeline regression gate and Engine throughput/latency benchmarks. |
-| `benchmark-diarization.py`, `benchmark-pyannote-direct.py`, `benchmark-pyannote-mps.py`, `mps-speaker-compare.py`, `profile-mps-ops.py`, `diarization-der.py`, `diarization-der-compare.py`, `diar-native-handoff-ab.py`, `diar-openblas-der-ab.py` | Diarization timing and accuracy (DER) measurements, including Apple Silicon (MPS) variants. |
-| `vram-probe-diarization.py`, `vram-probe-diarization-cpu.py`, `vram-probe-diarization-mps.py`, `whole-stack-vram-probe.py` | VRAM characterization harnesses. |
-| `onnx_benchmark_providers.py`, `preconvert-onnx-models.py`, `spike-onnx-export-v2.py`, `spike-onnx-seg-der-impact.py` | ONNX conversion and execution-provider experiments. |
 | `benchmark_rag.py`, `benchmark_router.py`, `probe_chat_rag.py`, `judge_chat_answers.py`, `compare_probe_arms.py`, `rag_corpus_agreement.py`, `overview_content_oracle.py`, `build_probe_question_set.py`, `build-elitr-question-set.py`, `measure_embedding_window.py`, `verify-embedding-models.py` | RAG retrieval and chat-quality evaluation tooling. |
 | `bench-transcript-document.py` | Times DOCX/PDF transcript rendering on a synthetic recording (manual only). |
 | `soak_seed_audio.py` | Seeds `benchmark/test_audio/` with a tier-distributed subset of production audio. |

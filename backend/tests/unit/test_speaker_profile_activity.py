@@ -97,7 +97,7 @@ def test_a_human_assign_moves_the_clock(db_session, normal_user):
 
     p = _profile(db_session, normal_user)
     s = _speaker(db_session, normal_user)
-    SpeakerMatchingService(db_session, None).assign_speaker_to_profile(
+    SpeakerMatchingService(db_session).assign_speaker_to_profile(
         int(s.id), int(p.id), user_id=int(normal_user.id)
     )
     assert _stamp(db_session, p) > _OLD

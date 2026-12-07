@@ -116,7 +116,7 @@ def test_a_profile_knn_outage_is_not_no_match(db_session, normal_user, index):
     index.down = True
 
     with pytest.raises(OpenSearchUnavailableError):
-        SpeakerMatchingService(db_session, None).match_speaker_to_profiles(
+        SpeakerMatchingService(db_session).match_speaker_to_profiles(
             np.array(VOICE), normal_user.id, organization_id=org.id
         )
 
@@ -124,7 +124,7 @@ def test_a_profile_knn_outage_is_not_no_match(db_session, normal_user, index):
 def test_no_profiles_is_still_no_match(db_session, normal_user, index):
     org = make_org(db_session)
 
-    result = SpeakerMatchingService(db_session, None).match_speaker_to_profiles(
+    result = SpeakerMatchingService(db_session).match_speaker_to_profiles(
         np.array(VOICE), normal_user.id, organization_id=org.id
     )
 
@@ -153,7 +153,7 @@ def test_an_outage_mid_file_stores_no_voice_for_that_speaker_and_commits_nothing
     index.down_for.append(OTHER)
 
     with pytest.raises(OpenSearchUnavailableError):
-        SpeakerMatchingService(db_session, None).process_speaker_embeddings_native(
+        SpeakerMatchingService(db_session).process_speaker_embeddings_native(
             media_file.id,
             normal_user.id,
             {first.id: np.array(VOICE), second.id: np.array(OTHER)},
@@ -169,7 +169,7 @@ def test_a_file_whose_lookups_all_answer_stores_each_new_voice(
     media_file, first, second = _two_speakers(db_session, normal_user)
     commits.clear()
 
-    results = SpeakerMatchingService(db_session, None).process_speaker_embeddings_native(
+    results = SpeakerMatchingService(db_session).process_speaker_embeddings_native(
         media_file.id,
         normal_user.id,
         {first.id: np.array(VOICE), second.id: np.array(OTHER)},

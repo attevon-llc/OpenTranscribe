@@ -104,14 +104,12 @@ declare -A SCAN_COMPONENT_DOCKERFILE=(
     [lite]="backend/Dockerfile.lite"
     [frontend]="frontend/Dockerfile.prod"
     [docs]="docs-site/Dockerfile"
-    [blackwell]="backend/Dockerfile.blackwell"
 )
 declare -A SCAN_COMPONENT_REPO=(
     [backend]="${REPO_BACKEND}"
     [lite]="${REPO_BACKEND_LITE}"
     [frontend]="${REPO_FRONTEND}"
     [docs]="${REPO_DOCS}"
-    [blackwell]="${REPO_BACKEND}"
 )
 
 # One-line description per component, for the usage text only. show_usage fails loudly (rather
@@ -121,7 +119,6 @@ declare -A SCAN_COMPONENT_DESC=(
     [lite]="CPU-only backend image (opentranscribe-backend-lite)"
     [frontend]="frontend image"
     [docs]="docs image"
-    [blackwell]="Blackwell/DGX Spark backend (backend/Dockerfile.blackwell)"
 )
 
 # Usage-text lines for the Options block, derived from the component table.

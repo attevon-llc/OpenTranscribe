@@ -101,7 +101,6 @@ POSTGRES_DB=opentranscribe
 MINIO_ROOT_USER=opentranscribe-admin
 MINIO_ROOT_PASSWORD=<openssl rand -base64 24>
 REDIS_PASSWORD=<openssl rand -base64 24>
-HUGGINGFACE_TOKEN=hf_your_token_here
 
 # === NGINX ===
 NGINX_SERVER_NAME=transcribe.example.com
@@ -166,18 +165,6 @@ For internal deployments, generate self-signed certificates:
 ./scripts/generate-ssl-cert.sh opentranscribe.local --auto-ip
 ```
 
-### HuggingFace Token
-
-A HuggingFace token is required for downloading the PyAnnote speaker diarization pipeline. You
-must accept its model license agreement — **from the same account that issues the token** — or
-the token will fail with HTTP 403 as if it were invalid. The gate is per-account, not just
-per-repo.
-
-1. Create an account at [huggingface.co](https://huggingface.co)
-2. Accept the license for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) — it's CC-BY-4.0 and auto-approved (no waiting list). It is the one required gated model; the download script also fetches optional gated repositories. See [HuggingFace Token Setup](../installation/huggingface-setup.md) for which are which.
-3. Generate an access token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-4. Add to your `.env` file: `HUGGINGFACE_TOKEN=hf_your_token_here`
-
 ### Pre-Download AI Models
 
 Download all AI models before starting the stack, especially for air-gapped or bandwidth-constrained environments:
@@ -186,7 +173,7 @@ Download all AI models before starting the stack, especially for air-gapped or b
 ./opentranscribe.sh download-models
 ```
 
-This downloads approximately 2.5 GB of models to `${MODEL_CACHE_DIR:-./models}/`, including WhisperX, PyAnnote, sentence-transformers, and OpenSearch neural search models.
+This downloads and verifies the engine's pinned model sets (several GB; transcription, speaker detection, embeddings, reranking, redaction) and the NLTK corpora into `${MODEL_CACHE_DIR:-./models}/`. Every set is ungated: no Hugging Face account or token is needed.
 
 ---
 
@@ -199,7 +186,7 @@ OpenTranscribe uses a layered Docker Compose pattern. Production deployments com
 The base `docker-compose.yml` is combined with `docker-compose.prod.yml` (Docker Hub images and pull
 policies) and, when `NGINX_SERVER_NAME` is set, `docker-compose.nginx.yml` (the HTTPS reverse proxy).
 The one-shot `migrate` service applies database migrations before `backend` and the workers start.
-Hardware overlays (GPU, CPU-only, lite, offline, GPU split, NAS, database roles, monitoring, PKI) are
+Hardware overlays (GPU, CPU-only, lite, offline, NAS, database roles, monitoring, PKI) are
 added by the scripts when their conditions hold; the full table is in
 [Deployment configuration](./deployment-configuration.md), and
 `./opentranscribe.sh compose-files` prints the exact chain your install resolved.
@@ -890,7 +877,6 @@ Generate strong, unique values for each of these:
 | Flower Password | `FLOWER_PASSWORD` | `openssl rand -base64 16` (required in production; a default is refused) |
 | Encryption master key | `ENCRYPTION_KEY` | `openssl rand -hex 32` (never change after first use; it decrypts every secret stored in the database, and a backup is unreadable without it) |
 | Object store encryption key | `MINIO_KMS_SECRET_KEY` | `echo "key:$(openssl rand -base64 32)"` |
-| HuggingFace Token | `HUGGINGFACE_TOKEN` | _(from huggingface.co)_ |
 
 ### Credential Rotation
 

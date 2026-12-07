@@ -413,7 +413,6 @@ curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/s
 
 **Skip Interactive Prompts:**
 ```bash
-export HUGGINGFACE_TOKEN=your_token_here
 export WHISPER_MODEL=base
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
 ```

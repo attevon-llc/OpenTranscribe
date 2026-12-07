@@ -24,8 +24,8 @@ own ``container_name:`` declarations — exactly the names this scenario will tr
 it is both complete (any project) and precise (nothing else).
 
 ⚠️ **An interpolated entry is RESOLVED, not excluded.** The first version of this dropped every
-``${...}`` name on the theory that those workers move with the project — but all three
-gpu-scale/gpu-split entries read ``${COMPOSE_PROJECT_NAME:-opentranscribe}``, so on any stack
+``${...}`` name on the theory that those workers move with the project — but the
+gpu-scale entry reads ``${COMPOSE_PROJECT_NAME:-opentranscribe}``, so on any stack
 that did not set the variable they are named exactly what a stock install creates, and they
 collide. That left 3 of 19 names unguarded. ``${VAR:-default}`` is substituted with its
 default; ``${VAR}`` with no default is dropped, since nothing here can know its value.
@@ -162,7 +162,7 @@ def test_the_derived_name_set_is_real_and_non_trivial():
 
 
 def test_an_interpolated_name_is_resolved_to_its_default_not_dropped(tmp_path: Path):
-    """The gpu-scale/gpu-split workers DO collide, and the first draft could not see them.
+    """The gpu-scale worker DOES collide, and the first draft could not see them.
 
     `container_name: ${COMPOSE_PROJECT_NAME:-opentranscribe}-celery-worker-gpu-scaled`
     resolves to `opentranscribe-celery-worker-gpu-scaled` on any stack that did not set the

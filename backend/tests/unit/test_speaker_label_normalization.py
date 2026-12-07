@@ -14,7 +14,7 @@ import pytest
 from app.services.asr.base import normalize_speaker_label
 from app.services.asr.base import sanitize_provider_error
 from app.services.diarization.base import DiarizationProvider
-from app.services.diarization.local_provider import LocalDiarizationProvider
+from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.pyannote_provider import PyAnnoteCloudDiarizationProvider
 
 
@@ -95,9 +95,9 @@ def test_diarization_provider_normalize_does_not_raise():
     assert _Stub()._normalize_speaker_label("SPEAKER_1") == "SPEAKER_01"
 
 
-def test_local_diarization_provider_normalizes():
-    """`local_provider.py:91` call site — previously raised on every segment."""
-    assert LocalDiarizationProvider()._normalize_speaker_label("SPEAKER_1") == "SPEAKER_01"
+def test_engine_diarization_provider_normalizes():
+    """The engine provider inherits the shared helper — the old call site raised on every segment."""
+    assert EngineDiarizationProvider()._normalize_speaker_label("SPEAKER_1") == "SPEAKER_01"
 
 
 def test_pyannote_cloud_diarization_provider_normalizes():
@@ -111,7 +111,7 @@ def test_asr_and_diarization_hierarchies_agree():
     from app.services.asr.deepgram_provider import DeepgramProvider
 
     asr = DeepgramProvider(api_key="test-key")
-    diar = LocalDiarizationProvider()
+    diar = EngineDiarizationProvider()
     for raw in ("S1", "A", "0", "speaker_0", "spk_3", "Guest-2", "SPEAKER_1", None):
         assert asr._normalize_speaker_label(raw) == diar._normalize_speaker_label(raw)
 
@@ -136,7 +136,7 @@ def test_diarization_sanitize_matches_asr():
 
     msg = "boom Bearer tok dg_key123"
     assert DeepgramProvider(api_key="k")._sanitize_error(msg, "k") == (
-        LocalDiarizationProvider()._sanitize_error(msg, "k")
+        EngineDiarizationProvider()._sanitize_error(msg, "k")
     )
 
 

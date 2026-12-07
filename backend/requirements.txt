@@ -88,7 +88,7 @@ flower==2.2.0
 # security patches through the existing apt-get upgrade step; psycopg2-binary's vendored
 # copy gets neither that upgrade nor a new PyPI release on its own schedule. Needs
 # libpq-dev at BUILD time in every Dockerfile that installs this file (Dockerfile.prod,
-# Dockerfile.lite, Dockerfile.blackwell) and in CI (release-validate.yml, pre-commit.yml);
+# Dockerfile.lite) and in CI (release-validate.yml, pre-commit.yml);
 # the runtime libpq5 is already pulled in transitively by postgresql-client.
 psycopg2==2.9.13
 minio==7.2.20
@@ -110,51 +110,19 @@ cryptography==50.0.2
 pyotp==2.12.1
 qrcode[pil]==8.2
 
-# AI/ML Stack - All cuDNN 9 compatible for CUDA 12.8
-# NumPy 2.x - required by whisperx>=3.7.6
+# Numerics. The engine (ot-engine) runs every model; the backend keeps numpy for vector math
+# (voiceprint cosine, centroids) and no Python ML runtime at all (v0.8.0, plan RF-X).
 # Was capped <2.5.0 because presidio-analyzer declared numpy<2.5.0 (Dependabot PR #949's
 # 2.5.3 was a ResolutionImpossible). Presidio left with v0.8.0 RF-R1; lifting the cap is a
 # separate, measured bump (and dependabot.yml's ignore: goes with it).
 numpy==2.4.6
 
-# PyTorch with CUDA 12.8 support (CVE-2025-32434 fixed in 2.6.0+)
-# 2.11.0 is the newest matched torch/torchaudio pair on the cu128 index (torch has
-# continued past it to 2.12/2.13 on cu129/cu130, but torchaudio stopped releasing
-# at 2.11.0 everywhere - it's in maintenance mode and no longer version-locked to
-# torch, so this is genuinely the latest usable pair without a CUDA index migration).
---extra-index-url https://download.pytorch.org/whl/cu128
-torch==2.11.0
-torchaudio==2.11.0
-# torchcodec is transitive (pyannote.audio asks only for >=0.7.0), so it floated to PyPI's
-# 0.17.0, which is built for CUDA 13 and does not match torch 2.11+cu128 (the libnvrtc.so.13
-# failure app/transcription/audio.py documents). It must track torch, not whisperx: whisperx's
-# `torchcodec<0.8` belongs to its torch~=2.8 pin, which this file overrides (whisperx is
-# installed --no-deps). Measured against CPU torch 2.11.0: torchcodec 0.7.0 fails to load
-# libtorchcodec (ABI mismatch), 0.11.1 imports cleanly. 0.11.1 is also the newest release the
-# cu128 index carries a +cu128 build of, so pip resolves 0.11.1+cu128 here.
-torchcodec==0.11.1
-
 # =============================================================================
-# WhisperX / faster-whisper dependencies (explicit — both are installed with
-# --no-deps from requirements-nodeps.txt, see that file for why)
-# Source: https://github.com/m-bain/whisperx/blob/main/pyproject.toml
+# CPU Whisper (the lightweight-model path, `tasks/transcription/cpu_task.py`): faster-whisper
+# is installed --no-deps from requirements-nodeps.txt, so its dependencies are pinned here.
+# It stays until the engine's native CPU Whisper lands (plan FD-3); no GPU, no CUDA.
 # =============================================================================
-# CTranslate2 - inference engine for Whisper
-# whisperx requires >=4.5.0, faster-whisper requires >=4.0,<5
-# We use >=4.6.0 for cuDNN 9 support (required for CUDA 12.8)
 ctranslate2==4.8.4
-
-# faster-whisper's own dependencies (it's installed --no-deps; see
-# requirements-nodeps.txt): av>=11, tokenizers<1,>=0.13, tqdm (no version
-# constraint upstream). ctranslate2 and huggingface-hub above/below already
-# satisfy its other needs.
-#
-# tokenizers capped by transformers==5.10.4 below, which declares
-# tokenizers<=0.23.0,>=0.22.0 in its own metadata -- `pip install
-# tokenizers==0.23.2 transformers==5.10.4` is a real ResolutionImpossible.
-# Dependabot PR #949 proposed 0.23.2; caught before it reached a built image.
-# Lift together with the transformers pin (dependabot.yml).
-#
 # av held on 18.x, below 19: PyAV 19 removed the `metadata_errors` argument of
 # av.open() (PyAV 19.0.0 changelog, "Removals"), and faster-whisper 1.2.1's
 # decode_audio (the newest release) still passes it, so every transcription fails
@@ -162,125 +130,39 @@ ctranslate2==4.8.4
 # tests/unit/test_av_hold_matches_faster_whisper.py; lift (here, in
 # requirements-ci.txt and .github/dependabot.yml) once faster-whisper drops it.
 av==18.1.1
+# Also imported by app/services/embeddings/truncation.py (token counting).
 tokenizers==0.22.2
 tqdm==4.70.1
-
-# ML/Data processing
-# transformers 5.10+ fixes CVE-2026-4372, CVE-2026-5241 and CVE-2026-9856 (issue #1002).
-# transformers 5.10 needs huggingface-hub>=1.5,<2. whisperx 3.8.6 still declares
-# huggingface-hub<1.0.0, but it is installed --no-deps (requirements-nodeps.txt), so pip
-# never enforces that cap, and the app does not import whisperx at runtime. What matters is
-# what actually runs against hub 1.x: pyannote.audio (fork), faster-whisper and
-# sentence-transformers all load and run on transformers 5.10 + hub 1.x (gliner, which
-# capped transformers<5.17.0, left with v0.8.0 RF-R1). The 1.x client is httpx, not requests, and it has no
-# reset_sessions(): see app/utils/hf_hub_offline.py and services/local_models/downloader.py.
+# faster-whisper's Silero VAD runs on ONNX Runtime; the CPU build is all it needs.
+onnxruntime==1.32.0
 # huggingface-hub is held at 1.17.0, the last release that downloads into the shared
 # `<etag>.incomplete` blob. 1.18+ downloads into a process-unique `<etag>.<rand>.incomplete`
 # and deletes it on failure: no resume, and services/local_models/downloader.bytes_on_disk
 # (the model-download progress bar) cannot see the in-flight file. Moving past 1.17 needs
 # that code adapted first; tests/unit/test_local_model_downloader.py fails on it.
-# Do not move to hub 2.x or transformers 6 without re-running that path (dependabot.yml
-# holds both majors).
-transformers==5.10.4
+# The 1.x client is httpx, not requests, and it has no reset_sessions(): see
+# app/utils/hf_hub_offline.py and services/local_models/downloader.py. Do not move to hub
+# 2.x without re-running that path (dependabot.yml holds the major).
 huggingface-hub==1.17.0
-# Transitive (huggingface_hub, pyannote-pipeline, tldextract, torch, transformers,
-# virtualenv) — pinned after the dependency-parity gate caught the venv and the
-# image resolving different patch releases (issue #492's exact failure mode).
+# Transitive (huggingface_hub) — pinned after the dependency-parity gate caught the venv
+# and the image resolving different patch releases (issue #492's exact failure mode).
 filelock==4.2.12
-# Transitive (huggingface_hub, lightning, pytorch-lightning, torch) — same #492
-# failure mode as filelock above.
+# Transitive (huggingface_hub) — same #492 failure mode as filelock above.
 fsspec==2026.9.0
 # Transitive (aiohttp, yarl) — same #492 failure mode as filelock above.
 multidict==6.9.1
-# pandas is back as a transitive dep of the pyannote fork (pyannote-core,
-# pyannote-database, pyannote-metrics) and whisperx — pinned for the same #492
-# reason as the others above, not a reintroduction of the diarizer's own pandas use
-# (still removed, see app/transcription/diarize_result.py).
-pandas==3.1.1
-# triton removed: openai/triton only needed for torch.compile(backend="inductor") JIT,
-# which is opt-in and not on the production path (Phase 6.1). Saves ~540 MB.
-
-# ONNX Runtime — Phase 6.2. Serves pyannote segmentation + WeSpeaker backbone
-# via ORT sessions when PYANNOTE_USE_ONNX=1. onnxruntime-gpu includes CUDA EP
-# (and TensorrtExecutionProvider when ENABLE_TENSORRT=1 per Phase 6.3).
-# ~350 MB install footprint, CUDA-bundled. onnx needed at export time only.
-onnx==1.23.2
-# Pinned to the validated version (1.27.0) so --no-cache container builds and venv
-# setups are reproducible — an unpinned >= floor could resolve a newer release with
-# a different bundled CUDA at build time. Both lines pin the same version so the
-# non-Linux/non-x86_64 CPU fallback below stays in lockstep with the GPU build.
-#
-# Nothing else in this file may depend on plain `onnxruntime` without a platform
-# marker: pip installs both packages side by side when something does (they write
-# into the same `onnxruntime/` import namespace, and whichever installs last wins
-# — silently dropping CUDAExecutionProvider). faster-whisper has an unconditional
-# `onnxruntime` dependency upstream, which is exactly why it is installed with
-# --no-deps from requirements-nodeps.txt instead of from this file.
-onnxruntime-gpu==1.32.0; sys_platform == 'linux' and platform_machine == 'x86_64'
-onnxruntime==1.32.0; sys_platform != 'linux' or platform_machine != 'x86_64'
-
-# diar-native model export (issue #654). `diar-server provision-models` embeds its own
-# export scripts in the binary, but not the packages those scripts import — these are
-# the three this image was missing. Measured: 483,882,939 bytes exported in 137 s.
-#
-# onnxSLIM, not onnxSIM. onnxsim publishes no CPython 3.13 wheel at any version and is
-# a C++ extension, so it cannot build here; the exporter falls back to onnxslim, which
-# is numerically bit-exact but emits a differently-shaped graph. Which one ran is
-# recorded in the marker's `toolchain.folder`, and a mismatch against a directory folded
-# with onnxsim is NOT corruption.
-#
-# ⚠️ onnxconverter-common is the one whose absence is invisible: without it the gender
-# classifier silently exports at fp32 (379 MB instead of 189 MB, ~500 MiB more VRAM)
-# and NOTHING errors. The marker's `toolchain.gender_precision` is the only signal, and
-# backend/tests asserts it is "fp16" for exactly this reason.
-onnxscript==0.7.2
-onnxslim==0.1.99
-onnxconverter-common==1.16.0
-# NOTE: `tensorrt` was added during Phase 6.3 spike but removed 2026-04-23.
-# ORT's TensorrtExecutionProvider hit rebuild storms on pyannote's variable
-# input shapes — 2 min CPU saturation, 0% GPU usage, no inference. Microbench
-# showed 2x on embedding ResNet at fixed shapes, but the E2E pipeline emits
-# many shape variations which triggered per-shape engine rebuilds.
-# See docs/upstream-patches/phase-6-3-{spike,shape-profile,torch-compile}-*.md
-# Re-add only with pad-to-fixed-shape at the embedding call site, or when
-# moving to direct TensorRT builder API (not via ORT EP).
-
-# PyAnnote v4 - GPU-optimized fork with 1.28x speedup and 66% VRAM reduction
-# Fork: https://github.com/davidamacey/pyannote-audio/tree/gpu-optimizations
-# Upstream PR pending: https://github.com/pyannote/pyannote-audio
-# When merged upstream, switch back to: pyannote.audio>=4.x.x
-#
-# Pinned to a COMMIT, not the branch. `@gpu-optimizations` is a version specifier that
-# resolves to whatever the branch head is at build time — the same unpinned drift as a
-# `>=` floor (#492), just harder to see, because the line looks specific. Two builds a
-# week apart would silently ship different diarization code from an identical file. This
-# also replaces the "cache-bust tag" comment that used to sit here: a comment edit forced
-# a rebuild but could not say WHICH fork commit you got. The SHA does both.
-# To take a new fork commit, update this SHA deliberately, in its own commit, so the
-# change appears in a PR diff — and update Dockerfile.blackwell, which installs the same
-# fork separately.
-# Currently e3924b4fc == gpu-optimizations @ 2026-09-27 (CPU-only empty_cache fix, #1007).
-pyannote.audio @ git+https://github.com/davidamacey/pyannote-audio.git@e3924b4fc8167dd26a3b62b8a3e2e04fb87ca3c8
-# Required by pyannote/embedding model checkpoint (pickle dependency)
-omegaconf==2.4.0
-
-# NOTE: whisperx (version pinned in requirements-nodeps.txt) is installed separately
-# with --no-deps to keep our version pins in requirements.txt authoritative
 # =============================================================================
 
 # Supporting libraries
 ffmpeg-python==0.2.0
 global-gender-predictor==0.0.5
-sentencepiece==0.2.3
 psutil==7.2.2
 pyexiftool==0.5.6
 # [default] extras: mutagen (metadata), pycryptodomex (stream decryption),
 # websockets (WS-based extractors), brotli (compressed responses), certifi (SSL)
 yt-dlp[default]==2026.10.26
 
-# Semantic search and NLP
-sentence-transformers==5.7.0  # For semantic search embeddings (all-MiniLM-L6-v2)
-# Required by whisperx>=3.7.6, also for SnowballStemmer.
+# NLTK: Snowball stemming, stopwords and Punkt sentence splitting (search and chat).
 # 3.10.4 fixes GHSA-j456-xh4h-cpf2 (HIGH; WekaClassifier model path, which this app never
 # uses -- the bump is for the release scan gate and for the pathsec work that came with it).
 # ⚠️ 3.10.4 ALSO refuses a data directory or corpus file that is group/world-writable or
@@ -371,13 +253,10 @@ msal==1.39.0
 # ⚠️ This list is NOT the full transitive closure. It is the set that demonstrably
 # drifted. A package that starts drifting later belongs here too; the check that
 # finds it is a `pip freeze` diff of a fresh venv against a fresh image.
-cuda-pathfinder==1.8.4     # via cuda-bindings
 botocore==1.44.6          # via boto3 — drifted 1.43.74 (venv) vs 1.43.75 (image), 2026-08-20
 annotated-doc==0.0.6       # via fastapi — drifted 0.0.5 (venv) vs 0.0.6 (image), 2026-11-12
 packaging==26.4            # via many; the dev pin and the mypy hook mirror it, so prod pins the same release (2026-11-27)
 markdown-it-py==4.3.0      # via rich — drifted 4.2.0 (venv) vs 4.3.0 (image), 2026-11-12
-pyannote-database==6.2.0   # via pyannote.audio — drifted 6.1.1 (venv) vs 6.2.0 (image), 2026-11-12
-threadpoolctl==3.8.0       # via scikit-learn — drifted 3.7.0 (venv) vs 3.8.0 (image), 2026-11-12
 typing-inspection==0.4.5   # via pydantic — drifted 0.4.4 (venv) vs 0.4.5 (image), 2026-11-12
 xmlsec==1.3.18             # via python3-saml — drifted 1.3.17 (venv) vs 1.3.18 (image), 2026-11-12
 humanize==4.17.0          # via flower — drifted 4.16.0 (venv) vs 4.17.0 (image), 2026-11-12
@@ -392,7 +271,7 @@ cython==3.3.1              # via meeteval — drifted 3.2.9 (venv) vs 3.3.0 (ima
 lxml==6.1.3                # via python3-saml, xmlsec — drifted 6.1.1 (venv) vs 6.1.2 (image), 2026-08-23
 # typer is capped BELOW 0.26 by huggingface-hub==1.17.0 (Requires-Dist: typer<0.26.0,>=0.20.0), so
 # 0.25.1 is the highest that resolves. 0.27.x made this file uninstallable (ResolutionImpossible).
-typer==0.25.1              # via huggingface-hub, transformers
+typer==0.25.1              # via huggingface-hub
 httpcore2==2.16.2          # via httpx2
 httpx2==2.16.2             # via openai
 google-api-core==2.44.0    # via google-cloud-speech — drifted 2.34.0 (venv) vs 2.35.0 (image), 2026-08-25
@@ -403,24 +282,20 @@ mmh3==5.3.1                # via imohash — drifted 5.2.1 (venv) vs 5.3.0 (imag
 pyspnego==0.12.4           # via smbprotocol — drifted 0.12.1 (venv) vs 0.12.2 (image), 2026-08-26
 idna==3.20                 # via requests, httpx, anyio, yarl
 argon2-cffi-bindings==26.2.0  # via argon2-cffi — drifted 25.1.0 (venv) vs 26.1.0 (image), 2026-08-21
-protobuf==7.36.2           # via grpcio-status, onnx, opensearch-protobufs — drifted 7.35.1 (venv) vs 7.36.0 (image), 2026-08-21
-narwhals==2.29.0           # via altair/plotly family — drifted 2.24.0 (venv) vs 2.25.0 (image), 2026-08-21
-scipy==1.18.1              # via scikit-learn, librosa — drifted 1.18.0 (venv) vs 1.18.1 (image), 2026-08-21
+protobuf==7.36.2           # via grpcio-status, opensearch-protobufs — drifted 7.35.1 (venv) vs 7.36.0 (image), 2026-08-21
+scipy==1.18.1              # imported by tasks/transcription/waveform_generator.py (resample_poly) — drifted 1.18.0 (venv) vs 1.18.1 (image), 2026-08-21
 click==8.5.1                # via uvicorn/celery — drifted 8.4.2 (venv) vs 8.5.0 (image), 2026-08-27
-grpcio==1.85.3             # via google-cloud-speech, opensearch-protobufs, opentelemetry-exporter-otlp-proto-grpc — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
+grpcio==1.85.3             # via google-cloud-speech, opensearch-protobufs — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
 grpcio-status==1.85.3      # imported by app/engine_client/errors.py; via google-api-core[grpc] — drifted 1.83.0 (venv) vs 1.83.1 (image), 2026-08-31
-kiwisolver==1.5.1          # via matplotlib — drifted 1.5.0 (venv) vs 1.5.1 (image), 2026-08-31
-regex==2026.11.19           # via nltk, transformers — drifted 2026.7.19 (venv) vs 2026.8.31 (image), 2026-08-31
+regex==2026.11.19           # via nltk — drifted 2026.7.19 (venv) vs 2026.8.31 (image), 2026-08-31
 wcwidth==0.9.4             # via prompt-toolkit — drifted 0.8.2 (venv) vs 0.8.3 (image), 2026-08-31
 wrapt==2.5.2               # via Deprecated, smart-open — drifted 2.3.0 (venv) vs 2.4.0 (image), 2026-08-31
 # joblib 1.6.0 added cloudpickle as a hard dependency; 1.5.3 had none. So this pair
 # drifted in BOTH ways at once — a version mismatch on joblib, and a package the image
 # had that the venv had never heard of. cloudpickle is pinned in its own right rather
 # than left to arrive with joblib, so a later joblib bump cannot silently move it.
-joblib==1.6.0              # via nltk, scikit-learn — drifted 1.5.3 (venv) vs 1.6.0 (image), 2026-08-31
-ml-dtypes==0.7.0          # via onnx, onnx-ir, onnxscript, onnxslim — drifted 0.6.0 (venv) vs 0.7.0 (image), 2026-11-27
-optuna==5.1.0             # via pyannote-pipeline — drifted 5.0.0 (venv) vs 5.1.0 (image), 2026-11-27
-pyyaml==6.0.4             # via huggingface_hub, transformers, omegaconf and others — drifted 6.0.3 (venv) vs 6.0.4 (image), 2026-11-27
+joblib==1.6.0              # via nltk — drifted 1.5.3 (venv) vs 1.6.0 (image), 2026-08-31
+pyyaml==6.0.4             # via huggingface_hub and others — drifted 6.0.3 (venv) vs 6.0.4 (image), 2026-11-27
 cloudpickle==3.1.3         # via joblib — image-only (venv's joblib 1.5.3 did not require it), 2026-08-31
 
 # Transitive pins - the second drift sweep, 2026-10-28
@@ -433,7 +308,6 @@ billiard==4.3.2            # via celery
 brotli==1.2.1              # via yt-dlp[default]
 charset-normalizer==3.5.2  # via requests
 click-repl==0.4.1          # via celery
-cuda-bindings==12.9.10     # via torch
 deprecated==3.0.1          # via limits, opentelemetry-api
 dnspython==2.9.2           # via email-validator
 hf-xet==1.8.0              # via huggingface-hub
@@ -441,32 +315,17 @@ httptools==0.9.0           # via uvicorn[standard]
 jiter==0.19.0              # via openai
 mako==1.4.3                # via alembic
 markupsafe==3.0.4          # via jinja2, mako
-networkx==3.7              # via torch
-onnx-ir==1.1.0             # via onnxscript
-opentelemetry-api==1.45.2  # via opentelemetry-sdk, google-api-core, pyannote.audio
-opentelemetry-sdk==1.45.2  # via opentelemetry-exporter-otlp-proto-*, pyannote.audio
-opentelemetry-proto==1.45.2  # via opentelemetry-exporter-otlp-proto-*
-opentelemetry-semantic-conventions==0.66b2  # via opentelemetry-sdk
-opentelemetry-exporter-otlp==1.45.2  # via pyannote.audio
-opentelemetry-exporter-otlp-common==0.66b2  # via opentelemetry-exporter-otlp-proto-* (new in 1.45; image-only until the venv was re-resolved)
-opentelemetry-exporter-http-transport==0.66b2  # via opentelemetry-exporter-otlp-proto-http (same)
-opentelemetry-exporter-otlp-proto-common==1.45.2  # via opentelemetry-exporter-otlp-proto-grpc, -http
-opentelemetry-exporter-otlp-proto-grpc==1.45.2  # via opentelemetry-exporter-otlp
-opentelemetry-exporter-otlp-proto-http==1.45.2  # via opentelemetry-exporter-otlp
-pyannote-core==6.1.0       # via pyannote.audio, pyannote.metrics, pyannote.pipeline
-pyannote-metrics==4.2.0    # via pyannote.audio
-pyannote-pipeline==4.1.0   # via pyannote.audio
+opentelemetry-api==1.45.2  # via google-api-core
 pyasn1==0.6.5              # via ldap3, pyasn1-modules
 pycparser==3.12            # via cffi
 pycryptodome==4.5.0        # via minio
 pycryptodomex==3.24.2      # via yt-dlp[default]
 pyjwt==2.15.1              # via msal
-pyparsing==3.3.3           # via matplotlib
 pytz==2026.6               # via flower
 s3transfer==0.19.3         # via boto3
 tornado==6.6.1               # via flower
 truststore==0.10.5         # via httpx2, httpcore2
-tzdata==2026.6             # via kombu
+tzdata==2026.6             # zoneinfo data for tasks/cleanup.py and schemas/admin.py (kombu on Windows)
 tzlocal==5.4.5             # via celery
 uvloop==0.23.0             # via uvicorn[standard]
 watchfiles==1.3.0          # via uvicorn[standard]

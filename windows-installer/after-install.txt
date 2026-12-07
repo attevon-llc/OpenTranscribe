@@ -20,7 +20,6 @@ GETTING STARTED:
 
 FIRST TIME SETUP:
 
-- Configure your HuggingFace token in Settings (required for speaker diarization)
 - Customize transcription settings (language, model options)
 - Set up LLM providers for AI summarization (optional)
 

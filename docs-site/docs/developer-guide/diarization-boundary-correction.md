@@ -189,8 +189,6 @@ Key functions:
   inventory, with the optimal hyp→ref label permutation (`linear_sum_assignment`).
 - `count_bleed_islands(ref_seq, hyp_seq, max_island=3)` — the direct bug signature: spurious
   wrong-speaker islands flanked by the same correct speaker. Plus `island_histogram()`.
-- `categorize_errors(...)` — splits per-word errors into **boundary** (the smoother's
-  target) vs **interior / backchannel-absorption** (the acoustic re-check's target).
 - `der(...)` — Diarization Error Rate via `pyannote.metrics` (cross-check).
 - `cpwer(...)` — concatenated min-permutation WER via `meeteval` (cross-check).
 - `boundary_prf(...)`, `speaker_count_match(...)`, and `paired_bootstrap_wser(...)` for a

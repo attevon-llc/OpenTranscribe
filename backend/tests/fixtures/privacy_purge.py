@@ -283,7 +283,7 @@ def auto_accept_through_the_matcher(gov, owner, speaker: Speaker, profile: Speak
         patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),
         patch("app.tasks.rename_propagation_task.propagate_speaker_rename.delay"),
     ):
-        SpeakerMatchingService(gov.db, None).process_speaker_embeddings_native(
+        SpeakerMatchingService(gov.db).process_speaker_embeddings_native(
             media_file_id=int(speaker.media_file_id),
             user_id=int(owner.id),
             native_embeddings={int(speaker.id): np.ones(256, dtype=np.float32) / 16.0},

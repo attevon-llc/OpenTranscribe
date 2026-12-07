@@ -7,7 +7,6 @@ from typing import Any
 import numpy as np
 from opensearchpy.exceptions import OpenSearchException
 
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
@@ -29,26 +28,6 @@ if TYPE_CHECKING:
     from app.services.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
-
-
-def largest_recluster_partition(self: "SpeakerClusteringService", user_id: int) -> int:
-    """Size of the largest similarity matrix ``batch_recluster`` would build.
-
-    Mirrors Phase 2's input (the user's speakers without a profile) and its
-    tenant partitioning (the speaker's file organization), counted in SQL so a
-    dispatcher can route by it without loading embeddings. An upper bound: a
-    speaker with no stored embedding is counted but dropped by the service.
-    """
-    from sqlalchemy import func
-
-    counts = (
-        self.db.query(func.count(Speaker.id))
-        .join(MediaFile, MediaFile.id == Speaker.media_file_id)
-        .filter(Speaker.user_id == user_id, Speaker.profile_id.is_(None))
-        .group_by(MediaFile.organization_id)
-        .all()
-    )
-    return max((int(c) for (c,) in counts), default=0)
 
 
 def _progress_reporter(progress_callback: Any | None) -> Report:

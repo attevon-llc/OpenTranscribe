@@ -47,8 +47,6 @@ scrape_configs:
           - celery-embedding-worker:9808
           - celery-cloud-asr-worker:9808
           - celery-redaction:9808
-          - celery-worker-gpu-transcribe:9808
-          - celery-worker-gpu-diarize:9808
         labels:
           service: celery-worker
 

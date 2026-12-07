@@ -67,7 +67,7 @@ def _build(result):
 )
 def test_a_cloud_plan_never_falls_back(outcome):
     from app.tasks.transcription.core import CloudASRUnusableError
-    from app.tasks.transcription.core import _cloud_asr_provider_or_none
+    from app.tasks.transcription.core import _cloud_asr_provider
 
     plan = make_plan("cloud_speakers", "provider")  # plans deepgram
     with (
@@ -75,31 +75,37 @@ def test_a_cloud_plan_never_falls_back(outcome):
         patch("app.services.asr.factory.ASRProviderFactory.create_for_user", _build(outcome)),
         pytest.raises(CloudASRUnusableError) as failed,
     ):
-        _cloud_asr_provider_or_none(1, plan)
+        _cloud_asr_provider(1, plan)
 
     assert str(failed.value) == CLOUD_ASR_UNUSABLE_MESSAGE
 
 
 def test_the_planned_provider_is_returned():
     """Control: the provider the plan names builds, and is what the stage transcribes with."""
-    from app.tasks.transcription.core import _cloud_asr_provider_or_none
+    from app.tasks.transcription.core import _cloud_asr_provider
 
     built = _Provider("deepgram")
     with (
         patch(f"{_CORE}.session_scope", _no_session),
         patch("app.services.asr.factory.ASRProviderFactory.create_for_user", _build(built)),
     ):
-        assert _cloud_asr_provider_or_none(1, make_plan("cloud_speakers", "provider")) is built
+        assert _cloud_asr_provider(1, make_plan("cloud_speakers", "provider")) is built
 
 
-def test_a_local_plan_builds_no_provider():
-    from app.tasks.transcription.core import _cloud_asr_provider_or_none
+def test_a_local_plan_is_refused_without_building_a_provider():
+    """A message queued before the engine became the only local route fails like an unusable
+    cloud plan; a re-run dispatches it to the engine."""
+    from app.tasks.transcription.core import CloudASRUnusableError
+    from app.tasks.transcription.core import _cloud_asr_provider
 
     def _must_not_build(user_id, db):
         raise AssertionError("built a provider for a local plan")
 
-    with patch("app.services.asr.factory.ASRProviderFactory.create_for_user", _must_not_build):
-        assert _cloud_asr_provider_or_none(1, make_plan("local_gpu", "provider")) is None
+    with (
+        patch("app.services.asr.factory.ASRProviderFactory.create_for_user", _must_not_build),
+        pytest.raises(CloudASRUnusableError),
+    ):
+        _cloud_asr_provider(1, make_plan("local_gpu", "provider"))
 
 
 def test_the_failure_is_a_permanent_configuration_error_with_a_fixed_sentence():
@@ -122,7 +128,7 @@ def test_a_saved_key_that_no_longer_decrypts_fails_the_run(
     """The degrade path end to end: the active Deepgram config's key cannot be decrypted, so
     the factory falls back to local (full) or refuses local (lite). Either way: fail."""
     from app.tasks.transcription.core import CloudASRUnusableError
-    from app.tasks.transcription.core import _cloud_asr_provider_or_none
+    from app.tasks.transcription.core import _cloud_asr_provider
 
     @contextmanager
     def _bridged():
@@ -151,7 +157,7 @@ def test_a_saved_key_that_no_longer_decrypts_fails_the_run(
         patch(f"{_CORE}.session_scope", _bridged),
         pytest.raises(CloudASRUnusableError),
     ):
-        _cloud_asr_provider_or_none(normal_user.id, make_plan("cloud_speakers", "provider"))
+        _cloud_asr_provider(normal_user.id, make_plan("cloud_speakers", "provider"))
 
 
 # --- the stage: nothing is transcribed, the file fails with the sentence ------------------------

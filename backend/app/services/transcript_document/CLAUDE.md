@@ -45,7 +45,7 @@ Turns one transcript into a `.docx` or `.pdf` with numbered lines, so a place ca
   has it; a transcript page does not). The CJK face comes from the language region (SC/TC/JP/KR),
   collection index chosen per region.
 - **Fonts are a deployment fact.** `DOCUMENT_FONT_DIR` (`/usr/share/fonts/opentranscribe`) is filled by
-  the `fonts` stage of `Dockerfile.prod`/`.lite`/`.blackwell`, pinned by SHA-256
+  the `fonts` stage of `Dockerfile.prod`/`.lite`, pinned by SHA-256
   (`backend/third_party/fonts/SHA256SUMS`). A missing face raises `FontsUnavailableError` ->
   `fonts_unavailable`, never a fontless PDF. The count of missing glyphs is logged, never the
   characters (the fpdf logger is silenced: it prints them). A DOCX names the fonts and never

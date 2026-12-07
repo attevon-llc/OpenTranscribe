@@ -1,13 +1,13 @@
 """The app's two speaker-placement rules, restated in numpy over bank vectors (plan rows X-2, X-4).
 
-Neither rule can be imported on the host (they live behind ``app.services.clustering`` and torch),
-so each is restated here from its source and pinned by tests:
+Neither v0.7.0 rule can be imported on the host any more (the batch rule now runs in the engine's
+``Embed.Cluster``), so each is restated here from its v0.7.0 source and pinned by tests:
 
-* **Batch rule** (``compute_similarity_groups`` in ``backend/app/services/clustering/similarity.py``):
+* **Batch rule** (v0.7.0's ``compute_similarity_groups``, ``services/clustering/similarity.py``):
   unit-normalise, full cosine similarity matrix, ``dist = clip(1 - sim, 0, 2)``, scipy
   ``linkage(method="complete")``, ``fcluster(t = 1 - threshold, criterion="distance")``. v0.7.0
   computed the matrix in float32 on the CPU below 500 speakers and in **float16 on the GPU from
-  500 up** (``queues.SPEAKER_CLUSTERING_GPU_MIN_SPEAKERS``); ``precision="fp16"`` emulates the
+  500 up** (v0.7.0's ``SPEAKER_CLUSTERING_GPU_MIN_SPEAKERS``); ``precision="fp16"`` emulates the
   second on the CPU: half-precision normalisation, a half-precision product accumulated in float32
   (cuBLAS half GEMM with a float32 compute type) and rounded to half. The emulation is an
   assumption about the accumulator width, so the result bounds the effect and does not reproduce a

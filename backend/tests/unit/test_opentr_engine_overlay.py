@@ -158,7 +158,7 @@ def test_every_caller_reaches_the_engine_with_the_secret() -> None:
         assert env["DIAR_NATIVE_URL"] == "http://ot-engine:8710", name
         assert env["OT_ENGINE_INTERNAL_SECRET_FILE"] == "/run/secrets/ot_engine_internal_secret"
     # The workers that hand the engine a WAV share the diar/ namespace of pipeline_scratch.
-    for name in ("celery-worker", "celery-worker-gpu-scaled", "celery-worker-gpu-diarize"):
+    for name in ("celery-worker", "celery-worker-gpu-scaled"):
         assert _env(callers[name])["DIAR_NATIVE_SHARED_DIR"] == "/scratch/opentranscribe/diar"
 
 

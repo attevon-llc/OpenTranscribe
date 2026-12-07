@@ -414,7 +414,7 @@ phase_03_pin_local_image() {
     model_cache_dir=$(awk -F= '/^MODEL_CACHE_DIR=/{print $2; exit}' "$target/.env")
     [[ -z "$model_cache_dir" || "$model_cache_dir" == "./models" ]] && model_cache_dir="$target/models"
     [[ "$model_cache_dir" != /* ]] && model_cache_dir="$target/${model_cache_dir#./}"
-    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,sentence-transformers,diar-native,engine}
+    mkdir -p "$model_cache_dir"/{huggingface,nltk_data,engine}
 
     # In hub mode (USE_HUB_IMAGES=true) we intentionally skip the shared cache
     # so models download from HuggingFace exactly as a fresh user would experience.
@@ -437,30 +437,21 @@ phase_03_pin_local_image() {
         # the downloader, and filling it from the live cache would hide it.
         gr_log "seeding model cache from Scenario D's cold download ($OT_COLD_CACHE_SEED) …"
         mc_seed_cache "$OT_COLD_CACHE_SEED" "$model_cache_dir" \
-            huggingface torch nltk_data sentence-transformers diar-native engine
+            huggingface nltk_data engine
         echo "cold-download:$OT_COLD_CACHE_SEED" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from the cold-cache downloader run"
     elif [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
-        # Repair the SHARED cache first (issue: it had no `diar-native` for four weeks while
-        # this scenario asked for one and reported "model cache seeded"). Only test-upgrade.sh
-        # could top it up before, so whichever scenario ran first here paid a full ONNX export
-        # at first backend boot — over the network, on the exact path this pre-seeding exists
-        # to remove. Deliberately inside this branch, not above it: hub mode leaves the cache
-        # empty ON PURPOSE, to rehearse the fresh-user download path.
+        # Repair the SHARED cache first (it once lacked a subdirectory this scenario asked for
+        # and reported "model cache seeded"). Deliberately inside this branch, not above it: hub
+        # mode leaves the cache empty ON PURPOSE, to rehearse the fresh-user download path.
         mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
-            huggingface torch nltk_data sentence-transformers pyannote diar-native engine
+            huggingface nltk_data engine
         gr_log "seeding model cache from shared cache …"
         # Hardlinks for the big trees; a real copy for nltk_data (nltk >=3.10
-        # pathsec refuses multiply-linked files) and for diar-native (its
-        # provisioning step can rewrite the exported .onnx/.npy files in
-        # place — issue #670). See lib/model-cache.sh for both stories.
-        # diar-native is included here so this scenario proves the FAST path
-        # (weights already present) rather than always paying for — and
-        # depending on the reliability of — a live HuggingFace export at
-        # backend startup; ac_diar_engine_verdict below is what actually
-        # proves diarization worked, seeded or not.
+        # pathsec refuses multiply-linked files) and for engine (the engine
+        # rewrites files under it in place). See lib/model-cache.sh for both stories.
         mc_seed_cache "$shared_cache" "$model_cache_dir" \
-            huggingface torch nltk_data sentence-transformers pyannote diar-native engine
+            huggingface nltk_data engine
         echo "shared-warm:$shared_cache" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from $shared_cache"
     else
@@ -578,10 +569,10 @@ phase_04_start_stack() {
     #
     # It is also deliberately NOT a hand-built `docker compose -f ... up -d`. That is
     # what this used to be, and it made `get_compose_files()` — the shipped selector for
-    # GPU vs Blackwell vs CPU-only, nginx and the scheduled-backup overlay — dead code
+    # GPU vs CPU-only, nginx and the scheduled-backup overlay — dead code
     # at rehearsal time, along with `fix_model_cache_permissions` and the first-run MinIO
     # KMS guard that `start` also runs. release-manifest.txt's header records what that
-    # costs: a Blackwell fresh install silently ran the wrong image and no rehearsal
+    # costs: a fresh install silently ran a different overlay set and no rehearsal
     # could have seen it. Full write-up: REHEARSAL_ALIGNMENT_PLAN.md finding A.
     #
     # Rehearsal-specific setup (image-tag pin, pull_policy, labels, seeded model cache)

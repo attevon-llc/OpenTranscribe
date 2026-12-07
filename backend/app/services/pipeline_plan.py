@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING
 from typing import Literal
 
 from app.core.queues import CeleryQueues
-from app.core.queues import gpu_preferred_queue
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,7 +33,7 @@ TranscriptionEngine = Literal["local_gpu", "local_cpu", "cloud"]
 DiarizationEngine = Literal["asr", "local", "pyannote_ai", "asr_config", "off"]
 Execution = Literal[
     "inline_asr",  # the cloud ASR call returns the speakers itself
-    "inline_local",  # the local engine diarizes inside the GPU task
+    "inline_local",  # ot-engine diarizes inside the engine job
     "parallel_cloud",  # cloud ASR + a cloud diarizer in one cloud-asr task
     "post_stage_local",  # rediarize after transcription, on this server
     "post_stage_cloud",  # rediarize after transcription, by a cloud diarizer
@@ -157,12 +156,10 @@ class PlanInputs:
     asr_timing: Timing
     diarization_source: str  # after the #1109 lock and a per-file "skip"
     source_locked: bool = False
-    diarizer_backend: str = "native"  # engine.diarizer_backend (admin choice)
     has_pyannote_key: bool = False
     pyannote_model: str | None = None
     diarization_config: DiarizerConfigInfo | None = None  # asr_config only
     cpu_whisper_model: str | None = None  # per-file lightweight model -> local_cpu
-    gpu_split: bool = False
     #: The admin's cloud-provider allow-list (``services/asr_provider_policy``), already
     #: resolved for this user: ``False`` only for a plain user whose ACTIVE config names a
     #: provider the administrator has not enabled. The environment default is never blocked.
@@ -254,11 +251,12 @@ def post_stage_engine(engine: str) -> PostStageEngine:
 
 
 def post_stage_queue(engine: str, deployment_mode: str | None = None) -> str:
-    """Where a post stage runs: this server's engine prefers a GPU, a vendor is I/O only.
+    """Where a post stage runs: this server's engine on ``engine``, a vendor on ``cloud-asr``.
 
-    A cloud detector never holds a GPU slot while it waits on the vendor. Lite has no
-    local speaker detection (#1228), so there is no queue for this server's engine there:
-    asking for one is refused rather than routed to the CPU worker.
+    Neither holds a GPU slot: the engine runs the models and a vendor does the work remotely,
+    so both are I/O-bound waits. Lite has no local speaker detection (#1228), so there is no
+    queue for this server's engine there: asking for one is refused rather than routed to the
+    CPU worker.
 
     Raises:
         PipelinePlanRefusedError: this server's engine on a lite deployment.
@@ -270,7 +268,7 @@ def post_stage_queue(engine: str, deployment_mode: str | None = None) -> str:
 
         code = "local_diarization_unavailable"
         raise PipelinePlanRefusedError(code, ISSUE_MESSAGES[code])
-    return gpu_preferred_queue(deployment_mode)
+    return CeleryQueues.ENGINE
 
 
 def _is_lite(deployment_mode: str | None) -> bool:
@@ -284,9 +282,9 @@ def _is_lite(deployment_mode: str | None) -> bool:
 LOCAL_EXECUTIONS: frozenset[str] = frozenset({"inline_local", "post_stage_local"})
 
 
-def _local_hints(diarizer_backend: str) -> frozenset[SpeakerHint]:
-    # The diar-native engine runs community-1 auto speaker counting and drops the hints.
-    return ALL_HINTS if diarizer_backend == "pyannote" else frozenset()
+#: This server's detector: ``ot-engine`` runs community-1 auto speaker counting and drops the
+#: speaker-count hints.
+LOCAL_DIARIZER = "ot-engine"
 
 
 def _diarization_engine(
@@ -347,7 +345,7 @@ def _diarizer_identity(
     if engine == "asr":
         return i.asr_provider, i.asr_model, i.asr_speaker_hints
     if engine == "local":
-        return i.diarizer_backend, None, _local_hints(i.diarizer_backend)
+        return LOCAL_DIARIZER, None, frozenset()
     if engine == "pyannote_ai":
         return PYANNOTE_AI, i.pyannote_model, ALL_HINTS
     cfg = i.diarization_config
@@ -362,10 +360,8 @@ def _queues(
     """``(transcription queue, diarization queue)``."""
     if execution in ("inline_asr", "parallel_cloud", "post_stage_cloud"):
         d_queue: str | None = CeleryQueues.CLOUD_ASR
-    elif execution == "inline_local":
-        d_queue = CeleryQueues.GPU_DIARIZE if i.gpu_split else CeleryQueues.GPU
-    elif execution == "post_stage_local":
-        d_queue = gpu_preferred_queue(i.deployment_mode)
+    elif execution in ("inline_local", "post_stage_local"):
+        d_queue = CeleryQueues.ENGINE
     else:
         d_queue = None
 
@@ -373,10 +369,7 @@ def _queues(
         return CeleryQueues.CPU_TRANSCRIBE, d_queue
     if transcription == "cloud":
         return CeleryQueues.CLOUD_ASR, d_queue
-    # The split topology only diarizes inline; a post stage must not be routed into the
-    # transcribe-only worker, which forwards to the local diarizer.
-    split = i.gpu_split and not execution.startswith("post_stage")
-    return (CeleryQueues.GPU_TRANSCRIBE if split else CeleryQueues.GPU), d_queue
+    return CeleryQueues.ENGINE, d_queue
 
 
 def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
@@ -457,7 +450,7 @@ def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
         speaker_id=SpeakerIdStep(
             runs=id_execution != "none",
             where="server",
-            backend=i.diarizer_backend,
+            backend=LOCAL_DIARIZER,
             execution=id_execution,
             queue=CeleryQueues.CPU if id_execution == "embedding_stage" else None,
         ),

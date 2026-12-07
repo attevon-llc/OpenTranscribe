@@ -9,7 +9,7 @@ below; a ``--fresh`` stack's from ``scripts/lib/fresh-synonyms.sh``
 (``test_fresh_synonyms_dir_isolation.py``).
 
 Each script here lays out the model-cache directories a deployment mounts. The check is that
-the synonyms directory is created on the same ``mkdir`` path as ``sentence-transformers``, its
+the synonyms directory is created on the same ``mkdir`` path as ``huggingface``, its
 sibling bind source, so a new installer that copies one list cannot silently drop the other.
 """
 
@@ -41,13 +41,11 @@ def _mkdir_text(path: str) -> str:
 @pytest.mark.parametrize("path", PROVISIONING_SCRIPTS)
 def test_the_synonyms_bind_source_is_created_beside_the_model_cache(path: str):
     mkdirs = _mkdir_text(path)
-    assert "sentence-transformers" in mkdirs, (
-        f"{path} no longer lays out the model cache; update this list"
-    )
+    assert "huggingface" in mkdirs, f"{path} no longer lays out the model cache; update this list"
     assert "opensearch-synonyms" in mkdirs, f"{path} never creates models/opensearch-synonyms"
 
 
 def test_setup_checks_the_synonyms_directory_is_writable():
     source = (REPO_ROOT / "setup-opentranscribe.sh").read_text()
-    check = next(line for line in source.splitlines() if "-w models/sentence-transformers" in line)
+    check = next(line for line in source.splitlines() if "-w models/huggingface" in line)
     assert "-w models/opensearch-synonyms" in check

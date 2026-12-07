@@ -16,8 +16,6 @@ Options:
     lite           Build and push only the lite/CPU backend image (amd64 + arm64)
     frontend       Build and push only frontend image
     docs           Build and push only docs image (nginx:alpine + Docusaurus static)
-    blackwell      Build and push Blackwell backend image (arm64, GPU-generation-gated,
-                   never included by all/auto — see build_backend_blackwell)
     all            Build and push backend, lite, frontend, and docs (default)
     auto           Auto-detect changes and build only changed components
     scan           Security scan only (pull latest images, scan, push reports)

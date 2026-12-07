@@ -23,10 +23,11 @@ import app.tasks.transcription.dispatch as dispatch_module
 from app.core.constants import DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD
 from app.core.constants import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY
 from app.core.queues import CPUPriority
-from app.core.queues import GPUPriority
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 from tests.fixtures.ws_handshake import make_user
+
+pytestmark = pytest.mark.usefixtures("engine_deployed")
 
 
 @pytest.fixture
@@ -99,20 +100,13 @@ def test_a_single_file_overtakes_most_of_another_users_bulk_upload(db_session, p
     assert behind_it > 25, "B's run must go ahead of most of A's"
 
     by_file = {run["file_uuid"]: run["priorities"] for run in published}
-    gpu_stage = 1
-    assert by_file[single] == [
-        CPUPriority.PIPELINE_CRITICAL,
-        GPUPriority.USER_IMPORT,
-        CPUPriority.PIPELINE_CRITICAL,
-    ]
-    # Every stage of a demoted run is demoted, the GPU stage included, so the bulk tail
-    # cannot jump back ahead of B's run at the GPU queue either.
-    assert by_file[bulk[-1]] == [
-        CPUPriority.PIPELINE_BACKLOG,
-        GPUPriority.USER_BACKLOG,
-        CPUPriority.PIPELINE_BACKLOG,
-    ]
-    assert by_file[bulk[0]][gpu_stage] == GPUPriority.USER_IMPORT
+    # preprocess, engine_job, engine_save, postprocess: the engine job holds no GPU slot, so
+    # every link of a local run takes the CPU priority of its owner's backlog position.
+    assert by_file[single] == [CPUPriority.PIPELINE_CRITICAL] * 4
+    # Every stage of a demoted run is demoted, the engine job included, so the bulk tail
+    # cannot jump back ahead of B's run at the engine queue either.
+    assert by_file[bulk[-1]] == [CPUPriority.PIPELINE_BACKLOG] * 4
+    assert by_file[bulk[0]] == [CPUPriority.PIPELINE_CRITICAL] * 4
 
 
 def test_without_the_threshold_the_queue_is_first_come_first_served(db_session, published):
@@ -141,7 +135,7 @@ def test_a_retry_keeps_its_place_however_large_the_owners_backlog(db_session, pu
     dispatch_module.dispatch_transcription_pipeline(bulk[-1], retry=True)
 
     assert published[-1]["priorities"][0] == CPUPriority.PIPELINE_RETRY
-    assert published[-1]["priorities"][1] == GPUPriority.TRANSCRIPTION_RETRY
+    assert published[-1]["priorities"][1] == CPUPriority.PIPELINE_RETRY
 
 
 def test_the_batch_path_demotes_past_the_threshold_too(db_session, monkeypatch):

@@ -32,8 +32,6 @@ KEEP_BACKEND_WAIT = {
     "celery-worker",
     "celery-cpu-worker",
     "celery-beat",
-    "celery-worker-gpu-transcribe",
-    "celery-worker-gpu-diarize",
     "celery-worker-gpu-scaled",
 }
 

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   SPEAKER_TONES,
   ordinalsByFirstAppearance,
+  ordinalsForSpeakers,
+  segmentSpeakerKey,
   speakerTone,
   speakerVars,
 } from '$lib/transcriptCore/speakerPalette';
@@ -65,5 +67,47 @@ describe('ordinalsByFirstAppearance', () => {
     const before = ordinalsByFirstAppearance(['uuid-1', 'uuid-2']);
     const after = ordinalsByFirstAppearance(['uuid-1', 'uuid-2']);
     expect(after.get('uuid-2')).toBe(before.get('uuid-2'));
+  });
+});
+
+describe('segmentSpeakerKey', () => {
+  it('prefers the speaker uuid, then the wire id, then the label', () => {
+    expect(segmentSpeakerKey({ speaker: { uuid: 'u' }, speaker_id: 'i', speaker_label: 'l' })).toBe(
+      'u'
+    );
+    expect(segmentSpeakerKey({ speaker_id: 'i', speaker_label: 'l' })).toBe('i');
+    expect(segmentSpeakerKey({ speaker_label: 'l' })).toBe('l');
+    expect(segmentSpeakerKey({})).toBeNull();
+  });
+});
+
+describe('ordinalsForSpeakers', () => {
+  const speakers = [{ uuid: 'a' }, { uuid: 'b' }, { uuid: 'c' }];
+
+  it('numbers heard speakers by first appearance, like the transcript badges', () => {
+    const ordinals = ordinalsForSpeakers(speakers, [
+      { speaker: { uuid: 'c' } },
+      { speaker: { uuid: 'a' } },
+      { speaker: { uuid: 'c' } },
+    ]);
+    expect(ordinals.get('c')).toBe(1);
+    expect(ordinals.get('a')).toBe(2);
+  });
+
+  it('gives a speaker nobody has spoken yet the next number, in list order', () => {
+    const ordinals = ordinalsForSpeakers(speakers, [{ speaker: { uuid: 'c' } }]);
+    expect([...ordinals]).toEqual([
+      ['c', 1],
+      ['a', 2],
+      ['b', 3],
+    ]);
+  });
+
+  it('numbers every speaker from the list when no segment is loaded', () => {
+    expect([...ordinalsForSpeakers(speakers, [])]).toEqual([
+      ['a', 1],
+      ['b', 2],
+      ['c', 3],
+    ]);
   });
 });

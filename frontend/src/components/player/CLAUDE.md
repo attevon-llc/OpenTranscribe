@@ -21,7 +21,9 @@ elements' API: they render their own `<video>`/`<audio>` and take a `PlayerHandl
   on `full`/audio), time, captions (video), settings, PiP + AirPlay (`full` video), fullscreen
   (video). Tooltips link to triggers by per-instance ids.
 - `SettingsMenu.svelte` — the settings button and one `<media-menu>` with Speed and Captions
-  submenus (radio groups build their own items from player state).
+  submenus (radio groups build their own items from player state). The Captions submenu also holds the
+  caption size group (S/M/L/XL = 100/125/150/200%, `lib/player/captionSize`, remembered per device); the
+  overlay reads it as `--caption-scale`.
 - `CaptionOverlay.svelte` — draws the showing track's active cues from `getCueAsHTML()`, so the
   server's `<c.speaker>` keeps its colour in Firefox (`::cue(.speaker)` is unsupported there);
   hides the browser's own cue painting with `video::cue { visibility: hidden }`.

@@ -32,6 +32,15 @@ describe('buildWordIndex', () => {
     expect([...idx.c1]).toEqual([5, 11, 15, 21]);
   });
 
+  it('keeps each word score, and treats a missing or null one as certain', () => {
+    const idx = buildWordIndex('ab cd ef', [
+      [0, 1, 0, 2, 0.25],
+      [1, 2, 3, 5, null],
+      [2, 3, 6, 8],
+    ]);
+    expect([...(idx?.scores ?? [])]).toEqual([0.25, 1, 1]);
+  });
+
   it.each([
     ['no words', []],
     ['a char offset past the end of the text', [[0, 1, 0, 99]]],

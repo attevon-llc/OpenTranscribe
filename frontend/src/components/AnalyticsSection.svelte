@@ -3,6 +3,7 @@
   import SpeakerStats from './SpeakerStats.svelte';
   import { t } from '$stores/locale';
   import type { OverallAnalytics } from '$lib/types/analytics';
+  import { ordinalsForSpeakers, type SegmentSpeakerRef } from '$lib/transcriptCore/speakerPalette';
 
   interface FileAnalytics {
     analytics?: {
@@ -10,6 +11,7 @@
     } | null;
     overall_analytics?: OverallAnalytics;
     status?: string;
+    transcript_segments?: SegmentSpeakerRef[];
   }
 
   interface Speaker {
@@ -26,6 +28,12 @@
 
   // Use speakerList prop (gets updated immediately) or fallback to transcript store
   $: activeSpeakers = speakerList?.length > 0 ? speakerList : (transcriptStore?.speakers || []);
+
+  // The analytics key a speaker is reported under is its `name`; its colour is the transcript's.
+  $: speakerOrdinals = (() => {
+    const ordinals = ordinalsForSpeakers(activeSpeakers, file?.transcript_segments ?? []);
+    return Object.fromEntries(activeSpeakers.map((s) => [s.name, ordinals.get(s.uuid) ?? 1]));
+  })();
 
   // Create a unique key based on active speaker list and analytics data to force re-rendering when speakers change
   $: speakerKey = activeSpeakers.map(s => `${s.uuid}-${s.display_name || s.name}`).join('-');
@@ -85,6 +93,7 @@
               ...analyticsData
             }}
             speakerList={activeSpeakers as Array<{name: string, display_name: string}>}
+            {speakerOrdinals}
             {diarizationDisabled}
           />
         {/key}

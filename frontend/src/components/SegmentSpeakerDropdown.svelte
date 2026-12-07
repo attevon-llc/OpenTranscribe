@@ -35,6 +35,8 @@
   export let readOnly: boolean = false;
   /** Order of first appearance (1-based): picks the badge colour, so a rename never recolours. */
   export let ordinal: number = 1;
+  /** Ordinal by speaker uuid, for each row's colour dot. */
+  export let ordinals: ReadonlyMap<string, number> = new Map();
 
   const dispatch = createEventDispatcher();
   let triggerButton: HTMLButtonElement;
@@ -275,6 +277,7 @@
 
     const parts = buildSpeakerMenu({
       speakers,
+      ordinals,
       currentSpeakerUuid,
       noSpeaker: !segment.speaker,
       wireSpeakerUuid: wireSpeaker?.uuid,
@@ -396,7 +399,8 @@
       width: 12px;
       height: 12px;
       border-radius: var(--radius-round);
-      border: 1px solid;
+      border: 1px solid var(--sp-mark);
+      background: var(--sp-fill);
       flex-shrink: 0;
     }
 

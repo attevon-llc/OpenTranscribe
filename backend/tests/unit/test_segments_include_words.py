@@ -22,9 +22,13 @@ def _words(*tokens: str) -> list[dict[str, Any]]:
 def test_offsets_index_the_returned_text():
     text = "Hello there, world."
     out = wire_words(text, _words("Hello", "there,", "world."), text, [], "label")
-    assert out == [(0.0, 0.4, 0, 5), (0.5, 0.9, 6, 12), (1.0, 1.4, 13, 19)]
+    assert out == [
+        (0.0, 0.4, 0, 5, None),
+        (0.5, 0.9, 6, 12, None),
+        (1.0, 1.4, 13, 19, None),
+    ]
     assert out is not None
-    assert [text[c:d] for _, _, c, d in out] == ["Hello", "there,", "world."]
+    assert [text[c:d] for _, _, c, d, _score in out] == ["Hello", "there,", "world."]
 
 
 def test_offsets_are_taken_after_redaction_and_masked_words_are_dropped():
@@ -40,7 +44,7 @@ def test_offsets_are_taken_after_redaction_and_masked_words_are_dropped():
         "label",
     )
     assert out is not None
-    assert [masked[c:d] for _, _, c, d in out] == ["call", "now"]
+    assert [masked[c:d] for _, _, c, d, _score in out] == ["call", "now"]
     assert out[1][:2] == (1.5, 1.9)
 
 
@@ -53,7 +57,7 @@ def test_every_mask_style_keeps_offsets_aligned(style):
         text, _words("mail", "bob@x.io", "please"), masked, [a.model_dump() for a in applied], style
     )
     assert out is not None
-    assert [masked[c:d] for _, _, c, d in out] == ["mail", "please"]
+    assert [masked[c:d] for _, _, c, d, _score in out] == ["mail", "please"]
 
 
 def test_edited_text_gives_null():
@@ -80,4 +84,18 @@ def test_untimed_words_are_skipped_not_fatal():
         {"word": "b"},
         {"word": "c", "start": 1.0, "end": 1.2},
     ]
-    assert wire_words("a b c", words, "a b c", [], "label") == [(0.0, 0.2, 0, 1), (1.0, 1.2, 4, 5)]
+    assert wire_words("a b c", words, "a b c", [], "label") == [
+        (0.0, 0.2, 0, 1, None),
+        (1.0, 1.2, 4, 5, None),
+    ]
+
+
+def test_each_word_carries_its_recognition_score():
+    words: list[dict[str, Any]] = [
+        {"word": "so", "start": 0.0, "end": 0.2, "score": 0.93},
+        {"word": "um", "start": 0.2, "end": 0.4, "score": 0.31},
+        {"word": "yes", "start": 0.4, "end": 0.6},
+    ]
+    out = wire_words("so um yes", words, "so um yes", [], "label")
+    assert out is not None
+    assert [score for *_, score in out] == [0.93, 0.31, None]

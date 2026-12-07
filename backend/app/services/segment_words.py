@@ -4,7 +4,8 @@ Each word becomes ``[start_s, end_s, char_start, char_end]`` with the character 
 the segment text **as the reader receives it**, so the client highlights a word by slicing the
 text it already has. Offsets are found in the stored text, in order, then moved through the
 reader's masks; words inside a mask are dropped. Anything that cannot be shown to index the
-returned text exactly gives ``None`` (a user edit, a mismatch), never a guess.
+returned text exactly gives ``None`` (a user edit, a mismatch), never a guess. ``score`` is the
+recogniser's confidence for the word (0 to 1), or ``None`` when none was stored.
 """
 
 from __future__ import annotations
@@ -36,12 +37,12 @@ def wire_words(
     returned_text: str,
     applied_redactions: list[Any] | None,
     style: str,
-) -> list[tuple[float, float, int, int]] | None:
-    """The segment's words as ``(start_s, end_s, char_start, char_end)``, or None.
+) -> list[tuple[float, float, int, int, float | None]] | None:
+    """The segment's words as ``(start_s, end_s, char_start, char_end, score)``, or None.
 
     Args:
         stored_text: The segment text as stored (before masking).
-        words: The stored word dicts (``word``, ``start``, ``end``), or None.
+        words: The stored word dicts (``word``, ``start``, ``end``, ``score``), or None.
         returned_text: The text sent to this reader (masked when redaction applies).
         applied_redactions: The spans masking applied to ``stored_text`` for this reader.
         style: The mask style in effect.
@@ -52,7 +53,7 @@ def wire_words(
     if located is None:
         return None
     moved = shift_offsets_through_masks(stored_text, applied_redactions or [], style, located)
-    out: list[tuple[float, float, int, int]] = []
+    out: list[tuple[float, float, int, int, float | None]] = []
     for word, (orig, shifted) in zip(words, zip(located, moved, strict=True), strict=True):
         if shifted is None:
             continue
@@ -61,7 +62,16 @@ def wire_words(
         start, end = word.get("start"), word.get("end")
         if start is None or end is None:
             continue
-        out.append((float(start), float(end), shifted[0], shifted[1]))
+        score = word.get("score")
+        out.append(
+            (
+                float(start),
+                float(end),
+                shifted[0],
+                shifted[1],
+                float(score) if score is not None else None,
+            )
+        )
     return out
 
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ACTIVE_WORD_HIGHLIGHT,
+  createRangesHighlighter,
   createWordHighlighter,
   highlightsSupported,
   rangeForOffsets,
@@ -125,5 +126,27 @@ describe('without the Highlight API', () => {
       highlighter.destroy();
     }).not.toThrow();
     expect(highlighter.supported).toBe(false);
+  });
+});
+
+describe('createRangesHighlighter', () => {
+  it('registers one named highlight holding exactly the ranges shown', () => {
+    const registry = installHighlightApi();
+    const el = root('hello brave world');
+    const marks = createRangesHighlighter('ot-low-conf');
+    const first = rangeForOffsets(el, 0, 5);
+    const second = rangeForOffsets(el, 12, 17);
+    marks.showAll([first, second].filter((r): r is Range => r !== null));
+    expect([...(registry.get('ot-low-conf')?.ranges ?? [])]).toEqual([first, second]);
+    marks.showAll([]);
+    expect(registry.get('ot-low-conf')?.ranges.size).toBe(0);
+    marks.destroy();
+    expect(registry.has('ot-low-conf')).toBe(false);
+  });
+
+  it('is a no-op without the API', () => {
+    const marks = createRangesHighlighter('ot-low-conf');
+    expect(marks.supported).toBe(false);
+    expect(() => marks.showAll([])).not.toThrow();
   });
 });

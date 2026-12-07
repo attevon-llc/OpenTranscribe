@@ -9,13 +9,15 @@ except where a file says so.
 ## Key files
 
 - `speakerPalette.ts` — `speakerTone(ordinal)` (1..8, cycling from 9), `speakerVars(ordinal)` (the `--sp-fill`
-  / `--sp-mark` / `--sp-text` `var()` references a component sets on its root), `ordinalsByFirstAppearance`.
+  / `--sp-mark` / `--sp-text` `var()` references a component sets on its root), `ordinalsByFirstAppearance`, `ordinalsForSpeakers` (heard speakers by first appearance, the rest after them
+  in list order) and `segmentSpeakerKey`.
 - `wordIndex.ts` — `buildWordIndex(text, words)` (typed arrays; `null` on any malformed, overlapping or
   out-of-order offset, so the caller falls back to segment-level highlight), `wordAt(index, t)` and
   `wordAtOffset(index, charOffset)` (binary search, -1 for none). Words are `[start_s, end_s, char_start,
-char_end]` with the end exclusive.
+char_end, score?]` with the end exclusive; `scores` holds the confidence (1 when none was stored).
 - `wordHighlight.ts` — the CSS Custom Highlight API (`CSS.highlights`) as `createWordHighlighter(name)`:
-  a `Range` over the existing text, no span per word. A no-op without the API (`supported: false`).
+  a `Range` over the existing text, no span per word (`createRangesHighlighter(name)` is the many-range
+  sibling for marks that stay, such as the uncertain-word underline). A no-op without the API (`supported: false`).
   Imports `styles/word-highlight.css` (`::highlight(ot-active-word)`, `--highlight-word-bg`), so only the
   routes that highlight words load it. `rangeForOffsets(root, c0, c1)` counts across text nodes, so a
   search `<mark>` inside the segment does not matter.
@@ -40,5 +42,6 @@ char_end]` with the end exclusive.
   `--speaker-1..8-{fill,mark,text}` in `styles/theme.css`; `contrast-pairs.test.ts` holds all three roles in
   both themes. No colour literal in a component.
 - Colour is never the only cue: the badge always carries a text label.
-- The old name-hash palette (`lib/utils/speakerColors.ts`) is still used by five callers; it goes when the last
-  one moves, so two palettes never stay half-migrated.
+- This is the only speaker palette: the old name-hash one (`lib/utils/speakerColors.ts`) is gone. Any
+  list of speakers (the editor, merge, the analytics, the speaker menu) takes its tones from
+  `ordinalsForSpeakers(speakers, segments)`, so a speaker has the same colour everywhere.

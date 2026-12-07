@@ -78,12 +78,12 @@ describe('SpeakerTimeline', () => {
   it('jumps to the next and previous turn with the arrow keys and announces it', async () => {
     const { group, onSeek, container } = setup();
     await fireEvent.keyDown(group, { key: 'ArrowRight' });
-    expect(onSeek.mock.calls[0][0].detail).toEqual({ time: 30 });
+    expect(onSeek.mock.calls[0]?.[0].detail).toEqual({ time: 30 });
     expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe(
       'speakerTimeline.jumpAnnounce|Speaker 1|00:30'
     );
     await fireEvent.keyDown(group, { key: 'ArrowLeft' });
-    expect(onSeek.mock.calls[1][0].detail).toEqual({ time: 10 });
+    expect(onSeek.mock.calls[1]?.[0].detail).toEqual({ time: 10 });
   });
 
   it('jumps to the first and last turn with Home and End', async () => {
@@ -105,7 +105,7 @@ describe('SpeakerTimeline', () => {
     const canvas = container.querySelector('canvas') as HTMLCanvasElement;
     canvas.getBoundingClientRect = () => ({ left: 0, width: 1000 }) as DOMRect;
     await fireEvent.click(canvas, { clientX: 150 });
-    expect(onSeek.mock.calls[0][0].detail).toEqual({ time: 10 });
+    expect(onSeek.mock.calls[0]?.[0].detail).toEqual({ time: 10 });
     await fireEvent.click(canvas, { clientX: 250 });
     expect(onSeek).toHaveBeenCalledTimes(1);
   });

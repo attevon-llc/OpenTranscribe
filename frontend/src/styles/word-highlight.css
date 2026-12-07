@@ -4,3 +4,12 @@
 ::highlight(ot-active-word) {
   background-color: var(--highlight-word-bg);
 }
+
+/* Uncertain words (score below 0.5): a dotted underline only. `::highlight()` accepts
+   `text-decoration` (MDN, "::highlight()"), and an underline survives forced-colors mode where a
+   background would not. Drawn only while "Show uncertain words" is on. */
+::highlight(ot-low-conf) {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

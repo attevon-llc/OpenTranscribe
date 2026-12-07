@@ -8,14 +8,19 @@
  * segment-level highlight rather than highlighting the wrong word.
  */
 
-/** `[start_s, end_s, char_start, char_end]` (end offsets exclusive), in word order. */
-export type WordTuple = readonly [number, number, number, number];
+/**
+ * `[start_s, end_s, char_start, char_end, score]` (end offsets exclusive), in word order. `score` is
+ * the recogniser's confidence from 0 to 1; it is null or absent when the server stored none.
+ */
+export type WordTuple = readonly [number, number, number, number, (number | null)?];
 
 export interface WordIndex {
   starts: Float64Array;
   ends: Float64Array;
   c0: Uint32Array;
   c1: Uint32Array;
+  /** Confidence per word (0 to 1); 1 where none was stored, so "unknown" is never "unsure". */
+  scores: Float32Array;
 }
 
 /** Index of the last element of `values` that is <= `x`, or -1 (values ascending). */
@@ -62,6 +67,7 @@ export function buildWordIndex(text: string, words: readonly WordTuple[]): WordI
     ends: new Float64Array(n),
     c0: new Uint32Array(n),
     c1: new Uint32Array(n),
+    scores: new Float32Array(n),
   };
   for (let i = 0; i < n; i++) {
     const w = words[i] as WordTuple;
@@ -73,6 +79,7 @@ export function buildWordIndex(text: string, words: readonly WordTuple[]): WordI
     idx.ends[i] = w[1];
     idx.c0[i] = w[2];
     idx.c1[i] = w[3];
+    idx.scores[i] = typeof w[4] === 'number' && Number.isFinite(w[4]) ? w[4] : 1;
   }
   return idx;
 }

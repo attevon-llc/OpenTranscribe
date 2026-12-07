@@ -5,7 +5,8 @@
   import { slide } from 'svelte/transition';
   import { mergeSpeakers } from '$lib/api/speakerClusters';
   import { toastStore } from '$stores/toast';
-  import { getSpeakerColor } from '$lib/utils/speakerColors';
+  import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
+  import { ordinalsForSpeakers } from '$lib/transcriptCore/speakerPalette';
   import type { Speaker } from '$lib/types/speaker';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
@@ -17,6 +18,8 @@
   export let transcriptSegments: TranscriptSegment[] = []; // Transcript segments for live segment counting
 
   const dispatch = createEventDispatcher();
+
+  $: speakerOrdinals = ordinalsForSpeakers(speakers, transcriptSegments);
 
   // Collapsible state - default to collapsed since merge is used less frequently
   let isCollapsed = true;
@@ -199,12 +202,11 @@
               on:change={() => toggleSpeaker(speaker.uuid)}
             />
             <div class="speaker-info">
-              <span
-                class="speaker-badge"
-                style="background-color: {getSpeakerColor(speaker.name).bg}; border-color: {getSpeakerColor(speaker.name).border}; --speaker-light: {getSpeakerColor(speaker.name).textLight}; --speaker-dark: {getSpeakerColor(speaker.name).textDark};"
-              >
-                {translateSpeakerLabel(speaker.display_name || speaker.name)}
-              </span>
+              <SpeakerBadge
+                ordinal={speakerOrdinals.get(speaker.uuid) ?? 1}
+                label={translateSpeakerLabel(speaker.display_name || speaker.name)}
+                size="sm"
+              />
               <span class="segment-count">
                 {getSegmentCount(speaker)} {getSegmentCount(speaker) !== 1 ? $t('speaker.segments') : $t('speaker.segment')}
               </span>
@@ -257,12 +259,11 @@
             on:change={() => targetSpeaker = speaker}
           />
           <div class="target-info">
-            <span
-              class="speaker-badge"
-              style="background-color: {getSpeakerColor(speaker.name).bg}; border-color: {getSpeakerColor(speaker.name).border}; --speaker-light: {getSpeakerColor(speaker.name).textLight}; --speaker-dark: {getSpeakerColor(speaker.name).textDark};"
-            >
-              {translateSpeakerLabel(speaker.display_name || speaker.name)}
-            </span>
+            <SpeakerBadge
+              ordinal={speakerOrdinals.get(speaker.uuid) ?? 1}
+              label={translateSpeakerLabel(speaker.display_name || speaker.name)}
+              size="sm"
+            />
             <span class="segment-count">{getSegmentCount(speaker)} {$t('speaker.segments')}</span>
           </div>
         </label>
@@ -398,26 +399,6 @@
     flex-direction: column;
     gap: var(--space-1);
     min-width: 0;
-  }
-
-  .speaker-badge {
-    font-size: var(--font-size-2xs);
-    font-weight: var(--font-weight-semibold);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-2xl);
-    border: 1px solid;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--speaker-light);
-    display: inline-block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global([data-theme='dark']) .speaker-badge {
-    color: var(--speaker-dark);
   }
 
   .segment-count {

@@ -1,5 +1,5 @@
 <script>
-  import { getSpeakerColor } from '$lib/utils/speakerColors';
+  import { speakerVars } from '$lib/transcriptCore/speakerPalette';
   import { formatClock } from '$lib/utils/formatting';
   import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
@@ -67,6 +67,8 @@
   export let analytics = {};
   /** @type {Array<{name: string, display_name: string}>} */
   export let speakerList = [];
+  /** Ordinal by analytics speaker key (`SPEAKER_00`), for the colour of each bar and dot. */
+  export let speakerOrdinals = {};
   /** @type {boolean} */
   export let diarizationDisabled = false;
 
@@ -173,14 +175,12 @@
   }
 
   /**
-   * Get speaker color using the shared color system (matching transcript style)
+   * The speaker's mark colour: its ordinal's tone, the same as in the transcript.
    * @param {string} speakerKey - The speaker key from analytics (e.g., "SPEAKER_01")
-   * @returns {string} - A CSS color value
+   * @returns {string} - A CSS colour value (a theme variable)
    */
   function getSpeakerBgColor(speakerKey) {
-    // Analytics data always uses original speaker keys (SPEAKER_XX)
-    // Always use the original key for color consistency
-    return getSpeakerColor(speakerKey).bg;
+    return speakerVars(speakerOrdinals[speakerKey] ?? 1)['--sp-mark'];
   }
 
 </script>

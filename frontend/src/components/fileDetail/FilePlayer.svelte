@@ -27,6 +27,7 @@
     type PlayerPlaybackMode,
     type PlayerTransport,
   } from '$lib/player/playerStatus';
+  import { speakerVars } from '$lib/transcriptCore/speakerPalette';
   import type { MediaFileDetail } from '$lib/types/media';
   import { t } from '$stores/locale';
 
@@ -89,8 +90,7 @@
     return (uuid && speakerNames[uuid]) || $t('speakerTimeline.speakerN', { n: ordinal });
   }
 
-  // Until the shared speaker palette (`speakerVars`) is merged: ordinals cycle the 8 tones.
-  const markColor = (ordinal: number) => `var(--speaker-${((ordinal - 1) % 8) + 1}-mark)`;
+  const markColor = (ordinal: number) => speakerVars(ordinal)['--sp-mark'];
 
   function performSeek(time: number) {
     if (videoPlayerComponent && videoPlayerComponent.seekToTime) {

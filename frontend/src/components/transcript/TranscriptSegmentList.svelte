@@ -7,7 +7,7 @@
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import SegmentSpeakerDropdown from '$components/SegmentSpeakerDropdown.svelte';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
-  import { ordinalsByFirstAppearance } from '$lib/transcriptCore/speakerPalette';
+  import { ordinalsForSpeakers, segmentSpeakerKey } from '$lib/transcriptCore/speakerPalette';
   import Spinner from '$components/ui/Spinner.svelte';
   import { highlightTextWithMatches, type SearchMatch } from '$lib/utils/searchHighlight';
   import { highlightClassifiedText, type MatchClassificationType } from '$lib/transcript/matchClassification';
@@ -18,10 +18,19 @@
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { demoMode } from '$stores/demo';
   import { createFollowScroll, type FollowScroll } from '$lib/transcriptCore/followScroll';
-  import { createWordHighlighter, type WordHighlighter } from '$lib/transcriptCore/wordHighlight';
+  import {
+    createRangesHighlighter,
+    createWordHighlighter,
+    type WordHighlighter,
+  } from '$lib/transcriptCore/wordHighlight';
   import { wordIndexAtPoint } from '$lib/transcriptCore/wordPick';
   import type { WordTimings } from '$lib/fileDetail/segmentWords';
   import { createWordSync, type WordSync } from '$lib/fileDetail/wordSync';
+  import {
+    createUncertainWords,
+    UNCERTAIN_WORD_HIGHLIGHT,
+    type UncertainWords,
+  } from '$lib/fileDetail/uncertainWords';
 
   export let file: TranscriptSourceFile | null = null;
   export let groupedTranscriptSegments: GroupedSegmentView[] = [];
@@ -102,6 +111,8 @@
   export let wordTimings: WordTimings | null = null;
   /** The "Highlight words" toggle. */
   export let highlightWords: boolean = true;
+  /** The "Show uncertain words" toggle: a dotted underline under words scored below 0.5. */
+  export let showUncertainWords: boolean = false;
 
   /** The playhead. The list scrolls to the active row when it changes, while `following`. */
   export let currentTime: number = 0;
@@ -247,6 +258,25 @@
     });
   }
 
+  // Uncertain words: ranges over the rendered text, redrawn once the DOM has caught up with a
+  // change of switch, timings or loaded segments.
+  let uncertain: UncertainWords | null = null;
+  $: if (transcriptDisplayElement && !uncertain) {
+    uncertain = createUncertainWords({
+      container: transcriptDisplayElement,
+      segments: () => file?.transcript_segments ?? [],
+      timings: () => wordTimings,
+      enabled: () => showUncertainWords,
+      highlighter: createRangesHighlighter(UNCERTAIN_WORD_HIGHLIGHT),
+    });
+  }
+  $: void redrawUncertain(showUncertainWords, wordTimings, file?.transcript_segments);
+
+  async function redrawUncertain(..._inputs: readonly unknown[]) {
+    await tick();
+    uncertain?.refresh();
+  }
+
   // Follow playback (plan 2.5): the active row sits one third down the list, a wheel, touch, key
   // or scrollbar drag detaches, and the resume pill (or a click on a row) attaches again.
   let follow: FollowScroll | null = null;
@@ -288,6 +318,7 @@
     follow?.destroy();
     stopFollowState?.();
     wordSync?.destroy();
+    uncertain?.destroy();
     highlighter?.destroy();
     if (infiniteScrollObserver) {
       infiniteScrollObserver.disconnect();
@@ -319,12 +350,9 @@
   // Speaker colour is the ORDINAL of first appearance, never a hash of the name, so a rename
   // keeps the colour. The loaded segments are a prefix of the transcript in start order, so their
   // first-appearance order is the server's `speaker-timeline` ordinal for every speaker seen so far.
-  const speakerKey = (s: TranscriptSegment) => s.speaker?.uuid ?? s.speaker_id ?? s.speaker_label ?? null;
-  $: speakerOrdinals = ordinalsByFirstAppearance(
-    (file?.transcript_segments ?? []).map((s: TranscriptSegment) => speakerKey(s))
-  );
+  $: speakerOrdinals = ordinalsForSpeakers(speakerList, file?.transcript_segments ?? []);
   const ordinalOf = (s: TranscriptSegment, ordinals: Map<string, number>) =>
-    ordinals.get(speakerKey(s) ?? '') ?? 1;
+    ordinals.get(segmentSpeakerKey(s) ?? '') ?? 1;
 
   // Helper to get original segment index for search highlighting
   function getOriginalSegmentIndex(segment: TranscriptSegment): number {
@@ -499,6 +527,7 @@
             <SegmentSpeakerDropdown
               {segment}
               speakers={speakerList}
+              ordinals={speakerOrdinals}
               mediaFileUuid={file?.uuid?.toString() || ''}
               highlighted={speakerMatch.highlighted}
               isCurrentMatch={speakerMatch.isCurrent}

@@ -9,6 +9,9 @@
    * upward against the viewport it covered the top navigation. The video menu stays above its
    * controls, over the picture.
    */
+  import { CAPTION_SIZES, CAPTION_SCALE, captionSize, isCaptionSize, setCaptionSize } from '$lib/player/captionSize';
+  import { t } from '$stores/locale';
+
   export let audio = false;
   /** Unique id of the trigger button; the menu ids derive from it. */
   export let id: string;
@@ -16,6 +19,12 @@
   $: menuId = `${id}-menu`;
   $: speedId = `${id}-speed`;
   $: captionsId = `${id}-captions`;
+
+  /** `value-change` of the size group (Video.js `RadioGroupElement`), narrowed to a size. */
+  function onSizeChange(event: Event) {
+    const value = (event as CustomEvent<{ value: unknown }>).detail?.value;
+    if (isCaptionSize(value)) setCaptionSize(value);
+  }
 </script>
 
 <button type="button" id={id} class="control settings" commandfor={menuId}>
@@ -68,6 +77,21 @@
           <media-menu-radio-item class="menu-row"><span data-part="label"></span><media-menu-item-indicator force-mount class="menu-check"><media-icon name="check"></media-icon></media-menu-item-indicator></media-menu-radio-item>
         </template>
       </media-captions-radio-group>
+      <media-menu-separator class="menu-separator"></media-menu-separator>
+      <span class="menu-heading" id="{captionsId}-size">{$t('player.captionSize')}</span>
+      <media-menu-radio-group
+        class="menu-group"
+        aria-labelledby="{captionsId}-size"
+        value={$captionSize}
+        on:value-change={onSizeChange}
+      >
+        {#each CAPTION_SIZES as size (size)}
+          <media-menu-radio-item class="menu-row" value={size}>
+            <span dir="ltr">{CAPTION_SCALE[size] * 100}%</span>
+            <media-menu-item-indicator force-mount class="menu-check"><media-icon name="check"></media-icon></media-menu-item-indicator>
+          </media-menu-radio-item>
+        {/each}
+      </media-menu-radio-group>
     </media-menu-content>
   {/if}
 </media-menu>

@@ -8,6 +8,9 @@
 //! pipe backpressure: the job stops reading stdout when it is far enough ahead of the viewer
 //! ([`job`]). [`service::Playback`] holds the sessions.
 //!
+//! A `hls_copy` rendition copies the source's video instead of encoding it: its segments are cut at
+//! the source's keyframes, which [`keyframes`] finds with a demux-only scan of the file.
+//!
 //! The crate never starts a process itself: the sandboxed media child of `ot-engine-audio` is
 //! reached through the [`backend::MediaBackend`] trait, which the server implements.
 
@@ -15,8 +18,10 @@
 
 pub mod argv;
 pub mod backend;
+pub mod boxes;
 pub mod cache;
 pub mod job;
+pub mod keyframes;
 pub mod playlist;
 pub mod rules;
 pub mod service;

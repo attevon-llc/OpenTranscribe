@@ -8,6 +8,47 @@ use tokio::io::AsyncRead;
 
 use crate::argv::JobArgs;
 
+/// The video codecs of the source that matter to a copy rendition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VideoCodec {
+    /// H.264 / AVC.
+    H264,
+    /// H.265 / HEVC (MP4 needs the `hvc1` sample entry for Safari).
+    Hevc,
+    /// VP9.
+    Vp9,
+    /// AV1.
+    Av1,
+    /// Anything else: only an encoded rendition can play it.
+    Other,
+}
+
+impl VideoCodec {
+    /// The codec of an ffmpeg codec name (`h264`, `hevc`, ...).
+    #[must_use]
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "h264" => Self::H264,
+            "hevc" => Self::Hevc,
+            "vp9" => Self::Vp9,
+            "av1" => Self::Av1,
+            _ => Self::Other,
+        }
+    }
+
+    /// Whether browsers play this codec from fragmented MP4, so its packets can be copied.
+    #[must_use]
+    pub fn copyable(self) -> bool {
+        self != Self::Other
+    }
+
+    /// The `-tag:v` the MP4 muxer needs, when the default sample entry does not play everywhere.
+    #[must_use]
+    pub fn mp4_tag(self) -> Option<&'static str> {
+        (self == Self::Hevc).then_some("hvc1")
+    }
+}
+
 /// What a probe of the spooled source found.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Probe {
@@ -15,6 +56,8 @@ pub struct Probe {
     pub duration_s: f64,
     /// Whether the source has a video stream.
     pub has_video: bool,
+    /// The first video stream's codec; `None` without video.
+    pub video_codec: Option<VideoCodec>,
     /// Number of audio streams.
     pub audio_streams: u32,
 }
@@ -31,6 +74,10 @@ pub struct JobLimits {
 /// The stdout of a running child. Dropping it ends the child (the runner closes its pipes,
 /// sends SIGTERM and reaps it).
 pub type ChildOutput = Box<dyn AsyncRead + Send + Unpin>;
+
+/// What an NVENC session holds on the card while a job may use it (an open-session slot and a
+/// VRAM lease); dropping it gives both back.
+pub type EncoderLease = Box<dyn Send + Sync>;
 
 /// A backend call that failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -65,6 +112,13 @@ pub trait MediaBackend: Send + Sync + 'static {
     /// # Errors
     /// [`BackendError::Probe`].
     async fn probe(&self, source: &Path) -> Result<Probe, BackendError>;
+
+    /// A lease on the card's hardware encoder, when this host has one free: fewer open NVENC
+    /// sessions than the driver and `nvenc_max_sessions` allow, and VRAM for another. `None`:
+    /// encode on the CPU. A host without a GPU never has one, which is the default.
+    fn acquire_nvenc(&self) -> Option<EncoderLease> {
+        None
+    }
 
     /// Starts a job's child over `source` with `args`, writing fragmented MP4 to its stdout.
     ///

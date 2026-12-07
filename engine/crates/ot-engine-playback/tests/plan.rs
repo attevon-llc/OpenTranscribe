@@ -6,7 +6,7 @@
     reason = "test helpers outside #[test] fns: any failure must fail the test"
 )]
 
-use ot_engine_playback::argv::{Rendition, Route, job_args};
+use ot_engine_playback::argv::{Encoder, Rendition, Route, job_args};
 use ot_engine_playback::playlist::SegmentPlan;
 use ot_engine_playback::rules::{Action, decide};
 
@@ -87,11 +87,12 @@ fn strings(args: &[std::ffi::OsString]) -> Vec<String> {
 #[test]
 fn the_video_argv_is_the_plan_s() {
     let r = Rendition {
-        route: Route::HlsVideo,
+        route: Route::Video,
         audio_stream: 1,
         max_height: 720,
+        encoder: Encoder::Cpu,
     };
-    let a = job_args(&r, 5, 6, 2);
+    let a = job_args(&r, &plan(3600.0, 6), 5, 2);
     assert_eq!(strings(&a.input_options), ["-threads", "2", "-ss", "30"]);
     assert_eq!(
         strings(&a.output_options).join(" "),
@@ -108,11 +109,12 @@ fn the_video_argv_is_the_plan_s() {
 #[test]
 fn the_audio_argv_has_short_fragments_and_no_video() {
     let r = Rendition {
-        route: Route::HlsAudio,
+        route: Route::Audio,
         audio_stream: 0,
         max_height: 720,
+        encoder: Encoder::Cpu,
     };
-    let a = job_args(&r, 0, 6, 1);
+    let a = job_args(&r, &plan(3600.0, 6), 0, 1);
     assert_eq!(strings(&a.input_options), ["-threads", "1"], "no seek at 0");
     assert_eq!(
         strings(&a.output_options).join(" "),
@@ -142,7 +144,7 @@ fn the_restart_rules_are_jellyfin_s() {
 
 #[test]
 fn routes_round_trip_their_wire_names() {
-    for r in [Route::HlsVideo, Route::HlsAudio] {
+    for r in [Route::Video, Route::Audio] {
         assert_eq!(Route::parse(r.as_str()), Some(r));
     }
     assert_eq!(Route::parse("direct"), None);

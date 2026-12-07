@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov};
-use ot_engine_playback::argv::{Rendition, Route, TIMELINE_ORIGIN_S, job_args};
+use ot_engine_playback::argv::{Encoder, Rendition, Route, TIMELINE_ORIGIN_S, job_args};
 use ot_engine_playback::playlist::SegmentPlan;
 use ot_engine_playback::splitter::{Piece, SplitLimits, Splitter};
 
@@ -101,8 +101,10 @@ fn job(source: &Path, route: Route, start: u32) -> Vec<Piece> {
         route,
         audio_stream: 0,
         max_height: 360,
+        encoder: Encoder::Cpu,
     };
-    let a = job_args(&r, start, SEG, 2);
+    let plan = SegmentPlan::new(DURATION, SEG).unwrap();
+    let a = job_args(&r, &plan, start, 2);
     let mut args: Vec<String> = a
         .input_options
         .iter()
@@ -118,7 +120,6 @@ fn job(source: &Path, route: Route, start: u32) -> Vec<Piece> {
     args.push("pipe:1".into());
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let stream = run(&refs);
-    let plan = SegmentPlan::new(DURATION, SEG).unwrap();
     let limits = SplitLimits {
         max_box_bytes: 64 << 20,
         max_segment_bytes: 64 << 20,
@@ -254,7 +255,7 @@ fn check(source: &Path, route: Route, frame_s: f64, dir: &Path) {
                     by_kind.1 = Some(*start);
                 }
             }
-            if route == Route::HlsAudio {
+            if route == Route::Audio {
                 let a = by_kind.1.unwrap();
                 assert!(
                     (a - want).abs() <= 0.086,
@@ -305,7 +306,7 @@ fn h264_mp4_segments_splice_after_a_restart() {
             "aac",
         ],
     );
-    check(&src, Route::HlsVideo, 1.0 / 30.0, dir.path());
+    check(&src, Route::Video, 1.0 / 30.0, dir.path());
 }
 
 #[test]
@@ -317,12 +318,12 @@ fn mpeg4_avi_segments_splice_after_a_restart() {
         Some("size=320x240:rate=25"),
         &["-c:v", "mpeg4", "-q:v", "8", "-c:a", "mp2"],
     );
-    check(&src, Route::HlsVideo, 1.0 / 25.0, dir.path());
+    check(&src, Route::Video, 1.0 / 25.0, dir.path());
 }
 
 #[test]
 fn audio_only_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(dir.path(), "audio.m4a", None, &["-c:a", "aac"]);
-    check(&src, Route::HlsAudio, 1024.0 / 48000.0, dir.path());
+    check(&src, Route::Audio, 1024.0 / 48000.0, dir.path());
 }

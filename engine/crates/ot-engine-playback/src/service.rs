@@ -12,13 +12,17 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use sha2::{Digest as _, Sha256};
+use tokio::io::AsyncReadExt as _;
 use tokio::sync::{OnceCell, watch};
 use tokio::time::{Instant, timeout_at};
 
-use crate::argv::{PIPELINE_VERSION, Rendition, Route, job_args};
-use crate::backend::{BackendError, JobLimits, MediaBackend, Probe};
+use crate::argv::{
+    Encoder, EncoderPolicy, PIPELINE_VERSION, Rendition, Route, job_args, scan_args,
+};
+use crate::backend::{BackendError, EncoderLease, JobLimits, MediaBackend, Probe};
 use crate::cache::{Cache, FileKey};
 use crate::job::{Job, JobContext, JobEnd, RenditionFiles};
+use crate::keyframes::KeyframeScan;
 use crate::playlist::SegmentPlan;
 use crate::rules::{Action, decide};
 use crate::settings::PlaybackSettings;
@@ -51,8 +55,10 @@ pub struct OpenRequest {
     pub file: FileKey,
     /// A presigned URL of the original.
     pub source_url: String,
-    /// What to render.
+    /// What to render; its encoder is [`Encoder::Cpu`] (the session decides the real one).
     pub rendition: Rendition,
+    /// Whether a hardware encoder may be used for the video.
+    pub encoder: EncoderPolicy,
 }
 
 /// A session's state.
@@ -79,14 +85,11 @@ pub struct Status {
 }
 
 #[derive(Debug)]
-struct Prepared {
-    plan: SegmentPlan,
-    probe: Probe,
-}
-
-#[derive(Debug)]
 struct FileState {
-    prepared: OnceCell<Prepared>,
+    /// The spooled and probed source.
+    prepared: OnceCell<Probe>,
+    /// The copy plan of a source whose keyframes were scanned; `None`: it cannot be copied.
+    copy: OnceCell<Option<SegmentPlan>>,
     failure: Mutex<Option<PlaybackError>>,
     /// Bumped when a preparation ends, for the requests waiting on it.
     settled: watch::Sender<u64>,
@@ -94,7 +97,17 @@ struct FileState {
 
 struct Session {
     file: FileKey,
+    /// What the viewer asked for: a re-registration is compared with it.
+    requested: Rendition,
+    /// What is rendered: a copy request falls back to a transcode when the source cannot be
+    /// copied, and a source without video renders audio only.
     rendition: Rendition,
+    policy: EncoderPolicy,
+    /// Whether the session has chosen its encoder: it keeps it for its whole life, because two
+    /// encoders do not write the same init segment.
+    encoder_chosen: bool,
+    /// The hardware encoder this session holds while it has a job.
+    lease: Option<EncoderLease>,
     files: Arc<RenditionFiles>,
     last_request: Instant,
     job: Option<Job>,
@@ -123,11 +136,12 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 pub fn rendition_key(file: &FileKey, r: &Rendition) -> String {
     let mut h = Sha256::new();
     let text = format!(
-        "{}\0{}\0{}\0{}\0cpu\0{PIPELINE_VERSION}",
+        "{}\0{}\0{}\0{}\0{}\0{PIPELINE_VERSION}",
         file.as_str(),
         r.route.as_str(),
         r.audio_stream,
-        r.max_height
+        r.max_height,
+        r.encoder.as_str()
     );
     h.update(text.as_bytes());
     h.finalize()
@@ -179,7 +193,7 @@ impl Playback {
         let state = {
             let mut table = lock(&self.table);
             if let Some(s) = table.sessions.get_mut(sid) {
-                if s.file != req.file || s.rendition != req.rendition {
+                if s.file != req.file || s.requested != req.rendition {
                     return Err(PlaybackError::NotFound);
                 }
                 s.last_request = Instant::now();
@@ -200,7 +214,11 @@ impl Playback {
                     sid.to_owned(),
                     Session {
                         file: req.file.clone(),
+                        requested: req.rendition,
                         rendition: req.rendition,
+                        policy: req.encoder,
+                        encoder_chosen: false,
+                        lease: None,
                         files,
                         last_request: Instant::now(),
                         job: None,
@@ -210,14 +228,15 @@ impl Playback {
             Arc::clone(table.files.entry(req.file.clone()).or_insert_with(|| {
                 Arc::new(FileState {
                     prepared: OnceCell::new(),
+                    copy: OnceCell::new(),
                     failure: Mutex::new(None),
                     settled: watch::Sender::new(0),
                 })
             }))
         };
-        if let Some(p) = state.prepared.get() {
+        if let Some((plan, _)) = self.resolve(&state, req.rendition) {
             return Ok(SessionState::Ready {
-                segment_count: p.plan.count(),
+                segment_count: plan.count(),
             });
         }
         let this = Arc::clone(self);
@@ -228,7 +247,24 @@ impl Playback {
 
     async fn prepare(&self, req: &OpenRequest, state: &FileState) {
         *lock(&state.failure) = None;
-        let result = state
+        let result = self.prepare_source(req, state).await;
+        let result = match result {
+            Ok(probe) if req.rendition.route == Route::Copy && probe.has_video => {
+                self.prepare_copy(&req.file, state, probe).await
+            }
+            other => other.map(|_| ()),
+        };
+        *lock(&state.failure) = result.err();
+        state.settled.send_modify(|g| *g += 1);
+    }
+
+    /// Spools and probes the source, once per file.
+    async fn prepare_source(
+        &self,
+        req: &OpenRequest,
+        state: &FileState,
+    ) -> Result<Probe, PlaybackError> {
+        state
             .prepared
             .get_or_try_init(|| async {
                 let source = self.cache.source_path(&req.file);
@@ -248,13 +284,117 @@ impl Playback {
                 };
                 self.cache.add_bytes(&req.file, bytes);
                 let probe = self.backend.probe(&source).await.map_err(backend_error)?;
-                let plan = SegmentPlan::new(probe.duration_s, self.settings.segment_seconds)
+                SegmentPlan::new(probe.duration_s, self.settings.segment_seconds)
                     .map_err(|e| PlaybackError::Failed(e.to_string()))?;
-                Ok(Prepared { plan, probe })
+                Ok(probe)
             })
-            .await;
-        *lock(&state.failure) = result.err();
-        state.settled.send_modify(|g| *g += 1);
+            .await
+            .copied()
+    }
+
+    /// Scans the source's keyframes, once per file. A source that cannot be copied (its codec, a
+    /// scan that fails, keyframes too far apart) is recorded as such, and the session transcodes.
+    async fn prepare_copy(
+        &self,
+        file: &FileKey,
+        state: &FileState,
+        probe: Probe,
+    ) -> Result<(), PlaybackError> {
+        state
+            .copy
+            .get_or_try_init(|| async {
+                let source = self.cache.source_path(file);
+                match self.scan(&source, probe).await {
+                    Ok(plan) => Ok::<_, PlaybackError>(plan),
+                    Err(why) => {
+                        tracing::info!(file = file.as_str(), %why, "playback: copying is not possible, transcoding instead");
+                        Ok(None)
+                    }
+                }
+            })
+            .await
+            .map(|_| ())
+    }
+
+    async fn scan(
+        &self,
+        source: &std::path::Path,
+        probe: Probe,
+    ) -> Result<Option<SegmentPlan>, String> {
+        let Some(codec) = probe.video_codec.filter(|c| c.copyable()) else {
+            return Ok(None);
+        };
+        let limits = self.job_limits(probe.duration_s);
+        let wall = std::time::Duration::from_secs(u64::from(limits.cpu_seconds));
+        let mut output = self
+            .backend
+            .start(source, &scan_args(), limits)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut scan = KeyframeScan::new(
+            f64::from(self.settings.segment_seconds),
+            self.settings.max_box_bytes,
+        );
+        let read = async {
+            let mut buf = vec![0u8; 64 * 1024];
+            loop {
+                let n = output
+                    .read(&mut buf)
+                    .await
+                    .map_err(|e| format!("read: {e}"))?;
+                if n == 0 {
+                    return Ok::<(), String>(());
+                }
+                scan.push(&buf[..n]).map_err(|e| e.to_string())?;
+            }
+        };
+        tokio::time::timeout(wall, read)
+            .await
+            .map_err(|_| "the keyframe scan took too long".to_owned())??;
+        drop(output);
+        let starts = scan.finish().map_err(|e| e.to_string())?;
+        let plan = SegmentPlan::from_keyframes(probe.duration_s, &starts, codec.mp4_tag())
+            .map_err(|e| e.to_string())?;
+        if plan.longest_s() > f64::from(self.settings.copy_max_segment_s) {
+            return Err(format!(
+                "keyframes are up to {:.0} s apart",
+                plan.longest_s()
+            ));
+        }
+        Ok(Some(plan))
+    }
+
+    fn job_limits(&self, remaining_s: f64) -> JobLimits {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a positive number of seconds, clamped to u32 by the float-to-int cast"
+        )]
+        let cpu = (remaining_s.max(0.0) * self.settings.cpu_rt_factor).max(120.0) as u32;
+        JobLimits {
+            cpu_seconds: cpu,
+            address_space_mib: self.settings.address_space_mib,
+        }
+    }
+
+    /// The plan and the route a session renders, once its file is prepared (`None`: not yet).
+    fn resolve(&self, state: &FileState, requested: Rendition) -> Option<(SegmentPlan, Route)> {
+        let probe = state.prepared.get()?;
+        let uniform = |route| {
+            SegmentPlan::new(probe.duration_s, self.settings.segment_seconds)
+                .ok()
+                .map(|plan| (plan, route))
+        };
+        if !probe.has_video {
+            return uniform(Route::Audio);
+        }
+        if requested.route != Route::Copy {
+            return uniform(requested.route);
+        }
+        match state.copy.get()? {
+            Some(plan) => Some((plan.clone(), Route::Copy)),
+            None => uniform(Route::Video),
+        }
     }
 
     fn file_state(&self, sid: &str) -> Result<(Arc<FileState>, FileKey), PlaybackError> {
@@ -267,16 +407,21 @@ impl Playback {
         Ok((Arc::clone(state), file))
     }
 
-    async fn ready(
-        &self,
-        sid: &str,
-    ) -> Result<(Arc<FileState>, SegmentPlan, Probe), PlaybackError> {
+    /// Waits for `sid`'s file to be prepared and returns the session's plan, switching the
+    /// session to the route it will render when that is not the one it asked for.
+    async fn ready(&self, sid: &str) -> Result<SegmentPlan, PlaybackError> {
         let (state, _) = self.file_state(sid)?;
         let deadline = Instant::now() + self.settings.manifest_wait;
         let mut settled = state.settled.subscribe();
         loop {
-            if let Some(p) = state.prepared.get() {
-                return Ok((Arc::clone(&state), p.plan, p.probe));
+            let requested = lock(&self.table)
+                .sessions
+                .get(sid)
+                .map(|s| s.requested)
+                .ok_or(PlaybackError::NotFound)?;
+            if let Some((plan, route)) = self.resolve(&state, requested) {
+                self.adopt(sid, route)?;
+                return Ok(plan);
             }
             if let Some(e) = lock(&state.failure).clone() {
                 return Err(e);
@@ -289,13 +434,46 @@ impl Playback {
         }
     }
 
+    /// Makes `route` the one `sid` renders, with the encoder it keeps for its whole life; its
+    /// files are those of that rendition.
+    fn adopt(&self, sid: &str, route: Route) -> Result<(), PlaybackError> {
+        let mut table = lock(&self.table);
+        let (file, mut rendition, wants_nvenc) = {
+            let s = table.sessions.get(sid).ok_or(PlaybackError::NotFound)?;
+            let wants = route == Route::Video && s.policy == EncoderPolicy::Auto;
+            if s.rendition.route == route && (s.encoder_chosen || !wants) {
+                return Ok(());
+            }
+            (s.file.clone(), s.rendition, wants)
+        };
+        rendition.route = route;
+        let mut lease = None;
+        rendition.encoder = Encoder::Cpu;
+        if wants_nvenc {
+            lease = self.backend.acquire_nvenc();
+            if lease.is_some() {
+                rendition.encoder = Encoder::Nvenc;
+            }
+        }
+        let dir = self
+            .cache
+            .rendition_dir(&file, &rendition_key(&file, &rendition));
+        let files = shared_files(&table, &file, &dir)
+            .unwrap_or_else(|| Arc::new(RenditionFiles::new(file, dir)));
+        let s = table.sessions.get_mut(sid).ok_or(PlaybackError::NotFound)?;
+        s.rendition = rendition;
+        s.encoder_chosen = true;
+        s.lease = lease;
+        s.files = files;
+        Ok(())
+    }
+
     /// The playlist of `sid`, waiting up to `manifest_wait` for the session to be ready.
     ///
     /// # Errors
     /// [`PlaybackError`].
     pub async fn playlist(&self, sid: &str) -> Result<String, PlaybackError> {
-        let (_, plan, _) = self.ready(sid).await?;
-        Ok(plan.render())
+        Ok(self.ready(sid).await?.render())
     }
 
     /// The init segment of `sid`'s rendition.
@@ -303,11 +481,11 @@ impl Playback {
     /// # Errors
     /// [`PlaybackError`].
     pub async fn init(&self, sid: &str) -> Result<PathBuf, PlaybackError> {
-        let (_, plan, probe) = self.ready(sid).await?;
+        let plan = self.ready(sid).await?;
         let files = self.files_of(sid)?;
         let path = files.init_path();
         if !path_exists(&path).await {
-            self.ensure_job(sid, 0, plan, probe).await?;
+            self.ensure_job(sid, 0, plan).await?;
         }
         self.wait_for(sid, &files, &path).await
     }
@@ -317,7 +495,7 @@ impl Playback {
     /// # Errors
     /// [`PlaybackError`].
     pub async fn segment(&self, sid: &str, n: u32) -> Result<PathBuf, PlaybackError> {
-        let (_, plan, probe) = self.ready(sid).await?;
+        let plan = self.ready(sid).await?;
         if n >= plan.count() {
             return Err(PlaybackError::NotFound);
         }
@@ -333,7 +511,7 @@ impl Playback {
             }
             return Ok(path);
         }
-        self.ensure_job(sid, n, plan, probe).await?;
+        self.ensure_job(sid, n, plan).await?;
         self.wait_for(sid, &files, &path).await
     }
 
@@ -343,13 +521,7 @@ impl Playback {
         Ok(Arc::clone(&s.files))
     }
 
-    async fn ensure_job(
-        &self,
-        sid: &str,
-        n: u32,
-        plan: SegmentPlan,
-        probe: Probe,
-    ) -> Result<(), PlaybackError> {
+    async fn ensure_job(&self, sid: &str, n: u32, plan: SegmentPlan) -> Result<(), PlaybackError> {
         let (rendition, files, file) = {
             let mut table = lock(&self.table);
             let running = table.sessions.values().filter(|s| s.job.is_some()).count();
@@ -369,31 +541,17 @@ impl Playback {
             if s.job.is_none() && running >= self.settings.max_sessions {
                 return Err(PlaybackError::Busy);
             }
+            // The session's encoder is fixed (it wrote the cached init), so a session that
+            // lost its hardware encoder while idle waits for one instead of switching.
+            if s.rendition.encoder == Encoder::Nvenc && s.lease.is_none() {
+                s.lease = Some(self.backend.acquire_nvenc().ok_or(PlaybackError::Busy)?);
+            }
             // End the old child before the new one starts.
             s.job = None;
             (s.rendition, Arc::clone(&s.files), s.file.clone())
         };
-        let mut rendition = rendition;
-        if !probe.has_video {
-            rendition.route = Route::HlsAudio;
-        }
-        let args = job_args(
-            &rendition,
-            n,
-            plan.segment_seconds(),
-            self.settings.threads_per_session,
-        );
-        let remaining = (plan.duration_s() - plan.start_s(n)).max(0.0);
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a positive number of seconds, clamped to u32 by the float-to-int cast"
-        )]
-        let cpu = (remaining * self.settings.cpu_rt_factor).max(120.0) as u32;
-        let limits = JobLimits {
-            cpu_seconds: cpu,
-            address_space_mib: self.settings.address_space_mib,
-        };
+        let args = job_args(&rendition, &plan, n, self.settings.threads_per_session);
+        let limits = self.job_limits((plan.duration_s() - plan.start_s(n)).max(0.0));
         let source = self.cache.source_path(&file);
         let output = self
             .backend
@@ -436,6 +594,8 @@ impl Playback {
                 .ok_or(PlaybackError::NotFound)?;
             match ended {
                 Some(JobEnd::Failed(e)) => return Err(PlaybackError::Failed(e)),
+                // The job may have written this very segment and ended since the check above.
+                Some(JobEnd::Complete) if path_exists(path).await => return Ok(path.to_owned()),
                 Some(JobEnd::Complete) => return Err(PlaybackError::NotFound),
                 None => {}
             }
@@ -482,6 +642,7 @@ impl Playback {
                 let idle = now.saturating_duration_since(s.last_request);
                 if idle >= self.settings.session_idle {
                     s.job = None;
+                    s.lease = None;
                 }
                 let keep = idle < self.settings.session_ttl;
                 if !keep {

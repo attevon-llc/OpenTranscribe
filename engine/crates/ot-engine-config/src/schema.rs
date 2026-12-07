@@ -72,6 +72,14 @@ pub struct PlaybackConfig {
     pub max_box_mib: u64,
     /// Largest segment, MiB.
     pub max_segment_mib: u64,
+    /// Longest segment of a copy rendition, seconds; a source with keyframes further apart is
+    /// transcoded instead.
+    pub copy_max_segment_s: u32,
+    /// NVENC sessions open at once (the driver's own cap on consumer cards is 8, lower on
+    /// older ones).
+    pub nvenc_max_sessions: u32,
+    /// VRAM leased from the governor for one NVENC session, MiB.
+    pub nvenc_session_mib: u64,
     /// Encoder threads of one job.
     pub threads_per_session: u32,
     /// CPU seconds per remaining media second of a job.

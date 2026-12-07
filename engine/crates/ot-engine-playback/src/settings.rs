@@ -36,6 +36,9 @@ pub struct PlaybackSettings {
     pub max_box_bytes: u64,
     /// Largest segment, bytes.
     pub max_segment_bytes: u64,
+    /// A copy rendition whose longest segment (the source's longest keyframe interval, at least
+    /// `segment_seconds`) exceeds this many seconds is transcoded instead.
+    pub copy_max_segment_s: u32,
     /// Encoder threads of one child.
     pub threads_per_session: u32,
     /// `RLIMIT_CPU` of a job: `max(120, remaining media seconds × cpu_rt_factor)`.

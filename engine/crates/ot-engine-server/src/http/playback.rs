@@ -29,7 +29,7 @@ use axum::middleware;
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, put};
 use ot_engine_config::PlaybackConfig;
-use ot_engine_playback::argv::{Rendition, Route};
+use ot_engine_playback::argv::{Encoder, EncoderPolicy, Rendition, Route};
 use ot_engine_playback::cache::FileKey;
 use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError, SessionState};
 use ot_engine_playback::settings::PlaybackSettings;
@@ -63,6 +63,7 @@ pub fn settings(c: &PlaybackConfig) -> PlaybackSettings {
         segment_wait: Duration::from_secs(c.segment_wait_s),
         max_box_bytes: c.max_box_mib.saturating_mul(MIB),
         max_segment_bytes: c.max_segment_mib.saturating_mul(MIB),
+        copy_max_segment_s: c.copy_max_segment_s,
         threads_per_session: c.threads_per_session,
         cpu_rt_factor: c.cpu_rt_factor,
         address_space_mib: u32::try_from(c.address_space_mib).unwrap_or(u32::MAX),
@@ -135,14 +136,15 @@ async fn open(
     Path(sid): Path<String>,
     Json(body): Json<OpenBody>,
 ) -> Response {
-    let (Some(sid), Some(file), Some(route)) = (
+    let (Some(sid), Some(file), Some(route), Some(encoder)) = (
         session_id(&sid),
         FileKey::parse(&body.file_uuid),
         Route::parse(&body.route),
+        EncoderPolicy::parse(&body.video_encoder),
     ) else {
         return code(StatusCode::UNPROCESSABLE_ENTITY, "bad_request");
     };
-    if body.video_encoder != "cpu" || !(144..=4320).contains(&body.max_height) {
+    if !(144..=4320).contains(&body.max_height) {
         return code(StatusCode::UNPROCESSABLE_ENTITY, "bad_request");
     }
     let request = OpenRequest {
@@ -152,7 +154,9 @@ async fn open(
             route,
             audio_stream: body.audio_stream_index,
             max_height: body.max_height,
+            encoder: Encoder::Cpu,
         },
+        encoder,
     };
     match pb.open(&sid, request) {
         Ok(SessionState::Preparing) => (

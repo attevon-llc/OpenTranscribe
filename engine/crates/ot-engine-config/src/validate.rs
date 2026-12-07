@@ -339,6 +339,19 @@ fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
     k.range("playback.max_box_mib", p.max_box_mib, 1, 1024);
     k.range("playback.max_segment_mib", p.max_segment_mib, 8, 1024);
     k.range(
+        "playback.nvenc_max_sessions",
+        p.nvenc_max_sessions.into(),
+        0,
+        16,
+    );
+    k.range("playback.nvenc_session_mib", p.nvenc_session_mib, 1, 4096);
+    k.range(
+        "playback.copy_max_segment_s",
+        p.copy_max_segment_s.into(),
+        p.segment_s.into(),
+        300,
+    );
+    k.range(
         "playback.threads_per_session",
         p.threads_per_session.into(),
         1,

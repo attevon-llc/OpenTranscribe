@@ -10,6 +10,8 @@
 //!
 //! Docs: <https://docs.rs/m3u8-rs/6.0.1/m3u8_rs/struct.MediaPlaylist.html>, RFC 8216.
 
+use std::sync::Arc;
+
 use m3u8_rs::{Map, MediaPlaylist, MediaPlaylistType, MediaSegment};
 
 /// The init segment's URI, relative to the playlist.
@@ -25,12 +27,28 @@ pub struct BadDuration {
     pub segment_seconds: u32,
 }
 
-/// How a rendition of one file is cut into segments.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Keyframes closer than this to a boundary still belong to the segment it opens.
+const BOUNDARY_EPSILON_S: f64 = 1e-3;
+
+/// How a copy rendition is cut: at the keyframes its scan found.
+#[derive(Debug, Clone, PartialEq)]
+struct CopyLayout {
+    /// The first keyframe's time on the source's own timeline: the plan's zero.
+    shift_s: f64,
+    /// Start of each segment relative to `shift_s`; the first is 0, then strictly increasing.
+    starts: Vec<f64>,
+    /// `hvc1` for HEVC, which Safari plays only under that sample entry.
+    video_tag: Option<&'static str>,
+}
+
+/// How a rendition of one file is cut into segments: `ceil(duration / seg)` of `seg` seconds, or,
+/// for a copy rendition, at the source's keyframes.
+#[derive(Debug, Clone, PartialEq)]
 pub struct SegmentPlan {
     duration_s: f64,
     segment_seconds: u32,
     count: u32,
+    copy: Option<Arc<CopyLayout>>,
 }
 
 impl SegmentPlan {
@@ -61,7 +79,92 @@ impl SegmentPlan {
             duration_s,
             segment_seconds,
             count,
+            copy: None,
         })
+    }
+
+    /// The plan of a copy rendition from the absolute time of each segment's first keyframe
+    /// ([`crate::keyframes::KeyframeScan::finish`]). `duration_s` is measured from the first
+    /// keyframe's time.
+    ///
+    /// # Errors
+    /// [`BadDuration`] for no boundary, boundaries that do not increase, one at or past the
+    /// duration, or more segments than a `u32` counts.
+    pub fn from_keyframes(
+        duration_s: f64,
+        absolute_starts_s: &[f64],
+        video_tag: Option<&'static str>,
+    ) -> Result<Self, BadDuration> {
+        let bad = BadDuration {
+            duration_s,
+            segment_seconds: 0,
+        };
+        let Some(&shift_s) = absolute_starts_s.first() else {
+            return Err(bad);
+        };
+        let starts: Vec<f64> = absolute_starts_s.iter().map(|t| t - shift_s).collect();
+        let increasing = starts.windows(2).all(|w| w[1] > w[0]);
+        let inside = starts.last().is_some_and(|last| *last < duration_s);
+        if !duration_s.is_finite() || !increasing || !inside {
+            return Err(bad);
+        }
+        let count = u32::try_from(starts.len()).map_err(|_| bad)?;
+        let longest = starts
+            .iter()
+            .zip(starts.iter().skip(1).chain(std::iter::once(&duration_s)))
+            .map(|(a, b)| b - a)
+            .fold(0.0, f64::max);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the longest segment, a positive number of seconds, rounded up"
+        )]
+        let target = longest.ceil() as u32;
+        Ok(Self {
+            duration_s,
+            segment_seconds: target.max(1),
+            count,
+            copy: Some(Arc::new(CopyLayout {
+                shift_s,
+                starts,
+                video_tag,
+            })),
+        })
+    }
+
+    /// Whether this is a copy plan.
+    #[must_use]
+    pub fn is_copy(&self) -> bool {
+        self.copy.is_some()
+    }
+
+    /// For a copy plan: where a job that starts at segment `n` seeks to, on the source's timeline
+    /// (the keyframe's time; `None` for segment 0, which a job reaches by reading from the
+    /// start).
+    #[must_use]
+    pub fn copy_seek_s(&self, n: u32) -> Option<f64> {
+        let copy = self.copy.as_ref()?;
+        (n > 0).then(|| copy.shift_s + copy.starts.get(n as usize).copied().unwrap_or_default())
+    }
+
+    /// For a copy plan: seconds to subtract from the source's timeline to get the plan's.
+    #[must_use]
+    pub fn copy_shift_s(&self) -> Option<f64> {
+        self.copy.as_ref().map(|c| c.shift_s)
+    }
+
+    /// For a copy plan: the sample-entry tag the video needs, if any.
+    #[must_use]
+    pub fn copy_video_tag(&self) -> Option<&'static str> {
+        self.copy.as_ref().and_then(|c| c.video_tag)
+    }
+
+    /// The longest segment, seconds.
+    #[must_use]
+    pub fn longest_s(&self) -> f64 {
+        (0..self.count)
+            .filter_map(|n| self.length_s(n))
+            .fold(0.0, f64::max)
     }
 
     /// Number of segments.
@@ -70,7 +173,7 @@ impl SegmentPlan {
         self.count
     }
 
-    /// Length of one segment, seconds.
+    /// Length of one segment, seconds (of a copy plan: the longest, rounded up).
     #[must_use]
     pub fn segment_seconds(&self) -> u32 {
         self.segment_seconds
@@ -85,7 +188,10 @@ impl SegmentPlan {
     /// Start of segment `n`, seconds (`n·seg`).
     #[must_use]
     pub fn start_s(&self, n: u32) -> f64 {
-        f64::from(n) * f64::from(self.segment_seconds)
+        match &self.copy {
+            Some(c) => c.starts.get(n as usize).copied().unwrap_or(self.duration_s),
+            None => f64::from(n) * f64::from(self.segment_seconds),
+        }
     }
 
     /// Length of segment `n`, seconds; `None` past the end.
@@ -94,7 +200,11 @@ impl SegmentPlan {
         if n >= self.count {
             return None;
         }
-        Some((self.duration_s - self.start_s(n)).min(f64::from(self.segment_seconds)))
+        let end = match &self.copy {
+            Some(_) => self.start_s(n + 1).min(self.duration_s),
+            None => self.start_s(n) + f64::from(self.segment_seconds),
+        };
+        Some(end.min(self.duration_s) - self.start_s(n))
     }
 
     /// The segment a time falls in: `floor(t / seg + ε)`, so a fragment that starts a few
@@ -102,6 +212,12 @@ impl SegmentPlan {
     /// Clamped to the last segment.
     #[must_use]
     pub fn bin_of(&self, t_s: f64) -> u32 {
+        if let Some(c) = &self.copy {
+            let at_or_before = c
+                .starts
+                .partition_point(|start| *start <= t_s + BOUNDARY_EPSILON_S);
+            return u32::try_from(at_or_before.saturating_sub(1)).unwrap_or(u32::MAX);
+        }
         const EPSILON: f64 = 1e-3;
         let bin = (t_s / f64::from(self.segment_seconds) + EPSILON).floor();
         if bin <= 0.0 {

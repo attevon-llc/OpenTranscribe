@@ -172,7 +172,7 @@ async fn run(
     mut demand: watch::Receiver<u32>,
     progress: &watch::Sender<Progress>,
 ) -> Result<(), String> {
-    let mut splitter = Splitter::new(ctx.plan, ctx.limits, start);
+    let mut splitter = Splitter::new(ctx.plan.clone(), ctx.limits, start);
     let mut buf = vec![0u8; READ_CHUNK];
     loop {
         let filling = splitter.current_segment().unwrap_or(start);

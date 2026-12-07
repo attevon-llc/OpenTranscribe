@@ -41,6 +41,7 @@ impl MediaBackend for Fake {
         Ok(Probe {
             duration_s: 11.0,
             has_video: true,
+            video_codec: Some(ot_engine_playback::backend::VideoCodec::H264),
             audio_streams: 1,
         })
     }

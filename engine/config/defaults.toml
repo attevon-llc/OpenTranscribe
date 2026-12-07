@@ -375,6 +375,14 @@ segment_wait_s = 8
 max_box_mib = 64
 # Largest segment, MiB.
 max_segment_mib = 64
+# A copy rendition (the source's video packets, no re-encode) is cut at the source's keyframes. A
+# source whose keyframes are further apart than this (s) is transcoded instead.
+copy_max_segment_s = 30
+# NVENC sessions open at once for playback (0 turns the hardware encoder off). A request for
+# the "auto" encoder gets one while fewer are open and the VRAM governor has the memory below.
+nvenc_max_sessions = 2
+# VRAM leased for one NVENC session, MiB (declared; measure it on the card with the GPU wave).
+nvenc_session_mib = 256
 # Encoder threads of one job.
 threads_per_session = 2
 # RLIMIT_CPU of a job: max(120 s, remaining media seconds x cpu_rt_factor).

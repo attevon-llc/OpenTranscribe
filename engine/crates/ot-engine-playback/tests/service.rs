@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ot_engine_playback::argv::{JobArgs, Rendition, Route};
+use ot_engine_playback::argv::{Encoder, EncoderPolicy, JobArgs, Rendition, Route};
 use ot_engine_playback::backend::{BackendError, ChildOutput, JobLimits, MediaBackend, Probe};
 use ot_engine_playback::cache::FileKey;
 use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError, SessionState};
@@ -57,6 +57,7 @@ impl MediaBackend for Fake {
         Ok(Probe {
             duration_s: 11.0,
             has_video: true,
+            video_codec: Some(ot_engine_playback::backend::VideoCodec::H264),
             audio_streams: 1,
         })
     }
@@ -104,6 +105,7 @@ fn settings(dir: &Path) -> PlaybackSettings {
         segment_wait: Duration::from_secs(5),
         max_box_bytes: 64 << 20,
         max_segment_bytes: 64 << 20,
+        copy_max_segment_s: 30,
         threads_per_session: 1,
         cpu_rt_factor: 3.0,
         address_space_mib: 3072,
@@ -115,10 +117,12 @@ fn request(file: &str, url: &str) -> OpenRequest {
         file: FileKey::parse(file).unwrap(),
         source_url: url.to_owned(),
         rendition: Rendition {
-            route: Route::HlsVideo,
+            route: Route::Video,
             audio_stream: 0,
             max_height: 720,
+            encoder: Encoder::Cpu,
         },
+        encoder: EncoderPolicy::Cpu,
     }
 }
 

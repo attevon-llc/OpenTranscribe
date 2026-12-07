@@ -103,10 +103,15 @@ def subject(db_session):
     return user, org, int(profile.id), avatar
 
 
-def _run(db, scope: str, user: User, org: Organization, delete_file) -> dict[str, Any]:
+def _run(
+    db, scope: str, user: User, org: Organization, delete_file, embedding_removed: bool = True
+) -> dict[str, Any]:
     with (
         patch("app.services.minio_service.delete_file", delete_file),
-        patch("app.services.opensearch_service.remove_profile_embedding", return_value=None),
+        patch(
+            "app.services.opensearch_service.remove_profile_embedding",
+            return_value=embedding_removed,
+        ),
         patch("app.services.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0),
         patch("app.services.gdpr_erasure_service.audit_logger", MagicMock()),
         # The erasure receipt measures real stores in a fresh session (covered by
@@ -153,4 +158,16 @@ def test_a_failed_avatar_delete_is_a_partial_erasure_that_hides_the_key(db_sessi
     assert avatar not in str(summary)
     assert summary["complete"] is False
     assert summary["speaker_profiles_deleted"] == 1
+    assert db_session.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first() is None
+
+
+@pytest.mark.parametrize("scope", sorted(_SCOPES))
+def test_an_embedding_delete_that_did_not_happen_is_a_partial_erasure(db_session, subject, scope):
+    """A ``False`` from the OpenSearch delete means the document is still there (8de5c87ad)."""
+    user, org, profile_id, _avatar = subject
+
+    summary = _run(db_session, scope, user, org, lambda _name: None, embedding_removed=False)
+
+    assert [e["stage"] for e in summary["errors"]] == ["profile_embedding"]
+    assert summary["complete"] is False
     assert db_session.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first() is None

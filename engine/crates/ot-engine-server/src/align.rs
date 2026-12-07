@@ -70,6 +70,14 @@ impl Alignment {
         self
     }
 
+    /// The aligner and `word_timing` for `language`, when one is served.
+    #[must_use]
+    pub fn get(&self, language: &str) -> Option<(Arc<Aligner>, String)> {
+        self.by_language
+            .get(language)
+            .map(|s| (Arc::clone(&s.aligner), s.word_timing.clone()))
+    }
+
     /// The aligner a job gets: the transcript's `language` when the job listed it and it is
     /// served.
     #[must_use]
@@ -77,9 +85,7 @@ impl Alignment {
         if !asked.iter().any(|a| a.eq_ignore_ascii_case(language)) {
             return None;
         }
-        self.by_language
-            .get(language)
-            .map(|s| (Arc::clone(&s.aligner), s.word_timing.clone()))
+        self.get(language)
     }
 }
 

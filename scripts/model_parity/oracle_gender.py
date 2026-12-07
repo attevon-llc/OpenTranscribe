@@ -7,7 +7,7 @@
 The Python gender service this oracle once imported is gone (v0.8.0: the engine classifies), so
 the reference is inlined here with its original policy: per speaker ``merge_adjacent_segments``
 (gap 0.5 s), ``select_top_segments`` (at most 5, at least ``SPEAKER_SHORT_SEGMENT_MIN_DURATION``),
-a 20 s ``center_window``, the ffmpeg fetch (``extract_audio_segment_np``, still in the app), a
+a 20 s ``center_window``, the ffmpeg fetch (``extract_audio_segment_np`` below), a
 ``Wav2Vec2FeatureExtractor`` with ``do_normalize`` per clip, and the vote (each clip adds its
 winning probability to its label; the confidence is that sum over the clips). A forward hook on the model records each clip's logits, so the per-clip
 probabilities (not only the top class) are in the output. The segments are the reference RTTM
@@ -43,6 +43,48 @@ def _set_inputs(names: str) -> list[Path]:
     return gender_sets.build_inputs(list(recordings.values()), bank, out)
 
 
+def extract_audio_segment_np(source: str, start: float, duration: float):
+    """The reference clip fetch: ffmpeg seeks to ``start`` and decodes ``duration`` s as 16 kHz f32 mono.
+
+    The app's own copy of this function went with its last caller (v0.8.0: the engine decodes);
+    the oracle keeps it because it IS the reference the engine's clips are compared with.
+    Returns a 1-D float32 array, or ``None`` when ffmpeg fails or the window is empty.
+    """
+    import subprocess
+
+    import numpy as np
+
+    if duration <= 0:
+        return None
+    cmd = [
+        'ffmpeg',
+        '-ss',
+        str(max(0.0, start)),
+        '-i',
+        source,
+        '-map',
+        '0:a:0?',
+        '-t',
+        str(duration),
+        '-vn',
+        '-f',
+        'f32le',
+        '-acodec',
+        'pcm_f32le',
+        '-ac',
+        '1',
+        '-ar',
+        '16000',
+        '-v',
+        'quiet',
+        '-',
+    ]
+    proc = subprocess.run(cmd, capture_output=True, timeout=30, check=False)
+    if proc.returncode != 0 or not proc.stdout:
+        return None
+    return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+
+
 def main() -> int:
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--set', help='comma list of speaker bank recording sets (default: B3)')
@@ -59,7 +101,6 @@ def main() -> int:
 
         from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
         from app.services.audio_segment_utils import (
-            extract_audio_segment_np,
             merge_adjacent_segments,
             select_top_segments,
         )

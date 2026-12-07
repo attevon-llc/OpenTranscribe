@@ -57,13 +57,11 @@ vi.mock('$lib/api/audioExtractionSettings', () => ({
 
 vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('$lib/api/transcriptionSettings')>();
-  const { TRANSCRIPTION_SYSTEM_DEFAULTS } = await import('$testMocks/fileUploaderMocks');
   return {
     ...actual,
     getTranscriptionSettings: vi
       .fn()
       .mockResolvedValue({ ...actual.DEFAULT_TRANSCRIPTION_SETTINGS }),
-    getTranscriptionSystemDefaults: vi.fn().mockResolvedValue(TRANSCRIPTION_SYSTEM_DEFAULTS),
   };
 });
 
@@ -79,10 +77,6 @@ import { listTags } from '$lib/api/tags';
 import { selectFile, selectFiles, sizedFile } from '$testMocks/fileUploaderMocks';
 import { loadProtectedMediaAuthConfig } from '$lib/services/configService';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
-import {
-  DEFAULT_TRANSCRIPTION_SETTINGS,
-  getTranscriptionSettings,
-} from '$lib/api/transcriptionSettings';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 
@@ -311,9 +305,6 @@ describe('remembering previous values', () => {
         collectionIds: [],
         collectionNames: [],
         tagNames: ['meeting-notes'],
-        minSpeakers: null,
-        maxSpeakers: null,
-        numSpeakers: null,
         skipSummary: false,
         selectedWhisperModel: null,
         skippedSteps: [],
@@ -344,9 +335,6 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
         collectionIds: [],
         collectionNames: [],
         tagNames: [],
-        minSpeakers: null,
-        maxSpeakers: null,
-        numSpeakers: null,
         skipSummary: false,
         selectedWhisperModel: null,
         skippedSteps: [],
@@ -356,21 +344,26 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     );
   }
 
-  it('passes the chosen model, the summary opt-out and the speaker counts to addFile', async () => {
-    remember({ selectedWhisperModel: null, skipSummary: true, minSpeakers: 2 });
+  it('passes the chosen model and the summary opt-out to addFile, with no speaker-count key', async () => {
+    remember({ selectedWhisperModel: null, skipSummary: true });
 
     const { container } = render(FileUploader);
     await reachReviewStep(container as HTMLElement, file({ size: 1024 }));
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
     const [, transcriptionParams] = mockUploadsStore.addFile.mock.calls[0];
-    expect(transcriptionParams).toMatchObject({ skipSummary: true, minSpeakers: 2 });
+    expect(Object.keys(transcriptionParams).sort()).toEqual([
+      'skipSummary',
+      'voiceprintConsent',
+      'whisperModel',
+    ]);
+    expect(transcriptionParams.skipSummary).toBe(true);
   });
 
-  it('sends the Fast model with its speaker range, as any engine model takes one (#1201)', async () => {
-    // The Fast model runs on the engine like every local model now, with speaker detection, so
-    // the wizard no longer drops the range it used to discard for the Python CPU path.
-    remember({ selectedWhisperModel: 'base', skipSummary: true, minSpeakers: 2 });
+  it('sends the Fast model as any engine model, its speakers detected the same way (#1201)', async () => {
+    // The Fast model runs on the engine like every local model, with speaker detection, so the
+    // wizard treats it like any other model.
+    remember({ selectedWhisperModel: 'base', skipSummary: true });
 
     const { container } = render(FileUploader);
     await reachReviewStep(container as HTMLElement, file({ size: 1024 }));
@@ -380,7 +373,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     expect(transcriptionParams).toMatchObject({
       whisperModel: 'base',
       skipSummary: true,
-      minSpeakers: 2,
+      voiceprintConsent: null,
     });
   });
 
@@ -432,45 +425,6 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     } finally {
       resetCapabilities();
     }
-  });
-});
-
-/**
- * Issue #1198: "use system defaults" promised the system range but sent nothing, and the server
- * then applied the user's SAVED range instead. The wizard now sends the system values, and
- * "use my saved settings" sends the saved ones.
- */
-describe('the speaker range follows the saved behaviour (#1198)', () => {
-  function saved(overrides: Record<string, unknown>) {
-    vi.mocked(getTranscriptionSettings).mockResolvedValueOnce({
-      ...DEFAULT_TRANSCRIPTION_SETTINGS,
-      min_speakers: 3,
-      max_speakers: 5,
-      ...overrides,
-    });
-  }
-
-  async function submittedParams() {
-    const { container } = render(FileUploader);
-    await reachReviewStep(container as HTMLElement, file({ size: 1024 }));
-    await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
-    const [, transcriptionParams] = mockUploadsStore.addFile.mock.calls[0];
-    return transcriptionParams;
-  }
-
-  it('"use system defaults" sends the system range, not null, so the saved range cannot win', async () => {
-    saved({ speaker_prompt_behavior: 'use_defaults' });
-    expect(await submittedParams()).toMatchObject({ minSpeakers: 1, maxSpeakers: 20 });
-  });
-
-  it('"use my saved settings" sends the saved range', async () => {
-    saved({ speaker_prompt_behavior: 'use_custom' });
-    expect(await submittedParams()).toMatchObject({ minSpeakers: 3, maxSpeakers: 5 });
-  });
-
-  it('"always ask" starts from the saved range', async () => {
-    saved({ speaker_prompt_behavior: 'always_prompt' });
-    expect(await submittedParams()).toMatchObject({ minSpeakers: 3, maxSpeakers: 5 });
   });
 });
 

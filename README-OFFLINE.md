@@ -252,7 +252,6 @@ The `.env` file contains auto-detected settings. You may customize:
   - Options: tiny, base, small, medium, large-v1, large-v2, large-v3, large-v3-turbo
   - **Note:** `large-v3-turbo` is 6x faster than `large-v3` with excellent accuracy for English and most languages. Use `large-v3` for translation tasks or maximum accuracy on low-resource languages.
 - `BATCH_SIZE` - Processing batch size (default: `auto`, sized from available VRAM)
-- `MIN_SPEAKERS` / `MAX_SPEAKERS` - Speaker detection range (default: 1-20, can be increased to 50+ for large events)
 
 **Hardware Settings (auto-detected):**
 - `USE_GPU` - Enable GPU acceleration

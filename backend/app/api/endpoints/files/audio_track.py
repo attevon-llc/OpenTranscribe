@@ -48,6 +48,7 @@ class TrackChange:
     """What the previous track left behind, for :func:`drop_stale_track_artifacts`."""
 
     file_id: int
+    file_uuid: str
     filename: str
     rendition: str | None
 
@@ -68,27 +69,32 @@ def apply_audio_track(
         return None
     change = TrackChange(
         file_id=int(media_file.id),
+        file_uuid=str(media_file.uuid),
         filename=str(media_file.filename or ""),
         rendition=str(media_file.playback_path) if media_file.playback_path else None,
     )
     media_file.audio_stream_index = int(requested)
     media_file.playback_path = None
+    # Computed for the old track; preprocess of the reprocess run writes the new one.
+    media_file.playback_profile = None
     media_file.waveform_data = None
     db.commit()
     return change
 
 
 def drop_stale_track_artifacts(change: TrackChange) -> None:
-    """Delete the playback rendition and cached audio downloads of the previous track.
+    """Delete the playback copy, the engine's cache and cached audio downloads of the previous track.
 
     Takes no session. Failures are logged, not raised: the row no longer points at the
     rendition, and the derived cache also expires by its bucket lifecycle rule, so a survivor
     costs storage until then.
     """
     from app.services.minio_bucket_admin import MinIOService
-    from app.services.minio_service import delete_file
+    from app.services.playback.pre_render_storage import delete_playback_artifact
+    from app.services.playback.purge_service import queue_purge
     from app.services.video_processing_service import VideoProcessingService
 
+    queue_purge(change.file_uuid)
     try:
         service = VideoProcessingService(MinIOService())
         keys = [service.audio_cache_key(change.file_id, change.filename, f) for f in _AUDIO_FORMATS]
@@ -97,6 +103,6 @@ def drop_stale_track_artifacts(change: TrackChange) -> None:
         logger.warning("Could not clear cached audio of file %s", change.file_id, exc_info=True)
     if change.rendition:
         try:
-            delete_file(change.rendition)
+            delete_playback_artifact(change.rendition)
         except Exception:
             logger.warning("Could not delete the old rendition %s", change.rendition, exc_info=True)

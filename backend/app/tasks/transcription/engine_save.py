@@ -29,7 +29,7 @@ from .context import is_cancelled
 from .context import plan_of
 from .context import requeue_after_abort
 from .run_ownership import superseded_or_none as _superseded_or_none
-from .waveform_generator import stored_waveform_from_peaks
+from .waveform_peaks import stored_waveform_from_peaks
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +95,7 @@ def _save_engine_transcript(ctx: TranscriptionContext, engine_payload: dict) -> 
     result["segments_final"] = True
     result["asr_provider"] = provenance.get("asr_provider") or _DEFAULT_PROVIDER
     result["asr_model"] = provenance.get("asr_model")
+    result["asr_task"] = provenance.get("asr_task")
     result["asr_routing"] = provenance.get("asr_routing_reason")
     diarization_off = plan_of(engine_payload).diarization.engine == "off"
     saved = _validate_and_save_stage_result(ctx, result, engine_payload, diarization_off)
@@ -124,6 +125,4 @@ def _store_waveform(ctx: TranscriptionContext, peaks: dict | None) -> None:
 def _dispatch_waveform_fallback(ctx: TranscriptionContext) -> None:
     from app.tasks.waveform import generate_waveform_task
 
-    generate_waveform_task.delay(
-        file_id=ctx.file_id, file_uuid=ctx.file_uuid, task_id=ctx.task_id, prefer_temp_audio=False
-    )
+    generate_waveform_task.delay(file_id=ctx.file_id, file_uuid=ctx.file_uuid, task_id=ctx.task_id)

@@ -268,6 +268,7 @@ def _process_and_save_critical(
             embedding_mode=embedding_mode,
             asr_provider=result.get("asr_provider"),
             asr_model=result.get("asr_model"),
+            asr_task=result.get("asr_task"),
             diarization_disabled=diarization_disabled,
             diarization_engine=diar_plan.engine,
             diarization_execution=diar_plan.execution,
@@ -301,9 +302,4 @@ def _process_and_save_critical(
         "diarization_disabled": result.get("diarization_disabled", False),
         "downstream_tasks": preprocess_context.get("downstream_tasks"),
         "audio_temp_path": preprocess_context.get("audio_temp_path"),
-        # The per-file speaker range, so cloud ASR + local diarization hands the same hints
-        # to the re-diarize it queues (issue #1198).
-        "min_speakers": preprocess_context.get("min_speakers"),
-        "max_speakers": preprocess_context.get("max_speakers"),
-        "num_speakers": preprocess_context.get("num_speakers"),
     }

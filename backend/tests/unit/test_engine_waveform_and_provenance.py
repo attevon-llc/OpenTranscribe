@@ -12,7 +12,7 @@ from app.services.file_provenance import transcription_facts
 from app.tasks.transcription import core
 from app.tasks.transcription import engine_save
 from app.tasks.transcription import engine_task
-from app.tasks.transcription import waveform_generator
+from app.tasks.transcription import waveform_peaks
 from tests.unit._plan_contexts import plan_context
 
 pytestmark = pytest.mark.unit
@@ -31,7 +31,7 @@ def _peaks(small: int = 500, medium: int = 1000, large: int = 2000) -> dict:
 
 
 def test_the_engine_peaks_become_the_stored_waveform_shape():
-    stored = waveform_generator.stored_waveform_from_peaks(_peaks())
+    stored = waveform_peaks.stored_waveform_from_peaks(_peaks())
     assert stored is not None
     assert set(stored) == {"waveform_500", "waveform_1000", "waveform_2000"}
     entry = stored["waveform_500"]
@@ -41,10 +41,10 @@ def test_the_engine_peaks_become_the_stored_waveform_shape():
 
 
 def test_a_resolution_of_the_wrong_length_is_not_stored_and_none_means_no_waveform():
-    stored = waveform_generator.stored_waveform_from_peaks(_peaks(small=499))
+    stored = waveform_peaks.stored_waveform_from_peaks(_peaks(small=499))
     assert stored is not None and "waveform_500" not in stored
-    assert waveform_generator.stored_waveform_from_peaks({}) is None
-    assert waveform_generator.stored_waveform_from_peaks(_peaks(499, 999, 1999)) is None
+    assert waveform_peaks.stored_waveform_from_peaks({}) is None
+    assert waveform_peaks.stored_waveform_from_peaks(_peaks(499, 999, 1999)) is None
 
 
 def _payload(waveform):
@@ -200,3 +200,34 @@ def test_the_engine_build_and_math_ride_the_asr_stage_record(monkeypatch):
     monkeypatch.setattr(stage_records, "push", lambda task_id, recs: pushed.append((task_id, recs)))
     stage_service.record_engine_timings("t1", timings, 120.0, started_at=1.0, provenance=provenance)
     assert pushed and pushed[0][0] == "t1"
+
+
+@pytest.mark.parametrize(
+    ("task", "stored"),
+    [
+        (pb.ASR_TASK_TRANSCRIBE, "transcribe"),
+        (pb.ASR_TASK_TRANSLATE, "translate"),
+    ],
+)
+def test_the_task_the_engine_ran_is_echoed_into_the_provenance(task, stored):
+    result = pb.JobResult(provenance=pb.Provenance(asr_provider="ot-engine/ct2", asr_task=task))
+    assert engine_task._provenance(result)["asr_task"] == stored
+
+
+def test_a_result_that_ran_no_recognition_carries_no_task():
+    assert "asr_task" not in engine_task._provenance(pb.JobResult(provenance=pb.Provenance()))
+
+
+def test_the_saved_result_carries_the_task_the_engine_ran(save_seams, monkeypatch):
+    seen: dict = {}
+
+    def _save(ctx, result, payload, diarization_off):
+        seen.update(result)
+        return {"status": "success"}
+
+    monkeypatch.setattr(core, "_validate_and_save_stage_result", _save)
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    payload = _payload(None)
+    payload["engine_provenance"]["asr_task"] = "translate"
+    engine_save._save_engine_transcript(ctx, payload)
+    assert seen["asr_task"] == "translate"

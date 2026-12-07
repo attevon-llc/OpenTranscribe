@@ -46,18 +46,10 @@ describe('transfer helpers', () => {
     expect(isNonRetryableCompleteFailure(new Error('x'))).toBe(false);
   });
 
-  it('builds legacy headers, keeping a speaker count of 0', () => {
-    const u = {
-      minSpeakers: 0,
-      maxSpeakers: null,
-      numSpeakers: 3,
-      skipSummary: true,
-    } as UploadItem;
-    expect(transcriptionHeaders(u)).toEqual({
-      'X-Min-Speakers': '0',
-      'X-Num-Speakers': '3',
-      'X-Skip-Summary': 'true',
-    });
+  it('builds legacy headers with the summary opt-out and no speaker-count header', () => {
+    const u = { skipSummary: true } as UploadItem;
+    expect(transcriptionHeaders(u)).toEqual({ 'X-Skip-Summary': 'true' });
+    expect(transcriptionHeaders({} as UploadItem)).toEqual({});
   });
 
   it('refuses the legacy fallback when the server disables it', () => {

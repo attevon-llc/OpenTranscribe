@@ -268,3 +268,16 @@ def test_both_parakeet_models_are_catalog_entries_the_engine_names_by_engine_id(
     v2 = local_asr_catalog.find("parakeet-tdt-0.6b-v2")
     assert v3 is not None and v2 is not None
     assert (v3.engine_id, v2.engine_id) == ("parakeet-tdt-0_6b-v3", "parakeet-tdt-0_6b-v2")
+
+
+@pytest.mark.parametrize("model", local_asr_catalog.LOCAL_ASR_MODELS, ids=lambda m: m.id)
+def test_the_engine_model_id_is_the_catalog_engine_id(model):
+    assert engine_model_id(model.family, model.id) == model.engine_id
+
+
+def test_crisperwhisper_goes_by_its_catalog_engine_id_not_a_whisper_prefix():
+    assert engine_model_id("whisper", "crisperwhisper") == "whisper-crisperwhisper"
+
+
+def test_a_whisper_model_under_a_parakeet_route_means_the_family_default():
+    assert engine_model_id("parakeet", "large-v3-turbo") == ""

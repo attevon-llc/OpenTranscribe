@@ -4,8 +4,8 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig, NativeDevice,
-    NativeWeights, ParakeetModelConfig, Residency, TextRole,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, DecodeConfig, EngineConfig, EngineRole, LidConfig,
+    NativeDevice, NativeWeights, ParakeetModelConfig, Residency, TextRole,
 };
 
 /// The VRAM budget check. Both numbers are `None` while any term of the sum is pending.
@@ -102,24 +102,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     k.at_least_one("pipeline.edges.fetch_decode", e.fetch_decode.into());
     k.at_least_one("pipeline.edges.decode_diar", e.decode_diar.into());
     k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
-    let d = &c.decode;
-    k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
-    k.at_least_one("decode.read_ahead_mib", d.read_ahead_mib);
-    k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
-    k.range(
-        "decode.first_audio_timeout_s",
-        d.first_audio_timeout_s,
-        1,
-        600,
-    );
-    if d.min_rt_factor <= 0.0 || !d.min_rt_factor.is_finite() {
-        k.fail(
-            "decode.min_rt_factor",
-            d.min_rt_factor,
-            "must be a positive number",
-        );
-    }
-    k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
+    decode(k, &c.decode);
     k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
     let s = &c.server;
     k.bind("server.http_bind", &s.http_bind);
@@ -150,19 +133,8 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     text(k, c);
     cpu(k, c);
     roles(k, c);
-    k.range(
-        "openai.max_upload_bytes",
-        c.openai.max_upload_bytes,
-        1,
-        1 << 36,
-    );
-    if !c.openai.upload_dir.starts_with('/') {
-        k.fail(
-            "openai.upload_dir",
-            &c.openai.upload_dir,
-            "must be an absolute path",
-        );
-    }
+    openai(k, c);
+    playback(k, c);
     for (id, b) in [
         (
             "whisper-large-v3-turbo",
@@ -183,6 +155,50 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     parakeet(k, "parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3);
     parakeet(k, "parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2);
     lid(k, &c.lid);
+}
+
+/// The decode child: concurrency, read size, the first-audio and speed watchdogs, its
+/// address space and the input spool cap.
+fn decode(k: &mut Checker<'_>, d: &DecodeConfig) {
+    k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
+    k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
+    k.range(
+        "decode.first_audio_timeout_s",
+        d.first_audio_timeout_s,
+        1,
+        600,
+    );
+    if d.min_rt_factor <= 0.0 || !d.min_rt_factor.is_finite() {
+        k.fail(
+            "decode.min_rt_factor",
+            d.min_rt_factor,
+            "must be a positive number",
+        );
+    }
+    k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
+    k.range(
+        "decode.input_spool_max_mib",
+        d.input_spool_max_mib,
+        1,
+        1 << 30,
+    );
+}
+
+/// The OpenAI-compatible upload limits.
+fn openai(k: &mut Checker<'_>, c: &EngineConfig) {
+    k.range(
+        "openai.max_upload_bytes",
+        c.openai.max_upload_bytes,
+        1,
+        1 << 36,
+    );
+    if !c.openai.upload_dir.starts_with('/') {
+        k.fail(
+            "openai.upload_dir",
+            &c.openai.upload_dir,
+            "must be an absolute path",
+        );
+    }
 }
 
 /// `lid.min_confidence` is a probability and the probe count is small.
@@ -399,6 +415,87 @@ fn roles(k: &mut Checker<'_>, c: &EngineConfig) {
             "\"all\" must be listed alone",
         );
     }
+}
+
+/// `[playback]` bounds: every count at least one, waits under hls.js's 10 s time to first byte,
+/// a session's idle time within its TTL, and a segment cap above one segment of 1080p video.
+fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
+    let p = &c.playback;
+    if p.cache_dir.trim().is_empty() {
+        k.fail("playback.cache_dir", &p.cache_dir, "must name a directory");
+    }
+    k.range("playback.cache_max_gib", p.cache_max_gib, 1, 1 << 20);
+    k.at_least_one("playback.cache_idle_ttl_s", p.cache_idle_ttl_s);
+    k.range(
+        "playback.source_max_mib",
+        p.source_max_mib,
+        1,
+        p.cache_max_gib.saturating_mul(1024).max(1),
+    );
+    k.range("playback.segment_s", p.segment_s.into(), 1, 30);
+    k.range("playback.max_sessions", p.max_sessions.into(), 1, 64);
+    k.at_least_one(
+        "playback.restart_gap_segments",
+        p.restart_gap_segments.into(),
+    );
+    k.at_least_one("playback.ahead_segments", p.ahead_segments.into());
+    k.at_least_one("playback.session_idle_s", p.session_idle_s);
+    k.range(
+        "playback.session_ttl_s",
+        p.session_ttl_s,
+        p.session_idle_s.max(1),
+        1 << 32,
+    );
+    k.range(
+        "playback.cache_min_free_gib",
+        p.cache_min_free_gib,
+        0,
+        1 << 20,
+    );
+    k.range("playback.manifest_wait_s", p.manifest_wait_s, 1, 9);
+    k.range("playback.segment_wait_s", p.segment_wait_s, 1, 9);
+    k.range("playback.max_box_mib", p.max_box_mib, 1, 1024);
+    k.range("playback.max_segment_mib", p.max_segment_mib, 8, 1024);
+    k.range(
+        "playback.nvenc_max_sessions",
+        p.nvenc_max_sessions.into(),
+        0,
+        16,
+    );
+    k.range("playback.nvenc_session_mib", p.nvenc_session_mib, 1, 4096);
+    k.range("playback.nvdec_session_mib", p.nvdec_session_mib, 1, 4096);
+    k.range(
+        "playback.copy_max_segment_s",
+        p.copy_max_segment_s.into(),
+        p.segment_s.into(),
+        300,
+    );
+    k.range(
+        "playback.threads_per_session",
+        p.threads_per_session.into(),
+        1,
+        64,
+    );
+    if !(p.cpu_rt_factor.is_finite() && (0.5..=100.0).contains(&p.cpu_rt_factor)) {
+        k.fail(
+            "playback.cpu_rt_factor",
+            p.cpu_rt_factor,
+            "must be between 0.5 and 100",
+        );
+    }
+    k.range(
+        "playback.address_space_mib",
+        p.address_space_mib,
+        256,
+        1 << 20,
+    );
+    k.range(
+        "playback.gpu_address_space_mib",
+        p.gpu_address_space_mib,
+        p.address_space_mib,
+        1 << 20,
+    );
+    k.range("playback.nice", p.nice.into(), 0, 19);
 }
 
 /// `text.roles` names each role once and `all` alone; the lane sizes are bounded.

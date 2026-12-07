@@ -28,9 +28,6 @@ import { fullLocalView } from '$lib/settings/pipelineViewFixtures';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
 
 const SETTINGS = {
-  min_speakers: 1,
-  max_speakers: 20,
-  speaker_prompt_behavior: 'always_prompt',
   garbage_cleanup_enabled: true,
   garbage_cleanup_threshold: 50,
   source_language: 'auto',
@@ -68,8 +65,6 @@ beforeEach(() => {
   asrApi.getProviders.mockResolvedValue({ providers: [] });
   api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
   api.getTranscriptionSystemDefaults.mockResolvedValue({
-    min_speakers: 1,
-    max_speakers: 20,
     garbage_cleanup_threshold: 50,
     diarization_source_default: 'provider',
     available_source_languages: { auto: 'Auto-detect', en: 'English' },
@@ -86,13 +81,13 @@ afterEach(() => resetCapabilities());
  */
 async function renderLoaded() {
   const result = render(SpeakerDetectionSettings);
-  await waitFor(() => expect(result.container.querySelector('#speaker-behavior')).not.toBeNull());
+  await waitFor(() => expect(result.container.querySelector('#diarization-source')).not.toBeNull());
   return result;
 }
 
-async function saveAfterBehaviorChange(container: HTMLElement) {
-  const select = container.querySelector('#speaker-behavior') as HTMLSelectElement;
-  await fireEvent.change(select, { target: { value: 'use_defaults' } });
+async function saveAfterSourceChange(container: HTMLElement) {
+  const select = container.querySelector('#diarization-source') as HTMLSelectElement;
+  await fireEvent.change(select, { target: { value: 'off' } });
   await fireEvent.click(
     container.querySelector('[data-testid="form-actions-save"]') as HTMLButtonElement
   );
@@ -104,17 +99,18 @@ describe('SpeakerDetectionSettings deployment lock', () => {
   it('shows the detection source by default and saves it', async () => {
     const { container } = await renderLoaded();
     expect(container.querySelector('#diarization-source')).not.toBeNull();
-    expect(await saveAfterBehaviorChange(container)).toHaveProperty('diarization_source');
+    expect(await saveAfterSourceChange(container)).toHaveProperty('diarization_source');
   });
 
-  it('shows the detection source read-only, says why, and does not send it when locked', async () => {
+  it('shows the detection source read-only, says why, and has nothing to save when locked', async () => {
     lock({ 'transcription.diarization_source': false });
     const { container } = await renderLoaded();
     const select = container.querySelector('#diarization-source') as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(container.querySelector('[data-testid="source-locked-note"]')).not.toBeNull();
-    const payload = await saveAfterBehaviorChange(container);
-    expect(payload.speaker_prompt_behavior).toBe('use_defaults');
-    expect(payload).not.toHaveProperty('diarization_source');
+    expect(
+      (container.querySelector('[data-testid="form-actions-save"]') as HTMLButtonElement).disabled
+    ).toBe(true);
+    expect(api.updateTranscriptionSettings).not.toHaveBeenCalled();
   });
 });

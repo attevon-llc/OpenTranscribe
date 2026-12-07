@@ -133,6 +133,7 @@ pub async fn bind(
         admission: &admission,
         readiness: &readiness,
         transfer: TransferMeter::new(Arc::clone(&metrics)),
+        secret: &secret,
     };
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;
@@ -151,6 +152,7 @@ pub async fn bind(
         oip,
         card,
         roles,
+        media: _,
     } = components;
     let sampler = nvml_sampler(card.as_ref(), &settings, &metrics);
     let roles = RoleHealth::new(roles, card.map(|c| c.registry));

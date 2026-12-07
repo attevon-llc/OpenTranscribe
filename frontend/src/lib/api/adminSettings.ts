@@ -29,11 +29,14 @@ export interface GarbageCleanupConfigUpdate {
 
 /**
  * Media playback (`playback.*` system settings): whether video the browser cannot decode is
- * transcoded on the fly or plays audio only, and the picture height of that transcode.
+ * transcoded on the fly or plays audio only, the picture height of that transcode, and whether it
+ * may use the card's hardware encoder (NVENC) while one is free.
  */
 export interface PlaybackConfig {
   video_transcode: 'auto' | 'off';
   max_height: 480 | 720 | 1080;
+  video_encoder: 'auto' | 'cpu';
+  storage_mode: 'on_demand' | 'pre_render';
 }
 
 export type PlaybackConfigUpdate = Partial<PlaybackConfig>;
@@ -94,6 +97,15 @@ export class AdminSettingsApi {
    */
   static async updatePlaybackConfig(config: PlaybackConfigUpdate): Promise<PlaybackConfig> {
     const response = await axiosInstance.put(`${this.BASE_PATH}/settings/playback`, config);
+    return response.data;
+  }
+
+  /**
+   * Queue a stored render of every existing video that needs one (admin only). Needs
+   * `storage_mode` `pre_render`; the pass runs in the background.
+   */
+  static async startPreRenderBackfill(): Promise<{ status: 'queued' }> {
+    const response = await axiosInstance.post(`${this.BASE_PATH}/playback/pre-render`);
     return response.data;
   }
 

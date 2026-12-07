@@ -1,23 +1,25 @@
-//! The decoder child's and the URL fence's settings, built from `[decode]` in one place.
+//! The media child's and the URL fence's settings, built from `[decode]` and `[scratch]` in one
+//! place.
 //!
-//! Whatever builds a [`ChildDecoder`](ot_engine_audio::session::ChildDecoder) or an
-//! [`SsrfPolicy`] takes them from here, so two production rules cannot be skipped by a second
-//! construction site:
+//! Whatever builds a [`Runner`](ot_engine_audio::ffmpeg::runner::Runner) or an [`SsrfPolicy`]
+//! takes them from here:
 //!
-//! - `require_sandbox` is always `true`. [`ChildSettings`] has no default for it on purpose, and
-//!   there is no configuration key for it: a deployment cannot turn the sandbox check off, only
-//!   a test with a child that does not sandbox itself builds its own settings.
+//! - the child is always sandboxed: `child::spawn` has no unsandboxed form and the runner checks
+//!   `/proc/<pid>/status` before it hands over a byte, so there is nothing to configure;
+//! - ffmpeg comes from `decode.ffmpeg_path`, never a `PATH` lookup;
 //! - `allow_private_networks` comes from `decode.allow_private_networks`, which is `false` in
 //!   `defaults.toml`. A compose deployment whose MinIO lives on the compose network sets it
 //!   (docker-compose.engine.yml), and says why there.
 
 use std::time::Duration;
 
-use ot_engine_audio::session::ChildSettings;
-use ot_engine_audio::ssrf::SsrfPolicy;
-use ot_engine_config::DecodeConfig;
+use std::path::PathBuf;
 
-/// Wait before SIGTERM and after it when ending a decoder child.
+use ot_engine_audio::ffmpeg::runner::RunnerSettings;
+use ot_engine_audio::ssrf::SsrfPolicy;
+use ot_engine_config::{DecodeConfig, EngineConfig};
+
+/// Wait before SIGTERM, after it, and after SIGKILL when ending a media child.
 pub const REAP_GRACE: Duration = Duration::from_secs(5);
 
 const MIB: u64 = 1024 * 1024;
@@ -44,25 +46,38 @@ fn bytes(key: &'static str, mib: u64) -> Result<usize, DecodeSettingsError> {
         .ok_or(DecodeSettingsError::Size { key, value: mib })
 }
 
-/// The decoder child's settings. `require_sandbox` is `true`, whatever the configuration says.
+/// The media child's settings: `[decode]`, with the input copies and file outputs under
+/// `scratch.spool_dir`.
 ///
 /// # Errors
 ///
 /// [`DecodeSettingsError`] when `decode.concurrency` is pending or a size does not fit.
-pub fn child_settings(decode: &DecodeConfig) -> Result<ChildSettings, DecodeSettingsError> {
+pub fn runner_settings(cfg: &EngineConfig) -> Result<RunnerSettings, DecodeSettingsError> {
+    let decode = &cfg.decode;
     let concurrency = match &decode.concurrency {
         ot_engine_config::Resolvable::Value(v) => *v,
         ot_engine_config::Resolvable::Pending(row) => {
             return Err(DecodeSettingsError::Pending(row.clone()));
         }
     };
-    Ok(ChildSettings {
-        read_ahead_bytes: bytes("decode.read_ahead_mib", decode.read_ahead_mib)?,
-        read_chunk_bytes: bytes("decode.read_chunk_mib", decode.read_chunk_mib)?,
+    let spool = PathBuf::from(&cfg.scratch.spool_dir);
+    let chunk = bytes("decode.read_chunk_mib", decode.read_chunk_mib)?;
+    Ok(RunnerSettings {
+        ffmpeg: PathBuf::from(&decode.ffmpeg_path),
+        input_spool_dir: spool.join("input"),
+        input_spool_max_bytes: decode.input_spool_max_mib.checked_mul(MIB).ok_or(
+            DecodeSettingsError::Size {
+                key: "decode.input_spool_max_mib",
+                value: decode.input_spool_max_mib,
+            },
+        )?,
+        output_dir: spool.join("output"),
+        read_chunk_bytes: u32::try_from(chunk).map_err(|_| DecodeSettingsError::Size {
+            key: "decode.read_chunk_mib",
+            value: decode.read_chunk_mib,
+        })?,
         reap_grace: REAP_GRACE,
-        first_audio_timeout: Duration::from_secs(decode.first_audio_timeout_s),
         max_concurrent: usize::try_from(concurrency).unwrap_or(usize::MAX),
-        require_sandbox: true,
     })
 }
 
@@ -84,7 +99,7 @@ mod tests {
 
     use super::*;
 
-    fn decode(env: &[(&str, &str)]) -> DecodeConfig {
+    fn config(env: &[(&str, &str)]) -> EngineConfig {
         let mut vars = vec![("OT_ENGINE__DECODE__CONCURRENCY", "4")];
         vars.extend_from_slice(env);
         let map = MapEnv(
@@ -98,24 +113,33 @@ mod tests {
             gpu: None,
         })
         .unwrap();
-        let config: EngineConfig = loaded.config;
-        config.decode
+        loaded.config
+    }
+
+    fn decode(env: &[(&str, &str)]) -> DecodeConfig {
+        config(env).decode
     }
 
     #[test]
-    fn the_sandbox_check_is_always_on() {
-        let settings = child_settings(&decode(&[])).unwrap();
-        assert!(settings.require_sandbox);
+    fn ffmpeg_comes_from_the_configured_path_and_scratch_holds_the_copies() {
+        let settings = runner_settings(&config(&[])).unwrap();
+        assert_eq!(settings.ffmpeg, PathBuf::from("/opt/ffmpeg/bin/ffmpeg"));
         assert_eq!(settings.max_concurrent, 4);
         assert_eq!(settings.read_chunk_bytes, 4 << 20);
+        assert!(
+            settings
+                .input_spool_dir
+                .starts_with("/var/lib/ot-engine/spool")
+        );
+        assert_eq!(settings.input_spool_max_bytes, 16384 * MIB);
     }
 
     #[test]
     fn a_pending_concurrency_is_named_not_guessed() {
-        let mut cfg = decode(&[]);
-        cfg.concurrency = ot_engine_config::Resolvable::pending("S8");
+        let mut cfg = config(&[]);
+        cfg.decode.concurrency = ot_engine_config::Resolvable::pending("S8");
         assert_eq!(
-            child_settings(&cfg).unwrap_err(),
+            runner_settings(&cfg).unwrap_err(),
             DecodeSettingsError::Pending("S8".into())
         );
     }

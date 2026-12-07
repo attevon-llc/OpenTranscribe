@@ -1,0 +1,197 @@
+"""Playback routes: open a session, and the proxy that serves its playlist, init and segments.
+
+``POST /{file_uuid}/playback-session`` is the player asking how to play a file (the server's own
+route, or HLS because the client cannot play the original). The three ``GET`` routes below are the
+HLS URLs it hands back. The engine stays on the internal network: the backend authorises every
+request (signed path token, then one indexed SELECT against the file's row), forwards it, and
+streams the answer back without buffering a segment whole (``docs/design/v080_media_playback_plan.md``
+section 2).
+
+Every failure that could reveal whether a file exists (a bad or expired token, a revoked or deleted
+file, a segment out of range, an engine 404) answers the same ``404 {"detail": "Not found"}``. The
+only differing answers are ``503`` with ``Retry-After`` for an engine that is busy or preparing,
+which the player retries.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import Header
+from fastapi import HTTPException
+from fastapi import Request
+from fastapi import status
+from fastapi.responses import JSONResponse
+from fastapi.responses import Response
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
+
+from app.api.deps_context import get_current_context
+from app.api.endpoints.auth import get_current_active_user
+from app.auth.audit_events import AuditEventType
+from app.core.config import settings
+from app.db.base import get_db
+from app.engine_client import playback as engine_playback
+from app.models.user import User
+from app.schemas.playback import PlaybackSessionRequest
+from app.schemas.playback import PlaybackSessionResponse
+from app.services.content_audit import KIND_PLAYBACK_SESSION
+from app.services.content_audit import record_file_event
+from app.services.playback import session_service
+from app.services.playback import tokens
+from app.services.playback.delivery import PlaybackReason
+from app.services.playback.delivery import resolve_delivery
+from app.services.request_context import RequestContext
+from app.utils.uuid_parse import parse_uuid_or_none
+
+from .crud import get_media_file_by_uuid
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+
+RETRY_AFTER_SECONDS = "2"
+#: Only these upstream headers reach the browser. Everything else is the engine's business.
+_PASSED_HEADERS = ("content-type", "content-length", "content-range", "accept-ranges")
+_RANGE = re.compile(r"^bytes=\d*-\d*$")
+_BUSY_DETAIL = {"code": "playback_busy", "message": "Playback is busy; retry shortly."}
+
+
+def _not_found() -> JSONResponse:
+    return JSONResponse({"detail": "Not found"}, status_code=status.HTTP_404_NOT_FOUND)
+
+
+def _retry(code: str, message: str) -> JSONResponse:
+    return JSONResponse(
+        {"detail": {"code": code, "message": message}},
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        headers={"Retry-After": RETRY_AFTER_SECONDS},
+    )
+
+
+@router.post(
+    "/{file_uuid}/playback-session",
+    response_model=PlaybackSessionResponse,
+    responses={503: {"description": "The engine is at its session limit (code playback_busy)."}},
+)
+def open_playback_session(
+    file_uuid: str,
+    payload: PlaybackSessionRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+    ctx: RequestContext = Depends(get_current_context),
+) -> PlaybackSessionResponse:
+    """Open how a file plays: HLS when the original cannot play, the original otherwise."""
+    db_file = get_media_file_by_uuid(
+        db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
+    )
+    if not db_file.storage_path:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Video not found for this file")
+    record_file_event(
+        db,
+        request,
+        event=AuditEventType.CONTENT_MEDIA_ACCESS,
+        actor=current_user,
+        file=db_file,
+        details={"kind": KIND_PLAYBACK_SESSION, "reason": payload.reason},
+        bypass=ctx.bypass,
+    )
+    try:
+        delivery = resolve_delivery(
+            db,
+            db_file,
+            viewer_id=int(current_user.id),
+            ttl_seconds=ctx.bypass.presign_ttl(settings.MEDIA_URL_EXPIRE_SECONDS),
+            reason=PlaybackReason(payload.reason),
+        )
+    except engine_playback.PlaybackBusyError:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=_BUSY_DETAIL,
+            headers={"Retry-After": RETRY_AFTER_SECONDS},
+        ) from None
+    return PlaybackSessionResponse(**delivery.as_dict())
+
+
+async def _proxy(
+    file_uuid: str, raw_token: str, path: str, segment: int | None, range_header: str | None
+) -> Response:
+    token = tokens.verify(raw_token)
+    canonical = parse_uuid_or_none(file_uuid)
+    if token is None or canonical is None or token.file_uuid != str(canonical):
+        return _not_found()
+    if segment is not None and not 0 <= segment < token.segment_count:
+        return _not_found()
+    storage_path = await run_in_threadpool(session_service.authorize, token)
+    if storage_path is None:
+        return _not_found()
+    range_value = range_header if range_header and _RANGE.match(range_header) else None
+    try:
+        upstream = await engine_playback.open_stream(token.session_id, path, range_value)
+        if upstream.status_code == status.HTTP_404_NOT_FOUND:
+            # The engine restarted and forgot the session: register it again once from the token.
+            await upstream.aclose()
+            await run_in_threadpool(session_service.reregister, token, storage_path)
+            upstream = await engine_playback.open_stream(token.session_id, path, range_value)
+    except engine_playback.PlaybackBusyError:
+        return _retry("playback_busy", "Playback is busy; retry shortly.")
+    except engine_playback.PlaybackUnavailableError:
+        logger.warning("Engine playback unavailable while serving %s", path, exc_info=True)
+        return _retry("playback_unavailable", "Playback is not available right now.")
+    return await _relay(upstream)
+
+
+async def _relay(upstream) -> Response:
+    code = upstream.status_code
+    if code == status.HTTP_404_NOT_FOUND:
+        await upstream.aclose()
+        return _not_found()
+    if code == status.HTTP_503_SERVICE_UNAVAILABLE:
+        await upstream.aclose()
+        return _retry("playback_preparing", "Playback is being prepared; retry shortly.")
+    if code not in (status.HTTP_200_OK, status.HTTP_206_PARTIAL_CONTENT):
+        await upstream.aclose()
+        logger.warning("Engine playback answered %s", code)
+        return _retry("playback_unavailable", "Playback is not available right now.")
+    headers = {name: upstream.headers[name] for name in _PASSED_HEADERS if name in upstream.headers}
+    headers["Cache-Control"] = "private, max-age=3600"
+    return StreamingResponse(
+        upstream.aiter_raw(),
+        status_code=code,
+        headers=headers,
+        background=BackgroundTask(upstream.aclose),
+    )
+
+
+@router.get("/{file_uuid}/hls/{token}/main.m3u8")
+async def hls_playlist(
+    file_uuid: str, token: str, range_header: str | None = Header(default=None, alias="Range")
+) -> Response:
+    """The session's VOD playlist (the engine answers once it is ready)."""
+    return await _proxy(file_uuid, token, "main.m3u8", None, range_header)
+
+
+@router.get("/{file_uuid}/hls/{token}/init.mp4")
+async def hls_init(
+    file_uuid: str, token: str, range_header: str | None = Header(default=None, alias="Range")
+) -> Response:
+    """The rendition's fMP4 initialisation segment."""
+    return await _proxy(file_uuid, token, "init.mp4", None, range_header)
+
+
+@router.get("/{file_uuid}/hls/{token}/seg/{number}.m4s")
+async def hls_segment(
+    file_uuid: str,
+    token: str,
+    number: str,
+    range_header: str | None = Header(default=None, alias="Range"),
+) -> Response:
+    """One media segment; ``Range`` is passed through."""
+    if not number.isascii() or not number.isdigit() or len(number) > 7:
+        return _not_found()
+    return await _proxy(file_uuid, token, f"seg/{int(number)}.m4s", int(number), range_header)

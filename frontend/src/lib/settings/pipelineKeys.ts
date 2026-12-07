@@ -20,7 +20,6 @@ export const PIPELINE_ISSUE_KEYS = {
   asr_no_timing_for_speakers: 'settings.pipeline.issue.asr_no_timing_for_speakers',
   automatic_uses_server: 'settings.pipeline.issue.automatic_uses_server',
   segment_timing_only: 'settings.pipeline.issue.segment_timing_only',
-  speaker_hints_ignored: 'settings.pipeline.issue.speaker_hints_ignored',
   diarizer_double_billing: 'settings.pipeline.issue.diarizer_double_billing',
   diarizer_same_as_transcription: 'settings.pipeline.issue.diarizer_same_as_transcription',
   source_locked: 'settings.pipeline.issue.source_locked',

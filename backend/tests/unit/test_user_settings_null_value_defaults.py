@@ -37,7 +37,6 @@ def test_null_tuning_settings_resolve_to_defaults(db_session, normal_user):
             "transcription_vad_threshold",
             "transcription_vad_min_silence_ms",
             "transcription_repetition_penalty",
-            "transcription_min_speakers",
         ],
     )
 

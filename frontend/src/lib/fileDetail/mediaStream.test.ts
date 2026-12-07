@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  MediaPreparingError: class extends Error {
+    constructor(readonly forced: boolean) {
+      super('preparing');
+    }
+  },
   getMediaStreamUrl: vi.fn(),
   getCachedUrlInfo: vi.fn(),
   createUrlRefresher: vi.fn(),
@@ -9,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   PlaybackBusyError: class PlaybackBusyError extends Error {},
 }));
 vi.mock('$lib/api/mediaUrl', () => mocks);
-const capabilities = vi.hoisted(() => ({ cannotPlay: vi.fn() }));
+const capabilities = vi.hoisted(() => ({ cannotPlay: vi.fn(), cannotDecodeStream: vi.fn() }));
 vi.mock('$lib/player/capabilities', () => capabilities);
 
 import { createMediaStream, createMediaStreamController } from './mediaStream';
@@ -20,11 +25,38 @@ beforeEach(() => {
   vi.clearAllMocks();
   stopFns.length = 0;
   capabilities.cannotPlay.mockReturnValue(false);
+  capabilities.cannotDecodeStream.mockReturnValue(false);
   mocks.getMediaStreamUrl.mockResolvedValue('https://s3/x');
   mocks.createUrlRefresher.mockImplementation(() => {
     const stop = vi.fn();
     stopFns.push(stop);
     return { stop };
+  });
+});
+
+describe('createMediaStream while the redacted copy renders', () => {
+  it('reports who forced the wait, with no URL and no refresher to run', async () => {
+    mocks.getMediaStreamUrl.mockRejectedValue(new mocks.MediaPreparingError(true));
+
+    const target = await createMediaStream(vi.fn()).open('f1');
+
+    expect(target).toEqual({
+      url: '',
+      contentType: '',
+      playbackMode: null,
+      delivery: 'progressive',
+      preparing: { forced: true },
+    });
+    expect(mocks.createUrlRefresher).not.toHaveBeenCalled();
+  });
+
+  it('passes the owner reveal through and still rejects every other failure', async () => {
+    mocks.getCachedUrlInfo.mockReturnValue(null);
+    await createMediaStream(vi.fn()).open('f1', false, false);
+    expect(mocks.getMediaStreamUrl).toHaveBeenCalledWith('f1', 'video', { redact: false });
+
+    mocks.getMediaStreamUrl.mockRejectedValue(new Error('boom'));
+    await expect(createMediaStream(vi.fn()).open('f1')).rejects.toThrow('boom');
   });
 });
 
@@ -47,6 +79,7 @@ describe('createMediaStream', () => {
       contentType: 'audio/mp4',
       playbackMode: 'audio_only',
       delivery: 'progressive',
+      preparing: null,
     });
     expect(mocks.createUrlRefresher).toHaveBeenCalledWith('f1', onRefresh, 600);
     vi.restoreAllMocks();
@@ -124,6 +157,7 @@ describe('client capability check', () => {
       contentType: '',
       playbackMode: 'transcoded',
       delivery: 'hls',
+      preparing: null,
     });
     expect(mocks.createUrlRefresher).toHaveBeenCalledWith('f1', expect.any(Function), 900);
     vi.restoreAllMocks();
@@ -155,6 +189,46 @@ describe('client capability check', () => {
     expect(await createMediaStream(vi.fn()).open('f1')).toMatchObject({
       playbackMode: 'unavailable',
       delivery: 'progressive',
+    });
+    expect(mocks.openPlaybackSession).not.toHaveBeenCalled();
+  });
+
+  it('asks for the transcode when the browser cannot decode a remuxed picture', async () => {
+    const remuxed = {
+      contentType: '',
+      playback: 'remuxed',
+      delivery: 'hls',
+      mime: 'video/mp4; codecs="hvc1.1.6.L120.B0, mp4a.40.2"',
+      expiresAt: Date.now() + 600_000,
+    };
+    capabilities.cannotDecodeStream.mockReturnValue(true);
+    mocks.getCachedUrlInfo
+      .mockReturnValueOnce(remuxed)
+      .mockReturnValueOnce({ ...remuxed, playback: 'transcoded', mime: null });
+    mocks.openPlaybackSession.mockResolvedValue('/api/files/f1/hls/t/main.m3u8');
+
+    const target = await createMediaStream(vi.fn()).open('f1');
+
+    expect(capabilities.cannotDecodeStream).toHaveBeenCalledWith(remuxed.mime);
+    expect(mocks.openPlaybackSession).toHaveBeenCalledWith('f1', 'client_codec');
+    expect(target).toMatchObject({ playbackMode: 'transcoded', delivery: 'hls' });
+  });
+
+  it('keeps a remuxed session the browser can decode, and checks no other HLS mode', async () => {
+    const info = (playback: string) => ({
+      contentType: '',
+      playback,
+      delivery: 'hls',
+      mime: HEVC,
+      expiresAt: Date.now() + 600_000,
+    });
+    mocks.getCachedUrlInfo.mockReturnValue(info('remuxed'));
+    expect(await createMediaStream(vi.fn()).open('f1')).toMatchObject({ playbackMode: 'remuxed' });
+
+    capabilities.cannotDecodeStream.mockReturnValue(true);
+    mocks.getCachedUrlInfo.mockReturnValue(info('transcoded'));
+    expect(await createMediaStream(vi.fn()).open('f1')).toMatchObject({
+      playbackMode: 'transcoded',
     });
     expect(mocks.openPlaybackSession).not.toHaveBeenCalled();
   });
@@ -233,6 +307,18 @@ describe('createMediaStreamController', () => {
     });
   });
 
+  it('asks for the original when the reader plays it while the redacted copy renders', async () => {
+    const { sink, controller } = sinkAndController();
+    mocks.getMediaStreamUrl.mockResolvedValue('https://s3/original');
+
+    await controller.setup('f1', false, false);
+
+    expect(mocks.getMediaStreamUrl).toHaveBeenCalledWith('f1', 'video', { redact: false });
+    expect(sink.apply).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'https://s3/original' })
+    );
+  });
+
   it('applies the resolved stream and starts from ready', async () => {
     const { sink, controller } = sinkAndController();
 
@@ -244,6 +330,7 @@ describe('createMediaStreamController', () => {
       contentType: 'video/mp4',
       playbackMode: 'original',
       delivery: 'progressive',
+      preparing: null,
     });
     expect(sink.failed).not.toHaveBeenCalled();
   });

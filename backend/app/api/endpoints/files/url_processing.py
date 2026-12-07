@@ -133,9 +133,6 @@ def _build_transcription_options(
     # Per-file transcription options. The model is checked now so an unservable one is
     # a 422 here rather than a silent fallback after the download.
     return {
-        "min_speakers": request_data.min_speakers,
-        "max_speakers": request_data.max_speakers,
-        "num_speakers": request_data.num_speakers,
         "whisper_model": require_servable_whisper_model(
             effective_whisper_model(request_data.whisper_model, http_request)
         ),

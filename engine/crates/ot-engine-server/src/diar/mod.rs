@@ -233,7 +233,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
         ));
         return Ok(());
     }
-    match speakrs::load_from_config(ctx) {
+    match speakrs::load_from_config(ctx, components.media.clone()) {
         Ok(wiring) => install(ctx, components, wiring),
         Err(reason) => {
             tracing::error!(%reason, "the diarization models are not ready");

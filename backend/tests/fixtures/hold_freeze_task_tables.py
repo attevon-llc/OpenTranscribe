@@ -119,7 +119,9 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/imohash_recompute.py::recompute_all",
             "tasks/ingest_artifacts_task.py::generate_file_facts_task",
             "tasks/opensearch_integrity_task.py::opensearch_orphan_cleanup_task",
-            "tasks/playback_rendition.py::create_playback_rendition_task",
+            "tasks/playback_migration.py::retire_legacy_playback_renditions",
+            "tasks/playback_migration.py::backfill_playback_profiles",
+            "tasks/playback_purge.py::purge_playback_cache_task",
             "tasks/privacy_label_resync_task.py::privacy_label_resync_task",
             "tasks/reindex_task.py::reindex_transcripts_task",
             "tasks/reindex_task.py::reindex_batch_task",
@@ -161,6 +163,8 @@ TASK_EXEMPT: dict[str, str] = {
         )
     },
     "tasks/speaker_merge_task.py::process_speaker_merge_background": _T_FINISH,
+    # Queued by the segment text edit (PUT .../transcript/segments/{uuid}) after its freeze guard.
+    "tasks/segment_realign_task.py::realign_edited_segment": _T_FINISH,
     "tasks/speaker_embedding_reassignment_task.py::update_speaker_embedding_on_reassignment": (
         _T_FINISH
     ),
@@ -199,6 +203,7 @@ TASK_EXEMPT: dict[str, str] = {
         for k in (
             "tasks/media_download.py::prepare_media_download_task",
             "tasks/media_download.py::prepare_bulk_subtitles_task",
+            "tasks/redaction_media_task.py::render_masked_media_task",
             "tasks/transcript_document.py::prepare_transcript_document_task",
             "tasks/baseline_export.py::export_baseline_task",
             "tasks/baseline_export.py::compare_baseline_task",

@@ -140,6 +140,7 @@ CONTENT_GUARDS: dict[str, str] = {
     "POST /api/legal/acknowledgments": "bypass",
     "POST /api/files/{file_uuid}/analytics/refresh": "bypass",
     "POST /api/files/{file_uuid}/cancel": "bypass",
+    "POST /api/files/{file_uuid}/playback-session": "bypass",
     "POST /api/files/{file_uuid}/recover": "bypass",
     "POST /api/files/{file_uuid}/reprocess": "bypass",
     "POST /api/files/{file_uuid}/retry": "bypass",
@@ -404,6 +405,15 @@ SCOPE_WIDENER_SITES: dict[str, str] = {
     ),
 }
 REVEAL_WIDENER_SITES: dict[str, str] = {
+    "api/endpoints/files/media_delivery.py::download_stream": (
+        "owner-only reveal in multi mode, admin reveal only in single mode; masked audio download: same rule as the detail view through masked_media_delivery.masked_download_for, and export_locked removes every reveal"
+    ),
+    "api/endpoints/files/media_delivery.py::prepare_download": (
+        "owner-only reveal in multi mode, admin reveal only in single mode; masked audio download: same rule as the detail view through masked_media_delivery.masked_download_for, and export_locked removes every reveal"
+    ),
+    "api/endpoints/files/single_file.py::get_media_file_stream_url": (
+        "owner-only reveal in multi mode, admin reveal only in single mode; stream URL: same rule as the detail view through masked_media_delivery.masked_media_offer, decided before playback delivery"
+    ),
     "api/endpoints/files/redaction_gate.py::_resolve_redaction_for_request": (
         "owner-only reveal in multi mode, admin reveal only in single mode; detail view: the owner reveals; a non-owner admin only where the bypass allows it, which is single mode"
     ),
@@ -412,6 +422,9 @@ REVEAL_WIDENER_SITES: dict[str, str] = {
     ),
     "api/endpoints/files/transcript_export.py::_resolve_export_redaction": (
         "owner-only reveal in multi mode, admin reveal only in single mode; transcript export: same rule as the detail view"
+    ),
+    "api/endpoints/speaker_clusters.py::get_speaker_media_preview": (
+        "owner-only reveal in multi mode, admin reveal only in single mode; speaker preview: asks no reveal (reveal_requested=False), so a reader whose policy masks audio previews the masked copy"
     ),
 }
 

@@ -17,6 +17,7 @@ from .endpoints import admin_holds
 from .endpoints import admin_identity
 from .endpoints import admin_llm_budget
 from .endpoints import admin_maintenance
+from .endpoints import admin_playback_settings
 from .endpoints import admin_quarantine
 from .endpoints import admin_removed_members
 from .endpoints import admin_scim_tokens
@@ -231,6 +232,7 @@ include_router_with_consistency(tasks.router, prefix="/tasks", tags=["tasks"])
 # order (stats/users, settings, accounts, identity, audit, maintenance, quarantine).
 include_router_with_consistency(admin.router, prefix="/admin", tags=["admin"])
 include_router_with_consistency(admin_settings.router, prefix="/admin", tags=["admin"])
+include_router_with_consistency(admin_playback_settings.router, prefix="/admin", tags=["admin"])
 include_router_with_consistency(admin_accounts.router, prefix="/admin", tags=["admin"])
 include_router_with_consistency(admin_identity.router, prefix="/admin", tags=["admin"])
 include_router_with_consistency(admin_audit_logs.router, prefix="/admin", tags=["admin"])

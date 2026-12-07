@@ -166,8 +166,6 @@ def build_or_load_rawinfer(
     audio_path: str,
     model: str,
     source_language: str,
-    min_speakers: int,
-    max_speakers: int,
     cache_dir: Path,
 ) -> dict[str, Any]:
     """Return the cached raw inference dict.
@@ -182,7 +180,7 @@ def build_or_load_rawinfer(
     if not cache.exists():
         raise SystemExit(
             f"no cached raw inference result {cache} for {file_id} ({model}, audio "
-            f"{audio_path}, language {source_language}, speakers {min_speakers}-{max_speakers}): "
+            f"{audio_path}, language {source_language}): "
             "the in-process GPU stage that captured it is gone; supply an engine-captured "
             "raw inference result"
         )
@@ -203,15 +201,11 @@ def _build_assigned(
     audio_path: str,
     model: str,
     source_language: str,
-    min_speakers: int,
-    max_speakers: int,
     cache_dir: Path,
 ) -> list[dict[str, Any]] | None:
     """Build and finalize one file; ``None`` after logging the traceback so the corpus continues."""
     try:
-        payload = build_or_load_rawinfer(
-            file_id, audio_path, model, source_language, min_speakers, max_speakers, cache_dir
-        )
+        payload = build_or_load_rawinfer(file_id, audio_path, model, source_language, cache_dir)
         return finalize_from_cache(payload)
     except Exception:  # per-file isolation boundary: the caller counts it and fails the run
         logging.getLogger(__name__).exception("building/finalizing %s (%s) failed", file_id, model)
@@ -581,8 +575,6 @@ def main(argv: list[str] | None = None) -> int:
     log(f"smoothing variants: {[v[0] for v in variants]}")
 
     source_language = os.environ.get("BENCHMARK_SOURCE_LANGUAGE", "en")
-    min_speakers = int(os.environ.get("BENCHMARK_MIN_SPEAKERS", "1"))
-    max_speakers = int(os.environ.get("BENCHMARK_MAX_SPEAKERS", "20"))
 
     build_failures = 0
     per_file: list[dict[str, Any]] = []
@@ -604,8 +596,6 @@ def main(argv: list[str] | None = None) -> int:
                 audio_path,
                 model,
                 source_language,
-                min_speakers,
-                max_speakers,
                 cache_dir,
             )
             if assigned is None:

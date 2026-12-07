@@ -42,6 +42,8 @@ pub struct EngineConfig {
     pub cpu: CpuConfig,
     /// The OpenAI-compatible transcription facade.
     pub openai: OpenAiConfig,
+    /// On-demand HLS playback: cache and session bounds.
+    pub playback: PlaybackConfig,
 }
 
 /// `POST /v1/audio/transcriptions` (the OpenAI-compatible facade).
@@ -89,6 +91,65 @@ pub struct CpuBudgetConfig {
     /// Backfill calls each `Text` role runs at once, always; 0 throttles backfill only while
     /// audio work is in flight.
     pub backfill_max_running: u32,
+}
+
+/// On-demand HLS playback (v0.8.0 media playback plan sections 3 and 4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaybackConfig {
+    /// The cache root, wiped at start.
+    pub cache_dir: String,
+    /// Largest total size of the cache, GiB.
+    pub cache_max_gib: u64,
+    /// New playback work is refused while the cache's file system has less free space, GiB
+    /// (0: no floor).
+    pub cache_min_free_gib: u64,
+    /// A file with no request for this long is evicted, seconds.
+    pub cache_idle_ttl_s: u64,
+    /// Largest source spooled, MiB.
+    pub source_max_mib: u64,
+    /// Length of one segment, seconds.
+    pub segment_s: u32,
+    /// Transcode jobs at once.
+    pub max_sessions: u32,
+    /// Segments past a job's position that restart it.
+    pub restart_gap_segments: u32,
+    /// Segments a job may run ahead of the last request.
+    pub ahead_segments: u32,
+    /// Idle time that ends a session's job, seconds.
+    pub session_idle_s: u64,
+    /// Idle time that forgets a session, seconds.
+    pub session_ttl_s: u64,
+    /// Longest wait of a playlist request, seconds.
+    pub manifest_wait_s: u64,
+    /// Longest wait of a segment request, seconds.
+    pub segment_wait_s: u64,
+    /// Largest MP4 box from the child, MiB.
+    pub max_box_mib: u64,
+    /// Largest segment, MiB.
+    pub max_segment_mib: u64,
+    /// Longest segment of a copy rendition, seconds; a source with keyframes further apart is
+    /// transcoded instead.
+    pub copy_max_segment_s: u32,
+    /// NVENC sessions open at once (the driver's own cap on consumer cards is 8, lower on
+    /// older ones).
+    pub nvenc_max_sessions: u32,
+    /// VRAM leased from the governor for one session that encodes on the card (NVENC, with or
+    /// without NVDEC), MiB.
+    pub nvenc_session_mib: u64,
+    /// VRAM leased for one session that only decodes on the card (NVDEC, libx264), MiB.
+    pub nvdec_session_mib: u64,
+    /// Encoder threads of one job.
+    pub threads_per_session: u32,
+    /// CPU seconds per remaining media second of a job.
+    pub cpu_rt_factor: f64,
+    /// Address-space limit of a playback child, MiB.
+    pub address_space_mib: u64,
+    /// Address-space limit of a playback child that opens the card, MiB: the CUDA driver
+    /// reserves address space when it initialises.
+    pub gpu_address_space_mib: u64,
+    /// Niceness of a playback child (0 to 19): background work next to live transcription.
+    pub nice: u32,
 }
 
 /// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).
@@ -288,8 +349,6 @@ pub struct EdgesConfig {
 pub struct DecodeConfig {
     /// Decoder children running at once.
     pub concurrency: Resolvable<u32>,
-    /// Read-ahead of a source, MiB.
-    pub read_ahead_mib: u64,
     /// Size of one read, MiB.
     pub read_chunk_mib: u64,
     /// Time to the first decoded audio before the child is abandoned.
@@ -298,6 +357,10 @@ pub struct DecodeConfig {
     pub min_rt_factor: f64,
     /// Address-space limit of the child, MiB.
     pub address_space_mib: u64,
+    /// The ffmpeg CLI the sandboxed child runs (DR-4).
+    pub ffmpeg_path: String,
+    /// Largest source copied to scratch for a container that needs seeking, MiB.
+    pub input_spool_max_mib: u64,
     /// Hosts a presigned URL may point at; empty refuses URLs.
     pub allowed_hosts: Vec<String>,
     /// Whether a host on the allow-list may resolve to a loopback, private or shared address.

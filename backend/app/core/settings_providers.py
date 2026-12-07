@@ -24,18 +24,6 @@ class ProviderSettings(BaseSettings):
     # Note: large-v3-turbo cannot translate - use large-v3 if translation is needed
     WHISPER_MODEL: str = os.getenv("WHISPER_MODEL", "large-v3-turbo")
 
-    # Speaker diarization settings
-    MIN_SPEAKERS: int = 1
-    MAX_SPEAKERS: int = 20
-    # NUM_SPEAKERS forces exact speaker count (overrides min/max if set). An
-    # unset/empty env var means "genuinely unset" and falls back to the MIN/MAX
-    # range via `env_ignore_empty` on `model_config` above; a malformed non-empty
-    # value (e.g. a stray inline `#` comment on the same .env line, which docker
-    # compose's env_file loading does not strip) raises `ValidationError` at
-    # startup instead of silently degrading — deliberate, see model_config's
-    # docstring above.
-    NUM_SPEAKERS: int | None = None
-
     # Diarization embedding batch size is pinned at 16 in
     # backend/app/transcription/diarizer.py. See
     # docs/diarization-vram-profile/README.md for the Phase A measurements

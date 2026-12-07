@@ -1,21 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_TRANSCRIPTION_SETTINGS,
-  type TranscriptionSettings,
-  type TranscriptionSystemDefaults,
-} from '$lib/api/transcriptionSettings';
-import {
   buildReprocessBody,
   languageChoices,
   buildStageGroups,
   countBulkResults,
-  isReprocessValid,
   requiresSettingsStep,
   selectableStageIds,
   selectionHasDiarizationDisabled,
   selectionHasTranscript,
-  showsSpeakerSettings,
-  speakerRangeConflict,
   toggleStage,
   wizardStepLabels,
 } from './reprocessStages';
@@ -136,80 +128,32 @@ describe('selectableStageIds', () => {
   });
 });
 
-describe('speaker settings and steps', () => {
-  it('shows speaker settings for re-diarize always, for transcription only on the local engine', () => {
-    expect(showsSpeakerSettings(set('rediarize'), true)).toBe(true);
-    expect(showsSpeakerSettings(set('transcription'), false)).toBe(true);
-    expect(showsSpeakerSettings(set('transcription'), true)).toBe(false);
-    expect(showsSpeakerSettings(set('analytics'), false)).toBe(false);
-  });
-  it('adds a settings step for transcription even on a cloud engine (the model choice)', () => {
-    expect(requiresSettingsStep(set('transcription'), false)).toBe(true);
-    expect(requiresSettingsStep(set('rediarize'), true)).toBe(true);
-    expect(requiresSettingsStep(set('analytics'), false)).toBe(false);
+describe('wizard steps', () => {
+  it('adds a settings step for transcription and re-diarize (model, track, language)', () => {
+    expect(requiresSettingsStep(set('transcription'))).toBe(true);
+    expect(requiresSettingsStep(set('rediarize'))).toBe(true);
+    expect(requiresSettingsStep(set('analytics'))).toBe(false);
     expect(wizardStepLabels(true)).toHaveLength(3);
     expect(wizardStepLabels(false)).toEqual(['reprocess.stepStages', 'reprocess.stepReview']);
   });
 });
 
-describe('validity', () => {
-  it('flags only a minimum above the maximum', () => {
-    expect(speakerRangeConflict(5, 2)).toBe(true);
-    expect(speakerRangeConflict(2, 2)).toBe(false);
-    expect(speakerRangeConflict(5, null)).toBe(false);
-  });
-  it('needs a stage, and a sane range only where the range applies', () => {
-    expect(isReprocessValid(set(), false, null, null)).toBe(false);
-    expect(isReprocessValid(set('analytics'), false, 9, 1)).toBe(true);
-    expect(isReprocessValid(set('rediarize'), true, 9, 1)).toBe(false);
-    expect(isReprocessValid(set('rediarize'), true, 1, 9)).toBe(true);
-  });
-});
-
 describe('buildReprocessBody', () => {
-  const base = {
-    stages: ['rediarize'],
-    showSpeakerSettings: true,
-    settings: null,
-    systemDefaults: null,
-    minSpeakers: null,
-    maxSpeakers: null,
-    numSpeakers: null,
-    model: null,
-    modelChoiceEnabled: true,
-  };
-  it('sends only the stages when there are no speaker settings or model', () => {
-    expect(buildReprocessBody({ ...base, showSpeakerSettings: false, minSpeakers: 2 })).toEqual({
+  const base = { model: null, modelChoiceEnabled: true };
+  it('sends only the stages when there is no model', () => {
+    expect(buildReprocessBody({ ...base, stages: ['rediarize'] })).toEqual({
       stages: ['rediarize'],
     });
   });
-  it('sends a typed range and a fixed count', () => {
-    expect(buildReprocessBody({ ...base, minSpeakers: 2, maxSpeakers: 4 })).toEqual({
-      stages: ['rediarize'],
-      min_speakers: 2,
-      max_speakers: 4,
-    });
-    expect(buildReprocessBody({ ...base, numSpeakers: 3 })).toEqual({
-      stages: ['rediarize'],
-      num_speakers: 3,
-    });
-  });
-  it('fills blanks with the system range under "use system defaults", except for a fixed count', () => {
-    const settings = {
-      ...DEFAULT_TRANSCRIPTION_SETTINGS,
-      speaker_prompt_behavior: 'use_defaults',
-    } as TranscriptionSettings;
-    const systemDefaults = { min_speakers: 1, max_speakers: 20 } as TranscriptionSystemDefaults;
-    expect(buildReprocessBody({ ...base, settings, systemDefaults })).toMatchObject({
-      min_speakers: 1,
-      max_speakers: 20,
-    });
-    expect(
-      buildReprocessBody({ ...base, settings, systemDefaults, numSpeakers: 2 })
-    ).not.toHaveProperty('min_speakers');
+  it('carries no speaker-count key whatever the stages', () => {
+    for (const stages of [['rediarize'], ['transcription'], ['transcription', 'summarization']]) {
+      const body = buildReprocessBody({ ...base, stages, model: 'base' });
+      expect(Object.keys(body).filter((k) => /speakers/i.test(k))).toEqual([]);
+      expect(body).toHaveProperty('stages', stages);
+    }
   });
   it('sends the model only when one was chosen AND the deployment lets users choose', () => {
-    const body = (o: object) => buildReprocessBody({ ...base, showSpeakerSettings: false, ...o });
+    const body = (o: object) => buildReprocessBody({ ...base, stages: ['transcription'], ...o });
     expect(body({ model: 'base' })).toHaveProperty('whisper_model', 'base');
     expect(body({ model: 'base', modelChoiceEnabled: false })).not.toHaveProperty('whisper_model');
     expect(body({ model: null })).not.toHaveProperty('whisper_model');
@@ -228,12 +172,6 @@ describe('countBulkResults', () => {
 
 describe('forced language (#1263)', () => {
   const base = {
-    showSpeakerSettings: false,
-    settings: null,
-    systemDefaults: null,
-    minSpeakers: null,
-    maxSpeakers: null,
-    numSpeakers: null,
     model: null,
     modelChoiceEnabled: true,
   };

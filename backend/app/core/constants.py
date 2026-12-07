@@ -7,7 +7,6 @@ magic numbers shared across the application. Domain groups live beside it:
 ``chat_defaults``, ``llm_defaults`` and ``redaction_defaults``.
 """
 
-from typing import Final
 from typing import Literal
 
 # File upload constants
@@ -21,8 +20,6 @@ DEFAULT_FILE_NAME = "unnamed_file"
 # Thumbnail settings (WebP optimized, preserves aspect ratio)
 THUMBNAIL_MAX_DIMENSION = 1280  # Longest edge - Full HD for crisp display on any screen
 THUMBNAIL_QUALITY_WEBP = 75  # WebP quality (replaces JPEG 85)
-THUMBNAIL_QUALITY_JPEG = 70  # JPEG fallback quality
-THUMBNAIL_FORMAT: Final = "webp"  # Primary format
 # Frame choice: seek a fraction into the media, then let ffmpeg's ``thumbnail`` filter pick the
 # most representative non-black frame out of a bounded, evenly sampled batch.
 THUMBNAIL_DEFAULT_SEEK_SECONDS = 1.0  # Unknown duration and very short clips
@@ -31,6 +28,8 @@ THUMBNAIL_MAX_SEEK_SECONDS = 30.0  # Never seek deeper than this, however long t
 THUMBNAIL_SAMPLE_FPS = 2  # Candidate frames per second of media
 THUMBNAIL_CANDIDATE_FRAMES = 20  # Batch size handed to the ``thumbnail`` filter (10 s window)
 THUMBNAIL_BLACK_PERCENT = 98  # A frame at least this % black is not a candidate (blackframe)
+# The engine draws the thumbnail (MediaService.Thumbnail); a slow source read fails it, not the upload.
+THUMBNAIL_ENGINE_TIMEOUT_S = 120.0
 
 # Speaker matching confidence thresholds
 SPEAKER_CONFIDENCE_HIGH = 0.75  # Auto-accept (green)
@@ -127,6 +126,52 @@ AUDIT_CONTENT_ACCESS_DEFAULT = False
 # (docs-site/docs/operations/runbooks.md).
 THUMBNAIL_BACKFILL_DONE_KEY = "thumbnail_backfill_done"
 THUMBNAIL_WEBP_MIGRATION_DONE_KEY = "thumbnail_webp_migration_done"
+
+# On-demand browser playback (docs/design/v080_media_playback_plan.md section 6). DB-backed
+# SystemSettings ``playback.video_transcode`` and ``playback.max_height``, edited in the admin
+# UI with no restart. Resource bounds (cache size, sessions, threads) are deployment facts and live
+# in the engine's TOML, not here.
+#   auto - a video the browser cannot decode is transcoded to H.264 / AAC on demand
+#   off  - such a video plays its sound only
+PLAYBACK_VIDEO_TRANSCODE_MODES = ("auto", "off")
+DEFAULT_PLAYBACK_VIDEO_TRANSCODE = "auto"
+#: The tallest transcoded picture, in pixels (a taller source is scaled down, never up).
+PLAYBACK_MAX_HEIGHTS = (480, 720, 1080)
+DEFAULT_PLAYBACK_MAX_HEIGHT = 720
+#: ``playback.video_encoder``: ``auto`` uses the card's hardware encoder (NVENC) while one is free,
+#: and libx264 otherwise; ``cpu`` never touches the GPU. A copied picture (``hls_copy``) needs
+#: neither.
+PLAYBACK_VIDEO_ENCODERS = ("auto", "cpu")
+DEFAULT_PLAYBACK_VIDEO_ENCODER = "auto"
+#: ``playback.storage_mode``: ``on_demand`` renders segments when a viewer asks and keeps them in the
+#: engine's bounded cache; ``pre_render`` also renders every file that needs it once, in the
+#: background, and stores the HLS objects beside the original (``<storage_path>.hls/``).
+PLAYBACK_STORAGE_MODES = ("on_demand", "pre_render")
+DEFAULT_PLAYBACK_STORAGE_MODE = "on_demand"
+#: Object-key prefix of a stored pre-render and the playlist ``media_file.playback_path`` names.
+PLAYBACK_PRE_RENDER_SUFFIX = ".hls"
+PLAYBACK_PRE_RENDER_PLAYLIST = "main.m3u8"
+#: A pre-render waits on the engine in Celery retries, not in a sleeping worker: one poll every
+#: ``..._POLL_SECONDS``, at most ``..._MAX_POLLS`` times (4 hours) before the file is given up on.
+PLAYBACK_PRE_RENDER_POLL_SECONDS = 15
+PLAYBACK_PRE_RENDER_MAX_POLLS = 960
+#: Files the admin backfill visits per batch.
+PLAYBACK_PRE_RENDER_BACKFILL_BATCH = 100
+#: Segment length the engine cuts (``[playback] segment_seconds``, default 6). The backend only uses
+#: it to bound a ``seg/<n>`` request before forwarding; the engine's own count is exact.
+PLAYBACK_SEGMENT_SECONDS = 6
+#: Segment bound for a file whose duration is unknown (about 33 hours of 6 s segments).
+PLAYBACK_UNKNOWN_DURATION_SEGMENTS = 20_000
+#: The proxy's read timeout: above the engine's own segment wait, so the engine answers (503)
+#: before the proxy gives up.
+PLAYBACK_PROXY_READ_TIMEOUT_S = 35.0
+PLAYBACK_PROXY_MAX_CONNECTIONS = 16
+#: One-time playback migration (``tasks/playback_migration``): ``SystemSettings`` keys whose value
+#: ``"true"`` records that a pass reached the end of the library. An administrator deletes the row
+#: to run a pass again.
+PLAYBACK_LEGACY_RETIRE_DONE_KEY = "playback_legacy_retire_done"
+PLAYBACK_PROFILE_BACKFILL_DONE_KEY = "playback_profile_backfill_done"
+PLAYBACK_MIGRATION_BATCH = 100
 #: Rough cost of content auditing, shown in the admin help text (governance plan 3.4): an
 #: event is ~0.8 KB; with de-dup an active user writes ~34 KB a day.
 AUDIT_EVENT_BYTES_ESTIMATE = 800
@@ -229,11 +274,6 @@ SPEAKER_SHORT_SEGMENT_MIN_DURATION = (
 )
 
 # Transcription settings defaults
-DEFAULT_TRANSCRIPTION_MIN_SPEAKERS = 1
-DEFAULT_TRANSCRIPTION_MAX_SPEAKERS = 20
-DEFAULT_SPEAKER_PROMPT_BEHAVIOR: Final = (
-    "always_prompt"  # Final keeps the Literal type the schema needs
-)
 DEFAULT_GARBAGE_CLEANUP_ENABLED = True
 DEFAULT_GARBAGE_CLEANUP_THRESHOLD = 50
 # Per-user fairness in the transcription queues (services/transcription_fairness.py).
@@ -273,9 +313,6 @@ TRANSCRIPTION_SETTING_GROUPS: dict[str, tuple[str, ...]] = {
     "speakers": (
         "diarization_source",
         "diarization_asr_config_uuid",
-        "speaker_prompt_behavior",
-        "min_speakers",
-        "max_speakers",
     ),
     "engine": ("asr_family",),
 }
@@ -447,9 +484,6 @@ DEFAULT_VAD_SPEECH_PAD_MS = 400  # Padding around detected speech (ms)
 # Accuracy tuning defaults
 DEFAULT_HALLUCINATION_SILENCE_THRESHOLD: float | None = None  # None = disabled
 DEFAULT_REPETITION_PENALTY = 1.0  # 1.0 = no penalty
-
-# Valid speaker prompt behaviors
-VALID_SPEAKER_PROMPT_BEHAVIORS = ["always_prompt", "use_defaults", "use_custom"]
 
 # Diarization source options. What each one resolves to, per transcription engine and
 # deployment, is decided in one place: services/pipeline_plan.resolve_pipeline_plan.

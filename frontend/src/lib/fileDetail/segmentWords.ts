@@ -17,6 +17,8 @@ interface WordedSegment {
   uuid: string;
   text: string;
   words?: readonly WordTuple[] | null;
+  /** The engine could not re-time this segment after an edit (the server's marker). */
+  words_not_realigned?: boolean;
 }
 
 interface Entry {
@@ -28,13 +30,21 @@ interface Entry {
 export interface WordTimings {
   /** The word index for a segment, or `null` when it has none or its text changed. */
   indexFor(uuid: string, text: string): WordIndex | null;
+  /**
+   * Whether the segment was edited and its word timings could not be recomputed, for the text
+   * the marker was fetched with. Word highlighting is then off for it (the segment-level
+   * highlight stands), which the page says.
+   */
+  notRealigned(uuid: string, text: string): boolean;
   readonly size: number;
 }
 
 export function createWordTimings(segments: readonly WordedSegment[]): WordTimings {
   const entries = new Map<string, Entry>();
+  const unaligned = new Map<string, string>();
   for (const s of segments) {
     if (s.words && s.words.length > 0) entries.set(s.uuid, { text: s.text, words: s.words });
+    else if (s.words_not_realigned) unaligned.set(s.uuid, s.text);
   }
   return {
     get size() {
@@ -45,6 +55,9 @@ export function createWordTimings(segments: readonly WordedSegment[]): WordTimin
       if (!entry || entry.text !== text) return null;
       entry.index ??= buildWordIndex(entry.text, entry.words);
       return entry.index;
+    },
+    notRealigned(uuid, text) {
+      return unaligned.get(uuid) === text;
     },
   };
 }

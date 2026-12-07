@@ -197,7 +197,7 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   `embedding-migration`, which now opens the Speaker Embedding System tab of Data & Storage (no second copy).
 - **E2E-guarded:** `.speaker-detection-settings` (its `.btn-primary` is the Save button, so
   `PyannoteCredentialForm` uses its own button classes), the modal-level `.section-title` must remain the
-  first `.section-title` in `.settings-content`, and `#speaker-behavior`, `#min-speakers`, `#max-speakers`.
+  first `.section-title` in `.settings-content`, and `#diarization-source` (the speaker-count fields are gone: speakers are always detected automatically).
 - **Processing pipeline** (`processing-pipeline`, first row of the Transcription & Speakers group, shown when
   `transcription.prefs` is on) is `PipelineOverview.svelte`: read-only, four step cards fed by
   `GET /user-settings/pipeline` (`$lib/api/pipeline`). It is mounted only while open, so every visit reads the
@@ -237,7 +237,7 @@ picker and the content router all read it, so a nav entry cannot disagree with t
 - **Changing saved ASR providers reports its effect on the pipeline** (`$lib/settings/asrOutcome`): delete,
   set-active and clear-active return `{diarizer_source_reverted, pipeline_issues}`, create returns
   `auto_activated`; `changeMessages` / `notAutoActivatedMessages` turn them into messages keyed by code
-  (standing notes such as `speaker_hints_ignored` are left out). A 409 `detail.code` is rendered through
+  (standing notes such as `source_locked` are left out). A 409 `detail.code` is rendered through
   `pipelineFailureKey`: known code -> its sentence, unknown code -> the caller's generic key, never the
   server's `message`. Lite (`deployment_mode`): no `local` in the editor's provider list, no local model card,
   and `EngineSettings` swaps the local engine controls for the `local_diarization_unavailable` reason.

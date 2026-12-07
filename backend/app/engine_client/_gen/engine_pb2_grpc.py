@@ -381,6 +381,36 @@ class MediaServiceStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.FromString,
                 _registered_method=True)
+        self.Align = channel.unary_unary(
+                '/ot_engine.v1.MediaService/Align',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignResponse.FromString,
+                _registered_method=True)
+        self.Probe = channel.unary_unary(
+                '/ot_engine.v1.MediaService/Probe',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ProbeRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ProbeResponse.FromString,
+                _registered_method=True)
+        self.Thumbnail = channel.unary_unary(
+                '/ot_engine.v1.MediaService/Thumbnail',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailResponse.FromString,
+                _registered_method=True)
+        self.Render = channel.unary_stream(
+                '/ot_engine.v1.MediaService/Render',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.FromString,
+                _registered_method=True)
+        self.Stitch = channel.unary_stream(
+                '/ot_engine.v1.MediaService/Stitch',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchResponse.FromString,
+                _registered_method=True)
+        self.Waveform = channel.unary_unary(
+                '/ot_engine.v1.MediaService/Waveform',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformResponse.FromString,
+                _registered_method=True)
 
 
 class MediaServiceServicer:
@@ -388,7 +418,64 @@ class MediaServiceServicer:
     """
 
     def Redact(self, request, context):
-        """Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
+        """A copy of a recording with the redacted intervals of one audio track silenced or toned
+        over, streamed in chunks of at most `server.result_chunk_bytes`; the last element carries
+        the size and SHA-256. Feature `media.redact`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Align(self, request, context):
+        """Re-times the words of one edited segment: forced alignment of `text` against the audio of
+        `span` (feature `media.align`). Unary and small; the words come back in the recording's
+        timeline.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Probe(self, request, context):
+        """The container header of a recording (ffprobe's role in v0.7.0): format, tags, duration and
+        every stream with its codec, size, rates and tags, read by `ffprobe -of json` in the
+        sandboxed child. Feature `media.probe`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Thumbnail(self, request, context):
+        """One WebP thumbnail of a video's representative frame, by v0.7.0's filter chain
+        (`services/thumbnail.py`). An empty `webp` means the media has no frame. Feature
+        `media.thumbnail`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Render(self, request, context):
+        """One file the engine writes from one audio track, streamed in chunks of at most
+        `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. `kind` picks the
+        file: an AAC/M4A playback rendition (feature `media.rendition`), a 16 kHz mono WAV
+        (feature `media.wav`), an audio export (feature `media.audio_export`) or a video with a
+        subtitle track muxed in (feature `media.subtitle_mux`).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Stitch(self, request, context):
+        """Recordings joined in order into one file, by the concat demuxer: stream-copied when the
+        parts share their codecs, else re-encoded to H.264/AAC. Streamed as `Render` is. Feature
+        `media.stitch`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Waveform(self, request, context):
+        """The stored waveform peaks of one audio track, drawn from the decoded audio the way a job's
+        `return_waveform` draws them. Feature `media.waveform`.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -401,6 +488,36 @@ def add_MediaServiceServicer_to_server(servicer, server):
                     servicer.Redact,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.SerializeToString,
+            ),
+            'Align': grpc.unary_unary_rpc_method_handler(
+                    servicer.Align,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.AlignResponse.SerializeToString,
+            ),
+            'Probe': grpc.unary_unary_rpc_method_handler(
+                    servicer.Probe,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ProbeRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ProbeResponse.SerializeToString,
+            ),
+            'Thumbnail': grpc.unary_unary_rpc_method_handler(
+                    servicer.Thumbnail,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailResponse.SerializeToString,
+            ),
+            'Render': grpc.unary_stream_rpc_method_handler(
+                    servicer.Render,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.SerializeToString,
+            ),
+            'Stitch': grpc.unary_stream_rpc_method_handler(
+                    servicer.Stitch,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.StitchResponse.SerializeToString,
+            ),
+            'Waveform': grpc.unary_unary_rpc_method_handler(
+                    servicer.Waveform,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -431,6 +548,168 @@ class MediaService:
             '/ot_engine.v1.MediaService/Redact',
             app_dot_engine__client_dot___gen_dot_engine__pb2.RedactRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.RedactResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Align(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.MediaService/Align',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.AlignRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.AlignResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Probe(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.MediaService/Probe',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ProbeRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ProbeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Thumbnail(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.MediaService/Thumbnail',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ThumbnailResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Render(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_stream(
+            request,
+            target,
+            '/ot_engine.v1.MediaService/Render',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RenderRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.RenderResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Stitch(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_stream(
+            request,
+            target,
+            '/ot_engine.v1.MediaService/Stitch',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StitchRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.StitchResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Waveform(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.MediaService/Waveform',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.WaveformResponse.FromString,
             options,
             channel_credentials,
             insecure,

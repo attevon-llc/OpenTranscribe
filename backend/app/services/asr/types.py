@@ -15,9 +15,6 @@ class ASRConfig:
     """Configuration passed to each ASR provider."""
 
     language: str = "auto"
-    min_speakers: int = 1
-    max_speakers: int = 20
-    num_speakers: int | None = None
     enable_diarization: bool = True
     translate_to_english: bool = False
     vocabulary: list[str] | None = None  # Custom vocabulary terms (hotwords)

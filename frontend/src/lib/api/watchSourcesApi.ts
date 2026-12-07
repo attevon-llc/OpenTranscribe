@@ -66,8 +66,6 @@ export interface WatchSource {
   skip_files_older_than_days?: number | null;
   recursive: boolean;
   auto_transcribe: boolean;
-  min_speakers?: number | null;
-  max_speakers?: number | null;
   collection_ids?: string[] | null;
   tag_names?: string[] | null;
   multipart_enabled: boolean;
@@ -116,8 +114,6 @@ export interface WatchSourceCreate {
   skip_files_older_than_days?: number | null;
   recursive?: boolean;
   auto_transcribe?: boolean;
-  min_speakers?: number | null;
-  max_speakers?: number | null;
   collection_ids?: string[] | null;
   tag_names?: string[] | null;
   multipart_enabled?: boolean;

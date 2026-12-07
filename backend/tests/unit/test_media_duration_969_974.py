@@ -4,24 +4,20 @@ Two compounding defects made ``MediaFile.duration`` — and therefore the
 ``CompletionContext.audio_duration_s`` the transcription-complete hook receives —
 report the transcript's speech extent instead of the recording's length:
 
-* #974: PyExifTool returns group-prefixed keys (``Composite:Duration`` for a WAV), which
-  the exact-key allowlist missed, so an audio upload never got a container duration.
-  ExifTool also has no duration for Ogg/Opus and only an *estimate* for an MP3 without a
-  Xing header, so a local file is additionally probed with ffprobe.
+* #974: an audio upload never got a container duration, because the metadata step read tags
+  by exact key. The engine's probe (``Media.Probe``, ffprobe in its sandboxed child) now gives
+  every container's declared length, and preprocess stores it.
 * #969: completion then overwrote whatever duration there was with the last segment's
   end, discarding any trailing silence.
 
-Every media file here is REAL: derived with ffmpeg from the committed
-``fixtures/media`` clips, padded with trailing silence so speech extent and media length
-disagree by a known amount. ffmpeg and exiftool are both required — the three production
-images install them, and so does the CI job.
+The probe's answer is built here from the reply message (``engine_client.media.probed_media``
+is the real mapping); that the engine reads real containers (a pipe that hides an MP3's length
+is read again over a seekable copy) is proven by ``ot-engine-audio/tests/ffmpeg_media.rs``.
 """
 
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess
 import uuid as uuid_module
 from contextlib import contextmanager
 from pathlib import Path
@@ -31,78 +27,42 @@ from unittest.mock import patch
 import pytest
 
 from app.core.enums import FileStatus
+from app.engine_client import media as engine_media
+from app.engine_client._gen import engine_pb2 as pb
 from app.models.media import MediaFile
-from app.tasks.transcription import metadata_extractor
 from app.tasks.transcription.hooks import clear_hooks
 from app.tasks.transcription.hooks import register_transcription_complete
-from app.tasks.transcription.metadata_extractor import extract_media_metadata
-from app.tasks.transcription.metadata_extractor import get_important_metadata
 from app.tasks.transcription.postprocess import _fire_completion_metering
 from app.tasks.transcription.preprocess import _extract_metadata_best_effort
 from app.tasks.transcription.storage import update_media_file_transcription_status
-from tests.fixtures import ffmpeg_encoders as enc
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "media"
-SOURCE_WAV = FIXTURES / "sample_short.wav"  # 10.0 s of speech-bearing audio
-SOURCE_MP4 = FIXTURES / "sample_short.mp4"  # 5.0 s video
 PAD_S = 1.5
-PADDED_AUDIO_S = 11.5  # SOURCE_WAV + PAD_S of silence
-PADDED_VIDEO_S = 6.5  # SOURCE_MP4 + PAD_S of frozen frame and silence
-#: ExifTool's bitrate-based estimate for PADDED mp3 — measured 9.3096 s.
-EXIFTOOL_MP3_ESTIMATE_CEILING = 10.0
+PADDED_AUDIO_S = 11.5  # the 10.0 s speech clip + PAD_S of silence
+PADDED_VIDEO_S = 6.5  # the 5.0 s video + PAD_S of frozen frame and silence
 
 _PREPROCESS = "app.tasks.transcription.preprocess"
 
 
-def _require(binary: str) -> str:
-    path = shutil.which(binary)
-    if path is None:
-        raise RuntimeError(f"{binary} is required for these tests (the production images ship it)")
-    return path
+#: What the engine's probe answers for each container: its format name and codec.
+_CONTAINERS = {
+    "wav": ("wav", "pcm_s16le"),
+    "ogg": ("ogg", "opus"),
+    "mp3": ("mp3", "mp3"),
+    "flac": ("flac", "flac"),
+    "mp4": ("mov,mp4,m4a,3gp,3g2,mj2", "aac"),
+}
 
 
-def _ffmpeg(*args: str) -> None:
-    subprocess.run(
-        [_require("ffmpeg"), "-hide_banner", "-v", "error", "-y", *args],
-        check=True,
-        capture_output=True,
+def _probed(kind: str, duration_s: float | None) -> engine_media.ProbedMedia:
+    format_name, codec = _CONTAINERS[kind]
+    reply = pb.ProbeResponse(
+        format_name=format_name,
+        streams=[pb.MediaStream(kind=pb.MEDIA_STREAM_KIND_AUDIO, codec=codec, channels=1)],
     )
-
-
-@pytest.fixture(scope="module")
-def padded(tmp_path_factory) -> dict[str, Path]:
-    """Real media with trailing silence, in each container the defects differ on."""
-    _require("exiftool")
-    out = tmp_path_factory.mktemp("padded_media")
-    wav = out / "padded.wav"
-    _ffmpeg("-i", str(SOURCE_WAV), "-af", f"apad=pad_dur={PAD_S}", str(wav))
-    files = {"wav": wav}
-    for ext, codec in (
-        ("ogg", [*enc.OPUS, "-b:a", "24k"]),
-        ("mp3", ["-c:a", "libmp3lame", "-b:a", "32k"]),
-        ("flac", ["-c:a", "flac"]),
-    ):
-        files[ext] = out / f"padded.{ext}"
-        _ffmpeg("-i", str(wav), *codec, str(files[ext]))
-    files["mp4"] = out / "padded.mp4"
-    _ffmpeg(
-        "-i",
-        str(SOURCE_MP4),
-        "-vf",
-        f"tpad=stop_mode=clone:stop_duration={PAD_S}",
-        "-af",
-        f"apad=pad_dur={PAD_S}",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "ultrafast",
-        "-c:a",
-        "aac",
-        "-t",
-        str(PADDED_VIDEO_S),
-        str(files["mp4"]),
-    )
-    return files
+    if duration_s is not None:
+        reply.duration_s = duration_s
+    return engine_media.probed_media(reply)
 
 
 @pytest.fixture
@@ -141,18 +101,13 @@ def media_row(db_session, normal_user):
     return _make
 
 
-def _run_preprocess_metadata(db_session, mf: MediaFile, path: Path) -> None:
-    """Run the real preprocess metadata step against a local file."""
-    with patch(f"{_PREPROCESS}.session_scope", lambda: _yield_session(db_session)):
-        _extract_metadata_best_effort(
-            mf.storage_path,
-            path.suffix,
-            str(path.parent),
-            int(mf.id),
-            str(mf.content_type),
-            existing_local_path=str(path),
-            task_id=None,
-        )
+def _run_preprocess_metadata(db_session, mf: MediaFile, probed: engine_media.ProbedMedia) -> None:
+    """Run the real preprocess metadata step against what the engine's probe answered."""
+    with (
+        patch(f"{_PREPROCESS}.session_scope", lambda: _yield_session(db_session)),
+        patch(f"{_PREPROCESS}.probe_source", return_value=probed),
+    ):
+        _extract_metadata_best_effort(int(mf.id), str(mf.content_type), "presigned-url", None)
     db_session.refresh(mf)
 
 
@@ -165,99 +120,37 @@ def captured_hooks():
     clear_hooks()
 
 
-# --- #974: group-prefixed ExifTool tags -------------------------------------------
-
-
-def test_wav_exiftool_duration_and_audio_specs_reach_important_metadata(padded):
-    """A WAV's ``Composite:Duration`` and ``RIFF:*`` specs are no longer dropped."""
-    raw = extract_media_metadata(str(padded["wav"]))
-    assert raw is not None
-    assert "Composite:Duration" in raw, "precondition: PyExifTool emits group-prefixed keys"
-
-    important = get_important_metadata(raw)
-
-    assert important.get("Duration") == pytest.approx(PADDED_AUDIO_S, abs=0.01)
-    assert important.get("AudioChannels") == 1
-    assert important.get("AudioSampleRate") == 16000
-    assert important.get("AudioBitsPerSample") == 16
-
-
-def test_flac_channels_and_rate_fill_from_their_own_group(padded):
-    raw = extract_media_metadata(str(padded["flac"]))
-    assert raw is not None
-
-    important = get_important_metadata(raw)
-
-    assert important.get("Duration") == pytest.approx(PADDED_AUDIO_S, abs=0.01)
-    assert important.get("AudioChannels") == 1
-    assert important.get("AudioSampleRate") == 16000
-
-
-def test_mp3_raw_bitfield_sample_rate_is_never_read_as_a_rate(padded):
-    """``MPEG:SampleRate`` under ``-n`` is a table index (2), not a rate in Hz."""
-    raw = extract_media_metadata(str(padded["mp3"]))
-    assert raw is not None
-    assert raw.get("MPEG:SampleRate") == 2, "precondition: the raw bitfield is present"
-
-    important = get_important_metadata(raw)
-
-    assert "AudioSampleRate" not in important
-
-
-def test_group_insensitive_fill_never_touches_dates():
-    """Recorded-date provenance keys on the group, so dates stay exact-match only."""
-    important = get_important_metadata(
-        {"Composite:Duration": 12.0, "Vorbis:Date": "2020:01:02", "ID3:ModifyDate": "2021:01:01"}
-    )
-
-    assert important["Duration"] == 12.0
-    assert "CreateDate" not in important
-    assert "ModifyDate" not in important
-
-
-def test_probe_media_duration_reads_local_files(padded, tmp_path):
-    """ffprobe answers where ExifTool cannot (Opus) or only estimates (MP3)."""
-    probe = metadata_extractor.probe_media_duration
-
-    assert probe(str(padded["ogg"])) == pytest.approx(PADDED_AUDIO_S, abs=0.05)
-    assert probe(str(padded["mp3"])) == pytest.approx(PADDED_AUDIO_S, abs=0.15)
-    assert probe(str(tmp_path / "missing.wav")) is None
-    assert probe("") is None
+# --- #974: every container's declared length reaches the file row ----------------------------
 
 
 @pytest.mark.parametrize(
-    ("kind", "content_type", "expected", "tolerance"),
+    ("kind", "content_type", "expected"),
     [
-        ("wav", "audio/wav", PADDED_AUDIO_S, 0.01),
-        ("ogg", "audio/ogg", PADDED_AUDIO_S, 0.05),
-        ("mp3", "audio/mpeg", PADDED_AUDIO_S, 0.15),
-        ("flac", "audio/flac", PADDED_AUDIO_S, 0.01),
-        ("mp4", "video/mp4", PADDED_VIDEO_S, 0.1),
+        ("wav", "audio/wav", PADDED_AUDIO_S),
+        ("ogg", "audio/ogg", PADDED_AUDIO_S),
+        ("mp3", "audio/mpeg", PADDED_AUDIO_S),
+        ("flac", "audio/flac", PADDED_AUDIO_S),
+        ("mp4", "video/mp4", PADDED_VIDEO_S),
     ],
 )
 def test_preprocess_stores_the_container_duration(
-    db_session, media_row, padded, kind, content_type, expected, tolerance
+    db_session, media_row, kind, content_type, expected
 ):
-    """The real preprocess metadata step writes the true media length for every container."""
+    """The real preprocess metadata step writes the probed media length for every container."""
     mf = media_row(f"padded.{kind}", content_type)
 
-    _run_preprocess_metadata(db_session, mf, padded[kind])
+    _run_preprocess_metadata(db_session, mf, _probed(kind, expected))
 
-    assert mf.duration == pytest.approx(expected, abs=tolerance)
+    assert mf.duration == pytest.approx(expected)
+    assert mf.metadata_important["Duration"] == pytest.approx(expected)
 
 
-def test_preprocess_prefers_ffprobe_over_the_exiftool_mp3_estimate(db_session, media_row, padded):
-    raw = extract_media_metadata(str(padded["mp3"]))
-    assert raw is not None
-    assert raw["Composite:Duration"] < EXIFTOOL_MP3_ESTIMATE_CEILING, (
-        "precondition: ExifTool under-estimates this MP3"
-    )
-    mf = media_row("padded.mp3", "audio/mpeg")
+def test_a_probe_without_a_duration_leaves_the_duration_unknown(db_session, media_row):
+    mf = media_row("hidden.mp3", "audio/mpeg")
 
-    _run_preprocess_metadata(db_session, mf, padded["mp3"])
+    _run_preprocess_metadata(db_session, mf, _probed("mp3", None))
 
-    assert mf.duration == pytest.approx(PADDED_AUDIO_S, abs=0.15)
-    assert mf.metadata_important["Duration"] == pytest.approx(mf.duration)
+    assert mf.duration is None
 
 
 # --- #969: completion must not overwrite the media duration -------------------------
@@ -268,7 +161,7 @@ def test_preprocess_prefers_ffprobe_over_the_exiftool_mp3_estimate(db_session, m
     [("wav", "audio/wav", PADDED_AUDIO_S), ("mp4", "video/mp4", PADDED_VIDEO_S)],
 )
 def test_completion_hook_receives_the_media_duration_not_the_speech_extent(
-    db_session, media_row, padded, transcript_segments, captured_hooks, kind, content_type, expected
+    db_session, media_row, transcript_segments, captured_hooks, kind, content_type, expected
 ):
     """Preprocess -> completion -> hook: trailing silence is still counted."""
     # The speech that fits in the unpadded source clip.
@@ -277,7 +170,7 @@ def test_completion_hook_receives_the_media_duration_not_the_speech_extent(
     speech_extent = max(s["end"] for s in segments)
     assert speech_extent < expected - 1.0, "precondition: the recording ends in silence"
     mf = media_row(f"padded.{kind}", content_type)
-    _run_preprocess_metadata(db_session, mf, padded[kind])
+    _run_preprocess_metadata(db_session, mf, _probed(kind, expected))
     probed = float(mf.duration)
 
     update_media_file_transcription_status(db_session, int(mf.id), segments)

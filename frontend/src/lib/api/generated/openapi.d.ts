@@ -1615,6 +1615,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/playback/pre-render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Pre Render Backfill
+         * @description Queue a stored render of every existing video that needs one (admin only).
+         *
+         *     The pass runs in the background at maintenance priority and is safe to run again: a file with a
+         *     stored render is skipped.
+         */
+        post: operations["start_pre_render_backfill_api_admin_playback_pre_render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/privacy-policy": {
         parameters: {
             query?: never;
@@ -2141,6 +2164,30 @@ export interface paths {
          * @description Delete a protected media source (admin only).
          */
         delete: operations["delete_media_source_api_admin_settings_media_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Playback Settings
+         * @description Read how undecodable media plays (admin only).
+         */
+        get: operations["get_playback_settings_api_admin_settings_playback_get"];
+        /**
+         * Update Playback Settings
+         * @description Change how undecodable media plays; an omitted field keeps its value (admin only).
+         */
+        put: operations["update_playback_settings_api_admin_settings_playback_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6526,6 +6573,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_uuid}/hls/{token}/init.mp4": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hls Init
+         * @description The rendition's fMP4 initialisation segment.
+         */
+        get: operations["hls_init_api_files__file_uuid__hls__token__init_mp4_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{file_uuid}/hls/{token}/main.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hls Playlist
+         * @description The session's VOD playlist (the engine answers once it is ready).
+         */
+        get: operations["hls_playlist_api_files__file_uuid__hls__token__main_m3u8_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hls Segment
+         * @description One media segment; ``Range`` is passed through.
+         */
+        get: operations["hls_segment_api_files__file_uuid__hls__token__seg__number__m4s_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_uuid}/identify-speakers": {
         parameters: {
             query?: never;
@@ -6592,6 +6699,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_uuid}/playback-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Playback Session
+         * @description Open how a file plays: HLS when the original cannot play, the original otherwise.
+         */
+        post: operations["open_playback_session_api_files__file_uuid__playback_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_uuid}/post-processing": {
         parameters: {
             query?: never;
@@ -6636,6 +6763,9 @@ export interface paths {
          *     - ``{"status": "processing", "file_id": <uuid>}`` — ffmpeg work was queued on the
          *       download worker; the client opens the SSE stream (``download-stream``) to receive
          *       progress and the final presigned URL.
+         *
+         *     A reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)
+         *     whatever recording mode they chose; the burned-in subtitle export is 409 for them.
          */
         post: operations["prepare_download_api_files__file_uuid__prepare_download_post"];
         delete?: never;
@@ -6695,7 +6825,7 @@ export interface paths {
         put?: never;
         /**
          * Reprocess Media File
-         * @description Reprocess a media file for transcription with optional speaker diarization settings
+         * @description Reprocess a media file for transcription with optional settings
          */
         post: operations["reprocess_media_file_api_files__file_uuid__reprocess_post"];
         delete?: never;
@@ -6881,13 +7011,24 @@ export interface paths {
          *         media_type: Type of media to stream - "video", "thumbnail", or "audio"
          *
          *     Returns:
-         *         url: Presigned URL for direct MinIO access
+         *         url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser
+         *             plays the original (``delivery`` says which)
          *         expires_in: Seconds until URL expires
          *         content_type: MIME type of the content
-         *         playback: For media, what the URL serves: "original", "converted" (a
-         *             browser-playable copy of an audio original), or "audio_only" (the audio
-         *             track of a video no browser decodes). None for a thumbnail.
+         *         playback: For media, what the URL serves: "original", "transcoded" (an on-demand
+         *             HLS transcode), "converted" (audio an HLS stream carries because no browser
+         *             decodes the original), "audio_only" (the sound of a video that is not
+         *             transcoded), "unavailable" (the original, because the engine cannot serve
+         *             playback) or "redacted" (the audio-masked copy). None for a thumbnail.
+         *         delivery: "progressive" (a plain file URL) or "hls" (a playlist). Media only.
+         *         mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.
          *         is_public: Whether the file is public
+         *
+         *     A reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)
+         *     gets the masked copy instead, ``playback: "redacted"``. While it renders the answer is a
+         *     ``202`` with ``Retry-After`` and ``{"status": "preparing", "forced": bool}``: a forced mask
+         *     blocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan
+         *     has not finished (the same condition that withholds the transcript).
          */
         get: operations["get_media_file_stream_url_api_files__file_uuid__stream_url_get"];
         put?: never;
@@ -12212,12 +12353,10 @@ export interface paths {
          * @description Get user's transcription settings.
          *
          *     Returns settings with defaults for any values not customized by the user.
-         *     Defaults fall back to system-level settings from environment variables
-         *     for speaker counts, and application constants for other settings.
+         *     Defaults fall back to deployment and application constants.
          *
          *     Returns:
-         *         TranscriptionSettings containing min_speakers, max_speakers,
-         *         speaker_prompt_behavior, garbage_cleanup_enabled, garbage_cleanup_threshold,
+         *         TranscriptionSettings containing garbage_cleanup_enabled, garbage_cleanup_threshold,
          *         source_language, translate_to_english, and llm_output_language
          */
         get: operations["get_transcription_settings_api_user_settings_transcription_get"];
@@ -12230,7 +12369,6 @@ export interface paths {
          *
          *     Args:
          *         settings_data: TranscriptionSettingsUpdate with optional fields:
-         *             min_speakers, max_speakers, speaker_prompt_behavior,
          *             garbage_cleanup_enabled, garbage_cleanup_threshold,
          *             source_language, translate_to_english, llm_output_language
          *
@@ -12271,7 +12409,7 @@ export interface paths {
          * @description Get system-level transcription defaults.
          *
          *     Returns the system-wide default values from environment configuration
-         *     (MIN_SPEAKERS, MAX_SPEAKERS from .env) and application constants.
+         *     and application constants.
          *     This endpoint is useful for showing users what the default values are
          *     before they customize their settings.
          *
@@ -12280,8 +12418,7 @@ export interface paths {
          *     only system configuration, not user-specific data.
          *
          *     Returns:
-         *         TranscriptionSystemDefaults containing system min/max speakers,
-         *         garbage cleanup defaults, valid behavior options, and language options
+         *         TranscriptionSystemDefaults containing garbage cleanup defaults, and language options
          */
         get: operations["get_transcription_system_defaults_api_user_settings_transcription_system_defaults_get"];
         put?: never;
@@ -14499,12 +14636,6 @@ export interface components {
             disable_diarization?: boolean | null;
             /** File Uuids */
             file_uuids: string[];
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
-            /** Num Speakers */
-            num_speakers?: number | null;
             /**
              * Reset Retry Count
              * @default false
@@ -15440,12 +15571,6 @@ export interface components {
              * @description Client-observed size in bytes
              */
             file_size?: number | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
-            /** Num Speakers */
-            num_speakers?: number | null;
             /**
              * Parts
              * @description Uploaded parts; omitted means read them back from storage
@@ -18181,6 +18306,8 @@ export interface components {
             asr_model?: string | null;
             /** Asr Provider */
             asr_provider?: string | null;
+            /** Asr Task */
+            asr_task?: string | null;
             /** Audio Bit Depth */
             audio_bit_depth?: number | null;
             /** Audio Channels */
@@ -18294,8 +18421,6 @@ export interface components {
             thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
-            /** Translated Text */
-            translated_text?: string | null;
             /**
              * Upload Time
              * Format: date-time
@@ -18325,6 +18450,8 @@ export interface components {
             asr_model?: string | null;
             /** Asr Provider */
             asr_provider?: string | null;
+            /** Asr Task */
+            asr_task?: string | null;
             /** Audio Bit Depth */
             audio_bit_depth?: number | null;
             /** Audio Channels */
@@ -18519,8 +18646,6 @@ export interface components {
              * @default []
              */
             transcript_segments: components["schemas"]["TranscriptSegment"][];
-            /** Translated Text */
-            translated_text?: string | null;
             /**
              * Upload Time
              * Format: date-time
@@ -18634,8 +18759,6 @@ export interface components {
             thumbnail_path?: string | null;
             /** Title */
             title?: string | null;
-            /** Translated Text */
-            translated_text?: string | null;
         };
         /** MediaMirrorSettings */
         MediaMirrorSettings: {
@@ -19679,8 +19802,6 @@ export interface components {
              * @description Settings section id that changes this step
              */
             settings_section: string;
-            /** Speaker Hints */
-            speaker_hints?: ("min" | "max" | "num")[];
             /**
              * Step
              * @enum {string}
@@ -19713,6 +19834,82 @@ export interface components {
              * @description Always four, in processing order
              */
             steps: components["schemas"]["PipelineStepOut"][];
+        };
+        /**
+         * PlaybackSessionRequest
+         * @description Why the player wants a session: the server's own route, or a client-side failure.
+         */
+        PlaybackSessionRequest: {
+            /**
+             * Reason
+             * @default server_route
+             * @enum {string}
+             */
+            reason: "server_route" | "client_codec" | "media_error" | "expired";
+        };
+        /**
+         * PlaybackSessionResponse
+         * @description What to load: a presigned original (``progressive``) or an HLS playlist URL (``hls``).
+         */
+        PlaybackSessionResponse: {
+            /** Content Type */
+            content_type: string;
+            /**
+             * Delivery
+             * @enum {string}
+             */
+            delivery: "progressive" | "hls";
+            /** Expires In */
+            expires_in: number;
+            /** Mime */
+            mime?: string | null;
+            /**
+             * Playback
+             * @enum {string}
+             */
+            playback: "original" | "remuxed" | "transcoded" | "converted" | "audio_only" | "unavailable";
+            /** Url */
+            url: string;
+        };
+        /**
+         * PlaybackSettingsResponse
+         * @description The instance's playback settings (the admin card).
+         */
+        PlaybackSettingsResponse: {
+            /**
+             * Max Height
+             * @enum {integer}
+             */
+            max_height: 480 | 720 | 1080;
+            /**
+             * Storage Mode
+             * @enum {string}
+             */
+            storage_mode: "on_demand" | "pre_render";
+            /**
+             * Video Encoder
+             * @enum {string}
+             */
+            video_encoder: "auto" | "cpu";
+            /**
+             * Video Transcode
+             * @enum {string}
+             */
+            video_transcode: "auto" | "off";
+        };
+        /**
+         * PlaybackSettingsUpdate
+         * @description A partial update; an omitted field keeps its value.
+         */
+        PlaybackSettingsUpdate: {
+            /** Max Height */
+            max_height?: (480 | 720 | 1080) | null;
+            /** Storage Mode */
+            storage_mode?: ("on_demand" | "pre_render") | null;
+            /** Video Encoder */
+            video_encoder?: ("auto" | "cpu") | null;
+            /** Video Transcode */
+            video_transcode?: ("auto" | "off") | null;
         };
         /**
          * PlaylistProcessingResponse
@@ -19803,6 +20000,17 @@ export interface components {
          */
         PostProcessingTask: "search_indexing" | "file_facts" | "analytics" | "redaction" | "speaker_attributes" | "speaker_identification" | "speaker_clustering" | "summary" | "summary_indexing" | "topics" | "auto_label";
         /**
+         * PreRenderBackfillResponse
+         * @description The answer of the admin backfill: the pass was queued.
+         */
+        PreRenderBackfillResponse: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "queued";
+        };
+        /**
          * PrepareUploadRequest
          * @description Request schema for preparing a file upload.
          *
@@ -19814,9 +20022,6 @@ export interface components {
          *         content_type: MIME type of the file
          *         file_hash: Content fingerprint of the source, for duplicate detection
          *         extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)
-         *         min_speakers: Optional minimum number of speakers for diarization
-         *         max_speakers: Optional maximum number of speakers for diarization
-         *         num_speakers: Optional fixed number of speakers for diarization (overrides min/max)
          *         collection_ids: Optional collection UUIDs to add the file to after creation
          *         tag_names: Optional tag names to apply to the file after creation
          */
@@ -19863,21 +20068,6 @@ export interface components {
              * @description Name of the file to be uploaded
              */
             filename: string;
-            /**
-             * Max Speakers
-             * @description Maximum number of speakers for diarization (positive integer)
-             */
-            max_speakers?: number | null;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers for diarization (positive integer)
-             */
-            min_speakers?: number | null;
-            /**
-             * Num Speakers
-             * @description Fixed number of speakers for diarization (overrides min/max when set)
-             */
-            num_speakers?: number | null;
             /**
              * Tag Names
              * @description Tag names to apply to the file after creation
@@ -20743,6 +20933,11 @@ export interface components {
              */
             force_export_redacted: boolean;
             /**
+             * Force Mask Audio
+             * @default false
+             */
+            force_mask_audio: boolean;
+            /**
              * Force Pii
              * @default false
              */
@@ -20784,6 +20979,8 @@ export interface components {
             force_custom_words?: string[] | null;
             /** Force Export Redacted */
             force_export_redacted?: boolean | null;
+            /** Force Mask Audio */
+            force_mask_audio?: boolean | null;
             /** Force Pii */
             force_pii?: boolean | null;
             /** Force Pii Entities */
@@ -20806,6 +21003,12 @@ export interface components {
         RedactionSettings: {
             /** Allowlist */
             allowlist?: string[];
+            /**
+             * Audio Mask Style
+             * @default mute
+             * @enum {string}
+             */
+            audio_mask_style: "mute" | "tone";
             /** Categories */
             categories?: string[];
             /** Custom Words */
@@ -20822,6 +21025,11 @@ export interface components {
              * @default false
              */
             enabled: boolean;
+            /**
+             * Mask Audio
+             * @default false
+             */
+            mask_audio: boolean;
             /** Pii Entities */
             pii_entities?: string[];
             /**
@@ -20847,6 +21055,8 @@ export interface components {
         RedactionSettingsUpdate: {
             /** Allowlist */
             allowlist?: string[] | null;
+            /** Audio Mask Style */
+            audio_mask_style?: ("mute" | "tone") | null;
             /** Categories */
             categories?: string[] | null;
             /** Custom Words */
@@ -20857,6 +21067,8 @@ export interface components {
             detectors?: string[] | null;
             /** Enabled */
             enabled?: boolean | null;
+            /** Mask Audio */
+            mask_audio?: boolean | null;
             /** Pii Entities */
             pii_entities?: string[] | null;
             /** Redact Before Llm */
@@ -20871,6 +21083,8 @@ export interface components {
          * @description Metadata for the settings UI: option lists + the admin-forced/locked set.
          */
         RedactionSystemDefaults: {
+            /** Available Audio Mask Styles */
+            available_audio_mask_styles?: string[];
             /** Available Categories */
             available_categories?: string[];
             /** Available Detectors */
@@ -20886,6 +21100,11 @@ export interface components {
             export_locked: boolean;
             /** Locked Categories */
             locked_categories?: string[];
+            /**
+             * Mask Audio Locked
+             * @default false
+             */
+            mask_audio_locked: boolean;
             /** Pii Languages */
             pii_languages?: string[];
             /** Profanity Languages */
@@ -20948,9 +21167,6 @@ export interface components {
          *
          *     Attributes:
          *         stages: Pipeline stages to re-run. Empty list = full reprocess (backward compatible).
-         *         min_speakers: Optional minimum number of speakers for diarization
-         *         max_speakers: Optional maximum number of speakers for diarization
-         *         num_speakers: Optional fixed number of speakers for diarization (overrides min/max)
          */
         ReprocessRequest: {
             /**
@@ -20970,21 +21186,6 @@ export interface components {
              * @example auto
              */
             language?: string | null;
-            /**
-             * Max Speakers
-             * @description Maximum number of speakers for diarization (positive integer)
-             */
-            max_speakers?: number | null;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers for diarization (positive integer)
-             */
-            min_speakers?: number | null;
-            /**
-             * Num Speakers
-             * @description Fixed number of speakers for diarization (overrides min/max when set)
-             */
-            num_speakers?: number | null;
             /**
              * Stages
              * @description Pipeline stages to re-run. Empty list = full reprocess (backward compatible)
@@ -23974,6 +24175,9 @@ export interface components {
          *             recogniser's confidence (0 to 1, null when none was stored). Null when not asked
          *             for, or when the stored words cannot be located in the text (for example after an
          *             edit).
+         *         words_not_realigned: True when the segment was edited and the engine could not
+         *             recompute its word timings (the stored marker is an empty list, which ASR never
+         *             writes). The reader shows a note; word highlighting falls back to the segment.
          */
         TranscriptSegmentWithWords: {
             /** Confidence */
@@ -24030,6 +24234,11 @@ export interface components {
                 number,
                 number | null
             ][] | null;
+            /**
+             * Words Not Realigned
+             * @default false
+             */
+            words_not_realigned: boolean;
         };
         /**
          * TranscriptSegmentsPage
@@ -24082,11 +24291,8 @@ export interface components {
          *       "garbage_cleanup_enabled": true,
          *       "garbage_cleanup_threshold": 50,
          *       "llm_output_language": "en",
-         *       "max_speakers": 20,
-         *       "min_speakers": 1,
          *       "repetition_penalty": 1,
          *       "source_language": "auto",
-         *       "speaker_prompt_behavior": "always_prompt",
          *       "translate_to_english": false,
          *       "vad_min_silence_ms": 2000,
          *       "vad_min_speech_ms": 250,
@@ -24143,18 +24349,6 @@ export interface components {
              */
             llm_output_language: string;
             /**
-             * Max Speakers
-             * @description Maximum number of speakers to detect during diarization
-             * @default 20
-             */
-            max_speakers: number;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers to detect during diarization
-             * @default 1
-             */
-            min_speakers: number;
-            /**
              * Repetition Penalty
              * @description Penalize repetitive output (1.0=off, 1.1-1.3=recommended)
              * @default 1
@@ -24166,13 +24360,6 @@ export interface components {
              * @default auto
              */
             source_language: string;
-            /**
-             * Speaker Prompt Behavior
-             * @description How to handle speaker count prompts: always_prompt, use_defaults, or use_custom
-             * @default always_prompt
-             * @enum {string}
-             */
-            speaker_prompt_behavior: "always_prompt" | "use_defaults" | "use_custom";
             /**
              * Translate To English
              * @description Whether to translate non-English audio to English
@@ -24214,11 +24401,8 @@ export interface components {
          *       "garbage_cleanup_enabled": true,
          *       "garbage_cleanup_threshold": 40,
          *       "llm_output_language": "es",
-         *       "max_speakers": 10,
-         *       "min_speakers": 2,
          *       "repetition_penalty": 1.2,
          *       "source_language": "es",
-         *       "speaker_prompt_behavior": "use_custom",
          *       "translate_to_english": false,
          *       "vad_threshold": 0.3
          *     }
@@ -24260,16 +24444,6 @@ export interface components {
              */
             llm_output_language?: string | null;
             /**
-             * Max Speakers
-             * @description Maximum number of speakers to detect during diarization
-             */
-            max_speakers?: number | null;
-            /**
-             * Min Speakers
-             * @description Minimum number of speakers to detect during diarization
-             */
-            min_speakers?: number | null;
-            /**
              * Repetition Penalty
              * @description Penalize repetitive output
              */
@@ -24279,11 +24453,6 @@ export interface components {
              * @description Source language hint for transcription (ISO 639-1 code or 'auto')
              */
             source_language?: string | null;
-            /**
-             * Speaker Prompt Behavior
-             * @description How to handle speaker count prompts: always_prompt, use_defaults, or use_custom
-             */
-            speaker_prompt_behavior?: ("always_prompt" | "use_defaults" | "use_custom") | null;
             /**
              * Translate To English
              * @description Whether to translate non-English audio to English
@@ -24332,14 +24501,7 @@ export interface components {
          *         "de"
          *       ],
          *       "garbage_cleanup_enabled": true,
-         *       "garbage_cleanup_threshold": 50,
-         *       "max_speakers": 20,
-         *       "min_speakers": 1,
-         *       "valid_speaker_prompt_behaviors": [
-         *         "always_prompt",
-         *         "use_defaults",
-         *         "use_custom"
-         *       ]
+         *       "garbage_cleanup_threshold": 50
          *     }
          */
         TranscriptionSystemDefaults: {
@@ -24392,16 +24554,6 @@ export interface components {
              */
             hallucination_silence_threshold: number | null;
             /**
-             * Max Speakers
-             * @description System default maximum speakers (from MAX_SPEAKERS env var)
-             */
-            max_speakers: number;
-            /**
-             * Min Speakers
-             * @description System default minimum speakers (from MIN_SPEAKERS env var)
-             */
-            min_speakers: number;
-            /**
              * Repetition Penalty
              * @description System default repetition penalty
              */
@@ -24448,16 +24600,6 @@ export interface components {
              *     ]
              */
             valid_diarization_sources: string[];
-            /**
-             * Valid Speaker Prompt Behaviors
-             * @description List of valid speaker prompt behavior options
-             * @default [
-             *       "always_prompt",
-             *       "use_defaults",
-             *       "use_custom"
-             *     ]
-             */
-            valid_speaker_prompt_behaviors: string[];
         };
         /**
          * TrashPage
@@ -24557,11 +24699,6 @@ export interface components {
              */
             collection_ids?: string[] | null;
             /**
-             * Max Speakers
-             * @description Maximum speakers for diarization. None = the user's saved range.
-             */
-            max_speakers?: number | null;
-            /**
              * Media Password
              * @description Optional password for protected media sources. Held encrypted with a short expiry only until the import finishes or fails, then deleted; never returned and never written to the database
              */
@@ -24571,16 +24708,6 @@ export interface components {
              * @description Optional username for a protected media source (such as a MediaCMS site); used for this import only and overrides any stored username for that host
              */
             media_username?: string | null;
-            /**
-             * Min Speakers
-             * @description Minimum speakers for diarization. None = the user's saved range.
-             */
-            min_speakers?: number | null;
-            /**
-             * Num Speakers
-             * @description Fixed speaker count for diarization (overrides min/max when set).
-             */
-            num_speakers?: number | null;
             /**
              * Skip Summary
              * @description Skip AI summary generation for this download
@@ -25434,10 +25561,6 @@ export interface components {
             is_enabled: boolean;
             /** Local Path */
             local_path?: string | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
             /**
              * Multipart Enabled
              * @default false
@@ -25700,10 +25823,6 @@ export interface components {
             last_scan_status?: string | null;
             /** Local Path */
             local_path?: string | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
             /**
              * Multipart Enabled
              * @default false
@@ -25849,10 +25968,6 @@ export interface components {
             is_enabled?: boolean | null;
             /** Local Path */
             local_path?: string | null;
-            /** Max Speakers */
-            max_speakers?: number | null;
-            /** Min Speakers */
-            min_speakers?: number | null;
             /** Multipart Enabled */
             multipart_enabled?: boolean | null;
             /** Multipart Regex */
@@ -28225,6 +28340,33 @@ export interface operations {
             };
         };
     };
+    start_pre_render_backfill_api_admin_playback_pre_render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreRenderBackfillResponse"];
+                };
+            };
+            /** @description The storage mode is not pre_render. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_instance_privacy_policy_api_admin_privacy_policy_get: {
         parameters: {
             query?: never;
@@ -29141,6 +29283,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_playback_settings_api_admin_settings_playback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_playback_settings_api_admin_settings_playback_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaybackSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -34837,6 +35032,8 @@ export interface operations {
             query: {
                 /** @description video_subtitles|video_original|audio_mp3|audio_wav|audio_original */
                 mode: string;
+                /** @description false asks the owner's unmasked audio (never under export_locked) */
+                redact?: boolean;
             };
             header?: never;
             path: {
@@ -35092,6 +35289,109 @@ export interface operations {
             };
         };
     };
+    hls_init_api_files__file_uuid__hls__token__init_mp4_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                file_uuid: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hls_playlist_api_files__file_uuid__hls__token__main_m3u8_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                file_uuid: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hls_segment_api_files__file_uuid__hls__token__seg__number__m4s_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                file_uuid: string;
+                token: string;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     identify_speakers_api_files__file_uuid__identify_speakers_post: {
         parameters: {
             query?: never;
@@ -35155,6 +35455,48 @@ export interface operations {
             };
         };
     };
+    open_playback_session_api_files__file_uuid__playback_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaybackSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackSessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The engine is at its session limit (code playback_busy). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_post_processing_status_api_files__file_uuid__post_processing_get: {
         parameters: {
             query?: never;
@@ -35191,6 +35533,8 @@ export interface operations {
             query: {
                 /** @description video_subtitles|video_original|audio_mp3|audio_wav|audio_original */
                 mode: string;
+                /** @description false asks the owner's unmasked audio (never under export_locked) */
+                redact?: boolean;
             };
             header?: never;
             path: {
@@ -35568,6 +35912,8 @@ export interface operations {
             query?: {
                 /** @description Type of media: video, thumbnail, or audio */
                 media_type?: string;
+                /** @description false asks the owner's unredacted audio (non-locked categories, audited) */
+                redact?: boolean;
             };
             header?: never;
             path: {
@@ -35583,9 +35929,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

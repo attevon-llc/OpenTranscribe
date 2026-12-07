@@ -352,6 +352,7 @@ def test_completion_flips_status_and_records_the_processing_provenance(db_sessio
         embedding_mode="v4",
         asr_provider="deepgram",
         asr_model="nova-3",
+        asr_task="translate",
         diarization_disabled=False,
     )
 
@@ -368,6 +369,7 @@ def test_completion_flips_status_and_records_the_processing_provenance(db_sessio
     assert media_file.embedding_mode == "v4"
     assert media_file.asr_provider == "deepgram"
     assert media_file.asr_model == "nova-3"
+    assert media_file.asr_task == "translate", "E-7: which task ran is recorded on the file"
     assert media_file.diarization_disabled is False
     assert media_file.duration == pytest.approx(PROBED_DURATION), (
         "issue #969: completion must keep the probed media duration, not replace it with "
@@ -569,6 +571,25 @@ def test_omitted_provenance_fields_do_not_erase_what_is_already_stored(db_sessio
         "provenance columns — never blank a value an earlier pass recorded"
     )
     assert media_file.status == FileStatus.COMPLETED
+
+
+def test_an_omitted_asr_task_keeps_the_recorded_one_and_an_unknown_one_is_refused(
+    db_session, media_file
+):
+    from sqlalchemy.exc import IntegrityError
+
+    media_file.asr_task = "transcribe"
+    db_session.commit()
+    update_media_file_transcription_status(
+        db_session, media_file.id, [_segment(0.0, 5.0, "x")], language="en"
+    )
+    db_session.refresh(media_file)
+    assert media_file.asr_task == "transcribe"
+
+    media_file.asr_task = "dub"
+    with pytest.raises(IntegrityError):
+        db_session.flush()
+    db_session.rollback()
 
 
 def test_diarization_provider_is_recorded_for_a_pyannote_fallback_run(db_session, media_file):

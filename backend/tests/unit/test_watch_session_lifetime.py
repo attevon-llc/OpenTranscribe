@@ -36,7 +36,7 @@ def _make_watch_source(db_session, user, *, source_type="s3"):
 
 @pytest.fixture
 def stitch_env(db_session, normal_user, monkeypatch, tmp_path):
-    """Patch the watch-source transfer/ffmpeg/ingest seams; keep the DB real."""
+    """Patch the watch-source transfer/engine/ingest seams; keep the DB real."""
     from app.core.config import settings as app_settings
 
     tracker = ScopeTracker(db_session)
@@ -54,7 +54,7 @@ def stitch_env(db_session, normal_user, monkeypatch, tmp_path):
         def __exit__(self, *exc):
             return None
 
-        def download_file(self, remote_path, local_path):
+        def download_file(self, remote_path, local_path, *, max_bytes):
             # A multi-part group is gigabytes over SMB/S3.
             tracker.observe("part_download")
             with open(local_path, "wb") as fh:
@@ -67,8 +67,12 @@ def stitch_env(db_session, normal_user, monkeypatch, tmp_path):
 
     monkeypatch.setattr(wst, "create_client", lambda src: _FakeClient())
 
-    def _stitch(parts, output_path):
-        tracker.observe("ffmpeg_stitch")
+    monkeypatch.setattr(
+        wst, "stitch_part_path", lambda ext: tmp_path / f"{uuid_mod.uuid4().hex}{ext}"
+    )
+
+    def _stitch(parts, output_path, *, extension):
+        tracker.observe("engine_stitch")
         with open(output_path, "wb") as fh:
             fh.write(b"stitched")
         return True
@@ -90,7 +94,7 @@ def stitch_env(db_session, normal_user, monkeypatch, tmp_path):
     return tracker
 
 
-def test_stitch_and_import_downloads_and_concats_outside_the_session(
+def test_stitch_and_import_downloads_and_joins_outside_the_session(
     db_session, normal_user, stitch_env
 ):
     tracker = stitch_env
@@ -106,7 +110,7 @@ def test_stitch_and_import_downloads_and_concats_outside_the_session(
 
     download_depths = [d for label, d in tracker.observations if label == "part_download"]
     assert download_depths == [0, 0], leak(tracker, "part_download")
-    assert tracker.seen["ffmpeg_stitch"] == 0, leak(tracker, "ffmpeg_stitch")
+    assert tracker.seen["engine_stitch"] == 0, leak(tracker, "engine_stitch")
     # The ingest itself is DB work and belongs inside a (short) scope.
     assert tracker.seen["ingest_prepared_file"] == 1, tracker.observations
     assert tracker.opened >= 2, f"expected a read scope and a write scope, got {tracker.opened}"
@@ -228,7 +232,7 @@ def scan_env(db_session, normal_user, monkeypatch, tmp_path):
             tracker.observe("list_files")
             return list(discovered)
 
-        def download_file(self, remote_path, local_path):
+        def download_file(self, remote_path, local_path, *, max_bytes):
             # Gigabytes over SMB/S3, per file.
             tracker.observe("part_download")
             with open(local_path, "wb") as fh:

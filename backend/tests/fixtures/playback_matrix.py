@@ -32,7 +32,7 @@ from dataclasses import field
 from pathlib import Path
 from typing import Literal
 
-Route = Literal["direct", "hls_video", "hls_audio"]
+Route = Literal["direct", "hls_copy", "hls_video", "hls_audio"]
 
 MEDIA_DIR = Path(__file__).resolve().parent / "media"
 SPEECH_VIDEO = MEDIA_DIR / "sample_short.mp4"
@@ -187,7 +187,8 @@ ROWS: tuple[Row, ...] = (
         committed="hevc_aac.mp4",
         chromium_demotes=True,
     ),
-    # --- video whose picture no browser shows: H.264/AAC HLS transcode (route 3)
+    # --- video whose picture no browser shows: H.264/AAC HLS transcode (route 3); an H.264 picture in
+    # a container no browser opens is copied (route 2, hls_copy), its sound re-encoded
     _v(
         "v.avi",
         "video/x-msvideo",
@@ -199,14 +200,14 @@ ROWS: tuple[Row, ...] = (
         "-c:a",
         "libmp3lame",
     ),
-    _v("h264.avi", "video/x-msvideo", "hls_video", "h264", "aac", *_H264, *_AAC),
+    _v("h264.avi", "video/x-msvideo", "hls_copy", "h264", "aac", *_H264, *_AAC),
     _v("v.wmv", "video/x-ms-wmv", "hls_video", "wmv2", "wmav2", "-c:v", "wmv2", "-c:a", "wmav2"),
     _v(
         "v.mpg", "video/mpeg", "hls_video", "mpeg2video", "mp2", "-c:v", "mpeg2video", "-c:a", "mp2"
     ),
-    _v("v.ts", "video/mp2t", "hls_video", "h264", "aac", *_H264, *_AAC),
-    _v("v.flv", "video/x-flv", "hls_video", "h264", "aac", *_H264, *_AAC),
-    _v("v.3gp", "video/3gpp", "hls_video", "h264", "aac", *_H264, *_AAC),
+    _v("v.ts", "video/mp2t", "hls_copy", "h264", "aac", *_H264, *_AAC),
+    _v("v.flv", "video/x-flv", "hls_copy", "h264", "aac", *_H264, *_AAC),
+    _v("v.3gp", "video/3gpp", "hls_copy", "h264", "aac", *_H264, *_AAC),
     _v("mpeg4.mp4", "video/mp4", "hls_video", "mpeg4", "aac", "-c:v", "mpeg4", *_AAC),
     _v("mpeg4.mkv", "video/x-matroska", "hls_video", "mpeg4", "aac", "-c:v", "mpeg4", *_AAC),
     _v(
@@ -223,11 +224,12 @@ ROWS: tuple[Row, ...] = (
         "pcm_s16le",
     ),  # fmt: skip
     Row("theora.ogv", "video/ogg", "hls_video", "theora", "vorbis", committed="theora_vorbis.ogv"),
-    # --- the picture plays but one browser plays no sound (#1055): still HLS, so it all plays
+    # --- the picture plays but one browser plays no sound (#1055): HLS with the picture copied and
+    # the sound re-encoded (route 2), so it all plays
     _v(
         "ac3.mkv",
         "video/x-matroska",
-        "hls_video",
+        "hls_copy",
         "h264",
         "ac3",
         *_H264,
@@ -236,10 +238,10 @@ ROWS: tuple[Row, ...] = (
         "-ar",
         "48000",
     ),
-    _v("flac.mkv", "video/x-matroska", "hls_video", "h264", "flac", *_H264, "-c:a", "flac"),
-    _v("mp3.mkv", "video/x-matroska", "hls_video", "h264", "mp3", *_H264, "-c:a", "libmp3lame"),
-    _v("pcm.mov", "video/quicktime", "hls_video", "h264", "pcm_s16le", *_H264, "-c:a", "pcm_s16le"),
-    _v("alac.mov", "video/quicktime", "hls_video", "h264", "alac", *_H264, "-c:a", "alac"),
+    _v("flac.mkv", "video/x-matroska", "hls_copy", "h264", "flac", *_H264, "-c:a", "flac"),
+    _v("mp3.mkv", "video/x-matroska", "hls_copy", "h264", "mp3", *_H264, "-c:a", "libmp3lame"),
+    _v("pcm.mov", "video/quicktime", "hls_copy", "h264", "pcm_s16le", *_H264, "-c:a", "pcm_s16le"),
+    _v("alac.mov", "video/quicktime", "hls_copy", "h264", "alac", *_H264, "-c:a", "alac"),
     # --- long files: seek across segments, and the load test
     _v(
         SEEK_ROW,

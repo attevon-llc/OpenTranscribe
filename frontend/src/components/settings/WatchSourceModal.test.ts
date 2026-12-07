@@ -44,8 +44,6 @@ function source(overrides: Record<string, unknown> = {}) {
     use_fs_events: false,
     recursive: true,
     auto_transcribe: true,
-    min_speakers: null,
-    max_speakers: null,
     multipart_enabled: false,
     multipart_regex: '',
     multipart_time_window_hours: 24,
@@ -61,14 +59,11 @@ async function openForEdit(editingSource: Record<string, unknown>) {
   render(WatchSourceModal, {
     props: { show: true, editingSource: editingSource as never, capabilities: CAPABILITIES },
   });
-  // Edits may jump to any step; the speaker fields are on the "processing" step.
+  // Edits may jump to any step; the file-type fields are on the "processing" step.
   await waitFor(() => expect(document.querySelectorAll('.step-item').length).toBe(4));
   await fireEvent.click(document.querySelectorAll('.step-item')[1]);
-  await waitFor(() => expect(document.querySelector('#ws-min')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('#ws-ext')).not.toBeNull());
 }
-
-const min = () => document.querySelector('#ws-min') as HTMLInputElement;
-const max = () => document.querySelector('#ws-max') as HTMLInputElement;
 
 async function save() {
   const button = Array.from(document.querySelectorAll<HTMLButtonElement>('.btn-primary')).find(
@@ -85,39 +80,23 @@ beforeEach(() => {
   api.createWatchSource.mockResolvedValue(source());
 });
 
-describe('WatchSourceModal speaker range', () => {
-  it('shows a source with no range as blank, not 1 and 20', async () => {
+describe('WatchSourceModal speaker fields', () => {
+  it('renders no speaker min/max input on the processing step', async () => {
     await openForEdit(source());
-    expect(min().value).toBe('');
-    expect(max().value).toBe('');
-    expect(min().placeholder).toBe('settings.watchSources.fields.speakersPlaceholder');
+    expect(document.querySelector('#ws-min')).toBeNull();
+    expect(document.querySelector('#ws-max')).toBeNull();
   });
 
-  it("saves blank fields as null so the owner's saved range applies", async () => {
+  it('saves a payload without any speaker-count key', async () => {
     await openForEdit(source());
     const payload = await save();
-    expect(payload.min_speakers).toBeNull();
-    expect(payload.max_speakers).toBeNull();
-  });
-
-  it('saves a range the owner typed', async () => {
-    await openForEdit(source());
-    await fireEvent.input(min(), { target: { value: '2' } });
-    await fireEvent.input(max(), { target: { value: '6' } });
-    const payload = await save();
-    expect(payload.min_speakers).toBe(2);
-    expect(payload.max_speakers).toBe(6);
-  });
-
-  it('keeps an existing range on edit', async () => {
-    await openForEdit(source({ min_speakers: 3, max_speakers: 5 }));
-    expect(min().value).toBe('3');
-    expect(max().value).toBe('5');
+    expect(payload).toHaveProperty('polling_interval_minutes');
+    expect(Object.keys(payload).filter((k) => /speakers/i.test(k))).toEqual([]);
   });
 });
 
 describe('WatchSourceModal new source', () => {
-  it('starts with no range and creates the source with null, not 1 and 20', async () => {
+  it('creates the source with no speaker-count key', async () => {
     render(WatchSourceModal, {
       props: { show: true, editingSource: null, capabilities: CAPABILITIES },
     });
@@ -130,10 +109,7 @@ describe('WatchSourceModal new source', () => {
         (b) => b.textContent?.includes('common.next')
       ) as HTMLButtonElement;
     await fireEvent.click(next()); // connection -> processing
-    await waitFor(() => expect(document.querySelector('#ws-min')).not.toBeNull());
-    expect(min().value).toBe('');
-    expect(max().value).toBe('');
-
+    await waitFor(() => expect(document.querySelector('#ws-ext')).not.toBeNull());
     await fireEvent.click(next()); // -> advanced
     await fireEvent.click(next()); // -> organize
     const saveButton = await waitFor(() => {
@@ -146,7 +122,7 @@ describe('WatchSourceModal new source', () => {
     await fireEvent.click(saveButton);
     await waitFor(() => expect(api.createWatchSource).toHaveBeenCalled());
     const payload = api.createWatchSource.mock.calls[0][0] as Record<string, unknown>;
-    expect(payload.min_speakers).toBeNull();
-    expect(payload.max_speakers).toBeNull();
+    expect(payload).toHaveProperty('auto_transcribe', true);
+    expect(Object.keys(payload).filter((k) => /speakers/i.test(k))).toEqual([]);
   });
 });

@@ -26,7 +26,7 @@ The downgrade only re-adds the empty column: the cold-start flags and the token 
 recoverable.
 
 Revision ID: v486_drop_removed_feature_leftovers
-Revises: v479_add_voiceprint_upgrade
+Revises: v484_add_media_file_asr_task
 Create Date: 2026-12-07
 """
 
@@ -34,7 +34,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "v486_drop_removed_feature_leftovers"
-down_revision = "v479_add_voiceprint_upgrade"
+down_revision = "v484_add_media_file_asr_task"
 branch_labels = None
 depends_on = None
 

@@ -108,7 +108,9 @@ def build_job_request(
         return_waveform=inputs.return_waveform,
         assembly=_assembly(inputs),
     )
-    if inputs.audio_stream_index is not None:
+    # A staged scratch WAV is the chosen track already, alone in its file (U-13): naming the
+    # original's track N would ask the engine for `0:a:N` of a one-stream WAV.
+    if inputs.audio_stream_index is not None and not inputs.scratch_path:
         request.audio_stream_index = inputs.audio_stream_index
     if inputs.declared_duration_s:
         request.declared_duration_s = inputs.declared_duration_s
@@ -188,9 +190,6 @@ def _diarization(snap: Mapping[str, Any]) -> pb.DiarizationOptions:
         request_gender=bool(snap.get("request_gender", False)),
         detect_overlap=bool(snap.get("enable_overlap_detection", False)),
     )
-    for field in ("min_speakers", "max_speakers", "num_speakers"):
-        if snap.get(field) is not None:
-            setattr(diar, field, int(snap[field]))
     if snap.get("overlap_min_duration") is not None:
         diar.overlap_min_duration_s = float(snap["overlap_min_duration"])
     return diar

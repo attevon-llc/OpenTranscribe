@@ -282,5 +282,5 @@ def test_deleting_an_inactive_config_reports_the_unchanged_active_one(
 
     assert response.status_code == status.HTTP_200_OK, response.text
     assert response.json()["config_uuid"] == str(active.uuid)
-    assert _codes(response.json()) == {"speaker_hints_ignored"}
+    assert _codes(response.json()) == set()
     assert _active_id(db_session, normal_user) == str(active.id)

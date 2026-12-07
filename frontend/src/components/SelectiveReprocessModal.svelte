@@ -18,7 +18,6 @@
   import {
     getTranscriptionSettings,
     getTranscriptionSystemDefaults,
-    speakerPrefill,
     type TranscriptionSettings,
     type TranscriptionSystemDefaults
   } from '$lib/api/transcriptionSettings';
@@ -26,12 +25,10 @@
     buildReprocessBody,
     buildStageGroups,
     countBulkResults,
-    isReprocessValid,
     requiresSettingsStep,
     selectableStageIds,
     selectionHasDiarizationDisabled,
     selectionHasTranscript,
-    showsSpeakerSettings,
     toggleStage,
     wizardStepLabels,
     type ReprocessFile
@@ -60,12 +57,7 @@
   // Stage selection state
   let selectedStages = new Set<string>();
 
-  // Speaker settings
-  let minSpeakers: number | null = null;
-  let maxSpeakers: number | null = null;
-  let numSpeakers: number | null = null;
-  // The user's saved speaker behaviour, so a re-run starts from their range (and a blank field
-  // means what they chose) instead of from nothing.
+  // The user's saved settings: the language select highlights the saved source language.
   let transcriptionSettings: TranscriptionSettings | null = null;
   let transcriptionSystemDefaults: TranscriptionSystemDefaults | null = null;
 
@@ -90,23 +82,14 @@
   $: hasTranscript = selectionHasTranscript(file, bulkMode, bulkFiles);
   // A completed file's transcript always carries word timestamps, so re-diarize needs no more.
   $: hasWordTimestamps = hasTranscript;
-  // A cloud ASR provider returns its own speakers on a transcription re-run, so the range is
-  // moot there; a re-diarize re-detects with the user's current speaker-detection choice
-  // whichever provider transcribed the file, so its range always applies.
-  $: showSpeakerSettings = showsSpeakerSettings(selectedStages, isCloudASR);
-  $: isValid = isReprocessValid(selectedStages, showSpeakerSettings, minSpeakers, maxSpeakers);
+  $: isValid = selectedStages.size > 0;
 
-  // Step navigation — show settings step for speaker config OR model selection
-  $: needsSettingsStep = requiresSettingsStep(selectedStages, showSpeakerSettings);
+  // Step navigation: the settings step carries the model, audio track and language
+  $: needsSettingsStep = requiresSettingsStep(selectedStages);
   $: stepLabels = wizardStepLabels(needsSettingsStep);
   $: totalSteps = stepLabels.length;
   $: isLastStep = currentStep === totalSteps;
   $: canGoNext = currentStep === 1 ? selectedStages.size > 0 : true;
-
-  // Validation guards
-  $: if (minSpeakers !== null && minSpeakers < 1) minSpeakers = 1;
-  $: if (maxSpeakers !== null && maxSpeakers < 1) maxSpeakers = 1;
-  $: if (numSpeakers !== null && numSpeakers < 1) numSpeakers = 1;
 
   $: stageGroups = buildStageGroups(
     { hasTranscript, hasWordTimestamps, llmAvailable: $isLLMAvailable },
@@ -148,12 +131,6 @@
       const stagesArray = Array.from(selectedStages);
       const requestBody = buildReprocessBody({
         stages: stagesArray,
-        showSpeakerSettings,
-        settings: transcriptionSettings,
-        systemDefaults: transcriptionSystemDefaults,
-        minSpeakers,
-        maxSpeakers,
-        numSpeakers,
         model: selectedReprocessModel,
         modelChoiceEnabled,
         audioStreamIndex: bulkMode ? null : selectedAudioTrack,
@@ -206,15 +183,12 @@
 
   function resetState() {
     selectedStages = new Set();
-    minSpeakers = null;
-    maxSpeakers = null;
-    numSpeakers = null;
     currentStep = 1;
     direction = 1;
     reprocessing = false;
   }
 
-  async function loadSpeakerPrefill() {
+  async function loadTranscriptionDefaults() {
     try {
       const [settings, defaults] = await Promise.all([
         getTranscriptionSettings(),
@@ -222,12 +196,7 @@
       ]);
       transcriptionSettings = settings;
       transcriptionSystemDefaults = defaults;
-      // Only fill what the user has not already typed while this was loading.
-      const prefill = speakerPrefill(settings);
-      if (minSpeakers === null) minSpeakers = prefill.minSpeakers;
-      if (maxSpeakers === null) maxSpeakers = prefill.maxSpeakers;
     } catch {
-      // Blank fields still resolve to the user's saved range on the server.
       transcriptionSettings = null;
       transcriptionSystemDefaults = null;
     }
@@ -238,7 +207,7 @@
   async function startOnSettingsStep(stages: string[]) {
     await tick();
     selectedStages = new Set(stages);
-    if (requiresSettingsStep(selectedStages, showsSpeakerSettings(selectedStages, isCloudASR))) {
+    if (requiresSettingsStep(selectedStages)) {
       currentStep = 2;
     }
   }
@@ -250,7 +219,7 @@
     selectedReprocessModel = null;
     selectedLanguage = null;
     selectedAudioTrack = target?.audio_stream_index ?? target?.audio_streams?.[0]?.index ?? null;
-    void loadSpeakerPrefill();
+    void loadTranscriptionDefaults();
     if (initialStages.length > 0) void startOnSettingsStep(initialStages);
     initialStages = [];
     // Ensure LLM status is loaded (may not be ready if user navigated quickly)
@@ -439,64 +408,8 @@
                   />
                 {/if}
 
-                {#if showSpeakerSettings}
-                <div class="speaker-settings-section">
-                  <div class="stage-group-header">
-                    <span class="stage-group-label">{$t('reprocess.speakerSettings')}</span>
-                    <div class="stage-group-line"></div>
-                  </div>
-
-                  <div class="settings-row">
-                    <div class="setting-field">
-                      <label for="modal-min-speakers">{$t('reprocess.minSpeakers')}</label>
-                      <input
-                        id="modal-min-speakers"
-                        type="number"
-                        min="1"
-                        placeholder={$t('common.default')}
-                        bind:value={minSpeakers}
-                        disabled={numSpeakers !== null}
-                      />
-                    </div>
-
-                    <div class="setting-field">
-                      <label for="modal-max-speakers">{$t('reprocess.maxSpeakers')}</label>
-                      <input
-                        id="modal-max-speakers"
-                        type="number"
-                        min="1"
-                        placeholder={$t('common.default')}
-                        bind:value={maxSpeakers}
-                        disabled={numSpeakers !== null}
-                      />
-                    </div>
-                  </div>
-
-                  <div class="setting-field">
-                    <label for="modal-num-speakers">
-                      {$t('reprocess.fixedCount')}
-                      <span class="hint">{$t('reprocess.fixedCountHint')}</span>
-                    </label>
-                    <input
-                      id="modal-num-speakers"
-                      type="number"
-                      min="1"
-                      placeholder={$t('reprocess.autoPlaceholder')}
-                      bind:value={numSpeakers}
-                    />
-                  </div>
-
-                  {#if minSpeakers !== null && maxSpeakers !== null && minSpeakers > maxSpeakers}
-                    <div class="validation-error">
-                      {$t('reprocess.validationError')}
-                    </div>
-                  {/if}
-
-                  <!-- V4 Info Card -->
-                  {#if selectedStages.has('transcription') || selectedStages.has('rediarize')}
-                    {@render v4InfoCard()}
-                  {/if}
-                </div>
+                {#if selectedStages.has('transcription') || selectedStages.has('rediarize')}
+                  {@render v4InfoCard()}
                 {/if}
 
               <!-- Step 3 (or Step 2 when no settings): Review -->
@@ -517,27 +430,6 @@
                     {/each}
                   </div>
                 </div>
-
-                <!-- Speaker settings summary -->
-                {#if showSpeakerSettings}
-                  <div class="review-section">
-                    <span class="review-label">{$t('reprocess.reviewSpeakerSettings')}</span>
-                    <div class="review-settings">
-                      {#if numSpeakers !== null}
-                        <span class="review-setting">{$t('reprocess.reviewFixedSpeakers', { count: numSpeakers })}</span>
-                      {:else if minSpeakers !== null || maxSpeakers !== null}
-                        {#if minSpeakers !== null}
-                          <span class="review-setting">{$t('reprocess.reviewMinSpeakers', { min: minSpeakers })}</span>
-                        {/if}
-                        {#if maxSpeakers !== null}
-                          <span class="review-setting">{$t('reprocess.reviewMaxSpeakers', { max: maxSpeakers })}</span>
-                        {/if}
-                      {:else}
-                        <span class="review-setting muted">{$t('reprocess.reviewDefaultSettings')}</span>
-                      {/if}
-                    </div>
-                  </div>
-                {/if}
 
                 <!-- V4 info card on review (if no settings step was shown) -->
                 {#if !needsSettingsStep && (selectedStages.has('transcription') || selectedStages.has('rediarize'))}
@@ -946,22 +838,6 @@
     border: 1px solid rgba(var(--accent-rgb), 0.2);
   }
 
-  .review-settings {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .review-setting {
-    font-size: var(--font-size-md);
-    color: var(--text-color);
-  }
-
-  .review-setting.muted {
-    color: var(--text-secondary);
-    font-style: italic;
-  }
-
   /* V4 Info Card */
   .v4-info-card {
     margin-top: var(--space-4);
@@ -1052,18 +928,6 @@
     color: var(--primary-on-surface);
   }
 
-  /* Speaker Settings */
-  .speaker-settings-section {
-    margin-top: 0;
-  }
-
-  .settings-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-
   .setting-field {
     display: flex;
     flex-direction: column;
@@ -1076,36 +940,11 @@
     color: var(--text-color);
   }
 
-  .setting-field .hint {
-    font-weight: var(--font-weight-regular);
-    color: var(--text-secondary);
-    font-size: var(--font-size-xs);
-  }
-
-  .setting-field input:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .setting-field input::placeholder {
-    color: var(--text-secondary);
-  }
-
   .model-hint-text {
     margin: var(--space-1-5) 0 0;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
     line-height: 1.4;
-  }
-
-  .validation-error {
-    padding: var(--space-1-5) var(--space-2-5);
-    background-color: var(--error-bg);
-    border: 1px solid var(--error-border);
-    border-radius: var(--radius-md);
-    color: var(--error-text);
-    font-size: var(--font-size-xs);
-    margin-top: var(--space-2);
   }
 
   /* Dark mode */
@@ -1118,10 +957,6 @@
     .btn-lg {
       width: 100%;
       min-height: 44px;
-    }
-
-    .settings-row {
-      grid-template-columns: 1fr;
     }
 
     .step-label {
@@ -1142,11 +977,6 @@
 
     .stage-item {
       padding: var(--space-3);
-    }
-
-    .setting-field input {
-      min-height: 44px;
-      font-size: var(--font-size-base);
     }
   }
 

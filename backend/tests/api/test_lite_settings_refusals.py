@@ -505,9 +505,6 @@ def test_lite_manual_re_detection_with_pyannote_ai_is_published_on_cloud_asr(
     reprocess_dispatch._dispatch_manual_rediarize(
         "11111111-2222-3333-4444-555555555555",
         normal_user.id,
-        min_speakers=None,
-        max_speakers=None,
-        num_speakers=None,
         downstream_tasks=None,
     )
 

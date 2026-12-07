@@ -28,6 +28,11 @@ from app.engine_client._gen import engine_pb2 as pb
 
 SUPPORTED_MAJOR: Final = 1
 
+#: Advertised in ``CapacityResponse.features`` by an engine that serves ``/v1/playback/*`` (on-demand
+#: HLS). It is not tied to a request field, so it is not in ``FIELD_FEATURES``; it is still a name
+#: of ``ot-engine-proto``'s ``FEATURES``, which the engine refuses to advertise otherwise.
+PLAYBACK_FEATURE: Final = "playback.v1"
+
 #: A feature name, ``None`` for a field every v1 engine understands, or, for an enum field,
 #: one of those per enum value name.
 FeatureEntry = str | None | dict[str, str | None]
@@ -103,9 +108,6 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         (
             "enabled",
             "return_centroids",
-            "min_speakers",
-            "max_speakers",
-            "num_speakers",
             "detect_overlap",
             "overlap_min_duration_s",
         ),
@@ -157,22 +159,23 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same(
         "RedactRequest",
         (
-            "job_id",
             "file_ref",
             "source",
             "audio_stream_index",
             "intervals",
             "style",
             "fade_ms",
-            "container_hint",
-            "output",
-            "priority",
-            "fairness_key",
-            "deadline_s",
+            "bitrate_kbps",
+            "copy_video",
         ),
         "media.redact",
     ),
+    f"{_PKG}.RedactRequest.deadline_s": None,
     f"{_PKG}.RedactRequest.required_features": None,
+    **_same(
+        "AlignRequest", ("source", "audio_stream_index", "span", "text", "language"), "media.align"
+    ),
+    **_same("AlignRequest", ("priority", "fairness_key", "required_features"), None),
     # Text: each request is one role; its payload needs the role's feature, the admission
     # fields do not (as EmbedRequest).
     **_same("ClassifyRequest", ("model_id", "texts"), "text.classify"),
@@ -188,6 +191,49 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same("StemRequest", ("language", "words"), "text.lexical"),
     **_same("StopwordsRequest", ("language",), "text.lexical"),
     **_same("WordTokensRequest", ("texts",), "text.lexical"),
+    # Media (the sandboxed ffmpeg child, DR-4): each request is one operation; its payload needs
+    # the operation's feature, the deadline does not.
+    **_same("ProbeRequest", ("file_ref", "source"), "media.probe"),
+    **_same(
+        "ThumbnailRequest",
+        (
+            "file_ref",
+            "source",
+            "seek_s",
+            "sample_fps",
+            "candidate_frames",
+            "black_percent",
+            "max_dimension",
+            "quality",
+        ),
+        "media.thumbnail",
+    ),
+    # A render's kind names its feature; the fields every kind shares need none of their own.
+    **_same("RenderRequest", ("file_ref", "source", "audio_stream_index"), None),
+    f"{_PKG}.RenderRequest.bitrate_kbps": "media.rendition",
+    f"{_PKG}.RenderRequest.audio_format": "media.audio_export",
+    f"{_PKG}.RenderRequest.subtitle_container": "media.subtitle_mux",
+    f"{_PKG}.RenderRequest.subtitles": "media.subtitle_mux",
+    f"{_PKG}.RenderRequest.kind": {
+        "RENDER_KIND_UNSPECIFIED": None,
+        "RENDER_KIND_PLAYBACK_AAC": "media.rendition",
+        "RENDER_KIND_WAV_16K_MONO": "media.wav",
+        "RENDER_KIND_AUDIO_EXPORT": "media.audio_export",
+        "RENDER_KIND_SUBTITLE_MUX": "media.subtitle_mux",
+    },
+    **_same("StitchRequest", ("parts", "extension"), "media.stitch"),
+    **_same("WaveformRequest", ("file_ref", "source", "audio_stream_index"), "media.waveform"),
+    **{
+        f"{_PKG}.{message}.{name}": None
+        for message in (
+            "ProbeRequest",
+            "ThumbnailRequest",
+            "RenderRequest",
+            "StitchRequest",
+            "WaveformRequest",
+        )
+        for name in ("deadline_s", "required_features")
+    },
     **{
         f"{_PKG}.{message}.{name}": None
         for message in (
@@ -220,6 +266,11 @@ EngineRequest = (
     | pb.StemRequest
     | pb.StopwordsRequest
     | pb.WordTokensRequest
+    | pb.ProbeRequest
+    | pb.ThumbnailRequest
+    | pb.RenderRequest
+    | pb.StitchRequest
+    | pb.WaveformRequest
 )
 
 

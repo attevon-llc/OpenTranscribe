@@ -9,6 +9,9 @@ import axiosInstance from '$lib/axios';
 
 type RedactionStyle = 'label' | 'asterisks' | 'first_letter' | 'blur';
 
+/** How a redacted passage sounds in the audio you play and download. */
+export type AudioMaskStyle = 'mute' | 'tone';
+
 /** A user's redaction preferences. */
 export interface RedactionSettings {
   enabled: boolean;
@@ -21,6 +24,8 @@ export interface RedactionSettings {
   toxicity_threshold: number;
   redact_before_llm: boolean;
   default_export_redacted: boolean;
+  mask_audio: boolean;
+  audio_mask_style: AudioMaskStyle;
 }
 
 export interface RedactionSettingsUpdate {
@@ -34,6 +39,8 @@ export interface RedactionSettingsUpdate {
   toxicity_threshold?: number;
   redact_before_llm?: boolean;
   default_export_redacted?: boolean;
+  mask_audio?: boolean;
+  audio_mask_style?: AudioMaskStyle;
 }
 
 /** Option lists + the admin-forced/locked set (so the UI can lock controls). */
@@ -45,6 +52,8 @@ export interface RedactionSystemDefaults {
   locked_categories: string[];
   export_locked: boolean;
   redact_before_llm_locked: boolean;
+  mask_audio_locked: boolean;
+  available_audio_mask_styles: AudioMaskStyle[];
   profanity_languages: string[];
   pii_languages: string[];
   toxicity_languages: string[];
@@ -60,6 +69,7 @@ export interface RedactionPolicy {
   force_custom_words: string[];
   force_export_redacted: boolean;
   force_redact_before_llm: boolean;
+  force_mask_audio: boolean;
   pii_use_gliner: boolean;
 }
 
@@ -88,6 +98,8 @@ export const DEFAULT_REDACTION_SETTINGS: RedactionSettings = {
   toxicity_threshold: 0.5,
   redact_before_llm: true,
   default_export_redacted: true,
+  mask_audio: false,
+  audio_mask_style: 'mute',
 };
 
 // --- per-user preferences ---

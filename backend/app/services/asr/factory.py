@@ -452,7 +452,6 @@ class ASRProviderFactory:
                 "language_support": "multilingual",
                 "languages": None,
                 "supports_diarization": False,
-                "speaker_count_hints": [],
                 "timestamp_granularity": "none",
             }
 

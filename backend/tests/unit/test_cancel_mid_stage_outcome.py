@@ -239,7 +239,7 @@ class TestEachStage:
         media_file, task_id = _run(db_session, normal_user)
 
         with patch.object(
-            preprocess, "_preprocess_audio", _cancel_then_raise(db_session, media_file, task_id)
+            preprocess, "_preprocess_media", _cancel_then_raise(db_session, media_file, task_id)
         ):
             result = preprocess.preprocess_for_transcription.run(
                 file_uuid=str(media_file.uuid), task_id=task_id, pipeline_plan=plan_context()

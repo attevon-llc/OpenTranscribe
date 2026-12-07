@@ -82,9 +82,6 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
         # and a file's provenance must say which of the two detected its speakers (#1229).
         return PYANNOTE_AI
 
-    def supports_speaker_count(self) -> bool:
-        return True
-
     # -- Connection validation ---------------------------------------------------
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -185,7 +182,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
         if progress_callback:
             progress_callback(0.25, "Submitting diarization job...")
 
-        job_id = self._submit_job(object_key, model, config, api_key)
+        job_id = self._submit_job(object_key, model, api_key)
 
         logger.info("pyannote.ai job submitted: jobId=%s file=%s", job_id, filename)
 
@@ -311,7 +308,6 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
         self,
         object_key: str,
         model: str,
-        config: DiarizeConfig,
         api_key: str,
     ) -> str:
         """Submit a diarization job via ``POST /v1/diarize``.
@@ -319,7 +315,6 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
         Args:
             object_key: The ``media://...`` key of the uploaded audio.
             model: Diarization model name (e.g. ``precision-3``).
-            config: Diarization config with speaker count hints.
             api_key: Bearer token.
 
         Returns:
@@ -333,15 +328,6 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
             "model": model,
             "transcription": False,
         }
-
-        # Speaker count hints — numSpeakers takes priority over min/max.
-        if config.num_speakers is not None:
-            body["numSpeakers"] = config.num_speakers
-        else:
-            if config.min_speakers > 1:
-                body["minSpeakers"] = config.min_speakers
-            if config.max_speakers < 50:
-                body["maxSpeakers"] = config.max_speakers
 
         try:
             resp = httpx.post(

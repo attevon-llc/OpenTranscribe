@@ -511,8 +511,6 @@ WHISPER_MODEL=large-v3-turbo  # or: large-v3, large-v2, medium, small, base, tin
 
 # PyAnnote Speaker Diarization — DIARIZATION_MODEL is fixed; there is no runtime version toggle
 DIARIZATION_MODEL=pyannote/speaker-diarization-community-1
-MIN_SPEAKERS=1
-MAX_SPEAKERS=20
 
 # Model Caching & Storage
 MODEL_CACHE_DIR=./models
@@ -565,11 +563,6 @@ models are ungated, so there is nothing to accept on HuggingFace. See [Engine](#
 which process actually runs the pipeline.
 
 ```bash
-# Speaker Detection Ranges
-MIN_SPEAKERS=1         # Minimum speakers to detect
-MAX_SPEAKERS=20        # Maximum speakers to detect (no hard limit, can increase for large events)
-NUM_SPEAKERS=          # Force an exact speaker count, overriding MIN/MAX_SPEAKERS; empty uses the range
-
 # Where v4 (256-dim) voiceprints are computed. Default true: they come from the
 # diarizer's own centroids, or from the engine when a separate
 # extraction is needed — both run the same WeSpeaker ResNet34-LM weights the
@@ -589,15 +582,6 @@ This is a per-user setting, not an environment variable: **Settings → Speaker 
 Speaker Detection** (Automatic by default, or this server, the pyannote.ai cloud service, or Off).
 It can also be skipped per file through the upload API (`disable_diarization`). To run without
 speaker detection, choose **Off**.
-
-### Speaker Detection Use Cases
-
-| Event Type | Speakers | Recommended MAX_SPEAKERS | Notes |
-|-----------|----------|-------------------------|-------|
-| Small meetings | 2-5 | 20 (default) | Works well with default |
-| Medium meetings | 5-15 | 20 (default) | Works well with default |
-| Large conferences | 15-30 | 30-40 | Increase MAX_SPEAKERS |
-| Very large events | 30-50+ | 50-100 | No hard limit |
 
 ### Model preloading
 

@@ -32,10 +32,10 @@ SOURCE_GLOBS = (
     (ROOT / "engine" / "crates", "*/src/**/*.rs"),
 )
 
-#: FFmpeg encoder and muxer for each thumbnail format ``app/services/thumbnail.py`` can write
-#: (it picks the muxer through a variable, so the format scan below cannot see "mjpeg").
-THUMBNAIL_ENCODERS = {"webp": "libwebp", "jpeg": "mjpeg"}
-THUMBNAIL_MUXERS = {"webp": "webp", "jpeg": "mjpeg"}
+#: The engine's ffmpeg recipes (L1D-M2): every command line the media child runs is built here.
+ENGINE_ARGS = ROOT / "engine" / "crates" / "ot-engine-audio" / "src" / "ffmpeg" / "args.rs"
+#: The audio export's copy containers (v0.7.0's ``_AUDIO_COPY_CONTAINERS``, now ``COPY_CONTAINERS``).
+ENGINE_MEDIA = ROOT / "engine" / "crates" / "ot-engine-audio" / "src" / "ffmpeg" / "media.rs"
 
 #: Formats the code names with ``-f`` on the INPUT side. Every demuxer is built, so they need no
 #: muxer: ``watch_sources/multipart.py`` reads a concat list (``-f concat -i list``).
@@ -73,6 +73,18 @@ _ENCODER_ARG = re.compile(
 _FORMAT_ARG = re.compile(r'"-f",\s*"(?P<flag>[^"]+)"|\bformat="(?P<kwarg>[a-z0-9_]+)"')
 _FILTER_CALL = re.compile(r'\.filter\(\s*"(?P<name>[a-z0-9_]+)"')
 _FILTERGRAPH_ARG = re.compile(r'"-(?:vf|af|filter_complex|filter:[av])",\s*"(?P<graph>[^"]+)"')
+#: A filter chain the engine builds with ``format!`` (the thumbnail chain, the playback scalers):
+#: a string literal of ``name=options`` links.
+_RUST_FILTER_CHAIN = re.compile(r'format!\(\s*"(?P<graph>,?[a-z_]+=[^"]*)"')
+#: ``name=value`` strings the chain scan matches that are not filter links: ``verify.rs`` asks
+#: ``ffmpeg -h decoder=h264`` (a help topic) for the NVDEC check.
+NOT_FILTERS = {"decoder"}
+#: ``SubtitleTarget::Mp4 => ("mov_text", ".mp4")``: the subtitle mux's codec and container.
+_SUBTITLE_TARGET = re.compile(
+    r'SubtitleTarget::\w+ => \("(?P<codec>[a-z_]+)", "(?P<suffix>\.[a-z0-9]+)"\)'
+)
+#: ``("aac", "m4a", "audio/mp4")``: a source codec, the extension it is copied into, the MIME type.
+_COPY_CONTAINER = re.compile(r'\("[a-z0-9_]+", "(?P<ext>[a-z0-9]+)", "audio/')
 
 
 def _run(*args: str) -> list[str]:
@@ -114,21 +126,23 @@ def _named(pattern: re.Pattern[str], *groups: str) -> set[str]:
 
 def _filters_named() -> set[str]:
     named = _named(_FILTER_CALL, "name")
-    for graph in _named(_FILTERGRAPH_ARG, "graph"):
-        for chain in re.split(r"[,;]", graph):
+    for graph in _named(_FILTERGRAPH_ARG, "graph") | _named(_RUST_FILTER_CHAIN, "graph"):
+        # Quoted option values ('min(720,ih)') and escaped commas (min(320\\,iw)) are not links.
+        graph = re.sub(r"'[^']*'", "", graph)
+        for chain in re.split(r"(?<!\\)[,;]", graph):
             name = re.sub(r"\[[^]]*\]", "", chain).split("=", 1)[0].strip()
-            if name:
+            if re.fullmatch(r"[a-z0-9_]+", name):
                 named.add(name)
-    return named
+    return named - NOT_FILTERS
 
 
 def test_the_scans_find_what_they_are_meant_to_find() -> None:
     """Guard the guard: an empty scan would make every comparison below vacuous."""
-    assert {"libmp3lame", "pcm_s16le", "pcm_f32le", "libx264", "aac"} <= _named(
+    assert {"libmp3lame", "pcm_s16le", "libx264", "aac", "libwebp"} <= _named(
         _ENCODER_ARG, "flag", "kwarg"
     )
-    assert {"s16le", "f32le", "webp", "concat"} <= _named(_FORMAT_ARG, "flag", "kwarg")
-    assert {"fps", "blackframe", "metadata", "thumbnail", "scale"} <= _filters_named()
+    assert {"s16le", "wav", "ipod", "mp4", "webp", "concat"} <= _named(_FORMAT_ARG, "flag", "kwarg")
+    assert {"fps", "blackframe", "metadata", "thumbnail", "scale", "scale_cuda"} <= _filters_named()
 
 
 def test_every_encoder_named_in_the_code_is_required() -> None:
@@ -136,19 +150,19 @@ def test_every_encoder_named_in_the_code_is_required() -> None:
     assert not named - _required("encoders"), sorted(named - _required("encoders"))
 
 
-def test_every_subtitle_encoder_the_video_export_picks_is_required() -> None:
-    from app.services.video_subtitle_burn import _get_video_codecs
+def _subtitle_targets() -> dict[str, str]:
+    """The subtitle mux's codec for each container suffix it writes (``Recipe::subtitle_mux``)."""
+    return {
+        m.group("suffix"): m.group("codec")
+        for m in _SUBTITLE_TARGET.finditer(ENGINE_ARGS.read_text(encoding="utf-8"))
+    }
 
-    encoders = {_get_video_codecs(fmt)[1] for fmt in ("mp4", "mkv", "anything-else")}
-    assert encoders <= _required("encoders"), sorted(encoders - _required("encoders"))
 
-
-def test_every_thumbnail_format_has_its_encoder_and_muxer_required() -> None:
-    from app.core.constants import THUMBNAIL_FORMAT
-
-    assert THUMBNAIL_FORMAT in THUMBNAIL_ENCODERS, f"no encoder mapped for {THUMBNAIL_FORMAT}"
-    assert set(THUMBNAIL_ENCODERS.values()) <= _required("encoders")
-    assert set(THUMBNAIL_MUXERS.values()) <= _required("muxers")
+def test_every_subtitle_codec_and_container_the_subtitle_mux_writes_is_required() -> None:
+    targets = _subtitle_targets()
+    assert targets == {".mp4": "mov_text", ".mkv": "srt"}, "the scan lost the subtitle targets"
+    assert set(targets.values()) <= _required("encoders")
+    assert {EXTENSION_MUXER[suffix] for suffix in targets} <= _required("muxers")
 
 
 def test_every_output_format_named_in_the_code_is_a_required_muxer() -> None:
@@ -157,18 +171,13 @@ def test_every_output_format_named_in_the_code_is_a_required_muxer() -> None:
 
 
 def _output_extensions() -> set[str]:
-    """Extensions the code writes: every upload one (a stitched multipart recording keeps its
-    parts' extension), the audio downloads, and the playback rendition."""
-    from app.services.audio_extraction import _AUDIO_COPY_CONTAINERS
-    from app.services.audio_extraction import _AUDIO_ENCODE_PRESETS
-    from app.services.playback_rendition import RENDITION_SUFFIX
+    """Extensions the engine writes by name: every upload one (a stitched multipart recording
+    keeps its parts' extension) and the audio downloads (MP3, WAV, and the copy containers)."""
     from app.utils.file_validation import _EXTENSION_FAMILIES
 
-    extensions = set(_EXTENSION_FAMILIES)
-    extensions |= {f".{ext}" for ext, _ in _AUDIO_COPY_CONTAINERS.values()}
-    extensions |= {f".{ext}" for ext, _, _ in _AUDIO_ENCODE_PRESETS.values()}
-    extensions.add(Path(RENDITION_SUFFIX).suffix)
-    return extensions
+    copies = {m.group("ext") for m in _COPY_CONTAINER.finditer(ENGINE_MEDIA.read_text("utf-8"))}
+    assert {"m4a", "opus", "flac"} <= copies, "the scan lost the audio export's copy containers"
+    return set(_EXTENSION_FAMILIES) | {f".{ext}" for ext in copies | {"mp3", "wav"}}
 
 
 def test_every_extension_the_code_writes_has_its_muxer_required() -> None:

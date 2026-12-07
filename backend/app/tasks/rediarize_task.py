@@ -47,13 +47,10 @@ from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.types import EngineJobRef
 from app.services.file_provenance import record_diarization
 from app.services.minio_service import cleanup_temp_audio
-from app.services.minio_service import download_file
 from app.services.minio_service import download_temp_audio
 from app.services.privacy.gates import gender_allowed
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.temp_audio_probe import temp_audio_available
-from app.tasks.transcription.user_settings import SpeakerRange
-from app.tasks.transcription.user_settings import resolve_speaker_range_for_user
 from app.utils import benchmark_timing
 from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_media_file_status
@@ -146,8 +143,6 @@ def _load_segments_as_transcript(file_id: int) -> dict:
 
 def _prepare_audio(
     storage_path: str,
-    content_type: str,
-    filename: str,
     file_uuid: str | None = None,
     audio_stream_index: int | None = None,
 ) -> tuple[str, str | None]:
@@ -160,11 +155,11 @@ def _prepare_audio(
     It is non-``None`` (and must be rmtree'd by the caller) for every other path.
 
     Prefers, in order: (1) the scratch-volume WAV already staged by the main pipeline, read
-    directly; (2) the preprocessed MinIO-temp WAV; (3) downloading the original from MinIO and
-    re-running the FFmpeg conversion.
+    directly; (2) the preprocessed MinIO-temp WAV; (3) a WAV the engine decodes from the
+    original in MinIO.
     """
-    from app.tasks.transcription.audio_processor import get_audio_file_extension
-    from app.tasks.transcription.audio_processor import prepare_audio_for_transcription
+    from app.services.minio_service import get_internal_presigned_url
+    from app.tasks.transcription.audio_processor import write_wav
     from app.utils import scratch_volume
 
     if file_uuid:
@@ -187,15 +182,11 @@ def _prepare_audio(
                 exc_info=True,
             )
 
-    file_data, _, _ = download_file(storage_path)
-    file_ext = get_audio_file_extension(content_type, filename)
-
-    temp_file_path = os.path.join(temp_dir, f"input{file_ext}")
-    with open(temp_file_path, "wb") as f:
-        f.write(file_data.read())
-
-    audio_file_path = prepare_audio_for_transcription(
-        temp_file_path, content_type, temp_dir, audio_stream_index=audio_stream_index
+    audio_file_path = os.path.join(temp_dir, "audio.wav")
+    write_wav(
+        get_internal_presigned_url(storage_path, expires=3600),
+        audio_file_path,
+        audio_stream_index=audio_stream_index,
     )
     return audio_file_path, temp_dir
 
@@ -282,7 +273,6 @@ def _detect(
     engine: str,
     detector: DiarizationProvider,
     audio_file_path: str,
-    speaker_range: SpeakerRange,
     *,
     return_centroids: bool = True,
     request_gender: bool = True,
@@ -301,9 +291,6 @@ def _detect(
     from app.transcription.speaker_assigner import diarize_segments_to_frame
 
     config = DiarizeConfig(
-        min_speakers=speaker_range.min_speakers,
-        max_speakers=speaker_range.max_speakers,
-        num_speakers=speaker_range.num_speakers,
         return_centroids=return_centroids,
         request_gender=request_gender,
         engine_job=engine_job,
@@ -580,9 +567,6 @@ def _record_failure(file_uuid: str, task_id: str, error: Exception) -> str:
 def rediarize_task(
     self: Any,
     file_uuid: str,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     downstream_tasks: list[str] | None = None,
     pipeline_completion: bool = False,
     pipeline_task_id: str | None = None,
@@ -594,9 +578,6 @@ def rediarize_task(
 
     Args:
         file_uuid: UUID of the MediaFile.
-        min_speakers: Minimum speakers (None = the user's saved range).
-        max_speakers: Maximum speakers (None = the user's saved range).
-        num_speakers: Fixed speaker count (None = the env default).
         downstream_tasks: Optional downstream stage names to dispatch afterwards.
         pipeline_completion: True ONLY when this is the completion terminus of a fresh
             transcription run (the plan's ``post_stage_*``) — the sole case that meters.
@@ -664,14 +645,9 @@ def rediarize_task(
         else:
             audio_file_path, temp_dir = _prepare_audio(
                 meta["storage_path"],
-                meta["content_type"],
-                meta["filename"],
                 file_uuid=file_uuid,
                 audio_stream_index=meta.get("audio_stream_index"),
             )
-        speaker_range = resolve_speaker_range_for_user(
-            user_id, min_speakers, max_speakers, num_speakers
-        )
 
         send_progress_notification(
             user_id, file_id, 0.30, "Running speaker detection", stage=TranscriptionStage.DIARIZE
@@ -684,7 +660,6 @@ def rediarize_task(
                     engine,
                     detector,
                     audio_file_path,
-                    speaker_range,
                     # Fresh policy reads for THIS file (owner + organization from its row).
                     return_centroids=voiceprints_allowed(file_id),
                     request_gender=gender_allowed(file_id),

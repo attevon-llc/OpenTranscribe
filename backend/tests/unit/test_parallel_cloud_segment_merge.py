@@ -15,7 +15,6 @@ other direction fails too.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -69,9 +68,6 @@ class _Detector:
         )
 
 
-_RANGE = SimpleNamespace(min_speakers=1, max_speakers=20, num_speakers=None)
-
-
 @contextmanager
 def _no_session():
     yield None
@@ -97,14 +93,12 @@ def _run(plan, vendor: _Vendor, detector: _Detector) -> dict:
         patch(f"{_CLOUD}.send_progress_notification"),
         patch(f"{_CLOUD}._get_user_language_settings", return_value=settings),
         patch(f"{_CLOUD}.load_vocabulary_terms", return_value=[]),
-        patch(f"{_CLOUD}._get_user_transcription_settings", return_value={}),
-        patch(f"{_CLOUD}.resolve_speaker_range", return_value=_RANGE),
         patch(
             "app.services.diarization.factory.DiarizationProviderFactory.create_for_engine",
             lambda *a, **k: detector,
         ),
     ):
-        return _run_cloud_asr_pipeline(ctx, "x.wav", None, None, None, vendor, plan=plan)
+        return _run_cloud_asr_pipeline(ctx, "x.wav", vendor, plan=plan)
 
 
 SEGMENT_PLAN = make_plan("cloud_text_segment", "pyannote")

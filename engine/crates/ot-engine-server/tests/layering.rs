@@ -22,7 +22,6 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         ("ot-engine-config", Some(&[][..])),
         ("ot-engine-core", Some(&["ot-engine-config"][..])),
         ("ot-engine-audio", Some(&["ot-engine-core"][..])),
-        ("ot-demux", Some(&[][..])),
         (
             "ot-engine-gpu",
             Some(
@@ -137,6 +136,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // RF-E6: the CPU compute layer (GEMM and the budgeted thread pool) of the CPU backends;
         // it knows no model, no engine crate and no CUDA crate.
         ("ot-cpu", Some(&[][..])),
+        // PB-E: on-demand HLS playback (docs/design/v080_media_playback_plan.md section 3). It
+        // runs its probes and jobs on ot-engine-audio's sandboxed ffmpeg runner.
+        ("ot-engine-playback", Some(&["ot-engine-audio"][..])),
         ("xtask", Some(&[][..])),
     ])
 }

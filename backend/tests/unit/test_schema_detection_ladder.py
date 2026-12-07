@@ -266,6 +266,9 @@ _MODERN_BASE_TABLES = _ORPHANS | {
     "user_diarization_settings",
 }
 _MODERN_BASE_MARKERS = {
+    col("media_file", "requested_min_speakers"),
+    col("watch_source", "min_speakers"),
+    ("data", "v483_drop_speaker_count_inputs"),
     col("file_pipeline_timing", "cpu_transcribe_worker_cold"),
     ("setting", "transcription.hf_access_token_encrypted"),
     ("legacy_varchar_uuid",),
@@ -523,6 +526,19 @@ _MODERN_CHAIN: list[Step] = [
         },
     ),
     step(
+        "v482_add_media_playback_profile",
+        markers={("constraint", "ck_media_file_playback_profile_object")},
+    ),
+    step(
+        "v483_drop_speaker_count_inputs",
+        drop_markers={
+            col("media_file", "requested_min_speakers"),
+            col("watch_source", "min_speakers"),
+            ("data", "v483_drop_speaker_count_inputs"),
+        },
+    ),
+    step("v484_add_media_file_asr_task", markers={("constraint", "ck_media_file_asr_task")}),
+    step(
         "v486_drop_removed_feature_leftovers",
         drop_markers={
             col("file_pipeline_timing", "cpu_transcribe_worker_cold"),
@@ -629,8 +645,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 80
-    assert len(pinned) == 124
+    assert len(_MODERN_CHAIN) == 83
+    assert len(pinned) == 127
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -737,6 +753,12 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_speaker_identity_review_resolution", None, False),  # v479
         # v479's second marker, the last probe
         ("has_constraint", "ck_speaker_profile_voice_state", None, False),
+        ("has_constraint", "ck_media_file_playback_profile_object", None, False),  # v482
+        ("has_column", "media_file", "requested_min_speakers"),  # v483
+        ("has_column", "watch_source", "min_speakers"),
+        # v483's row half
+        ("has_row", detect_sql("v483_drop_speaker_count_inputs")),
+        ("has_constraint", "ck_media_file_asr_task", None, False),  # v484
         ("has_column", "file_pipeline_timing", "cpu_transcribe_worker_cold"),  # v486
         # v486's row half, the last probe
         ("has_setting", "transcription.hf_access_token_encrypted"),

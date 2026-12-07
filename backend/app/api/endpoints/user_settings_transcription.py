@@ -20,23 +20,14 @@ from app.api.endpoints.user_settings_transcription_validators import (
 )
 from app.api.endpoints.user_settings_transcription_validators import _validate_llm_output_language
 from app.api.endpoints.user_settings_transcription_validators import _validate_source_language
-from app.api.endpoints.user_settings_transcription_validators import (
-    _validate_speaker_prompt_behavior,
-)
-from app.api.endpoints.user_settings_transcription_validators import _validate_speaker_range
-from app.core.config import settings as app_settings
 from app.core.constants import DEFAULT_DIARIZATION_SOURCE
 from app.core.constants import DEFAULT_GARBAGE_CLEANUP_ENABLED
 from app.core.constants import DEFAULT_GARBAGE_CLEANUP_THRESHOLD
 from app.core.constants import DEFAULT_HALLUCINATION_SILENCE_THRESHOLD
 from app.core.constants import DEFAULT_REPETITION_PENALTY
-from app.core.constants import DEFAULT_SPEAKER_PROMPT_BEHAVIOR
-from app.core.constants import DEFAULT_TRANSCRIPTION_MAX_SPEAKERS
-from app.core.constants import DEFAULT_TRANSCRIPTION_MIN_SPEAKERS
 from app.core.constants import TRANSCRIPTION_SETTING_GROUPS
 from app.core.constants import VALID_ASR_FAMILIES
 from app.core.constants import VALID_DIARIZATION_SOURCES
-from app.core.constants import VALID_SPEAKER_PROMPT_BEHAVIORS
 from app.core.languages import COMMON_LANGUAGES
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.languages import DEFAULT_SOURCE_LANGUAGE
@@ -62,9 +53,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _TRANSCRIPTION_DB_KEYS = [
-    "transcription_min_speakers",
-    "transcription_max_speakers",
-    "transcription_speaker_prompt_behavior",
     "transcription_garbage_cleanup_enabled",
     "transcription_garbage_cleanup_threshold",
     "transcription_source_language",
@@ -84,9 +72,6 @@ _TRANSCRIPTION_DB_KEYS = [
 
 # Default values for transcription settings
 DEFAULT_TRANSCRIPTION_SETTINGS = {
-    "min_speakers": DEFAULT_TRANSCRIPTION_MIN_SPEAKERS,
-    "max_speakers": DEFAULT_TRANSCRIPTION_MAX_SPEAKERS,
-    "speaker_prompt_behavior": DEFAULT_SPEAKER_PROMPT_BEHAVIOR,
     "garbage_cleanup_enabled": DEFAULT_GARBAGE_CLEANUP_ENABLED,
     "garbage_cleanup_threshold": DEFAULT_GARBAGE_CLEANUP_THRESHOLD,
     "source_language": DEFAULT_SOURCE_LANGUAGE,
@@ -106,12 +91,10 @@ def get_transcription_settings(
     Get user's transcription settings.
 
     Returns settings with defaults for any values not customized by the user.
-    Defaults fall back to system-level settings from environment variables
-    for speaker counts, and application constants for other settings.
+    Defaults fall back to deployment and application constants.
 
     Returns:
-        TranscriptionSettings containing min_speakers, max_speakers,
-        speaker_prompt_behavior, garbage_cleanup_enabled, garbage_cleanup_threshold,
+        TranscriptionSettings containing garbage_cleanup_enabled, garbage_cleanup_threshold,
         source_language, translate_to_english, and llm_output_language
     """
     # Get all transcription-related settings for the user
@@ -128,17 +111,6 @@ def get_transcription_settings(
         if str(setting.setting_key) not in locked_keys
     }
 
-    # Get system defaults from environment (via app_settings)
-    system_min_speakers = app_settings.MIN_SPEAKERS
-    system_max_speakers = app_settings.MAX_SPEAKERS
-
-    # Get values with proper type casting
-    min_speakers_value = settings_map.get("transcription_min_speakers", str(system_min_speakers))
-    max_speakers_value = settings_map.get("transcription_max_speakers", str(system_max_speakers))
-    speaker_behavior_value = settings_map.get(
-        "transcription_speaker_prompt_behavior",
-        str(DEFAULT_TRANSCRIPTION_SETTINGS["speaker_prompt_behavior"]),
-    )
     # Unset means "inherit the deployment default" (admin garbage-cleanup setting), which
     # is also what the pipeline applies, so the form shows the value that will actually run.
     garbage_effective = system_settings_service.get_effective_garbage_cleanup_config(
@@ -156,12 +128,6 @@ def get_transcription_settings(
     deployment = get_deployment_vad_defaults(db)
     # Build response with user values or defaults
     return TranscriptionSettings(
-        min_speakers=int(min_speakers_value),
-        max_speakers=int(max_speakers_value),
-        speaker_prompt_behavior=cast(
-            Literal["always_prompt", "use_defaults", "use_custom"],
-            speaker_behavior_value,
-        ),
         garbage_cleanup_enabled=garbage_effective["garbage_cleanup_enabled"],
         garbage_cleanup_threshold=garbage_effective["max_word_length"],
         source_language=source_language_value,
@@ -228,7 +194,6 @@ def update_transcription_settings(
 
     Args:
         settings_data: TranscriptionSettingsUpdate with optional fields:
-            min_speakers, max_speakers, speaker_prompt_behavior,
             garbage_cleanup_enabled, garbage_cleanup_threshold,
             source_language, translate_to_english, llm_output_language
 
@@ -267,27 +232,12 @@ def update_transcription_settings(
     if not update_data:
         return get_transcription_settings(request=request, db=db, current_user=current_user)
 
-    # Get current settings only if needed for validation
-    needs_current = ("min_speakers" in update_data) != ("max_speakers" in update_data)
-    current_settings = (
-        get_transcription_settings(request=request, db=db, current_user=current_user)
-        if needs_current
-        else None
-    )
-
-    # Validate speaker range and prompt behavior
-    _validate_speaker_range(update_data, current_settings)
-    _validate_speaker_prompt_behavior(update_data.get("speaker_prompt_behavior"))
-
     # Validate language settings
     _validate_source_language(update_data.get("source_language"))
     _validate_llm_output_language(update_data.get("llm_output_language"))
 
     # Map frontend keys to database keys with optional value transform
     setting_mappings: dict[str, tuple[str, Any]] = {
-        "min_speakers": ("transcription_min_speakers", None),
-        "max_speakers": ("transcription_max_speakers", None),
-        "speaker_prompt_behavior": ("transcription_speaker_prompt_behavior", None),
         "garbage_cleanup_enabled": ("transcription_garbage_cleanup_enabled", None),
         "garbage_cleanup_threshold": ("transcription_garbage_cleanup_threshold", None),
         "source_language": ("transcription_source_language", None),
@@ -360,13 +310,9 @@ def reset_transcription_settings(
 
     db.commit()
 
-    # Return defaults including system-level speaker settings
     garbage_default = system_settings_service.get_garbage_cleanup_config(db)
     deployment = get_deployment_vad_defaults(db)
     default_settings = {
-        "min_speakers": app_settings.MIN_SPEAKERS,
-        "max_speakers": app_settings.MAX_SPEAKERS,
-        "speaker_prompt_behavior": DEFAULT_TRANSCRIPTION_SETTINGS["speaker_prompt_behavior"],
         "garbage_cleanup_enabled": garbage_default["garbage_cleanup_enabled"],
         "garbage_cleanup_threshold": garbage_default["max_word_length"],
         "source_language": DEFAULT_TRANSCRIPTION_SETTINGS["source_language"],
@@ -396,7 +342,7 @@ def get_transcription_system_defaults(
     Get system-level transcription defaults.
 
     Returns the system-wide default values from environment configuration
-    (MIN_SPEAKERS, MAX_SPEAKERS from .env) and application constants.
+    and application constants.
     This endpoint is useful for showing users what the default values are
     before they customize their settings.
 
@@ -405,17 +351,13 @@ def get_transcription_system_defaults(
     only system configuration, not user-specific data.
 
     Returns:
-        TranscriptionSystemDefaults containing system min/max speakers,
-        garbage cleanup defaults, valid behavior options, and language options
+        TranscriptionSystemDefaults containing garbage cleanup defaults, and language options
     """
     garbage_default = system_settings_service.get_garbage_cleanup_config(db)
     deployment = get_deployment_vad_defaults(db)
     return TranscriptionSystemDefaults(
-        min_speakers=app_settings.MIN_SPEAKERS,
-        max_speakers=app_settings.MAX_SPEAKERS,
         garbage_cleanup_enabled=garbage_default["garbage_cleanup_enabled"],
         garbage_cleanup_threshold=garbage_default["max_word_length"],
-        valid_speaker_prompt_behaviors=list(VALID_SPEAKER_PROMPT_BEHAVIORS),
         available_source_languages=WHISPER_LANGUAGES,
         available_llm_output_languages=LLM_OUTPUT_LANGUAGES,
         common_languages=COMMON_LANGUAGES,

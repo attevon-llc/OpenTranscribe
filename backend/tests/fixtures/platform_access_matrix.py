@@ -155,7 +155,7 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
     ),
     (
         r"^\w+ /api/(admin/(stats|timing|timing-summary|data-integrity|"
-        r"imohash-recompute|media-duration-backfill|"
+        r"imohash-recompute|media-duration-backfill|playback/pre-render|"
         r"profile-embeddings|engine-settings/metrics|settings/cache-config/clear|"
         r"settings/retention-config/(run|status))|search/(reindex|reembed-degraded|"
         r"repair-indices|models)|embeddings/migration|speaker-attributes/migration)",

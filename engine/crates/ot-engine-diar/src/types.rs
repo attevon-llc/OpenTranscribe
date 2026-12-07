@@ -125,8 +125,8 @@ pub struct DiarInput<'a> {
     pub file_id: &'a str,
 }
 
-/// What a request asks of diarization. Speaker-count hints are not part of it: they are logged
-/// and ignored, as on today's native path.
+/// What a request asks of diarization. The speaker count is never an input: the engine detects
+/// any number of speakers itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DiarOptions {
     /// Compute and return one centroid per speaker (biometric: callers gate it on consent).

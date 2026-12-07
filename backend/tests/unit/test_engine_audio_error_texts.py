@@ -1,11 +1,12 @@
-"""The engine's user-facing decode errors are word for word the texts the Python path raises.
+"""The engine's user-facing decode errors, and the sentences Python shows for them.
 
-``engine/crates/ot-engine-audio/src/errors.rs`` (``pub mod text``) carries the sentences a
-file's owner sees when the Rust decoder fails. The Python decoder raises the same causes with
-the same words, so the file shows one text whichever decoder met it. The texts are compared as
-parsed values (string constants from the Python AST, ``pub const`` literals from the Rust
-source), never as source substrings: Python splits a long sentence over adjacent literals and
-a substring match fails on the line wrap alone.
+``engine/crates/ot-engine-audio/src/errors.rs`` (``pub mod text``) carries the sentences the
+Rust decoder reports when a file fails. The backend shows two of them itself, by the engine's
+error reason (``engine_client.errors``: no audio track, unreadable media), and every one must
+classify to a specific reason in the error categorizer. The texts are compared as parsed values
+(string constants from the Python AST, ``pub const`` literals from the Rust source), never as
+source substrings: Python splits a long sentence over adjacent literals and a substring match
+fails on the line wrap alone.
 
 This is the one check of that parity; the Rust side has no test of it.
 """
@@ -20,15 +21,15 @@ import pytest
 
 from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
 from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
+from app.services.error_categorization_service import ErrorCategorizationService
+from app.services.error_categorization_service import UserErrorReason
 
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
 _RUST_ERRORS = _REPO / "engine/crates/ot-engine-audio/src/errors.rs"
-_PROCESSOR = _REPO / "backend/app/tasks/transcription/audio_processor.py"
 _CATEGORIZER = _REPO / "backend/app/services/error_categorization_service.py"
 _TRACK = _REPO / "backend/app/api/endpoints/files/audio_track.py"
-_PINNED = _REPO / "backend/tests/unit/test_audio_processor_error_messages.py"
 
 _RUST_CONST = re.compile(r'pub const (\w+): &str =\s*"((?:[^"\\]|\\.)*)";')
 #: Rust texts the Python unit test pins as classifying to a specific reason.
@@ -63,16 +64,6 @@ def test_the_rust_table_was_parsed_whole():
     }
 
 
-def test_every_rust_text_is_raised_by_the_python_decoder():
-    raised = _string_constants(_PROCESSOR) | _string_constants(_CATEGORIZER)
-    missing = {
-        name: text
-        for name, text in _rust_texts().items()
-        if name != "NO_TRACK_PREFIX" and text not in raised
-    }
-    assert missing == {}
-
-
 def test_the_shared_constants_are_the_rust_texts():
     texts = _rust_texts()
     assert texts["NO_AUDIO"] == NO_AUDIO_TRACKS_MESSAGE
@@ -92,8 +83,22 @@ def test_the_missing_track_sentence_starts_with_the_rust_prefix():
     assert any(s.startswith(_rust_texts()["NO_TRACK_PREFIX"]) for s in starts)
 
 
-def test_the_sentences_the_classifier_test_pins_are_the_rust_texts():
-    pinned = _string_constants(_PINNED)
+@pytest.mark.parametrize("name", _PINNED_NAMES)
+def test_every_sentence_the_engine_can_send_classifies_to_a_specific_reason(name):
+    """No input-shaped sentence falls into the generic ``processing_error`` bucket."""
+    info = ErrorCategorizationService.get_error_info(_rust_texts()[name])
+
+    assert info["category"] != UserErrorReason.PROCESSING_ERROR.value, name
+
+
+def test_the_no_audio_and_format_sentences_classify_to_their_own_reasons():
     texts = _rust_texts()
-    missing = {n: texts[n] for n in _PINNED_NAMES if texts[n] not in pinned}
-    assert missing == {}
+
+    assert (
+        ErrorCategorizationService.get_error_info(texts["NO_AUDIO"])["category"]
+        == UserErrorReason.NO_AUDIO_TRACK.value
+    )
+    assert (
+        ErrorCategorizationService.get_error_info(texts["UNSUPPORTED"])["category"]
+        == UserErrorReason.FORMAT_ISSUE.value
+    )

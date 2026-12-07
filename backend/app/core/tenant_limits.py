@@ -108,6 +108,8 @@ class RedactionFloor:
             the effective threshold becomes the lower of this and the user's,
             matching how the global floor already behaves.
         force_export_redacted: Mandate censored exports for this tenant.
+        force_mask_audio: Mandate audio masking for this tenant (#1196 phase 2). A resolver
+            supplies it; the stored organization policy has no column for it yet.
         force_redact_before_llm: Mandate masked text to LLM providers, INCLUDING
             local ones — this is the same lock as the global
             ``redaction.force_redact_before_llm``, which always beats the
@@ -121,6 +123,7 @@ class RedactionFloor:
     force_toxicity_threshold: float | None = None
     force_export_redacted: bool = False
     force_redact_before_llm: bool = False
+    force_mask_audio: bool = False
 
 
 # Resolver signatures. ``organization_id`` is None for personal/no-org scope
@@ -369,6 +372,7 @@ def _union_floors(
         force_toxicity_threshold=min(thresholds) if thresholds else None,
         force_export_redacted=first.force_export_redacted or second.force_export_redacted,
         force_redact_before_llm=first.force_redact_before_llm or second.force_redact_before_llm,
+        force_mask_audio=first.force_mask_audio or second.force_mask_audio,
     )
 
 

@@ -11,9 +11,6 @@ const prev = (over: Partial<UploadPreviousValues> = {}): UploadPreviousValues =>
   collectionIds: ['c1', 'gone'],
   collectionNames: ['One', 'Gone'],
   tagNames: ['t'],
-  minSpeakers: 1,
-  maxSpeakers: null,
-  numSpeakers: null,
   skipSummary: true,
   selectedWhisperModel: 'tiny',
   skippedSteps: ['tags'],
@@ -35,7 +32,13 @@ describe('restorePreviousValues', () => {
     const out = restorePreviousValues([{ uuid: 'c1', name: 'One' }], defaultSteps())!;
     expect(out.collections).toEqual([{ uuid: 'c1', name: 'One' }]);
     expect(out.tags).toEqual(['t']);
-    expect(out.maxSpeakers).toBeNull();
+    expect(Object.keys(out).sort()).toEqual([
+      'collections',
+      'selectedWhisperModel',
+      'skipSummary',
+      'steps',
+      'tags',
+    ]);
     expect(out.skipSummary).toBe(true);
     expect(out.steps?.find((s) => s.id === 'tags')?.skipped).toBe(true);
   });

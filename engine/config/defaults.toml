@@ -57,8 +57,6 @@ diar_post = 4
 [decode]
 # Decoder children running at once.
 concurrency = { pending = "S8" }
-# Read-ahead of a source, MiB.
-read_ahead_mib = 8
 # Size of one read, MiB.
 read_chunk_mib = 4
 # Time to the first decoded audio before the child is abandoned.
@@ -67,6 +65,12 @@ first_audio_timeout_s = 30
 min_rt_factor = 20.0
 # Address-space limit of the decoder child, MiB.
 address_space_mib = 1024
+# The ffmpeg CLI the sandboxed decoder child runs (DR-4: design (b)). The engine image installs the
+# pinned build from backend/docker/ffmpeg.sh here.
+ffmpeg_path = "/opt/ffmpeg/bin/ffmpeg"
+# Largest source copied to scratch for a container that needs seeking (an MP4/MOV whose `moov`
+# box follows its media data), MiB. Every other container streams through a pipe.
+input_spool_max_mib = 16384
 # Hosts a presigned URL may point at; empty refuses URLs.
 allowed_hosts = []
 # Whether an allowed host may resolve to a loopback, private (RFC 1918, unique-local) or shared
@@ -481,3 +485,69 @@ upload_dir = "/var/lib/ot-engine/spool/uploads"
 # Largest file the facade accepts, bytes (1 GiB); a larger one is refused with 413 while it
 # streams in. OpenAI's own limit is 25 MB; recordings sent to a self-hosted engine run longer.
 max_upload_bytes = 1073741824
+
+[playback]
+# On-demand HLS playback (docs/design/v080_media_playback_plan.md sections 3 and 4). The cache
+# root, on the read-write `playback_cache` volume; everything under it is deleted at start.
+cache_dir = "/scratch/playback"
+# Largest total size of the cache, GiB; the sweeper evicts least recently used files above 90 %.
+cache_max_gib = 20
+# New sessions and jobs answer playback_busy (reason "disk") while the cache's file system has
+# less free space than this, GiB: a segment that cannot be written fails mid-stream. 0 = no floor.
+cache_min_free_gib = 2
+# A file with no playback request for this long is evicted (s).
+cache_idle_ttl_s = 3600
+# Largest source spooled for playback, MiB; a larger one is refused (playback_too_large).
+source_max_mib = 8192
+# Length of one HLS segment (s).
+segment_s = 6
+# Transcode jobs (media children) at once, across every user; one more is playback_busy.
+max_sessions = 2
+# A request this many segments past the running job's position restarts it there (Jellyfin:
+# 24 s / segment length).
+restart_gap_segments = 4
+# A job stops reading its child this many segments ahead of the last request (60 s, above
+# hls.js's default maxBufferLength of 30 s).
+ahead_segments = 10
+# A session with no request for this long has its job ended (s).
+session_idle_s = 60
+# A session with no request for this long is forgotten (s).
+session_ttl_s = 3600
+# Longest a playlist or segment request waits before answering 503 with Retry-After (s): under
+# hls.js's default time-to-first-byte limit of 10 s, so the player retries instead of failing.
+manifest_wait_s = 8
+# The same for a segment that is not cached yet (s).
+segment_wait_s = 8
+# Largest MP4 box accepted from the child, MiB.
+max_box_mib = 64
+# Largest segment, MiB.
+max_segment_mib = 64
+# A copy rendition (the source's video packets, no re-encode) is cut at the source's keyframes. A
+# source whose keyframes are further apart than this (s) is transcoded instead.
+copy_max_segment_s = 30
+# NVENC sessions open at once for playback (0 turns the hardware encoder off). A request for
+# the "auto" encoder gets one while fewer are open and the VRAM governor has the memory below.
+nvenc_max_sessions = 2
+# Playback is GPU first: an "auto" session decodes with NVDEC, scales with scale_cuda and encodes
+# with NVENC when the card and the ffmpeg allow, and moves a step to the CPU when not (no card,
+# no VRAM to spare next to live transcription, a codec NVDEC cannot decode, every NVENC session
+# open). VRAM leased for one session that encodes on the card, MiB. Measured peak per child
+# (nvidia-smi, RTX 3080 Ti, driver 620.70, 1080p H.264 to 720p, CUDA context included): 391 for
+# NVDEC + scale_cuda + NVENC, 373 for NVDEC + NVENC, 307 for NVENC alone; about 15 % on top. A
+# 4K source needs more: the GPU wave measures it.
+nvenc_session_mib = 448
+# VRAM leased for one session that only decodes on the card (NVDEC, then libx264), MiB: 318
+# measured the same way.
+nvdec_session_mib = 384
+# Encoder threads of one job.
+threads_per_session = 2
+# RLIMIT_CPU of a job: max(120 s, remaining media seconds x cpu_rt_factor).
+cpu_rt_factor = 3.0
+# Address-space limit of a playback child, MiB.
+address_space_mib = 3072
+# Address-space limit of a playback child that opens the card, MiB. The CUDA driver reserves
+# address space when it initialises: NVENC failed under 3072 and ran under 4096 on an RTX 3080 Ti
+# (12 GiB, driver 620.70); the headroom covers cards with more memory.
+gpu_address_space_mib = 16384
+# Niceness of a playback child (0 to 19): background work next to live transcription.
+nice = 10

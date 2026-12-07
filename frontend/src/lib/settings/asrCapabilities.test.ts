@@ -26,7 +26,6 @@ function provider(overrides: Partial<ASRProviderInfo> & { id: string }): ASRProv
     status: 'tested',
     status_note: '',
     diarization_quality: '',
-    speaker_count_hints: [],
     timestamp_granularity: 'word',
     models: [],
     ...overrides,
@@ -60,7 +59,6 @@ const DEEPGRAM = provider({
   id: 'deepgram',
   display_name: 'Deepgram',
   supports_diarization: true,
-  speaker_count_hints: [],
   timestamp_granularity: 'word',
   models: [{ id: 'nova-3', display_name: 'Nova 3', name: 'Nova 3' }],
 });
@@ -82,7 +80,6 @@ describe('modelCapability', () => {
     expect(modelCapability(PROVIDERS, 'deepgram', 'nova-3')).toEqual({
       returnsSpeakers: true,
       timing: 'word',
-      speakerHints: [],
     });
   });
 
@@ -215,7 +212,6 @@ describe('provider-level flags and the saved provider list (#1243)', () => {
     expect(providerCapability(PROVIDERS, 'deepgram')).toEqual({
       returnsSpeakers: true,
       timing: 'word',
-      speakerHints: [],
     });
   });
 

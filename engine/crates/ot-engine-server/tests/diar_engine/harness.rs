@@ -103,6 +103,9 @@ pub(crate) struct Options {
     /// Serve English word alignment with the CTC snapshot in this directory on the host
     /// reference, stamped `ctc-align:fixture`; `None` is an engine without an aligner.
     pub align_en: Option<std::path::PathBuf>,
+    /// Serve the `MediaService` over the shared media child (`media::register`), which needs
+    /// the real ingest's scratch directory and ffmpeg.
+    pub media: bool,
 }
 
 impl Default for Options {
@@ -115,6 +118,7 @@ impl Default for Options {
             asr: None,
             gender: None,
             align_en: None,
+            media: false,
         }
     }
 }
@@ -143,6 +147,35 @@ fn use_scratch(settings: &mut Settings, dir: &Path) {
     settings.config.openai.upload_dir = dir.join("uploads").display().to_string();
 }
 
+fn runner_config() -> RunnerConfig {
+    RunnerConfig {
+        diar_queue_size: 16,
+        embed_queue_size: 64,
+        max_files_per_unit: 1,
+        max_windows_per_unit: 32,
+        diar_queue_delay: Duration::ZERO,
+        embed_queue_delay: Duration::ZERO,
+        finish_workers: 2,
+        finish_capacity: 4,
+        backfill_min_share: 0.0,
+    }
+}
+
+/// The real ingest over the scratch directory, else the fake one, else none.
+fn ingest_of(
+    ctx: &RouteCtx<'_>,
+    scratch: bool,
+    fake: bool,
+) -> Result<Option<Arc<dyn Ingest>>, RouteError> {
+    if scratch {
+        return Ok(Some(Arc::new(AudioIngest::from_config(
+            &ctx.settings.config,
+            Arc::clone(ctx.metrics),
+        )?)));
+    }
+    Ok(fake.then(|| Arc::new(FakeIngest) as _))
+}
+
 pub(crate) async fn start(opts: Options) -> DiarEngine {
     let log = FakeLog::new();
     let mut settings = common::settings();
@@ -154,35 +187,22 @@ pub(crate) async fn start(opts: Options) -> DiarEngine {
     let recogniser = opts.asr.clone();
     let gender = opts.gender.clone();
     let align_en = opts.align_en.clone();
+    let media = opts.media;
     let register_log = Arc::clone(&log);
     let register = move |ctx: &RouteCtx<'_>, c: &mut Components| -> Result<(), RouteError> {
+        if media {
+            ot_engine_server::media::register(ctx, c)?;
+        }
         let backend = FakeBackend::new(opts.script, register_log);
         let caps = backend.capabilities().clone();
         let runner = Runner::spawn(
             backend,
-            RunnerConfig {
-                diar_queue_size: 16,
-                embed_queue_size: 64,
-                max_files_per_unit: 1,
-                max_windows_per_unit: 32,
-                diar_queue_delay: Duration::ZERO,
-                embed_queue_delay: Duration::ZERO,
-                finish_workers: 2,
-                finish_capacity: 4,
-                backfill_min_share: 0.0,
-            },
+            runner_config(),
             Arc::clone(ctx.metrics),
             ctx.readiness.fault_latch(),
             tokio::runtime::Handle::current(),
         )?;
-        let ingest: Option<Arc<dyn Ingest>> = if scratch {
-            Some(Arc::new(AudioIngest::from_config(
-                &ctx.settings.config,
-                Arc::clone(ctx.metrics),
-            )?))
-        } else {
-            opts.ingest.then(|| Arc::new(FakeIngest) as _)
-        };
+        let ingest = ingest_of(ctx, scratch, opts.ingest)?;
         let sizes = SIZES;
         if let Some(recogniser) = recogniser {
             asr::install(
@@ -217,7 +237,11 @@ pub(crate) async fn start(opts: Options) -> DiarEngine {
                 card: None,
                 gender: gender.map(|model| SpeakerGender::new(model, GenderPolicy::default())),
             },
-        )
+        )?;
+        if media {
+            ot_engine_server::media::register_service(ctx, c)?;
+        }
+        Ok(())
     };
     let secret = Secret::from_bytes(SECRET.as_bytes()).expect("secret");
     let bound = serve::bind(settings, secret, register).await.expect("bind");

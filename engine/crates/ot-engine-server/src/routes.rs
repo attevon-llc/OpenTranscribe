@@ -31,6 +31,9 @@ pub struct RouteCtx<'a> {
     pub readiness: &'a Readiness,
     /// The transfer meter for every copy site.
     pub transfer: TransferMeter,
+    /// The internal secret, for routes that require it whatever
+    /// `auth.compat_routes_require_secret` says (playback).
+    pub secret: &'a crate::secret::Secret,
 }
 
 /// What the registrations contribute.
@@ -43,7 +46,7 @@ pub struct Components {
     pub features: Vec<&'static str>,
     /// Holders of per-file data that `JobsService.Forget` must clear.
     pub forgetters: Vec<Arc<dyn Forgettable>>,
-    /// Additional gRPC services (`Embed`, later `Media`), behind the internal secret.
+    /// Additional gRPC services (`EmbedService`, `MediaService`), behind the internal secret.
     pub grpc: tonic::service::Routes,
     /// Additional HTTP routes (the compatible routes), behind the secret when
     /// `auth.compat_routes_require_secret` is set.
@@ -69,28 +72,44 @@ pub struct Components {
     /// The card and its VRAM governor, opened by the first registration that needs them and
     /// shared by every model after it.
     pub card: Option<crate::gpu_glue::CardLedger>,
+    /// The media child (decode and the `MediaService` RPCs), built once by [`crate::media::register`]
+    /// and shared by every registration that reads a recording.
+    pub media: Option<Arc<crate::ingest::audio::AudioIngest>>,
     /// The configured roles and the registry models that serve them (per-role health).
     pub roles: crate::role_health::RoleSet,
 }
 
-/// The engine's registrations, each only when `server.roles` serves its part: speakrs
-/// diarization, `Embed` and the compatible routes (L1-E); native Whisper speech recognition
-/// (LN-D); the `Text` service by role (RF-T1). A part that is not served loads no model, so it
-/// neither holds VRAM nor keeps `/readyz` at 503.
+/// The engine's registrations, each only when `server.roles` serves its part: the media child
+/// whenever a part that reads recordings is served (L1-D); speakrs diarization, `Embed` and the
+/// compatible routes (L1-E); native Whisper speech recognition and its alignment models (LN-D);
+/// the `Text` service by role (RF-T1); the `MediaService` RPCs, which share the alignment
+/// models; and last on-demand HLS playback (PB-E), which leases the card an earlier
+/// registration opened. A part that is not served loads no model, so it neither holds VRAM nor
+/// keeps `/readyz` at 503.
 ///
 /// # Errors
 ///
 /// The first registration that fails.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     let roles = &ctx.settings.config.server.roles;
-    if EngineRole::Diarization.served_by(roles) {
+    let diarization = EngineRole::Diarization.served_by(roles);
+    let asr = EngineRole::Asr.served_by(roles);
+    // A text-only engine reads no recording, so it neither needs nor verifies ffmpeg.
+    if diarization || asr {
+        crate::media::register(ctx, components)?;
+    }
+    if diarization {
         crate::diar::register(ctx, components)?;
     }
-    if EngineRole::Asr.served_by(roles) {
+    if asr {
         crate::asr::register(ctx, components)?;
     }
     if EngineRole::Text.served_by(roles) {
         crate::text::register(ctx, components)?;
+    }
+    if diarization || asr {
+        crate::media::register_service(ctx, components)?;
+        crate::playback::register(ctx, components);
     }
     Ok(())
 }

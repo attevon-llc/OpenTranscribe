@@ -2,20 +2,11 @@
  * API service for transcription user settings
  *
  * Manages user preferences for transcription behavior including:
- * - Speaker detection settings (min/max speakers)
- * - Prompt behavior (always_prompt, use_defaults, use_custom)
+ * - Diarization source and ASR engine family
  * - Garbage segment cleanup settings
  */
 
 import axiosInstance from '$lib/axios';
-
-/**
- * Valid speaker prompt behavior options
- * - always_prompt: Always show Advanced Settings expanded on upload
- * - use_defaults: Use system defaults (MIN/MAX_SPEAKERS env vars), hide settings
- * - use_custom: Use user's saved min/max values, hide settings
- */
-export type SpeakerPromptBehavior = 'always_prompt' | 'use_defaults' | 'use_custom';
 
 /**
  * Valid diarization source options
@@ -48,11 +39,8 @@ export interface LanguageOption {
  * System-level transcription defaults from environment configuration
  */
 export interface TranscriptionSystemDefaults {
-  min_speakers: number;
-  max_speakers: number;
   garbage_cleanup_enabled: boolean;
   garbage_cleanup_threshold: number;
-  valid_speaker_prompt_behaviors: SpeakerPromptBehavior[];
   available_source_languages: Record<string, string>;
   available_llm_output_languages: Record<string, string>;
   common_languages: string[];
@@ -72,9 +60,6 @@ export interface TranscriptionSystemDefaults {
  * User transcription settings
  */
 export interface TranscriptionSettings {
-  min_speakers: number;
-  max_speakers: number;
-  speaker_prompt_behavior: SpeakerPromptBehavior;
   garbage_cleanup_enabled: boolean;
   garbage_cleanup_threshold: number;
   source_language: string;
@@ -99,9 +84,6 @@ export interface TranscriptionSettings {
  * Request payload for updating transcription settings
  */
 export interface TranscriptionSettingsUpdate {
-  min_speakers?: number;
-  max_speakers?: number;
-  speaker_prompt_behavior?: SpeakerPromptBehavior;
   garbage_cleanup_enabled?: boolean;
   garbage_cleanup_threshold?: number;
   source_language?: string;
@@ -131,9 +113,6 @@ export interface TranscriptionSettingsResetResponse {
  * These should match the backend defaults
  */
 export const DEFAULT_TRANSCRIPTION_SETTINGS: TranscriptionSettings = {
-  min_speakers: 1,
-  max_speakers: 20,
-  speaker_prompt_behavior: 'always_prompt',
   garbage_cleanup_enabled: true,
   garbage_cleanup_threshold: 50,
   source_language: 'auto',
@@ -190,55 +169,6 @@ export async function resetTranscriptionSettings(
 export async function getTranscriptionSystemDefaults(): Promise<TranscriptionSystemDefaults> {
   const response = await axiosInstance.get('/user-settings/transcription/system-defaults');
   return response.data;
-}
-
-/** A per-file speaker range as the upload wizard and the reprocess dialog hold it. */
-export interface SpeakerRangeValues {
-  minSpeakers: number | null;
-  maxSpeakers: number | null;
-}
-
-/**
- * Starting values for a per-file speaker range, from the user's saved behaviour.
- *
- * `use_defaults` starts blank (the file takes the system range); the other two start from the
- * saved range. Shared by the upload wizard and the reprocess dialog so a saved range is
- * honoured on both, not just on upload.
- */
-export function speakerPrefill(settings: TranscriptionSettings | null): SpeakerRangeValues {
-  if (!settings || settings.speaker_prompt_behavior === 'use_defaults') {
-    return { minSpeakers: null, maxSpeakers: null };
-  }
-  return {
-    minSpeakers: settings.min_speakers || null,
-    maxSpeakers: settings.max_speakers || null,
-  };
-}
-
-/**
- * The range to send for a file. A blank field means "use the system range" under
- * `use_defaults`, so those values are sent explicitly (the server would otherwise fall back to
- * the user's saved range, which is not what that choice promises). Anywhere else a blank field
- * stays `null`, which the server reads as "my saved range". Nothing is injected when a fixed
- * speaker count is set: it replaces the range.
- */
-export function speakerSubmitRange(
-  settings: TranscriptionSettings | null,
-  systemDefaults: TranscriptionSystemDefaults | null,
-  range: SpeakerRangeValues,
-  numSpeakers: number | null
-): SpeakerRangeValues {
-  if (
-    settings?.speaker_prompt_behavior !== 'use_defaults' ||
-    !systemDefaults ||
-    numSpeakers !== null
-  ) {
-    return range;
-  }
-  return {
-    minSpeakers: range.minSpeakers ?? systemDefaults.min_speakers,
-    maxSpeakers: range.maxSpeakers ?? systemDefaults.max_speakers,
-  };
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The reprocess wizard: which stages it offers for a file, how the step list changes with the
- * selection, when the form is valid, and the exact request each mode sends. The speaker-range
- * prefill and the cloud-ASR banner are covered in `SelectiveReprocessModal.test.ts`.
+ * selection, when the form is valid, and the exact request each mode sends. The speaker-count
+ * absence and the cloud-ASR banner are covered in `SelectiveReprocessModal.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor, screen } from '@testing-library/svelte';
@@ -103,11 +103,8 @@ beforeEach(() => {
   document.body.innerHTML = '';
   llm.available.current = false;
   mockAxios.post.mockResolvedValue({ data: {} });
-  mockGetDefaults.mockResolvedValue({ min_speakers: 1, max_speakers: 20 });
-  mockGetSettings.mockResolvedValue({
-    ...DEFAULT_TRANSCRIPTION_SETTINGS,
-    speaker_prompt_behavior: 'use_custom',
-  });
+  mockGetDefaults.mockResolvedValue({});
+  mockGetSettings.mockResolvedValue({ ...DEFAULT_TRANSCRIPTION_SETTINGS });
 });
 
 describe('which stages are offered', () => {
@@ -187,7 +184,7 @@ describe('steps', () => {
     await fireEvent.click(boxes()[BOX.transcription]);
     expect(document.querySelectorAll('.step-dot')).toHaveLength(3);
     await fireEvent.click(primary());
-    await waitFor(() => expect(document.querySelector('#modal-min-speakers')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     await fireEvent.click(primary());
     await waitFor(() => expect(document.querySelector('.warning-destructive')).not.toBeNull());
     expect(document.querySelector('.warning-caution')).toBeNull();
@@ -197,26 +194,19 @@ describe('steps', () => {
     await open({ file: DONE });
     await fireEvent.click(boxes()[BOX.rediarize]);
     await fireEvent.click(primary());
-    await waitFor(() => expect(document.querySelector('#modal-min-speakers')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     await fireEvent.click(primary());
     await waitFor(() => expect(document.querySelector('.warning-caution')).not.toBeNull());
     expect(document.querySelector('.warning-destructive')).toBeNull();
   });
 
-  it('refuses a minimum above the maximum', async () => {
+  it('shows no speaker-count input on the settings step', async () => {
     await open({ file: DONE });
     await fireEvent.click(boxes()[BOX.rediarize]);
     await fireEvent.click(primary());
-    const min = await waitFor(
-      () => document.querySelector('#modal-min-speakers') as HTMLInputElement
-    );
-    const max = document.querySelector('#modal-max-speakers') as HTMLInputElement;
-    await fireEvent.input(min, { target: { value: '5' } });
-    await fireEvent.input(max, { target: { value: '2' } });
-    await waitFor(() => expect(document.querySelector('.validation-error')).not.toBeNull());
-    await fireEvent.click(primary()); // review
-    await waitFor(() => expect(pills()).toHaveLength(1));
-    expect(primary().disabled).toBe(true);
+    await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
+    expect(document.querySelectorAll('input[type="number"]')).toHaveLength(0);
+    expect(primary().disabled).toBe(false);
   });
 });
 
@@ -269,7 +259,7 @@ describe('submitting', () => {
     await open({ file: DONE });
     await fireEvent.click(boxes()[BOX.transcription]);
     await fireEvent.click(primary());
-    await waitFor(() => expect(document.querySelector('#modal-min-speakers')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     await run();
     await waitFor(() => expect(mockAxios.post).toHaveBeenCalled());
     expect(mockAxios.post.mock.calls[0][1]).not.toHaveProperty('whisper_model');
@@ -281,14 +271,12 @@ describe('submitting', () => {
 
     async function toSettings(file: Record<string, unknown>) {
       mockGetDefaults.mockResolvedValue({
-        min_speakers: 1,
-        max_speakers: 20,
         available_source_languages: LANGS,
       });
       await open({ file });
       await fireEvent.click(boxes()[BOX.transcription]);
       await fireEvent.click(primary());
-      await waitFor(() => expect(document.querySelector('#modal-min-speakers')).not.toBeNull());
+      await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     }
 
     it('offers the saved setting first, then the supported languages', async () => {
@@ -333,14 +321,12 @@ describe('submitting', () => {
 
     it('is not offered in bulk mode', async () => {
       mockGetDefaults.mockResolvedValue({
-        min_speakers: 1,
-        max_speakers: 20,
         available_source_languages: LANGS,
       });
       await open({ bulkMode: true, bulkFiles: [DONE] });
       await fireEvent.click(boxes()[BOX.transcription]);
       await fireEvent.click(primary());
-      await waitFor(() => expect(document.querySelector('#modal-min-speakers')).not.toBeNull());
+      await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
       expect(select()).toBeNull();
     });
   });

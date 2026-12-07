@@ -26,7 +26,6 @@ const PROVIDERS = [
     display_name: 'OpenAI',
     name: 'OpenAI',
     supports_diarization: false,
-    speaker_count_hints: [],
     timestamp_granularity: 'none',
     status: 'tested',
     models: [
@@ -52,7 +51,6 @@ const PROVIDERS = [
     display_name: 'Deepgram',
     name: 'Deepgram',
     supports_diarization: true,
-    speaker_count_hints: [],
     timestamp_granularity: 'word',
     status: 'tested',
     models: [{ id: 'nova-3', name: 'nova-3', display_name: 'nova-3' }],
@@ -207,7 +205,6 @@ const LOCAL = {
   display_name: 'Local (GPU)',
   name: 'Local (GPU)',
   supports_diarization: true,
-  speaker_count_hints: ['min', 'max', 'num'],
   timestamp_granularity: 'word',
   status: 'tested',
   models: [{ id: 'large-v3-turbo', name: 'large-v3-turbo', display_name: 'Large V3 Turbo' }],

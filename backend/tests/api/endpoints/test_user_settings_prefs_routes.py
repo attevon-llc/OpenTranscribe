@@ -235,7 +235,6 @@ def test_transcription_system_defaults_expose_the_valid_option_sets(client, user
     resp = client.get(f"{_BASE}/transcription/system-defaults", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     data = resp.json()
-    assert data["valid_speaker_prompt_behaviors"] == ["always_prompt", "use_defaults", "use_custom"]
     assert data["valid_diarization_sources"] == [
         "provider",
         "local",
@@ -257,7 +256,7 @@ def test_transcription_system_defaults_ignore_the_users_own_customisation(
 
     put = client.put(
         f"{_BASE}/transcription",
-        json={"min_speakers": 5, "max_speakers": 6, "garbage_cleanup_threshold": 77},
+        json={"garbage_cleanup_threshold": 77},
         headers=user_token_headers,
     )
     assert put.status_code == status.HTTP_200_OK

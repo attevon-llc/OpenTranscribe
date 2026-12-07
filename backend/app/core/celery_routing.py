@@ -72,7 +72,11 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # CPU Queue - CPU-intensive parallel tasks (concurrency=8, no GPU)
     "media.generate_waveform": {"queue": CeleryQueues.CPU},
     "media.generate_waveform_data": {"queue": CeleryQueues.CPU},
-    "media.create_playback_rendition": {"queue": CeleryQueues.CPU},
+    "media.purge_playback_cache": {"queue": CeleryQueues.CPU},
+    "media.retire_legacy_playback_renditions": {"queue": CeleryQueues.CPU},
+    "media.backfill_playback_profiles": {"queue": CeleryQueues.CPU},
+    "media.pre_render_playback": {"queue": CeleryQueues.CPU},
+    "media.backfill_pre_render_playback": {"queue": CeleryQueues.CPU},
     "analytics.analyze_transcript": {"queue": CeleryQueues.CPU},
     "detect_speaker_attributes": {"queue": CeleryQueues.CPU},
     "migrate_speaker_attributes": {"queue": CeleryQueues.CPU},
@@ -127,6 +131,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # slower utility queue.
     "propagate_speaker_rename": {"queue": CeleryQueues.CPU},
     "propagate_title_rename": {"queue": CeleryQueues.CPU},
+    # Word re-timing of an edited segment (E-2): one engine call; the decode is the engine's.
+    "realign_edited_segment": {"queue": CeleryQueues.CPU},
     # Digest-plane regeneration triggered by a rename (#383 addendum-G1).
     # Same queue and same reasoning as the two routes above: it is
     # dispatched from the same `dispatch_speaker_rename` call and a
@@ -157,6 +163,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # Redaction Queue - Content moderation detection (dedicated CPU service)
     "redaction.detect": {"queue": CeleryQueues.REDACTION},
     "redaction.reindex_all": {"queue": CeleryQueues.REDACTION},
+    "redaction.render_masked_media": {"queue": CeleryQueues.REDACTION},
     # Embedding Queue - Search indexing with embedding model (concurrency=1)
     "index_transcript_search": {"queue": CeleryQueues.EMBEDDING},
     # Partial OpenSearch field writes: no GPU or embedding model needed, so utility pool.

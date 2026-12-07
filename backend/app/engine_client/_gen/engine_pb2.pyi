@@ -87,6 +87,34 @@ class RedactStyle(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     REDACT_STYLE_UNSPECIFIED: _ClassVar[RedactStyle]
     REDACT_STYLE_MUTE: _ClassVar[RedactStyle]
     REDACT_STYLE_TONE: _ClassVar[RedactStyle]
+
+class MediaStreamKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MEDIA_STREAM_KIND_UNSPECIFIED: _ClassVar[MediaStreamKind]
+    MEDIA_STREAM_KIND_AUDIO: _ClassVar[MediaStreamKind]
+    MEDIA_STREAM_KIND_VIDEO: _ClassVar[MediaStreamKind]
+    MEDIA_STREAM_KIND_SUBTITLE: _ClassVar[MediaStreamKind]
+
+class RenderKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RENDER_KIND_UNSPECIFIED: _ClassVar[RenderKind]
+    RENDER_KIND_PLAYBACK_AAC: _ClassVar[RenderKind]
+    RENDER_KIND_WAV_16K_MONO: _ClassVar[RenderKind]
+    RENDER_KIND_AUDIO_EXPORT: _ClassVar[RenderKind]
+    RENDER_KIND_SUBTITLE_MUX: _ClassVar[RenderKind]
+
+class AudioExportFormat(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    AUDIO_EXPORT_FORMAT_UNSPECIFIED: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_MP3: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_WAV: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_ORIGINAL: _ClassVar[AudioExportFormat]
+
+class SubtitleContainer(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SUBTITLE_CONTAINER_UNSPECIFIED: _ClassVar[SubtitleContainer]
+    SUBTITLE_CONTAINER_MP4: _ClassVar[SubtitleContainer]
+    SUBTITLE_CONTAINER_MKV: _ClassVar[SubtitleContainer]
 PRIORITY_UNSPECIFIED: Priority
 PRIORITY_INTERACTIVE: Priority
 PRIORITY_BULK: Priority
@@ -138,6 +166,22 @@ SKIP_REASON_OUT_OF_RANGE: SkipReason
 REDACT_STYLE_UNSPECIFIED: RedactStyle
 REDACT_STYLE_MUTE: RedactStyle
 REDACT_STYLE_TONE: RedactStyle
+MEDIA_STREAM_KIND_UNSPECIFIED: MediaStreamKind
+MEDIA_STREAM_KIND_AUDIO: MediaStreamKind
+MEDIA_STREAM_KIND_VIDEO: MediaStreamKind
+MEDIA_STREAM_KIND_SUBTITLE: MediaStreamKind
+RENDER_KIND_UNSPECIFIED: RenderKind
+RENDER_KIND_PLAYBACK_AAC: RenderKind
+RENDER_KIND_WAV_16K_MONO: RenderKind
+RENDER_KIND_AUDIO_EXPORT: RenderKind
+RENDER_KIND_SUBTITLE_MUX: RenderKind
+AUDIO_EXPORT_FORMAT_UNSPECIFIED: AudioExportFormat
+AUDIO_EXPORT_FORMAT_MP3: AudioExportFormat
+AUDIO_EXPORT_FORMAT_WAV: AudioExportFormat
+AUDIO_EXPORT_FORMAT_ORIGINAL: AudioExportFormat
+SUBTITLE_CONTAINER_UNSPECIFIED: SubtitleContainer
+SUBTITLE_CONTAINER_MP4: SubtitleContainer
+SUBTITLE_CONTAINER_MKV: SubtitleContainer
 
 class S3Object(_message.Message):
     __slots__ = ("bucket", "key", "version_id")
@@ -248,24 +292,18 @@ class Vad(_message.Message):
     def __init__(self, enabled: _Optional[bool] = ..., onset: _Optional[float] = ..., offset: _Optional[float] = ..., min_silence_ms: _Optional[int] = ..., min_speech_ms: _Optional[int] = ..., speech_pad_ms: _Optional[int] = ...) -> None: ...
 
 class DiarizationOptions(_message.Message):
-    __slots__ = ("enabled", "return_centroids", "request_gender", "min_speakers", "max_speakers", "num_speakers", "detect_overlap", "overlap_min_duration_s")
+    __slots__ = ("enabled", "return_centroids", "request_gender", "detect_overlap", "overlap_min_duration_s")
     ENABLED_FIELD_NUMBER: _ClassVar[int]
     RETURN_CENTROIDS_FIELD_NUMBER: _ClassVar[int]
     REQUEST_GENDER_FIELD_NUMBER: _ClassVar[int]
-    MIN_SPEAKERS_FIELD_NUMBER: _ClassVar[int]
-    MAX_SPEAKERS_FIELD_NUMBER: _ClassVar[int]
-    NUM_SPEAKERS_FIELD_NUMBER: _ClassVar[int]
     DETECT_OVERLAP_FIELD_NUMBER: _ClassVar[int]
     OVERLAP_MIN_DURATION_S_FIELD_NUMBER: _ClassVar[int]
     enabled: bool
     return_centroids: bool
     request_gender: bool
-    min_speakers: int
-    max_speakers: int
-    num_speakers: int
     detect_overlap: bool
     overlap_min_duration_s: float
-    def __init__(self, enabled: _Optional[bool] = ..., return_centroids: _Optional[bool] = ..., request_gender: _Optional[bool] = ..., min_speakers: _Optional[int] = ..., max_speakers: _Optional[int] = ..., num_speakers: _Optional[int] = ..., detect_overlap: _Optional[bool] = ..., overlap_min_duration_s: _Optional[float] = ...) -> None: ...
+    def __init__(self, enabled: _Optional[bool] = ..., return_centroids: _Optional[bool] = ..., request_gender: _Optional[bool] = ..., detect_overlap: _Optional[bool] = ..., overlap_min_duration_s: _Optional[float] = ...) -> None: ...
 
 class ExternalTranscript(_message.Message):
     __slots__ = ("language", "segments")
@@ -316,22 +354,20 @@ class BoundaryOptions(_message.Message):
     def __init__(self, acoustic_recheck_enabled: _Optional[bool] = ..., acoustic_cosine_margin: _Optional[float] = ..., acoustic_max_word_dur_s: _Optional[float] = ...) -> None: ...
 
 class JobEvent(_message.Message):
-    __slots__ = ("accepted", "progress", "result", "result_chunk", "error", "cancelled", "redact_result")
+    __slots__ = ("accepted", "progress", "result", "result_chunk", "error", "cancelled")
     ACCEPTED_FIELD_NUMBER: _ClassVar[int]
     PROGRESS_FIELD_NUMBER: _ClassVar[int]
     RESULT_FIELD_NUMBER: _ClassVar[int]
     RESULT_CHUNK_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     CANCELLED_FIELD_NUMBER: _ClassVar[int]
-    REDACT_RESULT_FIELD_NUMBER: _ClassVar[int]
     accepted: Accepted
     progress: Progress
     result: JobResult
     result_chunk: ResultChunk
     error: JobError
     cancelled: Cancelled
-    redact_result: RedactResult
-    def __init__(self, accepted: _Optional[_Union[Accepted, _Mapping]] = ..., progress: _Optional[_Union[Progress, _Mapping]] = ..., result: _Optional[_Union[JobResult, _Mapping]] = ..., result_chunk: _Optional[_Union[ResultChunk, _Mapping]] = ..., error: _Optional[_Union[JobError, _Mapping]] = ..., cancelled: _Optional[_Union[Cancelled, _Mapping]] = ..., redact_result: _Optional[_Union[RedactResult, _Mapping]] = ...) -> None: ...
+    def __init__(self, accepted: _Optional[_Union[Accepted, _Mapping]] = ..., progress: _Optional[_Union[Progress, _Mapping]] = ..., result: _Optional[_Union[JobResult, _Mapping]] = ..., result_chunk: _Optional[_Union[ResultChunk, _Mapping]] = ..., error: _Optional[_Union[JobError, _Mapping]] = ..., cancelled: _Optional[_Union[Cancelled, _Mapping]] = ...) -> None: ...
 
 class SubmitResponse(_message.Message):
     __slots__ = ("event",)
@@ -346,10 +382,16 @@ class GetResponse(_message.Message):
     def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
 
 class RedactResponse(_message.Message):
-    __slots__ = ("event",)
-    EVENT_FIELD_NUMBER: _ClassVar[int]
-    event: JobEvent
-    def __init__(self, event: _Optional[_Union[JobEvent, _Mapping]] = ...) -> None: ...
+    __slots__ = ("data", "last", "bytes", "sha256")
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    LAST_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    last: bool
+    bytes: int
+    sha256: str
+    def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ...) -> None: ...
 
 class Accepted(_message.Message):
     __slots__ = ("queue_position", "reattached")
@@ -504,7 +546,7 @@ class Gender(_message.Message):
     def __init__(self, label: _Optional[str] = ..., confidence: _Optional[float] = ..., windows: _Optional[int] = ...) -> None: ...
 
 class Provenance(_message.Message):
-    __slots__ = ("diarization_provider", "diarization_model", "asr_provider", "asr_model", "asr_routing_reason", "engine_version", "kernel_tier", "segmentation_math", "embedding_math", "embed_window_rule", "word_timing")
+    __slots__ = ("diarization_provider", "diarization_model", "asr_provider", "asr_model", "asr_routing_reason", "engine_version", "kernel_tier", "segmentation_math", "embedding_math", "embed_window_rule", "word_timing", "asr_task")
     DIARIZATION_PROVIDER_FIELD_NUMBER: _ClassVar[int]
     DIARIZATION_MODEL_FIELD_NUMBER: _ClassVar[int]
     ASR_PROVIDER_FIELD_NUMBER: _ClassVar[int]
@@ -516,6 +558,7 @@ class Provenance(_message.Message):
     EMBEDDING_MATH_FIELD_NUMBER: _ClassVar[int]
     EMBED_WINDOW_RULE_FIELD_NUMBER: _ClassVar[int]
     WORD_TIMING_FIELD_NUMBER: _ClassVar[int]
+    ASR_TASK_FIELD_NUMBER: _ClassVar[int]
     diarization_provider: str
     diarization_model: str
     asr_provider: str
@@ -527,7 +570,8 @@ class Provenance(_message.Message):
     embedding_math: str
     embed_window_rule: str
     word_timing: str
-    def __init__(self, diarization_provider: _Optional[str] = ..., diarization_model: _Optional[str] = ..., asr_provider: _Optional[str] = ..., asr_model: _Optional[str] = ..., asr_routing_reason: _Optional[str] = ..., engine_version: _Optional[str] = ..., kernel_tier: _Optional[str] = ..., segmentation_math: _Optional[str] = ..., embedding_math: _Optional[str] = ..., embed_window_rule: _Optional[str] = ..., word_timing: _Optional[str] = ...) -> None: ...
+    asr_task: AsrTask
+    def __init__(self, diarization_provider: _Optional[str] = ..., diarization_model: _Optional[str] = ..., asr_provider: _Optional[str] = ..., asr_model: _Optional[str] = ..., asr_routing_reason: _Optional[str] = ..., engine_version: _Optional[str] = ..., kernel_tier: _Optional[str] = ..., segmentation_math: _Optional[str] = ..., embedding_math: _Optional[str] = ..., embed_window_rule: _Optional[str] = ..., word_timing: _Optional[str] = ..., asr_task: _Optional[_Union[AsrTask, str]] = ...) -> None: ...
 
 class StageTimings(_message.Message):
     __slots__ = ("seconds", "transfer", "decode")
@@ -757,46 +801,255 @@ class ClusterDiagnostics(_message.Message):
     def __init__(self, vectors: _Optional[int] = ..., components: _Optional[int] = ..., largest_component: _Optional[int] = ..., band_pairs: _Optional[int] = ..., backend: _Optional[str] = ..., seconds: _Optional[float] = ...) -> None: ...
 
 class RedactRequest(_message.Message):
-    __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "container_hint", "output", "priority", "fairness_key", "deadline_s", "required_features")
-    JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("file_ref", "source", "audio_stream_index", "intervals", "style", "fade_ms", "deadline_s", "required_features", "bitrate_kbps", "copy_video")
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
     INTERVALS_FIELD_NUMBER: _ClassVar[int]
     STYLE_FIELD_NUMBER: _ClassVar[int]
     FADE_MS_FIELD_NUMBER: _ClassVar[int]
-    CONTAINER_HINT_FIELD_NUMBER: _ClassVar[int]
-    OUTPUT_FIELD_NUMBER: _ClassVar[int]
-    PRIORITY_FIELD_NUMBER: _ClassVar[int]
-    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
     DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
-    job_id: str
+    BITRATE_KBPS_FIELD_NUMBER: _ClassVar[int]
+    COPY_VIDEO_FIELD_NUMBER: _ClassVar[int]
     file_ref: str
     source: Source
     audio_stream_index: int
     intervals: _containers.RepeatedCompositeFieldContainer[TimeSpan]
     style: RedactStyle
     fade_ms: int
-    container_hint: str
-    output: S3Object
-    priority: Priority
-    fairness_key: bytes
     deadline_s: int
     required_features: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., intervals: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ..., style: _Optional[_Union[RedactStyle, str]] = ..., fade_ms: _Optional[int] = ..., container_hint: _Optional[str] = ..., output: _Optional[_Union[S3Object, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+    bitrate_kbps: int
+    copy_video: bool
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., intervals: _Optional[_Iterable[_Union[TimeSpan, _Mapping]]] = ..., style: _Optional[_Union[RedactStyle, str]] = ..., fade_ms: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., bitrate_kbps: _Optional[int] = ..., copy_video: _Optional[bool] = ...) -> None: ...
 
-class RedactResult(_message.Message):
-    __slots__ = ("object_key", "bytes", "duration_s", "sha256")
-    OBJECT_KEY_FIELD_NUMBER: _ClassVar[int]
-    BYTES_FIELD_NUMBER: _ClassVar[int]
+class AlignRequest(_message.Message):
+    __slots__ = ("source", "audio_stream_index", "span", "text", "language", "priority", "fairness_key", "required_features")
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
+    SPAN_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    FAIRNESS_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    source: Source
+    audio_stream_index: int
+    span: TimeSpan
+    text: str
+    language: str
+    priority: Priority
+    fairness_key: bytes
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., span: _Optional[_Union[TimeSpan, _Mapping]] = ..., text: _Optional[str] = ..., language: _Optional[str] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class AlignResponse(_message.Message):
+    __slots__ = ("words", "provenance")
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    words: _containers.RepeatedCompositeFieldContainer[Word]
+    provenance: Provenance
+    def __init__(self, words: _Optional[_Iterable[_Union[Word, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ...) -> None: ...
+
+class ProbeRequest(_message.Message):
+    __slots__ = ("file_ref", "source", "deadline_s", "required_features")
+    FILE_REF_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    file_ref: str
+    source: Source
+    deadline_s: int
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class MediaStream(_message.Message):
+    __slots__ = ("kind", "codec", "sample_rate", "channels", "index", "bits_per_sample", "width", "height", "frame_rate", "frame_count", "duration_s", "bit_rate", "is_default", "tags")
+    class TagsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    CODEC_FIELD_NUMBER: _ClassVar[int]
+    SAMPLE_RATE_FIELD_NUMBER: _ClassVar[int]
+    CHANNELS_FIELD_NUMBER: _ClassVar[int]
+    INDEX_FIELD_NUMBER: _ClassVar[int]
+    BITS_PER_SAMPLE_FIELD_NUMBER: _ClassVar[int]
+    WIDTH_FIELD_NUMBER: _ClassVar[int]
+    HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    FRAME_RATE_FIELD_NUMBER: _ClassVar[int]
+    FRAME_COUNT_FIELD_NUMBER: _ClassVar[int]
     DURATION_S_FIELD_NUMBER: _ClassVar[int]
-    SHA256_FIELD_NUMBER: _ClassVar[int]
-    object_key: str
-    bytes: int
+    BIT_RATE_FIELD_NUMBER: _ClassVar[int]
+    IS_DEFAULT_FIELD_NUMBER: _ClassVar[int]
+    TAGS_FIELD_NUMBER: _ClassVar[int]
+    kind: MediaStreamKind
+    codec: str
+    sample_rate: int
+    channels: int
+    index: int
+    bits_per_sample: int
+    width: int
+    height: int
+    frame_rate: float
+    frame_count: int
     duration_s: float
+    bit_rate: int
+    is_default: bool
+    tags: _containers.ScalarMap[str, str]
+    def __init__(self, kind: _Optional[_Union[MediaStreamKind, str]] = ..., codec: _Optional[str] = ..., sample_rate: _Optional[int] = ..., channels: _Optional[int] = ..., index: _Optional[int] = ..., bits_per_sample: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., frame_rate: _Optional[float] = ..., frame_count: _Optional[int] = ..., duration_s: _Optional[float] = ..., bit_rate: _Optional[int] = ..., is_default: _Optional[bool] = ..., tags: _Optional[_Mapping[str, str]] = ...) -> None: ...
+
+class ProbeResponse(_message.Message):
+    __slots__ = ("format_name", "major_brand", "duration_s", "streams", "format_long_name", "bit_rate", "tags")
+    class TagsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    FORMAT_NAME_FIELD_NUMBER: _ClassVar[int]
+    MAJOR_BRAND_FIELD_NUMBER: _ClassVar[int]
+    DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    STREAMS_FIELD_NUMBER: _ClassVar[int]
+    FORMAT_LONG_NAME_FIELD_NUMBER: _ClassVar[int]
+    BIT_RATE_FIELD_NUMBER: _ClassVar[int]
+    TAGS_FIELD_NUMBER: _ClassVar[int]
+    format_name: str
+    major_brand: str
+    duration_s: float
+    streams: _containers.RepeatedCompositeFieldContainer[MediaStream]
+    format_long_name: str
+    bit_rate: int
+    tags: _containers.ScalarMap[str, str]
+    def __init__(self, format_name: _Optional[str] = ..., major_brand: _Optional[str] = ..., duration_s: _Optional[float] = ..., streams: _Optional[_Iterable[_Union[MediaStream, _Mapping]]] = ..., format_long_name: _Optional[str] = ..., bit_rate: _Optional[int] = ..., tags: _Optional[_Mapping[str, str]] = ...) -> None: ...
+
+class ThumbnailRequest(_message.Message):
+    __slots__ = ("file_ref", "source", "seek_s", "sample_fps", "candidate_frames", "black_percent", "max_dimension", "quality", "deadline_s", "required_features")
+    FILE_REF_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    SEEK_S_FIELD_NUMBER: _ClassVar[int]
+    SAMPLE_FPS_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_FRAMES_FIELD_NUMBER: _ClassVar[int]
+    BLACK_PERCENT_FIELD_NUMBER: _ClassVar[int]
+    MAX_DIMENSION_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    file_ref: str
+    source: Source
+    seek_s: float
+    sample_fps: int
+    candidate_frames: int
+    black_percent: int
+    max_dimension: int
+    quality: int
+    deadline_s: int
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., seek_s: _Optional[float] = ..., sample_fps: _Optional[int] = ..., candidate_frames: _Optional[int] = ..., black_percent: _Optional[int] = ..., max_dimension: _Optional[int] = ..., quality: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ThumbnailResponse(_message.Message):
+    __slots__ = ("webp",)
+    WEBP_FIELD_NUMBER: _ClassVar[int]
+    webp: bytes
+    def __init__(self, webp: _Optional[bytes] = ...) -> None: ...
+
+class RenderRequest(_message.Message):
+    __slots__ = ("file_ref", "source", "audio_stream_index", "bitrate_kbps", "deadline_s", "required_features", "kind", "audio_format", "subtitle_container", "subtitles")
+    FILE_REF_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
+    BITRATE_KBPS_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_FORMAT_FIELD_NUMBER: _ClassVar[int]
+    SUBTITLE_CONTAINER_FIELD_NUMBER: _ClassVar[int]
+    SUBTITLES_FIELD_NUMBER: _ClassVar[int]
+    file_ref: str
+    source: Source
+    audio_stream_index: int
+    bitrate_kbps: int
+    deadline_s: int
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    kind: RenderKind
+    audio_format: AudioExportFormat
+    subtitle_container: SubtitleContainer
+    subtitles: bytes
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., bitrate_kbps: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., kind: _Optional[_Union[RenderKind, str]] = ..., audio_format: _Optional[_Union[AudioExportFormat, str]] = ..., subtitle_container: _Optional[_Union[SubtitleContainer, str]] = ..., subtitles: _Optional[bytes] = ...) -> None: ...
+
+class StitchRequest(_message.Message):
+    __slots__ = ("parts", "extension", "deadline_s", "required_features")
+    PARTS_FIELD_NUMBER: _ClassVar[int]
+    EXTENSION_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    parts: _containers.RepeatedCompositeFieldContainer[Source]
+    extension: str
+    deadline_s: int
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, parts: _Optional[_Iterable[_Union[Source, _Mapping]]] = ..., extension: _Optional[str] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class WaveformRequest(_message.Message):
+    __slots__ = ("file_ref", "source", "audio_stream_index", "deadline_s", "required_features")
+    FILE_REF_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_STREAM_INDEX_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    file_ref: str
+    source: Source
+    audio_stream_index: int
+    deadline_s: int
+    required_features: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class WaveformResponse(_message.Message):
+    __slots__ = ("waveform", "audio_duration_s")
+    class WaveformEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: WaveformResolution
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[WaveformResolution, _Mapping]] = ...) -> None: ...
+    WAVEFORM_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    waveform: _containers.MessageMap[str, WaveformResolution]
+    audio_duration_s: float
+    def __init__(self, waveform: _Optional[_Mapping[str, WaveformResolution]] = ..., audio_duration_s: _Optional[float] = ...) -> None: ...
+
+class RenderResponse(_message.Message):
+    __slots__ = ("data", "last", "bytes", "sha256", "extension", "content_type")
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    LAST_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    EXTENSION_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    last: bool
+    bytes: int
     sha256: str
-    def __init__(self, object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., duration_s: _Optional[float] = ..., sha256: _Optional[str] = ...) -> None: ...
+    extension: str
+    content_type: str
+    def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., extension: _Optional[str] = ..., content_type: _Optional[str] = ...) -> None: ...
+
+class StitchResponse(_message.Message):
+    __slots__ = ("data", "last", "bytes", "sha256")
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    LAST_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    last: bool
+    bytes: int
+    sha256: str
+    def __init__(self, data: _Optional[bytes] = ..., last: _Optional[bool] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ...) -> None: ...
 
 class CapacityRequest(_message.Message):
     __slots__ = ()

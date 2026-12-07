@@ -73,7 +73,7 @@ Record audio directly in your browser:
 
 ![Add Media dialog with the Record Audio tab](/img/screenshots/upload/03-add-media-modal-tabs-overview.png)
 
-The dialog is a short stepper. After the file, you can add tags and collections, choose options and the expected speaker range, then check everything on the **Review** step before you click **Upload**.
+The dialog is a short stepper. After the file, you can add tags and collections, choose options, then check everything on the **Review** step before you click **Upload**.
 
 ![Add Media dialog on the Review step with a file chosen](/img/screenshots/upload/04-add-media-review-step.png)
 
@@ -251,7 +251,6 @@ The default BLUF summary includes:
 - **Check the transcription model** - some cloud models return text only or segment timing only; a speaker change inside a segment is then not detected
 - **Check the engine's models** - when speakers are detected on this server (the full image), the engine needs its model sets; run `./scripts/download-models.sh` if they are missing
 - **Clear audio** - speakers need distinct voices
-- **Adjust MIN/MAX speakers** - honoured by pyannote.ai, the PyAnnote engine and some cloud providers; this server's default engine counts speakers itself and ignores them
 - **Manual editing** - edit speaker labels manually if needed
 
 ## Next Steps

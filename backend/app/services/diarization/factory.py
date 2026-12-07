@@ -127,9 +127,7 @@ def _adapter_for_config(cfg: UserASRSettings | None) -> DiarizationProvider:
             "Speaker-detection config %s cannot be built (%s)", cfg.uuid, type(exc).__name__
         )
         raise DiarizerConfigUnusableError() from exc
-    return ASRDiarizationAdapter(
-        asr_provider, model_name=model, speaker_hints=caps["speaker_count_hints"]
-    )
+    return ASRDiarizationAdapter(asr_provider, model_name=model)
 
 
 class DiarizationProviderFactory:

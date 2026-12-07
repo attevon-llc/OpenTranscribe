@@ -10,18 +10,14 @@ from typing import Any
 
 from app.core.local_asr_catalog import provider_model_dicts
 
-# Two capability fields every provider entry carries (a model entry overrides where it
-# differs), both filled from what the provider MODULE does, never from vendor docs:
+# Every provider entry carries ``timestamp_granularity`` (a model entry overrides where it
+# differs), filled from what the provider MODULE does, never from vendor docs: ``word``
+# (per-word times), ``segment`` (segment times only) or ``none`` (text with no usable times,
+# so speakers cannot be assigned to it).
+# ``tests/unit/test_asr_catalog_timestamp_granularity.py`` feeds each parser a fixture
+# response and fails when the parsed result cannot honour the declared value.
 #
-# - ``speaker_count_hints``: which of min/max/num speakers the module actually sends.
-#   ``tests/unit/test_asr_catalog_speaker_hints.py`` derives the set from each module's
-#   source and fails on a mismatch.
-# - ``timestamp_granularity``: ``word`` (per-word times), ``segment`` (segment times only)
-#   or ``none`` (text with no usable times, so speakers cannot be assigned to it).
-#   ``tests/unit/test_asr_catalog_timestamp_granularity.py`` feeds each parser a fixture
-#   response and fails when the parsed result cannot honour the declared value.
-#
-# ``services/pipeline_plan.py`` reads both to decide how speaker turns reach the text.
+# ``services/pipeline_plan.py`` reads it to decide how speaker turns reach the text.
 ASR_PROVIDER_CATALOG: dict = {
     "local": {
         "id": "local",
@@ -30,8 +26,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": True,
-        # The widest set; pipeline_plan resolves the real one per deployment.
-        "speaker_count_hints": ["min", "max", "num"],
         "timestamp_granularity": "word",
         "supports_vocabulary": True,
         "supports_translation": True,
@@ -48,7 +42,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": True,
-        "speaker_count_hints": [],
         "timestamp_granularity": "word",
         "supports_vocabulary": True,
         "supports_translation": False,
@@ -98,7 +91,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": True,
-        "speaker_count_hints": ["min", "max", "num"],
         "timestamp_granularity": "word",
         "supports_vocabulary": True,
         "supports_translation": False,
@@ -135,7 +127,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": False,
-        "speaker_count_hints": [],
         # gpt-4o-transcribe / gpt-4o-mini-transcribe (and any model not listed) are asked
         # for "json", which carries no times; the parser makes one 0.0/0.0 segment.
         "timestamp_granularity": "none",
@@ -186,7 +177,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": True,
-        "speaker_count_hints": ["min", "max"],
         "timestamp_granularity": "word",
         "supports_vocabulary": False,
         "supports_translation": False,
@@ -229,7 +219,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": True,
         "supports_custom_url": False,
         "supports_diarization": True,
-        "speaker_count_hints": [],
         # Word times are parsed only when the SDK fills NBest[0].Words, which is never
         # explicitly requested; treated as segment until a live response proves otherwise.
         "timestamp_granularity": "segment",
@@ -267,7 +256,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": True,
         "supports_custom_url": False,
         "supports_diarization": True,
-        "speaker_count_hints": ["max"],
         "timestamp_granularity": "word",
         "supports_vocabulary": True,
         "supports_translation": False,
@@ -315,7 +303,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": True,
-        "speaker_count_hints": [],
         "timestamp_granularity": "word",
         "supports_vocabulary": True,
         "supports_translation": False,
@@ -348,7 +335,6 @@ ASR_PROVIDER_CATALOG: dict = {
         # would resurface #594 under a different vendor.
         "supports_custom_url": True,
         "supports_diarization": True,
-        "speaker_count_hints": [],
         "timestamp_granularity": "word",
         "supports_vocabulary": True,
         "supports_translation": False,
@@ -376,7 +362,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": True,
         "supports_diarization": False,
-        "speaker_count_hints": [],
         "timestamp_granularity": "word",
         "supports_vocabulary": False,
         "supports_translation": False,
@@ -406,7 +391,6 @@ ASR_PROVIDER_CATALOG: dict = {
         "requires_region": False,
         "supports_custom_url": False,
         "supports_diarization": True,
-        "speaker_count_hints": ["min", "max", "num"],
         "timestamp_granularity": "word",
         "supports_vocabulary": False,
         "supports_translation": False,
@@ -449,6 +433,5 @@ def _capabilities(provider_entry: dict, model_entry: dict | None) -> dict:
         "language_support": model.get("language_support", "multilingual"),
         "languages": model.get("languages"),
         "supports_diarization": bool(pick("supports_diarization", False)),
-        "speaker_count_hints": list(pick("speaker_count_hints", [])),
         "timestamp_granularity": pick("timestamp_granularity", "none"),
     }

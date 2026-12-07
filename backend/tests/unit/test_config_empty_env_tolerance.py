@@ -13,7 +13,7 @@ crash class, not bool.
 field's plain Python default applies — no per-field workaround needed. This file proves that
 holds for a representative sample of field TYPES (bool, int, float, `int | None`) and that a
 genuinely malformed (non-empty) value still raises loudly, which is a deliberate, retained
-contract (see ``NUM_SPEAKERS`` in ``config.py``), not a gap this fix should paper over.
+contract, not a gap this fix should paper over.
 """
 
 from __future__ import annotations
@@ -47,9 +47,7 @@ _REPRESENTATIVE_FIELDS = [
     ("PKI_REVOCATION_SOFT_FAIL", "False"),  # bool | None, resolved post-construction
     ("SMTP_PORT", "587"),  # plain int
     ("PBKDF2_ITERATIONS", "210000"),  # plain int
-    ("MAX_SPEAKERS", "20"),  # plain int
     ("SEARCH_HYBRID_MIN_SCORE", "0.005"),  # plain float
-    ("NUM_SPEAKERS", "None"),  # int | None
     ("MAX_UPLOAD_BYTES", str(15 * 1024 * 1024 * 1024)),  # int | None, field_validator normalized
 ]
 
@@ -201,5 +199,5 @@ def test_malformed_non_empty_value_still_raises(run_in_clean_process, tmp_path) 
             "from app.core.config import Settings; Settings()",
             UPLOAD_DIR=str(tmp_path / "up"),
             TEMP_DIR=str(tmp_path / "tmp"),
-            NUM_SPEAKERS="20 # comment",
+            SMTP_PORT="587 # comment",
         )

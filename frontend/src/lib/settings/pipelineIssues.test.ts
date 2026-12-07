@@ -34,7 +34,6 @@ describe('PIPELINE_ISSUE_CODES', () => {
         'pyannote_key_missing',
         'segment_timing_only',
         'source_locked',
-        'speaker_hints_ignored',
         'voiceprints_disabled',
       ].sort()
     );

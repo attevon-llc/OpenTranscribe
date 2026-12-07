@@ -144,7 +144,7 @@ def test_reprocess_rejects_disable_diarization_for_stages_that_cannot_honour_it(
     assert rediarize_calls == []
 
 
-def test_bulk_full_reprocess_forwards_speaker_range_and_disable_diarization(
+def test_bulk_full_reprocess_forwards_disable_diarization(
     client, user_token_headers, normal_user, db_session, dispatch_calls
 ):
     media_file = _make_file(db_session, normal_user)
@@ -154,9 +154,6 @@ def test_bulk_full_reprocess_forwards_speaker_range_and_disable_diarization(
         json={
             "file_uuids": [str(media_file.uuid)],
             "action": "reprocess",
-            "min_speakers": 2,
-            "max_speakers": 4,
-            "num_speakers": 3,
             "disable_diarization": True,
         },
     )
@@ -164,7 +161,6 @@ def test_bulk_full_reprocess_forwards_speaker_range_and_disable_diarization(
     assert response.json()[0]["success"] is True
     assert len(dispatch_calls) == 1
     call = dispatch_calls[0]
-    assert (call["min_speakers"], call["max_speakers"], call["num_speakers"]) == (2, 4, 3)
     assert call["disable_diarization"] is True
 
 
@@ -179,12 +175,11 @@ def test_bulk_selective_reprocess_forwards_disable_diarization(
             "file_uuids": [str(media_file.uuid)],
             "action": "reprocess",
             "stages": ["transcription"],
-            "min_speakers": 3,
             "disable_diarization": True,
         },
     )
     assert response.status_code == status.HTTP_200_OK
-    assert [(c["min_speakers"], c["disable_diarization"]) for c in dispatch_calls] == [(3, True)]
+    assert [c["disable_diarization"] for c in dispatch_calls] == [True]
 
 
 def test_bulk_rejects_disable_diarization_on_other_actions(
@@ -222,17 +217,18 @@ def test_bulk_rejects_disable_diarization_for_rediarize_only(
     assert rediarize_calls == []
 
 
-def test_selective_rediarize_still_forwards_the_speaker_range(
+def test_selective_rediarize_dispatches_without_any_speaker_count(
     client, user_token_headers, normal_user, db_session, rediarize_calls
 ):
     media_file = _make_file(db_session, normal_user)
     response = client.post(
         f"/api/files/{media_file.uuid}/reprocess",
         headers=user_token_headers,
-        json={"stages": ["rediarize"], "min_speakers": 3, "max_speakers": 5},
+        json={"stages": ["rediarize"]},
     )
     assert response.status_code == status.HTTP_200_OK
-    assert [(k["min_speakers"], k["max_speakers"]) for _, k in rediarize_calls] == [(3, 5)]
+    assert len(rediarize_calls) == 1
+    assert not {k for k in rediarize_calls[0][1] if k.endswith("_speakers")}
 
 
 # ---------------------------------------------------------------------------
@@ -265,14 +261,9 @@ def test_prepare_records_the_request_on_the_row(client, user_token_headers, db_s
     file_id = _prepare(
         client,
         user_token_headers,
-        min_speakers=2,
-        max_speakers=6,
-        num_speakers=4,
         disable_diarization=True,
     )
     row = db_session.query(MediaFile).filter(MediaFile.uuid == file_id).one()
-    assert (row.requested_min_speakers, row.requested_max_speakers) == (2, 6)
-    assert row.requested_num_speakers == 4
     assert row.requested_disable_diarization is True
 
 
@@ -282,8 +273,6 @@ def test_complete_dispatches_what_prepare_recorded(
     file_id = _prepare(
         client,
         user_token_headers,
-        min_speakers=2,
-        max_speakers=6,
         disable_diarization=True,
     )
     response = client.post(
@@ -292,27 +281,23 @@ def test_complete_dispatches_what_prepare_recorded(
     assert response.status_code == status.HTTP_200_OK, response.text
     assert len(pipeline_stages) == 1
     stage = pipeline_stages[0]
-    assert (stage["min_speakers"], stage["max_speakers"]) == (2, 6)
     assert stage["pipeline_plan"]["diarization"]["engine"] == "off"
 
 
 def test_complete_with_disable_diarization_dispatches_it(
     client, user_token_headers, db_session, pipeline_stages, complete_seams
 ):
-    file_id = _prepare(client, user_token_headers, min_speakers=2)
+    file_id = _prepare(client, user_token_headers)
     response = client.post(
         "/api/files/complete",
         headers=user_token_headers,
-        json={"file_id": file_id, "disable_diarization": True, "min_speakers": 3},
+        json={"file_id": file_id, "disable_diarization": True},
     )
     assert response.status_code == status.HTTP_200_OK, response.text
     assert len(pipeline_stages) == 1
     stage = pipeline_stages[0]
-    # /complete repeats the range, so its value wins over what /prepare recorded.
-    assert stage["min_speakers"] == 3
     assert stage["pipeline_plan"]["diarization"]["engine"] == "off"
     row = db_session.query(MediaFile).filter(MediaFile.uuid == file_id).one()
-    assert row.requested_min_speakers == 3
     assert row.requested_disable_diarization is True
 
 

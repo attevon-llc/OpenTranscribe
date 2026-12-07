@@ -14,12 +14,22 @@
 import axiosInstance from '$lib/axios';
 
 /**
- * What a media stream URL serves: the original, an H.264/AAC transcode of a video no browser
- * decodes ('transcoded'), a playable copy of an audio original no browser decodes ('converted'),
- * the audio track of a video ('audio_only'), or the original because the transcoder is not
- * reachable ('unavailable': the player says so and offers the download). Null for thumbnails.
+ * What a media stream URL serves: the original, the original's own picture re-wrapped as HLS
+ * with its sound re-encoded ('remuxed': the browser must decode that picture itself), an
+ * H.264/AAC transcode of a video no browser decodes ('transcoded'), a playable copy of an audio
+ * original no browser decodes ('converted'), the audio track of a video ('audio_only'), the
+ * original because the transcoder is not reachable ('unavailable': the player says so and offers
+ * the download), or the copy whose redacted passages are muted or toned over ('redacted').
+ * Null for thumbnails.
  */
-export type PlaybackMode = 'original' | 'transcoded' | 'converted' | 'audio_only' | 'unavailable';
+export type PlaybackMode =
+  | 'original'
+  | 'remuxed'
+  | 'transcoded'
+  | 'converted'
+  | 'audio_only'
+  | 'unavailable'
+  | 'redacted';
 
 /** `progressive` is a presigned object URL; `hls` is a playback session's playlist URL. */
 export type PlaybackDelivery = 'progressive' | 'hls';
@@ -39,10 +49,34 @@ interface StreamUrlResponse {
   is_public: boolean;
 }
 
+/** The 202 a stream URL request gets while the redacted copy renders. */
+interface PreparingResponse {
+  status: 'preparing';
+  forced: boolean;
+  retry_after: number;
+}
+
+/**
+ * The redacted copy is still rendering. `forced` is the administrator's mask: playback is
+ * blocked until it is ready. Otherwise it is the reader's own opt-in and the original can be
+ * played instead (`getMediaStreamUrl(..., { redact: false })`, the owner's audited reveal).
+ */
+export class MediaPreparingError extends Error {
+  constructor(readonly forced: boolean) {
+    super('The redacted media is still being prepared');
+    this.name = 'MediaPreparingError';
+  }
+}
+
+// How long to wait for the redacted copy before handing the choice to the reader.
+const PREPARING_POLL_LIMIT = 20;
+
 interface PlaybackSessionResponse {
   url: string;
   playback: PlaybackMode;
   delivery: 'hls';
+  /** RFC 6381 type of what the session streams (a remuxed picture), for the client check. */
+  mime?: string | null;
   expires_in: number;
 }
 
@@ -93,23 +127,25 @@ function getCacheKey(fileId: string, mediaType: MediaType): string {
  */
 export async function getMediaStreamUrl(
   fileId: string,
-  mediaType: MediaType = 'video'
+  mediaType: MediaType = 'video',
+  options: { redact?: boolean } = {}
 ): Promise<string> {
+  const redact = options.redact ?? true;
   const cacheKey = getCacheKey(fileId, mediaType);
   const cached = urlCache.get(cacheKey);
   const now = Date.now();
 
   // Return cached URL if not expired (with safety buffer)
-  if (cached && cached.expiresAt > now + EXPIRY_BUFFER_MS) {
+  if (redact && cached && cached.expiresAt > now + EXPIRY_BUFFER_MS) {
     return cached.url;
   }
 
   // Fetch new presigned URL from backend
-  const response = await axiosInstance.get<StreamUrlResponse>(`/files/${fileId}/stream-url`, {
-    params: { media_type: mediaType },
-  });
-
-  const { url, expires_in, content_type, playback, delivery, mime } = response.data;
+  const { url, expires_in, content_type, playback, delivery, mime } = await requestStreamUrl(
+    fileId,
+    mediaType,
+    redact
+  );
 
   // Cache with expiration timestamp
   urlCache.set(cacheKey, {
@@ -122,6 +158,24 @@ export async function getMediaStreamUrl(
   });
 
   return url;
+}
+
+/** One stream-URL request, waiting out the 202 the redacted copy answers with while it renders. */
+async function requestStreamUrl(
+  fileId: string,
+  mediaType: MediaType,
+  redact: boolean
+): Promise<StreamUrlResponse> {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await axiosInstance.get<StreamUrlResponse | PreparingResponse>(
+      `/files/${fileId}/stream-url`,
+      { params: redact ? { media_type: mediaType } : { media_type: mediaType, redact: false } }
+    );
+    if (response.status !== 202) return response.data as StreamUrlResponse;
+    const pending = response.data as PreparingResponse;
+    if (attempt + 1 >= PREPARING_POLL_LIMIT) throw new MediaPreparingError(pending.forced);
+    await new Promise((resolve) => setTimeout(resolve, Math.max(1, pending.retry_after) * 1000));
+  }
 }
 
 /**
@@ -155,7 +209,7 @@ export async function openPlaybackSession(
     contentType: '',
     playback: data.playback,
     delivery: data.delivery,
-    mime: null,
+    mime: data.mime ?? null,
   });
   return data.url;
 }

@@ -95,9 +95,6 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 | `DIARIZATION_MODEL` | PyAnnote diarization model | `pyannote/speaker-diarization-community-1` |
 | `BATCH_SIZE` | Transcription batch size: `auto` or an integer (reduce if low on GPU memory) | `auto` |
 | `COMPUTE_TYPE` | Computation precision: `auto`, `float16`, `float32` or `int8` | `auto` |
-| `MIN_SPEAKERS` | Minimum number of speakers to detect | `1` |
-| `MAX_SPEAKERS` | Maximum number of speakers to detect (can be 50+ for large events) | `20` |
-| `NUM_SPEAKERS` | Force an exact speaker count, overriding the min/max range | (empty) |
 | `MODEL_CACHE_DIR` | Host directory to cache downloaded models | `./models` |
 | `DEPLOYMENT_MODE` | `full` or `lite` (`lite` = GPU-free, cloud ASR) | `full` |
 
@@ -120,7 +117,7 @@ No HuggingFace account or token is needed: every model the engine provisions is 
 #### Troubleshooting AI Processing
 - **High GPU Memory Usage**: Try reducing `BATCH_SIZE` or changing `COMPUTE_TYPE` to `int8`
 - **Slow Processing**: Consider using a smaller model like `medium` or `small`
-- **Speaker Identification Issues**: Adjust `MIN_SPEAKERS` and `MAX_SPEAKERS` if you know the approximate speaker count (no hard limit - can be set to 50+ for large conferences)
+- **Speaker Identification Issues**: diarization detects the number of speakers itself (no limit); poor audio or very similar voices are the usual cause of merged or split speakers
 
 #### AI/ML References
 - [WhisperX GitHub Repository](https://github.com/m-bain/whisperX)

@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from collections.abc import Iterable
 
 from app.services.asr.base import ASRProvider
 from app.services.asr.base import normalize_speaker_label
@@ -93,15 +92,12 @@ class ASRDiarizationAdapter(DiarizationProvider):
         asr_provider: ASRProvider,
         *,
         model_name: str = "",
-        speaker_hints: Iterable[str] = (),
     ) -> None:
         """Wrap a cloud ASR provider that returns speakers.
 
         Args:
             asr_provider: A provider built from a saved configuration.
             model_name: The configured model, reported as the diarization model.
-            speaker_hints: Which of min/max/num the provider module sends (catalog
-                ``speaker_count_hints``).
 
         Raises:
             DiarizerConfigUnusableError: The provider is local or returns no speakers.
@@ -110,7 +106,6 @@ class ASRDiarizationAdapter(DiarizationProvider):
             raise DiarizerConfigUnusableError()
         self._asr = asr_provider
         self._model_name = model_name
-        self._speaker_hints = frozenset(speaker_hints)
 
     @property
     def provider_name(self) -> str:
@@ -119,9 +114,6 @@ class ASRDiarizationAdapter(DiarizationProvider):
     @property
     def model_name(self) -> str:
         return self._model_name
-
-    def supports_speaker_count(self) -> bool:
-        return bool(self._speaker_hints)
 
     def validate_connection(self) -> tuple[bool, str, float]:
         return self._asr.validate_connection()
@@ -140,9 +132,6 @@ class ASRDiarizationAdapter(DiarizationProvider):
         """
         request = ASRConfig(
             language="auto",
-            min_speakers=config.min_speakers,
-            max_speakers=config.max_speakers,
-            num_speakers=config.num_speakers,
             enable_diarization=True,
             translate_to_english=False,
             vocabulary=None,

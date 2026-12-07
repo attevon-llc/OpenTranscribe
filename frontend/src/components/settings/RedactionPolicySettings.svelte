@@ -71,7 +71,9 @@
   {:else}
     <div class="settings-form">
       <p class="intro-desc">{$t('settings.redactionPolicy.description')}</p>
-      <p class="intro-desc scope-note">{$t('settings.contentRedaction.scopeNote')}</p>
+      <p class="intro-desc scope-note">
+        {$t(policy.force_mask_audio ? 'settings.contentRedaction.scopeNoteAudio' : 'settings.contentRedaction.scopeNote')}
+      </p>
 
       <div class="settings-section">
         <h3 class="section-title">{$t('settings.redactionPolicy.forceCategoriesTitle')}</h3>
@@ -130,6 +132,14 @@
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.forceRedactBeforeLlmHelp')}</p>
+
+        <div class="setting-row" style="margin-top: var(--space-3);">
+          <div class="toggle-label">
+            <Toggle id="redactionpolicysettings-toggle-7" checked={policy.force_mask_audio} onchange={(v) => { if (policy) policy.force_mask_audio = v; }} />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-7">{$t('settings.redactionPolicy.forceMaskAudio')}</label>
+          </div>
+        </div>
+        <p class="field-desc">{$t('settings.redactionPolicy.forceMaskAudioHelp')}</p>
       </div>
 
       <div class="settings-section">

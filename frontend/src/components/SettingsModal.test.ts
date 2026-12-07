@@ -729,11 +729,9 @@ it('keeps the modal heading the first .section-title in the content area', async
 
 it('passes the unsaved flag of a child form up to the section row', async () => {
   const { container } = await openAs('user', 'speaker-identification');
-  await waitFor(() =>
-    expect(container.querySelector('#diarization-source, #speaker-behavior')).not.toBeNull()
-  );
-  const select = container.querySelector('#speaker-behavior') as HTMLSelectElement;
-  await fireEvent.change(select, { target: { value: 'use_custom' } });
+  await waitFor(() => expect(container.querySelector('#diarization-source')).not.toBeNull());
+  const select = container.querySelector('#diarization-source') as HTMLSelectElement;
+  await fireEvent.change(select, { target: { value: 'off' } });
   await waitFor(() =>
     expect(
       navItem(container, 'settings.speakerIdentification.title')?.classList.contains('dirty')

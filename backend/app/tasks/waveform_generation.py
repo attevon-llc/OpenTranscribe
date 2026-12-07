@@ -6,17 +6,16 @@ for media files, including both individual files and bulk operations.
 """
 
 import logging
-import os
 from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
+from app.engine_client import media as engine_media
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.minio_service import download_file
-from app.tasks.transcription.waveform_generator import WaveformGenerator
-from app.utils.temp_file_utils import temp_file_context
+from app.services.minio_service import get_internal_presigned_url
+from app.tasks.transcription.waveform_peaks import draw_waveform
 
 logger = logging.getLogger(__name__)
 
@@ -117,35 +116,27 @@ def _generate_waveform_for_file(file_id: int, storage_path: str, filename: str) 
         True if successful, False otherwise
     """
     try:
-        # Download file from MinIO
-        file_data, _, _ = download_file(storage_path)
-
-        # Extract file extension for temporary file
-        file_ext = os.path.splitext(filename)[1] or ".tmp"
-
-        with temp_file_context(file_data, suffix=file_ext) as temp_file_path:
-            # Generate waveform data
-            with session_scope() as db:
-                audio_stream_index = (
-                    db.query(MediaFile.audio_stream_index).filter(MediaFile.id == file_id).scalar()
-                )
-            waveform_generator = WaveformGenerator(audio_stream_index=audio_stream_index)
-            waveform_data = waveform_generator.generate_waveform_data(temp_file_path)
-
-            if waveform_data:
-                # Save to database
-                with session_scope() as db:
-                    media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-                    if media_file:
-                        media_file.waveform_data = waveform_data
-                        db.commit()
-                        return True
-
+        with session_scope() as db:
+            audio_stream_index = (
+                db.query(MediaFile.audio_stream_index).filter(MediaFile.id == file_id).scalar()
+            )
+        waveform_data = draw_waveform(
+            engine_media.presigned_source(get_internal_presigned_url(storage_path, expires=3600)),
+            audio_stream_index=audio_stream_index,
+        )
+        if not waveform_data:
             return False
+        with session_scope() as db:
+            media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+            if not media_file:
+                return False
+            media_file.waveform_data = waveform_data
+            db.commit()
+        return True
 
     except Exception:
         # The caller counts False as an error; the traceback is what tells an operator why.
-        logger.exception(f"Error generating waveform for file {file_id}")
+        logger.exception(f"Error generating waveform for file {file_id} ({filename})")
         return False
 
 

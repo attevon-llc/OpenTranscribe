@@ -81,6 +81,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY engine/ engine/
+# ot-engine-audio's build script reads the pinned FFmpeg version from here.
+COPY backend/docker/ffmpeg.sh backend/docker/ffmpeg.sh
 WORKDIR /src/engine
 # The registry and git caches are BuildKit cache mounts: they speed a rebuild and never enter
 # an image layer. The target dir is a cache mount too, so the binary is copied out in the same
@@ -166,6 +168,8 @@ COPY --from=build /out/ot-engine /usr/local/bin/ot-engine
 # owner when it is first created; without it the volume is root-owned and the non-root engine
 # cannot write it (docker-compose.engine.yml).
 RUN install -d -o 1000 -g 999 -m 0700 /var/lib/ot-engine/spool
+# The playback cache (playback.cache_dir, the `playback_cache` volume): the same reason.
+RUN install -d -o 1000 -g 999 -m 0700 /scratch/playback
 
 # Which local clone, branch and commit replaced a crate's committed patches ("" = every patched
 # crate from crates.io plus engine/upstream/patches, as engine/upstream/pins.toml lists them).

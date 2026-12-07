@@ -193,34 +193,11 @@ def test_succeeds_on_nth_poll(tmp_path):
 # ── 4. Job body construction ─────────────────────────────────────────────────────────
 
 
-def test_job_body_num_speakers(tmp_path):
-    config = DiarizeConfig(num_speakers=3, min_speakers=1, max_speakers=20)
-    _, job_capture = _run_diarize(tmp_path, config=config)
+def test_job_body_has_no_speaker_count_option(tmp_path):
+    """pyannote.ai finds any number of speakers itself: the request names no count or range."""
+    _, job_capture = _run_diarize(tmp_path, config=DiarizeConfig())
     body = job_capture["body"]
-    assert body["numSpeakers"] == 3
-    assert "minSpeakers" not in body
-    assert "maxSpeakers" not in body
-    assert body["transcription"] is False
-
-
-def test_job_body_min_max_speakers(tmp_path):
-    config = DiarizeConfig(num_speakers=None, min_speakers=2, max_speakers=6)
-    _, job_capture = _run_diarize(tmp_path, config=config)
-    body = job_capture["body"]
-    assert "numSpeakers" not in body
-    assert body["minSpeakers"] == 2
-    assert body["maxSpeakers"] == 6
-
-
-def test_job_body_library_defaults(tmp_path):
-    # DiarizeConfig()'s defaults are min_speakers=1, max_speakers=20, num_speakers=None.
-    # min_speakers=1 is not > 1 -> minSpeakers absent; max_speakers=20 is < 50 -> present.
-    config = DiarizeConfig()
-    _, job_capture = _run_diarize(tmp_path, config=config)
-    body = job_capture["body"]
-    assert "numSpeakers" not in body
-    assert "minSpeakers" not in body
-    assert body["maxSpeakers"] == 20
+    assert not {"numSpeakers", "minSpeakers", "maxSpeakers"} & set(body)
     assert body["transcription"] is False
 
 

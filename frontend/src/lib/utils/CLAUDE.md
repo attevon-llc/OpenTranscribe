@@ -25,7 +25,7 @@ and domain formatting belong in the backend (thin-frontend rule).
   upload's: a file no browser decodes is served as an AAC/M4A playback rendition.
 - `mediaFormats.ts` — what the player does with each accepted format (plays / converted /
   audio-only preview), plus the extension→MIME fallback map. The upload panel advertises
-  these groups, so they must follow backend `services/playback_rendition.py`'s measured
+  these groups, so they must follow backend `services/playback/decision.py`'s measured
   tables. Moving a format into "playable" without measuring it in both browsers advertises
   playback the user won't get.
 - `mediaHost.ts` — `hostIdentity(rawHost, protocol)`: the protected-media host rule, never looser

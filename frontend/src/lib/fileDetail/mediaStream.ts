@@ -11,6 +11,7 @@ import {
   createUrlRefresher,
   getCachedUrlInfo,
   getMediaStreamUrl,
+  MediaPreparingError,
   openPlaybackSession,
   PlaybackBusyError,
   type PlaybackDelivery,
@@ -18,7 +19,7 @@ import {
   type PlaybackSessionReason,
   type CachedUrlInfo,
 } from '$lib/api/mediaUrl';
-import { cannotPlay } from '$lib/player/capabilities';
+import { cannotDecodeStream, cannotPlay } from '$lib/player/capabilities';
 import type { TransportState } from '$lib/player/transport';
 
 export interface MediaStreamTarget {
@@ -30,6 +31,11 @@ export interface MediaStreamTarget {
    */
   contentType: string;
   playbackMode: PlaybackMode | null;
+  /**
+   * Set (with an empty `url`) while the redacted copy renders. `forced` is the administrator's
+   * mask, which blocks playback; otherwise the reader's own opt-in may play the original.
+   */
+  preparing: { forced: boolean } | null;
   /** `hls`: `url` is a playlist the player attaches hls.js to, with no `<source>`. */
   delivery: PlaybackDelivery;
 }
@@ -40,6 +46,7 @@ export const EMPTY_STREAM: MediaStreamTarget = {
   contentType: '',
   playbackMode: null,
   delivery: 'progressive',
+  preparing: null,
 };
 
 /**
@@ -67,6 +74,7 @@ export function createMediaStream(onRefresh: (url: string) => void) {
       contentType: info?.contentType ?? '',
       playbackMode: info?.playback ?? null,
       delivery: info?.delivery ?? 'progressive',
+      preparing: null,
     } satisfies MediaStreamTarget;
   }
 
@@ -75,18 +83,44 @@ export function createMediaStream(onRefresh: (url: string) => void) {
    * is unavailable (or `PlaybackBusyError` when a needed HLS session has no free slot); the
    * previous refresher is stopped either way.
    *
+   * @param redact false plays the original (the owner's audited reveal), which the page offers
+   *   only while the reader's own redacted copy is still rendering.
    * @param keepCached First load only. The only cached entry can then be the gallery's hover
    *   prefetch (seconds old, and `getMediaStreamUrl` already refuses one near expiry);
    *   clearing it made a second identical request.
    */
-  async function open(fileId: string, keepCached = false): Promise<MediaStreamTarget> {
+  async function open(
+    fileId: string,
+    keepCached = false,
+    redact = true
+  ): Promise<MediaStreamTarget> {
     stop();
     if (!keepCached) clearMediaUrlCache(fileId);
 
-    const url = await getMediaStreamUrl(fileId, 'video');
+    let url: string;
+    try {
+      url = await getMediaStreamUrl(fileId, 'video', { redact });
+    } catch (error) {
+      if (error instanceof MediaPreparingError) {
+        return {
+          url: '',
+          contentType: '',
+          playbackMode: null,
+          delivery: 'progressive',
+          preparing: { forced: error.forced },
+        };
+      }
+      throw error;
+    }
     const info = getCachedUrlInfo(fileId, 'video');
     const directPlay = info?.delivery === 'progressive' && info.playback === 'original';
     if (directPlay && cannotPlay(info.mime)) {
+      return reopen(fileId, 'client_codec');
+    }
+    // A remuxed session streams the original's own picture: ask for the transcode instead when
+    // this browser has no decoder for it.
+    const remuxed = info?.delivery === 'hls' && info.playback === 'remuxed';
+    if (remuxed && cannotDecodeStream(info.mime)) {
       return reopen(fileId, 'client_codec');
     }
 
@@ -124,11 +158,14 @@ export function createMediaStreamController(sink: MediaStreamSink) {
   const stream = createMediaStream(sink.refreshed);
 
   return {
-    /** Resolve the file's stream (first load, retry or reprocess). */
-    async setup(fileId: string, keepCached = false): Promise<void> {
+    /**
+     * Resolve the file's stream (first load, retry or reprocess). `redact` false asks for the
+     * original while the reader's own redacted copy renders (see `open`).
+     */
+    async setup(fileId: string, keepCached = false, redact = true): Promise<void> {
       sink.transport('ready');
       try {
-        sink.apply(await stream.open(fileId, keepCached));
+        sink.apply(await stream.open(fileId, keepCached, redact));
       } catch (error) {
         if (error instanceof PlaybackBusyError) {
           sink.transport('busy');

@@ -17,7 +17,6 @@ const provider = (id: string, extra: Record<string, unknown> = {}) => ({
   display_name: id === 'local' ? 'Local (GPU)' : 'Gladia',
   name: id,
   supports_diarization: true,
-  speaker_count_hints: [],
   timestamp_granularity: 'word',
   status: 'tested',
   models: [],

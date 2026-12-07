@@ -27,9 +27,6 @@ logger = logging.getLogger(__name__)
 def start_transcription_task(
     file_id: int,
     file_uuid: str,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     whisper_model: str | None = None,
     disable_diarization: bool | None = None,
     task_id: str | None = None,
@@ -44,9 +41,6 @@ def start_transcription_task(
     Args:
         file_id: Database ID of the media file
         file_uuid: UUID of the media file to transcribe
-        min_speakers: Optional minimum number of speakers for diarization
-        max_speakers: Optional maximum number of speakers for diarization
-        num_speakers: Optional fixed number of speakers for diarization
         whisper_model: Optional Whisper model override for this transcription
         task_id: Optional pre-generated application task_id. When provided,
             it's threaded through dispatch_transcription_pipeline and
@@ -64,9 +58,6 @@ def start_transcription_task(
 
         dispatched_task_id = dispatch_transcription_pipeline(
             file_uuid=file_uuid,
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             disable_diarization=disable_diarization,
             whisper_model=whisper_model,
             task_id=task_id,
@@ -114,9 +105,6 @@ def dispatch_upload_pipeline(
     *,
     user_id: int,
     whisper_model: str | None,
-    min_speakers: int | None,
-    max_speakers: int | None,
-    num_speakers: int | None,
     task_id: str | None,
     disable_diarization: bool | None = None,
 ) -> str | None:
@@ -134,9 +122,6 @@ def dispatch_upload_pipeline(
     return start_transcription_task(
         db_file.id,
         str(db_file.uuid),
-        min_speakers,
-        max_speakers,
-        num_speakers,
         whisper_model=whisper_model,
         disable_diarization=disable_diarization,
         task_id=task_id,
@@ -150,9 +135,6 @@ def dispatch_upload_pipeline_or_mark_error(
     *,
     user_id: int,
     whisper_model: str | None,
-    min_speakers: int | None,
-    max_speakers: int | None,
-    num_speakers: int | None,
     task_id: str | None,
     disable_diarization: bool | None = None,
 ) -> str | None:
@@ -171,9 +153,6 @@ def dispatch_upload_pipeline_or_mark_error(
             db_file,
             user_id=user_id,
             whisper_model=whisper_model,
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             task_id=task_id,
             disable_diarization=disable_diarization,
         )

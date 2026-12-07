@@ -95,9 +95,6 @@ class CompleteUploadRequest(BaseModel):
     client_put_start_ms: int | None = None
     client_put_end_ms: int | None = None
     # Per-file pipeline overrides (same semantics as the legacy upload path)
-    min_speakers: int | None = None
-    max_speakers: int | None = None
-    num_speakers: int | None = None
     skip_summary: bool | None = False
     whisper_model: str | None = None
     disable_diarization: bool | None = Field(
@@ -420,9 +417,6 @@ def complete_upload(
         db_file,
         user_id=current_user.id,
         whisper_model=whisper_model,
-        min_speakers=request.min_speakers,
-        max_speakers=request.max_speakers,
-        num_speakers=request.num_speakers,
         disable_diarization=True if request.disable_diarization else None,
         task_id=request.task_id,
     )

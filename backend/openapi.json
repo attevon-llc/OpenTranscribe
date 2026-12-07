@@ -2263,39 +2263,6 @@
             "title": "File Uuids",
             "type": "array"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Num Speakers"
-          },
           "reset_retry_count": {
             "default": false,
             "title": "Reset Retry Count",
@@ -4349,39 +4316,6 @@
             ],
             "description": "Client-observed size in bytes",
             "title": "File Size"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Num Speakers"
           },
           "parts": {
             "anyOf": [
@@ -10481,6 +10415,17 @@
             ],
             "title": "Asr Provider"
           },
+          "asr_task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Task"
+          },
           "audio_bit_depth": {
             "anyOf": [
               {
@@ -11039,17 +10984,6 @@
             ],
             "title": "Title"
           },
-          "translated_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Translated Text"
-          },
           "upload_time": {
             "format": "date-time",
             "title": "Upload Time",
@@ -11143,6 +11077,17 @@
               }
             ],
             "title": "Asr Provider"
+          },
+          "asr_task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Task"
           },
           "audio_bit_depth": {
             "anyOf": [
@@ -11876,17 +11821,6 @@
             "title": "Transcript Segments",
             "type": "array"
           },
-          "translated_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Translated Text"
-          },
           "upload_time": {
             "format": "date-time",
             "title": "Upload Time",
@@ -12270,17 +12204,6 @@
               }
             ],
             "title": "Title"
-          },
-          "translated_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Translated Text"
           }
         },
         "title": "MediaFileUpdate",
@@ -14748,18 +14671,6 @@
             "title": "Settings Section",
             "type": "string"
           },
-          "speaker_hints": {
-            "items": {
-              "enum": [
-                "min",
-                "max",
-                "num"
-              ],
-              "type": "string"
-            },
-            "title": "Speaker Hints",
-            "type": "array"
-          },
           "step": {
             "enum": [
               "transcription",
@@ -14855,6 +14766,195 @@
           "diarization_source_locked"
         ],
         "title": "PipelineView",
+        "type": "object"
+      },
+      "PlaybackSessionRequest": {
+        "description": "Why the player wants a session: the server's own route, or a client-side failure.",
+        "properties": {
+          "reason": {
+            "default": "server_route",
+            "enum": [
+              "server_route",
+              "client_codec",
+              "media_error",
+              "expired"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "PlaybackSessionRequest",
+        "type": "object"
+      },
+      "PlaybackSessionResponse": {
+        "description": "What to load: a presigned original (``progressive``) or an HLS playlist URL (``hls``).",
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "delivery": {
+            "enum": [
+              "progressive",
+              "hls"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "mime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime"
+          },
+          "playback": {
+            "enum": [
+              "original",
+              "remuxed",
+              "transcoded",
+              "converted",
+              "audio_only",
+              "unavailable"
+            ],
+            "title": "Playback",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "content_type",
+          "playback",
+          "delivery",
+          "expires_in"
+        ],
+        "title": "PlaybackSessionResponse",
+        "type": "object"
+      },
+      "PlaybackSettingsResponse": {
+        "description": "The instance's playback settings (the admin card).",
+        "properties": {
+          "max_height": {
+            "enum": [
+              480,
+              720,
+              1080
+            ],
+            "title": "Max Height",
+            "type": "integer"
+          },
+          "storage_mode": {
+            "enum": [
+              "on_demand",
+              "pre_render"
+            ],
+            "title": "Storage Mode",
+            "type": "string"
+          },
+          "video_encoder": {
+            "enum": [
+              "auto",
+              "cpu"
+            ],
+            "title": "Video Encoder",
+            "type": "string"
+          },
+          "video_transcode": {
+            "enum": [
+              "auto",
+              "off"
+            ],
+            "title": "Video Transcode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_transcode",
+          "max_height",
+          "video_encoder",
+          "storage_mode"
+        ],
+        "title": "PlaybackSettingsResponse",
+        "type": "object"
+      },
+      "PlaybackSettingsUpdate": {
+        "description": "A partial update; an omitted field keeps its value.",
+        "properties": {
+          "max_height": {
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Height"
+          },
+          "storage_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "on_demand",
+                  "pre_render"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mode"
+          },
+          "video_encoder": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "cpu"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Encoder"
+          },
+          "video_transcode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Transcode"
+          }
+        },
+        "title": "PlaybackSettingsUpdate",
         "type": "object"
       },
       "PlaylistProcessingResponse": {
@@ -15000,8 +15100,23 @@
         "title": "PostProcessingTask",
         "type": "string"
       },
+      "PreRenderBackfillResponse": {
+        "description": "The answer of the admin backfill: the pass was queued.",
+        "properties": {
+          "status": {
+            "const": "queued",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "PreRenderBackfillResponse",
+        "type": "object"
+      },
       "PrepareUploadRequest": {
-        "description": "Request schema for preparing a file upload.\n\nThis schema is used to create a file record before the actual upload starts.\n\nAttributes:\n    filename: Name of the file to be uploaded\n    file_size: Size of the file in bytes\n    content_type: MIME type of the file\n    file_hash: Content fingerprint of the source, for duplicate detection\n    extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)\n    min_speakers: Optional minimum number of speakers for diarization\n    max_speakers: Optional maximum number of speakers for diarization\n    num_speakers: Optional fixed number of speakers for diarization (overrides min/max)\n    collection_ids: Optional collection UUIDs to add the file to after creation\n    tag_names: Optional tag names to apply to the file after creation",
+        "description": "Request schema for preparing a file upload.\n\nThis schema is used to create a file record before the actual upload starts.\n\nAttributes:\n    filename: Name of the file to be uploaded\n    file_size: Size of the file in bytes\n    content_type: MIME type of the file\n    file_hash: Content fingerprint of the source, for duplicate detection\n    extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)\n    collection_ids: Optional collection UUIDs to add the file to after creation\n    tag_names: Optional tag names to apply to the file after creation",
         "properties": {
           "audio_stream_index": {
             "anyOf": [
@@ -15083,42 +15198,6 @@
             "description": "Name of the file to be uploaded",
             "title": "Filename",
             "type": "string"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum number of speakers for diarization (positive integer)",
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum number of speakers for diarization (positive integer)",
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Fixed number of speakers for diarization (overrides min/max when set)",
-            "title": "Num Speakers"
           },
           "tag_names": {
             "anyOf": [
@@ -16995,6 +17074,11 @@
             "title": "Force Export Redacted",
             "type": "boolean"
           },
+          "force_mask_audio": {
+            "default": false,
+            "title": "Force Mask Audio",
+            "type": "boolean"
+          },
           "force_pii": {
             "default": false,
             "title": "Force Pii",
@@ -17065,6 +17149,17 @@
               }
             ],
             "title": "Force Export Redacted"
+          },
+          "force_mask_audio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force Mask Audio"
           },
           "force_pii": {
             "anyOf": [
@@ -17162,6 +17257,15 @@
             "title": "Allowlist",
             "type": "array"
           },
+          "audio_mask_style": {
+            "default": "mute",
+            "enum": [
+              "mute",
+              "tone"
+            ],
+            "title": "Audio Mask Style",
+            "type": "string"
+          },
           "categories": {
             "items": {
               "type": "string"
@@ -17191,6 +17295,11 @@
           "enabled": {
             "default": false,
             "title": "Enabled",
+            "type": "boolean"
+          },
+          "mask_audio": {
+            "default": false,
+            "title": "Mask Audio",
             "type": "boolean"
           },
           "pii_entities": {
@@ -17237,6 +17346,21 @@
               }
             ],
             "title": "Allowlist"
+          },
+          "audio_mask_style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mute",
+                  "tone"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Mask Style"
           },
           "categories": {
             "anyOf": [
@@ -17302,6 +17426,17 @@
             ],
             "title": "Enabled"
           },
+          "mask_audio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Audio"
+          },
           "pii_entities": {
             "anyOf": [
               {
@@ -17358,6 +17493,13 @@
       "RedactionSystemDefaults": {
         "description": "Metadata for the settings UI: option lists + the admin-forced/locked set.",
         "properties": {
+          "available_audio_mask_styles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Audio Mask Styles",
+            "type": "array"
+          },
           "available_categories": {
             "items": {
               "type": "string"
@@ -17397,6 +17539,11 @@
             },
             "title": "Locked Categories",
             "type": "array"
+          },
+          "mask_audio_locked": {
+            "default": false,
+            "title": "Mask Audio Locked",
+            "type": "boolean"
           },
           "pii_languages": {
             "items": {
@@ -17523,7 +17670,7 @@
         "type": "object"
       },
       "ReprocessRequest": {
-        "description": "Request schema for reprocessing a file with optional speaker diarization settings.\n\nAttributes:\n    stages: Pipeline stages to re-run. Empty list = full reprocess (backward compatible).\n    min_speakers: Optional minimum number of speakers for diarization\n    max_speakers: Optional maximum number of speakers for diarization\n    num_speakers: Optional fixed number of speakers for diarization (overrides min/max)",
+        "description": "Request schema for reprocessing a file with optional speaker diarization settings.\n\nAttributes:\n    stages: Pipeline stages to re-run. Empty list = full reprocess (backward compatible).",
         "properties": {
           "audio_stream_index": {
             "anyOf": [
@@ -17565,42 +17712,6 @@
               "auto"
             ],
             "title": "Language"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum number of speakers for diarization (positive integer)",
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum number of speakers for diarization (positive integer)",
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Fixed number of speakers for diarization (overrides min/max when set)",
-            "title": "Num Speakers"
           },
           "stages": {
             "description": "Pipeline stages to re-run. Empty list = full reprocess (backward compatible)",
@@ -24493,7 +24604,7 @@
         "type": "object"
       },
       "TranscriptSegmentWithWords": {
-        "description": "A segment plus its word timings, served by ``segments?include=words``.\n\nAttributes:\n    words: ``[start_s, end_s, char_start, char_end, score]`` per word, the character\n        range indexing ``text`` exactly as returned (after redaction) and ``score`` the\n        recogniser's confidence (0 to 1, null when none was stored). Null when not asked\n        for, or when the stored words cannot be located in the text (for example after an\n        edit).",
+        "description": "A segment plus its word timings, served by ``segments?include=words``.\n\nAttributes:\n    words: ``[start_s, end_s, char_start, char_end, score]`` per word, the character\n        range indexing ``text`` exactly as returned (after redaction) and ``score`` the\n        recogniser's confidence (0 to 1, null when none was stored). Null when not asked\n        for, or when the stored words cannot be located in the text (for example after an\n        edit).\n    words_not_realigned: True when the segment was edited and the engine could not\n        recompute its word timings (the stored marker is an empty list, which ASR never\n        writes). The reader shows a note; word highlighting falls back to the segment.",
         "properties": {
           "confidence": {
             "anyOf": [
@@ -24688,6 +24799,11 @@
               }
             ],
             "title": "Words"
+          },
+          "words_not_realigned": {
+            "default": false,
+            "title": "Words Not Realigned",
+            "type": "boolean"
           }
         },
         "required": [
@@ -24751,11 +24867,8 @@
           "garbage_cleanup_enabled": true,
           "garbage_cleanup_threshold": 50,
           "llm_output_language": "en",
-          "max_speakers": 20,
-          "min_speakers": 1,
           "repetition_penalty": 1.0,
           "source_language": "auto",
-          "speaker_prompt_behavior": "always_prompt",
           "translate_to_english": false,
           "vad_min_silence_ms": 2000,
           "vad_min_speech_ms": 250,
@@ -24831,22 +24944,6 @@
             "title": "Llm Output Language",
             "type": "string"
           },
-          "max_speakers": {
-            "default": 20,
-            "description": "Maximum number of speakers to detect during diarization",
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Max Speakers",
-            "type": "integer"
-          },
-          "min_speakers": {
-            "default": 1,
-            "description": "Minimum number of speakers to detect during diarization",
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Min Speakers",
-            "type": "integer"
-          },
           "repetition_penalty": {
             "default": 1.0,
             "description": "Penalize repetitive output (1.0=off, 1.1-1.3=recommended)",
@@ -24859,17 +24956,6 @@
             "default": "auto",
             "description": "Source language hint for transcription (ISO 639-1 code or 'auto')",
             "title": "Source Language",
-            "type": "string"
-          },
-          "speaker_prompt_behavior": {
-            "default": "always_prompt",
-            "description": "How to handle speaker count prompts: always_prompt, use_defaults, or use_custom",
-            "enum": [
-              "always_prompt",
-              "use_defaults",
-              "use_custom"
-            ],
-            "title": "Speaker Prompt Behavior",
             "type": "string"
           },
           "translate_to_english": {
@@ -24921,11 +25007,8 @@
           "garbage_cleanup_enabled": true,
           "garbage_cleanup_threshold": 40,
           "llm_output_language": "es",
-          "max_speakers": 10,
-          "min_speakers": 2,
           "repetition_penalty": 1.2,
           "source_language": "es",
-          "speaker_prompt_behavior": "use_custom",
           "translate_to_english": false,
           "vad_threshold": 0.3
         },
@@ -25024,34 +25107,6 @@
             "description": "Language for LLM-generated summaries and analysis (ISO 639-1 code)",
             "title": "Llm Output Language"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum number of speakers to detect during diarization",
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum number of speakers to detect during diarization",
-            "title": "Min Speakers"
-          },
           "repetition_penalty": {
             "anyOf": [
               {
@@ -25077,23 +25132,6 @@
             ],
             "description": "Source language hint for transcription (ISO 639-1 code or 'auto')",
             "title": "Source Language"
-          },
-          "speaker_prompt_behavior": {
-            "anyOf": [
-              {
-                "enum": [
-                  "always_prompt",
-                  "use_defaults",
-                  "use_custom"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How to handle speaker count prompts: always_prompt, use_defaults, or use_custom",
-            "title": "Speaker Prompt Behavior"
           },
           "translate_to_english": {
             "anyOf": [
@@ -25186,14 +25224,7 @@
             "de"
           ],
           "garbage_cleanup_enabled": true,
-          "garbage_cleanup_threshold": 50,
-          "max_speakers": 20,
-          "min_speakers": 1,
-          "valid_speaker_prompt_behaviors": [
-            "always_prompt",
-            "use_defaults",
-            "use_custom"
-          ]
+          "garbage_cleanup_threshold": 50
         },
         "properties": {
           "asr_family_default": {
@@ -25256,16 +25287,6 @@
             "description": "System default hallucination threshold (null=disabled)",
             "title": "Hallucination Silence Threshold"
           },
-          "max_speakers": {
-            "description": "System default maximum speakers (from MAX_SPEAKERS env var)",
-            "title": "Max Speakers",
-            "type": "integer"
-          },
-          "min_speakers": {
-            "description": "System default minimum speakers (from MIN_SPEAKERS env var)",
-            "title": "Min Speakers",
-            "type": "integer"
-          },
           "repetition_penalty": {
             "description": "System default repetition penalty",
             "title": "Repetition Penalty",
@@ -25318,24 +25339,9 @@
             },
             "title": "Valid Diarization Sources",
             "type": "array"
-          },
-          "valid_speaker_prompt_behaviors": {
-            "default": [
-              "always_prompt",
-              "use_defaults",
-              "use_custom"
-            ],
-            "description": "List of valid speaker prompt behavior options",
-            "items": {
-              "type": "string"
-            },
-            "title": "Valid Speaker Prompt Behaviors",
-            "type": "array"
           }
         },
         "required": [
-          "min_speakers",
-          "max_speakers",
           "available_source_languages",
           "available_llm_output_languages",
           "common_languages",
@@ -25567,19 +25573,6 @@
             "description": "Collection UUIDs to add the file to after creation",
             "title": "Collection Ids"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum speakers for diarization. None = the user's saved range.",
-            "title": "Max Speakers"
-          },
           "media_password": {
             "anyOf": [
               {
@@ -25603,32 +25596,6 @@
             ],
             "description": "Optional username for a protected media source (such as a MediaCMS site); used for this import only and overrides any stored username for that host",
             "title": "Media Username"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum speakers for diarization. None = the user's saved range.",
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Fixed speaker count for diarization (overrides min/max when set).",
-            "title": "Num Speakers"
           },
           "skip_summary": {
             "default": false,
@@ -27786,30 +27753,6 @@
             ],
             "title": "Local Path"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
           "multipart_enabled": {
             "default": false,
             "title": "Multipart Enabled",
@@ -28461,28 +28404,6 @@
             ],
             "title": "Local Path"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
           "multipart_enabled": {
             "default": false,
             "title": "Multipart Enabled",
@@ -28837,30 +28758,6 @@
               }
             ],
             "title": "Local Path"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
           },
           "multipart_enabled": {
             "anyOf": [
@@ -33011,6 +32908,36 @@
         ]
       }
     },
+    "/api/admin/playback/pre-render": {
+      "post": {
+        "description": "Queue a stored render of every existing video that needs one (admin only).\n\nThe pass runs in the background at maintenance priority and is safe to run again: a file with a\nstored render is skipped.",
+        "operationId": "start_pre_render_backfill_api_admin_playback_pre_render_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreRenderBackfillResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The storage mode is not pre_render."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start Pre Render Backfill",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/privacy-policy": {
       "get": {
         "description": "The instance layer of the privacy policy (super_admin).",
@@ -34397,6 +34324,78 @@
           }
         ],
         "summary": "Update Media Source",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings/playback": {
+      "get": {
+        "description": "Read how undecodable media plays (admin only).",
+        "operationId": "get_playback_settings_api_admin_settings_playback_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Playback Settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Change how undecodable media plays; an omitted field keeps its value (admin only).",
+        "operationId": "update_playback_settings_api_admin_settings_playback_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Playback Settings",
         "tags": [
           "admin"
         ]
@@ -43905,6 +43904,18 @@
               "title": "Mode",
               "type": "string"
             }
+          },
+          {
+            "description": "false asks the owner's unmasked audio (never under export_locked)",
+            "in": "query",
+            "name": "redact",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "false asks the owner's unmasked audio (never under export_locked)",
+              "title": "Redact",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -44349,6 +44360,216 @@
         ]
       }
     },
+    "/api/files/{file_uuid}/hls/{token}/init.mp4": {
+      "get": {
+        "description": "The rendition's fMP4 initialisation segment.",
+        "operationId": "hls_init_api_files__file_uuid__hls__token__init_mp4_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Init",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
+    "/api/files/{file_uuid}/hls/{token}/main.m3u8": {
+      "get": {
+        "description": "The session's VOD playlist (the engine answers once it is ready).",
+        "operationId": "hls_playlist_api_files__file_uuid__hls__token__main_m3u8_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Playlist",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
+    "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
+      "get": {
+        "description": "One media segment; ``Range`` is passed through.",
+        "operationId": "hls_segment_api_files__file_uuid__hls__token__seg__number__m4s_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Segment",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
     "/api/files/{file_uuid}/identify-speakers": {
       "post": {
         "description": "Generate LLM-based speaker identification suggestions\n\nUses AI analysis to provide speaker identification suggestions based on:\n- Content analysis and expertise areas\n- Role indicators and decision-making patterns\n- Speech patterns and language usage\n- Context clues and references\n\n**Important Notes:**\n- Suggestions are NOT automatically applied\n- Users must manually review and approve suggestions\n- Confidence scores indicate reliability\n- Cross-references with known speaker profiles\n\n**Analysis Process:**\n1. Analyzes conversation content for role indicators\n2. Compares against known speaker profiles\n3. Generates confidence-scored predictions\n4. Provides reasoning and evidence for each suggestion\n\n**Use Cases:**\n- Help identify speakers in large meetings\n- Suggest matches with existing speaker profiles\n- Provide context clues for manual identification",
@@ -44448,6 +44669,68 @@
         ]
       }
     },
+    "/api/files/{file_uuid}/playback-session": {
+      "post": {
+        "description": "Open how a file plays: HLS when the original cannot play, the original otherwise.",
+        "operationId": "open_playback_session_api_files__file_uuid__playback_session_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The engine is at its session limit (code playback_busy)."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Open Playback Session",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
     "/api/files/{file_uuid}/post-processing": {
       "get": {
         "description": "The states the file's post-processing tasks last reported.\n\nRead by the notification card when it may have missed ``post_processing_status``\nframes (a reload, a dropped socket). Tenant- and quarantine-gated like every file\nread; an unreadable store answers \"no run known\" rather than an error, because the\ncard must then say it cannot confirm the final steps.",
@@ -44499,7 +44782,7 @@
     },
     "/api/files/{file_uuid}/prepare-download": {
       "post": {
-        "description": "Prepare a media download.\n\nReturns one of:\n- ``{\"status\": \"ready\", \"url\": <presigned>, \"filename\": <name>}`` — passthrough or\n  cache hit; the browser downloads straight from object storage.\n- ``{\"status\": \"processing\", \"file_id\": <uuid>}`` — ffmpeg work was queued on the\n  download worker; the client opens the SSE stream (``download-stream``) to receive\n  progress and the final presigned URL.",
+        "description": "Prepare a media download.\n\nReturns one of:\n- ``{\"status\": \"ready\", \"url\": <presigned>, \"filename\": <name>}`` — passthrough or\n  cache hit; the browser downloads straight from object storage.\n- ``{\"status\": \"processing\", \"file_id\": <uuid>}`` — ffmpeg work was queued on the\n  download worker; the client opens the SSE stream (``download-stream``) to receive\n  progress and the final presigned URL.\n\nA reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)\nwhatever recording mode they chose; the burned-in subtitle export is 409 for them.",
         "operationId": "prepare_download_api_files__file_uuid__prepare_download_post",
         "parameters": [
           {
@@ -44520,6 +44803,18 @@
               "description": "video_subtitles|video_original|audio_mp3|audio_wav|audio_original",
               "title": "Mode",
               "type": "string"
+            }
+          },
+          {
+            "description": "false asks the owner's unmasked audio (never under export_locked)",
+            "in": "query",
+            "name": "redact",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "false asks the owner's unmasked audio (never under export_locked)",
+              "title": "Redact",
+              "type": "boolean"
             }
           }
         ],
@@ -44657,7 +44952,7 @@
     },
     "/api/files/{file_uuid}/reprocess": {
       "post": {
-        "description": "Reprocess a media file for transcription with optional speaker diarization settings",
+        "description": "Reprocess a media file for transcription with optional settings",
         "operationId": "reprocess_media_file_api_files__file_uuid__reprocess_post",
         "parameters": [
           {
@@ -45186,7 +45481,7 @@
     },
     "/api/files/{file_uuid}/stream-url": {
       "get": {
-        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"converted\" (a\n        browser-playable copy of an audio original), or \"audio_only\" (the audio\n        track of a video no browser decodes). None for a thumbnail.\n    is_public: Whether the file is public",
+        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser\n        plays the original (``delivery`` says which)\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"transcoded\" (an on-demand\n        HLS transcode), \"converted\" (audio an HLS stream carries because no browser\n        decodes the original), \"audio_only\" (the sound of a video that is not\n        transcoded), \"unavailable\" (the original, because the engine cannot serve\n        playback) or \"redacted\" (the audio-masked copy). None for a thumbnail.\n    delivery: \"progressive\" (a plain file URL) or \"hls\" (a playlist). Media only.\n    mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.\n    is_public: Whether the file is public\n\nA reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)\ngets the masked copy instead, ``playback: \"redacted\"``. While it renders the answer is a\n``202`` with ``Retry-After`` and ``{\"status\": \"preparing\", \"forced\": bool}``: a forced mask\nblocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan\nhas not finished (the same condition that withholds the transcript).",
         "operationId": "get_media_file_stream_url_api_files__file_uuid__stream_url_get",
         "parameters": [
           {
@@ -45209,17 +45504,25 @@
               "title": "Media Type",
               "type": "string"
             }
+          },
+          {
+            "description": "false asks the owner's unredacted audio (non-locked categories, audited)",
+            "in": "query",
+            "name": "redact",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "false asks the owner's unredacted audio (non-locked categories, audited)",
+              "title": "Redact",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Media File Stream Url Api Files  File Uuid  Stream Url Get",
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
@@ -59222,7 +59525,7 @@
         ]
       },
       "get": {
-        "description": "Get user's transcription settings.\n\nReturns settings with defaults for any values not customized by the user.\nDefaults fall back to system-level settings from environment variables\nfor speaker counts, and application constants for other settings.\n\nReturns:\n    TranscriptionSettings containing min_speakers, max_speakers,\n    speaker_prompt_behavior, garbage_cleanup_enabled, garbage_cleanup_threshold,\n    source_language, translate_to_english, and llm_output_language",
+        "description": "Get user's transcription settings.\n\nReturns settings with defaults for any values not customized by the user.\nDefaults fall back to deployment and application constants.\n\nReturns:\n    TranscriptionSettings containing garbage_cleanup_enabled, garbage_cleanup_threshold,\n    source_language, translate_to_english, and llm_output_language",
         "operationId": "get_transcription_settings_api_user_settings_transcription_get",
         "responses": {
           "200": {
@@ -59247,7 +59550,7 @@
         ]
       },
       "put": {
-        "description": "Update user's transcription settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: TranscriptionSettingsUpdate with optional fields:\n        min_speakers, max_speakers, speaker_prompt_behavior,\n        garbage_cleanup_enabled, garbage_cleanup_threshold,\n        source_language, translate_to_english, llm_output_language\n\nReturns:\n    Updated TranscriptionSettings with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
+        "description": "Update user's transcription settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: TranscriptionSettingsUpdate with optional fields:\n        garbage_cleanup_enabled, garbage_cleanup_threshold,\n        source_language, translate_to_english, llm_output_language\n\nReturns:\n    Updated TranscriptionSettings with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
         "operationId": "update_transcription_settings_api_user_settings_transcription_put",
         "requestBody": {
           "content": {
@@ -59294,7 +59597,7 @@
     },
     "/api/user-settings/transcription/system-defaults": {
       "get": {
-        "description": "Get system-level transcription defaults.\n\nReturns the system-wide default values from environment configuration\n(MIN_SPEAKERS, MAX_SPEAKERS from .env) and application constants.\nThis endpoint is useful for showing users what the default values are\nbefore they customize their settings.\n\nNote: This endpoint DOES require authentication (see the dependency above).\nAn earlier docstring claimed otherwise; it returns\nonly system configuration, not user-specific data.\n\nReturns:\n    TranscriptionSystemDefaults containing system min/max speakers,\n    garbage cleanup defaults, valid behavior options, and language options",
+        "description": "Get system-level transcription defaults.\n\nReturns the system-wide default values from environment configuration\nand application constants.\nThis endpoint is useful for showing users what the default values are\nbefore they customize their settings.\n\nNote: This endpoint DOES require authentication (see the dependency above).\nAn earlier docstring claimed otherwise; it returns\nonly system configuration, not user-specific data.\n\nReturns:\n    TranscriptionSystemDefaults containing garbage cleanup defaults, and language options",
         "operationId": "get_transcription_system_defaults_api_user_settings_transcription_system_defaults_get",
         "responses": {
           "200": {

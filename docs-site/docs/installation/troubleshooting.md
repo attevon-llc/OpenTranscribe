@@ -127,7 +127,6 @@ See [Offline Installation](./offline-installation.md) for hosts with no internet
 - [ ] The engine is ready and its models are present (`./opentranscribe.sh download-models`)
 - [ ] Speaker detection in Settings > Speaker Identification is not Off
 - [ ] Audio has multiple speakers
-- [ ] MIN_SPEAKERS and MAX_SPEAKERS set correctly
 
 If a file shows a refusal such as `local_diarization_unavailable` or `asr_no_timing_for_speakers`, see [Deployment Variants](./deployment-variants.md#which-combinations-are-valid).
 
@@ -136,11 +135,7 @@ If a file shows a refusal such as `local_diarization_unavailable` or `asr_no_tim
 # 1. Check the engine's models are downloaded and verified
 ./opentranscribe.sh download-models
 
-# 2. Adjust speaker range for large meetings
-MIN_SPEAKERS=1
-MAX_SPEAKERS=30  # or 50+ for conferences
-
-# 3. Check logs
+# 2. Check logs
 ./opentranscribe.sh logs celery-worker | grep -i diarization
 ```
 

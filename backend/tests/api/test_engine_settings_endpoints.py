@@ -20,6 +20,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import status
 
+from app.core.constants import FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
 from app.services.system_settings_service import get_setting
 
 _BASE = "/api/admin/engine-settings"
@@ -84,8 +85,14 @@ def test_get_engine_settings_exposes_all_keys(client, super_admin_token_headers)
         "boundary_acoustic_cosine_margin",
         "boundary_acoustic_max_word_dur",
         "engine_families",
+        "forced_alignment_languages",
+        "forced_alignment_supported_languages",
     }
     assert set(data) == expected
+    # The languages the engine can align are a fixed list, not a stored setting.
+    assert data.pop("forced_alignment_supported_languages") == list(
+        FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
+    )
     for entry in data.values():
         assert "value" in entry
         assert entry["source"] in ("db", "env", "default")

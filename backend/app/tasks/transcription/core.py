@@ -244,9 +244,6 @@ def _transcribe_with_cloud_provider(
             result = _run_cloud_asr_pipeline(
                 ctx,
                 local_audio_path,
-                preprocess_context.get("min_speakers"),
-                preprocess_context.get("max_speakers"),
-                preprocess_context.get("num_speakers"),
                 provider=provider,
                 plan=plan,
                 source_language=preprocess_context.get("source_language"),

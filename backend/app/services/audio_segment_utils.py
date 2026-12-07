@@ -5,12 +5,7 @@ Pure functions — no model or DB dependencies. Used by the voiceprint upgrade's
 """
 
 import logging
-import subprocess
 from typing import Any
-
-import numpy as np
-
-from app.utils.audio_stream import audio_map_args
 
 logger = logging.getLogger(__name__)
 
@@ -69,74 +64,6 @@ def select_top_segments(
         reverse=True,
     )
     return [s for s in sorted_segs[:max_segments] if s["end"] - s["start"] >= min_duration]
-
-
-def extract_audio_segment_np(
-    audio_source: str,
-    start: float,
-    duration: float,
-    target_sr: int = 16000,
-    audio_stream_index: int | None = None,
-) -> np.ndarray | None:
-    """Extract a specific audio segment via ffmpeg seeking.
-
-    Uses -ss before -i for fast demuxer-level seek (no full file decode).
-    Works with local file paths and presigned HTTP URLs.
-
-    Args:
-        audio_source: Local file path or HTTP/presigned URL.
-        start: Segment start time in seconds.
-        duration: Segment duration in seconds.
-        target_sr: Target sample rate.
-        audio_stream_index: Audio track to read (``-map 0:a:N``); None = the first.
-
-    Returns:
-        1-D float32 numpy array or None on failure.
-    """
-    if duration <= 0:
-        logger.debug("Skipping segment with non-positive duration: %.3f", duration)
-        return None
-
-    cmd = [
-        "ffmpeg",
-        "-ss",
-        str(max(0.0, start)),
-        "-i",
-        audio_source,
-        *audio_map_args(audio_stream_index),
-        "-t",
-        str(duration),
-        "-vn",
-        "-f",
-        "f32le",
-        "-acodec",
-        "pcm_f32le",
-        "-ac",
-        "1",
-        "-ar",
-        str(target_sr),
-        "-v",
-        "quiet",
-        "-",
-    ]
-    try:
-        proc = subprocess.run(  # noqa: S603 - argv list, no shell  # nosec B603
-            cmd,
-            capture_output=True,
-            timeout=30,
-        )
-        if proc.returncode == 0 and len(proc.stdout) > 0:
-            return np.frombuffer(proc.stdout, dtype=np.float32).copy()
-        if proc.returncode != 0:
-            logger.debug(
-                "ffmpeg exited with code %d for start=%.2f dur=%.2f",
-                proc.returncode,
-                start,
-                duration,
-            )
-    except (OSError, subprocess.SubprocessError, ValueError) as e:
-        logger.warning("Segment extraction failed: %s", e, exc_info=True)
-    return None
 
 
 def group_segments_by_speaker(

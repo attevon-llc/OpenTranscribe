@@ -60,6 +60,7 @@
   import FocusModeButton from '$components/fileDetail/FocusModeButton.svelte';
   import { focusMode } from '$lib/fileDetail/focusMode';
   import RedactionControls from '$components/fileDetail/RedactionControls.svelte';
+  import MediaPreparingNotice from '$components/fileDetail/MediaPreparingNotice.svelte';
   import RedactionPendingPanel from '$components/fileDetail/RedactionPendingPanel.svelte';
   import SpeakerProfileConfirmModal from '$components/fileDetail/SpeakerProfileConfirmModal.svelte';
   import { isLLMAvailable, isLLMSettingsUnavailable } from '$stores/llmStatus';
@@ -397,6 +398,10 @@
     },
   });
 
+  // Set while the redacted copy of the recording renders (`forced`: the administrator's mask,
+  // which blocks playback; otherwise the reader's own opt-in, which may play the original).
+  $: mediaPreparing = stream.preparing;
+
   // A deleted speaker (segment reassignment left it empty) needs the same full refresh as a
   // merge, or the editor, merge panel and analytics drift apart.
   async function handleSpeakerDeleted(event: CustomEvent<{ speakerUuid?: string }>) {
@@ -651,6 +656,13 @@
         </div>
 
         <div class="player-block">
+          {#if mediaPreparing}
+            <MediaPreparingNotice
+              forced={mediaPreparing.forced}
+              onRetry={() => void mediaStream.setup(fileId)}
+              onPlayOriginal={() => void mediaStream.setup(fileId, false, false)}
+            />
+          {/if}
           <FilePlayer
             bind:this={filePlayer}
             bind:currentTime
@@ -796,6 +808,7 @@
               {redactionStatus}
               {showOriginal}
               {redactionToggleBusy}
+              playbackMode={stream.playbackMode}
               on:rescan={triggerRedaction}
               on:toggleOriginal={toggleShowOriginal}
             />

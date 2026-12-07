@@ -11,9 +11,6 @@ vi.mock('$lib/axios', async () =>
 );
 import {
   DEFAULT_TRANSCRIPTION_SETTINGS,
-  speakerPrefill,
-  speakerSubmitRange,
-  type TranscriptionSystemDefaults,
   getTranscriptionSettings,
   getTranscriptionSystemDefaults,
   groupLanguages,
@@ -66,14 +63,14 @@ describe('groupLanguages', () => {
 
 describe('CRUD requests', () => {
   it('gets transcription settings from the user-settings endpoint', async () => {
-    mockInstance.get.mockResolvedValue({ data: { min_speakers: 1 } });
+    mockInstance.get.mockResolvedValue({ data: { diarization_source: 'provider' } });
     const result = await getTranscriptionSettings();
     expect(mockInstance.get).toHaveBeenCalledWith('/user-settings/transcription');
-    expect(result).toEqual({ min_speakers: 1 });
+    expect(result).toEqual({ diarization_source: 'provider' });
   });
 
   it('updates transcription settings by putting the partial payload', async () => {
-    const patch = { min_speakers: 2, max_speakers: 5 };
+    const patch = { diarization_source: 'local' as const };
     mockInstance.put.mockResolvedValue({ data: { ...patch } });
     const result = await updateTranscriptionSettings(patch);
     expect(mockInstance.put).toHaveBeenCalledWith('/user-settings/transcription', patch);
@@ -81,7 +78,10 @@ describe('CRUD requests', () => {
   });
 
   it('resets settings via DELETE and returns the reset response', async () => {
-    const resetResponse = { message: 'reset', default_settings: { min_speakers: 1 } };
+    const resetResponse = {
+      message: 'reset',
+      default_settings: { diarization_source: 'provider' },
+    };
     mockInstance.delete.mockResolvedValue({ data: resetResponse });
     const result = await resetTranscriptionSettings();
     expect(mockInstance.delete).toHaveBeenCalledWith('/user-settings/transcription');
@@ -98,55 +98,17 @@ describe('CRUD requests', () => {
   });
 
   it('gets system defaults from the system-defaults endpoint', async () => {
-    mockInstance.get.mockResolvedValue({ data: { min_speakers: 1, max_speakers: 20 } });
+    mockInstance.get.mockResolvedValue({ data: { diarization_source_default: 'provider' } });
     const result = await getTranscriptionSystemDefaults();
     expect(mockInstance.get).toHaveBeenCalledWith('/user-settings/transcription/system-defaults');
-    expect(result).toEqual({ min_speakers: 1, max_speakers: 20 });
+    expect(result).toEqual({ diarization_source_default: 'provider' });
   });
 });
 
-describe('speakerPrefill / speakerSubmitRange (#1198)', () => {
-  const base = { ...DEFAULT_TRANSCRIPTION_SETTINGS, min_speakers: 3, max_speakers: 5 };
-  const system = { min_speakers: 1, max_speakers: 20 } as TranscriptionSystemDefaults;
-
-  it('starts from the saved range unless the user chose "use system defaults"', () => {
-    expect(speakerPrefill({ ...base, speaker_prompt_behavior: 'always_prompt' })).toEqual({
-      minSpeakers: 3,
-      maxSpeakers: 5,
-    });
-    expect(speakerPrefill({ ...base, speaker_prompt_behavior: 'use_custom' })).toEqual({
-      minSpeakers: 3,
-      maxSpeakers: 5,
-    });
-    expect(speakerPrefill({ ...base, speaker_prompt_behavior: 'use_defaults' })).toEqual({
-      minSpeakers: null,
-      maxSpeakers: null,
-    });
-    expect(speakerPrefill(null)).toEqual({ minSpeakers: null, maxSpeakers: null });
-  });
-
-  it('sends the SYSTEM range for blank fields under "use system defaults"', () => {
-    const settings = { ...base, speaker_prompt_behavior: 'use_defaults' as const };
-    expect(
-      speakerSubmitRange(settings, system, { minSpeakers: null, maxSpeakers: null }, null)
-    ).toEqual({ minSpeakers: 1, maxSpeakers: 20 });
-    // A value the user typed still wins.
-    expect(
-      speakerSubmitRange(settings, system, { minSpeakers: 2, maxSpeakers: null }, null)
-    ).toEqual({ minSpeakers: 2, maxSpeakers: 20 });
-  });
-
-  it('injects nothing when a fixed count replaces the range', () => {
-    const settings = { ...base, speaker_prompt_behavior: 'use_defaults' as const };
-    expect(
-      speakerSubmitRange(settings, system, { minSpeakers: null, maxSpeakers: null }, 4)
-    ).toEqual({ minSpeakers: null, maxSpeakers: null });
-  });
-
-  it('leaves blanks blank elsewhere, so the server applies the saved range', () => {
-    const settings = { ...base, speaker_prompt_behavior: 'always_prompt' as const };
-    expect(
-      speakerSubmitRange(settings, system, { minSpeakers: null, maxSpeakers: null }, null)
-    ).toEqual({ minSpeakers: null, maxSpeakers: null });
+describe('transcription settings carry no speaker-count fields (SPKN)', () => {
+  it('has no speaker range or prompt behaviour in the client defaults', () => {
+    expect(Object.keys(DEFAULT_TRANSCRIPTION_SETTINGS).filter((k) => /speaker/i.test(k))).toEqual(
+      []
+    );
   });
 });

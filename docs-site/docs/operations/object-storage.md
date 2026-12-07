@@ -11,7 +11,7 @@ MinIO.
 
 ## What OpenTranscribe stores in it
 
-- Your uploaded audio and video files, and the browser-playable renditions made from them.
+- Your uploaded audio and video files. A file no browser can play is converted on demand by the engine while someone watches it; nothing converted is stored (the engine's cache of it is temporary and is cleared when the file is deleted).
 - Thumbnails and other derived media.
 - Generated exports (bulk exports expire on a lifecycle rule).
 - A cache bucket used by the processing pipeline.

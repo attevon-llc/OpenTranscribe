@@ -19,14 +19,12 @@ smbprotocol = ["smbclient", "smbprotocol"]
 python3-saml = "onelogin"
 fpdf2 = "fpdf"
 speechmatics-batch = "speechmatics"
-ffmpeg-python = "ffmpeg"
 python-dotenv = "dotenv"
 deepgram-sdk = "deepgram"
 azure-cognitiveservices-speech = "azure"
 google-cloud-speech = "google"
 python-json-logger = "pythonjsonlogger"
 fonttools = "fontTools"
-pyexiftool = "exiftool"
 grpcio = "grpc"  # the generated engine stubs (app/engine_client/_gen/engine_pb2_grpc.py) import grpc
 grpcio-status = "grpc_status"  # app/engine_client/errors.py reads the engine's rich error details
 

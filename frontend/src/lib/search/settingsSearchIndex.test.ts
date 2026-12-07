@@ -15,7 +15,7 @@ const dict: Record<string, string> = {
   'settings.engineSettings.toast.saved': 'Saved!', // toast — excluded
   // speaker-identification namespace (speaker detection tab)
   'settings.speakerIdentification.title': 'Speaker Identification',
-  'settings.speakerIdentification.minSpeakers': 'Minimum speakers',
+  'settings.speakerIdentification.source.label': 'Speaker detection',
   // authentication sub-panel (settings.ldap folds into authentication)
   'settings.authentication.title': 'Authentication',
   'settings.ldap.serverUrl': 'LDAP server URL',
@@ -61,8 +61,8 @@ describe('buildSettingsSearchItems', () => {
     });
   });
 
-  it('indexes speaker-count settings under the Speaker Identification row', () => {
-    expect(items.find((i) => i.label === 'Minimum speakers')).toMatchObject({
+  it('indexes the speaker-detection setting under the Speaker Identification row', () => {
+    expect(items.find((i) => i.label === 'Speaker detection')).toMatchObject({
       sectionId: 'speaker-identification',
       sectionLabel: 'Speaker Identification',
       isSectionTitle: false,
@@ -82,7 +82,7 @@ describe('buildSettingsSearchItems', () => {
     const settingLabels = items.filter((i) => !i.isSectionTitle).map((i) => i.label);
     expect(settingLabels).toEqual([
       'Engine families',
-      'Minimum speakers',
+      'Speaker detection',
       'LDAP server URL',
       'Personal information',
     ]);

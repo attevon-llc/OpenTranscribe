@@ -1,6 +1,8 @@
-//! No code path builds a whole-recording buffer: decoding an hour of audio (four in the wave) from the fake child
-//! into a spool never makes one allocation of 4 MiB or more, and never holds a recording's worth
-//! of anonymous memory. The only test in its binary, so the counting allocator sees nothing else.
+//! No code path builds a whole-recording buffer: decoding an hour of audio (four in the wave)
+//! through the sandboxed ffmpeg child into a spool never makes one allocation of 4 MiB or more,
+//! and never holds a recording's worth of anonymous memory. The only test in its binary, so the
+//! counting allocator sees nothing else. It also prints the decode throughput and the child's
+//! peak RSS (`getrusage(RUSAGE_CHILDREN)`), the plan's §3.11.2 decode metrics.
 
 mod common;
 
@@ -73,17 +75,16 @@ async fn no_whole_file_vec() {
     let scratch = tempfile::tempdir().unwrap();
     let spool_dir = tempfile::tempdir().unwrap();
     let store = Arc::new(InMemory::new());
+    let total_blocks = blocks();
+    let tone = format!("sine=f=440:d={total_blocks}:r=16000");
+    let flac = common::make("long.flac", &["-f", "lavfi", "-i", &tone, "-c:a", "flac"]);
     store
-        .put(
-            &ObjectPath::from("a.mp4"),
-            PutPayload::from(vec![0u8; 1000]),
-        )
+        .put(&ObjectPath::from("a.mp4"), PutPayload::from(flac))
         .await
         .unwrap();
     let recorder = Arc::new(common::Recorder::default());
-    let total_blocks = blocks();
-    let blocks = total_blocks.to_string();
-    let decoder: Arc<dyn Decoder> = Arc::new(common::decoder(&["synthetic", &blocks], &recorder));
+    let work = tempfile::tempdir().unwrap();
+    let decoder: Arc<dyn Decoder> = Arc::new(common::decoder(work.path(), &recorder));
     let cfg = IngestConfig {
         scratch_root: scratch.path().to_path_buf(),
         upload_root: None,
@@ -127,7 +128,15 @@ async fn no_whole_file_vec() {
         declared_duration: None,
         spool_format: PcmFormat::S16,
     };
+    let started = std::time::Instant::now();
     let decoded = ingest.decode(fetched, params, &job).await.unwrap();
+    let wall = started.elapsed().as_secs_f64();
+    let child = children_max_rss_kib();
+    eprintln!(
+        "decode: {total_blocks} s of FLAC in {wall:.1} s wall = {:.0}x real time; child peak RSS {} KiB",
+        total_blocks as f64 / wall,
+        child,
+    );
 
     let file_bytes = (total_blocks * 16_000 * 2) as usize;
     assert_eq!(decoded.spool.len_samples(), total_blocks * 16_000);
@@ -141,4 +150,19 @@ async fn no_whole_file_vec() {
         peak_growth < file_bytes / 100,
         "peak anonymous growth {peak_growth} bytes against a {file_bytes} byte recording"
     );
+}
+
+/// Peak RSS of the reaped children of this process, KiB.
+#[expect(
+    unsafe_code,
+    reason = "getrusage has no safe wrapper in the crates of this workspace"
+)]
+fn children_max_rss_kib() -> i64 {
+    // SAFETY: `getrusage` writes one `rusage` into the zeroed struct it is given and keeps no
+    // reference to it.
+    unsafe {
+        let mut usage: libc::rusage = std::mem::zeroed();
+        libc::getrusage(libc::RUSAGE_CHILDREN, &raw mut usage);
+        usage.ru_maxrss
+    }
 }

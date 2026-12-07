@@ -9,14 +9,9 @@ publish.workspace = true
 repository.workspace = true
 
 [features]
-# Builds `tests/bin/fake_child.rs`, a protocol-speaking child for the parent-side tests. The
+# Builds `tests/bin/sandbox_probe.rs`, a process the sandbox tests start in the sandbox. The
 # crate enables it for itself through the dev-dependency below.
 test-child = []
-
-[[bin]]
-name = "fake-child"
-path = "tests/bin/fake_child.rs"
-required-features = ["test-child"]
 
 [[bin]]
 name = "sandbox-probe"
@@ -30,26 +25,25 @@ bytemuck.workspace = true
 bytes.workspace = true
 cap-fs-ext.workspace = true
 cap-std.workspace = true
-futures-util = { workspace = true, features = ["std", "sink"] }
 hound.workspace = true
 landlock.workspace = true
 libc.workspace = true
 memmap2.workspace = true
 object_store.workspace = true
 reqwest.workspace = true
+serde_json.workspace = true
 rustix = { workspace = true, features = ["fs", "process", "thread"] }
 seccompiler.workspace = true
 thiserror.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "net", "time", "sync", "process", "macros"] }
-tokio-util = { workspace = true, features = ["codec"] }
+tokio-util.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 uuid = { workspace = true, features = ["v4"] }
 ot-engine-audio = { path = ".", features = ["test-child"] }
 proptest.workspace = true
-serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "io-util", "net", "time"] }
 
 [lints]

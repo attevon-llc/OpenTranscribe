@@ -186,8 +186,6 @@ class GoogleASRProvider(ASRProvider):
         if config.enable_diarization:
             dz_cfg = speech.SpeakerDiarizationConfig(
                 enable_speaker_diarization=True,
-                min_speaker_count=config.min_speakers,
-                max_speaker_count=config.max_speakers,
             )
 
         lang = to_locale(config.language) if config.language != "auto" else "en-US"

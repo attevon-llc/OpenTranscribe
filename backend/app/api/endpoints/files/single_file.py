@@ -12,17 +12,22 @@ from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from fastapi import status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.error_handlers import ErrorHandler
+from app.api.masked_media_delivery import OfferKind
+from app.api.masked_media_delivery import masked_media_offer
+from app.api.masked_media_delivery import masked_stream_response
 from app.api.service_scopes import MediaReadContext
 from app.api.service_scopes import MediaReadUser
 from app.auth.audit_events import AuditEventType
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.db.base import get_db
+from app.engine_client.playback import PlaybackBusyError
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
 from app.schemas.media import MediaFileDetail
@@ -30,7 +35,7 @@ from app.schemas.media import MediaFilePublicInfo
 from app.schemas.media import MediaFileUpdate
 from app.services.content_audit import KIND_STREAM_URL
 from app.services.content_audit import record_file_event
-from app.services.playback_rendition import resolve_playback
+from app.services.playback.delivery import resolve_delivery
 from app.services.request_context import RequestContext
 from app.services.tag_scope import TagWriteRights
 
@@ -176,15 +181,19 @@ def update_media_file_endpoint(
 # here would be unreachable.
 
 
-@router.get("/{file_uuid}/stream-url")
+@router.get("/{file_uuid}/stream-url", response_model=None)
 def get_media_file_stream_url(
     file_uuid: str,
     request: Request,
     media_type: str = Query("video", description="Type of media: video, thumbnail, or audio"),
+    redact: bool = Query(
+        True,
+        description="false asks the owner's unredacted audio (non-locked categories, audited)",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> dict[str, Any]:
+) -> dict[str, Any] | JSONResponse:
     """
     Generate a short-lived presigned URL for secure media streaming.
 
@@ -200,13 +209,24 @@ def get_media_file_stream_url(
         media_type: Type of media to stream - "video", "thumbnail", or "audio"
 
     Returns:
-        url: Presigned URL for direct MinIO access
+        url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser
+            plays the original (``delivery`` says which)
         expires_in: Seconds until URL expires
         content_type: MIME type of the content
-        playback: For media, what the URL serves: "original", "converted" (a
-            browser-playable copy of an audio original), or "audio_only" (the audio
-            track of a video no browser decodes). None for a thumbnail.
+        playback: For media, what the URL serves: "original", "transcoded" (an on-demand
+            HLS transcode), "converted" (audio an HLS stream carries because no browser
+            decodes the original), "audio_only" (the sound of a video that is not
+            transcoded), "unavailable" (the original, because the engine cannot serve
+            playback) or "redacted" (the audio-masked copy). None for a thumbnail.
+        delivery: "progressive" (a plain file URL) or "hls" (a playlist). Media only.
+        mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.
         is_public: Whether the file is public
+
+    A reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)
+    gets the masked copy instead, ``playback: "redacted"``. While it renders the answer is a
+    ``202`` with ``Retry-After`` and ``{"status": "preparing", "forced": bool}``: a forced mask
+    blocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan
+    has not finished (the same condition that withholds the transcript).
     """
     from app.core.config import settings
     from app.services.minio_service import get_file_url
@@ -232,15 +252,13 @@ def get_media_file_stream_url(
             "image/webp" if storage_path and str(storage_path).endswith(".webp") else "image/jpeg"
         )
     else:
-        # A file no browser decodes plays its rendition instead (AAC/M4A); the original
-        # stays the download. resolve_playback also normalises the stored type: rows from
+        # The original, or an on-demand HLS session when no browser plays it
+        # (services/playback/delivery, which also normalises the stored type: rows from
         # before issue #1044 can hold an alias such as audio/vnd.wave that the player's
-        # <source type> rejects.
-        source = resolve_playback(db_file.content_type, db_file.storage_path, db_file.playback_path)
-        storage_path = source.object_name if source else None
-        content_type = source.content_type if source else "application/octet-stream"
-        playback = source.mode.value if source else None
+        # <source type> rejects).
+        storage_path = db_file.storage_path
         expires_seconds = settings.MEDIA_URL_EXPIRE_SECONDS
+        content_type = "application/octet-stream"
 
     if not storage_path:
         raise HTTPException(
@@ -264,23 +282,44 @@ def get_media_file_stream_url(
     # so under one it is capped to a few minutes (issue #1122); otherwise unchanged.
     expires_seconds = ctx.bypass.presign_ttl(expires_seconds)
 
+    if media_type != "thumbnail":
+        offer = masked_media_offer(
+            db,
+            db_file,
+            current_user,
+            organization_id=ctx.org_id,
+            under_grant=ctx.bypass.under_grant,
+            admin_reveal_allowed=ctx.bypass.admin_reveal_allowed,
+            reveal_requested=not redact,
+            for_download=False,
+        )
+        if offer.kind is not OfferKind.ORIGINAL:
+            return masked_stream_response(offer, db_file, expires_seconds)
+
     # Generate presigned URL (uses existing minio_service function)
     if env_bool("SKIP_S3"):
         # Test environment - return mock URL
         logger.info("Returning mock presigned URL in test environment")
-        return {
+        mock: dict[str, Any] = {
             "url": f"/api/files/{db_file.uuid}/{media_type}",
             "expires_in": expires_seconds,
             "content_type": content_type,
             "playback": playback,
             "is_public": getattr(db_file, "is_public", False),
         }
+        if media_type != "thumbnail":
+            mock.update(playback="original", delivery="progressive", mime=None)
+        return mock
 
     try:
+        if media_type != "thumbnail":
+            delivery = resolve_delivery(
+                db, db_file, viewer_id=int(current_user.id), ttl_seconds=expires_seconds
+            )
+            return {**delivery.as_dict(), "is_public": getattr(db_file, "is_public", False)}
         presigned_url = get_file_url(
             str(storage_path),
             expires=expires_seconds,
-            content_type=content_type if media_type != "thumbnail" else None,
         )
         logger.info(
             f"Generated presigned URL for {media_type} (file: {file_uuid}, expires: {expires_seconds}s)"
@@ -293,6 +332,12 @@ def get_media_file_stream_url(
             "playback": playback,
             "is_public": getattr(db_file, "is_public", False),
         }
+    except PlaybackBusyError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "playback_busy", "message": "Playback is busy; retry shortly."},
+            headers={"Retry-After": "2"},
+        ) from None
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
         # anything it catches into a 500, which would report a deliberate 401/403/404/422

@@ -16,22 +16,16 @@ from app.core.constants import DEFAULT_ASR_FAMILY
 from app.core.constants import DEFAULT_DIARIZATION_SOURCE
 from app.core.constants import DEFAULT_GARBAGE_CLEANUP_ENABLED
 from app.core.constants import DEFAULT_GARBAGE_CLEANUP_THRESHOLD
-from app.core.constants import DEFAULT_SPEAKER_PROMPT_BEHAVIOR
-from app.core.constants import DEFAULT_TRANSCRIPTION_MAX_SPEAKERS
-from app.core.constants import DEFAULT_TRANSCRIPTION_MIN_SPEAKERS
 from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
 from app.core.constants import DEFAULT_VAD_MIN_SPEECH_MS
 from app.core.constants import DEFAULT_VAD_SPEECH_PAD_MS
 from app.core.constants import DEFAULT_VAD_THRESHOLD
 from app.core.constants import VALID_ASR_FAMILIES
 from app.core.constants import VALID_DIARIZATION_SOURCES
-from app.core.constants import VALID_SPEAKER_PROMPT_BEHAVIORS
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.languages import DEFAULT_SOURCE_LANGUAGE
 from app.core.languages import DEFAULT_TRANSLATE_TO_ENGLISH
 
-# Type alias for speaker prompt behavior
-SpeakerPromptBehavior = Literal["always_prompt", "use_defaults", "use_custom"]
 AsrFamily = Literal["auto", "parakeet", "whisper"]
 
 
@@ -42,22 +36,6 @@ class TranscriptionSettings(BaseModel):
     Contains all transcription-related user preferences with their current values.
     """
 
-    min_speakers: int = Field(
-        default=DEFAULT_TRANSCRIPTION_MIN_SPEAKERS,
-        ge=1,
-        le=100,
-        description="Minimum number of speakers to detect during diarization",
-    )
-    max_speakers: int = Field(
-        default=DEFAULT_TRANSCRIPTION_MAX_SPEAKERS,
-        ge=1,
-        le=100,
-        description="Maximum number of speakers to detect during diarization",
-    )
-    speaker_prompt_behavior: SpeakerPromptBehavior = Field(
-        default=DEFAULT_SPEAKER_PROMPT_BEHAVIOR,
-        description="How to handle speaker count prompts: always_prompt, use_defaults, or use_custom",
-    )
     garbage_cleanup_enabled: bool = Field(
         default=DEFAULT_GARBAGE_CLEANUP_ENABLED,
         description="Whether automatic garbage segment cleanup is enabled",
@@ -153,9 +131,6 @@ class TranscriptionSettings(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "min_speakers": 1,
-                "max_speakers": 20,
-                "speaker_prompt_behavior": "always_prompt",
                 "garbage_cleanup_enabled": True,
                 "garbage_cleanup_threshold": 50,
                 "source_language": "auto",
@@ -180,22 +155,6 @@ class TranscriptionSettingsUpdate(BaseModel):
     All fields are optional - only provided fields will be updated.
     """
 
-    min_speakers: int | None = Field(
-        default=None,
-        ge=1,
-        le=100,
-        description="Minimum number of speakers to detect during diarization",
-    )
-    max_speakers: int | None = Field(
-        default=None,
-        ge=1,
-        le=100,
-        description="Maximum number of speakers to detect during diarization",
-    )
-    speaker_prompt_behavior: SpeakerPromptBehavior | None = Field(
-        default=None,
-        description="How to handle speaker count prompts: always_prompt, use_defaults, or use_custom",
-    )
     garbage_cleanup_enabled: bool | None = Field(
         default=None,
         description="Whether automatic garbage segment cleanup is enabled",
@@ -257,9 +216,6 @@ class TranscriptionSettingsUpdate(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "min_speakers": 2,
-                "max_speakers": 10,
-                "speaker_prompt_behavior": "use_custom",
                 "garbage_cleanup_enabled": True,
                 "garbage_cleanup_threshold": 40,
                 "source_language": "es",
@@ -280,12 +236,6 @@ class TranscriptionSystemDefaults(BaseModel):
     Contains the system-wide default values from environment configuration.
     """
 
-    min_speakers: int = Field(
-        description="System default minimum speakers (from MIN_SPEAKERS env var)"
-    )
-    max_speakers: int = Field(
-        description="System default maximum speakers (from MAX_SPEAKERS env var)"
-    )
     garbage_cleanup_enabled: bool = Field(
         default=DEFAULT_GARBAGE_CLEANUP_ENABLED,
         description="System default for garbage cleanup enabled",
@@ -293,10 +243,6 @@ class TranscriptionSystemDefaults(BaseModel):
     garbage_cleanup_threshold: int = Field(
         default=DEFAULT_GARBAGE_CLEANUP_THRESHOLD,
         description="System default garbage cleanup threshold",
-    )
-    valid_speaker_prompt_behaviors: list[str] = Field(
-        default=list(VALID_SPEAKER_PROMPT_BEHAVIORS),
-        description="List of valid speaker prompt behavior options",
     )
     available_source_languages: dict[str, str] = Field(
         description="Available source languages for transcription (code -> name)",
@@ -336,15 +282,8 @@ class TranscriptionSystemDefaults(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "min_speakers": 1,
-                "max_speakers": 20,
                 "garbage_cleanup_enabled": True,
                 "garbage_cleanup_threshold": 50,
-                "valid_speaker_prompt_behaviors": [
-                    "always_prompt",
-                    "use_defaults",
-                    "use_custom",
-                ],
                 "available_source_languages": {"auto": "Auto-detect", "en": "English"},
                 "available_llm_output_languages": {"en": "English", "es": "Spanish"},
                 "common_languages": ["auto", "en", "es", "fr", "de"],

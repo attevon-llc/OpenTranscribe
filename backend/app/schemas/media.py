@@ -84,7 +84,6 @@ class MediaFileUpdate(BaseModel):
     title: str | None = None
     status: FileStatus | None = None
     summary_data: dict[str, Any] | None = None
-    translated_text: str | None = None
     duration: float | None = None
     language: str | None = None
     file_hash: str | None = None
@@ -112,7 +111,8 @@ class MediaFile(MediaFileBase, UUIDBaseSchema):
     language: str | None = None
     status: FileStatus
     summary_data: dict[str, Any] | None = None
-    translated_text: str | None = None
+    #: The ASR task that ran: ``transcribe`` or ``translate`` (``None``: a transcript saved before it was recorded).
+    asr_task: str | None = None
     download_url: str | None = None
     preview_url: str | None = None
     file_hash: str | None = None

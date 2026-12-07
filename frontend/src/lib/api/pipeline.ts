@@ -13,7 +13,6 @@ export type PipelineStepName = 'transcription' | 'diarization' | 'speaker_id' | 
 export type PipelineSeverity = 'error' | 'warning' | 'info';
 export type PipelineWhere = 'server' | 'cloud';
 export type PipelineTiming = 'word' | 'segment' | 'none';
-type PipelineSpeakerHint = 'min' | 'max' | 'num';
 
 export interface PipelineIssue {
   /** Stable code; i18n key `settings.pipeline.issue.<code>`. */
@@ -40,7 +39,6 @@ export interface PipelineStep {
   timing: PipelineTiming | null;
   /** Speaker detection by another transcription provider, billed as a transcription. */
   adapter_billing: boolean;
-  speaker_hints: PipelineSpeakerHint[];
   audio_leaves_server: boolean;
   /** Settings section id that changes this step. */
   settings_section: string;

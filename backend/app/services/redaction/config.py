@@ -76,6 +76,8 @@ _USER_KEYS = (
     "redaction_toxicity_threshold",
     "redaction_redact_before_llm",
     "redaction_default_export_redacted",
+    "redaction_mask_audio",
+    "redaction_audio_mask_style",
 )
 
 
@@ -122,13 +124,14 @@ _ADMIN_POLICY_KEYS = (
     "redaction.force_toxicity_threshold",
     "redaction.force_export_redacted",
     "redaction.force_redact_before_llm",
+    "redaction.force_mask_audio",
 )
 
 
 def _load_admin_policy(db: Session) -> dict:
     """Load the admin-forced governance floor from SystemSettings.
 
-    Reads all eight policy keys in a single SELECT (via ``get_settings_map``)
+    Reads all nine policy keys in a single SELECT (via ``get_settings_map``)
     instead of one round-trip per key.
     """
     from app.services.system_settings_service import get_settings_map
@@ -156,6 +159,7 @@ def _load_admin_policy(db: Session) -> dict:
         ),
         "force_export_redacted": parse_bool(g("redaction.force_export_redacted"), False),
         "force_redact_before_llm": parse_bool(g("redaction.force_redact_before_llm"), False),
+        "force_mask_audio": parse_bool(g("redaction.force_mask_audio"), False),
     }
 
 
@@ -194,6 +198,7 @@ def _apply_tenant_floor(policy: dict, floor: TenantRedactionFloor | None) -> dic
     merged["force_redact_before_llm"] = (
         policy["force_redact_before_llm"] or floor.force_redact_before_llm
     )
+    merged["force_mask_audio"] = policy["force_mask_audio"] or floor.force_mask_audio
     return merged
 
 
@@ -290,7 +295,20 @@ def resolve_effective_config(
         )
         or admin["force_export_redacted"],
         export_locked=admin["force_export_redacted"],
+        mask_audio=parse_bool(
+            prefs.get("redaction_mask_audio"), redaction_defaults.DEFAULT_REDACTION_MASK_AUDIO
+        )
+        or admin["force_mask_audio"],
+        audio_mask_style=_audio_mask_style(prefs.get("redaction_audio_mask_style")),
+        mask_audio_locked=admin["force_mask_audio"],
     )
+
+
+def _audio_mask_style(raw: str | None) -> str:
+    """The stored audio-mask style, or the default when it is unset or not a known style."""
+    if raw in redaction_defaults.AUDIO_MASK_STYLES:
+        return str(raw)
+    return redaction_defaults.DEFAULT_REDACTION_AUDIO_MASK_STYLE
 
 
 #: Every style, most→least protective for an EGRESS decision (never for display —

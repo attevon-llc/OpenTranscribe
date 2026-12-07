@@ -34,13 +34,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "child_frames"
-path = "fuzz_targets/child_frames.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "wav_header"
 path = "fuzz_targets/wav_header.rs"
 test = false

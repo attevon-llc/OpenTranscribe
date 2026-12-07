@@ -78,9 +78,6 @@ async function tryComplete(
       }),
       client_put_start_ms: put.clientPutStartMs,
       client_put_end_ms: put.clientPutEndMs,
-      min_speakers: upload.minSpeakers ?? null,
-      max_speakers: upload.maxSpeakers ?? null,
-      num_speakers: upload.numSpeakers ?? null,
       skip_summary: upload.skipSummary || undefined,
     });
     return { uuid: fileId, isDuplicate: false };

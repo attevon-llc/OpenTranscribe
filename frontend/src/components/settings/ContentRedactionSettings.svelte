@@ -31,6 +31,7 @@
   $: lockedCategories = new Set(defaults?.locked_categories ?? []);
   $: exportLocked = defaults?.export_locked ?? false;
   $: llmLocked = defaults?.redact_before_llm_locked ?? false;
+  $: audioLocked = defaults?.mask_audio_locked ?? false;
 
   $: hasChanges =
     JSON.stringify(settings) !== JSON.stringify(original) ||
@@ -128,7 +129,13 @@
   {:else}
     <div class="settings-form">
       <p class="intro-desc">{$t('settings.contentRedaction.description')}</p>
-      <p class="intro-desc scope-note">{$t('settings.contentRedaction.scopeNote')}</p>
+      <p class="intro-desc scope-note">
+        {$t(
+          settings.mask_audio || audioLocked
+            ? 'settings.contentRedaction.scopeNoteAudio'
+            : 'settings.contentRedaction.scopeNote'
+        )}
+      </p>
 
       <!-- General -->
       <div class="settings-section">
@@ -318,6 +325,30 @@
           </div>
         </div>
         <p class="field-desc">{$t('settings.contentRedaction.exportRedactedHelp')}</p>
+
+        <div class="setting-row" class:disabled-toggle={audioLocked} style="margin-top: var(--space-3);">
+          <div class="toggle-label">
+            <Toggle checked={settings.mask_audio || audioLocked} onchange={(next) => (settings.mask_audio = next)} disabled={audioLocked} id="redaction-toggle-label-4" />
+            <label class="toggle-text" for="redaction-toggle-label-4">
+              {$t('settings.contentRedaction.maskAudio')}
+              {#if audioLocked}<span class="lock-badge"><MenuIcon name="lock" size={13} /></span>{/if}
+            </label>
+          </div>
+        </div>
+        <p class="field-desc">{$t('settings.contentRedaction.maskAudioHelp')}</p>
+        {#if settings.mask_audio || audioLocked}
+          <div class="form-stack">
+            <FormField id="redaction-audio-mask-style" label={$t('settings.contentRedaction.audioMaskStyle')} labelSize="sm">
+              <select id="redaction-audio-mask-style" class="form-select" bind:value={settings.audio_mask_style}>
+                {#each defaults?.available_audio_mask_styles ?? [] as audioStyle (audioStyle)}
+                  <option value={audioStyle}>
+                    {$t(audioStyle === 'tone' ? 'settings.contentRedaction.audioMaskTone' : 'settings.contentRedaction.audioMaskMute')}
+                  </option>
+                {/each}
+              </select>
+            </FormField>
+          </div>
+        {/if}
       </div>
 
       <div class="button-row">

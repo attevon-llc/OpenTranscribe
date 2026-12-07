@@ -62,3 +62,9 @@ def test_junk_acoustic_env_falls_back_to_default(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_COSINE_MARGIN", "not-a-number")
     cfg = _from_environment()
     assert cfg.boundary_acoustic_cosine_margin == pytest.approx(0.05)
+
+
+def test_snapshot_carries_no_speaker_count_key() -> None:
+    """Diarization detects any number of speakers; no stage hands a count or range along."""
+    snap = _from_environment().to_snapshot()
+    assert not {"min_speakers", "max_speakers", "num_speakers"} & set(snap)

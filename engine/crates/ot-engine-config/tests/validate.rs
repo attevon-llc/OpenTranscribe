@@ -491,3 +491,30 @@ fn the_gate_card_profile_carries_the_native_whisper_footprint() {
     assert_eq!(total, 3167);
     assert_eq!(c.models.whisper_large_v3_turbo.native.lane.groups, 8);
 }
+
+#[test]
+fn playback_waits_past_the_players_first_byte_limit_are_rejected() {
+    // hls.js gives up on a request with no first byte in 10 s; the engine must answer 503 first.
+    let f = operator("[playback]\nsegment_wait_s = 12\nsession_ttl_s = 10\n");
+    let err = check_file(f.path()).unwrap_err().to_string();
+    assert!(err.contains("playback.segment_wait_s"), "{err}");
+    assert!(
+        err.contains("playback.session_ttl_s"),
+        "a TTL under the idle time: {err}"
+    );
+}
+
+#[test]
+fn the_default_playback_bounds_pass() {
+    let f = operator("[playback]\nmax_sessions = 4\n");
+    assert!(check_file(f.path()).is_ok());
+}
+
+#[test]
+fn a_playback_niceness_outside_the_unix_range_is_rejected() {
+    let err = check_file(operator("[playback]\nnice = 20\n").path())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("playback.nice"), "{err}");
+    assert!(check_file(operator("[playback]\nnice = 0\n").path()).is_ok());
+}

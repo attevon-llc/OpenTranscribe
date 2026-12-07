@@ -1,13 +1,17 @@
-"""Thumbnail frame choice: seek point, ffmpeg filter graph, and a real black-slate clip."""
+"""Thumbnail frame choice: the seek point, and what is asked of the engine's MediaService.Thumbnail.
 
-import shutil
-import subprocess
-from unittest.mock import patch
+The filter chain itself (sample, drop black frames, most representative frame, scale down, WebP)
+runs in the engine's sandboxed ffmpeg child; its behaviour on a black slate, on a small video and
+on audio is proven against the pinned ffmpeg by ``engine/crates/ot-engine-audio/tests/
+ffmpeg_media.rs``.
+"""
 
 import pytest
 
 from app.core import constants
+from app.engine_client import errors
 from app.services import thumbnail as thumb
+from tests.fixtures.fake_media_engine import FAKE_WEBP
 
 
 @pytest.mark.parametrize(
@@ -27,65 +31,40 @@ def test_seek_is_clamped(duration, expected):
     assert thumb.thumbnail_seek_seconds(duration) == pytest.approx(expected)
 
 
-def test_url_command_has_thumbnail_filter_and_computed_seek():
-    captured: dict[str, list[str]] = {}
+def test_the_engine_gets_the_url_the_computed_seek_and_the_settings(fake_media_engine):
+    out = thumb.generate_thumbnail_from_url("http://minio:9000/v.mp4?sig", duration=200)
 
-    def capture(self, *a, **k):
-        captured["args"] = self.compile()
-        return b"webp", b""
-
-    import ffmpeg
-
-    with patch.object(ffmpeg.nodes.OutputStream, "run", capture, create=True):
-        out = thumb.generate_thumbnail_from_url("http://x/v.mp4", duration=200)
-    assert out == b"webp"
-    args = captured["args"]
-    assert args[args.index("-ss") + 1] == "10.0"
-    assert args.index("-ss") < args.index("-i")
-    graph = args[args.index("-filter_complex") + 1] if "-filter_complex" in args else " ".join(args)
-    assert "thumbnail=n=" in graph
-    assert "blackframe" in graph
-
-
-def test_url_unknown_duration_seeks_default():
-    import ffmpeg
-
-    captured: dict[str, list[str]] = {}
-
-    def capture(self, *a, **k):
-        captured["args"] = self.compile()
-        return b"webp", b""
-
-    with patch.object(ffmpeg.nodes.OutputStream, "run", capture, create=True):
-        thumb.generate_thumbnail_from_url("http://x/v.mp4")
-    args = captured["args"]
-    assert args[args.index("-ss") + 1] == "1.0"
-
-
-@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
-def test_black_slate_clip_yields_coloured_thumbnail(tmp_path):
-    clip = tmp_path / "slate.mp4"
-    # 6 s of black, then 24 s of solid red.
-    subprocess.run(
-        [
-            "ffmpeg", "-v", "error", "-y",
-            "-f", "lavfi", "-i", "color=c=black:s=320x240:r=25:d=6",
-            "-f", "lavfi", "-i", "color=c=red:s=320x240:r=25:d=24",
-            "-filter_complex", "[0][1]concat=n=2:v=1:a=0",
-            "-pix_fmt", "yuv420p", str(clip),
-        ],
-        check=True,
-        timeout=60,
-    )  # fmt: skip
-    out_png = tmp_path / "thumb.png"
-    result = thumb.generate_thumbnail(clip, output_path=out_png.with_suffix(".webp"), duration=30)
-    assert result
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(result), str(out_png)], check=True, timeout=30
+    assert out == FAKE_WEBP
+    assert len(fake_media_engine.requests) == 1
+    request = fake_media_engine.requests[0]
+    assert request.source.presigned_url == "http://minio:9000/v.mp4?sig"
+    assert request.seek_s == pytest.approx(10.0)
+    assert (request.sample_fps, request.candidate_frames, request.black_percent) == (
+        constants.THUMBNAIL_SAMPLE_FPS,
+        constants.THUMBNAIL_CANDIDATE_FRAMES,
+        constants.THUMBNAIL_BLACK_PERCENT,
     )
-    raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(out_png), "-vf", "scale=1:1", "-f", "rawvideo",
-         "-pix_fmt", "rgb24", "-"],
-        check=True, capture_output=True, timeout=30,
-    ).stdout  # fmt: skip
-    assert raw[0] > 100, f"expected a red frame, got rgb={tuple(raw)}"
+    assert (request.max_dimension, request.quality) == (
+        constants.THUMBNAIL_MAX_DIMENSION,
+        constants.THUMBNAIL_QUALITY_WEBP,
+    )
+
+
+def test_unknown_duration_seeks_the_default(fake_media_engine):
+    thumb.generate_thumbnail_from_url("http://minio:9000/v.mp4")
+    assert fake_media_engine.requests[0].seek_s == pytest.approx(1.0)
+
+
+def test_media_without_a_frame_and_an_engine_refusal_give_no_thumbnail(fake_media_engine):
+    fake_media_engine.webp = b""
+    assert thumb.generate_thumbnail_from_url("http://minio:9000/a.mp3") is None
+
+    fake_media_engine.failure = errors.EngineMediaError("corrupt", status="INVALID_ARGUMENT")
+    assert thumb.generate_thumbnail_from_url("http://minio:9000/bad.mp4") is None
+    assert len(fake_media_engine.requests) == 2
+
+
+def test_a_deployment_without_media_engine_gives_no_thumbnail(fake_media_engine):
+    fake_media_engine.features = {"text.pii"}
+    assert thumb.generate_thumbnail_from_url("http://minio:9000/v.mp4") is None
+    assert fake_media_engine.requests == [], "nothing is sent to an engine without the feature"

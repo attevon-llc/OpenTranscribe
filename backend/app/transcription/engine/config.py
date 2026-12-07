@@ -136,9 +136,6 @@ class EngineConfig:
             "enable_overlap_detection": tc.enable_overlap_detection,
             "source_language": tc.source_language,
             "translate_to_english": tc.translate_to_english,
-            "min_speakers": tc.min_speakers,
-            "max_speakers": tc.max_speakers,
-            "num_speakers": tc.num_speakers,
             "overlap_min_duration": tc.overlap_min_duration,
             # Per-file decode settings (issue #1117): without them a job decoded every file
             # with default VAD/accuracy settings and no vocabulary.

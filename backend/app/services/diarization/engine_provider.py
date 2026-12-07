@@ -45,10 +45,6 @@ class EngineDiarizationProvider(DiarizationProvider):
     def provider_name(self) -> str:
         return "ot-engine"
 
-    def supports_speaker_count(self) -> bool:
-        """The engine logs and ignores speaker-count hints, as the native sidecar does."""
-        return False
-
     def validate_connection(self) -> tuple[bool, str, float]:
         """Ask the engine for its capacity."""
         start = time.monotonic()
@@ -84,9 +80,6 @@ class EngineDiarizationProvider(DiarizationProvider):
             "enable_native_embeddings": config.return_centroids,
             "request_gender": config.request_gender,
             "enable_overlap_detection": True,
-            "min_speakers": config.min_speakers,
-            "max_speakers": config.max_speakers,
-            "num_speakers": config.num_speakers,
         }
         request = build_job_request(
             EngineJobInputs(

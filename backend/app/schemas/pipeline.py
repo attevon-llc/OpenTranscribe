@@ -49,7 +49,6 @@ class PipelineStepOut(BaseModel):
         default=False,
         description="Diarization by another transcription provider, billed as a transcription",
     )
-    speaker_hints: list[Literal["min", "max", "num"]] = Field(default_factory=list)
     audio_leaves_server: bool
     settings_section: str = Field(description="Settings section id that changes this step")
 

@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod align;
+pub mod align_span;
 pub mod asr;
 pub mod card_rules;
 pub mod cpu;
@@ -17,9 +18,13 @@ pub mod http;
 pub mod ingest;
 pub mod jobs;
 pub mod logging;
+pub mod media;
 pub mod models;
 pub mod oip;
 pub mod parakeet;
+pub mod playback;
+pub mod playback_gpu;
+pub mod playback_metrics;
 pub mod role_health;
 pub mod routes;
 pub mod secret;

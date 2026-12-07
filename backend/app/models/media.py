@@ -128,9 +128,9 @@ class MediaFile(OwnerSinceMixin, Base):
     summary_schema_version: Mapped[int | None] = mapped_column(
         Integer, default=1
     )  # Track summary schema evolution
-    translated_text: Mapped[str | None] = mapped_column(
+    asr_task: Mapped[str | None] = mapped_column(
         Text, nullable=True
-    )  # For non-English transcripts
+    )  # The ASR task that ran: "transcribe" or "translate" (None: saved before v483)
 
     # Content redaction lifecycle (detection runs once per transcript, cached on segments)
     redaction_status: Mapped[str | None] = mapped_column(
@@ -158,10 +158,15 @@ class MediaFile(OwnerSinceMixin, Base):
     thumbnail_path: Mapped[str | None] = mapped_column(
         String, nullable=True
     )  # Path to video thumbnail in storage
-    # A browser-playable AAC/M4A copy, for originals no browser decodes (AIFF, WMA, AVI,
-    # ...). NULL means the original plays as-is. Written by media.create_playback_rendition,
-    # served by /stream-url, deleted and quarantine-tagged together with the original.
+    # Pre-rendered playback copy (``playback.storage_mode = pre_render``, a follow-up); NULL
+    # under the default ``on_demand`` mode, where the engine transcodes a viewer's request.
+    # Deleted and quarantine-tagged together with the original when set.
     playback_path: Mapped[str | None] = mapped_column(String, nullable=True)
+    # How a browser plays the original: ``{"v": 1, "route": direct|hls_copy|hls_video|hls_audio, ...}``
+    # (``services/playback/decision.build_profile``). NULL = not probed yet, read as direct.
+    playback_profile: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
 
     # Detailed metadata fields
     metadata_raw: Mapped[dict[str, Any] | None] = mapped_column(
@@ -313,9 +318,6 @@ class MediaFile(OwnerSinceMixin, Base):
     requested_local_model = synonym("requested_whisper_model")
     # The rest of the file's per-file request, so a retry or recovery re-dispatches what the
     # user chose rather than falling back to defaults. NULL = "not asked" (saved setting wins).
-    requested_min_speakers: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    requested_max_speakers: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    requested_num_speakers: Mapped[int | None] = mapped_column(Integer, nullable=True)
     requested_disable_diarization: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # v470 (issue #1263): the language forced for one run; NULL = the user's saved setting.
     requested_source_language: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -482,9 +484,17 @@ class MediaFile(OwnerSinceMixin, Base):
             name="ck_media_file_audio_stream_index",
         ),
         CheckConstraint(
+            "playback_profile IS NULL OR jsonb_typeof(playback_profile) = 'object'",
+            name="ck_media_file_playback_profile_object",
+        ),
+        CheckConstraint(
             "requested_source_language IS NULL "
             "OR requested_source_language ~ '^(auto|[a-z]{2,3})$'",
             name="ck_media_file_requested_source_language",
+        ),
+        CheckConstraint(
+            "asr_task IS NULL OR asr_task IN ('transcribe', 'translate')",
+            name="ck_media_file_asr_task",
         ),
         CheckConstraint(
             "(deleted_at IS NULL AND purge_after IS NULL AND trash_origin IS NULL "

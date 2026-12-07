@@ -115,7 +115,7 @@ says **Location not recorded**.
 
 Click **Add Media** (top right of the gallery toolbar) to open the upload dialog. It is a short
 stepper: **Media**, **Tags** and **Collections** (both optional), **Options** (transcription model and
-the AI summary switch), **Speakers** (the expected speaker range; skipped when speaker detection is
+the AI summary switch), **Speakers** (the voice-identification statement; skipped when speaker detection is
 off or the Fast model is chosen) and **Review**. A large video adds an **Extract** step. Use **Review
 with defaults** to skip ahead with your saved settings. The first step has three tabs, **Upload File**,
 **Media URL** and **Record Audio**.
@@ -250,10 +250,9 @@ Already-transcribed files can be reprocessed with a stage picker that lets you r
    - **Speaker Identification (AI)** -- Re-run AI speaker name suggestions
    - **AI Summary** -- Regenerate AI summary
    - **Topic & Tag Extraction** -- Re-run AI topic analysis
-4. Optionally adjust speaker settings (min/max speakers)
-5. Confirm and process
+4. Confirm and process
 
-This is useful when you want to update just the summary with a new prompt without re-transcribing, or re-detect speakers with different speaker count settings.
+This is useful when you want to update just the summary with a new prompt without re-transcribing, or re-detect speakers.
 
 If a re-run cannot work with your current settings (for example, re-detecting speakers on this
 server in a cloud-only deployment), it is refused before anything is deleted, with an

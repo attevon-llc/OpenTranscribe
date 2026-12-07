@@ -87,9 +87,6 @@ def test_a_chosen_parakeet_model_reaches_the_dispatch_options_and_survives_a_ret
         media,
         reuse_requested_options=False,
         whisper_model=PARAKEET,
-        min_speakers=None,
-        max_speakers=None,
-        num_speakers=None,
         disable_diarization=None,
     )
     assert first.whisper_model == PARAKEET
@@ -99,9 +96,6 @@ def test_a_chosen_parakeet_model_reaches_the_dispatch_options_and_survives_a_ret
         media,
         reuse_requested_options=True,
         whisper_model=None,
-        min_speakers=None,
-        max_speakers=None,
-        num_speakers=None,
         disable_diarization=None,
     )
     assert retry.whisper_model == PARAKEET

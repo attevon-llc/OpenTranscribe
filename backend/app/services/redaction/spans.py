@@ -126,6 +126,28 @@ def _merge_spans(spans: list[RedactionSpan]) -> list[RedactionSpan]:
     return merged
 
 
+def active_spans(
+    spans: list[Any], enabled_categories: set[str], reveal_categories: set[str]
+) -> list[RedactionSpan]:
+    """The cached spans a reader's policy masks: enabled categories minus the revealed ones.
+
+    The ONE selection rule. :func:`apply_redactions` masks text with it and the audio mask
+    (``audio_mask.intervals_for``) silences the same words with it, so the two cannot drift.
+    Entries that are not spans (toxicity score blobs) are skipped.
+
+    Raises:
+        MalformedSpanError: An entry has a character range but cannot be read.
+    """
+    selected: list[RedactionSpan] = []
+    for raw in spans:
+        span = _coerce(raw)
+        if span is None:
+            continue
+        if span.category in enabled_categories and span.category not in reveal_categories:
+            selected.append(span)
+    return selected
+
+
 def apply_redactions(
     text: str,
     spans: list[Any],
@@ -157,12 +179,7 @@ def apply_redactions(
 
     n = len(text)
     candidates: list[RedactionSpan] = []
-    for raw in spans:
-        span = _coerce(raw)
-        if span is None:
-            continue
-        if span.category not in enabled or span.category in reveal:
-            continue
+    for span in active_spans(spans, enabled, reveal):
         # Clamp to text bounds (defensive — text may have changed after an edit).
         start = max(0, min(span.char_start, n))
         end = max(0, min(span.char_end, n))

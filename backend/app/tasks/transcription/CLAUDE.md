@@ -2,7 +2,7 @@
 
 Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/transcription/CLAUDE.md`.
 
-- `transcription/` — the 3-stage chain: `preprocess.py` (CPU: download, ffmpeg, MinIO temp)
+- `transcription/` — the 3-stage chain: `preprocess.py` (CPU: engine probe and WAV render, MinIO temp; no ffmpeg or exiftool in Python: `probe_metadata.py` maps `Media.Probe`, `waveform_peaks.py` stores the engine's peaks)
   → `core.py` (cloud) / `engine_task.py` + `engine_save.py` (local: transcription + inline speakers + DB save) → `postprocess.py`
   (CPU: voiceprints, indexing, downstream dispatch). `dispatch.py` orchestrates the chain and
   routes `transcription.gpu_transcribe` (the cloud-ASR body) **at call time** — that's why
@@ -56,12 +56,11 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   stage's ONE interface: `extract(AudioSource(bucket, key, stream), turns) -> Voiceprints`
   (per-speaker 256-d community-1 vectors from `ot-engine` `Embed` at `INTERACTIVE`, with the
   engine's fingerprint; the engine reads the object, so no scratch WAV is staged).
-- `transcription/requested_options.py` — the per-file request (Whisper model, speaker range,
+- `transcription/requested_options.py` — the per-file request (Whisper model,
   "skip diarization", a forced source language #1263) stored on `media_file.requested_*` by every fresh dispatch and replayed by
   `dispatch_transcription_pipeline(..., reuse_requested_options=True)` — which retry, recovery and
   the download hop of a URL import pass. A fresh request overwrites the stored one even with
-  `None`. Speaker-range precedence is decided once, in `user_settings.resolve_speaker_range`
-  (per file, then the user's saved range, then env); never re-derive it at a call site.
+  `None`. There is no speaker-count input: diarization detects any number of speakers itself.
 - `transcription/hooks.py` — cloud-edition seam. Exceptions are swallowed; **hangs are not**
   (hooks run inside the completion path holding an open `session_scope`). Any outbound call
   in a hook needs a tight timeout.

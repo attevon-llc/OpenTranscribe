@@ -61,8 +61,7 @@ def file_extension(name: str | None) -> str:
 
     Only the last path component counts, with ``/`` and ``\\`` both separators, so a dot in a
     directory name (``dir.v2/song``) is never an extension. A leading-dot name (``.mp3``) has
-    the extension ``.mp3``; a trailing dot gives ``"."``. ``tasks/transcription/audio_processor``
-    keeps ``os.path.splitext`` on purpose: see ``get_audio_file_extension``.
+    the extension ``.mp3``; a trailing dot gives ``"."``.
     """
     if not name:
         return ""

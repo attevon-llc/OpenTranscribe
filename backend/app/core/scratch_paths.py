@@ -155,4 +155,6 @@ PIPELINE_SCRATCH_DEFAULT = "/scratch/opentranscribe"
 # directories' own mtime bumps on every file created inside them, so treating them like an
 # ordinary per-file dir would eventually rmtree an in-flight handoff WAV out from under a
 # running job (issue #661 E2 phase 1.2).
-RESERVED_SCRATCH_NAMESPACES = frozenset({"engine"})
+# ``stitch`` holds a watch-source multipart group's parts while the engine joins them.
+STITCH_NAMESPACE = "stitch"
+RESERVED_SCRATCH_NAMESPACES = frozenset({"engine", STITCH_NAMESPACE})

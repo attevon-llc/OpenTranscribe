@@ -19,7 +19,10 @@ mod none {
     /// # Errors
     ///
     /// Always: this build has no backend.
-    pub fn load_from_config(_ctx: &RouteCtx<'_>) -> Result<Wiring, String> {
+    pub fn load_from_config(
+        _ctx: &RouteCtx<'_>,
+        _media: Option<std::sync::Arc<crate::ingest::audio::AudioIngest>>,
+    ) -> Result<Wiring, String> {
         Err(
             "this build has no diarization backend: build ot-engine-server with the cpu, \
              cuda-rtx30 or cuda feature"
@@ -144,7 +147,10 @@ mod real {
     /// # Errors
     ///
     /// The reason the models cannot be made ready.
-    pub fn load_from_config(ctx: &RouteCtx<'_>) -> Result<Wiring, String> {
+    pub fn load_from_config(
+        ctx: &RouteCtx<'_>,
+        media: Option<Arc<AudioIngest>>,
+    ) -> Result<Wiring, String> {
         let cfg = &ctx.settings.config;
         let m = &cfg.models.speakrs_community1;
         let spec = spec(m)?;
@@ -185,8 +191,6 @@ mod real {
             .map(|c| &*c.governor as &dyn Governor);
         let probe: Option<&dyn VramProbe> =
             device_ledger.as_ref().map(|c| &*c.device as &dyn VramProbe);
-        let ingest: Arc<dyn Ingest> =
-            Arc::new(AudioIngest::from_config(cfg, Arc::clone(ctx.metrics))?);
         let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;
         if spec.tune_file.is_some() && !report.tune_file_active {
             tracing::warn!(
@@ -229,7 +233,7 @@ mod real {
             card: device_ledger,
             runner: runner.handle(),
             owner: Some(runner),
-            ingest: Some(ingest),
+            ingest: media.map(|m| m as Arc<dyn Ingest>),
             info,
             window_rule,
             embed,

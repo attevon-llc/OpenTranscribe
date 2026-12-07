@@ -552,6 +552,9 @@ pytest_plugins = [
     # `fake_text_engine`: an engine Text service (DetectPii, Classify) with a scripted analyzer,
     # for tests that drive redaction detection; production has no fake path. Opt-in.
     "fixtures.fake_text_engine",
+    # `fake_media_engine`: the engine Media service (Probe, Thumbnail, Render) with scripted
+    # answers, for tests of the thumbnail and rendition callers; production has no fake path.
+    "fixtures.fake_media_engine",
     # `as_owner` / `as_guest`: the two test users bundled with the client, session and auth
     # headers, so a request reads `as_guest.post(url)`. Opt-in; nothing autouse.
     "fixtures.api_actor",

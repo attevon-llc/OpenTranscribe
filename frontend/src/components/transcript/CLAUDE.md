@@ -61,7 +61,8 @@ viewing/editing/export UI and dispatch intent back up.
   hands `wordTimings` + the page's `media` element to the list. `$lib/fileDetail/wordSync` moves one
   `::highlight(ot-active-word)` Range per frame (`playbackTicker`: rVFC for video, rAF for audio, only
   while playing and visible); it yields to a search and to an open editor, and a segment edited since the
-  fetch has no words (segment-level highlight only). A click on a word seeks exactly to it
+  fetch has no words (segment-level highlight only). A segment whose edit the engine could not re-time (`words_not_realigned` from the server, i.e. stored `[]`) carries a
+  `SegmentWordTimingNote` under its text: word highlighting is off for it, and `WordTimings.notRealigned` forgets the marker once the text changes. A click on a word seeks exactly to it
   (`transcriptCore/wordPick`); segment click and Enter keep the 0.5 s lead-in. The "Highlight words" toggle
   is `$lib/fileDetail/transcriptPrefs`. The transcript header buttons share `.header-icon-button`.
   **Show uncertain words** (plan F-k, off by default, same prefs file): `$lib/fileDetail/uncertainWords` puts

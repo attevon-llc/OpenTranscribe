@@ -46,10 +46,6 @@ Timing = Literal["word", "segment", "none"]
 Severity = Literal["error", "warning", "info"]
 Step = Literal["transcription", "diarization", "speaker_id"]
 
-
-SpeakerHint = Literal["min", "max", "num"]
-
-ALL_HINTS: frozenset[SpeakerHint] = frozenset({"min", "max", "num"})
 PYANNOTE_AI = "pyannote.ai"
 
 #: The fixed user-facing sentence for every issue code. Nothing else (no exception text,
@@ -87,9 +83,6 @@ ISSUE_MESSAGES: dict[str, str] = {
     "segment_timing_only": (
         "Your transcription model returns segment timing only, so a speaker change inside "
         "a segment is not detected."
-    ),
-    "speaker_hints_ignored": (
-        "This speaker detection engine ignores the minimum and maximum speaker count."
     ),
     "diarizer_double_billing": (
         "That provider bills a full transcription of every recording and receives the audio, "
@@ -144,7 +137,6 @@ class DiarizerConfigInfo:
     model: str
     uuid: str
     returns_speakers: bool
-    speaker_hints: frozenset[SpeakerHint] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -154,7 +146,6 @@ class PlanInputs:
     asr_model: str | None
     asr_config_uuid: str | None
     asr_returns_speakers: bool
-    asr_speaker_hints: frozenset[SpeakerHint]
     asr_timing: Timing
     diarization_source: str  # after the #1109 lock and a per-file "skip"
     source_locked: bool = False
@@ -196,7 +187,6 @@ class DiarizationStep:
     where: Where | None
     execution: Execution
     queue: str | None
-    speaker_hints: frozenset[SpeakerHint]
     config_uuid: str | None
     merge: Timing
 
@@ -222,17 +212,13 @@ class PipelinePlan:
 
     def to_context(self) -> dict:
         """JSON-safe form, carried between pipeline stages."""
-        data = asdict(self)
-        data["diarization"]["speaker_hints"] = sorted(self.diarization.speaker_hints)
-        return data
+        return asdict(self)
 
     @classmethod
     def from_context(cls, data: dict) -> PipelinePlan:
-        diar = dict(data["diarization"])
-        diar["speaker_hints"] = frozenset(diar["speaker_hints"])
         return cls(
             transcription=TranscriptionStep(**data["transcription"]),
-            diarization=DiarizationStep(**diar),
+            diarization=DiarizationStep(**data["diarization"]),
             speaker_id=SpeakerIdStep(**data["speaker_id"]),
             issues=tuple(PlanIssue(**i) for i in data["issues"]),
         )
@@ -285,8 +271,7 @@ def _is_lite(deployment_mode: str | None) -> bool:
 LOCAL_EXECUTIONS: frozenset[str] = frozenset({"inline_local", "post_stage_local"})
 
 
-#: This server's detector: ``ot-engine`` runs community-1 auto speaker counting and drops the
-#: speaker-count hints.
+#: This server's detector: ``ot-engine`` runs community-1 and counts the speakers itself.
 LOCAL_DIARIZER = "ot-engine"
 
 
@@ -341,20 +326,18 @@ def _execution(engine: DiarizationEngine, transcription: TranscriptionEngine) ->
     return "parallel_cloud" if transcription == "cloud" else "post_stage_cloud"
 
 
-def _diarizer_identity(
-    i: PlanInputs, engine: DiarizationEngine
-) -> tuple[str | None, str | None, frozenset[SpeakerHint]]:
-    """``(provider, model, honoured speaker hints)`` of the detector that runs."""
+def _diarizer_identity(i: PlanInputs, engine: DiarizationEngine) -> tuple[str | None, str | None]:
+    """``(provider, model)`` of the detector that runs."""
     if engine == "asr":
-        return i.asr_provider, i.asr_model, i.asr_speaker_hints
+        return i.asr_provider, i.asr_model
     if engine == "local":
-        return LOCAL_DIARIZER, None, frozenset()
+        return LOCAL_DIARIZER, None
     if engine == "pyannote_ai":
-        return PYANNOTE_AI, i.pyannote_model, ALL_HINTS
+        return PYANNOTE_AI, i.pyannote_model
     cfg = i.diarization_config
     if engine == "asr_config" and cfg is not None:
-        return cfg.provider, cfg.model, cfg.speaker_hints
-    return None, None, frozenset()
+        return cfg.provider, cfg.model
+    return None, None
 
 
 def _queues(
@@ -407,9 +390,7 @@ def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
         add("source_locked", "info")
 
     cfg = i.diarization_config if d_engine == "asr_config" else None
-    provider, model, hints = _diarizer_identity(i, d_engine)
-    if diarizing and not hints:
-        add("speaker_hints_ignored", "warning")
+    provider, model = _diarizer_identity(i, d_engine)
     t_queue, d_queue = _queues(i, t_engine, execution)
 
     if not runs:
@@ -442,7 +423,6 @@ def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
             where=None if not diarizing else ("server" if d_engine == "local" else "cloud"),
             execution=execution,
             queue=d_queue,
-            speaker_hints=hints,
             config_uuid=cfg.uuid if cfg is not None else None,
             merge=timing if runs else "none",
         ),

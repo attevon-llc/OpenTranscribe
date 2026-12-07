@@ -338,7 +338,6 @@ class TestTaskTimeSettingLocks:
         "transcription_vad_threshold": "0.9",
         "transcription_repetition_penalty": "1.8",
         "transcription_hallucination_silence_threshold": "4.0",
-        "transcription_min_speakers": "2",
     }
 
     def test_locked_values_fall_back_to_defaults(self, db_session, normal_user, caps_off):
@@ -360,8 +359,6 @@ class TestTaskTimeSettingLocks:
         assert plan_inputs.source_locked is True
         assert resolved["vad_threshold"] == DEFAULT_VAD_THRESHOLD
         assert resolved["repetition_penalty"] == DEFAULT_REPETITION_PENALTY
-        # Not a locked field: still the user's own value.
-        assert resolved["min_speakers"] == 2
 
     def test_stored_values_apply_by_default(self, db_session, normal_user):
         from app.services.pipeline_plan_inputs import load_plan_inputs

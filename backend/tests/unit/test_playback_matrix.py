@@ -49,7 +49,7 @@ class TestRows:
     def test_video_files_never_use_the_audio_only_route_by_default(self) -> None:
         # playback.video_transcode=auto: a video always keeps its picture (plan section 1.1).
         routes = {row.route for row in matrix.ROWS if row.has_picture}
-        assert routes == {"direct", "hls_video"}
+        assert routes == {"direct", "hls_copy", "hls_video"}
 
     def test_only_hevc_is_demoted_by_the_client_check(self) -> None:
         demoted = {row.name for row in matrix.ROWS if row.chromium_demotes}

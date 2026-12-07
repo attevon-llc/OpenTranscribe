@@ -23,7 +23,6 @@ const PROVIDERS = [
     requires_api_key: false,
     supports_base_url: true,
     supports_diarization: false,
-    speaker_count_hints: [],
     timestamp_granularity: 'word',
     status: 'experimental',
     sdk_available: true,

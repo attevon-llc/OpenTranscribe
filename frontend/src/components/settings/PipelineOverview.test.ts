@@ -129,11 +129,11 @@ describe('PipelineOverview: privacy and issues', () => {
     expect(card(container, 'transcription').classList.contains('off')).toBe(false);
   });
 
-  it('says whether the speaker range is used', async () => {
+  it('says nothing about a speaker range on the detection step', async () => {
     const { container } = await renderView(fullLocalView());
     expect(
-      text(card(container, 'diarization').querySelector('[data-testid="pipeline-hints"]'))
-    ).toBe('settings.pipeline.hintsIgnored');
+      card(container, 'diarization').querySelector('[data-testid="pipeline-hints"]')
+    ).toBeNull();
   });
 });
 
@@ -249,7 +249,7 @@ describe('PipelineOverview: issues, links and failure states', () => {
 
     it('highlights the arrow into a local step that has a warning', async () => {
       const view = fullLocalView();
-      view.issues = [issue('diarization_speaker_range_unused', 'warning', 'diarization')];
+      view.issues = [issue('automatic_uses_server', 'warning', 'diarization')];
       const { container } = await renderView(view);
       const into = card(container, 'diarization')
         .closest('li')!

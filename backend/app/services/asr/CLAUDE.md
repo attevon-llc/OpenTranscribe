@@ -20,22 +20,16 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
 - `catalog.py` — `ASR_PROVIDER_CATALOG` (the admin UI's whole provider/model/price table,
   incl. per-model `supports_translation` and `status: tested|experimental`) + `_capabilities`.
 - `factory.py` — `ASRProviderFactory` (resolution, construction, `get_model_capabilities` over the catalog).
-  Every provider entry (and a model entry where it differs) also carries the two capabilities
+  Every provider entry (and a model entry where it differs) also carries the capability
   the pipeline plan (`services/pipeline_plan.py`, #1224) is built on, each **pinned to the
   provider module's code, never to vendor docs**:
-  - `speaker_count_hints` — which of min/max/num the module actually sends.
-    `tests/unit/test_asr_catalog_speaker_hints.py` derives the set from the module source.
-    AssemblyAI sends `speakers_expected` for a fixed count, otherwise the range as
-    `speaker_options` (`SpeakerOptions` in the installed SDK, #1226). Speechmatics and Gladia
-    send none: their documented parameters are not wired because nothing in this repo verifies
-    them (no typed SDK field, no recorded response).
   - `timestamp_granularity` — `word` | `segment` | `none`.
     `tests/unit/test_asr_catalog_timestamp_granularity.py` feeds each parser a fixture response
     and fails when the parsed result cannot honour the declared value. OpenAI is `none` at
     provider level (`gpt-4o-transcribe`/`-mini` are asked for `json`, which has no times) with
     `whisper-1` and `-diarize` overriding to `segment`; Azure is `segment` until a live
     response proves `NBest[0].Words` is filled (word times are never requested).
-  `get_model_capabilities` returns both plus `supports_diarization` (model wins over provider,
+  `get_model_capabilities` returns it plus `supports_diarization` (model wins over provider,
   so OpenAI's `-diarize` model is the only OpenAI entry that returns speakers); that dict is what
   `/asr-settings/status.active_model_capabilities` carries (typed by `ASRModelCapabilities`). A
   new provider needs both fields, or `get_model_capabilities` fails closed to "no speakers, no

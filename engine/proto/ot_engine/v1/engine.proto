@@ -93,8 +93,35 @@ service EmbedService {
 
 // Media rewriting (#1196 phase 2).
 service MediaService {
-  // Writes a redacted copy of the audio to `output`; ends with a `redact_result` event.
+  // A copy of a recording with the redacted intervals of one audio track silenced or toned
+  // over, streamed in chunks of at most `server.result_chunk_bytes`; the last element carries
+  // the size and SHA-256. Feature `media.redact`.
   rpc Redact(RedactRequest) returns (stream RedactResponse);
+  // Re-times the words of one edited segment: forced alignment of `text` against the audio of
+  // `span` (feature `media.align`). Unary and small; the words come back in the recording's
+  // timeline.
+  rpc Align(AlignRequest) returns (AlignResponse);
+  // The container header of a recording (ffprobe's role in v0.7.0): format, tags, duration and
+  // every stream with its codec, size, rates and tags, read by `ffprobe -of json` in the
+  // sandboxed child. Feature `media.probe`.
+  rpc Probe(ProbeRequest) returns (ProbeResponse);
+  // One WebP thumbnail of a video's representative frame, by v0.7.0's filter chain
+  // (`services/thumbnail.py`). An empty `webp` means the media has no frame. Feature
+  // `media.thumbnail`.
+  rpc Thumbnail(ThumbnailRequest) returns (ThumbnailResponse);
+  // One file the engine writes from one audio track, streamed in chunks of at most
+  // `server.result_chunk_bytes`; the last chunk carries the size and SHA-256. `kind` picks the
+  // file: an AAC/M4A playback rendition (feature `media.rendition`), a 16 kHz mono WAV
+  // (feature `media.wav`), an audio export (feature `media.audio_export`) or a video with a
+  // subtitle track muxed in (feature `media.subtitle_mux`).
+  rpc Render(RenderRequest) returns (stream RenderResponse);
+  // Recordings joined in order into one file, by the concat demuxer: stream-copied when the
+  // parts share their codecs, else re-encoded to H.264/AAC. Streamed as `Render` is. Feature
+  // `media.stitch`.
+  rpc Stitch(StitchRequest) returns (stream StitchResponse);
+  // The stored waveform peaks of one audio track, drawn from the decoded audio the way a job's
+  // `return_waveform` draws them. Feature `media.waveform`.
+  rpc Waveform(WaveformRequest) returns (WaveformResponse);
 }
 
 // Registry and dispatch information.
@@ -284,12 +311,11 @@ message DiarizationOptions {
   bool return_centroids = 2;
   // Classify each speaker's gender (biometric data; same gates).
   bool request_gender = 3;
-  // Speaker-count hints. Logged and ignored, as on today's native path.
-  optional uint32 min_speakers = 4;
-  // See `min_speakers`.
-  optional uint32 max_speakers = 5;
-  // See `min_speakers`.
-  optional uint32 num_speakers = 6;
+  // Speaker counts are not an input: the engine detects any number of speakers from embeddings
+  // and a similarity threshold. The former `min_speakers`, `max_speakers` and `num_speakers`
+  // hints were ignored and are gone.
+  reserved 4, 5, 6;
+  reserved "min_speakers", "max_speakers", "num_speakers";
   // Return overlapping-speech regions in `JobResult.overlap`.
   bool detect_overlap = 7;
   // Shortest overlap region returned, in seconds; unset: the engine's default.
@@ -380,9 +406,9 @@ message JobEvent {
     JobError error = 5;
     // The job was cancelled.
     Cancelled cancelled = 6;
-    // MediaService.Redact's result.
-    RedactResult redact_result = 7;
   }
+  reserved 7;
+  reserved "redact_result";
 }
 
 // One element of JobsService.Submit's stream. buf's STANDARD rule RPC_REQUEST_RESPONSE_UNIQUE gives
@@ -398,10 +424,16 @@ message GetResponse {
   JobEvent event = 1;
 }
 
-// One element of MediaService.Redact's stream.
+// One chunk of the redacted copy, in order (as RenderResponse).
 message RedactResponse {
-  // The event.
-  JobEvent event = 1;
+  // The next bytes of the file.
+  bytes data = 1;
+  // Set on the last element, which carries the totals and no data.
+  bool last = 2;
+  // Size of the whole file (last element only).
+  uint64 bytes = 3;
+  // Hex SHA-256 of the whole file (last element only).
+  string sha256 = 4;
 }
 
 // The job is in the engine.
@@ -641,6 +673,9 @@ message Provenance {
   // How the word times were made: empty for the recogniser's own, or
   // `ctc-align:<repository>@<revision>` when CTC forced alignment re-timed them.
   string word_timing = 11;
+  // The task the recogniser ran: the request's, unless the family cannot do it (a family
+  // without translation transcribes, and `asr_routing_reason` says why).
+  AsrTask asr_task = 12;
 }
 
 // Per-job measurements (the per-job home of the efficiency budgets).
@@ -911,45 +946,294 @@ enum RedactStyle {
   REDACT_STYLE_TONE = 2;
 }
 
-// Write a redacted copy of a recording.
+// Write a redacted copy of a recording: the chosen audio track with the intervals silenced (or
+// toned over), AAC in M4A, or in MP4 with the first video stream copied untouched when
+// `copy_video` is set. Every other stream, the chapters and the container metadata are dropped:
+// the engine did not transcribe them and cannot mask them. The copy streams back to the caller,
+// which stores it (the engine holds no write credentials for object storage).
 message RedactRequest {
-  // The Celery task UUID; the idempotency key.
-  string job_id = 1;
+  reserved 1, 8, 9, 10, 11;
+  reserved "job_id", "container_hint", "output", "priority", "fairness_key";
   // The media file's public UUID.
   string file_ref = 2;
   // Where to read the media.
   Source source = 3;
-  // The audio stream to decode; unset: the default stream.
+  // The audio stream to redact and keep; unset: the first.
   optional uint32 audio_stream_index = 4;
-  // Intervals to redact, already padded and merged by Python.
+  // Intervals to silence, already padded and merged by Python. The engine sorts, clamps and
+  // merges them again; it never trusts the order.
   repeated TimeSpan intervals = 5;
   // Mute or tone.
   RedactStyle style = 6;
-  // Fade at each interval edge, in milliseconds.
+  // Ramp at each interval edge, outside the interval, in milliseconds (1 to 100).
   uint32 fade_ms = 7;
-  // Container of the output, e.g. `mp4`; empty: the input's.
-  string container_hint = 8;
-  // Where to write the output (a `derived/` key).
-  S3Object output = 9;
-  // Admission class.
-  Priority priority = 10;
-  // Opaque round-robin key inside a class.
-  bytes fairness_key = 11;
   // Hard stop in seconds from acceptance; 0: the engine's default.
   uint32 deadline_s = 12;
   // The features this request's populated fields need (versioning rule 2).
   repeated string required_features = 13;
+  // AAC bitrate, kb/s (1 to 512).
+  uint32 bitrate_kbps = 14;
+  // Keep the first video stream (stream copy) in an MP4; refused when there is none.
+  bool copy_video = 15;
 }
 
-// The redacted copy.
-message RedactResult {
-  // Key the output was written to.
-  string object_key = 1;
-  // Its size.
-  uint64 bytes = 2;
-  // Its duration, in seconds.
-  double duration_s = 3;
-  // Hex SHA-256 of the output.
+// Word timings for the new text of one segment.
+message AlignRequest {
+  // Where to read the media.
+  Source source = 1;
+  // The audio stream to decode; unset: the default stream.
+  optional uint32 audio_stream_index = 2;
+  // The segment's span on the recording, in seconds. The audio outside it is not used.
+  TimeSpan span = 3;
+  // The segment's text as it now reads. Split on whitespace: one reply word per token.
+  string text = 4;
+  // The transcript's language (ISO 639-1); selects the alignment model.
+  string language = 5;
+  // Admission class.
+  Priority priority = 6;
+  // Opaque round-robin key inside a class.
+  bytes fairness_key = 7;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 8;
+}
+
+// The re-timed words.
+message AlignResponse {
+  // One per whitespace token of the request's text, in order, with start and end in seconds on
+  // the recording, inside `span`. `probability` is unused (zero).
+  repeated Word words = 1;
+  // `word_timing` names the model (`ctc-align:<repository>@<revision>`).
+  Provenance provenance = 2;
+}
+
+// What `MediaService.Probe` reads.
+message ProbeRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 3;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 4;
+}
+
+// The kind of a media stream.
+enum MediaStreamKind {
+  // Data, attachment or unknown.
+  MEDIA_STREAM_KIND_UNSPECIFIED = 0;
+  // Audio.
+  MEDIA_STREAM_KIND_AUDIO = 1;
+  // Video.
+  MEDIA_STREAM_KIND_VIDEO = 2;
+  // Subtitle.
+  MEDIA_STREAM_KIND_SUBTITLE = 3;
+}
+
+// One stream of a probed recording.
+message MediaStream {
+  // Its kind.
+  MediaStreamKind kind = 1;
+  // The codec name (`aac`, `h264`), as ffprobe's `codec_name`.
+  string codec = 2;
+  // Sample rate of an audio stream, Hz.
+  optional uint32 sample_rate = 3;
+  // Channels of an audio stream.
+  optional uint32 channels = 4;
+  // ffprobe's container-wide index of the stream.
+  uint32 index = 5;
+  // Bits per sample of an audio stream, when it declares one.
+  optional uint32 bits_per_sample = 6;
+  // Width of a video stream, pixels.
+  optional uint32 width = 7;
+  // Height of a video stream, pixels.
+  optional uint32 height = 8;
+  // Frame rate of a video stream (`r_frame_rate`), frames per second.
+  optional double frame_rate = 9;
+  // Frames of a video stream, when the container counts them.
+  optional uint64 frame_count = 10;
+  // The stream's own duration, seconds.
+  optional double duration_s = 11;
+  // The stream's bit rate, bits per second.
+  optional uint64 bit_rate = 12;
+  // The container marks the stream as its default (`disposition.default`).
+  bool is_default = 13;
+  // The stream's tags (`language`, `title`), bounded as the container's.
+  map<string, string> tags = 14;
+}
+
+// The container header of a recording.
+message ProbeResponse {
+  // The demuxer names, as ffprobe's `format_name` (`mov,mp4,m4a,3gp,3g2,mj2`).
+  string format_name = 1;
+  // The ISO-BMFF major brand, when the container declares one.
+  optional string major_brand = 2;
+  // Declared duration, seconds.
+  optional double duration_s = 3;
+  // The streams in container order.
+  repeated MediaStream streams = 4;
+  // The long demuxer name, as ffprobe's `format_long_name` (`QuickTime / MOV`).
+  optional string format_long_name = 5;
+  // Container bit rate, bits per second.
+  optional uint64 bit_rate = 6;
+  // The container's tags (`creation_time`, `title`, `encoder`, `com.apple.quicktime.make`), at
+  // most 128, each value at most 2048 bytes.
+  map<string, string> tags = 7;
+}
+
+// What `MediaService.Thumbnail` draws: the caller's thumbnail settings, applied as given.
+message ThumbnailRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // Input seek, seconds.
+  double seek_s = 3;
+  // Candidate frames sampled per second.
+  uint32 sample_fps = 4;
+  // Frames handed to the `thumbnail` filter.
+  uint32 candidate_frames = 5;
+  // A frame at least this % black is not a candidate.
+  uint32 black_percent = 6;
+  // Longest edge, pixels; never upscaled.
+  uint32 max_dimension = 7;
+  // WebP quality, 0-100.
+  uint32 quality = 8;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 9;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 10;
+}
+
+// The thumbnail.
+message ThumbnailResponse {
+  // A WebP image; empty when the media has no frame (audio only).
+  bytes webp = 1;
+}
+
+// The file `MediaService.Render` writes.
+enum RenderKind {
+  // Refused with INVALID_ARGUMENT.
+  RENDER_KIND_UNSPECIFIED = 0;
+  // An AAC/M4A playback rendition at `bitrate_kbps` (feature `media.rendition`).
+  RENDER_KIND_PLAYBACK_AAC = 1;
+  // A 16 kHz mono signed 16-bit WAV (feature `media.wav`).
+  RENDER_KIND_WAV_16K_MONO = 2;
+  // The audio track alone, in the format `audio_format` names (feature `media.audio_export`).
+  RENDER_KIND_AUDIO_EXPORT = 3;
+  // The video with a subtitle track muxed in, every other stream copied (feature
+  // `media.subtitle_mux`).
+  RENDER_KIND_SUBTITLE_MUX = 4;
+}
+
+// The format of an audio export.
+enum AudioExportFormat {
+  // Refused with INVALID_ARGUMENT for `RENDER_KIND_AUDIO_EXPORT`.
+  AUDIO_EXPORT_FORMAT_UNSPECIFIED = 0;
+  // MP3 by libmp3lame at VBR quality 2.
+  AUDIO_EXPORT_FORMAT_MP3 = 1;
+  // 16-bit PCM in a WAV file, at the source's rate and channels.
+  AUDIO_EXPORT_FORMAT_WAV = 2;
+  // The source's own codec copied into a matching container; a codec without one becomes MP3.
+  AUDIO_EXPORT_FORMAT_ORIGINAL = 3;
+}
+
+// The container of a subtitle mux.
+enum SubtitleContainer {
+  // Refused with INVALID_ARGUMENT for `RENDER_KIND_SUBTITLE_MUX`.
+  SUBTITLE_CONTAINER_UNSPECIFIED = 0;
+  // MP4 with a `mov_text` subtitle track.
+  SUBTITLE_CONTAINER_MP4 = 1;
+  // Matroska with an SRT subtitle track.
+  SUBTITLE_CONTAINER_MKV = 2;
+}
+
+// What `MediaService.Render` writes.
+message RenderRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // The audio track (`0:a:N`); unset: the first.
+  optional uint32 audio_stream_index = 3;
+  // AAC bitrate, kb/s; only for `RENDER_KIND_PLAYBACK_AAC`.
+  uint32 bitrate_kbps = 4;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 5;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 6;
+  // Which file to write.
+  RenderKind kind = 7;
+  // The format of the file; only for `RENDER_KIND_AUDIO_EXPORT`.
+  AudioExportFormat audio_format = 8;
+  // The container of the file; only for `RENDER_KIND_SUBTITLE_MUX`.
+  SubtitleContainer subtitle_container = 9;
+  // The subtitles as SRT text, at most 16 MiB; only for `RENDER_KIND_SUBTITLE_MUX`.
+  bytes subtitles = 10;
+}
+
+// What `MediaService.Stitch` joins.
+message StitchRequest {
+  // The parts in order, each a `scratch_path` source under the engine's scratch root; at most
+  // 256.
+  repeated Source parts = 1;
+  // The extension of the result without its dot (`mp4`, `mkv`), 1 to 8 lowercase letters or
+  // digits: ffmpeg picks the container from it.
+  string extension = 2;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 3;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 4;
+}
+
+// What `MediaService.Waveform` draws.
+message WaveformRequest {
+  // The media file's public UUID.
+  string file_ref = 1;
+  // Where to read the media.
+  Source source = 2;
+  // The audio track (`0:a:N`); unset: the first.
+  optional uint32 audio_stream_index = 3;
+  // Hard stop in seconds; 0: the engine's default.
+  uint32 deadline_s = 4;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 5;
+}
+
+// The waveform peaks.
+message WaveformResponse {
+  // Peaks keyed `small`, `medium`, `large`, as a job's `JobResult.waveform`.
+  map<string, WaveformResolution> waveform = 1;
+  // Duration of the decoded audio, in seconds.
+  double audio_duration_s = 2;
+}
+
+// One chunk of the file `MediaService.Render` wrote, in order.
+message RenderResponse {
+  // The next bytes of the file.
+  bytes data = 1;
+  // Set on the last chunk, which carries the totals.
+  bool last = 2;
+  // Size of the whole file (last chunk only).
+  uint64 bytes = 3;
+  // Hex SHA-256 of the whole file (last chunk only).
+  string sha256 = 4;
+  // The file's extension without its dot, when the engine chose it (an audio export; last chunk
+  // only).
+  string extension = 5;
+  // The file's MIME type, when the engine chose it (an audio export; last chunk only).
+  string content_type = 6;
+}
+
+// One chunk of the file `MediaService.Stitch` wrote, in order.
+message StitchResponse {
+  // The next bytes of the file.
+  bytes data = 1;
+  // Set on the last chunk, which carries the totals.
+  bool last = 2;
+  // Size of the whole file (last chunk only).
+  uint64 bytes = 3;
+  // Hex SHA-256 of the whole file (last chunk only).
   string sha256 = 4;
 }
 

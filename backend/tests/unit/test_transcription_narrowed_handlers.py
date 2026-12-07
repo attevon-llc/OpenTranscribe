@@ -24,44 +24,6 @@ def _tb(caplog, fragment: str) -> bool:
     return any(fragment in r.getMessage() and r.exc_info for r in caplog.records)
 
 
-# --- tasks/transcription/waveform_generator.py ----------------------------------------------
-
-
-def test_waveform_numpy_resample_corrupt_wav_logs_traceback(tmp_path, caplog):
-    from app.tasks.transcription.waveform_generator import WaveformGenerator
-
-    bad = tmp_path / "bad.wav"
-    bad.write_bytes(b"RIFFxxxxWAVE")
-    with caplog.at_level(logging.WARNING):
-        assert WaveformGenerator().generate_from_16khz_wav(str(bad)) is None
-    assert _tb(caplog, "numpy-resample waveform failed")
-
-
-def test_waveform_extract_missing_ffprobe_logs_traceback(monkeypatch, caplog):
-    from app.tasks.transcription import waveform_generator as wg
-
-    def no_binary(*a, **k):
-        raise FileNotFoundError("ffprobe")
-
-    gen = wg.WaveformGenerator()  # its constructor probes ffmpeg for real
-    monkeypatch.setattr(wg.subprocess, "run", no_binary)
-    with caplog.at_level(logging.ERROR):
-        assert gen._extract_single_waveform("/x.wav", 100) is None
-    assert _tb(caplog, "Error extracting waveform")
-
-
-def test_waveform_extract_programming_error_propagates(monkeypatch):
-    from app.tasks.transcription import waveform_generator as wg
-
-    def bug(*a, **k):
-        raise TypeError("bug")
-
-    gen = wg.WaveformGenerator()
-    monkeypatch.setattr(wg.subprocess, "run", bug)
-    with pytest.raises(TypeError):
-        gen._extract_single_waveform("/x.wav", 100)
-
-
 # --- tasks/transcription/run_ownership.py ---------------------------------------------------
 
 

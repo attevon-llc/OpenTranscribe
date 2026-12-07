@@ -42,7 +42,6 @@ interface StepViewModel {
   returnsSpeakers: boolean | null;
   timing: PipelineTiming | null;
   adapterBilling: boolean;
-  hintsKey: string | null;
   issues: IssueViewModel[];
   /** Where the "Change" link goes. */
   settingsSection: SettingsSection;
@@ -98,13 +97,6 @@ function engineText(step: PipelineStep): string | null {
   return step.provider_display ?? step.provider;
 }
 
-function hintsKey(step: PipelineStep): string | null {
-  if (step.step !== 'diarization' || !step.enabled) return null;
-  return step.speaker_hints.length > 0
-    ? 'settings.pipeline.hintsUsed'
-    : 'settings.pipeline.hintsIgnored';
-}
-
 function issueViewModel(issue: PipelineIssue): IssueViewModel {
   const messageKey = isPipelineIssueCode(issue.code) ? issueKey(issue.code) : null;
   return {
@@ -131,7 +123,6 @@ function stepViewModel(step: PipelineStep, issues: PipelineIssue[]): StepViewMod
     returnsSpeakers: step.returns_speakers,
     timing: step.timing,
     adapterBilling: step.adapter_billing,
-    hintsKey: hintsKey(step),
     issues: issues
       .filter((issue) => issue.step === step.step)
       .map(issueViewModel)

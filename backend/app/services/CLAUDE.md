@@ -165,18 +165,18 @@ tasks should stay thin and call in here.
   (`redaction/export_policy.plain_text_policy`): `blur`'s placeholder wraps the ORIGINAL word
   for CSS to blur, so in a file it was the original in clear (all six export formats leaked
   it before this).
-- **Browser playback renditions** — `playback_rendition.py`. Every format is accepted, but
-  AIFF, WMA, ALAC, AC-3, MP2 and ADPCM audio, and AVI/WMV/MPEG/TS/FLV/3GP/MPEG-4-Part-2/
-  Theora video, don't play in Firefox or Chromium. Preprocessing probes the original and,
-  only for those, queues `media.create_playback_rendition` (`tasks/playback_rendition.py`,
-  CPU queue). That task encodes an AAC/M4A copy at `<storage_path>.playback.m4a` and
-  records it in `media_file.playback_path`. For video, the copy is the audio track only.
-  `resolve_playback` is the one place that picks what plays; `/stream-url` and the
-  speaker-preview URL both call it. The playability tables were measured with Playwright
-  in both browsers. Anything not listed gets a rendition, because an unneeded copy still
-  plays and a missing one leaves the player at 00:00. ⚠️ `playback_path` is a third media
-  object beside `storage_path`/`thumbnail_path`: purge, takedown tag/untag and the startup
-  quarantine backfill all handle it. A new path that touches those two must handle it too.
+- **Browser playback** — `playback/` (plan `docs/design/v080_media_playback_plan.md`). Some originals do
+  not play in Firefox or Chromium (AIFF, WMA, ALAC, AC-3 audio; AVI/WMV/MPEG/TS/FLV/3GP/ProRes video; a video
+  whose sound does not play). Nothing is stored for them: `decision.py` (measured tables, run on real ffprobe
+  output) picks `direct | hls_copy | hls_video | hls_audio` (copy keeps the picture, re-encodes the sound) into `media_file.playback_profile`;
+  `delivery.resolve_delivery` turns profile, settings and the engine's `playback.v1` feature into what the
+  player loads (`/stream-url`, `POST /files/{uuid}/playback-session`, the speaker preview). HLS sessions live
+  on the engine (`engine_client/playback.py`); `api/endpoints/files/playback.py` proxies them behind an HMAC
+  path token (`tokens.py`) and one indexed SELECT per request, with one uniform 404. No engine, or an old
+  one, means `playback: "unavailable"` and the original. `playback_path` stays a third media object (the
+  `pre_render` playlist `<storage_path>.hls/main.m3u8`, deleted only by `pre_render_storage.delete_playback_artifact`, whole prefix): purge, takedown tag/untag and the quarantine backfill handle it. Delete,
+  erasure, takedown and a track change queue `media.purge_playback_cache` (`purge_service.queue_purge`);
+  `tasks/playback_migration.py` retires old `.playback.m4a` objects (once the engine serves playback).
 - **No Hugging Face token.** Every catalog and engine model is ungated, so downloads are anonymous
   (`local_models/downloader._ANONYMOUS`; the supervisor strips `HF_TOKEN` from the child). The
   stored-token service and `/admin/hf-token` are gone; `HUGGINGFACE_TOKEN` is read only by the
@@ -297,11 +297,9 @@ recorded `local: true`, never by provider name.
 Per-user prefs (Settings → Transcription and Settings → Speaker Identification; one endpoint, saved per tab group) are `UserSetting` key/value rows shaped by
 `schemas/transcription_settings.py` and served from `api/endpoints/user_settings.py`
 (`GET/PUT /user-settings/transcription`): source language + translate-to-English, LLM output
-language, speaker behavior (`always_prompt` | `use_defaults` | `use_custom`), min/max speakers,
+language,
 garbage-segment cleanup + threshold, VAD tuning; recording/audio-extraction live on sibling
-routes. **Per-file overrides win, for these only**: speaker counts (`resolve_speaker_range` in
-`tasks/transcription/user_settings.py` is the one precedence — per file, then the user's saved
-range, then env), the Whisper model (the deployment's model or tiny/base; anything else is a
+routes. **Per-file overrides win, for these only**: the Whisper model (the deployment's model or tiny/base; anything else is a
 422), and "skip diarization". They are stored on the `media_file.requested_*` columns when a
 file is dispatched, and a retry/recovery replays them (`reuse_requested_options`,
 `tasks/transcription/requested_options.py`). **Language is NOT per file**:

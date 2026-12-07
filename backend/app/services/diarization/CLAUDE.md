@@ -55,8 +55,7 @@ more often).
 - `asr_adapter.py` — **`ASRDiarizationAdapter` (#1226): another vendor's speech-to-text
   diarization, used only for its speakers.** pyannote.ai is the only hosted diarization-ONLY
   API in reach; every other vendor detects speakers only while transcribing, so this runs a
-  saved ASR configuration with `enable_diarization=True` (the user's min/max/num forwarded;
-  which ones the module actually sends is the catalog's `speaker_count_hints`) and keeps the
+  saved ASR configuration with `enable_diarization=True` and keeps the
   turns. `speaker_turns` reads times and labels off the provider module's OWN parsed result
   (labels already through the shared `normalize_speaker_label`; never re-parse vendor JSON
   here): each timed word is a piece of its segment's speaker, same-speaker pieces closer than

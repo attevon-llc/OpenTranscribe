@@ -16,7 +16,6 @@ from .context import plan_of
 from .user_settings import _get_user_language_settings
 from .user_settings import _get_user_transcription_settings
 from .user_settings import load_vocabulary_terms
-from .user_settings import resolve_speaker_range
 
 if TYPE_CHECKING:
     from app.transcription import EngineConfig
@@ -80,13 +79,10 @@ def _load_file_vocabulary(ctx: TranscriptionContext) -> tuple[str, ...] | None:
 
 
 def _build_stage_overrides(ctx: TranscriptionContext, preprocess_context: dict) -> dict:
-    """Per-task EngineConfig overrides: language, speaker range, VAD, privacy limits.
+    """Per-task EngineConfig overrides: language, VAD, privacy limits.
 
     The engine job reads them from its snapshot (``engine_task._job_inputs``).
     """
-    min_speakers = preprocess_context.get("min_speakers")
-    max_speakers = preprocess_context.get("max_speakers")
-    num_speakers = preprocess_context.get("num_speakers")
     source_language = preprocess_context.get("source_language")
     translate_to_english = preprocess_context.get("translate_to_english")
     enable_diarization = plan_of(preprocess_context).diarization.execution == "inline_local"
@@ -97,14 +93,10 @@ def _build_stage_overrides(ctx: TranscriptionContext, preprocess_context: dict) 
 
     with session_scope() as db:
         user_settings = _get_user_transcription_settings(db, ctx.user_id)
-    speaker_range = resolve_speaker_range(user_settings, min_speakers, max_speakers, num_speakers)
 
     return dict(
         source_language=source_language,
         translate_to_english=translate_to_english,
-        min_speakers=speaker_range.min_speakers,
-        max_speakers=speaker_range.max_speakers,
-        num_speakers=speaker_range.num_speakers,
         vad_threshold=user_settings["vad_threshold"],
         vad_min_silence_ms=user_settings["vad_min_silence_ms"],
         vad_min_speech_ms=user_settings["vad_min_speech_ms"],

@@ -271,6 +271,12 @@ class EngineClient:
             raise error_from_rpc(exc) from exc
         return reply
 
+    def align(self, request: pb.AlignRequest, *, timeout_s: float) -> pb.AlignResponse:
+        """One ``MediaService.Align`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.AlignResponse = self._unary(stub.Align, request, timeout_s)
+        return reply
+
     def cluster(
         self, requests: Iterator[pb.ClusterRequest], *, timeout_s: float
     ) -> pb.ClusterResponse:
@@ -345,15 +351,79 @@ class EngineClient:
         reply: pb.WordTokensResponse = self._unary(stub.WordTokens, request, timeout_s)
         return reply
 
+    def media_probe(self, request: pb.ProbeRequest, *, timeout_s: float) -> pb.ProbeResponse:
+        """One ``MediaService.Probe`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.ProbeResponse = self._unary(stub.Probe, request, timeout_s)
+        return reply
+
+    def media_thumbnail(
+        self, request: pb.ThumbnailRequest, *, timeout_s: float
+    ) -> pb.ThumbnailResponse:
+        """One ``MediaService.Thumbnail`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.ThumbnailResponse = self._unary(stub.Thumbnail, request, timeout_s)
+        return reply
+
+    def media_redact(
+        self, request: pb.RedactRequest, *, timeout_s: float
+    ) -> Iterator[pb.RedactResponse]:
+        """A ``MediaService.Redact`` stream, after the contract and feature check (see ``embed``).
+
+        The feature check happens here, before the stream is returned; a failure while the
+        chunks arrive is raised from the iteration as the typed ``EngineError``.
+        """
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Redact(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def media_render(
+        self, request: pb.RenderRequest, *, timeout_s: float
+    ) -> Iterator[pb.RenderResponse]:
+        """A ``MediaService.Render`` stream, checked and consumed as ``media_redact``."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def media_stitch(
+        self, request: pb.StitchRequest, *, timeout_s: float
+    ) -> Iterator[pb.StitchResponse]:
+        """A ``MediaService.Stitch`` stream, checked and consumed as ``media_redact``."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Stitch(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def media_waveform(
+        self, request: pb.WaveformRequest, *, timeout_s: float
+    ) -> pb.WaveformResponse:
+        """One ``MediaService.Waveform`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.WaveformResponse = self._unary(stub.Waveform, request, timeout_s)
+        return reply
+
+    def _chunks[Chunk](self, call: Iterator[Chunk]) -> Iterator[Chunk]:
+        try:
+            yield from call
+        except grpc.RpcError as exc:
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
+
     def _stamped(
         self,
         request: (
-            pb.ClassifyRequest
+            pb.AlignRequest
+            | pb.ClassifyRequest
             | pb.DetectPiiRequest
+            | pb.ProbeRequest
+            | pb.RedactRequest
+            | pb.RenderRequest
             | pb.RerankRequest
             | pb.SentencesRequest
             | pb.StemRequest
+            | pb.StitchRequest
             | pb.StopwordsRequest
+            | pb.ThumbnailRequest
+            | pb.WaveformRequest
             | pb.WordTokensRequest
         ),
     ) -> grpc.Channel:

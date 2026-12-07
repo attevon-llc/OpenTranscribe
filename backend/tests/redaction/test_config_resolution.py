@@ -42,6 +42,7 @@ _EMPTY_ADMIN = {
     "force_toxicity_threshold": 0.5,
     "force_export_redacted": False,
     "force_redact_before_llm": False,
+    "force_mask_audio": False,
 }
 
 
@@ -116,6 +117,32 @@ def test_export_and_llm_locks_propagate(monkeypatch):
     assert cfg.export_redacted is True
     assert cfg.export_locked is True
     assert cfg.redact_before_llm is True
+
+
+def test_audio_masking_is_off_by_default_and_mute_by_default(monkeypatch):
+    _patch(monkeypatch, {"redaction_enabled": "true"}, dict(_EMPTY_ADMIN))
+    cfg = resolve_effective_config(_DB, 1)
+    assert (cfg.mask_audio, cfg.audio_mask_style, cfg.mask_audio_locked) == (False, "mute", False)
+
+
+def test_a_user_opts_into_audio_masking_and_picks_the_tone(monkeypatch):
+    prefs = {"redaction_mask_audio": "true", "redaction_audio_mask_style": "tone"}
+    _patch(monkeypatch, prefs, dict(_EMPTY_ADMIN))
+    cfg = resolve_effective_config(_DB, 1)
+    assert (cfg.mask_audio, cfg.audio_mask_style, cfg.mask_audio_locked) == (True, "tone", False)
+
+
+def test_an_unknown_stored_audio_style_reads_as_the_default(monkeypatch):
+    _patch(monkeypatch, {"redaction_audio_mask_style": "bleep"}, dict(_EMPTY_ADMIN))
+    assert resolve_effective_config(_DB, 1).audio_mask_style == "mute"
+
+
+def test_the_admin_floor_masks_audio_whatever_the_user_chose(monkeypatch):
+    admin = dict(_EMPTY_ADMIN)
+    admin["force_mask_audio"] = True
+    _patch(monkeypatch, {"redaction_mask_audio": "false"}, admin)
+    cfg = resolve_effective_config(_DB, 1)
+    assert (cfg.mask_audio, cfg.mask_audio_locked) == (True, True)
 
 
 def test_non_owner_never_reveals():
@@ -250,6 +277,15 @@ class TestTenantRedactionFloor:
         )
 
         assert resolve_effective_config(_DB, 1, organization_id=42).toxicity_threshold == 0.2
+
+    def test_a_tenant_floor_can_force_audio_masking_for_its_own_organization_only(
+        self, monkeypatch
+    ):
+        _patch(monkeypatch, {}, dict(_EMPTY_ADMIN))
+        self._register({42: RedactionFloor(force_mask_audio=True)})
+
+        assert resolve_effective_config(_DB, 1, organization_id=42).mask_audio_locked is True
+        assert resolve_effective_config(_DB, 1, organization_id=7).mask_audio_locked is False
 
     def test_a_less_sensitive_tenant_threshold_never_loosens_the_global_one(self, monkeypatch):
         admin = dict(_EMPTY_ADMIN)

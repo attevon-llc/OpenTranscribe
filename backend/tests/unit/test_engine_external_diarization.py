@@ -147,13 +147,11 @@ def test_a_deployment_with_no_engine_refuses_local_detection(families, monkeypat
 
 def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine):
     from app.tasks import rediarize_task
-    from app.tasks.transcription.user_settings import SpeakerRange
 
     detection = rediarize_task._detect(
         "local",
         EngineDiarizationProvider(),
         "",
-        SpeakerRange(1, 20, None),
         return_centroids=True,
         request_gender=False,
         engine_job=JOB,

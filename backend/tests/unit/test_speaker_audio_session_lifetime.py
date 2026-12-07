@@ -509,9 +509,6 @@ def test_another_providers_speaker_detection_calls_the_vendor_outside_the_sessio
     result = cloud_asr._run_cloud_asr_pipeline(
         ctx,
         "/fake/audio.wav",
-        None,
-        None,
-        None,
         provider=_Vendor("deepgram", "vendor_text", None),
         plan=plan,
     )

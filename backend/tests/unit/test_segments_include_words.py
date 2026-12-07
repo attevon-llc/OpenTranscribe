@@ -5,12 +5,16 @@ Pure tests over ``app.services.segment_words``; no database.
 
 from __future__ import annotations
 
+import uuid
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from app.schemas.transcript import TranscriptSegment
 from app.services.redaction.spans import apply_redactions
 from app.services.segment_words import wire_words
+from app.services.segment_words import with_words
 
 pytestmark = pytest.mark.unit
 
@@ -99,3 +103,28 @@ def test_each_word_carries_its_recognition_score():
     out = wire_words("so um yes", words, "so um yes", [], "label")
     assert out is not None
     assert [score for *_, score in out] == [0.93, 0.31, None]
+
+
+def _segment(text: str) -> TranscriptSegment:
+    return TranscriptSegment.model_validate(
+        {
+            "uuid": uuid.uuid4(),
+            "media_file_id": uuid.uuid4(),
+            "text": text,
+            "start_time": 0.0,
+            "end_time": 2.0,
+            "created_at": "2026-12-06T00:00:00",
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [([], True), (None, False), (_words("a", "b"), False)],
+    ids=["engine could not re-align", "no timings stored", "timed"],
+)
+def test_only_the_empty_marker_reads_as_not_realigned(stored, expected):
+    """``[]`` is what ``realign_edited_segment`` stores when it gave up; ASR stores null instead."""
+    row = SimpleNamespace(text="a b", words=stored)
+    [out] = with_words([row], [_segment("a b")], None)
+    assert out.words_not_realigned is expected

@@ -32,13 +32,16 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import time
+import uuid
 from pathlib import Path
 
 from app.core.env import env_str
 from app.core.scratch_paths import PIPELINE_SCRATCH_DEFAULT
 from app.core.scratch_paths import RESERVED_SCRATCH_NAMESPACES
+from app.core.scratch_paths import STITCH_NAMESPACE
 from app.core.scratch_paths import pipeline_scratch_shared
 
 logger = logging.getLogger(__name__)
@@ -82,6 +85,27 @@ def is_scratch_available() -> bool:
 def _scratch_is_shared() -> bool:
     """Whether the scratch mount is shared by all workers (env-gated kill switch)."""
     return pipeline_scratch_shared()
+
+
+def stitch_part_path(extension: str) -> Path:
+    """A fresh path in the ``stitch/`` namespace for one multipart part the engine will join.
+
+    The engine reads stitch parts only from the shared volume, so the caller downloads or
+    copies each part to the returned path and removes it when the stitch is done (the janitor
+    sweeps leftovers by age).
+
+    Args:
+        extension: The part's extension with its dot (``.mp4``); may be empty.
+
+    Raises:
+        RuntimeError: The scratch volume is not mounted and shared.
+    """
+    if not is_scratch_available():
+        raise RuntimeError("stitching multipart recordings needs the shared scratch volume")
+    directory = SCRATCH_DIR / STITCH_NAMESPACE
+    directory.mkdir(parents=True, exist_ok=True)
+    suffix = re.sub(r"[^A-Za-z0-9]", "", extension)
+    return directory / (f"{uuid.uuid4().hex}.{suffix}" if suffix else uuid.uuid4().hex)
 
 
 def scratch_dir_for(file_uuid: str) -> Path:

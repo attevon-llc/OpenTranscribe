@@ -20,6 +20,9 @@
   export let redactionStatus = '';
   export let showOriginal = false;
   export let redactionToggleBusy = false;
+  // What the player is serving ('redacted' = the audio-masked copy). Says whether the audio the
+  // viewer hears is redacted too, which is not true unless audio masking is on.
+  export let playbackMode: string | null = null;
 
   const dispatch = createEventDispatcher();
   // An explicit rescan of a held file is refused (legal-hold plan §3.4); viewing either version
@@ -34,7 +37,13 @@
         ? $t('settings.contentRedaction.showingOriginal')
         : $t('settings.contentRedaction.showingRedacted')}
       {#if !showOriginal && redactionEnabled}
-        <span class="redaction-audio-note">{$t('player.redaction.audioNotRedacted')}</span>
+        <span class="redaction-audio-note">
+          {$t(
+            playbackMode === 'redacted'
+              ? 'player.redaction.audioRedacted'
+              : 'player.redaction.audioNotRedacted'
+          )}
+        </span>
       {/if}
     </span>
     <div class="redaction-bar-actions">

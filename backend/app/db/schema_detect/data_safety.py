@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records v479's voiceprint upgrade and v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task and v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app.db.schema_detect.governance import matches_v462
+from app.db.schema_detect.governance import revision_module
 
 if TYPE_CHECKING:
     from app.db.schema_detect.catalog import Catalog
@@ -44,7 +45,20 @@ class DataSafetyFacts:
     has_pipeline_stage_record: bool
     has_voiceprint_upgrade_tables: bool
     has_speaker_profile_voice_state: bool
+    has_media_playback_profile: bool
+    has_speaker_count_inputs: bool
+    has_media_file_asr_task: bool
     has_removed_feature_leftovers: bool
+
+
+def _has_speaker_count_inputs(cat: Catalog, tables: list[str]) -> bool:
+    """Whether any column or saved setting v483 removes is still there."""
+    has_file_columns = cat.has_column("media_file", "requested_min_speakers")
+    has_source_columns = cat.has_column("watch_source", "min_speakers")
+    has_rows = "user_setting" in tables and cat.has_row(
+        revision_module("v483_drop_speaker_count_inputs").DETECT_SQL
+    )
+    return has_file_columns or has_source_columns or has_rows
 
 
 def _has_removed_feature_leftovers(cat: Catalog, tables: list[str]) -> bool:
@@ -108,6 +122,17 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # the last object the revision creates.
         has_voiceprint_upgrade_tables=cat.has_constraint("ck_speaker_identity_review_resolution"),
         has_speaker_profile_voice_state=cat.has_constraint("ck_speaker_profile_voice_state"),
+        # v482: how a browser plays a file's original (on-demand playback). Keyed on the CHECK
+        # the revision creates last.
+        has_media_playback_profile=cat.has_constraint("ck_media_file_playback_profile_object"),
+        # v483: the speaker-count inputs are gone. It leaves nothing to key on, so the arm needs
+        # their ABSENCE (the v379 shape): any of the columns or saved rows it deletes still
+        # present means it has not run. The row query reads the revision's own predicate and is
+        # skipped, like v434's, on a database without the table.
+        has_speaker_count_inputs=_has_speaker_count_inputs(cat, tables),
+        # v484: the ASR task that ran, and the dead translated_text column gone (E-7). Keyed on
+        # the CHECK, the last object the revision creates.
+        has_media_file_asr_task=cat.has_constraint("ck_media_file_asr_task"),
         # v486: the CPU-Whisper cold-start column and the stored Hugging Face token are gone. It
         # leaves nothing to key on, so the arm needs their ABSENCE (the v379 shape). The settings
         # row is read only where system_settings exists, as v434's rows are.
@@ -183,13 +208,31 @@ def matches_v479(f: SchemaFacts) -> bool:
     )
 
 
+def matches_v482(f: SchemaFacts) -> bool:
+    """The schema carries v482's playback profile on top of v479's."""
+    return matches_v479(f) and f.data_safety.has_media_playback_profile
+
+
+def matches_v483(f: SchemaFacts) -> bool:
+    """v483 leaves no marker: every column and saved row it removes must be gone."""
+    return matches_v482(f) and not f.data_safety.has_speaker_count_inputs
+
+
+def matches_v484(f: SchemaFacts) -> bool:
+    """A schema that has v483 and the ``asr_task`` CHECK."""
+    return matches_v483(f) and f.data_safety.has_media_file_asr_task
+
+
 def matches_v486(f: SchemaFacts) -> bool:
     """v486 leaves no marker: the column and the stored token it removes must be gone."""
-    return matches_v479(f) and not f.data_safety.has_removed_feature_leftovers
+    return matches_v484(f) and not f.data_safety.has_removed_feature_leftovers
 
 
 ARMS: tuple[Arm, ...] = (
     (matches_v486, "v486_drop_removed_feature_leftovers"),
+    (matches_v484, "v484_add_media_file_asr_task"),
+    (matches_v483, "v483_drop_speaker_count_inputs"),
+    (matches_v482, "v482_add_media_playback_profile"),
     (matches_v479, "v479_add_voiceprint_upgrade"),
     (matches_v478, "v478_add_pipeline_stage_record"),
     (matches_v477, "v477_add_search_tenant_move_runs"),

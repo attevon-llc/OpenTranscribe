@@ -30,7 +30,6 @@ const PROVIDERS = [
     provider: 'deepgram',
     display_name: 'Deepgram',
     supports_diarization: true,
-    speaker_count_hints: [],
     timestamp_granularity: 'word',
     status: 'tested',
     models: [{ id: 'nova-3', display_name: 'nova-3' }],

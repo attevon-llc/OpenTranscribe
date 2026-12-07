@@ -151,20 +151,40 @@ header says **Redacted** whenever any text in it is masked. An administrator's n
 is not offered for Word and PDF, because it applies to a live request that a background job does
 not have.
 
-## What redaction does not cover
+## Masking the audio
 
-Redaction applies to the **transcript text**: the transcript view, summaries, search snippets,
-chat context and text exports. It does **not** change the recording itself.
+Redaction applies to the **transcript text** (the transcript view, summaries, search snippets,
+chat context and text exports). It changes the **recording** only when audio masking is on.
 
-- **Audio:** the spoken words stay audible when the file is played, including the speaker
-  preview clips. Masked text on screen does not mute the matching moment in the audio.
-- **Video:** the picture is unchanged, and so is any text or face visible in it.
-- **Original download:** downloading the original media file always returns the original
-  recording, unredacted.
+Turn on **Mask the audio too** in Settings → Content Redaction (an administrator can require it
+for everyone in Redaction Policy). The passages your policy redacts are then **muted**, or
+replaced by a **1 kHz tone**, in the audio you play and download:
 
-The file player shows "Audio is not redacted" under the transcript while redacted text is
-displayed. If a recording must not be heard or seen, restrict who can access the file; redaction
-alone does not protect the media.
+- Each redacted passage is silenced from 150 ms before its first word to 150 ms after its last,
+  and passages closer than 300 ms are joined, because word timings are estimates. Toxicity is
+  scored per segment, so a toxic segment is silenced whole. A segment you edited, or whose word
+  timings are missing, is silenced whole as well rather than guessed at.
+- A redacted copy is prepared the first time you open a file with redacted passages (AAC in an
+  M4A, or an MP4 whose picture is copied untouched). While it renders, an administrator's mask
+  blocks playback ("Preparing redacted media"); your own opt-in offers the original instead.
+- Only the audio track that was transcribed is kept. Other audio tracks, subtitle streams,
+  chapters and container metadata are left out of the copy, because they were not transcribed
+  and cannot be masked.
+- The owner can reveal the categories that are not admin-forced (audited); with **Mandate
+  censored exports** on, downloads are never revealed. Downloading a masked recording always
+  gives the masked copy, in M4A or MP4, whichever format you asked for; the burned-in subtitle
+  video is refused while the audio is masked.
+- The speaker preview plays the masked copy; until it is ready there is no preview.
+
+What audio masking does **not** cover:
+
+- **Video:** the picture is unchanged, including any text or face visible in it.
+- **A reader who did not opt in:** without the setting (or an administrator's requirement) the
+  original audio is played and downloaded, and the player says "Audio is not redacted" under
+  the redacted transcript.
+- **Detection misses:** only what the detectors found is silenced.
+
+If a recording must not be heard or seen in full, restrict who can access the file.
 
 ## Privacy & security
 

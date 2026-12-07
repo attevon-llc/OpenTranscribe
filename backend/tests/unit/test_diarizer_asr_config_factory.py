@@ -56,13 +56,7 @@ def test_a_speaker_config_becomes_an_adapter_without_any_network_call(db_session
     assert isinstance(provider, ASRDiarizationAdapter)
     assert provider.provider_name == "deepgram"
     assert provider.model_name == "nova-3"
-    assert provider.supports_speaker_count() is False  # deepgram sends no hints
     assert client.call_count == 0
-
-
-def test_hints_follow_the_catalog(db_session, normal_user):
-    row = _config(db_session, normal_user, provider="assemblyai", model="universal")
-    assert _build(db_session, normal_user, row.uuid).supports_speaker_count() is True
 
 
 @pytest.mark.parametrize("model", ["whisper-1", "gpt-4o-transcribe"])

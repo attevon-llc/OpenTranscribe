@@ -182,7 +182,6 @@ COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     && apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     libsndfile1 \
-    libimage-exiftool-perl \
     libgomp1 \
     postgresql-client \
     gnupg \

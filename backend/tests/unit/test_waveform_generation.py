@@ -1,23 +1,18 @@
 """Tests for the standalone waveform-generation Celery task
-(``app/tasks/waveform_generation.py`` -- distinct from
-``app/tasks/transcription/waveform_generator.py``'s ``WaveformGenerator``,
-which already has coverage and is used here only as the out-of-scope heavy
-dependency).
+(``app/tasks/waveform_generation.py``).
 
-Follows the ``unit/test_dispatch.py`` fix-shape
-(``backend/tests/CLAUDE.md``): real ``MediaFile`` rows, asserted on after the
-call, with only genuinely out-of-process seams patched -- ``session_scope``
-(this module opens its own, twice: once in ``generate_waveform_data_task``
-and once inside ``_generate_waveform_for_file``) and MinIO
-(``download_file``). ``WaveformGenerator`` itself does real ffmpeg
-subprocess work to decode audio, which is heavy and out of scope here -- it is faked so
-these tests assert THIS module's query filtering, counting, and DB-write behaviour rather
-than ffmpeg's.
+The task only names where the audio is (a presigned URL of the stored original) and stores
+what the engine draws (``Media.Waveform``, through ``waveform_peaks.draw_waveform``); the engine's
+own tests prove the peaks (``ot-engine-audio``). Follows the ``unit/test_dispatch.py``
+fix-shape (``backend/tests/CLAUDE.md``): real ``MediaFile`` rows,
+asserted on after the call, with only genuinely out-of-process seams patched -- ``session_scope``
+(this module opens its own, twice: once in ``generate_waveform_data_task`` and once inside
+``_generate_waveform_for_file``), MinIO's URL signing and the engine's drawing -- so these
+tests assert THIS module's query filtering, counting, and DB-write behaviour.
 """
 
 from __future__ import annotations
 
-import io
 import uuid as uuid_pkg
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -32,8 +27,8 @@ from app.tasks.waveform_generation import trigger_waveform_generation
 
 _MODULE = "app.tasks.waveform_generation"
 _SESSION_SCOPE = f"{_MODULE}.session_scope"
-_DOWNLOAD_FILE = f"{_MODULE}.download_file"
-_WAVEFORM_GENERATOR = f"{_MODULE}.WaveformGenerator"
+_PRESIGN = f"{_MODULE}.get_internal_presigned_url"
+_DRAW = f"{_MODULE}.draw_waveform"
 
 
 @contextmanager
@@ -46,10 +41,9 @@ def waveform_seams(db_session):
     """Patch the out-of-process seams. See the module docstring."""
     with (
         patch(_SESSION_SCOPE, lambda: _yield_session(db_session)),
-        patch(_DOWNLOAD_FILE) as download_file,
+        patch(_PRESIGN, return_value="presigned-url") as presign,
     ):
-        download_file.return_value = (io.BytesIO(b"fake-audio-bytes"), 16, "audio/mpeg")
-        yield {"download_file": download_file}
+        yield {"presign": presign}
 
 
 @pytest.fixture
@@ -88,19 +82,6 @@ def make_media_file(db_session, normal_user):
     return _make
 
 
-class FakeGenerator:
-    """Stand-in for ``WaveformGenerator`` -- see module docstring."""
-
-    def __init__(self, result=None, raise_on_generate: Exception | None = None):
-        self._result = result
-        self._raise = raise_on_generate
-
-    def generate_waveform_data(self, file_path):
-        if self._raise:
-            raise self._raise
-        return self._result
-
-
 class TestGenerateWaveformForFile:
     """Direct unit tests of the per-file helper."""
 
@@ -119,7 +100,7 @@ class TestGenerateWaveformForFile:
         db_session.refresh(media_file)
 
         waveform_payload = {"peaks": [0.1, 0.2, 0.3], "duration": 12.5}
-        with patch(_WAVEFORM_GENERATOR, return_value=FakeGenerator(result=waveform_payload)):
+        with patch(_DRAW, return_value=waveform_payload):
             result = _generate_waveform_for_file(media_file.id, media_file.storage_path, "a.mp3")
 
         assert result is True
@@ -142,14 +123,14 @@ class TestGenerateWaveformForFile:
         db_session.commit()
         db_session.refresh(media_file)
 
-        with patch(_WAVEFORM_GENERATOR, return_value=FakeGenerator(result=None)):
+        with patch(_DRAW, return_value=None):
             result = _generate_waveform_for_file(media_file.id, media_file.storage_path, "b.mp3")
 
         assert result is False
         db_session.refresh(media_file)
         assert media_file.waveform_data is None
 
-    def test_generator_exception_is_caught_and_returns_false(
+    def test_engine_exception_is_caught_and_returns_false(
         self, db_session, waveform_seams, normal_user
     ):
         media_file = MediaFile(
@@ -165,15 +146,12 @@ class TestGenerateWaveformForFile:
         db_session.commit()
         db_session.refresh(media_file)
 
-        with patch(
-            _WAVEFORM_GENERATOR,
-            return_value=FakeGenerator(raise_on_generate=RuntimeError("ffmpeg exploded")),
-        ):
+        with patch(_DRAW, side_effect=RuntimeError("engine exploded")):
             result = _generate_waveform_for_file(media_file.id, media_file.storage_path, "c.mp3")
 
         assert result is False
 
-    def test_download_exception_is_caught_and_returns_false(self, db_session, normal_user):
+    def test_presign_exception_is_caught_and_returns_false(self, db_session, normal_user):
         media_file = MediaFile(
             uuid=uuid_pkg.uuid4(),
             user_id=normal_user.id,
@@ -187,49 +165,43 @@ class TestGenerateWaveformForFile:
         db_session.commit()
         db_session.refresh(media_file)
 
-        with patch(_DOWNLOAD_FILE, side_effect=OSError("minio unreachable")):
+        with patch(_PRESIGN, side_effect=OSError("minio unreachable")):
             result = _generate_waveform_for_file(media_file.id, media_file.storage_path, "d.mp3")
 
         assert result is False
 
     def test_missing_media_file_row_returns_false(self, db_session, waveform_seams):
         """file_id has no matching row -- the ``if media_file:`` guard is hit."""
-        with patch(
-            _WAVEFORM_GENERATOR, return_value=FakeGenerator(result={"peaks": [0.0], "duration": 1})
-        ):
+        with patch(_DRAW, return_value={"peaks": [0.0], "duration": 1}):
             result = _generate_waveform_for_file(999_999_999, "wf/nope.mp3", "nope.mp3")
 
         assert result is False
 
-    def test_extension_defaults_to_tmp_when_filename_has_none(
+    def test_the_engine_reads_the_stored_original_by_presigned_url_on_the_chosen_track(
         self, db_session, waveform_seams, normal_user
     ):
         media_file = MediaFile(
             uuid=uuid_pkg.uuid4(),
             user_id=normal_user.id,
-            filename="noext",
-            storage_path="wf/noext",
+            filename="two.mkv",
+            storage_path="wf/two.mkv",
             file_size=10,
-            content_type="audio/mpeg",
+            content_type="video/x-matroska",
             status=FileStatus.COMPLETED,
+            audio_stream_index=1,
         )
         db_session.add(media_file)
         db_session.commit()
         db_session.refresh(media_file)
 
-        captured_paths = []
-
-        class RecordingGenerator(FakeGenerator):
-            def generate_waveform_data(self, file_path):
-                captured_paths.append(file_path)
-                return {"peaks": [1.0], "duration": 1.0}
-
-        with patch(_WAVEFORM_GENERATOR, return_value=RecordingGenerator()):
-            result = _generate_waveform_for_file(media_file.id, media_file.storage_path, "noext")
+        with patch(_DRAW, return_value={"waveform_500": {"data": []}}) as draw:
+            result = _generate_waveform_for_file(media_file.id, media_file.storage_path, "two.mkv")
 
         assert result is True
-        assert len(captured_paths) == 1
-        assert captured_paths[0].endswith(".tmp")
+        waveform_seams["presign"].assert_called_once_with("wf/two.mkv", expires=3600)
+        source = draw.call_args.args[0]
+        assert source.presigned_url == "presigned-url"
+        assert draw.call_args.kwargs == {"audio_stream_index": 1}
 
 
 class TestGenerateWaveformDataTask:
@@ -251,13 +223,13 @@ class TestGenerateWaveformDataTask:
 
         calls = {"count": 0}
 
-        def fake_ctor(**_kwargs):
+        def fake_draw(*_args, **_kwargs):
             call_count = calls["count"]
             calls["count"] += 1
             # First file processed succeeds, second fails.
-            return FakeGenerator(result={"peaks": [1.0]} if call_count == 0 else None)
+            return {"peaks": [1.0]} if call_count == 0 else None
 
-        with patch(_WAVEFORM_GENERATOR, side_effect=fake_ctor):
+        with patch(_DRAW, side_effect=fake_draw):
             result = generate_waveform_data_task(file_uuid=None, skip_existing=True)
 
         assert result["status"] == "success"
@@ -287,7 +259,7 @@ class TestGenerateWaveformDataTask:
     def test_video_content_type_is_included(self, db_session, waveform_seams, make_media_file):
         make_media_file(content_type="video/mp4", filename="clip.mp4")
 
-        with patch(_WAVEFORM_GENERATOR, return_value=FakeGenerator(result={"peaks": [1.0]})):
+        with patch(_DRAW, return_value={"peaks": [1.0]}):
             result = generate_waveform_data_task(file_uuid=None, skip_existing=True)
 
         assert result["total"] == 1
@@ -319,7 +291,7 @@ class TestGenerateWaveformDataTask:
         # audio/video files already exist in the (live dev-stack) database --
         # this test only cares about re-processing behaviour for ITS file.
         new_payload = {"peaks": [5.0, 6.0]}
-        with patch(_WAVEFORM_GENERATOR, return_value=FakeGenerator(result=new_payload)):
+        with patch(_DRAW, return_value=new_payload):
             result = generate_waveform_data_task(
                 file_uuid=str(media_file.uuid), skip_existing=False
             )
@@ -333,7 +305,7 @@ class TestGenerateWaveformDataTask:
         target = make_media_file(filename="target.mp3")
         make_media_file(filename="other.mp3")
 
-        with patch(_WAVEFORM_GENERATOR, return_value=FakeGenerator(result={"peaks": [1.0]})):
+        with patch(_DRAW, return_value={"peaks": [1.0]}):
             result = generate_waveform_data_task(file_uuid=str(target.uuid), skip_existing=True)
 
         assert result["total"] == 1

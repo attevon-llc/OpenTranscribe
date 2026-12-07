@@ -273,7 +273,7 @@ class TestSelection:
         db_session.commit()
         response = client.put(
             _TRANSCRIPTION,
-            json={"diarization_source": "pyannote", "min_speakers": 2, "max_speakers": 4},
+            json={"diarization_source": "pyannote"},
             headers=user_token_headers,
         )
         assert response.status_code == status.HTTP_200_OK, response.text

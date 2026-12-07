@@ -35,9 +35,6 @@ class TranscriptionConfig:
     source_language: str = "auto"
     translate_to_english: bool = False
     enable_dedup: bool = True
-    min_speakers: int = 1
-    max_speakers: int = 20
-    num_speakers: int | None = None
     enable_native_embeddings: bool = True
     #: Ask the engine to classify each speaker's gender from the audio. A per-job value: the
     #: privacy policy (``services/privacy/policy``) turns it off for a file whose owner,
@@ -68,8 +65,6 @@ class TranscriptionConfig:
             model_name=cls._resolve_model_name(),
             beam_size=env_int("WHISPER_BEAM_SIZE", 5),
             enable_dedup=env_bool("ENABLE_SEGMENT_DEDUP", True),
-            min_speakers=settings.MIN_SPEAKERS,
-            max_speakers=settings.MAX_SPEAKERS,
             enable_native_embeddings=env_bool("USE_NATIVE_SPEAKER_EMBEDDINGS", True),
             enable_overlap_detection=env_bool("ENABLE_OVERLAP_DETECTION", True),
             overlap_min_duration=env_float("OVERLAP_MIN_DURATION", 0.25),

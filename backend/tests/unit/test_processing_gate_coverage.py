@@ -72,6 +72,7 @@ EXEMPT_TASKS: dict[str, str] = {
     "download.prepare_bulk_subtitles": "export of stored transcripts",
     "download.prepare_transcript_document": "export of a stored transcript",
     "redaction.reindex_all": "search reindex maintenance over stored detections",
+    "redaction.render_masked_media": "renders a masked copy of a stored recording; nothing new",
     "detect_speaker_attributes_batch": "maintenance migration over stored voiceprints",
     "update_speaker_embedding_on_reassignment": (
         "recomputes a centroid after a human edit; no new content is processed"

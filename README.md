@@ -55,8 +55,6 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Custom Speaker Labels**: Edit and manage speaker names and information with intelligent suggestions
 - **Speaker Analytics**: View speaking time distribution, cross-media appearances, and interaction patterns
 - **Speaker Merge UI**: Combine duplicate speakers into single profiles with segment reassignment
-- **Per-File Speaker Settings**: Configure min/max speaker count per upload or reprocess operation
-- **User-Level Speaker Preferences**: Save default speaker detection settings (always prompt, use defaults, use custom values)
 - **GPU-Accelerated Clustering**: Fast speaker clustering using GPU-accelerated embeddings
 - **Gender Detection**: Automatic speaker gender detection for improved labeling suggestions, on by default and labeled in the interface as inferred from voice. Each user can switch **Predict gender from voice** off in Settings → Speaker Identification, and the instance and organization policies below can switch it off for everyone they cover
 - **Profile Avatars**: Visual speaker profile avatars for easy identification across the media library
@@ -74,7 +72,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Advanced Upload Manager**: Floating, draggable upload manager with real-time progress tracking
 - **Concurrent Upload Processing**: Multiple file uploads with queue management and retry logic
 - **Intelligent Upload System**: Duplicate detection, hash verification, and automatic recovery
-- **Metadata Extraction**: Comprehensive file information using ExifTool
+- **Metadata Extraction**: Comprehensive file information from the engine's ffprobe
 - **Subtitle Export**: Generate SRT/VTT files for accessibility; captions are cut by one server-side segmenter (broadcast line rules, per-script line breaking) shared by the player, subtitle downloads and burned-in video
 - **Transcript Documents**: Export Word (.docx) and PDF with numbered lines you can cite by page and line, with right-to-left and CJK support, plus Markdown (.md) with YAML front matter for note-taking tools. Redaction policy is applied server-side
 - **File Reprocessing**: Re-run AI analysis while preserving user comments and annotations
@@ -791,10 +789,6 @@ See detailed setup guides: [LDAP](docs/LDAP_AUTH.md) | [OIDC](docs/OIDC_SETUP.md
 WHISPER_MODEL=large-v3-turbo        # large-v3-turbo (default), large-v3, large-v2, medium, small, base
 COMPUTE_TYPE=auto                   # auto (default), float16, int8
 BATCH_SIZE=auto                     # auto (default) or an integer; reduce if GPU memory limited
-
-# Speaker detection
-MIN_SPEAKERS=1                      # Minimum speakers to detect
-MAX_SPEAKERS=20                     # Maximum speakers to detect (can be increased to 50+ for large conferences)
 
 # Model caching (recommended)
 MODEL_CACHE_DIR=./models            # Directory to store downloaded AI models

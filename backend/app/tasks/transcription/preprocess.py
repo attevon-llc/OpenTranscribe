@@ -1,7 +1,8 @@
 """CPU preprocessing task for the transcription pipeline.
 
-Downloads media from MinIO, extracts audio via FFmpeg, and stages
-the normalized audio.wav in MinIO temp storage for the GPU worker.
+Reads the container's metadata through the engine's probe and, for a pipeline the engine does
+not decode itself, has the engine write the normalized audio.wav and stages it in MinIO temp
+storage for the GPU worker.
 
 Part of the 3-stage chain: preprocess (CPU) → transcribe (GPU) → postprocess (CPU)
 """
@@ -10,7 +11,6 @@ import logging
 import os
 import re
 import shutil
-import subprocess
 import tempfile
 import time
 from typing import Any
@@ -35,16 +35,13 @@ from app.utils import benchmark_timing
 from app.utils import scratch_volume
 from app.utils.task_utils import update_task_status
 
-from .audio_processor import extract_audio_from_video
-from .audio_processor import get_audio_file_extension
-from .audio_processor import prepare_audio_for_transcription
+from .audio_processor import write_wav
 from .engine_routing import engine_decodes_media
-from .metadata_extractor import extract_media_metadata
-from .metadata_extractor import extract_media_metadata_from_url
-from .metadata_extractor import probe_audio_streams
-from .metadata_extractor import probe_media_duration
 from .metadata_extractor import update_media_file_metadata
 from .notifications import send_progress_notification
+from .probe_metadata import container_duration
+from .probe_metadata import metadata_from_probe
+from .probe_metadata import probe_source
 from .run_ownership import superseded_result
 
 #: What object storage raises: the MinIO client's own errors and urllib3's transport errors.
@@ -147,9 +144,6 @@ def preprocess_for_transcription(
     file_uuid: str,
     task_id: str,
     pipeline_plan: dict,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     downstream_tasks: list[str] | None = None,
     source_language: str | None = None,
     translate_to_english: bool | None = None,
@@ -176,9 +170,6 @@ def preprocess_for_transcription(
             file_uuid,
             task_id,
             pipeline_plan,
-            min_speakers,
-            max_speakers,
-            num_speakers,
             downstream_tasks,
             source_language,
             translate_to_english,
@@ -191,9 +182,6 @@ def _run_preprocess(
     file_uuid: str,
     task_id: str,
     pipeline_plan: dict,
-    min_speakers: int | None,
-    max_speakers: int | None,
-    num_speakers: int | None,
     downstream_tasks: list[str] | None,
     source_language: str | None,
     translate_to_english: bool | None,
@@ -230,33 +218,30 @@ def _run_preprocess(
             user_id, file_id, 0.05, "Preparing media file", stage=TranscriptionStage.PREPARE
         )
 
-        file_ext = get_audio_file_extension(content_type, file_name)
         is_video = content_type.startswith("video/")
 
         # An engine that decodes the original itself (it reads the object by key) needs no
         # ffmpeg WAV and no staging: preprocess-lite. One without that capability reads only the
         # 16 kHz WAV staged on the shared volume, so preprocess still makes it. Metadata
-        # extraction and the playback rendition are not the engine's and stay; the waveform task
+        # extraction and the playback profile are not the engine's and stay; the waveform task
         # never runs for the engine, which returns the peaks with the result.
         decode_here = engine_route is None or not engine_decodes_media()
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_audio_path = os.path.join(temp_dir, "audio.wav")
 
-            prepare = _preprocess_video if is_video else _preprocess_audio
-            media_source = prepare(
+            media_source = _preprocess_media(
                 storage_path,
-                file_ext,
-                temp_dir,
                 temp_audio_path,
                 file_id,
                 user_id,
                 content_type,
                 task_id,
                 audio_stream_index,
+                is_video=is_video,
                 extract_audio=decode_here,
             )
 
-            _dispatch_playback_rendition_if_needed(file_id, file_uuid, media_source)
+            _store_playback_profile(file_id, media_source, audio_stream_index)
 
             audio_temp_path = ""
             local_wav_path = ""
@@ -318,9 +303,6 @@ def _run_preprocess(
             "content_type": content_type,
             "file_name": file_name,
             "storage_path": storage_path,
-            "min_speakers": min_speakers,
-            "max_speakers": max_speakers,
-            "num_speakers": num_speakers,
             "downstream_tasks": downstream_tasks,
             "source_language": source_language,
             "translate_to_english": translate_to_english,
@@ -340,238 +322,95 @@ def _run_preprocess(
         raise
 
 
-def _preprocess_video(
+def _preprocess_media(
     storage_path: str,
-    file_ext: str,
-    temp_dir: str,
     temp_audio_path: str,
     file_id: int,
     user_id: int,
     content_type: str,
     task_id: str,
-    audio_stream_index: int | None = None,
+    audio_stream_index: int | None,
     *,
-    extract_audio: bool = True,
+    is_video: bool,
+    extract_audio: bool,
 ) -> str:
-    """Extract audio + metadata from a video in parallel, with presigned-URL fallback.
+    """Read the metadata and, when asked, have the engine write the 16 kHz WAV.
 
-    With ``extract_audio=False`` (the engine decodes the original) only the metadata is read.
+    Both calls go to the engine against a presigned URL of the stored original, so the engine
+    reads only the byte ranges it needs and nothing is downloaded here. They are independent, and
+    run concurrently when both are wanted: the metadata read is best effort and already swallows
+    its own failures, so only the WAV's failure propagates (pipeline-fatal).
 
-    Returns the source that was read (the presigned URL, or the downloaded copy), so the
-    caller can probe it for browser playability without fetching it again.
-
-    Phase 2 PR #9 (item D11): FFmpeg audio extraction and ffprobe metadata
-    reads are independent subprocess calls against the same source (presigned
-    MinIO URL or downloaded file). They now run concurrently on a
-    ``ThreadPoolExecutor`` — subprocesses release the GIL, so threading buys
-    real parallelism. Eliminates 1-3 s of serial latency per video on the
-    critical path.
-
-    If the presigned URL path fails (rare — typically only in offline
-    deployments), we fall back to a single local download and then run the
-    same two operations concurrently against the on-disk file.
+    With ``extract_audio=False`` (the engine decodes the original itself) only the metadata is
+    read. Returns the presigned URL both read, for the playback-profile probe.
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    from app.services.minio_service import download_file_to_path
     from app.services.minio_service import get_internal_presigned_url
 
-    send_progress_notification(
-        user_id, file_id, 0.08, "Extracting audio from video", stage=TranscriptionStage.PREPARE
-    )
+    if is_video:
+        send_progress_notification(
+            user_id, file_id, 0.08, "Extracting audio from video", stage=TranscriptionStage.PREPARE
+        )
+    else:
+        send_progress_notification(
+            user_id, file_id, 0.08, "Processing audio file", stage=TranscriptionStage.PREPARE
+        )
+    source_url = get_internal_presigned_url(storage_path, expires=3600)
 
-    # Resolve the source once. The presigned URL lets FFmpeg + ffprobe read
-    # only the byte ranges they need (no full download); we only fall back
-    # to a local copy if the presigned route actually fails at runtime.
-    presigned_url: str | None = None
-    try:
-        presigned_url = get_internal_presigned_url(storage_path, expires=3600)
-    except _STORAGE_ERRORS:
-        logger.warning("Could not mint presigned URL, will fall back", exc_info=True)
+    def _metadata() -> None:
+        _extract_metadata_best_effort(file_id, content_type, source_url, task_id)
 
-    local_video_path: str | None = None
+    if not extract_audio:
+        _metadata()
+        return source_url
 
-    def _run_ffmpeg_against(source: str) -> None:
+    def _wav() -> None:
         with benchmark_timing.stage(task_id, "ffmpeg"):
-            extract_audio_from_video(source, temp_audio_path, audio_stream_index=audio_stream_index)
+            write_wav(source_url, temp_audio_path, audio_stream_index=audio_stream_index)
 
-    def _run_metadata_against(source_url_or_path: str, is_url: bool) -> None:
-        # Reuses the best-effort metadata helper but hands in the exact
-        # source we want; no second MinIO download happens inside.
-        _extract_metadata_best_effort(
-            storage_path,
-            file_ext,
-            temp_dir,
-            file_id,
-            content_type,
-            existing_local_path=None if is_url else source_url_or_path,
-            presigned_url=source_url_or_path if is_url else None,
-            task_id=task_id,
-        )
-
-    if not extract_audio:
-        if presigned_url is not None:
-            _run_metadata_against(presigned_url, True)
-            return presigned_url
-        temp_video_path = os.path.join(temp_dir, f"input{file_ext}")
-        with benchmark_timing.stage(task_id, "media_download"):
-            download_file_to_path(storage_path, temp_video_path)
-        _run_metadata_against(temp_video_path, False)
-        return temp_video_path
-
-    # Fast path: both stages run in parallel against the presigned URL.
-    if presigned_url is not None:
-        try:
-            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="preproc-video") as pool:
-                ffmpeg_future = pool.submit(_run_ffmpeg_against, presigned_url)
-                metadata_future = pool.submit(_run_metadata_against, presigned_url, True)
-                # Propagate the FFmpeg error (pipeline-fatal); the metadata
-                # extraction is best-effort and already swallows its own
-                # exceptions inside ``_extract_metadata_best_effort``.
-                ffmpeg_future.result()
-                # Wait for metadata so its wall-clock joins the preprocess
-                # window rather than racing into the next stage's markers.
-                metadata_future.result()
-            return presigned_url
-        except (ValueError, subprocess.SubprocessError, *_STORAGE_ERRORS):
-            logger.warning(
-                "Parallel presigned-URL preprocess failed, falling back to download",
-                exc_info=True,
-            )
-
-    # Fallback path: single download, then parallel local FFmpeg + metadata.
-    temp_video_path = os.path.join(temp_dir, f"input{file_ext}")
-    with benchmark_timing.stage(task_id, "media_download"):
-        download_file_to_path(storage_path, temp_video_path)
-    local_video_path = temp_video_path
-
-    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="preproc-video") as pool:
-        ffmpeg_future = pool.submit(_run_ffmpeg_against, local_video_path)
-        metadata_future = pool.submit(_run_metadata_against, local_video_path, False)
-        ffmpeg_future.result()
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="preproc") as pool:
+        wav_future = pool.submit(_wav)
+        metadata_future = pool.submit(_metadata)
+        wav_future.result()
+        # Wait for the metadata so its wall-clock joins the preprocess window rather than
+        # racing into the next stage's markers.
         metadata_future.result()
-    return temp_video_path
-
-
-def _preprocess_audio(
-    storage_path: str,
-    file_ext: str,
-    temp_dir: str,
-    temp_audio_path: str,
-    file_id: int,
-    user_id: int,
-    content_type: str,
-    task_id: str,
-    audio_stream_index: int | None = None,
-    *,
-    extract_audio: bool = True,
-) -> str:
-    """Download audio file and convert to WAV. Returns the downloaded original's path.
-
-    With ``extract_audio=False`` (the engine decodes the original) there is no conversion.
-    """
-    from app.services.minio_service import download_file_to_path
-
-    send_progress_notification(
-        user_id, file_id, 0.08, "Processing audio file", stage=TranscriptionStage.PREPARE
-    )
-    temp_input_path = os.path.join(temp_dir, f"input{file_ext}")
-    with benchmark_timing.stage(task_id, "media_download"):
-        download_file_to_path(storage_path, temp_input_path)
-
-    # Metadata extraction
-    _extract_metadata_best_effort(
-        storage_path,
-        file_ext,
-        temp_dir,
-        file_id,
-        content_type,
-        existing_local_path=temp_input_path,
-        task_id=task_id,
-    )
-
-    if not extract_audio:
-        return temp_input_path
-
-    # Convert to WAV (modifies temp_audio_path in-place via prepare_audio_for_transcription)
-    with benchmark_timing.stage(task_id, "ffmpeg"):
-        result_path = prepare_audio_for_transcription(
-            temp_input_path, content_type, temp_dir, audio_stream_index=audio_stream_index
-        )
-
-    # If prepare returned a different path (e.g., input was already .wav), copy it
-    if result_path != temp_audio_path:
-        shutil.copy2(result_path, temp_audio_path)
-    return temp_input_path
+    return source_url
 
 
 def _extract_metadata_best_effort(
-    storage_path: str,
-    file_ext: str,
-    temp_dir: str,
-    file_id: int,
-    content_type: str,
-    existing_local_path: str | None = None,
-    presigned_url: str | None = None,
-    task_id: str | None = None,
+    file_id: int, content_type: str, source_url: str, task_id: str | None = None
 ) -> None:
-    """Extract media metadata. Best-effort — failures are logged but don't stop pipeline.
+    """Probe the original in the engine and store its metadata. Failures never stop the pipeline.
 
-    Ordered preference:
-      1. ``existing_local_path`` — file is already on disk (fallback path).
-      2. ``presigned_url`` — run ffprobe against MinIO directly, no download.
-      3. Download the original (legacy behaviour; only triggered when
-         neither of the above is supplied).
+    One ``MediaService.Probe`` answers everything the file row keeps from the container: the technical
+    fields, the container's duration and the audio-track list the UI's track picker offers.
     """
-    from app.services.minio_service import download_file_to_path
+    from app.utils.audio_stream import audio_streams_from_probe
 
     with benchmark_timing.stage(task_id, "metadata"):
         try:
-            metadata: dict | None = None
-            local_path_for_raw: str | None = existing_local_path
-            # ExifTool's duration is missing for some containers (Ogg/Opus) and an
-            # estimate for others (MP3), so a local file is also asked ffprobe. The
-            # presigned-URL path already IS ffprobe. Probed before the session opens.
-            probed_duration: float | None = None
-            audio_streams: list[dict] | None = None
-
-            if existing_local_path and os.path.exists(existing_local_path):
-                metadata = extract_media_metadata(existing_local_path)
-                probed_duration = probe_media_duration(existing_local_path)
-                audio_streams = probe_audio_streams(existing_local_path)
-            elif presigned_url:
-                metadata = extract_media_metadata_from_url(presigned_url)
-                audio_streams = probe_audio_streams(presigned_url)
-            else:
-                fallback_local = os.path.join(temp_dir, f"meta_input{file_ext}")
-                download_file_to_path(storage_path, fallback_local)
-                metadata = extract_media_metadata(fallback_local)
-                probed_duration = probe_media_duration(fallback_local)
-                audio_streams = probe_audio_streams(fallback_local)
-                local_path_for_raw = fallback_local
-
-            if metadata or probed_duration or audio_streams is not None:
-                with session_scope() as db:
-                    mf = get_refreshed_object(db, MediaFile, file_id)
-                    if mf:
-                        if audio_streams is not None:
-                            mf.audio_streams = audio_streams
-                        if metadata:
-                            update_media_file_metadata(
-                                mf,
-                                metadata,
-                                content_type,
-                                local_path_for_raw or "",
-                                probed_duration=probed_duration,
-                            )
-                        else:
-                            mf.duration = probed_duration
-                        if mf.duration:
-                            benchmark_timing.set_context(
-                                task_id, {"audio_duration_s": float(mf.duration)}
-                            )
-                        db.commit()
-        except (SQLAlchemyError, ValueError, subprocess.SubprocessError, *_STORAGE_ERRORS):
+            probed = probe_source(source_url)
+            if probed is None:
+                return
+            metadata = metadata_from_probe(probed)
+            duration = container_duration(probed)
+            audio_streams = audio_streams_from_probe(probed.streams)
+            with session_scope() as db:
+                mf = get_refreshed_object(db, MediaFile, file_id)
+                if mf:
+                    mf.audio_streams = audio_streams
+                    if metadata:
+                        update_media_file_metadata(mf, metadata, content_type)
+                    if duration:
+                        mf.duration = duration
+                    if mf.duration:
+                        benchmark_timing.set_context(
+                            task_id, {"audio_duration_s": float(mf.duration)}
+                        )
+                    db.commit()
+        except (SQLAlchemyError, ValueError):
             logger.warning(
                 "Metadata extraction failed for file %s (non-fatal)", file_id, exc_info=True
             )
@@ -587,8 +426,8 @@ def _dispatch_waveform_if_missing(
 
     Fresh uploads skip this if ``MediaFile.waveform_data`` is populated;
     reprocess runs hit that condition. When ``local_wav_path`` is provided
-    the waveform task uses the already-decoded 16 kHz WAV directly (numpy
-    resample, no FFmpeg), avoiding a second audio decode.
+    the waveform task has the engine read the already-decoded 16 kHz WAV in place, avoiding a
+    second decode of the original.
     """
     try:
         with session_scope() as db:
@@ -601,7 +440,6 @@ def _dispatch_waveform_if_missing(
             file_id=file_id,
             file_uuid=file_uuid,
             task_id=task_id,
-            prefer_temp_audio=True,
             local_wav_path=local_wav_path or None,
         )
         logger.info(f"Dispatched waveform task for file {file_id} from preprocess")
@@ -609,35 +447,29 @@ def _dispatch_waveform_if_missing(
         logger.warning("Waveform dispatch from preprocess failed (non-fatal)", exc_info=True)
 
 
-def _dispatch_playback_rendition_if_needed(file_id: int, file_uuid: str, source: str) -> None:
-    """Queue a browser-playable rendition when no browser can play the original.
+def _store_playback_profile(file_id: int, source: str, audio_stream_index: int | None) -> None:
+    """Probe the original once and store how a browser plays it (``media_file.playback_profile``).
 
-    One ffprobe of a source preprocessing already holds (tens of milliseconds). A
-    playable original stops here: no task, no encode, no stored copy. The encode itself
-    runs as ``media.create_playback_rendition`` on the CPU queue, beside the GPU stage,
-    because on a long file it takes longer than preprocessing does. Never raises: a file
-    without a rendition still transcribes, and its original stays what plays.
+    One ffprobe of a source preprocessing already holds (tens of milliseconds). Nothing is
+    encoded here and nothing extra is stored: a viewer who needs HLS gets an on-demand session
+    from the engine (``services/playback``); under ``playback.storage_mode = pre_render`` the file
+    is also queued for a stored render. The probe runs with no session open. Never raises:
+    a file without a profile still transcribes, and reads as ``direct`` until the playback
+    backfill reaches it.
     """
-    from app.services.playback_rendition import PlaybackNeed
-    from app.services.playback_rendition import classify_playback
-    from app.services.playback_rendition import probe_media
+    from app.services.playback import pre_render_service
+    from app.services.playback import queries
+    from app.services.playback.decision import build_profile
+    from app.services.playback.decision import probe_media
 
     try:
+        profile = build_profile(probe_media(source), audio_stream_index)
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-            if media_file is None or media_file.playback_path:
-                return
-            audio_stream_index = media_file.audio_stream_index
-        need = classify_playback(probe_media(source), audio_stream_index)
-        if need is PlaybackNeed.NONE:
-            return
-        from app.tasks.playback_rendition import create_playback_rendition_task
-
-        create_playback_rendition_task.delay(file_uuid=file_uuid)
-        logger.info(f"Queued playback rendition ({need.value}) for file {file_id}")
-    except (SQLAlchemyError, KombuError, subprocess.SubprocessError, ValueError, OSError):
+            queries.store_profile(db, file_id, profile)
+        pre_render_service.queue_pre_render_if_enabled(file_id)
+    except (SQLAlchemyError, RuntimeError, ValueError, OSError):
         logger.warning(
-            "Playback rendition dispatch failed for file %s (non-fatal)", file_id, exc_info=True
+            "Playback profile could not be stored for file %s (non-fatal)", file_id, exc_info=True
         )
 
 

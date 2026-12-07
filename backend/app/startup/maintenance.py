@@ -437,6 +437,50 @@ def _dispatch_thumbnail_passes() -> None:
         logger.info(f"Thumbnail task {task.name} scheduled: {result.id}")
 
 
+async def _run_playback_migration() -> None:
+    """Dispatch the one-time playback passes (retire stored renditions, backfill profiles)."""
+    try:
+        await asyncio.sleep(60)  # After the thumbnail passes; both are low priority
+        await run_in_threadpool(_dispatch_playback_passes)
+    except Exception as e:
+        logger.error(f"Error scheduling playback migration: {e}", exc_info=True)
+
+
+def _dispatch_playback_passes() -> None:
+    """Blocking half of the startup step (DB read, engine capacity read, Redis election, publish).
+
+    The retirement deletes the stored ``.playback.m4a`` objects, the only thing that plays an
+    undecodable original until the engine serves on-demand playback, so it waits for an engine that
+    reports ``playback.v1``. The profile backfill needs no engine.
+    """
+    from app.core import constants
+    from app.core.queues import CPUPriority
+    from app.engine_client.playback import playback_available
+    from app.tasks.playback_migration import backfill_playback_profiles
+    from app.tasks.playback_migration import retire_legacy_playback_renditions
+    from app.tasks.thumbnail_migration import one_time_pass_done
+    from app.utils.boot_once import run_once_per_boot
+
+    retire_done = one_time_pass_done(constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY)
+    backfill_done = one_time_pass_done(constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY)
+    if retire_done and backfill_done:
+        logger.info("Playback passes already completed; nothing to dispatch")
+        return
+    # One replica per boot window: each pass walks the whole media library.
+    if not run_once_per_boot("playback_migration_dispatch"):
+        return
+    # The retirement's last batch starts the backfill, so only one entry point runs.
+    if not retire_done and playback_available():
+        task = retire_legacy_playback_renditions
+    elif not backfill_done:
+        task = backfill_playback_profiles
+    else:
+        logger.info("Stored playback renditions stay until the engine serves on-demand playback")
+        return
+    result = task.apply_async(priority=CPUPriority.MAINTENANCE)
+    logger.info(f"Playback task {task.name} scheduled: {result.id}")
+
+
 async def _run_imohash_recompute() -> None:
     """One-time recompute of every media_file.imohash after the package switch.
 

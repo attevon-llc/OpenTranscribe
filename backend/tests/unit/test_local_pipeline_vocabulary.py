@@ -20,8 +20,6 @@ from app.transcription.engine.config import EngineConfig
 from tests.unit._plan_contexts import plan_context
 
 USER_SETTINGS = {
-    "min_speakers": 1,
-    "max_speakers": 5,
     "vad_threshold": 0.4,
     "vad_min_silence_ms": 900,
     "vad_min_speech_ms": 200,

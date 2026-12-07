@@ -17,7 +17,7 @@ from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 
 REVISION = "v486_drop_removed_feature_leftovers"
-DOWN_REVISION = "v479_add_voiceprint_upgrade"
+DOWN_REVISION = "v484_add_media_file_asr_task"
 
 _COLUMN = "cpu_transcribe_worker_cold"
 _KEPT_KEY = "transcription.retry_limit"

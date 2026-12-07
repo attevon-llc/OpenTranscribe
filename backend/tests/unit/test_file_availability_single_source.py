@@ -57,7 +57,6 @@ ALLOWED: dict[str, str] = {
     "services/takedown_authority.py::origin_after_release": _TAKEDOWN_ACTION,
     "services/takedown_notice_service.py::transition_link": _TAKEDOWN_ACTION,
     "startup/maintenance.py::_backfill_quarantine_tags": _REVOCATION,
-    "tasks/playback_rendition.py::_quarantined": _REVOCATION,
     "services/media_revocation_cache.py::any_quarantined": _REVOCATION,
     "api/endpoints/admin_quarantine.py::list_quarantined_files": _REVIEW,
     "services/admin_file_queries.py::list_quarantined_files": _REVIEW,

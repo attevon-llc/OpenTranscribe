@@ -87,9 +87,6 @@ def _cloud_language(user, **kwargs) -> str:
         cloud_asr._run_cloud_asr_pipeline(
             ctx,
             "/a.wav",
-            None,
-            None,
-            None,
             provider=provider,
             plan=make_plan("cloud_speakers"),
             **kwargs,

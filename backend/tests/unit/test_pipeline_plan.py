@@ -23,15 +23,12 @@ from app.services.pipeline_plan import PipelinePlan
 from app.services.pipeline_plan import PlanInputs
 from app.services.pipeline_plan import resolve_pipeline_plan
 
-ALL = frozenset({"min", "max", "num"})
-
 #: Transcription profiles, named by what matters to the matrix.
 ASR = {
     "local_gpu": {
         "asr_provider": "local",
         "asr_model": "large-v3-turbo",
         "asr_returns_speakers": True,
-        "asr_speaker_hints": ALL,
         "asr_timing": "word",
     },
     # A cloud default with a per-file lightweight model: transcribed on this server's engine.
@@ -39,7 +36,6 @@ ASR = {
         "asr_provider": "deepgram",
         "asr_model": "nova-3",
         "asr_returns_speakers": False,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "word",
         "per_file_local_model": "tiny",
     },
@@ -47,28 +43,24 @@ ASR = {
         "asr_provider": "deepgram",
         "asr_model": "nova-3",
         "asr_returns_speakers": True,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "word",
     },
     "cloud_text_word": {
         "asr_provider": "textonly",
         "asr_model": "t1",
         "asr_returns_speakers": False,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "word",
     },
     "cloud_text_segment": {
         "asr_provider": "openai",
         "asr_model": "whisper-1",
         "asr_returns_speakers": False,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "segment",
     },
     "cloud_no_timing": {
         "asr_provider": "openai",
         "asr_model": "gpt-4o-transcribe",
         "asr_returns_speakers": False,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "none",
     },
 }
@@ -78,7 +70,6 @@ SPEAKER_CONFIG = DiarizerConfigInfo(
     model="universal",
     uuid="11111111-1111-1111-1111-111111111111",
     returns_speakers=True,
-    speaker_hints=frozenset({"num"}),
 )
 
 
@@ -306,24 +297,17 @@ def test_unknown_source_is_a_programming_error():
         resolve_pipeline_plan(_inputs("local_gpu", "pyannote-typo"))
 
 
-# --- speaker-count hints ---------------------------------------------------------------
+# --- no speaker-count hints ------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("asr", "source", "expected"),
-    [
-        ("local_gpu", "local", frozenset()),  # ot-engine drops the hints
-        ("local_gpu", "pyannote", ALL),
-        ("cloud_speakers", "provider", frozenset()),
-        ("cloud_speakers", "asr_config", frozenset({"num"})),
-        ("cloud_speakers", "off", frozenset()),
-    ],
-)
-def test_speaker_hints_follow_the_engine_that_runs(asr, source, expected):
+@pytest.mark.parametrize(("asr", "source"), [(a, s) for a in ASR for s in SOURCES])
+def test_a_plan_carries_no_speaker_count_hint_and_never_warns_about_one(asr, source):
+    """Diarization finds any number of speakers itself, so there is nothing to ignore."""
     plan = resolve_pipeline_plan(_inputs(asr, source))
-    assert plan.diarization.speaker_hints == expected
-    ignored = "speaker_hints_ignored" in {i.code for i in plan.issues}
-    assert ignored == (source != "off" and not expected)
+    assert not hasattr(plan.diarization, "speaker_hints")
+    assert "speaker_hints" not in plan.to_context()["diarization"]
+    assert "speaker_hints_ignored" not in {i.code for i in plan.issues}
+    assert "speaker_hints_ignored" not in ISSUE_MESSAGES
 
 
 # --- queues and topology ---------------------------------------------------------------

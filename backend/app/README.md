@@ -194,7 +194,7 @@ transcription/
 ├── dispatch.py          # Plan -> Celery chain orchestration
 ├── finalize.py, downstream.py, embeddings.py, speaker_processor.py  # Result persistence, speaker work, follow-on tasks
 ├── run_ownership.py, cancellation.py, context.py     # Superseded-run guards, user cancellation, shared failure handling
-└── audio_processor.py, metadata_extractor.py, storage.py, notifications.py, waveform_generator.py
+└── audio_processor.py, metadata_extractor.py, storage.py, notifications.py, probe_metadata.py, waveform_peaks.py
 ```
 
 Postprocess does not hold the GPU for enrichment: speaker embedding, indexing, summarization and similar work is dispatched to other queues afterwards. Stage tasks hold a run lease so a worker lost mid-stage is detected (`core/broker_orphans.py`, `core/task_liveness.py`).

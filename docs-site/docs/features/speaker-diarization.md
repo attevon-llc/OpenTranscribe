@@ -55,16 +55,6 @@ A lite deployment has no local speaker detection. Use a cloud model that returns
 
 When speakers are detected on this server, the engine is the Rust engine (`ot-engine`), the only local engine. Users choose *where* speakers are detected, not which local engine does it. See [Native Diarization Engine](#native-diarization-engine-new-in-v050).
 
-### Speaker-count hints
-
-Your minimum, maximum or exact speaker count is passed to the detector when it can use it:
-
-- **pyannote.ai** honours all three.
-- **This server's engine** does not use them: the engine counts speakers automatically and ignores them.
-- **A cloud transcription provider's own speakers** honour whatever that provider supports (listed on [Deployment variants](../installation/deployment-variants.md#which-cloud-providers-return-speakers)).
-
-When the detector ignores the hints, the pipeline summary says so.
-
 ### Seeing the plan before you upload
 
 The processing pipeline summary in Settings is a read-only view of how your next file will be processed: the transcription step, speaker detection, voiceprints and AI features, where each one runs, and any problem with the combination you chose. It reads `GET /api/user-settings/pipeline`, which API clients can call directly. Saving a speaker-detection choice that cannot run is refused, and a file whose plan cannot run fails before any work starts, with the same message.
@@ -111,8 +101,7 @@ Each speaker gets a unique voice embedding:
 
 ### Automatic Detection
 
-- Speakers are counted automatically by default; you can set a range (see [Detection Range](#detection-range))
-- Your range accepts 1 to 50 speakers; the system default is 1 to 20
+- Speakers are counted automatically; there is nothing to set (see [Speaker Count](#speaker-count))
 
 ### Speaker Profiles
 
@@ -188,26 +177,9 @@ AI Suggestion: "John Smith (CEO)" - 85% confidence
 
 ## Configuration
 
-### Detection Range
+### Speaker Count
 
-Speaker count expectations are set at three levels:
-
-- **System default range**: `MIN_SPEAKERS` / `MAX_SPEAKERS` in `.env` (defaults 1 and 20).
-- **Your own range**: **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50; the system default range is 1 to 20).
-- **Per file**: the upload wizard's **Speakers** step, or the reprocess dialog.
-
-```bash
-# .env configuration (system default range)
-MIN_SPEAKERS=1   # Minimum speakers
-MAX_SPEAKERS=20  # Maximum speakers
-```
-
-**Use Cases**:
-- 1-1 interview: MIN=2, MAX=2
-- Team meeting: MIN=3, MAX=10
-- Conference panel: MIN=5, MAX=15
-
-**Note**: the range is a hint, and not every detector uses it. The engine counts speakers automatically and ignores it; see [Speaker-count hints](#speaker-count-hints).
+There is no speaker-count setting. Diarization detects any number of speakers itself, from voice embeddings and a similarity threshold, so nothing needs tuning for a 1-1 interview, a team meeting or a conference.
 
 ## Advanced Features
 
@@ -396,19 +368,6 @@ Track identification confidence:
 - Re-assign segments
 - Create new profiles
 
-### Per-File Speaker Settings
-
-Configure speaker detection for each upload or reprocess:
-
-- **Upload dialog**: Set min/max (or an exact count) in the **Speakers** step
-- **Reprocess dialog**: Adjust speaker range for re-transcription or re-diarization
-- **User preferences**: **Speaker count when uploading**, under Settings → Speaker Identification → Speaker Detection → Number of speakers
-  - **Use my range, but let me change it per file**: the Speakers step is pre-filled with your range
-  - **Leave the range empty on upload**: the system default range applies
-  - **Always use my range**: your saved range is used on every upload
-
-Whether the range is used depends on the detector; see [Speaker-count hints](#speaker-count-hints).
-
 ## Performance
 
 ### Processing time
@@ -433,14 +392,12 @@ matching speaker turns to words are in [Pipeline Optimization](./pipeline-optimi
 ### Too Many Speakers Detected
 
 **Solutions**:
-- Lower the maximum in your speaker range (Settings, the upload wizard's Speakers step, or the reprocess dialog). The engine ignores the range, so this helps only with pyannote.ai, a provider that supports count hints, or the in-process PyAnnote engine
 - Improve audio quality
 - Merge duplicate speakers manually
 
 ### Too Few Speakers Detected
 
 **Solutions**:
-- Raise the minimum, or set an exact count, in your speaker range (same caveat as above)
 - Check audio has multiple distinct voices
 - Verify speakers have different vocal characteristics
 

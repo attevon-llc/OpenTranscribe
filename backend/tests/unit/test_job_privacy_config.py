@@ -64,8 +64,6 @@ def test_a_file_that_cannot_be_read_is_restricted_on_both(privacy_world):
 # ------------------------------------------------------------------ the pipeline builders
 
 USER_SETTINGS = {
-    "min_speakers": 1,
-    "max_speakers": 5,
     "vad_threshold": 0.4,
     "vad_min_silence_ms": 900,
     "vad_min_speech_ms": 200,

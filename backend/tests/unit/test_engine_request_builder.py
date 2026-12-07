@@ -42,9 +42,6 @@ SNAPSHOT = {
     "request_gender": True,
     "enable_overlap_detection": True,
     "overlap_min_duration": 0.3,
-    "min_speakers": 2,
-    "max_speakers": 6,
-    "num_speakers": None,
     "boundary_acoustic_recheck_enabled": True,
     "boundary_acoustic_cosine_margin": 0.07,
     "boundary_acoustic_max_word_dur": 0.9,
@@ -90,7 +87,6 @@ def test_every_snapshot_option_lands_in_its_field():
     diar = req.diarization
     assert diar.enabled and diar.return_centroids and diar.request_gender and diar.detect_overlap
     assert diar.overlap_min_duration_s == pytest.approx(0.3)
-    assert (diar.min_speakers, diar.max_speakers) == (2, 6) and not diar.HasField("num_speakers")
     assert req.assembly.mode == pb.ASSEMBLY_MODE_ASSIGNED
     boundary = req.assembly.boundary
     assert boundary.acoustic_recheck_enabled is True
@@ -131,6 +127,12 @@ def test_the_defaults_of_the_python_smoother_are_what_an_unconfigured_job_sends(
     assert smoothing.max_island_words == defaults.max_island_words
     assert smoothing.margin_threshold == defaults.margin_threshold
     assert _build().assembly.deduplicate is True
+
+
+def test_the_diarization_request_has_no_speaker_count_field():
+    """Diarization detects any number of speakers itself; nothing on the wire can cap or fix it."""
+    names = {f.name for f in pb.DiarizationOptions.DESCRIPTOR.fields}
+    assert names.isdisjoint({"min_speakers", "max_speakers", "num_speakers"})
 
 
 def test_auto_language_is_empty_and_translation_is_the_translate_task():
@@ -224,3 +226,14 @@ def test_a_staged_scratch_wav_is_the_source_instead_of_the_object():
     plain = rb.build_job_request(_inputs(), secret="s", engine_features=FEATURES)
     assert plain.source.WhichOneof("location") == "s3"
     assert plain.source.s3.key == "user_7/file_9.mp3"
+
+
+def test_a_staged_scratch_wav_never_carries_the_original_track_index():
+    """U-13: preprocess already extracted track N into the one-stream WAV; asking the engine
+    for ``0:a:N`` of that WAV fails every non-first track. The scratch source sends none."""
+    staged = "/scratch/opentranscribe/engine/task-2.wav"
+    req = rb.build_job_request(
+        _inputs(scratch_path=staged, audio_stream_index=2), secret="s", engine_features=FEATURES
+    )
+    assert req.source.scratch_path == staged
+    assert not req.HasField("audio_stream_index")

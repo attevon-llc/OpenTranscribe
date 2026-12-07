@@ -624,12 +624,7 @@ services:
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
       - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
-      # ffmpeg preprocess threading (opt-in CPU-contention control; default off).
-      # Default 0 = ffmpeg auto/unbounded (no change). On low-core/co-tenant
-      # machines set FFMPEG_THREADS=auto (= cores // concurrency) or a small int
-      # to avoid oversubscription. Worker needs CPU_WORKER_CONCURRENCY for "auto".
       - CPU_WORKER_CONCURRENCY=${CPU_WORKER_CONCURRENCY:-8}
-      - FFMPEG_THREADS=${FFMPEG_THREADS:-0}
       # Internal Docker network settings (same as backend)
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
@@ -1102,6 +1097,9 @@ services:
       # the engine has no reason to write or unlink a worker's in-flight file.
       - pipeline_scratch:/scratch/opentranscribe:ro
       - engine_spool:/var/lib/ot-engine/spool
+      # On-demand HLS playback cache (`[playback] cache_dir`): spooled sources and transcoded
+      # segments, capped by playback.cache_max_gib and wiped at every engine start.
+      - playback_cache:/scratch/playback
       - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
     secrets:
       - ot_engine_internal_secret
@@ -1266,6 +1264,10 @@ volumes:
   # The engine's decoded PCM spool (scratch.spool_dir). A named volume so it is disk-backed,
   # bounded by scratch.spool_max_bytes, and re-pinned into a --fresh project for free.
   engine_spool:
+  # The engine's on-demand playback cache (docs/design/v080_media_playback_plan.md section 4).
+  # Disk-backed, bounded by playback.cache_max_gib, emptied at engine start; a --fresh project
+  # gets its own.
+  playback_cache:
 
 secrets:
   # The engine's internal secret (see the ot-engine service). A --fresh deployment points

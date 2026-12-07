@@ -29,6 +29,7 @@ _REQUESTS = (
     pb.EmbedRequest.DESCRIPTOR,
     pb.ClusterRequest.DESCRIPTOR,
     pb.RedactRequest.DESCRIPTOR,
+    pb.AlignRequest.DESCRIPTOR,
     pb.ClassifyRequest.DESCRIPTOR,
     pb.RerankRequest.DESCRIPTOR,
     pb.EmbedTextRequest.DESCRIPTOR,
@@ -38,6 +39,11 @@ _REQUESTS = (
     pb.StemRequest.DESCRIPTOR,
     pb.StopwordsRequest.DESCRIPTOR,
     pb.WordTokensRequest.DESCRIPTOR,
+    pb.ProbeRequest.DESCRIPTOR,
+    pb.ThumbnailRequest.DESCRIPTOR,
+    pb.RenderRequest.DESCRIPTOR,
+    pb.StitchRequest.DESCRIPTOR,
+    pb.WaveformRequest.DESCRIPTOR,
 )
 
 
@@ -218,8 +224,50 @@ def test_feature_table_uses_contract_vocabulary() -> None:
     assert named - vocabulary == set()
 
 
+def test_the_playback_feature_is_part_of_the_contract_vocabulary() -> None:
+    """``playback.v1`` is advertised by the engine, so it must be a name `Features::new` accepts."""
+    assert contract.PLAYBACK_FEATURE == "playback.v1"
+    assert contract.PLAYBACK_FEATURE in _contract_features()
+
+
 def test_supported_major_equals_the_rust_contract_version() -> None:
     source = _PROTO_CRATE_LIB.read_text()
     match = re.search(r"CONTRACT_VERSION: \(u32, u32\) = \((\d+), (\d+)\)", source)
     assert match is not None
     assert int(match.group(1)) == contract.SUPPORTED_MAJOR
+
+
+def test_a_render_needs_the_feature_of_its_kind_not_its_neighbours() -> None:
+    wav = pb.RenderRequest(
+        source=pb.Source(presigned_url="http://minio/a"), kind=pb.RENDER_KIND_WAV_16K_MONO
+    )
+    aac = pb.RenderRequest(
+        source=pb.Source(presigned_url="http://minio/a"),
+        kind=pb.RENDER_KIND_PLAYBACK_AAC,
+        bitrate_kbps=128,
+    )
+
+    export = pb.RenderRequest(
+        source=pb.Source(presigned_url="http://minio/a"),
+        kind=pb.RENDER_KIND_AUDIO_EXPORT,
+        audio_format=pb.AUDIO_EXPORT_FORMAT_MP3,
+    )
+    mux = pb.RenderRequest(
+        source=pb.Source(presigned_url="http://minio/a"),
+        kind=pb.RENDER_KIND_SUBTITLE_MUX,
+        subtitle_container=pb.SUBTITLE_CONTAINER_MKV,
+        subtitles=b"1\n",
+    )
+
+    assert contract.required_features(wav) == ["media.wav"]
+    assert contract.required_features(aac) == ["media.rendition"]
+    assert contract.required_features(export) == ["media.audio_export"]
+    assert contract.required_features(mux) == ["media.subtitle_mux"]
+
+
+def test_a_stitch_and_a_waveform_each_need_their_own_feature() -> None:
+    stitch = pb.StitchRequest(parts=[pb.Source(scratch_path="/scratch/a.mp4")], extension="mp4")
+    wave = pb.WaveformRequest(source=pb.Source(scratch_path="/scratch/a.wav"))
+
+    assert contract.required_features(stitch) == ["media.stitch"]
+    assert contract.required_features(wave) == ["media.waveform"]

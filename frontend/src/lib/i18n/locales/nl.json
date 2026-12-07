@@ -3991,7 +3991,7 @@
   "uploader.whisperModelHint": "Kies een Whisper-model voor deze transcriptie",
   "uploader.highQualityOption": "Hoge kwaliteit (GPU, {{model}}): meest nauwkeurig",
   "uploader.fastProcessingOption": "Snelle verwerking: sneller, lichtgewicht model",
-  "uploader.fastProcessingHint": "Gebruikt een lichtgewicht model voor snellere transcriptie. Sprekerdetectie en het ingestelde sprekerbereik werken zoals gewoonlijk.",
+  "uploader.fastProcessingHint": "Gebruikt een lichtgewicht model voor snellere transcriptie. Sprekerdetectie werkt zoals gewoonlijk.",
   "uploader.modelManaged": "Transcriptiemodel: beheerd door uw installatie",
   "fileDetail.whisperModel": "ASR-model",
   "fileDetail.modelFallback": "Terugval",

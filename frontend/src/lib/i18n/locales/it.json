@@ -4045,7 +4045,7 @@
   "uploader.whisperModelHint": "Scegli un modello Whisper per questa trascrizione",
   "uploader.highQualityOption": "Alta qualità (GPU, {{model}}): il più accurato",
   "uploader.fastProcessingOption": "Elaborazione veloce: più veloce, modello leggero",
-  "uploader.fastProcessingHint": "Usa un modello leggero per una trascrizione più veloce. Il rilevamento dei parlanti e l'intervallo di parlanti che indichi funzionano come al solito.",
+  "uploader.fastProcessingHint": "Usa un modello leggero per una trascrizione più veloce. Il rilevamento dei parlanti funziona come al solito.",
   "uploader.modelManaged": "Modello di trascrizione: gestito dalla tua installazione",
   "fileDetail.whisperModel": "Modello ASR",
   "fileDetail.modelFallback": "Ripiego",

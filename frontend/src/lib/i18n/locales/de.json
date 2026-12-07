@@ -3954,7 +3954,7 @@
   "uploader.whisperModelHint": "Whisper-Modell für diese Transkription wählen",
   "uploader.highQualityOption": "Hohe Qualität (GPU, {{model}}): am genauesten",
   "uploader.fastProcessingOption": "Schnelle Verarbeitung: schneller, leichtgewichtiges Modell",
-  "uploader.fastProcessingHint": "Verwendet ein leichtgewichtiges Modell für schnellere Transkription. Die Sprechererkennung und der eingestellte Sprecherbereich funktionieren wie gewohnt.",
+  "uploader.fastProcessingHint": "Verwendet ein leichtgewichtiges Modell für schnellere Transkription. Die Sprechererkennung funktioniert wie gewohnt.",
   "uploader.modelManaged": "Transkriptionsmodell: von Ihrer Bereitstellung verwaltet",
   "fileDetail.whisperModel": "ASR-Modell",
   "fileDetail.modelFallback": "Fallback",

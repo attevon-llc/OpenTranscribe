@@ -3900,7 +3900,7 @@
   "uploader.whisperModelHint": "为此转录选择 Whisper 模型",
   "uploader.highQualityOption": "高质量（GPU，{{model}}）：最准确",
   "uploader.fastProcessingOption": "快速处理：更快，轻量级模型",
-  "uploader.fastProcessingHint": "使用轻量级模型加快转录。说话人检测和您设置的说话人范围照常生效。",
+  "uploader.fastProcessingHint": "使用轻量级模型加快转录。说话人检测照常生效。",
   "uploader.modelManaged": "转录模型：由您的部署管理",
   "fileDetail.whisperModel": "ASR 模型",
   "fileDetail.modelFallback": "回退",

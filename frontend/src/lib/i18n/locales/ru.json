@@ -4092,7 +4092,7 @@
   "uploader.whisperModelHint": "Выберите модель Whisper для этого транскрибирования",
   "uploader.highQualityOption": "Высокое качество (GPU, {{model}}): максимальная точность",
   "uploader.fastProcessingOption": "Быстрая обработка: быстрее, облегчённая модель",
-  "uploader.fastProcessingHint": "Использует облегчённую модель для более быстрого транскрибирования. Определение спикеров и заданный диапазон спикеров работают как обычно.",
+  "uploader.fastProcessingHint": "Использует облегчённую модель для более быстрого транскрибирования. Определение спикеров работает как обычно.",
   "uploader.modelManaged": "Модель транскрибирования: управляется вашим развёртыванием",
   "fileDetail.whisperModel": "Модель ASR",
   "fileDetail.modelFallback": "Запасная",

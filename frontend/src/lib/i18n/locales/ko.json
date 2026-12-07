@@ -3937,7 +3937,7 @@
   "uploader.whisperModelHint": "이 전사에 사용할 Whisper 모델을 선택하세요",
   "uploader.highQualityOption": "고품질(GPU, {{model}}): 가장 정확",
   "uploader.fastProcessingOption": "빠른 처리: 더 빠르고, 경량 모델",
-  "uploader.fastProcessingHint": "경량 모델을 사용해 더 빠르게 전사합니다. 화자 감지와 지정한 화자 범위는 평소처럼 작동합니다.",
+  "uploader.fastProcessingHint": "경량 모델을 사용해 더 빠르게 전사합니다. 화자 감지는 평소처럼 작동합니다.",
   "uploader.modelManaged": "전사 모델: 배포 환경에서 관리됨",
   "fileDetail.whisperModel": "ASR 모델",
   "fileDetail.modelFallback": "대체",

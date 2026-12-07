@@ -3900,7 +3900,7 @@
   "uploader.whisperModelHint": "この文字起こしに使用するWhisperモデルを選択",
   "uploader.highQualityOption": "高品質（GPU、{{model}}）：最高精度",
   "uploader.fastProcessingOption": "高速処理：高速、軽量モデル",
-  "uploader.fastProcessingHint": "軽量モデルを使用して文字起こしを高速化します。話者検出と設定した話者数の範囲は通常どおり機能します。",
+  "uploader.fastProcessingHint": "軽量モデルを使用して文字起こしを高速化します。話者検出は通常どおり機能します。",
   "uploader.modelManaged": "文字起こしモデル: デプロイメントで管理されています",
   "fileDetail.whisperModel": "ASRモデル",
   "fileDetail.modelFallback": "フォールバック",

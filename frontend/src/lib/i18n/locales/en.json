@@ -3991,7 +3991,7 @@
   "uploader.whisperModelHint": "Choose a Whisper model for this transcription",
   "uploader.highQualityOption": "High Quality (GPU, {{model}}): most accurate",
   "uploader.fastProcessingOption": "Fast Processing: faster, lightweight model",
-  "uploader.fastProcessingHint": "Uses a lightweight model for faster transcription. Speaker detection and the speaker range you set work as usual.",
+  "uploader.fastProcessingHint": "Uses a lightweight model for faster transcription. Speaker detection works as usual.",
   "uploader.modelManaged": "Transcription model: managed by your deployment",
   "fileDetail.whisperModel": "ASR Model",
   "fileDetail.modelFallback": "Fallback",

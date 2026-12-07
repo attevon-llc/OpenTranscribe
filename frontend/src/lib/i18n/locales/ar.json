@@ -4207,7 +4207,7 @@
   "uploader.whisperModelHint": "اختر نموذج Whisper لهذا التفريغ",
   "uploader.highQualityOption": "جودة عالية (GPU، {{model}}): الأكثر دقة",
   "uploader.fastProcessingOption": "معالجة سريعة: أسرع، نموذج خفيف",
-  "uploader.fastProcessingHint": "يستخدم نموذجًا خفيفًا لتفريغ أسرع. يعمل كشف المتحدثين ونطاق المتحدثين الذي تحدده كالمعتاد.",
+  "uploader.fastProcessingHint": "يستخدم نموذجًا خفيفًا لتفريغ أسرع. يعمل كشف المتحدثين كالمعتاد.",
   "uploader.modelManaged": "نموذج النسخ: تتم إدارته بواسطة النشر الخاص بك",
   "fileDetail.whisperModel": "نموذج التعرف على الكلام (ASR)",
   "fileDetail.modelFallback": "بديل احتياطي",

@@ -39,6 +39,11 @@ describe('English source copy (#1220)', () => {
     expect(DE['uploader.fastProcessingOption']).toMatch(/Schnelle Verarbeitung/);
   });
 
+  it('promises no speaker range for the Fast model: diarization counts the speakers itself', () => {
+    expect(EN['uploader.fastProcessingHint']).not.toMatch(/range/i);
+    expect(DE['uploader.fastProcessingHint']).not.toMatch(/Sprecherbereich/);
+  });
+
   it('never interpolates a level name into a break-glass sentence', () => {
     expect(EN['supportAccess.breakGlass.confirmSummary']).toBeUndefined();
     for (const level of ['Read', 'Write']) {

@@ -4008,7 +4008,7 @@
   "uploader.whisperModelHint": "Escolher um modelo Whisper para esta transcrição",
   "uploader.highQualityOption": "Alta qualidade (GPU, {{model}}): mais preciso",
   "uploader.fastProcessingOption": "Processamento rápido: mais rápido, modelo leve",
-  "uploader.fastProcessingHint": "Usa um modelo leve para transcrição mais rápida. A detecção de falantes e o intervalo de falantes que você definir funcionam como de costume.",
+  "uploader.fastProcessingHint": "Usa um modelo leve para transcrição mais rápida. A detecção de falantes funciona como de costume.",
   "uploader.modelManaged": "Modelo de transcrição: gerido pela sua implementação",
   "fileDetail.whisperModel": "Modelo ASR",
   "fileDetail.modelFallback": "Fallback",

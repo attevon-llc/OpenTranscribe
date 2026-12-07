@@ -47,7 +47,10 @@ describe('TranscriptSegmentList edit affordance for masked segments', () => {
   it('disables Edit on a segment that shows applied redactions and keeps it on a plain one', () => {
     const { container } = render(TranscriptSegmentList, {
       props: {
-        file: { uuid: 'file-1', transcript_segments: groups.map((g) => g.segments[0]) },
+        file: {
+          uuid: 'file-1',
+          transcript_segments: groups.flatMap((g) => g.segments.slice(0, 1)),
+        },
         groupedTranscriptSegments: groups,
         diarizationDisabled: true,
         totalSegments: 2,

@@ -591,6 +591,9 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "files/__init__.py::refresh_analytics",
             "files/waveform.py::generate_waveform_for_file",
             "files/waveform.py::generate_waveforms_for_files",
+            # Queues stored playback renders of the unchanged originals (a derived copy, like the
+            # waveform); the original object and the file's record are never rewritten.
+            "admin_playback_settings.py::start_pre_render_backfill",
             "search_index_health.py::repair_indices",
             "search_reindex.py::trigger_reindex",
             "search_reindex.py::stop_reindex",
@@ -787,6 +790,8 @@ CLI_EXEMPT: dict[str, str] = {
             "assert_inert",
             "benchmark_redaction",
             "build_password_blocklist",
+            # Calls each engine role on its own fixture clip (staged on scratch, removed after).
+            "engine_role_probe",
             "fetch_backup",
         )
     },

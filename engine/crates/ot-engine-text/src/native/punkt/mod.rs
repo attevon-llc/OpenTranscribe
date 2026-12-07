@@ -5,9 +5,9 @@
 //! This is the whole of what search chunking decided in Python before the engine took it over
 //! (NLTK 3.10.4, `sent_tokenize`'s model loading and a regular-expression fallback): the
 //! language label picks one of NLTK's 18 models; a label without a model falls to the English
-//! one unless the text is in a script punkt cannot read, which goes to [`fallback`]
-//! ([`language`] holds the rule). The goldens of `tests/sentences_goldens.rs` hold it equal to
-//! the Python it replaced, case for case.
+//! one unless the text is in a script punkt cannot read, which goes to the private `fallback`
+//! module (the private `language` module holds the rule). The goldens of
+//! `tests/sentences_goldens.rs` hold it equal to the Python it replaced, case for case.
 
 mod fallback;
 mod language;

@@ -9,14 +9,39 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from sqlalchemy import text
 
 from app.services.playback import queries
+from tests.fixtures.tag_world import make_user
 from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
 
-def test_the_per_request_access_check_is_one_index_scan_on_the_uuid(db_session):
+@pytest.fixture
+def seeded_library(db_session):
+    """A library with statistics, so the planner costs the uuid lookups on real selectivity.
+
+    On an empty, never-analysed ``media_file`` every index costs the same, and the planner was
+    free to pick ``uq_media_file_storage_path`` (the lookup also filters on ``storage_path``) over
+    the uuid index: the same query passed or failed by tie-break. Seeding distinct rows and
+    ANALYZE makes the choice the one production makes (as the stage-record plan tests do).
+    """
+    owner = make_user(db_session, "plans")
+    db_session.execute(
+        text(
+            "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, "
+            "content_type, status) "
+            "SELECT gen_random_uuid(), :owner, 'p' || n || '.mp4', "
+            "'plans/' || gen_random_uuid() || '.mp4', 1, 'video/mp4', 'completed' "
+            "FROM generate_series(1, 2000) n"
+        ),
+        {"owner": owner.id},
+    )
+    db_session.execute(text("ANALYZE media_file"))
+
+
+def test_the_per_request_access_check_is_one_index_scan_on_the_uuid(db_session, seeded_library):
     plan = plan_of(db_session, lambda: queries.access_row(db_session, uuid.uuid4()))
 
     assert "Seq Scan on media_file" not in plan, plan
@@ -36,7 +61,7 @@ def test_the_profileless_page_walks_the_primary_key(db_session):
     assert "media_file_pkey" in plan, plan
 
 
-def test_the_pre_render_lookup_is_one_index_scan_on_the_uuid(db_session):
+def test_the_pre_render_lookup_is_one_index_scan_on_the_uuid(db_session, seeded_library):
     plan = plan_of(db_session, lambda: queries.pre_render_row(db_session, uuid.uuid4()))
 
     assert "Seq Scan on media_file" not in plan, plan

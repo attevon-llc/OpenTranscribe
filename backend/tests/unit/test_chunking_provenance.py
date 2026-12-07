@@ -9,13 +9,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
 from app.core.settings_search import SearchSettings
 from app.services.embeddings.types import EmbeddingSpec
-from app.services.search import chunk_index_topology as topology
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search.chunking_provenance import SOURCE_DEFAULT
@@ -23,8 +21,7 @@ from app.services.search.chunking_provenance import SOURCE_ENVIRONMENT
 from app.services.search.chunking_provenance import chunking_report
 from app.services.search.chunking_provenance import current_chunking
 from app.services.search.chunking_provenance import differing_settings
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._rebuild_run_store import MemoryRunStore
+from tests.unit._rebuild_begin_world import stub_begin_world
 
 LIVE = "transcript_chunks_v6_0001"
 SPEC = EmbeddingSpec(
@@ -158,27 +155,7 @@ def test_the_report_has_no_warning_when_nothing_is_recorded():
 
 @pytest.fixture
 def begin_world(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(chunk_rebuild._client, "opensearch_client", MagicMock())
-    monkeypatch.setattr(
-        topology,
-        "describe",
-        lambda c=None: topology.ChunkTopology(
-            legacy=False, read_indices=(LIVE,), write_index=LIVE, rewrite_indices=(LIVE,)
-        ),
-    )
-    monkeypatch.setattr(
-        topology,
-        "index_meta",
-        lambda index, client=None: {"embedding": topology.spec_to_meta(SPEC)},
-    )
-    monkeypatch.setattr(topology, "list_versioned_indices", lambda c=None: [LIVE])
-    monkeypatch.setattr(chunk_rebuild, "disk_refusal", lambda c, i: None)
-    monkeypatch.setattr(chunk_rebuild, "apply_alias_actions", lambda c, a: None)
-    monkeypatch.setattr(runs, "store", MemoryRunStore())
-    monkeypatch.setattr(runs, "get_request_redis", lambda: FakeRedis())
-    import app.services.search.index_admin as admin
-
-    monkeypatch.setattr(admin, "create_versioned_index", lambda index, spec, **kw: None)
+    stub_begin_world(monkeypatch, live=LIVE, spec=SPEC)
     monkeypatch.setattr(chunk_rebuild, "build_pipeline_id", lambda target: None, raising=False)
 
 

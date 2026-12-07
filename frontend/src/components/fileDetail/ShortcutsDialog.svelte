@@ -122,10 +122,10 @@
   }
 
   /* A key the setting has turned off reads as unavailable by a strike-through as well as by
-     fading, so it never relies on colour alone. */
+     the secondary text colour, so it never relies on colour alone. No opacity: faded text
+     drops below the 4.5:1 contrast the secondary token is measured at. */
   kbd.off {
     color: var(--text-secondary);
     text-decoration: line-through;
-    opacity: 0.6;
   }
 </style>

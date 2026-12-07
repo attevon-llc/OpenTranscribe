@@ -159,25 +159,19 @@ installation package may include the image as an unmodified `docker save` archiv
 upstream source becomes unavailable, contact the OpenTranscribe maintainers for a copy.
 Decision record: docs-site/docs/developer-guide/object-store-decision.md.
 
-Third-party software attribution (permissive: MIT / BSD-2-Clause / BSD-3-Clause)
+Third-party software attribution (BSD-3-Clause, binary redistribution)
 ---------------------------------------------------------------------
 
-The following components are used under permissive licenses that do not require source
-redistribution but are credited here for completeness (verified against each package's
-installed metadata: `pip show <package>`):
-
-- WhisperX — https://github.com/m-bain/whisperX — BSD-2-Clause license.
-- faster-whisper — https://github.com/SYSTRAN/faster-whisper — MIT license.
-- CTranslate2 — https://github.com/OpenNMT/CTranslate2 — MIT license.
-- ONNX Runtime — https://github.com/microsoft/onnxruntime — MIT license.
+Speech recognition, alignment and diarization run in the Rust engine (`ot-engine`); its crates
+are listed in `engine/THIRD_PARTY_LICENSES.md`. The backend image installs no Python ML
+package.
 
 - OpenBLAS — https://github.com/OpenMathLib/OpenBLAS — BSD-3-Clause license.
   Copyright (c) 2011-2014, The OpenBLAS Project. All rights reserved.
 
-  Listed separately because, unlike the four above, BSD-3-Clause **does** require the
-  copyright notice to be reproduced in binary redistributions — and OpenTranscribe's
-  images redistribute OpenBLAS in binary form inside the numerical wheels the backend installs
-  (numpy and scipy bundle their own copy).
+  BSD-3-Clause requires the copyright notice to be reproduced in binary redistributions,
+  and OpenTranscribe's backend image redistributes OpenBLAS in binary form inside the numpy
+  wheel (numpy bundles its own copy under `numpy.libs/`).
 
 Document export (DOCX / PDF transcripts): components, fonts and their licences
 --------------------------------------------------------------------------------

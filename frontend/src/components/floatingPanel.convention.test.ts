@@ -38,6 +38,8 @@ const ALLOWED: Record<string, string> = {
     'info-tooltip pseudo-element (::after) revealed on hover, not a panel',
   'components/settings/PromptSettings.svelte':
     'info-tooltip pseudo-element (::after) revealed on hover, not a panel',
+  'components/fileDetail/SpeakerTimeline.svelte':
+    'hover-only turn tooltip that follows the pointer along the canvas (pointer-events: none, never focused or clicked); anchoredPanel anchors to a trigger element, not a pointer position',
   'routes/register/+page.svelte':
     'password-requirements tooltip revealed on hover/focus of an info icon, not an interactive panel',
 };

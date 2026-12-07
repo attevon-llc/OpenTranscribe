@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import status
+from fixtures.hf_cache import make_complete_repo
 
 import app.api.endpoints.files.url_processing as url_processing
 import app.api.endpoints.files.url_request as url_request
@@ -18,11 +19,15 @@ from app.models.media import MediaFile
 from tests.helpers import media_file_count
 
 URL = "https://vimeo.com/123456"
-DEPLOYMENT_MODEL = "large-v3-turbo"
 
 
 @pytest.fixture
-def url_seams(monkeypatch):
+def url_seams(monkeypatch, hf_cache):
+    # The engine honours any catalog model whose files are in the hub cache
+    # (services/local_models/model_choice.py): the models these tests accept are on disk,
+    # every other one is not, whatever the host happens to have downloaded.
+    for repo in ("Systran/faster-whisper-tiny", "Systran/faster-whisper-base"):
+        make_complete_repo(hf_cache, repo)
     monkeypatch.setattr(
         url_processing,
         "_extract_video_info",
@@ -47,9 +52,6 @@ def url_seams(monkeypatch):
     )
     monkeypatch.setattr(
         url_processing.process_youtube_playlist_task, "delay", _record(playlist_calls)
-    )
-    monkeypatch.setattr(
-        "app.services.local_models.model_choice.deployment_model_name", lambda: DEPLOYMENT_MODEL
     )
     return SimpleNamespace(tasks=task_calls, playlists=playlist_calls)
 
@@ -79,20 +81,24 @@ def test_nothing_entered_records_nothing(client, user_token_headers, db_session,
 
 
 @pytest.mark.parametrize(
-    "extra",
+    ("model", "expected_status", "code"),
     [
-        {"whisper_model": "medium"},
+        ("medium", status.HTTP_409_CONFLICT, "local_model_not_downloaded"),
+        ("not-a-model", status.HTTP_400_BAD_REQUEST, "unknown_local_model"),
     ],
-    ids=["unservable-model"],
+    ids=["not-downloaded-model", "unknown-model"],
 )
-def test_bad_options_are_a_422_and_create_no_file(
-    client, user_token_headers, normal_user, db_session, url_seams, extra
+def test_an_unservable_model_is_refused_and_creates_no_file(
+    client, user_token_headers, normal_user, db_session, url_seams, model, expected_status, code
 ):
     before = media_file_count(db_session, normal_user.id)
     response = client.post(
-        "/api/files/process-url", headers=user_token_headers, json={"url": URL, **extra}
+        "/api/files/process-url",
+        headers=user_token_headers,
+        json={"url": URL, "whisper_model": model},
     )
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.status_code == expected_status, response.text
+    assert response.json()["detail"]["code"] == code
     assert media_file_count(db_session, normal_user.id) == before
     assert url_seams.tasks == []
 

@@ -8,6 +8,12 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+# "The segment has no word timings" is ``(words IS NULL OR words = 'null'::jsonb)`` in both
+# statements below. ``transcript_segment.words`` is a JSONB column without ``none_as_null``, so
+# the ORM's ``segment.words = None`` (the edit that clears them) stores a JSON ``null``, not SQL
+# NULL; rows of both kinds exist and both mean "cleared". ``[]`` is the "not re-aligned" marker
+# and is NOT cleared.
+
 
 @dataclass(frozen=True)
 class Target:
@@ -27,7 +33,8 @@ def read_target(db: Session, segment_uuid: str) -> Target | None:
     """The segment and its file's audio location, or ``None`` when either is gone."""
     row = db.execute(
         text(
-            "SELECT s.id, s.text, s.start_time, s.end_time, s.words IS NULL, "
+            "SELECT s.id, s.text, s.start_time, s.end_time, "
+            "(s.words IS NULL OR s.words = 'null'::jsonb), "
             "f.storage_path, f.audio_stream_index, f.language "
             "FROM transcript_segment s JOIN media_file f ON f.id = s.media_file_id "
             "WHERE s.uuid = :uuid"
@@ -57,7 +64,7 @@ def write_words(db: Session, target: Target, words: list[dict[str, object]]) -> 
     result = db.execute(
         text(
             "UPDATE transcript_segment SET words = CAST(:words AS jsonb) "
-            "WHERE id = :id AND text = :text AND words IS NULL"
+            "WHERE id = :id AND text = :text AND (words IS NULL OR words = 'null'::jsonb)"
         ),
         {"id": target.segment_id, "text": target.text, "words": json.dumps(words)},
     )

@@ -62,7 +62,7 @@ OpenTranscribe backend is built with modern Python technologies:
 - **OpenSearch 3.10** - Full-text search, vector search, and neural search (ML Commons)
 
 ### AI/ML Stack
-- **WhisperX** - Advanced speech recognition (default: `large-v3-turbo`, 40x realtime on A6000)
+- **ot-engine (Whisper)** - Speech recognition in the Rust engine (default: `large-v3-turbo`)
 - **ot-engine (speakrs)** - Speaker diarization and voiceprints in the Rust engine, cross-video speaker matching
 - **10 ASR Providers** - Local GPU, Deepgram, AssemblyAI, OpenAI Whisper API, Google, Azure, AWS, Speechmatics, Gladia, pyannote.ai
 - **Multi-Provider LLM Integration** - OpenAI, vLLM, Ollama, Anthropic, OpenRouter, AWS Bedrock, and custom OpenAI-compatible endpoints
@@ -71,11 +71,11 @@ OpenTranscribe backend is built with modern Python technologies:
 - **OpenSearch Neural Search** - Hybrid BM25+vector search with ML Commons sentence-transformers
 
 #### AI Processing Features
-- **Fast Batch Processing**: WhisperX with faster-whisper; `large-v3-turbo` is default (40x GPU realtime, 54x peak at concurrency=8)
+- **Fast Batch Processing**: Whisper in the Rust engine (`ot-engine`); `large-v3-turbo` is default
 - **100+ Language Transcription**: Support for 100+ languages with configurable source language
-- **Word-level Timestamps**: Native word-level timing via faster-whisper cross-attention DTW (all 100+ languages)
+- **Word-level Timestamps**: Word-level timing from the engine's alignment step
 - **Optional English Translation**: Toggle to translate non-English audio (use `large-v3` for translation; turbo cannot translate)
-- **Advanced Speaker Diarization**: PyAnnote.audio v4 with voice fingerprinting and GPU/MPS optimizations
+- **Advanced Speaker Diarization**: the engine's `speakrs` pipeline (a reimplementation of `pyannote/speaker-diarization-community-1`) with voice fingerprinting; no Python fallback
 - **Cross-Video Speaker Recognition**: Embedding-based speaker matching across files, alias-based OpenSearch indices (`speakers` alias → versioned index)
 - **Speaker Profile Management**: Global profiles persisting across transcriptions; cosine scores correctly converted from OpenSearch `cosinesimil` space
 - **AI-Powered Speaker Suggestions**: LLM speaker ID with confidence scoring and manual verification workflow
@@ -92,8 +92,6 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `WHISPER_MODEL` | Whisper model to use (`large-v3-turbo`, `large-v3`, `large-v2`) | `large-v3-turbo` |
-| `DIARIZATION_MODEL` | PyAnnote diarization model | `pyannote/speaker-diarization-community-1` |
-| `BATCH_SIZE` | Transcription batch size: `auto` or an integer (reduce if low on GPU memory) | `auto` |
 | `COMPUTE_TYPE` | Computation precision: `auto`, `float16`, `float32` or `int8` | `auto` |
 | `MODEL_CACHE_DIR` | Host directory to cache downloaded models | `./models` |
 | `DEPLOYMENT_MODE` | `full` or `lite` (`lite` = GPU-free, cloud ASR) | `full` |
@@ -103,8 +101,7 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 #### Model Caching
 OpenTranscribe automatically caches AI models for persistence across container restarts:
 
-- **WhisperX Models**: Cached via HuggingFace Hub (~1.5GB)
-- **PyAnnote Models**: Cached via PyTorch/HuggingFace (~500MB)
+- **Engine models** (Whisper, alignment, diarization weights): provisioned and sha256-verified by `scripts/download-models.sh` (`engine/models/manifest.toml`)
 - **Sentence Transformers**: For neural search (~80MB)
 - **OpenSearch ML Models**: `all-MiniLM-L6-v2` for hybrid search (~80MB)
 - **Total Storage**: ~2.5GB for complete model cache
@@ -115,13 +112,14 @@ Models are downloaded once on first use and automatically reused. Set `MODEL_CAC
 No HuggingFace account or token is needed: every model the engine provisions is ungated (`scripts/download-models.sh` fetches and verifies them).
 
 #### Troubleshooting AI Processing
-- **High GPU Memory Usage**: Try reducing `BATCH_SIZE` or changing `COMPUTE_TYPE` to `int8`
+- **High GPU Memory Usage**: the engine sizes its batches from the card's profile (`engine/config/profiles/`); pick a smaller Whisper model in the admin UI
 - **Slow Processing**: Consider using a smaller model like `medium` or `small`
 - **Speaker Identification Issues**: diarization detects the number of speakers itself (no limit); poor audio or very similar voices are the usual cause of merged or split speakers
 
 #### AI/ML References
-- [WhisperX GitHub Repository](https://github.com/m-bain/whisperX)
-- [Pyannote Audio](https://github.com/pyannote/pyannote-audio)
+- [OpenAI Whisper](https://github.com/openai/whisper)
+- [speakrs](https://github.com/avencera/speakrs)
+- [pyannote speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) (the diarization weights the engine runs)
 
 ### Architecture Principles
 - **Modular Design** - Clear separation of concerns

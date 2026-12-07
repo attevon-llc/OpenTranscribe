@@ -8,7 +8,8 @@
 //! norm, fc1, GELU, fc2, and `wenc_add_layernorm` into the next layer's norm (the last one is the
 //! encoder's final norm). Each decoder layer's fused cross K/V product of the output is then
 //! packed into the windows' slots by `wenc_xkv_pack`. On an INT8 export the layer products (QKV,
-//! output, fc1, fc2) are W8A8 ([`DeviceModel::linear_w8a8`], quantization plan section 5.2);
+//! output, fc1, fc2) are W8A8 (`DeviceModel::linear_w8a8` of the `int8` feature, quantization
+//! plan section 5.2);
 //! the convolutions and the cross K/V stay FP16.
 //!
 //! The scratch is four buffers reused across the pass (mimizuku `model.rs:545-625` keeps the same

@@ -13,12 +13,18 @@ import uuid
 
 import pytest
 from fastapi import status
+from fixtures.hf_cache import make_complete_repo
 
 from app.models.media import MediaFile
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
 
-DEPLOYMENT_MODEL = "large-v3-turbo"
+#: Catalog id -> hub repository, for the models a test puts in the cache.
+DOWNLOADED = {
+    "tiny": "Systran/faster-whisper-tiny",
+    "base": "Systran/faster-whisper-base",
+    "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+}
 
 
 def _make_file(db_session, owner, *, file_status: str = "completed", **overrides) -> MediaFile:
@@ -76,11 +82,15 @@ def rediarize_calls(monkeypatch):
 
 
 @pytest.fixture
-def deployment_model(monkeypatch):
-    monkeypatch.setattr(
-        "app.services.local_models.model_choice.deployment_model_name", lambda: DEPLOYMENT_MODEL
-    )
-    return DEPLOYMENT_MODEL
+def downloaded_models(hf_cache):
+    """A hub cache holding exactly ``DOWNLOADED``, whatever the host has downloaded.
+
+    The engine honours any catalog model whose files are in the cache
+    (``services/local_models/model_choice.py``), so what is on disk decides the answer.
+    """
+    for repo in DOWNLOADED.values():
+        make_complete_repo(hf_cache, repo)
+    return set(DOWNLOADED)
 
 
 # ---------------------------------------------------------------------------
@@ -302,12 +312,12 @@ def test_complete_with_disable_diarization_dispatches_it(
 
 
 # ---------------------------------------------------------------------------
-# #1202: a model nothing can serve is a 422, not a silent fallback
+# #1202: a model nothing can serve is refused, not a silent fallback
 # ---------------------------------------------------------------------------
 
 
-def test_reprocess_rejects_a_model_that_is_neither_pinned_nor_lightweight(
-    client, user_token_headers, normal_user, db_session, dispatch_calls, deployment_model
+def test_reprocess_rejects_a_catalog_model_that_is_not_downloaded(
+    client, user_token_headers, normal_user, db_session, dispatch_calls, downloaded_models
 ):
     media_file = _make_file(db_session, normal_user)
     response = client.post(
@@ -315,15 +325,14 @@ def test_reprocess_rejects_a_model_that_is_neither_pinned_nor_lightweight(
         headers=user_token_headers,
         json={"whisper_model": "large-v2"},
     )
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-    assert "large-v2" in response.json()["detail"]
-    assert DEPLOYMENT_MODEL in response.json()["detail"]
+    assert response.status_code == status.HTTP_409_CONFLICT, response.text
+    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
     assert dispatch_calls == []
 
 
-@pytest.mark.parametrize("model", ["tiny", "base", DEPLOYMENT_MODEL])
-def test_reprocess_accepts_lightweight_and_the_deployment_model(
-    client, user_token_headers, normal_user, db_session, dispatch_calls, deployment_model, model
+@pytest.mark.parametrize("model", sorted(DOWNLOADED))
+def test_reprocess_accepts_a_downloaded_catalog_model(
+    client, user_token_headers, normal_user, db_session, dispatch_calls, downloaded_models, model
 ):
     media_file = _make_file(db_session, normal_user)
     response = client.post(
@@ -336,7 +345,7 @@ def test_reprocess_accepts_lightweight_and_the_deployment_model(
 
 
 def test_prepare_and_complete_reject_an_unservable_model(
-    client, user_token_headers, deployment_model, complete_seams, dispatch_calls
+    client, user_token_headers, downloaded_models, complete_seams, dispatch_calls
 ):
     response = client.post(
         "/api/files/prepare",
@@ -348,7 +357,8 @@ def test_prepare_and_complete_reject_an_unservable_model(
             "whisper_model": "medium",
         },
     )
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.status_code == status.HTTP_409_CONFLICT, response.text
+    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
 
     file_id = _prepare(client, user_token_headers)
     response = client.post(
@@ -356,5 +366,6 @@ def test_prepare_and_complete_reject_an_unservable_model(
         headers=user_token_headers,
         json={"file_id": file_id, "whisper_model": "medium"},
     )
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.status_code == status.HTTP_409_CONFLICT, response.text
+    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
     assert dispatch_calls == []

@@ -191,9 +191,11 @@ plain data the engine reads (`scripts/model_download/nltk.py` fetches it, pinned
   keep deduplicating. Never use either for security-sensitive equality.
 - `encryption.py` transparently decrypts legacy Fernet ciphertext — don't assume a single format.
 - `decrypt_api_key`/`decrypt_value` return `None` ONLY for an empty input (nothing stored). A wrong key, wrong AAD or corrupt/tampered value raises `SecretDecryptionError` (an `EncryptionError`, not a `ValueError`); `main.py` renders it as 409 `stored_value_unreadable`. Never catch it to mean "unset" without logging, and never write back over the stored ciphertext after one.
-- `audio_stream.py` is the one audio-track rule (#1263): every ffmpeg audio decode splices
-  `audio_map_args(index)` (`-map 0:a:N?`, index = `media_file.audio_stream_index`, None = first),
-  and a structural test fails a decode without it. A non-first track also needs a playback
+- `audio_stream.py` is the one audio-track rule (#1263): no Python code starts ffmpeg (the
+  engine decodes; `tests/unit/test_audio_stream_choice.py` fails on any Python ffmpeg call).
+  Every engine request that decodes audio carries `audio_stream_index`
+  (`media_file.audio_stream_index`, None = the first stream), which the engine's recipes turn
+  into `-map 0:a:N?`; `effective_audio_index` resolves the ordinal. A non-first track also needs a playback
   rendition built from it; `api/endpoints/files/audio_track.py` drops the old rendition, cached
   audio and waveform when the choice changes. `language_mismatch` compares through
   `utils/language.normalize_language`, so `pt`/`por` agree.

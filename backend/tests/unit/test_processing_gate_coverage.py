@@ -53,7 +53,9 @@ TASK_CALL_ATTRS = frozenset({"delay", "apply_async", "s", "si", "signature"})
 # is a call to ``_f`` the graph would otherwise never see, so an async route that off-loads
 # its checks or its dispatch would read as neither gated nor starting anything.
 OFFLOAD_CALLS = frozenset({"run_in_threadpool", "run_sync", "to_thread", "run_in_executor"})
-PROCESSING_QUEUES = frozenset({"nlp", "redaction", "download"})
+# ``engine``: the post stages that only call ot-engine (``rediarize``) left the GPU-preferred set
+# for this queue (892db688a); without it the derived set silently lost them.
+PROCESSING_QUEUES = frozenset({"nlp", "redaction", "download", "engine"})
 # GET is excluded on purpose: a read never answers 403 for a missing acceptance. A GET that
 # lazily queues work (redaction detection on first open) is covered by that task's own gate.
 ROUTE_METHODS = frozenset({"post", "put", "patch", "delete"})
@@ -78,6 +80,9 @@ EXEMPT_TASKS: dict[str, str] = {
         "recomputes a centroid after a human edit; no new content is processed"
     ),
     "transcription.gpu_transcribe": "chain link published only by a dispatcher (gated)",
+    "transcription.engine_job": (
+        "chain link built only by dispatch._transcribe_stages inside a gated dispatcher"
+    ),
 }
 
 # Route handler name -> reason. Keyed by "<module path relative to app>::<function>".

@@ -130,11 +130,6 @@ are matched to the text:
   model (`asr_no_timing_for_speakers`). OpenTranscribe does not run a separate alignment model
   to add timestamps. Choose a model with word or segment timing, or turn speaker detection off.
 
-**Speaker-count hints** are the minimum, maximum or exact number of speakers you can set in
-Settings or per file; a provider that does not receive them detects the count itself. On this
-server, the in-process PyAnnote engine honours all three hints and the default diar-native
-engine counts speakers automatically and ignores them.
-
 This table is generated from the provider catalog in `backend/app/services/asr/factory.py`.
 
 <ProviderSpeakers />

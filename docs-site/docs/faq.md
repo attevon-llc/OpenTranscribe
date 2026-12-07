@@ -165,9 +165,7 @@ Yes. Content redaction detects PII, profanity, and toxic/offensive words and mas
 
 ### How many speakers can it detect?
 
-The default diar-native engine counts speakers automatically. You can also give a speaker range (1 to 50) in **Settings → Speaker Identification → Speaker Detection**, or per file when you upload or reprocess; the system default range is `MIN_SPEAKERS`/`MAX_SPEAKERS` in `.env` (1-20).
-
-The range is a hint: pyannote.ai and the in-process PyAnnote engine apply it, cloud transcription providers apply what they support, and the default diar-native engine ignores it. Accuracy decreases with very large groups (30+ speakers).
+Diarization counts speakers automatically; there is no limit to set and nothing to tune. Accuracy decreases with very large groups (30+ speakers).
 
 ### What LLM providers are supported?
 

@@ -203,9 +203,8 @@ pinned at 16 by `SpeakerDiarizer.EMBEDDING_BATCH_SIZE`; `_configure_embedding_ba
   ~20+ concurrent. Above bs=16 the auto-scaler spends 3–7 GB for ~3% throughput.
 - DER is invariant across fp32 batch ∈ {1..128}. **fp16 is not safe to ship**: it systematically
   merges speakers and drops 30–44% of segments at every batch size.
-- `MIN_SPEAKERS=1` / `MAX_SPEAKERS=20` env defaults; raise `MAX_SPEAKERS` for conferences. On the
-  **native** path these largely do not bind — the sidecar runs community-1 auto speaker counting,
-  and an explicit `num_speakers` is logged as a warning and ignored.
+- There is no speaker-count input (no min/max/exact): the sidecar runs community-1 auto speaker
+  counting and any number of speakers is detected from the embeddings and the similarity threshold.
 
 Diagnostics: `python -m app.scripts.diarization_diag`. Upstream PR: pyannote-audio#1992.
 

@@ -302,11 +302,9 @@ recorded `local: true`, never by provider name.
 Per-user prefs (Settings → Transcription and Settings → Speaker Identification; one endpoint, saved per tab group) are `UserSetting` key/value rows shaped by
 `schemas/transcription_settings.py` and served from `api/endpoints/user_settings.py`
 (`GET/PUT /user-settings/transcription`): source language + translate-to-English, LLM output
-language, speaker behavior (`always_prompt` | `use_defaults` | `use_custom`), min/max speakers,
+language,
 garbage-segment cleanup + threshold, VAD tuning; recording/audio-extraction live on sibling
-routes. **Per-file overrides win, for these only**: speaker counts (`resolve_speaker_range` in
-`tasks/transcription/user_settings.py` is the one precedence — per file, then the user's saved
-range, then env), the Whisper model (the deployment's model or tiny/base; anything else is a
+routes. **Per-file overrides win, for these only**: the Whisper model (the deployment's model or tiny/base; anything else is a
 422), and "skip diarization". They are stored on the `media_file.requested_*` columns when a
 file is dispatched, and a retry/recovery replays them (`reuse_requested_options`,
 `tasks/transcription/requested_options.py`). **Language is NOT per file**:

@@ -150,10 +150,6 @@ pyannote.ai cloud service, or off).
   whose sidecar request fails is processed with PyAnnote instead; on, the file fails so you
   notice the broken sidecar.
 
-The native engine counts speakers itself and ignores the minimum and maximum speaker counts; the
-PyAnnote engine honours them. With the native engine, the read-only processing pipeline summary
-in each user's Settings reports this as a warning.
-
 :::note[Lite deployments]
 The lite (cloud-only) image has no local speaker detection, so saving **Diarizer Backend** or
 **Require Diarization Sidecar** there is refused with *"This deployment has no local speaker

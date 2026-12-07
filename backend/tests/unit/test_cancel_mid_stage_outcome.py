@@ -46,7 +46,6 @@ _STAGE_MODULES = (
     "app.tasks.transcription.preprocess",
     "app.tasks.transcription.core",
     "app.tasks.transcription.cpu_task",
-    "app.tasks.transcription.diarize_task",
     "app.tasks.transcription.postprocess",
 )
 
@@ -241,7 +240,7 @@ class TestEachStage:
         media_file, task_id = _run(db_session, normal_user)
 
         with patch.object(
-            preprocess, "_preprocess_audio", _cancel_then_raise(db_session, media_file, task_id)
+            preprocess, "_preprocess_media", _cancel_then_raise(db_session, media_file, task_id)
         ):
             result = preprocess.preprocess_for_transcription.run(
                 file_uuid=str(media_file.uuid), task_id=task_id, pipeline_plan=plan_context()
@@ -267,28 +266,10 @@ class TestEachStage:
 
         with patch.object(
             core,
-            "_cloud_asr_provider_or_none",
+            "_cloud_asr_provider",
             _cancel_then_raise(db_session, media_file, task_id, "model inference failed"),
         ):
             result = core.transcribe_gpu_task.run(_context(media_file, task_id))
-
-        assert_cancelled_payload(result, media_file, task_id)
-        assert_cancelled(db_session, media_file, task_id, notices)
-
-    def test_gpu_diarization_failure_after_a_cancel(
-        self, db_session, normal_user, fake_redis, notices
-    ):
-        from app.tasks.transcription import diarize_task
-        from app.transcription.engine.job import RawTranscriptResult
-
-        media_file, task_id = _run(db_session, normal_user)
-
-        with patch.object(
-            RawTranscriptResult,
-            "deserialize",
-            _cancel_then_raise(db_session, media_file, task_id, "diarization model failed"),
-        ):
-            result = diarize_task.diarize_gpu_task.run({}, _context(media_file, task_id))
 
         assert_cancelled_payload(result, media_file, task_id)
         assert_cancelled(db_session, media_file, task_id, notices)
@@ -406,7 +387,7 @@ class TestWithoutACancel:
                 "This file appears to be corrupted or is not a valid audio/video file."
             )
 
-        with patch.object(core, "_cloud_asr_provider_or_none", _fail):
+        with patch.object(core, "_cloud_asr_provider", _fail):
             with pytest.raises(_StorageFetchError):
                 core.transcribe_gpu_task.run(_context(media_file, task_id))
 

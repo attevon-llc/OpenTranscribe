@@ -17,6 +17,8 @@ import app.tasks.transcription.dispatch as dispatch_module
 from app.models.media import MediaFile
 from app.tasks.transcription.requested_options import resolve_dispatch_options
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 
 @pytest.fixture
 def stages(monkeypatch, db_session):

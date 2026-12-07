@@ -514,12 +514,11 @@ DIARIZATION_MODEL=pyannote/speaker-diarization-community-1
 
 # Model Caching & Storage
 MODEL_CACHE_DIR=./models
-HUGGINGFACE_TOKEN=hf_your_token_here
 ```
 
-`HUGGINGFACE_TOKEN` is the fallback. A super admin can also save the token in **Settings >
-Speaker Identification > Speaker Engine** (stored encrypted, applied at the next model load
-with no restart); a token saved there takes precedence over this variable.
+No Hugging Face token is needed: every model the engine provisions is ungated.
+`HUGGINGFACE_TOKEN` is read only by the optional `docker-compose.llm-test.yml` (gated vLLM
+models) and `docker-compose.embeddings.yml` (TEI) overlays.
 
 ### Transcription Performance Options
 
@@ -559,9 +558,8 @@ Peak device VRAM measured on an RTX A6000 by batch size (`docs/whisper-vram-prof
 
 Configure speaker diarization and voice fingerprinting for speaker identification and tracking.
 The diarization pipeline is fixed to `DIARIZATION_MODEL=pyannote/speaker-diarization-community-1` (see
-[Model & Caching](#model--caching)); "v4" below is the `pyannote.audio` 4.x model generation the app uses, not a selectable value. See
-[HuggingFace Token Setup](../installation/huggingface-setup.md) for what to accept on
-HuggingFace, and [Engine](#engine-diarization-and-embeddings) below for
+[Model & Caching](#model--caching)); "v4" below is the `pyannote.audio` 4.x model generation the app uses, not a selectable value. The
+models are ungated, so there is nothing to accept on HuggingFace. See [Engine](#engine-diarization-and-embeddings) below for
 which process actually runs the pipeline.
 
 ```bash

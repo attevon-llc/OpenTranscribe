@@ -778,8 +778,7 @@ phase_03_prepare_v033_compose() {
     gr_ok "staged $FROM_VERSION's own opentranscribe.sh at $stage"
 
     # Model cache strategy: use a PERSISTENT shared cache across test runs so
-    # we don't re-download ~5GB of PyAnnote/WhisperX/sentence-transformers
-    # models every time. HuggingFace 503s and rate limits have repeatedly
+    # we don't re-download the engine's models every time. HuggingFace 503s and rate limits have repeatedly
     # flaked tests; a persistent cache eliminates that entire failure surface.
     #
     # The shared cache lives outside any test-root so it survives --cleanup
@@ -787,10 +786,7 @@ phase_03_prepare_v033_compose() {
     # we rsync it in on first use (read-only source, no writes to live path).
     local shared_cache="$OT_SHARED_MODEL_CACHE"
     local model_cache="$shared_cache"
-    mkdir -p "$model_cache/huggingface" "$model_cache/torch" \
-             "$model_cache/nltk_data" "$model_cache/sentence-transformers" \
-             "$model_cache/pyannote" \
-             "$model_cache/diar-native" "$model_cache/engine"
+    mkdir -p "$model_cache/huggingface" "$model_cache/nltk_data" "$model_cache/engine"
 
     local live_cache="/mnt/nvm/repos/transcribe-app/models"
 
@@ -799,22 +795,13 @@ phase_03_prepare_v033_compose() {
     # run. mc_seed_cache hardlinks the big trees (cheap, no data duplication)
     # but makes a REAL copy of nltk_data — nltk >=3.10 pathsec refuses
     # multiply-linked files, and a hardlinked nltk_data fails every
-    # transcription in the run — and of diar-native, whose export can be
-    # rewritten in place by an older FROM release's provisioning step, which
-    # would corrupt this host's LIVE diar-native weights through the
-    # hardlink (issue #670; see lib/model-cache.sh's MC_NO_HARDLINK_SUBDIRS
-    # header for the full reasoning).
+    # transcription in the run — and of engine, which the engine rewrites in
+    # place (see lib/model-cache.sh's MC_NO_HARDLINK_SUBDIRS header).
     if [[ ! -f "$model_cache/.seeded-from-live" ]]; then
         if [[ -d "$live_cache/huggingface" ]]; then
             gr_log "seeding shared model cache from live cache (one-time)"
-            # diar-native is included so this scenario proves the FAST path
-            # (weights already present, no live HuggingFace export at
-            # backend startup) rather than depending on that export
-            # succeeding every run. ac_diar_engine_verdict in phase 11 is
-            # what actually proves diarization worked, seeded or not.
-            # Skip onnx (newer releases only).
             mc_seed_cache "$live_cache" "$model_cache" \
-                huggingface torch nltk_data sentence-transformers pyannote diar-native engine
+                huggingface nltk_data engine
             touch "$model_cache/.seeded-from-live"
             gr_ok "shared model cache seeded from live cache"
         else
@@ -831,11 +818,10 @@ phase_03_prepare_v033_compose() {
         # The sentinel means "seeded", not "seeded COMPLETELY": a cache written by an older
         # revision of this harness is missing every subdir added since. Top up incrementally
         # rather than requiring an operator to blow away a multi-GB cache to pick up one new
-        # subdirectory. Generalised over the whole list — this used to be a hand-rolled `if`
-        # for `diar-native` alone, so the next subdir added would have repeated the story.
+        # subdirectory. Generalised over the whole list.
         # See mc_topup_from_live in lib/model-cache.sh.
         mc_topup_from_live "$live_cache" "$model_cache" \
-            huggingface torch nltk_data sentence-transformers pyannote diar-native engine
+            huggingface nltk_data engine
     fi
 
     # Gate: whichever branch ran above, the pathsec invariant must hold before

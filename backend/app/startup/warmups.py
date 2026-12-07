@@ -1,7 +1,7 @@
 """Startup hooks the API lifespan runs inline or as background tasks.
 
 Neural-search bootstrap fast path, usage-hook registration, PII warm-up, the reranker probe,
-native diarizer provisioning, the database role check and the boot-time status log lines. Split out of
+the database role check and the boot-time status log lines. Split out of
 ``app/main.py``; the lifespan imports each name and invokes it.
 """
 
@@ -132,21 +132,6 @@ def _start_reranker_probe() -> None:
         start_reranker_probe()
     except Exception as e:  # an operator signal never blocks startup
         logger.warning(f"Chat reranker probe could not start (non-fatal): {e}", exc_info=True)
-
-
-def _provision_native_diarizer() -> None:
-    """Export the native diarizer's model set if it is not already vouched for.
-
-    Wrapped so an import-time failure — a lite image with no such module, say — is as
-    survivable as a provisioning failure. ``ensure_native_models`` never raises on its
-    own; this guards everything around it.
-    """
-    try:
-        from app.transcription.native_provision import ensure_native_models
-
-        ensure_native_models()
-    except Exception as e:  # a degraded diarizer never blocks startup
-        logger.warning(f"diar-native provisioning could not run (non-fatal): {e}", exc_info=True)
 
 
 def _log_password_blocklist_status() -> None:

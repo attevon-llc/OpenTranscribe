@@ -2,7 +2,6 @@
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import axiosInstance from '$lib/axios';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import BulkAudioExtractionModal from './BulkAudioExtractionModal.svelte';
 
   import { recordingStore, recordingManager, hasActiveRecording } from '$stores/recording';
   import { uploadsStore } from '$stores/uploads';
@@ -33,7 +32,7 @@
     loadRecordingSettings, loadAudioExtractionSettings, loadTranscriptionPreferences,
     loadAdminDefaultModel, type UploadPreviousValues
   } from '$lib/upload/uploadPreferences';
-  import { startBulkExtraction, extractAndQueue } from '$lib/upload/bulkExtraction';
+  import { extractAndQueue } from '$lib/upload/bulkExtraction';
   import {
     MEDIA_URL_REGEX, validateSelectedFile, partitionMultipleFiles, buildUrlPayload, urlErrorToast
   } from '$lib/upload/submitUpload';
@@ -112,9 +111,6 @@
   // ── Audio Extraction ──
   let audioExtractionSettings: AudioExtractionSettings | null = null;
   let needsExtraction = false;  // true when a large video is detected
-  let showBulkAudioExtractionModal = false;
-  let bulkVideosToExtract: File[] = [];
-  let bulkRegularFiles: File[] = [];
 
   // ── Recording ──
   let maxRecordingDuration = 7200;
@@ -393,36 +389,6 @@
 
   // ── Extraction ──
   let extractionChoice: 'extract' | 'full' = 'extract';
-
-  function closeBulkModal() {
-    showBulkAudioExtractionModal = false;
-    bulkVideosToExtract = [];
-    bulkRegularFiles = [];
-  }
-
-  function handleBulkExtractionConfirm() {
-    const { collectionIds, tagNames } = getOrganizeParams();
-    const transcriptionParams = getTranscriptionParams();
-    if (bulkRegularFiles.length > 0) {
-      uploadsStore.addFiles(bulkRegularFiles, collectionIds, tagNames, transcriptionParams);
-    }
-    if (bulkVideosToExtract.length > 0) startBulkExtraction(bulkVideosToExtract, transcriptionParams, { collectionIds, tagNames });
-    dispatch('uploadComplete', { multiple: true, count: bulkVideosToExtract.length + bulkRegularFiles.length });
-    closeBulkModal();
-  }
-
-  function handleBulkUploadAllFull() {
-    const { collectionIds, tagNames } = getOrganizeParams();
-    const allFiles = [...bulkVideosToExtract, ...bulkRegularFiles];
-    if (allFiles.length > 0) {
-      uploadsStore.addFiles(allFiles, collectionIds, tagNames, getTranscriptionParams());
-    }
-    dispatch('uploadComplete', { multiple: true, count: allFiles.length });
-    toastStore.success($t('uploader.addedToQueueOnly', { count: allFiles.length }));
-    closeBulkModal();
-  }
-
-  const handleBulkExtractionCancel = closeBulkModal;
 
   // ── Upload Actions ──
 
@@ -812,16 +778,6 @@
     </div>
   </div>
 </div>
-
-<!-- Modals -->
-<BulkAudioExtractionModal
-  bind:isOpen={showBulkAudioExtractionModal}
-  videoFiles={bulkVideosToExtract}
-  regularFiles={bulkRegularFiles}
-  on:confirmExtraction={handleBulkExtractionConfirm}
-  on:uploadAllFull={handleBulkUploadAllFull}
-  on:cancel={handleBulkExtractionCancel}
-/>
 
 <style>
   .uploader-container {

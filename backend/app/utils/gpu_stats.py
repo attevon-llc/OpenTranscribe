@@ -1,4 +1,4 @@
-"""GPU statistics read from nvidia-smi, with a torch fallback for unified-memory boards.
+"""GPU statistics read from nvidia-smi (memory reported as N/A on unified-memory boards).
 
 The one parser behind both the periodic ``system.update_gpu_stats`` task and the admin
 dashboard's direct read.
@@ -36,36 +36,11 @@ def _safe_float(value: str | None) -> float | None:
         return None
 
 
-def _query_gpu_memory_torch(device_id: int) -> tuple[float, float] | None:
-    """Query GPU memory via torch.cuda.mem_get_info() as a fallback.
-
-    This is needed for systems with unified CPU+GPU memory (e.g. DGX Spark)
-    where nvidia-smi reports memory stats as '[N/A]'.
-
-    Args:
-        device_id: CUDA device index.
-
-    Returns:
-        Tuple of (free_bytes, total_bytes), or None if torch is unavailable.
-    """
-    try:
-        import torch
-
-        if not torch.cuda.is_available():
-            return None
-        free, total = torch.cuda.mem_get_info(device_id)
-        return (float(free), float(total))
-    except (RuntimeError, AssertionError, ImportError) as e:
-        logger.debug(f"torch.cuda.mem_get_info({device_id}) failed: {e}", exc_info=True)
-        return None
-
-
 def query_gpu_stats(device_id: int, *, timeout: float | None = 5) -> dict | None:
     """Query GPU stats for one device, with unified-memory fallback.
 
-    First tries nvidia-smi for full stats. If memory values come back as
-    '[N/A]' (unified memory systems like DGX Spark), falls back to
-    torch.cuda.mem_get_info() for memory data.
+    Reads nvidia-smi. When memory values come back as '[N/A]' (unified memory systems like
+    DGX Spark), the memory fields say so.
 
     Args:
         device_id: NVIDIA device index to query.
@@ -105,35 +80,24 @@ def query_gpu_stats(device_id: int, *, timeout: float | None = 5) -> dict | None
 
         memory_source = "nvidia-smi"
 
-        # If nvidia-smi returned N/A for memory (unified memory systems),
-        # fall back to torch.cuda.mem_get_info()
+        # nvidia-smi reports N/A for memory on unified-memory boards (DGX Spark): report what
+        # it does give.
         if memory_total_mib is None or memory_used_mib is None:
-            torch_mem = _query_gpu_memory_torch(device_id)
-            if torch_mem is not None:
-                free_bytes, total_bytes = torch_mem
-                used_bytes = total_bytes - free_bytes
-                memory_total = total_bytes
-                memory_used = used_bytes
-                memory_free = free_bytes
-                memory_source = "torch.cuda.mem_get_info"
-            else:
-                # Both nvidia-smi and torch failed — report what we can
-                return {
-                    "available": True,
-                    "device_id": device_id,
-                    "name": gpu_name,
-                    "memory_total": "N/A (unified memory)",
-                    "memory_used": "N/A",
-                    "memory_free": "N/A",
-                    "memory_percent": "N/A",
-                    "utilization_percent": f"{utilization_percent}%"
-                    if utilization_percent is not None
-                    else "N/A",
-                    "temperature_celsius": temperature_celsius,
-                    "memory_source": "unavailable",
-                    "memory_note": "Unified memory system — install PyTorch "
-                    "for memory stats via torch.cuda.mem_get_info()",
-                }
+            return {
+                "available": True,
+                "device_id": device_id,
+                "name": gpu_name,
+                "memory_total": "N/A (unified memory)",
+                "memory_used": "N/A",
+                "memory_free": "N/A",
+                "memory_percent": "N/A",
+                "utilization_percent": f"{utilization_percent}%"
+                if utilization_percent is not None
+                else "N/A",
+                "temperature_celsius": temperature_celsius,
+                "memory_source": "unavailable",
+                "memory_note": "Unified memory system: nvidia-smi reports no memory figures",
+            }
         else:
             memory_used = memory_used_mib * 1024 * 1024
             memory_total = memory_total_mib * 1024 * 1024

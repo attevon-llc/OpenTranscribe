@@ -125,36 +125,11 @@ def test_bench_stacks_run_the_engine_and_name_no_sidecar_or_engine_overlay(rb):
     assert not hasattr(rb, "diar_engine_from_env")
 
 
-def test_every_phase_env_names_the_models_dir(rb):
+def test_no_phase_env_names_a_diar_native_models_dir(rb):
     envs = {p.name: rb.phase_env(p, 1, 1, 1) for p in rb.PHASES}
     assert envs
-    assert all(e["DIAR_NATIVE_MODELS_DIR"] for e in envs.values()), envs
-
-
-def test_models_dir_explicit_value_wins(rb, tmp_path):
-    assert rb.resolve_diar_native_models_dir({"DIAR_NATIVE_MODELS_DIR": "/x/y"}, tmp_path) == "/x/y"
-
-
-def test_models_dir_uses_populated_standard_location(rb, tmp_path):
-    (tmp_path / "cache" / "diar-native").mkdir(parents=True)
-    (tmp_path / "cache" / "diar-native" / "segmentation-3.0.onnx").write_text("x")
-    env = {"MODEL_CACHE_DIR": str(tmp_path / "cache"), "DIAR_NATIVE_LEGACY_MODELS_DIR": "/legacy"}
-    assert rb.resolve_diar_native_models_dir(env, tmp_path) == str(
-        tmp_path / "cache" / "diar-native"
-    )
-
-
-def test_models_dir_skips_an_empty_standard_dir_for_the_legacy_one(rb, tmp_path):
-    (tmp_path / "cache" / "diar-native").mkdir(parents=True)
-    (tmp_path / "cache" / "diar-native" / ".provision.lock").write_text("")
-    legacy = tmp_path / "legacy"
-    legacy.mkdir()
-    env = {"MODEL_CACHE_DIR": str(tmp_path / "cache"), "DIAR_NATIVE_LEGACY_MODELS_DIR": str(legacy)}
-    assert rb.resolve_diar_native_models_dir(env, tmp_path) == str(legacy)
-
-
-def test_models_dir_falls_back_to_the_standard_path_when_nothing_exists(rb, tmp_path):
-    assert rb.resolve_diar_native_models_dir({}, tmp_path) == "./models/diar-native"
+    assert not any("DIAR_NATIVE_MODELS_DIR" in e for e in envs.values()), envs
+    assert not hasattr(rb, "resolve_diar_native_models_dir")
 
 
 def test_a_fallback_level_makes_main_exit_nonzero(rb, monkeypatch):

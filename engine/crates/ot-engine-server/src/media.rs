@@ -16,11 +16,16 @@ use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The features the `MediaService` always serves (`media.align` only with an alignment model:
 /// [`ALIGN_FEATURE`]).
-pub const FEATURES: [&str; 4] = [
+pub const FEATURES: [&str; 9] = [
+    "media.audio_export",
     "media.probe",
     "media.redact",
     "media.rendition",
+    "media.stitch",
+    "media.subtitle_mux",
     "media.thumbnail",
+    "media.waveform",
+    "media.wav",
 ];
 
 /// Served when an alignment model is loaded.

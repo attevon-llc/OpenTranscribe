@@ -48,23 +48,6 @@ def test_active_speaker_index_lookup_outage_is_recorded_in_the_summary(caplog):
     assert rec and rec[0].exc_info is not None
 
 
-def test_speaker_uuid_query_outage_returns_none_with_traceback(caplog):
-    from app.tasks import speaker_embedding_consistency as mod
-
-    client = MagicMock()
-    client.indices.exists.return_value = True
-    client.search.side_effect = _os_down()
-
-    with (
-        patch("app.services.opensearch_service.get_opensearch_client", return_value=client),
-        caplog.at_level(logging.WARNING, logger=mod.logger.name),
-    ):
-        assert mod._get_opensearch_speaker_uuids("speakers") is None
-
-    rec = [r for r in caplog.records if "Failed to query speaker UUIDs" in r.getMessage()]
-    assert rec and rec[0].exc_info is not None
-
-
 def test_predicted_check_db_outage_runs_detection_and_logs_traceback(caplog):
     from app.tasks import speaker_attribute_task as mod
 

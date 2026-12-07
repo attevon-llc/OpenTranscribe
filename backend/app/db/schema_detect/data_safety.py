@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v482's playback profile and v483's removal of the speaker-count inputs.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v482's playback profile, v483's removal of the speaker-count inputs and v484's recorded ASR task.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -47,6 +47,7 @@ class DataSafetyFacts:
     has_speaker_profile_voice_state: bool
     has_media_playback_profile: bool
     has_speaker_count_inputs: bool
+    has_media_file_asr_task: bool
 
 
 def _has_speaker_count_inputs(cat: Catalog, tables: list[str]) -> bool:
@@ -119,6 +120,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # present means it has not run. The row query reads the revision's own predicate and is
         # skipped, like v434's, on a database without the table.
         has_speaker_count_inputs=_has_speaker_count_inputs(cat, tables),
+        # v484: the ASR task that ran, and the dead translated_text column gone (E-7). Keyed on
+        # the CHECK, the last object the revision creates.
+        has_media_file_asr_task=cat.has_constraint("ck_media_file_asr_task"),
     )
 
 
@@ -200,7 +204,13 @@ def matches_v483(f: SchemaFacts) -> bool:
     return matches_v482(f) and not f.data_safety.has_speaker_count_inputs
 
 
+def matches_v484(f: SchemaFacts) -> bool:
+    """A schema that has v483 and the ``asr_task`` CHECK."""
+    return matches_v483(f) and f.data_safety.has_media_file_asr_task
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v484, "v484_add_media_file_asr_task"),
     (matches_v483, "v483_drop_speaker_count_inputs"),
     (matches_v482, "v482_add_media_playback_profile"),
     (matches_v479, "v479_add_voiceprint_upgrade"),

@@ -23,17 +23,6 @@ def test_minio_kms_key_is_collected_only_when_set(monkeypatch):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(
-    ("value", "expected"), [(None, False), ("true", True), ("TRUE", True), ("1", False)]
-)
-def test_gpu_split_flag_requires_the_literal_true(monkeypatch, value, expected):
-    from app.core.queues import gpu_split_enabled
-
-    _set(monkeypatch, "ENGINE_GPU_SPLIT", value)
-    assert gpu_split_enabled() is expected
-
-
-@pytest.mark.unit
 def test_build_stamps_come_from_the_environment_and_default_to_unknown(monkeypatch):
     from app.core import version
 

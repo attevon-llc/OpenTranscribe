@@ -8,17 +8,51 @@ Rule: analyse the FIRST audio stream of the file, in container order. Three reas
   "Stream selection"); in practice it also prefers a stream flagged default (measured on
   ffmpeg 6.1). On a multi-track file that can be a different track than ASR read, so speaker
   embeddings were computed on audio that was never transcribed.
-* ``-map 0:a:0`` is the documented explicit selector for "first audio stream of input 0"
-  (ffmpeg docs, ``-map`` option). A trailing ``?`` makes a missing stream non-fatal so a
-  file with no audio still fails with the existing "does not contain any stream" message
-  that callers classify as a no-audio-track error.
+* ``-map 0:a:N?`` is the documented explicit selector for "audio stream N of input 0" (ffmpeg
+  docs, ``-map`` option); the engine's recipes use it, with the track number this module's
+  :func:`effective_audio_index` resolves. A trailing ``?`` makes a missing stream non-fatal so a
+  file with no audio fails with the no-audio-track sentence.
 
-Every ffmpeg call that decodes audio must splice in :func:`audio_map_args` (or pass
-:data:`AUDIO_MAP_SPEC` as ffmpeg-python's ``map=``); a structural test enforces it.
+No Python code starts ffmpeg any more; a structural test enforces it.
 """
 
+from __future__ import annotations
+
+from collections.abc import Iterable
+from collections.abc import Mapping
+from typing import Protocol
+
+
+class ProbedStream(Protocol):
+    """What this module reads of a probed stream (``engine_client.media.ProbedStream`` has it)."""
+
+    @property
+    def kind(self) -> str:
+        """The stream type: ``audio``, ``video`` or ``subtitle``."""
+        ...
+
+    @property
+    def codec(self) -> str:
+        """The codec name."""
+        ...
+
+    @property
+    def channels(self) -> int | None:
+        """The channel count of an audio stream."""
+        ...
+
+    @property
+    def is_default(self) -> bool:
+        """Whether the muxer flagged this the default stream."""
+        ...
+
+    @property
+    def tags(self) -> Mapping[str, str]:
+        """The stream's tags as ffprobe printed them."""
+        ...
+
+
 AUDIO_STREAM_INDEX = 0
-AUDIO_MAP_SPEC = f"0:a:{AUDIO_STREAM_INDEX}?"
 
 #: ffprobe tag keys that carry a track's language, in the order a muxer is likely to use them.
 _LANGUAGE_TAGS = ("language", "LANGUAGE")
@@ -31,21 +65,7 @@ def effective_audio_index(chosen: int | None) -> int:
     return AUDIO_STREAM_INDEX if chosen is None else int(chosen)
 
 
-def audio_map_spec(index: int | None = None) -> str:
-    """The ``-map`` value for audio stream *index* (ordinal among AUDIO streams only).
-
-    ``0:a:N`` is ffmpeg's "Nth audio stream of input 0" (ffmpeg docs, ``-map``); the
-    trailing ``?`` keeps a missing stream non-fatal so the existing no-audio message stands.
-    """
-    return f"0:a:{effective_audio_index(index)}?"
-
-
-def audio_map_args(index: int | None = None) -> list[str]:
-    """Return the ffmpeg argv fragment selecting audio stream *index* (default: the first)."""
-    return ["-map", audio_map_spec(index)]
-
-
-def _stream_language(tags: dict[str, object]) -> str | None:
+def _stream_language(tags: Mapping[str, object]) -> str | None:
     for key in _LANGUAGE_TAGS:
         value = str(tags.get(key) or "").strip().lower()
         if value:
@@ -53,8 +73,8 @@ def _stream_language(tags: dict[str, object]) -> str | None:
     return None
 
 
-def audio_streams_from_ffprobe(data: dict) -> list[dict]:
-    """Describe every audio stream in ``ffprobe -show_streams`` JSON. Pure.
+def audio_streams_from_probe(streams: Iterable[ProbedStream]) -> list[dict]:
+    """Describe every audio stream of a probed container. Pure.
 
     ``index`` is the ordinal among audio streams, i.e. the N in ``-map 0:a:N``, not
     ffprobe's container-wide stream index (which also counts video and data streams).
@@ -62,23 +82,19 @@ def audio_streams_from_ffprobe(data: dict) -> list[dict]:
     ``None`` when the muxer left it unset or ``und``.
     """
     out: list[dict] = []
-    for stream in data.get("streams") or []:
-        if stream.get("codec_type") != "audio":
+    for stream in streams:
+        if stream.kind != "audio":
             continue
-        tags = {str(k): v for k, v in (stream.get("tags") or {}).items()}
+        tags = {str(k): v for k, v in stream.tags.items()}
         title = str(tags.get("title") or tags.get("TITLE") or "").strip() or None
-        try:
-            channels = int(stream["channels"]) if stream.get("channels") is not None else None
-        except (TypeError, ValueError):
-            channels = None
         out.append(
             {
                 "index": len(out),
-                "codec": stream.get("codec_name"),
-                "channels": channels,
+                "codec": stream.codec or None,
+                "channels": stream.channels,
                 "language": _stream_language(tags),
                 "title": title,
-                "default": bool((stream.get("disposition") or {}).get("default")),
+                "default": stream.is_default,
             }
         )
     return out

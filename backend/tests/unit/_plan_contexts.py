@@ -67,7 +67,6 @@ def make_plan(
     *,
     deployment_mode: str = "full",
     has_pyannote_key: bool = True,
-    gpu_split: bool = False,
     diarization_config: DiarizerConfigInfo | None = None,
 ) -> PipelinePlan:
     """The plan the resolver produces for one matrix cell."""
@@ -81,7 +80,6 @@ def make_plan(
             diarization_config=(
                 (diarization_config or SPEAKER_CONFIG) if source == "asr_config" else None
             ),
-            gpu_split=gpu_split,
             **TRANSCRIPTION[transcription],
         )
     )

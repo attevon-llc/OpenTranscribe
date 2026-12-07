@@ -8,9 +8,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_audio::errors::DecodeError;
-use ot_engine_audio::ffmpeg::args::{RenditionSpec, SpanSpec, ThumbnailSpec};
+use ot_engine_audio::ffmpeg::args::{
+    RenditionSpec, SpanSpec, StitchSpec, SubtitleMuxSpec, SubtitleTarget, ThumbnailSpec,
+};
 use ot_engine_audio::ffmpeg::log::StreamKind;
-use ot_engine_audio::ffmpeg::media::{decode_span, probe, render, thumbnail};
+use ot_engine_audio::ffmpeg::media::{
+    ExportFormat, ExportRequest, audio_export, can_copy, decode_span, probe, render, stitch,
+    subtitle_mux, thumbnail, wav,
+};
 use ot_engine_audio::ffmpeg::runner::Limits;
 
 use common::{MemorySource, Recorder, make};
@@ -164,7 +169,7 @@ async fn a_rendition_is_audio_only_aac_in_m4a_even_from_a_video_and_downmixes_su
         "{}",
         rendered.format_name
     );
-    assert_eq!(rendered.major_brand.as_deref(), Some("M4A "));
+    assert_eq!(rendered.major_brand(), Some("M4A "));
     assert!(rendered.streams.iter().all(|s| s.kind == StreamKind::Audio));
     let a = rendered.audio(0).unwrap();
     assert_eq!(
@@ -353,7 +358,7 @@ async fn the_probe_reports_what_ffprobe_reports() {
             assert_eq!(ours.codec, theirs["codec_name"].as_str().unwrap(), "{name}");
         }
         assert_eq!(
-            info.major_brand.as_deref(),
+            info.major_brand(),
             json["format"]["tags"]["major_brand"].as_str(),
             "{name}"
         );
@@ -406,6 +411,536 @@ async fn a_rendition_carries_the_track_asked_for() {
         )
         .await
         .unwrap();
+        let got = info.duration_s.unwrap();
+        assert!((got - seconds).abs() < 0.1, "track {track}: {got} s");
+    }
+}
+
+async fn info_of(
+    runner: &ot_engine_audio::ffmpeg::runner::Runner,
+    bytes: Vec<u8>,
+) -> ot_engine_audio::ffmpeg::media::MediaInfo {
+    probe(runner, Arc::new(MemorySource(bytes)), LIMITS)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn the_probe_reports_dimensions_rates_tags_and_track_languages() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let video = make(
+        "v.mp4",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=640x360:d=2:r=25",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=2:r=44100",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            "-metadata",
+            "title=Weekly sync",
+            "-metadata",
+            "creation_time=2023-12-25T14:30:45Z",
+            "-metadata:s:a:0",
+            "language=por",
+            "-f",
+            "mp4",
+        ],
+    );
+    let info = info_of(&runner, video).await;
+    assert_eq!(
+        info.tags.get("title").map(String::as_str),
+        Some("Weekly sync")
+    );
+    assert!(
+        info.tags["creation_time"].starts_with("2023-12-25T14:30:45"),
+        "{:?}",
+        info.tags
+    );
+    assert!(info.format_long_name.is_some() && info.bit_rate.is_some());
+    let video = info
+        .streams
+        .iter()
+        .find(|s| s.kind == StreamKind::Video)
+        .unwrap();
+    assert_eq!((video.width, video.height), (Some(640), Some(360)));
+    assert_eq!(video.frame_rate, Some(25.0));
+    assert_eq!(video.frame_count, Some(50));
+    let audio = info.audio(0).unwrap();
+    assert_eq!((audio.channels, audio.sample_rate), (Some(1), Some(44_100)));
+    assert_eq!(audio.tags.get("language").map(String::as_str), Some("por"));
+    assert!(audio.index > video.index);
+}
+
+#[tokio::test]
+async fn a_file_that_is_no_media_is_corrupt_for_the_probe_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let result = probe(
+        &runner,
+        Arc::new(MemorySource(b"this is not a media file at all".repeat(40))),
+        LIMITS,
+    )
+    .await;
+    assert!(matches!(result, Err(DecodeError::Corrupt)), "{result:?}");
+}
+
+fn two_track_mkv() -> Vec<u8> {
+    make(
+        "two.mkv",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=3:r=44100",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=880:d=2:r=44100",
+            "-map",
+            "0:a",
+            "-map",
+            "1:a",
+            "-c:a",
+            "aac",
+            "-f",
+            "matroska",
+        ],
+    )
+}
+
+#[tokio::test]
+async fn the_wav_is_the_asked_track_at_16k_mono_s16() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    for (track, seconds) in [(0, 3.0), (1, 2.0)] {
+        let out = wav(
+            &runner,
+            Arc::new(MemorySource(two_track_mkv())),
+            track,
+            1 << 30,
+            LIMITS,
+        )
+        .await
+        .unwrap();
+        let info = info_of(&runner, std::fs::read(&out).unwrap()).await;
+        assert_eq!(info.format_name, "wav");
+        let a = info.audio(0).unwrap();
+        assert_eq!(
+            (a.codec.as_str(), a.sample_rate, a.channels),
+            ("pcm_s16le", Some(16_000), Some(1))
+        );
+        let got = info.duration_s.unwrap();
+        assert!((got - seconds).abs() < 0.1, "track {track}: {got} s");
+    }
+}
+
+#[tokio::test]
+async fn the_wav_names_a_missing_track_as_the_decode_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let out_of_range = wav(
+        &runner,
+        Arc::new(MemorySource(two_track_mkv())),
+        5,
+        1 << 30,
+        LIMITS,
+    )
+    .await;
+    assert!(
+        matches!(
+            out_of_range,
+            Err(DecodeError::TrackOutOfRange { requested: 5 })
+        ),
+        "{out_of_range:?}"
+    );
+    let silent = make(
+        "silent.mp4",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=64x48:d=1:r=10",
+            "-c:v",
+            "libx264",
+            "-f",
+            "mp4",
+        ],
+    );
+    let none = wav(&runner, Arc::new(MemorySource(silent)), 0, 1 << 30, LIMITS).await;
+    assert!(matches!(none, Err(DecodeError::NoAudioStream)), "{none:?}");
+}
+
+fn write_part(dir: &std::path::Path, name: &str, args: &[&str]) -> std::path::PathBuf {
+    let path = dir.join(name);
+    std::fs::write(&path, make(name, args)).unwrap();
+    path
+}
+
+#[tokio::test]
+async fn parts_that_share_codecs_are_joined_by_copy_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let args = [
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=s=160x120:d=2:r=10",
+        "-c:v",
+        "libx264",
+        "-f",
+        "mp4",
+    ];
+    // A quote in a name must reach the concat list escaped, not end its line.
+    let first = write_part(dir.path(), "it's part 1.mp4", &args);
+    let second = write_part(dir.path(), "part 2.mp4", &args);
+    let infos = [
+        info_of(&runner, std::fs::read(&first).unwrap()).await,
+        info_of(&runner, std::fs::read(&second).unwrap()).await,
+    ];
+    assert!(can_copy(&infos));
+    let spec = StitchSpec::new("mp4", true, 1 << 30).unwrap();
+    let out = stitch(&runner, &[first, second], &spec, LIMITS)
+        .await
+        .unwrap();
+    assert!(out.to_string_lossy().ends_with(".mp4"));
+    let joined = info_of(&runner, std::fs::read(&out).unwrap()).await;
+    let got = joined.duration_s.unwrap();
+    assert!((got - 4.0).abs() < 0.3, "{got} s");
+    assert_eq!(joined.stitch_signature(), infos[0].stitch_signature());
+}
+
+#[tokio::test]
+async fn parts_with_other_codecs_are_reencoded_to_one_stream() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let first = write_part(
+        dir.path(),
+        "a.m4a",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=2:r=44100",
+            "-c:a",
+            "aac",
+            "-f",
+            "ipod",
+        ],
+    );
+    let second = write_part(
+        dir.path(),
+        "b.m4a",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=660:d=2:r=48000",
+            "-c:a",
+            "aac",
+            "-f",
+            "ipod",
+        ],
+    );
+    let infos = [
+        info_of(&runner, std::fs::read(&first).unwrap()).await,
+        info_of(&runner, std::fs::read(&second).unwrap()).await,
+    ];
+    assert!(!can_copy(&infos), "44.1 and 48 kHz differ");
+    let spec = StitchSpec::new("m4a", false, 1 << 30).unwrap();
+    let out = stitch(&runner, &[first, second], &spec, LIMITS)
+        .await
+        .unwrap();
+    let joined = info_of(&runner, std::fs::read(&out).unwrap()).await;
+    let got = joined.duration_s.unwrap();
+    assert!((got - 4.0).abs() < 0.5, "{got} s");
+    assert_eq!(joined.audio(0).unwrap().codec, "aac");
+}
+
+#[tokio::test]
+async fn a_part_path_with_a_line_break_is_never_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let spec = StitchSpec::new("mp4", true, 1 << 30).unwrap();
+    let hostile = std::path::PathBuf::from("/scratch/a\nfile '/etc/passwd'.mp4");
+    let result = stitch(&runner, &[hostile], &spec, LIMITS).await;
+    assert!(result.is_err(), "{result:?}");
+    assert!(
+        recorder.reaped.lock().unwrap().is_empty(),
+        "no child was started"
+    );
+}
+
+#[tokio::test]
+async fn a_pipe_that_hides_the_length_is_probed_again_over_a_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let mp3 = make(
+        "a.mp3",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=d=3:r=44100",
+            "-c:a",
+            "libmp3lame",
+            "-write_xing",
+            "0",
+        ],
+    );
+    let wav_file = make(
+        "a.wav",
+        &["-f", "lavfi", "-i", "sine=d=2:r=16000", "-c:a", "pcm_s16le"],
+    );
+    for (name, bytes, seconds) in [("mp3", mp3, 3.0), ("wav", wav_file, 2.0)] {
+        let info = info_of(&runner, bytes).await;
+        let got = info.duration_s.unwrap_or_default();
+        assert!((got - seconds).abs() < 0.2, "{name}: {got} s");
+    }
+}
+
+fn av_mp4() -> Vec<u8> {
+    make(
+        "av.mp4",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=160x120:d=2:r=10",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=2:r=44100",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            "-f",
+            "mp4",
+        ],
+    )
+}
+
+fn silent_mp4() -> Vec<u8> {
+    make(
+        "silent.mp4",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=64x48:d=1:r=10",
+            "-c:v",
+            "libx264",
+            "-f",
+            "mp4",
+        ],
+    )
+}
+
+#[tokio::test]
+async fn an_audio_export_is_the_asked_format_and_names_its_own_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    for (format, extension, content_type, codec, container) in [
+        (ExportFormat::Mp3, "mp3", "audio/mpeg", "mp3", "mp3"),
+        (ExportFormat::Wav, "wav", "audio/wav", "pcm_s16le", "wav"),
+        // The AAC track is copied into M4A, not re-encoded.
+        (
+            ExportFormat::Original,
+            "m4a",
+            "audio/mp4",
+            "aac",
+            "mov,mp4,m4a,3gp,3g2,mj2",
+        ),
+    ] {
+        let export = audio_export(
+            &runner,
+            Arc::new(MemorySource(av_mp4())),
+            ExportRequest {
+                format,
+                audio_stream: 0,
+                max_bytes: 1 << 30,
+            },
+            LIMITS,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            (export.extension, export.content_type),
+            (extension, content_type)
+        );
+        assert!(
+            export
+                .path
+                .to_string_lossy()
+                .ends_with(&format!(".{extension}"))
+        );
+        let info = info_of(&runner, std::fs::read(&export.path).unwrap()).await;
+        assert_eq!(info.format_name, container, "{format:?}");
+        assert_eq!(info.audio(0).unwrap().codec, codec, "{format:?}");
+        assert!(info.streams.iter().all(|s| s.kind == StreamKind::Audio));
+        let got = info.duration_s.unwrap();
+        assert!((got - 2.0).abs() < 0.3, "{format:?}: {got} s");
+    }
+}
+
+#[tokio::test]
+async fn an_original_export_of_a_codec_without_a_container_becomes_mp3() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    let amr = make(
+        "tone.mka",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=1:r=8000",
+            "-c:a",
+            "adpcm_ms",
+            "-f",
+            "matroska",
+        ],
+    );
+    let export = audio_export(
+        &runner,
+        Arc::new(MemorySource(amr)),
+        ExportRequest {
+            format: ExportFormat::Original,
+            audio_stream: 0,
+            max_bytes: 1 << 30,
+        },
+        LIMITS,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (export.extension, export.content_type),
+        ("mp3", "audio/mpeg")
+    );
+}
+
+#[tokio::test]
+async fn an_audio_export_names_a_missing_track_as_the_decode_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    for format in [ExportFormat::Mp3, ExportFormat::Wav, ExportFormat::Original] {
+        let none = audio_export(
+            &runner,
+            Arc::new(MemorySource(silent_mp4())),
+            ExportRequest {
+                format,
+                audio_stream: 0,
+                max_bytes: 1 << 30,
+            },
+            LIMITS,
+        )
+        .await;
+        assert!(
+            matches!(none, Err(DecodeError::NoAudioStream)),
+            "{format:?}: {none:?}"
+        );
+    }
+    let out_of_range = audio_export(
+        &runner,
+        Arc::new(MemorySource(two_track_mkv())),
+        ExportRequest {
+            format: ExportFormat::Original,
+            audio_stream: 5,
+            max_bytes: 1 << 30,
+        },
+        LIMITS,
+    )
+    .await;
+    assert!(
+        matches!(
+            out_of_range,
+            Err(DecodeError::TrackOutOfRange { requested: 5 })
+        ),
+        "{out_of_range:?}"
+    );
+}
+
+const SRT: &[u8] = b"1\n00:00:00,000 --> 00:00:01,000\nSpeaker 1: hello\n\n";
+
+#[tokio::test]
+async fn a_subtitle_mux_adds_a_default_english_track_and_copies_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    for (target, suffix, codec) in [
+        (SubtitleTarget::Mp4, ".mp4", "mov_text"),
+        (SubtitleTarget::Mkv, ".mkv", "subrip"),
+    ] {
+        let spec = SubtitleMuxSpec {
+            target,
+            max_bytes: 1 << 30,
+        };
+        let out = subtitle_mux(
+            &runner,
+            Arc::new(MemorySource(av_mp4())),
+            SRT,
+            &spec,
+            LIMITS,
+        )
+        .await
+        .unwrap();
+        assert!(out.to_string_lossy().ends_with(suffix));
+        let info = info_of(&runner, std::fs::read(&out).unwrap()).await;
+        let kinds: Vec<_> = info
+            .streams
+            .iter()
+            .map(|s| (s.kind, s.codec.as_str()))
+            .collect();
+        assert!(kinds.contains(&(StreamKind::Video, "h264")), "{kinds:?}");
+        assert!(kinds.contains(&(StreamKind::Audio, "aac")), "{kinds:?}");
+        assert!(kinds.contains(&(StreamKind::Subtitle, codec)), "{kinds:?}");
+        let track = info
+            .streams
+            .iter()
+            .find(|s| s.kind == StreamKind::Subtitle)
+            .unwrap();
+        assert_eq!(track.tags.get("language").map(String::as_str), Some("eng"));
+        assert!(track.is_default);
+    }
+}
+
+#[tokio::test]
+async fn an_audio_export_carries_the_track_asked_for() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let runner = common::runner(dir.path(), &recorder);
+    for (track, seconds) in [(0, 3.0), (1, 2.0)] {
+        let export = audio_export(
+            &runner,
+            Arc::new(MemorySource(two_track_mkv())),
+            ExportRequest {
+                format: ExportFormat::Wav,
+                audio_stream: track,
+                max_bytes: 1 << 30,
+            },
+            LIMITS,
+        )
+        .await
+        .unwrap();
+        let info = info_of(&runner, std::fs::read(&export.path).unwrap()).await;
         let got = info.duration_s.unwrap();
         assert!((got - seconds).abs() < 0.1, "track {track}: {got} s");
     }

@@ -61,8 +61,6 @@ pub struct Header {
     pub container: String,
     /// The duration the container declares.
     pub duration_s: Option<f64>,
-    /// The ISO-BMFF `major_brand` the container declares.
-    pub major_brand: Option<String>,
     /// The input streams in order.
     pub streams: Vec<InputStream>,
     /// The mapped streams.
@@ -133,18 +131,6 @@ impl LogParser {
                     .split(',')
                     .next()
                     .and_then(parse_clock);
-            }
-            Section::Input
-                if self.header.streams.is_empty()
-                    && self.header.major_brand.is_none()
-                    && trimmed.starts_with("major_brand") =>
-            {
-                // Only the padding after the colon goes: a brand is four characters and
-                // ffprobe reports `M4A ` with its trailing space.
-                self.header.major_brand = trimmed
-                    .split_once(": ")
-                    .map(|(_, v)| v.to_owned())
-                    .filter(|v| !v.is_empty());
             }
             Section::Input if trimmed.starts_with("Stream #0:") => {
                 if self.header.streams.len() < MAX_STREAMS {
@@ -352,7 +338,6 @@ Output #0, s16le, to 'pipe:1':";
         assert_eq!(header.audio_streams(), 2);
         assert_eq!(header.streams[0].kind, StreamKind::Video);
         assert_eq!(header.streams[2].codec, "opus");
-        assert_eq!(header.major_brand.as_deref(), Some("isom"));
         assert_eq!(
             (header.streams[1].sample_rate, header.streams[1].channels),
             (Some(44_100), Some(1))

@@ -46,8 +46,7 @@ nothing.
 - The sidecar client is split by concern. `diarizer_native.py` holds `NativeSpeakerDiarizer` and
   `post_json`; `diar_sidecar_status.py` holds the TTL-cached probes (`sidecar_ready`,
   `sidecar_healthy`, `sidecar_status`), `describe_diarizer_status`, `DiarSidecarUnavailableError`
-  and `diarizer_require_sidecar`; the reuse-WAV containment check is `utils/scratch_volume.is_on_scratch_volume` (boundary
-  `scratch_volume.SCRATCH_ROOT_REAL`).
+  and `diarizer_require_sidecar`.
   The client calls the probes as attributes of `diar_sidecar_status`, so one patch on that module
   covers both the client path and the manager/admin path.
 - `ModelManager._build_diarizer` constructs `NativeSpeakerDiarizer` (`diarizer_native.py`) for
@@ -78,11 +77,7 @@ optional `"device": "cpu"|"cuda"` field, but the sidecar's request structs have 
 `device` key and answers 200 having run on CUDA anyway, indistinguishable from success. So
 **nothing may send it without first checking `diar_sidecar_status.sidecar_supports_cpu_device()`**
 (reads `/healthz`'s `devices` — the set actually LOADED — never `supported_devices`, which is only what the binary *could* load and is true on every GPU deployment; TTL-cached the same way as `sidecar_ready`/
-`sidecar_healthy` — one cache, not a second one per capability). Implemented for the
-embedding-only path only: `services/native_embedding_client.py`'s `_embed_window` routes to
-CPU when advertised, since every call there is a lightweight 256-d ONNX forward pass and
-never a full diarize job — freeing the sidecar's GPU slot for the diarize jobs sharing it.
-
+`sidecar_healthy` — one cache, not a second one per capability).
 ⚠️ **CPU and CUDA are NOT bit-identical — and neither is CUDA with itself.** An upstream
 claim of "max centroid delta 0.0 across every clip tested" was repeated in five places in
 this repo until it was measured here (2026-09-04) against two real sidecars, one

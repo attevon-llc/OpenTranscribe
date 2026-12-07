@@ -9,7 +9,7 @@ Flow:
         (bounded per scan), dispatches ``stitch_and_import`` for complete
         multi-part groups, tracks incomplete groups, updates scan status, and
         fires ``send_notification`` when email links exist.
-  ``watch_source.stitch_and_import`` (cpu queue)  → ffmpeg-concat then ingest.
+  ``watch_source.stitch_and_import`` (cpu queue)  → engine-concat then ingest.
   ``watch_source.send_notification`` (utility)    → scan-summary email.
   ``watch_source.cleanup_temp`` (utility, hourly) → reap stale temp files.
 """
@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import shutil
 import time
 import uuid as uuid_pkg
 from datetime import UTC
@@ -31,6 +32,7 @@ from redis.exceptions import RedisError
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
+from app.core.tenant_limits import effective_upload_ceiling
 from app.db.session_utils import session_scope
 from app.legal.processing_gate import ProcessingRefusal
 from app.legal.processing_gate import check_processing_allowed
@@ -46,6 +48,8 @@ from app.services.watch_sources.base import parse_extensions
 from app.services.watch_sources.multipart import MultipartGroup
 from app.services.watch_sources.processing import TERMINAL_STATUSES
 from app.services.watch_sources.processing import disable_if_owner_left_org
+from app.utils.bounded_transfer import TransferBudget
+from app.utils.scratch_volume import stitch_part_path
 from app.utils.task_lock import task_lock_manager
 
 logger = logging.getLogger(__name__)
@@ -469,11 +473,11 @@ def _handle_group(source_id: int, group: MultipartGroup, wait_scans: int) -> boo
 def stitch_and_import(
     self: Any, source_id: int, base_name: str, extension: str, parts: list[dict]
 ) -> dict:
-    """Download the parts, ffmpeg-concat them, and import the single result.
+    """Download the parts, join them in the engine, and import the single result.
 
     Phased so that **no DB session is open during the part downloads or the
-    ffmpeg concat**. Previously one ``session_scope`` wrapped the whole body:
-    a multi-part SMB/S3 group is gigabytes of transfer plus a full ffmpeg
+    engine concat**. Previously one ``session_scope`` wrapped the whole body:
+    a multi-part SMB/S3 group is gigabytes of transfer plus a full engine
     concat, and Postgres spent all of it "idle in transaction" — blocking
     ``ALTER TABLE`` and pinning the cluster-wide vacuum horizon.
     """
@@ -481,7 +485,7 @@ def stitch_and_import(
 
     temp_dir = settings.watch_temp_dir
     temp_dir.mkdir(parents=True, exist_ok=True)
-    local_parts: list[str] = []
+    staged_parts: list[str] = []
     stitched_path: str | None = None
 
     try:
@@ -492,6 +496,9 @@ def stitch_and_import(
                 return {"skipped": True, "reason": "source missing"}
             source_type = str(source.source_type)
             upload_stitched = bool(source.upload_stitched_to_source)
+            max_bytes = effective_upload_ceiling(
+                int(source.organization_id) if source.organization_id else None
+            ).max_bytes
             # Local parts are read in place and are never written back, so the
             # local client is not needed here — and it is the one client that
             # keeps a reference to the WatchSource ORM row, which must not
@@ -500,6 +507,9 @@ def stitch_and_import(
             client = create_client(source) if source_type != "local" else None
 
         file_infos = [_file_from_dict(d) for d in parts]
+        # The stitched file is the parts concatenated: refuse the group before any byte moves
+        # when they already add up past the tenant's ceiling.
+        TransferBudget(max_bytes).check_declared(sum(fi.size for fi in file_infos))
         stitched_name = multipart.generate_stitched_filename(base_name, extension)
         first_dir = os.path.dirname(file_infos[0].path)
         stitched_remote = (first_dir + "/" if first_dir else "") + stitched_name
@@ -509,21 +519,21 @@ def stitch_and_import(
             if client is not None:
                 stack.enter_context(client)
 
-            # Phase 2 — part downloads + ffmpeg concat. NO DB session held.
+            # Phase 2 — part downloads + engine concat. NO DB session held. The engine
+            # reads parts only from the shared scratch volume, so every part (local ones
+            # included) is staged there.
             for fi in file_infos:
-                dest = str(temp_dir / f"part_{source_id}_{uuid_pkg.uuid4().hex}{extension}")
+                staged = str(stitch_part_path(extension))
+                staged_parts.append(staged)
                 if client is None:
-                    # Local parts are read in place.
-                    local_parts.append(fi.path)
+                    shutil.copyfile(fi.path, staged)
                 else:
-                    client.download_file(fi.path, dest)
-                    local_parts.append(dest)
+                    client.download_file(fi.path, staged, max_bytes=max_bytes)
 
             stitched_path = str(
                 temp_dir / f"stitched_{source_id}_{uuid_pkg.uuid4().hex}{extension}"
             )
-            if not multipart.stitch_files(local_parts, stitched_path):
-                raise RuntimeError("ffmpeg stitch failed")
+            multipart.stitch_files(staged_parts, stitched_path, extension=extension)
 
             # Phase 3 — write (short): tracking rows + ingest of the one
             # stitched artifact.
@@ -593,11 +603,10 @@ def stitch_and_import(
         if stitched_path and os.path.exists(stitched_path):
             with contextlib.suppress(OSError):
                 os.remove(stitched_path)
-        # Remove downloaded part temps (never the in-place local originals).
-        for p in local_parts:
-            if p.startswith(str(temp_dir)) and os.path.exists(p):
-                with contextlib.suppress(OSError):
-                    os.remove(p)
+        # The staged copies on the scratch volume; the local originals are never touched.
+        for p in staged_parts:
+            with contextlib.suppress(OSError):
+                os.remove(p)
 
 
 # --------------------------------------------------------------------------- #

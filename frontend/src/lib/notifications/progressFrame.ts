@@ -28,8 +28,6 @@ export const ADMIN_TASK_PROGRESS_IDS: Record<string, string> = {
   attribute_migration_complete: 'admin_attribute_migration',
   data_integrity_progress: 'admin_data_integrity',
   data_integrity_complete: 'admin_data_integrity',
-  embedding_consistency_progress: 'admin_embedding_consistency',
-  embedding_consistency_complete: 'admin_embedding_consistency',
   voiceprint_upgrade_progress: 'admin_voiceprint_upgrade',
   voiceprint_upgrade_paused: 'admin_voiceprint_upgrade',
   voiceprint_upgrade_complete: 'admin_voiceprint_upgrade',
@@ -44,7 +42,6 @@ const ADMIN_COMPLETION_TYPES = new Set([
   'clustering_complete',
   'attribute_migration_complete',
   'data_integrity_complete',
-  'embedding_consistency_complete',
   'voiceprint_upgrade_complete',
 ]);
 
@@ -85,7 +82,6 @@ export interface ProgressFrameData {
   total?: number;
   step?: number;
   total_steps?: number;
-  repaired?: number;
   [key: string]: unknown;
 }
 
@@ -190,16 +186,6 @@ const ADMIN_STEP_BUILDERS: ReadonlyArray<readonly [string, StepBuilder]> = [
         count: totals.done ?? 0,
         total: totals.total ?? 0,
       });
-    },
-  ],
-  [
-    'embedding_consistency',
-    (data, completed, translate) => {
-      const count = data.processed_files ?? 0;
-      const total = data.total_files ?? 0;
-      return completed
-        ? translate('notifications.progress.repairedComplete', { count: data.repaired ?? 0 })
-        : translate('notifications.progress.repairingProgress', { count, total });
     },
   ],
 ];

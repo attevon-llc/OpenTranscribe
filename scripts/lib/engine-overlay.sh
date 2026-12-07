@@ -140,7 +140,7 @@ engine_prepare_models_dir() {
   fi
   local want="${CONTAINER_UID_GID:-1000:999}"
   if [ "$(stat -c '%u' "$dir" 2>/dev/null || echo "${want%%:*}")" != "${want%%:*}" ]; then
-    fresh_prepare_diar_native_models_dir "$dir" || true
+    fresh_prepare_owned_dir "$dir" || true
   fi
 }
 

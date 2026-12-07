@@ -29,6 +29,7 @@ import requests
 
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
+from app.core.tenant_limits import effective_upload_ceiling
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services.media_source_resolution import MediaSourceResolver
@@ -36,6 +37,8 @@ from app.services.protected_media_protocol import ProtectedMediaProvider
 from app.services.protected_media_types import DownloadedMedia
 from app.services.protected_media_types import MediaCredentials
 from app.services.protected_media_types import MediaRequest
+from app.utils.bounded_transfer import TransferBudget
+from app.utils.bounded_transfer import iter_bounded
 from app.utils.media_origin import UrlOrigin
 from app.utils.media_origin import _pin_media_url
 from app.utils.media_origin import resolve_same_origin_url
@@ -283,7 +286,13 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             ):
                 response.raise_for_status()
                 total = int(response.headers.get("Content-Length") or 0)
-                self._write_stream(response, file_path, total, progress_callback)
+                self._write_stream(
+                    response,
+                    file_path,
+                    total,
+                    progress_callback,
+                    TransferBudget(effective_upload_ceiling(request.organization_id).max_bytes),
+                )
         except requests.exceptions.RequestException as exc:
             # Clean up partial file on failure. The raw requests exception
             # carries the FULL internal URL, including host:port — never
@@ -314,11 +323,17 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         file_path: str,
         total: int,
         progress_callback: Callable[[int, str], None] | None,
+        budget: TransferBudget,
     ) -> None:
-        """Stream the response body to ``file_path``, reporting 20-60% when the size is known."""
+        """Stream the response body to ``file_path`` under ``budget``.
+
+        Reports 20-60% when the size is known. A declared or delivered size over the
+        budget raises :class:`TransferLimitError`, before the file is created for the former.
+        """
+        budget.check_declared(total)
         received = 0
         with open(file_path, "wb") as out:
-            for chunk in response.iter_content(chunk_size=_CHUNK_SIZE):
+            for chunk in iter_bounded(response.iter_content(chunk_size=_CHUNK_SIZE), budget):
                 if not chunk:
                     continue
                 out.write(chunk)

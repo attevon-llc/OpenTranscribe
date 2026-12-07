@@ -1,14 +1,14 @@
-"""Transcription pipeline configuration.
+"""Transcription configuration: the per-job settings both local routes read.
 
-Builds configuration from environment variables and hardware detection,
-with task-level overrides for per-file settings.
+``from_environment`` builds the frozen snapshot an ``ot-engine`` job is sent with (model,
+language, VAD, accuracy, speaker range, privacy switches); ``for_cpu_lightweight`` builds the
+config of the CPU Whisper task (faster-whisper int8 on CPU, no speaker detection).
 """
 
 import hashlib
 import logging
 from dataclasses import dataclass
 from typing import Any
-from typing import ClassVar
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -16,86 +16,44 @@ from app.core.config import settings
 from app.core.env import env_bool
 from app.core.env import env_float
 from app.core.env import env_int
-from app.core.env import env_raw
 from app.core.env import env_str
 
 logger = logging.getLogger(__name__)
 
 # Models small enough to run efficiently on CPU (int8).
-# These are routed to the CPU worker instead of GPU.
+# These are routed to the CPU worker instead of the engine.
 LIGHTWEIGHT_MODELS = frozenset({"tiny", "tiny.en", "base", "base.en"})
-
-# Host-memory probes for the auto concurrency cap (issue #1073 step 1). Module-level so tests
-# can point them at files they control.
-_CGROUP_V2_MEMORY_MAX = "/sys/fs/cgroup/memory.max"
-_CGROUP_V1_MEMORY_LIMIT = "/sys/fs/cgroup/memory/memory.limit_in_bytes"
-_PROC_MEMINFO = "/proc/meminfo"
-
-# Calibrated on an RTX 3080 Ti host (large-v3-turbo int8_float16), RSS of one process:
-#   worker with the app imported and Whisper + PyAnnote loaded: 1.3 GB steady, 2.4 GB peak
-#   4-hour file, Whisper decode (whole-file float32 decode included): +3.6 GB
-#   4-hour file, in-process PyAnnote diarization:                    +4.0 GB
-# (with the diar-native sidecar the diarization memory lives in the sidecar's process).
-#: Host RAM a GPU worker holds before any task runs. Override with GPU_HOST_BASELINE_MB.
-DEFAULT_HOST_BASELINE_MB = 2560
-#: Host RAM one concurrent task needs, on average, in a realistic mix of file lengths.
-#: Override with GPU_PER_TASK_HOST_MB. Derived from a multi-GPU load test (issue #1073): 16 GB
-#: hosts were OOM-killed at 8 concurrent tasks and ran at 6, 32 GB hosts ran 12. With the
-#: baseline above, 2048 MB predicts exactly that (8 tasks: 18.9 GB, over 16 GB; 6 tasks:
-#: 14.8 GB; 12 tasks: 27.1 GB, under 32 GB). The single-file worst case is larger (4-hour
-#: file with in-process diarization: ~7.6 GB, see above); a workload dominated by multi-hour
-#: files should set 4096 or more.
-DEFAULT_PER_TASK_HOST_MB = 2048
-
-# Module-level guard so the CPU-mode misconfiguration warning fires at most
-# once per worker process — without this, every transcription task would
-# re-emit the same advice into the worker logs.
-_CPU_MODE_WARNING_EMITTED = False
 
 
 @dataclass
 class TranscriptionConfig:
-    """Configuration for the transcription pipeline.
+    """Configuration for one transcription job.
 
-    A GPU worker loads the Whisper weights once and every task reuses them (issue #1117).
-    Only ``config_hash()``'s fields (model, compute type, device) and ``concurrent_requests``
-    are load-time; everything the decode reads (language, translate, beam size, batch size,
-    VAD, accuracy settings, vocabulary) belongs to the task and is passed per call as
-    ``Transcriber.transcribe(audio, options=tc)``.
+    Only ``config_hash()``'s fields (model, compute type, device) are load-time for the CPU
+    task's cached Whisper model; everything the decode reads (language, translate, beam and
+    batch size, VAD, accuracy settings, vocabulary) belongs to the task and is passed per call
+    as ``Transcriber.transcribe(audio, options=tc)``. The engine reads the same fields from the
+    job's snapshot (``EngineConfig.to_snapshot``).
     """
 
-    # Class-level pin: set once at worker startup, used for all subsequent tasks.
-    # Prevents mid-flight model swaps when admin changes the DB setting.
-    _pinned_model_name: ClassVar[str | None] = None
-
     model_name: str = "large-v3-turbo"
-    compute_type: str = "float16"
+    compute_type: str = "int8"
     beam_size: int = 5
-    batch_size: int = 16
-    device: str = "cuda"  # transcription device
-    diarization_device: str = "cuda"  # diarization device (differs in hybrid mode)
-    device_index: int = 0
+    batch_size: int = 4
+    device: str = "cpu"
     source_language: str = "auto"
     translate_to_english: bool = False
     enable_dedup: bool = True
-    hf_token: str | None = None
     enable_native_embeddings: bool = True
-    #: Ask the diarizer's sidecar to classify each speaker's gender from the audio. A per-job
-    #: value: the privacy policy (``services/privacy/policy``) turns it off for a file whose
-    #: owner, organization or deployment forbids inferring gender, and the sidecar is then
-    #: never asked. It can only restrict the deployment's own ``DIAR_NATIVE_GENDER`` switch.
+    #: Ask the engine to classify each speaker's gender from the audio. A per-job value: the
+    #: privacy policy (``services/privacy/policy``) turns it off for a file whose owner,
+    #: organization or deployment forbids inferring gender, and the engine is then never asked.
     request_gender: bool = True
     enable_diarization: bool = True  # per-run value comes from the PipelinePlan; no env var sets it
     enable_overlap_detection: bool = True
     overlap_min_duration: float = 0.25
 
-    # Which diarization engine to run (issue #58): "native" (diar-native, Rust/speakrs) is the
-    # default/primary; "pyannote" pins the in-process fork directly and is also what
-    # ModelManager falls back to automatically when the native sidecar is unreachable. The
-    # single decision point — see ModelManager._build_diarizer / _diarizer_current.
-    diarizer_backend: str = "native"
-
-    # VAD settings (Silero VAD used by faster-whisper BatchedInferencePipeline)
+    # VAD settings (Silero VAD)
     vad_threshold: float = 0.5
     vad_min_silence_ms: int = 2000
     vad_min_speech_ms: int = 250
@@ -105,11 +63,8 @@ class TranscriptionConfig:
     hallucination_silence_threshold: float | None = None
     repetition_penalty: float = 1.0
 
-    # Concurrent GPU model sharing (Phase 2)
-    concurrent_requests: int = 1
-
     # Custom vocabulary for this file (owner + tenant + instance-wide terms), passed to the
-    # decode as faster-whisper ``hotwords``. Resolved per task, never at preload.
+    # decode as ``hotwords``. Resolved per task, never at preload.
     vocabulary: tuple[str, ...] | None = None
 
     def config_hash(self) -> str:
@@ -117,148 +72,46 @@ class TranscriptionConfig:
 
         MD5 is a cache key, never a security control — which is exactly why
         ``usedforsecurity=False`` is required and not merely tidy: without it this call
-        RAISES on a host whose OpenSSL enforces FIPS, and every transcription task
-        fails at model load. Declaring it to the runtime also satisfies the linters,
-        so the suppression comments this line used to carry are gone.
+        RAISES on a host whose OpenSSL enforces FIPS.
         """
-        key = f"{self.model_name}:{self.compute_type}:{self.device}:{self.device_index}"
+        key = f"{self.model_name}:{self.compute_type}:{self.device}"
         return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()[:12]
 
     @classmethod
     def from_environment(cls, **overrides: Any) -> "TranscriptionConfig":
-        """Build config from env vars + hardware detection, with task-level overrides."""
-        from app.services.huggingface_token import get_hf_token
-        from app.utils.hardware_detection import detect_hardware
-
-        hw = detect_hardware()
-        whisperx_config = hw.get_whisperx_config()
-        resolved_model = cls._resolve_model_name()
-
-        # Hybrid mode: CPU transcription + GPU/MPS diarization.
-        # Auto-activates when the GPU lacks VRAM to run the configured model (or on MPS).
-        # Override via WHISPER_HYBRID_MODE=true|false|auto.
-        hybrid = hw.should_use_hybrid_mode(resolved_model)
-        if hybrid:
-            hybrid_model = env_str("WHISPER_HYBRID_CPU_MODEL", "small")
-            transcription_device = "cpu"
-            transcription_compute = "int8"
-            transcription_model = hybrid_model
-            # Batch size for CPU: small at bs=4 is efficient; override-able
-            batch_size_env = settings.BATCH_SIZE
-            batch_size = 4 if batch_size_env == "auto" else int(batch_size_env)
-            # Diarization stays on GPU/MPS (the actual hw.device)
-            diarization_device = hw.device
-            logger.info(
-                "Hybrid mode active: transcription=CPU(%s), diarization=%s",
-                transcription_model,
-                diarization_device,
-            )
-        else:
-            transcription_device = whisperx_config["device"]
-            transcription_compute = env_str("WHISPER_COMPUTE_TYPE", whisperx_config["compute_type"])
-            transcription_model = resolved_model
-            diarization_device = hw.device
-            batch_size_env = settings.BATCH_SIZE
-            batch_size = (
-                int(batch_size_env)
-                if batch_size_env != "auto"
-                else hw._get_optimal_batch_size(resolved_model)
-            )
-
-        # Base config from environment and hardware detection
+        """The deployment's config for an engine job, with task-level overrides applied."""
         config = cls(
-            model_name=transcription_model,
-            compute_type=transcription_compute,
+            model_name=cls._resolve_model_name(),
             beam_size=env_int("WHISPER_BEAM_SIZE", 5),
-            batch_size=batch_size,
-            device=transcription_device,
-            diarization_device=diarization_device,
-            device_index=whisperx_config.get("device_index", 0),
-            translate_to_english=False,
             enable_dedup=env_bool("ENABLE_SEGMENT_DEDUP", True),
-            hf_token=get_hf_token(),
             enable_native_embeddings=env_bool("USE_NATIVE_SPEAKER_EMBEDDINGS", True),
             enable_overlap_detection=env_bool("ENABLE_OVERLAP_DETECTION", True),
             overlap_min_duration=env_float("OVERLAP_MIN_DURATION", 0.25),
             # Language, VAD and accuracy settings are per job: the task supplies them as
-            # overrides (user or deployment settings), so the dataclass defaults are only
-            # a fallback for callers that never transcribe.
-            concurrent_requests=cls._resolve_concurrent_requests(),
-            diarizer_backend=cls._resolve_diarizer_backend(),
+            # overrides (user or deployment settings).
         )
-
-        # Note: batch_size is NOT divided by concurrent_requests. CTranslate2
-        # handles GPU compute scheduling internally, and reducing batch_size
-        # increases kernel launch overhead without meaningful VRAM savings.
-        # The GPU's SM scheduler naturally time-slices between concurrent tasks.
-
-        # Apply task-level overrides (all overrides are intentional, including None
-        # values like hallucination_silence_threshold=None meaning "disabled")
+        # All overrides are intentional, including None values like
+        # hallucination_silence_threshold=None meaning "disabled".
         for key, value in overrides.items():
             if hasattr(config, key):
                 setattr(config, key, value)
-
-        diar_info = (
-            f"diarization_device={config.diarization_device}"
-            if config.diarization_device != config.device
-            else ""
-        )
         logger.info(
-            f"TranscriptionConfig: model={config.model_name}, device={config.device}"
-            f"{' ' + diar_info if diar_info else ''}, "
-            f"compute_type={config.compute_type}, batch_size={config.batch_size}, "
-            f"beam_size={config.beam_size}, language={config.source_language}, "
-            f"translate={config.translate_to_english}, "
-            f"concurrent_requests={config.concurrent_requests}"
-        )
-
-        cls._maybe_warn_cpu_mode_misconfigured(config)
-
-        return config
-
-    @staticmethod
-    def _maybe_warn_cpu_mode_misconfigured(config: "TranscriptionConfig") -> None:
-        """Warn once when running on CPU with a heavy Whisper model.
-
-        Whisper large-* on CPU runs >10x realtime, so log a single advisory
-        so admins can adjust ``WHISPER_MODEL`` in ``.env``. Whether speakers
-        are detected is not an env setting (each run follows its user's
-        Speaker Detection choice), so it is not part of this advisory.
-        Does not block startup — the user may have intentional reasons.
-        """
-        global _CPU_MODE_WARNING_EMITTED
-        if _CPU_MODE_WARNING_EMITTED or config.device != "cpu":
-            return
-
-        if config.model_name in LIGHTWEIGHT_MODELS:
-            return
-
-        logger.warning(
-            "CPU-only mode detected with a configuration intended for GPU: "
-            "WHISPER_MODEL=%s on CPU runs >10x realtime "
-            "(recommend WHISPER_MODEL=base or small). "
-            "Edit .env and restart workers to apply CPU-friendly defaults. "
-            "See docs/CPU_MODE_TESTING.md for the full guidance.",
+            "TranscriptionConfig: model=%s, beam_size=%d, language=%s, translate=%s",
             config.model_name,
+            config.beam_size,
+            config.source_language,
+            config.translate_to_english,
         )
-        _CPU_MODE_WARNING_EMITTED = True
+        return config
 
     @classmethod
     def for_cpu_lightweight(cls, **overrides: Any) -> "TranscriptionConfig":
-        """Config for CPU-based lightweight transcription (base/tiny models).
+        """Config for CPU-based lightweight transcription (base/tiny models, int8).
 
-        Uses int8 quantization for optimal CPU throughput. Diarization is
-        disabled because PyAnnote requires CUDA.
+        Speaker detection never runs in this stage: a post stage on the engine does it.
         """
-        model_name = env_str("WHISPER_LIGHTWEIGHT_MODEL", "base")
         config = cls(
-            model_name=model_name,
-            compute_type="int8",
-            device="cpu",
-            device_index=0,
-            batch_size=4,
-            beam_size=5,
-            concurrent_requests=1,
+            model_name=env_str("WHISPER_LIGHTWEIGHT_MODEL", "base"),
             enable_diarization=False,
             enable_native_embeddings=False,
             enable_overlap_detection=False,
@@ -278,41 +131,20 @@ class TranscriptionConfig:
         return config
 
     @classmethod
-    def pin_model(cls, model_name: str) -> None:
-        """Pin the model name after preloading at worker startup.
-
-        Once pinned, all subsequent ``from_environment()`` calls use this value
-        instead of re-reading the DB.  This prevents mid-flight model swaps when
-        the admin changes the DB setting before restarting the worker — running
-        tasks always use the model that's actually loaded in VRAM.
-
-        The pin is reset on process restart (new worker reads fresh from DB).
-        """
-        cls._pinned_model_name = model_name
-        logger.info("Model name pinned to '%s' for this worker process", model_name)
-
-    @classmethod
     def _resolve_model_name(cls) -> str:
-        """Resolve the Whisper model name: pinned value -> DB -> env -> default.
+        """Resolve the deployment's Whisper model name: DB -> env -> default.
 
         Resolution order:
-        1. Pinned value (set at worker startup after model preload)
-        2. SystemSettings DB key ``asr.local_model`` (admin-set)
-        3. WHISPER_MODEL environment variable
-        4. Hardcoded default ``large-v3-turbo``
+        1. SystemSettings DB key ``asr.local_model`` (admin-set)
+        2. WHISPER_MODEL environment variable
+        3. Hardcoded default ``large-v3-turbo``
 
         The resolved name is passed through ``resolve_loadable_model_name`` so custom
-        short names (e.g. ``crisperwhisper``) become the HuggingFace repo id that
-        faster-whisper's ``WhisperModel`` can actually load. The pinned value is
-        already resolved at startup, so the fast path skips re-resolution.
+        short names (e.g. ``crisperwhisper``) become the HuggingFace repo id the engine's
+        catalog and faster-whisper both know.
         """
-        # Fast path: use pinned value from worker startup (no DB hit, already resolved)
-        if cls._pinned_model_name is not None:
-            return cls._pinned_model_name
-
         raw = settings.WHISPER_MODEL
 
-        # Startup path: read from DB (first call before pin_model is called)
         try:
             from app.db.session_utils import session_scope
             from app.models.system_settings import SystemSettings
@@ -324,168 +156,9 @@ class TranscriptionConfig:
                 if setting and setting.value:
                     raw = str(setting.value)
         except SQLAlchemyError:
-            # DB not available (e.g., during testing, worker startup race) — fall back to env
+            # DB not available (e.g., during testing) — fall back to env
             logger.debug("Could not read asr.local_model from DB, using env var", exc_info=True)
 
         from app.services.asr.model_discovery import resolve_loadable_model_name
 
         return resolve_loadable_model_name(raw)
-
-    @staticmethod
-    def _resolve_diarizer_backend() -> str:
-        """Resolve the diarization engine: SystemSettings DB key -> env var -> default.
-
-        Mirrors ``_resolve_model_name``'s DB > env > default order, re-read on every call
-        (no pinning) so ModelManager's per-task sidecar health probe can react to both an
-        admin toggling the setting and a recovered sidecar, without a worker restart —
-        the same reasoning ``NativeSpeakerDiarizer``/``ModelManager._diarizer_current``
-        already rely on for the reverse direction (a sidecar going away mid-queue).
-
-        The result is validated against ``engine.backends.VALID_DIARIZER_BACKENDS`` — the
-        same vocabulary the admin API validates writes against — so a bad value (typo, a
-        name from a future backend that never got registered) fails safe to "native" with a
-        loud warning instead of silently producing a diarizer nothing selected.
-        """
-        raw = env_str("ENGINE_DIARIZER_BACKEND", "native")
-        try:
-            from app.db.session_utils import session_scope
-            from app.models.system_settings import SystemSettings
-
-            with session_scope() as db:
-                setting = (
-                    db.query(SystemSettings)
-                    .filter(SystemSettings.key == "engine.diarizer_backend")
-                    .first()
-                )
-                if setting and setting.value:
-                    raw = str(setting.value)
-        except SQLAlchemyError:
-            # DB not available (e.g., during testing, worker startup race) — fall back to env
-            logger.debug(
-                "Could not read engine.diarizer_backend from DB, using env var", exc_info=True
-            )
-
-        from app.transcription.engine.backends import VALID_DIARIZER_BACKENDS
-
-        normalized = raw.strip().lower()
-        if normalized not in VALID_DIARIZER_BACKENDS:
-            logger.warning(
-                "Unknown diarizer_backend '%s' (valid: %s); using native",
-                raw,
-                VALID_DIARIZER_BACKENDS,
-            )
-            return "native"
-        return normalized
-
-    @staticmethod
-    def _resolve_concurrent_requests() -> int:
-        """Resolve GPU_CONCURRENT_REQUESTS from env, with auto-detection."""
-        unset_or_raw = env_raw("GPU_CONCURRENT_REQUESTS")
-        raw = "1" if unset_or_raw is None else unset_or_raw.strip().lower()
-        if raw == "auto":
-            return TranscriptionConfig._auto_concurrent()
-        try:
-            return max(1, int(raw))
-        except ValueError:
-            logger.warning(f"Invalid GPU_CONCURRENT_REQUESTS='{raw}', defaulting to 1")
-            return 1
-
-    @staticmethod
-    def _auto_concurrent() -> int:
-        """Max concurrent GPU tasks: ``min(VRAM-based, host-memory-based)``.
-
-        VRAM-based, calibrated from whitepaper benchmarks (large-v3-turbo + PyAnnote v4,
-        diarization embedding batch pinned at 16):
-          - Shared model baseline: ~7 GB (Whisper weights + PyAnnote pipeline)
-          - Per-task VRAM overhead: ~4 GB (activation memory, CTranslate2 beam
-            buffers, diarization intermediate tensors — measured at 48.5 GB total
-            for 10 concurrent tasks on RTX A6000 49 GB)
-        Formula: (total_vram - 7000 MB) // 4000 MB per task, capped at 12.
-
-        Representative results:
-          RTX A6000  49 GB → 10 concurrent (matches whitepaper 54.6x peak at 8)
-          RTX 3090   24 GB →  4 concurrent
-          RTX 3080Ti 12 GB →  1 concurrent (safe floor)
-
-        Host-memory-based (issue #1073 step 1): on common single-GPU shapes (4 vCPU and
-        16 GiB next to a 24 GB GPU) RAM binds first, because each task decodes its whole file
-        into memory. ``(host_budget - GPU_HOST_BASELINE_MB) // GPU_PER_TASK_HOST_MB``, with
-        the budget read from the cgroup limit when there is one. An explicitly configured
-        concurrency gets the same host cap at worker startup
-        (``app/transcription/host_memory_admission.py``).
-        """
-        vram_based = TranscriptionConfig._vram_based_concurrency()
-        host_based = TranscriptionConfig._host_based_concurrency()
-        if host_based is not None and host_based < vram_based:
-            logger.info(
-                "Auto GPU concurrency capped by host memory: %d (VRAM would allow %d)",
-                host_based,
-                vram_based,
-            )
-            return host_based
-        return vram_based
-
-    @staticmethod
-    def _vram_based_concurrency() -> int:
-        try:
-            import torch
-
-            if torch.cuda.is_available():
-                total_mb = torch.cuda.get_device_properties(0).total_memory / (1024**2)
-                concurrent = int((total_mb - 7000) // 4000)
-                return max(1, min(concurrent, 12))
-        except (ImportError, RuntimeError):
-            # torch.cuda.OutOfMemoryError and CUDA driver failures are RuntimeErrors.
-            logger.debug("Auto-concurrent VRAM detection failed", exc_info=True)
-        return 1
-
-    @staticmethod
-    def _host_memory_budget_mb() -> int | None:
-        """Usable host memory in MB: the cgroup limit when set, never above MemTotal."""
-        return TranscriptionConfig._host_memory_budget()[0]
-
-    @staticmethod
-    def _host_memory_budget() -> tuple[int | None, str]:
-        """``(budget_mb, source)``; source is ``"cgroup"``, ``"meminfo"`` or ``"unknown"``."""
-        mem_total_mb: int | None = None
-        try:
-            with open(_PROC_MEMINFO) as fh:
-                for line in fh:
-                    if line.startswith("MemTotal:"):
-                        mem_total_mb = int(line.split()[1]) // 1024
-                        break
-        except (OSError, ValueError, IndexError):
-            mem_total_mb = None
-
-        limit_mb: int | None = None
-        for path in (_CGROUP_V2_MEMORY_MAX, _CGROUP_V1_MEMORY_LIMIT):
-            try:
-                with open(path) as fh:
-                    raw = fh.read().strip()
-            except OSError:
-                continue
-            if raw.isdigit():
-                limit_mb = int(raw) // (1024**2)
-                break
-
-        if limit_mb and (not mem_total_mb or limit_mb < mem_total_mb):
-            return limit_mb, "cgroup"
-        if mem_total_mb:
-            return mem_total_mb, "meminfo"
-        return None, "unknown"
-
-    @staticmethod
-    def _host_based_concurrency() -> int | None:
-        budget = TranscriptionConfig._host_memory_budget_mb()
-        if budget is None:
-            return None
-        baseline = env_int("GPU_HOST_BASELINE_MB", DEFAULT_HOST_BASELINE_MB)
-        per_task = max(1, env_int("GPU_PER_TASK_HOST_MB", DEFAULT_PER_TASK_HOST_MB))
-        return max(1, (budget - baseline) // per_task)
-
-
-if __name__ == "__main__":
-    # `python -m app.transcription.config` prints the auto GPU concurrency for this host, so
-    # a shell entrypoint can size `celery --concurrency` (and GPU_CONCURRENT_REQUESTS) from
-    # both VRAM and host memory before the worker starts.
-    print(TranscriptionConfig._auto_concurrent())

@@ -8,12 +8,7 @@ exception and asserts the documented fallback instead of an escape.
 
 from __future__ import annotations
 
-from typing import Any
-
-import urllib3.exceptions
-
 from app.core.exceptions import StorageError
-from app.core.exceptions import StorageUnavailableError
 
 
 def test_thumbnail_migration_survives_a_refused_delete_of_the_old_jpeg(monkeypatch):
@@ -33,19 +28,3 @@ def test_thumbnail_migration_survives_a_refused_delete_of_the_old_jpeg(monkeypat
     )
 
     assert (outcome, new_path) == ("migrated", "thumbs/a.webp")
-
-
-def test_waveform_download_helpers_return_none_on_storage_failures(monkeypatch):
-    from app.tasks import waveform
-
-    def _unavailable(*args: Any, **kwargs: Any) -> None:
-        raise StorageUnavailableError("Storage unavailable while downloading a file")
-
-    monkeypatch.setattr(waveform, "download_file", _unavailable)
-    assert waveform._download_to_temp_file("p/a.wav") is None
-
-    def _dead(*args: Any, **kwargs: Any) -> None:
-        raise urllib3.exceptions.MaxRetryError(urllib3.HTTPConnectionPool("localhost"), "/x")
-
-    monkeypatch.setattr(waveform, "download_temp_audio", _dead)
-    assert waveform._download_temp_audio_safe("u") is None

@@ -19,8 +19,8 @@ from app.services.asr.types import ASRConfig
 from app.services.asr.types import ASRResult
 from app.tasks.transcription import cloud_asr
 from app.tasks.transcription import pipelines
-from app.transcription.config import TranscriptionConfig
 from tests.unit._plan_contexts import make_plan
+from tests.unit._plan_contexts import plan_context
 
 
 @contextlib.contextmanager
@@ -107,21 +107,24 @@ def test_cloud_asr_without_a_forced_language_uses_the_saved_one(saved_english):
     assert _cloud_language(saved_english) == "en"
 
 
-def test_local_asr_is_configured_with_the_forced_language(saved_english, monkeypatch):
-    seen: list[dict] = []
-
-    def _record(cls, **overrides):
-        seen.append(overrides)
-        raise _StopError
-
-    monkeypatch.setattr(TranscriptionConfig, "from_environment", classmethod(_record))
-    monkeypatch.setattr(pipelines, "update_task_status", lambda *a, **k: None)
-    monkeypatch.setattr(pipelines, "send_progress_notification", lambda *a, **k: None)
+def test_the_engine_job_is_configured_with_the_forced_language(saved_english, monkeypatch):
     monkeypatch.setattr(pipelines, "_load_file_vocabulary", lambda ctx: None)
     ctx = MagicMock(task_id="t", file_id=1, user_id=saved_english.id)
-    with pytest.raises(_StopError):
-        pipelines._run_transcription_pipeline(ctx, "/a.wav", source_language="fr")
-    assert seen[0]["source_language"] == "fr"
+
+    overrides = pipelines._build_stage_overrides(
+        ctx, {"pipeline_plan": plan_context(), "source_language": "fr"}
+    )
+
+    assert overrides["source_language"] == "fr"
+
+
+def test_the_engine_job_without_a_forced_language_uses_the_saved_one(saved_english, monkeypatch):
+    monkeypatch.setattr(pipelines, "_load_file_vocabulary", lambda ctx: None)
+    ctx = MagicMock(task_id="t", file_id=1, user_id=saved_english.id)
+
+    overrides = pipelines._build_stage_overrides(ctx, {"pipeline_plan": plan_context()})
+
+    assert overrides["source_language"] == "en"
 
 
 @pytest.mark.parametrize(

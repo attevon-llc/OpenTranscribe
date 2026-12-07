@@ -7,7 +7,9 @@ speaker kNN behind profile propagation, the labelled speaker's voiceprint in
 retroactive matching, and the voiceprint documents a segment reassignment rewrites.
 ``speaker_assignment_seams`` answers every one of those from the SAME recorders, by real
 cosine over the recorded vectors, so a test's assignment decision and its centroid math
-come from one source of truth. Registered in the root conftest's ``pytest_plugins``.
+come from one source of truth. The engine's ``Cluster`` call (re-cluster Phase 2) is answered
+by scipy's complete linkage, the rule the engine reproduces exactly (lane RC-2's parity gate).
+Registered in the root conftest's ``pytest_plugins``.
 
 Deliberately imports nothing from ``app`` at module scope: the red-first runs copy this
 file into a ``git archive`` tree of the code before the fix.
@@ -137,7 +139,48 @@ def speaker_assignment_seams(
         "app.services.opensearch_service.update_speaker_segment_count", lambda u, c: True
     )
     _install_engine_reembed(rec, monkeypatch)
+    _install_engine_cluster(rec, monkeypatch)
     return rec
+
+
+def complete_linkage_cluster_rows(rows, *, min_raw_cosine, priority, deadline_s):
+    """A stand-in for ``engine_client.cluster.cluster_rows``: scipy's complete linkage.
+
+    The engine's ``Cluster`` reproduces exactly this cut (lane RC-2's parity gate); here it lets
+    the re-cluster suites run without an engine. Zero or non-finite rows are singletons, as there.
+    """
+    import numpy as np
+    from scipy.cluster.hierarchy import fcluster
+    from scipy.cluster.hierarchy import linkage
+    from scipy.spatial.distance import pdist
+
+    from app.engine_client.cluster import ClusterLabels
+
+    matrix = np.asarray(rows, dtype=np.float64)
+    norms = np.linalg.norm(matrix, axis=1)
+    invalid = {i for i, n in enumerate(norms) if not np.isfinite(n) or n == 0.0}
+    raw = np.arange(len(rows))
+    valid = [i for i in range(len(rows)) if i not in invalid]
+    if len(valid) >= 2:
+        unit = matrix[valid] / norms[valid, None]
+        tree = linkage(np.clip(pdist(unit, "cosine"), 0.0, 2.0), method="complete")
+        raw[valid] = len(rows) + fcluster(tree, t=1.0 - min_raw_cosine, criterion="distance")
+    first: dict[int, int] = {}
+    labels = tuple(first.setdefault(int(r), len(first)) for r in raw)
+    return ClusterLabels(labels, frozenset(invalid))
+
+
+def _install_engine_cluster(rec: dict[str, Any], monkeypatch) -> None:
+    """``Embed.Cluster`` answered by complete linkage; each call's rows and threshold recorded."""
+    from app.services.clustering import similarity
+
+    rec["cluster_calls"] = []
+
+    def cluster_rows(rows, **kwargs):
+        rec["cluster_calls"].append({"rows": [list(r) for r in rows], **kwargs})
+        return complete_linkage_cluster_rows(rows, **kwargs)
+
+    monkeypatch.setattr(similarity, "cluster_rows", cluster_rows)
 
 
 #: The model revision the fake engine reports and ``speakers_v5`` ``_meta`` records.

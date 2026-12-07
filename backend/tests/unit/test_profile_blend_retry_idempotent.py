@@ -105,7 +105,7 @@ def _world(db, user, index, seams) -> tuple[Any, Any, Any, Any]:
 
 
 def _match(db, user, media_file, first, second) -> list[dict[str, Any]]:
-    return SpeakerMatchingService(db, None).process_speaker_embeddings_native(
+    return SpeakerMatchingService(db).process_speaker_embeddings_native(
         media_file.id, user.id, {first.id: np.array(VOICE), second.id: np.array(OTHER)}
     )
 

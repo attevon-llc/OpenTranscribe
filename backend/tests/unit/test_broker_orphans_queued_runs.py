@@ -98,14 +98,14 @@ def test_queued_runs_are_read_from_every_queue_and_priority_list():
             _priority_key(CeleryQueues.CPU, 2): [
                 _message("transcription.cpu_transcribe", run_id="run-cpu")
             ],
-            _priority_key(CeleryQueues.GPU, 0): [
-                _message("transcription.gpu_transcribe", run_id="run-gpu"),
+            _priority_key(CeleryQueues.CLOUD_ASR, 0): [
+                _message("transcription.gpu_transcribe", run_id="run-cloud"),
                 _message("speaker.extract_embeddings", run_id=None),
             ],
         }
     )
 
-    assert broker_orphans.read_queued_run_ids(client) == {"run-cpu", "run-gpu"}
+    assert broker_orphans.read_queued_run_ids(client) == {"run-cpu", "run-cloud"}
 
 
 def test_the_reaper_does_not_treat_a_run_first_in_line_as_lost(monkeypatch):
@@ -137,11 +137,8 @@ def test_the_reaper_does_not_treat_a_run_first_in_line_as_lost(monkeypatch):
 
 def test_only_the_queues_a_transcription_stage_can_wait_on_are_read():
     assert set(broker_orphans.transcription_stage_queues()) == {
-        CeleryQueues.GPU,
         CeleryQueues.CPU,
         CeleryQueues.CPU_TRANSCRIBE,
-        CeleryQueues.GPU_TRANSCRIBE,
-        CeleryQueues.GPU_DIARIZE,
         CeleryQueues.CLOUD_ASR,
     }
 

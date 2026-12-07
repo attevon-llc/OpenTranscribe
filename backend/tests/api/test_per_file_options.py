@@ -16,6 +16,8 @@ from fastapi import status
 
 from app.models.media import MediaFile
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 DEPLOYMENT_MODEL = "large-v3-turbo"
 
 

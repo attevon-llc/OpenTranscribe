@@ -102,7 +102,6 @@ services:
       # into an opaque Docker volume instead of the host path this repo documents. This
       # line pins dev back to its existing, already-durable behavior.
       - ./backend/data:/app/data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
     # `--reload-dir app` is NOT a tuning knob — it is the other half of the venv exclusion
     # above. `./backend:/app` puts the ENTIRE backend tree under the watcher, and a bare
     # `--reload` watches all of it, so editing a TEST file restarts the API. Observed live:
@@ -176,9 +175,7 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
 
   celery-download-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -189,7 +186,6 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
 
   celery-cpu-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -212,7 +208,6 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
 
   celery-cloud-asr-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -240,7 +235,6 @@ services:
     volumes:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
 
   celery-beat:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -311,9 +305,7 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
 
   # GPU Split Workers - Development build (only active with COMPOSE_PROFILES=gpu-split)
@@ -328,9 +320,7 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
 
   celery-worker-gpu-diarize:
@@ -342,7 +332,5 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe

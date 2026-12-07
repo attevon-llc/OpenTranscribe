@@ -185,7 +185,7 @@ def test_profile_propagation_gates_at_the_high_confidence_constant(monkeypatch):
         SpeakerMatchingService, "_voiceprints_allowed", lambda self, user_id, organization_id: True
     )
 
-    service = SpeakerMatchingService(cast("Session", _StubSession()), embedding_service=None)
+    service = SpeakerMatchingService(cast("Session", _StubSession()))
     service._propagate_profile_assignment(matched_speaker_id=1, profile_id=2, user_id=3)
 
     assert captured, "the propagation path never reached the similarity search"

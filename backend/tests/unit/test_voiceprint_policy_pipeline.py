@@ -73,7 +73,6 @@ def seams(privacy_world, monkeypatch):
     for module in (embeddings, postprocess):
         monkeypatch.setattr(module, "update_task_status", lambda *a, **k: None)
     monkeypatch.setattr("app.utils.task_utils.update_task_status", lambda *a, **k: None)
-    monkeypatch.setattr("app.utils.hardware_detection.detect_hardware", MagicMock())
 
     matching = MagicMock(name="SpeakerMatchingService")
     monkeypatch.setattr(embeddings, "SpeakerMatchingService", matching)
@@ -383,7 +382,6 @@ def _run_post_stage(world, seams, user, media_file, monkeypatch):
     monkeypatch.setattr(
         "app.tasks.speaker_attribute_task._is_speaker_attribute_detection_enabled", lambda: False
     )
-    monkeypatch.setattr("app.tasks.migration_pipeline.cleanup_gpu_memory", lambda: None)
     result = mod.rediarize_task.apply(
         kwargs={"file_uuid": str(media_file.uuid), "engine": "local", "merge": "segment"}
     ).result

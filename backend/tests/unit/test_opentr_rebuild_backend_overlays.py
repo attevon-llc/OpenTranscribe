@@ -78,7 +78,6 @@ def _run(
     tmp_path: Path,
     args: list[str],
     *,
-    pin_models_dir: bool = True,
     extra_env: dict[str, str] | None = None,
 ) -> tuple[str, list[str]]:
     """Run ``./opentr.sh <args>`` in a sandbox. Returns (stdout, docker-stub log lines)."""
@@ -96,10 +95,6 @@ def _run(
         "OT_DOCKER_LOG": str(log),
         **(extra_env or {}),
     }
-    if pin_models_dir:
-        # Pinned so resolve_diar_native_models_dir cannot pick up this workstation's legacy
-        # export and make the run host-dependent.
-        env["DIAR_NATIVE_MODELS_DIR"] = str(checkout / "models" / "diar-native")
     proc = subprocess.run(
         ["./opentr.sh", *args],
         cwd=str(checkout),
@@ -153,18 +148,15 @@ def test_rebuild_backend_hands_compose_the_engine_secret_path(tmp_path: Path):
     assert re.fullmatch(r"[0-9a-f]{64}", secret.read_text(encoding="utf-8"))
 
 
-def test_rebuild_backend_resolves_the_backend_models_dir(tmp_path: Path):
-    """The backend binds ${DIAR_NATIVE_MODELS_DIR} at /models (its own export). The rebuild path
-    must resolve it too, or compose sees it unset. Not pre-set here: that is what makes it
-    falsifiable."""
+def test_rebuild_backend_exports_no_backend_models_dir(tmp_path: Path):
+    """The backend has no /models export bind any more (the engine reads `models/engine`), so the
+    rebuild must not resolve or export a diar-native models directory."""
     _, docker_log = _run(
         tmp_path,
         ["rebuild-backend"],
-        pin_models_dir=False,
         extra_env={"MODEL_CACHE_DIR": str(tmp_path / CHECKOUT_DIR_NAME / "models")},
     )
-    expected = str(tmp_path / CHECKOUT_DIR_NAME / "models" / "diar-native")
-    assert f"ENV: DIAR_NATIVE_MODELS_DIR={expected}" in docker_log, docker_log
+    assert "ENV: DIAR_NATIVE_MODELS_DIR=<unset>" in docker_log, docker_log
 
 
 def test_rebuild_backend_still_honours_the_nas_overlay(tmp_path: Path):

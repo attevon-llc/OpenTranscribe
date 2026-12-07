@@ -25,15 +25,15 @@ async function loadAudioExtractionService() {
 }
 
 /**
- * Extract audio from one video in the background and queue the result. Never rejects: a
- * failure is toasted and reported as `false`. `announceSuccess` is off for a bulk run, which
- * announced the whole batch up front.
+ * Extract audio from one video in the background and queue the result. Never rejects: when
+ * extraction fails (too large, a container the wasm core cannot read, out of memory) the
+ * original video is queued instead, so the file is never dropped. Returns whether the
+ * extracted audio was queued.
  */
 export async function extractAndQueue(
   videoFile: File,
   transcriptionParams: UploadTranscriptionParams,
-  organize: OrganizeParams = {},
-  announceSuccess = true
+  organize: OrganizeParams = {}
 ): Promise<boolean> {
   try {
     const extractionService = await loadAudioExtractionService();
@@ -47,26 +47,13 @@ export async function extractAndQueue(
       organize.collectionIds,
       organize.tagNames
     );
-    if (announceSuccess) {
-      toastStore.success(
-        get(t)('uploader.audioExtractedSuccess', { ratio: ea.metadata.compressionRatio })
-      );
-    }
+    toastStore.success(
+      get(t)('uploader.audioExtractedSuccess', { ratio: ea.metadata.compressionRatio })
+    );
     return true;
   } catch {
-    toastStore.error(get(t)('uploader.failedToExtractAudio', { filename: videoFile.name }));
+    toastStore.warning(get(t)('uploader.failedToExtractAudio', { filename: videoFile.name }));
+    uploadsStore.addFile(videoFile, transcriptionParams, organize.collectionIds, organize.tagNames);
     return false;
-  }
-}
-
-/** Extract audio from several videos concurrently; each result is queued as it finishes. */
-export function startBulkExtraction(
-  videoFiles: File[],
-  transcriptionParams: UploadTranscriptionParams,
-  organize: OrganizeParams = {}
-) {
-  toastStore.info(get(t)('uploader.extractingAudioFrom', { count: videoFiles.length }));
-  for (const videoFile of videoFiles) {
-    void extractAndQueue(videoFile, transcriptionParams, organize, false);
   }
 }

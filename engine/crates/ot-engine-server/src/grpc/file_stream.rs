@@ -55,6 +55,24 @@ impl Chunked for pb::RedactResponse {
     }
 }
 
+impl Chunked for pb::StitchResponse {
+    fn data(bytes: Vec<u8>) -> Self {
+        Self {
+            data: bytes,
+            ..Self::default()
+        }
+    }
+
+    fn last(bytes: u64, sha256: String) -> Self {
+        Self {
+            last: true,
+            bytes,
+            sha256,
+            ..Self::default()
+        }
+    }
+}
+
 /// The stream a streaming RPC returns.
 pub type FileStream<R> = Pin<Box<dyn Stream<Item = Result<R, Status>> + Send>>;
 

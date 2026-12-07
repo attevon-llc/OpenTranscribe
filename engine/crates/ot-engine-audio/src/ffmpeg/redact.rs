@@ -16,7 +16,7 @@ use std::ffi::OsString;
 use std::sync::Arc;
 
 use super::args::{OutputKind, Recipe};
-use super::media::encode_to_file;
+use super::media::to_file;
 use super::runner::{Limits, Runner};
 use crate::errors::DecodeError;
 use crate::source::MediaSource;
@@ -175,14 +175,13 @@ impl Recipe {
             "-f",
             if spec.copy_video { "mp4" } else { "ipod" },
         ]));
-        Self {
-            input_options: Vec::new(),
+        Self::ffmpeg(
+            Vec::new(),
             output_options,
-            output: OutputKind::File {
+            OutputKind::File {
                 max_bytes: spec.max_bytes,
             },
-            gpu: false,
-        }
+        )
     }
 }
 
@@ -197,10 +196,10 @@ pub async fn redact(
     spec: &RedactSpec,
     limits: Limits,
 ) -> Result<tempfile::TempPath, DecodeError> {
-    encode_to_file(
+    to_file(
         runner,
         source,
-        Recipe::redact(spec),
+        &Recipe::redact(spec),
         spec.audio_stream,
         limits,
     )

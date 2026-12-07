@@ -75,18 +75,3 @@ def test_failed_summary_reset_returns_false_with_traceback(caplog):
     rec = [r for r in caplog.records if "Error resetting summary" in r.getMessage()]
     assert rec and rec[0].exc_info is not None
     db.rollback.assert_called_once()
-
-
-def test_waveform_original_download_outage_returns_none_with_traceback(caplog):
-    from app.core.exceptions import StorageUnavailableError
-    from app.tasks import waveform as mod
-
-    err = StorageUnavailableError("Storage unavailable while downloading a file: ConnectionError")
-    with (
-        patch.object(mod, "download_file", side_effect=err),
-        caplog.at_level(logging.ERROR, logger=mod.logger.name),
-    ):
-        assert mod._download_to_temp_file("a/b.mp4") is None
-
-    rec = [r for r in caplog.records if "Error downloading file" in r.getMessage()]
-    assert rec and rec[0].exc_info is not None

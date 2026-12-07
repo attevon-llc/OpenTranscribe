@@ -415,11 +415,8 @@ def get_speaker_profile_occurrences(
         )
         profile_id = profile.id
 
-        # find_speaker_occurrences is a pure DB read — never construct
-        # SpeakerEmbeddingService here: it imports pyannote and loads the
-        # embedding model, which the API/CI image doesn't ship (→ 500) and
-        # which would waste model loads per request even where it does.
-        matching_service = SpeakerMatchingService(db, None)
+        # find_speaker_occurrences is a pure DB read: no embedding model is involved.
+        matching_service = SpeakerMatchingService(db)
 
         # Get occurrences. A quarantined file's occurrence must 404-equivalent drop out
         # of this list for a non-admin, the same as everywhere else under `files/`.

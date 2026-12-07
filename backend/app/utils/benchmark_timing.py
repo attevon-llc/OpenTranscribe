@@ -11,7 +11,6 @@ written by ``dispatch.py``, ``preprocess.py``, ``core.py``, and
 
 Persisted data:
     - ``benchmark:{task_id}`` hash — all stage markers, keyed by name.
-    - ``gpu:profile:{task_id}`` blob — legacy, written by ``VRAMProfiler``.
 
 Retention is Redis-only until the postprocess task flushes into
 ``file_pipeline_timing`` (see ``backend/app/models/pipeline_timing.py``).

@@ -162,7 +162,7 @@ def test_a_re_run_voice_match_records_no_suggestion_on_a_person_verified_speaker
     from app.services.speaker_matching_service import SpeakerMatchingService
 
     person, control = _verified_and_control(db_session, normal_user)
-    svc = SpeakerMatchingService(db_session, None)
+    svc = SpeakerMatchingService(db_session)
     monkeypatch.setattr(
         svc,
         "find_and_store_speaker_matches",
@@ -197,7 +197,7 @@ def test_a_matched_speaker_gets_a_suggestion_only_if_nobody_vouched_or_the_match
         "auto_accept": auto_accept,
         "profile_id": None,
     }
-    svc = SpeakerMatchingService(db_session, None)
+    svc = SpeakerMatchingService(db_session)
 
     with (
         patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),

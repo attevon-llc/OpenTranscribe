@@ -97,7 +97,7 @@ def _run_task(provider, source_language, saved_language="en") -> None:
         patch("app.tasks.transcription.cloud_asr.load_vocabulary_terms", return_value=[]),
         patch(f"{_CORE}.get_refreshed_object", return_value=None),
         patch(f"{_CORE}._superseded_or_none", return_value=None),
-        patch(f"{_CORE}._cloud_asr_provider_or_none", return_value=provider),
+        patch(f"{_CORE}._cloud_asr_provider", return_value=provider),
         patch("app.services.minio_service.download_temp_audio", _download),
         pytest.raises(_StopError),  # the adapter stops the run once it has been handed its config
     ):

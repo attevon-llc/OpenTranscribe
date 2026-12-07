@@ -84,6 +84,7 @@ pub struct AudioIngest {
     stages: Arc<AudioStages>,
     child_limits: (u32, u32),
     runner: Arc<Runner>,
+    scratch_root: std::path::PathBuf,
     verified: tokio::sync::OnceCell<Result<Verified, VerifyError>>,
 }
 
@@ -146,6 +147,7 @@ impl AudioIngest {
             stages,
             child_limits: (cpu_seconds, address_space_mib),
             runner,
+            scratch_root: cfg.scratch.root.clone().into(),
             verified: tokio::sync::OnceCell::new(),
         })
     }
@@ -166,18 +168,77 @@ impl AudioIngest {
         source: &pb::Source,
         deadline: Duration,
     ) -> Result<Arc<dyn MediaSource>, EngineError> {
-        let handle = JobHandle {
-            cancel: tokio_util::sync::CancellationToken::new(),
-            deadline: tokio::time::Instant::now() + deadline,
-            progress: Box::new(|_| {}),
-            correct_duration: Box::new(|_| {}),
+        let fetched = self
+            .stages
+            .fetch(&spec_of(source)?, &standalone(deadline))
+            .await
+            .map_err(ot_engine_audio::stage::engine_error)?;
+        Ok(fetched.source())
+    }
+
+    /// Opens one part of a stitch: a file under the scratch root, checked as a job's scratch
+    /// source is, with the path the concat child reads it by.
+    ///
+    /// # Errors
+    ///
+    /// `INVALID_ARGUMENT` for a source that is not a scratch file, or one the fetch stage
+    /// refuses (outside the root, a symlink, missing).
+    pub async fn open_scratch_part(
+        &self,
+        source: &pb::Source,
+        deadline: Duration,
+    ) -> Result<(Arc<dyn MediaSource>, std::path::PathBuf), EngineError> {
+        let Some(pb::source::Location::ScratchPath(path)) = &source.location else {
+            return Err(EngineError::InvalidArgument(UserMessage(
+                "a stitch part must be a scratch_path".into(),
+            )));
         };
+        let opened = self.open(source, deadline).await?;
+        let path = std::path::Path::new(path);
+        let full = if path.is_absolute() {
+            path.to_owned()
+        } else {
+            self.scratch_root.join(path)
+        };
+        Ok((opened, full))
+    }
+
+    /// The stored waveform peaks of one audio stream (keyed `small`, `medium`, `large`) and the
+    /// audio's duration in seconds: the recording goes through the same fetch and decode as a
+    /// job's, and the spool is dropped when the peaks are read.
+    ///
+    /// # Errors
+    ///
+    /// The fetch and decode stages' errors.
+    pub async fn waveform(
+        &self,
+        source: &pb::Source,
+        audio_stream_index: u32,
+        deadline: Duration,
+    ) -> Result<
+        (
+            std::collections::BTreeMap<String, pb::WaveformResolution>,
+            f64,
+        ),
+        EngineError,
+    > {
+        let handle = standalone(deadline);
         let fetched = self
             .stages
             .fetch(&spec_of(source)?, &handle)
             .await
             .map_err(ot_engine_audio::stage::engine_error)?;
-        Ok(fetched.source())
+        let params = DecodeParams {
+            audio_stream_index,
+            declared_duration: None,
+            spool_format: PcmFormat::S16,
+        };
+        let decoded = self
+            .stages
+            .decode(fetched, params, &handle)
+            .await
+            .map_err(ot_engine_audio::stage::engine_error)?;
+        Ok((waveforms(&decoded), decoded.facts.audio_s))
     }
 
     /// The child's limits for one `MediaService` RPC: the CPU limit of an unknown duration, the
@@ -208,6 +269,16 @@ impl AudioIngest {
     }
 }
 
+/// A job handle for an RPC that is not a job: no cancellation but the deadline.
+fn standalone(deadline: Duration) -> JobHandle {
+    JobHandle {
+        cancel: tokio_util::sync::CancellationToken::new(),
+        deadline: tokio::time::Instant::now() + deadline,
+        progress: Box::new(|_| {}),
+        correct_duration: Box::new(|_| {}),
+    }
+}
+
 /// `Source` to L1-D's `SourceSpec`.
 fn spec_of(source: &pb::Source) -> Result<SourceSpec, EngineError> {
     match &source.location {
@@ -223,6 +294,7 @@ fn spec_of(source: &pb::Source) -> Result<SourceSpec, EngineError> {
     }
 }
 
+/// The three stored waveforms keyed `small`, `medium`, `large`, as a job's result carries them.
 fn waveforms(decoded: &Decoded) -> std::collections::BTreeMap<String, pb::WaveformResolution> {
     decoded
         .waveforms

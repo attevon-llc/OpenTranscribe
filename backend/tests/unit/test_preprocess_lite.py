@@ -54,15 +54,18 @@ def stubs(monkeypatch):
     monkeypatch.setattr(preprocess, "_dispatch_waveform_if_missing", calls.hit("waveform"))
     monkeypatch.setattr(preprocess, "stage_engine_shared_volume_wav", calls.hit("shared_wav"))
     monkeypatch.setattr("app.services.minio_service.upload_temp_audio", calls.hit("upload_temp"))
-    monkeypatch.setattr(preprocess, "extract_audio_from_video", calls.hit("ffmpeg_video"))
-    monkeypatch.setattr(preprocess, "prepare_audio_for_transcription", calls.hit("ffmpeg_audio"))
-    monkeypatch.setattr(preprocess, "_extract_metadata_best_effort", calls.hit("metadata"))
+
+    def _media(*_args, extract_audio, **_kwargs):
+        # Preprocess reads the metadata in the engine always, and has it write the WAV only
+        # when the pipeline needs one.
+        calls.names.append("metadata")
+        if extract_audio:
+            calls.names.append("wav")
+        return "http://minio/x"
+
+    monkeypatch.setattr(preprocess, "_preprocess_media", _media)
     monkeypatch.setattr(
         "app.services.minio_service.get_internal_presigned_url", lambda *_a, **_k: "http://minio/x"
-    )
-    monkeypatch.setattr(
-        "app.services.minio_service.download_file_to_path",
-        lambda _key, path: open(path, "wb").close(),
     )
     monkeypatch.setattr(preprocess.os.path, "getsize", lambda _p: 4096)
     monkeypatch.setattr(
@@ -94,8 +97,7 @@ def test_an_engine_run_extracts_no_audio_stages_no_wav_and_dispatches_no_wavefor
     media.filename = "file.mp4" if content_type.startswith("video") else "file.mp3"
     context = _run(ROUTE)
     forbidden = {
-        "ffmpeg_video",
-        "ffmpeg_audio",
+        "wav",
         "upload_temp",
         "shared_wav",
         "waveform",
@@ -114,7 +116,7 @@ def test_a_python_run_still_extracts_stages_and_dispatches_the_waveform(stubs, c
     media.filename = "file.mp4" if content_type.startswith("video") else "file.mp3"
     context = _run(None)
     assert {"upload_temp", "shared_wav", "waveform", "metadata", "profile"} <= set(calls.names)
-    assert {"ffmpeg_video", "ffmpeg_audio"} & set(calls.names)
+    assert "wav" in calls.names
     assert context["audio_temp_path"] == "<upload_temp>"
     assert context["engine_route"] is None
 
@@ -129,7 +131,7 @@ def test_an_engine_that_cannot_decode_gets_the_staged_wav_and_no_waveform_task(
     media.filename = "file.mp4" if content_type.startswith("video") else "file.mp3"
     context = _run(ROUTE)
     assert {"shared_wav", "metadata", "profile"} <= set(calls.names), calls.names
-    assert {"ffmpeg_video", "ffmpeg_audio"} & set(calls.names)
+    assert "wav" in calls.names
     assert "waveform" not in calls.names
     assert context["local_wav_path"] == "<shared_wav>"
     assert context["engine_route"] == ROUTE

@@ -42,7 +42,7 @@ def clear_existing_transcription_data(db: Session, media_file: MediaFile) -> Non
         media_file.summary_data = None
         media_file.summary_opensearch_id = None  # Clear OpenSearch summary ID for regeneration
         media_file.summary_status = "pending"  # Reset summary status for regeneration
-        media_file.translated_text = None
+        media_file.asr_task = None
         media_file.waveform_data = None  # Clear waveform data for regeneration
 
         # Clear existing transcript segments

@@ -127,8 +127,7 @@ export interface ExtractionError {
  * Audio extraction service configuration
  */
 export interface AudioExtractionConfig {
-  // Output format settings
-  outputFormat: 'opus' | 'mp3';
+  // Output settings (the container is chosen from the source's audio codec)
   bitrate: number; // kbps
   sampleRate: number; // Hz
   channels: number; // 1 = mono, 2 = stereo
@@ -136,6 +135,7 @@ export interface AudioExtractionConfig {
   // Processing settings
   maxFileSize: number; // Maximum video file size to process (bytes)
   workerUrl?: string; // Optional custom worker URL
+  signal?: AbortSignal; // Aborts the running ffmpeg command
 
   // Progress callback
   onProgress?: (progress: ExtractionProgress) => void;
@@ -145,7 +145,6 @@ export interface AudioExtractionConfig {
  * Default configuration for audio extraction
  */
 export const DEFAULT_EXTRACTION_CONFIG: AudioExtractionConfig = {
-  outputFormat: 'mp3',
   bitrate: 64, // 64kbps for good quality MP3 (Whisper works great with this)
   sampleRate: 16000, // 16kHz (Whisper's native rate)
   channels: 1, // Mono

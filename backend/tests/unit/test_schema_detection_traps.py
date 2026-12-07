@@ -92,9 +92,11 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # Eleven table-name questions (user_mfa, organization, ...) are answered from the table
     # list the runner already holds, so they are not catalog calls. v473-v478 each added
     # one constraint marker probe (data_safety.py), and v479 two (its review table's CHECK
-    # and speaker_profile.voice_state's), all asked of every schema.
-    assert len(head.calls) == 121
-    assert len(empty.calls) == 107
+    # and speaker_profile.voice_state's). v482 adds one (the playback profile CHECK), v483 two
+    # (its dropped columns) plus its saved-settings row where user_setting exists, and v484 one
+    # (media_file's asr_task CHECK).
+    assert len(head.calls) == 126
+    assert len(empty.calls) == 111
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

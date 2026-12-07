@@ -109,7 +109,7 @@ def matching_service(db_session, monkeypatch):
     )
     monkeypatch.setattr("app.services.opensearch_service.update_speaker_profile", lambda **kw: None)
 
-    service = sms.SpeakerMatchingService(db_session, embedding_service=None)
+    service = sms.SpeakerMatchingService(db_session)
     monkeypatch.setattr(service, "find_and_store_speaker_matches", lambda *a, **k: None)
     monkeypatch.setattr(service, "_propagate_profile_assignment", lambda *a, **k: None)
     monkeypatch.setattr(service, "_stored_profile_embeddings", stored, raising=False)

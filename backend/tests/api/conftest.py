@@ -125,20 +125,15 @@ def pipeline_stages(monkeypatch, db_session):
 
 @pytest.fixture
 def pipeline_env(monkeypatch):
-    """A full deployment whose users default to local Whisper and the native diarizer.
+    """A full deployment whose users default to local Whisper and the engine's diarizer.
 
-    Pins the ambient values the pipeline plan reads (``ASR_PROVIDER``, ``DEPLOYMENT_MODE``,
-    ``engine.diarizer_backend``) so a developer's ``.env`` cannot change a cell. Returns a
-    setter for the deployment mode.
+    Pins the ambient values the pipeline plan reads (``ASR_PROVIDER``, ``DEPLOYMENT_MODE``) so
+    a developer's ``.env`` cannot change a cell. Returns a setter for the deployment mode.
     """
     from app.core.config import settings
-    from app.transcription.config import TranscriptionConfig
 
     monkeypatch.setattr(settings, "ASR_PROVIDER", "local")
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "full")
-    monkeypatch.setattr(
-        TranscriptionConfig, "_resolve_diarizer_backend", staticmethod(lambda: "native")
-    )
 
     def _mode(mode: str) -> None:
         monkeypatch.setattr(settings, "DEPLOYMENT_MODE", mode)

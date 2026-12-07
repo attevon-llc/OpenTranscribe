@@ -41,6 +41,8 @@ from app.models.media import Task as TaskModel
 from app.services.pipeline_plan import ISSUE_MESSAGES
 from tests.unit._fake_liveness_redis import install_fake_redis
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 RECOVER_ALL = "/api/tasks/recover-stuck-tasks"
 RECOVER_TASK = "/api/tasks/system/recover-task"
 RETRY = "/api/tasks/retry"

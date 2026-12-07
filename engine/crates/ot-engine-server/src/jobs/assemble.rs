@@ -47,6 +47,7 @@ impl AssembleStage {
             p.asr_model.clone_from(model);
             p.asr_routing_reason.clone_from(&transcript.reason);
             p.word_timing.clone_from(&worked.word_timing);
+            p.asr_task = transcript.task.into();
         }
         p
     }

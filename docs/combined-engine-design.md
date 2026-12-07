@@ -41,7 +41,7 @@ backend/app/transcription/engine/
 ├── config.py            # EngineConfig — wraps TranscriptionConfig, adds engine-level settings
 ├── job.py               # JobSpec / PreprocessResult / RawInferenceResult / JobResult dataclasses
 ├── stages.py            # _GpuStage / _PreprocessStage / _GpuRawStage / _FinalizeStage
-├── audio_loader.py      # Shared-volume WAV read/write helpers
+├── audio_loader.py      # Shared-volume handoff WAV cleanup
 ├── progress.py          # ProgressCallback type + adapt_legacy() shim
 ├── metrics.py           # MetricsCollector — Redis-backed counters
 └── backends/

@@ -1,20 +1,21 @@
 """Audio-track extraction and its derived-cache keys (mixin of ``VideoProcessingService``).
 
-Split out of ``video_processing_service``. ``extract_audio`` opens no session of its own beyond
-``_media_filename``'s short one, which closes before the MinIO download and the ffmpeg run.
+Split out of ``video_processing_service``. The engine writes the audio file (``MediaService.Render``,
+an audio export) reading the original through a presigned URL, so nothing is downloaded here.
+``extract_audio`` opens no session of its own beyond ``_media_filename``'s short one, which closes
+before the engine call.
 """
 
-import json
 import logging
-import subprocess
 import tempfile
 from pathlib import Path
 
-from app.core.config import settings
+from app.engine_client import media as engine_media
+from app.engine_client.errors import EngineMediaError
+from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.minio_service import get_internal_presigned_url
 from app.services.video_processing_host import VideoProcessingHost
-from app.services.video_subtitle_burn import _run_ffmpeg
-from app.utils.audio_stream import audio_map_args
 
 logger = logging.getLogger(__name__)
 
@@ -23,92 +24,28 @@ class NoAudioTrackError(Exception):
     """Raised when a media file has no audio stream to extract."""
 
 
-# Map a source audio codec (from ffprobe) to a container extension + MIME type for
-# lossless stream-copy ("original" audio download). Unknown codecs fall back to MP3.
-_AUDIO_COPY_CONTAINERS: dict[str, tuple[str, str]] = {
-    "aac": ("m4a", "audio/mp4"),
-    "alac": ("m4a", "audio/mp4"),
+#: How long the engine may take to write one audio file.
+EXPORT_TIMEOUT_SECONDS = 3600.0
+
+#: ``audio_format`` of a cached ``mp3`` / ``wav`` file: its extension and MIME type. ``original``
+#: has no entry because the engine picks both from the source codec.
+_AUDIO_PRESETS: dict[str, tuple[str, str]] = {
     "mp3": ("mp3", "audio/mpeg"),
-    "opus": ("opus", "audio/opus"),
-    "vorbis": ("ogg", "audio/ogg"),
-    "flac": ("flac", "audio/flac"),
-    "ac3": ("ac3", "audio/ac3"),
-    "eac3": ("eac3", "audio/eac3"),
-    "pcm_s16le": ("wav", "audio/wav"),
-    "pcm_s24le": ("wav", "audio/wav"),
+    "wav": ("wav", "audio/wav"),
 }
 
-# Re-encode presets: audio_format -> (extension, mime, ffmpeg output codec args).
-_AUDIO_ENCODE_PRESETS: dict[str, tuple[str, str, list[str]]] = {
-    "mp3": ("mp3", "audio/mpeg", ["-c:a", "libmp3lame", "-q:a", "2"]),
-    "wav": ("wav", "audio/wav", ["-c:a", "pcm_s16le"]),
+#: The MIME type an ``original`` download was stored under to its extension (the cache key
+#: carries none).
+_CONTENT_TYPE_TO_EXT: dict[str, str] = {
+    "audio/mp4": "m4a",
+    "audio/mpeg": "mp3",
+    "audio/opus": "opus",
+    "audio/ogg": "ogg",
+    "audio/flac": "flac",
+    "audio/ac3": "ac3",
+    "audio/eac3": "eac3",
+    "audio/wav": "wav",
 }
-
-# Reverse map for recovering an "original" download's extension from the cached
-# object's stored content type (cache key carries no extension).
-_CONTENT_TYPE_TO_EXT: dict[str, str] = {ct: ext for ext, ct in _AUDIO_COPY_CONTAINERS.values()}
-_CONTENT_TYPE_TO_EXT.update({"audio/mpeg": "mp3", "audio/wav": "wav", "audio/mp4": "m4a"})
-
-
-def _probe_audio_codec(media_path: str) -> str | None:
-    """Return the codec name of the first audio stream, or None if there is none."""
-    import shutil
-
-    ffprobe_path = shutil.which("ffprobe")
-    if not ffprobe_path:
-        return None
-
-    cmd = [
-        ffprobe_path,
-        "-v",
-        "error",
-        "-select_streams",
-        "a:0",
-        "-show_entries",
-        "stream=codec_name",
-        "-of",
-        "json",
-        str(media_path),
-    ]
-    result = subprocess.run(  # noqa: S603 - validated path, internal input
-        cmd,  # nosec B603  argv list, no shell
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    if result.returncode != 0:
-        logger.warning(f"ffprobe failed for {media_path}: {result.stderr}")
-        return None
-
-    try:
-        streams = json.loads(result.stdout).get("streams", [])
-    except json.JSONDecodeError:
-        return None
-    if not streams:
-        return None
-    codec_name = streams[0].get("codec_name")
-    return str(codec_name) if codec_name else None
-
-
-def _build_audio_extract_command(
-    ffmpeg_path: str,
-    input_path: str,
-    output_path: str,
-    codec_args: list[str],
-    audio_stream_index: int | None = None,
-) -> list[str]:
-    """Build an ffmpeg command that strips video and writes an audio-only file."""
-    return [
-        ffmpeg_path,
-        "-i",
-        str(input_path),
-        *audio_map_args(audio_stream_index),
-        "-vn",
-        *codec_args,
-        "-y",
-        str(output_path),
-    ]
 
 
 class AudioExtractionMixin(VideoProcessingHost):
@@ -154,8 +91,8 @@ class AudioExtractionMixin(VideoProcessingHost):
         cache_key = self.audio_cache_key(file_id, original_filename, normalized)
         if not self.is_video_cached(cache_key):
             return None
-        if normalized in _AUDIO_ENCODE_PRESETS:
-            ext, content_type, _ = _AUDIO_ENCODE_PRESETS[normalized]
+        if normalized in _AUDIO_PRESETS:
+            ext, content_type = _AUDIO_PRESETS[normalized]
             return cache_key, ext, content_type
         # original: recover ext/content_type from the stored object metadata.
         try:
@@ -204,7 +141,7 @@ class AudioExtractionMixin(VideoProcessingHost):
 
         Raises:
             NoAudioTrackError: If the source has no audio stream.
-            Exception: On ffmpeg/streaming failures.
+            EngineError: The engine could not write the file.
         """
         original_filename = self._media_filename(file_id)
 
@@ -219,55 +156,27 @@ class AudioExtractionMixin(VideoProcessingHost):
             return cached
 
         cache_key = self.audio_cache_key(file_id, original_filename, normalized)
+        source = engine_media.presigned_source(
+            get_internal_presigned_url(original_object_name, expires=3600)
+        )
 
         with tempfile.TemporaryDirectory() as temp_dir:
-            temp_dir_path = Path(temp_dir)
-            original_path = temp_dir_path / "original_media"
-
-            self.minio_service.download_file(
-                object_name=original_object_name,
-                file_path=str(original_path),
-                bucket_name=settings.MEDIA_BUCKET_NAME,
-            )
-
-            # Resolve the output codec/extension. "original" stream-copies the source
-            # codec into a matching container; unknown codecs fall back to MP3.
-            if normalized == "original":
-                source_codec = _probe_audio_codec(str(original_path))
-                if source_codec is None:
-                    raise NoAudioTrackError("This file has no audio track to download.")
-                ext, content_type = _AUDIO_COPY_CONTAINERS.get(source_codec, ("mp3", "audio/mpeg"))
-                codec_args = (
-                    ["-c:a", "copy"]
-                    if source_codec in _AUDIO_COPY_CONTAINERS
-                    else ["-c:a", "libmp3lame", "-q:a", "2"]
-                )
-            else:
-                ext, content_type, codec_args = _AUDIO_ENCODE_PRESETS[normalized]
-
-            import shutil
-
-            ffmpeg_path = shutil.which("ffmpeg")
-            if not ffmpeg_path:
-                raise Exception("ffmpeg not found in system PATH")
-
-            output_path = temp_dir_path / f"audio.{ext}"
-            ffmpeg_cmd = _build_audio_extract_command(
-                ffmpeg_path,
-                str(original_path),
-                str(output_path),
-                codec_args,
-                self._media_audio_stream_index(file_id),
-            )
-
+            output_path = Path(temp_dir) / "audio"
             try:
-                _run_ffmpeg(ffmpeg_cmd, file_id)
-            except Exception as e:
-                # ffmpeg reports a missing audio stream via its output-stream check.
-                message = str(e).lower()
-                if "does not contain any stream" in message or "no audio" in message:
+                with open(output_path, "wb") as out:
+                    exported = engine_media.render_audio_export(
+                        source,
+                        out,
+                        audio_format=normalized,
+                        audio_stream_index=self._media_audio_stream_index(file_id),
+                        timeout_s=EXPORT_TIMEOUT_SECONDS,
+                    )
+            except EngineMediaError as e:
+                if e.user_message == NO_AUDIO_TRACKS_MESSAGE:
                     raise NoAudioTrackError("This file has no audio track to download.") from e
                 raise
 
-            self._upload_to_cache(output_path, cache_key, ext, content_type=content_type)
-            return cache_key, ext, content_type
+            self._upload_to_cache(
+                output_path, cache_key, exported.extension, content_type=exported.content_type
+            )
+            return cache_key, exported.extension, exported.content_type

@@ -59,15 +59,11 @@ for which providers return speakers.
 
 Any NVIDIA GPU with CUDA support and at least 6GB of VRAM; see [GPU Setup](./installation/gpu-setup.md) for the list and VRAM per model. AMD GPUs are not supported.
 
-### How do I get a HuggingFace token?
+### Do I need a HuggingFace account or token?
 
-Create a free account, make a read token, and accept the agreement for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1), the one required gated repo (other PyAnnote repos are optional). Then put the token in `.env` or in Settings. Step by step: [HuggingFace Setup](./installation/huggingface-setup.md).
+No. Every model the engine uses, including the speaker detection models, is ungated and pinned by sha256, so there is no token to create and no agreement to accept. `./scripts/download-models.sh` (run for you by the installer) fetches and verifies them. The speaker model files are CC-BY-4.0; attribution is in `NOTICE`.
 
-### Why do I need a HuggingFace token?
-
-The PyAnnote speaker diarization models are "gated" - they require accepting a user agreement before downloading. The token authenticates that you've accepted the terms. Both engines that detect speakers on your server (diar-native and the in-process PyAnnote engine) are built from those models.
-
-**Without a token:** Transcription works, but your server cannot load its speaker detection models, so speaker detection on this server fails with a message about the missing model access. Speaker detection by a cloud provider (pyannote.ai, or a transcription provider that returns speakers) does not need the token.
+`HUGGINGFACE_TOKEN` is read only by two optional operator overlays: `docker-compose.llm-test.yml` (gated vLLM models) and `docker-compose.embeddings.yml` (the TEI embedding servers).
 
 ### Why did the object store change in 0.6.0? Is my data safe?
 
@@ -259,7 +255,7 @@ Re-diarizing uses your **current** speaker-detection choice: pyannote.ai if you 
 
 ### How does cross-video speaker matching work?
 
-OpenTranscribe uses **GPU-accelerated speaker pre-clustering** to group similar voices across all your transcriptions. Voice embeddings (voiceprints) are computed on your server after speakers are detected, whoever detected them, and then clustered so the system can suggest matches when the same speaker appears in different recordings. This powers the cross-video speaker identification workflow.
+OpenTranscribe uses **speaker pre-clustering** (computed by the engine) to group similar voices across all your transcriptions. Voice embeddings (voiceprints) are computed on your server after speakers are detected, whoever detected them, and then clustered so the system can suggest matches when the same speaker appears in different recordings. This powers the cross-video speaker identification workflow.
 
 ### Can OpenTranscribe automatically tag my transcriptions?
 
@@ -328,10 +324,9 @@ See [GPU Setup](./installation/gpu-setup.md#troubleshooting): lower `BATCH_SIZE`
 ### Speaker diarization not working
 
 1. **Check your choice** under **Settings → Speaker Identification → Speaker Detection** (it may be **Off**), and check whether the file shows a refusal message (for example a model with no timestamps, or pyannote.ai chosen without a key)
-2. For detection on your server: **check the HuggingFace token** is set in `.env`
-3. **Accept the model agreement** for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
-4. **Check logs** for download errors: `./opentranscribe.sh logs celery-worker`
-5. **Re-download models** if corrupted
+2. For detection on your server: **check the engine is ready** (`./opentranscribe.sh status`) and its models are present: run `./scripts/download-models.sh` if they are not
+3. **Check logs**: `./opentranscribe.sh logs ot-engine`
+4. **Re-download models** if corrupted (`./scripts/download-models.sh` verifies each set against its pinned sha256)
 
 On a lite deployment there is no speaker detection on the server; choose a cloud model that returns speakers or pyannote.ai.
 
@@ -463,7 +458,7 @@ See [Architecture](./developer-guide/architecture.md) for details.
 ### What AI models does it use?
 
 - **Whisper (faster-whisper)** - Speech recognition, with word timestamps produced during transcription (no separate alignment model)
-- **PyAnnote community-1** - Speaker diarization, run by the diar-native engine or in-process PyAnnote
+- **pyannote community-1** - Speaker diarization, reimplemented in the Rust engine (`ot-engine`)
 - **WeSpeaker** - Voiceprints for cross-file speaker matching
 - **Wav2Vec2 gender/age classifier** - Optional speaker attribute detection
 - **Sentence Transformers** - Semantic search embeddings

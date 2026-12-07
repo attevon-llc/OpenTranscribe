@@ -25,6 +25,7 @@ FEATURES = [
     "media.align",
     "result.chunked",
     "result.waveform",
+    "speakers.cluster",
 ]
 
 
@@ -36,7 +37,8 @@ class FakeEngine(
     engine_pb2_grpc.MediaServiceServicer,
 ):
     """Scriptable: ``script(request, context)`` yields the events of a Submit,
-    ``embed_script(request, context)`` returns the reply of an ``Embed``, and
+    ``embed_script(request, context)`` returns the reply of an ``Embed``,
+    ``cluster_script(chunks, context)`` the reply of a ``Cluster`` (its received chunks), and
     ``pii_script`` / ``classify_script`` / ``rerank_script`` the replies of ``Text.DetectPii`` /
     ``Text.Classify`` / ``Text.Rerank``."""
 
@@ -55,6 +57,10 @@ class FakeEngine(
         )
         self.embed_requests: list[pb.EmbedRequest] = []
         self.embed_metadata: list[dict[str, str]] = []
+        self.cluster_script: Callable[..., pb.ClusterResponse] = lambda chunks, context: (
+            pb.ClusterResponse()
+        )
+        self.cluster_calls: list[list[pb.ClusterRequest]] = []
         self.features = list(FEATURES)
         self.loaded_models: list[str] = []
         self.pii_script: Callable[..., pb.DetectPiiResponse] = lambda request, context: (
@@ -100,6 +106,11 @@ class FakeEngine(
         self.embed_requests.append(request)
         self.embed_metadata.append(dict(context.invocation_metadata()))
         return self.embed_script(request, context)
+
+    def Cluster(self, request_iterator, context):  # noqa: N802 - generated servicer name
+        chunks = list(request_iterator)
+        self.cluster_calls.append(chunks)
+        return self.cluster_script(chunks, context)
 
     def Submit(self, request, context):  # noqa: N802 - generated servicer name
         self.requests.append(request)

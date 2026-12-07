@@ -306,8 +306,7 @@ def trigger_reembed_degraded(
     right (every admin in a single-tenant deployment, a ``super_admin`` otherwise).
 
     Checks the task's own lock before dispatching, rather than dispatching into a lock it
-    knows is already held — matches ``start_embedding_consistency_repair``'s shape in
-    ``admin.py``.
+    knows is already held.
     """
     ctx.bypass.require_deployment_scope("Re-embedding degraded files")
     from app.tasks.search_reembed_task import REEMBED_LOCK_KEY

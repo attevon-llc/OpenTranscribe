@@ -6,7 +6,7 @@ Follows the ``unit/test_dispatch.py`` fix-shape (backend/tests/CLAUDE.md): real
 out-of-process seams patched — the two ``session_scope`` import sites (this
 module opens its own session, and so does ``context.py``'s failure handler),
 MinIO (``download_temp_audio``), and outbound notifications. The actual model
-inference (``TranscriptionPipeline.process``) and the downstream
+inference (``Engine.process``) and the downstream
 speaker/DB-save step (``_process_and_save_critical``, owned by
 ``finalize.py`` — a different module) are mocked as the heavy/out-of-scope
 work; everything cpu_task.py itself does — status transitions, the
@@ -42,6 +42,16 @@ _SEND_ERROR = "app.tasks.transcription.notifications.send_error_notification"
 _SCHEDULE_RETRY = "app.services.task_recovery_service.TaskRecoveryService.schedule_file_retry"
 _DOWNLOAD_TEMP_AUDIO = "app.services.minio_service.download_temp_audio"
 _PROCESS_AND_SAVE = f"{_CPU_TASK}._process_and_save_critical"
+
+
+class _Result:
+    """What ``Engine.process`` returns: a ``JobResult`` the task reads as a pipeline dict."""
+
+    def __init__(self, payload):
+        self._payload = payload
+
+    def to_pipeline_dict(self):
+        return self._payload
 
 
 @contextmanager
@@ -128,17 +138,17 @@ class TestRunCpuTranscription:
         ctx = self._ctx(normal_user)
         captured = {}
 
-        class FakePipeline:
+        class FakeEngine:
             def __init__(self, config):
-                captured["config"] = config
+                captured["config"] = config.transcription_config
 
-            def process(self, audio_file_path, progress_callback=None, task_id=None):
-                captured["audio_file_path"] = audio_file_path
+            def process(self, job, progress_callback=None):
+                captured["audio_file_path"] = job.audio_path
                 if progress_callback:
                     progress_callback(0.5, "halfway")
-                return {"segments": [{"text": "hi", "words": []}], "language": "en"}
+                return _Result({"segments": [{"text": "hi", "words": []}], "language": "en"})
 
-        with patch("app.transcription.TranscriptionPipeline", FakePipeline):
+        with patch("app.transcription.Engine", FakeEngine):
             result = _run_cpu_transcription(
                 ctx,
                 "/fake/audio.wav",
@@ -163,14 +173,14 @@ class TestRunCpuTranscription:
         ctx = self._ctx(normal_user)
         captured = {}
 
-        class FakePipeline:
+        class FakeEngine:
             def __init__(self, config):
-                captured["config"] = config
+                captured["config"] = config.transcription_config
 
             def process(self, *a, **kw):
-                return {"segments": [{"text": "hi", "words": []}], "language": "en"}
+                return _Result({"segments": [{"text": "hi", "words": []}], "language": "en"})
 
-        with patch("app.transcription.TranscriptionPipeline", FakePipeline):
+        with patch("app.transcription.Engine", FakeEngine):
             result = _run_cpu_transcription(
                 ctx,
                 "/fake/audio.wav",
@@ -188,14 +198,14 @@ class TestRunCpuTranscription:
         ctx = self._ctx(normal_user)
         captured = {}
 
-        class FakePipeline:
+        class FakeEngine:
             def __init__(self, config):
-                captured["config"] = config
+                captured["config"] = config.transcription_config
 
             def process(self, *a, **kw):
-                return {"segments": []}
+                return _Result({"segments": []})
 
-        with patch("app.transcription.TranscriptionPipeline", FakePipeline):
+        with patch("app.transcription.Engine", FakeEngine):
             _run_cpu_transcription(
                 ctx,
                 "/fake/audio.wav",
@@ -211,14 +221,14 @@ class TestRunCpuTranscription:
         ctx = self._ctx(normal_user)
         sentinel = object()
 
-        class FakePipeline:
+        class FakeEngine:
             def __init__(self, config):
                 pass
 
             def process(self, *a, **kw):
-                return sentinel
+                return _Result(sentinel)
 
-        with patch("app.transcription.TranscriptionPipeline", FakePipeline):
+        with patch("app.transcription.Engine", FakeEngine):
             result = _run_cpu_transcription(
                 ctx, "/fake/audio.wav", source_language="en", translate_to_english=False
             )

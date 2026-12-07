@@ -1,19 +1,17 @@
-"""OpenTranscribe Engine — combined transcription + diarization pipeline.
+"""The Python side of a transcription: the CPU Whisper stage and an engine job's finalize.
 
 Public API:
-    Engine          — main entry point
-    EngineConfig    — configuration (wraps TranscriptionConfig)
-    JobSpec         — input spec for a single job
-    JobResult       — final output
-    PreprocessResult  — Stage 1 → Stage 2 handoff
-    RawInferenceResult — Stage 2 → Stage 3 handoff
+    Engine             — runs a stage
+    EngineConfig       — configuration (wraps TranscriptionConfig)
+    JobSpec            — input spec of a CPU job
+    JobResult          — final output
+    RawInferenceResult — engine job result -> CPU finalize handoff
 """
 
 from app.transcription.engine.config import EngineConfig
 from app.transcription.engine.engine import Engine
 from app.transcription.engine.job import JobResult
 from app.transcription.engine.job import JobSpec
-from app.transcription.engine.job import PreprocessResult
 from app.transcription.engine.job import RawInferenceResult
 
 __all__ = [
@@ -21,6 +19,5 @@ __all__ = [
     "EngineConfig",
     "JobSpec",
     "JobResult",
-    "PreprocessResult",
     "RawInferenceResult",
 ]

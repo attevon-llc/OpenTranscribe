@@ -77,7 +77,7 @@ def batch_process_speaker_matches() -> None:
     try:
         # Matching reads each speaker's stored voiceprint from OpenSearch; nothing is
         # extracted here, so no embedding model or engine call is needed.
-        matching_service = SpeakerMatchingService(db, None)
+        matching_service = SpeakerMatchingService(db)
 
         speakers, skipped_protected = speakers_to_match(db)
 

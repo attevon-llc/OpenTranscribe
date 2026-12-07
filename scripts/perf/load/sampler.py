@@ -53,8 +53,6 @@ QUEUES = (
     'utility',
     'cloud-asr',
     'cpu-transcribe',
-    'gpu-transcribe',
-    'gpu-diarize',
     'redaction',
     'engine',
     'voiceprint-upgrade',

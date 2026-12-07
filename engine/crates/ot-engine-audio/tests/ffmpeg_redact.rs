@@ -294,7 +294,7 @@ async fn audio_alone_comes_back_as_an_m4a_without_a_picture() {
     )
     .await
     .unwrap();
-    assert_eq!(info.major_brand.as_deref(), Some("M4A "));
+    assert_eq!(info.major_brand(), Some("M4A "));
     assert!(info.streams.iter().all(|s| s.kind == StreamKind::Audio));
 }
 

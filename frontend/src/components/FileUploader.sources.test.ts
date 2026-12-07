@@ -30,7 +30,6 @@ const mockUploadsStore = vi.hoisted(() => ({
 const mockExtractAndQueue = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 vi.mock('$lib/upload/bulkExtraction', () => ({
   extractAndQueue: mockExtractAndQueue,
-  startBulkExtraction: vi.fn(),
 }));
 
 vi.mock('$stores/uploads', () => ({ uploadsStore: mockUploadsStore }));

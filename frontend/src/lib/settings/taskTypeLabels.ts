@@ -17,8 +17,6 @@ export const TASK_TYPE_LABEL_KEYS: Record<string, string> = {
   attribute_migration: 'settings.statistics.taskType.attributeMigration',
   clustering: 'settings.statistics.taskType.speakerClustering',
   speaker_clustering: 'settings.statistics.taskType.speakerClustering',
-  combined_speaker_migration: 'settings.statistics.taskType.combinedSpeakerMigration',
-  embedding_consistency: 'settings.statistics.taskType.embeddingConsistency',
   migration: 'settings.statistics.taskType.migration',
   privacy_purge: 'settings.statistics.taskType.privacyPurge',
   rediarize: 'settings.statistics.taskType.rediarize',

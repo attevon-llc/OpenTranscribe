@@ -72,3 +72,53 @@ def test_detect_groups_time_window_splits_sessions():
 
 def test_generate_stitched_filename():
     assert multipart.generate_stitched_filename("meeting", ".mp4") == "meeting.mp4"
+
+
+def test_stitch_files_sends_the_parts_in_order_with_a_lowercase_container(
+    fake_media_engine, tmp_path
+):
+    out = tmp_path / "joined.MP4"
+
+    multipart.stitch_files(
+        ["/scratch/stitch/a.MP4", "/scratch/stitch/b.MP4"], str(out), extension=".MP4"
+    )
+
+    (request,) = fake_media_engine.requests
+    assert [p.scratch_path for p in request.parts] == [
+        "/scratch/stitch/a.MP4",
+        "/scratch/stitch/b.MP4",
+    ]
+    assert request.extension == "mp4"
+    assert out.read_bytes() == fake_media_engine.rendition
+
+
+def test_stitch_files_refuses_an_empty_group(fake_media_engine, tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="no parts"):
+        multipart.stitch_files([], str(tmp_path / "x.mp4"), extension=".mp4")
+    assert fake_media_engine.requests == []
+
+
+def test_stitch_part_path_lands_in_the_reserved_namespace(monkeypatch, tmp_path):
+    from app.core.scratch_paths import RESERVED_SCRATCH_NAMESPACES
+    from app.utils import scratch_volume
+
+    monkeypatch.setattr(scratch_volume, "SCRATCH_DIR", tmp_path)
+    monkeypatch.setattr(scratch_volume, "is_scratch_available", lambda: True)
+
+    path = scratch_volume.stitch_part_path(".M/P4")
+
+    assert path.parent == tmp_path / "stitch" and path.suffix == ".MP4"
+    assert "stitch" in RESERVED_SCRATCH_NAMESPACES
+
+
+def test_stitch_part_path_needs_the_shared_scratch_volume(monkeypatch):
+    import pytest
+
+    from app.utils import scratch_volume
+
+    monkeypatch.setattr(scratch_volume, "is_scratch_available", lambda: False)
+
+    with pytest.raises(RuntimeError, match="shared scratch volume"):
+        scratch_volume.stitch_part_path(".mp4")

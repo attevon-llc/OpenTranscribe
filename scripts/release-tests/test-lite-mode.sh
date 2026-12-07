@@ -371,18 +371,17 @@ phase_03_pin_and_layer_overlays() {
     # its `docker compose up` instead of going through `opentranscribe.sh start` (which pre-creates
     # and chowns them), so any missing one was created ROOT-owned by dockerd and the CPU worker's
     # speaker-attribute task died with PermissionError on ~/.cache/huggingface (v0.6.0 rehearsal).
-    mkdir -p "$model_cache_dir"/{huggingface,torch,nltk_data,password-blocklist,sentence-transformers,diar-native,engine}
+    mkdir -p "$model_cache_dir"/{huggingface,nltk_data,password-blocklist,engine}
 
     local shared_cache="$OT_SHARED_MODEL_CACHE"
     if [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
         # Repair the SHARED cache first — see the same call in test-fresh-install.sh.
-        mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
-            sentence-transformers engine
-        gr_log "seeding embedding/engine model cache from shared cache …"
-        mc_seed_cache "$shared_cache" "$model_cache_dir" sentence-transformers engine
+        mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" engine
+        gr_log "seeding engine model cache from shared cache …"
+        mc_seed_cache "$shared_cache" "$model_cache_dir" engine
         gr_ok "model cache seeded from $shared_cache"
     else
-        gr_warn "shared model cache not found at $shared_cache — first start will download the embedding model"
+        gr_warn "shared model cache not found at $shared_cache — the engine will not be ready until its models are provisioned"
     fi
 
     docker run --rm -v "$model_cache_dir:/m" busybox sh -c \

@@ -232,9 +232,8 @@ if os.environ.get("POSTGRES_PORT") in (None, "", "5432") and "POSTGRES_PORT" in 
 # `import torch` is not the freeze point — the first CUDA *call* is. Setting
 # CUDA_VISIBLE_DEVICES after even one `torch.cuda.is_available()` leaves
 # `is_available()` True while `device_count()` reads 0: an inconsistent state
-# WORSE than no guard, because `hardware_detection._detect_optimal_device` then
-# takes the cuda branch and calls `torch.cuda.set_device(0)` against a device
-# that doesn't exist. `pytest_configure` runs before torch is ever imported in
+# WORSE than no guard, because code then takes the cuda branch and calls
+# `torch.cuda.set_device(0)` against a device that doesn't exist. `pytest_configure` runs before torch is ever imported in
 # every invocation shape checked (fast suite, `-m gpu`, `-m integration`, an
 # e2e run via `import tests.conftest`).
 #
@@ -770,30 +769,32 @@ def _join_inflight_detector_probe():
 
 @pytest.fixture(autouse=True)
 def _clear_sidecar_readiness_cache():
-    """Isolate the diar-native readiness/liveness TTL caches between tests.
+    """Isolate the engine health probes' TTL caches between tests.
 
-    Same hazard as ``_clear_process_auth_cache`` above, for the same reason: ``_ready_cache``
-    and ``_status_cache`` in ``app.transcription.diar_sidecar_status`` are module-level dicts with
-    a multi-second TTL, so a verdict cached by one test is visible to every later test in the
-    same xdist worker. ``reset_readiness_cache()`` already existed but was called only by the
-    handful of tests that flip a server's state mid-test — everything else inherited whatever
-    the previous test left behind.
-
-    That is not theoretical. `TestOverlapMidJobFailureDegradesSafely::
-    test_release_and_fallback_happen_on_the_main_thread_after_transcription` failed a full
-    gate run on `manager.release_calls == 1` while passing in isolation AND in a 13,019-test
-    suite run of the same command — the signature of order-dependent state, not of a defect in
-    the code under test. The caches are keyed by URL, and the tests in that module stand up
-    real servers on `_free_port()` values that the OS is free to hand out again.
-
-    Clearing costs two dict `.clear()` calls per test. Leaving it uncleared costs a failure
-    that reproduces only under a particular test ordering, which is the most expensive kind.
+    ``_ready_cache`` and ``_status_cache`` in ``app.engine_client.health`` are module-level
+    dicts with a multi-second TTL, so a verdict cached by one test would be visible to every
+    later test in the same xdist worker. Clearing costs two dict ``.clear()`` calls per test.
     """
     from tests.state_resets import reset_readiness_cache
 
     reset_readiness_cache()
     yield
     reset_readiness_cache()
+
+
+@pytest.fixture
+def engine_deployed(monkeypatch, tmp_path):
+    """A deployment that runs ``ot-engine``: its internal secret file is mounted.
+
+    ``ot-engine`` is the only local GPU runtime, so dispatching a local GPU transcription needs
+    one (``engine_registered()``); without it dispatch refuses with 409
+    ``asr_family_unavailable``. Opt in with ``pytestmark = pytest.mark.usefixtures(...)``; the
+    default test environment has no engine so the refusal paths stay reachable.
+    """
+    secret = tmp_path / "ot_engine_internal_secret"
+    secret.write_text("test-engine-secret\n", encoding="utf-8")
+    monkeypatch.setenv("OT_ENGINE_INTERNAL_SECRET_FILE", str(secret))
+    return secret
 
 
 #: The DDL isolation lock is defined in `tests/db_locks.py` so that this fixture and the

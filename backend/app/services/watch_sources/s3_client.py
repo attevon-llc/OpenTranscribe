@@ -18,6 +18,7 @@ from botocore.exceptions import ClientError
 
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
+from app.utils.bounded_transfer import TransferBudget
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
 logger = logging.getLogger(__name__)
@@ -123,7 +124,7 @@ class S3WatchClient(BaseWatchSourceClient):
                 )
         return results
 
-    def download_file(self, remote_path: str, local_path: str) -> int:
+    def download_file(self, remote_path: str, local_path: str, max_bytes: int | None = None) -> int:
         client = self._client()
         # Resume: skip download if a correctly-sized temp already exists.
         expected = None
@@ -132,10 +133,15 @@ class S3WatchClient(BaseWatchSourceClient):
             expected = int(head.get("ContentLength", 0))
         except (BotoCoreError, ClientError, ValueError):
             logger.debug("head_object failed for %s", remote_path, exc_info=True)
+        # boto3's download_file is not a byte stream we can count, so the bound is the size S3
+        # states before the transfer and the size on disk after it.
+        budget = TransferBudget(max_bytes)
+        budget.check_declared(expected)
         if expected and os.path.exists(local_path) and os.path.getsize(local_path) == expected:
             return expected
         client.download_file(self._bucket, remote_path, local_path)
         size = os.path.getsize(local_path)
+        budget.check_declared(size)
         if expected and size != expected:
             raise RuntimeError(f"S3 download size mismatch ({size} != {expected})")
         return size

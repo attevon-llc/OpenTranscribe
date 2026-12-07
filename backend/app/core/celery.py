@@ -11,9 +11,7 @@ from celery.signals import before_task_publish
 from celery.signals import setup_logging
 from celery.signals import task_postrun
 from celery.signals import task_prerun
-from celery.signals import worker_process_shutdown
 from celery.signals import worker_ready
-from celery.signals import worker_shutdown
 from celery.signals import worker_shutting_down
 
 from app.core import celery_worker_lifecycle
@@ -221,7 +219,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.telemetry",
         "app.tasks.thumbnail",
         "app.tasks.thumbnail_migration",
-        "app.tasks.embedding_migration_v4",
         "app.tasks.embedding_migration_v4_finalize",
         "app.tasks.imohash_recompute",
         "app.tasks.watch_source_tasks",
@@ -232,9 +229,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.speaker_clustering",
         "app.tasks.auto_labeling",
         "app.tasks.speaker_attribute_migration_task",
-        "app.tasks.combined_speaker_analysis_task",
-        "app.tasks.speaker_embedding_consistency",
-        "app.tasks.embedding_consistency_repair",
         "app.tasks.voiceprint_upgrade.step",
         "app.tasks.recovery_tasks",
         "app.tasks.backup_tasks",
@@ -290,7 +284,7 @@ celery_app.conf.update(
     # truncate real work — and getting per-task overrides wrong on even one long task
     # silently kills valid jobs. A 3 h ceiling still converts "wedged forever" into
     # "recovered in 3 h", which is the actual failure this addresses. Tasks needing more
-    # override per-task (see combined_speaker_analysis_task for the pattern).
+    # override per-task with ``soft_time_limit``/``time_limit`` on the task.
     #
     # Kept under visibility_timeout (6 h) so a timeout kill happens before redelivery,
     # not after — otherwise the two mechanisms would fight and duplicate work.
@@ -628,52 +622,21 @@ def close_session_after_task(**kwargs):
     set_request_id("")
 
 
-# Graceful GPU worker shutdown (issue #782). Logic lives in app.core.worker_shutdown, not
-# here, so it stays unit-testable without importing this module (and therefore torch) at
-# all. These three shims are intentionally thin — the same shape preload_models() already
-# uses toward ModelManager.
+# Cooperative stand-down on shutdown (issues #782, #809). Logic lives in
+# app.core.worker_shutdown so it stays unit-testable without importing celery.
 @worker_shutting_down.connect
 def arm_worker_shutdown_flag(**kwargs):
     """Mark that a shutdown signal has arrived.
 
     ⚠️ Fires INSIDE celery's signal handler, in the MainProcess, BEFORE the task pool has
-    drained the in-flight task — releasing a model here would free VRAM (and tear down the
-    CUDA context) under a live CUDA kernel. Delegates to
-    ``app.core.worker_shutdown.mark_shutting_down()``, which does nothing but set a flag.
-    Do not add anything else to this handler.
+    drained the in-flight task. Delegates to ``app.core.worker_shutdown.mark_shutting_down()``,
+    which does nothing but set a flag the cooperative checkpoints read. Do not add anything
+    else to this handler.
     """
     from app.core.worker_shutdown import mark_shutting_down
 
     mark_shutting_down()
 
 
-@worker_shutdown.connect
-def release_gpu_resources_on_worker_shutdown(**kwargs):
-    """Release the transcriber, diarizer, PII pool, and CUDA context before the worker
-    process exits.
-
-    Fires in the MainProcess AFTER ``_shutdown(warm=True)`` has joined the pool, so no
-    task is still running — this is what makes releasing models here safe. See
-    ``app.core.worker_shutdown.release_worker_resources`` for the release order and why
-    each step is gated on ``sys.modules`` rather than an import.
-    """
-    from app.core.worker_shutdown import release_worker_resources
-
-    release_worker_resources()
-
-
 # Issue #1161: per-task counters and run times, served on WORKER_METRICS_PORT when set.
 worker_metrics.connect_signals()
-
-
-@worker_process_shutdown.connect
-def release_embedding_cache_on_process_shutdown(**kwargs):
-    """Per-forked-child cleanup at reap time.
-
-    Only ``celery-embedding-worker`` (the sole PREFORK service that populates the
-    embedding cache) has anything to release here — every other prefork child's copy is
-    always empty, and the GPU/redaction threads-pool workers never fork at all.
-    """
-    from app.core.worker_shutdown import release_embedding_cache_only
-
-    release_embedding_cache_only()

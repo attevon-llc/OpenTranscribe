@@ -1,10 +1,13 @@
 """Which Whisper model each worker has actually loaded (#1246).
 
-``/asr-settings/local-model/set`` only writes the database; a running worker keeps the model it
-pinned at start. After ``/restart`` the Settings page needs to know when the new model is
-really serving, and the only truthful source is the worker itself. So a Whisper worker records
-what it loaded, in Redis, the moment it has pinned it (``core/celery_worker_lifecycle.py:preload_models``), and
-``GET /asr-settings/local-model/active`` reads those records.
+⚠️ v0.8.0: NOTHING WRITES these records any more. The writer ran in the Python GPU worker's
+model preload, which is gone (``ot-engine`` loads models per job, so a model switch needs no
+restart). This reader and the ``/restart`` confirmation flow built on it are left for the
+follow-up that removes that flow; until then ``read_loaded_models`` returns what older
+workers left behind, or nothing.
+
+``/asr-settings/local-model/set`` only writes the database. ``GET
+/asr-settings/local-model/active`` reads the records below.
 
 Activation semantics, verified against celery 5.6.3 (see ``tests`` and the plan):
 
@@ -30,8 +33,6 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 
 from redis.exceptions import RedisError
@@ -41,25 +42,6 @@ logger = logging.getLogger(__name__)
 KEY_PREFIX = "asr:worker_model:"
 REPORT_TTL_SECONDS = 7 * 24 * 3600
 SCAN_COUNT = 100
-
-
-def report_loaded_model(hostname: str, model_name: str, redis_client: Any = None) -> None:
-    """Record that ``hostname`` has loaded ``model_name``. Never raises.
-
-    Args:
-        hostname: The worker's full Celery node name, e.g. ``gpu-transcription@abc123``.
-        model_name: The model the worker pinned.
-        redis_client: Override for tests; defaults to the time-bounded application Redis client.
-    """
-    payload = json.dumps({"model": model_name, "ready_at": datetime.now(UTC).isoformat()})
-    try:
-        if redis_client is None:
-            from app.core.redis import get_probe_redis
-
-            redis_client = get_probe_redis()
-        redis_client.set(f"{KEY_PREFIX}{hostname}", payload, ex=REPORT_TTL_SECONDS)
-    except RedisError:
-        logger.warning("Could not record the loaded model", exc_info=True)
 
 
 def read_loaded_models(redis_client: Any = None) -> list[dict[str, str]]:

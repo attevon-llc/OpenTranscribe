@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from app.core.config import settings
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
+from app.utils.bounded_transfer import TransferBudget
 
 if TYPE_CHECKING:
     from app.models.watch_source import WatchSource
@@ -110,7 +111,7 @@ class LocalWatchClient(BaseWatchSourceClient):
                 continue
         return results
 
-    def download_file(self, remote_path: str, local_path: str) -> int:
+    def download_file(self, remote_path: str, local_path: str, max_bytes: int | None = None) -> int:
         """No-op copy for local sources — the file is read in place.
 
         ``remote_path`` IS a local path; we validate it stays within the root
@@ -119,7 +120,9 @@ class LocalWatchClient(BaseWatchSourceClient):
         src = Path(remote_path)
         if not self._is_within_root(src, self.root):
             raise ValueError(f"Refusing to read path outside watch root: {remote_path}")
-        return src.stat().st_size
+        size = src.stat().st_size
+        TransferBudget(max_bytes).check_declared(size)
+        return size
 
     def upload_file(self, local_path: str, remote_path: str) -> bool:
         dest = Path(remote_path)

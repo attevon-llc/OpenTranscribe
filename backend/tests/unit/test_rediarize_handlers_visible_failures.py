@@ -32,7 +32,9 @@ class _ReachedOriginalFallbackError(Exception):
     pass
 
 
-def test_temp_wav_fetch_outage_falls_back_to_the_original_with_a_traceback(monkeypatch, caplog):
+def test_temp_wav_fetch_outage_falls_back_to_the_engine_decode_with_a_traceback(
+    monkeypatch, caplog
+):
     from app.utils import scratch_volume
 
     monkeypatch.setattr(scratch_volume, "is_scratch_available", lambda: False)
@@ -41,14 +43,18 @@ def test_temp_wav_fetch_outage_falls_back_to_the_original_with_a_traceback(monke
     def _down(file_uuid, path):
         raise OSError("minio unreachable")
 
-    def _original(path):
+    def _original(url, path, **_kwargs):
         raise _ReachedOriginalFallbackError
 
+    from app.services import minio_service
+    from app.tasks.transcription import audio_processor
+
     monkeypatch.setattr(rediarize_task, "download_temp_audio", _down)
-    monkeypatch.setattr(rediarize_task, "download_file", _original)
+    monkeypatch.setattr(minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url")
+    monkeypatch.setattr(audio_processor, "write_wav", _original)
     with caplog.at_level(logging.WARNING, logger=rediarize_task.logger.name):
         with pytest.raises(_ReachedOriginalFallbackError):
-            rediarize_task._prepare_audio("a/b.mp4", "video/mp4", "b.mp4", file_uuid="u-1")
+            rediarize_task._prepare_audio("a/b.mp4", file_uuid="u-1")
     assert _traceback_logged(caplog, "temp WAV fetch failed")
 
 

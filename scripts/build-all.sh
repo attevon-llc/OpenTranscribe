@@ -150,25 +150,6 @@ preflight_checks() {
     fi
     print_success "Logged into Docker Hub as: $(docker info | grep Username | awk '{print $2}')"
 
-    # Check for HuggingFace token (needed for offline package)
-    if [ -z "${HUGGINGFACE_TOKEN:-}" ]; then
-        # Try to load from .env
-        if [ -f "${PROJECT_ROOT}/.env" ]; then
-            # python-dotenv, not grep/cut/tr (issue #590) -- the old chain silently
-            # corrupted a token line carrying a trailing `  # comment`.
-            HUGGINGFACE_TOKEN=$(python3 "${SCRIPT_DIR}/lib/env_reader.py" "${PROJECT_ROOT}/.env" HUGGINGFACE_TOKEN)
-            export HUGGINGFACE_TOKEN
-        fi
-
-        if [ -z "${HUGGINGFACE_TOKEN:-}" ]; then
-            print_error "HUGGINGFACE_TOKEN not set and not found in .env file"
-            print_info "Get your token at: https://huggingface.co/settings/tokens"
-            print_info "Set it: export HUGGINGFACE_TOKEN=your_token_here"
-            exit 1
-        fi
-    fi
-    print_success "HuggingFace token configured"
-
     # Check disk space (need at least 100GB free for the full build)
     local available_space
     available_space=$(df -BG "$PROJECT_ROOT" | tail -1 | awk '{print $4}' | sed 's/G//')
@@ -252,9 +233,6 @@ build_offline_package() {
     echo ""
 
     cd "$PROJECT_ROOT"
-
-    # Export HUGGINGFACE_TOKEN for the script
-    export HUGGINGFACE_TOKEN
 
     # Run offline package builder
     if ! "${SCRIPT_DIR}/build-offline-package.sh" "$VERSION"; then
@@ -394,7 +372,7 @@ interactive_setup() {
     echo ""
 
     # Step 1: Check Docker login
-    echo -e "${BLUE}[1/4] Checking Docker login...${NC}"
+    echo -e "${BLUE}[1/3] Checking Docker login...${NC}"
     # `grep -c ... -eq 0`, never `! ... | grep -q` — see check_prerequisites above for the
     # measured reason (SIGPIPE + pipefail turns a MATCH into a non-match).
     if [ "$(docker info | grep -c "Username")" -eq 0 ]; then
@@ -405,28 +383,8 @@ interactive_setup() {
     echo -e "${GREEN}✅ Docker logged in as: $(docker info | grep Username | awk '{print $2}')${NC}"
     echo ""
 
-    # Step 2: Check HuggingFace token
-    echo -e "${BLUE}[2/4] Checking HuggingFace token...${NC}"
-    if [ -z "${HUGGINGFACE_TOKEN:-}" ]; then
-        if [ -f "${PROJECT_ROOT}/.env" ]; then
-            # python-dotenv, not grep/cut/tr (issue #590) -- the old chain silently
-            # corrupted a token line carrying a trailing `  # comment`.
-            HUGGINGFACE_TOKEN=$(python3 "${SCRIPT_DIR}/lib/env_reader.py" "${PROJECT_ROOT}/.env" HUGGINGFACE_TOKEN)
-            export HUGGINGFACE_TOKEN
-        fi
-    fi
-
-    if [ -z "${HUGGINGFACE_TOKEN:-}" ]; then
-        echo -e "${RED}❌ HUGGINGFACE_TOKEN not set${NC}"
-        echo "Get your token at: https://huggingface.co/settings/tokens"
-        echo "Then run: export HUGGINGFACE_TOKEN=hf_your_token_here"
-        exit 1
-    fi
-    echo -e "${GREEN}✅ HuggingFace token configured${NC}"
-    echo ""
-
-    # Step 3: Check disk space
-    echo -e "${BLUE}[3/4] Checking disk space...${NC}"
+    # Step 2: Check disk space
+    echo -e "${BLUE}[2/3] Checking disk space...${NC}"
     local available_space
     available_space=$(df -BG "$PROJECT_ROOT" | tail -1 | awk '{print $4}' | sed 's/G//')
     if [ "$available_space" -lt 100 ]; then
@@ -442,8 +400,8 @@ interactive_setup() {
     fi
     echo ""
 
-    # Step 4: Version configuration
-    echo -e "${BLUE}[4/4] Version configuration...${NC}"
+    # Step 3: Version configuration
+    echo -e "${BLUE}[3/3] Version configuration...${NC}"
     local git_commit
     git_commit=$(git rev-parse --short HEAD)
     echo "Current git commit: ${git_commit}"
@@ -465,7 +423,6 @@ interactive_setup() {
     echo "=================================================="
     echo "Version:               $VERSION"
     echo "Docker Hub User:       $(docker info | grep Username | awk '{print $2}')"
-    echo "HuggingFace Token:     Set ✅"
     echo "Disk Space:            ${available_space}GB"
     echo "Estimated Time:        2-3 hours"
     echo ""

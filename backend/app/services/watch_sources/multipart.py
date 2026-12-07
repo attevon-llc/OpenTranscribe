@@ -1,27 +1,25 @@
-"""Multi-part split-recording detection and ffmpeg stitching.
+"""Multi-part split-recording detection and engine stitching.
 
 Dropped VTC/podcast connections produce recordings split as ``name_P001.ext``,
 ``name_P002.ext`` … This module groups such parts (by base name + extension,
-within a time window), and stitches them with ffmpeg — stream-copy when the
+within a time window), and stitches them in the engine — stream-copy when the
 parts share codec/params, re-encode otherwise. It never invents content: a lone
 part imports as a normal standalone file.
 """
 
 from __future__ import annotations
 
-import contextlib
-import json
 import logging
-import os
 import re
-import subprocess
-import tempfile
 from dataclasses import dataclass
 from dataclasses import field
 
+from app.engine_client import media as engine_media
 from app.services.watch_sources.base import RemoteFileInfo
 
 logger = logging.getLogger(__name__)
+
+_STITCH_TIMEOUT_S = 3600.0
 
 
 @dataclass
@@ -119,97 +117,27 @@ def generate_stitched_filename(base_name: str, extension: str) -> str:
     return f"{base_name}{extension}"
 
 
-def _probe_stream_signature(path: str) -> tuple[str, str] | None:
-    """Return ``(video_codec_or_'', audio_codec_or_'')`` via ffprobe, or None."""
-    try:
-        out = subprocess.run(  # noqa: S603 - argv list, no shell  # nosec B603
-            [  # noqa: S607 - tool resolved from PATH inside the image
-                "ffprobe",
-                "-v",
-                "error",
-                "-show_entries",
-                "stream=codec_type,codec_name,width,height,sample_rate",
-                "-of",
-                "json",
-                path,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-        )
-        data = json.loads(out.stdout)
-        vcodec = ""
-        acodec = ""
-        for s in data.get("streams", []):
-            if s.get("codec_type") == "video" and not vcodec:
-                vcodec = f"{s.get('codec_name')}:{s.get('width')}x{s.get('height')}"
-            elif s.get("codec_type") == "audio" and not acodec:
-                acodec = f"{s.get('codec_name')}:{s.get('sample_rate')}"
-        return vcodec, acodec
-    except (subprocess.SubprocessError, json.JSONDecodeError, OSError) as e:
-        logger.warning("ffprobe failed for %s: %s", path, e)
-        return None
+def stitch_files(scratch_parts: list[str], output_path: str, *, extension: str) -> None:
+    """Join the ordered ``scratch_parts`` into ``output_path`` through the engine.
 
+    The engine picks stream-copy or a libx264/AAC re-encode from the parts' first video and
+    audio streams, writes the concat list itself and refuses a path with a line break.
 
-def _compatible(paths: list[str]) -> bool:
-    """True when all parts share codec/params (stream-copy concat is safe)."""
-    sigs = [_probe_stream_signature(p) for p in paths]
-    if any(s is None for s in sigs):
-        return False
-    return len(set(sigs)) == 1
+    Args:
+        scratch_parts: Part paths on the shared scratch volume, in playing order.
+        output_path: Where the joined file is written.
+        extension: The result's extension with its dot; the engine picks the container.
 
-
-def stitch_files(local_paths: list[str], output_path: str) -> bool:
-    """Concatenate ordered ``local_paths`` into ``output_path`` with ffmpeg.
-
-    Stream-copies when the parts are codec-compatible (fast, lossless); otherwise
-    re-encodes to H.264/AAC. Returns True on a non-empty output.
+    Raises:
+        ValueError: ``scratch_parts`` is empty.
+        EngineError: The engine failed or refused the join.
     """
-    if not local_paths:
-        return False
-
-    compatible = _compatible(local_paths)
-
-    # ffmpeg concat demuxer needs a list file with absolute, escaped paths.
-    #
-    # The list format is line-oriented and has NO escape for a newline, so a path
-    # containing one would terminate its `file '...'` directive early and let the
-    # remainder be parsed as further directives — arbitrary extra inputs chosen by
-    # whoever named the file. Watch-source names come from a remote listing (SMB/S3),
-    # so they are untrusted. Refuse rather than attempt to escape (issue #284 low/QW).
-    absolute_paths = [os.path.abspath(p) for p in local_paths]
-    for path in absolute_paths:
-        if "\n" in path or "\r" in path:
-            logger.error("Refusing to stitch: path contains a newline: %r", path)
-            return False
-
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as listf:
-        for path in absolute_paths:
-            escaped = path.replace("'", "'\\''")
-            listf.write(f"file '{escaped}'\n")
-        list_path = listf.name
-
-    try:
-        cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path]
-        if compatible:
-            cmd += ["-c", "copy"]
-        else:
-            logger.info("Multipart parts not codec-compatible — re-encoding")
-            cmd += ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac"]
-        cmd.append(output_path)
-
-        subprocess.run(cmd, capture_output=True, text=True, timeout=3600, check=True)  # noqa: S603 - argv list, no shell  # nosec B603
-        ok = os.path.exists(output_path) and os.path.getsize(output_path) > 0
-        if not ok:
-            logger.error("Stitched output missing or empty: %s", output_path)
-        return ok
-    except subprocess.CalledProcessError as e:
-        logger.error("ffmpeg stitch failed: %s", e.stderr[-500:] if e.stderr else e)
-        return False
-    except (subprocess.SubprocessError, OSError) as e:
-        logger.error("ffmpeg stitch error: %s", e)
-        return False
-    finally:
-        with contextlib.suppress(OSError):
-            os.remove(list_path)
+    if not scratch_parts:
+        raise ValueError("no parts to stitch")
+    container = extension.lstrip(".").lower()
+    with open(output_path, "wb") as out:
+        written = engine_media.stitch(
+            scratch_parts, out, extension=container, timeout_s=_STITCH_TIMEOUT_S
+        )
+    if written <= 0:
+        raise RuntimeError("the engine returned an empty stitched file")

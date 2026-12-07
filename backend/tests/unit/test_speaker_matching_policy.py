@@ -66,7 +66,7 @@ def test_matching_a_voiceprint_to_known_speakers_reads_the_index_only_when_allow
 ):
     org = make_org(db_session, voiceprints=allowed)
 
-    result = SpeakerMatchingService(db_session, None).match_speaker_to_known_speakers(
+    result = SpeakerMatchingService(db_session).match_speaker_to_known_speakers(
         VOICE, normal_user.id, organization_id=org.id
     )
 
@@ -80,7 +80,7 @@ def test_matching_to_profiles_runs_the_profile_knn_only_when_allowed(
 ):
     org = make_org(db_session, voiceprints=allowed)
 
-    SpeakerMatchingService(db_session, None).match_speaker_to_profiles(
+    SpeakerMatchingService(db_session).match_speaker_to_profiles(
         VOICE, normal_user.id, organization_id=org.id
     )
 
@@ -94,7 +94,7 @@ def test_storing_speaker_matches_reads_the_index_only_when_allowed(
     org = make_org(db_session, voiceprints=allowed)
     speaker = make_speaker(db_session, normal_user, file_in(db_session, normal_user, org))
 
-    found = SpeakerMatchingService(db_session, None).find_and_store_speaker_matches(
+    found = SpeakerMatchingService(db_session).find_and_store_speaker_matches(
         speaker.id, VOICE, normal_user.id, organization_id=org.id
     )
 
@@ -117,7 +117,7 @@ def test_a_files_native_voiceprints_are_matched_and_stored_only_when_allowed(
 
     monkeypatch.setattr(SpeakerMatchingService, "_process_single_speaker", process_single)
 
-    results = SpeakerMatchingService(db_session, None).process_speaker_embeddings_native(
+    results = SpeakerMatchingService(db_session).process_speaker_embeddings_native(
         media_file.id, normal_user.id, {speaker.id: VOICE}
     )
 
@@ -140,7 +140,7 @@ def test_a_single_speakers_voiceprint_is_never_stored_when_off(
         lambda self, spk, emb, uid, fid, **kw: _note(stored, spk.id, {"stored": True}),
     )
 
-    result = SpeakerMatchingService(db_session, None)._process_single_speaker(
+    result = SpeakerMatchingService(db_session)._process_single_speaker(
         speaker.id, [VOICE], normal_user.id, media_file.id, organization_id=org.id
     )
 
@@ -168,7 +168,7 @@ def test_profile_assignment_is_propagated_to_look_alike_speakers_only_when_allow
         staticmethod(lambda **kwargs: _note(searches, 1, [])),
     )
 
-    SpeakerMatchingService(db_session, None)._propagate_profile_assignment(
+    SpeakerMatchingService(db_session)._propagate_profile_assignment(
         matched_speaker_id=1, profile_id=profile.id, user_id=normal_user.id
     )
 

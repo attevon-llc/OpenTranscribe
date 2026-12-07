@@ -11,25 +11,20 @@ extend_exclude = ["venv", "tests"]
 [tool.deptry.package_module_name_map]
 # deptry maps package -> module through installed metadata and falls back to the package
 # name when the package is not installed (the pre-commit hook env installs only deptry), so
-# every package whose import name differs is listed here. pyannote.audio is a git URL that
-# deptry's requirements parser skips; its `pyannote` namespace is claimed by pyannote-core.
+# every package whose import name differs is listed here.
 python-multipart = "multipart"
 opensearch-py = "opensearchpy"
 python-docx = "docx"
 smbprotocol = ["smbclient", "smbprotocol"]
-pyannote-core = "pyannote"
 python3-saml = "onelogin"
 fpdf2 = "fpdf"
 speechmatics-batch = "speechmatics"
-ffmpeg-python = "ffmpeg"
 python-dotenv = "dotenv"
 deepgram-sdk = "deepgram"
 azure-cognitiveservices-speech = "azure"
 google-cloud-speech = "google"
 python-json-logger = "pythonjsonlogger"
 fonttools = "fontTools"
-pyexiftool = "exiftool"
-"pyannote.audio" = "pyannote"
 grpcio = "grpc"  # the generated engine stubs (app/engine_client/_gen/engine_pb2_grpc.py) import grpc
 grpcio-status = "grpc_status"  # app/engine_client/errors.py reads the engine's rich error details
 
@@ -44,22 +39,12 @@ DEP002 = [
   "google-auth",  # via google-api-core
   "googleapis-common-protos",  # via google-api-core
   "protobuf",  # via google-api-core, opensearch-protobufs
-  "sentence-transformers",  # no module in backend/app imports it since engine default-on (cbf6de369) moved embeddings to the engine; still pinned in requirements, -lite, -ci and the image caches, so dropping it is a packaging decision for the release owner (v0.8.0 TODO)
-  "transformers",  # transitive pin of sentence-transformers, whisperx and pyannote (hub 1.x pair, issue #1002); nothing in app/ imports it since RF-R3
-  "pyannote.audio",  # git-pinned fork loaded by the diarization engine; lazy imports under `pyannote`
-  "pyannote-metrics",  # via pyannote.audio
-  "pyannote-pipeline",  # via pyannote.audio
-  "whisperx",  # installed --no-deps from requirements-nodeps.txt; no module imports it since the downloader's whisperx group went (still pinned: a packaging decision for the release owner, v0.8.0 TODO)
   "python-multipart",  # FastAPI form/upload parsing imports it at request time (module name `multipart`)
   "uharfbuzz",  # optional text-shaping backend loaded by fpdf2 for transcript PDFs
   "bcrypt",  # passlib bcrypt backend, selected by scheme name at runtime; pinned <5 (see requirements.txt)
   "email-validator",  # pydantic EmailStr backend, imported by pydantic itself
   "flower",  # Celery monitoring UI started as `celery flower` by the compose flower service
-  "onnxruntime-gpu",  # ONNX provider for pyannote/diarization, loaded by name; scripts/ import onnxruntime
-  "onnxruntime",  # CPU fallback of onnxruntime-gpu on non-linux/non-x86_64 hosts
-  "onnxscript",  # ONNX export tooling invoked from app/transcription/native_provision.py
-  "onnxslim",  # ONNX export tooling invoked from app/transcription/native_provision.py
-  "onnxconverter-common",  # ONNX export tooling invoked from app/transcription/native_provision.py
+  "onnxruntime",  # faster-whisper's Silero VAD (faster-whisper is installed --no-deps)
   "brotli",  # yt-dlp[default] extra (content-encoding decode)
   "pycryptodomex",  # yt-dlp[default] extra (HLS AES decryption)
   "httptools",  # uvicorn[standard] extra, picked by uvicorn at startup
@@ -68,28 +53,20 @@ DEP002 = [
   # transitive version pins (issue #492); `Required-by` shown
   "websockets",  # via rb=[assemblyai, deepgram-sdk
   "amqp",  # via rb=[kombu
-  "torchcodec",  # via rb=[pyannote-audio, whisperx
-  "ctranslate2",  # via rb=[faster-whisper, whisperx
+  "ctranslate2",  # via rb=[faster-whisper
   "av",  # via rb=[faster-whisper
-  "tokenizers",  # via rb=[faster-whisper, sentence-transformers, transformers
-  "tqdm",  # via rb=[bert-score, faster-whisper, huggingface_hub, lightning, nltk, optuna, pyannote-pipeline, pytorch-lightning, pytorch-metric-learning, sentence-transformers, transformers
-  "filelock",  # via rb=[huggingface_hub, pyannote-pipeline, python-discovery, torch, virtualenv
-  "fsspec",  # via rb=[huggingface_hub, lightning, pytorch-lightning, torch
+  "tokenizers",  # via rb=[faster-whisper
+  "tqdm",  # via rb=[faster-whisper, huggingface_hub, nltk
+  "filelock",  # via rb=[huggingface_hub, python-discovery, virtualenv
+  "fsspec",  # via rb=[huggingface_hub
   "multidict",  # via rb=[aiohttp, yarl
-  "pandas",  # via rb=[bert-score, pyannote-core, pyannote-database, pyannote-metrics, whisperx
-  "onnx",  # via rb=[onnx-ir, onnxconverter-common, onnxscript, onnxslim
-  "omegaconf",  # via rb=[whisperx
-  "sentencepiece",  # no longer required by an app dependency (gliner left in v0.8.0 RF-R1); held for the Python reranker/gender models until RF-R2/RF-R3 remove it with transformers
-  "cuda-pathfinder",  # via rb=[cuda-bindings
   "annotated-doc",  # via rb=[fastapi, typer
   "markdown-it-py",  # via rb=[mdit-py-plugins, rich, textual
-  "pyannote-database",  # via rb=[pyannote-audio, pyannote-metrics, pyannote-pipeline
-  "threadpoolctl",  # via rb=[scikit-learn
   "typing-inspection",  # via rb=[fastapi, pydantic, pydantic-settings
   "xmlsec",  # via rb=[python3-saml
   "cython",  # via rb=[meeteval
   "lxml",  # via rb=[python-docx, python3-saml, xmlsec
-  "typer",  # via rb=[huggingface_hub, transformers
+  "typer",  # via rb=[huggingface_hub
   "httpcore2",  # via rb=[httpx2
   "httpx2",  # via rb=[openai
   "proto-plus",  # via rb=[google-api-core, google-cloud-speech
@@ -98,11 +75,9 @@ DEP002 = [
   "humanize",  # via rb=[flower
   "idna",  # via rb=[anyio, email-validator, httpx, httpx2, requests, yarl
   "argon2-cffi-bindings",  # via rb=[argon2-cffi
-  "narwhals",  # via rb=[scikit-learn
   "click",  # via rb=[black, celery, click-didyoumean, click-plugins, click-repl, deptry, huggingface_hub, import-linter, mutmut, nltk, typer, uvicorn
   "grpcio",  # via rb=[google-cloud-speech, grpcio-status, opensearch-protobufs, opentelemetry-exporter-otlp-proto-grpc
-  "kiwisolver",  # via rb=[matplotlib
-  "regex",  # via rb=[nltk, transformers
+  "regex",  # via rb=[nltk
   "wcwidth",  # via rb=[prettytable, prompt_toolkit
   "wrapt",  # via rb=[Deprecated, smart_open
   "joblib",  # via rb=[nltk, scikit-learn
@@ -110,30 +85,17 @@ DEP002 = [
   "billiard",  # via rb=[celery
   "charset-normalizer",  # via rb=[requests
   "click-repl",  # via rb=[celery
-  "cuda-bindings",  # via rb=[torch
   "deprecated",  # via rb=[limits
   "dnspython",  # via rb=[email-validator
   "hf-xet",  # via rb=[huggingface_hub
   "jiter",  # via rb=[openai
   "mako",  # via rb=[alembic
   "markupsafe",  # via rb=[Jinja2, Mako
-  "networkx",  # via rb=[torch
-  "onnx-ir",  # via rb=[onnxscript
-  "opentelemetry-api",  # via rb=[google-api-core, opentelemetry-exporter-http-transport, opentelemetry-exporter-otlp-proto-grpc, opentelemetry-exporter-otlp-proto-http, opentelemetry-sdk, opentelemetry-semantic-conventions, pyannote-audio
-  "opentelemetry-sdk",  # via rb=[opentelemetry-exporter-otlp-common, opentelemetry-exporter-otlp-proto-grpc, opentelemetry-exporter-otlp-proto-http, pyannote-audio
-  "opentelemetry-proto",  # via rb=[opentelemetry-exporter-otlp-proto-common, opentelemetry-exporter-otlp-proto-grpc, opentelemetry-exporter-otlp-proto-http
-  "opentelemetry-semantic-conventions",  # via rb=[opentelemetry-sdk
-  "opentelemetry-exporter-otlp",  # via rb=[pyannote-audio
-  "opentelemetry-exporter-otlp-common",  # via rb=[opentelemetry-exporter-otlp-proto-grpc, opentelemetry-exporter-otlp-proto-http
-  "opentelemetry-exporter-http-transport",  # via rb=[opentelemetry-exporter-otlp-proto-http
-  "opentelemetry-exporter-otlp-proto-common",  # via rb=[opentelemetry-exporter-otlp-proto-grpc, opentelemetry-exporter-otlp-proto-http
-  "opentelemetry-exporter-otlp-proto-grpc",  # via rb=[opentelemetry-exporter-otlp
-  "opentelemetry-exporter-otlp-proto-http",  # via rb=[opentelemetry-exporter-otlp
+  "opentelemetry-api",  # via rb=[google-api-core
   "pyasn1",  # via rb=[ldap3, pyasn1_modules
   "pycparser",  # via rb=[cffi
   "pycryptodome",  # via rb=[minio
   "pyjwt",  # via rb=[msal
-  "pyparsing",  # via rb=[matplotlib
   "pytz",  # via rb=[flower
   "s3transfer",  # via rb=[boto3
   "tornado",  # via rb=[flower
@@ -142,7 +104,5 @@ DEP002 = [
   "tzlocal",  # via rb=[celery
   # transitive pins added so the venv and the image resolve the same release (2026-11-27)
   "packaging",  # via many; pinned to the release the dev pin and the mypy hook mirror
-  "ml-dtypes",  # via rb=[onnx, onnx-ir, onnxscript, onnxslim
-  "optuna",  # via rb=[pyannote-pipeline
-  "pyyaml",  # via rb=[huggingface_hub, transformers, omegaconf
+  "pyyaml",  # via rb=[huggingface_hub
 ]

@@ -313,7 +313,10 @@ def test_a_plan_carries_no_speaker_count_hint_and_never_warns_about_one(asr, sou
 
 
 def test_queues_per_transcription_engine():
-    assert resolve_pipeline_plan(_inputs("local_gpu", "local")).transcription.queue == "gpu"
+    assert (
+        resolve_pipeline_plan(_inputs("local_gpu", "local")).transcription.queue
+        == CeleryQueues.ENGINE
+    )
     assert (
         resolve_pipeline_plan(_inputs("local_cpu", "off")).transcription.queue
         == CeleryQueues.CPU_TRANSCRIBE
@@ -324,13 +327,13 @@ def test_queues_per_transcription_engine():
     )
 
 
-def test_gpu_split_only_for_inline_local_diarization():
-    inline = resolve_pipeline_plan(_inputs("local_gpu", "local", gpu_split=True))
-    assert inline.transcription.queue == CeleryQueues.GPU_TRANSCRIBE
-    assert inline.diarization.queue == CeleryQueues.GPU_DIARIZE
+def test_inline_local_diarization_runs_inside_the_engine_job():
+    inline = resolve_pipeline_plan(_inputs("local_gpu", "local"))
+    assert inline.transcription.queue == CeleryQueues.ENGINE
+    assert inline.diarization.queue == CeleryQueues.ENGINE
 
-    post = resolve_pipeline_plan(_inputs("local_gpu", "pyannote", gpu_split=True))
-    assert post.transcription.queue == CeleryQueues.GPU
+    post = resolve_pipeline_plan(_inputs("local_gpu", "pyannote"))
+    assert post.transcription.queue == CeleryQueues.ENGINE
     assert post.diarization.queue == CeleryQueues.CLOUD_ASR
 
 

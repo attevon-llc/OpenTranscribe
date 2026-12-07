@@ -25,14 +25,14 @@ PARAKEET = "parakeet-tdt-0.6b-v3"
 @pytest.fixture
 def engine_path(monkeypatch):
     monkeypatch.setattr(
-        "app.transcription.diar_sidecar_status.engine_backend_active", lambda base_url=None: True
+        "app.engine_client.health.engine_backend_active", lambda base_url=None: True
     )
 
 
 @pytest.fixture
 def python_path(monkeypatch):
     monkeypatch.setattr(
-        "app.transcription.diar_sidecar_status.engine_backend_active", lambda base_url=None: False
+        "app.engine_client.health.engine_backend_active", lambda base_url=None: False
     )
     monkeypatch.setattr(choice, "deployment_model_name", lambda: "large-v3-turbo")
 

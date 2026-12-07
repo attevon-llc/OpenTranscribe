@@ -609,8 +609,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "search_spaces.py::cancel_space_run",
             "admin_settings.py::clear_cache_now",
             "admin_maintenance.py::repair_profile_embeddings",
-            "admin_maintenance.py::start_embedding_consistency_repair",
-            "admin_maintenance.py::stop_embedding_consistency_repair",
             "admin_maintenance.py::start_imohash_recompute",
             "speakers_debug.py::cleanup_orphaned_embeddings",
             "speaker_clusters.py::trigger_recluster",
@@ -695,14 +693,9 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         _r(k): _MIGRATION
         for k in (
             "admin_maintenance.py::start_media_duration_backfill",
-            "combined_speaker_migration.py::start_combined_migration",
-            "combined_speaker_migration.py::stop_combined_migration",
-            "combined_speaker_migration.py::clear_combined_progress",
-            "embedding_migration.py::start_migration",
             "embedding_migration.py::stop_migration",
             "embedding_migration.py::finalize_migration",
             "embedding_migration.py::clear_progress",
-            "embedding_migration.py::retry_failed_files",
             "embedding_migration.py::force_complete_migration",
             "speaker_attribute_migration.py::start_attribute_migration",
             "speaker_attribute_migration.py::stop_attribute_migration",
@@ -792,11 +785,7 @@ CLI_EXEMPT: dict[str, str] = {
             "assert_inert",
             "benchmark_redaction",
             "build_password_blocklist",
-            "diarization_diag",
             "fetch_backup",
-            "gpu_stage_vram_probe",
-            "probe_torch_thread_scope",
-            "whisper_batch_diag",
         )
     },
     "scripts/backfill_tenant_stamps.py": (

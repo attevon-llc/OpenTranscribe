@@ -19,6 +19,7 @@ https://grpc.io/docs/guides/keepalive/.
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import os
@@ -276,6 +277,36 @@ class EngineClient:
         reply: pb.AlignResponse = self._unary(stub.Align, request, timeout_s)
         return reply
 
+    def cluster(
+        self, requests: Iterator[pb.ClusterRequest], *, timeout_s: float
+    ) -> pb.ClusterResponse:
+        """One ``Embed.Cluster`` call: stamps the first chunk's options, then streams every chunk.
+
+        Args:
+            requests: Built by ``engine_client.cluster``; the first chunk carries the options.
+            timeout_s: The call's gRPC deadline.
+
+        Raises:
+            EngineFeatureMissingError: The engine does not serve ``speakers.cluster``; nothing
+                was sent.
+            EngineError: The call failed (typed by its status, with the engine's retry delay).
+        """
+        first = next(requests)
+        try:
+            stamp_required_features(first.options, self.capacity())
+        except FeatureNotAdvertisedError as exc:
+            raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
+        stub = engine_pb2_grpc.EmbedServiceStub(self._open())
+        try:
+            reply: pb.ClusterResponse = stub.Cluster(
+                itertools.chain([first], requests), timeout=timeout_s, metadata=self._metadata()
+            )
+        except grpc.RpcError as exc:
+            # A failed call may mean a restarted engine of another build: check it again.
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
+        return reply
+
     def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
         """One ``Text.Classify`` call, after the contract and feature check (see ``embed``)."""
         stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
@@ -326,6 +357,30 @@ class EngineClient:
         call = stub.Redact(request, timeout=timeout_s, metadata=self._metadata())
         return self._chunks(call)
 
+    def media_render(
+        self, request: pb.RenderRequest, *, timeout_s: float
+    ) -> Iterator[pb.RenderResponse]:
+        """A ``MediaService.Render`` stream, checked and consumed as ``media_redact``."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def media_stitch(
+        self, request: pb.StitchRequest, *, timeout_s: float
+    ) -> Iterator[pb.StitchResponse]:
+        """A ``MediaService.Stitch`` stream, checked and consumed as ``media_redact``."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Stitch(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def media_waveform(
+        self, request: pb.WaveformRequest, *, timeout_s: float
+    ) -> pb.WaveformResponse:
+        """One ``MediaService.Waveform`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.WaveformResponse = self._unary(stub.Waveform, request, timeout_s)
+        return reply
+
     def _chunks[Chunk](self, call: Iterator[Chunk]) -> Iterator[Chunk]:
         try:
             yield from call
@@ -344,7 +399,9 @@ class EngineClient:
             | pb.RenderRequest
             | pb.RerankRequest
             | pb.SentencesRequest
+            | pb.StitchRequest
             | pb.ThumbnailRequest
+            | pb.WaveformRequest
         ),
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""

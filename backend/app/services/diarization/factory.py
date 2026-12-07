@@ -150,8 +150,7 @@ class DiarizationProviderFactory:
         """The detector for a post-stage ``engine`` (``pipeline_plan.post_stage_engine``).
 
         Args:
-            engine: ``local`` (this server's engine, chosen by the admin as
-                ``engine.diarizer_backend``), ``pyannote_ai`` (the user's pyannote.ai key)
+            engine: ``local`` (this server's engine, ``ot-engine``), ``pyannote_ai`` (the user's pyannote.ai key)
                 or ``asr_config``.
             user_id: Whose credential to use.
             db: An open session (reads only).
@@ -161,19 +160,21 @@ class DiarizationProviderFactory:
             DiarizationNotConfiguredError: ``pyannote_ai`` and the user has no usable key
                 (none stored, or one that no longer decrypts; issue #1204).
             DiarizerConfigUnusableError: ``asr_config`` whose configuration is gone, no
-                longer shared, local, text-only, untimed or undecryptable, or an engine no
-                plan produces.
+                longer shared, local, text-only, untimed or undecryptable, an engine no
+                plan produces, or ``local`` while the engine does not serve ``external``.
         """
         if engine == "local":
             from app.services.engine_switch import enabled_families
 
-            if "external" in enabled_families(db):
-                from .engine_provider import EngineDiarizationProvider
+            if "external" not in enabled_families(db):
+                logger.warning(
+                    "This server's speaker detection was asked for, but the engine does not "
+                    "serve the 'external' family here"
+                )
+                raise DiarizerConfigUnusableError()
+            from .engine_provider import EngineDiarizationProvider
 
-                return EngineDiarizationProvider()
-            from .local_provider import LocalDiarizationProvider
-
-            return LocalDiarizationProvider()
+            return EngineDiarizationProvider()
 
         if engine == "pyannote_ai":
             from app.utils.encryption import SecretDecryptionError

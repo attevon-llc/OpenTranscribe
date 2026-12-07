@@ -70,9 +70,7 @@ services:
     volumes:
       # Model caches — /home/user/ paths (NVIDIA base image, not appuser)
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/user/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/user/.cache/torch
       - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/user/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/user/.cache/sentence-transformers
       - ${MODEL_CACHE_DIR:-./models}/yt-dlp:/home/user/.cache/yt-dlp
       # Temp directory for processing intermediate files. TEMP_DIR_HOST is the
       # HOST-side bind source — distinct from the base stack's in-container
@@ -99,7 +97,6 @@ services:
       # This image runs as `user`, so the base file's /home/appuser cache mounts are
       # invisible to it.
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/user/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/user/.cache/torch
     deploy:
       resources:
         reservations:

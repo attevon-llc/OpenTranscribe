@@ -34,7 +34,7 @@ TranscriptionEngine = Literal["local_gpu", "local_cpu", "cloud"]
 DiarizationEngine = Literal["asr", "local", "pyannote_ai", "asr_config", "off"]
 Execution = Literal[
     "inline_asr",  # the cloud ASR call returns the speakers itself
-    "inline_local",  # the local engine diarizes inside the GPU task
+    "inline_local",  # ot-engine diarizes inside the engine job
     "parallel_cloud",  # cloud ASR + a cloud diarizer in one cloud-asr task
     "post_stage_local",  # rediarize after transcription, on this server
     "post_stage_cloud",  # rediarize after transcription, by a cloud diarizer
@@ -148,12 +148,10 @@ class PlanInputs:
     asr_timing: Timing
     diarization_source: str  # after the #1109 lock and a per-file "skip"
     source_locked: bool = False
-    diarizer_backend: str = "native"  # engine.diarizer_backend (admin choice)
     has_pyannote_key: bool = False
     pyannote_model: str | None = None
     diarization_config: DiarizerConfigInfo | None = None  # asr_config only
     cpu_whisper_model: str | None = None  # per-file lightweight model -> local_cpu
-    gpu_split: bool = False
     #: The admin's cloud-provider allow-list (``services/asr_provider_policy``), already
     #: resolved for this user: ``False`` only for a plain user whose ACTIVE config names a
     #: provider the administrator has not enabled. The environment default is never blocked.
@@ -270,6 +268,10 @@ def _is_lite(deployment_mode: str | None) -> bool:
 LOCAL_EXECUTIONS: frozenset[str] = frozenset({"inline_local", "post_stage_local"})
 
 
+#: This server's detector: ``ot-engine`` runs community-1 and counts the speakers itself.
+LOCAL_DIARIZER = "ot-engine"
+
+
 def _diarization_engine(
     i: PlanInputs, local_asr: bool, add: Callable[[str, Severity], None]
 ) -> DiarizationEngine:
@@ -326,7 +328,7 @@ def _diarizer_identity(i: PlanInputs, engine: DiarizationEngine) -> tuple[str | 
     if engine == "asr":
         return i.asr_provider, i.asr_model
     if engine == "local":
-        return i.diarizer_backend, None
+        return LOCAL_DIARIZER, None
     if engine == "pyannote_ai":
         return PYANNOTE_AI, i.pyannote_model
     cfg = i.diarization_config
@@ -342,7 +344,7 @@ def _queues(
     if execution in ("inline_asr", "parallel_cloud", "post_stage_cloud"):
         d_queue: str | None = CeleryQueues.CLOUD_ASR
     elif execution == "inline_local":
-        d_queue = CeleryQueues.GPU_DIARIZE if i.gpu_split else CeleryQueues.GPU
+        d_queue = CeleryQueues.ENGINE
     elif execution == "post_stage_local":
         d_queue = gpu_preferred_queue(i.deployment_mode)
     else:
@@ -352,10 +354,7 @@ def _queues(
         return CeleryQueues.CPU_TRANSCRIBE, d_queue
     if transcription == "cloud":
         return CeleryQueues.CLOUD_ASR, d_queue
-    # The split topology only diarizes inline; a post stage must not be routed into the
-    # transcribe-only worker, which forwards to the local diarizer.
-    split = i.gpu_split and not execution.startswith("post_stage")
-    return (CeleryQueues.GPU_TRANSCRIBE if split else CeleryQueues.GPU), d_queue
+    return CeleryQueues.ENGINE, d_queue
 
 
 def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
@@ -433,7 +432,7 @@ def resolve_pipeline_plan(i: PlanInputs) -> PipelinePlan:
         speaker_id=SpeakerIdStep(
             runs=id_execution != "none",
             where="server",
-            backend=i.diarizer_backend,
+            backend=LOCAL_DIARIZER,
             execution=id_execution,
             queue=CeleryQueues.CPU if id_execution == "embedding_stage" else None,
         ),

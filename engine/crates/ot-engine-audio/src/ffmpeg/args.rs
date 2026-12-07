@@ -4,11 +4,25 @@
 use std::ffi::OsString;
 use std::path::Path;
 
+mod playback;
+
+pub use playback::{
+    PLAYBACK_RECIPE_VERSION, PLAYBACK_TIMELINE_ORIGIN_S, PlaybackPipeline, PlaybackSpec,
+    PlaybackVideo,
+};
+
+/// Which binary of the pinned build a recipe runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+    /// `ffmpeg`.
+    Ffmpeg,
+    /// `ffprobe`, next to it in the same `bin` directory.
+    Ffprobe,
+}
+
 /// Where the child's output goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputKind {
-    /// No output: the child only reads the input and prints its header (a probe).
-    None,
     /// Streamed to stdout (`pipe:1`), read by the parent.
     Stdout,
     /// One file the runner creates in its output directory, at most `max_bytes`.
@@ -50,6 +64,89 @@ pub struct RenditionSpec {
     pub max_bytes: u64,
 }
 
+/// How a recording is stitched (`Media.Stitch`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StitchSpec {
+    /// Container of the result, as a file extension without the dot (`mp4`, `mkv`): ffmpeg picks
+    /// the muxer from it.
+    extension: String,
+    /// Stream-copy (the parts share their codecs) instead of re-encoding to H.264/AAC.
+    pub copy: bool,
+    /// Largest output, bytes (`RLIMIT_FSIZE` of the child).
+    pub max_bytes: u64,
+}
+
+impl StitchSpec {
+    /// A stitch into `extension`; `None` when it is not 1 to 8 lowercase letters or digits.
+    pub fn new(extension: &str, copy: bool, max_bytes: u64) -> Option<Self> {
+        let valid = (1..=8).contains(&extension.len())
+            && extension
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+        valid.then(|| Self {
+            extension: extension.to_owned(),
+            copy,
+            max_bytes,
+        })
+    }
+
+    /// The extension.
+    pub fn extension(&self) -> &str {
+        &self.extension
+    }
+}
+
+/// How an audio export is encoded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportCodec {
+    /// MP3 by libmp3lame, VBR quality 2.
+    Mp3,
+    /// 16-bit PCM in a WAV file.
+    Wav,
+    /// The source's codec copied into the container the extension names (`m4a`, `flac`, ...).
+    Copy(&'static str),
+}
+
+impl ExportCodec {
+    /// The extension of the file, without its dot.
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Mp3 => "mp3",
+            Self::Wav => "wav",
+            Self::Copy(extension) => extension,
+        }
+    }
+}
+
+/// The audio export choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioExportSpec {
+    /// Audio track (`-map 0:a:N?`).
+    pub audio_stream: u32,
+    /// How the track is written.
+    pub codec: ExportCodec,
+    /// Largest output, bytes (`RLIMIT_FSIZE` of the child).
+    pub max_bytes: u64,
+}
+
+/// The container of a subtitle mux.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubtitleTarget {
+    /// MP4 with a `mov_text` track.
+    Mp4,
+    /// Matroska with an SRT track.
+    Mkv,
+}
+
+/// A subtitle mux: the video's streams copied, an SRT track added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SubtitleMuxSpec {
+    /// The container of the result.
+    pub target: SubtitleTarget,
+    /// Largest output, bytes (`RLIMIT_FSIZE` of the child).
+    pub max_bytes: u64,
+}
+
 /// A stretch of one audio stream to decode (`MediaService.Align`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpanSpec {
@@ -61,134 +158,14 @@ pub struct SpanSpec {
     pub duration_s: f64,
 }
 
-/// Where every playback run's timeline starts: `tfdt` of playlist position `x` is `x + 1 s`
-/// ([`Recipe::playback`]).
-pub const PLAYBACK_TIMELINE_ORIGIN_S: u64 = 1;
-
-/// Bumped whenever [`Recipe::playback`] changes, so a playback cache key never names the bytes of
-/// another command line.
-pub const PLAYBACK_RECIPE_VERSION: u32 = 1;
-
-/// How far before a copy job's first keyframe it seeks: demuxers seek to the last keyframe at or
-/// before the target, and a keyframe's own time is only known to a tick of its timescale.
-const COPY_SEEK_MARGIN_MS: u64 = 10;
-
-/// One fragment per keyframe (`frag_keyframe`); `skip_trailer`: no `mfra` index, whose offsets
-/// mean nothing once the stream is cut; `frag_discont`: each track's first `tfdt` comes from its
-/// packets, not 0.
-const PLAYBACK_VIDEO_MOVFLAGS: &str =
-    "+frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont";
-
-/// No subtitles, data, metadata or chapters in a playback stream.
-const CLEAN_STREAMS: [&str; 6] = ["-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"];
-
-/// Where a playback job decodes, scales and encodes its video (docs/design/v080_media_playback_plan.md
-/// section 5; the per-session choice is `ot-engine-playback`'s `pipeline`). Two encoders do not
-/// write the same init segment, and NVDEC and the CUDA scaler do not write the same pixels as the
-/// CPU, so the pipeline is part of a rendition's cache key ([`PlaybackPipeline::as_str`]).
-///
-/// The NVDEC variants read `-hwaccel cuda`: decoded frames are copied back to system memory by
-/// ffmpeg itself (the `hwdownload` step, without the filter) unless `-hwaccel_output_format cuda`
-/// keeps them on the card for `scale_cuda` and NVENC. "This option has no effect if the selected
-/// hwaccel is not available or not supported by the chosen decoder" (ffmpeg.html, `-hwaccel`): a
-/// source NVDEC cannot decode falls back to the CPU decoder in the download variants.
-///
-/// Docs: <https://ffmpeg.org/ffmpeg.html> (`-hwaccel`, `-hwaccel_output_format`),
-/// <https://ffmpeg.org/ffmpeg-codecs.html#NVENC-encoders> ("For CUDA decoding followed by
-/// encoding, use the input options -hwaccel cuda -hwaccel_output_format cuda"),
-/// <https://ffmpeg.org/ffmpeg-filters.html#scale_005fcuda> (`w`/`h` take the `scale`
-/// expressions; `format` converts `yuv420p10` to `nv12`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PlaybackPipeline {
-    /// CPU decode and scale, libx264.
-    Cpu,
-    /// CPU decode and scale, `h264_nvenc` (the source's codec has no NVDEC in this build).
-    CpuNvenc,
-    /// NVDEC decode, frames downloaded, CPU scale, libx264 (no NVENC session to be had).
-    NvdecX264,
-    /// NVDEC decode, frames downloaded, CPU scale, `h264_nvenc` (the build has no `scale_cuda`).
-    NvdecNvenc,
-    /// NVDEC decode, `scale_cuda`, `h264_nvenc`: frames never leave the card.
-    Gpu,
-}
-
-impl PlaybackPipeline {
-    /// The cache-key name (`cpu` and `nvenc` are the names of the CPU-decode pipelines before
-    /// NVDEC existed, kept so their cached renditions stay valid).
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Cpu => "cpu",
-            Self::CpuNvenc => "nvenc",
-            Self::NvdecX264 => "nvdec-x264",
-            Self::NvdecNvenc => "nvdec-nvenc",
-            Self::Gpu => "gpu",
-        }
-    }
-
-    /// Whether NVDEC decodes.
-    #[must_use]
-    pub fn decodes_on_gpu(self) -> bool {
-        matches!(self, Self::NvdecX264 | Self::NvdecNvenc | Self::Gpu)
-    }
-
-    /// Whether NVENC encodes.
-    #[must_use]
-    pub fn encodes_on_gpu(self) -> bool {
-        matches!(self, Self::CpuNvenc | Self::NvdecNvenc | Self::Gpu)
-    }
-
-    /// Whether the child opens the card at all.
-    #[must_use]
-    pub fn uses_gpu(self) -> bool {
-        self != Self::Cpu
-    }
-}
-
-/// What a playback job does with the source's video.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlaybackVideo {
-    /// No video: AAC only.
-    None,
-    /// Decode, scale to at most `max_height` lines (never up) and encode H.264 High.
-    Encode {
-        /// Largest output height, lines.
-        max_height: u32,
-        /// Where it is decoded, scaled and encoded.
-        pipeline: PlaybackPipeline,
-    },
-    /// Keep the source's packets (`-c:v copy`); the job is cut at the source's keyframes.
-    Copy {
-        /// Where a restarted job seeks to, milliseconds on the source's own timeline (the
-        /// keyframe it starts at); `None` reads from the start.
-        seek_ms: Option<u64>,
-        /// The sample-entry tag the MP4 muxer needs (`hvc1` for HEVC).
-        tag: Option<&'static str>,
-    },
-}
-
-/// One on-demand HLS playback job (docs/design/v080_media_playback_plan.md section 3.4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlaybackSpec {
-    /// What happens to the video.
-    pub video: PlaybackVideo,
-    /// Audio track (`-map 0:a:N?`).
-    pub audio_stream: u32,
-    /// Length of one HLS segment, seconds (an encoded rendition's keyframe grid).
-    pub segment_seconds: u32,
-    /// The segment the job starts at (input seek `start_segment x segment_seconds` for an
-    /// encoded rendition).
-    pub start_segment: u32,
-    /// Decoder and encoder threads.
-    pub threads: u32,
-}
-
 /// What to run, without the input and output locations (the runner supplies those).
 #[derive(Debug, Clone)]
 pub struct Recipe {
+    pub(crate) tool: Tool,
     pub(crate) input_options: Vec<OsString>,
     pub(crate) output_options: Vec<OsString>,
     pub(crate) output: OutputKind,
+    pub(crate) output_suffix: String,
     /// The child opens the card (NVDEC, NVENC or `scale_cuda`), so it runs in the GPU sandbox
     /// profile.
     pub(crate) gpu: bool,
@@ -196,53 +173,6 @@ pub struct Recipe {
 
 fn strings(items: &[&str]) -> Vec<OsString> {
     items.iter().map(OsString::from).collect()
-}
-
-/// The video encode of a playback job: scale to `max_height`, forced keyframes on the segment
-/// grid (Jellyfin's `GetHlsVideoKeyFrameArguments`), H.264 High level 4.1.
-fn encode_video(out: &mut Vec<OsString>, max_height: u32, pipeline: PlaybackPipeline, seg: u32) {
-    let height = max_height.max(2);
-    let keyframes = format!("expr:gte(t,n_forced*{seg})");
-    if pipeline.encodes_on_gpu() {
-        // NVIDIA's constant-quality mode (-rc vbr -cq N -b:v 0); -forced-idr makes a forced
-        // keyframe an IDR frame (ffmpeg-codecs, NVENC options).
-        out.extend(strings(&[
-            "-c:v",
-            "h264_nvenc",
-            "-preset",
-            "p4",
-            "-tune",
-            "hq",
-            "-rc",
-            "vbr",
-            "-cq",
-            "26",
-            "-b:v",
-            "0",
-            "-forced-idr",
-            "1",
-        ]));
-    } else {
-        out.extend(strings(&[
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-        ]));
-    }
-    out.extend(strings(&["-profile:v", "high", "-level:v", "4.1"]));
-    if pipeline == PlaybackPipeline::Gpu {
-        // Frames stay CUDA frames: `scale_cuda` converts to 8-bit 4:2:0 itself, and a
-        // `-pix_fmt` would ask for a software conversion of hardware frames.
-        let scale = format!("scale_cuda=w=-2:h='min({height},ih)':interp_algo=bicubic:format=nv12");
-        out.extend(strings(&["-vf", &scale]));
-    } else {
-        let scale = format!("scale=-2:'min({height},ih)':flags=bicubic");
-        out.extend(strings(&["-pix_fmt", "yuv420p", "-vf", &scale]));
-    }
-    out.extend(strings(&["-fps_mode", "cfr"]));
-    out.extend(strings(&["-force_key_frames", &keyframes]));
-    if !pipeline.encodes_on_gpu() {
-        // libx264 only: no extra keyframe at a scene cut (NVENC has none without lookahead).
-        out.extend(strings(&["-sc_threshold", "0"]));
-    }
 }
 
 impl Recipe {
@@ -285,21 +215,150 @@ impl Recipe {
             output_options.push(format!("{:.3}", duration_s.max(0.0)).into());
         }
         output_options.extend(strings(&["-f", "s16le"]));
+        Self::ffmpeg(input_options, output_options, OutputKind::Stdout)
+    }
+
+    /// The container header as JSON on stdout (`ffprobe -show_format -show_streams`): format,
+    /// tags, and every stream with its dimensions, rates and tags.
+    pub fn probe_json() -> Self {
         Self {
-            input_options,
-            output_options,
+            tool: Tool::Ffprobe,
+            input_options: Vec::new(),
+            output_options: strings(&[
+                "-v",
+                "error",
+                "-of",
+                "json",
+                "-show_format",
+                "-show_streams",
+            ]),
             output: OutputKind::Stdout,
+            output_suffix: String::new(),
             gpu: false,
         }
     }
 
-    /// Reads the input's header and stops (ffmpeg then exits with "At least one output file
-    /// must be specified"; the caller reads the log).
-    pub fn probe() -> Self {
+    /// Audio stream `audio_stream` as a 16 kHz mono s16 WAV file: the recording the
+    /// diarization and cloud providers read. Same stream selection and discarded streams as
+    /// [`Recipe::audio_decode`].
+    pub fn wav_16k_mono(audio_stream: u32, max_bytes: u64) -> Self {
+        let mut output_options = strings(&["-map"]);
+        output_options.push(format!("0:a:{audio_stream}").into());
+        output_options.extend(strings(&[
+            "-vn",
+            "-sn",
+            "-dn",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            "wav",
+        ]));
+        let mut recipe = Self::ffmpeg(
+            strings(&["-vn", "-sn", "-dn"]),
+            output_options,
+            OutputKind::File { max_bytes },
+        );
+        recipe.output_suffix = ".wav".into();
+        recipe
+    }
+
+    /// One audio track as an audio-only file (v0.7.0's `audio_extraction`): `-map 0:a:N?`, video,
+    /// subtitles and data dropped, and the muxer chosen by the output's extension.
+    pub fn audio_export(spec: &AudioExportSpec) -> Self {
+        let mut output_options = strings(&["-map"]);
+        output_options.push(format!("0:a:{}?", spec.audio_stream).into());
+        output_options.extend(strings(&["-vn", "-sn", "-dn"]));
+        output_options.extend(match spec.codec {
+            ExportCodec::Mp3 => strings(&["-c:a", "libmp3lame", "-q:a", "2"]),
+            ExportCodec::Wav => strings(&["-c:a", "pcm_s16le"]),
+            ExportCodec::Copy(_) => strings(&["-c:a", "copy"]),
+        });
+        let mut recipe = Self::ffmpeg(
+            Vec::new(),
+            output_options,
+            OutputKind::File {
+                max_bytes: spec.max_bytes,
+            },
+        );
+        recipe.output_suffix = format!(".{}", spec.codec.extension());
+        recipe
+    }
+
+    /// The video's video and audio streams copied and the SRT file at `subtitles` added as a
+    /// default English track (v0.7.0's `embed_subtitles_in_video`). `subtitles` is a second input
+    /// the runner wrote and lets the child read.
+    pub fn subtitle_mux(spec: &SubtitleMuxSpec, subtitles: &Path) -> Self {
+        let (codec, suffix) = match spec.target {
+            SubtitleTarget::Mp4 => ("mov_text", ".mp4"),
+            SubtitleTarget::Mkv => ("srt", ".mkv"),
+        };
+        let mut output_options = strings(&["-i"]);
+        output_options.push(subtitles.as_os_str().to_owned());
+        output_options.extend(strings(&[
+            "-map",
+            "0:v",
+            "-map",
+            "0:a",
+            "-map",
+            "1:0",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "copy",
+            "-c:s",
+            codec,
+            "-disposition:s:0",
+            "default",
+            "-metadata:s:s:0",
+            "language=eng",
+            "-metadata:s:s:0",
+            "title=English (Auto-generated)",
+        ]));
+        let mut recipe = Self::ffmpeg(
+            Vec::new(),
+            output_options,
+            OutputKind::File {
+                max_bytes: spec.max_bytes,
+            },
+        );
+        recipe.output_suffix = suffix.into();
+        recipe
+    }
+
+    /// The parts listed in the input file, joined by the concat demuxer: every stream copied, or
+    /// re-encoded to H.264 and AAC when the parts differ (v0.7.0's `stitch_files`).
+    pub fn stitch(spec: &StitchSpec) -> Self {
+        let output_options = if spec.copy {
+            strings(&["-c", "copy"])
+        } else {
+            strings(&["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac"])
+        };
+        let mut recipe = Self::ffmpeg(
+            strings(&["-f", "concat", "-safe", "0"]),
+            output_options,
+            OutputKind::File {
+                max_bytes: spec.max_bytes,
+            },
+        );
+        recipe.output_suffix = format!(".{}", spec.extension);
+        recipe
+    }
+
+    pub(crate) fn ffmpeg(
+        input_options: Vec<OsString>,
+        output_options: Vec<OsString>,
+        output: OutputKind,
+    ) -> Self {
         Self {
-            input_options: Vec::new(),
-            output_options: Vec::new(),
-            output: OutputKind::None,
+            tool: Tool::Ffmpeg,
+            input_options,
+            output_options,
+            output,
+            output_suffix: String::new(),
             gpu: false,
         }
     }
@@ -338,12 +397,7 @@ impl Recipe {
             "-q:v",
         ]));
         output_options.push(spec.quality.to_string().into());
-        Self {
-            input_options,
-            output_options,
-            output: OutputKind::Stdout,
-            gpu: false,
-        }
+        Self::ffmpeg(input_options, output_options, OutputKind::Stdout)
     }
 
     /// An AAC/M4A playback rendition of one audio track, as v0.7.0's
@@ -370,150 +424,23 @@ impl Recipe {
             output_options.extend(strings(&["-ar", "48000"]));
         }
         output_options.extend(strings(&["-movflags", "+faststart", "-f", "ipod"]));
-        Self {
-            input_options: Vec::new(),
+        Self::ffmpeg(
+            Vec::new(),
             output_options,
-            output: OutputKind::File {
+            OutputKind::File {
                 max_bytes: spec.max_bytes,
             },
-            gpu: false,
-        }
+        )
     }
 
-    /// One playback job: a single fragmented-MP4 stream on stdout, which the playback service
-    /// cuts into HLS segments by fragment start time.
-    ///
-    /// A seek restarts the job with input `-ss T`, `T = start_segment x seg`. ffmpeg's accurate
-    /// input seek makes the first output frame the one at `T`, and the encoder sees timestamps
-    /// from 0, so libx264's `-force_key_frames expr:gte(t,n_forced*seg)` with `-sc_threshold 0`
-    /// (Jellyfin's `GetHlsVideoKeyFrameArguments`) puts keyframes at `T + k x seg`.
-    ///
-    /// Every run then shares one timeline, `tfdt = ORIGIN + playlist position` (measured with the
-    /// pinned ffmpeg 8.1.4 by ot-engine-playback's `tests/invariant.rs`). `-output_ts_offset T`
-    /// alone does not do it: the mp4 muxer rebases every fragmented track to 0. Together:
-    /// - `+frag_discont` (Jellyfin's `-hls_segment_options movflags=+frag_discont`), so the muxer
-    ///   writes each track's first `tfdt` from its packets;
-    /// - `-avoid_negative_ts disabled`, so the run is not shifted to start at 0;
-    /// - `-output_ts_offset ORIGIN + T` with [`PLAYBACK_TIMELINE_ORIGIN_S`]: AAC priming puts the
-    ///   first audio packet 1024 samples before the first frame, a negative `tfdt` in a run from
-    ///   0 otherwise. Players place fragments relative to the first one they load (hls.js
-    ///   `initPTS`), so the origin is invisible to them.
-    ///
-    /// Jellyfin's `-copyts` variant was not taken: the encoder then sees `t` from `T` and
-    /// `force_key_frames` keys every frame until `n_forced` catches up.
-    ///
-    /// Video fragments are one GOP (`frag_keyframe`). Audio-only fragments are cut by time at
-    /// 80 ms (4 AAC frames): a segment boundary falls on the first fragment after it, so where a
-    /// run from 0 meets a restarted run the hole is at most one fragment, under hls.js's default
-    /// `maxBufferHole` of 0.1 s. `skip_trailer`: no `mfra` index, whose offsets mean nothing once
-    /// the stream is cut.
-    ///
-    /// Docs: <https://ffmpeg.org/ffmpeg.html> (`-ss`, `-output_ts_offset`, `-avoid_negative_ts`,
-    /// `-force_key_frames`, `-fps_mode`), <https://ffmpeg.org/ffmpeg-formats.html#mov_002c-mp4_002c-ismv>.
-    pub fn playback(spec: &PlaybackSpec) -> Self {
-        let start = u64::from(spec.start_segment) * u64::from(spec.segment_seconds);
-        let threads = spec.threads.max(1).to_string();
-        let mut input_options = strings(&["-threads", &threads]);
-        let audio_map = format!("0:a:{}?", spec.audio_stream);
-        let mut out = Vec::new();
-        match spec.video {
-            PlaybackVideo::None => {
-                if start > 0 {
-                    input_options.extend(strings(&["-ss", &start.to_string()]));
-                }
-                out.extend(strings(&["-vn", "-map", &audio_map]));
-                out.extend(CLEAN_STREAMS.map(OsString::from));
-            }
-            PlaybackVideo::Encode {
-                max_height,
-                pipeline,
-            } => {
-                if pipeline.decodes_on_gpu() {
-                    input_options.extend(strings(&["-hwaccel", "cuda"]));
-                }
-                if pipeline == PlaybackPipeline::Gpu {
-                    input_options.extend(strings(&["-hwaccel_output_format", "cuda"]));
-                }
-                if start > 0 {
-                    input_options.extend(strings(&["-ss", &start.to_string()]));
-                }
-                out.extend(strings(&["-map", "0:v:0", "-map", &audio_map]));
-                out.extend(CLEAN_STREAMS.map(OsString::from));
-                encode_video(&mut out, max_height, pipeline, spec.segment_seconds);
-            }
-            PlaybackVideo::Copy { seek_ms, tag } => {
-                input_options.extend(strings(&["-copyts"]));
-                if let Some(ms) = seek_ms {
-                    let seek = format!(
-                        "{:.3}",
-                        ms.saturating_sub(COPY_SEEK_MARGIN_MS) as f64 / 1000.0
-                    );
-                    input_options.extend(strings(&["-seek_timestamp", "1", "-ss", &seek]));
-                }
-                out.extend(strings(&["-map", "0:v:0", "-map", &audio_map]));
-                out.extend(CLEAN_STREAMS.map(OsString::from));
-                out.extend(strings(&["-c:v", "copy"]));
-                if let Some(tag) = tag {
-                    out.extend(strings(&["-tag:v", tag]));
-                }
-            }
-        }
-        out.extend(strings(&["-threads", &threads]));
-        out.extend(strings(&[
-            "-c:a",
-            "aac",
-            "-aac_coder",
-            "fast",
-            "-b:a",
-            "128k",
-        ]));
-        out.extend(strings(&["-ac", "2", "-ar", "48000"]));
-        match spec.video {
-            // Encoded runs write the timeline themselves: the origin plus the playlist position.
-            PlaybackVideo::None | PlaybackVideo::Encode { .. } => {
-                let offset = (start + PLAYBACK_TIMELINE_ORIGIN_S).to_string();
-                out.extend(strings(&[
-                    "-avoid_negative_ts",
-                    "disabled",
-                    "-output_ts_offset",
-                    &offset,
-                ]));
-            }
-            // A copy keeps the source's times; the splitter moves them onto the plan's timeline.
-            PlaybackVideo::Copy { .. } => {
-                out.extend(strings(&["-avoid_negative_ts", "disabled"]));
-            }
-        }
-        let movflags = if spec.video == PlaybackVideo::None {
-            out.extend(strings(&["-frag_duration", "80000"]));
-            "+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
-        } else {
-            PLAYBACK_VIDEO_MOVFLAGS
-        };
-        out.extend(strings(&["-f", "mp4", "-movflags", movflags]));
-        let gpu =
-            matches!(spec.video, PlaybackVideo::Encode { pipeline, .. } if pipeline.uses_gpu());
-        Self {
-            input_options,
-            output_options: out,
-            output: OutputKind::Stdout,
-            gpu,
-        }
+    /// The binary the recipe runs.
+    pub fn tool(&self) -> Tool {
+        self.tool
     }
 
-    /// The keyframe scan of a copy rendition: the video packets only, copied, as fragmented MP4
-    /// with one fragment per keyframe, on the absolute timeline a copy job writes, so each
-    /// fragment's `tfdt` is a keyframe time. Demux and mux only, no decode.
-    pub fn keyframe_scan() -> Self {
-        let mut out = strings(&["-map", "0:v:0", "-c:v", "copy", "-an", "-sn", "-dn"]);
-        out.extend(strings(&["-avoid_negative_ts", "disabled", "-f", "mp4"]));
-        out.extend(strings(&["-movflags", PLAYBACK_VIDEO_MOVFLAGS]));
-        Self {
-            input_options: strings(&["-copyts"]),
-            output_options: out,
-            output: OutputKind::Stdout,
-            gpu: false,
-        }
+    /// The suffix of the output file (`.wav`), empty when the muxer is chosen by `-f`.
+    pub fn output_suffix(&self) -> &str {
+        &self.output_suffix
     }
 
     /// The output kind.
@@ -532,6 +459,17 @@ impl Recipe {
         input: Option<&Path>,
         output: Option<&Path>,
     ) -> Vec<OsString> {
+        let input_arg =
+            input.map_or_else(|| OsString::from("pipe:0"), |p| p.as_os_str().to_owned());
+        if self.tool == Tool::Ffprobe {
+            // ffprobe takes neither `-nostdin`, `-nostats` nor `-threads`.
+            let mut args = strings(&["-hide_banner"]);
+            args.extend(self.input_options.iter().cloned());
+            args.push("-i".into());
+            args.push(input_arg);
+            args.extend(self.output_options.iter().cloned());
+            return args;
+        }
         let mut args = strings(&[
             "-hide_banner",
             "-nostdin",
@@ -543,10 +481,9 @@ impl Recipe {
         ]);
         args.extend(self.input_options.iter().cloned());
         args.push("-i".into());
-        args.push(input.map_or_else(|| OsString::from("pipe:0"), |p| p.as_os_str().to_owned()));
+        args.push(input_arg);
         args.extend(self.output_options.iter().cloned());
         match (self.output, output) {
-            (OutputKind::None, _) => {}
             (_, None) => args.push("pipe:1".into()),
             (_, Some(path)) => {
                 args.push("-y".into());
@@ -629,172 +566,137 @@ mod tests {
         assert!(!format!("{plain:?}").contains("blackframe"));
     }
 
-    fn line_of(recipe: &Recipe) -> String {
-        recipe
-            .command_line(Some(Path::new("/c/source")), None)
-            .iter()
+    fn text(line: Vec<OsString>) -> Vec<String> {
+        line.iter()
             .map(|s| s.to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join(" ")
+            .collect()
     }
 
-    fn playback_line(video: bool, start_segment: u32) -> String {
-        let spec = PlaybackSpec {
-            video: if video {
-                PlaybackVideo::Encode {
-                    max_height: 720,
-                    pipeline: PlaybackPipeline::Cpu,
-                }
-            } else {
-                PlaybackVideo::None
-            },
-            audio_stream: u32::from(video),
-            segment_seconds: 6,
-            start_segment,
-            threads: 2,
+    #[test]
+    fn the_json_probe_is_an_ffprobe_line_without_ffmpeg_only_options() {
+        let recipe = Recipe::probe_json();
+        assert_eq!(recipe.tool(), Tool::Ffprobe);
+        let line = text(recipe.command_line(None, None));
+        assert_eq!(
+            line,
+            [
+                "-hide_banner",
+                "-i",
+                "pipe:0",
+                "-v",
+                "error",
+                "-of",
+                "json",
+                "-show_format",
+                "-show_streams"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_wav_maps_one_stream_to_a_16k_mono_wav_file() {
+        let recipe = Recipe::wav_16k_mono(1, 1 << 30);
+        assert_eq!(recipe.output_suffix(), ".wav");
+        let line = text(recipe.command_line(None, Some(Path::new("/o/output-x.wav"))));
+        assert!(line.windows(2).any(|w| w == ["-map", "0:a:1"]));
+        assert!(line.windows(2).any(|w| w == ["-ar", "16000"]));
+        assert!(line.windows(2).any(|w| w == ["-f", "wav"]));
+        assert_eq!(line[line.len() - 2..], ["-y", "/o/output-x.wav"]);
+    }
+
+    #[test]
+    fn the_stitch_reads_a_concat_list_and_copies_or_reencodes() {
+        let copy = StitchSpec::new("mp4", true, 1 << 30).expect("mp4 is an extension");
+        let line = text(Recipe::stitch(&copy).command_line(
+            Some(Path::new("/o/list.txt")),
+            Some(Path::new("/o/output-x.mp4")),
+        ));
+        let input = line.iter().position(|a| a == "-i").unwrap_or(0);
+        assert_eq!(
+            line[..input],
+            [
+                "-hide_banner",
+                "-nostdin",
+                "-nostats",
+                "-loglevel",
+                "info",
+                "-threads",
+                "1",
+                "-f",
+                "concat",
+                "-safe",
+                "0"
+            ]
+        );
+        assert!(line.windows(2).any(|w| w == ["-c", "copy"]));
+        assert_eq!(Recipe::stitch(&copy).output_suffix(), ".mp4");
+        let encode = StitchSpec::new("mkv", false, 1 << 30).expect("mkv is an extension");
+        let line = text(Recipe::stitch(&encode).command_line(None, None));
+        assert!(line.windows(2).any(|w| w == ["-c:v", "libx264"]));
+        assert!(!line.iter().any(|a| a == "copy"));
+    }
+
+    #[test]
+    fn a_stitch_extension_is_a_short_lowercase_word() {
+        for bad in ["", "MP4", "mp.4", "mp4/../x", "toolongext", "m p4", "mp4\n"] {
+            assert!(StitchSpec::new(bad, true, 1).is_none(), "{bad:?}");
+        }
+        assert!(StitchSpec::new("m4v", true, 1).is_some());
+    }
+
+    #[test]
+    fn an_audio_export_maps_one_track_and_names_its_extension() {
+        let line = |codec| {
+            let spec = AudioExportSpec {
+                audio_stream: 1,
+                codec,
+                max_bytes: 1 << 20,
+            };
+            let recipe = Recipe::audio_export(&spec);
+            (
+                text(recipe.command_line(None, Some(Path::new("/out/audio")))),
+                recipe.output_suffix().to_owned(),
+            )
         };
-        Recipe::playback(&spec)
-            .command_line(Some(Path::new("/c/source")), None)
+        let (mp3, suffix) = line(ExportCodec::Mp3);
+        assert_eq!(suffix, ".mp3");
+        assert!(mp3.windows(2).any(|w| w == ["-map", "0:a:1?"]));
+        assert!(
+            mp3.windows(4)
+                .any(|w| w == ["-c:a", "libmp3lame", "-q:a", "2"])
+        );
+        assert!(mp3.contains(&"-vn".to_owned()));
+        let (wav, suffix) = line(ExportCodec::Wav);
+        assert_eq!(suffix, ".wav");
+        assert!(wav.windows(2).any(|w| w == ["-c:a", "pcm_s16le"]));
+        let (copy, suffix) = line(ExportCodec::Copy("m4a"));
+        assert_eq!(suffix, ".m4a");
+        assert!(copy.windows(2).any(|w| w == ["-c:a", "copy"]));
+    }
+
+    #[test]
+    fn a_subtitle_mux_reads_the_runner_written_file_as_its_second_input() {
+        let spec = SubtitleMuxSpec {
+            target: SubtitleTarget::Mkv,
+            max_bytes: 1 << 20,
+        };
+        let recipe = Recipe::subtitle_mux(&spec, Path::new("/spool/subtitles-1.srt"));
+        assert_eq!(recipe.output_suffix(), ".mkv");
+        let line = text(recipe.command_line(None, Some(Path::new("/out/x.mkv"))));
+        let inputs: Vec<&String> = line
             .iter()
-            .map(|s| s.to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-
-    #[test]
-    fn the_playback_video_line_is_the_plan_s_with_the_measured_seek_flags() {
-        assert_eq!(
-            playback_line(true, 5),
-            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 -ss 30 \
--i /c/source -map 0:v:0 -map 0:a:1? -sn -dn -map_metadata -1 -map_chapters -1 \
--c:v libx264 -preset veryfast -crf 23 -profile:v high -level:v 4.1 -pix_fmt yuv420p \
--vf scale=-2:'min(720,ih)':flags=bicubic -fps_mode cfr \
--force_key_frames expr:gte(t,n_forced*6) -sc_threshold 0 -threads 2 \
--c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled -output_ts_offset 31 \
--f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
-        );
-    }
-
-    #[test]
-    fn the_playback_audio_line_has_short_fragments_and_no_seek_at_zero() {
-        assert_eq!(
-            playback_line(false, 0),
-            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 \
--i /c/source -vn -map 0:a:0? -sn -dn -map_metadata -1 -map_chapters -1 -threads 2 \
--c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled -output_ts_offset 1 -frag_duration 80000 \
--f mp4 -movflags +empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
-        );
-    }
-
-    fn encode_line(pipeline: PlaybackPipeline) -> (String, bool) {
-        let spec = PlaybackSpec {
-            video: PlaybackVideo::Encode {
-                max_height: 720,
-                pipeline,
-            },
-            audio_stream: 0,
-            segment_seconds: 6,
-            start_segment: 5,
-            threads: 2,
+            .enumerate()
+            .filter(|(_, a)| *a == "-i")
+            .map(|(i, _)| &line[i + 1])
+            .collect();
+        assert_eq!(inputs, ["pipe:0", "/spool/subtitles-1.srt"]);
+        assert!(line.windows(2).any(|w| w == ["-c:s", "srt"]));
+        assert!(line.windows(2).any(|w| w == ["-map", "1:0"]));
+        let mp4 = SubtitleMuxSpec {
+            target: SubtitleTarget::Mp4,
+            ..spec
         };
-        let recipe = Recipe::playback(&spec);
-        (line_of(&recipe), recipe.uses_gpu())
-    }
-
-    const NVENC: &str = "-c:v h264_nvenc -preset p4 -tune hq -rc vbr -cq 26 -b:v 0 -forced-idr 1 \
--profile:v high -level:v 4.1";
-    const TAIL: &str = "-fps_mode cfr -force_key_frames expr:gte(t,n_forced*6) -threads 2 \
--c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled -output_ts_offset 31 \
--f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1";
-    const MAP: &str =
-        "-i /c/source -map 0:v:0 -map 0:a:0? -sn -dn -map_metadata -1 -map_chapters -1";
-    const HEAD: &str = "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2";
-    const CPU_SCALE: &str = "-pix_fmt yuv420p -vf scale=-2:'min(720,ih)':flags=bicubic";
-
-    #[test]
-    fn the_nvenc_line_forces_idr_keyframes_on_the_segment_grid_and_keeps_the_cpu_filters() {
-        assert_eq!(
-            encode_line(PlaybackPipeline::CpuNvenc),
-            (
-                format!("{HEAD} -ss 30 {MAP} {NVENC} {CPU_SCALE} {TAIL}"),
-                true
-            )
-        );
-    }
-
-    #[test]
-    fn the_gpu_line_keeps_frames_on_the_card_from_nvdec_through_scale_cuda_to_nvenc() {
-        assert_eq!(
-            encode_line(PlaybackPipeline::Gpu),
-            (
-                format!(
-                    "{HEAD} -hwaccel cuda -hwaccel_output_format cuda -ss 30 {MAP} {NVENC} \
--vf scale_cuda=w=-2:h='min(720,ih)':interp_algo=bicubic:format=nv12 {TAIL}"
-                ),
-                true
-            )
-        );
-    }
-
-    #[test]
-    fn the_nvdec_lines_download_frames_for_the_cpu_scaler() {
-        assert_eq!(
-            encode_line(PlaybackPipeline::NvdecNvenc),
-            (
-                format!("{HEAD} -hwaccel cuda -ss 30 {MAP} {NVENC} {CPU_SCALE} {TAIL}"),
-                true
-            )
-        );
-        assert_eq!(
-            encode_line(PlaybackPipeline::NvdecX264),
-            (
-                format!(
-                    "{HEAD} -hwaccel cuda -ss 30 {MAP} -c:v libx264 -preset veryfast -crf 23 \
--profile:v high -level:v 4.1 {CPU_SCALE} -fps_mode cfr -force_key_frames expr:gte(t,n_forced*6) \
--sc_threshold 0 -threads 2 -c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled -output_ts_offset 31 \
--f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
-                ),
-                true
-            )
-        );
-        let (cpu, gpu) = encode_line(PlaybackPipeline::Cpu);
-        assert!(!gpu && !cpu.contains("hwaccel") && !cpu.contains("nvenc"));
-    }
-
-    #[test]
-    fn the_copy_line_keeps_the_video_seeks_by_timestamp_and_tags_hevc() {
-        let copy = |seek_ms, tag| PlaybackSpec {
-            video: PlaybackVideo::Copy { seek_ms, tag },
-            audio_stream: 1,
-            segment_seconds: 6,
-            start_segment: 1,
-            threads: 2,
-        };
-        assert_eq!(
-            line_of(&Recipe::playback(&copy(Some(13_700), Some("hvc1")))),
-            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 -copyts \
--seek_timestamp 1 -ss 13.690 \
--i /c/source -map 0:v:0 -map 0:a:1? -sn -dn -map_metadata -1 -map_chapters -1 \
--c:v copy -tag:v hvc1 -threads 2 -c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
--avoid_negative_ts disabled \
--f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
-        );
-        let from_start = line_of(&Recipe::playback(&copy(None, None)));
-        assert!(from_start.contains("-copyts -i /c/source") && !from_start.contains("-ss"));
-        assert!(!from_start.contains("-tag:v"));
-    }
-
-    #[test]
-    fn the_keyframe_scan_copies_video_packets_on_the_absolute_timeline() {
-        assert_eq!(
-            line_of(&Recipe::keyframe_scan()),
-            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -copyts -i /c/source \
--map 0:v:0 -c:v copy -an -sn -dn -avoid_negative_ts disabled -f mp4 \
--movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
-        );
+        let line = text(Recipe::subtitle_mux(&mp4, Path::new("/s.srt")).command_line(None, None));
+        assert!(line.windows(2).any(|w| w == ["-c:s", "mov_text"]));
     }
 }

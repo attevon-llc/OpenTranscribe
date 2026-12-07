@@ -61,10 +61,13 @@ def vocab_calls(monkeypatch):
 
     for mod in (pipelines, cpu_task):
         monkeypatch.setattr(mod, "session_scope", _scope)
-        monkeypatch.setattr(mod, "_get_user_transcription_settings", lambda db, uid: USER_SETTINGS)
         monkeypatch.setattr(mod, "_resolve_language_settings", lambda c, s, t: ("es", True))
-        monkeypatch.setattr(mod, "update_task_status", lambda *a, **k: None)
-        monkeypatch.setattr(mod, "send_progress_notification", lambda *a, **k: None)
+    monkeypatch.setattr(
+        pipelines, "_get_user_transcription_settings", lambda db, uid: USER_SETTINGS
+    )
+    monkeypatch.setattr(cpu_task, "_get_user_transcription_settings", lambda db, uid: USER_SETTINGS)
+    monkeypatch.setattr(cpu_task, "update_task_status", lambda *a, **k: None)
+    monkeypatch.setattr(cpu_task, "send_progress_notification", lambda *a, **k: None)
     monkeypatch.setattr(pipelines, "load_vocabulary_terms", _load)
     monkeypatch.setattr(tconfig.TranscriptionConfig, "from_environment", classmethod(_from_env))
     monkeypatch.setattr(tconfig.TranscriptionConfig, "for_cpu_lightweight", classmethod(_from_env))
@@ -75,45 +78,22 @@ def _from_env(cls, **overrides):
     return _build(**overrides)
 
 
-def _capture_pipeline(monkeypatch) -> list[TranscriptionConfig]:
-    seen: list[TranscriptionConfig] = []
+def _capture_cpu_engine(monkeypatch) -> list[EngineConfig]:
+    seen: list[EngineConfig] = []
 
-    class _Pipeline:
+    class _Engine:
         def __init__(self, config):
             seen.append(config)
             raise _StopError
 
-    monkeypatch.setattr("app.transcription.TranscriptionPipeline", _Pipeline)
-    return seen
-
-
-def _capture_engine(monkeypatch) -> list:
-    seen: list = []
-
-    class _Engine:
-        def __init__(self, config):
-            pass
-
-        def run_gpu_stage(self, pre, progress_callback=None):
-            seen.append(pre)
-            raise _StopError
-
-        def run_transcribe_only(self, pre, progress_callback=None):
-            seen.append(pre)
-            raise _StopError
-
     monkeypatch.setattr("app.transcription.Engine", _Engine)
-    monkeypatch.setattr(
-        EngineConfig, "from_db_with_env_fallback", classmethod(lambda cls, db: EngineConfig())
-    )
-
-    def _engine_from_env(cls, **overrides):
-        engine = EngineConfig()
-        engine._transcription_config = _build(**overrides)
-        return engine
-
-    monkeypatch.setattr(EngineConfig, "from_environment", classmethod(_engine_from_env))
     return seen
+
+
+def _job_snapshot(ctx, plan: dict) -> dict:
+    """What ``engine_task`` freezes for the engine job."""
+    overrides = pipelines._build_stage_overrides(ctx, {"pipeline_plan": plan})
+    return pipelines._build_engine_config(overrides).to_snapshot()
 
 
 def _assert_task_settings(tc: TranscriptionConfig) -> None:
@@ -122,32 +102,25 @@ def _assert_task_settings(tc: TranscriptionConfig) -> None:
     assert tc.translate_to_english is True
 
 
-def test_monolithic_local_pipeline_carries_the_files_vocabulary(ctx, vocab_calls, monkeypatch):
-    seen = _capture_pipeline(monkeypatch)
-    with pytest.raises(_StopError):
-        pipelines._run_transcription_pipeline(ctx, "/scratch/a.wav")
-    _assert_task_settings(seen[0])
-    assert vocab_calls == [(3, 7)]
-
-
 def test_cpu_pipeline_carries_the_files_vocabulary(ctx, vocab_calls, monkeypatch):
-    seen = _capture_pipeline(monkeypatch)
+    seen = _capture_cpu_engine(monkeypatch)
     with pytest.raises(_StopError):
         cpu_task._run_cpu_transcription(ctx, "/scratch/a.wav")
-    _assert_task_settings(seen[0])
+    _assert_task_settings(seen[0].transcription_config)
     assert vocab_calls == [(3, 7)]
 
 
-@pytest.mark.parametrize("builder", ["_run_engine_pipeline", "_run_transcribe_only_stage"])
-def test_engine_paths_carry_the_files_settings_through_the_snapshot(
-    ctx, vocab_calls, monkeypatch, builder
+def test_the_engine_job_carries_the_files_settings_through_the_snapshot(
+    ctx, vocab_calls, monkeypatch
 ):
-    seen = _capture_engine(monkeypatch)
-    with pytest.raises(_StopError):
-        getattr(pipelines, builder)(ctx, "/scratch/a.wav", {"pipeline_plan": plan_context()})
+    monkeypatch.setattr(
+        EngineConfig, "from_db_with_env_fallback", classmethod(lambda cls, db: EngineConfig())
+    )
 
-    # The GPU stage rebuilds its config from this snapshot, so this is what it decodes with.
-    restored = EngineConfig.from_snapshot(seen[0].config_snapshot).transcription_config
+    snapshot = _job_snapshot(ctx, plan_context())
+
+    # The engine job is built from this snapshot, so this is what it decodes with.
+    restored = EngineConfig.from_snapshot(snapshot).transcription_config
     _assert_task_settings(restored)
     assert restored.vad_threshold == 0.4
     assert restored.vad_min_silence_ms == 900
@@ -159,7 +132,7 @@ def test_engine_paths_carry_the_files_settings_through_the_snapshot(
 @pytest.mark.parametrize(
     ("source", "inline"),
     [
-        ("provider", True),  # this server's engine, inside the GPU stage
+        ("provider", True),  # this server's engine, inside the engine job
         ("local", True),
         ("pyannote", False),  # pyannote.ai runs as a post stage (issue #1225)
         ("off", False),
@@ -168,13 +141,13 @@ def test_engine_paths_carry_the_files_settings_through_the_snapshot(
 def test_the_engine_diarizes_inline_only_when_the_plan_says_so(
     ctx, vocab_calls, monkeypatch, source, inline
 ):
-    """Local Whisper + pyannote.ai used to diarize locally regardless; the GPU stage now
+    """Local Whisper + pyannote.ai used to diarize locally regardless; the engine job now
     leaves speakers to the post stage whenever the plan's execution is not inline."""
-    seen = _capture_engine(monkeypatch)
-    with pytest.raises(_StopError):
-        pipelines._run_engine_pipeline(
-            ctx, "/scratch/a.wav", {"pipeline_plan": plan_context("local_gpu", source)}
-        )
+    monkeypatch.setattr(
+        EngineConfig, "from_db_with_env_fallback", classmethod(lambda cls, db: EngineConfig())
+    )
 
-    restored = EngineConfig.from_snapshot(seen[0].config_snapshot).transcription_config
+    snapshot = _job_snapshot(ctx, plan_context("local_gpu", source))
+
+    restored = EngineConfig.from_snapshot(snapshot).transcription_config
     assert restored.enable_diarization is inline

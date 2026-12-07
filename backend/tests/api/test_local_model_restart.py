@@ -9,6 +9,7 @@ and the assertions are on what was SENT.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC
 from datetime import datetime
 
@@ -160,8 +161,11 @@ class TestActiveReportsWhatWorkersLoaded:
     def test_loaded_models_lists_each_reporting_worker(
         self, client, user_token_headers, redis_for_reports
     ):
-        worker_report.report_loaded_model("gpu-transcription@a", "tiny", redis_for_reports)
-        worker_report.report_loaded_model("gpu-scaled@b", "large-v3", redis_for_reports)
+        for worker, model in (("gpu-transcription@a", "tiny"), ("gpu-scaled@b", "large-v3")):
+            redis_for_reports.set(
+                f"{worker_report.KEY_PREFIX}{worker}",
+                json.dumps({"model": model, "ready_at": "2026-12-06T10:00:00+00:00"}),
+            )
 
         r = client.get(ACTIVE, headers=user_token_headers)
 

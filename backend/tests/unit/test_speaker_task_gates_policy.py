@@ -303,7 +303,7 @@ def test_the_batch_matching_script_skips_a_speaker_whose_scope_is_off(
             return None
 
     class Matcher:
-        def __init__(self, db, embedding_service):
+        def __init__(self, db):
             pass
 
         def find_and_store_speaker_matches(

@@ -1,8 +1,8 @@
 """Writing a streamed file the engine sends in chunks, and checking it against its digest.
 
-``MediaService.Render`` and ``MediaService.Redact`` both answer with data chunks and one closing
-element that carries the size and the SHA-256 of everything sent; the file is only good when both
-match.
+``MediaService.Render``, ``MediaService.Redact`` and ``MediaService.Stitch`` answer with data
+chunks and one closing element that carries the size and the SHA-256 of everything sent; the file
+is only good when both match.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ class Chunk(Protocol):
     sha256: str
 
 
-def write_chunks(chunks: Iterable[Chunk], out: BinaryIO, *, what: str) -> int:
-    """Write the chunks to ``out`` and return the size in bytes.
+def receive_chunks[C: Chunk](chunks: Iterable[C], out: BinaryIO, *, what: str) -> C:
+    """Write the chunks to ``out`` and return the closing element, after checking it.
 
     Args:
         chunks: The reply stream.
@@ -44,8 +44,13 @@ def write_chunks(chunks: Iterable[Chunk], out: BinaryIO, *, what: str) -> int:
                 raise EngineInternalError(
                     f"the {what} stream does not match its digest", status="INTERNAL"
                 )
-            return written
+            return chunk
         out.write(chunk.data)
         digest.update(chunk.data)
         written += len(chunk.data)
     raise EngineInternalError(f"the {what} stream ended before its last chunk", status="INTERNAL")
+
+
+def write_chunks(chunks: Iterable[Chunk], out: BinaryIO, *, what: str) -> int:
+    """:func:`receive_chunks`, returning the size in bytes."""
+    return int(receive_chunks(chunks, out, what=what).bytes)

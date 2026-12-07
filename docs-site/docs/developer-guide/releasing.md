@@ -772,8 +772,6 @@ matrix runs the release twice.
   with `./scripts/setup-remote-builder.sh --host <user>@<current-ip>` (or
   `docker context update remote-arm64 --docker host=ssh://<user>@<current-ip>`) and
   confirm `docker buildx ls` shows the node `running`.
-- **`HUGGINGFACE_TOKEN`** in `scripts/release-tests/.env.test-secrets`, or both
-  rehearsal scenarios fail at their first transcription — hours in.
 - **Model fixtures**: `./scripts/release-tests/provision-test-media.sh` derives
   two short real-speech clips from an asset already in the repo. The scenarios
   assert a **non-empty** transcript, so a silent or synthetic fixture fails for a

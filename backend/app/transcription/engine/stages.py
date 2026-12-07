@@ -1,18 +1,7 @@
 """Engine stage implementations.
 
-Stages mirror the existing Celery chain:
-- _PreprocessStage     → cpu queue Stage 1
-- _GpuStage            → gpu queue Stage 2 (Phase 1a combined)
-- _GpuRawStage         → gpu queue Stage 2 (Phase 1b split: transcribe + diarize together)
-- _TranscribeOnlyStage → gpu-transcribe queue Stage 2a (Phase 4 multi-GPU split)
-- _DiarizerOnlyStage   → gpu-diarize queue Stage 2b (Phase 4 multi-GPU split)
-- _FinalizeStage       → cpu queue Stage 3
-
-In Phase 1a, _GpuStage combines the full pipeline (identical to
-TranscriptionPipeline.process) so Engine.process() is byte-equal.
-Phase 1b splits preprocess and finalize into the proper stages.
-Phase 4 further splits Stage 2 so transcription and diarization run on
-separate GPUs (ENGINE_GPU_SPLIT=true).
+- _CpuStage      → cpu-transcribe queue: the lightweight CPU Whisper task, start to finish
+- _FinalizeStage → cpu queue: dedup and speaker assignment of an ot-engine job's result
 """
 
 from __future__ import annotations
@@ -30,71 +19,74 @@ if TYPE_CHECKING:
     from app.transcription.engine.config import EngineConfig
     from app.transcription.engine.job import JobResult
     from app.transcription.engine.job import JobSpec
-    from app.transcription.engine.job import PreprocessResult
     from app.transcription.engine.job import RawInferenceResult
     from app.transcription.engine.progress import ProgressCallback
 
 logger = logging.getLogger(__name__)
 
 
-class _PreprocessStage:
-    """Stage 1 (CPU): decode audio to 16kHz WAV and write to shared volume."""
+def _single_speaker(transcript: dict) -> dict:
+    """Dedup the segments and put every segment and word on ``SPEAKER_00``."""
+    from app.utils.segment_dedup import clean_segments
+
+    transcript["segments"] = clean_segments(transcript["segments"])
+    for seg in transcript.get("segments", []):
+        seg["speaker"] = "SPEAKER_00"
+        for word in seg.get("words", []):
+            word["speaker"] = "SPEAKER_00"
+    return transcript
+
+
+class _CpuStage:
+    """The lightweight CPU Whisper task: load audio, transcribe, one speaker (a post stage detects)."""
 
     def run(
         self,
         job: JobSpec,
         config: EngineConfig,
         callback: ProgressCallback | None = None,
-    ) -> PreprocessResult:
-        """Decode audio and write WAV to shared volume for Stage 2."""
-        import os
-
-        from app.transcription.engine.audio_loader import write_wav_to_shared_volume
-        from app.transcription.engine.job import PreprocessResult
+    ) -> JobResult:
+        """Transcribe one file on the CPU, producing a JobResult."""
+        # The ONE cooperative checkpoint (issues #809 shutdown, #823 user cancel); the decode
+        # loop in ``transcriber._collect_segments`` checks it per segment.
+        from app.core.task_cancellation import stand_down_if_requested
+        from app.transcription.audio import load_audio
+        from app.transcription.engine.job import JobResult
         from app.transcription.engine.progress import emit
+        from app.transcription.transcriber import get_transcriber
 
-        emit(callback, 0.10, "Decoding audio", TranscriptionStage.PREPARE)
-        t0 = time.perf_counter()
+        tc = config.transcription_config
+        start = time.perf_counter()
+        stand_down_if_requested("_CpuStage.run entry")
 
-        from faster_whisper.audio import decode_audio
+        # TRANSCRIBE, not PREPARE: the task layer has already announced transcription.
+        emit(callback, 0.42, "Loading audio", TranscriptionStage.TRANSCRIBE)
+        audio = load_audio(job.audio_path)
+        transcriber = get_transcriber(tc)
 
-        audio = decode_audio(job.audio_path, sampling_rate=16000)
-        elapsed_decode = time.perf_counter() - t0
-        audio_duration_s = len(audio) / 16000
+        emit(callback, 0.43, "Running AI transcription", TranscriptionStage.TRANSCRIBE)
+        transcript = transcriber.transcribe(audio, options=tc)
+        if not transcript.get("segments"):
+            logger.warning("Transcription produced no segments")
+            return JobResult(
+                segments=[],
+                language=transcript.get("language", ""),
+                stage_timings={"transcription": time.perf_counter() - start},
+            )
 
-        task_id = job.task_id or os.path.basename(job.audio_path)
-        wav_path = write_wav_to_shared_volume(audio, config.shared_volume_path, task_id) or ""
-
-        return PreprocessResult(
-            task_id=job.task_id,
-            file_id=job.file_id,
-            user_id=job.user_id,
-            local_wav_path=wav_path,
-            minio_temp_object="",
-            audio_duration_s=audio_duration_s,
-            audio_sample_rate=16000,
-            audio_channels=1,
-            audio_size_bytes=audio.nbytes,
-            vad_regions=None,
-            config_snapshot=config.to_snapshot(),
-            stage1_timings={"decode": elapsed_decode},
+        result = _single_speaker(transcript)
+        elapsed = time.perf_counter() - start
+        logger.info(
+            "TIMING: Engine._CpuStage.run TOTAL completed in %.3fs - %d segments, language=%s",
+            elapsed,
+            len(result.get("segments", [])),
+            result.get("language", "unknown"),
         )
-
-
-def _apply_word_speaker_overrides(segments: list[dict], overrides: dict[str, str]) -> int:
-    """Re-apply the gpu-split diarize worker's acoustic re-check relabels (issue #1205)."""
-    from app.transcription.boundary_resolver import word_key
-
-    applied = 0
-    for seg in segments:
-        for w in seg.get("words", []) or []:
-            if "start" not in w or "end" not in w:
-                continue
-            speaker = overrides.get(word_key(w["start"], w["end"]))
-            if speaker is not None and w.get("speaker") != speaker:
-                w["speaker"] = speaker
-                applied += 1
-    return applied
+        return JobResult(
+            segments=result.get("segments", []),
+            language=result.get("language", ""),
+            stage_timings={"total": elapsed},
+        )
 
 
 class _FinalizeStage:
@@ -141,19 +133,8 @@ class _FinalizeStage:
                 result["native_speaker_embeddings"] = raw.native_speaker_embeddings
             if raw.speaker_gender:
                 result["speaker_gender"] = raw.speaker_gender
-            if raw.word_speaker_overrides:
-                _apply_word_speaker_overrides(
-                    result.get("segments", []), raw.word_speaker_overrides
-                )
         else:
-            from app.utils.segment_dedup import clean_segments
-
-            transcript["segments"] = clean_segments(transcript["segments"])
-            for seg in transcript.get("segments", []):
-                seg["speaker"] = "SPEAKER_00"
-                for word in seg.get("words", []):
-                    word["speaker"] = "SPEAKER_00"
-            result = transcript
+            result = _single_speaker(transcript)
 
         return JobResult(
             segments=result.get("segments", []),

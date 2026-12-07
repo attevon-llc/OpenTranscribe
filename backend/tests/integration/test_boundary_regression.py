@@ -83,11 +83,11 @@ def _score(
 ) -> dict[str, Any]:
     """WSER + island count + collar-0 DER for one variant against parallel ref words."""
     from app.utils.diarization_metrics import count_bleed_islands
-    from app.utils.diarization_metrics import der
     from app.utils.diarization_metrics import flatten_words
     from app.utils.diarization_metrics import map_hyp_to_ref
     from app.utils.diarization_metrics import words_to_rttm
     from app.utils.diarization_metrics import wser
+    from scripts.der_metric import der
 
     hyp_words = flatten_words(segments)
     assert len(hyp_words) == len(ref_words), (

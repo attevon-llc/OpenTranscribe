@@ -60,7 +60,9 @@ def test_every_registered_task_has_a_route_or_a_written_reason():
 
 def test_allowlist_entries_carry_a_reason_and_no_static_route():
     routes = celery_app.conf.task_routes
-    assert "transcription.diarize_gpu" in INTENTIONALLY_UNROUTED_TASKS
+    assert {"transcription.gpu_transcribe", "transcription.cpu_transcribe"} <= set(
+        INTENTIONALLY_UNROUTED_TASKS
+    )
     for name, reason in INTENTIONALLY_UNROUTED_TASKS.items():
         assert reason.strip(), f"{name} is allowlisted without a reason"
         assert name not in routes, f"{name} is both routed and allowlisted as unrouted"

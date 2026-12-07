@@ -16,6 +16,8 @@ from fastapi import status
 
 from app.models.media import MediaFile
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 
 def _make_file(db_session, owner, *, file_status: str = "error", **overrides) -> MediaFile:
     file_uuid = str(uuid.uuid4())

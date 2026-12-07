@@ -181,7 +181,7 @@ COMMUNITY_CAPABILITIES: dict[str, bool] = {
     "admin.retention": True,  # file retention + derived-media cache policy
     "admin.backup": True,  # scheduled database backups
     "admin.search_indexing": True,  # reindex / embedding-model management
-    "admin.embedding_migration": True,  # embedding migration + consistency panel
+    "admin.embedding_migration": True,  # embedding migration panel
     "admin.task_health": True,  # stuck-task recovery / queue health panel
     "speaker_attributes.migration": True,  # bulk speaker-attribute re-detection (all files)
     "admin.flower": True,  # Flower task dashboard link + its reverse-proxy auth probe

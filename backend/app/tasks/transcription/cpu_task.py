@@ -52,8 +52,10 @@ def _run_cpu_transcription(
     diarization_off: bool = True,
 ) -> dict:
     """Run lightweight Whisper transcription on CPU (no speaker detection in this stage)."""
+    from app.transcription import Engine
+    from app.transcription import EngineConfig
+    from app.transcription import JobSpec
     from app.transcription import TranscriptionConfig
-    from app.transcription import TranscriptionPipeline
 
     source_language, translate_to_english = _resolve_language_settings(
         ctx, source_language, translate_to_english
@@ -100,9 +102,11 @@ def _run_cpu_transcription(
             update_task_status(db, ctx.task_id, "in_progress", progress=progress)
         send_progress_notification(ctx.user_id, ctx.file_id, progress, message, stage=stage)
 
-    pipeline = TranscriptionPipeline(config)
-    raw_result = pipeline.process(
-        audio_file_path, progress_callback=progress_callback, task_id=ctx.task_id
+    engine_config = EngineConfig()
+    engine_config._transcription_config = config
+    job = JobSpec(audio_path=audio_file_path, task_id=ctx.task_id)
+    raw_result = (
+        Engine(engine_config).process(job, progress_callback=progress_callback).to_pipeline_dict()
     )
 
     if isinstance(raw_result, dict):
@@ -266,9 +270,8 @@ def transcribe_cpu_task(self: Any, preprocess_context: dict) -> dict:
             # stopped.
             #
             # On this leg the only checkpoint that can fire once transcription is under way is
-            # `transcriber.transcribe`'s segment loop (the CPU path runs the legacy
-            # TranscriptionPipeline, not the engine stages), so cancel latency here is one
-            # decode batch plus the poll interval.
+            # `transcriber.transcribe`'s segment loop, so cancel latency here is one decode
+            # batch plus the poll interval.
             return finish_cancelled(ctx, task_id, file_uuid, cancelled, stage="CPU transcription")
         except TranscriptionAbortedError as abort:
             # issue #809: MUST sit before `except Exception` below. An abort is INTERRUPTED work,
@@ -277,7 +280,7 @@ def transcribe_cpu_task(self: Any, preprocess_context: dict) -> dict:
             # LOSES the transcription. `requeue_after_abort` rejects with requeue=True so the broker
             # redelivers it to the next worker instead.
             #
-            # No WAV cleanup to skip here, unlike the GPU legs: this task's audio lives in a
+            # No WAV cleanup to skip here: this task's audio lives in a
             # `tempfile.TemporaryDirectory()` whose context manager has already unlinked it by the
             # time this handler runs, and the redelivered attempt re-downloads from MinIO.
             requeue_after_abort(file_uuid, abort, stage="CPU transcription")

@@ -248,6 +248,11 @@ async fn a_whisper_job_runs_on_the_native_backend() {
     let p = r.provenance.as_ref().expect("provenance");
     assert!(p.diarization_provider.is_empty(), "{p:?}");
     assert_eq!(p.asr_routing_reason, "user_choice", "{p:?}");
+    assert_eq!(
+        p.asr_task(),
+        pb::AsrTask::Transcribe,
+        "the result echoes the task that ran"
+    );
     let t = r.stage_timings.as_ref().expect("timings");
     assert!(!t.seconds.contains_key("diarization"), "{t:?}");
     f.engine.stop().await;

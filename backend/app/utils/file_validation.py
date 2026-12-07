@@ -119,6 +119,11 @@ _EXTENSION_FAMILIES: dict[str, frozenset[str]] = {
     for ext in exts
 }
 
+#: Every filename extension the platform accepts as audio or video. The one table: upload
+#: validation, storage recovery and the watch-source MIME fallback all read it, because the
+#: engine sniffs the container and keeps no list of its own.
+MEDIA_EXTENSIONS: frozenset[str] = frozenset(_EXTENSION_FAMILIES)
+
 # ftyp major brands of still images in the same box format (HEIF/AVIF). They share the
 # container with MP4 but are not audio or video.
 _IMAGE_FTYP_BRANDS = frozenset(

@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use ot_engine_asr::{
     AsrBackend, AsrOptions, LanguageIdentifier, LanguageScore, ModelDescriptor, PcmRead, PcmSource,
-    Segment, Submission, WindowSpec, window_channel,
+    Segment, Submission, Task, WindowSpec, window_channel,
 };
 use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
@@ -124,6 +124,8 @@ pub struct Transcript {
     pub segments: Vec<pb::Segment>,
     /// Why this model ran: `Provenance.asr_routing_reason`.
     pub reason: String,
+    /// The task the decoder ran (`Provenance.asr_task`).
+    pub task: pb::AsrTask,
     /// What the transcript is reported under when a Parakeet model made it; `None` for the
     /// Whisper model the recogniser was installed with.
     pub served: Option<Served>,
@@ -405,11 +407,16 @@ impl Recogniser {
             },
             ..run
         };
+        let task = match run.opts.task {
+            Task::Translate => pb::AsrTask::Translate,
+            Task::Transcribe => pb::AsrTask::Transcribe,
+        };
         let segments = self.decode(run, &self.backend, windows).await?;
         Ok(Transcript {
             language,
             segments,
             reason,
+            task,
             served: None,
         })
     }
@@ -448,6 +455,8 @@ impl Recogniser {
             language,
             segments,
             reason,
+            // Parakeet only transcribes: `family` routes a translation to Whisper.
+            task: pb::AsrTask::Transcribe,
             served: Some(model.served.clone()),
         })
     }

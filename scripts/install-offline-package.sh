@@ -354,11 +354,7 @@ install_models() {
 
     # Create model cache directories with proper structure
     mkdir -p "$INSTALL_DIR/models/huggingface"
-    mkdir -p "$INSTALL_DIR/models/torch"
     mkdir -p "$INSTALL_DIR/models/nltk_data"
-    mkdir -p "$INSTALL_DIR/models/sentence-transformers"
-    # diar-native holds the ONNX/PLDA export, which an air-gapped host cannot produce for itself.
-    mkdir -p "$INSTALL_DIR/models/diar-native"
     mkdir -p "$INSTALL_DIR/models/password-blocklist"
     mkdir -p "$INSTALL_DIR/models/engine"
 
@@ -368,24 +364,9 @@ install_models() {
         cp -r "$model_dir/huggingface" "$INSTALL_DIR/models/"
     fi
 
-    if [ -d "$model_dir/torch" ]; then
-        print_info "Copying PyTorch models..."
-        cp -r "$model_dir/torch" "$INSTALL_DIR/models/"
-    fi
-
     if [ -d "$model_dir/nltk_data" ]; then
         print_info "Copying NLTK data..."
         cp -r "$model_dir/nltk_data" "$INSTALL_DIR/models/"
-    fi
-
-    if [ -d "$model_dir/sentence-transformers" ]; then
-        print_info "Copying sentence-transformers models..."
-        cp -r "$model_dir/sentence-transformers" "$INSTALL_DIR/models/"
-    fi
-
-    if [ -d "$model_dir/diar-native" ]; then
-        print_info "Copying native diarizer (diar-server) export..."
-        cp -r "$model_dir/diar-native" "$INSTALL_DIR/models/"
     fi
 
     # The engine's verified model sets. An air-gapped engine without them never becomes ready.
@@ -516,18 +497,6 @@ create_env_file() {
         print_info "GPU support disabled (CPU mode)"
     fi
 
-    # Read WHISPER_MODEL from package manifest if available
-    local whisper_model="large-v2"
-    if [ -f "$SCRIPT_DIR/models/model_manifest.json" ]; then
-        # Extract whisper_model from JSON using grep and sed
-        local manifest_model
-        manifest_model=$(grep -o '"whisper_model"[[:space:]]*:[[:space:]]*"[^"]*"' "$SCRIPT_DIR/models/model_manifest.json" | sed 's/.*"whisper_model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')
-        if [ -n "$manifest_model" ]; then
-            whisper_model="$manifest_model"
-            print_info "Using Whisper model from package: $whisper_model"
-        fi
-    fi
-
     # Create .env file from template (robust to future .env.example changes)
     print_info "Creating .env configuration from .env.example template..."
 
@@ -584,7 +553,6 @@ create_env_file() {
     sed -i "s|TORCH_DEVICE=.*|TORCH_DEVICE=${torch_device}|g" "$INSTALL_DIR/.env"
     sed -i "s|COMPUTE_TYPE=.*|COMPUTE_TYPE=${compute_type}|g" "$INSTALL_DIR/.env"
     sed -i "s|GPU_DEVICE_ID=.*|GPU_DEVICE_ID=${gpu_device_id}|g" "$INSTALL_DIR/.env"
-    sed -i "s|WHISPER_MODEL=.*|WHISPER_MODEL=${whisper_model}|g" "$INSTALL_DIR/.env"
 
     # Update installation-specific paths
     sed -i "s|MODEL_CACHE_DIR=.*|MODEL_CACHE_DIR=${INSTALL_DIR}/models|g" "$INSTALL_DIR/.env"

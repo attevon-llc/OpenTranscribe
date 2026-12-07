@@ -18,7 +18,6 @@ from app.core.embedding_models import get_speaker_index_v4
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.embedding_mode_service import EmbeddingModeService
-from app.services.privacy.policy import voiceprints_allowed_for_file
 from app.services.privacy.redact_view import PrivacyView
 
 logger = logging.getLogger(__name__)
@@ -91,39 +90,6 @@ def get_migration_status() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Index management helpers
-# ---------------------------------------------------------------------------
-
-
-def _clear_v4_index() -> None:
-    """Delete all documents from the v4 speaker index for a clean re-migration."""
-    from app.services.opensearch_service import get_opensearch_client
-
-    client = get_opensearch_client()
-    if not client:
-        logger.warning("OpenSearch not available — cannot clear v4 index")
-        return
-
-    v4_index = get_speaker_index_v4()
-    if not client.indices.exists(index=v4_index):
-        logger.info("v4 index does not exist — nothing to clear")
-        return
-
-    try:
-        count_before = client.count(index=v4_index).get("count", 0)
-        client.delete_by_query(
-            index=v4_index,
-            body={"query": {"match_all": {}}},
-            refresh=True,
-        )
-        logger.info(f"Cleared {count_before} documents from {v4_index} for force re-migration")
-    except OpenSearchException:
-        # Re-raise: a forced re-migration over a half-cleared index mixes old and new vectors.
-        logger.exception("Failed to clear v4 index")
-        raise
-
-
-# ---------------------------------------------------------------------------
 # Skip-logic helper
 # ---------------------------------------------------------------------------
 
@@ -131,10 +97,9 @@ def _clear_v4_index() -> None:
 def _count_embeddable_speakers_per_file(file_ids: list[int]) -> dict[int, int]:
     """Count speakers that the pipeline will produce embeddings for, per file.
 
-    Mirrors the threshold logic in migration_pipeline.collect_work_items:
-    any speaker with at least one segment >= SPEAKER_SHORT_SEGMENT_MIN_DURATION
-    will be processed (the pipeline falls back to that lower threshold when a
-    speaker's longest merged segment is below SPEAKER_SEGMENT_MIN_DURATION).
+    Any speaker with at least one segment >= SPEAKER_SHORT_SEGMENT_MIN_DURATION
+    is counted (the extraction fell back to that lower threshold when a speaker's
+    longest merged segment was below SPEAKER_SEGMENT_MIN_DURATION).
     """
     from sqlalchemy import distinct
     from sqlalchemy import func as sa_func
@@ -253,17 +218,6 @@ def _get_already_migrated_file_ids() -> set[int]:
 _SKIPPED_BY_POLICY_KEY = "embedding_migration:skipped_by_policy"
 
 
-def _count_skipped_by_policy() -> None:
-    try:
-        from app.core.redis import get_redis
-
-        r = get_redis()
-        r.incr(_SKIPPED_BY_POLICY_KEY)
-        r.expire(_SKIPPED_BY_POLICY_KEY, 86400)
-    except RedisError:
-        logger.warning("Could not count a policy-skipped migration file", exc_info=True)
-
-
 def _take_skipped_by_policy() -> int | None:
     """Read and clear the skipped-by-policy counter; ``None`` when Redis cannot say.
 
@@ -280,19 +234,6 @@ def _take_skipped_by_policy() -> int | None:
     except RedisError:
         logger.warning("Could not read the policy-skipped migration count", exc_info=True)
         return None
-
-
-def _file_skipped_by_policy(media_file_id: int) -> bool:
-    """True (and counted) when ``media_file_id``'s scope has voiceprints off.
-
-    Asked fresh from a short session of its own, so a switch flipped mid-migration is honoured
-    for every file not yet written. An unreadable policy is a skip (fail closed).
-    """
-    with session_scope() as db:
-        allowed = voiceprints_allowed_for_file(db, int(media_file_id))
-    if not allowed:
-        _count_skipped_by_policy()
-    return not allowed
 
 
 def _scopes_off_by_policy() -> list[tuple[int, int | None]]:

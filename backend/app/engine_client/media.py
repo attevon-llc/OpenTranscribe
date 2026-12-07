@@ -1,11 +1,14 @@
-"""The backend's calls to the engine's ``MediaService``: probe and thumbnail.
+"""The backend's calls to the engine's ``MediaService``.
+
+The operations are probe, thumbnail, WAV, audio export, subtitle mux, stitch and waveform.
 
 Since v0.8.0 the engine is the only process that runs ffmpeg on an uploaded file (decision record
 DR-4: the pinned ffmpeg CLI in a sandboxed child, ``engine/crates/ot-engine-audio/src/ffmpeg``).
 This module only sends a source and reads the answer back; nothing in the backend decodes.
 
 * **Sources.** A presigned MinIO URL (``presigned_source``); its host must be in the engine's
-  ``decode.allowed_hosts``. The engine reads it with ranged GETs and pipes it to the child.
+  ``decode.allowed_hosts``. The engine reads it with ranged GETs and pipes it to the child. A file
+  on the shared scratch volume (``scratch_source``) is read in place; a stitch takes only those.
 * **Two failure kinds, kept apart** (as ``engine_client.text``). :class:`MediaUnavailableError`
   means no engine could run the operation at all (none registered, unreachable, the feature not
   advertised). Any other failure of a call that was sent is the typed ``errors.EngineError``;
@@ -17,10 +20,17 @@ This module only sends a source and reads the answer back; nothing in the backen
 from __future__ import annotations
 
 from collections.abc import Callable
+from collections.abc import Iterable
+from collections.abc import Mapping
 from dataclasses import dataclass
+from dataclasses import field
+from typing import Any
+from typing import BinaryIO
 from typing import Final
 
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.chunked import receive_chunks
+from app.engine_client.chunked import write_chunks
 from app.engine_client.client import engine_registered
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
@@ -29,6 +39,22 @@ from app.engine_client.errors import EnginePreconditionError
 
 FEATURE_PROBE: Final = "media.probe"
 FEATURE_THUMBNAIL: Final = "media.thumbnail"
+FEATURE_WAV: Final = "media.wav"
+FEATURE_STITCH: Final = "media.stitch"
+FEATURE_WAVEFORM: Final = "media.waveform"
+FEATURE_AUDIO_EXPORT: Final = "media.audio_export"
+FEATURE_SUBTITLE_MUX: Final = "media.subtitle_mux"
+
+
+_AUDIO_EXPORT_FORMATS: Final = {
+    "mp3": pb.AUDIO_EXPORT_FORMAT_MP3,
+    "wav": pb.AUDIO_EXPORT_FORMAT_WAV,
+    "original": pb.AUDIO_EXPORT_FORMAT_ORIGINAL,
+}
+_SUBTITLE_CONTAINERS: Final = {
+    "mp4": pb.SUBTITLE_CONTAINER_MP4,
+    "mkv": pb.SUBTITLE_CONTAINER_MKV,
+}
 
 
 class MediaUnavailableError(EnginePreconditionError):
@@ -37,12 +63,22 @@ class MediaUnavailableError(EnginePreconditionError):
 
 @dataclass(frozen=True)
 class ProbedStream:
-    """One stream of a probed recording."""
+    """One stream of a probed recording, as ffprobe's ``-show_streams`` described it."""
 
     kind: str
     codec: str
     sample_rate: int | None
     channels: int | None
+    index: int = 0
+    bits_per_sample: int | None = None
+    width: int | None = None
+    height: int | None = None
+    frame_rate: float | None = None
+    frame_count: int | None = None
+    duration: float | None = None
+    bit_rate: int | None = None
+    is_default: bool = False
+    tags: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -53,6 +89,25 @@ class ProbedMedia:
     major_brand: str | None
     duration: float | None
     streams: tuple[ProbedStream, ...]
+    format_long_name: str | None = None
+    bit_rate: int | None = None
+    tags: Mapping[str, str] = field(default_factory=dict)
+
+    def first(self, kind: str) -> ProbedStream | None:
+        """The first stream of ``kind`` (``audio``, ``video``, ``subtitle``), in container order."""
+        return next((s for s in self.streams if s.kind == kind), None)
+
+
+@dataclass(frozen=True)
+class Waveform:
+    """The stored waveform peaks of one audio track (``MediaService.Waveform``).
+
+    ``peaks`` is keyed ``small`` / ``medium`` / ``large``, as a job result's waveform; each
+    value carries ``data`` (0 to 255), ``samples``, ``duration`` and ``sample_rate``.
+    """
+
+    peaks: Mapping[str, Mapping[str, Any]]
+    duration: float
 
 
 @dataclass(frozen=True)
@@ -77,6 +132,11 @@ _KINDS: Final[dict[int, str]] = {
 def presigned_source(url: str) -> pb.Source:
     """A ``Source`` the engine reads by ranged GETs from a presigned URL."""
     return pb.Source(presigned_url=url)
+
+
+def scratch_source(path: str) -> pb.Source:
+    """A ``Source`` the engine reads in place from the shared scratch volume."""
+    return pb.Source(scratch_path=path)
 
 
 def require(feature: str) -> None:
@@ -126,15 +186,29 @@ def probed_media(reply: pb.ProbeResponse) -> ProbedMedia:
         format_name=reply.format_name,
         major_brand=reply.major_brand if reply.HasField("major_brand") else None,
         duration=reply.duration_s if reply.HasField("duration_s") else None,
-        streams=tuple(
-            ProbedStream(
-                kind=_KINDS.get(s.kind, "data"),
-                codec=s.codec,
-                sample_rate=s.sample_rate if s.HasField("sample_rate") else None,
-                channels=s.channels if s.HasField("channels") else None,
-            )
-            for s in reply.streams
-        ),
+        streams=tuple(_probed_stream(s) for s in reply.streams),
+        format_long_name=reply.format_long_name if reply.HasField("format_long_name") else None,
+        bit_rate=reply.bit_rate if reply.HasField("bit_rate") else None,
+        tags=dict(reply.tags),
+    )
+
+
+def _probed_stream(s: pb.MediaStream) -> ProbedStream:
+    return ProbedStream(
+        kind=_KINDS.get(s.kind, "data"),
+        codec=s.codec,
+        sample_rate=s.sample_rate if s.HasField("sample_rate") else None,
+        channels=s.channels if s.HasField("channels") else None,
+        index=s.index,
+        bits_per_sample=s.bits_per_sample if s.HasField("bits_per_sample") else None,
+        width=s.width if s.HasField("width") else None,
+        height=s.height if s.HasField("height") else None,
+        frame_rate=s.frame_rate if s.HasField("frame_rate") else None,
+        frame_count=s.frame_count if s.HasField("frame_count") else None,
+        duration=s.duration_s if s.HasField("duration_s") else None,
+        bit_rate=s.bit_rate if s.HasField("bit_rate") else None,
+        is_default=s.is_default,
+        tags=dict(s.tags),
     )
 
 
@@ -157,3 +231,166 @@ def thumbnail(source: pb.Source, settings: ThumbnailSettings, *, timeout_s: floa
     )
     reply = _call(get_client().media_thumbnail, request, timeout_s)
     return reply.webp or None
+
+
+def render_wav(
+    source: pb.Source, out: BinaryIO, *, audio_stream_index: int | None, timeout_s: float
+) -> int:
+    """Write the audio track as a 16 kHz mono 16-bit WAV to ``out`` (``MediaService.Render``).
+
+    The recording diarization and cloud providers read. A track the file lacks is an
+    ``EngineMediaError`` with its fixed sentence, as every decode.
+
+    Raises:
+        MediaUnavailableError: No engine serves ``media.wav``.
+        EngineError: The call failed; ``EngineMediaError`` for a broken file;
+            ``EngineInternalError`` for a stream that ended early or does not match its digest.
+    """
+    require(FEATURE_WAV)
+    request = pb.RenderRequest(source=source, kind=pb.RENDER_KIND_WAV_16K_MONO)
+    if audio_stream_index is not None:
+        request.audio_stream_index = audio_stream_index
+    return write_chunks(_call(get_client().media_render, request, timeout_s), out, what="WAV")
+
+
+@dataclass(frozen=True)
+class ExportedAudio:
+    """An audio export the engine wrote: its size and the name and type it chose."""
+
+    size: int
+    extension: str
+    content_type: str
+
+
+def render_audio_export(
+    source: pb.Source,
+    out: BinaryIO,
+    *,
+    audio_format: str,
+    audio_stream_index: int | None,
+    timeout_s: float,
+) -> ExportedAudio:
+    """Write the audio track alone to ``out`` (``MediaService.Render``, an audio export).
+
+    Args:
+        source: Where the engine reads the media.
+        out: Where the file is written.
+        audio_format: ``mp3``, ``wav`` or ``original`` (the source codec copied into a matching
+            container, MP3 when none matches).
+        audio_stream_index: The track (``0:a:N``); ``None``: the first.
+        timeout_s: The call's deadline.
+
+    Returns:
+        The size and the extension and MIME type the engine chose for the file.
+
+    Raises:
+        MediaUnavailableError: No engine serves ``media.audio_export``.
+        EngineMediaError: The file is broken or has no such audio track (its ``user_message`` is
+            the no-audio sentence).
+        EngineError: The call failed otherwise.
+    """
+    require(FEATURE_AUDIO_EXPORT)
+    request = pb.RenderRequest(
+        source=source,
+        kind=pb.RENDER_KIND_AUDIO_EXPORT,
+        audio_format=_AUDIO_EXPORT_FORMATS[audio_format],
+    )
+    if audio_stream_index is not None:
+        request.audio_stream_index = audio_stream_index
+    last = receive_chunks(
+        _call(get_client().media_render, request, timeout_s), out, what="audio export"
+    )
+    return ExportedAudio(
+        size=int(last.bytes), extension=last.extension, content_type=last.content_type
+    )
+
+
+def render_subtitle_mux(
+    source: pb.Source,
+    subtitles: bytes,
+    out: BinaryIO,
+    *,
+    container: str,
+    timeout_s: float,
+) -> int:
+    """Write the video with the SRT text ``subtitles`` muxed in as a subtitle track to ``out``.
+
+    Args:
+        source: Where the engine reads the video.
+        subtitles: SRT text, at most 16 MiB.
+        out: Where the file is written.
+        container: ``mp4`` (``mov_text`` track) or ``mkv`` (SRT track).
+        timeout_s: The call's deadline.
+
+    Returns:
+        The size of the file.
+
+    Raises:
+        MediaUnavailableError: No engine serves ``media.subtitle_mux``.
+        EngineError: The call failed; ``EngineMediaError`` for a broken file.
+    """
+    require(FEATURE_SUBTITLE_MUX)
+    request = pb.RenderRequest(
+        source=source,
+        kind=pb.RENDER_KIND_SUBTITLE_MUX,
+        subtitle_container=_SUBTITLE_CONTAINERS[container],
+        subtitles=subtitles,
+    )
+    return write_chunks(
+        _call(get_client().media_render, request, timeout_s), out, what="subtitled video"
+    )
+
+
+def stitch(parts: Iterable[str], out: BinaryIO, *, extension: str, timeout_s: float) -> int:
+    """Join the scratch files ``parts`` in order into ``out`` (``MediaService.Stitch``).
+
+    Args:
+        parts: Paths of the parts under the shared scratch volume, in playing order.
+        out: Where the joined file is written.
+        extension: Container of the result without the dot (``mp4``): the engine picks the
+            muxer from it.
+        timeout_s: The call's deadline.
+
+    Returns:
+        The size of the joined file.
+
+    Raises:
+        MediaUnavailableError: No engine serves ``media.stitch``.
+        EngineError: As :func:`render_wav`.
+    """
+    require(FEATURE_STITCH)
+    request = pb.StitchRequest(parts=[scratch_source(p) for p in parts], extension=extension)
+    return write_chunks(
+        _call(get_client().media_stitch, request, timeout_s), out, what="stitched file"
+    )
+
+
+def waveform(source: pb.Source, *, audio_stream_index: int | None, timeout_s: float) -> Waveform:
+    """The stored waveform peaks of one audio track (``MediaService.Waveform``).
+
+    Args:
+        source: Where the engine reads the media.
+        audio_stream_index: The track (``0:a:N``); ``None``: the first.
+        timeout_s: The call's deadline.
+
+    Raises:
+        MediaUnavailableError: No engine serves ``media.waveform``.
+        EngineError: The call failed; ``EngineMediaError`` for a broken file.
+    """
+    require(FEATURE_WAVEFORM)
+    request = pb.WaveformRequest(source=source)
+    if audio_stream_index is not None:
+        request.audio_stream_index = audio_stream_index
+    reply = _call(get_client().media_waveform, request, timeout_s)
+    return Waveform(
+        peaks={
+            name: {
+                "data": list(peak.data),
+                "samples": peak.samples,
+                "duration": peak.duration,
+                "sample_rate": peak.sample_rate,
+            }
+            for name, peak in reply.waveform.items()
+        },
+        duration=reply.audio_duration_s,
+    )

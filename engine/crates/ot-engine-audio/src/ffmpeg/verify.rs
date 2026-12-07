@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use tokio::io::AsyncReadExt as _;
 
+use super::args::Tool;
 use super::runner::Runner;
 use crate::child::{reap, spawn_child};
 
@@ -15,11 +16,26 @@ use crate::child::{reap, spawn_child};
 pub const PINNED_VERSION: &str = env!("OT_FFMPEG_PINNED_VERSION");
 
 /// Encoders the engine uses: PCM for decode, AAC for renditions, WebP for thumbnails, H.264 for
-/// the playback lanes.
-pub const REQUIRED_ENCODERS: &[&str] = &["pcm_s16le", "aac", "libwebp", "libx264"];
+/// the playback lanes and stitches, MP3 for audio exports, and the `mov_text` and SRT subtitle
+/// tracks of a subtitle mux.
+pub const REQUIRED_ENCODERS: &[&str] = &[
+    "pcm_s16le",
+    "aac",
+    "libwebp",
+    "libx264",
+    "libmp3lame",
+    "mov_text",
+    "srt",
+];
 
-/// Muxers the engine uses: raw PCM, MP4/M4A, WebP, and HLS/segment for the playback lanes.
-pub const REQUIRED_MUXERS: &[&str] = &["s16le", "mp4", "ipod", "webp", "hls", "segment"];
+/// Muxers the engine uses: raw PCM and WAV, MP4/M4A, MP3 and Matroska (audio exports and subtitle
+/// muxes), WebP, and HLS/segment for the playback lanes.
+pub const REQUIRED_MUXERS: &[&str] = &[
+    "s16le", "wav", "mp4", "ipod", "mp3", "matroska", "webp", "hls", "segment",
+];
+
+/// Demuxers the engine names (the rest are picked by probing): the concat list a stitch reads.
+pub const REQUIRED_DEMUXERS: &[&str] = &["concat"];
 
 /// How long one query of the binary may take.
 const QUERY_TIMEOUT: Duration = Duration::from_secs(20);
@@ -32,16 +48,18 @@ pub enum VerifyError {
     /// It could not be run.
     #[error("ffmpeg at the configured path could not be run: {0}")]
     NotRunnable(String),
-    /// It reports another version.
-    #[error("ffmpeg reports version {found}, the pin is {PINNED_VERSION}")]
+    /// It reports another version (`ffprobe` is checked too: it is the other half of the build).
+    #[error("{tool} reports version {found}, the pin is {PINNED_VERSION}")]
     WrongVersion {
+        /// `ffmpeg` or `ffprobe`.
+        tool: &'static str,
         /// What `-version` printed.
         found: String,
     },
-    /// An encoder or muxer is missing.
+    /// An encoder, muxer or demuxer is missing.
     #[error("ffmpeg lacks the {kind} {name}")]
     Missing {
-        /// `encoder` or `muxer`.
+        /// `encoder`, `muxer` or `demuxer`.
         kind: &'static str,
         /// Its name.
         name: &'static str,
@@ -55,10 +73,10 @@ pub struct Verified {
     pub version: String,
 }
 
-/// Runs `ffmpeg <query...>` in the sandbox and returns its stdout.
-async fn query(runner: &Runner, query: &[&str]) -> Result<String, VerifyError> {
+/// Runs `<tool> <query...>` in the sandbox and returns its stdout.
+async fn query(runner: &Runner, tool: Tool, query: &[&str]) -> Result<String, VerifyError> {
     let flag = query.join(" ");
-    let command = runner.query_command(query);
+    let command = runner.query_command(tool, query);
     let mut spawned = spawn_child(&command)
         .await
         .map_err(|e| VerifyError::NotRunnable(e.to_string()))?;
@@ -82,16 +100,17 @@ async fn query(runner: &Runner, query: &[&str]) -> Result<String, VerifyError> {
             Ok(String::from_utf8_lossy(&out).into_owned())
         }
         (read, exit) => Err(VerifyError::NotRunnable(format!(
-            "`ffmpeg {flag}` failed: read {read:?}, exit {exit:?}"
+            "`{tool:?} {flag}` failed: read {read:?}, exit {exit:?}"
         ))),
     }
 }
 
 /// The version on the first line of `-version`: `ffmpeg version 8.1.4 Copyright ...`.
-fn version_of(text: &str) -> String {
+fn version_of(text: &str, program: &str) -> String {
     text.lines()
         .next()
-        .and_then(|l| l.strip_prefix("ffmpeg version "))
+        .and_then(|l| l.strip_prefix(program))
+        .and_then(|l| l.strip_prefix(" version "))
         .and_then(|l| l.split_whitespace().next())
         .unwrap_or_default()
         .to_owned()
@@ -157,12 +176,12 @@ fn decoder_has_cuda(help: &str) -> bool {
 /// # Errors
 /// [`VerifyError::NotRunnable`] when a query fails.
 pub async fn hardware(runner: &Runner) -> Result<HwCaps, VerifyError> {
-    let encoders = query(runner, &["-encoders"]).await?;
-    let filters = query(runner, &["-filters"]).await?;
+    let encoders = query(runner, Tool::Ffmpeg, &["-encoders"]).await?;
+    let filters = query(runner, Tool::Ffmpeg, &["-filters"]).await?;
     let mut nvdec = Vec::new();
     for name in NVDEC_DECODERS {
         let arg = format!("decoder={name}");
-        if decoder_has_cuda(&query(runner, &["-h", &arg]).await?) {
+        if decoder_has_cuda(&query(runner, Tool::Ffmpeg, &["-h", &arg]).await?) {
             nvdec.push(*name);
         }
     }
@@ -173,26 +192,47 @@ pub async fn hardware(runner: &Runner) -> Result<HwCaps, VerifyError> {
     })
 }
 
-/// Checks the runner's ffmpeg: version equal to the pin, every required encoder and muxer.
+/// Checks the runner's ffmpeg and ffprobe: versions equal to the pin, every required encoder,
+/// muxer and demuxer.
 ///
 /// # Errors
 /// [`VerifyError`] naming the first problem.
 pub async fn verify(runner: &Runner) -> Result<Verified, VerifyError> {
-    let version = version_of(&query(runner, &["-version"]).await?);
+    let version = version_of(&query(runner, Tool::Ffmpeg, &["-version"]).await?, "ffmpeg");
     if version != PINNED_VERSION {
-        return Err(VerifyError::WrongVersion { found: version });
+        return Err(VerifyError::WrongVersion {
+            tool: "ffmpeg",
+            found: version,
+        });
     }
-    let encoders = query(runner, &["-encoders"]).await?;
+    let probe_version = version_of(
+        &query(runner, Tool::Ffprobe, &["-version"]).await?,
+        "ffprobe",
+    );
+    if probe_version != PINNED_VERSION {
+        return Err(VerifyError::WrongVersion {
+            tool: "ffprobe",
+            found: probe_version,
+        });
+    }
+    let encoders = query(runner, Tool::Ffmpeg, &["-encoders"]).await?;
     if let Some(name) = REQUIRED_ENCODERS.iter().find(|n| !lists(&encoders, n)) {
         return Err(VerifyError::Missing {
             kind: "encoder",
             name,
         });
     }
-    let muxers = query(runner, &["-muxers"]).await?;
+    let muxers = query(runner, Tool::Ffmpeg, &["-muxers"]).await?;
     if let Some(name) = REQUIRED_MUXERS.iter().find(|n| !lists(&muxers, n)) {
         return Err(VerifyError::Missing {
             kind: "muxer",
+            name,
+        });
+    }
+    let demuxers = query(runner, Tool::Ffmpeg, &["-demuxers"]).await?;
+    if let Some(name) = REQUIRED_DEMUXERS.iter().find(|n| !lists(&demuxers, n)) {
+        return Err(VerifyError::Missing {
+            kind: "demuxer",
             name,
         });
     }
@@ -207,9 +247,17 @@ mod tests {
     fn the_pin_comes_from_ffmpeg_sh_and_listings_parse() {
         assert!(PINNED_VERSION.split('.').count() >= 2, "{PINNED_VERSION}");
         assert_eq!(
-            version_of("ffmpeg version 8.1.4 Copyright (c) 2000-2026\nbuilt with gcc"),
+            version_of(
+                "ffmpeg version 8.1.4 Copyright (c) 2000-2026\nbuilt with gcc",
+                "ffmpeg"
+            ),
             "8.1.4"
         );
+        assert_eq!(
+            version_of("ffprobe version 9.1 Copyright (c) 2007-2026", "ffprobe"),
+            "9.1"
+        );
+        assert_eq!(version_of("ffprobe version 9.1", "ffmpeg"), "");
         let muxers =
             " E  hls             Apple HTTP Live Streaming\n E  stream_segment,ssegment streaming";
         assert!(lists(muxers, "hls") && lists(muxers, "ssegment") && !lists(muxers, "mp4"));

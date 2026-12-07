@@ -102,7 +102,7 @@ def finalize_transcription(self: Any, gpu_result: dict) -> dict:
 _DISPATCH_ERRORS = (KombuError, OSError)
 
 #: Payload statuses for which finalize only cleans up (no real work, so no lease).
-_NO_WORK_STATUSES = frozenset({"error", "cancelled", SUPERSEDED, "split_forwarded"})
+_NO_WORK_STATUSES = frozenset({"error", "cancelled", SUPERSEDED})
 
 
 def _run_completed(task_id: str) -> bool:
@@ -192,19 +192,10 @@ def _finalize(gpu_result: dict) -> dict:
         _cleanup_temp(gpu_result.get("file_uuid"))
         return gpu_result
 
-    if gpu_result.get("status") in (SUPERSEDED, "split_forwarded"):
+    if gpu_result.get("status") == SUPERSEDED:
         # issue #1020 (superseded): a stage found its run replaced by a newer one and stood
         # down. Unlike the cancelled branch above this must NOT release the temp audio: it is
         # keyed by file, and the replacement run owns it now.
-        #
-        # gpu-split topology (core.py::transcribe_gpu_task): this dict is what the
-        # transcribe-only leg returns to satisfy the OUTER pipeline chain's
-        # unconditional third link. It carries no user_id/speaker_mapping/etc. — the
-        # real completion belongs to diarize_gpu_task, which core.py already chained
-        # to a SEPARATE finalize_transcription invocation of its own. This call is
-        # that outer chain running against a payload that isn't the real result; it
-        # must be a no-op, not a KeyError (issue that made every --with-gpu-split job
-        # fail visibly even though diarization went on to complete correctly).
         logger.debug(
             "finalize_transcription: no-op for %s result (file_id=%s, task_id=%s)",
             gpu_result.get("status"),
@@ -579,7 +570,7 @@ def _process_native_embeddings(
             accessible_ids = PermissionService.get_accessible_profile_ids_for_file(
                 db, user_id, file_id
             )
-            matching_service = SpeakerMatchingService(db, embedding_service=None)
+            matching_service = SpeakerMatchingService(db)
             logger.info(
                 f"Starting native speaker matching for {len(db_embeddings)} speakers "
                 f"(dim={next(iter(db_embeddings.values())).shape[0]})"

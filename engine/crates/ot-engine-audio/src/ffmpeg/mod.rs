@@ -12,6 +12,7 @@
 
 pub mod args;
 pub mod decode;
+pub mod ffprobe;
 pub mod input;
 pub mod log;
 pub mod media;

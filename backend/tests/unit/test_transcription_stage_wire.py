@@ -30,7 +30,6 @@ from app.core.enums import TranscriptionStage
 from app.tasks.transcription import notifications as notif
 from app.transcription.engine.progress import adapt_legacy
 from app.transcription.engine.progress import emit
-from tests.unit._plan_contexts import plan_context
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _APP = _BACKEND / "app"
@@ -55,16 +54,18 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
     ): "PREPARE",
     (
         "tasks/transcription/preprocess.py",
-        "_preprocess_video",
+        "_preprocess_media",
         "Extracting audio from video",
     ): "PREPARE",
-    ("tasks/transcription/preprocess.py", "_preprocess_audio", "Processing audio file"): (
+    ("tasks/transcription/preprocess.py", "_preprocess_media", "Processing audio file"): (
         "PREPARE"
     ),
-    # GPU / CPU / cloud transcription
-    ("tasks/transcription/core.py", "transcribe_gpu_task", "Starting AI transcription"): (
-        "TRANSCRIBE"
-    ),
+    # CPU / cloud transcription (the engine chain below reports its own frames)
+    (
+        "tasks/transcription/core.py",
+        "_transcribe_with_cloud_provider",
+        "Starting AI transcription",
+    ): ("TRANSCRIBE"),
     (
         "tasks/transcription/cpu_task.py",
         "_run_cpu_transcription",
@@ -77,18 +78,6 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
         "Starting fast CPU transcription",
     ): "TRANSCRIBE",
     (
-        "tasks/transcription/pipelines.py",
-        "_run_transcription_pipeline",
-        "Running AI transcription",
-    ): "TRANSCRIBE",
-    ("tasks/transcription/pipelines.py", "progress_callback", _FORWARDED): "stage",
-    (
-        "tasks/transcription/pipelines.py",
-        "_begin_transcribe_stage",
-        "Running AI transcription",
-    ): "TRANSCRIBE",
-    ("tasks/transcription/pipelines.py", "_progress", _FORWARDED): "stage",
-    (
         "tasks/transcription/cloud_asr.py",
         "_run_cloud_asr_pipeline",
         "Running cloud ASR transcription",
@@ -97,13 +86,6 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
     ("tasks/transcription/cloud_asr.py", "cloud_progress_callback", _FORWARDED): "TRANSCRIBE",
     # the engine chain: ProgressThrottle files each engine frame under its own stage
     ("tasks/transcription/engine_task.py", "notify", _FORWARDED): "stage",
-    # gpu-split stage 2b
-    (
-        "tasks/transcription/diarize_task.py",
-        "diarize_gpu_task",
-        "Analyzing speaker patterns",
-    ): "DIARIZE",
-    ("tasks/transcription/diarize_task.py", "_progress", _FORWARDED): "stage",
     # finalize: segments + DB save
     (
         "tasks/transcription/finalize.py",
@@ -152,14 +134,11 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
     ): "PREPARE",
 }
 
-# Engine emits: message -> stage. "Loading audio" happens inside the GPU stage, after the
+# Engine emits: message -> stage. "Loading audio" happens inside the CPU stage, after the
 # task layer announced transcription, so it is TRANSCRIBE (a finished step must not reopen).
 _EXPECTED_ENGINE_EMITS: dict[str, str] = {
-    "Decoding audio": "PREPARE",
     "Loading audio": "TRANSCRIBE",
     "Running AI transcription": "TRANSCRIBE",
-    "Preparing speaker analysis": "DIARIZE",
-    "Analyzing speaker patterns": "DIARIZE",
     "Assigning speakers to transcript": "FINALIZE",
 }
 
@@ -211,7 +190,6 @@ def _calls_named(name: str):
 
 # Keys that legitimately occur more than once (one per branch); every other key occurs once.
 _REPEATED_CALL_SITES = {
-    ("tasks/transcription/core.py", "transcribe_gpu_task", "Starting AI transcription"): 2,
     ("tasks/transcription/postprocess.py", "_finalize", "Processing speaker identification"): 2,
 }
 
@@ -243,10 +221,7 @@ def test_every_progress_call_site_names_its_expected_stage():
 def test_forwarding_callbacks_default_to_their_own_stage():
     """A closure the engine drives defaults to its task's stage for a stage-less caller."""
     expected = {
-        ("tasks/transcription/pipelines.py", "progress_callback"): "TRANSCRIBE",
-        ("tasks/transcription/pipelines.py", "_progress"): "TRANSCRIBE",
         ("tasks/transcription/cpu_task.py", "progress_callback"): "TRANSCRIBE",
-        ("tasks/transcription/diarize_task.py", "_progress"): "DIARIZE",
     }
     seen: dict[tuple[str, str], set[str]] = {}
     for rel, func in expected:
@@ -267,10 +242,7 @@ def test_forwarding_callbacks_default_to_their_own_stage():
 
 
 def test_every_engine_emit_names_a_canonical_stage():
-    stage_modules = [
-        _APP / "transcription/engine" / name
-        for name in ("stages.py", "gpu_stages.py", "split_stages.py", "diarization_overlap.py")
-    ]
+    stage_modules = [_APP / "transcription/engine/stages.py"]
     found: list[tuple[str, str]] = []
     for node in (n for path in stage_modules for n in ast.walk(ast.parse(path.read_text()))):
         if (
@@ -377,14 +349,13 @@ def test_adapt_legacy_none_stays_none():
     assert adapt_legacy(None) is None
 
 
-def test_transcribe_only_stage_forwards_the_engine_stage(monkeypatch, db_session):
+def test_the_cpu_task_closure_forwards_the_engine_stage(monkeypatch, db_session):
     """The real task-layer closure carries the engine's stage onto the wire call.
 
     Settings and task-status reads run against the real session; only the engine (which
-    would load Whisper), the config factory and the WebSocket send are replaced.
+    would load Whisper) and the WebSocket send are replaced.
     """
-    from app.tasks.transcription import pipelines
-    from app.transcription import TranscriptionConfig
+    from app.tasks.transcription import cpu_task
 
     sent: list[tuple] = []
 
@@ -396,32 +367,25 @@ def test_transcribe_only_stage_forwards_the_engine_stage(monkeypatch, db_session
         def __init__(self, config):
             pass
 
-        def run_transcribe_only(self, pre, progress_callback=None):
+        def process(self, job, progress_callback=None):
             # DIARIZE is not the closure's default, so only a real forward can produce it.
             emit(adapt_legacy(progress_callback), 0.55, "probe", TranscriptionStage.DIARIZE)
-            return MagicMock(serialize=dict)
+            return MagicMock(to_pipeline_dict=dict)
 
-    monkeypatch.setattr(pipelines, "session_scope", _scope)
+    monkeypatch.setattr(cpu_task, "session_scope", _scope)
     monkeypatch.setattr(
-        pipelines,
+        cpu_task,
         "send_progress_notification",
         lambda uid, fid, p, m, stage=None: sent.append((p, m, stage)),
     )
-    monkeypatch.setattr(
-        TranscriptionConfig,
-        "from_environment",
-        classmethod(lambda cls, **o: TranscriptionConfig(device="cpu")),
-    )
     monkeypatch.setattr("app.transcription.Engine", _Engine)
 
-    pipelines._run_transcribe_only_stage(
-        MagicMock(task_id="t", file_id=1, user_id=1),
-        "/scratch/a.wav",
-        {"pipeline_plan": plan_context()},
+    cpu_task._run_cpu_transcription(
+        MagicMock(task_id="t", file_id=1, user_id=1), "/scratch/a.wav", whisper_model="tiny"
     )
 
     assert sent == [
-        (0.40, "Running AI transcription", TranscriptionStage.TRANSCRIBE),
+        (0.40, "Running fast CPU transcription", TranscriptionStage.TRANSCRIBE),
         (0.55, "probe", TranscriptionStage.DIARIZE),
     ]
 

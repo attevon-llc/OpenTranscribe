@@ -35,6 +35,7 @@ from app.core.languages import DEFAULT_TRANSLATE_TO_ENGLISH
 from app.core.languages import LLM_OUTPUT_LANGUAGES
 from app.core.languages import WHISPER_LANGUAGES
 from app.db.base import get_db
+from app.engine_client.health import engine_backend_active
 from app.schemas.transcription_settings import TranscriptionSettings
 from app.schemas.transcription_settings import TranscriptionSettingsUpdate
 from app.schemas.transcription_settings import TranscriptionSystemDefaults
@@ -45,7 +46,6 @@ from app.services.transcription_defaults import get_deployment_vad_defaults
 from app.services.user_setting_queries import delete_user_settings
 from app.services.user_setting_queries import list_user_settings
 from app.services.user_setting_queries import upsert_user_setting
-from app.transcription.diar_sidecar_status import engine_backend_active
 from app.utils.lite_mode import is_lite_deployment
 
 logger = logging.getLogger(__name__)

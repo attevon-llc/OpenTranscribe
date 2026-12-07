@@ -1,18 +1,23 @@
 //! Media operations on the runner besides a whole-recording decode: probe, thumbnail, playback
-//! rendition, and the decode of one span.
+//! rendition, WAV, audio export, subtitle mux, stitch, and the decode of one span.
 //!
 //! Each is one recipe run in the sandboxed child, with its failure classified the way the decode
 //! classifies (`decode::classify`), so a user sees the same sentence whichever operation met the
 //! broken file.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tokio::io::AsyncReadExt as _;
 
-use super::args::{Recipe, RenditionSpec, SpanSpec, ThumbnailSpec};
+use super::args::{
+    AudioExportSpec, ExportCodec, Recipe, RenditionSpec, SpanSpec, StitchSpec, SubtitleMuxSpec,
+    ThumbnailSpec,
+};
 use super::decode::classify;
-use super::log::{Header, StreamKind};
+use super::ffprobe::parse;
+pub use super::ffprobe::{MediaInfo, StreamInfo};
+use super::log::StreamKind;
 use super::runner::{Ended, Limits, Runner, Running, StartError};
 use crate::errors::DecodeError;
 use crate::metrics::FailureReason;
@@ -22,31 +27,11 @@ use crate::spool::SpoolError;
 /// Largest thumbnail read from the child, bytes.
 pub const MAX_THUMBNAIL_BYTES: usize = 8 << 20;
 
+/// Largest ffprobe output read from the child, bytes.
+pub const MAX_PROBE_BYTES: usize = 4 << 20;
+
 /// Samples per second of the decoded PCM.
 const SAMPLE_RATE: f64 = 16_000.0;
-
-/// What a probe found.
-#[derive(Debug, Clone, PartialEq)]
-pub struct MediaInfo {
-    /// The demuxer names (`mov,mp4,m4a,3gp,3g2,mj2`), ffprobe's `format_name`.
-    pub format_name: String,
-    /// The ISO-BMFF major brand, when the container declares one.
-    pub major_brand: Option<String>,
-    /// Declared duration, seconds.
-    pub duration_s: Option<f64>,
-    /// The streams in order.
-    pub streams: Vec<super::log::InputStream>,
-}
-
-impl MediaInfo {
-    /// The `n`th audio stream.
-    pub fn audio(&self, n: u32) -> Option<&super::log::InputStream> {
-        self.streams
-            .iter()
-            .filter(|s| s.kind == StreamKind::Audio)
-            .nth(n as usize)
-    }
-}
 
 fn start_error(error: StartError) -> DecodeError {
     match error {
@@ -67,59 +52,88 @@ fn check_size(source: &dyn MediaSource) -> Result<(), DecodeError> {
     }
 }
 
-/// Reads the container header: format, brand, duration and streams (ffprobe's role in v0.7.0).
+/// Reads the container header: format, tags, duration and every stream (ffprobe's role in
+/// v0.7.0), by `ffprobe -of json` in the sandboxed child.
+///
+/// The child reads a pipe, so a container whose length only its size tells (WAV, MP3) answers
+/// without a duration; then, when the source fits the input spool, the child runs again over a
+/// seekable copy.
 ///
 /// # Errors
-/// [`DecodeError`]: `Corrupt` when ffmpeg cannot open the input at all.
+/// [`DecodeError`]: `Corrupt` when ffprobe cannot open the input at all.
 pub async fn probe(
     runner: &Runner,
     source: Arc<dyn MediaSource>,
     limits: Limits,
 ) -> Result<MediaInfo, DecodeError> {
     check_size(&*source)?;
-    let running = runner
-        .start(&Recipe::probe(), source, limits)
+    let piped = probe_once(runner, Arc::clone(&source), limits, false).await?;
+    let fits = source
+        .len()
+        .is_some_and(|n| n <= runner.settings().input_spool_max_bytes);
+    if piped.duration_s.is_some() || !fits {
+        return Ok(piped);
+    }
+    // The copy only adds the duration; a refusal to make one leaves the pipe's answer.
+    Ok(probe_once(runner, source, limits, true)
         .await
-        .map_err(start_error)?;
-    probed(running).await
+        .unwrap_or(piped))
 }
 
-/// [`probe`] of a local file read in place ([`Runner::start_file`]).
+async fn probe_once(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    limits: Limits,
+    seekable: bool,
+) -> Result<MediaInfo, DecodeError> {
+    let recipe = Recipe::probe_json();
+    let started = if seekable {
+        runner.start_seekable(&recipe, source, limits).await
+    } else {
+        runner.start(&recipe, source, limits).await
+    };
+    read_probe(started.map_err(start_error)?).await
+}
+
+/// [`probe`] of a local file read in place ([`Runner::start_file`]), as the playback cache keeps
+/// its sources: a file is seekable, so one run answers the duration too.
 ///
 /// # Errors
-/// [`DecodeError`]: `Corrupt` when ffmpeg cannot open the input at all.
+/// [`DecodeError`]: `Corrupt` when ffprobe cannot open the input at all.
 pub async fn probe_file(
     runner: &Runner,
     path: &Path,
     limits: Limits,
 ) -> Result<MediaInfo, DecodeError> {
     let running = runner
-        .start_file(&Recipe::probe(), path, limits)
+        .start_file(&Recipe::probe_json(), path, limits)
         .await
         .map_err(start_error)?;
-    probed(running).await
+    read_probe(running).await
 }
 
-/// The header a finished probe child printed.
-async fn probed(running: Running) -> Result<MediaInfo, DecodeError> {
+/// The JSON a probe child printed, once it ended.
+async fn read_probe(mut running: Running) -> Result<MediaInfo, DecodeError> {
+    let mut json = Vec::new();
+    let read = (&mut running.stdout)
+        .take(MAX_PROBE_BYTES as u64 + 1)
+        .read_to_end(&mut json)
+        .await;
     let finished = running.finish().await;
     if finished.ended != Ended::Exited {
         return Err(classify(&finished, 0));
     }
-    let header: &Header = finished.log.partial_header();
-    if header.container.is_empty() {
-        // ffmpeg could not open it: classify the log (corrupt, unsupported, DRM).
+    if read.is_err() || json.len() > MAX_PROBE_BYTES {
+        return Err(DecodeError::Child(FailureReason::Protocol));
+    }
+    if !finished.succeeded() {
+        // ffprobe could not open it: classify the log (corrupt, unsupported, DRM).
         return Err(match classify(&finished, 0) {
             DecodeError::Child(FailureReason::Exit) => DecodeError::Corrupt,
             other => other,
         });
     }
-    Ok(MediaInfo {
-        format_name: header.container.clone(),
-        major_brand: header.major_brand.clone(),
-        duration_s: header.duration_s,
-        streams: header.streams.clone(),
-    })
+    parse(&json).map_err(|_| DecodeError::Corrupt)
 }
 
 /// Runs one thumbnail pass; `Ok(None)` when the child wrote no frame.
@@ -185,11 +199,33 @@ pub async fn render(
     spec: &RenditionSpec,
     limits: Limits,
 ) -> Result<tempfile::TempPath, DecodeError> {
-    encode_to_file(
+    to_file(
         runner,
         source,
-        Recipe::rendition(spec),
+        &Recipe::rendition(spec),
         spec.audio_stream,
+        limits,
+    )
+    .await
+}
+
+/// Audio stream `audio_stream` as a 16 kHz mono s16 WAV file under the runner's output
+/// directory (the recording the diarization and cloud providers read).
+///
+/// # Errors
+/// [`DecodeError`] as [`render`]: `NoAudioStream` and `TrackOutOfRange` name a missing track.
+pub async fn wav(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    audio_stream: u32,
+    max_bytes: u64,
+    limits: Limits,
+) -> Result<tempfile::TempPath, DecodeError> {
+    to_file(
+        runner,
+        source,
+        &Recipe::wav_16k_mono(audio_stream, max_bytes),
+        audio_stream,
         limits,
     )
     .await
@@ -200,18 +236,25 @@ pub async fn render(
 /// # Errors
 /// [`DecodeError`] classified from the child's log (`audio_stream` names the track a missing
 /// stream is reported for); `ZeroDuration` when nothing was written.
-pub(crate) async fn encode_to_file(
+pub(crate) async fn to_file(
     runner: &Runner,
     source: Arc<dyn MediaSource>,
-    recipe: Recipe,
+    recipe: &Recipe,
     audio_stream: u32,
     limits: Limits,
 ) -> Result<tempfile::TempPath, DecodeError> {
     check_size(&*source)?;
-    let mut running = runner
-        .start(&recipe, source, limits)
+    let running = runner
+        .start(recipe, source, limits)
         .await
         .map_err(start_error)?;
+    finish_file(running, audio_stream).await
+}
+
+async fn finish_file(
+    mut running: Running,
+    audio_stream: u32,
+) -> Result<tempfile::TempPath, DecodeError> {
     let output = running.output_file.take();
     let finished = running.finish().await;
     if !finished.succeeded() {
@@ -223,6 +266,172 @@ pub(crate) async fn encode_to_file(
         return Err(DecodeError::ZeroDuration);
     }
     Ok(output)
+}
+
+/// Whether stream-copying joins the parts: every part has the first one's video codec and size
+/// and audio codec and rate.
+pub fn can_copy(parts: &[MediaInfo]) -> bool {
+    parts.first().is_some_and(|first| {
+        parts
+            .iter()
+            .all(|p| p.stitch_signature() == first.stitch_signature())
+    })
+}
+
+/// The parts, in order, joined into one file under the runner's output directory.
+///
+/// # Errors
+/// [`DecodeError`] as [`render`].
+pub async fn stitch(
+    runner: &Runner,
+    parts: &[PathBuf],
+    spec: &StitchSpec,
+    limits: Limits,
+) -> Result<tempfile::TempPath, DecodeError> {
+    let running = runner
+        .start_concat(&Recipe::stitch(spec), parts, limits)
+        .await
+        .map_err(start_error)?;
+    finish_file(running, 0).await
+}
+
+/// What an audio export is asked to write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportFormat {
+    /// MP3.
+    Mp3,
+    /// 16-bit PCM WAV.
+    Wav,
+    /// The source's codec copied into a matching container; MP3 for a codec without one.
+    Original,
+}
+
+/// What an audio export is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExportRequest {
+    /// The format of the file.
+    pub format: ExportFormat,
+    /// Audio track (`0:a:N`).
+    pub audio_stream: u32,
+    /// Largest output, bytes.
+    pub max_bytes: u64,
+}
+
+/// An audio export: the file, and the name and type the engine chose for it.
+#[derive(Debug)]
+pub struct AudioExport {
+    /// The file under the runner's output directory; dropping it removes it.
+    pub path: tempfile::TempPath,
+    /// Its extension, without the dot.
+    pub extension: &'static str,
+    /// Its MIME type.
+    pub content_type: &'static str,
+}
+
+/// Source audio codec to the extension and MIME type of the container it is copied into
+/// (v0.7.0's `_AUDIO_COPY_CONTAINERS`).
+const COPY_CONTAINERS: &[(&str, &str, &str)] = &[
+    ("aac", "m4a", "audio/mp4"),
+    ("alac", "m4a", "audio/mp4"),
+    ("mp3", "mp3", "audio/mpeg"),
+    ("opus", "opus", "audio/opus"),
+    ("vorbis", "ogg", "audio/ogg"),
+    ("flac", "flac", "audio/flac"),
+    ("ac3", "ac3", "audio/ac3"),
+    ("eac3", "eac3", "audio/eac3"),
+    ("pcm_s16le", "wav", "audio/wav"),
+    ("pcm_s24le", "wav", "audio/wav"),
+];
+
+fn content_type_of(extension: &str) -> &'static str {
+    match extension {
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        other => COPY_CONTAINERS
+            .iter()
+            .find(|(_, ext, _)| *ext == other)
+            .map_or("audio/mpeg", |(_, _, content_type)| content_type),
+    }
+}
+
+/// Audio stream `audio_stream` as an audio-only file in `format`.
+///
+/// For [`ExportFormat::Original`] the first step is a probe: the source codec picks the
+/// container, and a source with no such audio stream is `NoAudioStream` before any encode starts.
+///
+/// # Errors
+/// [`DecodeError`] as [`render`]: `NoAudioStream` and `TrackOutOfRange` name a missing track.
+pub async fn audio_export(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    request: ExportRequest,
+    limits: Limits,
+) -> Result<AudioExport, DecodeError> {
+    let ExportRequest {
+        format,
+        audio_stream,
+        max_bytes,
+    } = request;
+    let codec = match format {
+        ExportFormat::Mp3 => ExportCodec::Mp3,
+        ExportFormat::Wav => ExportCodec::Wav,
+        ExportFormat::Original => {
+            let info = probe(runner, Arc::clone(&source), limits).await?;
+            let audio = info.audio(audio_stream).ok_or(if info.audio(0).is_none() {
+                DecodeError::NoAudioStream
+            } else {
+                DecodeError::TrackOutOfRange {
+                    requested: audio_stream,
+                }
+            })?;
+            COPY_CONTAINERS
+                .iter()
+                .find(|(name, _, _)| *name == audio.codec)
+                .map_or(ExportCodec::Mp3, |(_, extension, _)| {
+                    ExportCodec::Copy(extension)
+                })
+        }
+    };
+    let spec = AudioExportSpec {
+        audio_stream,
+        codec,
+        max_bytes,
+    };
+    let path = to_file(
+        runner,
+        source,
+        &Recipe::audio_export(&spec),
+        audio_stream,
+        limits,
+    )
+    .await?;
+    let extension = codec.extension();
+    Ok(AudioExport {
+        path,
+        extension,
+        content_type: content_type_of(extension),
+    })
+}
+
+/// `source`'s video and audio streams with the SRT text `subtitles` muxed in as a subtitle
+/// track, in a file under the runner's output directory.
+///
+/// # Errors
+/// [`DecodeError`] as [`render`]; a source with no video or no audio stream fails as the
+/// child's log says.
+pub async fn subtitle_mux(
+    runner: &Runner,
+    source: Arc<dyn MediaSource>,
+    subtitles: &[u8],
+    spec: &SubtitleMuxSpec,
+    limits: Limits,
+) -> Result<tempfile::TempPath, DecodeError> {
+    check_size(&*source)?;
+    let running = runner
+        .start_subtitle_mux(spec, source, subtitles, limits)
+        .await
+        .map_err(start_error)?;
+    finish_file(running, 0).await
 }
 
 /// Decodes one span of one audio stream to 16 kHz mono f32 samples (`s16 / 32768.0`, the

@@ -64,13 +64,7 @@ System where OpenTranscribe will be installed:
 
 ### Prerequisites
 
-1. **Set HuggingFace Token** (used only while building, to download the gated diarization model):
-   ```bash
-   export HUGGINGFACE_TOKEN=your_token_here
-   ```
-   Get your token at: https://huggingface.co/settings/tokens
-
-2. **Clone Repository:**
+1. **Clone Repository:**
    ```bash
    git clone https://github.com/attevon-llc/OpenTranscribe.git
    cd OpenTranscribe
@@ -86,7 +80,7 @@ System where OpenTranscribe will be installed:
    The script will:
    - Validate system requirements
    - Pull all required Docker images from DockerHub
-   - Download AI models using your HuggingFace token
+   - Download and verify the engine's model sets with `scripts/download-models.sh` (ungated; no account or token)
    - Package configuration files and scripts
    - **Prompt for compression** (optional - see below)
    - Create integrity checksums
@@ -240,9 +234,9 @@ Transfer the package to your air-gapped system using your preferred method:
    sudo nano /opt/opentranscribe/.env
    ```
 
-2. **No HuggingFace token is needed.** The installer sets `HF_HUB_OFFLINE=1` and the models
-   (including the speaker-diarization models) are already in `/opt/opentranscribe/models/`, so
-   nothing is downloaded at runtime. The token matters only on the machine that builds the package.
+2. **No Hugging Face token or account is needed**, on the build machine or here. The installer
+   sets `HF_HUB_OFFLINE=1` and the models (including the speaker-detection models) are already
+   in `/opt/opentranscribe/models/`, so nothing is downloaded at runtime.
 
 ### Optional Configuration
 
@@ -426,7 +420,7 @@ sudo ./opentr.sh restart
 
 ### Transcription Fails
 
-**Check that offline mode is on** (no HuggingFace token is involved):
+**Check that offline mode is on:**
 ```bash
 grep HF_HUB_OFFLINE /opt/opentranscribe/.env    # expect HF_HUB_OFFLINE=1
 ```

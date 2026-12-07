@@ -33,6 +33,8 @@ from fixtures.api_responses import ok_json
 
 from app.models.media import MediaFile
 
+pytestmark = pytest.mark.usefixtures("engine_deployed")
+
 
 @pytest.fixture
 def complete_without_storage(monkeypatch):

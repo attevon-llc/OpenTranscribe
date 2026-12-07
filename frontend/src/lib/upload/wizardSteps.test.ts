@@ -10,6 +10,8 @@ import {
   visibleSteps,
 } from './wizardSteps';
 
+import { DEFAULT_EXTRACTION_CONFIG } from '$lib/types/audioExtraction';
+
 const video = (mb: number) => {
   const f = new File(['x'], 'v.mp4', { type: 'video/mp4' });
   Object.defineProperty(f, 'size', { value: mb * 1024 * 1024 });
@@ -63,6 +65,12 @@ describe('wizard steps', () => {
     expect(ids(true, false)).not.toContain('speakers');
     expect(ids(false, true)).not.toContain('speakers');
     expect(ids(true, true)).toHaveLength(defaultSteps().length);
+  });
+
+  it('does not offer extraction above the size the in-browser extractor accepts', () => {
+    const capMb = DEFAULT_EXTRACTION_CONFIG.maxFileSize / (1024 * 1024);
+    expect(shouldOfferExtraction(video(capMb), null)).toBe(true);
+    expect(shouldOfferExtraction(video(capMb + 1), null)).toBe(false);
   });
 
   it('builds params with exactly the transcription keys and gates consent', () => {

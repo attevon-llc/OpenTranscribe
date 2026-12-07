@@ -169,7 +169,7 @@ impl MediaBackend for ChildBackend {
         let pix_fmt = video
             .and_then(|s| s.pix_fmt.as_deref())
             .map(PixelFormat::from_name);
-        let resolution = video.and_then(|s| s.resolution);
+        let resolution = video.and_then(|s| s.width.zip(s.height));
         Ok(Probe {
             duration_s,
             has_video: count(StreamKind::Video) > 0,

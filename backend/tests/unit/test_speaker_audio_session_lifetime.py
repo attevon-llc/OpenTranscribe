@@ -83,10 +83,8 @@ def embedding_task_env(db_session, monkeypatch):
 
     # --- profile matching (legitimately needs a session) ---
     class _FakeMatching:
-        def __init__(self, db, embedding_service=None):
+        def __init__(self, db):
             self.db = db
-            self.embedding_service = embedding_service
-            recorded["embedding_service"] = embedding_service
 
         def process_speaker_embeddings_native(
             self, *, media_file_id, user_id, native_embeddings, accessible_profile_ids=None
@@ -136,7 +134,6 @@ def test_extract_speaker_embeddings_holds_no_transaction_across_audio_and_model(
     native = tracker.recorded["native_embeddings"]
     assert set(native) == set(speaker_mapping.values())
     assert np.allclose(next(iter(native.values())), np.array([0.6, 0.8, 0.0]))
-    assert tracker.recorded["embedding_service"] is None
 
     task_row = db_session.query(TaskModel).filter(TaskModel.id == async_result.task_id).first()
     assert task_row is not None and task_row.status == "completed"

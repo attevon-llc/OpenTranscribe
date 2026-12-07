@@ -79,7 +79,7 @@ erDiagram
         text summary
         string summary_opensearch_id
         string summary_status
-        text translated_text
+        string asr_task
         string file_hash
         string thumbnail_path
         jsonb metadata_raw

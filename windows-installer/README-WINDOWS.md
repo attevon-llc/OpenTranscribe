@@ -88,14 +88,12 @@ After installation, access OpenTranscribe at:
 ## Model Cache
 
 AI models are stored in the installation directory under `models/`:
-- `models/huggingface/` - WhisperX transcription models
-- `models/torch/` - PyAnnote diarization models (the only diarization engine this
-  installer ships — the native `diar-native` sidecar is not packaged for Windows,
-  see INSTALL-WINDOWS.md's HuggingFace token step)
+- `models/huggingface/` - faster-whisper weights for the CPU Whisper path
+- `models/engine/` - the engine's verified model sets (transcription, speaker detection,
+  embeddings, redaction); ungated, no Hugging Face account or token needed
 - `models/nltk_data/` - Natural language processing data
-- `models/sentence-transformers/` - Semantic search models
 
-Total size: ~5-40GB depending on Whisper model size selected during build.
+Total size: several GB (dominated by the engine's model sets).
 
 ## Troubleshooting
 

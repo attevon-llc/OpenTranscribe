@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { theme } from '$stores/theme.js';
   import { t } from '$stores/locale';
@@ -28,6 +28,13 @@
   let pendingSeekRatio: number | null = null;
 
   const dispatch = createEventDispatcher();
+
+  // A file without a stored waveform answers 202 while a worker generates it; ask again
+  // shortly, a bounded number of times, rather than reporting "no data".
+  const GENERATION_RETRY_MS = 3000;
+  const MAX_GENERATION_RETRIES = 10;
+  let generationRetries = 0;
+  let generationRetryTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Waveform colors - using CSS custom properties for theming
   const getWaveformColors = () => {
@@ -71,6 +78,16 @@
         params: { samples: targetSamples }
       });
 
+      if (response.status === 202 && generationRetries < MAX_GENERATION_RETRIES) {
+        generationRetries += 1;
+        generationRetryTimer = setTimeout(() => {
+          generationRetryTimer = undefined;
+          isLoadingWaveform = false;
+          void loadWaveformData();
+        }, GENERATION_RETRY_MS);
+        return;
+      }
+
       if (response.data && Array.isArray(response.data.waveform) && response.data.waveform.length > 0) {
         waveformData = response.data.waveform;
 
@@ -98,7 +115,8 @@
       console.error('Error loading waveform:', error);
       waveformError = getErrorMessage(error, $t('waveform.loadFailed'));
     } finally {
-      isLoadingWaveform = false;
+      // Stay in the loading state while a retry is scheduled.
+      isLoadingWaveform = generationRetryTimer !== undefined;
     }
   }
 
@@ -342,6 +360,8 @@
     }
     void loadWaveformData();
   });
+
+  onDestroy(() => clearTimeout(generationRetryTimer));
 </script>
 
 <div class="waveform-container" bind:this={container}>

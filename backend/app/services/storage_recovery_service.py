@@ -50,6 +50,7 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.services.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
 from app.services.media_download_formats import YT_DLP_BASE_OPTS
+from app.utils.file_validation import MEDIA_EXTENSIONS
 from app.utils.media_types import file_extension
 from app.utils.media_types import normalize_media_content_type
 
@@ -63,27 +64,6 @@ YOUTUBE_METADATA_SIDECAR = "recovery/youtube_metadata.json"
 
 # Thumbnail key shape: user_<user_id>/youtube_<VIDEOID>/thumbnail.jpg
 THUMBNAIL_PREFIX_TMPL = "user_{user_id}/"
-
-# Media container/audio extensions we re-ingest. Anything else under media/ (a
-# stray thumbnail, a temp artifact) is ignored.
-MEDIA_EXTENSIONS: frozenset[str] = frozenset(
-    {
-        ".mp4",
-        ".mp3",
-        ".wav",
-        ".m4a",
-        ".mkv",
-        ".webm",
-        ".mov",
-        ".avi",
-        ".flac",
-        ".ogg",
-        ".aac",
-        ".wmv",
-        ".flv",
-        ".opus",
-    }
-)
 
 # Differs from watch_sources/processing.py: this table WINS over mimetypes (ext is authoritative
 # for our own objects) and a miss ends in application/octet-stream, not None.

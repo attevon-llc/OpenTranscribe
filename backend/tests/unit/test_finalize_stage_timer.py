@@ -62,13 +62,11 @@ def stubbed_save(monkeypatch):
     )
     from app.services.embedding_mode_service import EmbeddingModeService
     from app.transcription.boundary_resolver import BoundarySmoothingConfig
-    from app.utils import hardware_detection
     from app.utils import segment_postprocess
 
     m.setattr(BoundarySmoothingConfig, "from_db_env", classmethod(lambda cls, _db: None))
     m.setattr(segment_postprocess, "finalize_segments", lambda segs, _cfg: segs)
     m.setattr(EmbeddingModeService, "get_current_mode", staticmethod(lambda: None))
-    m.setattr(hardware_detection, "detect_hardware", lambda: MagicMock())
 
 
 def _call_save():

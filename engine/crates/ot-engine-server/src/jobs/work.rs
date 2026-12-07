@@ -13,6 +13,7 @@ use ot_engine_diar::{DiarDone, DiarJob, DiarizationStage, HostPcm};
 use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
+use super::assigned::AssemblyPlan;
 use super::request::Planned;
 use crate::asr::{Recogniser, Transcript};
 use crate::diar::diarization_stage;
@@ -25,6 +26,8 @@ pub struct Worked {
     pub transcript: Option<Transcript>,
     /// Diarization, when it was asked for, with whether overlap regions are returned.
     pub diarization: Option<(DiarDone<()>, bool)>,
+    /// How the result is put together.
+    pub assembly: AssemblyPlan,
     /// Waveform peaks from ingest.
     pub waveform: std::collections::BTreeMap<String, pb::WaveformResolution>,
 }
@@ -92,6 +95,7 @@ impl Stage for WorkStage {
             pcm,
             asr,
             diar,
+            assembly,
             waveform,
             file_id,
         } = job;
@@ -143,6 +147,7 @@ impl Stage for WorkStage {
             duration,
             transcript,
             diarization,
+            assembly,
             waveform,
         })
     }

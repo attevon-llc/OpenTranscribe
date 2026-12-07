@@ -7,16 +7,19 @@
 //! recogniser (`jobs.asr`), and `diarization.enabled` needs the diarizer.
 //!
 //! Registrations put their parts into [`JobParts`]; [`install`] (called by `serve::bind` after
-//! every registration) builds the pipeline from them. Assembly is `RAW`: recognition and
-//! diarization are returned side by side and the client assigns speakers (feature
-//! `jobs.assembly`, served with a recogniser); `ASSIGNED` is refused.
+//! every registration) builds the pipeline from them. Assembly is `RAW` (recognition and
+//! diarization returned side by side, the client assigns speakers; feature `jobs.assembly`) or
+//! `ASSIGNED` (the engine returns the transcript with speakers assigned, [`assigned`]; feature
+//! `jobs.assembly.assigned`); both are served with a recogniser.
 
 pub mod assemble;
+pub mod assigned;
 pub mod request;
 pub mod work;
 
 use std::sync::Arc;
 
+use ot_engine_assemble::PunktTokenizer;
 use ot_engine_core::dag::Pipeline;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_diar::{RunnerHandle, SpeakerGender};
@@ -27,8 +30,8 @@ use crate::diar::PipelineSizes;
 use crate::ingest::Ingest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
-/// The features a recogniser adds: speech recognition and `RAW` assembly.
-pub const ASR_FEATURES: [&str; 2] = ["jobs.asr", "jobs.assembly"];
+/// The features a recogniser adds: speech recognition and `RAW` and `ASSIGNED` assembly.
+pub const ASR_FEATURES: [&str; 3] = ["jobs.asr", "jobs.assembly", "jobs.assembly.assigned"];
 
 /// The diarizer's part: its runner and the provenance of its models.
 pub struct DiarPart {
@@ -95,6 +98,27 @@ impl std::fmt::Debug for JobParts {
     }
 }
 
+/// NLTK's English `punkt_tab` model, which splits the sentences of an assigned transcript.
+///
+/// Absent (`text.punkt_dir` empty, or no `english` directory under it) sentences are left whole,
+/// as the Python pipeline did without the model; a model that is there and cannot be read is an
+/// error, so a damaged file never turns into a different split unannounced.
+fn load_punkt(ctx: &RouteCtx<'_>) -> Result<Option<Arc<PunktTokenizer>>, RouteError> {
+    let root = &ctx.settings.config.text.punkt_dir;
+    if root.is_empty() {
+        return Ok(None);
+    }
+    let dir = std::path::Path::new(root).join("english");
+    if !dir.is_dir() {
+        tracing::warn!(
+            dir = %dir.display(),
+            "no punkt model: assigned transcripts keep their sentences whole"
+        );
+        return Ok(None);
+    }
+    Ok(Some(Arc::new(PunktTokenizer::from_dir(&dir)?)))
+}
+
 /// Builds the job pipeline from `components.jobs` and advertises what it serves. Nothing is
 /// built when no registration contributed a diarizer or a recogniser.
 ///
@@ -120,7 +144,7 @@ pub fn install(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), Ro
         components.features.push("result.waveform");
     }
     let work = work::WorkStage::new(&parts);
-    let assemble = assemble::AssembleStage::new(&parts);
+    let assemble = assemble::AssembleStage::new(&parts, load_punkt(ctx)?);
     let request = request::RequestStage::new(&parts);
     components.job_pipeline = Some(
         Pipeline::builder(

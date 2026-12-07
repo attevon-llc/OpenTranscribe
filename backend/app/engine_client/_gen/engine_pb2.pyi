@@ -274,12 +274,34 @@ class ExternalTranscript(_message.Message):
     def __init__(self, language: _Optional[str] = ..., segments: _Optional[_Iterable[_Union[Segment, _Mapping]]] = ...) -> None: ...
 
 class AssemblyOptions(_message.Message):
-    __slots__ = ("mode", "boundary")
+    __slots__ = ("mode", "boundary", "deduplicate", "smoothing", "drop_fillers")
     MODE_FIELD_NUMBER: _ClassVar[int]
     BOUNDARY_FIELD_NUMBER: _ClassVar[int]
+    DEDUPLICATE_FIELD_NUMBER: _ClassVar[int]
+    SMOOTHING_FIELD_NUMBER: _ClassVar[int]
+    DROP_FILLERS_FIELD_NUMBER: _ClassVar[int]
     mode: AssemblyMode
     boundary: BoundaryOptions
-    def __init__(self, mode: _Optional[_Union[AssemblyMode, str]] = ..., boundary: _Optional[_Union[BoundaryOptions, _Mapping]] = ...) -> None: ...
+    deduplicate: bool
+    smoothing: SmoothingOptions
+    drop_fillers: bool
+    def __init__(self, mode: _Optional[_Union[AssemblyMode, str]] = ..., boundary: _Optional[_Union[BoundaryOptions, _Mapping]] = ..., deduplicate: _Optional[bool] = ..., smoothing: _Optional[_Union[SmoothingOptions, _Mapping]] = ..., drop_fillers: _Optional[bool] = ...) -> None: ...
+
+class SmoothingOptions(_message.Message):
+    __slots__ = ("enabled", "max_island_words", "max_island_duration_s", "min_flank_words", "min_silent_gap_s", "margin_threshold")
+    ENABLED_FIELD_NUMBER: _ClassVar[int]
+    MAX_ISLAND_WORDS_FIELD_NUMBER: _ClassVar[int]
+    MAX_ISLAND_DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    MIN_FLANK_WORDS_FIELD_NUMBER: _ClassVar[int]
+    MIN_SILENT_GAP_S_FIELD_NUMBER: _ClassVar[int]
+    MARGIN_THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    enabled: bool
+    max_island_words: int
+    max_island_duration_s: float
+    min_flank_words: int
+    min_silent_gap_s: float
+    margin_threshold: float
+    def __init__(self, enabled: _Optional[bool] = ..., max_island_words: _Optional[int] = ..., max_island_duration_s: _Optional[float] = ..., min_flank_words: _Optional[int] = ..., min_silent_gap_s: _Optional[float] = ..., margin_threshold: _Optional[float] = ...) -> None: ...
 
 class BoundaryOptions(_message.Message):
     __slots__ = ("acoustic_recheck_enabled", "acoustic_cosine_margin", "acoustic_max_word_dur_s")

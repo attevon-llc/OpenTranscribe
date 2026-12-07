@@ -13,6 +13,7 @@ use ot_engine_diar::DiarOptions;
 use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
+use super::assigned::AssemblyPlan;
 use crate::asr::{Accepted, Recogniser};
 use crate::ingest::{self, Ingest, JobPcm};
 
@@ -46,6 +47,8 @@ pub struct Planned {
     pub asr: Option<Accepted>,
     /// Diarization, when enabled.
     pub diar: Option<DiarAsk>,
+    /// How the result is put together.
+    pub assembly: AssemblyPlan,
     /// Waveform peaks from ingest.
     pub waveform: BTreeMap<String, pb::WaveformResolution>,
     /// The job's id, for the RTTM.
@@ -158,9 +161,9 @@ impl Stage for RequestStage {
 
     async fn run(&self, ctx: &JobCtx, req: pb::SubmitRequest) -> Result<Planned, StageError> {
         let asr = self.asr(&req)?;
-        if req.assembly.as_ref().map(pb::AssemblyOptions::mode) == Some(pb::AssemblyMode::Assigned)
-        {
-            return Err(unsupported("assigned assembly", "jobs.assembly"));
+        let assembly = AssemblyPlan::from_request(req.assembly.as_ref())?;
+        if assembly.assigned && self.recogniser.is_none() {
+            return Err(unsupported("assigned assembly", "jobs.assembly.assigned"));
         }
         let diar = self.diar(ctx, &req)?;
         let source = req
@@ -178,6 +181,7 @@ impl Stage for RequestStage {
             pcm: got.pcm,
             asr,
             diar,
+            assembly,
             waveform: got.waveform,
             file_id: ctx.id.to_string(),
         })

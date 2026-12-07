@@ -114,7 +114,27 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same("ExternalTranscript", ("language", "segments"), None),
     **_same("Segment", ("text", "start_s", "end_s", "words"), None),
     **_same("Word", ("word", "start_s", "end_s", "probability"), None),
-    **_same("AssemblyOptions", ("mode", "boundary"), None),
+    f"{_PKG}.AssemblyOptions.mode": {
+        "ASSEMBLY_MODE_UNSPECIFIED": None,
+        "ASSEMBLY_MODE_RAW": None,
+        "ASSEMBLY_MODE_ASSIGNED": "jobs.assembly.assigned",
+    },
+    **_same("AssemblyOptions", ("boundary",), None),
+    **_same(
+        "AssemblyOptions", ("deduplicate", "smoothing", "drop_fillers"), "jobs.assembly.assigned"
+    ),
+    **_same(
+        "SmoothingOptions",
+        (
+            "enabled",
+            "max_island_words",
+            "max_island_duration_s",
+            "min_flank_words",
+            "min_silent_gap_s",
+            "margin_threshold",
+        ),
+        None,
+    ),
     **_same(
         "BoundaryOptions",
         ("acoustic_recheck_enabled", "acoustic_cosine_margin", "acoustic_max_word_dur_s"),

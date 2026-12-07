@@ -239,6 +239,47 @@ async fn the_combined_job_returns_the_transcript_beside_the_diarization() {
     f.engine.stop().await;
 }
 
+fn assigned(mut req: pb::SubmitRequest) -> pb::SubmitRequest {
+    req.assembly = Some(pb::AssemblyOptions {
+        mode: pb::AssemblyMode::Assigned.into(),
+        ..Default::default()
+    });
+    req.required_features.push("jobs.assembly.assigned".into());
+    req
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_assigned_job_without_diarization_puts_everything_on_the_solo_speaker() {
+    let f = engine().await;
+    let r = result(&f.engine, assigned(whisper(&f.audio, false))).await;
+    assert!(
+        r.segments.is_empty(),
+        "the assigned transcript replaces them: {r:?}"
+    );
+    assert!(!r.assigned_segments.is_empty(), "{r:?}");
+    for s in &r.assigned_segments {
+        assert_eq!(s.speaker, "SPEAKER_00", "{s:?}");
+        assert!(s.words.iter().all(|w| w.speaker == "SPEAKER_00"), "{s:?}");
+    }
+    f.engine.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_assigned_job_gives_each_word_a_speaker_of_the_diarization() {
+    let f = engine().await;
+    let r = result(&f.engine, assigned(whisper(&f.audio, true))).await;
+    assert!(!r.assigned_segments.is_empty(), "{r:?}");
+    assert!(!r.diarize_records.is_empty(), "{r:?}");
+    for s in &r.assigned_segments {
+        assert!(
+            r.diarize_records.iter().any(|d| d.speaker == s.speaker),
+            "{s:?} speaks as a speaker of the diarization"
+        );
+        assert!(s.words.iter().all(|w| !w.speaker.is_empty()), "{s:?}");
+    }
+    f.engine.stop().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_combined_job_answers_request_gender_beside_the_transcript() {
     let model = Arc::new(CountingGender::default());
@@ -320,7 +361,7 @@ async fn a_family_this_engine_does_not_serve_is_rerouted_or_refused_as_asked() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn capacity_advertises_recognition_and_raw_assembly() {
+async fn capacity_advertises_recognition_and_both_assembly_modes() {
     let f = engine().await;
     let mut a = pb::admin_service_client::AdminServiceClient::with_interceptor(
         f.engine.channel().await,
@@ -331,7 +372,12 @@ async fn capacity_advertises_recognition_and_raw_assembly() {
         .await
         .expect("capacity")
         .into_inner();
-    for feature in ["jobs.asr", "jobs.assembly", "jobs.diarize"] {
+    for feature in [
+        "jobs.asr",
+        "jobs.assembly",
+        "jobs.assembly.assigned",
+        "jobs.diarize",
+    ] {
         assert!(
             reply.features.iter().any(|x| x == feature),
             "{feature} in {:?}",

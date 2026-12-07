@@ -1,12 +1,18 @@
-//! The work of a job as its `JobResult`, `RAW` assembly: the recogniser's segments and the
-//! diarizer's records side by side (the client assigns speakers).
+//! The work of a job as its `JobResult`. `RAW` assembly returns the recogniser's segments and the
+//! diarizer's records side by side (the client assigns speakers); `ASSIGNED` returns the
+//! transcript with speakers assigned ([`super::assigned`]), on the blocking pool.
 
-use ot_engine_core::{JobCtx, Stage, StageError, StageName};
+use std::sync::Arc;
+
+use ot_engine_assemble::PunktTokenizer;
+use ot_engine_core::{EngineError, JobCtx, Stage, StageError, StageName};
 use ot_engine_diar::Diarization;
 use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
+use super::assigned::{AssemblyPlan, assign, without_fillers};
 use super::work::Worked;
+use crate::asr::Transcript;
 use crate::grpc::convert::{stage_timings, wire_gender};
 
 /// The last stage of the job pipeline.
@@ -15,13 +21,16 @@ pub struct AssembleStage {
     base: pb::Provenance,
     diar: Option<pb::Provenance>,
     asr: Option<(String, String)>,
+    punkt: Option<Arc<PunktTokenizer>>,
 }
 
 impl AssembleStage {
-    /// A stage that stamps the parts' provenance on each result.
+    /// A stage that stamps the parts' provenance on each result and splits sentences with
+    /// `punkt` (none: sentences are left whole).
     #[must_use]
-    pub fn new(parts: &JobParts) -> Self {
+    pub fn new(parts: &JobParts, punkt: Option<Arc<PunktTokenizer>>) -> Self {
         Self {
+            punkt,
             base: parts.base.clone(),
             diar: parts.diar.as_ref().map(|d| d.provenance.clone()),
             asr: parts
@@ -48,6 +57,16 @@ impl AssembleStage {
             p.asr_routing_reason.clone_from(&transcript.reason);
         }
         p
+    }
+
+    /// The model that made the transcript: the one served for this job, else the installed one.
+    fn model<'a>(&'a self, transcript: &'a Transcript) -> &'a str {
+        transcript
+            .served
+            .as_ref()
+            .map(|s| s.model.as_str())
+            .or_else(|| self.asr.as_ref().map(|(_, model)| model.as_str()))
+            .unwrap_or_default()
     }
 }
 
@@ -84,6 +103,22 @@ fn speaker_gender(d: &Diarization) -> std::collections::HashMap<String, pb::Gend
         .collect()
 }
 
+impl AssembleStage {
+    /// The speaker-assigned transcript, computed off the async workers: a long recording holds
+    /// tens of thousands of words.
+    async fn assigned(
+        &self,
+        plan: AssemblyPlan,
+        segments: Vec<pb::Segment>,
+        records: Vec<pb::DiarizeRecord>,
+    ) -> Result<Vec<pb::AssignedSegment>, EngineError> {
+        let punkt = self.punkt.clone();
+        tokio::task::spawn_blocking(move || assign(&plan, &segments, &records, punkt.as_deref()))
+            .await
+            .map_err(|e| EngineError::Internal(format!("assembly failed: {e}")))?
+    }
+}
+
 impl Stage for AssembleStage {
     type In = Worked;
     type Out = pb::JobResult;
@@ -99,9 +134,25 @@ impl Stage for AssembleStage {
             audio_duration_s: worked.duration.0,
             ..pb::JobResult::default()
         };
+        let records = worked
+            .diarization
+            .as_ref()
+            .map(|(done, _)| records(&done.diarization))
+            .unwrap_or_default();
         if let Some(transcript) = worked.transcript {
+            // Only Parakeet says hesitation sounds; another model's transcript is never filtered.
+            let mut plan = worked.assembly;
+            plan.drop_fillers &= self.model(&transcript).starts_with("parakeet");
             result.language = transcript.language;
-            result.segments = transcript.segments;
+            if plan.assigned {
+                result.assigned_segments = self
+                    .assigned(plan, transcript.segments, records.clone())
+                    .await?;
+            } else if plan.drop_fillers {
+                result.segments = without_fillers(&transcript.segments);
+            } else {
+                result.segments = transcript.segments;
+            }
         }
         if let Some((done, detect_overlap)) = worked.diarization {
             result.overlap = detect_overlap.then(|| pb::Overlap {
@@ -117,7 +168,7 @@ impl Stage for AssembleStage {
                     })
                     .collect(),
             });
-            result.diarize_records = records(&done.diarization);
+            result.diarize_records = records;
             result.centroids = centroids(&done.diarization);
             result.speaker_gender = speaker_gender(&done.diarization);
             result.centroids_normalised = true;

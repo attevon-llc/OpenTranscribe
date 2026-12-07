@@ -136,6 +136,7 @@ pub(crate) async fn start(opts: Options) -> DiarEngine {
     if let Some(dir) = &opts.scratch {
         settings.config.scratch.root = dir.display().to_string();
         settings.config.scratch.spool_dir = dir.join("spool").display().to_string();
+        settings.config.openai.upload_dir = dir.join("uploads").display().to_string();
     }
     let scratch = opts.scratch.is_some();
     let recogniser = opts.asr.clone();

@@ -304,9 +304,11 @@ message ExternalTranscript {
 enum AssemblyMode {
   // Treated as RAW.
   ASSEMBLY_MODE_UNSPECIFIED = 0;
-  // Recognition and diarization returned side by side; Python assigns speakers.
+  // Recognition and diarization returned side by side; the client assigns speakers.
   ASSEMBLY_MODE_RAW = 1;
-  // The engine assigns speakers and returns `assigned_segments`.
+  // The engine puts the transcript together: sentences split, duplicates dropped, speakers
+  // assigned by word, boundaries smoothed, segments split at speaker changes and merged. It
+  // returns `assigned_segments` and leaves `segments` empty.
   ASSEMBLY_MODE_ASSIGNED = 2;
 }
 
@@ -316,6 +318,32 @@ message AssemblyOptions {
   AssemblyMode mode = 1;
   // Word-boundary resolution.
   BoundaryOptions boundary = 2;
+  // ASSIGNED only: split sentences, drop duplicate segments and clamp overlaps before speakers
+  // are assigned. Unset: true.
+  optional bool deduplicate = 3;
+  // ASSIGNED only: boundary smoothing. Unset: the engine's defaults.
+  SmoothingOptions smoothing = 4;
+  // Drop hesitation sounds ("um", "uh") from a Parakeet transcript, in either mode. Another
+  // model's transcript is never filtered.
+  bool drop_fillers = 5;
+}
+
+// Boundary smoothing of word speakers (`engine.boundary_*`): collapses a short wrong-speaker
+// island between two longer runs of the same other speaker.
+message SmoothingOptions {
+  // Master switch.
+  bool enabled = 1;
+  // Longest island, in words, that is collapsed.
+  uint32 max_island_words = 2;
+  // Longest island, in seconds, that is collapsed at all.
+  double max_island_duration_s = 3;
+  // Each flanking run must be at least this many words.
+  uint32 min_flank_words = 4;
+  // A silence longer than this at either seam makes the island a real turn, in seconds.
+  double min_silent_gap_s = 5;
+  // Collapse a longer island whose words all have an overlap margin at or below this; 0 turns
+  // that off.
+  double margin_threshold = 6;
 }
 
 // Word-boundary resolution settings (`engine.boundary_acoustic_*`).
@@ -512,7 +540,7 @@ message JobResult {
   StageTimings stage_timings = 9;
   // Waveform peaks keyed `small`, `medium`, `large`, when `return_waveform` was set.
   map<string, WaveformResolution> waveform = 10;
-  // Segments with speakers assigned, in ASSIGNED assembly mode.
+  // The transcript with speakers assigned, in ASSIGNED assembly mode; `segments` is empty then.
   repeated AssignedSegment assigned_segments = 11;
   // Duration of the decoded audio, in seconds.
   double audio_duration_s = 12;

@@ -694,3 +694,22 @@ fn live_diar_settings_load_from_defaults_and_out_of_range_ones_are_rejected() {
         );
     }
 }
+
+/// The Parakeet stage under the read-only `scratch.root` failed every load with EROFS.
+/// A directory the engine writes that an operator moves under the root is refused at start.
+#[test]
+fn a_directory_the_engine_writes_is_refused_under_the_read_only_scratch_root() {
+    for key in [
+        "[scratch]\nspool_dir = \"/scratch/opentranscribe/spool\"",
+        "[openai]\nupload_dir = \"/scratch/opentranscribe/uploads\"",
+        "[playback]\ncache_dir = \"/scratch/opentranscribe\"",
+        "[models.whisper-large-v3-turbo.native]\ntune_volume = \"/scratch/opentranscribe/t\"",
+    ] {
+        let err = check_file(operator(&format!("{key}\n")).path())
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("read-only scratch.root"), "{key}: {err}");
+    }
+    check_file(operator("[scratch]\nspool_dir = \"/scratch/opentranscribe-spool\"\n").path())
+        .unwrap();
+}

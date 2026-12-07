@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from app.scripts.corpus_injection.model import CorpusInfo
-from app.scripts.corpus_injection.model import MeetingDoc
+from app.services.transcript_import.model import MeetingDoc
 
 
 class CorpusAdapter(abc.ABC):

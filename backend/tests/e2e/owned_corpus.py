@@ -239,7 +239,7 @@ def _transcript_turns(count: int) -> list[Any]:
     ``resolve_timings``' synthetic path, which records the provenance as
     ``synthetic`` on the row — nothing may read these as measurements.
     """
-    from app.scripts.corpus_injection.model import Turn
+    from app.services.transcript_import.model import Turn
 
     topics = (
         "the retention policy for archived recordings",
@@ -318,7 +318,7 @@ def _inject_transcript(
     from app.models.media import MediaFile
     from app.scripts.corpus_injection.injector import inject_meeting
     from app.scripts.corpus_injection.model import InjectionRecord
-    from app.scripts.corpus_injection.model import MeetingDoc
+    from app.services.transcript_import.model import MeetingDoc
 
     user_id = _admin_user_id(owner_email or TEST_ADMIN_EMAIL)
     # uuid4 in the seed: `file_uuid` is a pure function of (corpus, meeting_id, seed),

@@ -8,71 +8,44 @@ transcription pipeline creates and then dispatches
 ``tasks/transcription/finalize`` dispatches — so chunking, speaker-turn grouping,
 neural embedding and the chunk document body are all production code paths.
 
-Why the rows are safe to create directly (verified against the code, not assumed):
-
-* **Nothing fires on insert.** The only SQLAlchemy event listeners in the backend
-  are engine-level query timers (``core/db_metrics.py``), and there is no
-  ``CREATE TRIGGER`` / ``NOTIFY`` anywhere in ``alembic/versions/``.
-* **Every ASR dispatch goes through ``tasks/transcription/dispatch.py``**, and
-  every *automated* caller of it selects on ``PROCESSING``, ``PENDING``,
-  ``DOWNLOADING`` or ``ERROR``. Rows are written ``COMPLETED``, which no beat job
-  turns back into ASR. (``PROCESSING`` is the dangerous one: startup recovery
-  **deletes** a file's segments and re-queues ASR. ``PENDING`` is hard-deleted by
-  ``orphan_upload_sweeper`` 30 minutes after ``upload_time``.)
-* ``completed_at`` is left **NULL** deliberately. The 10-minute health check's
-  "incomplete post-transcription" sweep selects
-  ``COMPLETED AND completed_at < now-30min`` and would otherwise queue
-  summarization, topic extraction and LLM speaker-ID against the eval corpus half
-  an hour after injection. ``NULL < cutoff`` is never true, so the row stays
-  inert. Retention cleanup falls back to ``upload_time`` (which is *now*), so
-  nothing is at risk of early deletion either.
-* **No object is written to storage and none is needed.** ``storage_path`` is
-  ``NOT NULL`` but nothing validates that the key resolves, no reconciliation job
-  deletes rows whose object is missing, and neither the search-indexing path nor
-  the chat/RAG retrieval path reads object storage at all — both are pure
-  Postgres + OpenSearch.
+Why the rows are safe to create directly (nothing fires on insert, no beat job re-runs
+ASR on a COMPLETED row, ``completed_at`` stays NULL, no object is needed in storage) is
+written down once, with its evidence, in ``app.services.transcript_import.writer``, which
+this module and the transcript importer both write through.
 """
 
 from __future__ import annotations
 
 import logging
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete
 from sqlalchemy import func
-from sqlalchemy import insert
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.models.speaker import Speaker
-from app.scripts.corpus_injection import ids
-from app.scripts.corpus_injection import rows as rowbuild
+from app.scripts.corpus_injection import eval_rows
 from app.scripts.corpus_injection.model import InjectionRecord
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.timings import resolve_timings
-from app.services.ingest_artifacts.date_sources import from_filename
-from app.services.ingest_artifacts.recorded_date import resolve as resolve_recorded_date
-from app.services.ingest_artifacts.recorded_date_service import apply_resolution
+from app.services.transcript_import import ids
+from app.services.transcript_import import rows as rowbuild
+from app.services.transcript_import import writer
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.timings import resolve_timings
 
 logger = logging.getLogger(__name__)
 
-RAG_EVAL_KEY = rowbuild.RAG_EVAL_KEY
+RAG_EVAL_KEY = eval_rows.RAG_EVAL_KEY
 
 TurnRows = list[dict[str, object]]
 
 
 def _refresh_recorded_date(media_file: MediaFile, doc: MeetingDoc) -> None:
-    """Resolve this row's recording date through the SAME resolver a real upload uses.
+    """Resolve this row's recording date from the corpus record (and the filename).
 
-    The corpus record is this row's container — it has no media, so nothing else can play
-    that part — and the filename is consulted too. Both go through
-    ``services/ingest_artifacts.resolve``, so the injector picks no winner of its own and
-    the precedence rule stays in one place.
+    The corpus record is this row's container: it has no media, so nothing else can play
+    that part. ``writer.refresh_recorded_date`` runs it through the SAME resolver a real
+    upload uses.
 
     ⚠️ **This is the injector writing what ingest would write, not the product reading eval
     metadata.** The date is also in ``metadata_important['rag_eval']``, and no product code
@@ -83,80 +56,37 @@ def _refresh_recorded_date(media_file: MediaFile, doc: MeetingDoc) -> None:
     Without this, every injected meeting is dated to the injection run — ``upload_time``
     had exactly ONE distinct value across all 432 files while the meetings span a year.
     """
-    apply_resolution(
-        media_file,
-        resolve_recorded_date(
-            [
-                rowbuild.recorded_date_candidate(doc),
-                from_filename(media_file.filename),
-            ]
-        ),
-    )
+    writer.refresh_recorded_date(media_file, [eval_rows.recorded_date_candidate(doc)])
 
 
 def _upsert_media_file(
     db: Session, doc: MeetingDoc, user_id: int, seed: str, tool_version: str, digest: str
 ) -> tuple[MediaFile, str]:
-    file_uuid = ids.file_uuid(doc.corpus, doc.meeting_id, seed)
-    existing = db.execute(select(MediaFile).where(MediaFile.uuid == file_uuid)).scalar_one_or_none()
-    action = "updated" if existing else "created"
-
-    media_file = existing or MediaFile(uuid=file_uuid, user_id=user_id)
-    media_file.filename = f"{doc.corpus}__{doc.meeting_id}.transcript"
-    media_file.title = doc.title
-    media_file.language = doc.language
-    media_file.content_type = rowbuild.INJECTED_CONTENT_TYPE
-    media_file.file_size = 0
-    media_file.duration = round(doc.duration, 3)
-    media_file.status = FileStatus.COMPLETED
-    media_file.completed_at = None  # see module docstring
-    media_file.upload_time = datetime.now(UTC)
-    media_file.is_public = False
-    media_file.summary_status = "not_configured"
-    media_file.metadata_important = rowbuild.eval_metadata(doc, seed, tool_version, digest)
-    media_file.storage_path = media_file.storage_path or "pending"
-
-    _refresh_recorded_date(media_file, doc)
-
-    if existing is None:
-        db.add(media_file)
-    db.flush()  # the integer PK is needed to build the storage key, as upload.py does
-    media_file.storage_path = rowbuild.storage_path(user_id, media_file.id, doc.meeting_id)
-    db.flush()
-    return media_file, action
+    return writer.upsert_media_file(
+        db,
+        file_uuid=ids.file_uuid(doc.corpus, doc.meeting_id, seed),
+        user_id=user_id,
+        filename=f"{doc.corpus}__{doc.meeting_id}.transcript",
+        title=doc.title,
+        language=doc.language,
+        content_type=eval_rows.INJECTED_CONTENT_TYPE,
+        duration=doc.duration,
+        metadata_important=eval_rows.eval_metadata(doc, seed, tool_version, digest),
+        storage_path_for=lambda file_id: eval_rows.storage_path(user_id, file_id, doc.meeting_id),
+        date_candidates=[eval_rows.recorded_date_candidate(doc)],
+    )
 
 
 def _get_or_create_speakers(
     db: Session, doc: MeetingDoc, media_file: MediaFile, user_id: int, seed: str
 ) -> dict[str, int]:
-    """One ``Speaker`` per distinct label, keyed the way production keys them.
-
-    The live DDL carries ``UNIQUE(user_id, media_file_id, name)`` (which the ORM
-    class does not declare), so this must be get-or-create rather than
-    delete-and-insert; deleting would also drop any profile links a previous run
-    established.
-    """
-    mapping: dict[str, int] = {}
-    for label in doc.speakers:
-        speaker = db.execute(
-            select(Speaker).where(
-                Speaker.user_id == user_id,
-                Speaker.media_file_id == media_file.id,
-                Speaker.name == label,
-            )
-        ).scalar_one_or_none()
-        if speaker is None:
-            speaker = Speaker(
-                uuid=ids.speaker_uuid(doc.corpus, doc.meeting_id, seed, label),
-                user_id=user_id,
-                media_file_id=media_file.id,
-                name=label,
-                verified=False,
-            )
-            db.add(speaker)
-            db.flush()
-        mapping[label] = speaker.id
-    return mapping
+    return writer.get_or_create_speakers(
+        db,
+        doc.speakers,
+        media_file,
+        user_id,
+        lambda label: ids.speaker_uuid(doc.corpus, doc.meeting_id, seed, label),
+    )
 
 
 def _is_unchanged(db: Session, existing: MediaFile, digest: str) -> bool:
@@ -246,11 +176,7 @@ def inject_meeting(
         doc, seed, media_file_id=media_file.id, speaker_ids=speaker_ids
     )
 
-    # Delete-then-bulk-insert, the same shape as tasks/transcription/storage.py.
-    db.execute(delete(TranscriptSegment).where(TranscriptSegment.media_file_id == media_file.id))
-    if segment_rows:
-        db.execute(insert(TranscriptSegment), segment_rows)
-    db.flush()
+    writer.write_segments(db, media_file.id, segment_rows)
 
     record = _record(doc, media_file, digest, action, len(segment_rows))
     record.extra["duplicate_spans_nudged"] = nudged

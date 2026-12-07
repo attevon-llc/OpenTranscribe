@@ -42,8 +42,8 @@ import pytest
 from app.core import redaction_defaults
 from app.scripts.corpus_injection.injector import dispatch_redaction
 from app.scripts.corpus_injection.injector import inject_meeting
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import Turn
 
 
 def _set_prefs(db_session, user, **prefs: str) -> None:

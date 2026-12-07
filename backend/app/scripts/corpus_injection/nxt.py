@@ -39,8 +39,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.scripts.corpus_injection.model import Turn
-from app.scripts.corpus_injection.model import Word
+from app.services.transcript_import.model import Turn
+from app.services.transcript_import.model import Word
 
 #: The parsed-element type, exported so other readers can annotate without importing the XML
 #: parser themselves (this module is the one place its trust note and suppression live).

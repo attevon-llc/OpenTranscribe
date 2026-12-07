@@ -17,14 +17,15 @@ metrics. Both are asserted here rather than discovered by a failing insert.
 
 from __future__ import annotations
 
-from app.scripts.corpus_injection import ids
-from app.scripts.corpus_injection import rows as rowbuild
-from app.scripts.corpus_injection.model import TIMING_REAL
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import TimingInfo
-from app.scripts.corpus_injection.model import Turn
-from app.scripts.corpus_injection.model import Word
-from app.scripts.corpus_injection.timings import resolve_timings
+from app.scripts.corpus_injection import eval_rows
+from app.services.transcript_import import ids
+from app.services.transcript_import import rows as rowbuild
+from app.services.transcript_import.model import TIMING_REAL
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import TimingInfo
+from app.services.transcript_import.model import Turn
+from app.services.transcript_import.model import Word
+from app.services.transcript_import.timings import resolve_timings
 
 
 def _doc(turns: list[Turn], timing: TimingInfo | None = None) -> MeetingDoc:
@@ -156,7 +157,7 @@ class TestEvalMetadata:
     def test_synthetic_meeting_is_flagged_not_measurable(self):
         doc = _doc([Turn(0, "A", "hello")])
         resolve_timings(doc)
-        block = rowbuild.eval_metadata(doc, "", "1.0.0", "deadbeef")[rowbuild.RAG_EVAL_KEY]
+        block = eval_rows.eval_metadata(doc, "", "1.0.0", "deadbeef")[eval_rows.RAG_EVAL_KEY]
         assert block["timing_source"] == "synthetic"
         assert block["timings_are_measurements"] is False
         assert block["synthetic_timing_params"]["generator"] == "uniform_rate_v1"
@@ -165,13 +166,13 @@ class TestEvalMetadata:
         turns = [Turn(i, "A", "x", float(i), i + 0.5) for i in range(4)]
         doc = _doc(turns, TimingInfo(source=TIMING_REAL, reference="icsi:Bdb001"))
         resolve_timings(doc)
-        block = rowbuild.eval_metadata(doc, "", "1.0.0", "deadbeef")[rowbuild.RAG_EVAL_KEY]
+        block = eval_rows.eval_metadata(doc, "", "1.0.0", "deadbeef")[eval_rows.RAG_EVAL_KEY]
         assert block["timings_are_measurements"] is True
         assert block["timing_reference"] == "icsi:Bdb001"
 
     def test_metadata_records_that_there_is_no_media(self):
         doc = _doc([Turn(0, "A", "hello")])
-        block = rowbuild.eval_metadata(doc, "", "1.0.0", "deadbeef")[rowbuild.RAG_EVAL_KEY]
+        block = eval_rows.eval_metadata(doc, "", "1.0.0", "deadbeef")[eval_rows.RAG_EVAL_KEY]
         assert block["injected"] is True
         assert block["has_media"] is False
         assert block["content_sha256"] == "deadbeef"
@@ -179,19 +180,19 @@ class TestEvalMetadata:
 
 class TestStoragePath:
     def test_it_mirrors_the_production_key_shape(self):
-        assert rowbuild.storage_path(3, 77, "ES2004a").startswith("user_3/file_77/")
+        assert eval_rows.storage_path(3, 77, "ES2004a").startswith("user_3/file_77/")
 
     def test_the_key_says_there_is_no_media(self):
-        assert "no-media" in rowbuild.storage_path(3, 77, "ES2004a")
+        assert "no-media" in eval_rows.storage_path(3, 77, "ES2004a")
 
     def test_hostile_meeting_ids_are_sanitised(self):
-        path = rowbuild.storage_path(1, 2, "../../etc/passwd")
+        path = eval_rows.storage_path(1, 2, "../../etc/passwd")
         assert ".." not in path.split("/")[-1]
         assert path.count("/") == 2
 
     def test_the_content_type_is_not_audio_or_video(self):
         """A media MIME type on a row with no media invites a player to try."""
-        assert not rowbuild.INJECTED_CONTENT_TYPE.startswith(("audio/", "video/"))
+        assert not eval_rows.INJECTED_CONTENT_TYPE.startswith(("audio/", "video/"))
 
 
 def _build(turns: list[Turn]):

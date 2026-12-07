@@ -23,10 +23,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from app.scripts.corpus_injection.model import TIMING_REAL
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import TimingInfo
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import.model import TIMING_REAL
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import TimingInfo
+from app.services.transcript_import.model import Turn
 
 # Deterministic synthetic-speech model. Values are conventional, not measured:
 # 150 wpm is the middle of the usual 140-160 wpm conversational range. They are

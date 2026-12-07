@@ -136,6 +136,8 @@ repos:
           - fpdf2==2.9.0
           - fonttools==4.68.0
           - pypdf==7.1.1
+          # webvtt-py ships py.typed (services/transcript_import/parsers/captions.py, #797).
+          - webvtt-py==0.9.0
         args: [--ignore-missing-imports, --check-untyped-defs]
 
   # Frontend formatting with Prettier

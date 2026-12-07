@@ -1,0 +1,9 @@
+{
+  "filename": "weekly-sync.mp4",
+  "duration": 8.0,
+  "segments": [
+    {"start_time": 1.0, "end_time": 3.5, "speaker": "Alice", "text": "Welcome to the weekly sync."},
+    {"start_time": 3.5, "end_time": 6.0, "speaker": "Bob", "text": "Thanks. Two items today, the launch and the budget."}
+  ],
+  "comments": [{"timestamp": 2.0, "user": "Carol", "text": "not transcript text"}]
+}

@@ -1,0 +1,12 @@
+1
+00:00:01,000 --> 00:00:03,500
+Alice: Welcome to the weekly sync.
+
+2
+00:00:03,500 --> 00:00:06,000
+Bob: Thanks. Two items today,
+the launch and the budget.
+
+3
+00:00:06,000 --> 00:00:08,000
+Alice: Launch first.

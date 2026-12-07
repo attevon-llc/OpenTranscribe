@@ -32,8 +32,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.scripts.corpus_injection import ids
-from app.scripts.corpus_injection.rows import RAG_EVAL_KEY
+from app.scripts.corpus_injection.eval_rows import RAG_EVAL_KEY
+from app.services.transcript_import import ids
 
 logger = logging.getLogger(__name__)
 

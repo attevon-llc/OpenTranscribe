@@ -36,17 +36,17 @@ from fixtures.synthetic_corpus import meeting as fixture_meeting
 from fixtures.synthetic_corpus import turn as fixture_turn
 from fixtures.synthetic_corpus import write_fixture_corpus
 
-from app.scripts.corpus_injection import ids
-from app.scripts.corpus_injection import rows as rowbuild
 from app.scripts.corpus_injection.adapters import build_adapter
 from app.scripts.corpus_injection.adapters.synthetic import DEFAULT_MEETING_BUDGET
 from app.scripts.corpus_injection.adapters.synthetic import SyntheticAdapter
 from app.scripts.corpus_injection.adapters.synthetic import SyntheticCorpusError
 from app.scripts.corpus_injection.adapters.synthetic import locate_corpus
 from app.scripts.corpus_injection.adapters.synthetic import select_gold_closure
-from app.scripts.corpus_injection.model import TIMING_SYNTHETIC
 from app.scripts.corpus_injection.model import InjectionRecord
-from app.scripts.corpus_injection.timings import resolve_timings
+from app.services.transcript_import import ids
+from app.services.transcript_import import rows as rowbuild
+from app.services.transcript_import.model import TIMING_SYNTHETIC
+from app.services.transcript_import.timings import resolve_timings
 
 NAS_ROOT = Path(os.environ.get("RAG_EVAL_DATA_DIR", "/mnt/nas/opentranscribe-benchmarks"))
 REAL_CORPUS = NAS_ROOT / "synthetic" / "otsynth-core-v1"

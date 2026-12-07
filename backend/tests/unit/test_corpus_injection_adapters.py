@@ -32,11 +32,11 @@ import pytest
 
 from app.scripts.corpus_injection.adapters import build_adapter
 from app.scripts.corpus_injection.adapters.qmsum import QMSumAdapter
-from app.scripts.corpus_injection.model import TIMING_REAL
-from app.scripts.corpus_injection.model import TIMING_SYNTHETIC
 from app.scripts.corpus_injection.nxt import align_turns_to_channels
 from app.scripts.corpus_injection.nxt import read_channel_words
-from app.scripts.corpus_injection.timings import resolve_timings
+from app.services.transcript_import.model import TIMING_REAL
+from app.services.transcript_import.model import TIMING_SYNTHETIC
+from app.services.transcript_import.timings import resolve_timings
 
 NAS_ROOT = Path(os.environ.get("RAG_EVAL_DATA_DIR", "/mnt/nas/opentranscribe-benchmarks"))
 
@@ -369,7 +369,7 @@ def test_turn_order_and_time_order_can_genuinely_diverge(tmp_path: Path):
     the indexer reads segments in) and keeps ``turn_index`` alongside — this test
     is why both are needed.
     """
-    from app.scripts.corpus_injection.model import Turn
+    from app.services.transcript_import.model import Turn
 
     channel_a = tmp_path / "M.A.words.xml"
     channel_b = tmp_path / "M.B.words.xml"
@@ -385,7 +385,7 @@ def test_turn_order_and_time_order_can_genuinely_diverge(tmp_path: Path):
 
 def test_align_reports_zero_when_no_channel_file_exists(tmp_path: Path):
     """A missing reference must degrade, never raise or silently claim success."""
-    from app.scripts.corpus_injection.model import Turn
+    from app.services.transcript_import.model import Turn
 
     turns = [Turn(0, "A", "hello world")]
     timed, matched, total = align_turns_to_channels(turns, {"A": tmp_path / "absent.xml"})

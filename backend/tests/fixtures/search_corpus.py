@@ -1,7 +1,7 @@
 """Self-seeding search-quality corpus (issue: test_search_quality self-seeding).
 
 Pure data module — no DB, no network, no OpenSearch. Six synthetic meetings authored
-as :class:`app.scripts.corpus_injection.model.MeetingDoc`/``Turn`` data, injected by
+as :class:`app.services.transcript_import.model.MeetingDoc`/``Turn`` data, injected by
 ``search_corpus_stack.py`` via the real corpus-injection tool so chunking, embedding
 and indexing are all exercised for real (only ASR is skipped).
 
@@ -22,8 +22,8 @@ and indexing are all exercised for real (only ASR is skipped).
 
 from __future__ import annotations
 
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import Turn
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import Turn
 
 GLOBAL_WORD = "schedule"
 

@@ -38,14 +38,14 @@ from sqlalchemy import select
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.scripts.corpus_injection import ids
 from app.scripts.corpus_injection.injector import dispatch_indexing
 from app.scripts.corpus_injection.injector import inject_meeting
-from app.scripts.corpus_injection.model import TIMING_REAL
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import TimingInfo
-from app.scripts.corpus_injection.model import Turn
-from app.scripts.corpus_injection.model import Word
+from app.services.transcript_import import ids
+from app.services.transcript_import.model import TIMING_REAL
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import TimingInfo
+from app.services.transcript_import.model import Turn
+from app.services.transcript_import.model import Word
 from tests.fixtures.index_wait import indexing_task_states
 from tests.fixtures.index_wait import wait_for_chunks
 

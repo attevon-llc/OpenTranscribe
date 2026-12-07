@@ -149,4 +149,9 @@ WHITELIST = (
     _.intercept_service,
     # [extension-seam] Called by whoever ends a live session administratively (plan 3.3); the engine closes the socket with 4004 on its `live_control` message. Delete this entry when the caller lands.
     _.publish_live_session_revocation,
+    # [extension-seam] The transcript-import parser registry (#797, plan docs/design/v0100_plan.md section 12): the import
+    # service and `GET /api/imports/formats` of lane L-IMP2 are its callers; the parser tests exercise both today. Delete
+    # these entries when that service lands.
+    _.get_parser,
+    _.supported_formats,
 )

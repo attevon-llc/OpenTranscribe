@@ -49,13 +49,13 @@ from pathlib import Path
 
 from app.scripts.corpus_injection.adapters.base import CorpusAdapter
 from app.scripts.corpus_injection.adapters.qmsum import AMI_ROLE_TO_QMSUM
-from app.scripts.corpus_injection.model import TIMING_REAL
 from app.scripts.corpus_injection.model import CorpusInfo
-from app.scripts.corpus_injection.model import MeetingDoc
-from app.scripts.corpus_injection.model import TimingInfo
-from app.scripts.corpus_injection.model import Turn
-from app.scripts.corpus_injection.model import Word
 from app.scripts.corpus_injection.nxt import read_meeting_channels
+from app.services.transcript_import.model import TIMING_REAL
+from app.services.transcript_import.model import MeetingDoc
+from app.services.transcript_import.model import TimingInfo
+from app.services.transcript_import.model import Turn
+from app.services.transcript_import.model import Word
 
 # NXT's namespace prefix. ElementTree resolves `nite:id`/`nite:child` to this full URI as
 # the attribute/tag key once the file declares `xmlns:nite=...` — see nxt.py's module note.

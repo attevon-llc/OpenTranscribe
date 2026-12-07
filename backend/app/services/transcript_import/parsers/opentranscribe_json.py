@@ -1,9 +1,10 @@
 """OpenTranscribe's own JSON export, schema v1 (the current ``format=json`` download).
 
 v1 is ``{"filename", "duration", "segments": [{start_time, end_time, speaker, text}],
-"comments"?}`` (``services/transcript_export_text.build_json``). Comments are not
-transcript text and are not imported. The v2 schema (``docs/design/v0100_plan.md`` 11.2)
-joins this module with L-IMP2, which shares its Pydantic model with the exporter.
+"comments"?}`` (the v1 shape of ``services/transcript_export_json.build_json``, which now writes v2: a
+superset this parser reads unchanged). Comments are not transcript text and are not imported.
+The v2 reader (``schemas/transcript_export_v2.TranscriptExportV2``, plan ``docs/design/v0100_plan.md``
+11.2) joins this module with L-IMP2.
 
 Parsed with Pydantic v2 (``model_validate_json``; https://docs.pydantic.dev/latest/concepts/json/):
 unknown fields are ignored so a newer export still reads, and every field this importer

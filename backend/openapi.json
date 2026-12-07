@@ -44452,7 +44452,7 @@
     },
     "/api/files/{file_uuid}/export": {
       "get": {
-        "description": "Generate and download a full transcript export.\n\nSupports: txt, json, csv, srt, vtt, md. The label/header query params let the frontend\nkeep supplying resolved i18n strings (this module stays translation-free, matching\nthe rest of the backend), with English defaults if omitted.",
+        "description": "Generate and download a full transcript export.\n\nSupports: txt, json (schema v2), csv, srt, vtt, md; md and json include the AI summary.\nThe label/header query params let the frontend keep supplying resolved i18n strings (this\nmodule stays translation-free, matching the rest of the backend), with English defaults if\nomitted.",
         "operationId": "export_transcript_api_files__file_uuid__export_get",
         "parameters": [
           {
@@ -44482,6 +44482,18 @@
             "schema": {
               "default": false,
               "title": "Include Comments",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Markdown and JSON only: write the AI summary when the file has one, masked under the same policy as the transcript",
+            "in": "query",
+            "name": "include_summary",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Markdown and JSON only: write the AI summary when the file has one, masked under the same policy as the transcript",
+              "title": "Include Summary",
               "type": "boolean"
             }
           },

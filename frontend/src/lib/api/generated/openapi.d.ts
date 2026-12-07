@@ -6484,9 +6484,10 @@ export interface paths {
          * Export Transcript
          * @description Generate and download a full transcript export.
          *
-         *     Supports: txt, json, csv, srt, vtt, md. The label/header query params let the frontend
-         *     keep supplying resolved i18n strings (this module stays translation-free, matching
-         *     the rest of the backend), with English defaults if omitted.
+         *     Supports: txt, json (schema v2), csv, srt, vtt, md; md and json include the AI summary.
+         *     The label/header query params let the frontend keep supplying resolved i18n strings (this
+         *     module stays translation-free, matching the rest of the backend), with English defaults if
+         *     omitted.
          */
         get: operations["export_transcript_api_files__file_uuid__export_get"];
         put?: never;
@@ -35464,6 +35465,8 @@ export interface operations {
                 /** @description txt|json|csv|srt|vtt|md */
                 format: string;
                 include_comments?: boolean;
+                /** @description Markdown and JSON only: write the AI summary when the file has one, masked under the same policy as the transcript */
+                include_summary?: boolean;
                 /** @description TXT and Markdown only */
                 include_timestamps?: boolean;
                 /** @description TXT and Markdown only */

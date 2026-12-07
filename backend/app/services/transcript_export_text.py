@@ -1,11 +1,10 @@
-"""TXT / JSON / CSV transcript builders (layout unchanged from the retired client exporter).
+"""TXT / CSV transcript builders (layout unchanged from the retired client exporter).
 
 Pure functions of already-masked data; see ``transcript_export_turns`` for the shared seam.
 """
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from app.services.transcript_export_turns import SpeakerNamer
@@ -42,35 +41,6 @@ def build_txt(
 
 def _txt_time(row: dict[str, Any]) -> str:
     return "" if row["timestamp"] is None else f"[{format_duration(row['timestamp'])}] "
-
-
-def build_json(
-    masked: list[dict[str, Any]],
-    speaker_name: SpeakerNamer,
-    comment_rows: list[dict[str, Any]],
-    filename: str | None,
-    duration: float | None,
-) -> str:
-    """Segments (and comments, when present) as indented UTF-8 JSON."""
-    data: dict[str, Any] = {
-        "filename": filename,
-        "duration": duration,
-        "segments": [
-            {
-                "start_time": seg["start_time"],
-                "end_time": seg["end_time"],
-                "speaker": speaker_name(seg),
-                "text": seg["text"],
-            }
-            for seg in masked
-        ],
-    }
-    if comment_rows:
-        data["comments"] = [
-            {"timestamp": c["timestamp"], "user": c["user_name"], "text": c["text"]}
-            for c in comment_rows
-        ]
-    return json.dumps(data, indent=2, ensure_ascii=False)
 
 
 def _csv_escape(text: str) -> str:

@@ -39,10 +39,12 @@ from app.services.file_route_queries import list_ordered_segments
 from app.services.platform_bypass import PlatformBypass
 from app.services.redaction.export_policy import resolve_export_reveal
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
+from app.services.redaction.summary_redaction import SummaryMaskingUnavailableError
 from app.services.request_context import RequestContext
 from app.services.transcript_export_markdown import MarkdownMeta
 from app.services.transcript_export_service import VALID_FORMATS
 from app.services.transcript_export_service import build_export_content
+from app.services.transcript_export_summary import summary_for_export
 from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.utils.content_disposition import attachment_header
 
@@ -59,6 +61,29 @@ _CONTENT_TYPES = {
     "vtt": "text/vtt",
     "md": "text/markdown; charset=utf-8",
 }
+
+
+#: The formats that can carry the AI summary.
+_SUMMARY_FORMATS = ("md", "json")
+
+
+def _export_summary(
+    media_file: MediaFile, cfg: EffectiveRedactionConfig, reveal: set[str]
+) -> dict[str, Any] | None:
+    """The file's summary masked for this export, or ``None`` when it has none.
+
+    Raises:
+        HTTPException: 503 when masking could not run. The export is withheld, never served
+            without a summary the file has: that would read as "no summary".
+    """
+    try:
+        return summary_for_export(media_file.summary_data, cfg, reveal)
+    except SummaryMaskingUnavailableError as e:
+        logger.warning("Summary masking unavailable; withholding the transcript export: %s", e)
+        raise HTTPException(
+            status_code=503,
+            detail="Redaction is temporarily unavailable; export withheld.",
+        ) from e
 
 
 def _markdown_meta(
@@ -139,6 +164,13 @@ def export_transcript(
     ctx: RequestContext = Depends(get_current_context),
     export_format: str = Query(..., alias="format", description="txt|json|csv|srt|vtt|md"),
     include_comments: bool = Query(False),
+    include_summary: bool = Query(
+        True,
+        description=(
+            "Markdown and JSON only: write the AI summary when the file has one, masked "
+            "under the same policy as the transcript"
+        ),
+    ),
     include_timestamps: bool = Query(True, description="TXT and Markdown only"),
     include_speakers: bool = Query(True, description="TXT and Markdown only"),
     redact: bool = Query(True, description="Apply content redaction (owner/admin may disable)"),
@@ -150,9 +182,10 @@ def export_transcript(
 ) -> Any:
     """Generate and download a full transcript export.
 
-    Supports: txt, json, csv, srt, vtt, md. The label/header query params let the frontend
-    keep supplying resolved i18n strings (this module stays translation-free, matching
-    the rest of the backend), with English defaults if omitted.
+    Supports: txt, json (schema v2), csv, srt, vtt, md; md and json include the AI summary.
+    The label/header query params let the frontend keep supplying resolved i18n strings (this
+    module stays translation-free, matching the rest of the backend), with English defaults if
+    omitted.
     """
     fmt = export_format.lower()
     if fmt in ("docx", "pdf"):
@@ -192,6 +225,11 @@ def export_transcript(
         raise HTTPException(status_code=404, detail="No transcript available for this file")
 
     speakers = list_file_speakers(db, file_id)
+    summary = (
+        _export_summary(media_file, cfg, reveal)
+        if include_summary and fmt in _SUMMARY_FORMATS
+        else None
+    )
 
     comments: list[Comment] = []
     if include_comments:
@@ -215,7 +253,10 @@ def export_transcript(
             comment_type_label=comment_type_label,
             csv_header_default=csv_header_default,
             csv_header_with_comments=csv_header_with_comments,
-            markdown_meta=_markdown_meta(media_file, cfg, reveal) if fmt == "md" else None,
+            markdown_meta=_markdown_meta(media_file, cfg, reveal)
+            if fmt in _SUMMARY_FORMATS
+            else None,
+            summary=summary,
         )
     except (HTTPException, DomainError):
         raise

@@ -19,6 +19,13 @@ PROFANITY = "damn"
 CLEAN_TEXT = "the quarterly numbers look fine"
 SENSITIVE_TEXT = f"this is a {PROFANITY} mess and here is more of it"
 
+#: A summary that restates the profanity, for the surfaces that carry the AI summary.
+SENSITIVE_SUMMARY = {
+    "bluf": f"A {PROFANITY} mess of a meeting.",
+    "key_decisions": [f"Stop the {PROFANITY} delays"],
+    "metadata": {"template": {"name": "Standup", "content_type": "standup"}},
+}
+
 USER_PREFS = "/api/user-settings/redaction"
 ADMIN_POLICY = "/api/admin/redaction-policy"
 
@@ -41,7 +48,7 @@ def enable_user_redaction(client, user_token_headers) -> None:
     assert resp.status_code == status.HTTP_200_OK
 
 
-def make_redactable_file(db_session, owner) -> MediaFile:
+def make_redactable_file(db_session, owner, *, summary_data: dict | None = None) -> MediaFile:
     file_uuid = str(uuid_pkg.uuid4())
     media_file = MediaFile(
         uuid=file_uuid,
@@ -54,6 +61,7 @@ def make_redactable_file(db_session, owner) -> MediaFile:
         is_public=False,
         user_id=owner.id,
         redaction_status="done",
+        summary_data=summary_data,
     )
     db_session.add(media_file)
     db_session.commit()

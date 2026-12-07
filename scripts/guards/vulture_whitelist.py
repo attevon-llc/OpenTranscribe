@@ -154,10 +154,6 @@ WHITELIST = (
     # these entries when that service lands.
     _.get_parser,
     _.supported_formats,
-    # [extension-seam] The one reading order of a summary's sections (plan v0.10.0 section 10.2): called by the
-    # Markdown exporter (section 11.1, lane L-EXP) and mirrored by SummaryDisplay.svelte; the shared fixtures in
-    # tests/fixtures/summary_shapes pin it. Delete this entry when the exporter calls it.
-    _.ordered_sections,
     # [framework-dispatch] SQLAlchemy calls an ``@validates("prompt_text")`` method on every assignment of the
     # attribute (including the constructor's); nothing of ours calls it by name.
     _._stamp_text_digest,

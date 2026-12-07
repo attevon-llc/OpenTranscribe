@@ -18,12 +18,16 @@ Markdown (issue #564) is its own builder with YAML front matter.
 
 The module is the dispatcher; the formats live beside it. ``transcript_export_turns`` is the
 shared seam (one masking path, one turn-grouping rule, one chronological merge),
-``transcript_export_text`` holds TXT/JSON/CSV and ``transcript_export_markdown`` holds ``md``.
+``transcript_export_text`` holds TXT/CSV, ``transcript_export_json`` the JSON v2 document
+(plan ``docs/design/v0100_plan.md`` section 11.2) and ``transcript_export_markdown`` holds ``md``.
+Both of those two can carry the viewer-masked AI summary (``summary=``; see
+``transcript_export_summary`` for how it is masked).
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -33,10 +37,12 @@ if TYPE_CHECKING:
 from app.models.media import Comment
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.schemas.transcript_export_v2 import ExportFile
+from app.services.transcript_export_json import build_json
+from app.services.transcript_export_json import speaker_entries
 from app.services.transcript_export_markdown import MarkdownMeta
 from app.services.transcript_export_markdown import build_markdown
 from app.services.transcript_export_text import build_csv
-from app.services.transcript_export_text import build_json
 from app.services.transcript_export_text import build_txt
 from app.services.transcript_export_turns import comment_rows_from
 from app.services.transcript_export_turns import group_turns
@@ -70,6 +76,7 @@ def build_export_content(
     csv_header_with_comments: str = "Start Time,End Time,Speaker,Text,Comment Type",
     markdown_meta: MarkdownMeta | None = None,
     voiceprint_names: bool | None = None,
+    summary: Mapping[str, Any] | None = None,
 ) -> str:
     """Serialize transcript segments (+ optional comments) into the requested format.
 
@@ -79,8 +86,10 @@ def build_export_content(
 
     ``export_format`` is one of ``VALID_FORMATS``. Segments must already be sorted by
     ``start_time`` — callers query in that order (matches every other export surface).
-    ``markdown_meta`` supplies the front matter for ``md``; without it the title is the
-    ``filename`` and only the redaction flag is written.
+    ``markdown_meta`` supplies the front matter for ``md`` and the ``file`` block of ``json``;
+    without it the title is the ``filename`` and only the redaction flag is written.
+    ``summary`` is the AI summary ALREADY MASKED for the viewer (``md`` and ``json`` only; the
+    other formats ignore it).
     """
     if export_format not in VALID_FORMATS:
         raise ValueError(f"Unsupported export format: {export_format}")
@@ -116,17 +125,38 @@ def build_export_content(
             include_speakers,
             user_comment_label,
         )
+    meta = markdown_meta or MarkdownMeta(title=filename or "Transcript")
     if export_format == "json":
-        return build_json(masked, speaker_name, comment_rows, filename, duration)
+        entries, keys = speaker_entries(speakers, voiceprint_names=voiceprint_names)
+        return build_json(
+            masked,
+            speaker_name,
+            entries,
+            keys,
+            comment_rows,
+            file=ExportFile(
+                uuid=meta.file_uuid,
+                title=meta.title,
+                language=meta.language,
+                duration=duration if duration is not None else meta.duration_seconds,
+                recorded_date=meta.recorded_date,
+                recorded_date_source=meta.date_source if meta.recorded_date else None,
+            ),
+            filename=filename,
+            duration=duration,
+            redacted=meta.redacted,
+            summary=summary,
+        )
     if export_format == "md":
         return build_markdown(
             group_turns(masked, speaker_name),
             comment_rows,
-            markdown_meta or MarkdownMeta(title=filename or "Transcript"),
+            meta,
             include_timestamps=include_timestamps,
             include_speakers=include_speakers,
             user_comment_label=user_comment_label,
             default_speaker_label=speaker_default_label,
+            summary=summary,
         )
     if export_format == "csv":
         return build_csv(

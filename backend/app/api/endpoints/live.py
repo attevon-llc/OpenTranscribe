@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.api.deps_context import RequestContext
 from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
+from app.api.hold_refusal import refuse_reprocess_if_held
 from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
@@ -149,6 +150,8 @@ def _store_backup(db: Session, ctx: RequestContext, session_uuid: UUID, file: Up
         )
     except LiveSessionError as error:
         _refuse(error)
+    # Recovery replaces the file's recording and transcript, so a hold refuses it (freeze plan 3.1).
+    refuse_reprocess_if_held(db, target.file_id, actor=ctx.user, action="recover")
     validate_file_type(file)
     content_type = normalize_media_content_type(file.content_type) or "application/octet-stream"
     spool = file.file

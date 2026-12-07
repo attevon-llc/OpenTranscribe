@@ -35,6 +35,9 @@ pub struct LiveSettings {
     pub heartbeat_every: Duration,
     /// How long `final` and speaker events may stay unsent before close 4408.
     pub stall_limit: Duration,
+    /// How long the engine keeps reading after it sent Close, waiting for the client's Close,
+    /// before it drops the socket (RFC 6455 §7.1.1).
+    pub close_grace: Duration,
     /// How often the session checks its timers.
     pub check_every: Duration,
     /// How often finished segments are sent to the API as a `Checkpoint` (30 s, plan §13.3).
@@ -59,6 +62,7 @@ impl LiveSettings {
             ping_every: Duration::from_secs(10),
             heartbeat_every: Duration::from_secs(10),
             stall_limit: Duration::from_secs(10),
+            close_grace: Duration::from_secs(5),
             check_every: Duration::from_millis(250),
             checkpoint_every: Duration::from_secs(30),
         }

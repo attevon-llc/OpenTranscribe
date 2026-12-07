@@ -580,3 +580,22 @@ def test_a_session_that_ended_with_no_audio_takes_the_backup_as_its_recording(
     media = db_session.get(MediaFile, row.media_file_id)
     assert (row.state, media.storage_path) == ("recovered", backup.stored[0])
     assert backup.dispatched == [str(media.uuid)]
+
+
+@pytest.mark.parametrize("state", ["open", "ending", "ended"])
+def test_a_held_file_is_not_recovered(
+    client, auth_headers, db_session, engine, backup, state
+) -> None:
+    """A recovery replaces the file's transcript and recording: a legal hold refuses it (plan 3.1)."""
+    created, row = _open_with_text(client, auth_headers, db_session, engine, state=state)
+    media = db_session.get(MediaFile, row.media_file_id)
+    media.legal_hold = True
+    db_session.flush()
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["error"] == "FILE_UNDER_LEGAL_HOLD"
+    assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
+    db_session.refresh(row)
+    assert row.state == state

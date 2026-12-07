@@ -70,6 +70,8 @@ export interface RedactionPolicy {
   force_export_redacted: boolean;
   force_redact_before_llm: boolean;
   force_mask_audio: boolean;
+  /** Mask PII in text sent to a REMOTE LLM provider for every user (default on). */
+  mask_pii_for_remote_llm: boolean;
   pii_use_gliner: boolean;
 }
 

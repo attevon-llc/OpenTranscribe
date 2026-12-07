@@ -4201,6 +4201,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "Elke gebruiker hoort afgeschermde passages gedempt of vervangen door een toon bij het afspelen of downloaden van een opname. Afspelen wacht tot de afgeschermde kopie klaar is.",
   "settings.redactionPolicy.forceRedactBeforeLlm": "Maskering verplichten vóór elke LLM-provider (inclusief self-hosted)",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "Verwijder altijd PII voordat transcripttekst naar een LLM wordt gestuurd — ook naar een self-hosted vLLM- of Ollama-model dat deze deployment nooit verlaat. Standaard uitgeschakeld: een lokaal model ontvangt het ongemaskeerde transcript omdat er niets het apparaat verlaat; dit inschakelen maskeert het voor elke provider, ook lokale.",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "Persoonsgegevens maskeren vóór externe LLM-aanbieders",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "Standaard ingeschakeld. In tekst die naar een cloud- of andere externe LLM-aanbieder wordt verzonden, worden persoonsgegevens (namen, telefoonnummers, e-mailadressen en dergelijke) voor alle gebruikers gemaskeerd, ook voor gebruikers die inhoudsredactie hebben uitgeschakeld. Een model dat op deze installatie draait, wordt niet beïnvloed. De eerste AI-samenvatting van een bestand voor een externe aanbieder wacht tot de scan op persoonsgegevens klaar is.",
   "settings.redactionPolicy.save": "Beleid opslaan",
   "settings.redactionPolicy.saved": "Redactiebeleid opgeslagen",
   "settings.redactionPolicy.reindex": "Alle bestanden opnieuw scannen",

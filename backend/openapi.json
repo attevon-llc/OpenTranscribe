@@ -17555,6 +17555,11 @@
             "title": "Force Toxicity Threshold",
             "type": "number"
           },
+          "mask_pii_for_remote_llm": {
+            "default": true,
+            "title": "Mask Pii For Remote Llm",
+            "type": "boolean"
+          },
           "pii_use_gliner": {
             "default": false,
             "title": "Pii Use Gliner",
@@ -17673,6 +17678,17 @@
               }
             ],
             "title": "Force Toxicity Threshold"
+          },
+          "mask_pii_for_remote_llm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Pii For Remote Llm"
           },
           "pii_use_gliner": {
             "anyOf": [

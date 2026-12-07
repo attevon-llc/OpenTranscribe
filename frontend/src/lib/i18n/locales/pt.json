@@ -4258,6 +4258,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "Todos os usuários ouvem as passagens ocultadas em silêncio ou substituídas por um tom ao reproduzir ou baixar uma gravação. A reprodução aguarda até que a cópia com ocultação esteja pronta.",
   "settings.redactionPolicy.forceRedactBeforeLlm": "Exigir ocultação antes de qualquer provedor de LLM (inclusive auto-hospedado)",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "Sempre remove PII antes de enviar o texto da transcrição a um LLM — inclusive a um modelo vLLM ou Ollama auto-hospedado que nunca sai desta implantação. Desativado por padrão: um modelo local recebe a transcrição sem ocultação, pois nada sai da máquina; ao ativar, a ocultação vale para todos os provedores, locais inclusive.",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "Mascarar dados pessoais antes dos provedores de LLM remotos",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "Ativado por padrão. No texto enviado a um provedor de LLM na nuvem ou outro provedor remoto, os dados pessoais (nomes, números de telefone, endereços de e-mail e semelhantes) são mascarados para todos os usuários, mesmo para quem desativou a censura de conteúdo. Um modelo executado nesta implantação não é afetado. O primeiro resumo de IA de um arquivo para um provedor remoto aguarda a conclusão da verificação de dados pessoais.",
   "settings.redactionPolicy.save": "Salvar política",
   "settings.redactionPolicy.saved": "Política de ocultação salva",
   "settings.redactionPolicy.reindex": "Reanalisar todos os arquivos",

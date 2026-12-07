@@ -191,6 +191,7 @@ _POLICY_KEY = {
     "force_export_redacted": "redaction.force_export_redacted",
     "force_redact_before_llm": "redaction.force_redact_before_llm",
     "force_mask_audio": "redaction.force_mask_audio",
+    "mask_pii_for_remote_llm": "redaction.mask_pii_for_remote_llm",
     "pii_use_gliner": "redaction.pii_use_gliner",
 }
 _POLICY_LIST = {"force_pii_entities", "force_custom_words"}
@@ -201,8 +202,11 @@ _POLICY_BOOL = {
     "force_export_redacted",
     "force_redact_before_llm",
     "force_mask_audio",
+    "mask_pii_for_remote_llm",
     "pii_use_gliner",
 }
+# An unset bool reads False, except these, whose coded default is on.
+_POLICY_BOOL_DEFAULT_ON = {"mask_pii_for_remote_llm"}
 _POLICY_FLOAT = {"force_toxicity_threshold"}
 _POLICY_DESCRIPTIONS = {
     "force_pii": "Force PII redaction for all users",
@@ -212,8 +216,9 @@ _POLICY_DESCRIPTIONS = {
     "force_profanity": "Force profanity redaction for all users",
     "force_custom_words": "Org-wide mandatory custom redaction words",
     "force_export_redacted": "Mandate censored exports for all users",
-    "force_redact_before_llm": "Mandate masked text to external LLM providers",
+    "force_redact_before_llm": "Mandate masked text to every LLM provider, local ones included",
     "force_mask_audio": "Mandate audio masking (mute or tone) for all users",
+    "mask_pii_for_remote_llm": "Mask PII in text sent to remote LLM providers, for every user",
     "pii_use_gliner": "Use GLiNER for enhanced (slower) name detection",
 }
 
@@ -224,7 +229,9 @@ def _read_policy(db: Session) -> RedactionPolicy:
         if field in _POLICY_LIST:
             return _parse_value("detectors", raw, [])  # reuse list parser
         if field in _POLICY_BOOL:
-            return raw is not None and is_truthy(raw)
+            if raw is None:
+                return field in _POLICY_BOOL_DEFAULT_ON
+            return is_truthy(raw)
         if field in _POLICY_FLOAT:
             try:
                 return (

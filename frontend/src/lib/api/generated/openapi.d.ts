@@ -21322,6 +21322,11 @@ export interface components {
              */
             force_toxicity_threshold: number;
             /**
+             * Mask Pii For Remote Llm
+             * @default true
+             */
+            mask_pii_for_remote_llm: boolean;
+            /**
              * Pii Use Gliner
              * @default false
              */
@@ -21350,6 +21355,8 @@ export interface components {
             force_toxicity?: boolean | null;
             /** Force Toxicity Threshold */
             force_toxicity_threshold?: number | null;
+            /** Mask Pii For Remote Llm */
+            mask_pii_for_remote_llm?: boolean | null;
             /** Pii Use Gliner */
             pii_use_gliner?: boolean | null;
         };

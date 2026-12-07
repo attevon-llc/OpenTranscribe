@@ -4144,6 +4144,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "모든 사용자가 녹음을 재생하거나 다운로드할 때 가려진 구간이 무음 처리되거나 신호음으로 대체됩니다. 가림 처리된 사본이 준비될 때까지 재생이 대기합니다.",
   "settings.redactionPolicy.forceRedactBeforeLlm": "모든 LLM 공급자(자체 호스팅 포함) 전송 전 마스킹 강제",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "이 배포 환경을 벗어나지 않는 자체 호스팅 vLLM이나 Ollama 모델을 포함해, LLM으로 전사 텍스트를 보내기 전에 항상 PII를 제거합니다. 기본값은 꺼짐이며, 이 경우 로컬 모델은 외부로 데이터가 나가지 않기 때문에 마스킹되지 않은 전사 결과를 그대로 받습니다. 이 옵션을 켜면 로컬을 포함한 모든 공급자에 대해 마스킹됩니다.",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "원격 LLM 공급자로 보내기 전에 개인 정보 마스킹",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "기본적으로 켜져 있습니다. 클라우드 또는 기타 원격 LLM 공급자로 보내는 텍스트에서는 콘텐츠 마스킹을 끈 사용자를 포함한 모든 사용자에 대해 개인 정보(이름, 전화번호, 이메일 주소 등)가 마스킹됩니다. 이 배포에서 실행되는 모델에는 영향이 없습니다. 원격 공급자용 파일의 첫 AI 요약은 해당 파일의 개인 정보 검사가 끝날 때까지 기다립니다.",
   "settings.redactionPolicy.save": "정책 저장",
   "settings.redactionPolicy.saved": "마스킹 정책이 저장되었습니다",
   "settings.redactionPolicy.reindex": "모든 파일 다시 스캔",

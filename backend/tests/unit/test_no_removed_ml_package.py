@@ -116,7 +116,6 @@ PENDING_LANE: dict[str, str] = {
     "faster-whisper": "CPU-W: remove on merge",
     "ffmpeg": "L1D-M: ffmpeg-python goes with the engine's thumbnail and rendition calls; remove on merge",
     "ffmpeg-python": "L1D-M: remove on merge",
-    "nltk": "NLTK-R: the Rust port replaces NLTK; remove on merge",
 }
 
 #: The files an image installs from (Dockerfile.prod, Dockerfile.lite, the CI test job).
@@ -257,5 +256,5 @@ def test_a_pending_lane_exemption_is_still_needed() -> None:
 def test_every_pending_lane_exemption_names_its_lane_and_removal() -> None:
     for key, reason in PENDING_LANE.items():
         assert key in REMOVED_MODULES or key in REMOVED_DISTRIBUTIONS, key
-        assert reason.split(":", 1)[0] in {"CPU-W", "L1D-M", "NLTK-R"}, (key, reason)
+        assert reason.split(":", 1)[0] in {"CPU-W", "L1D-M"}, (key, reason)
         assert "remove on merge" in reason, (key, reason)

@@ -23,6 +23,10 @@ ot-engine-gpu.workspace = true
 # RF-T2: Text.DetectPii on the Presidio port (RF-P1, RF-P2) over the same spaCy load as Ner.
 ot-pii.workspace = true
 ot-spacy.workspace = true
+# NLTK-R: the Treebank word-tokenizer rules use look-around (docs.rs/fancy-regex/0.21.0), and the
+# Snowball stemmers (docs.rs/rust-stemmers/1.2.0).
+fancy-regex.workspace = true
+rust-stemmers.workspace = true
 # GLiNER-PII (RF-E4): `gliner_config.json`.
 serde.workspace = true
 serde_json.workspace = true

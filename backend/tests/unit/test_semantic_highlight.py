@@ -24,6 +24,8 @@ from app.services.search.search_types import SearchOccurrence
 from app.services.search.snippet_redaction import mask_snippets
 from tests.fixtures.space_handles import original_space
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 QUERY = "money problems"
 SNIPPET = "We met on Tuesday. The budget was cut. Lunch followed."
 MARKED = 'We met on Tuesday. <mark class="semantic">The budget was cut.</mark> Lunch followed.'

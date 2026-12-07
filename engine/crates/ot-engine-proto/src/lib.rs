@@ -70,6 +70,7 @@ pub const FEATURES: &[&str] = &[
     "speakers.cluster",
     "text.classify",
     "text.embed",
+    "text.lexical",
     "text.ner",
     "text.pii",
     "text.rerank",

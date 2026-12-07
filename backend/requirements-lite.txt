@@ -35,9 +35,6 @@ bcrypt==4.3.0
 email-validator==2.4.0
 # OIDC JWKS caching (app/auth/oidc/discovery.py) — see requirements.txt for why this version.
 cachetools==8.0.2
-# Sentence tokenization for hybrid search (app/services/search/hybrid_search_service.py) —
-# see requirements.txt for the pathsec-hardening pin rationale (issue #491).
-nltk==3.10.4
 # Asynchronous Tasks
 celery==5.7.0
 redis==8.1.0
@@ -78,7 +75,6 @@ yt-dlp==2026.10.26
 # 1.17 (issue #1002, #492).
 huggingface-hub==1.17.0
 tokenizers==0.22.2
-# NLTK data files (punkt_tab) must be pre-downloaded for offline usage
 
 # Cloud ASR provider SDKs (lazily imported — only needed for configured provider)
 # deepgram-sdk<7.6.0 breaks under websockets>=15 — see backend/requirements.txt for the
@@ -107,7 +103,6 @@ json-repair==0.64.9
 # fail on drift. typer is capped below 0.26 by huggingface-hub 1.17 (see requirements.txt).
 starlette==1.10.0
 anyio==4.16.0
-regex==2026.11.19
 fsspec==2026.9.0
 filelock==4.2.12
 protobuf==7.36.2

@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 def _single_speaker(transcript: dict) -> dict:
     """Dedup the segments and put every segment and word on ``SPEAKER_00``."""
-    from app.utils.segment_dedup import clean_segments
+    from app.transcription.segment_dedup import clean_segments
 
     transcript["segments"] = clean_segments(transcript["segments"])
     for seg in transcript.get("segments", []):

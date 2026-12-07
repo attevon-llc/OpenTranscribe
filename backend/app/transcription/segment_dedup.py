@@ -15,10 +15,12 @@ import time
 
 import numpy as np
 
-from app.utils.nltk_offline import NLTK_CORPUS_UNAVAILABLE
-from app.utils.nltk_offline import nltk_downloads_permitted
+from app.engine_client import text as engine_text
 
 logger = logging.getLogger(__name__)
+
+#: Deadline of one sentence-splitting call over a transcript's segments.
+_ENGINE_TIMEOUT_S = 60.0
 
 #: Maximum silent gap (seconds) between two identically-worded segments for them to be
 #: considered the *same* utterance emitted twice, rather than the speaker genuinely saying
@@ -394,13 +396,12 @@ def _assign_words_to_sentences(sentences: list[str], words: list[dict]) -> list[
 
 
 # Sibling of sentence_splitter.split_into_sentences; separate because it also re-times segments.
-def split_sentences_nltk(segments: list[dict]) -> list[dict]:
-    """Split multi-sentence segments into individual sentences using NLTK punkt.
+def split_sentences(segments: list[dict]) -> list[dict]:
+    """Split multi-sentence segments into individual sentences (the engine's English Punkt).
 
     When word-level timestamps are available (from faster-whisper native
-    word_timestamps from faster-whisper), uses them for precise sentence
-    boundaries. Falls back to character-position interpolation when words
-    are not available.
+    word_timestamps), uses them for precise sentence boundaries. Falls back to
+    character-position interpolation when words are not available.
 
     Args:
         segments: List of segment dicts with 'start', 'end', 'text' keys.
@@ -408,50 +409,19 @@ def split_sentences_nltk(segments: list[dict]) -> list[dict]:
 
     Returns:
         List of segments with multi-sentence segments split into individual ones.
-    """
-    import nltk
-    from nltk.data import load as nltk_load
 
+    Raises:
+        TextUnavailableError: The engine does not serve ``Text.Sentences``. Nothing is
+            substituted: a second splitter would cut the same transcript two ways.
+    """
     start_time = time.perf_counter()
 
-    try:
-        sentence_splitter = nltk_load("tokenizers/punkt/english.pickle")
-    except NLTK_CORPUS_UNAVAILABLE:
-        # ⚠️ The retry needs its own guard, and had none (issue #491). `nltk.download`
-        # swallows its own network errors and returns falsy, so on an airgapped or
-        # firewalled deployment the reload raised `LookupError` straight out of here
-        # — and NOTHING up the stack catches it: `clean_segments` calls this
-        # unguarded, so a missing corpus failed the whole TRANSCRIPTION rather than
-        # producing coarser segments.
-        #
-        # ⚠️ That guard caught `LookupError` only, which was too narrow and let the
-        # same class of failure through again. nltk >=3.10's pathsec hardening
-        # raises `PermissionError` for a corpus file with `st_nlink > 1`, so a
-        # hardlinked model cache failed every transcription with a "Security
-        # Violation" that named nothing the operator could act on. "Corpus absent"
-        # and "corpus unreadable" are one event to this caller;
-        # NLTK_CORPUS_UNAVAILABLE is both, and its definition explains why it is
-        # not simply `Exception`.
-        #
-        # Sentence splitting is an enhancement: without it a segment simply stays
-        # multi-sentence, which is what every pre-splitting transcript looked like.
-        # Degrading is therefore strictly better than raising.
-        try:
-            if nltk_downloads_permitted(corpus="the punkt sentence tokenizer"):
-                nltk.download("punkt_tab", quiet=True)
-            sentence_splitter = nltk_load("tokenizers/punkt/english.pickle")
-        except NLTK_CORPUS_UNAVAILABLE as exc:
-            logger.warning(
-                "NLTK punkt unavailable (%s: %s); leaving segments unsplit. "
-                "Multi-sentence segments will not be divided. Run "
-                "scripts/download-models.sh (or ./opentr.sh start) to provision the "
-                "NLTK corpora — see "
-                "docs-site/docs/installation/offline-installation.md.",
-                type(exc).__name__,
-                exc,
-                exc_info=True,
-            )
-            return segments
+    texts = [seg.get("text", "").strip() for seg in segments]
+    spans_by_text = iter(
+        engine_text.sentences(
+            [t for t in texts if t], "en", priority=engine_text.BULK, timeout_s=_ENGINE_TIMEOUT_S
+        ).items
+    )
 
     result = []
     split_count = 0
@@ -466,8 +436,7 @@ def split_sentences_nltk(segments: list[dict]) -> list[dict]:
         seg_dur = seg_end - seg_start
         words = seg.get("words", [])
 
-        # Get sentence spans from NLTK
-        sentence_spans = list(sentence_splitter.span_tokenize(text))
+        sentence_spans = next(spans_by_text)
 
         if len(sentence_spans) <= 1:
             result.append(seg)
@@ -527,7 +496,7 @@ def split_sentences_nltk(segments: list[dict]) -> list[dict]:
 
     elapsed = time.perf_counter() - start_time
     logger.info(
-        f"TIMING: split_sentences_nltk completed in {elapsed:.3f}s - "
+        f"TIMING: split_sentences completed in {elapsed:.3f}s - "
         f"split {split_count} multi-sentence segments, "
         f"{len(segments)} -> {len(result)} segments"
     )
@@ -585,7 +554,7 @@ def clean_segments(
 
     Args:
         segments: Raw segments from WhisperX transcription
-        enable_sentence_splitting: Split multi-sentence segments using NLTK
+        enable_sentence_splitting: Split multi-sentence segments (engine Punkt)
         enable_dedup: Remove overlapping/duplicate segments
 
     Returns:
@@ -597,7 +566,7 @@ def clean_segments(
     result = segments
 
     if enable_sentence_splitting:
-        result = split_sentences_nltk(result)
+        result = split_sentences(result)
 
     if enable_dedup:
         result = deduplicate_segments(result)

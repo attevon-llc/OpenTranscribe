@@ -21,7 +21,6 @@ from app.core.celery_routing import CELERY_QUEUES, TASK_ROUTES
 from app.core.config import settings
 from app.core.demo_publish import DemoAwareCelery
 from app.core.env import env_float, env_int
-from app.utils.nltk_offline import ensure_nltk_data_private
 print("LOADED", [m for m in ("torch", "prometheus_client") if m in sys.modules])
 """
 

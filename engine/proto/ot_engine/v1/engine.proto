@@ -1034,6 +1034,12 @@ service TextService {
   rpc DetectPii(DetectPiiRequest) returns (DetectPiiResponse);
   // Sentence splitting for search chunking (feature `text.sentences`).
   rpc Sentences(SentencesRequest) returns (SentencesResponse);
+  // Snowball stems of words (feature `text.lexical`).
+  rpc Stem(StemRequest) returns (StemResponse);
+  // The stopword list of a language (feature `text.lexical`).
+  rpc Stopwords(StopwordsRequest) returns (StopwordsResponse);
+  // NLTK's `word_tokenize` of English texts (feature `text.lexical`).
+  rpc WordTokens(WordTokensRequest) returns (WordTokensResponse);
 }
 
 // Classify texts.
@@ -1226,6 +1232,76 @@ message SentencesResponse {
 message TextSentences {
   // Code point ranges, in text order.
   repeated CodePointRange sentences = 1;
+}
+
+// Stem words.
+message StemRequest {
+  // The Snowball language by its English name: arabic, danish, dutch, english, finnish, french,
+  // german, hungarian, italian, norwegian, portuguese, romanian, russian, spanish or swedish.
+  string language = 1;
+  // The words: at most 10,000, each at most 2,000 Unicode code points. A word is lowercased
+  // before it is stemmed.
+  repeated string words = 2;
+  // Admission class.
+  Priority priority = 3;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 4;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 5;
+}
+
+// The stems, in request order.
+message StemResponse {
+  // The stemmer revision.
+  string lexical_revision = 1;
+  // One stem per word.
+  repeated string stems = 2;
+}
+
+// Ask for a stopword list.
+message StopwordsRequest {
+  // The language by its NLTK corpus name (33 lists: english, german, greek, hebrew, ...).
+  string language = 1;
+  // Admission class.
+  Priority priority = 2;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 3;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 4;
+}
+
+// A stopword list.
+message StopwordsResponse {
+  // The list revision.
+  string lexical_revision = 1;
+  // The words, in the list's order.
+  repeated string words = 2;
+}
+
+// Tokenize English texts into words.
+message WordTokensRequest {
+  // The texts: at most 64, each at most 1,000,000 Unicode code points.
+  repeated string texts = 1;
+  // Admission class.
+  Priority priority = 2;
+  // Opaque round-robin key inside a class; empty or 16 bytes.
+  bytes fairness_key = 3;
+  // The features this request's populated fields need (versioning rule 2).
+  repeated string required_features = 4;
+}
+
+// The tokens of each text, in request order.
+message WordTokensResponse {
+  // The tokenizer revision.
+  string lexical_revision = 1;
+  // One entry per text.
+  repeated TextWords items = 2;
+}
+
+// The word tokens of one text.
+message TextWords {
+  // Tokens in text order: Punkt's sentences, each cut by the Treebank rules.
+  repeated string words = 1;
 }
 
 // A range of a text in code points.

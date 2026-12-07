@@ -56,7 +56,6 @@ services:
       context: ./backend
       dockerfile: Dockerfile.prod
     volumes:
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # Issue #878: the base file's `app_data`/`audit_fallback_logs` named volumes
       # (added for #870/#877) would otherwise be inherited here UNCHANGED — same
       # target, same volume NAME — and since this overlay does not isolate
@@ -79,7 +78,6 @@ services:
       dockerfile: Dockerfile.prod
     volumes:
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       - ./benchmark/test_audio:/app/benchmark/test_audio:ro
       - ./scripts:/app/scripts:ro
 

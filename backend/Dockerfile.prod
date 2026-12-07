@@ -86,9 +86,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # same file resolve to the same versions.
 #
 # It was 62 floors against 5 pins, and a floor is a version number but not a pin —
-# `nltk>=3.9.4` permits 3.9.4 or 3.10.3. The host venv (where the pre-merge gate
-# runs) and this image drifted 120 packages apart, 18 at a MAJOR version, which is
-# how the NLTK `pathsec` breakage reached production while the gate stayed green.
+# `starlette>=0.48` permits 0.48 or 1.6. The host venv (where the pre-merge gate
+# runs) and this image drifted 120 packages apart, 18 at a MAJOR version.
 #
 # --user installs to /root/.local, which the final stage copies.
 RUN --mount=type=cache,target=/root/.cache/pip \
@@ -150,7 +149,6 @@ RUN groupadd -r appuser && \
     mkdir -p /app /app/models /app/temp && \
     chown -R appuser:appuser /app && \
     mkdir -p /home/appuser/.cache/huggingface \
-             /home/appuser/.cache/nltk_data \
              /home/appuser/.cache/yt-dlp && \
     chown -R appuser:appuser /home/appuser/.cache
 
@@ -234,8 +232,7 @@ ENV PATH=/home/appuser/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \
-    HF_HOME=/home/appuser/.cache/huggingface \
-    NLTK_DATA=/home/appuser/.cache/nltk_data
+    HF_HOME=/home/appuser/.cache/huggingface
 
 # No third-party telemetry or update checks from a running container:
 # huggingface_hub telemetry, DO_NOT_TRACK for any library honoring it, and deno's daily

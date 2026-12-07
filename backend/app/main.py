@@ -130,11 +130,6 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Starting application...")
     _validate_production_secrets()
 
-    # See app.core.celery: nltk >= 3.10.4 reads a group/world-writable data tree as absent.
-    from app.utils.nltk_offline import ensure_nltk_data_private
-
-    ensure_nltk_data_private()
-
     # Migrations run here only in single-container mode (RUN_MIGRATIONS_ON_STARTUP=true,
     # the default, and the dev stack). Wherever the one-shot migrate step runs
     # (`python -m app.startup.migrate`: the compose `migrate` service, a Kubernetes Job) the

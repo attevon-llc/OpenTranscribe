@@ -99,7 +99,6 @@ RUN groupadd -r appuser && \
     mkdir -p /app /app/models /app/temp && \
     chown -R appuser:appuser /app && \
     mkdir -p /home/appuser/.cache/huggingface \
-             /home/appuser/.cache/nltk_data \
              /home/appuser/.cache/yt-dlp && \
     chown -R appuser:appuser /home/appuser/.cache
 
@@ -166,7 +165,6 @@ ENV PATH=/home/appuser/.local/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \
     HF_HOME=/home/appuser/.cache/huggingface \
-    NLTK_DATA=/home/appuser/.cache/nltk_data \
     DEPLOYMENT_MODE=lite
 
 # No third-party telemetry or update checks from a running container:

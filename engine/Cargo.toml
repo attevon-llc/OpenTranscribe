@@ -187,6 +187,10 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 # Python `re` patterns with look-around: https://docs.rs/fancy-regex/0.21.0/fancy_regex/
 # (RegexBuilder, backtrack_limit, find_from_pos) and its docs/syntax.md.
 fancy-regex = "=0.21.0"
+# NLTK-R: Snowball stemming, the port of the Snowball algorithms NLTK's `SnowballStemmer` runs.
+# Docs: https://docs.rs/rust-stemmers/1.2.0/rust_stemmers/ (`Algorithm`, `Stemmer::create`,
+# `Stemmer::stem`)
+rust-stemmers = "=1.2.0"
 # RF-P1: Punycode decoding of `xn--` labels for the email suffix check (tldextract's
 # `_decode_punycode`); already in the tree through `url`.
 # Docs: https://docs.rs/idna/1.1.0/idna/punycode/fn.decode_to_string.html

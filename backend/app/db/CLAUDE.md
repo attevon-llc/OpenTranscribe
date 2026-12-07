@@ -377,7 +377,7 @@ Celery, or deliberately per process. Add a new startup step to this table with i
 
 | Step | Decision | Why |
 |---|---|---|
-| `configure_api_threadpool`, `_validate_production_secrets`, `ensure_nltk_data_private` | per process | process-local state / config check |
+| `configure_api_threadpool`, `_validate_production_secrets` | per process | process-local state / config check |
 | `run_migrations()` (+ v230 repair, concurrent index retries, role reconcile, idle timeout) | migrate step; lifespan only when `RUN_MIGRATIONS_ON_STARTUP=true` | schema is once per deploy; lock-bounded either way |
 | `init_db` seed | migrate step; lifespan inline when self-migrating, else elected (`seed_initial_data`) | the elected fallback covers a Job that only ran `alembic upgrade head` |
 | `_enforce_database_role_or_exit`, `_log_tenancy_mode_at_startup`, `_log_password_blocklist_status` | per process | checks/logs this process's own role and config |

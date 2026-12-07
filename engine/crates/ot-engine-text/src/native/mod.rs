@@ -15,6 +15,8 @@
 //! - [`spacy`]: `en_core_web_sm` on `ot-spacy` (inside `ot_pii::Pipeline`) on a bounded CPU
 //!   pool, and `Ner` over it.
 //! - [`pii`]: `DetectPii` on the Presidio port over the same load.
+//! - [`lexical`]: `Stem`, `Stopwords` and `WordTokens`: Snowball, NLTK's stopword lists and
+//!   `word_tokenize`.
 //! - [`punkt`]: `Sentences` on the Punkt port of `ot-engine-assemble`, with NLTK's model of each
 //!   language and the fallback for scripts punkt cannot read.
 //!
@@ -22,6 +24,7 @@
 //! process serves ([`RoleSelection::wants`]).
 
 pub mod encoder;
+pub mod lexical;
 mod metrics;
 pub mod pii;
 pub mod placement;
@@ -34,6 +37,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use encoder::{EncoderModel, EncoderPool, EncoderSpec, NativeError, PoolSettings};
+pub use lexical::NltkLexical;
 pub use pii::PresidioPii;
 pub use placement::{CudaPlacement, HostPlacement, Placement};
 pub use punkt::PunktSentences;
@@ -141,6 +145,12 @@ pub fn build(
         match PunktSentences::load(dir) {
             Ok(p) => backends.sentences = Some(Arc::new(p)),
             Err(e) => skipped.push(format!("Punkt {}: {e}", dir.display())),
+        }
+    }
+    if let (true, Some(dir)) = (selection.wants(Role::Lexical), &sets.punkt) {
+        match NltkLexical::load(dir) {
+            Ok(l) => backends.lexical = Some(Arc::new(l)),
+            Err(e) => skipped.push(format!("lexical {}: {e}", dir.display())),
         }
     }
     (backends, skipped)

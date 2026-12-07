@@ -5,15 +5,14 @@ keyword fallback for the hybrid RRF + collapse path, which strips OpenSearch's o
 inner-hit highlights.
 """
 
-import functools
 import html as html_module
+import logging
 import re
-import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from nltk.stem import SnowballStemmer
-
+from app.engine_client import text as engine_text
 from app.services.search.query_view import highlight_terms
 from app.services.search.query_view import highlight_words
 from app.services.search.search_types import SearchHit
@@ -54,9 +53,13 @@ def _sanitize_html(text: str) -> str:
     return text
 
 
-# Language-aware stemmer cache
-_stemmers: dict[str, SnowballStemmer] = {}
-_stemmer_lock = threading.Lock()
+logger = logging.getLogger(__name__)
+
+#: Deadline of one stem call: a person is waiting on the search page.
+_STEM_TIMEOUT_S = 5.0
+#: Stems by ``(Snowball language name, lowercase word)``, filled by :func:`_prime_stems`.
+_stem_cache: dict[tuple[str, str], str] = {}
+_STEM_CACHE_MAX = 100_000
 
 #: ISO 639-1 code -> Snowball language name, for the codes Snowball actually supports.
 #: ``media_file.language`` (and therefore ``SearchHit.language``) holds an ISO code, while
@@ -104,25 +107,50 @@ def snowball_language_for(code: str | None) -> str | None:
     return _SNOWBALL_BY_ISO.get(base)
 
 
-@functools.lru_cache(maxsize=4096)
+def _prime_stems(words: Iterable[str], language: str) -> None:
+    """Stem every word in ``words`` not stemmed before, in one engine call.
+
+    A stem is a pure function of the language and the lowercased word, so the answers are kept
+    for the process. When the engine cannot stem, nothing is cached and a word is its own stem
+    (the highlight degrades to whole-word and prefix matching, as for a language without a
+    stemmer); the warning says why.
+
+    Args:
+        words: Words to stem; case is folded.
+        language: Snowball language NAME (not an ISO code); resolve with
+            :func:`snowball_language_for` first.
+    """
+    missing = list(
+        dict.fromkeys(w for w in (x.lower() for x in words) if (language, w) not in _stem_cache)
+    )
+    if not missing:
+        return
+    try:
+        stems = engine_text.stems(
+            language, missing, priority=engine_text.INTERACTIVE, timeout_s=_STEM_TIMEOUT_S
+        )
+    except engine_text.TextUnavailableError as exc:
+        logger.warning("Highlight stemming unavailable, matching whole words only: %s", exc)
+        return
+    if len(_stem_cache) + len(missing) > _STEM_CACHE_MAX:
+        _stem_cache.clear()
+    _stem_cache.update(zip(((language, w) for w in missing), stems, strict=True))
+
+
 def _get_word_stem(word: str, language: str = "english") -> str:
-    """Get stem using NLTK SnowballStemmer - matches OpenSearch snowball filter.
+    """Snowball stem of ``word`` (the engine's port of NLTK's stemmer, as OpenSearch's filter).
 
     Args:
         word: Word to stem.
-        language: Snowball language NAME (not an ISO code) — resolve one with
-            :func:`snowball_language_for` first. Unknown names fall back to English,
-            which is only correct because every caller resolves beforehand.
+        language: Snowball language NAME (not an ISO code); resolve one with
+            :func:`snowball_language_for` first.
 
     Returns:
-        Stemmed word.
+        The stem; the lowercased word itself when the engine cannot stem.
     """
-    lang = language.lower() if language.lower() in SnowballStemmer.languages else "english"
-    if lang not in _stemmers:
-        with _stemmer_lock:
-            if lang not in _stemmers:
-                _stemmers[lang] = SnowballStemmer(lang)
-    return str(_stemmers[lang].stem(word.lower()))
+    lowered = word.lower()
+    _prime_stems([lowered], language)
+    return _stem_cache.get((language, lowered), lowered)
 
 
 def _matches_query_prefix(word_lower: str, word_stem: str, query_prefixes: list[str]) -> bool:
@@ -206,6 +234,8 @@ class QueryHighlightContext:
         """
         stem_language = snowball_language_for(language)
         query_words = [w.lower() for w in highlight_words(query) if len(w) >= 2]
+        if stem_language:
+            _prime_stems(query_words, stem_language)
         query_stems = [
             _get_word_stem(w, stem_language) if stem_language else w for w in query_words
         ]
@@ -256,6 +286,8 @@ def _add_semantic_highlights(
     result = []
     current_pos = 0
     word_pattern = re.compile(r"\b([\w]+)\b", re.UNICODE)
+    if stem_language:
+        _prime_stems((m.group(1) for m in word_pattern.finditer(snippet)), stem_language)
 
     for match in word_pattern.finditer(snippet):
         result.append(snippet[current_pos : match.start()])
@@ -331,6 +363,10 @@ def build_word_patterns(query: str, language: str | None) -> list[WordPattern]:
     """
     stem_language = snowball_language_for(language)
     patterns: list[WordPattern] = []
+    if stem_language:
+        _prime_stems(
+            (w for term in highlight_terms(query) for w in term.lower().split()), stem_language
+        )
     for term in highlight_terms(query):
         words = [w.lower() for w in term.split()]
         if not words or (len(words) == 1 and len(words[0]) < 2):

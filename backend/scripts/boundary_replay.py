@@ -26,8 +26,8 @@ def replay_assigned(frozen: dict[str, Any]) -> list[dict[str, Any]]:
         Segments with a speaker on every segment and word.
     """
     from app.transcription.diarize_result import DiarizeResult
+    from app.transcription.segment_dedup import clean_segments
     from app.transcription.speaker_assigner import assign_speakers
-    from app.utils.segment_dedup import clean_segments
 
     segments = clean_segments(frozen["raw_segments"])
     records = frozen["diarize_records"]

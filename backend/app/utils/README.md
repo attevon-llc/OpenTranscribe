@@ -55,7 +55,7 @@ utils/
 │   ├── media_origin.py                            # MediaCMS host identity, same-origin URLs, request pinning
 │   └── csv_safe.py                                # Spreadsheet-formula neutralization for CSV exports
 ├── Hardware and models
-│   ├── hf_hub_offline.py, nltk_offline.py         # Bounded/offline model loading; NLTK corpus availability
+│   ├── hf_hub_offline.py                         # Bounded/offline model loading
 │   └── benchmark_timing.py                        # Wall-clock timing (ENABLE_BENCHMARK_TIMING)
 └── Misc
     ├── prompt_manager.py       # LLM prompt template management

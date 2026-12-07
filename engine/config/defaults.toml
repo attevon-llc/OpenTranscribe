@@ -394,7 +394,7 @@ verify_probes = 3
 # every one this build has a model for, in this one process (the single-host shape). A list of
 # roles serves only those, so the same binary runs as a separately scaled service, e.g.
 # OT_ENGINE__TEXT__ROLES='["text.embed"]' for an embedder: text.classify, text.rerank,
-# text.embed, text.ner, text.pii, text.sentences. A listed role without a model leaves the
+# text.embed, text.ner, text.pii, text.sentences, text.lexical. A listed role without a model leaves the
 # engine not ready; [] serves no Text call.
 roles = ["all"]
 # Calls each admission class (interactive, bulk, backfill) may queue per role; one more is

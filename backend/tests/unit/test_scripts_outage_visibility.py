@@ -43,22 +43,6 @@ def scripts_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.syspath_prepend(str(_SCRIPTS))
 
 
-def test_nltk_download_that_returns_false_is_a_failed_group(
-    scripts_on_path: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """``nltk.download`` reports a failed fetch by returning False; it used to count as ok."""
-    import nltk
-    from model_download.nltk import download_nltk_data
-
-    monkeypatch.setenv("NLTK_DATA", str(tmp_path))
-    monkeypatch.setattr(nltk, "download", lambda package, **_kw: package != "stopwords")
-
-    result = download_nltk_data()
-
-    assert result["nltk"]["status"] == "failed"
-    assert "stopwords" in result["nltk"]["error"]
-
-
 def test_orphan_profile_report_records_an_unreachable_index(
     scripts_on_path: None, caplog: pytest.LogCaptureFixture
 ) -> None:

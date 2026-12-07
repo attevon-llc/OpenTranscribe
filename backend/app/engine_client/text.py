@@ -2,7 +2,7 @@
 
 The one Python entry point to the ``Text`` roles redaction, chat and search chunking use; nothing
 else builds a ``DetectPiiRequest``, a ``ClassifyRequest``, a ``RerankRequest`` or a
-``SentencesRequest``. The engine runs the models (the Presidio and spaCy
+``SentencesRequest``, a ``StemRequest``, a ``StopwordsRequest`` or a ``WordTokensRequest``. The engine runs the models (the Presidio and spaCy
 ports of RF-P1/RF-P2, GLiNER of RF-E4, the toxicity classifiers); this module only sends texts
 and reads rows back.
 
@@ -56,6 +56,9 @@ FEATURE_PII: Final = "text.pii"
 FEATURE_CLASSIFY: Final = "text.classify"
 FEATURE_RERANK: Final = "text.rerank"
 FEATURE_SENTENCES: Final = "text.sentences"
+FEATURE_LEXICAL: Final = "text.lexical"
+#: Words per ``Stem`` call (``engine.proto``: "at most 10,000").
+MAX_WORDS: Final = 10_000
 
 #: ``ErrorReason`` names (without prefix) that mean "this engine does not serve that".
 _NOT_SERVED_REASONS: Final = frozenset({"UNKNOWN_FEATURE", "MODEL_NOT_SERVED"})
@@ -286,6 +289,98 @@ def sentences(
         revision = reply.splitter_revision
         items.extend([(int(r.start), int(r.end)) for r in item.sentences] for item in reply.items)
     return SentencesResult(revision, items)
+
+
+@dataclass(frozen=True)
+class WordTokensResult:
+    """The word tokens of each text, in request order, and the tokenizer revision."""
+
+    revision: str
+    items: list[list[str]]
+
+
+def stems(
+    language: str, words: Sequence[str], *, priority: Priority, timeout_s: float
+) -> list[str]:
+    """Snowball stems of ``words`` (``Text.Stem``), each lowercased first.
+
+    Args:
+        language: The Snowball language by its English name (``"english"``, ``"german"``...).
+        words: Any number of words of at most ``MAX_CODE_POINTS`` code points each; sent
+            ``MAX_WORDS`` per call.
+        priority: ``INTERACTIVE`` or ``BULK``.
+        timeout_s: The gRPC deadline of each call.
+
+    Returns:
+        One stem per word, in order.
+
+    Raises:
+        TextUnavailableError: The engine does not serve the lexical tools.
+        EngineError: A call that was sent failed (an unknown language is ``INVALID_ARGUMENT``).
+    """
+    require(FEATURE_LEXICAL)
+    out: list[str] = []
+    for start in range(0, len(words), MAX_WORDS):
+        batch = _words_batch(words[start : start + MAX_WORDS])
+        request = pb.StemRequest(language=language, words=batch, priority=priority)
+        reply = _call(get_client().stem, request, timeout_s)
+        _check_count(len(reply.stems), len(batch), "Stem")
+        out.extend(reply.stems)
+    return out
+
+
+def stopwords(language: str, *, priority: Priority, timeout_s: float) -> list[str]:
+    """NLTK's stopword list of a language (``Text.Stopwords``), in the list's order.
+
+    Args:
+        language: The NLTK corpus name (``"english"``, ``"german"``...).
+        priority: ``INTERACTIVE`` or ``BULK``.
+        timeout_s: The gRPC deadline.
+
+    Returns:
+        The words.
+
+    Raises:
+        TextUnavailableError: The engine does not serve the lexical tools.
+        EngineError: The call failed (a language with no list is ``INVALID_ARGUMENT``).
+    """
+    require(FEATURE_LEXICAL)
+    request = pb.StopwordsRequest(language=language, priority=priority)
+    return list(_call(get_client().stopwords, request, timeout_s).words)
+
+
+def word_tokens(texts: Sequence[str], *, priority: Priority, timeout_s: float) -> WordTokensResult:
+    """NLTK's ``word_tokenize`` of English texts (``Text.WordTokens``).
+
+    Args:
+        texts: At most ``MAX_DOCUMENT_CODE_POINTS`` code points each; any number of them.
+        priority: ``INTERACTIVE`` or ``BULK``.
+        timeout_s: The gRPC deadline of each call.
+
+    Returns:
+        The tokens per text, in order.
+
+    Raises:
+        TextUnavailableError: The engine does not serve the lexical tools.
+        EngineError: A call that was sent failed.
+    """
+    require(FEATURE_LEXICAL)
+    revision = ""
+    items: list[list[str]] = []
+    for batch in _batches(texts, MAX_DOCUMENT_CODE_POINTS):
+        request = pb.WordTokensRequest(texts=batch, priority=priority)
+        reply = _call(get_client().word_tokens, request, timeout_s)
+        _check_count(len(reply.items), len(batch), "WordTokens")
+        revision = reply.lexical_revision
+        items.extend(list(item.words) for item in reply.items)
+    return WordTokensResult(revision, items)
+
+
+def _words_batch(words: Sequence[str]) -> list[str]:
+    for word in words:
+        if len(word) > MAX_CODE_POINTS:
+            raise ValueError(f"a word of {len(word)} code points exceeds {MAX_CODE_POINTS}")
+    return list(words)
 
 
 def _batches(texts: Sequence[str], limit: int = MAX_CODE_POINTS) -> list[list[str]]:

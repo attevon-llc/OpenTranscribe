@@ -130,8 +130,8 @@ def sentence_spans(raw: list[dict]) -> list[list[list[int]] | None]:
 def run_case(spec: dict[str, Any]) -> dict[str, Any]:
     """Every stage of one case, by running the Python functions on private copies."""
     from app.transcription.boundary_resolver import BoundarySmoothingConfig
+    from app.transcription.segment_dedup import clean_segments, split_sentences_nltk
     from app.transcription.speaker_assigner import assign_speakers
-    from app.utils.segment_dedup import clean_segments, split_sentences_nltk
     from app.utils.segment_postprocess import finalize_segments
 
     raw, turns = load_input(spec)

@@ -1,8 +1,9 @@
 """TextRank over a TF-IDF sentence-similarity matrix. No model load, no LLM, no new deps.
 
-This is the ranking core behind the extractive digest. It uses only ``numpy`` and
-``nltk``, both already hard requirements, so it runs on a CPU worker in an air-gapped
-deployment with ``LLM_PROVIDER`` empty — which is the whole point of the no-LLM tier
+This is the ranking core behind the extractive digest. It uses only ``numpy`` and the
+engine's lexical tools (``Text.Stopwords``, ``Text.Stem``: NLTK's stopword lists and Snowball
+stemmers, in Rust), so it runs on a CPU worker in an air-gapped deployment with
+``LLM_PROVIDER`` empty — which is the whole point of the no-LLM tier
 (#403 **D6**).
 
 **Determinism is a correctness property here, not a nicety.** This output feeds Stage 3's
@@ -27,9 +28,10 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from typing import Any
 
 import numpy as np
+
+from app.engine_client import text as engine_text
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +59,9 @@ _SNOWBALL_LANG_MAP: dict[str, str] = {
 #: ISO 639-1 → NLTK stopword corpus name.
 #:
 #: Widened (#453/ML3) from the 17 Snowball+el/tr entries to every OTHER corpus actually
-#: present in the mounted ``nltk_data`` (verified via ``stopwords.fileids()`` against
-#: ``models/nltk_data/corpora/stopwords/`` — 33 total; do not add an entry without
-#: checking the corpus is really there, the same trap ``_FALLBACK_ENGLISH_STOPWORDS``
-#: exists for). None of these 14 have a Snowball stemmer, so :func:`_stemmer` returns
-#: ``None`` for them by construction and ``tokenize`` degrades to unstemmed tokens —
+#: present in the engine's embedded lists (``engine/crates/ot-engine-text/src/native/lexical/
+#: stopwords/``; do not add an entry without checking the list is really there). None of
+#: these 14 have a Snowball stemmer, so :func:`tokenize` leaves their tokens unstemmed —
 #: correct, not a bug: stopword removal and stemming are independent capabilities.
 #:
 #: **Two of the 16 unused corpora are deliberately NOT mapped, with the reason kept
@@ -151,206 +151,63 @@ _LETTER = rf"(?:[^\W\d_]|[{_MARK_RANGES}])"
 #: digits kept ("Q3", "2026").
 _TOKEN_RE = re.compile(rf"{_LETTER}+(?:'{_LETTER}+)?|\d+(?:[.,]\d+)*", re.UNICODE)
 
-#: A minimal English stopword list, used when NLTK's corpus is unavailable.
-#:
-#: ⚠️ Not belt-and-braces — without it, keyphrase extraction produces NOTHING on any
-#: deployment that never fetched the NLTK corpus. `keyphrases.py` is RAKE-shaped: it
-#: splits on stopwords to find candidate boundaries, so an EMPTY stopword set gives it
-#: no boundaries at all, the whole text becomes one candidate, and that candidate then
-#: exceeds `_MAX_PHRASE_WORDS` and is dropped. Zero phrases, no error, no log line.
-#:
-#: The empty-set fallback below is right for TextRank — a digest with stopwords left in
-#: its TF-IDF is *worse, not broken* — and silently fatal for RAKE. One fallback served
-#: two consumers with opposite tolerances. Caught by CI, where the corpus is absent.
-#:
-#: Every word here is a **strict subset** of NLTK's own English list, so the union is a
-#: no-op wherever the corpus IS present and only the air-gapped path changes. That is a
-#: requirement, not a coincidence, and it is asserted by
-#: ``test_ingest_artifacts_facts.py``: a word NLTK does not stop would alter the digest's
-#: TF-IDF on every existing deployment without a ``generator_version`` bump, i.e. produce
-#: a mixed-vintage corpus measured as if it were one thing. ("also" and "would" were in a
-#: first draft and were removed for exactly that reason.)
-_FALLBACK_ENGLISH_STOPWORDS: frozenset[str] = frozenset(
-    {
-        "a",
-        "about",
-        "after",
-        "all",
-        "am",
-        "an",
-        "and",
-        "any",
-        "are",
-        "as",
-        "at",
-        "be",
-        "because",
-        "been",
-        "before",
-        "being",
-        "between",
-        "both",
-        "but",
-        "by",
-        "can",
-        "did",
-        "do",
-        "does",
-        "doing",
-        "down",
-        "during",
-        "each",
-        "few",
-        "for",
-        "from",
-        "further",
-        "had",
-        "has",
-        "have",
-        "having",
-        "he",
-        "her",
-        "here",
-        "hers",
-        "him",
-        "his",
-        "how",
-        "i",
-        "if",
-        "in",
-        "into",
-        "is",
-        "it",
-        "its",
-        "itself",
-        "just",
-        "me",
-        "more",
-        "most",
-        "my",
-        "no",
-        "nor",
-        "not",
-        "now",
-        "of",
-        "off",
-        "on",
-        "once",
-        "only",
-        "or",
-        "other",
-        "our",
-        "ours",
-        "out",
-        "over",
-        "own",
-        "same",
-        "she",
-        "should",
-        "so",
-        "some",
-        "such",
-        "than",
-        "that",
-        "the",
-        "their",
-        "theirs",
-        "them",
-        "then",
-        "there",
-        "these",
-        "they",
-        "this",
-        "those",
-        "through",
-        "to",
-        "too",
-        "under",
-        "until",
-        "up",
-        "very",
-        "was",
-        "we",
-        "were",
-        "what",
-        "when",
-        "where",
-        "which",
-        "while",
-        "who",
-        "whom",
-        "why",
-        "will",
-        "with",
-        "you",
-        "your",
-        "yours",
-    }
-)
-
-_stemmer_cache: dict[str, object] = {}
+#: Deadline of one lexical call.
+_ENGINE_TIMEOUT_S = 30.0
+#: Stems already asked for, by ``(Snowball language, word)``: a stem is a pure function of both,
+#: and a digest asks for the same few thousand words over and over.
+_stem_cache: dict[tuple[str, str], str] = {}
+_STEM_CACHE_MAX = 200_000
 _stopword_cache: dict[str, frozenset[str]] = {}
 
 
 def stopwords_for(language: str) -> frozenset[str]:
-    """NLTK stopwords for *language* plus transcript filler, English as the fallback.
+    """NLTK stopwords for *language* plus (English) transcript filler, English as the default.
 
-    Never raises when NLTK's corpus is unavailable: an air-gapped install that never
-    fetched it must still get a digest (the Stage 2 gate is 100%), and a digest with
-    stopwords left in its TF-IDF is worse, not broken.
+    The list comes from the engine (``Text.Stopwords``) and is cached per process. There is no
+    substitute list: ``keyphrases.py`` splits *on* stopwords to find candidate boundaries, so an
+    empty or partial set silently yields no phrases, and a digest with stopwords left in its
+    TF-IDF is worse; a deployment without the engine fails loudly instead.
 
-    **For English that degradation is backed by a coded list**
-    (``_FALLBACK_ENGLISH_STOPWORDS``); for every other language the result really is
-    just the filler set. That asymmetry is deliberate and is explained at the constant:
-    ``keyphrases.py`` splits *on* these words to find candidate boundaries, so for it an
-    empty set is fatal rather than degrading, and it only ever runs over English text.
+    Raises:
+        TextUnavailableError: The engine does not serve the lexical tools.
     """
     if language in _stopword_cache:
         return _stopword_cache[language]
 
-    from app.utils.text_preprocessing import TRANSCRIPT_FILLER
+    from app.services.text_preprocessing import TRANSCRIPT_FILLER
 
-    words: set[str] = set()
     corpus_name = _STOPWORD_LANG_MAP.get(language, "english")
-    try:
-        from nltk.corpus import stopwords as nltk_stopwords
-
-        words = set(nltk_stopwords.words(corpus_name))
-    # The three ways "the corpus is not here" actually presents, and nothing wider: a
-    # blanket `except Exception` would swallow a defect in our own code as a quietly
-    # reduced stopword set, which is precisely how the RAKE breakage above stayed
-    # invisible. LookupError is NLTK's "resource not downloaded"; OSError covers a
-    # corrupt or unreadable corpus zip; ImportError covers nltk being absent entirely.
-    except (LookupError, OSError, ImportError) as exc:
-        logger.debug("NLTK stopwords unavailable for %r (%s); continuing without", language, exc)
-
+    words = set(
+        engine_text.stopwords(corpus_name, priority=engine_text.BULK, timeout_s=_ENGINE_TIMEOUT_S)
+    )
     if corpus_name == "english":
-        # `_FALLBACK_ENGLISH_STOPWORDS` is a no-op when the corpus loaded (every word in
-        # it is in NLTK's own list) and is what keeps RAKE working when it did not.
-        # TRANSCRIPT_FILLER is disfluencies only — "um", "uh" — so it supplies no
-        # sentence-structure boundaries and cannot substitute for real stopwords.
-        words |= set(TRANSCRIPT_FILLER) | _FALLBACK_ENGLISH_STOPWORDS
+        words |= set(TRANSCRIPT_FILLER)
 
     resolved = frozenset(words)
     _stopword_cache[language] = resolved
     return resolved
 
 
-def _stemmer(language: str) -> Any:
-    """Snowball stemmer for *language*, or ``None`` when Snowball has no such language."""
-    if language in _stemmer_cache:
-        return _stemmer_cache[language]
-    stemmer = None
-    snowball_name = _SNOWBALL_LANG_MAP.get(language)
-    if snowball_name:
-        try:
-            from nltk.stem.snowball import SnowballStemmer
+def _stems(language: str, words: list[str]) -> list[str]:
+    """Snowball stems of lowercase *words*, one engine call for those not stemmed before.
 
-            stemmer = SnowballStemmer(snowball_name)
-        except Exception as exc:
-            logger.debug("Snowball stemmer unavailable for %r (%s)", language, exc)
-    _stemmer_cache[language] = stemmer
-    return stemmer
+    Args:
+        language: An ISO 639-1 code in ``_SNOWBALL_LANG_MAP``.
+        words: Lowercase words.
+
+    Returns:
+        One stem per word, in order.
+    """
+    snowball = _SNOWBALL_LANG_MAP[language]
+    missing = list(dict.fromkeys(w for w in words if (snowball, w) not in _stem_cache))
+    if missing:
+        if len(_stem_cache) + len(missing) > _STEM_CACHE_MAX:
+            _stem_cache.clear()
+        stems = engine_text.stems(
+            snowball, missing, priority=engine_text.BULK, timeout_s=_ENGINE_TIMEOUT_S
+        )
+        _stem_cache.update(zip(((snowball, w) for w in missing), stems, strict=True))
+    return [_stem_cache[(snowball, w)] for w in words]
 
 
 def tokenize(text: str, language: str = "en", *, stem: bool = True) -> list[str]:
@@ -371,10 +228,9 @@ def tokenize(text: str, language: str = "en", *, stem: bool = True) -> list[str]
     tokens = [t for t in tokens if len(t) > 1 and t not in stops]
     if not stem:
         return tokens
-    stemmer = _stemmer(language)
-    if stemmer is None:
+    if language not in _SNOWBALL_LANG_MAP:
         return tokens
-    return [str(stemmer.stem(t)) for t in tokens]
+    return _stems(language, tokens)
 
 
 def tfidf_matrix(documents: list[list[str]]) -> np.ndarray:

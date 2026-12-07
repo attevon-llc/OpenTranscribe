@@ -286,7 +286,6 @@ services:
     # Backend handles API requests only - except the search embedding model
     # which is loaded for query-time vector search. AI processing in celery-worker.
     volumes:
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # RAG chat loads a CPU cross-encoder here to rerank retrieval results.
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       # The synonym rule file OpenSearch reads (see the `opensearch` service). Read-write: only
@@ -466,7 +465,6 @@ services:
     volumes:
       # Model cache directories - must be owned by UID 1000 on host
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # Shared scratch — reads the preprocessed WAV that the CPU worker staged
       - pipeline_scratch:/scratch/opentranscribe
     secrets:
@@ -601,10 +599,6 @@ services:
       # Hugging Face cache for the models this worker still loads in Python.
       # (Speaker gender is not one of them: ot-engine classifies it.)
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      # NLTK corpora (stopwords for topic extraction). Chunking splits sentences in ot-engine
-      # (`Text.Sentences`), which needs no mount here; the mount stays for the Python NLTK
-      # users that remain (`segment_dedup`, `text_preprocessing`) until they are deleted.
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # Shared scratch — writes the preprocessed WAV for GPU/embedding workers
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870) and AUDIT_LOG_FALLBACK_PATH (issue #877). This worker
@@ -815,8 +809,6 @@ services:
     security_opt:
       - no-new-privileges:true
     command: celery -A app.core.celery worker --loglevel=info -Q nlp,celery --concurrency=${NLP_CONCURRENCY:-4} --max-tasks-per-child=${NLP_MAX_TASKS:-50} --hostname ai-nlp@%h -E
-    volumes:
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
     secrets:
       - ot_engine_internal_secret
     environment:
@@ -875,10 +867,6 @@ services:
     # High max-tasks-per-child avoids model reload overhead.
     command: celery -A app.core.celery worker --loglevel=info -Q embedding --concurrency=1 --max-tasks-per-child=500 --hostname search-indexer@%h -E
     volumes:
-      # NLTK corpora. `index_transcript_search` chunks every newly transcribed file, and its
-      # sentences come from ot-engine (`Text.Sentences`), so this worker needs no punkt; the
-      # mount stays for the Python NLTK users that remain until they are deleted.
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
       # Shared scratch — so embedding worker can use the temp WAV if needed
       - pipeline_scratch:/scratch/opentranscribe
     secrets:

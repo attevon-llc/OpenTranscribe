@@ -61,7 +61,6 @@ services:
       # test_diarization_regression reads the Phase A.3 reference RTTMs from here
       - ./docs:/app/docs
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
     command:
       - python
       - -m

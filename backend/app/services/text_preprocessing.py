@@ -1,0 +1,180 @@
+"""Text preprocessing utilities for LLM-based topic extraction.
+
+Standard NLP preprocessing (tokenization, stopword removal), run by the engine's lexical tools
+(``Text.WordTokens`` and ``Text.Stopwords``, the Rust ports of NLTK), with minimal
+domain-specific additions for transcript noise.
+
+Pipeline: raw text → domain cleanup → word tokens → stopword filter → output
+  - Tokenizer: NLTK ``word_tokenize`` (Penn Treebank standard)
+  - Stopwords: NLTK English stopwords list + transcript filler words
+  - No stemming/lemmatization: LLMs work better with natural word forms
+
+IMPORTANT: Only use for topics/collections extraction. Do NOT use for:
+- Summary generation (needs full grammar and sentence structure)
+- Speaker identification (needs conversational patterns and names)
+"""
+
+import logging
+import re
+from functools import lru_cache
+
+from app.engine_client import text as engine_text
+
+logger = logging.getLogger(__name__)
+
+#: Deadline of one lexical call; the text is a transcript, the answer is a list of tokens.
+_ENGINE_TIMEOUT_S = 30.0
+
+# Transcript-specific filler words not in NLTK's standard English stopwords.
+# These are speech disfluencies and verbal fillers common in spoken transcripts.
+# Public: services/ingest_artifacts/textrank.py needs the same filler set for the
+# extractive digest's TF-IDF, and a second copy would drift.
+TRANSCRIPT_FILLER = frozenset(
+    {
+        "um",
+        "uh",
+        "uh-huh",
+        "uhh",
+        "umm",
+        "hmm",
+        "ah",
+        "oh",
+        "eh",
+        "yeah",
+        "yep",
+        "yup",
+        "nah",
+        "okay",
+        "ok",
+        "gonna",
+        "gotta",
+        "wanna",
+        "kinda",
+        "sorta",
+        "basically",
+        "literally",
+        "actually",
+    }
+)
+
+# Penn Treebank contraction remnants produced by NLTK word_tokenize.
+# e.g., "It's" → ["It", "'s"], "don't" → ["do", "n't"], "can't" → ["ca", "n't"]
+# These are standard PTB tokenizer artifacts and carry no topical meaning.
+# Includes irregular contraction stems: ca(n't), wo(n't), sha(n't).
+_PTB_CONTRACTION_TOKENS = frozenset(
+    {
+        "'s",
+        "'t",
+        "'re",
+        "'ve",
+        "'ll",
+        "'d",
+        "'m",
+        "n't",
+        "\u2019s",
+        "\u2019t",
+        "\u2019re",
+        "\u2019ve",
+        "\u2019ll",
+        "\u2019d",
+        "\u2019m",
+        "ca",
+        "wo",
+        "sha",  # Irregular PTB splits: can't→ca, won't→wo, shan't→sha
+    }
+)
+
+# Minimum output ratio — if preprocessing is too aggressive, fall back to
+# lightly-cleaned text. Protects non-English and highly numeric content.
+_MIN_OUTPUT_RATIO = 0.10
+
+
+@lru_cache(maxsize=1)
+def _get_stopwords() -> frozenset[str]:
+    """NLTK's English stopwords (from the engine) and the transcript filler.
+
+    Cached for the life of the process: the list is a constant of the engine's build.
+
+    Raises:
+        TextUnavailableError: The engine does not serve the lexical tools. Nothing is
+            substituted: topic extraction without stopwords would send the LLM a different,
+            noisier input without saying so.
+    """
+    words = engine_text.stopwords("english", priority=engine_text.BULK, timeout_s=_ENGINE_TIMEOUT_S)
+    return frozenset(words) | TRANSCRIPT_FILLER
+
+
+def _tokenize(text: str) -> list[str]:
+    """NLTK's ``word_tokenize`` of English text, run by the engine."""
+    result = engine_text.word_tokens([text], priority=engine_text.BULK, timeout_s=_ENGINE_TIMEOUT_S)
+    return result.items[0]
+
+
+def preprocess_for_topics(text: str, max_chars: int = 0) -> str:
+    """Preprocess transcript text for topic extraction.
+
+    Uses NLTK word_tokenize (in the engine) for standard tokenization and NLTK
+    English stopwords for filtering, supplemented with transcript-specific filler
+    words. Preserves numbers, acronyms, and named entities.
+
+    Does NOT stem words — LLMs work better with natural language tokens.
+
+    Falls back to lightly-cleaned raw text if preprocessing removes more
+    than 90% of content (protects non-English / highly numeric content).
+
+    Args:
+        text: Raw transcript text
+        max_chars: Maximum output characters (0 = no limit)
+
+    Returns:
+        Preprocessed text optimized for topic extraction
+    """
+    if not text:
+        return ""
+
+    original_len = len(text)
+
+    # --- Domain-specific cleanup (not NLP, just transcript format) ---
+
+    # Remove speaker labels (SPEAKER_01:, Speaker 1:, etc.)
+    cleaned = re.sub(r"\b(?:SPEAKER_?\d+|Speaker\s*\d+)\s*:", "", text, flags=re.IGNORECASE)
+
+    # Remove timestamps [00:00], [00:00:00], (00:00), etc.
+    cleaned = re.sub(r"[\[\(]\d{1,2}:\d{2}(?::\d{2})?[\]\)]", "", cleaned)
+
+    # Normalize whitespace
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+
+    # --- Standard NLP pipeline ---
+
+    stop_words = _get_stopwords()
+    tokens = _tokenize(cleaned)
+
+    # Filter: remove stopwords, PTB contraction remnants, punctuation-only tokens,
+    # and single characters (except standalone digits: "5 million", "3 phases").
+    filtered = [
+        t.lower()
+        for t in tokens
+        if t.lower() not in stop_words
+        and t not in _PTB_CONTRACTION_TOKENS
+        and (t.isalnum() or any(c.isalnum() for c in t))
+        and (len(t) >= 2 or t.isdigit())
+    ]
+
+    result = " ".join(filtered)
+
+    # Safety fallback: if too much was removed, return the lightly-cleaned text
+    # (speaker labels and timestamps removed, but stopwords preserved).
+    # This protects non-English transcripts and heavily numeric content.
+    if original_len > 100 and len(result) < original_len * _MIN_OUTPUT_RATIO:
+        logger.warning(
+            f"Preprocessing too aggressive ({len(result)}/{original_len} chars = "
+            f"{len(result) * 100 // original_len}%), falling back to light cleanup"
+        )
+        result = cleaned
+
+    if max_chars and len(result) > max_chars:
+        # Truncate at word boundary
+        result = result[:max_chars].rsplit(" ", 1)[0]
+
+    return result

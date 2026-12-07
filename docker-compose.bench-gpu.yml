@@ -27,4 +27,3 @@ services:
       # (S3 NoSuchKey on temp/preprocess). Mount both shared scratch volumes.
       - pipeline_scratch:/scratch/opentranscribe
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data

@@ -44,7 +44,7 @@ def published(monkeypatch) -> list[dict[str, Any]]:
     monkeypatch.setattr(summarize_transcript_task, "apply_async", _apply_async)
     monkeypatch.setattr(summarize_transcript_task, "delay", _delay)
     monkeypatch.setattr(handlers, "env_bool", lambda name, default=False: False)
-    monkeypatch.setattr(handlers, "_llm_unavailable", lambda file_uuid, user_id: None)
+    monkeypatch.setattr(handlers, "_llm_unavailable", lambda file_uuid, user_id, task=None: None)
     return sent
 
 

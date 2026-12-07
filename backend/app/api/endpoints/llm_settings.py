@@ -18,6 +18,7 @@ from app.api.endpoints import llm_connection_tests
 from app.api.endpoints import llm_local_endpoints
 from app.api.endpoints import llm_model_discovery
 from app.api.endpoints import llm_provider_catalog
+from app.api.endpoints import llm_task_assignments
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.llm_config_helpers import _AWS_FIELDS
 from app.api.endpoints.llm_config_helpers import _apply_credential_update
@@ -25,6 +26,8 @@ from app.api.endpoints.llm_config_helpers import _clear_shared_active_references
 from app.api.endpoints.llm_config_helpers import _encrypt_bedrock_fields
 from app.api.endpoints.llm_config_helpers import _enrich_with_owner
 from app.api.endpoints.llm_config_helpers import _get_accessible_config
+from app.api.endpoints.llm_config_helpers import _public_view
+from app.api.endpoints.llm_config_helpers import _public_views
 from app.api.endpoints.llm_config_helpers import _set_active_configuration
 from app.api.endpoints.llm_endpoint_safety import _assert_safe_llm_endpoint
 from app.core.llm_providers import uses_aws_credentials
@@ -37,6 +40,8 @@ from app.services.llm_config_queries import find_own_llm_config_by_name
 from app.services.llm_config_queries import find_visible_llm_config
 from app.services.llm_config_queries import list_own_llm_configs
 from app.services.llm_config_queries import list_shared_llm_configs
+from app.services.llm_connection_view import build_views
+from app.services.llm_task_queries import clear_assignments_of_others
 from app.services.request_context import RequestContext
 from app.services.user_setting_queries import find_user_setting
 from app.services.user_setting_queries import users_by_id
@@ -75,17 +80,20 @@ def get_user_configurations(
             if active_config:
                 active_config_uuid = UUID(str(active_config.uuid))
 
-    # Convert to public schemas
-    public_configs = [schemas.UserLLMSettingsPublic.model_validate(c) for c in configurations]
-
     # Fetch shared configs from OTHER users in the caller's active tenant
     shared_configs = list_shared_llm_configs(db, current_user.id, ctx.org_id)
+
+    # Convert to public schemas, with egress, health, tasks and usage for the whole page
+    # computed in two queries however many connections there are.
+    views = build_views(db, current_user.id, [*configurations, *shared_configs])
+    public_configs = _public_views(db, current_user.id, configurations, views)
 
     # Batch-fetch owners for attribution
     owner_ids = {c.user_id for c in shared_configs}
     owners = users_by_id(db, owner_ids)
     public_shared = [
-        _enrich_with_owner(c, owners.get(c.user_id), is_own=False) for c in shared_configs
+        _enrich_with_owner(c, owners.get(c.user_id), is_own=False, view=views[c.id])
+        for c in shared_configs
     ]
 
     # Measured reasoning off-switch per config, so the chat UI can decide whether
@@ -141,7 +149,7 @@ def get_llm_settings_status(
             pass
 
     active_public = (
-        schemas.UserLLMSettingsPublic.model_validate(active_config) if active_config else None
+        _public_view(db, current_user.id, active_config) if active_config is not None else None
     )
 
     return schemas.LLMSettingsStatus(
@@ -163,8 +171,8 @@ def get_user_configuration(
     """
     user_config = _get_accessible_config(db, config_uuid, ctx)
 
-    # Convert to public schema (excludes API key)
-    return user_config
+    # Public schema (excludes the API key), with its egress, health, tasks and usage.
+    return _public_view(db, ctx.user.id, user_config)
 
 
 @_config_router.post("", response_model=schemas.UserLLMSettingsPublic)
@@ -234,7 +242,7 @@ def create_user_llm_configuration(
     if existing_count == 1:  # This is the first config
         _set_active_configuration(db, current_user.id, user_config.id)
 
-    return user_config
+    return _public_view(db, current_user.id, user_config)
 
 
 @_config_router.put("/config/{config_uuid}", response_model=schemas.UserLLMSettingsPublic)
@@ -297,6 +305,8 @@ def update_user_llm_configuration(
                 "active_llm_config_id",
                 exclude_user_id=current_user.id,
             )
+            # Tasks other users pointed at it stop resolving the moment they cannot use it.
+            clear_assignments_of_others(db, user_config.id, owner_id=current_user.id)
 
     # is_active (issue #607) is an exclusive, derived flag — the SOLE writer is
     # _set_active_configuration, never a raw column assignment here, or a PUT could
@@ -326,7 +336,7 @@ def update_user_llm_configuration(
         _set_active_configuration(db, current_user.id, config_id)
         db.refresh(user_config)
 
-    return user_config
+    return _public_view(db, current_user.id, user_config)
 
 
 @_config_router.post("/set-active", response_model=schemas.UserLLMSettingsPublic)
@@ -354,7 +364,7 @@ def set_active_configuration(
     # Set as active using the integer ID (internal)
     _set_active_configuration(db, current_user.id, user_config.id)
 
-    return user_config
+    return _public_view(db, current_user.id, user_config)
 
 
 @_config_router.delete("/config/{config_uuid}")
@@ -463,6 +473,7 @@ for _fragment in (
     _config_router,
     llm_connection_tests.router,
     llm_model_discovery.router,
+    llm_task_assignments.router,
     _encryption_router,
 ):
     router.routes.extend(_fragment.routes)

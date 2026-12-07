@@ -30,6 +30,17 @@ from app.utils.db_helpers import org_stamp_is
 logger = logging.getLogger(__name__)
 
 
+#: ``usage_event.llm_config_id``'s foreign key (v492).
+LLM_CONFIG_FK = "fk_usage_event_llm_config"
+
+
+def _violated_constraint(exc: Exception) -> str | None:
+    """The name of the constraint a database error violated (PostgreSQL diagnostics), if any."""
+    diag = getattr(getattr(exc, "orig", None), "diag", None)
+    name = getattr(diag, "constraint_name", None)
+    return str(name) if name else None
+
+
 def record_event(
     db: Session,
     *,
@@ -41,6 +52,7 @@ def record_event(
     file_id: int | None = None,
     idempotency_key: str | None = None,
     metadata: dict[str, Any] | None = None,
+    llm_config_id: int | None = None,
 ) -> bool:
     """Insert a usage event row. THREE outcomes, all distinguishable (issue #981).
 
@@ -75,6 +87,9 @@ def record_event(
         idempotency_key: Replay guard. A repeat of a key already stored returns
             ``False`` instead of writing a second row.
         metadata: IDs/counts only — never transcript content.
+        llm_config_id: The stored LLM connection (``user_llm_settings.id``) that served an LLM
+            call. A connection deleted while the call ran is detached (the event keeps its
+            counts and the column stays NULL) rather than failing the write.
 
     Returns:
         True when the row was written; False when ``idempotency_key`` was
@@ -95,14 +110,27 @@ def record_event(
                 user_id=user_id,
                 organization_id=organization_id,
                 file_id=file_id,
+                llm_config_id=llm_config_id,
                 idempotency_key=idempotency_key,
                 event_metadata=metadata,
             )
         )
         db.commit()
         return True
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
+        if llm_config_id is not None and _violated_constraint(exc) == LLM_CONFIG_FK:
+            return record_event(
+                db,
+                event_type=event_type,
+                quantity=quantity,
+                unit=unit,
+                user_id=user_id,
+                organization_id=organization_id,
+                file_id=file_id,
+                idempotency_key=idempotency_key,
+                metadata=metadata,
+            )
         logger.info(f"Usage event already recorded (idempotency_key={idempotency_key})")
         return False
     except Exception:

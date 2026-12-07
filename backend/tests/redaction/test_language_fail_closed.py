@@ -81,7 +81,7 @@ def quiet_detectors(monkeypatch):
 def _install_llm(monkeypatch, service) -> None:
     """``detect_with_llm`` imports ``LLMService`` inline, so the class is the seam."""
     monkeypatch.setattr(
-        LLMService, "create_from_settings", staticmethod(lambda user_id=None: service)
+        LLMService, "create_from_settings", staticmethod(lambda user_id=None, task=None: service)
     )
 
 
@@ -349,7 +349,7 @@ def test_an_llm_settings_outage_returns_the_scan_to_pending_instead_of_leaving_a
 
     from app.core import redaction_defaults
 
-    def _unreadable(user_id=None):
+    def _unreadable(user_id=None, task=None):
         raise OperationalError("SELECT 1", {}, Exception("connection reset"))
 
     monkeypatch.setattr(LLMService, "create_from_settings", staticmethod(_unreadable))

@@ -31,6 +31,37 @@ deprecated alias for `anthropic`).
   **Not registry facts:** locality (`llm_guard.is_local_provider` only) and the MEASURED
   capability sets `llm_reasoning.PROBEABLE_PROVIDERS` / `llm_context_window.DISCOVERABLE_PROVIDERS`.
 
+- **Per-task connections (v0.10.0, L-TASK, plan §7).** Every feature asks for the connection of ITS
+  task: `LLMService.create_from_settings(user_id, task=LLMTask.X)` (same on `create_from_user_settings`,
+  `describe_for_user`, `is_configured_for_user`, `effective_connection_for_user`, `is_llm_available`).
+  Tasks: `summary` (summarization task, bulk summarize), `chat` (new conversations; a conversation's
+  pinned model still wins via `create_from_config_id`), `speaker_suggestions` (never auto-applied),
+  `topics`, `redaction_detection` (LOCAL connections only: the route answers 422 for a remote one, and
+  the detector itself must still refuse a remote service). Order: the user's assignment for the task
+  (`llm_task_assignment`, v490, one row per `(user, task)`, SQL in `llm_task_queries.py`), else the
+  active (default) connection, else the system provider. An assigned connection that cannot be used
+  (unshared, unknown provider, undecryptable key) raises `LLMConfigurationError` exactly like an
+  unusable active one and never moves to another connection; deleting a connection deletes its
+  assignments (FK cascade) and un-sharing deletes other members' (`clear_assignments_of_others`).
+  `task=None` means "the default" and is for callers that REPORT it (`llm_status.py`,
+  `pipeline_settings.py`): `test_llm_factory_task_param_everywhere.py` fails any other call without
+  `task=`. Routes: `GET /llm-settings/task-assignments`, `PUT /llm-settings/task-assignments/{task}`
+  (`services/llm_task_assignments.py`). `LLMConfig.config_id` carries the stored connection's id
+  (`None` for the system provider).
+- **Connection health and usage (v491/v492).** `llm_connection_health.record_outcome(config_id, error)`
+  is called from the metering seam (`LLMMeteringMixin._account_call` and the stream's settle, feature
+  calls only; the connection test and benchmarks do not stamp): `user_llm_settings.last_used_at` after
+  a success, `last_error_at` + `last_error_code` after a failure. The code is a member of the closed
+  `LLMErrorCode` set (frozen in the v491 CHECK), derived from the exception type, `http_status`
+  (on `LLMResponseError` and `LLMStreamEvent`) or the stream event, never from provider text. Writes
+  are throttled to one per connection per 60 s (process memory plus a conditional UPDATE by primary
+  key; a success after an error is always written; `updated_at` is pinned). `usage_event.llm_config_id`
+  (v492, `ON DELETE SET NULL`) is set for the run event (`llm_usage`), the per-call `chat.prep.tokens`
+  event and the chat answer event; `record_event` keeps an event whose connection was deleted mid-call
+  (detached) instead of dropping it. The card fields (`egress`, `health`, `tasks`, `usage_30d`) are
+  built for a whole page by `llm_connection_view.build_views` (two queries; usage is the VIEWER's own
+  tokens over 30 days, priced by `chat/pricing.py` or "not priced"). `provider_options` (v491) holds
+  non-secret provider settings (Vertex project and region); its write path belongs to L-PROV.
 - **Resolution order**: `create_from_user_settings(user_id)` → falls back to
   `create_from_system_settings()` (env `LLM_PROVIDER` + provider keys/endpoints) **only when the
   user has NO active config**; an active-but-unusable one (bad pointer, dangling id, unknown

@@ -285,7 +285,9 @@ def _old_completed_file(db, user) -> MediaFile:
 
 @pytest.fixture
 def sweep(db_session, monkeypatch):
-    monkeypatch.setattr(LLMService, "is_configured_for_user", staticmethod(lambda db, uid: True))
+    monkeypatch.setattr(
+        LLMService, "is_configured_for_user", staticmethod(lambda db, uid, task=None: True)
+    )
     service = TaskDetectionService()
 
     def run(mf):

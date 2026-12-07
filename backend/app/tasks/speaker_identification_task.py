@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.celery import celery_app
+from app.core.enums import LLMTask
 from app.core.enums import PostProcessingTask
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.queues import NLPPriority
@@ -269,7 +270,7 @@ def _create_llm_service(user_id: int | None) -> LLMService | None:
     """
     if user_id:
         try:
-            return LLMService.create_from_user_settings(user_id)
+            return LLMService.create_from_user_settings(user_id, task=LLMTask.SPEAKER_SUGGESTIONS)
         except LLMConfigurationError as unusable:
             # Active-but-broken config: skip, never substitute the system provider.
             logger.warning("Skipping speaker identification for user %s: %s", user_id, unusable)

@@ -122,6 +122,7 @@ async def _finalize_turn(
                 cache_write_tokens=turn.cache_write_tokens or 0,
                 use_context=use_context,
                 local=bool(is_local_provider(getattr(llm, "config", None))),
+                llm_config_id=getattr(llm.config, "config_id", None),
             )
         )
     except Exception:  # hooks are contained by contract

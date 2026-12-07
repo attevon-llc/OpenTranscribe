@@ -103,7 +103,7 @@ def summarization_env(db_session, monkeypatch):
 
     class _Factory:
         @staticmethod
-        def create_from_user_settings(user_id):
+        def create_from_user_settings(user_id, task=None):
             recorded["llm_user_id"] = user_id
             return service
 
@@ -287,7 +287,9 @@ def test_speaker_identification_skips_quietly_without_an_llm(
 
     # Undo the fixture's fake so the REAL resolution runs, with no provider behind it.
     monkeypatch.setattr(sid, "_create_llm_service", _REAL_CREATE_LLM_SERVICE)
-    monkeypatch.setattr(sid.LLMService, "create_from_user_settings", lambda user_id: None)
+    monkeypatch.setattr(
+        sid.LLMService, "create_from_user_settings", lambda user_id, task=None: None
+    )
     media_file, _ = make_transcribed_file(db_session, normal_user)
 
     with caplog.at_level("DEBUG"):
@@ -370,7 +372,7 @@ def topic_extraction_env(db_session, monkeypatch):
 
     class _Factory:
         @staticmethod
-        def create_from_settings(user_id=None):
+        def create_from_settings(user_id=None, task=None):
             recorded["llm_user_id"] = user_id
             return service
 

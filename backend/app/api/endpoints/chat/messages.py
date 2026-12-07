@@ -42,6 +42,7 @@ from app.api.rate_limit import user_or_ip_key
 from app.core.config import settings
 from app.core.constants import LLM_CONTEXT_WINDOW_MAX
 from app.core.constants import LLM_CONTEXT_WINDOW_MIN
+from app.core.enums import LLMTask
 from app.core.tenant_limits import resolve_allowed_models
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
@@ -665,7 +666,9 @@ def _resolve_chat_llm(user_id: int, config_id: int | None) -> LLMService | None:
         with llm_settings_outage_as_503():
             if config_id is not None:
                 return LLMService.create_from_config_id(user_id, config_id)
-            return LLMService.create_from_settings(user_id=user_id, raise_on_unusable=True)
+            return LLMService.create_from_settings(
+                user_id=user_id, raise_on_unusable=True, task=LLMTask.CHAT
+            )
     except LLMConfigurationError as unusable:
         # A stable code so the client can tell "unusable" from "none configured"; the message
         # is a fixed sentence per failure reason and safe to show.
@@ -715,7 +718,9 @@ def estimate_context(
             llm = (
                 LLMService.create_from_config_id(ctx.user.id, config_id)
                 if config_id is not None
-                else LLMService.create_from_settings(user_id=ctx.user.id, raise_on_unusable=True)
+                else LLMService.create_from_settings(
+                    user_id=ctx.user.id, raise_on_unusable=True, task=LLMTask.CHAT
+                )
             )
         except LLMConfigurationError:
             llm = None

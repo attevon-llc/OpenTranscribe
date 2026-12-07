@@ -8,6 +8,7 @@ import logging
 from kombu.exceptions import KombuError
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.enums import LLMTask
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.db.session_utils import session_scope
@@ -78,14 +79,16 @@ def _dispatch_automatic_summary(
     return PostProcessingState.QUEUED if llm_configured else PostProcessingState.SKIPPED
 
 
-def _owner_llm_configured(file_id: int) -> bool:
-    """The repo's one answer to "is an LLM configured?" for the file's owner (DB only)."""
+def _owner_llm_configured(file_id: int, task: LLMTask) -> bool:
+    """The repo's one answer to "is an LLM configured for ``task``?" for the file's owner (DB only)."""
     from app.services.llm_service import LLMService
 
     try:
         with session_scope() as db:
             owner = db.query(MediaFile.user_id).filter(MediaFile.id == file_id).scalar()
-            return owner is not None and LLMService.is_configured_for_user(db, int(owner))
+            return owner is not None and LLMService.is_configured_for_user(
+                db, int(owner), task=task
+            )
     except SQLAlchemyError:  # the plan then waits for the tasks to report
         logger.warning("LLM availability check failed for file %s", file_id, exc_info=True)
         return True
@@ -183,12 +186,13 @@ def trigger_automatic_summarization(
         # Look up collection default prompt for this file
         collection_prompt_uuid = _get_collection_prompt_uuid(file_id)
 
-        llm_configured = _owner_llm_configured(file_id)
-
         # Summarization
         if tasks_to_run is None or "summarization" in tasks_to_run:
             decisions[PostProcessingTask.SUMMARY] = _dispatch_automatic_summary(
-                file_id, file_uuid, collection_prompt_uuid, llm_configured
+                file_id,
+                file_uuid,
+                collection_prompt_uuid,
+                _owner_llm_configured(file_id, LLMTask.SUMMARY),
             )
 
         # Topic extraction
@@ -204,7 +208,9 @@ def trigger_automatic_summarization(
                 f"Automatic topic extraction task {topic_task.id} started for file {file_id}"
             )
             decisions[PostProcessingTask.TOPICS] = (
-                PostProcessingState.QUEUED if llm_configured else PostProcessingState.SKIPPED
+                PostProcessingState.QUEUED
+                if _owner_llm_configured(file_id, LLMTask.TOPICS)
+                else PostProcessingState.SKIPPED
             )
         elif tasks_to_run is None:
             decisions[PostProcessingTask.TOPICS] = PostProcessingState.SKIPPED

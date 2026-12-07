@@ -12,6 +12,7 @@ from kombu.exceptions import OperationalError as BrokerUnavailableError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import LLMTask
 from app.models.media import MediaFile
 from app.services.llm_service import is_llm_available
 from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
@@ -93,7 +94,7 @@ async def check_llm_availability(user_id: int | None = None) -> bool:
         SQLAlchemyError: the settings could not be read; an outage is not "unavailable".
     """
     try:
-        return await is_llm_available(user_id=user_id)
+        return await is_llm_available(user_id=user_id, task=LLMTask.SUMMARY)
     except SQLAlchemyError:
         logger.warning(LLM_SETTINGS_UNREADABLE_MESSAGE)
         raise

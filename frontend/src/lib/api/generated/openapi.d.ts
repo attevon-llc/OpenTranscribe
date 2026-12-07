@@ -8118,6 +8118,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/llm-settings/task-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Assignments
+         * @description Every task with the caller's assigned connection and the one it resolves to now.
+         */
+        get: operations["list_task_assignments_api_llm_settings_task_assignments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm-settings/task-assignments/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign Task Connection
+         * @description Assign a connection to a task, or remove the assignment with ``llm_config_uuid: null``.
+         *
+         *     404 for a connection the caller may not use; 422 for a remote connection on
+         *     ``redaction_detection``.
+         */
+        put: operations["assign_task_connection_api_llm_settings_task_assignments__task__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/llm-settings/test": {
         parameters: {
             query?: never;
@@ -15737,6 +15780,26 @@ export interface components {
             whisper_model?: string | null;
         };
         /**
+         * ConnectionHealthPublic
+         * @description What real traffic says about a connection (plan section 7.2).
+         *
+         *     ``state`` is ``error`` while the newest signal is a failed call, ``healthy`` while it is a
+         *     successful one, ``never_used`` before any feature has called it. ``last_error_code`` is a
+         *     class of failure, never provider text.
+         */
+        ConnectionHealthPublic: {
+            /** Last Error At */
+            last_error_at?: string | null;
+            last_error_code?: components["schemas"]["LLMErrorCode"] | null;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "never_used" | "healthy" | "error";
+        };
+        /**
          * ConnectionStatus
          * @description Connection test status
          * @enum {string}
@@ -15764,6 +15827,22 @@ export interface components {
             /** Model Name */
             model_name: string;
             provider: components["schemas"]["LLMProvider"];
+        };
+        /**
+         * ConnectionUsage30d
+         * @description The viewer's own tokens through a connection over the last 30 days.
+         *
+         *     ``estimated_cost_usd`` is ``None`` ("not priced") when nothing was used or any model used is
+         *     unpriced: a confident $0.00 would be worse than a blank.
+         */
+        ConnectionUsage30d: {
+            /** Estimated Cost Usd */
+            estimated_cost_usd?: number | null;
+            /**
+             * Tokens
+             * @default 0
+             */
+            tokens: number;
         };
         /**
          * ContentAccessAuditStatus
@@ -17792,6 +17871,15 @@ export interface components {
          */
         LLMCredentialKind: "api_key" | "aws" | "none";
         /**
+         * LLMErrorCode
+         * @description Why a connection's last real call failed: a closed set, never provider error text.
+         *
+         *     Stored in ``user_llm_settings.last_error_code`` (frozen copy in the v491 CHECK, pinned by a
+         *     test). Provider prose can echo the prompt, so only the class of failure is kept.
+         * @enum {string}
+         */
+        LLMErrorCode: "auth_failed" | "rate_limited" | "model_not_found" | "quota_exceeded" | "timeout" | "provider_error" | "budget_refused" | "egress_refused";
+        /**
          * LLMModelDiscovery
          * @description Which model-listing route the settings UI calls for this provider.
          * @enum {string}
@@ -17824,6 +17912,54 @@ export interface components {
              * @default true
              */
             using_system_default: boolean;
+        };
+        /**
+         * LLMTask
+         * @description The kinds of work a user can assign their own LLM connection to (v0.10.0, plan section 7.1).
+         *
+         *     The value is stored in ``llm_task_assignment.task`` (frozen copy in the v490 CHECK, pinned by
+         *     a test) and appears in the API path of ``/llm-settings/task-assignments/{task}``.
+         * @enum {string}
+         */
+        LLMTask: "summary" | "chat" | "speaker_suggestions" | "topics" | "redaction_detection";
+        /**
+         * LLMTaskAssignmentIn
+         * @description Body of ``PUT /llm-settings/task-assignments/{task}``.
+         */
+        LLMTaskAssignmentIn: {
+            /** Llm Config Uuid */
+            llm_config_uuid?: string | null;
+        };
+        /**
+         * LLMTaskAssignmentOut
+         * @description One task's assignment and what it resolves to for the caller (plan sections 7.1, 15).
+         *
+         *     ``effective_status`` is ``ok`` (a connection or the system provider serves it), ``none``
+         *     (nothing is configured) or ``unusable`` (an assigned or default connection exists but cannot
+         *     be used, so the task fails closed instead of moving to another one).
+         */
+        LLMTaskAssignmentOut: {
+            /** Effective Config Uuid */
+            effective_config_uuid?: string | null;
+            /** Effective Egress */
+            effective_egress?: ("local" | "remote") | null;
+            /**
+             * Effective Status
+             * @default none
+             * @enum {string}
+             */
+            effective_status: "ok" | "none" | "unusable";
+            /** Llm Config Uuid */
+            llm_config_uuid?: string | null;
+            task: components["schemas"]["LLMTask"];
+        };
+        /**
+         * LLMTaskAssignmentsList
+         * @description Every task's assignment, in the order the UI lists them.
+         */
+        LLMTaskAssignmentsList: {
+            /** Assignments */
+            assignments: components["schemas"]["LLMTaskAssignmentOut"][];
         };
         /** LanguageCount */
         LanguageCount: {
@@ -25424,6 +25560,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Egress */
+            egress?: ("local" | "remote") | null;
             /**
              * Has Api Key
              * @default false
@@ -25434,6 +25572,7 @@ export interface components {
              * @default false
              */
             has_aws_credentials: boolean;
+            health?: components["schemas"]["ConnectionHealthPublic"] | null;
             /** Is Active */
             is_active: boolean;
             /**
@@ -25459,8 +25598,17 @@ export interface components {
             /** Owner Role */
             owner_role?: string | null;
             provider: components["schemas"]["LLMProvider"];
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: unknown;
+            } | null;
             /** Shared At */
             shared_at?: string | null;
+            /**
+             * Tasks
+             * @default []
+             */
+            tasks: components["schemas"]["LLMTask"][];
             /** Temperature */
             temperature: string;
             /** Test Message */
@@ -25471,6 +25619,7 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            usage_30d?: components["schemas"]["ConnectionUsage30d"] | null;
             /**
              * User Id
              * Format: uuid
@@ -37923,6 +38072,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LLMSettingsStatus"];
+                };
+            };
+        };
+    };
+    list_task_assignments_api_llm_settings_task_assignments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LLMTaskAssignmentsList"];
+                };
+            };
+        };
+    };
+    assign_task_connection_api_llm_settings_task_assignments__task__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["LLMTask"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LLMTaskAssignmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LLMTaskAssignmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -66,6 +66,7 @@ def record_chat_usage(ctx: ChatCompletionContext) -> None:
                 unit=UNIT_TOKENS,
                 user_id=ctx.user_id,
                 organization_id=ctx.organization_id,
+                llm_config_id=ctx.llm_config_id,
                 idempotency_key=f"chat:{ctx.message_uuid}",
                 metadata={
                     "conversation_uuid": ctx.conversation_uuid,

@@ -6,6 +6,7 @@ import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
+from typing import Literal
 from typing import Self
 from uuid import UUID
 
@@ -17,7 +18,9 @@ from pydantic import model_validator
 from app.core.constants import LLM_CONTEXT_WINDOW_MAX
 from app.core.constants import LLM_CONTEXT_WINDOW_MIN
 from app.core.enums import ContextWindowStatus
+from app.core.enums import LLMErrorCode
 from app.core.enums import LLMProvider
+from app.core.enums import LLMTask
 from app.core.enums import ReasoningOffSwitch
 from app.core.llm_providers import LLMBaseUrlHint
 from app.core.llm_providers import LLMCredentialKind
@@ -194,6 +197,31 @@ class UserLLMSettingsUpdate(BedrockCredentialFields):
         return v
 
 
+class ConnectionHealthPublic(BaseModel):
+    """What real traffic says about a connection (plan section 7.2).
+
+    ``state`` is ``error`` while the newest signal is a failed call, ``healthy`` while it is a
+    successful one, ``never_used`` before any feature has called it. ``last_error_code`` is a
+    class of failure, never provider text.
+    """
+
+    state: Literal["never_used", "healthy", "error"]
+    last_used_at: datetime | None = None
+    last_error_at: datetime | None = None
+    last_error_code: LLMErrorCode | None = None
+
+
+class ConnectionUsage30d(BaseModel):
+    """The viewer's own tokens through a connection over the last 30 days.
+
+    ``estimated_cost_usd`` is ``None`` ("not priced") when nothing was used or any model used is
+    unpriced: a confident $0.00 would be worse than a blank.
+    """
+
+    tokens: int = 0
+    estimated_cost_usd: float | None = None
+
+
 class UserLLMSettingsPublic(UUIDBaseSchema):
     """Public schema that excludes sensitive information"""
 
@@ -220,6 +248,16 @@ class UserLLMSettingsPublic(UUIDBaseSchema):
     is_own: bool = True
     created_at: datetime
     updated_at: datetime
+    #: Derived server-side for the page that lists connections (plan sections 9.5-9.7); ``None``
+    #: on a response that does not compute them. ``egress`` comes from
+    #: ``redaction.llm_guard.is_local_provider``, never from the client.
+    egress: Literal["local", "remote"] | None = None
+    health: ConnectionHealthPublic | None = None
+    #: The tasks the VIEWER assigned to this connection.
+    tasks: list[LLMTask] = []
+    usage_30d: ConnectionUsage30d | None = None
+    #: Non-secret provider settings (Vertex: project id and region).
+    provider_options: dict[str, Any] | None = None
 
 
 class ReasoningCapability(BaseModel):
@@ -391,3 +429,31 @@ class LLMSettingsStatus(BaseModel):
     active_configuration: UserLLMSettingsPublic | None = None
     total_configurations: int = 0
     using_system_default: bool = True
+
+
+class LLMTaskAssignmentIn(BaseModel):
+    """Body of ``PUT /llm-settings/task-assignments/{task}``."""
+
+    #: The connection to use for the task; ``None`` removes the assignment (the default applies).
+    llm_config_uuid: UUID | None = None
+
+
+class LLMTaskAssignmentOut(BaseModel):
+    """One task's assignment and what it resolves to for the caller (plan sections 7.1, 15).
+
+    ``effective_status`` is ``ok`` (a connection or the system provider serves it), ``none``
+    (nothing is configured) or ``unusable`` (an assigned or default connection exists but cannot
+    be used, so the task fails closed instead of moving to another one).
+    """
+
+    task: LLMTask
+    llm_config_uuid: UUID | None = None
+    effective_config_uuid: UUID | None = None
+    effective_egress: Literal["local", "remote"] | None = None
+    effective_status: Literal["ok", "none", "unusable"] = "none"
+
+
+class LLMTaskAssignmentsList(BaseModel):
+    """Every task's assignment, in the order the UI lists them."""
+
+    assignments: list[LLMTaskAssignmentOut]

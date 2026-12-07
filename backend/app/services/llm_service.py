@@ -16,6 +16,7 @@ from typing import Self
 import requests
 from urllib3.util.retry import Retry
 
+from app.core.enums import LLMTask
 from app.core.exceptions import LLMResponseError
 from app.core.exceptions import LLMUnavailableError
 from app.services.llm_chunking import LLMChunkingMixin
@@ -327,8 +328,12 @@ class LLMService(
 
 
 # Utility function for quick LLM availability check
-async def is_llm_available(user_id: int | None = None) -> bool:
+async def is_llm_available(user_id: int | None = None, task: LLMTask | None = None) -> bool:
     """Check, in a worker thread, that a usable LLM provider exists (fail-fast health check).
+
+    Args:
+        user_id: Whose connection to resolve (``None``: none, so no user connection applies).
+        task: The kind of work the answer is for (``None`` asks about the default connection).
 
     Raises:
         SQLAlchemyError: settings unreadable; an outage, not "none configured".
@@ -339,7 +344,7 @@ async def is_llm_available(user_id: int | None = None) -> bool:
 
     def _check() -> bool:
         try:
-            llm_service = LLMService.create_from_settings(user_id=user_id)
+            llm_service = LLMService.create_from_settings(user_id=user_id, task=task)
             if llm_service is None:
                 return False
             health_ok = llm_service.health_check()

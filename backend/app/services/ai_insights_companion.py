@@ -25,6 +25,7 @@ from enum import StrEnum
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+from app.core.enums import LLMTask
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.topic import TopicSuggestion
@@ -124,7 +125,7 @@ def queue_topic_extraction_with_summary(
         return TopicCompanion.ALREADY_EXTRACTED
     if not resolve_auto_llm_flags(db, owner_id).topic_extraction:
         return TopicCompanion.DISABLED_BY_SETTING
-    if not LLMService.is_configured_for_user(db, owner_id):
+    if not LLMService.is_configured_for_user(db, owner_id, task=LLMTask.TOPICS):
         # The task would resolve no provider and skip, leaving a queued chip that never ends.
         return TopicCompanion.UNAVAILABLE
     if _extraction_in_flight(db, file_id):

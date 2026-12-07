@@ -84,6 +84,9 @@ class ChatCompletionContext:
     # Whether the model runs on this deployment. Pricing treats only a local model as free;
     # a vllm/ollama endpoint on a hosted service is priced as unknown, not $0.
     local: bool | None = None
+    #: ``user_llm_settings.id`` of the connection that served the turn, ``None`` for the system
+    #: provider. Recorded on the usage event so a connection's usage can be read back.
+    llm_config_id: int | None = None
 
 
 BeforeMessageHook = Callable[[ChatDispatchContext], None]

@@ -130,6 +130,9 @@ class LLMUsageRun:
     tokens_estimated: bool = False
     provider: str | None = None
     model: str | None = None
+    #: The stored connection that served the run's calls (``user_llm_settings.id``); ``None`` for
+    #: the system provider. A run uses one service, hence one connection.
+    config_id: int | None = None
     #: Answers whether the calls went to a model on this deployment (pricing reads it: only
     #: a local model is free). Asked once, when the run is written: the check may resolve the
     #: endpoint's host name, which must not happen inside a provider call.
@@ -174,6 +177,7 @@ def note_call(
     call: CallUsage,
     success: bool,
     local: Callable[[], bool] | None = None,
+    config_id: int | None = None,
 ) -> None:
     """Fold one provider call into the open run. No-op outside a run (e.g. chat)."""
     run = _current_run.get()
@@ -187,6 +191,7 @@ def note_call(
             run.failed_calls += 1
         run.provider = provider or run.provider
         run.model = model or run.model
+        run.config_id = config_id if config_id is not None else run.config_id
         if local is not None and run.local_probe is None:
             run.local_probe = local
         run.prompt_tokens += prompt
@@ -259,6 +264,7 @@ def _flush(run: LLMUsageRun) -> None:
             user_id=user_id,
             organization_id=org_id,
             file_id=run.file_id,
+            llm_config_id=run.config_id,
             idempotency_key=run.idempotency_key,
             metadata={
                 "stage": run.stage,

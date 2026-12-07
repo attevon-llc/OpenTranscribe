@@ -187,7 +187,15 @@ _V3_V4_EMBEDDING_REASON = (
     "'Endpoints'); test_not_yet_verified_entries_are_real_routes then fails until this entry goes."
 )
 
+_TASK_ASSIGNMENT_REASON = (
+    "v0.10.0 L-TASK: the per-task assignment API ships before its UI, which is lane L-UI's "
+    "(docs/design/v0100_plan.md section 9.4, `LLMTaskAssignments.svelte`). Strict xfail, so the "
+    "entry is deleted when frontend/src/lib/api/llmTaskAssignments.ts calls it."
+)
+
 _NOT_YET_VERIFIED: dict[str, str] = {
+    "/api/llm-settings/task-assignments": _TASK_ASSIGNMENT_REASON,
+    "/api/llm-settings/task-assignments/{task}": _TASK_ASSIGNMENT_REASON,
     # --- live transcription (v0.8.0, issue #69): the session API, before lane L4-F's live view ---
     "/api/live/engines": _LIVE_REASON,
     "/api/live/sessions": _LIVE_REASON,

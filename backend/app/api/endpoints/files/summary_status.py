@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
+from app.core.enums import LLMTask
 from app.core.exceptions import ServiceUnavailableError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
@@ -58,7 +59,7 @@ async def get_summary_status(
     settings_unavailable = False
     try:
         # Check LLM availability for current user
-        llm_available = await is_llm_available(user_id=user_id)
+        llm_available = await is_llm_available(user_id=user_id, task=LLMTask.SUMMARY)
     except SQLAlchemyError:
         logger.error(f"LLM settings unreadable for file {file_id}", exc_info=True)
         llm_available = False
@@ -192,7 +193,7 @@ async def retry_summary(
     # Check LLM availability for current user
     try:
         with llm_settings_outage_as_503():
-            llm_available = await is_llm_available(user_id=user_id)
+            llm_available = await is_llm_available(user_id=user_id, task=LLMTask.SUMMARY)
     except ServiceUnavailableError:
         raise
     except Exception as e:

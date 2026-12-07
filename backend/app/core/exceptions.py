@@ -61,7 +61,18 @@ class LLMResponseError(LLMServiceError):
 
     The message carries the status or the shape problem only, never the response body,
     which can echo the prompt (transcript text).
+
+    ``http_status`` is the provider's status code for a non-200 answer (``None`` for a bad body),
+    kept as a number so the connection's recorded health can name the class of failure without
+    reading the message.
     """
+
+    def __init__(
+        self, message: str, detail: str | None = None, *, http_status: int | None = None
+    ) -> None:
+        """Keep the provider's HTTP status beside the message (``None`` when there was none)."""
+        super().__init__(message, detail)
+        self.http_status = http_status
 
 
 class ASRConfigurationError(OpenTranscribeError):

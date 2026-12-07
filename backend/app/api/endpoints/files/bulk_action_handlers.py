@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.files.crud import delete_media_file
 from app.core.constants import HIDDEN_MEDIA_PER_USER_CAP
+from app.core.enums import LLMTask
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.core.queues import NLPPriority
@@ -192,7 +193,7 @@ def _handle_recover_action(db: Session, file_uuid: str, file_id: int) -> BulkAct
     )
 
 
-def _llm_unavailable(file_uuid: str, user_id: int | None) -> BulkActionResult | None:
+def _llm_unavailable(file_uuid: str, user_id: int | None, task: LLMTask) -> BulkActionResult | None:
     """None when the caller's LLM client builds, else this file's failure row.
 
     Bulk actions report per-file outcomes instead of aborting the batch. Each message is a
@@ -205,7 +206,9 @@ def _llm_unavailable(file_uuid: str, user_id: int | None) -> BulkActionResult | 
         return BulkActionResult(file_uuid=file_uuid, success=False, message=message, error=error)
 
     try:
-        llm_service = LLMService.create_from_settings(user_id=user_id, raise_on_unusable=True)
+        llm_service = LLMService.create_from_settings(
+            user_id=user_id, raise_on_unusable=True, task=task
+        )
     except LLMConfigurationError as unusable:
         return refused(unusable.user_message, "LLM_CONFIG_UNUSABLE")
     except SQLAlchemyError:
@@ -229,7 +232,7 @@ def _handle_summarize_action(
     (``services/dispatch_priority.py``).
     """
 
-    unavailable = _llm_unavailable(file_uuid, user_id)
+    unavailable = _llm_unavailable(file_uuid, user_id, LLMTask.SUMMARY)
     if unavailable is not None:
         return unavailable
 
@@ -272,7 +275,7 @@ def _handle_identify_speakers_action(
     # legacy task-name routing alive.
     from app.tasks.speaker_tasks import identify_speakers_llm_task
 
-    unavailable = _llm_unavailable(file_uuid, user_id)
+    unavailable = _llm_unavailable(file_uuid, user_id, LLMTask.SPEAKER_SUGGESTIONS)
     if unavailable is not None:
         return unavailable
 

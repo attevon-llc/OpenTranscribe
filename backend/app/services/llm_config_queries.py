@@ -6,6 +6,14 @@ caller keeps the transaction boundary it had when these queries lived in the rou
 
 from __future__ import annotations
 
+from datetime import timedelta
+from typing import Any
+from typing import cast
+
+from sqlalchemy import CursorResult
+from sqlalchemy import func
+from sqlalchemy import or_
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.user_llm_settings import UserLLMSettings
@@ -50,6 +58,22 @@ def find_visible_llm_config(
         db.query(UserLLMSettings)
         .filter(
             UserLLMSettings.id == config_id,
+            shared_visible_in_tenant(
+                UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id, org_id
+            ),
+        )
+        .first()
+    )
+
+
+def find_visible_llm_config_by_uuid(
+    db: Session, config_uuid: object, user_id: int, org_id: int | None
+) -> UserLLMSettings | None:
+    """The configuration with this public UUID when the user owns it or it is shared in the tenant."""
+    return (
+        db.query(UserLLMSettings)
+        .filter(
+            UserLLMSettings.uuid == config_uuid,
             shared_visible_in_tenant(
                 UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id, org_id
             ),
@@ -126,3 +150,55 @@ def deactivate_other_llm_configs(db: Session, user_id: int, keep_id: int) -> Non
 def delete_all_own_llm_configs(db: Session, user_id: int) -> int:
     """Bulk-delete the user's configurations; returns how many went."""
     return int(db.query(UserLLMSettings).filter(UserLLMSettings.user_id == user_id).delete())
+
+
+def mark_config_used(db: Session, config_id: int, *, min_interval_s: int) -> bool:
+    """Stamp ``last_used_at`` after a successful call; ``True`` when a row was written.
+
+    One conditional UPDATE by primary key. It writes when the last stamp is older than
+    ``min_interval_s`` (so a busy connection writes about once per interval, not per call) or
+    when the connection is showing an error newer than its last success (a success after an
+    error is always recorded). ``updated_at`` is pinned: health is not an edit of the
+    connection.
+    """
+    cutoff = func.clock_timestamp() - timedelta(seconds=min_interval_s)
+    result = db.execute(
+        update(UserLLMSettings)
+        .where(
+            UserLLMSettings.id == config_id,
+            or_(
+                UserLLMSettings.last_used_at.is_(None),
+                UserLLMSettings.last_used_at < cutoff,
+                UserLLMSettings.last_error_at >= UserLLMSettings.last_used_at,
+            ),
+        )
+        .values(last_used_at=func.clock_timestamp(), updated_at=UserLLMSettings.updated_at)
+    )
+    return bool(cast(CursorResult[Any], result).rowcount)
+
+
+def mark_config_error(db: Session, config_id: int, code: str, *, min_interval_s: int) -> bool:
+    """Stamp ``last_error_at`` and ``last_error_code``; ``True`` when a row was written.
+
+    A repeat of the SAME code inside ``min_interval_s`` is not written again (a failing stream
+    loop must not write per attempt); a different code is. ``code`` is one of
+    ``LLMErrorCode``, enforced by the table's CHECK.
+    """
+    cutoff = func.clock_timestamp() - timedelta(seconds=min_interval_s)
+    result = db.execute(
+        update(UserLLMSettings)
+        .where(
+            UserLLMSettings.id == config_id,
+            or_(
+                UserLLMSettings.last_error_at.is_(None),
+                UserLLMSettings.last_error_at < cutoff,
+                UserLLMSettings.last_error_code.is_distinct_from(code),
+            ),
+        )
+        .values(
+            last_error_at=func.clock_timestamp(),
+            last_error_code=code,
+            updated_at=UserLLMSettings.updated_at,
+        )
+    )
+    return bool(cast(CursorResult[Any], result).rowcount)

@@ -86,7 +86,7 @@ class TestSummaryNotificationTerminus:
             order.append(f"notify:{progress}")
             return True
 
-        def record_probe(user_id):
+        def record_probe(user_id, task=None):
             order.append("probe")
             return None
 

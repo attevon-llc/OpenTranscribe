@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+from app.core.enums import LLMTask
 from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.core.task_config import TaskRecoveryConfig
 from app.models.media import FileStatus
@@ -92,9 +93,13 @@ class TaskDetectionPostTranscriptionMixin:
         # LLM_PROVIDER set?") flags every file on every sweep while each dispatched
         # task finds no usable provider and skips.
         unique_user_ids = {c.user_id for c in candidates}
-        llm_configured_by_user: dict[int, bool] = {}
-        for uid in unique_user_ids:
-            llm_configured_by_user[uid] = LLMService.is_configured_for_user(db, uid)
+        # Each LLM step is asked for its own task: a user may route summaries and topics to
+        # different connections, and one of them can be unusable while the other works.
+        llm_configured: dict[tuple[int, LLMTask], bool] = {
+            (uid, task): LLMService.is_configured_for_user(db, uid, task=task)
+            for uid in unique_user_ids
+            for task in (LLMTask.SUMMARY, LLMTask.TOPICS, LLMTask.SPEAKER_SUGGESTIONS)
+        }
 
         # A user who switched an automatic AI step off (issue #1148) must not have it
         # re-queued by this sweep: it would silently override the choice, and because the
@@ -212,22 +217,24 @@ class TaskDetectionPostTranscriptionMixin:
             if len(results) >= batch_size:
                 break
 
-            llm_ok = llm_configured_by_user.get(c.user_id, False)
+            summary_ok = llm_configured.get((c.user_id, LLMTask.SUMMARY), False)
+            topics_ok = llm_configured.get((c.user_id, LLMTask.TOPICS), False)
+            speakers_ok = llm_configured.get((c.user_id, LLMTask.SPEAKER_SUGGESTIONS), False)
 
             missing_summary = (
-                llm_ok
+                summary_ok
                 and c.summary_status in (None, "pending", "failed")
                 and (c.id, "summarization") not in recently_attempted
             )
             auto_llm = auto_llm_by_user[c.user_id]
             missing_topics = (
-                llm_ok
+                topics_ok
                 and auto_llm.topic_extraction
                 and c.id not in files_with_topics
                 and (c.id, "topic_extraction") not in recently_attempted
             )
             missing_speaker_id = (
-                llm_ok
+                speakers_ok
                 and auto_llm.speaker_identification
                 and c.id not in files_with_speaker_id
                 and (c.id, "speaker_identification") not in recently_attempted
@@ -257,7 +264,7 @@ class TaskDetectionPostTranscriptionMixin:
                         missing_speaker_id=missing_speaker_id,
                         missing_analytics=missing_analytics,
                         missing_search_indexing=missing_search_indexing,
-                        llm_configured=llm_ok,
+                        llm_configured=summary_ok or topics_ok or speakers_ok,
                     )
                 )
 

@@ -299,7 +299,7 @@ def test_backup_status_skips_the_probe_when_opensearch_is_excluded(
 # for the whole outbound round trip. /llm/status is polled by every open SPA tab.
 # --------------------------------------------------------------------------- #
 def _observing_llm_check(tracker: TrackedRequestSession, available: bool):
-    async def _is_llm_available(user_id=None):
+    async def _is_llm_available(user_id=None, task=None):
         tracker.observe("llm_health_check")
         return available
 
@@ -325,7 +325,9 @@ def test_llm_status_dials_the_provider_outside_the_transaction(
 
     monkeypatch.setattr(status_ep, "is_llm_available", _observing_llm_check(tracked_db, True))
     monkeypatch.setattr(
-        status_ep.LLMService, "create_from_settings", lambda user_id=None: _FakeLLMForStatus()
+        status_ep.LLMService,
+        "create_from_settings",
+        lambda user_id=None, task=None: _FakeLLMForStatus(),
     )
 
     result = asyncio.run(status_ep.get_llm_status(current_user=normal_user, db=tracked_db))

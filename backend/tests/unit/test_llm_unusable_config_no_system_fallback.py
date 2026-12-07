@@ -32,6 +32,7 @@ def _pointer(value: str | None) -> Mock:
 
 def _config(**over) -> Mock:
     row = Mock()
+    row.id = 7
     row.provider = "ollama"
     row.model_name = "llama3"
     row.api_key = None

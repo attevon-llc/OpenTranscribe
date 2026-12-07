@@ -57,6 +57,7 @@ def record_unscoped_call(
     call: llm_usage.CallUsage,
     success: bool,
     local: Callable[[], bool],
+    config_id: int | None = None,
 ) -> None:
     """Write one event for a settled call that has no open usage run. Never raises."""
     if llm_usage._current_run.get() is not None:
@@ -79,6 +80,7 @@ def record_unscoped_call(
                 unit=llm_usage.UNIT_TOKENS,
                 user_id=user_id,
                 organization_id=organization_id,
+                llm_config_id=config_id,
                 idempotency_key=f"llm-call:{uuid.uuid4().hex}",
                 metadata={
                     "provider": provider,

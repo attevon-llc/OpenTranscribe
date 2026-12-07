@@ -52,6 +52,8 @@ def events(monkeypatch) -> list[str]:
     )
     monkeypatch.setattr(llm_settings, "count_own_llm_configs", _recorder("db.count", 2))
     monkeypatch.setattr(llm_settings, "_set_active_configuration", _recorder("db.set_active"))
+    # The derived card fields are read after the crypto and are not what this test orders.
+    monkeypatch.setattr(llm_settings, "_public_view", lambda _db, _viewer, config: config)
     return recorded
 
 

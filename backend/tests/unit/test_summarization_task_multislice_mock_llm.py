@@ -134,7 +134,7 @@ def world(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url
         """A fresh real service per call, as the task's availability probe closes the one it gets."""
 
         @staticmethod
-        def create_from_user_settings(user_id):
+        def create_from_user_settings(user_id, task=None):
             return _service(mock_llm_url, state.model)
 
         @staticmethod

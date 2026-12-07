@@ -389,6 +389,7 @@ impl AsrSession for FloodSession {
             start: 0.0,
             end: 0.1,
             conf: 1.0,
+            speaker: None,
         };
         for i in 0..64 {
             let e = ServerEvent::Final {
@@ -563,6 +564,7 @@ impl AsrSession for OneFinalSession {
             start,
             end,
             conf: 0.9,
+            speaker: None,
         };
         self.0.emit(
             ServerEvent::Final {

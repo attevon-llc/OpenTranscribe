@@ -136,6 +136,11 @@ pub struct Word {
     pub end: f64,
     /// Confidence 0–1.
     pub conf: f32,
+    /// Generic speaker number, on a `final` word whose time the diarizer has settled (the turn
+    /// it overlaps most, the batch assembly's rule); absent otherwise, and then the client takes
+    /// the word's speaker from the `turn` events.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaker: Option<u32>,
 }
 
 /// How the session's ASR commits words.

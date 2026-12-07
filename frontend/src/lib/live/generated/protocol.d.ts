@@ -392,6 +392,12 @@ export interface Word {
    */
   end: number;
   /**
+   * Generic speaker number, on a `final` word whose time the diarizer has settled (the turn
+   * it overlaps most, the batch assembly's rule); absent otherwise, and then the client takes
+   * the word's speaker from the `turn` events.
+   */
+  speaker?: number | null;
+  /**
    * Start, session seconds.
    */
   start: number;

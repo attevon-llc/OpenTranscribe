@@ -8,7 +8,8 @@
 //! - [`slots`]: sequence slots, the one count of live capacity; a session that finds none is
 //!   refused at once, never queued behind batch work;
 //! - [`ring`], [`clock`], [`sink`]: the PCM ring, session time and the clock offset, and the
-//!   bounded outbound event channel;
+//!   bounded outbound event channel; [`segments`] (with `word_speakers`): the final segments,
+//!   each word with its speaker by the batch assembly's overlap rule;
 //! - [`diar`]: online diarization, diart's method on the speakrs models (L4-C);
 //! - [`voiceprint`]: the host voiceprint index, its sync with the API and the live speaker
 //!   matcher (L4-G1);
@@ -40,4 +41,5 @@ pub mod slots;
 #[cfg(feature = "test-support")]
 pub mod testing;
 pub mod voiceprint;
+mod word_speakers;
 pub mod ws;

@@ -688,7 +688,7 @@ impl<'a> Running<'a> {
             return;
         }
         if self.unstored.is_none() {
-            let segments = self.sink.take_checkpoint();
+            let segments = self.sink.take_checkpoint(self.now());
             if segments.is_empty() {
                 return;
             }

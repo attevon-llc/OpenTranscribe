@@ -105,12 +105,15 @@ struct SlotState {
 }
 
 impl SlotState {
-    /// Emits `events` at the newest window's time and publishes the centroids.
+    /// Emits `events` at the newest window's time, then how far the turns are final (so a
+    /// word is never labelled before the turns covering it are in), and publishes the
+    /// centroids.
     fn publish(&self, events: Vec<crate::protocol::ServerEvent>) {
         let at = self.stream.at();
         for e in events {
             self.sink.emit(e, at);
         }
+        self.sink.diarized_to(self.stream.settled());
         self.feed.publish(at, self.stream.centroids());
     }
 }
@@ -396,6 +399,8 @@ impl LiveDiarizer for OnlineDiarizer {
     fn open(&self, cfg: &DiarSessionCfg) -> Box<dyn DiarSession> {
         let e = &self.engine;
         let id = e.next_id.fetch_add(1, Ordering::Relaxed);
+        // Words wait for this session's turns from the start (`EventSink::diarized_to`).
+        cfg.sink.diarized_to(0.0);
         let slot = Arc::new(Slot {
             heard: AtomicU64::new(0),
             state: Mutex::new(SlotState {
@@ -432,6 +437,8 @@ impl DiarSession for OnlineSession {
             state.stopped = true;
             let events = state.stream.finish();
             state.publish(events);
+            // Every turn is confirmed: the rest of the session is settled.
+            state.sink.diarized_to(f64::INFINITY);
         }
         drop(state);
         self.engine.remove(self.id);

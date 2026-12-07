@@ -7,21 +7,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { ProviderDefaults, UserLLMSettings } from '$lib/api/llmSettings';
 
-const api = vi.hoisted(() => ({
-  getLocalEndpoints: vi.fn(),
-  getBedrockServerCredentials: vi.fn(),
-  createSettings: vi.fn(),
-  updateSettings: vi.fn(),
-  testConnection: vi.fn(),
-}));
-
-vi.mock('../../lib/api/llmSettings', async () => {
-  const actual = await vi.importActual<typeof import('../../lib/api/llmSettings')>(
-    '../../lib/api/llmSettings'
-  );
-  return { ...actual, LLMSettingsApi: { ...actual.LLMSettingsApi, ...api } };
-});
-
 vi.mock('../../stores/toast', () => ({
   toastStore: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
@@ -42,6 +27,11 @@ vi.mock('$stores/locale', () => ({
 
 import LLMConfigModal from './LLMConfigModal.svelte';
 import { LLMSettingsApi } from '$lib/api/llmSettings';
+
+const api = {
+  updateSettings: vi.spyOn(LLMSettingsApi, 'updateSettings'),
+  testConnection: vi.spyOn(LLMSettingsApi, 'testConnection'),
+};
 
 const OPENAI: ProviderDefaults = {
   provider: 'openai',
@@ -78,7 +68,10 @@ function renderEdit() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.getLocalEndpoints.mockResolvedValue({ endpoints: [], private_endpoints_allowed: true });
+  vi.spyOn(LLMSettingsApi, 'getLocalEndpoints').mockResolvedValue({
+    endpoints: [],
+    private_endpoints_allowed: true,
+  });
 });
 
 describe('write-only API key', () => {
@@ -107,18 +100,18 @@ describe('write-only API key', () => {
   });
 
   it('saving without replacing sends no api_key', async () => {
-    api.updateSettings.mockResolvedValue({ uuid: 'cfg-1' });
+    api.updateSettings.mockResolvedValue({ uuid: 'cfg-1' } as never);
     renderEdit();
     await fireEvent.input(await screen.findByLabelText('llm.configName'), {
       target: { value: 'Renamed' },
     });
     await fireEvent.click(screen.getByRole('button', { name: /llm\.updateConfiguration/ }));
     await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
-    expect(api.updateSettings.mock.calls[0][1]).not.toHaveProperty('api_key');
+    expect(api.updateSettings.mock.lastCall?.[1]).not.toHaveProperty('api_key');
   });
 
   it('a replaced key is sent', async () => {
-    api.updateSettings.mockResolvedValue({ uuid: 'cfg-1' });
+    api.updateSettings.mockResolvedValue({ uuid: 'cfg-1' } as never);
     renderEdit();
     await fireEvent.click(await screen.findByRole('button', { name: 'llm.replaceApiKey' }));
     await fireEvent.input(document.getElementById('api-key') as HTMLInputElement, {
@@ -126,16 +119,16 @@ describe('write-only API key', () => {
     });
     await fireEvent.click(screen.getByRole('button', { name: /llm\.updateConfiguration/ }));
     await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
-    expect(api.updateSettings.mock.calls[0][1]).toMatchObject({ api_key: 'sk-new' });
+    expect(api.updateSettings.mock.lastCall?.[1]).toMatchObject({ api_key: 'sk-new' });
   });
 
   it('the connection test uses the stored key through config_id', async () => {
-    api.testConnection.mockResolvedValue({ success: true, message: 'ok' });
+    api.testConnection.mockResolvedValue({ success: true, message: 'ok' } as never);
     renderEdit();
     await fireEvent.click(await screen.findByRole('button', { name: /llm\.testConnection/ }));
     await waitFor(() => expect(api.testConnection).toHaveBeenCalled());
-    const body = api.testConnection.mock.calls[0][0];
-    expect(body.config_id).toBe('cfg-1');
-    expect(body.api_key).toBeUndefined();
+    const body = api.testConnection.mock.lastCall?.[0];
+    expect(body?.config_id).toBe('cfg-1');
+    expect(body?.api_key).toBeUndefined();
   });
 });

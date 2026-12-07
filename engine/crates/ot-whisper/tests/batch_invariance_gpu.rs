@@ -15,6 +15,10 @@
 //! - `kernels`: layer norm, add-layer-norm and the encoder attention, per row or window.
 //! - `encoder`: a window's cross K/V alone and inside batches of 2 to 16 at every position.
 //! - `mel`: a window's features alone and in batches, from device pages and from host windows.
+//! - `int8` (feature `int8`, turbo's INT8 export, `OT_WHISPER_TURBO_I8_DIR`): each W8A8 product
+//!   of one window equals its host emulation (`ot_whisper::quant::linear_w8a8`) bit for bit and
+//!   the same window inside batches of 2, 5 and 8, and the INT8 encoder pass is batch-invariant
+//!   as the FP16 one (OD-1, quantization plan section 5.4).
 //! - `lanes`: windows decoded alone and together, in reversed and rotated orders and in a lane
 //!   that refills, in the decode lane (beam 5 and greedy, with word alignment) and in the
 //!   language-detection lane: tokens, scores and alignment matrices.
@@ -400,23 +404,38 @@ fn the_encoder_pass_is_batch_invariant() -> ProbeResult {
     };
     let weights = turbo()?;
     let model = model(&runtime, &weights, None)?;
-    let recording = Recording::load(WINDOWS, weights.manifest().tokens.no_timestamps)?;
+    encoder_identity(
+        &runtime,
+        &model,
+        weights.manifest().tokens.no_timestamps,
+        "encoder",
+    )
+}
+
+/// A window's cross K/V alone against the same window inside batches, on `model`.
+fn encoder_identity(
+    runtime: &WhisperRuntime,
+    model: &DeviceModel<'_>,
+    no_timestamps: u32,
+    label: &'static str,
+) -> ProbeResult {
+    let recording = Recording::load(WINDOWS, no_timestamps)?;
     let n_mels = model.dims().num_mel_bins;
     let inputs: Vec<WindowSource> = (0..WINDOWS)
         .map(|i| Ok(recording.features(i, n_mels)?.into()))
         .collect::<ProbeResult<_>>()?;
     let layout = XkvLayout::new(&model.dims(), WINDOWS);
-    let mut slots = CrossSlots::new(&runtime, layout)?;
-    let mut encoder = DeviceEncoder::new(&model, WINDOWS)?;
+    let mut slots = CrossSlots::new(runtime, layout)?;
+    let mut encoder = DeviceEncoder::new(model, WINDOWS)?;
     let stream = runtime.stream();
     let per = layout.slot_elements();
     let slot_bits = |slots: &CrossSlots, slot: usize| -> ProbeResult<Vec<u16>> {
         Ok(stream.clone_dtoh(&slots.kv.slice(slot * per..(slot + 1) * per))?)
     };
-    let mut report = Report::new("encoder");
+    let mut report = Report::new(label);
     let mut rng = Rng::new(5);
     for target in [0usize, 5] {
-        encoder.encode(&model, &[&inputs[target]], &[0], &mut slots)?;
+        encoder.encode(model, &[&inputs[target]], &[0], &mut slots)?;
         let alone = slot_bits(&slots, 0)?;
         for batch in [2usize, 4, 8, 16] {
             for position in [0, batch / 2, batch - 1] {
@@ -429,7 +448,7 @@ fn the_encoder_pass_is_batch_invariant() -> ProbeResult {
                 others.insert(position, target);
                 let batch_inputs: Vec<&WindowSource> = others.iter().map(|w| &inputs[*w]).collect();
                 let slot_ids: Vec<usize> = (0..batch).collect();
-                encoder.encode(&model, &batch_inputs, &slot_ids, &mut slots)?;
+                encoder.encode(model, &batch_inputs, &slot_ids, &mut slots)?;
                 report.bits(
                     || format!("cross K/V of window {target} at position {position} of a batch of {batch} vs alone"),
                     &slot_bits(&slots, position)?,
@@ -439,6 +458,111 @@ fn the_encoder_pass_is_batch_invariant() -> ProbeResult {
         }
     }
     report.finish()
+}
+
+/// Each W8A8 encoder product of layer 0 and the last layer: window 0 equals its host emulation
+/// (first 16 rows, all outputs; the INT32 sums are exact, so equality is bit for bit) and
+/// window `j` of batches of 2, 5 and 8 windows equals window `j` alone.
+#[cfg(feature = "int8")]
+#[test]
+fn int8_products_equal_their_emulation_whatever_the_batch() -> ProbeResult {
+    use ot_whisper::cuda::gemm::{Int8Layer, Int8Scratch};
+
+    let _card = one_at_a_time();
+    let Some(runtime) = card()? else {
+        return Ok(());
+    };
+    let weights = bi_support::turbo_i8()?;
+    let model = model(&runtime, &weights, None)?;
+    let dims = model.dims();
+    let positions = dims.max_source_positions;
+    let stream = runtime.stream();
+    let mut report = Report::new("int8 products");
+    let mut rng = Rng::new(11);
+    let multiples = [1usize, 2, 5, 8];
+    let most = 8;
+    let mut scratch = Int8Scratch::new(
+        stream,
+        most * positions,
+        dims.encoder_ffn_dim,
+        dims.encoder_ffn_dim,
+    )?;
+    for layer in [0, dims.encoder_layers - 1] {
+        for p in [part::QKV_W, part::OUT_W, part::FC1_W, part::FC2_W] {
+            let name = layout::enc(layer, p);
+            let w = model
+                .weights()
+                .int8(&name)
+                .ok_or_else(|| format!("{name} is not INT8 in the INT8 export"))?;
+            let b_name = format!("{}.b", name.strip_suffix(".w").unwrap_or(&name));
+            let b = model.weights().get(&b_name)?;
+            let (n, k) = (w.scale.len(), w.q.len() / w.scale.len());
+            let host_x = rng.f16s(most * positions * k, 0.5);
+            let x = stream.clone_htod(&host_x)?;
+            let (q, sw) = (w.q.as_view(), w.scale.as_view());
+            let layer8 = Int8Layer {
+                w: &q,
+                sw: &sw,
+                b: &b,
+            };
+            let mut run = |rows: usize, from: usize| -> ProbeResult<Vec<u16>> {
+                let mut y = stream.alloc_zeros::<u16>(rows * n)?;
+                let xs = x.slice(from * k..(from + rows) * k);
+                model.linear_w8a8(
+                    (Site::Encoder, rows),
+                    (&xs, &mut y.as_view_mut()),
+                    layer8,
+                    &mut scratch,
+                )?;
+                download(&model, &y)
+            };
+            let alone: Vec<Vec<u16>> = (0..most)
+                .map(|j| run(positions, j * positions))
+                .collect::<ProbeResult<_>>()?;
+            let emulated = ot_whisper::quant::linear_w8a8(
+                &host_x[..16 * k],
+                16,
+                &stream.clone_dtoh(&w.q)?,
+                &stream.clone_dtoh(&w.scale)?,
+                &stream.clone_dtoh(&b)?,
+            );
+            report.bits(
+                || format!("{name} [{n}x{k}] window 0, 16 rows vs the host emulation"),
+                &alone[0][..16 * n],
+                &emulated,
+            );
+            for count in multiples {
+                let batch = run(count * positions, 0)?;
+                for (j, want) in alone.iter().enumerate().take(count) {
+                    report.bits(
+                        || format!("{name} [{n}x{k}] window {j} of {count} vs alone"),
+                        &batch[j * positions * n..(j + 1) * positions * n],
+                        want,
+                    );
+                }
+            }
+        }
+    }
+    report.finish()
+}
+
+/// The INT8 encoder pass: a window's cross K/V alone equals the same window at every position
+/// of batches of 2, 4, 8 and 16 (in chunks of `INT8_CHUNK_WINDOWS` windows).
+#[cfg(feature = "int8")]
+#[test]
+fn the_int8_encoder_pass_is_batch_invariant() -> ProbeResult {
+    let _card = one_at_a_time();
+    let Some(runtime) = card()? else {
+        return Ok(());
+    };
+    let weights = bi_support::turbo_i8()?;
+    let model = model(&runtime, &weights, None)?;
+    encoder_identity(
+        &runtime,
+        &model,
+        weights.manifest().tokens.no_timestamps,
+        "int8 encoder",
+    )
 }
 
 /// PCM pages on the device, as the engine's arena holds them.

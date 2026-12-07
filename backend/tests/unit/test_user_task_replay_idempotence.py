@@ -529,7 +529,7 @@ def test_the_speaker_labeling_workflow_run_twice_changes_nothing_the_second_time
     assert snapshot() == after_first
 
 
-def _placeholder(**over):
+def placeholder(**over):
     from app.models.media import FileStatus
 
     meta = {"from_playlist": True, "playlist_id": "PL1"}
@@ -543,7 +543,7 @@ def test_a_replayed_playlist_adopts_placeholders_it_never_dispatched():
     from app.services.media_download_playlist import _is_unstarted_playlist_placeholder
 
     info = {"playlist_id": "PL1"}
-    assert _is_unstarted_playlist_placeholder(_placeholder(), info)
+    assert _is_unstarted_playlist_placeholder(placeholder(), info)
 
 
 def test_a_replayed_playlist_leaves_dispatched_or_foreign_placeholders_alone():
@@ -552,11 +552,11 @@ def test_a_replayed_playlist_leaves_dispatched_or_foreign_placeholders_alone():
 
     info = {"playlist_id": "PL1"}
     assert not _is_unstarted_playlist_placeholder(
-        _placeholder(meta={"download_dispatched": True}), info
+        placeholder(meta={"download_dispatched": True}), info
     )
-    assert not _is_unstarted_playlist_placeholder(_placeholder(status=FileStatus.DOWNLOADING), info)
-    assert not _is_unstarted_playlist_placeholder(_placeholder(meta={"playlist_id": "PL2"}), info)
-    assert not _is_unstarted_playlist_placeholder(_placeholder(meta={"from_playlist": False}), info)
+    assert not _is_unstarted_playlist_placeholder(placeholder(status=FileStatus.DOWNLOADING), info)
+    assert not _is_unstarted_playlist_placeholder(placeholder(meta={"playlist_id": "PL2"}), info)
+    assert not _is_unstarted_playlist_placeholder(placeholder(meta={"from_playlist": False}), info)
 
 
 def _dispatch_with(monkeypatch, *, claimed: bool) -> tuple[bool, list[str], list[Any]]:

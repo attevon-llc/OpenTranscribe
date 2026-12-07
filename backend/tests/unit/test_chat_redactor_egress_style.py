@@ -5,7 +5,7 @@ markup via CSS and reveals it on hover for an authorized viewer, and
 ``first_letter`` deliberately shows one character so a reader can recognize
 what was hidden without full disclosure. Both are correct for a display
 surface and both are a LEAK when the "surface" is a prompt sent to a remote
-LLM provider: ``redaction/spans.py::_placeholder`` embeds the ORIGINAL,
+LLM provider: ``redaction/spans.py::placeholder`` embeds the ORIGINAL,
 UNMASKED text inside the ``blur`` markup, and ``chat/redactor.py`` used to
 pass ``cfg.style`` straight through to ``RedactionService.mask_segment`` on
 every egress path — so a user who set their redaction style to ``blur``

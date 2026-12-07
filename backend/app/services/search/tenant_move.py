@@ -51,6 +51,7 @@ from app.services.search.chunk_rebuild_run import RUN_KIND_TENANT_MOVE
 from app.services.search.chunk_rebuild_run import RebuildConflictError
 from app.services.search.chunk_rebuild_run import RebuildRun
 from app.services.search.chunk_rebuild_run import RebuildState
+from app.services.search.chunking_provenance import current_chunking
 from app.services.search.space_routing import resolve
 from app.services.search.space_routing import target_family
 from app.services.search.tenant_scope import org_filter_clauses
@@ -198,6 +199,7 @@ def begin_move(request: MoveRequest) -> RebuildRun:
         organization_id=org,
         source_space_id=tenant.space_id,
         target_space_id=target_space.id,
+        chunking=current_chunking(),
     )
     # The durable INSERT is the claim (one slot, one open move per tenant), taken before the
     # tenant is marked pending.

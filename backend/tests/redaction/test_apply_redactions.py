@@ -14,8 +14,8 @@ import pytest
 
 from app.services.redaction.detectors import wordlist
 from app.services.redaction.spans import RedactionSpan
-from app.services.redaction.spans import _placeholder
 from app.services.redaction.spans import apply_redactions
+from app.services.redaction.spans import placeholder
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "redaction"
 
@@ -132,7 +132,7 @@ def test_overlap_priority():
 # Edge behaviour the golden fixture structurally cannot reach.
 #
 # `run-mutation-tests.sh --module spans` reported 19 surviving mutants in
-# ``apply_redactions`` and 2 in ``_placeholder`` (issue #431): mutmut edited a line,
+# ``apply_redactions`` and 2 in ``placeholder`` (issue #431): mutmut edited a line,
 # re-ran this file, and nothing failed. The golden fixture kills every INTERIOR mutant
 # and none of the edge ones, because it contains no span at character 0, no degenerate
 # or out-of-range span, no malformed cached span, no call that omits
@@ -274,7 +274,7 @@ def test_omitting_enabled_categories_masks_every_registered_category():
 
 
 class TestPlaceholderRendering:
-    """``_placeholder`` builds the visible label. Tested directly for the one branch
+    """``placeholder`` builds the visible label. Tested directly for the one branch
     ``apply_redactions`` cannot reach — which is itself the finding."""
 
     def test_a_single_character_span_yields_exactly_one_asterisk(self):
@@ -294,7 +294,7 @@ class TestPlaceholderRendering:
         """Kills the mutant that rewrites the empty-original guard's return value.
 
         This branch is UNREACHABLE through ``apply_redactions`` — the ``end <= start``
-        filter drops zero-width spans before ``_placeholder`` sees one — so it is
+        filter drops zero-width spans before ``placeholder`` sees one — so it is
         defensive code protecting ``original[0]`` from IndexError. It is pinned rather
         than deleted because the guard is one line and the alternative, if that filter
         is ever relaxed, is a 500 on a transcript read. What must never happen is the
@@ -302,4 +302,4 @@ class TestPlaceholderRendering:
         """
         empty = RedactionSpan(char_start=2, char_end=2, category="pii", entity_type="NAME")
 
-        assert _placeholder("hello", empty, "first_letter") == "*"
+        assert placeholder("hello", empty, "first_letter") == "*"

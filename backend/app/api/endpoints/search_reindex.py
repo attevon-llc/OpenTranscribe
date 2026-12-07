@@ -341,6 +341,26 @@ def trigger_reembed_degraded(
     }
 
 
+def _chunking_report() -> dict[str, Any]:
+    """The chunking in force and what the live index was built with (#1384).
+
+    A run history that cannot be read is "not recorded", never "unchanged": the report then
+    claims no difference.
+    """
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.services.search import chunk_rebuild_run as runs
+    from app.services.search.chunking_provenance import chunking_report
+    from app.services.search.chunking_provenance import current_chunking
+
+    try:
+        recent = runs.recent_runs(10)
+    except SQLAlchemyError:
+        logger.warning("Could not read the search index run history", exc_info=True)
+        recent = []
+    return chunking_report(current_chunking(), recent)
+
+
 @router.get("/reindex/status")
 def reindex_status(
     ctx: RequestContext = Depends(get_current_context),
@@ -413,6 +433,7 @@ def reindex_status(
     current_model, current_dimension = get_search_embedding_settings()
 
     return {
+        "chunking": _chunking_report(),
         "total_files": total_files,
         "indexed_files": indexed_files,
         "pending_files": max(0, total_files - indexed_files),

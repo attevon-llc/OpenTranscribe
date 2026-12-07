@@ -141,6 +141,12 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   status.
 - **Release rehearsals** — `release-tests/`: `test-fresh-install.sh`, `test-upgrade.sh`, `test-lite-mode.sh`, `test-cold-model-download.sh`. Scenarios, phases, guardrails, the `set -e` trap and the harness self-tests: `scripts/release-tests/CLAUDE.md`.
 - **Cutting a release** — `release.sh` is the ONLY entry point; never hand-run `git tag` / `docker push` / `gh release`. Stage contracts, the ledger, criteria wiring and overrides: `scripts/release/CLAUDE.md`.
+- **Security scan fails closed (E-6, #795)** — `security-scan.sh` runs each scanner as the left side of `|| rc=$?`, where `set -e` is
+  inert, so every scanner call is checked by hand: `scan_trivy` (`lib/scan-trivy.sh`), `scan_grype` and `generate_sbom` delete the previous report
+  first, return `EXIT_COULD_NOT_SCAN` (2) when the tool fails, and read counts only through `lib/scan-verdict.sh`'s
+  `scan_report_count` (a missing, empty or wrong-shaped report is 2, never a clean 0). The stage collector scores a tool status of
+  0 clean, 1 findings, anything else could-not-scan. Self-test: the "scanner that failed" section of
+  `scripts/tests/test-scan-not-a-pass.sh` (stubbed scanners, no Docker).
 - **Install-path gate** — `verify-install-paths.sh` (issue #683): the only check that compares the scripts at the tip against the published releases. Details: `scripts/release/CLAUDE.md`.
 - **Image hygiene** — `check-image-hygiene.sh <image>...` (exit 0 clean / 1 found / 2 could not
   check). Reads the image via `docker create --pull never` + `docker export | tar -t` (never runs

@@ -252,9 +252,7 @@ def test_only_the_first_delivery_of_a_claimed_download_starts(monkeypatch):
 # --- against Postgres (run in the full test wave) ------------------------------------------
 
 
-def _placeholder(
-    db_session: Any, user: Any, *, status: FileStatus = FileStatus.QUEUED
-) -> MediaFile:
+def placeholder(db_session: Any, user: Any, *, status: FileStatus = FileStatus.QUEUED) -> MediaFile:
     mf = MediaFile(
         uuid=uuid_module.uuid4(),
         user_id=user.id,
@@ -285,10 +283,10 @@ def test_a_stranded_claim_is_recovered_exactly_once(db_session, normal_user, sen
     from app.services.task_detection_service import task_detection_service
 
     grace = task_detection_service.config.PLAYLIST_DISPATCH_GRACE_SECONDS
-    stranded = _placeholder(db_session, normal_user)
-    fresh = _placeholder(db_session, normal_user)
-    started = _placeholder(db_session, normal_user)
-    downloading = _placeholder(db_session, normal_user)
+    stranded = placeholder(db_session, normal_user)
+    fresh = placeholder(db_session, normal_user)
+    started = placeholder(db_session, normal_user)
+    downloading = placeholder(db_session, normal_user)
     for mf in (stranded, fresh, started, downloading):
         assert mpp._dispatch_playlist_video_task(mf, normal_user.id, db_session)
     claimed_ids = {call["args"][2]: call["task_id"] for call in sent}
@@ -311,7 +309,7 @@ def test_a_stranded_claim_is_recovered_exactly_once(db_session, normal_user, sen
 
 
 def test_two_deliveries_of_one_claimed_download_start_once(db_session, normal_user, sent):
-    mf = _placeholder(db_session, normal_user)
+    mf = placeholder(db_session, normal_user)
     assert mpp._dispatch_playlist_video_task(mf, normal_user.id, db_session)
     db_session.refresh(mf)
     request = _request(sent[0]["task_id"])
@@ -331,7 +329,7 @@ def test_a_started_claim_lost_before_downloading_is_resent_once_under_a_new_id(
     from app.services.task_detection_service import task_detection_service
 
     grace = task_detection_service.config.PLAYLIST_DISPATCH_GRACE_SECONDS
-    lost, live, just_started = (_placeholder(db_session, normal_user) for _ in range(3))
+    lost, live, just_started = (placeholder(db_session, normal_user) for _ in range(3))
     for mf in (lost, live, just_started):
         assert mpp._dispatch_playlist_video_task(mf, normal_user.id, db_session)
     claimed_ids = {call["args"][2]: call["task_id"] for call in sent}

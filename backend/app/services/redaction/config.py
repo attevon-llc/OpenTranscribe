@@ -296,7 +296,7 @@ def resolve_effective_config(
 #: Every style, most→least protective for an EGRESS decision (never for display —
 #: see the docstring on :func:`_stricter_style`). ``blur`` is deliberately LAST: it
 #: embeds the ORIGINAL, unmasked text in an HTML attribute for the UI's
-#: reveal-on-hover affordance (``spans.py::_placeholder``), so it is strictly less
+#: reveal-on-hover affordance (``spans.py::placeholder``), so it is strictly less
 #: protective than doing nothing category-wise wrong — it is a display style that
 #: must never be allowed to win a strictest-wins union.
 _STYLE_STRICTNESS: dict[str, int] = {"label": 3, "asterisks": 2, "first_letter": 1, "blur": 0}

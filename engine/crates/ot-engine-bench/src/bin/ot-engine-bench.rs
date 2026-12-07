@@ -1,5 +1,6 @@
 //! `ot-engine-bench`: tools that drive the engine's configuration and load.
 //!
+//! - `cell`: one engine start, one load mix, one measurement (what `tune` runs per candidate).
 //! - `load`: play a load mix against a running engine and write a latency report.
 //! - `tune`: search the batching knobs of a profile under a load mix and write a proposed
 //!   profile and a tuning report.
@@ -10,6 +11,7 @@
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use ot_engine_bench::cell::cli::{CellArgs, run_cell};
 use ot_engine_bench::load::cli::{self as load_cli, LoadCommand};
 use ot_engine_bench::tune::cli::{self, TuneArgs};
 
@@ -22,6 +24,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Start an engine on a candidate configuration, play a mix, write one `ot-tune-cell/v1`.
+    Cell(Box<CellArgs>),
     /// Play a load mix (batch jobs over gRPC, live streams over WebSocket) against an engine.
     #[command(subcommand)]
     Load(LoadCommand),
@@ -31,6 +35,7 @@ enum Command {
 
 fn main() -> ExitCode {
     match Cli::parse().command {
+        Command::Cell(args) => run_cell(&args),
         Command::Load(cmd) => load_cli::run(&cmd),
         Command::Tune(args) => cli::run(
             &args,

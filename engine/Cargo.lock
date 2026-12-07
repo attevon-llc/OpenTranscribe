@@ -2430,6 +2430,7 @@ dependencies = [
  "futures-util",
  "hdrhistogram",
  "hound",
+ "nvml-wrapper",
  "ot-engine-config",
  "ot-engine-proto",
  "prost",

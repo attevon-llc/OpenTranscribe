@@ -37,6 +37,8 @@ ed25519-dalek.workspace = true
 futures-util.workspace = true
 hdrhistogram.workspace = true
 hound.workspace = true
+# The card's memory.used, loaded at run time: https://docs.rs/nvml-wrapper/0.13.0/nvml_wrapper/
+nvml-wrapper.workspace = true
 ot-engine-config.workspace = true
 # The wire contract the batch side of the load generator speaks (generated types, no logic).
 ot-engine-proto.workspace = true

@@ -8,6 +8,7 @@
 //! - [`pacer`]: the real-time frame clock; absolute deadlines, so a late frame never shifts the
 //!   next one.
 //! - [`protocol`]: the client side of the wire format (`start`, `clock`, the 20-byte audio header).
+//! - [`cell`]: the tuner's cell runner (`ot-engine-bench cell`).
 //! - [`client`]: one simulated stream, end to end.
 //! - [`mint`]: the session token, from a local test key or from the application's API.
 //! - [`mint_args`]: the flags that choose a token source, shared by the binaries.
@@ -22,6 +23,7 @@
 //! and are then replaced by its `protocol` module (a drift test against `live.schema.json` takes
 //! over; see the lane report).
 
+pub mod cell;
 pub mod client;
 pub mod fake_batch;
 pub mod fake_engine;

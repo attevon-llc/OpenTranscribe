@@ -47,7 +47,7 @@ describe('PlayerStatusOverlay', () => {
     expect(container.textContent).not.toContain('videoPlayer.preparingPlaybackLong');
   });
 
-  it('offers a retry for busy and a download link for unavailable', async () => {
+  it('offers a retry for busy and the original download for unavailable', async () => {
     const onRetry = vi.fn();
     const busy = render(PlayerStatusOverlay, {
       props: { status: 'busy' },
@@ -57,9 +57,12 @@ describe('PlayerStatusOverlay', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
     busy.unmount();
 
+    const onDownload = vi.fn();
     const gone = render(PlayerStatusOverlay, {
-      props: { status: 'unavailable', downloadHref: '/dl' },
+      props: { status: 'unavailable' },
+      events: { download: onDownload },
     });
-    expect(gone.getByRole('link').getAttribute('href')).toBe('/dl');
+    await fireEvent.click(gone.getByRole('button', { name: 'videoPlayer.downloadOriginal' }));
+    expect(onDownload).toHaveBeenCalledTimes(1);
   });
 });

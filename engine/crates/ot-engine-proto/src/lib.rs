@@ -68,6 +68,7 @@ pub const FEATURES: &[&str] = &[
     "media.redact",
     "media.rendition",
     "media.thumbnail",
+    "playback.v1",
     "result.chunked",
     "result.waveform",
     "speakers.cluster",

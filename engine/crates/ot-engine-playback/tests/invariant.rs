@@ -17,6 +17,16 @@
 //! sandbox, as the engine runs it; only the fixtures and the final decode check run ffmpeg directly. The binary comes from `OT_ENGINE_TEST_FFMPEG` (default
 //! `/opt/ffmpeg/bin/ffmpeg`, the image's), as in `ot-engine-audio`'s tests; a missing binary
 //! fails the test rather than skipping it.
+//!
+//! The GPU leg runs the same check for each card pipeline (`PlaybackPipeline`) the GPU ffmpeg
+//! can run, in the sandbox's GPU profile, only with `OT_PLAYBACK_REQUIRE_GPU=1`, and then it
+//! fails rather than skips without NVENC; it refuses a `CUDA_VISIBLE_DEVICES` that names GPU 0.
+//! Its jobs run `OT_ENGINE_TEST_GPU_FFMPEG` (default: the same binary; a minimal build without
+//! `lavfi` cannot make the fixtures):
+//!
+//!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_PLAYBACK_REQUIRE_GPU=1 \
+//!     OT_ENGINE_TEST_GPU_FFMPEG=<ffmpeg with nvenc> cargo test -p ot-engine-playback \
+//!     --test invariant gpu -- --nocapture
 
 #![expect(
     clippy::unwrap_used,
@@ -31,7 +41,9 @@ use std::time::Duration;
 
 use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov};
 use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
+use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
 use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
+use ot_engine_audio::ffmpeg::verify::hardware;
 use ot_engine_audio::source::HttpTimeouts;
 use ot_engine_audio::ssrf::SsrfPolicy;
 use ot_engine_playback::backend::{JobLimits, MediaBackend as _};
@@ -104,17 +116,26 @@ fn make_source(dir: &Path, name: &str, video: Option<&str>, codecs: &[&str]) -> 
     path
 }
 
-/// The backend the engine serves with: the pinned ffmpeg in the sandbox.
-fn backend(dir: &Path) -> ChildBackend {
-    let runner = Runner::new(RunnerSettings {
-        ffmpeg: ffmpeg(),
+/// The ffmpeg of the GPU leg's jobs.
+fn gpu_ffmpeg() -> PathBuf {
+    std::env::var("OT_ENGINE_TEST_GPU_FFMPEG").map_or_else(|_| ffmpeg(), PathBuf::from)
+}
+
+fn runner(dir: &Path, binary: PathBuf) -> Runner {
+    Runner::new(RunnerSettings {
+        ffmpeg: binary,
         input_spool_dir: dir.join("input"),
         input_spool_max_bytes: 1 << 30,
         output_dir: dir.join("output"),
         read_chunk_bytes: 1 << 20,
         reap_grace: Duration::from_secs(2),
         max_concurrent: 2,
-    });
+    })
+}
+
+/// The backend the engine serves with: `binary` in the sandbox.
+fn backend(dir: &Path, binary: PathBuf) -> ChildBackend {
+    let runner = runner(dir, binary);
     let http = HttpTimeouts {
         connect: Duration::from_secs(1),
         read: Duration::from_secs(1),
@@ -129,25 +150,33 @@ fn backend(dir: &Path) -> ChildBackend {
 }
 
 /// One job's stdout from `start`, through the sandboxed child, cut into pieces.
-async fn job(source: &Path, route: Route, start: u32) -> Vec<Piece> {
+async fn job(source: &Path, route: Route, pipeline: PlaybackPipeline, start: u32) -> Vec<Piece> {
     let dir = source.parent().unwrap();
-    let backend = backend(dir);
+    let binary = if pipeline.uses_gpu() {
+        gpu_ffmpeg()
+    } else {
+        ffmpeg()
+    };
+    let backend = backend(dir, binary);
     let probe = backend.probe(source).await.unwrap();
     assert!((probe.duration_s - DURATION).abs() < 0.2, "{probe:?}");
     let rendition = Rendition {
         route,
         audio_stream: 0,
         max_height: 360,
+        pipeline,
     };
-    let spec = rendition.job(probe.has_video, start, SEG, 2);
+    let plan = SegmentPlan::new(DURATION, SEG).unwrap();
+    let spec = rendition.job(&plan, start, 2);
     let limits = JobLimits {
         cpu_seconds: 300,
-        address_space_mib: 3072,
+        // The playback defaults: `address_space_mib`, `gpu_address_space_mib`.
+        address_space_mib: if pipeline.uses_gpu() { 16384 } else { 3072 },
+        nice: 10,
     };
     let mut output = backend.start(source, &spec, limits).await.unwrap();
     let mut stream = Vec::new();
     output.read_to_end(&mut stream).await.unwrap();
-    let plan = SegmentPlan::new(DURATION, SEG).unwrap();
     let limits = SplitLimits {
         max_box_bytes: 64 << 20,
         max_segment_bytes: 64 << 20,
@@ -242,8 +271,18 @@ fn decodes_cleanly(dir: &Path, name: &str, bytes: &[u8]) {
 }
 
 async fn check(source: &Path, route: Route, frame_s: f64, dir: &Path) {
-    let from0 = job(source, route, 0).await;
-    let from5 = job(source, route, RESTART).await;
+    check_on(source, route, PlaybackPipeline::Cpu, frame_s, dir).await;
+}
+
+async fn check_on(
+    source: &Path,
+    route: Route,
+    pipeline: PlaybackPipeline,
+    frame_s: f64,
+    dir: &Path,
+) {
+    let from0 = job(source, route, pipeline, 0).await;
+    let from5 = job(source, route, pipeline, RESTART).await;
     let tracks = tracks(&init_of(&from0).bytes);
     assert_eq!(
         init_of(&from0).sample_descriptions,
@@ -283,7 +322,7 @@ async fn check(source: &Path, route: Route, frame_s: f64, dir: &Path) {
                     by_kind.1 = Some(*start);
                 }
             }
-            if route == Route::HlsAudio {
+            if route == Route::Audio {
                 let a = by_kind.1.unwrap();
                 assert!(
                     (a - want).abs() <= 0.086,
@@ -316,11 +355,9 @@ async fn check(source: &Path, route: Route, frame_s: f64, dir: &Path) {
     decodes_cleanly(dir, "spliced.mp4", &spliced);
 }
 
-#[tokio::test]
-async fn h264_mp4_segments_splice_after_a_restart() {
-    let dir = tempfile::tempdir().unwrap();
-    let src = make_source(
-        dir.path(),
+fn h264_source(dir: &Path) -> PathBuf {
+    make_source(
+        dir,
         "h264.mp4",
         Some("size=640x360:rate=30"),
         &[
@@ -333,8 +370,59 @@ async fn h264_mp4_segments_splice_after_a_restart() {
             "-c:a",
             "aac",
         ],
+    )
+}
+
+#[tokio::test]
+async fn h264_mp4_segments_splice_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = h264_source(dir.path());
+    check(&src, Route::Video, 1.0 / 30.0, dir.path()).await;
+}
+
+/// Whether the GPU leg was asked for, refusing GPU 0.
+fn gpu_leg() -> bool {
+    if std::env::var("OT_PLAYBACK_REQUIRE_GPU").as_deref() != Ok("1") {
+        eprintln!("skipped: set OT_PLAYBACK_REQUIRE_GPU=1 to run the GPU leg");
+        return false;
+    }
+    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
+    assert!(
+        !visible.trim().is_empty()
+            && visible
+                .split(',')
+                .all(|c| c.trim() != "0" && c.trim().parse::<u32>().is_ok()),
+        "refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards only, never GPU 0"
     );
-    check(&src, Route::HlsVideo, 1.0 / 30.0, dir.path()).await;
+    true
+}
+
+#[tokio::test]
+async fn gpu_pipelines_splice_after_a_restart() {
+    if !gpu_leg() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let caps = hardware(&runner(dir.path(), gpu_ffmpeg())).await.unwrap();
+    assert!(
+        caps.h264_nvenc,
+        "the GPU ffmpeg has no h264_nvenc: {caps:?}"
+    );
+    let src = h264_source(dir.path());
+    let nvdec = caps.nvdec_decodes("h264");
+    let mut ran = Vec::new();
+    for (pipeline, possible) in [
+        (PlaybackPipeline::CpuNvenc, true),
+        (PlaybackPipeline::NvdecNvenc, nvdec),
+        (PlaybackPipeline::NvdecX264, nvdec),
+        (PlaybackPipeline::Gpu, nvdec && caps.scale_cuda),
+    ] {
+        if possible {
+            check_on(&src, Route::Video, pipeline, 1.0 / 30.0, dir.path()).await;
+            ran.push(pipeline.as_str());
+        }
+    }
+    eprintln!("GPU pipelines checked: {ran:?} (capabilities {caps:?})");
 }
 
 #[tokio::test]
@@ -346,12 +434,42 @@ async fn mpeg4_avi_segments_splice_after_a_restart() {
         Some("size=320x240:rate=25"),
         &["-c:v", "mpeg4", "-q:v", "8", "-c:a", "mp2"],
     );
-    check(&src, Route::HlsVideo, 1.0 / 25.0, dir.path()).await;
+    check(&src, Route::Video, 1.0 / 25.0, dir.path()).await;
 }
 
 #[tokio::test]
 async fn audio_only_segments_splice_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let src = make_source(dir.path(), "audio.m4a", None, &["-c:a", "aac"]);
-    check(&src, Route::HlsAudio, 1024.0 / 48000.0, dir.path()).await;
+    check(&src, Route::Audio, 1024.0 / 48000.0, dir.path()).await;
+}
+
+/// A child that exits non-zero without a byte on stdout (an NVENC session that cannot start, an
+/// NVDEC refusal) must read as an I/O error: a clean end of stream would look like a finished
+/// job with no segments, and the GPU-to-CPU fallback would never see the failure.
+#[tokio::test]
+async fn a_child_that_fails_reads_as_an_error_not_as_the_end_of_the_stream() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("not-media.mp4");
+    std::fs::write(&source, vec![7u8; 4096]).unwrap();
+    let backend = backend(dir.path(), ffmpeg());
+    let rendition = Rendition {
+        route: Route::Video,
+        audio_stream: 0,
+        max_height: 360,
+        pipeline: PlaybackPipeline::Cpu,
+    };
+    let plan = SegmentPlan::new(DURATION, SEG).unwrap();
+    let spec = rendition.job(&plan, 0, 2);
+    let limits = JobLimits {
+        cpu_seconds: 60,
+        address_space_mib: 3072,
+        nice: 10,
+    };
+    let mut output = backend.start(&source, &spec, limits).await.unwrap();
+    let mut stream = Vec::new();
+    let read = output.read_to_end(&mut stream).await;
+    let err = read.expect_err("the child failed; the stream must not end cleanly");
+    assert!(stream.is_empty(), "{} bytes", stream.len());
+    assert!(err.to_string().contains("ffmpeg"), "{err}");
 }

@@ -40,7 +40,7 @@ def _token(**overrides) -> tokens.PlaybackToken:
 
 
 def test_a_token_round_trips_every_field():
-    original = _token(org_id=4, audio_stream_index=2, route="hls_audio")
+    original = _token(org_id=4, audio_stream_index=2, route="hls_audio", video_encoder="auto")
     assert tokens.verify(tokens.issue(original), now=_NOW) == original
 
 
@@ -61,7 +61,13 @@ def test_editing_any_payload_field_breaks_the_signature():
     raw = tokens.issue(_token())
     body, _, signature = raw.partition(".")
     payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
-    for key, value in (("f", "00000000-0000-4000-8000-000000000000"), ("u", 8), ("w", 8), ("o", 1)):
+    for key, value in (
+        ("f", "00000000-0000-4000-8000-000000000000"),
+        ("u", 8),
+        ("w", 8),
+        ("o", 1),
+        ("d", "auto"),
+    ):
         forged = dict(payload, **{key: value})
         forged_body = (
             base64.urlsafe_b64encode(json.dumps(forged, separators=(",", ":")).encode())

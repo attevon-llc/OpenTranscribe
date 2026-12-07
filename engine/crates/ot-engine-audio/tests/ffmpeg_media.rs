@@ -19,6 +19,7 @@ const LIMITS: Limits = Limits {
     cpu_seconds: 120,
     address_space_mib: 2048,
     wall_clock: Duration::from_secs(120),
+    nice: 0,
 };
 
 const SPEC: ThumbnailSpec = ThumbnailSpec {

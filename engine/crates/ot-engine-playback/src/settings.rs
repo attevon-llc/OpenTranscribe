@@ -10,6 +10,9 @@ pub struct PlaybackSettings {
     pub cache_dir: PathBuf,
     /// Largest total size of the cache, bytes.
     pub cache_max_bytes: u64,
+    /// New sessions and jobs are refused (`playback_busy`, reason `disk`) while the cache's file
+    /// system has less free space than this, bytes; 0 turns the check off.
+    pub cache_min_free_bytes: u64,
     /// A file directory with no request for this long is evicted.
     pub cache_idle_ttl: Duration,
     /// How often the sweeper runs.
@@ -36,12 +39,19 @@ pub struct PlaybackSettings {
     pub max_box_bytes: u64,
     /// Largest segment, bytes.
     pub max_segment_bytes: u64,
+    /// A copy rendition whose longest segment (the source's longest keyframe interval, at least
+    /// `segment_seconds`) exceeds this many seconds is transcoded instead.
+    pub copy_max_segment_s: u32,
     /// Encoder threads of one child.
     pub threads_per_session: u32,
     /// `RLIMIT_CPU` of a job: `max(120, remaining media seconds × cpu_rt_factor)`.
     pub cpu_rt_factor: f64,
     /// `RLIMIT_AS` of a child, MiB.
     pub address_space_mib: u32,
+    /// `RLIMIT_AS` of a child that opens the card, MiB (CUDA reserves address space at init).
+    pub gpu_address_space_mib: u32,
+    /// Niceness of a playback child (`playback.nice`).
+    pub nice: i32,
 }
 
 impl PlaybackSettings {

@@ -33,6 +33,9 @@ from conftest import OWNED_MEDIA_PREFIX
 from conftest import _generate_media
 from conftest import delete_media_file
 from conftest import wait_for_stable_completion
+from media_matrix import picture_shown
+from media_matrix import record_hls
+from media_matrix import sound_decoded_js
 from media_player import CONTROL_NAMES
 from media_player import MediaPlayer
 from media_player import app_label
@@ -41,6 +44,12 @@ from page_state import console_errors
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS
+
+from tests.fixtures.playback_matrix import BY_NAME
+from tests.fixtures.playback_matrix import FORMAT_ROWS
+from tests.fixtures.playback_matrix import SEEK_ROW
+from tests.fixtures.playback_matrix import Row
+from tests.fixtures.playback_matrix import generate_matrix
 
 pytestmark = pytest.mark.transcription
 
@@ -699,3 +708,105 @@ class TestPreviewPlayers:
         state = preview.state()
         assert state["ended"] is False, state
         assert clip["end"] - 0.05 <= state["t"] <= clip["end"] + 0.6, (clip, state)
+
+
+# ---------------------------------------------------------------------------
+# Every upload format plays, with picture and sound (v0.8.0 on-demand playback)
+#
+# Run the matrix in both engines:  pytest test_media_playback.py -k TestFormatMatrix \
+#     --browser chromium --browser firefox
+# Rows and expected routes: backend/tests/fixtures/playback_matrix.py (made with the PINNED ffmpeg).
+# ---------------------------------------------------------------------------
+
+#: Server segment length (plan section 3.4): a seek may land at most this far from its target.
+SEGMENT_SECONDS = 6
+
+
+@pytest.fixture(scope="module")
+def matrix_uploads(
+    backend_url: str, admin_token: str, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[dict[str, str]]:
+    """Every matrix row (and the 60 s seek file) through the REAL pipeline, deleted at the end."""
+    rows = (*FORMAT_ROWS, BY_NAME[SEEK_ROW])
+    files = generate_matrix(tmp_path_factory.mktemp("playback_matrix"), rows=rows)
+    uploads: dict[str, str] = {}
+    try:
+        for row in rows:
+            uploads[row.name] = _upload_owned(backend_url, admin_token, files[row.name], row.mime)
+        for file_uuid in uploads.values():
+            _wait_until_processed(backend_url, admin_token, file_uuid)
+        yield uploads
+    finally:
+        for file_uuid in uploads.values():
+            delete_media_file(backend_url, admin_token, file_uuid)
+
+
+def _play_from_start(player: MediaPlayer) -> None:
+    """Press play and wait for the clock: a transcode session needs time to start."""
+    player.click_play_toggle()
+    player.wait_for("!m.paused && m.currentTime > 0.8", timeout=60_000)
+
+
+class TestFormatMatrix:
+    @pytest.mark.parametrize("row", [pytest.param(r, id=r.name) for r in FORMAT_ROWS])
+    def test_every_format_plays_with_picture_and_sound(
+        self,
+        browser_page: Page,
+        browser_name: str,
+        base_url: str,
+        matrix_uploads: dict[str, str],
+        row: Row,
+    ) -> None:
+        traffic = record_hls(browser_page)
+        player = _open_file(browser_page, base_url, matrix_uploads[row.name])
+        _play_from_start(player)
+
+        player.wait_for(sound_decoded_js(browser_name), timeout=15_000)
+        if row.has_picture:
+            assert picture_shown(browser_page), f"{row.name}: no picture in {browser_name}"
+        else:
+            assert player.state()["tag"] == "audio"
+
+        # Chromium without a hardware HEVC decoder is sent to a session by the client check.
+        expect_hls = row.route != "direct" or (row.chromium_demotes and browser_name == "chromium")
+        assert traffic.used_hls is expect_hls, (
+            f"{row.name} on {browser_name}: expected {'an HLS session' if expect_hls else 'direct play'},"
+            f" playlists seen: {traffic.playlists}"
+        )
+
+    def test_seeking_a_transcoded_file_lands_within_one_segment(
+        self, browser_page: Page, base_url: str, matrix_uploads: dict[str, str]
+    ) -> None:
+        player = _open_file(browser_page, base_url, matrix_uploads[SEEK_ROW])
+        _play_from_start(player)
+        target = player.state()["d"] * 0.7
+
+        # An unbuffered jump makes the engine restart its job at that segment (plan section 3.3).
+        browser_page.evaluate(
+            f"() => {{ document.querySelector('#player').currentTime = {target}; }}"
+        )
+        player.wait_for(f"!m.paused && m.currentTime > {target + 1}", timeout=10_000)
+
+        landed = player.state()["t"]
+        assert 0 <= landed - target <= SEGMENT_SECONDS, (target, landed)
+
+    def test_an_expired_session_is_replaced_and_playback_continues(
+        self, browser_page: Page, base_url: str, matrix_uploads: dict[str, str]
+    ) -> None:
+        traffic = record_hls(browser_page)
+        player = _open_file(browser_page, base_url, matrix_uploads[SEEK_ROW])
+        _play_from_start(player)
+        (first_token,) = traffic.tokens
+
+        # The server answers 404 for an expired or revoked token (plan section 2).
+        browser_page.route(
+            re.compile(rf"/hls/{re.escape(first_token)}/"),
+            lambda route: route.fulfill(status=404, json={"detail": "Not found"}),
+        )
+        target = player.state()["d"] * 0.8
+        browser_page.evaluate(
+            f"() => {{ document.querySelector('#player').currentTime = {target}; }}"
+        )
+
+        player.wait_for(f"!m.paused && m.currentTime > {target + 1}", timeout=30_000)
+        assert len(traffic.tokens) >= 2, "the page never opened a second session"

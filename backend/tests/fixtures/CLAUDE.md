@@ -188,3 +188,15 @@ used by both the sync and the document gate suites. `fixtures/fonts/` holds pinn
 fonts (OFL); layout tests use `unit/_monospace_measurer.py` so they never depend on host fonts.
 Red-checks of the layout, policy and write-back tests were done by mutation on a `git archive`
 tree; the PDF tests need `pypdf` (`requirements-test.txt`).
+
+## Playback format matrix (on-demand playback, v0.8.0)
+
+`playback_matrix.py` is the one table of upload formats: each `Row` has the route the server must
+pick (`direct`, `hls_video`, `hls_audio`), the expected codecs and, for HEVC, `chromium_demotes`
+(the client `canPlayType` check sends Linux Chromium to a session). Files are re-encodes of the
+committed speech clips, made with the **pinned** ffmpeg (`pinned_ffmpeg()`: `PLAYBACK_FFMPEG_DIR`, else the
+extracted `.claude/tmp/ffmpeg-8.1.4`; never the host's). Authoring needs the wide encoder set: the 9.1
+minimal build has only the app's 11 encoders and `generate_matrix` names what it lacks. WebM, HEVC
+and Theora are committed (`media/README.md`). `python3 playback_matrix.py --list` prints the rows;
+`--out DIR [--rows ...]` writes them. Consumers: `unit/test_playback_matrix.py` (rows re-probed),
+`e2e/test_media_playback.py::TestFormatMatrix` and `scripts/playback-load-test.py`.

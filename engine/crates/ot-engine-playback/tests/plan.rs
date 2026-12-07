@@ -97,7 +97,7 @@ fn the_restart_rules_are_jellyfin_s() {
 
 #[test]
 fn routes_round_trip_their_wire_names() {
-    for r in [Route::HlsVideo, Route::HlsAudio] {
+    for r in [Route::Video, Route::Audio] {
         assert_eq!(Route::parse(r.as_str()), Some(r));
     }
     assert_eq!(Route::parse("direct"), None);

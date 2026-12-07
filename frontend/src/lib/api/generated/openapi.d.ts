@@ -1764,6 +1764,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/playback/pre-render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Pre Render Backfill
+         * @description Queue a stored render of every existing video that needs one (admin only).
+         *
+         *     The pass runs in the background at maintenance priority and is safe to run again: a file with a
+         *     stored render is skipped.
+         */
+        post: operations["start_pre_render_backfill_api_admin_playback_pre_render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/privacy-policy": {
         parameters: {
             query?: never;
@@ -20233,7 +20256,7 @@ export interface components {
              * Playback
              * @enum {string}
              */
-            playback: "original" | "transcoded" | "converted" | "audio_only" | "unavailable";
+            playback: "original" | "remuxed" | "transcoded" | "converted" | "audio_only" | "unavailable";
             /** Url */
             url: string;
         };
@@ -20248,6 +20271,16 @@ export interface components {
              */
             max_height: 480 | 720 | 1080;
             /**
+             * Storage Mode
+             * @enum {string}
+             */
+            storage_mode: "on_demand" | "pre_render";
+            /**
+             * Video Encoder
+             * @enum {string}
+             */
+            video_encoder: "auto" | "cpu";
+            /**
              * Video Transcode
              * @enum {string}
              */
@@ -20260,6 +20293,10 @@ export interface components {
         PlaybackSettingsUpdate: {
             /** Max Height */
             max_height?: (480 | 720 | 1080) | null;
+            /** Storage Mode */
+            storage_mode?: ("on_demand" | "pre_render") | null;
+            /** Video Encoder */
+            video_encoder?: ("auto" | "cpu") | null;
             /** Video Transcode */
             video_transcode?: ("auto" | "off") | null;
         };
@@ -20351,6 +20388,17 @@ export interface components {
          * @enum {string}
          */
         PostProcessingTask: "search_indexing" | "file_facts" | "analytics" | "redaction" | "speaker_attributes" | "speaker_identification" | "speaker_clustering" | "summary" | "summary_indexing" | "topics" | "auto_label";
+        /**
+         * PreRenderBackfillResponse
+         * @description The answer of the admin backfill: the pass was queued.
+         */
+        PreRenderBackfillResponse: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "queued";
+        };
         /**
          * PrepareUploadRequest
          * @description Request schema for preparing a file upload.
@@ -28867,6 +28915,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    start_pre_render_backfill_api_admin_playback_pre_render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreRenderBackfillResponse"];
+                };
+            };
+            /** @description The storage mode is not pre_render. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -101,6 +101,9 @@ pub struct PlaybackConfig {
     pub cache_dir: String,
     /// Largest total size of the cache, GiB.
     pub cache_max_gib: u64,
+    /// New playback work is refused while the cache's file system has less free space, GiB
+    /// (0: no floor).
+    pub cache_min_free_gib: u64,
     /// A file with no request for this long is evicted, seconds.
     pub cache_idle_ttl_s: u64,
     /// Largest source spooled, MiB.
@@ -125,12 +128,28 @@ pub struct PlaybackConfig {
     pub max_box_mib: u64,
     /// Largest segment, MiB.
     pub max_segment_mib: u64,
+    /// Longest segment of a copy rendition, seconds; a source with keyframes further apart is
+    /// transcoded instead.
+    pub copy_max_segment_s: u32,
+    /// NVENC sessions open at once (the driver's own cap on consumer cards is 8, lower on
+    /// older ones).
+    pub nvenc_max_sessions: u32,
+    /// VRAM leased from the governor for one session that encodes on the card (NVENC, with or
+    /// without NVDEC), MiB.
+    pub nvenc_session_mib: u64,
+    /// VRAM leased for one session that only decodes on the card (NVDEC, libx264), MiB.
+    pub nvdec_session_mib: u64,
     /// Encoder threads of one job.
     pub threads_per_session: u32,
     /// CPU seconds per remaining media second of a job.
     pub cpu_rt_factor: f64,
     /// Address-space limit of a playback child, MiB.
     pub address_space_mib: u64,
+    /// Address-space limit of a playback child that opens the card, MiB: the CUDA driver
+    /// reserves address space when it initialises.
+    pub gpu_address_space_mib: u64,
+    /// Niceness of a playback child (0 to 19): background work next to live transcription.
+    pub nice: u32,
 }
 
 /// The Silero VAD the ASR stage runs on the CPU (`ot-engine-vad`, native Rust).

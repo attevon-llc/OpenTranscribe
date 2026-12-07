@@ -4,11 +4,13 @@
 //!
 //! | Route | Answer |
 //! |---|---|
-//! | `PUT /v1/playback/sessions/{sid}` | `202 {state, segment_count?}`; `503 playback_busy` |
+//! | `PUT /v1/playback/sessions/{sid}` | `202 {state, segment_count?}`; `503 {code: playback_busy, reason}` |
 //! | `GET /v1/playback/sessions/{sid}/main.m3u8` | the VOD playlist; `503` + `Retry-After` while preparing |
 //! | `GET /v1/playback/sessions/{sid}/init.mp4` | the init segment |
 //! | `GET /v1/playback/sessions/{sid}/seg/{n}.m4s` | a segment, `Range` honoured (206) |
 //! | `DELETE /v1/playback/sessions/{sid}` | ends the session's job; the cache stays |
+//! | `PUT /v1/playback/renders/{sid}` | a pre-render: the same body, the whole rendition written unthrottled |
+//! | `GET /v1/playback/renders/{sid}` | `{state: preparing\|waiting\|rendering\|done\|failed, done, total}`; drives the job |
 //! | `DELETE /v1/playback/files/{file_uuid}` | ends the file's sessions, deletes its cache |
 //! | `GET /v1/playback/status` | sessions, jobs, cache bytes |
 //!
@@ -28,10 +30,13 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware;
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, put};
+use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
 use ot_engine_config::PlaybackConfig;
 use ot_engine_playback::cache::FileKey;
-use ot_engine_playback::rendition::{Rendition, Route};
-use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError, SessionState};
+use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
+use ot_engine_playback::service::{
+    OpenRequest, Playback, PlaybackError, RenderStatus, SessionState,
+};
 use ot_engine_playback::settings::PlaybackSettings;
 use serde::Deserialize;
 use tower::ServiceExt as _;
@@ -50,6 +55,7 @@ pub fn settings(c: &PlaybackConfig) -> PlaybackSettings {
     PlaybackSettings {
         cache_dir: PathBuf::from(&c.cache_dir),
         cache_max_bytes: c.cache_max_gib.saturating_mul(1 << 30),
+        cache_min_free_bytes: c.cache_min_free_gib.saturating_mul(1 << 30),
         cache_idle_ttl: Duration::from_secs(c.cache_idle_ttl_s),
         sweep_interval: SWEEP_INTERVAL,
         source_max_bytes: c.source_max_mib.saturating_mul(MIB),
@@ -63,9 +69,12 @@ pub fn settings(c: &PlaybackConfig) -> PlaybackSettings {
         segment_wait: Duration::from_secs(c.segment_wait_s),
         max_box_bytes: c.max_box_mib.saturating_mul(MIB),
         max_segment_bytes: c.max_segment_mib.saturating_mul(MIB),
+        copy_max_segment_s: c.copy_max_segment_s,
         threads_per_session: c.threads_per_session,
         cpu_rt_factor: c.cpu_rt_factor,
         address_space_mib: u32::try_from(c.address_space_mib).unwrap_or(u32::MAX),
+        gpu_address_space_mib: u32::try_from(c.gpu_address_space_mib).unwrap_or(u32::MAX),
+        nice: i32::try_from(c.nice).unwrap_or(19),
     }
 }
 
@@ -76,6 +85,7 @@ pub fn router(playback: Arc<Playback>, secret: Secret) -> Router {
     let wait = s.manifest_wait.max(s.segment_wait) + Duration::from_secs(5);
     Router::new()
         .route("/v1/playback/sessions/{sid}", put(open).delete(close))
+        .route("/v1/playback/renders/{sid}", put(open_render).get(render))
         .route("/v1/playback/sessions/{sid}/main.m3u8", get(playlist))
         .route("/v1/playback/sessions/{sid}/init.mp4", get(init))
         .route("/v1/playback/sessions/{sid}/seg/{segment}", get(segment))
@@ -105,7 +115,11 @@ struct OpenBody {
 }
 
 fn code(status: StatusCode, code: &'static str) -> Response {
-    let mut r = (status, Json(serde_json::json!({ "code": code }))).into_response();
+    with_body(status, serde_json::json!({ "code": code }))
+}
+
+fn with_body(status: StatusCode, body: serde_json::Value) -> Response {
+    let mut r = (status, Json(body)).into_response();
     if status == StatusCode::SERVICE_UNAVAILABLE {
         r.headers_mut()
             .insert(header::RETRY_AFTER, HeaderValue::from_static("2"));
@@ -116,7 +130,11 @@ fn code(status: StatusCode, code: &'static str) -> Response {
 fn error(e: &PlaybackError) -> Response {
     match e {
         PlaybackError::NotFound => code(StatusCode::NOT_FOUND, "not_found"),
-        PlaybackError::Busy => code(StatusCode::SERVICE_UNAVAILABLE, "playback_busy"),
+        // The backend reads `code`; `reason` says what is taken (sessions, disk, encoder).
+        PlaybackError::Busy(reason) => with_body(
+            StatusCode::SERVICE_UNAVAILABLE,
+            serde_json::json!({ "code": "playback_busy", "reason": reason.as_str() }),
+        ),
         PlaybackError::NotReady => code(StatusCode::SERVICE_UNAVAILABLE, "playback_preparing"),
         PlaybackError::TooLarge => code(StatusCode::PAYLOAD_TOO_LARGE, "playback_too_large"),
         PlaybackError::Failed(why) => {
@@ -135,14 +153,27 @@ async fn open(
     Path(sid): Path<String>,
     Json(body): Json<OpenBody>,
 ) -> Response {
-    let (Some(sid), Some(file), Some(route)) = (
-        session_id(&sid),
+    open_session(&pb, &sid, body, false)
+}
+
+async fn open_render(
+    State(pb): State<Arc<Playback>>,
+    Path(sid): Path<String>,
+    Json(body): Json<OpenBody>,
+) -> Response {
+    open_session(&pb, &sid, body, true)
+}
+
+fn open_session(pb: &Arc<Playback>, sid: &str, body: OpenBody, render: bool) -> Response {
+    let (Some(sid), Some(file), Some(route), Some(encoder)) = (
+        session_id(sid),
         FileKey::parse(&body.file_uuid),
         Route::parse(&body.route),
+        EncoderPolicy::parse(&body.video_encoder),
     ) else {
         return code(StatusCode::UNPROCESSABLE_ENTITY, "bad_request");
     };
-    if body.video_encoder != "cpu" || !(144..=4320).contains(&body.max_height) {
+    if !(144..=4320).contains(&body.max_height) {
         return code(StatusCode::UNPROCESSABLE_ENTITY, "bad_request");
     }
     let request = OpenRequest {
@@ -152,7 +183,10 @@ async fn open(
             route,
             audio_stream: body.audio_stream_index,
             max_height: body.max_height,
+            pipeline: PlaybackPipeline::Cpu,
         },
+        encoder,
+        render,
     };
     match pb.open(&sid, request) {
         Ok(SessionState::Preparing) => (
@@ -167,6 +201,28 @@ async fn open(
             .into_response(),
         Err(e) => error(&e),
     }
+}
+
+async fn render(State(pb): State<Arc<Playback>>, Path(sid): Path<String>) -> Response {
+    let Some(sid) = session_id(&sid) else {
+        return code(StatusCode::NOT_FOUND, "not_found");
+    };
+    let body = match pb.render_status(&sid).await {
+        Ok(RenderStatus::Preparing) => serde_json::json!({ "state": "preparing" }),
+        Ok(RenderStatus::Waiting) => serde_json::json!({ "state": "waiting" }),
+        Ok(RenderStatus::Rendering { done, total }) => {
+            serde_json::json!({ "state": "rendering", "done": done, "total": total })
+        }
+        Ok(RenderStatus::Done { total }) => {
+            serde_json::json!({ "state": "done", "done": total, "total": total })
+        }
+        Ok(RenderStatus::Failed(why)) => {
+            tracing::warn!(error = %why, "playback render failed");
+            serde_json::json!({ "state": "failed" })
+        }
+        Err(e) => return error(&e),
+    };
+    Json(body).into_response()
 }
 
 async fn playlist(State(pb): State<Arc<Playback>>, Path(sid): Path<String>) -> Response {

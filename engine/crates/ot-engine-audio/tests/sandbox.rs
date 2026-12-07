@@ -87,6 +87,49 @@ async fn the_child_cannot_open_a_socket() {
 }
 
 #[tokio::test]
+async fn the_gpu_profile_binds_an_abstract_unix_socket_and_connects_nowhere() {
+    let gpu = || SandboxPolicy {
+        gpu: true,
+        ..policy(30)
+    };
+    let (status, _) = run_with(gpu(), &["unix-bind-abstract"], b"").await;
+    assert!(status.success(), "the CUDA driver's own socket: {status:?}");
+    let (status, _) = run_with(gpu(), &["unix-socket"], b"").await;
+    assert_eq!(status.code(), Some(1), "connect answers EACCES: {status:?}");
+    let (status, _) = run_with(gpu(), &["socket"], b"").await;
+    assert_eq!(
+        status.signal(),
+        Some(SIGSYS),
+        "any other socket: {status:?}"
+    );
+    let (status, _) = run(&["unix-bind-abstract"], b"").await;
+    assert_eq!(
+        status.signal(),
+        Some(SIGSYS),
+        "not outside the GPU profile: {status:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_gpu_profile_reads_its_own_proc_entry_and_no_other() {
+    let gpu = || SandboxPolicy {
+        gpu: true,
+        ..policy(30)
+    };
+    let (status, _) = run_with(gpu(), &["read", "/proc/self/status"], b"").await;
+    assert!(status.success(), "its own /proc/<pid>: {status:?}");
+    let parent = format!("/proc/{}/status", std::process::id());
+    let (status, _) = run_with(gpu(), &["read", &parent], b"").await;
+    assert_eq!(status.code(), Some(1), "the engine's: {status:?}");
+    let (status, _) = run(&["read", "/proc/self/status"], b"").await;
+    assert_eq!(
+        status.code(),
+        Some(1),
+        "not outside the GPU profile: {status:?}"
+    );
+}
+
+#[tokio::test]
 async fn the_child_cannot_fork_or_signal_its_parent() {
     for mode in ["fork", "signal-parent"] {
         let (status, _) = run(&[mode], b"").await;
@@ -122,4 +165,32 @@ async fn the_cpu_limit_ends_only_the_child() {
 async fn an_aborting_child_dies_of_sigabrt_not_of_the_filter() {
     let (status, _) = run(&["abort"], b"").await;
     assert_eq!(status.signal(), Some(SIGABRT), "{status:?}");
+}
+
+/// The nice value of process `pid`: field 19 of `/proc/<pid>/stat`, counted after the command
+/// name, which may itself hold spaces and parentheses (proc(5)).
+fn nice_of(pid: u32) -> i32 {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+    let after_comm = &stat[stat.rfind(')').unwrap() + 2..];
+    after_comm.split(' ').nth(16).unwrap().parse().unwrap()
+}
+
+#[tokio::test]
+async fn the_child_runs_at_least_as_nice_as_the_policy_says() {
+    let parent = nice_of(std::process::id());
+    let mut p = policy(30);
+    p.nice = 10;
+    let command = ChildCommand {
+        program: PROBE.into(),
+        args: vec!["echo".into()],
+        env: vec![("OT_PROBE".into(), "1".into())],
+        sandbox: p,
+    };
+    let mut spawned = spawn_child(&command).await.unwrap();
+    let niceness = nice_of(spawned.child.id().unwrap());
+    drop(spawned.child.stdin.take());
+    spawned.child.wait().await.unwrap();
+    // An unprivileged process cannot lower its niceness: a parent already nicer than the
+    // policy stays where it is.
+    assert_eq!(niceness, parent.max(10));
 }

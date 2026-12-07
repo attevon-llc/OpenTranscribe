@@ -45,6 +45,7 @@ def _spec(token: tokens.PlaybackToken, storage_path: str) -> engine_playback.Ses
         route=token.route,
         audio_stream_index=token.audio_stream_index,
         max_height=token.max_height,
+        video_encoder=token.video_encoder,
     )
 
 
@@ -58,6 +59,7 @@ def open_session(
     route: PlaybackRoute,
     audio_stream_index: int | None,
     max_height: int,
+    video_encoder: str,
     duration: float | None,
     ttl_seconds: int,
 ) -> str:
@@ -78,6 +80,7 @@ def open_session(
         max_height=max_height,
         expires_at=int(time.time()) + ttl_seconds,
         segment_count=segment_bound(duration),
+        video_encoder=video_encoder,
     )
     engine_playback.register_session(token.session_id, _spec(token, storage_path))
     return f"{settings.API_PREFIX}/files/{file_uuid}/hls/{tokens.issue(token)}/main.m3u8"

@@ -1,79 +1,357 @@
-"""The browser-playback fixture matrix: real ffmpeg-generated files and the route each takes.
+"""The playback format matrix: one real file per upload format, generated with the PINNED ffmpeg.
 
-Shared by the decision tests and the playback e2e. Every row is generated at test time by the
-ffmpeg on ``PATH`` (WebM is remuxed from a committed fixture: the shipped ffmpeg has no VP9
-encoder, see ``tests/fixtures/ffmpeg_encoders.py``). Which formats play was measured with
-Playwright Firefox and Chromium (issue #1044); a file is ``direct`` only when both played it
-with sound (and, for video, with a picture). Rows added for issue #1055 are the "picture plays,
-sound does not" combinations and the codecs no browser decodes.
+The rows are the #1044/#1054/#1055 matrix (measured in Playwright Chromium and Firefox) plus the
+"picture plays, sound does not" combinations. Each row records the route the server must pick
+(``docs/design/v080_media_playback_plan.md`` section 1), so the same table drives the decision
+test, the e2e playback test (``tests/e2e/test_media_playback_formats.py``) and the load test.
 
-Not generated here: HEVC (no libx265 in the shipped ffmpeg; a committed fixture is the e2e
-lane's job, and the decision test builds that probe by hand).
+Content: video rows are re-encodes of the committed 5 s speech clip ``media/sample_short.mp4``
+(real picture, real voice), audio rows of ``media/sample_short.wav``, so every upload goes through
+the real pipeline and ends with a transcript, and "picture" and "sound" are checkable.
+
+Which ffmpeg: never the host's. :func:`pinned_ffmpeg` resolves the extracted pinned build
+(``PLAYBACK_FFMPEG_DIR``, else ``.claude/tmp/ffmpeg-8.1.4`` or ``ffmpeg-9.1`` of the main
+checkout) and runs it with ``LD_LIBRARY_PATH=<dir>/lib``. Authoring the matrix needs a build with
+the wide encoder set (8.1.4); the 9.1 minimal build only has what the app ships, and
+:func:`generate_matrix` says which encoders a build lacks instead of failing inside ffmpeg. Inside the backend image the pinned
+build is the ``ffmpeg`` on ``PATH``: pass ``Ffmpeg.on_path()``. That build has no libtheora, libx265
+or libvpx, so those three rows are committed files (``media/README.md`` says how they were made).
+
+Command line: ``python3 playback_matrix.py --out DIR [--rows a.mp3 v.avi ...] [--list]``.
 """
 
 from __future__ import annotations
 
-from tests.fixtures import ffmpeg_encoders as enc
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from dataclasses import field
+from pathlib import Path
+from typing import Literal
 
-_A = ["-f", "lavfi", "-i", "sine=frequency=440:duration=0.6:sample_rate=44100"]
-_V = ["-f", "lavfi", "-i", "testsrc=size=64x48:rate=10:duration=0.6", *_A]
-_H264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+Route = Literal["direct", "hls_copy", "hls_video", "hls_audio"]
 
-DIRECT = "direct"
-HLS_VIDEO = "hls_video"
-HLS_AUDIO = "hls_audio"
+MEDIA_DIR = Path(__file__).resolve().parent / "media"
+SPEECH_VIDEO = MEDIA_DIR / "sample_short.mp4"
+SPEECH_AUDIO = MEDIA_DIR / "sample_short.wav"
+_REPO = Path(__file__).resolve().parents[3]
+# 8.1.4 first: the 9.1 minimal build keeps only the 11 encoders the app ships (no mpeg4, wmv2,
+# prores, mp2, ac3 ...), which this matrix needs to AUTHOR files. Decoding is complete in both.
+_PINNED_DIRS = (".claude/tmp/ffmpeg-8.1.4", ".claude/tmp/ffmpeg-9.1")
 
-#: filename -> (ffmpeg output args, declared type, route under ``playback.video_transcode=auto``).
-FIXTURES: dict[str, tuple[list[str], str, str]] = {
-    # --- plays as uploaded: no session, no cost
-    "a.mp3": ([*_A, "-c:a", "libmp3lame"], "audio/mpeg", DIRECT),
-    "a.wav": ([*_A, "-c:a", "pcm_s16le"], "audio/wav", DIRECT),
-    "a24.wav": ([*_A, "-c:a", "pcm_s24le"], "audio/wav", DIRECT),
-    "a.flac": ([*_A, "-c:a", "flac"], "audio/flac", DIRECT),
-    "a.ogg": ([*_A, *enc.VORBIS], "audio/ogg", DIRECT),
-    "a.opus": ([*_A, *enc.OPUS], "audio/ogg", DIRECT),
-    "a.aac": ([*_A, "-c:a", "aac", "-f", "adts"], "audio/aac", DIRECT),
-    "a.m4a": ([*_A, "-c:a", "aac"], "audio/mp4", DIRECT),
-    "v.mp4": ([*_V, *_H264, "-c:a", "aac"], "video/mp4", DIRECT),
-    "v.webm": ([*enc.WEBM_VP9_OPUS], "video/webm", DIRECT),
-    "v.mov": ([*_V, *_H264, "-c:a", "aac"], "video/quicktime", DIRECT),
-    "v.mkv": ([*_V, *_H264, "-c:a", "aac"], "video/x-matroska", DIRECT),
-    # --- audio no browser decodes: the full replacement is an audio-only stream
-    "a.aiff": ([*_A, "-c:a", "pcm_s16be"], "audio/x-aiff", HLS_AUDIO),
-    "a.wma": ([*_A, "-c:a", "wmav2"], "audio/x-ms-wma", HLS_AUDIO),
-    "alac.m4a": ([*_A, "-c:a", "alac"], "audio/mp4", HLS_AUDIO),
-    "adpcm.wav": ([*_A, "-c:a", "adpcm_ms"], "audio/wav", HLS_AUDIO),
-    "a.ac3": ([*_A, "-c:a", "ac3"], "audio/ac3", HLS_AUDIO),
-    "a.mp2": ([*_A, "-c:a", "mp2"], "audio/mpeg", HLS_AUDIO),
-    # --- video whose picture no browser shows: transcoded (picture and sound)
-    "v.avi": ([*_V, "-c:v", "mpeg4", "-c:a", "libmp3lame"], "video/x-msvideo", HLS_VIDEO),
-    "v.wmv": ([*_V, "-c:v", "wmv2", "-c:a", "wmav2"], "video/x-ms-wmv", HLS_VIDEO),
-    "v.mpg": ([*_V, "-c:v", "mpeg2video", "-c:a", "mp2"], "video/mpeg", HLS_VIDEO),
-    "v.ts": ([*_V, *_H264, "-c:a", "aac"], "video/mp2t", HLS_VIDEO),
-    "v.flv": ([*_V, *_H264, "-c:a", "aac"], "video/x-flv", HLS_VIDEO),
-    # MPEG-4 Part 2 inside MP4: both browsers play the sound with a black picture.
-    "mpeg4.mp4": ([*_V, "-c:v", "mpeg4", "-c:a", "aac"], "video/mp4", HLS_VIDEO),
-    # H.264 in 3GP plays in Chromium; Firefox refuses the container.
-    "v.3gp": ([*_V, *_H264, "-c:a", "aac"], "video/3gpp", HLS_VIDEO),
-    "prores.mov": (
-        [*_V, "-c:v", "prores_ks", "-c:a", "pcm_s16le"],
+#: Segments are 6 s (plan section 3.4): a 60 s file has 10, enough to seek across.
+SEEK_ROW = "seek_long.avi"
+SEEK_LOOPS = 11  # 5 s x 12 = 60 s
+#: A 10 minute file for the load test: 100 segments, long enough for 1x pace plus seeks.
+LOAD_ROW = "load_long.avi"
+LOAD_LOOPS = 119  # 5 s x 120 = 600 s
+
+
+class PinnedFfmpegMissingError(RuntimeError):
+    """The pinned ffmpeg is not extracted; the host's distro build must not stand in for it."""
+
+
+@dataclass(frozen=True)
+class Ffmpeg:
+    """An ffmpeg/ffprobe pair and the environment it needs."""
+
+    ffmpeg: Path
+    ffprobe: Path
+    env: dict[str, str]
+
+    @classmethod
+    def from_dir(cls, directory: Path) -> Ffmpeg:
+        env = dict(os.environ)
+        env["LD_LIBRARY_PATH"] = ":".join(
+            part for part in (str(directory / "lib"), env.get("LD_LIBRARY_PATH", "")) if part
+        )
+        return cls(directory / "bin" / "ffmpeg", directory / "bin" / "ffprobe", env)
+
+    @classmethod
+    def on_path(cls) -> Ffmpeg:
+        """The ``ffmpeg`` on ``PATH``: the pinned build inside the backend image only."""
+        ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+        if ffmpeg is None or ffprobe is None:
+            raise PinnedFfmpegMissingError("no ffmpeg/ffprobe on PATH")
+        return cls(Path(ffmpeg), Path(ffprobe), dict(os.environ))
+
+    def encoders(self) -> set[str]:
+        """The encoder names this build was compiled with."""
+        out = subprocess.run(
+            [str(self.ffmpeg), "-hide_banner", "-encoders"],
+            capture_output=True, text=True, check=True, timeout=60, env=self.env,
+        ).stdout  # fmt: skip
+        names: set[str] = set()
+        for line in out.splitlines():
+            fields = line.split()
+            if len(fields) >= 2 and len(fields[0]) == 6 and fields[0][0] in "VAS":
+                names.add(fields[1])
+        return names
+
+
+def pinned_ffmpeg() -> Ffmpeg:
+    """The extracted pinned build, from ``PLAYBACK_FFMPEG_DIR`` or the main checkout's tmp."""
+    candidates = [os.environ["PLAYBACK_FFMPEG_DIR"]] if "PLAYBACK_FFMPEG_DIR" in os.environ else []
+    # A lane worktree lives at <repo>/.claude/worktrees/<lane>; the pins are in the main checkout.
+    roots = [_REPO, *(p.parent.parent for p in _REPO.parents if p.name == "worktrees")]
+    candidates += [str(root / rel) for root in roots for rel in _PINNED_DIRS]
+    for candidate in candidates:
+        directory = Path(candidate)
+        if (directory / "bin" / "ffmpeg").is_file():
+            return Ffmpeg.from_dir(directory)
+    raise PinnedFfmpegMissingError(
+        "the pinned ffmpeg is not extracted; set PLAYBACK_FFMPEG_DIR to <dir> holding bin/ and lib/ "
+        f"(tried: {', '.join(candidates)})"
+    )
+
+
+@dataclass(frozen=True)
+class Row:
+    """One upload format.
+
+    Attributes:
+        name: file name, with the extension the upload keeps.
+        mime: the type the upload declares.
+        route: the route the server must choose from the probe (plan section 1.1).
+        vcodec: expected video codec per ffprobe, ``None`` for audio files.
+        acodec: expected audio codec per ffprobe.
+        args: ffmpeg output arguments; empty for a committed file.
+        committed: file under ``media/`` for a row no pinned encoder can make.
+        chromium_demotes: the file plays direct elsewhere but Linux Chromium's client check
+            (``canPlayType``) sends it to an HLS session (HEVC).
+        input: ``video`` rows read the speech clip, ``audio`` rows the speech WAV.
+        loops: extra loops of the input (``-stream_loop``), for the long rows.
+    """
+
+    name: str
+    mime: str
+    route: Route
+    vcodec: str | None
+    acodec: str
+    args: tuple[str, ...] = ()
+    committed: str | None = None
+    chromium_demotes: bool = False
+    loops: int = 0
+    tags: frozenset[str] = field(default_factory=frozenset)
+
+    @property
+    def has_picture(self) -> bool:
+        return self.vcodec is not None
+
+
+_H264 = ("-c:v", "libx264", "-pix_fmt", "yuv420p")
+_AAC = ("-c:a", "aac")
+
+
+def _a(name: str, mime: str, route: Route, acodec: str, *args: str) -> Row:
+    return Row(name, mime, route, None, acodec, tuple(args))
+
+
+def _v(name: str, mime: str, route: Route, vcodec: str, acodec: str, *args: str, **kw) -> Row:
+    return Row(name, mime, route, vcodec, acodec, tuple(args), **kw)
+
+
+ROWS: tuple[Row, ...] = (
+    # --- audio that plays as uploaded
+    _a("a.mp3", "audio/mpeg", "direct", "mp3", "-c:a", "libmp3lame"),
+    _a("a.wav", "audio/wav", "direct", "pcm_s16le", "-c:a", "pcm_s16le"),
+    _a("a24.wav", "audio/wav", "direct", "pcm_s24le", "-c:a", "pcm_s24le"),
+    _a("a.flac", "audio/flac", "direct", "flac", "-c:a", "flac"),
+    _a("a.ogg", "audio/ogg", "direct", "vorbis", "-ac", "2", "-c:a", "vorbis", "-strict", "-2"),
+    _a("a.opus", "audio/ogg", "direct", "opus", "-c:a", "opus", "-strict", "-2", "-ar", "48000"),
+    _a("a.aac", "audio/aac", "direct", "aac", "-c:a", "aac", "-f", "adts"),
+    _a("a.m4a", "audio/mp4", "direct", "aac", "-c:a", "aac"),
+    # --- audio no browser decodes: audio-only HLS (route 4)
+    _a("a.aiff", "audio/x-aiff", "hls_audio", "pcm_s16be", "-c:a", "pcm_s16be"),
+    _a("a.wma", "audio/x-ms-wma", "hls_audio", "wmav2", "-c:a", "wmav2"),
+    _a("alac.m4a", "audio/mp4", "hls_audio", "alac", "-c:a", "alac"),
+    _a("adpcm.wav", "audio/wav", "hls_audio", "adpcm_ms", "-c:a", "adpcm_ms"),
+    _a("a.ac3", "audio/ac3", "hls_audio", "ac3", "-c:a", "ac3", "-ar", "48000"),
+    _a("a.mp2", "audio/mpeg", "hls_audio", "mp2", "-c:a", "mp2"),
+    # --- video that plays as uploaded
+    _v("v.mp4", "video/mp4", "direct", "h264", "aac", *_H264, *_AAC),
+    _v("v.mov", "video/quicktime", "direct", "h264", "aac", *_H264, *_AAC),
+    _v("v.mkv", "video/x-matroska", "direct", "h264", "aac", *_H264, *_AAC),
+    Row("v.webm", "video/webm", "direct", "vp9", "opus", committed="vp9_opus.webm"),
+    # HEVC: Firefox on Linux plays it; Chromium without a hardware decoder does not, so the
+    # client check (canPlayType) demotes it to an HLS session.
+    Row(
+        "hevc.mp4",
+        "video/mp4",
+        "direct",
+        "hevc",
+        "aac",
+        committed="hevc_aac.mp4",
+        chromium_demotes=True,
+    ),
+    # --- video whose picture no browser shows: H.264/AAC HLS transcode (route 3); an H.264 picture in
+    # a container no browser opens is copied (route 2, hls_copy), its sound re-encoded
+    _v(
+        "v.avi",
+        "video/x-msvideo",
+        "hls_video",
+        "mpeg4",
+        "mp3",
+        "-c:v",
+        "mpeg4",
+        "-c:a",
+        "libmp3lame",
+    ),
+    _v("h264.avi", "video/x-msvideo", "hls_copy", "h264", "aac", *_H264, *_AAC),
+    _v("v.wmv", "video/x-ms-wmv", "hls_video", "wmv2", "wmav2", "-c:v", "wmv2", "-c:a", "wmav2"),
+    _v(
+        "v.mpg", "video/mpeg", "hls_video", "mpeg2video", "mp2", "-c:v", "mpeg2video", "-c:a", "mp2"
+    ),
+    _v("v.ts", "video/mp2t", "hls_copy", "h264", "aac", *_H264, *_AAC),
+    _v("v.flv", "video/x-flv", "hls_copy", "h264", "aac", *_H264, *_AAC),
+    _v("v.3gp", "video/3gpp", "hls_copy", "h264", "aac", *_H264, *_AAC),
+    _v("mpeg4.mp4", "video/mp4", "hls_video", "mpeg4", "aac", "-c:v", "mpeg4", *_AAC),
+    _v("mpeg4.mkv", "video/x-matroska", "hls_video", "mpeg4", "aac", "-c:v", "mpeg4", *_AAC),
+    _v(
+        "prores.mov",
         "video/quicktime",
-        HLS_VIDEO,
+        "hls_video",
+        "prores",
+        "pcm_s16le",
+        "-c:v",
+        "prores_ks",
+        "-profile:v",
+        "0",
+        "-c:a",
+        "pcm_s16le",
+    ),  # fmt: skip
+    Row("theora.ogv", "video/ogg", "hls_video", "theora", "vorbis", committed="theora_vorbis.ogv"),
+    # --- the picture plays but one browser plays no sound (#1055): HLS with the picture copied and
+    # the sound re-encoded (route 2), so it all plays
+    _v(
+        "ac3.mkv",
+        "video/x-matroska",
+        "hls_copy",
+        "h264",
+        "ac3",
+        *_H264,
+        "-c:a",
+        "ac3",
+        "-ar",
+        "48000",
     ),
-    # --- picture plays, sound does not: "picture, no sound" until route 2/3 re-encodes the sound
-    "ac3.mkv": ([*_V, *_H264, "-c:a", "ac3"], "video/x-matroska", HLS_VIDEO),
-    "flac.mkv": ([*_V, *_H264, "-c:a", "flac"], "video/x-matroska", HLS_VIDEO),
-    "mp3.mkv": ([*_V, *_H264, "-c:a", "libmp3lame"], "video/x-matroska", HLS_VIDEO),
-    "pcm.mov": ([*_V, *_H264, "-c:a", "pcm_s16le"], "video/quicktime", HLS_VIDEO),
-    "alac.mov": ([*_V, *_H264, "-c:a", "alac"], "video/quicktime", HLS_VIDEO),
-}
+    _v("flac.mkv", "video/x-matroska", "hls_copy", "h264", "flac", *_H264, "-c:a", "flac"),
+    _v("mp3.mkv", "video/x-matroska", "hls_copy", "h264", "mp3", *_H264, "-c:a", "libmp3lame"),
+    _v("pcm.mov", "video/quicktime", "hls_copy", "h264", "pcm_s16le", *_H264, "-c:a", "pcm_s16le"),
+    _v("alac.mov", "video/quicktime", "hls_copy", "h264", "alac", *_H264, "-c:a", "alac"),
+    # --- long files: seek across segments, and the load test
+    _v(
+        SEEK_ROW,
+        "video/x-msvideo",
+        "hls_video",
+        "mpeg4",
+        "mp3",
+        "-c:v",
+        "mpeg4",
+        "-c:a",
+        "libmp3lame",
+        loops=SEEK_LOOPS,
+        tags=frozenset({"seek"}),
+    ),  # fmt: skip
+    _v(
+        LOAD_ROW,
+        "video/x-msvideo",
+        "hls_video",
+        "mpeg4",
+        "mp3",
+        "-c:v",
+        "mpeg4",
+        "-c:a",
+        "libmp3lame",
+        loops=LOAD_LOOPS,
+        tags=frozenset({"load"}),
+    ),  # fmt: skip
+)
 
-#: Needs ``libtheora``, which the shipped ffmpeg may lack; the test skips the row when absent.
-OPTIONAL_FIXTURES: dict[str, tuple[str, list[str], str, str]] = {
-    "theora.ogv": (
-        "libtheora",
-        [*_V, "-c:v", "libtheora", *enc.VORBIS],
-        "video/ogg",
-        HLS_VIDEO,
-    ),
-}
+BY_NAME: dict[str, Row] = {row.name: row for row in ROWS}
+assert len(BY_NAME) == len(ROWS), "duplicate matrix row name"
+
+#: Rows every browser run covers (the long ones are generated on request).
+FORMAT_ROWS: tuple[Row, ...] = tuple(r for r in ROWS if not r.tags)
+
+
+def generate(row: Row, out_dir: Path, ffmpeg: Ffmpeg) -> Path:
+    """Write ``row`` into ``out_dir`` (or copy its committed file) and return the path."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / row.name
+    if row.committed is not None:
+        shutil.copyfile(MEDIA_DIR / row.committed, out)
+        return out
+    source = SPEECH_VIDEO if row.has_picture else SPEECH_AUDIO
+    loop = ["-stream_loop", str(row.loops)] if row.loops else []
+    command = [
+        str(ffmpeg.ffmpeg), "-hide_banner", "-loglevel", "error", "-y",
+        *loop, "-i", str(source), *row.args, "-map_metadata", "-1", str(out),
+    ]  # fmt: skip
+    subprocess.run(command, check=True, timeout=300, env=ffmpeg.env)
+    return out
+
+
+def required_encoders(rows: tuple[Row, ...]) -> set[str]:
+    """The ``-c:v`` / ``-c:a`` encoders the rows to be generated ask ffmpeg for."""
+    needed: set[str] = set()
+    for row in rows:
+        if row.committed:
+            continue
+        for flag, value in zip(row.args, row.args[1:], strict=False):
+            if flag in ("-c:v", "-c:a"):
+                needed.add(value)
+    return needed
+
+
+def generate_matrix(
+    out_dir: Path, ffmpeg: Ffmpeg | None = None, rows: tuple[Row, ...] = FORMAT_ROWS
+) -> dict[str, Path]:
+    """Generate ``rows`` (every format row by default) with the pinned ffmpeg."""
+    tool = ffmpeg or pinned_ffmpeg()
+    missing = required_encoders(rows) - tool.encoders()
+    if missing:
+        raise PinnedFfmpegMissingError(
+            f"{tool.ffmpeg} lacks the encoders {sorted(missing)}; point PLAYBACK_FFMPEG_DIR at a "
+            "build with the wide encoder set (the extracted 8.1.4 backend build)"
+        )
+    return {row.name: generate(row, out_dir, tool) for row in rows}
+
+
+def probe_codecs(path: Path, ffmpeg: Ffmpeg) -> tuple[str | None, str | None]:
+    """``(video codec, audio codec)`` of the first stream of each kind, per ffprobe."""
+    found: dict[str, str] = {}
+    for kind in ("v", "a"):
+        result = subprocess.run(
+            [
+                str(ffmpeg.ffprobe), "-v", "error", "-select_streams", f"{kind}:0",
+                "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1", str(path),
+            ],  # fmt: skip
+            capture_output=True, text=True, check=True, timeout=60, env=ffmpeg.env,
+        )  # fmt: skip
+        if result.stdout.strip():
+            found[kind] = result.stdout.strip().splitlines()[0]
+    return found.get("v"), found.get("a")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--out", type=Path, help="directory to write the files into")
+    parser.add_argument("--rows", nargs="*", help="row names (default: every format row)")
+    parser.add_argument("--list", action="store_true", help="print the rows and their routes")
+    options = parser.parse_args(argv)
+    if options.list or options.out is None:
+        for row in ROWS:
+            print(f"{row.name}\t{row.route}\t{row.vcodec or '-'}\t{row.acodec}")
+        return 0
+    chosen = tuple(BY_NAME[name] for name in options.rows) if options.rows else FORMAT_ROWS
+    for name, path in generate_matrix(options.out, rows=chosen).items():
+        print(f"{name}\t{path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

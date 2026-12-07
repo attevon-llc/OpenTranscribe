@@ -3,19 +3,24 @@
    * The file-detail player: the page's `<video>`/`<audio>` inside the composed Video.js player
    * (`components/player/MediaPlayer`), driven through the `PlayerHandle` seam (#1327).
    *
-   * Public API, unchanged for `fileDetail/FilePlayer` and the page: the props below, the
+   * Public API for `fileDetail/FilePlayer` and the page: the props below, the
    * `timeupdate`/`loadedmetadata`/`play`/`pause`/`ended`/`seeking`/`seeked`/`retry` events (all
-   * from native media events), `seekToTime(t)` and `updateSubtitles()`.
+   * from native media events), `seekToTime(t)` and `updateSubtitles()`. Playback sessions add
+   * `delivery` and `transport` (bindable) and the `reopen` event: with
+   * `delivery='hls'` hls.js plays `videoUrl` on this same element (`lib/player/hlsPlayback`),
+   * and a stream that fails asks the page for a new session instead of showing a dead player.
    */
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import { t } from '$stores/locale';
   import { fetchCaptionTrack } from '$lib/api/captions';
   import { applyMediaSeek, waitForMediaMetadata, HAVE_METADATA } from '$lib/utils/mediaReady';
   import { playableSourceType } from '$lib/utils/mediaType';
   import { createVideojsPlayer } from '$lib/player/videojsPlayer';
   import { listenToMedia, mediaDuration } from '$lib/player/mediaEvents';
+  import { createHlsPlayback } from '$lib/player/hlsPlayback';
+  import { directPlayFailed, type TransportState } from '$lib/player/transport';
   import type { OwnedPlayer } from '$lib/player/types';
-  import type { PlaybackMode } from '$lib/api/mediaUrl';
+  import type { PlaybackDelivery, PlaybackMode, PlaybackSessionReason } from '$lib/api/mediaUrl';
   import type { MediaFileDetail } from '$lib/types/media';
   import MediaPlayer from './player/MediaPlayer.svelte';
   import Spinner from './ui/Spinner.svelte';
@@ -25,6 +30,10 @@
   // the URL serves a playback rendition (AAC/M4A) instead of the original.
   export let streamContentType: string = '';
   export let playbackMode: PlaybackMode | null = null;
+  // `hls`: `videoUrl` is a playback session's playlist, played by hls.js with no `<source>`.
+  export let delivery: PlaybackDelivery = 'progressive';
+  // What the stream is doing; the page also sets it while it opens a session.
+  export let transport: TransportState = 'ready';
   export let file: Partial<MediaFileDetail> | null = null;
   export let isPlayerBuffering: boolean = false;
   export let loadProgress: number = 0;
@@ -52,6 +61,53 @@
 
   function handleRetry() {
     dispatch('retry');
+  }
+
+  // The playhead survives anything that replaces the element or the stream under it.
+  let lastTime = 0;
+  // A direct original that will not decode may ask for a session once per file view.
+  let fallbackUsedFor: string | null = null;
+
+  const hlsPlayback = createHlsPlayback({
+    setTransport: (next) => (transport = next),
+    reopen: (reason: PlaybackSessionReason) => dispatch('reopen', { reason }),
+  });
+  // Resume playing after a re-attach if the viewer was playing.
+  let resumePlayingOnCanPlay = false;
+
+  async function attachSession(url: string) {
+    // Let the markup drop the `<source>` first, so hls.js owns the element's source.
+    await tick();
+    const media = mediaElement;
+    if (!media || delivery !== 'hls' || url !== videoUrl) return;
+    activeSrc = url;
+    const startAt = media.currentTime > 0 ? media.currentTime : lastTime;
+    resumePlayingOnCanPlay = resumePlayingOnCanPlay || (!media.paused && !media.ended);
+    hlsPlayback.attach(media, url, startAt);
+  }
+
+  $: if (mediaElement && delivery === 'hls' && videoUrl && !hlsPlayback.isAttachedTo(mediaElement, videoUrl)) {
+    void attachSession(videoUrl);
+  }
+  $: if (delivery !== 'hls') hlsPlayback.stop();
+
+  function handleCanPlay() {
+    if (transport === 'preparing') transport = 'ready';
+    if (resumePlayingOnCanPlay) {
+      resumePlayingOnCanPlay = false;
+      void mediaElement?.play().catch(() => {});
+    }
+  }
+
+  function handleMediaError() {
+    clearSeekSpinner();
+    const code = mediaElement?.error?.code;
+    const viewed = file?.uuid ?? '';
+    if (fallbackUsedFor !== viewed && directPlayFailed({ delivery, playbackMode }, code)) {
+      fallbackUsedFor = viewed;
+      transport = 'preparing';
+      dispatch('reopen', { reason: 'media_error' });
+    }
   }
 
   // Monotonic id of the most recent seek request. A late-resolving wait belonging
@@ -98,6 +154,7 @@
     isSeeking = true;
     scheduleSpinnerFallback(30000);
 
+    lastTime = time;
     const appliedDirectly = applyMediaSeek(media, time);
     dispatch('timeupdate', { currentTime: time, duration });
 
@@ -188,8 +245,11 @@
     stopListening = listenToMedia(media, {
       timeupdate: () => {
         duration = mediaDuration(media);
+        lastTime = media.currentTime;
         dispatch('timeupdate', { currentTime: media.currentTime, duration });
       },
+      canplay: handleCanPlay,
+      playing: () => hlsPlayback.progressed(),
       play: () => dispatch('play'),
       pause: () => dispatch('pause'),
       ended: () => dispatch('ended'),
@@ -202,7 +262,7 @@
         dispatch('seeked');
       },
       // A media error while seeking would otherwise leave the spinner up until the fallback.
-      error: clearSeekSpinner,
+      error: handleMediaError,
     });
   }
 
@@ -225,6 +285,7 @@
 
   onDestroy(() => {
     if (seekSpinnerTimer !== null) clearTimeout(seekSpinnerTimer);
+    hlsPlayback.stop();
     destroyPlayer();
   });
 
@@ -240,7 +301,7 @@
 
   // Seamless presigned-URL refresh: reload the new credential but resume exactly
   // where we left off. Changing the <source> src alone does not reload the element.
-  $: if (player && mediaElement && videoUrl && videoUrl !== activeSrc) {
+  $: if (player && mediaElement && delivery !== 'hls' && videoUrl && videoUrl !== activeSrc) {
     void hotSwapVideoSource(videoUrl);
   }
 
@@ -266,12 +327,12 @@
     <MediaPlayer audio={playsAsAudio} variant="full" media={mediaElement}>
       {#if playsAsAudio}
         <audio bind:this={mediaElement} id="player" preload="metadata" playsinline>
-          <source src={videoUrl} type={sourceType} />
+          {#if delivery !== 'hls'}<source src={videoUrl} type={sourceType} />{/if}
           {$t('videoPlayer.audioNotSupported')}
         </audio>
       {:else}
         <video bind:this={mediaElement} id="player" preload="metadata" playsinline>
-          <source src={videoUrl} type={sourceType} />
+          {#if delivery !== 'hls'}<source src={videoUrl} type={sourceType} />{/if}
           <!-- Always present, so the CC button shows before the cues arrive. -->
           <track kind="captions" label={$t('videoPlayer.captionsLabel')} srclang="en" />
           {$t('videoPlayer.videoNotSupported')}
@@ -302,7 +363,7 @@
         title={$t('videoPlayer.retryLoadingTitle')}>{$t('videoPlayer.retryLoading')}</button
       >
     {/if}
-  {:else}
+  {:else if transport === 'ready'}
     <div class="no-preview">
       {#if errorMessage}
         <p class="error-message">{errorMessage}</p>

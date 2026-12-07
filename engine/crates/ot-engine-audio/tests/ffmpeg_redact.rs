@@ -23,6 +23,7 @@ const LIMITS: Limits = Limits {
     cpu_seconds: 120,
     address_space_mib: 2048,
     wall_clock: Duration::from_secs(120),
+    nice: 0,
 };
 
 fn spec(style: RedactStyle, copy_video: bool, audio_stream: u32) -> RedactSpec {

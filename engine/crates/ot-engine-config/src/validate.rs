@@ -436,10 +436,30 @@ fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
         p.session_idle_s.max(1),
         1 << 32,
     );
+    k.range(
+        "playback.cache_min_free_gib",
+        p.cache_min_free_gib,
+        0,
+        1 << 20,
+    );
     k.range("playback.manifest_wait_s", p.manifest_wait_s, 1, 9);
     k.range("playback.segment_wait_s", p.segment_wait_s, 1, 9);
     k.range("playback.max_box_mib", p.max_box_mib, 1, 1024);
     k.range("playback.max_segment_mib", p.max_segment_mib, 8, 1024);
+    k.range(
+        "playback.nvenc_max_sessions",
+        p.nvenc_max_sessions.into(),
+        0,
+        16,
+    );
+    k.range("playback.nvenc_session_mib", p.nvenc_session_mib, 1, 4096);
+    k.range("playback.nvdec_session_mib", p.nvdec_session_mib, 1, 4096);
+    k.range(
+        "playback.copy_max_segment_s",
+        p.copy_max_segment_s.into(),
+        p.segment_s.into(),
+        300,
+    );
     k.range(
         "playback.threads_per_session",
         p.threads_per_session.into(),
@@ -459,6 +479,13 @@ fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
         256,
         1 << 20,
     );
+    k.range(
+        "playback.gpu_address_space_mib",
+        p.gpu_address_space_mib,
+        p.address_space_mib,
+        1 << 20,
+    );
+    k.range("playback.nice", p.nice.into(), 0, 19);
 }
 
 /// `text.roles` names each role once and `all` alone; the lane sizes are bounded.

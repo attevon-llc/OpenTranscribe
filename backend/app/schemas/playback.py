@@ -5,7 +5,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 PlaybackReasonName = Literal["server_route", "client_codec", "media_error", "expired"]
-PlaybackModeName = Literal["original", "transcoded", "converted", "audio_only", "unavailable"]
+PlaybackModeName = Literal[
+    "original", "remuxed", "transcoded", "converted", "audio_only", "unavailable"
+]
 
 
 class PlaybackSessionRequest(BaseModel):
@@ -31,6 +33,8 @@ class PlaybackSettingsResponse(BaseModel):
 
     video_transcode: Literal["auto", "off"]
     max_height: Literal[480, 720, 1080]
+    video_encoder: Literal["auto", "cpu"]
+    storage_mode: Literal["on_demand", "pre_render"]
 
 
 class PlaybackSettingsUpdate(BaseModel):
@@ -38,3 +42,11 @@ class PlaybackSettingsUpdate(BaseModel):
 
     video_transcode: Literal["auto", "off"] | None = None
     max_height: Literal[480, 720, 1080] | None = None
+    video_encoder: Literal["auto", "cpu"] | None = None
+    storage_mode: Literal["on_demand", "pre_render"] | None = None
+
+
+class PreRenderBackfillResponse(BaseModel):
+    """The answer of the admin backfill: the pass was queued."""
+
+    status: Literal["queued"]

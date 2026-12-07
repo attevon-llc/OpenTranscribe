@@ -482,6 +482,9 @@ max_upload_bytes = 1073741824
 cache_dir = "/scratch/playback"
 # Largest total size of the cache, GiB; the sweeper evicts least recently used files above 90 %.
 cache_max_gib = 20
+# New sessions and jobs answer playback_busy (reason "disk") while the cache's file system has
+# less free space than this, GiB: a segment that cannot be written fails mid-stream. 0 = no floor.
+cache_min_free_gib = 2
 # A file with no playback request for this long is evicted (s).
 cache_idle_ttl_s = 3600
 # Largest source spooled for playback, MiB; a larger one is refused (playback_too_large).
@@ -509,9 +512,32 @@ segment_wait_s = 8
 max_box_mib = 64
 # Largest segment, MiB.
 max_segment_mib = 64
+# A copy rendition (the source's video packets, no re-encode) is cut at the source's keyframes. A
+# source whose keyframes are further apart than this (s) is transcoded instead.
+copy_max_segment_s = 30
+# NVENC sessions open at once for playback (0 turns the hardware encoder off). A request for
+# the "auto" encoder gets one while fewer are open and the VRAM governor has the memory below.
+nvenc_max_sessions = 2
+# Playback is GPU first: an "auto" session decodes with NVDEC, scales with scale_cuda and encodes
+# with NVENC when the card and the ffmpeg allow, and moves a step to the CPU when not (no card,
+# no VRAM to spare next to live transcription, a codec NVDEC cannot decode, every NVENC session
+# open). VRAM leased for one session that encodes on the card, MiB. Measured peak per child
+# (nvidia-smi, RTX 3080 Ti, driver 620.70, 1080p H.264 to 720p, CUDA context included): 391 for
+# NVDEC + scale_cuda + NVENC, 373 for NVDEC + NVENC, 307 for NVENC alone; about 15 % on top. A
+# 4K source needs more: the GPU wave measures it.
+nvenc_session_mib = 448
+# VRAM leased for one session that only decodes on the card (NVDEC, then libx264), MiB: 318
+# measured the same way.
+nvdec_session_mib = 384
 # Encoder threads of one job.
 threads_per_session = 2
 # RLIMIT_CPU of a job: max(120 s, remaining media seconds x cpu_rt_factor).
 cpu_rt_factor = 3.0
 # Address-space limit of a playback child, MiB.
 address_space_mib = 3072
+# Address-space limit of a playback child that opens the card, MiB. The CUDA driver reserves
+# address space when it initialises: NVENC failed under 3072 and ran under 4096 on an RTX 3080 Ti
+# (12 GiB, driver 620.70); the headroom covers cards with more memory.
+gpu_address_space_mib = 16384
+# Niceness of a playback child (0 to 19): background work next to live transcription.
+nice = 10

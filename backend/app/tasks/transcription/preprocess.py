@@ -621,10 +621,12 @@ def _store_playback_profile(file_id: int, source: str, audio_stream_index: int |
 
     One ffprobe of a source preprocessing already holds (tens of milliseconds). Nothing is
     encoded here and nothing extra is stored: a viewer who needs HLS gets an on-demand session
-    from the engine (``services/playback``). The probe runs with no session open. Never raises:
+    from the engine (``services/playback``); under ``playback.storage_mode = pre_render`` the file
+    is also queued for a stored render. The probe runs with no session open. Never raises:
     a file without a profile still transcribes, and reads as ``direct`` until the playback
     backfill reaches it.
     """
+    from app.services.playback import pre_render_service
     from app.services.playback import queries
     from app.services.playback.decision import build_profile
     from app.services.playback.decision import probe_media
@@ -633,6 +635,7 @@ def _store_playback_profile(file_id: int, source: str, audio_stream_index: int |
         profile = build_profile(probe_media(source), audio_stream_index)
         with session_scope() as db:
             queries.store_profile(db, file_id, profile)
+        pre_render_service.queue_pre_render_if_enabled(file_id)
     except (SQLAlchemyError, RuntimeError, ValueError, OSError):
         logger.warning(
             "Playback profile could not be stored for file %s (non-fatal)", file_id, exc_info=True

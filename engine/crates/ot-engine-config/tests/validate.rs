@@ -424,3 +424,12 @@ fn the_default_playback_bounds_pass() {
     let f = operator("[playback]\nmax_sessions = 4\n");
     assert!(check_file(f.path()).is_ok());
 }
+
+#[test]
+fn a_playback_niceness_outside_the_unix_range_is_rejected() {
+    let err = check_file(operator("[playback]\nnice = 20\n").path())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("playback.nice"), "{err}");
+    assert!(check_file(operator("[playback]\nnice = 0\n").path()).is_ok());
+}

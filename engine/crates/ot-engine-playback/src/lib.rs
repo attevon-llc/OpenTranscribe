@@ -9,6 +9,9 @@
 //! pipe backpressure: the job stops reading stdout when it is far enough ahead of the viewer
 //! ([`job`]). [`service::Playback`] holds the sessions.
 //!
+//! A `hls_copy` rendition copies the source's video instead of encoding it: its segments are cut at
+//! the source's keyframes, which [`keyframes`] finds with a demux-only scan of the file.
+//!
 //! The crate never starts a process itself: [`child::ChildBackend`] runs every probe and job
 //! on `ot-engine-audio`'s sandboxed ffmpeg runner, behind the [`backend::MediaBackend`]
 //! trait the tests fake.
@@ -16,9 +19,13 @@
 #![forbid(unsafe_code)]
 
 pub mod backend;
+pub mod boxes;
 pub mod cache;
 pub mod child;
 pub mod job;
+pub mod keyframes;
+pub mod metrics;
+pub mod pipeline;
 pub mod playlist;
 pub mod rendition;
 pub mod rules;

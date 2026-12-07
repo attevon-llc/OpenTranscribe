@@ -4,6 +4,8 @@
   request: one SELECT by ``media_file.uuid`` (unique index), filtered by the one availability
   rule, so a trashed, quarantined or deleted file stops playing before its token expires.
 * :func:`store_profile` is the one writer of ``media_file.playback_profile``.
+* :func:`pre_render_row`, :func:`pre_render_page` and :func:`set_pre_render_path` serve the
+  ``pre_render`` storage mode (the page walks the primary key, as the migration pages do).
 * :func:`legacy_rendition_page` and :func:`profileless_page` page the one-time migration by
   ``media_file.id`` cursor (primary key; the first also by the partial index
   ``uq_media_file_playback_path``), never ``OFFSET``.
@@ -48,6 +50,92 @@ class AccessRow:
     user_id: int
     organization_id: int | None
     storage_path: str | None
+
+
+@dataclass(frozen=True)
+class PreRenderRow:
+    """What rendering one file ahead of time needs."""
+
+    id: int
+    uuid: str
+    storage_path: str
+    playback_path: str | None
+    playback_profile: dict[str, Any] | None
+    audio_stream_index: int | None
+
+
+_PRE_RENDER_COLUMNS = (
+    MediaFile.id,
+    MediaFile.uuid,
+    MediaFile.storage_path,
+    MediaFile.playback_path,
+    MediaFile.playback_profile,
+    MediaFile.audio_stream_index,
+)
+
+
+def _pre_render_rows(rows: list[Any]) -> list[PreRenderRow]:
+    return [
+        PreRenderRow(
+            id=int(r.id),
+            uuid=str(r.uuid),
+            storage_path=str(r.storage_path),
+            playback_path=str(r.playback_path) if r.playback_path else None,
+            playback_profile=dict(r.playback_profile) if r.playback_profile else None,
+            audio_stream_index=None if r.audio_stream_index is None else int(r.audio_stream_index),
+        )
+        for r in rows
+    ]
+
+
+def pre_render_row(db: Session, file_uuid: UUID | str) -> PreRenderRow | None:
+    """An available file with an original, by uuid (the unique index); ``None`` otherwise."""
+    rows = (
+        db.query(*_PRE_RENDER_COLUMNS)
+        .filter(
+            MediaFile.uuid == file_uuid,
+            MediaFile.storage_path.is_not(None),
+            MediaFile.storage_path != "",
+            available_pred(),
+        )
+        .all()
+    )
+    return _pre_render_rows(rows)[0] if rows else None
+
+
+def file_uuid_of(db: Session, file_id: int) -> str | None:
+    """A file's public uuid by primary key."""
+    value = db.query(MediaFile.uuid).filter(MediaFile.id == file_id).scalar()
+    return None if value is None else str(value)
+
+
+def pre_render_page(db: Session, after_id: int, limit: int) -> list[PreRenderRow]:
+    """Available files with an original and a profile but no stored rendition, by id cursor."""
+    rows = (
+        db.query(*_PRE_RENDER_COLUMNS)
+        .filter(
+            MediaFile.playback_profile.is_not(None),
+            MediaFile.playback_path.is_(None),
+            MediaFile.storage_path.is_not(None),
+            MediaFile.storage_path != "",
+            available_pred(),
+            MediaFile.id > after_id,
+        )
+        .order_by(MediaFile.id)
+        .limit(limit)
+        .all()
+    )
+    return _pre_render_rows(rows)
+
+
+def set_pre_render_path(db: Session, file_id: int, path: str) -> bool:
+    """Point a file at its stored rendition, only while it has none. Does not commit."""
+    result = db.execute(
+        update(MediaFile)
+        .where(MediaFile.id == file_id, MediaFile.playback_path.is_(None))
+        .values(playback_path=path)
+    )
+    return bool(cast(CursorResult[Any], result).rowcount)
 
 
 def access_row(db: Session, file_uuid: UUID | str) -> AccessRow | None:

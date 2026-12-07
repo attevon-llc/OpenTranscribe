@@ -38,6 +38,16 @@ _PROFILE_VIDEO = {
     "acodec": "mp3",
     "duration": 60.0,
 }
+_PROFILE_COPY = {
+    "v": 1,
+    "route": "hls_copy",
+    "route_no_video": "hls_copy",
+    "mime": None,
+    "copy_mime": 'video/mp4; codecs="avc1.64001F, mp4a.40.2"',
+    "vcodec": "h264",
+    "acodec": "ac3",
+    "duration": 60.0,
+}
 _PROFILE_AUDIO = {
     "v": 1,
     "route": "hls_audio",
@@ -188,11 +198,63 @@ def test_a_transcoded_file_gets_an_hls_url_and_registers_with_the_engine(
     (session_id, spec), *_ = engine.registered.items()
     assert spec["route"] == "hls_video"
     assert spec["max_height"] == 720
-    assert spec["video_encoder"] == "cpu"
+    assert spec["video_encoder"] == "auto"
     assert spec["source_url"] == f"http://minio/{row.storage_path}"
     verified = tokens.verify(_token_of(body["url"]))
     assert verified is not None and verified.session_id == session_id
     assert engine.requests[0].headers["authorization"] == "Bearer test-secret"
+
+
+def test_a_copied_file_streams_hls_and_names_the_type_the_client_must_decode(
+    client, user_token_headers, normal_user, db_session, engine
+):
+    row = _file(db_session, normal_user, _PROFILE_COPY)
+
+    body = _open(client, user_token_headers, row).json()
+
+    assert body["delivery"] == "hls"
+    assert body["playback"] == "remuxed"
+    assert body["mime"] == _PROFILE_COPY["copy_mime"]
+    assert list(engine.registered.values())[-1]["route"] == "hls_copy"
+
+
+@pytest.mark.parametrize("reason", ["client_codec", "media_error"])
+def test_a_client_that_cannot_decode_the_copied_picture_gets_the_transcode(
+    client, user_token_headers, normal_user, db_session, engine, reason
+):
+    row = _file(db_session, normal_user, _PROFILE_COPY)
+
+    body = _open(client, user_token_headers, row, reason=reason).json()
+
+    assert body["playback"] == "transcoded"
+    assert body["mime"] is None
+    assert list(engine.registered.values())[-1]["route"] == "hls_video"
+
+
+def test_an_expired_copy_session_is_reopened_as_a_copy(
+    client, user_token_headers, normal_user, db_session, engine
+):
+    row = _file(db_session, normal_user, _PROFILE_COPY)
+
+    body = _open(client, user_token_headers, row, reason="expired").json()
+
+    assert body["playback"] == "remuxed"
+    assert list(engine.registered.values())[-1]["route"] == "hls_copy"
+
+
+def test_a_client_that_cannot_decode_a_copy_with_transcoding_off_gets_the_sound_only(
+    client, user_token_headers, normal_user, db_session, engine
+):
+    from app.services.playback import settings as playback_settings
+
+    playback_settings.update_settings(db_session, video_transcode="off")
+    db_session.commit()
+    row = _file(db_session, normal_user, _PROFILE_COPY)
+
+    body = _open(client, user_token_headers, row, reason="client_codec").json()
+
+    assert body["playback"] == "audio_only"
+    assert list(engine.registered.values())[-1]["route"] == "hls_audio"
 
 
 def test_an_audio_original_gets_a_converted_stream_and_a_video_with_transcoding_off_audio_only(

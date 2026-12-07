@@ -209,6 +209,64 @@ label_enum!(
 );
 
 label_enum!(
+    /// Where a playback session's picture comes from (`ot_engine_playback_sessions_total{path}`).
+    PlaybackPath {
+        /// The source's video packets, copied.
+        Copy => "copy",
+        /// At least one step (NVDEC, scale_cuda, NVENC) on the card.
+        Gpu => "gpu",
+        /// Everything on the CPU, audio-only renditions included.
+        Cpu => "cpu",
+    }
+);
+
+label_enum!(
+    /// What a `playback_busy` answer ran out of (`ot_engine_playback_refusals_total{reason}`).
+    PlaybackRefusal {
+        /// Every job slot.
+        Sessions => "sessions",
+        /// The cache disk's free space.
+        Disk => "disk",
+        /// A GPU lease (NVENC session or VRAM).
+        Encoder => "encoder",
+    }
+);
+
+label_enum!(
+    /// Why a playback session ran a step on the CPU that the card would have run
+    /// (`ot_engine_playback_gpu_fallbacks_total{reason}`).
+    PlaybackFallback {
+        /// No card, or its ffmpeg's capabilities are not known yet.
+        NoGpu => "no_gpu",
+        /// The VRAM governor had no room.
+        VramRefused => "vram_refused",
+        /// No NVDEC for the source's codec or pixel format.
+        NoNvdec => "no_nvdec",
+        /// The source's picture is outside NVDEC's size range for its codec.
+        NvdecLimits => "nvdec_limits",
+        /// The ffmpeg has no NVENC.
+        NoNvenc => "no_nvenc",
+        /// Every NVENC session was open.
+        NvencSessions => "nvenc_sessions",
+        /// The ffmpeg has no scale_cuda.
+        NoScaleCuda => "no_scale_cuda",
+        /// A job on the card failed and the session re-ran on the CPU.
+        GpuJobFailed => "gpu_job_failed",
+    }
+);
+
+label_enum!(
+    /// Whether a playback segment request found its segment cached
+    /// (`ot_engine_playback_cache_requests_total{result}`).
+    CacheResult {
+        /// Cached.
+        Hit => "hit",
+        /// Not cached: a job writes it.
+        Miss => "miss",
+    }
+);
+
+label_enum!(
     /// What a VRAM figure measures (`ot_engine_vram_bytes{kind}`).
     VramKind {
         /// NVML: used on the card.
@@ -325,6 +383,16 @@ label_set!(ModelOutcomeLabels {
 });
 label_set!(ModelLabels { model: ModelLabel });
 label_set!(VramLabels { kind: VramKind });
+label_set!(PlaybackPathLabels { path: PlaybackPath });
+label_set!(PlaybackRefusalLabels {
+    reason: PlaybackRefusal
+});
+label_set!(PlaybackFallbackLabels {
+    reason: PlaybackFallback
+});
+label_set!(CacheResultLabels {
+    result: CacheResult
+});
 
 /// Labels of `ot_engine_config_info` (the one string-labelled metric; see module docs).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]
@@ -447,6 +515,20 @@ pub struct EngineMetrics {
     pub gpu_utilization_ratio: FloatGauge,
     /// `ot_engine_gpu_memory_used_bytes`.
     pub gpu_memory_used_bytes: Gauge<i64, AtomicI64>,
+    /// `ot_engine_playback_sessions_total{path}`.
+    pub playback_sessions: Family<PlaybackPathLabels, Counter>,
+    /// `ot_engine_playback_restarts_total`: jobs replaced by one at another segment (seeks).
+    pub playback_restarts: Counter,
+    /// `ot_engine_playback_init_mismatches_total`: restarted jobs whose init did not match.
+    pub playback_init_mismatches: Counter,
+    /// `ot_engine_playback_cache_requests_total{result}`.
+    pub playback_cache_requests: Family<CacheResultLabels, Counter>,
+    /// `ot_engine_playback_cache_evictions_total`: file directories the sweeper evicted.
+    pub playback_cache_evictions: Counter,
+    /// `ot_engine_playback_refusals_total{reason}`.
+    pub playback_refusals: Family<PlaybackRefusalLabels, Counter>,
+    /// `ot_engine_playback_gpu_fallbacks_total{reason}`.
+    pub playback_gpu_fallbacks: Family<PlaybackFallbackLabels, Counter>,
 }
 
 impl EngineMetrics {
@@ -497,6 +579,13 @@ impl EngineMetrics {
             vram_overrun: Family::default(),
             gpu_utilization_ratio: FloatGauge::default(),
             gpu_memory_used_bytes: Gauge::default(),
+            playback_sessions: Family::default(),
+            playback_restarts: Counter::default(),
+            playback_init_mismatches: Counter::default(),
+            playback_cache_requests: Family::default(),
+            playback_cache_evictions: Counter::default(),
+            playback_refusals: Family::default(),
+            playback_gpu_fallbacks: Family::default(),
         }
     }
 
@@ -505,6 +594,7 @@ impl EngineMetrics {
         self.register_decode(r);
         self.register_models(r);
         self.register_gpu(r);
+        self.register_playback(r);
         r.register(
             "config",
             "Active profile, config hash and engine version",
@@ -686,6 +776,44 @@ impl EngineMetrics {
         );
     }
 
+    fn register_playback(&self, r: &mut Registry) {
+        r.register(
+            "playback_sessions",
+            "Playback sessions started, by where their picture comes from",
+            self.playback_sessions.clone(),
+        );
+        r.register(
+            "playback_restarts",
+            "Playback jobs replaced by one at another segment",
+            self.playback_restarts.clone(),
+        );
+        r.register(
+            "playback_init_mismatches",
+            "Restarted playback jobs whose init segment did not match the cached one",
+            self.playback_init_mismatches.clone(),
+        );
+        r.register(
+            "playback_cache_requests",
+            "Playback segment requests, by whether the segment was cached",
+            self.playback_cache_requests.clone(),
+        );
+        r.register(
+            "playback_cache_evictions",
+            "Playback cache file directories evicted",
+            self.playback_cache_evictions.clone(),
+        );
+        r.register(
+            "playback_refusals",
+            "Playback requests answered busy, by what ran out",
+            self.playback_refusals.clone(),
+        );
+        r.register(
+            "playback_gpu_fallbacks",
+            "Playback sessions that ran a step on the CPU instead of the card, by reason",
+            self.playback_gpu_fallbacks.clone(),
+        );
+    }
+
     /// Creates the zero series of every small label space (module docs).
     fn prefill(&self) {
         for &outcome in JobOutcome::ALL {
@@ -723,7 +851,35 @@ impl EngineMetrics {
         for &kind in VramKind::ALL {
             drop(self.vram_bytes.get_or_create(&VramLabels { kind }));
         }
+        self.prefill_playback();
         self.prefill_models();
+    }
+
+    fn prefill_playback(&self) {
+        for &path in PlaybackPath::ALL {
+            drop(
+                self.playback_sessions
+                    .get_or_create(&PlaybackPathLabels { path }),
+            );
+        }
+        for &result in CacheResult::ALL {
+            drop(
+                self.playback_cache_requests
+                    .get_or_create(&CacheResultLabels { result }),
+            );
+        }
+        for &reason in PlaybackRefusal::ALL {
+            drop(
+                self.playback_refusals
+                    .get_or_create(&PlaybackRefusalLabels { reason }),
+            );
+        }
+        for &reason in PlaybackFallback::ALL {
+            drop(
+                self.playback_gpu_fallbacks
+                    .get_or_create(&PlaybackFallbackLabels { reason }),
+            );
+        }
     }
 
     fn prefill_models(&self) {

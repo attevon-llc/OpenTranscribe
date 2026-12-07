@@ -171,6 +171,32 @@ impl Cache {
         Ok(true)
     }
 
+    /// Deletes one rendition's directory of `file` (its files are flat) and takes its bytes off
+    /// the file's account; absent is not an error.
+    ///
+    /// # Errors
+    /// The I/O error of the removal.
+    pub async fn remove_rendition(&self, file: &FileKey, dir: &Path) -> io::Result<()> {
+        let mut freed = 0u64;
+        match tokio::fs::read_dir(dir).await {
+            Ok(mut entries) => {
+                while let Some(entry) = entries.next_entry().await? {
+                    freed += entry.metadata().await.map_or(0, |m| m.len());
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e),
+        }
+        match tokio::fs::remove_dir_all(dir).await {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        if let Some(entry) = lock(&self.files).get_mut(file) {
+            entry.bytes = entry.bytes.saturating_sub(freed);
+        }
+        Ok(())
+    }
+
     /// Deletes `file`'s directory; absent is not an error.
     ///
     /// # Errors

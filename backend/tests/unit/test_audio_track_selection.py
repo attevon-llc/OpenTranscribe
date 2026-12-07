@@ -227,5 +227,5 @@ def test_a_non_first_track_always_needs_hls_a_browser_cannot_pick_it():
     playable_audio = MediaProbe(formats=frozenset({"mp3"}), audio_codec="mp3", video_codec=None)
     assert classify(playable_video) is PlaybackRoute.DIRECT
     assert classify(playable_video, 0) is PlaybackRoute.DIRECT
-    assert classify(playable_video, 1) is PlaybackRoute.HLS_VIDEO
+    assert classify(playable_video, 1) is PlaybackRoute.HLS_COPY
     assert classify(playable_audio, 1) is PlaybackRoute.HLS_AUDIO

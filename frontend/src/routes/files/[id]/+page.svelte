@@ -68,8 +68,12 @@
   import { downloadStore } from '$stores/downloads';
   import { supportSessionGate } from '$stores/supportSession';
   import type { TagSuggestion, CollectionSuggestion } from '$lib/api/suggestions';
-  import type { PlaybackMode } from '$lib/api/mediaUrl';
-  import { createMediaStream } from '$lib/fileDetail/mediaStream';
+  import type { TransportState } from '$lib/player/transport';
+  import {
+    createMediaStreamController,
+    EMPTY_STREAM,
+    type MediaStreamTarget,
+  } from '$lib/fileDetail/mediaStream';
   import { applyReprocessStart, reprocessRegeneratesSummary } from '$lib/fileDetail/reprocess';
   import Spinner from '$components/ui/Spinner.svelte';
   import FileDetailSkeleton from '$components/FileDetailSkeleton.svelte';
@@ -88,9 +92,8 @@
   // A hold placed while this page is open: a refused edit switches the page to the frozen view.
   onDestroy(onHoldRefused((heldBy) => { if (file) file = { ...file, hold: markHeld(file.hold, heldBy) }; }));
   let fileId = '';
-  let videoUrl = '';
-  let streamContentType = '';
-  let playbackMode: PlaybackMode | null = null;
+  let stream: MediaStreamTarget = EMPTY_STREAM;
+  let playerTransport: TransportState = 'ready';
   let pageErrorMessage = '';
   // 404/403: the file is missing or not visible to this user; retrying can't help.
   let fileNotFound = false;
@@ -308,7 +311,7 @@
 
       // Set up video URL only if file might have media available
       if (detail.status !== 'error' && detail.status !== 'cancelled') {
-        void setupVideoUrl(targetFileId, fromPrefetch);
+        void mediaStream.setup(targetFileId, fromPrefetch);
       }
 
       processTranscriptData();
@@ -384,27 +387,20 @@
     void loadSpeakers();
   }
 
-  // Presigned media URL, refreshed before it expires during long playback.
-  const mediaStream = createMediaStream((newUrl) => (videoUrl = newUrl));
+  // Presigned media URL or HLS session, refreshed before it expires during long playback.
+  const mediaStream = createMediaStreamController({
+    refreshed: (url) => (stream = { ...stream, url }),
+    apply: (next) => (stream = next),
+    transport: (state) => (playerTransport = state),
+    failed: () => {
+      stream = EMPTY_STREAM;
+      videoErrorMessage = 'Video not available for this file';
+    },
+  });
 
   // Set while the redacted copy of the recording renders (`forced`: the administrator's mask,
   // which blocks playback; otherwise the reader's own opt-in, which may play the original).
-  let mediaPreparing: { forced: boolean } | null = null;
-
-  async function setupVideoUrl(targetFileId: string, keepCached = false, redact = true) {
-    try {
-      const stream = await mediaStream.open(targetFileId, keepCached, redact);
-      mediaPreparing = stream.preparing;
-      // Content type and mode first, so the player picks <audio> vs <video> correctly.
-      streamContentType = stream.contentType;
-      playbackMode = stream.playbackMode;
-      videoUrl = stream.url;
-    } catch (error) {
-      videoUrl = '';
-      console.error('Failed to get video URL:', error);
-      videoErrorMessage = 'Video not available for this file';
-    }
-  }
+  $: mediaPreparing = stream.preparing;
 
   // A deleted speaker (segment reassignment left it empty) needs the same full refresh as a
   // merge, or the editor, merge panel and analytics drift apart.
@@ -663,22 +659,26 @@
           {#if mediaPreparing}
             <MediaPreparingNotice
               forced={mediaPreparing.forced}
-              onRetry={() => void setupVideoUrl(fileId)}
-              onPlayOriginal={() => void setupVideoUrl(fileId, false, false)}
+              onRetry={() => void mediaStream.setup(fileId)}
+              onPlayOriginal={() => void mediaStream.setup(fileId, false, false)}
             />
           {/if}
           <FilePlayer
             bind:this={filePlayer}
             bind:currentTime
             {file}
-            {videoUrl}
-            {streamContentType}
-            {playbackMode}
+            videoUrl={stream.url}
+            streamContentType={stream.contentType}
+            playbackMode={stream.playbackMode}
+            delivery={stream.delivery}
+            bind:transport={playerTransport}
             errorMessage={videoErrorMessage}
             {showOriginal}
             schedule={scheduleTimeout}
             {initialSeekTime}
             on:retry={handleVideoRetry}
+            on:reopen={(event) => mediaStream.reopen(fileId, event.detail.reason)}
+            on:download={handleDownloadFromBar}
             on:initialSeekDone={() => (initialSeekTime = null)}
           />
         </div>
@@ -808,7 +808,7 @@
               {redactionStatus}
               {showOriginal}
               {redactionToggleBusy}
-              {playbackMode}
+              playbackMode={stream.playbackMode}
               on:rescan={triggerRedaction}
               on:toggleOriginal={toggleShowOriginal}
             />

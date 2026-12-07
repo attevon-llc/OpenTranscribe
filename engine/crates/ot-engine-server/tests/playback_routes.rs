@@ -37,10 +37,17 @@ impl MediaBackend for Fake {
         Ok(6)
     }
 
+    fn free_bytes(&self, _: &Path) -> std::io::Result<u64> {
+        Ok(u64::MAX)
+    }
+
     async fn probe(&self, _: &Path) -> Result<Probe, BackendError> {
         Ok(Probe {
             duration_s: 11.0,
             has_video: true,
+            video_codec: Some(ot_engine_playback::backend::VideoCodec::H264),
+            pix_fmt: None,
+            resolution: Some((1280, 720)),
             audio_streams: 1,
         })
     }
@@ -54,6 +61,10 @@ impl MediaBackend for Fake {
         let (reader, mut writer) = tokio::io::duplex(64 << 10);
         tokio::spawn(async move { writer.write_all(VIDEO).await });
         Ok(Box::new(reader))
+    }
+
+    async fn scan_keyframes(&self, _: &Path, _: JobLimits) -> Result<ChildOutput, BackendError> {
+        Err(BackendError::Start("no scan in this test".into()))
     }
 }
 
@@ -199,10 +210,9 @@ async fn a_full_engine_answers_busy_with_retry_after() {
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(headers[header::RETRY_AFTER], "2");
-    assert_eq!(
-        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["code"],
-        "playback_busy"
-    );
+    let body = serde_json::from_slice::<serde_json::Value>(&body).unwrap();
+    assert_eq!(body["code"], "playback_busy");
+    assert_eq!(body["reason"], "sessions", "what is taken");
 }
 
 #[tokio::test]

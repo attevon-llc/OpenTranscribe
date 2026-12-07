@@ -90,7 +90,7 @@ def drop_stale_track_artifacts(change: TrackChange) -> None:
     costs storage until then.
     """
     from app.services.minio_bucket_admin import MinIOService
-    from app.services.minio_service import delete_file
+    from app.services.playback.pre_render_storage import delete_playback_artifact
     from app.services.playback.purge_service import queue_purge
     from app.services.video_processing_service import VideoProcessingService
 
@@ -103,6 +103,6 @@ def drop_stale_track_artifacts(change: TrackChange) -> None:
         logger.warning("Could not clear cached audio of file %s", change.file_id, exc_info=True)
     if change.rendition:
         try:
-            delete_file(change.rendition)
+            delete_playback_artifact(change.rendition)
         except Exception:
             logger.warning("Could not delete the old rendition %s", change.rendition, exc_info=True)

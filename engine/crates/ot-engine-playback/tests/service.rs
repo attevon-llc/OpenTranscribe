@@ -8,15 +8,17 @@
 )]
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ot_engine_audio::ffmpeg::args::PlaybackSpec;
+use ot_engine_audio::ffmpeg::args::{PlaybackPipeline, PlaybackSpec};
 use ot_engine_playback::backend::{BackendError, ChildOutput, JobLimits, MediaBackend, Probe};
 use ot_engine_playback::cache::FileKey;
-use ot_engine_playback::rendition::{Rendition, Route};
-use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError, SessionState};
+use ot_engine_playback::metrics::{PlaybackMetrics, SessionPath};
+use ot_engine_playback::pipeline::Fallback;
+use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
+use ot_engine_playback::service::{BusyReason, OpenRequest, Playback, PlaybackError, SessionState};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
 
@@ -30,6 +32,8 @@ const THIRD: &str = "0b9e9c1c-6f3e-4c43-9a43-5b1f8d1d0a03";
 /// A child that writes the fixture into a 4 KiB pipe; `written` is how far it got.
 #[derive(Default)]
 struct Fake {
+    /// The cache's disk is below the free-space floor.
+    disk_full: AtomicBool,
     starts: AtomicUsize,
     written: Arc<AtomicU64>,
     alive: Arc<AtomicUsize>,
@@ -54,10 +58,21 @@ impl MediaBackend for Fake {
         Ok(6)
     }
 
+    fn free_bytes(&self, _: &Path) -> std::io::Result<u64> {
+        Ok(if self.disk_full.load(Ordering::SeqCst) {
+            (1 << 30) - 1
+        } else {
+            u64::MAX
+        })
+    }
+
     async fn probe(&self, _: &Path) -> Result<Probe, BackendError> {
         Ok(Probe {
             duration_s: 11.0,
             has_video: true,
+            video_codec: Some(ot_engine_playback::backend::VideoCodec::H264),
+            pix_fmt: None,
+            resolution: Some((1280, 720)),
             audio_streams: 1,
         })
     }
@@ -86,12 +101,17 @@ impl MediaBackend for Fake {
         });
         Ok(Box::new(reader))
     }
+
+    async fn scan_keyframes(&self, _: &Path, _: JobLimits) -> Result<ChildOutput, BackendError> {
+        Err(BackendError::Start("no scan in this test".into()))
+    }
 }
 
 fn settings(dir: &Path) -> PlaybackSettings {
     PlaybackSettings {
         cache_dir: dir.to_owned(),
         cache_max_bytes: 1 << 30,
+        cache_min_free_bytes: 1 << 30,
         cache_idle_ttl: Duration::from_secs(3600),
         sweep_interval: Duration::from_secs(60),
         source_max_bytes: 1 << 30,
@@ -105,9 +125,12 @@ fn settings(dir: &Path) -> PlaybackSettings {
         segment_wait: Duration::from_secs(5),
         max_box_bytes: 64 << 20,
         max_segment_bytes: 64 << 20,
+        copy_max_segment_s: 30,
         threads_per_session: 1,
         cpu_rt_factor: 3.0,
         address_space_mib: 3072,
+        gpu_address_space_mib: 16384,
+        nice: 10,
     }
 }
 
@@ -116,10 +139,13 @@ fn request(file: &str, url: &str) -> OpenRequest {
         file: FileKey::parse(file).unwrap(),
         source_url: url.to_owned(),
         rendition: Rendition {
-            route: Route::HlsVideo,
+            route: Route::Video,
             audio_stream: 0,
             max_height: 720,
+            pipeline: PlaybackPipeline::Cpu,
         },
+        encoder: EncoderPolicy::Cpu,
+        render: false,
     }
 }
 
@@ -215,7 +241,10 @@ async fn a_seek_past_the_gap_restarts_the_job_at_the_segment() {
     assert_eq!(fake.starts.load(Ordering::SeqCst), 2);
     let last = *fake.specs.lock().unwrap().last().unwrap();
     assert_eq!(last.start_segment, 5, "restarted at the requested segment");
-    assert!(last.video);
+    assert!(matches!(
+        last.video,
+        ot_engine_audio::ffmpeg::args::PlaybackVideo::Encode { .. }
+    ));
 }
 
 #[tokio::test]
@@ -230,10 +259,31 @@ async fn sessions_past_max_sessions_jobs_are_busy() {
     assert_eq!(pb.status().jobs, 2);
     assert_eq!(
         pb.open("s3", request(THIRD, "http://src")),
-        Err(PlaybackError::Busy)
+        Err(PlaybackError::Busy(BusyReason::Sessions))
     );
     pb.close("s1");
     assert!(pb.open("s3", request(THIRD, "http://src")).is_ok());
+}
+
+#[tokio::test]
+async fn a_cache_disk_below_its_floor_refuses_new_sessions_and_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let (pb, fake) = service(dir.path()).await;
+    pb.open("s1", request(FILE, "http://src")).unwrap();
+    fake.disk_full.store(true, Ordering::SeqCst);
+    assert_eq!(
+        pb.open("s2", request(OTHER, "http://src")),
+        Err(PlaybackError::Busy(BusyReason::Disk))
+    );
+    assert_eq!(
+        pb.segment("s1", 0).await,
+        Err(PlaybackError::Busy(BusyReason::Disk)),
+        "no job starts either"
+    );
+    assert_eq!(fake.starts.load(Ordering::SeqCst), 0);
+    fake.disk_full.store(false, Ordering::SeqCst);
+    pb.segment("s1", 0).await.unwrap();
+    assert!(pb.open("s2", request(OTHER, "http://src")).is_ok());
 }
 
 #[tokio::test]
@@ -305,4 +355,70 @@ async fn the_sweeper_ticks_until_stopped() {
         .await
         .unwrap()
         .unwrap();
+}
+
+/// Records what the service reports, in order.
+#[derive(Debug, Default)]
+struct Recorded(Mutex<Vec<String>>);
+
+impl Recorded {
+    fn push(&self, event: String) {
+        self.0.lock().unwrap().push(event);
+    }
+}
+
+impl PlaybackMetrics for Recorded {
+    fn session(&self, path: SessionPath) {
+        self.push(format!("session {path:?}"));
+    }
+    fn restart(&self) {
+        self.push("restart".into());
+    }
+    fn init_mismatch(&self) {
+        self.push("init mismatch".into());
+    }
+    fn cache_request(&self, hit: bool) {
+        self.push(format!("cache hit={hit}"));
+    }
+    fn evicted(&self, files: u64) {
+        self.push(format!("evicted {files}"));
+    }
+    fn refused(&self, reason: BusyReason) {
+        self.push(format!("refused {}", reason.as_str()));
+    }
+    fn gpu_fallback(&self, reason: Fallback) {
+        self.push(format!("fallback {}", reason.as_str()));
+    }
+}
+
+#[tokio::test]
+async fn the_service_reports_sessions_cache_results_restarts_refusals_and_evictions() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = Arc::new(Fake::default());
+    let recorded = Arc::new(Recorded::default());
+    let pb = Arc::new(
+        Playback::new(settings(dir.path()), fake.clone())
+            .unwrap()
+            .with_metrics(recorded.clone()),
+    );
+    pb.open("s1", request(FILE, "http://src")).unwrap();
+    pb.segment("s1", 0).await.unwrap();
+    pb.segment("s1", 0).await.unwrap();
+    let _ = pb.segment("s1", 5).await;
+    fake.disk_full.store(true, Ordering::SeqCst);
+    assert!(pb.open("s2", request(OTHER, "http://src")).is_err());
+    pb.close("s1");
+    pb.sweep().await.unwrap();
+    assert_eq!(
+        *recorded.0.lock().unwrap(),
+        [
+            "session Cpu",
+            "cache hit=false",
+            "cache hit=true",
+            "cache hit=false",
+            "restart",
+            "refused disk",
+            "evicted 0",
+        ]
+    );
 }

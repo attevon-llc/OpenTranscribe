@@ -181,6 +181,7 @@ impl Recipe {
             output: OutputKind::File {
                 max_bytes: spec.max_bytes,
             },
+            gpu: false,
         }
     }
 }

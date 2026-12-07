@@ -838,22 +838,6 @@
     border: 1px solid rgba(var(--accent-rgb), 0.2);
   }
 
-  .review-settings {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .review-setting {
-    font-size: var(--font-size-md);
-    color: var(--text-color);
-  }
-
-  .review-setting.muted {
-    color: var(--text-secondary);
-    font-style: italic;
-  }
-
   /* V4 Info Card */
   .v4-info-card {
     margin-top: var(--space-4);

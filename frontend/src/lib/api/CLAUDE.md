@@ -8,7 +8,7 @@ call these functions, not `axios` directly.
 
 ## Key modules
 
-- `mediaUrl.ts` — presigned media stream URLs + caching/refresh (`getMediaStreamUrl`, `createUrlRefresher`).
+- `mediaUrl.ts` — presigned media stream URLs + caching/refresh (`getMediaStreamUrl`, `createUrlRefresher`, `openPlaybackSession`: HLS playback sessions, `PlaybackBusyError` on 503; an HLS URL is refreshed by re-opening the session).
 - `speakerClusters.ts` — clusters/profiles (server-paginated: `listClusters(page, perPage, …)`).
 - `reprocess.ts` — `reprocessFile` / `reprocessFiles` (re-run pipeline stages; the body is built by
   `buildReprocessBody` in `$lib/fileDetail/reprocessStages`; both routes 409 with a reason when the

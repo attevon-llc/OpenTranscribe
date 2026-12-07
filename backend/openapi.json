@@ -14941,6 +14941,7 @@
           "playback": {
             "enum": [
               "original",
+              "remuxed",
               "transcoded",
               "converted",
               "audio_only",
@@ -14976,6 +14977,22 @@
             "title": "Max Height",
             "type": "integer"
           },
+          "storage_mode": {
+            "enum": [
+              "on_demand",
+              "pre_render"
+            ],
+            "title": "Storage Mode",
+            "type": "string"
+          },
+          "video_encoder": {
+            "enum": [
+              "auto",
+              "cpu"
+            ],
+            "title": "Video Encoder",
+            "type": "string"
+          },
           "video_transcode": {
             "enum": [
               "auto",
@@ -14987,7 +15004,9 @@
         },
         "required": [
           "video_transcode",
-          "max_height"
+          "max_height",
+          "video_encoder",
+          "storage_mode"
         ],
         "title": "PlaybackSettingsResponse",
         "type": "object"
@@ -15010,6 +15029,36 @@
               }
             ],
             "title": "Max Height"
+          },
+          "storage_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "on_demand",
+                  "pre_render"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mode"
+          },
+          "video_encoder": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "cpu"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Encoder"
           },
           "video_transcode": {
             "anyOf": [
@@ -15172,6 +15221,21 @@
         ],
         "title": "PostProcessingTask",
         "type": "string"
+      },
+      "PreRenderBackfillResponse": {
+        "description": "The answer of the admin backfill: the pass was queued.",
+        "properties": {
+          "status": {
+            "const": "queued",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "PreRenderBackfillResponse",
+        "type": "object"
       },
       "PrepareUploadRequest": {
         "description": "Request schema for preparing a file upload.\n\nThis schema is used to create a file record before the actual upload starts.\n\nAttributes:\n    filename: Name of the file to be uploaded\n    file_size: Size of the file in bytes\n    content_type: MIME type of the file\n    file_hash: Content fingerprint of the source, for duplicate detection\n    extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)\n    collection_ids: Optional collection UUIDs to add the file to after creation\n    tag_names: Optional tag names to apply to the file after creation",
@@ -33205,6 +33269,36 @@
           }
         ],
         "summary": "Put Private Hosts",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/playback/pre-render": {
+      "post": {
+        "description": "Queue a stored render of every existing video that needs one (admin only).\n\nThe pass runs in the background at maintenance priority and is safe to run again: a file with a\nstored render is skipped.",
+        "operationId": "start_pre_render_backfill_api_admin_playback_pre_render_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreRenderBackfillResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The storage mode is not pre_render."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start Pre Render Backfill",
         "tags": [
           "admin"
         ]

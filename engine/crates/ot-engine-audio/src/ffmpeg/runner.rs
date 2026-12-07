@@ -59,6 +59,49 @@ const SYSTEM_RUNTIME: &[&str] = &[
     "/etc/ld.so.cache",
 ];
 
+/// The GPU profile's device files: the control device, the unified-memory devices and one
+/// `/dev/nvidiaN` per card the container was given (only those exist in a container, with the
+/// NVIDIA Container Toolkit's `video` capability for NVDEC and NVENC).
+const GPU_CONTROL_DEVICES: &[&str] =
+    &["/dev/nvidiactl", "/dev/nvidia-uvm", "/dev/nvidia-uvm-tools"];
+
+/// What the CUDA driver reads besides its libraries (which live under [`SYSTEM_RUNTIME`]),
+/// traced on GPU 1: its parameters and cards, the device numbers (`/proc/devices`, without which
+/// it runs the setuid `nvidia-modprobe` to create the UVM node, and the filter kills the fork),
+/// the CPUs and the lowest mappable address, the kernel modules' state, and the application
+/// profiles. Its own `/proc/<pid>` the child grants itself ([`crate::sandbox::SandboxPolicy::gpu`]).
+const GPU_RUNTIME: &[&str] = &[
+    "/proc/driver/nvidia",
+    "/proc/devices",
+    "/proc/cpuinfo",
+    "/proc/sys/vm/mmap_min_addr",
+    "/sys/module/nvidia",
+    "/sys/module/nvidia_uvm",
+    "/sys/devices",
+    "/sys/bus/pci",
+    "/usr/share/nvidia",
+];
+
+/// The parent's variables a GPU child inherits, so it opens the card the engine opened (the
+/// engine's ordinal 0 under the same `CUDA_VISIBLE_DEVICES`).
+const GPU_ENV: &[&str] = &["CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER"];
+
+/// The `/dev/nvidiaN` card devices present.
+fn card_devices() -> Vec<PathBuf> {
+    let Ok(dir) = std::fs::read_dir("/dev") else {
+        return Vec::new();
+    };
+    dir.filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.strip_prefix("nvidia"))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .collect()
+}
+
 /// Limits of one child.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -68,6 +111,9 @@ pub struct Limits {
     pub address_space_mib: u32,
     /// Wall clock of the whole run.
     pub wall_clock: Duration,
+    /// Niceness of the child at least ([`SandboxPolicy::nice`]); 0 for a job that is not
+    /// background work.
+    pub nice: i32,
 }
 
 /// Why a child could not be started.
@@ -142,17 +188,57 @@ impl Running {
     /// Waits for the child to end and be reaped.
     pub async fn finish(self) -> Finished {
         let Self { done, _cancel, .. } = self;
-        match done.await {
-            Ok(finished) => finished,
-            // The supervising task never drops its sender without sending; if the runtime is
-            // shutting down, report what is known.
-            Err(_) => Finished {
-                ended: Ended::Cancelled,
-                exit: None,
-                log: LogParser::default(),
-                source_error: None,
+        await_finished(done).await
+    }
+
+    /// Splits off stdout, for a caller that streams it and learns how the child ended only at
+    /// the end of the stream. Dropping [`Exit`] ends the child, as dropping the [`Running`] does.
+    #[must_use]
+    pub fn split_stdout(self) -> (ChildStdout, Exit) {
+        let Self {
+            stdout,
+            done,
+            _cancel,
+            ..
+        } = self;
+        (
+            stdout,
+            Exit {
+                done: Box::pin(await_finished(done)),
+                _cancel,
             },
-        }
+        )
+    }
+}
+
+async fn await_finished(done: oneshot::Receiver<Finished>) -> Finished {
+    match done.await {
+        Ok(finished) => finished,
+        // The supervising task never drops its sender without sending; if the runtime is
+        // shutting down, report what is known.
+        Err(_) => Finished {
+            ended: Ended::Cancelled,
+            exit: None,
+            log: LogParser::default(),
+            source_error: None,
+        },
+    }
+}
+
+/// How a child whose stdout was split off ended; resolves once it is reaped.
+pub struct Exit {
+    done: std::pin::Pin<Box<dyn Future<Output = Finished> + Send>>,
+    _cancel: DropGuard,
+}
+
+impl Future for Exit {
+    type Output = Finished;
+
+    fn poll(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Finished> {
+        self.done.as_mut().poll(cx)
     }
 }
 
@@ -225,15 +311,20 @@ impl Runner {
             .map(|p| p.join("lib"))
     }
 
-    /// The sandboxed command of a query of the binary itself (`-version`, `-encoders`).
-    pub(crate) fn query_command(&self, flag: &str) -> ChildCommand {
+    /// The sandboxed command of a query of the binary itself (`-version`, `-encoders`,
+    /// `-h decoder=h264`).
+    pub(crate) fn query_command(&self, query: &[&str]) -> ChildCommand {
         let limits = Limits {
             cpu_seconds: 30,
             address_space_mib: 1024,
             wall_clock: Duration::from_secs(30),
+            nice: 0,
         };
         let mut command = self.command(&Recipe::audio_decode(0), None, None, limits);
-        command.args = vec!["-hide_banner".into(), flag.into()];
+        command.args = std::iter::once("-hide_banner")
+            .chain(query.iter().copied())
+            .map(OsString::from)
+            .collect();
         command
     }
 
@@ -258,6 +349,21 @@ impl Runner {
             OutputKind::File { max_bytes } => max_bytes,
             OutputKind::Stdout | OutputKind::None => 0,
         };
+        // The GPU profile: the card's device files, what the driver reads, the parent's card
+        // selection, and no JIT cache (the driver would write it under $HOME, which the child
+        // may not; `scale_cuda`'s PTX is compiled at every start instead).
+        let mut devices = Vec::new();
+        if recipe.uses_gpu() {
+            devices = GPU_CONTROL_DEVICES.iter().map(PathBuf::from).collect();
+            devices.extend(card_devices());
+            runtime_paths.extend(GPU_RUNTIME.iter().map(PathBuf::from));
+            env.extend(
+                GPU_ENV
+                    .iter()
+                    .filter_map(|k| std::env::var_os(k).map(|v| (OsString::from(k), v))),
+            );
+            env.push(("CUDA_CACHE_DISABLE".into(), "1".into()));
+        }
         ChildCommand {
             program: self.settings.ffmpeg.clone(),
             args: recipe.command_line(input, output),
@@ -269,6 +375,9 @@ impl Runner {
                 readable_files: input.map(Path::to_owned).into_iter().collect(),
                 writable_file: output.map(Path::to_owned),
                 max_output_bytes,
+                devices,
+                gpu: recipe.uses_gpu(),
+                nice: limits.nice,
             },
         }
     }

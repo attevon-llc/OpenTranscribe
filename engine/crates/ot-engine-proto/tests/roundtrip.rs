@@ -142,7 +142,7 @@ fn features_are_unique() {
 }
 
 fn is_feature_name(name: &str) -> bool {
-    // ^[a-z]+(\.[a-z_]+)+$ without a regex dependency.
+    // ^[a-z]+(\.[a-z0-9_]+)+$ without a regex dependency (digits: `playback.v1`).
     let mut parts = name.split('.');
     let head_ok = parts
         .next()
@@ -150,9 +150,11 @@ fn is_feature_name(name: &str) -> bool {
     let rest: Vec<_> = parts.collect();
     head_ok
         && !rest.is_empty()
-        && rest
-            .iter()
-            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'))
+        && rest.iter().all(|p| {
+            !p.is_empty()
+                && p.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        })
 }
 
 #[test]
@@ -160,6 +162,7 @@ fn feature_name_pattern_accepts_and_refuses() {
     assert!(is_feature_name("jobs.diarize"));
     assert!(is_feature_name("result.chunked"));
     assert!(is_feature_name("jobs.external_transcript"));
+    assert!(is_feature_name("playback.v1"));
     for bad in [
         "embed",
         "Jobs.diarize",
@@ -167,6 +170,7 @@ fn feature_name_pattern_accepts_and_refuses() {
         ".jobs",
         "jobs..x",
         "jobs.dia-rize",
+        "1jobs.x",
     ] {
         assert!(!is_feature_name(bad), "{bad} accepted");
     }
@@ -177,6 +181,11 @@ fn every_feature_matches_the_name_pattern() {
     for name in FEATURES {
         assert!(is_feature_name(name), "{name} is not a feature name");
     }
+}
+
+#[test]
+fn the_playback_feature_is_advertised() {
+    assert!(FEATURES.contains(&"playback.v1"));
 }
 
 #[test]

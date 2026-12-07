@@ -55,6 +55,7 @@ AdminTaskHealthPanel).
   routing to one panel at a time. Owns `activeSection` (from `settingsModalStore`) and shared
   modals (ConfirmationModal, ProcessingDetailsModal).
 - `UserProfileSettings.svelte` — account/profile section.
+- `PlaybackSettings.svelte` — admin card for `playback.video_transcode` / `playback.max_height` (`GET`/`PUT /admin/settings/playback`), rendered under Data & Storage > Media cache.
 - `AsrEngineSettings.svelte` (#366) — the ASR engine picker (Auto (speed) / Parakeet / Whisper) at the
   top of the Transcription → Provider & Model tab. Saves on change through `asr_family`; disabled with
   an explanation while `engine_backend_active` is false (Python path). Options and the disabled rule

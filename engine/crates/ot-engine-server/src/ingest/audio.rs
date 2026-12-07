@@ -188,6 +188,7 @@ impl AudioIngest {
             cpu_seconds: self.child_limits.0,
             address_space_mib: self.child_limits.1,
             wall_clock: deadline,
+            nice: 0,
         }
     }
 

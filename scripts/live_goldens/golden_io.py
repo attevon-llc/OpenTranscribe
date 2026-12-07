@@ -11,6 +11,7 @@ import argparse
 import importlib.util
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -90,6 +91,35 @@ def finish(docs: dict[str, dict[str, Any]], out: Path, check: bool, regenerate: 
         )
         return 1
     return 0
+
+
+def main(
+    description: str,
+    default_out: Path,
+    build: Callable[[Path], dict[str, dict[str, Any]]],
+    regenerate: str,
+    argv: list[str] | None = None,
+) -> int:
+    """Runs one generator: reads the shared arguments, builds its goldens and writes or checks them.
+
+    Args:
+        description: The generator's ``--help`` text (its module docstring).
+        default_out: Where the goldens go unless ``--out`` says otherwise.
+        build: Builds the documents (file name to document) from the references directory.
+        regenerate: The command that regenerates these goldens, printed when ``--check`` fails.
+        argv: The arguments; ``None`` reads ``sys.argv``.
+
+    Returns:
+        0 when written or identical; 1 when ``--check`` finds a stale or missing file; 2 when a
+        pinned reference is missing or does not match ``refs.toml`` (nothing is written then).
+    """
+    args = parser(description, default_out).parse_args(argv)
+    try:
+        docs = build(args.refs_dir)
+    except refs.RefError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    return finish(docs, args.out, args.check, regenerate)
 
 
 def import_file(name: str, path: Path) -> ModuleType:

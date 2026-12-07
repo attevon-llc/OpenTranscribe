@@ -129,13 +129,7 @@ def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
 
 def main(argv: list[str] | None = None) -> int:
     """Generates or checks the golden; returns the exit code."""
-    args = golden_io.parser(__doc__ or '', OUT).parse_args(argv)
-    try:
-        docs = build(args.refs_dir)
-    except refs.RefError as exc:
-        print(f'error: {exc}', file=sys.stderr)
-        return 2
-    return golden_io.finish(docs, args.out, args.check, COMMAND)
+    return golden_io.main(__doc__ or '', OUT, build, COMMAND, argv)
 
 
 if __name__ == '__main__':

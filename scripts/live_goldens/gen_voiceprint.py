@@ -107,11 +107,7 @@ def build(_refs_dir: Path) -> dict[str, dict[str, Any]]:
 
 def main(argv: list[str] | None = None) -> int:
     """Generates or checks the golden; returns the exit code."""
-    args = golden_io.parser(__doc__ or '', OUT).parse_args(argv)
-    docs = build(args.refs_dir)
-    return golden_io.finish(
-        docs, args.out, args.check, 'backend/venv/bin/python scripts/live_goldens/gen_voiceprint.py'
-    )
+    return golden_io.main(__doc__ or '', OUT, build, COMMAND, argv)
 
 
 if __name__ == '__main__':

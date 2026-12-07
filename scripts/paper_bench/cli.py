@@ -9,8 +9,8 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from paper_bench import collect, figures, hostcheck, manifest, numbers, plan, run, schedule
-from paper_bench.systems import ACCURACY_LEGS, REPO, TIMING_LEGS, TIMING_SET
+from paper_bench import collect, figures, hostcheck, legs, manifest, numbers, plan, run, schedule
+from paper_bench.systems import REPO, TIMING_LEGS, TIMING_SET
 
 EXIT_USAGE = 2
 
@@ -35,19 +35,14 @@ def _options(args: argparse.Namespace) -> run.Options:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    opts = _options(args)
-    if args.leg in ACCURACY_LEGS:
-        return run.accuracy_leg(args.leg, opts)
-    if args.leg in TIMING_LEGS:
-        if not args.window:
-            print('a timing leg needs --window W1 or W2', file=sys.stderr)
-            return EXIT_USAGE
-        return run.timing_session(args.window, TIMING_LEGS[args.leg], opts)
-    print(
-        f'unknown leg {args.leg!r}; known: {sorted([*ACCURACY_LEGS, *TIMING_LEGS])}',
-        file=sys.stderr,
-    )
-    return EXIT_USAGE
+    known = legs.dry_run_legs()
+    if args.leg not in known:
+        print(f'unknown leg {args.leg!r}; known: {sorted(known)}', file=sys.stderr)
+        return EXIT_USAGE
+    if args.leg in TIMING_LEGS and not args.window:
+        print('a timing leg needs --window W1 or W2', file=sys.stderr)
+        return EXIT_USAGE
+    return legs.dispatch(args.leg, _options(args), print, args.window)
 
 
 def _cmd_window(args: argparse.Namespace) -> int:

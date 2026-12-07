@@ -89,17 +89,18 @@ def test_the_environment_probe_refuses_a_system_that_is_not_what_it_claims():
     )
 
 
-def test_bench_step_is_a_sequential_upload_pass_keeping_uploads_and_asks_the_engine_for_c():
+def test_bench_step_is_a_sequential_upload_pass_keeping_uploads_and_asks_for_whisper_native_on_c():
     step = plan.bench_step(
         SYSTEMS["C"], Path("c.json"), Path("/a"), Path("/o"), label="L", total_audio_s=1000
     )
     for flag in ("--upload", "--keep-uploads", "--sequential"):
         assert flag in step.argv
     assert step.argv[step.argv.index("--gpu-id") + 1] == "1"
-    assert step.argv[step.argv.index("--pipeline-backend") + 1] == "engine"
+    assert step.argv[step.argv.index("--asr-family") + 1] == "whisper"
+    assert step.argv[step.argv.index("--asr-runtime") + 1] == "native"
     assert step.sampled and step.env["COMPOSE_PROJECT_NAME"] == "otfresh-ppc"
     assert (
-        "--pipeline-backend"
+        "--asr-family"
         not in plan.bench_step(
             SYSTEMS["B"], Path("c"), Path("/a"), Path("/o"), label="L", total_audio_s=1
         ).argv

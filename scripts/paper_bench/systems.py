@@ -16,6 +16,8 @@ REPO = Path(__file__).resolve().parents[2]
 CORPUS_DIR = REPO / 'docs' / 'benchmark-corpus'
 NAS_ROOT = Path('/mnt/nas/datasets/speech')
 GPU_INDEX = 1
+#: The v0.7.0 commit A, B and B-fp16 run from (owner decision O-1; ML path equals the published image).
+V070_COMMIT = 'b4df535d1'
 FORBIDDEN_GPUS = (0,)
 
 
@@ -42,7 +44,7 @@ class SystemSpec:
     port_offset: int
     start_flags: tuple[str, ...] = ()
     start_env: dict[str, str] = field(default_factory=dict)
-    #: ``benchmark_parallel.py`` flags choosing the pipeline backend the run asks for.
+    #: ``benchmark_parallel.py`` flags choosing the ASR family and runtime the run asks for.
     bench_flags: tuple[str, ...] = ()
     #: Container environment that must hold after the stack is up, else the run is refused.
     expect_env: dict[str, str] = field(default_factory=dict)
@@ -99,8 +101,6 @@ SYSTEMS: dict[str, SystemSpec] = {
         'ppc',
         720,
         bench_flags=(
-            '--pipeline-backend',
-            'engine',
             '--asr-family',
             'whisper',
             '--asr-runtime',

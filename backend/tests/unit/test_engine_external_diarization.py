@@ -143,13 +143,11 @@ def test_otherwise_it_is_the_local_provider_as_before(families, values):
 
 def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine):
     from app.tasks import rediarize_task
-    from app.tasks.transcription.user_settings import SpeakerRange
 
     detection = rediarize_task._detect(
         "local",
         EngineDiarizationProvider(),
         "",
-        SpeakerRange(1, 20, None),
         None,
         return_centroids=True,
         request_gender=False,

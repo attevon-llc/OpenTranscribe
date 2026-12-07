@@ -152,8 +152,6 @@ def transcribe_segments(
     media_path: str,
     model: str,
     source_language: str,
-    min_speakers: int,
-    max_speakers: int,
 ) -> list[dict[str, Any]]:
     """Run the full transcribe+diarize pipeline and return word-labeled segments.
 
@@ -168,8 +166,6 @@ def transcribe_segments(
     cfg = EngineConfig.from_environment(
         model_name=model,
         source_language=source_language,
-        min_speakers=min_speakers,
-        max_speakers=max_speakers,
     )
     engine = Engine(cfg)
     spec = JobSpec(audio_path=media_path, task_id=f"e21-{Path(media_path).stem}-{model}")
@@ -207,8 +203,6 @@ def score_file(
     media_path: Path,
     model: str,
     source_language: str,
-    min_speakers: int,
-    max_speakers: int,
 ) -> dict[str, Any]:
     """Transcribe + score one (``.nlp``, ``.mp3``) pair, smoother OFF then ON.
 
@@ -223,9 +217,7 @@ def score_file(
     log(f"[{file_id}] reference: {len(ref_words)} tokens, {_distinct_speakers(ref_words)} speakers")
 
     log(f"[{file_id}] transcribing+diarizing ({model})…")
-    segments = transcribe_segments(
-        str(media_path), model, source_language, min_speakers, max_speakers
-    )
+    segments = transcribe_segments(str(media_path), model, source_language)
 
     hyp_off = normalize_words(_smoothed_hyp_words(segments, smoothing_enabled=False))
     hyp_on = normalize_words(_smoothed_hyp_words(segments, smoothing_enabled=True))
@@ -272,8 +264,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="comma-separated Whisper model name(s); scored sequentially",
     )
     p.add_argument("--source-language", default="en", help="source language hint (default: en)")
-    p.add_argument("--min-speakers", type=int, default=1)
-    p.add_argument("--max-speakers", type=int, default=20)
     p.add_argument(
         "--out",
         type=Path,
@@ -304,8 +294,6 @@ def main(argv: list[str] | None = None) -> int:
                     args.media,
                     model,
                     args.source_language,
-                    args.min_speakers,
-                    args.max_speakers,
                 )
             )
         except ImportError as exc:

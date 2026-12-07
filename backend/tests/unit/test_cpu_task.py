@@ -181,7 +181,6 @@ class TestRunCpuTranscription:
             )
 
         assert result["diarization_disabled"] is False
-        assert captured["config"].max_speakers != 1
 
     def test_whisper_model_outside_lightweight_set_is_ignored(
         self, db_session, cpu_task_seams, normal_user

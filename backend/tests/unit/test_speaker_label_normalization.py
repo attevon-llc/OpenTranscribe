@@ -82,9 +82,6 @@ def test_diarization_provider_normalize_does_not_raise():
         def diarize(self, audio_path, config, progress_callback=None):
             raise NotImplementedError
 
-        def supports_speaker_count(self) -> bool:
-            return False
-
         @property
         def provider_name(self) -> str:
             return "stub"

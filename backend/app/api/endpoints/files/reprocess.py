@@ -146,9 +146,6 @@ def _reprocess_selected_stages(
     file_uuid: str,
     media_file: MediaFile,
     stages: list[str],
-    min_speakers: int | None,
-    max_speakers: int | None,
-    num_speakers: int | None,
     *,
     whisper_model: str | None,
     disable_diarization: bool,
@@ -172,9 +169,6 @@ def _reprocess_selected_stages(
     dispatch_selective_tasks(
         file_uuid,
         stages,
-        min_speakers,
-        max_speakers,
-        num_speakers,
         file_id=file_id,
         user_id=user_id,
         whisper_model=whisper_model,
@@ -193,9 +187,6 @@ def process_file_reprocess(
     file_uuid: str,
     db: Session,
     current_user: User,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     stages: list[str] | None = None,
     whisper_model: str | None = None,
     disable_diarization: bool = False,
@@ -212,9 +203,6 @@ def process_file_reprocess(
         file_uuid: UUID of the file to reprocess
         db: Database session
         current_user: Current user
-        min_speakers: Optional minimum number of speakers for diarization
-        max_speakers: Optional maximum number of speakers for diarization
-        num_speakers: Optional fixed number of speakers for diarization
         stages: Optional list of pipeline stages to re-run. Empty/None = full reprocess.
         whisper_model: Optional Whisper model override for this transcription.
         disable_diarization: Skip diarization for the transcription run. The request model
@@ -328,9 +316,6 @@ def process_file_reprocess(
                 file_uuid,
                 media_file,
                 stages,
-                min_speakers,
-                max_speakers,
-                num_speakers,
                 whisper_model=whisper_model,
                 disable_diarization=disable_diarization,
                 user_id=current_user.id,
@@ -346,9 +331,6 @@ def process_file_reprocess(
             # Start background reprocessing task with speaker parameters
             start_reprocessing_task(
                 file_uuid,
-                min_speakers,
-                max_speakers,
-                num_speakers,
                 whisper_model=whisper_model,
                 user_id=current_user.id,
                 db=db,

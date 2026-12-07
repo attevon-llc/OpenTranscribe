@@ -518,7 +518,7 @@ class Settings(
     # `MFA_REQUIRE_REDIS=` (empty). With it on, an empty env var is treated as unset and
     # the field's plain Python default applies; a malformed NON-empty value (e.g. a stray
     # inline `#` comment pydantic-settings does not strip) still raises loudly, which is
-    # the correct, deliberate behavior — see NUM_SPEAKERS below.
+    # the correct, deliberate behavior.
     model_config = SettingsConfigDict(
         env_file=None if os.getenv("TESTING", "").lower() in ("1", "true") else ".env",
         case_sensitive=True,

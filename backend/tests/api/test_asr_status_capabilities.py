@@ -34,15 +34,13 @@ def test_openai_models_report_their_own_capabilities(
     assert caps["model_id"] == model
     assert caps["supports_diarization"] is speakers
     assert caps["timestamp_granularity"] == timing
-    assert caps["speaker_count_hints"] == []
 
 
-def test_a_provider_that_honours_hints_reports_them(client, user_token_headers, add_asr_config):
+def test_a_diarizing_cloud_provider_reports_word_timing(client, user_token_headers, add_asr_config):
     add_asr_config("google", "chirp-3", active=True)
     caps = client.get(_URL, headers=user_token_headers).json()["active_model_capabilities"]
     assert caps["supports_diarization"] is True
     assert caps["timestamp_granularity"] == "word"
-    assert caps["speaker_count_hints"] == ["min", "max"]
 
 
 def test_local_default_reports_word_timing_and_speakers(client, user_token_headers):

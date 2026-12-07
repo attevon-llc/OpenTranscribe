@@ -47,9 +47,6 @@ class WatchSourceProcessingBase(BaseModel):
     skip_files_older_than_days: int | None = Field(default=30, ge=0)
     recursive: bool = True
     auto_transcribe: bool = True
-    # None = use the owner's saved speaker range (issue #1198).
-    min_speakers: int | None = Field(default=None, ge=1)
-    max_speakers: int | None = Field(default=None, ge=1)
     collection_ids: list[str] | None = None
     tag_names: list[str] | None = None
     # multipart
@@ -116,8 +113,6 @@ class WatchSourceCreate(WatchSourceProcessingBase):
             if missing:
                 raise ValueError(f"SMB source requires: {', '.join(missing)}")
         # local needs no required field beyond local_path (root is allowed)
-        if self.min_speakers and self.max_speakers and self.min_speakers > self.max_speakers:
-            raise ValueError("min_speakers cannot exceed max_speakers")
         return self
 
 
@@ -148,8 +143,6 @@ class WatchSourceUpdate(BaseModel):
     skip_files_older_than_days: int | None = Field(default=None, ge=0)
     recursive: bool | None = None
     auto_transcribe: bool | None = None
-    min_speakers: int | None = Field(default=None, ge=1)
-    max_speakers: int | None = Field(default=None, ge=1)
     collection_ids: list[str] | None = None
     tag_names: list[str] | None = None
     multipart_enabled: bool | None = None
@@ -229,8 +222,6 @@ class WatchSourceResponse(BaseModel):
     skip_files_older_than_days: int | None = None
     recursive: bool = True
     auto_transcribe: bool = True
-    min_speakers: int | None = None
-    max_speakers: int | None = None
     collection_ids: list[str] | None = None
     tag_names: list[str] | None = None
     multipart_enabled: bool = False

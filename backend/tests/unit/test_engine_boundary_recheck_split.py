@@ -46,8 +46,6 @@ def split_stage_env(db_session, monkeypatch):
         yield db_session
 
     user_settings = {
-        "min_speakers": 1,
-        "max_speakers": 5,
         "vad_threshold": 0.5,
         "vad_min_silence_ms": 2000,
         "vad_min_speech_ms": 250,

@@ -611,9 +611,6 @@ def transcribe_gpu_task(self: Any, preprocess_context: dict) -> dict:
                         result = _run_cloud_asr_pipeline(
                             ctx,
                             local_audio_path,
-                            preprocess_context.get("min_speakers"),
-                            preprocess_context.get("max_speakers"),
-                            preprocess_context.get("num_speakers"),
                             provider=provider,
                             plan=plan,
                             source_language=preprocess_context.get("source_language"),
@@ -622,9 +619,6 @@ def transcribe_gpu_task(self: Any, preprocess_context: dict) -> dict:
                     result = _run_transcription_pipeline(
                         ctx,
                         local_audio_path,
-                        preprocess_context.get("min_speakers"),
-                        preprocess_context.get("max_speakers"),
-                        preprocess_context.get("num_speakers"),
                         source_language=preprocess_context.get("source_language"),
                         translate_to_english=preprocess_context.get("translate_to_english"),
                         enable_diarization=plan.diarization.execution == "inline_local",

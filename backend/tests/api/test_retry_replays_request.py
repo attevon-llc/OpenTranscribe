@@ -65,7 +65,6 @@ def test_single_retry_replays_the_stored_request_and_does_not_force_a_source(
         normal_user,
         file_status="error",
         requested_whisper_model="tiny",
-        requested_min_speakers=2,
         diarization_disabled=False,
     )
     response = client.post(f"/api/files/{media_file.uuid}/retry", headers=user_token_headers)
@@ -110,7 +109,7 @@ def _retry_bulk(client, headers, media_file):
 class TestRetryReachesThePipelineWithTheFilesOwnRequest:
     """What the first pipeline stage is built with after a retry (issue #1203)."""
 
-    def test_fast_model_and_speaker_range_survive(
+    def test_fast_model_survives(
         self, client, user_token_headers, normal_user, db_session, pipeline_stages, retry
     ):
         media_file = _make_file(
@@ -118,14 +117,11 @@ class TestRetryReachesThePipelineWithTheFilesOwnRequest:
             normal_user,
             file_status="error",
             requested_whisper_model="tiny",
-            requested_min_speakers=2,
-            requested_max_speakers=4,
         )
         retry(client, user_token_headers, media_file)
         assert len(pipeline_stages) == 1
         stage = pipeline_stages[0]
         assert stage["whisper_model"] == "tiny"
-        assert (stage["min_speakers"], stage["max_speakers"]) == (2, 4)
 
     def test_a_normal_file_is_not_forced_onto_the_provider_source(
         self, client, user_token_headers, normal_user, db_session, pipeline_stages, retry

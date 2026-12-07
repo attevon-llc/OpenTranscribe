@@ -189,9 +189,6 @@ def test_pipeline_fails_before_calling_cloud_asr(
         cloud_asr._run_cloud_asr_pipeline(
             _ctx(normal_user, media_file, task.id),
             "/fake/audio.wav",
-            min_speakers=None,
-            max_speakers=None,
-            num_speakers=None,
             provider=asr,
             plan=make_plan("cloud_text_word", "pyannote"),
         )

@@ -70,7 +70,6 @@ def _plan_steps(plan: PipelinePlan) -> list[PipelineStepOut]:
             provider_display=_display(d.provider),
             model=d.model,
             adapter_billing=d.engine == "asr_config",
-            speaker_hints=sorted(d.speaker_hints),
             audio_leaves_server=d.where == "cloud",
             settings_section="speaker-identification",
         ),

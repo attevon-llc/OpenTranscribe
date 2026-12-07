@@ -97,14 +97,8 @@ class V070PyannoteProducer:
                 captured[step_name] = step_artefact
 
         waveform = torch.from_numpy(samples).unsqueeze(0)
-        kwargs = {
-            'min_speakers': diarizer.config.min_speakers,
-            'max_speakers': diarizer.config.max_speakers,
-        }
-        if diarizer.config.num_speakers is not None:
-            kwargs = {'num_speakers': diarizer.config.num_speakers}
         raw = diarizer._run_pipeline_with_oom_retry(
-            {'waveform': waveform, 'sample_rate': audio.SAMPLE_RATE}, kwargs, hook=hook
+            {'waveform': waveform, 'sample_rate': audio.SAMPLE_RATE}, hook=hook
         )
         return diarizer, raw, captured
 
@@ -129,10 +123,7 @@ class V070PyannoteProducer:
         speakers = list(exclusive.labels())[: centroids.shape[0]]
         binarized, embeddings = captured['binarization'], np.asarray(captured['embeddings'])
         window = binarized.sliding_window
-        stages = clustering_stages(
-            diarizer._pipeline.clustering, embeddings, binarized,
-            diarizer.config.min_speakers, diarizer.config.max_speakers,
-        )  # fmt: skip
+        stages = clustering_stages(diarizer._pipeline.clustering, embeddings, binarized)
         chunk_rows = [
             {'row': i, 'sys_speaker': spk, 'participant_id': None, 'ref_speaker': None}
             for i, spk in enumerate(speakers)

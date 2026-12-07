@@ -337,9 +337,6 @@ def reingest_objects(
                     media_file,
                     user_id=user.id,
                     whisper_model=None,
-                    min_speakers=None,
-                    max_speakers=None,
-                    num_speakers=None,
                     task_id=None,
                 )
                 summary.dispatched += 1

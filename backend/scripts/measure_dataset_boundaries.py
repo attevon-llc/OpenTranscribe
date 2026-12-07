@@ -35,18 +35,13 @@ from app.utils.diarization_metrics import wser
 logger = logging.getLogger(__name__)
 
 
-def _transcribe(audio_path: str, min_speakers: int | None, max_speakers: int | None) -> list[dict]:
+def _transcribe(audio_path: str) -> list[dict]:
     """Run the engine end-to-end and return assigned segments (per-word speakers)."""
     from app.transcription.engine.config import EngineConfig
     from app.transcription.engine.engine import Engine
     from app.transcription.engine.job import JobSpec
 
-    overrides: dict = {}
-    if min_speakers:
-        overrides["min_speakers"] = min_speakers
-    if max_speakers:
-        overrides["max_speakers"] = max_speakers
-    cfg = EngineConfig.from_environment(**overrides)
+    cfg = EngineConfig.from_environment()
     eng = Engine(cfg)
     return eng.process(JobSpec(audio_path=audio_path, task_id="ds-measure")).segments
 
@@ -97,14 +92,12 @@ def main() -> None:
     ap.add_argument("--audio", required=True)
     ap.add_argument("--rttm", required=True)
     ap.add_argument("--max-island", type=int, default=3)
-    ap.add_argument("--min-speakers", type=int)
-    ap.add_argument("--max-speakers", type=int)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
     turns = read_rttm(args.rttm)
     t0 = time.time()
-    assigned = _transcribe(args.audio, args.min_speakers, args.max_speakers)
+    assigned = _transcribe(args.audio)
     gpu_s = round(time.time() - t0, 1)
 
     off = _score(assigned, turns, args.max_island)

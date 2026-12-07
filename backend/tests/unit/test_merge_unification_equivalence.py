@@ -233,7 +233,6 @@ def test_the_plan_merges_whisper_1_at_segment_level_with_the_warning():
             asr_model="whisper-1",
             asr_config_uuid=None,
             asr_returns_speakers=caps["supports_diarization"],
-            asr_speaker_hints=frozenset(caps["speaker_count_hints"]),
             asr_timing=caps["timestamp_granularity"],
             diarization_source="asr_config",
             diarization_config=DiarizerConfigInfo(

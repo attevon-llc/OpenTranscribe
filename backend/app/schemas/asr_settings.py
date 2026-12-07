@@ -134,7 +134,6 @@ def _validate_region_for_provider(provider: str | None, region: str | None) -> N
         raise ValueError(f"Unknown AWS region '{region}'")
 
 
-SpeakerCountHint = Literal["min", "max", "num"]
 TimestampGranularity = Literal["word", "segment", "none"]
 
 
@@ -151,7 +150,6 @@ class ASRModelCapabilities(BaseModel):
     language_support: str
     languages: int | None = None
     supports_diarization: bool
-    speaker_count_hints: list[SpeakerCountHint]
     timestamp_granularity: TimestampGranularity
 
 
@@ -170,7 +168,6 @@ class ASRModelInfo(BaseModel):
     supports_confidence: bool = False
     max_file_size_mb: int | None = None
     # Present only where the model differs from its provider entry.
-    speaker_count_hints: list[SpeakerCountHint] | None = None
     timestamp_granularity: TimestampGranularity | None = None
 
 
@@ -182,7 +179,6 @@ class ASRProviderInfo(BaseModel):
     requires_region: bool = False
     supports_custom_url: bool = False
     supports_diarization: bool
-    speaker_count_hints: list[SpeakerCountHint]
     timestamp_granularity: TimestampGranularity
     supports_vocabulary: bool
     supports_translation: bool

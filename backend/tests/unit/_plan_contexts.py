@@ -15,22 +15,18 @@ from app.services.pipeline_plan import PipelinePlan
 from app.services.pipeline_plan import PlanInputs
 from app.services.pipeline_plan import resolve_pipeline_plan
 
-_ALL = frozenset({"min", "max", "num"})
-
 #: Transcription profiles, by what matters to the stages.
 TRANSCRIPTION: dict[str, dict[str, Any]] = {
     "local_gpu": {
         "asr_provider": "local",
         "asr_model": "large-v3-turbo",
         "asr_returns_speakers": True,
-        "asr_speaker_hints": _ALL,
         "asr_timing": "word",
     },
     "local_cpu": {
         "asr_provider": "local",
         "asr_model": "large-v3-turbo",
         "asr_returns_speakers": True,
-        "asr_speaker_hints": _ALL,
         "asr_timing": "word",
         "cpu_whisper_model": "tiny",
     },
@@ -38,21 +34,18 @@ TRANSCRIPTION: dict[str, dict[str, Any]] = {
         "asr_provider": "deepgram",
         "asr_model": "nova-3",
         "asr_returns_speakers": True,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "word",
     },
     "cloud_text_word": {
         "asr_provider": "deepgram",
         "asr_model": "nova-3",
         "asr_returns_speakers": False,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "word",
     },
     "cloud_text_segment": {
         "asr_provider": "openai",
         "asr_model": "whisper-1",
         "asr_returns_speakers": False,
-        "asr_speaker_hints": frozenset(),
         "asr_timing": "segment",
     },
 }
@@ -65,7 +58,6 @@ SPEAKER_CONFIG = DiarizerConfigInfo(
     model="standard",
     uuid="22222222-2222-2222-2222-222222222222",
     returns_speakers=True,
-    speaker_hints=frozenset(),
 )
 
 

@@ -63,7 +63,7 @@ def test_local_engine_passes_wav_path_to_native_and_omits_for_pyannote(tmp_path)
     native_diarizer.diarize.return_value = (_empty_frame(), {}, {})
     native_diarizer.last_provider = "native"
     native_diarizer.last_model = "native-model"
-    config = DiarizeConfig(min_speakers=1, max_speakers=20, sidecar_wav_path=audio_path)
+    config = DiarizeConfig(sidecar_wav_path=audio_path)
 
     with (
         patch("app.transcription.audio.load_audio", return_value=fake_audio),

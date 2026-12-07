@@ -8,75 +8,9 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.core.constants import DEFAULT_DIARIZATION_SOURCE
-from app.core.constants import VALID_SPEAKER_PROMPT_BEHAVIORS
 from app.core.languages import LLM_OUTPUT_LANGUAGES
 from app.core.languages import WHISPER_LANGUAGES
-from app.schemas.transcription_settings import TranscriptionSettings
 from app.services.user_setting_queries import user_setting_values
-
-
-def _validate_speaker_range(
-    update_data: dict[str, Any],
-    current_settings: TranscriptionSettings | None,
-) -> None:
-    """
-    Validate that min_speakers <= max_speakers.
-
-    Args:
-        update_data: Dictionary of settings being updated
-        current_settings: Current TranscriptionSettings (None if both min and max in update_data)
-
-    Raises:
-        HTTPException: If min_speakers > max_speakers
-    """
-    min_val = update_data.get("min_speakers")
-    max_val = update_data.get("max_speakers")
-
-    # Both provided in update
-    if min_val is not None and max_val is not None:
-        if min_val > max_val:
-            raise HTTPException(
-                status_code=400,
-                detail="min_speakers cannot be greater than max_speakers",
-            )
-        return
-
-    # Only min_speakers provided - check against current max
-    if min_val is not None and current_settings is not None:
-        if min_val > current_settings.max_speakers:
-            raise HTTPException(
-                status_code=400,
-                detail=f"min_speakers ({min_val}) cannot be greater than current max_speakers ({current_settings.max_speakers})",
-            )
-        return
-
-    # Only max_speakers provided - check against current min
-    if (
-        max_val is not None
-        and current_settings is not None
-        and max_val < current_settings.min_speakers
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail=f"max_speakers ({max_val}) cannot be less than current min_speakers ({current_settings.min_speakers})",
-        )
-
-
-def _validate_speaker_prompt_behavior(behavior: str | None) -> None:
-    """
-    Validate speaker_prompt_behavior value.
-
-    Args:
-        behavior: The behavior value to validate (or None to skip)
-
-    Raises:
-        HTTPException: If behavior is not in VALID_SPEAKER_PROMPT_BEHAVIORS
-    """
-    if behavior is not None and behavior not in VALID_SPEAKER_PROMPT_BEHAVIORS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"speaker_prompt_behavior must be one of: {VALID_SPEAKER_PROMPT_BEHAVIORS}",
-        )
 
 
 def _validate_source_language(language: str | None) -> None:

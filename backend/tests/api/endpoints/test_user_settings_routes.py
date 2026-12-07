@@ -36,6 +36,7 @@ import pytest
 from fastapi import status
 
 from app.core.constants import DEFAULT_VIDEO_QUALITY
+from app.core.languages import DEFAULT_SOURCE_LANGUAGE
 
 _BASE = "/api/user-settings"
 
@@ -86,7 +87,7 @@ def test_transcription_put_is_scoped_to_the_caller(
 
     mine = client.put(
         f"{_BASE}/transcription",
-        json={"min_speakers": 3, "max_speakers": 4, "source_language": "de"},
+        json={"source_language": "de"},
         headers=user_token_headers,
     )
     assert mine.status_code == status.HTTP_200_OK
@@ -95,7 +96,6 @@ def test_transcription_put_is_scoped_to_the_caller(
     mine_reread = client.get(f"{_BASE}/transcription", headers=user_token_headers)
     assert mine_reread.status_code == status.HTTP_200_OK
     assert mine_reread.json()["source_language"] == "de"
-    assert mine_reread.json()["max_speakers"] == 4
 
     after = client.get(f"{_BASE}/transcription", headers=other_user_auth_headers)
     assert after.status_code == status.HTTP_200_OK
@@ -161,27 +161,26 @@ def test_transcription_read_is_row_driven_per_user(
     """
     from app import models
 
-    defaults = client.get(f"{_BASE}/transcription/system-defaults", headers=user_token_headers)
-    assert defaults.status_code == status.HTTP_200_OK
-    system_max = defaults.json()["max_speakers"]
-    injected = system_max + 1  # never equal to the default, so the test can't go vacuous
+    system_language = DEFAULT_SOURCE_LANGUAGE
+    injected = "fr"  # never the default, so the test can't go vacuous
+    assert injected != system_language
 
     db_session.add(
         models.UserSetting(
             user_id=other_user.id,
-            setting_key="transcription_max_speakers",
-            setting_value=str(injected),
+            setting_key="transcription_source_language",
+            setting_value=injected,
         )
     )
     db_session.commit()
 
     theirs = client.get(f"{_BASE}/transcription", headers=other_user_auth_headers)
     assert theirs.status_code == status.HTTP_200_OK
-    assert theirs.json()["max_speakers"] == injected
+    assert theirs.json()["source_language"] == injected
 
     mine = client.get(f"{_BASE}/transcription", headers=user_token_headers)
     assert mine.status_code == status.HTTP_200_OK
-    assert mine.json()["max_speakers"] == system_max
+    assert mine.json()["source_language"] == system_language
 
 
 def test_download_delete_does_not_reset_other_users_settings(

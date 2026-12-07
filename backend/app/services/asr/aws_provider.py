@@ -66,6 +66,10 @@ _AWS_THROTTLE_CODES = frozenset(
 #: How long a resolved account id is trusted. The account behind a set of credentials does
 #: not change while they are in use; the bound only covers credentials that were swapped.
 BUCKET_OWNER_CACHE_SECONDS = 3600
+
+# Transcribe requires MaxSpeakerLabels when speaker labels are on; 30 is the service maximum.
+AWS_MAX_SPEAKER_LABELS = 30
+
 _monotonic = time.monotonic
 _owner_cache: dict[tuple[str, str], tuple[str, float]] = {}
 _owner_cache_lock = threading.Lock()
@@ -400,8 +404,7 @@ class AWSTranscribeProvider(ASRProvider):
         settings_kw: dict = {}
         if config.enable_diarization:
             settings_kw["ShowSpeakerLabels"] = True
-            # AWS Transcribe supports up to 30 speakers (per the diarization docs).
-            settings_kw["MaxSpeakerLabels"] = max(2, min(config.max_speakers, 30))
+            settings_kw["MaxSpeakerLabels"] = AWS_MAX_SPEAKER_LABELS
         if config.vocabulary:
             # AWS Transcribe requires a pre-created custom vocabulary by name.
             vocab_name = env_str("AWS_TRANSCRIBE_VOCABULARY_NAME")

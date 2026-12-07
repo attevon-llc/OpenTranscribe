@@ -84,8 +84,6 @@ def main() -> None:
     ap.add_argument("--name", required=True, help="fixture base name, e.g. karpathy_10m")
     ap.add_argument("--out", required=True, help="output directory")
     ap.add_argument("--model", default=None, help="override WHISPER_MODEL for the fixture")
-    ap.add_argument("--min-speakers", type=int, default=2)
-    ap.add_argument("--max-speakers", type=int, default=2)
     args = ap.parse_args()
 
     from app.transcription.boundary_resolver import BoundarySmoothingConfig
@@ -101,8 +99,6 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     overrides: dict[str, Any] = {
-        "min_speakers": args.min_speakers,
-        "max_speakers": args.max_speakers,
         "source_language": "en",
     }
     if args.model:

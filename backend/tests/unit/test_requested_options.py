@@ -56,21 +56,16 @@ def make_file(db_session, normal_user):
     return _make
 
 
-def test_a_re_run_replays_model_range_and_skipped_diarization(stages, make_file):
-    row = make_file(
-        requested_whisper_model="base",
-        requested_min_speakers=2,
-        requested_max_speakers=4,
-        requested_num_speakers=3,
-    )
+def test_a_re_run_replays_the_model_and_hands_the_pipeline_no_speaker_count(stages, make_file):
+    row = make_file(requested_whisper_model="base")
     dispatch_module.dispatch_transcription_pipeline(str(row.uuid), reuse_requested_options=True)
     stage = stages[0]
     assert stage["whisper_model"] == "base"
-    assert (stage["min_speakers"], stage["max_speakers"], stage["num_speakers"]) == (2, 4, 3)
+    assert not [key for key in stage if key.endswith("_speakers")]
 
 
 def test_a_re_run_of_a_normal_file_leaves_the_diarization_source_to_the_user(stages, make_file):
-    row = make_file(requested_whisper_model="large-v3-turbo", requested_min_speakers=2)
+    row = make_file(requested_whisper_model="large-v3-turbo")
     dispatch_module.dispatch_transcription_pipeline(str(row.uuid), reuse_requested_options=True)
     stage = stages[0]
     assert stage["pipeline_plan"]["diarization"]["source"] == "provider"
@@ -79,41 +74,37 @@ def test_a_re_run_of_a_normal_file_leaves_the_diarization_source_to_the_user(sta
 
 
 def test_an_explicit_argument_beats_the_stored_one(stages, make_file):
-    row = make_file(requested_min_speakers=2, requested_max_speakers=4)
+    row = make_file(requested_whisper_model="tiny")
     dispatch_module.dispatch_transcription_pipeline(
-        str(row.uuid), min_speakers=3, reuse_requested_options=True
+        str(row.uuid), whisper_model="base", reuse_requested_options=True
     )
-    assert (stages[0]["min_speakers"], stages[0]["max_speakers"]) == (3, 4)
+    assert stages[0]["whisper_model"] == "base"
 
 
 def test_a_fresh_request_replaces_the_stored_one_even_with_none(stages, make_file, db_session):
     """A reprocess that asks for the defaults must not leave an old "tiny" for the next retry."""
-    row = make_file(
-        requested_whisper_model="tiny", requested_min_speakers=2, requested_disable_diarization=True
-    )
+    row = make_file(requested_whisper_model="tiny", requested_disable_diarization=True)
     dispatch_module.dispatch_transcription_pipeline(str(row.uuid))
     stage = stages[0]
     assert stage["whisper_model"] is None
-    assert stage["min_speakers"] is None
     assert stage["pipeline_plan"]["diarization"]["engine"] != "off"
     db_session.refresh(row)
     assert row.requested_whisper_model is None
-    assert row.requested_min_speakers is None
     assert row.requested_disable_diarization is None
 
 
 def test_a_fresh_request_is_stored_for_the_next_re_run(stages, make_file, db_session):
     row = make_file()
     dispatch_module.dispatch_transcription_pipeline(
-        str(row.uuid), min_speakers=2, max_speakers=6, disable_diarization=True
+        str(row.uuid), whisper_model="base", disable_diarization=True
     )
     db_session.refresh(row)
-    assert (row.requested_min_speakers, row.requested_max_speakers) == (2, 6)
+    assert row.requested_whisper_model == "base"
     assert row.requested_disable_diarization is True
 
     dispatch_module.dispatch_transcription_pipeline(str(row.uuid), reuse_requested_options=True)
     assert stages[1]["pipeline_plan"]["diarization"]["engine"] == "off"
-    assert (stages[1]["min_speakers"], stages[1]["max_speakers"]) == (2, 6)
+    assert stages[1]["whisper_model"] == "base"
 
 
 def test_a_model_stored_before_the_deployment_locked_model_choice_is_dropped(
@@ -138,9 +129,6 @@ def test_resolution_keeps_a_stored_skip_as_off_not_provider():
         row,
         reuse_requested_options=True,
         whisper_model=None,
-        min_speakers=None,
-        max_speakers=None,
-        num_speakers=None,
         disable_diarization=None,
     )
     assert got.skip_diarization is True
@@ -188,15 +176,14 @@ def test_the_recovery_service_retry_the_spa_uses_replays_the_files_request(
     stages, make_file, db_session, monkeypatch
 ):
     """``/my-files/{uuid}/retry`` (the route the SPA calls) reaches dispatch only through
-    ``schedule_file_retry``; it must replay the file's model and range, not defaults."""
+    ``schedule_file_retry``; it must replay the file's model, not defaults."""
     from app.services.task_recovery_service import task_recovery_service
 
-    row = make_file(requested_whisper_model="base", requested_min_speakers=2)
+    row = make_file(requested_whisper_model="base")
     monkeypatch.setattr(task_recovery_service, "_session_scope", lambda: _yield_session(db_session))
 
     assert task_recovery_service.schedule_file_retry(row.id) is True
     assert stages[0]["whisper_model"] == "base"
-    assert stages[0]["min_speakers"] == 2
 
 
 @contextlib.contextmanager

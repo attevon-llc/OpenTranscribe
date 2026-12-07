@@ -5,8 +5,8 @@ its source, and executes it twice, because the startup runner stamps untracked d
 schema fingerprint and so re-runs a revision over its own partial output.
 
 ``v433`` adds four nullable ``media_file.requested_*`` columns and rewrites the old
-watch-source default pair (1/20) to NULL, which is what lets a watch source defer to its
-owner's saved speaker range.
+watch-source default pair (1/20) to NULL. ``v482`` later drops the speaker-count columns, so the
+replays below first put them back with ``v482``'s own downgrade, inside the test's transaction.
 """
 
 from __future__ import annotations
@@ -21,12 +21,9 @@ from sqlalchemy import text
 
 REVISION = "v433_add_requested_transcription_options"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
-_COLUMNS = {
-    "requested_min_speakers": "integer",
-    "requested_max_speakers": "integer",
-    "requested_num_speakers": "integer",
-    "requested_disable_diarization": "boolean",
-}
+_COLUMNS = {"requested_disable_diarization": "boolean"}
+_V482 = "v482_drop_speaker_count_inputs"
+_V482_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{_V482}.py"
 
 
 def _revision_module():
@@ -35,6 +32,15 @@ def _revision_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _restore_speaker_count_columns(conn) -> None:
+    """Undo v482 in this transaction, so v433's own statements have their columns again."""
+    spec = importlib.util.spec_from_file_location(_V482, _V482_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    conn.execute(text(module.DOWNGRADE_SQL))
 
 
 def _new_user(conn) -> int:
@@ -112,27 +118,12 @@ def test_the_orm_mirrors_the_columns(db_session):
         assert model.columns[name].nullable is True
 
 
-def test_new_watch_sources_get_no_database_default(db_session):
-    conn = db_session.connection()
-    user_id = _new_user(conn)
-    source_id = int(
-        conn.execute(
-            text(
-                "INSERT INTO watch_source (uuid, name, source_type, local_path, user_id) "
-                "VALUES (:g, 'no-range', 'local', 'x', :u) RETURNING id"
-            ),
-            {"g": str(uuid_pkg.uuid4()), "u": user_id},
-        ).scalar()
-    )
-    assert _range_of(conn, source_id) == (None, None)
-    db_session.rollback()
-
-
 @pytest.mark.ddl_exclusive
 def test_the_old_default_pair_becomes_null_and_a_chosen_range_is_kept(db_session):
     module = _revision_module()
     conn = db_session.connection()
     try:
+        _restore_speaker_count_columns(conn)
         user_id = _new_user(conn)
         conn.execute(text("ALTER TABLE watch_source ALTER COLUMN min_speakers SET DEFAULT 1"))
         conn.execute(text("ALTER TABLE watch_source ALTER COLUMN max_speakers SET DEFAULT 20"))
@@ -155,6 +146,7 @@ def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(db_sess
     module = _revision_module()
     conn = db_session.connection()
     try:
+        _restore_speaker_count_columns(conn)
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))
         assert not set(_COLUMNS) & {c["name"] for c in inspect(conn).get_columns("media_file")}

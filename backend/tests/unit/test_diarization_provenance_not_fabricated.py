@@ -95,9 +95,6 @@ def test_the_pipeline_really_does_record_the_engine_that_ran(db_session, normal_
         result = _run_cloud_asr_pipeline(
             _make_ctx(normal_user, "task-provenance"),
             "/fake/audio.wav",
-            min_speakers=None,
-            max_speakers=None,
-            num_speakers=None,
             provider=FakeASRProvider(result=_asr_result()),
             plan=make_plan("cloud_text_word", "pyannote"),
         )

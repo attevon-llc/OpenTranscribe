@@ -26,11 +26,6 @@ class DiarizationProvider(ABC):
         """Run diarization on audio file and return speaker segments."""
         ...
 
-    @abstractmethod
-    def supports_speaker_count(self) -> bool:
-        """Whether this provider accepts min/max/num speaker hints."""
-        ...
-
     @property
     @abstractmethod
     def provider_name(self) -> str:

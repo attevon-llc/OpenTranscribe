@@ -15,10 +15,8 @@ Contract parity notes (vs diarizer.py):
   pyannote path (centroids arrive un-normalized from the engine; we normalize here, matching
   build_native_embeddings semantics).
 - embed_window() center-pads to >= max(model_min, 0.8 s) and NEVER raises into the caller.
-- Speaker-count constraints: the sidecar currently runs auto speaker counting (community-1
-  semantics). With the app defaults (min=1, max=20) the constraint path never binds; if
-  config.num_speakers is set we log a warning and proceed (constraint port is tracked in
-  diar-native PLAN.md M1).
+- Speaker count: the sidecar always runs auto speaker counting (community-1 semantics); the
+  app never constrains it.
 - diarize() takes an EXTRA optional ``wav_path`` kwarg diarizer.py's diarize(audio) does not
   have (issue #661) — reuses an already-materialized shared-volume WAV instead of re-encoding
   ``audio`` a second time. It is additive-only (default None reproduces the old behaviour
@@ -550,12 +548,6 @@ class NativeSpeakerDiarizer:
         if not self.is_loaded:
             raise RuntimeError("Diarizer not loaded. Call load_model() first.")
         want_gender = request_gender is not False
-        if getattr(self.config, "num_speakers", None) is not None:
-            logger.warning(
-                "diarizer_backend=native: num_speakers=%s requested but the native engine "
-                "runs auto speaker counting (constraint port pending); proceeding with auto.",
-                self.config.num_speakers,
-            )
 
         def _refuse_or_fallback(exc: BaseException) -> tuple[DiarizeResult, dict, dict | None]:
             return self._refuse_or_fallback_impl(

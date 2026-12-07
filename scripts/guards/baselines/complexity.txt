@@ -15,4 +15,3 @@ scripts/pyannote_direct/pipeline.py::load_pipeline	18	complexity: decomposition 
 scripts/rag_bench/cli.py::main	22	complexity: decomposition planned
 scripts/session_lifetime_audit/cli.py::main	21	complexity: decomposition planned
 scripts/session_lifetime_audit/scan.py::scan_source	21	complexity: decomposition planned
-scripts/vram-probe-diarization.py::run_one	16	complexity: decomposition planned

@@ -258,11 +258,9 @@ def test_a_stale_stored_selection_does_not_block_other_fields(
     pipeline_env("lite")
     add_asr_config("deepgram", "nova-3", active=True)
     _store(db_session, normal_user, "diarization_source", "local")
-    response = _put(
-        client, user_token_headers, diarization_source="local", min_speakers=2, max_speakers=4
-    )
+    response = _put(client, user_token_headers, diarization_source="local", repetition_penalty=1.2)
     assert response.status_code == status.HTTP_200_OK, response.text
-    assert response.json()["min_speakers"] == 2
+    assert response.json()["repetition_penalty"] == 1.2
 
 
 # --- the #1109 lock covers the diarizer config too -------------------------------------

@@ -78,9 +78,6 @@ class TranscriptionConfig:
     source_language: str = "auto"
     translate_to_english: bool = False
     enable_dedup: bool = True
-    min_speakers: int = 1
-    max_speakers: int = 20
-    num_speakers: int | None = None
     hf_token: str | None = None
     enable_native_embeddings: bool = True
     #: Ask the diarizer's sidecar to classify each speaker's gender from the audio. A per-job
@@ -179,9 +176,6 @@ class TranscriptionConfig:
             device_index=whisperx_config.get("device_index", 0),
             translate_to_english=False,
             enable_dedup=env_bool("ENABLE_SEGMENT_DEDUP", True),
-            min_speakers=settings.MIN_SPEAKERS,
-            max_speakers=settings.MAX_SPEAKERS,
-            num_speakers=None,
             hf_token=get_hf_token(),
             enable_native_embeddings=env_bool("USE_NATIVE_SPEAKER_EMBEDDINGS", True),
             enable_overlap_detection=env_bool("ENABLE_OVERLAP_DETECTION", True),

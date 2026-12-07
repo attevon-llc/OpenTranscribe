@@ -27,19 +27,6 @@ class LocalDiarizationProvider(DiarizationProvider):
     def provider_name(self) -> str:
         return "local"
 
-    def supports_speaker_count(self) -> bool:
-        """Whether the engine actually serving local diarization honors speaker-count hints.
-
-        Only the in-process PyAnnote fork does: it passes num_speakers/min_speakers/
-        max_speakers into the pipeline. The native sidecar runs community-1 auto speaker
-        counting — ``NativeSpeakerDiarizer.diarize`` (``diarizer_native.py``) logs a warning
-        and ignores an explicit ``num_speakers``, and silently drops min/max entirely — so
-        answering True unconditionally overstated what a caller could rely on.
-        """
-        from app.transcription.config import TranscriptionConfig
-
-        return TranscriptionConfig._resolve_diarizer_backend() != "native"
-
     def validate_connection(self) -> tuple[bool, str, float]:
         """Check CUDA availability as a proxy for local diarization readiness."""
         start = time.time()
@@ -87,9 +74,6 @@ class LocalDiarizationProvider(DiarizationProvider):
             progress_callback(0.1, "Loading diarization model")
 
         trans_config = TranscriptionConfig.from_environment(
-            min_speakers=config.min_speakers,
-            max_speakers=config.max_speakers,
-            num_speakers=config.num_speakers,
             # Only ever a restriction: a job the privacy policy forbids neither returns
             # centroids nor has its audio classified for gender.
             **({} if config.return_centroids else {"enable_native_embeddings": False}),

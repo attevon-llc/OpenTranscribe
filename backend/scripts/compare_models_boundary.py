@@ -9,7 +9,7 @@ For each Whisper model, runs the FULL engine (transcribe + diarize + assign), th
 
 Run in the GPU worker:
     python -m scripts.compare_models_boundary --audio /tmp/clip.wav --rttm /tmp/ref.rttm \
-        --models large-v3-turbo,large-v3,crisperwhisper --min-speakers 2 --max-speakers 2
+        --models large-v3-turbo,large-v3,crisperwhisper
 """
 
 from __future__ import annotations
@@ -74,16 +74,9 @@ def main() -> int:
     ap.add_argument("--audio", required=True)
     ap.add_argument("--rttm", required=True)
     ap.add_argument("--models", default="large-v3-turbo")
-    ap.add_argument("--min-speakers", type=int)
-    ap.add_argument("--max-speakers", type=int)
     args = ap.parse_args()
 
     turns = read_rttm(args.rttm)
-    base: dict = {}
-    if args.min_speakers:
-        base["min_speakers"] = args.min_speakers
-    if args.max_speakers:
-        base["max_speakers"] = args.max_speakers
 
     on_cfg = BoundarySmoothingConfig(enabled=True)
     print(
@@ -93,7 +86,7 @@ def main() -> int:
     failed: list[str] = []
     for model in [m.strip() for m in args.models.split(",") if m.strip()]:
         try:
-            eng = Engine(EngineConfig.from_environment(model_name=model, **base))
+            eng = Engine(EngineConfig.from_environment(model_name=model))
             t0 = time.time()
             assigned = eng.process(JobSpec(audio_path=args.audio, task_id="cmp")).segments
             gpu_s = time.time() - t0

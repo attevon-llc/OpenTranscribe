@@ -287,15 +287,9 @@ class SpeakerDiarizer:
             waveform = waveform.unsqueeze(0)
         audio_input = {"waveform": waveform, "sample_rate": 16000}
 
-        # Build kwargs
-        pipeline_kwargs = {}
-        if self.config.num_speakers is not None:
-            pipeline_kwargs["num_speakers"] = self.config.num_speakers
-        else:
-            pipeline_kwargs["min_speakers"] = self.config.min_speakers
-            pipeline_kwargs["max_speakers"] = self.config.max_speakers
-
-        logger.info(f"Running diarization with kwargs: {pipeline_kwargs}")
+        # The pipeline gets no speaker-count argument: it finds however many speakers the
+        # audio holds.
+        logger.info("Running diarization (speaker count detected, not constrained)")
 
         # Sub-stage timing via hook callback
         stage_timing: dict[str, dict[str, float]] = {}
@@ -317,9 +311,7 @@ class SpeakerDiarizer:
             device_index=self.config.device_index,
         ):
             try:
-                raw_output = self._run_pipeline_with_oom_retry(
-                    audio_input, pipeline_kwargs, hook=timing_hook
-                )
+                raw_output = self._run_pipeline_with_oom_retry(audio_input, hook=timing_hook)
             finally:
                 if on_cuda:
                     # Hand torch's cached blocks back before the reservation is released.
@@ -436,7 +428,7 @@ class SpeakerDiarizer:
             return None
 
     def _run_pipeline_with_oom_retry(
-        self: Any, audio_input: dict, pipeline_kwargs: dict, hook: Callable[..., Any] | None = None
+        self: Any, audio_input: dict, hook: Callable[..., Any] | None = None
     ) -> Any:
         """Run the diarization pipeline with automatic batch_size reduction on OOM.
 
@@ -454,7 +446,7 @@ class SpeakerDiarizer:
         for batch_size in retry_sizes:
             try:
                 self._pipeline.segmentation_batch_size = batch_size
-                call_kwargs = dict(pipeline_kwargs)
+                call_kwargs: dict[str, Callable[..., Any]] = {}
                 if hook is not None:
                     call_kwargs["hook"] = hook
                 raw_output = self._pipeline(audio_input, **call_kwargs)

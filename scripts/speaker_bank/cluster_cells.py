@@ -31,7 +31,6 @@ from speaker_bank.centroid_ahc import DTYPES, RULES, centroid_linkage, flat_cut
 from speaker_bank.errors import BankError
 
 THRESHOLD, FA, FB = 0.6, 0.07, 0.8  # community-1 config.yaml, params.clustering
-MIN_SPEAKERS, MAX_SPEAKERS = 1, 20  # the app's TranscriptionConfig defaults
 CHUNK_S = 10.0
 # segmentation-3.0 receptive field (frame duration and step, seconds)
 FRAME_DURATION_S, FRAME_STEP_S = 0.0619375, 0.016875
@@ -181,8 +180,6 @@ def python_cell(art: Artifacts, spec: CellSpec, plda_dir: Path) -> CellOutput:
         hard, _, _ = clustering(
             art.embeddings,
             segmentations=_sliding_segmentation(art),
-            min_clusters=MIN_SPEAKERS,
-            max_clusters=MAX_SPEAKERS,
         )
     hard = np.asarray(hard, dtype=np.int32)
     hard[~art.active] = INACTIVE
@@ -236,7 +233,7 @@ def turns_from_clusters(
     segmentation = _sliding_segmentation(art)
     frames = SlidingWindow(start=0.0, duration=FRAME_DURATION_S, step=FRAME_STEP_S)
     count = Mixin.speaker_count(segmentation, frames, warm_up=(0.0, 0.0))
-    count.data = np.minimum(np.minimum(count.data, MAX_SPEAKERS), 1).astype(np.int8)
+    count.data = np.minimum(count.data, 1).astype(np.int8)
     clusters = hard_clusters.copy()
     clusters[~art.active] = INACTIVE
     stand_in = types.SimpleNamespace(to_diarization=Mixin.to_diarization)

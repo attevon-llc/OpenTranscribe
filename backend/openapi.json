@@ -2263,39 +2263,6 @@
             "title": "File Uuids",
             "type": "array"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Num Speakers"
-          },
           "reset_retry_count": {
             "default": false,
             "title": "Reset Retry Count",
@@ -4349,39 +4316,6 @@
             ],
             "description": "Client-observed size in bytes",
             "title": "File Size"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Num Speakers"
           },
           "parts": {
             "anyOf": [
@@ -14779,18 +14713,6 @@
             "title": "Settings Section",
             "type": "string"
           },
-          "speaker_hints": {
-            "items": {
-              "enum": [
-                "min",
-                "max",
-                "num"
-              ],
-              "type": "string"
-            },
-            "title": "Speaker Hints",
-            "type": "array"
-          },
           "step": {
             "enum": [
               "transcription",
@@ -15032,7 +14954,7 @@
         "type": "string"
       },
       "PrepareUploadRequest": {
-        "description": "Request schema for preparing a file upload.\n\nThis schema is used to create a file record before the actual upload starts.\n\nAttributes:\n    filename: Name of the file to be uploaded\n    file_size: Size of the file in bytes\n    content_type: MIME type of the file\n    file_hash: Content fingerprint of the source, for duplicate detection\n    extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)\n    min_speakers: Optional minimum number of speakers for diarization\n    max_speakers: Optional maximum number of speakers for diarization\n    num_speakers: Optional fixed number of speakers for diarization (overrides min/max)\n    collection_ids: Optional collection UUIDs to add the file to after creation\n    tag_names: Optional tag names to apply to the file after creation",
+        "description": "Request schema for preparing a file upload.\n\nThis schema is used to create a file record before the actual upload starts.\n\nAttributes:\n    filename: Name of the file to be uploaded\n    file_size: Size of the file in bytes\n    content_type: MIME type of the file\n    file_hash: Content fingerprint of the source, for duplicate detection\n    extracted_from_video: Optional metadata from original video file (if audio was extracted client-side)\n    collection_ids: Optional collection UUIDs to add the file to after creation\n    tag_names: Optional tag names to apply to the file after creation",
         "properties": {
           "audio_stream_index": {
             "anyOf": [
@@ -15114,42 +15036,6 @@
             "description": "Name of the file to be uploaded",
             "title": "Filename",
             "type": "string"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum number of speakers for diarization (positive integer)",
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum number of speakers for diarization (positive integer)",
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Fixed number of speakers for diarization (overrides min/max when set)",
-            "title": "Num Speakers"
           },
           "tag_names": {
             "anyOf": [
@@ -17532,7 +17418,7 @@
         "type": "object"
       },
       "ReprocessRequest": {
-        "description": "Request schema for reprocessing a file with optional speaker diarization settings.\n\nAttributes:\n    stages: Pipeline stages to re-run. Empty list = full reprocess (backward compatible).\n    min_speakers: Optional minimum number of speakers for diarization\n    max_speakers: Optional maximum number of speakers for diarization\n    num_speakers: Optional fixed number of speakers for diarization (overrides min/max)",
+        "description": "Request schema for reprocessing a file with optional speaker diarization settings.\n\nAttributes:\n    stages: Pipeline stages to re-run. Empty list = full reprocess (backward compatible).",
         "properties": {
           "audio_stream_index": {
             "anyOf": [
@@ -17574,42 +17460,6 @@
               "auto"
             ],
             "title": "Language"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum number of speakers for diarization (positive integer)",
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum number of speakers for diarization (positive integer)",
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Fixed number of speakers for diarization (overrides min/max when set)",
-            "title": "Num Speakers"
           },
           "stages": {
             "description": "Pipeline stages to re-run. Empty list = full reprocess (backward compatible)",
@@ -24627,11 +24477,8 @@
           "garbage_cleanup_enabled": true,
           "garbage_cleanup_threshold": 50,
           "llm_output_language": "en",
-          "max_speakers": 20,
-          "min_speakers": 1,
           "repetition_penalty": 1.0,
           "source_language": "auto",
-          "speaker_prompt_behavior": "always_prompt",
           "translate_to_english": false,
           "vad_min_silence_ms": 2000,
           "vad_min_speech_ms": 250,
@@ -24707,22 +24554,6 @@
             "title": "Llm Output Language",
             "type": "string"
           },
-          "max_speakers": {
-            "default": 20,
-            "description": "Maximum number of speakers to detect during diarization",
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Max Speakers",
-            "type": "integer"
-          },
-          "min_speakers": {
-            "default": 1,
-            "description": "Minimum number of speakers to detect during diarization",
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Min Speakers",
-            "type": "integer"
-          },
           "repetition_penalty": {
             "default": 1.0,
             "description": "Penalize repetitive output (1.0=off, 1.1-1.3=recommended)",
@@ -24735,17 +24566,6 @@
             "default": "auto",
             "description": "Source language hint for transcription (ISO 639-1 code or 'auto')",
             "title": "Source Language",
-            "type": "string"
-          },
-          "speaker_prompt_behavior": {
-            "default": "always_prompt",
-            "description": "How to handle speaker count prompts: always_prompt, use_defaults, or use_custom",
-            "enum": [
-              "always_prompt",
-              "use_defaults",
-              "use_custom"
-            ],
-            "title": "Speaker Prompt Behavior",
             "type": "string"
           },
           "translate_to_english": {
@@ -24797,11 +24617,8 @@
           "garbage_cleanup_enabled": true,
           "garbage_cleanup_threshold": 40,
           "llm_output_language": "es",
-          "max_speakers": 10,
-          "min_speakers": 2,
           "repetition_penalty": 1.2,
           "source_language": "es",
-          "speaker_prompt_behavior": "use_custom",
           "translate_to_english": false,
           "vad_threshold": 0.3
         },
@@ -24900,34 +24717,6 @@
             "description": "Language for LLM-generated summaries and analysis (ISO 639-1 code)",
             "title": "Llm Output Language"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum number of speakers to detect during diarization",
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum number of speakers to detect during diarization",
-            "title": "Min Speakers"
-          },
           "repetition_penalty": {
             "anyOf": [
               {
@@ -24953,23 +24742,6 @@
             ],
             "description": "Source language hint for transcription (ISO 639-1 code or 'auto')",
             "title": "Source Language"
-          },
-          "speaker_prompt_behavior": {
-            "anyOf": [
-              {
-                "enum": [
-                  "always_prompt",
-                  "use_defaults",
-                  "use_custom"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How to handle speaker count prompts: always_prompt, use_defaults, or use_custom",
-            "title": "Speaker Prompt Behavior"
           },
           "translate_to_english": {
             "anyOf": [
@@ -25062,14 +24834,7 @@
             "de"
           ],
           "garbage_cleanup_enabled": true,
-          "garbage_cleanup_threshold": 50,
-          "max_speakers": 20,
-          "min_speakers": 1,
-          "valid_speaker_prompt_behaviors": [
-            "always_prompt",
-            "use_defaults",
-            "use_custom"
-          ]
+          "garbage_cleanup_threshold": 50
         },
         "properties": {
           "asr_family_default": {
@@ -25132,16 +24897,6 @@
             "description": "System default hallucination threshold (null=disabled)",
             "title": "Hallucination Silence Threshold"
           },
-          "max_speakers": {
-            "description": "System default maximum speakers (from MAX_SPEAKERS env var)",
-            "title": "Max Speakers",
-            "type": "integer"
-          },
-          "min_speakers": {
-            "description": "System default minimum speakers (from MIN_SPEAKERS env var)",
-            "title": "Min Speakers",
-            "type": "integer"
-          },
           "repetition_penalty": {
             "description": "System default repetition penalty",
             "title": "Repetition Penalty",
@@ -25194,24 +24949,9 @@
             },
             "title": "Valid Diarization Sources",
             "type": "array"
-          },
-          "valid_speaker_prompt_behaviors": {
-            "default": [
-              "always_prompt",
-              "use_defaults",
-              "use_custom"
-            ],
-            "description": "List of valid speaker prompt behavior options",
-            "items": {
-              "type": "string"
-            },
-            "title": "Valid Speaker Prompt Behaviors",
-            "type": "array"
           }
         },
         "required": [
-          "min_speakers",
-          "max_speakers",
           "available_source_languages",
           "available_llm_output_languages",
           "common_languages",
@@ -25443,19 +25183,6 @@
             "description": "Collection UUIDs to add the file to after creation",
             "title": "Collection Ids"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Maximum speakers for diarization. None = the user's saved range.",
-            "title": "Max Speakers"
-          },
           "media_password": {
             "anyOf": [
               {
@@ -25479,32 +25206,6 @@
             ],
             "description": "Optional username for a protected media source (such as a MediaCMS site); used for this import only and overrides any stored username for that host",
             "title": "Media Username"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Minimum speakers for diarization. None = the user's saved range.",
-            "title": "Min Speakers"
-          },
-          "num_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Fixed speaker count for diarization (overrides min/max when set).",
-            "title": "Num Speakers"
           },
           "skip_summary": {
             "default": false,
@@ -27662,30 +27363,6 @@
             ],
             "title": "Local Path"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
           "multipart_enabled": {
             "default": false,
             "title": "Multipart Enabled",
@@ -28337,28 +28014,6 @@
             ],
             "title": "Local Path"
           },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
-          },
           "multipart_enabled": {
             "default": false,
             "title": "Multipart Enabled",
@@ -28713,30 +28368,6 @@
               }
             ],
             "title": "Local Path"
-          },
-          "max_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Speakers"
-          },
-          "min_speakers": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Speakers"
           },
           "multipart_enabled": {
             "anyOf": [
@@ -44983,7 +44614,7 @@
     },
     "/api/files/{file_uuid}/reprocess": {
       "post": {
-        "description": "Reprocess a media file for transcription with optional speaker diarization settings",
+        "description": "Reprocess a media file for transcription with optional settings",
         "operationId": "reprocess_media_file_api_files__file_uuid__reprocess_post",
         "parameters": [
           {
@@ -59644,7 +59275,7 @@
         ]
       },
       "get": {
-        "description": "Get user's transcription settings.\n\nReturns settings with defaults for any values not customized by the user.\nDefaults fall back to system-level settings from environment variables\nfor speaker counts, and application constants for other settings.\n\nReturns:\n    TranscriptionSettings containing min_speakers, max_speakers,\n    speaker_prompt_behavior, garbage_cleanup_enabled, garbage_cleanup_threshold,\n    source_language, translate_to_english, and llm_output_language",
+        "description": "Get user's transcription settings.\n\nReturns settings with defaults for any values not customized by the user.\nDefaults fall back to deployment and application constants.\n\nReturns:\n    TranscriptionSettings containing garbage_cleanup_enabled, garbage_cleanup_threshold,\n    source_language, translate_to_english, and llm_output_language",
         "operationId": "get_transcription_settings_api_user_settings_transcription_get",
         "responses": {
           "200": {
@@ -59669,7 +59300,7 @@
         ]
       },
       "put": {
-        "description": "Update user's transcription settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: TranscriptionSettingsUpdate with optional fields:\n        min_speakers, max_speakers, speaker_prompt_behavior,\n        garbage_cleanup_enabled, garbage_cleanup_threshold,\n        source_language, translate_to_english, llm_output_language\n\nReturns:\n    Updated TranscriptionSettings with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
+        "description": "Update user's transcription settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: TranscriptionSettingsUpdate with optional fields:\n        garbage_cleanup_enabled, garbage_cleanup_threshold,\n        source_language, translate_to_english, llm_output_language\n\nReturns:\n    Updated TranscriptionSettings with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
         "operationId": "update_transcription_settings_api_user_settings_transcription_put",
         "requestBody": {
           "content": {
@@ -59716,7 +59347,7 @@
     },
     "/api/user-settings/transcription/system-defaults": {
       "get": {
-        "description": "Get system-level transcription defaults.\n\nReturns the system-wide default values from environment configuration\n(MIN_SPEAKERS, MAX_SPEAKERS from .env) and application constants.\nThis endpoint is useful for showing users what the default values are\nbefore they customize their settings.\n\nNote: This endpoint DOES require authentication (see the dependency above).\nAn earlier docstring claimed otherwise; it returns\nonly system configuration, not user-specific data.\n\nReturns:\n    TranscriptionSystemDefaults containing system min/max speakers,\n    garbage cleanup defaults, valid behavior options, and language options",
+        "description": "Get system-level transcription defaults.\n\nReturns the system-wide default values from environment configuration\nand application constants.\nThis endpoint is useful for showing users what the default values are\nbefore they customize their settings.\n\nNote: This endpoint DOES require authentication (see the dependency above).\nAn earlier docstring claimed otherwise; it returns\nonly system configuration, not user-specific data.\n\nReturns:\n    TranscriptionSystemDefaults containing garbage cleanup defaults, and language options",
         "operationId": "get_transcription_system_defaults_api_user_settings_transcription_system_defaults_get",
         "responses": {
           "200": {

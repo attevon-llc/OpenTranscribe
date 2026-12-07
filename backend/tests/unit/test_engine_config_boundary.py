@@ -14,7 +14,7 @@ from app.transcription.engine.config import EngineConfig
 
 
 def test_acoustic_defaults_off() -> None:
-    cfg = EngineConfig.from_environment(min_speakers=2, max_speakers=2)
+    cfg = EngineConfig.from_environment()
     assert cfg.boundary_acoustic_recheck_enabled is False
     assert cfg.boundary_acoustic_cosine_margin == pytest.approx(0.05)
     assert cfg.boundary_acoustic_max_word_dur == pytest.approx(1.0)
@@ -24,7 +24,7 @@ def test_acoustic_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_RECHECK_ENABLED", "true")
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_COSINE_MARGIN", "0.11")
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_MAX_WORD_DUR", "0.7")
-    cfg = EngineConfig.from_environment(min_speakers=2, max_speakers=2)
+    cfg = EngineConfig.from_environment()
     assert cfg.boundary_acoustic_recheck_enabled is True
     assert cfg.boundary_acoustic_cosine_margin == pytest.approx(0.11)
     assert cfg.boundary_acoustic_max_word_dur == pytest.approx(0.7)
@@ -35,7 +35,7 @@ def test_acoustic_survives_snapshot_round_trip(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_RECHECK_ENABLED", "true")
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_COSINE_MARGIN", "0.09")
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_MAX_WORD_DUR", "0.8")
-    cfg = EngineConfig.from_environment(min_speakers=2, max_speakers=2)
+    cfg = EngineConfig.from_environment()
 
     snap = cfg.to_snapshot()
     assert snap["boundary_acoustic_recheck_enabled"] is True
@@ -49,5 +49,14 @@ def test_acoustic_survives_snapshot_round_trip(monkeypatch: pytest.MonkeyPatch) 
 
 def test_junk_acoustic_env_falls_back_to_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENGINE_BOUNDARY_ACOUSTIC_COSINE_MARGIN", "not-a-number")
-    cfg = EngineConfig.from_environment(min_speakers=2, max_speakers=2)
+    cfg = EngineConfig.from_environment()
     assert cfg.boundary_acoustic_cosine_margin == pytest.approx(0.05)
+
+
+def test_snapshot_round_trip_carries_no_speaker_count_key() -> None:
+    """Diarization detects any number of speakers; no stage hands a count or range along."""
+    snap = EngineConfig.from_environment().to_snapshot()
+    assert not {"min_speakers", "max_speakers", "num_speakers"} & set(snap)
+
+    restored = EngineConfig.from_snapshot(snap)
+    assert not {"min_speakers", "max_speakers", "num_speakers"} & set(restored.to_snapshot())

@@ -116,15 +116,10 @@ _TIMING_TEXT = {'word': 'Word', 'segment': 'Segment', 'none': 'None (no timestam
 _TIMING_LABEL = {'word': 'word timing', 'segment': 'segment timing', 'none': 'no timing'}
 
 
-def _hints(hints) -> str:
-    return ', '.join(h for h in ('min', 'max', 'num') if h in set(hints)) or 'none'
-
-
 def render_provider_speakers() -> str:
     _prepare_environment()
     from app.services.asr.catalog import ASR_PROVIDER_CATALOG
     from app.services.asr.factory import ASRProviderFactory
-    from app.services.pipeline_plan import ALL_HINTS
 
     rows = []
     for provider, entry in ASR_PROVIDER_CATALOG.items():
@@ -138,7 +133,6 @@ def render_provider_speakers() -> str:
                     f'{model.get("display_name", model["id"])} (`{model["id"]}`)',
                     'Yes' if caps['supports_diarization'] else 'No (text only)',
                     _TIMING_TEXT[caps['timestamp_granularity']],
-                    _hints(caps['speaker_count_hints']),
                     str(model.get('status') or entry.get('status') or ''),
                 ]
             )
@@ -148,7 +142,6 @@ def render_provider_speakers() -> str:
             'account default',
             'Yes (speakers only, no text)',
             'n/a (turns are merged onto your transcript)',
-            _hints(ALL_HINTS),
             '',
         ]
     )
@@ -157,7 +150,6 @@ def render_provider_speakers() -> str:
         'Model',
         'Returns speakers',
         'Timing',
-        'Speaker-count hints sent',
         'Status',
     ]
     source = 'ASR_PROVIDER_CATALOG via ASRProviderFactory.get_model_capabilities'
@@ -193,8 +185,7 @@ _EXECUTION_TEXT = {
     'post_stage_cloud': 'By {who}, after transcription',
 }
 _WHO = {'pyannote_ai': 'pyannote.ai', 'asr_config': 'the other provider'}
-#: Warnings worth a word in a cell. Info codes and ``speaker_hints_ignored`` are left to
-#: the page's prose (the hints rule depends on the admin's engine, not on this table).
+#: Warnings worth a word in a cell. Info codes are left to the page's prose.
 _WARNING_TEXT = {
     'diarizer_double_billing': 'extra billing',
     'segment_timing_only': 'segment merge',
@@ -228,7 +219,6 @@ def _matrix_rows(mode: str) -> list[list[str]]:
         model=DIARIZER_EXAMPLE[1],
         uuid='example',
         returns_speakers=bool(d_caps['supports_diarization']),
-        speaker_hints=frozenset(d_caps['speaker_count_hints']),
     )
 
     kinds: list[tuple[str, dict]] = [
@@ -267,7 +257,6 @@ def _matrix_rows(mode: str) -> list[list[str]]:
                     'asr_model': model,
                     'asr_timing': timing,
                     'asr_returns_speakers': speakers,
-                    'asr_speaker_hints': frozenset(caps['speaker_count_hints']),
                 },
             )
         )
@@ -282,7 +271,6 @@ def _matrix_rows(mode: str) -> list[list[str]]:
                 asr_model=fields['asr_model'],
                 asr_config_uuid=None,
                 asr_returns_speakers=fields.get('asr_returns_speakers', True),
-                asr_speaker_hints=fields.get('asr_speaker_hints', frozenset()),
                 asr_timing=fields['asr_timing'],
                 diarization_source=source,
                 has_pyannote_key=True,

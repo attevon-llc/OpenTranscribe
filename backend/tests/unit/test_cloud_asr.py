@@ -336,9 +336,6 @@ class TestRunCloudAsrPipeline:
         result = _run_cloud_asr_pipeline(
             ctx,
             "/fake/audio.wav",
-            min_speakers=None,
-            max_speakers=None,
-            num_speakers=None,
             provider=asr,
             plan=make_plan("cloud_speakers"),
         )
@@ -363,9 +360,6 @@ class TestRunCloudAsrPipeline:
         _run_cloud_asr_pipeline(
             ctx,
             "/fake/audio.wav",
-            min_speakers=None,
-            max_speakers=None,
-            num_speakers=None,
             provider=asr,
             plan=make_plan("cloud_speakers"),
         )
@@ -384,9 +378,6 @@ class TestRunCloudAsrPipeline:
         _run_cloud_asr_pipeline(
             ctx,
             "/fake/audio.wav",
-            min_speakers=None,
-            max_speakers=None,
-            num_speakers=None,
             provider=asr,
             plan=make_plan("cloud_speakers"),
         )
@@ -406,9 +397,6 @@ class TestRunCloudAsrPipeline:
         _run_cloud_asr_pipeline(
             ctx,
             "/fake/audio.wav",
-            min_speakers=None,
-            max_speakers=None,
-            num_speakers=None,
             provider=asr,
             plan=make_plan("cloud_speakers", "off"),
         )
@@ -426,9 +414,6 @@ class TestRunCloudAsrPipeline:
         _run_cloud_asr_pipeline(
             ctx,
             "/fake/audio.wav",
-            min_speakers=None,
-            max_speakers=None,
-            num_speakers=None,
             provider=asr,
             plan=make_plan("cloud_speakers", "provider"),
         )
@@ -450,17 +435,11 @@ class TestRunCloudAsrPipeline:
             result = _run_cloud_asr_pipeline(
                 ctx,
                 "/fake/audio.wav",
-                min_speakers=2,
-                max_speakers=5,
-                num_speakers=None,
                 provider=asr,
                 plan=_PYANNOTE_PLAN,
             )
 
         parallel_mock.assert_called_once()
-        _, kwargs = parallel_mock.call_args
-        assert kwargs["min_speakers"] == 2
-        assert kwargs["max_speakers"] == 5
         # segments are converted from the parallel pipeline's result, not asr's own call
         assert asr.calls == 0
 
@@ -475,9 +454,6 @@ class TestRunCloudAsrPipeline:
             result = _run_cloud_asr_pipeline(
                 ctx,
                 "/fake/audio.wav",
-                min_speakers=None,
-                max_speakers=None,
-                num_speakers=None,
                 provider=None,
                 plan=make_plan("cloud_speakers"),
             )
@@ -515,9 +491,6 @@ class TestParallelMergeUsesAssignSpeakers:
             return _run_cloud_asr_pipeline(
                 ctx,
                 "/fake/audio.wav",
-                min_speakers=None,
-                max_speakers=None,
-                num_speakers=None,
                 provider=asr,
                 plan=plan,
             )

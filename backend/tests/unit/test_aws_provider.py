@@ -176,7 +176,7 @@ def test_speaker_segment_lookup_matches_on_numeric_value_despite_formatting_drif
     s3, tc = _stub_clients(job_response=job_response, result_data=data)
     _wire_provider(provider, monkeypatch, s3, tc)
 
-    config = ASRConfig(language="en", enable_diarization=True, max_speakers=2)
+    config = ASRConfig(language="en", enable_diarization=True)
     result = provider.transcribe(audio_file, config)
 
     # Fixed behavior: "world"'s start_time ("2.0") is parsed to the same float

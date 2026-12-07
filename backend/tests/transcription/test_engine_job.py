@@ -236,7 +236,7 @@ class TestPreprocessResult:
         assert isinstance(json_str, str)
 
     def test_config_snapshot_preserved(self):
-        config = {"model": "large-v3", "language": "fr", "translate": True, "max_speakers": 5}
+        config = {"model": "large-v3", "language": "fr", "translate": True, "beam_size": 5}
         original = _make_preprocess_result(config_snapshot=config)
         restored = PreprocessResult.deserialize(original.serialize())
 
@@ -506,8 +506,7 @@ class TestRawTranscriptResult:
             "model_name": "large-v3",
             "device": "cuda",
             "enable_diarization": True,
-            "min_speakers": 2,
-            "max_speakers": 8,
+            "beam_size": 8,
         }
         original = _make_raw_transcript_result(config_snapshot=snapshot)
         restored = RawTranscriptResult.deserialize(original.serialize())

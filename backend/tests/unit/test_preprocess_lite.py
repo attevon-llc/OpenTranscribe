@@ -82,9 +82,6 @@ def _run(route, plan="local_gpu"):
         None,
         None,
         None,
-        None,
-        None,
-        None,
         route,
     )
 

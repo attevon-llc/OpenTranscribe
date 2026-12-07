@@ -63,8 +63,6 @@ def _provider() -> GoogleASRProvider:
 def _config(**overrides: Any) -> ASRConfig:
     base: dict[str, Any] = {
         "language": "en-US",
-        "min_speakers": 1,
-        "max_speakers": 5,
         "enable_diarization": True,
     }
     base.update(overrides)

@@ -21,8 +21,6 @@ from app.transcription.engine.config import EngineConfig
 from tests.unit._plan_contexts import plan_context
 
 USER_SETTINGS = {
-    "min_speakers": 1,
-    "max_speakers": 5,
     "vad_threshold": 0.4,
     "vad_min_silence_ms": 900,
     "vad_min_speech_ms": 200,
@@ -127,7 +125,7 @@ def _assert_task_settings(tc: TranscriptionConfig) -> None:
 def test_monolithic_local_pipeline_carries_the_files_vocabulary(ctx, vocab_calls, monkeypatch):
     seen = _capture_pipeline(monkeypatch)
     with pytest.raises(_StopError):
-        pipelines._run_transcription_pipeline(ctx, "/scratch/a.wav", None, None, None)
+        pipelines._run_transcription_pipeline(ctx, "/scratch/a.wav")
     _assert_task_settings(seen[0])
     assert vocab_calls == [(3, 7)]
 

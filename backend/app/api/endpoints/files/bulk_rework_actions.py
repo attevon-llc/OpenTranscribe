@@ -94,9 +94,6 @@ def _handle_reprocess_action(
     file_id: int,
     is_admin: bool,
     stages: list[str] | None = None,
-    min_speakers: int | None = None,
-    max_speakers: int | None = None,
-    num_speakers: int | None = None,
     disable_diarization: bool = False,
     *,
     user_id: int | None,
@@ -200,9 +197,6 @@ def _handle_reprocess_action(
         dispatch_selective_tasks(
             file_uuid,
             stages,
-            min_speakers,
-            max_speakers,
-            num_speakers,
             file_id=file_id,
             user_id=int(db_file.user_id),
             disable_diarization=disable_diarization,
@@ -224,9 +218,6 @@ def _handle_reprocess_action(
     if not env_bool("SKIP_CELERY"):
         task_id = dispatch_transcription_pipeline(
             file_uuid=file_uuid,
-            min_speakers=min_speakers,
-            max_speakers=max_speakers,
-            num_speakers=num_speakers,
             # False must reach the pipeline as "not asked" (see start_reprocessing_task).
             disable_diarization=True if disable_diarization else None,
         )

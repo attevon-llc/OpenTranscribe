@@ -15,9 +15,7 @@ from app.utils.task_utils import update_task_status
 from .context import TranscriptionContext
 from .notifications import send_progress_notification
 from .user_settings import _get_user_language_settings
-from .user_settings import _get_user_transcription_settings
 from .user_settings import load_vocabulary_terms
-from .user_settings import resolve_speaker_range
 
 if TYPE_CHECKING:
     from app.services.asr.base import ASRProvider
@@ -86,9 +84,6 @@ def _run_parallel_cloud_asr_and_diarization(
     asr_provider: ASRProvider,
     progress_callback: Callable[[float, str], None] | None,
     plan: PipelinePlan,
-    min_speakers: int = 1,
-    max_speakers: int = 20,
-    num_speakers: int | None = None,
 ) -> tuple[ASRResult, DiarizeResult | None]:
     """Run cloud ASR and the plan's cloud speaker detector in parallel.
 
@@ -117,11 +112,7 @@ def _run_parallel_cloud_asr_and_diarization(
             config_uuid=plan.diarization.config_uuid,
         )
 
-    diarize_config = DiarizeConfig(
-        min_speakers=min_speakers,
-        max_speakers=max_speakers,
-        num_speakers=num_speakers,
-    )
+    diarize_config = DiarizeConfig()
 
     logger.info(
         "Starting parallel cloud ASR (%s) + diarization (%s) for file %d",
@@ -215,9 +206,6 @@ def _merge_turns(
 def _run_cloud_asr_pipeline(
     ctx: TranscriptionContext,
     audio_file_path: str,
-    min_speakers: int | None,
-    max_speakers: int | None,
-    num_speakers: int | None,
     provider: ASRProvider | None = None,
     *,
     plan: PipelinePlan,
@@ -229,9 +217,6 @@ def _run_cloud_asr_pipeline(
     Args:
         ctx: Transcription context
         audio_file_path: Path to the prepared audio file
-        min_speakers: Optional minimum speakers hint
-        max_speakers: Optional maximum speakers hint
-        num_speakers: Optional fixed speaker count
         provider: Already-instantiated ASR provider (avoids a redundant DB lookup).
             If None, a new provider is created from DB config (fallback path).
         plan: The run's pipeline plan. ``inline_asr`` asks the vendor for speakers,
@@ -280,17 +265,9 @@ def _run_cloud_asr_pipeline(
             provider.provider_name,
         )
 
-    # Read user's speaker settings from DB (task param > user DB > env var)
-    with session_scope() as db:
-        user_settings = _get_user_transcription_settings(db, ctx.user_id)
-    speaker_range = resolve_speaker_range(user_settings, min_speakers, max_speakers, num_speakers)
-
     config = ASRConfig(
         # A language forced for this run beats the user's saved one (issue #1263).
         language=source_language or user_lang_settings["source_language"],
-        min_speakers=speaker_range.min_speakers,
-        max_speakers=speaker_range.max_speakers,
-        num_speakers=speaker_range.num_speakers,
         enable_diarization=(
             plan.diarization.execution == "inline_asr" and provider.supports_diarization()
         ),
@@ -319,9 +296,6 @@ def _run_cloud_asr_pipeline(
             provider,
             cloud_progress_callback,
             plan,
-            min_speakers=speaker_range.min_speakers,
-            max_speakers=speaker_range.max_speakers,
-            num_speakers=speaker_range.num_speakers,
         )
     else:
         asr_result = provider.transcribe(audio_file_path, config, cloud_progress_callback)

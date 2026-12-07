@@ -313,9 +313,6 @@ class MediaFile(OwnerSinceMixin, Base):
     requested_local_model = synonym("requested_whisper_model")
     # The rest of the file's per-file request, so a retry or recovery re-dispatches what the
     # user chose rather than falling back to defaults. NULL = "not asked" (saved setting wins).
-    requested_min_speakers: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    requested_max_speakers: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    requested_num_speakers: Mapped[int | None] = mapped_column(Integer, nullable=True)
     requested_disable_diarization: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # v470 (issue #1263): the language forced for one run; NULL = the user's saved setting.
     requested_source_language: Mapped[str | None] = mapped_column(Text, nullable=True)

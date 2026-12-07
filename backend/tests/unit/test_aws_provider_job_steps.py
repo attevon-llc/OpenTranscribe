@@ -25,6 +25,7 @@ from botocore.stub import Stubber
 
 from app.core.config import settings
 from app.services.asr import aws_provider as aws_module
+from app.services.asr.aws_provider import AWS_MAX_SPEAKER_LABELS
 from app.services.asr.aws_provider import AWSTranscribeProvider
 from app.services.asr.types import ASRConfig
 
@@ -155,7 +156,7 @@ def test_diarization_and_vocabulary_become_job_settings(monkeypatch, audio):
             LanguageCode="en-US",
             Settings={
                 "ShowSpeakerLabels": True,
-                "MaxSpeakerLabels": 30,
+                "MaxSpeakerLabels": AWS_MAX_SPEAKER_LABELS,
                 "VocabularyName": "my-vocab",
             },
         ),
@@ -167,24 +168,25 @@ def test_diarization_and_vocabulary_become_job_settings(monkeypatch, audio):
             audio,
             language="en",
             enable_diarization=True,
-            max_speakers=99,
             vocabulary=["x"],
         )
     stub.assert_no_pending_responses()
 
 
-def test_max_speakers_has_a_floor_of_two(monkeypatch, audio):
+def test_speaker_labels_ask_for_the_service_maximum_and_nothing_user_supplied(monkeypatch, audio):
+    assert AWS_MAX_SPEAKER_LABELS == 30  # Amazon Transcribe's documented ceiling
     provider, stub, _ = _setup(monkeypatch)
     stub.add_response(
         "start_transcription_job",
         {"TranscriptionJob": {"TranscriptionJobName": "j"}},
         _start_params(
-            LanguageCode="en-US", Settings={"ShowSpeakerLabels": True, "MaxSpeakerLabels": 2}
+            LanguageCode="en-US",
+            Settings={"ShowSpeakerLabels": True, "MaxSpeakerLabels": AWS_MAX_SPEAKER_LABELS},
         ),
     )
     stub.add_response("get_transcription_job", _job("COMPLETED"), {"TranscriptionJobName": ANY})
     with stub:
-        _run(provider, audio, language="en", enable_diarization=True, max_speakers=1)
+        _run(provider, audio, language="en", enable_diarization=True)
     stub.assert_no_pending_responses()
 
 
@@ -308,7 +310,11 @@ def _parse(monkeypatch, audio, items, diarize=False, speaker_labels=None):
     if speaker_labels is not None:
         results["speaker_labels"] = speaker_labels
     provider, stub, _ = _setup(monkeypatch, result={"results": results})
-    extra = {"Settings": {"ShowSpeakerLabels": True, "MaxSpeakerLabels": 20}} if diarize else {}
+    extra = (
+        {"Settings": {"ShowSpeakerLabels": True, "MaxSpeakerLabels": AWS_MAX_SPEAKER_LABELS}}
+        if diarize
+        else {}
+    )
     stub.add_response(
         "start_transcription_job",
         {"TranscriptionJob": {"TranscriptionJobName": "j"}},

@@ -206,7 +206,7 @@ class PyAnnoteProvider(ASRProvider):
         if progress_callback:
             progress_callback(0.2, "Submitting pyannote.ai transcription job...")
 
-        job_body = self._build_job_body(config, media_uri, diarization_model, transcription_model)
+        job_body = self._build_job_body(media_uri, diarization_model, transcription_model)
         job_id = self._submit_job(job_body, headers, filename)
         logger.info("pyannote.ai job submitted: file=%s job_id=%s", filename, job_id)
 
@@ -282,9 +282,7 @@ class PyAnnoteProvider(ASRProvider):
             raise RuntimeError(f"pyannote.ai audio upload failed: {sanitized}") from exc
 
     @staticmethod
-    def _build_job_body(
-        config: ASRConfig, media_uri: str, diarization_model: str, transcription_model: str
-    ) -> dict:
+    def _build_job_body(media_uri: str, diarization_model: str, transcription_model: str) -> dict:
         job_body: dict = {
             "url": media_uri,
             "model": diarization_model,
@@ -292,15 +290,6 @@ class PyAnnoteProvider(ASRProvider):
             "transcriptionConfig": {"model": transcription_model},
             "confidence": True,
         }
-
-        # Speaker count hints — only include if the user configured them.
-        if config.num_speakers is not None:
-            job_body["numSpeakers"] = config.num_speakers
-        else:
-            if config.min_speakers > 1:
-                job_body["minSpeakers"] = config.min_speakers
-            if config.max_speakers < 20:
-                job_body["maxSpeakers"] = config.max_speakers
         return job_body
 
     def _submit_job(self, job_body: dict, headers: dict[str, str], filename: str) -> str:

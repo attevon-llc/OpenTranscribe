@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from app.db.schema_detect.ladder import SchemaFacts
 
 
-def _revision_module(revision: str) -> ModuleType:
+def revision_module(revision: str) -> ModuleType:
     """Load one revision file by path (its module-level constants are the source of truth)."""
     import importlib.util
 
@@ -54,7 +54,7 @@ def _has_unusable_pyannote_source(cat: Catalog, tables: list[str]) -> bool:
     """
     if not {"user_setting", "user_diarization_settings", "user_asr_settings"} <= set(tables):
         return False
-    module = _revision_module("v434_reset_unusable_pyannote_source")
+    module = revision_module("v434_reset_unusable_pyannote_source")
     return cat.has_row(module.DETECT_SQL, {"env_local": module.env_asr_is_local()})
 
 
@@ -66,7 +66,7 @@ def _has_lite_local_source_with_speakers(cat: Catalog, tables: list[str]) -> boo
     """
     if not {"user_setting", "user_asr_settings"} <= set(tables):
         return False
-    module = _revision_module("v436_lite_local_speaker_detection_to_automatic")
+    module = revision_module("v436_lite_local_speaker_detection_to_automatic")
     if not module.deployment_is_lite():
         return False
     return cat.has_row(module.DETECT_SQL)
@@ -85,7 +85,7 @@ def _has_unstamped_voiceprint_suggestion(cat: Catalog, tables: list[str]) -> boo
         return False
     if not cat.has_column("speaker", "suggestion_source"):
         return False
-    module = _revision_module("v439_infer_legacy_voiceprint_suggestion_source")
+    module = revision_module("v439_infer_legacy_voiceprint_suggestion_source")
     return cat.has_row(module.DETECT_SQL)
 
 

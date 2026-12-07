@@ -14,7 +14,6 @@ This module contains the refactored files endpoint split into modular components
 
 import logging
 from typing import Any
-from typing import NamedTuple
 
 from fastapi import APIRouter
 from fastapi import BackgroundTasks
@@ -93,53 +92,6 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-class SpeakerParams(NamedTuple):
-    """Speaker diarization parameters parsed from request headers."""
-
-    min_speakers: int | None
-    max_speakers: int | None
-    num_speakers: int | None
-
-
-def _parse_speaker_params_from_headers(request: Request | None) -> SpeakerParams:
-    """
-    Parse speaker diarization parameters from request headers.
-
-    Returns SpeakerParams with validated values. Invalid values are logged and set to None.
-    If min_speakers > max_speakers, both are reset to None.
-    """
-    if not request:
-        return SpeakerParams(None, None, None)
-
-    def parse_int_header(header_name: str) -> int | None:
-        """Parse an integer from a request header, returning None on failure."""
-        value = request.headers.get(header_name)
-        if not value:
-            return None
-        try:
-            return int(value)
-        except ValueError:
-            logger.warning(
-                f"Invalid {header_name} header value: '{value}' - must be an integer. Using default."
-            )
-            return None
-
-    min_speakers = parse_int_header("X-Min-Speakers")
-    max_speakers = parse_int_header("X-Max-Speakers")
-    num_speakers = parse_int_header("X-Num-Speakers")
-
-    # Validate min <= max if both are provided
-    if min_speakers is not None and max_speakers is not None and min_speakers > max_speakers:
-        logger.warning(
-            f"Invalid speaker range: min_speakers ({min_speakers}) > max_speakers ({max_speakers}). "
-            "Ignoring both values and using defaults."
-        )
-        min_speakers = None
-        max_speakers = None
-
-    return SpeakerParams(min_speakers, max_speakers, num_speakers)
-
-
 # Include all routers
 # First: GET /trash must match before any GET /{file_uuid}.
 router.include_router(trash.router, prefix="", tags=["files"])
@@ -188,9 +140,6 @@ async def upload_media_file(
     existing_file_uuid = request.headers.get("X-File-ID") if request else None
     file_hash = request.headers.get("X-File-Hash") if request else None
 
-    # Parse speaker diarization parameters from headers
-    speaker_params = _parse_speaker_params_from_headers(request)
-
     # Parse skip_summary from header
     skip_summary = False
     if request:
@@ -206,9 +155,6 @@ async def upload_media_file(
         current_user,
         existing_file_uuid,
         file_hash,
-        speaker_params.min_speakers,
-        speaker_params.max_speakers,
-        speaker_params.num_speakers,
         skip_summary=skip_summary,
         organization_id=ctx.org_id,
     )  # whisper_model auto-read from db_file.requested_whisper_model inside
@@ -278,11 +224,7 @@ def reprocess_media_file(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> MediaFile:
-    """Reprocess a media file for transcription with optional speaker diarization settings"""
-    # Extract speaker parameters from request if provided
-    min_speakers = reprocess_request.min_speakers if reprocess_request else None
-    max_speakers = reprocess_request.max_speakers if reprocess_request else None
-    num_speakers = reprocess_request.num_speakers if reprocess_request else None
+    """Reprocess a media file for transcription with optional settings"""
     stages: list[str] = list(reprocess_request.stages) if reprocess_request else []
     disable_diarization = bool(reprocess_request and reprocess_request.disable_diarization)
     whisper_model = require_servable_whisper_model(
@@ -295,9 +237,6 @@ def reprocess_media_file(
         file_uuid,
         db,
         current_user,
-        min_speakers,
-        max_speakers,
-        num_speakers,
         stages=stages,
         whisper_model=whisper_model,
         disable_diarization=disable_diarization,

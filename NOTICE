@@ -87,6 +87,27 @@ Third-party software attribution (Apache-2.0)
   (text above). Changes: thresholds are parameters, and "contains non-silence" is supplied by the
   caller instead of derived from decoder blank frames.
 
+- diart — https://github.com/juanmc2005/diart. The engine's online speaker diarization
+  (`engine/crates/ot-diart/`) is a port of diart's `blocks/clustering.py`, `mapping.py`,
+  `blocks/aggregation.py`, `blocks/utils.py` (`Binarize`) and the loop of `blocks/diarization.py`
+  at commit 392d53a1b0cd67701ecc20b683bb10614df2f7fc, Copyright (c) 2021 Universite Paris-Saclay,
+  Copyright (c) 2021 CNRS, licensed under the MIT License:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+  and associated documentation files (the "Software"), to deal in the Software without
+  restriction, including without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions: The above copyright notice
+  and this permission notice shall be included in all copies or substantial portions of the
+  Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+  INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+  PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+  ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+  ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE. Changes: Rust, integer assignment costs instead of scipy's float solver, only the
+  Hamming strategy; the deviations are listed in the crate's module documentation. The
+  segmentation and embedding models are not diart's (speakrs').
+
 Models loaded by the native engine (`opentranscribe-engine`)
 -----------------------------------------------------------
 

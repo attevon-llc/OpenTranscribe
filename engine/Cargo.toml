@@ -36,6 +36,7 @@ members = [
   "crates/ot-pii",
   "crates/ot-engine-text",
   "crates/ot-cluster",
+  "crates/ot-diart",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -192,6 +193,11 @@ ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
 # brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
 # Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html
 kodama = "=0.3.0"
+# L4-C1: the Hungarian algorithm behind diart's `linear_sum_assignment` (ot-diart), with integer
+# costs and no default features (it has none that matter). Rows must not exceed columns.
+# Docs: https://docs.rs/pathfinding/4.17.0/pathfinding/kuhn_munkres/fn.kuhn_munkres_min.html ;
+# https://docs.rs/pathfinding/4.17.0/pathfinding/matrix/struct.Matrix.html#method.from_vec
+pathfinding = { version = "=4.17.0", default-features = false }
 # RF-S1: the spaCy port (ot-spacy). Exact pins and the docs page each was read from.
 # spaCy's StringStore hash is MurmurHash64A, seed 1:
 # https://docs.rs/murmur2/0.1.0/murmur2/fn.murmur64a.html

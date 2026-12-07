@@ -269,7 +269,7 @@ incremental clustering, aggregate the permuted windows, binarise. At the pin:
 
 | Part | Reference behaviour |
 |---|---|
-| Defaults | `duration` 5 s, `step` 0.5, `latency` = `step` (range `step`..`duration`), `tau_active` 0.6, `rho_update` 0.3, `delta_new` 1.0, `gamma` 3, `beta` 10, `max_speakers` 20. Tuned sets in the README, e.g. AMI 0.507 / 0.006 / 1.057. |
+| Defaults | `duration` 5 s, `step` 0.5, `latency` = `step` (range `step`..`duration`), `tau_active` 0.6, `rho_update` 0.3, `delta_new` 1.0, `gamma` 3, `beta` 10, `max_speakers` 20 (diart's cap; ours is off by default, see C-2). Tuned sets in the README, e.g. AMI 0.507 / 0.006 / 1.057. |
 | Active, long | A local speaker is **active** if its max activation in the window ≥ `tau_active`, **long** if its **mean activation over the whole window** ≥ `rho_update`. |
 | First window | Every active speaker becomes a centre. |
 | Assignment | Cosine distance local × centre; inactive rows and columns masked; pairs with distance ≥ `delta_new` masked; `scipy.optimize.linear_sum_assignment` on the matrix with a 1e10 sentinel. |
@@ -305,7 +305,7 @@ call per tick, an assignment crate instead of a hand-written Hungarian.
   fallback (W4 says nothing about a short, far speaker: it must go to the nearest free centre and
   not update it); (b) `rho_update` keeps diart's meaning, mean activation over the window. W4's
   "≥ 1.0 s of speech" for a new speaker is expressed as `rho_update = 1.0 / window_s` and tuned,
-  not as a second rule; (c) `max_speakers = 20` in `[live.diar]`; (d) the first window creates a
+  not as a second rule; (c) **no speaker cap by default** (owner rule: diarization finds any number of speakers): `ot-diart`'s `max_speakers` is `Option<usize>`, `None` grows the centre table on demand, and `[live.diar] max_speakers` is an optional key whose absence means unbounded (`Some(20)` reproduces diart); (d) the first window creates a
   centre for every active speaker.
 - C-3. **`aggregate.rs` is a port of `DelayedAggregation` (Hamming) and `Binarize`.** W4's
   "frame decisions aggregated over overlapping windows with a 1.0 s look-back" becomes
@@ -315,8 +315,9 @@ call per tick, an assignment crate instead of a hand-written Hungarian.
   centroids and voiceprints share one space. The parity fixtures therefore start **after** the
   embedding step: given segmentation and embeddings, our assignments equal diart's.
 - C-5. Assignment crate: `pathfinding` 4.17.0 `kuhn_munkres_min` [S19] on costs scaled to
-  integers, with diart's sentinel for masked pairs. Step 0 confirms its rows ≤ columns
-  requirement against `max_speakers`.
+  integers, with diart's sentinel for masked pairs. The solver needs rows ≤ columns: the
+  cost matrix always has at least as many columns as local speakers (`count + locals` with
+  no cap; `cap >= locals` is enforced when a cap is set).
 - C-6. Starting thresholds are diart's AMI row (0.507 / 0.006 / 1.057), re-tuned on AMI dev
   because both the window (10 s, not 5 s) and the embedding model differ. `delta_new` is the one
   to watch.
@@ -469,7 +470,7 @@ plain Python run with the shared backend venv.
 | P1 | LocalAgreement-2, trimming, prompt (`asr/agreement.rs`, part of `redecode.rs`) | S1 `whisper_online.py` `HypothesisBuffer` and `OnlineASRProcessor`, `6da90b44b7e5`, driven through a scripted `ASRBase` fake (the module's `librosa` import is stubbed; no model runs) | Hypothesis sequences with times: the paper's Figure 1 case, 20 seeded edit sequences (insert, delete, substitute, time jitter), 3 sequences recorded from the spike on real audio → per update: committed words, tentative tail, `buffer_time_offset`, prompt | Words, their order and the update at which each is committed: exact. Times: 1e-6 s. Prompt: equal string. |
 | P2 | Silero stream iterator (`endpoint/vad_iter.rs`) | S12 `utils_vad.py` `VADIterator`, `446da2ad95fc`, with a stub model that returns scripted probabilities | Probability sequences (clean turn, short dip, long pause, speech at sample 0, back-to-back turns) → start and end sample indices | Exact. |
 | P3 | Endpoint rules (`endpoint/rules.rs`) | S5 `endpoint.h` / `endpoint.cc`, `f9313978dfe3` | A table of (decoded-something, trailing silence, utterance length) → fired rule, transcribed from the source with its defaults 2.4 / 1.2 / 20 | Exact. No generator: the predicate is three comparisons; the table cites the source lines. |
-| P4 | Incremental clustering (`diar/cluster.rs`) | S7 `blocks/clustering.py` + `mapping.py`, `392d53a1b0cd` | Seeded sequences of (segmentation frames × 3 local speakers, 256-d embeddings): 2, 4 and 7 speakers, overlap, a short unseen speaker, more speakers than `max_speakers` → per step: local → global map, active centres, centre matrix | Maps and active sets: exact (inputs avoid tied costs). Centres: 1e-5. |
+| P4 | Incremental clustering (`diar/cluster.rs`) | S7 `blocks/clustering.py` + `mapping.py`, `392d53a1b0cd` | Seeded sequences of (segmentation frames × 3 local speakers, 256-d embeddings): 2, 4 and 7 speakers, overlap, a short unseen speaker, more speakers than a set `max_speakers`, and 40+ speakers with no cap → per step: local → global map, active centres, centre matrix | Maps and active sets: exact (inputs avoid tied costs). Centres: 1e-5. |
 | P5 | Delayed aggregation and binarise (`diar/aggregate.rs`) | S7 `blocks/aggregation.py` (`DelayedAggregation`, Hamming) and diart's `Binarize` block (the lane records its file in `refs.toml`) | Permuted window sequences at latency 0.5, 1.0 and 2.0 s → aggregated scores and segments | Scores 1e-5; segment edges within one frame. |
 | P6 | Streaming token use (`asr/streaming.rs`; a use, not a port) | S10 scriptrs `examples/stream_bench.rs` at the pinned tag | Three files, lookahead 1, FP32 → token ids and times | Exact. Wave run (GPU). |
 | P7 | Live identity scoring (`voiceprint/matcher.rs`, host `TopK`) | The batch matcher (`backend/app/services/speaker_matching/`) in raw cosine | A fixed profile set and queries → top-2 ids and scores | Ids exact; scores 1e-4. |

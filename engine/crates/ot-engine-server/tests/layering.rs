@@ -12,7 +12,13 @@ const CORE_BANNED_PREFIXES: [&str; 4] = ["tonic", "axum", "cudarc", "cudakit"];
 
 /// The CPU-only model crates (v0.8.0 full Rust pipeline plan section 3.3): they never name a
 /// CUDA crate.
-const CUDA_BANNED_CRATES: [&str; 4] = ["ot-pii", "ot-spacy", "ot-spacy-nn", "ot-cluster"];
+const CUDA_BANNED_CRATES: [&str; 5] = [
+    "ot-pii",
+    "ot-spacy",
+    "ot-spacy-nn",
+    "ot-cluster",
+    "ot-diart",
+];
 const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).
@@ -139,6 +145,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // RC-2: cross-file speaker clustering, CPU only; it depends on no engine crate and only
         // ot-engine-server (the Cluster RPC) depends on it.
         ("ot-cluster", Some(&[][..])),
+        // L4-C1: diart's online diarization, CPU only and pure: no engine crate, no model, no
+        // audio. ot-engine-live (L4-C) is its only consumer.
+        ("ot-diart", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }

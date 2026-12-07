@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.models.live_session import CONTROL_STATES
+from app.services.live import checkpoints
 from app.services.live import draft as draft_mod
 from app.services.live import session_queries as q
 
@@ -43,6 +44,7 @@ class SessionEnd:
     size_bytes: int
     sha256: str
     archive_complete: bool
+    #: Segments since the last stored checkpoint; the earlier ones are read from the checkpoints.
     tail: tuple[draft_mod.DraftSegment, ...]
     asr_provider: str
     asr_model: str
@@ -87,7 +89,8 @@ def finalise_session(db: Session, session: LiveSession, ended: SessionEnd, ports
     try:
         file_uuid = _store_recording(db, file_id, ended)
         q.store_archive(db, session_id, ended.object_key, ended.size_bytes, ended.sha256)
-        ports.save_draft(db, locked, draft_mod.build_draft(ended.tail, language=language), ended)
+        segments = (*checkpoints.stored_segments(db, session_id), *ended.tail)
+        ports.save_draft(db, locked, draft_mod.build_draft(segments, language=language), ended)
         q.delete_checkpoints(db, session_id)
         db.commit()
         if ended.object_key:

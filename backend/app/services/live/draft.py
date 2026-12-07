@@ -35,6 +35,28 @@ class DraftSegment:
     words: tuple[DraftWord, ...] = field(default_factory=tuple)
 
 
+def segment_to_json(seg: DraftSegment) -> dict[str, Any]:
+    """A segment as the JSON a checkpoint row stores (words as ``[word, start, end, probability]``)."""
+    return {
+        "text": seg.text,
+        "start": seg.start,
+        "end": seg.end,
+        "speaker": seg.speaker,
+        "words": [[w.word, w.start, w.end, w.probability] for w in seg.words],
+    }
+
+
+def segment_from_json(data: dict[str, Any]) -> DraftSegment:
+    """The inverse of :func:`segment_to_json`."""
+    return DraftSegment(
+        text=data["text"],
+        start=float(data["start"]),
+        end=float(data["end"]),
+        speaker=data.get("speaker"),
+        words=tuple(DraftWord(w[0], float(w[1]), float(w[2]), float(w[3])) for w in data["words"]),
+    )
+
+
 def speaker_label(number: int) -> str:
     """The batch pipeline's label for a generic speaker number (``SPEAKER_00``, ``SPEAKER_01``)."""
     return f"SPEAKER_{number:02d}"

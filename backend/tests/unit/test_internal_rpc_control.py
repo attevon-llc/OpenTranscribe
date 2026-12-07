@@ -79,13 +79,6 @@ async def test_the_secret_is_checked_before_a_streaming_method_too(channel):
 
 
 @pytest.mark.asyncio
-async def test_a_method_this_lane_does_not_serve_is_unimplemented_after_the_secret(channel):
-    stub = pb_grpc.LiveControlServiceStub(channel)
-    call = stub.Checkpoint(pb.CheckpointRequest(session_token="t"), metadata=_auth(), timeout=5)
-    assert await _code(call) == grpc.StatusCode.UNIMPLEMENTED
-
-
-@pytest.mark.asyncio
 async def test_a_valid_secret_with_a_garbage_token_is_permission_denied(
     channel, tmp_path, monkeypatch
 ):

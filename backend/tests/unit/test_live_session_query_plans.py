@@ -12,6 +12,7 @@ import uuid as uuid_pkg
 import pytest
 from sqlalchemy import text
 
+from app.services.live import checkpoint_queries as cq
 from app.services.live import session_queries as q
 from tests.query_plan import plan_of
 
@@ -103,3 +104,28 @@ def test_the_sweeper_page_reads_one_state_in_heartbeat_order_from_the_index(db_s
 def test_a_session_uuid_is_a_uuid_and_never_an_integer_key(db_session, seeded):
     assert q.get_owned_session(db_session, seeded.id, "12345") is None
     assert q.get_owned_session(db_session, seeded.id, uuid_pkg.uuid4()) is None
+
+
+@pytest.fixture
+def checkpointed(db_session, seeded):
+    """One session with many checkpoints among others', so the planner has a choice."""
+    db_session.execute(
+        text(
+            "INSERT INTO live_session_checkpoint (live_session_id, seq, payload) "
+            'SELECT s.id, n, \'{"duration_s": 1, "segments": []}\'::jsonb '
+            "FROM (SELECT id FROM live_session ORDER BY id LIMIT 200) s, generate_series(1, 20) n"
+        )
+    )
+    db_session.execute(text("ANALYZE live_session_checkpoint"))
+    return db_session.execute(text("SELECT id FROM live_session ORDER BY id LIMIT 1")).scalar_one()
+
+
+def test_the_next_page_of_checkpoints_reads_the_unique_index_in_seq_order(db_session, checkpointed):
+    # Twenty rows per session is below where the planner prefers an index scan over a bitmap
+    # scan and a small sort; priced out, the plan names the index only if it yields seq order.
+    db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
+    db_session.execute(text("SET LOCAL enable_sort = off"))
+    plan = plan_of(db_session, lambda: cq.checkpoints_after(db_session, checkpointed, 5, 10))
+
+    assert "uq_live_session_checkpoint_seq" in plan, plan
+    assert "Seq Scan" not in plan and "Sort" not in plan, plan

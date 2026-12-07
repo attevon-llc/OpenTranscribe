@@ -17,6 +17,7 @@ the row that says whether the session is alive.
 | `voiceprint_changes` (Redis pub/sub, no vectors): `upsert` / `delete` / `scope_changed`, the HMACs that name an owner or org | `voiceprint_events.py` |
 | The match bands sent to the engine (raw cosine; batch thresholds + `LIVE_SPEAKER_BAND_*`) | `bands.py` |
 | Which voiceprints a session may match against: scope, `scope_version`, the rows; SQL in `profile_scope_queries.py`; vectors by `mget` in `opensearch_service/profile_reads.py` | `profile_scope.py` |
+| The engine's `Checkpoint` (segments since the last one, archive state; unique on `(session, seq)`) and the draft read from them | `checkpoints.py`, SQL in `checkpoint_queries.py` |
 | All SQL for `live_session` | `session_queries.py` |
 | Stuck-file recovery's exclusion of an open live file | `models/media.exclude_open_live_files` |
 

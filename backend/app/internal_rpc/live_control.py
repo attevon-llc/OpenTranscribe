@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.engine_client._gen import engine_pb2 as pb
+from app.services.live import checkpoints
 from app.services.live import finalise
 from app.services.live.draft import DraftSegment
 from app.services.live.draft import DraftWord
@@ -38,6 +39,32 @@ def segments_from_proto(segments: Any) -> tuple[DraftSegment, ...]:
         )
         for live in segments
     )
+
+
+def checkpoint_from_proto(request: pb.CheckpointRequest) -> checkpoints.Checkpoint:
+    """What a ``Checkpoint`` call carries, with its bounds checked.
+
+    Raises:
+        checkpoints.InvalidCheckpointError: A bound of the stored checkpoint is exceeded.
+    """
+    archive = None
+    if request.HasField("archive"):
+        archive = {
+            "object_key": request.archive.object_key,
+            "upload_id": request.archive.upload_id,
+            "parts": [
+                {"number": p.number, "etag": p.etag, "bytes": p.bytes}
+                for p in request.archive.parts
+            ],
+        }
+    checkpoint = checkpoints.Checkpoint(
+        seq=request.seq,
+        duration_s=request.duration_s,
+        segments=segments_from_proto(request.live_segments),
+        archive=archive,
+    )
+    checkpoints.check_bounds(checkpoint)
+    return checkpoint
 
 
 def session_end_from_proto(request: pb.SessionEndedRequest) -> finalise.SessionEnd:

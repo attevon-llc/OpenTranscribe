@@ -57,8 +57,6 @@ diar_post = 4
 [decode]
 # Decoder children running at once.
 concurrency = { pending = "S8" }
-# Read-ahead of a source, MiB.
-read_ahead_mib = 8
 # Size of one read, MiB.
 read_chunk_mib = 4
 # Time to the first decoded audio before the child is abandoned.
@@ -67,6 +65,12 @@ first_audio_timeout_s = 30
 min_rt_factor = 20.0
 # Address-space limit of the decoder child, MiB.
 address_space_mib = 1024
+# The ffmpeg CLI the sandboxed decoder child runs (DR-4: design (b)). The engine image installs the
+# pinned build from backend/docker/ffmpeg.sh here.
+ffmpeg_path = "/opt/ffmpeg/bin/ffmpeg"
+# Largest source copied to scratch for a container that needs seeking (an MP4/MOV whose `moov`
+# box follows its media data), MiB. Every other container streams through a pipe.
+input_spool_max_mib = 16384
 # Hosts a presigned URL may point at; empty refuses URLs.
 allowed_hosts = []
 # Whether an allowed host may resolve to a loopback, private (RFC 1918, unique-local) or shared

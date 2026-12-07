@@ -293,9 +293,48 @@ class EngineClient:
         reply: pb.SentencesResponse = self._unary(stub.Sentences, request, timeout_s)
         return reply
 
+    def media_probe(self, request: pb.ProbeRequest, *, timeout_s: float) -> pb.ProbeResponse:
+        """One ``MediaService.Probe`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.ProbeResponse = self._unary(stub.Probe, request, timeout_s)
+        return reply
+
+    def media_thumbnail(
+        self, request: pb.ThumbnailRequest, *, timeout_s: float
+    ) -> pb.ThumbnailResponse:
+        """One ``MediaService.Thumbnail`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.ThumbnailResponse = self._unary(stub.Thumbnail, request, timeout_s)
+        return reply
+
+    def media_render(
+        self, request: pb.RenderRequest, *, timeout_s: float
+    ) -> Iterator[pb.RenderResponse]:
+        """A ``MediaService.Render`` stream, after the contract and feature check (see ``embed``).
+
+        The feature check happens here, before the stream is returned; a failure while the
+        chunks arrive is raised from the iteration as the typed ``EngineError``.
+        """
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def _chunks(self, call: Iterator[pb.RenderResponse]) -> Iterator[pb.RenderResponse]:
+        try:
+            yield from call
+        except grpc.RpcError as exc:
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
+
     def _stamped(
         self,
-        request: pb.ClassifyRequest | pb.DetectPiiRequest | pb.RerankRequest | pb.SentencesRequest,
+        request: pb.ClassifyRequest
+        | pb.DetectPiiRequest
+        | pb.RerankRequest
+        | pb.SentencesRequest
+        | pb.ProbeRequest
+        | pb.ThumbnailRequest
+        | pb.RenderRequest,
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:

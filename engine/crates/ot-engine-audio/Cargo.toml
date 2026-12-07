@@ -9,14 +9,9 @@ publish.workspace = true
 repository.workspace = true
 
 [features]
-# Builds `tests/bin/fake_child.rs`, a protocol-speaking child for the parent-side tests. The
+# Builds `tests/bin/sandbox_probe.rs`, a process the sandbox tests start in the sandbox. The
 # crate enables it for itself through the dev-dependency below.
 test-child = []
-
-[[bin]]
-name = "fake-child"
-path = "tests/bin/fake_child.rs"
-required-features = ["test-child"]
 
 [[bin]]
 name = "sandbox-probe"
@@ -30,7 +25,6 @@ bytemuck.workspace = true
 bytes.workspace = true
 cap-fs-ext.workspace = true
 cap-std.workspace = true
-futures-util = { workspace = true, features = ["std", "sink"] }
 hound.workspace = true
 landlock.workspace = true
 libc.workspace = true
@@ -42,7 +36,7 @@ seccompiler.workspace = true
 thiserror.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "net", "time", "sync", "process", "macros"] }
-tokio-util = { workspace = true, features = ["codec"] }
+tokio-util.workspace = true
 url.workspace = true
 
 [dev-dependencies]

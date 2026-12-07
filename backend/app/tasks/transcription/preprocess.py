@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core import stage_timing
 from app.core.celery import celery_app
 from app.core.enums import TranscriptionStage
+from app.core.exceptions import StorageError
 from app.core.queues import CPUPriority
 from app.core.scratch_paths import engine_shared_volume_enabled
 from app.core.scratch_paths import resolve_engine_shared_volume_path
@@ -243,7 +244,7 @@ def _run_preprocess(
             temp_audio_path = os.path.join(temp_dir, "audio.wav")
 
             prepare = _preprocess_video if is_video else _preprocess_audio
-            media_source = prepare(
+            prepare(
                 storage_path,
                 file_ext,
                 temp_dir,
@@ -256,7 +257,7 @@ def _run_preprocess(
                 extract_audio=decode_here,
             )
 
-            _dispatch_playback_rendition_if_needed(file_id, file_uuid, media_source)
+            _dispatch_playback_rendition_if_needed(file_id, file_uuid, storage_path)
 
             audio_temp_path = ""
             local_wav_path = ""
@@ -468,13 +469,32 @@ def _preprocess_audio(
 ) -> str:
     """Download audio file and convert to WAV. Returns the downloaded original's path.
 
-    With ``extract_audio=False`` (the engine decodes the original) there is no conversion.
+    With ``extract_audio=False`` (the engine decodes the original) there is no conversion and no
+    download: the engine reads the object itself, and the metadata pass reads it by presigned
+    URL (U-6). Returns that URL then, or the local copy if no URL could be minted.
     """
     from app.services.minio_service import download_file_to_path
+    from app.services.minio_service import get_internal_presigned_url
 
     send_progress_notification(
         user_id, file_id, 0.08, "Processing audio file", stage=TranscriptionStage.PREPARE
     )
+    if not extract_audio:
+        try:
+            presigned_url = get_internal_presigned_url(storage_path, expires=3600)
+        except _STORAGE_ERRORS:
+            logger.warning("Could not mint presigned URL, will download", exc_info=True)
+        else:
+            _extract_metadata_best_effort(
+                storage_path,
+                file_ext,
+                temp_dir,
+                file_id,
+                content_type,
+                presigned_url=presigned_url,
+                task_id=task_id,
+            )
+            return presigned_url
     temp_input_path = os.path.join(temp_dir, f"input{file_ext}")
     with benchmark_timing.stage(task_id, "media_download"):
         download_file_to_path(storage_path, temp_input_path)
@@ -609,10 +629,10 @@ def _dispatch_waveform_if_missing(
         logger.warning("Waveform dispatch from preprocess failed (non-fatal)", exc_info=True)
 
 
-def _dispatch_playback_rendition_if_needed(file_id: int, file_uuid: str, source: str) -> None:
+def _dispatch_playback_rendition_if_needed(file_id: int, file_uuid: str, storage_path: str) -> None:
     """Queue a browser-playable rendition when no browser can play the original.
 
-    One ffprobe of a source preprocessing already holds (tens of milliseconds). A
+    One engine probe of the stored original (``MediaService.Probe``, a header read by range requests). A
     playable original stops here: no task, no encode, no stored copy. The encode itself
     runs as ``media.create_playback_rendition`` on the CPU queue, beside the GPU stage,
     because on a long file it takes longer than preprocessing does. Never raises: a file
@@ -628,6 +648,10 @@ def _dispatch_playback_rendition_if_needed(file_id: int, file_uuid: str, source:
             if media_file is None or media_file.playback_path:
                 return
             audio_stream_index = media_file.audio_stream_index
+        from app.services.minio_service import get_file_url
+        from app.services.playback_rendition import PROBE_TIMEOUT_SECONDS
+
+        source = get_file_url(storage_path, expires=PROBE_TIMEOUT_SECONDS)
         need = classify_playback(probe_media(source), audio_stream_index)
         if need is PlaybackNeed.NONE:
             return
@@ -635,7 +659,7 @@ def _dispatch_playback_rendition_if_needed(file_id: int, file_uuid: str, source:
 
         create_playback_rendition_task.delay(file_uuid=file_uuid)
         logger.info(f"Queued playback rendition ({need.value}) for file {file_id}")
-    except (SQLAlchemyError, KombuError, subprocess.SubprocessError, ValueError, OSError):
+    except (SQLAlchemyError, KombuError, RuntimeError, ValueError, StorageError, *_STORAGE_ERRORS):
         logger.warning(
             "Playback rendition dispatch failed for file %s (non-fatal)", file_id, exc_info=True
         )

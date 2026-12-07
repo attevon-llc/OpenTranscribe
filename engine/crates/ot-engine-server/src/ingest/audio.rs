@@ -6,21 +6,21 @@
 //! takes the whole recording as host `&[f32]`, so the spool is mapped, never copied: plan §21
 //! V6), and hands the mapped file on as host PCM.
 //!
-//! **The decoder child is not built yet.** Which design it takes waits on M0 rows S8 and S13, so
-//! the decoder here is `PendingDecoder`: a canonical 16 kHz mono WAV under the scratch root
-//! takes L1-D's WAV handoff and needs no child, and anything else is refused with the same typed
-//! refusal as an engine without ingest (`FAILED_PRECONDITION`, [`super::unavailable`]). When the
-//! child lands, `PendingDecoder` and the mapping in `refusal` go, and the child is built with
-//! `crate::decode_settings::child_settings` (`require_sandbox: true`, always).
+//! Media that is not a canonical scratch WAV is decoded by the sandboxed ffmpeg child
+//! ([`FfmpegDecoder`], decision record DR-4). Before the first decode the configured ffmpeg is
+//! checked against the pin ([`verify`]); a wrong binary refuses every decode with
+//! `FAILED_PRECONDITION` naming the problem, never decodes differently.
 
 use std::ops::{Deref, Range};
 use std::sync::Arc;
 use std::time::Duration;
 
-use ot_engine_audio::decoder::{DecodeRequest, DecodeSession, Decoder};
-use ot_engine_audio::errors::{DecodeError, text};
+use ot_engine_audio::decoder::DecodeLimits;
+use ot_engine_audio::ffmpeg::decode::FfmpegDecoder;
+use ot_engine_audio::ffmpeg::runner::{Limits, Runner};
+use ot_engine_audio::ffmpeg::verify::{Verified, VerifyError, verify};
 use ot_engine_audio::ingest::{
-    DecodeParams, Decoded, Ingest as AudioStages, IngestConfig, SourceSpec,
+    DecodeParams, Decoded, Ingest as AudioStages, IngestConfig, JobHandle, SourceSpec,
 };
 use ot_engine_audio::source::{HttpTimeouts, MediaSource};
 use ot_engine_audio::spool::{F32Map, PcmError, PcmFormat, PcmRead, SpoolDir};
@@ -31,7 +31,7 @@ use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{AudioSeconds, EngineError, JobCtx, Stage, UserMessage};
 use ot_engine_proto::v1 as pb;
 
-use super::{BoxFuture, Ingest, Ingested, unavailable};
+use super::{BoxFuture, Ingest, Ingested};
 use crate::grpc::convert::DEFAULT_DEADLINE;
 
 /// HTTP bounds of a presigned-URL fetch (not configurable yet; the job's deadline still ends it).
@@ -43,19 +43,6 @@ const HTTP: HttpTimeouts = HttpTimeouts {
 };
 /// How long a decode waits for room in the spool directory.
 const SPOOL_WAIT: Duration = Duration::from_secs(30);
-
-/// Refuses every decode that needs the child.
-struct PendingDecoder;
-
-impl Decoder for PendingDecoder {
-    fn start(
-        &self,
-        _req: DecodeRequest,
-        _source: Arc<dyn MediaSource>,
-    ) -> Result<DecodeSession, DecodeError> {
-        Err(DecodeError::Unsupported)
-    }
-}
 
 /// The recording as host PCM: the mapped f32 spool, and the decode record that keeps the
 /// `ot_engine_host_pcm_bytes` gauge honest while it is held.
@@ -94,6 +81,10 @@ impl Deref for Recording {
 pub struct AudioIngest {
     fetch: FetchStage,
     decode: DecodeStage,
+    stages: Arc<AudioStages>,
+    child_limits: (u32, u32),
+    runner: Arc<Runner>,
+    verified: tokio::sync::OnceCell<Result<Verified, VerifyError>>,
 }
 
 impl AudioIngest {
@@ -101,7 +92,7 @@ impl AudioIngest {
     ///
     /// # Errors
     ///
-    /// The reason the spool directory cannot be used.
+    /// The reason the spool directory or the `[decode]` settings cannot be used.
     pub fn from_config(cfg: &EngineConfig, metrics: Arc<EngineMetrics>) -> Result<Self, String> {
         let spool_dir = std::path::PathBuf::from(&cfg.scratch.spool_dir);
         std::fs::create_dir_all(&spool_dir).map_err(|e| {
@@ -125,16 +116,94 @@ impl AudioIngest {
             max_samples: cfg.scratch.spool_max_bytes / PcmFormat::F32.bytes_per_sample(),
         };
         let spool = SpoolDir::new(spool_dir, cfg.scratch.spool_max_bytes, SPOOL_WAIT);
+        let settings = crate::decode_settings::runner_settings(cfg).map_err(|e| e.to_string())?;
+        let decode_metrics: Arc<dyn ot_engine_audio::metrics::DecodeMetrics> = metrics;
+        let runner = Arc::new(Runner::with(
+            settings,
+            Arc::new(ot_engine_audio::child::OsSupervisor),
+            Arc::clone(&decode_metrics),
+        ));
+        let decoder = FfmpegDecoder::new(
+            Arc::clone(&runner),
+            Duration::from_secs(cfg.decode.first_audio_timeout_s),
+            Arc::clone(&decode_metrics),
+        );
         let stages = Arc::new(AudioStages::new(
             ingest_cfg,
-            Arc::new(PendingDecoder),
+            Arc::new(decoder),
             spool,
-            metrics,
+            decode_metrics,
         ));
+        let cpu_seconds = DecodeLimits::cpu_seconds_for(
+            None,
+            AudioSeconds(cfg.admission.unknown_duration_s as f64),
+            cfg.decode.min_rt_factor,
+        );
+        let address_space_mib = u32::try_from(cfg.decode.address_space_mib).unwrap_or(u32::MAX);
         Ok(Self {
             fetch: FetchStage::new(Arc::clone(&stages)),
-            decode: DecodeStage::new(stages),
+            decode: DecodeStage::new(Arc::clone(&stages)),
+            stages,
+            child_limits: (cpu_seconds, address_space_mib),
+            runner,
+            verified: tokio::sync::OnceCell::new(),
         })
+    }
+
+    /// The media child runner (thumbnails and renditions share its slots).
+    pub fn runner(&self) -> &Arc<Runner> {
+        &self.runner
+    }
+
+    /// Opens `source` the way a job's fetch stage does (scratch root, URL fence), for the `MediaService`
+    /// RPCs.
+    ///
+    /// # Errors
+    ///
+    /// The fetch stage's errors (`INVALID_ARGUMENT` for a missing or forbidden source).
+    pub async fn open(
+        &self,
+        source: &pb::Source,
+        deadline: Duration,
+    ) -> Result<Arc<dyn MediaSource>, EngineError> {
+        let handle = JobHandle {
+            cancel: tokio_util::sync::CancellationToken::new(),
+            deadline: tokio::time::Instant::now() + deadline,
+            progress: Box::new(|_| {}),
+            correct_duration: Box::new(|_| {}),
+        };
+        let fetched = self
+            .stages
+            .fetch(&spec_of(source)?, &handle)
+            .await
+            .map_err(ot_engine_audio::stage::engine_error)?;
+        Ok(fetched.source())
+    }
+
+    /// The child's limits for one `MediaService` RPC: the CPU limit of an unknown duration, the
+    /// configured address space, and the request's deadline as wall clock.
+    #[must_use]
+    pub fn limits(&self, deadline: Duration) -> Limits {
+        Limits {
+            cpu_seconds: self.child_limits.0,
+            address_space_mib: self.child_limits.1,
+            wall_clock: deadline,
+        }
+    }
+
+    /// The configured ffmpeg, checked once against the pin.
+    ///
+    /// # Errors
+    ///
+    /// `FAILED_PRECONDITION` naming why the binary is refused.
+    pub async fn ensure_verified(&self) -> Result<&Verified, EngineError> {
+        self.verified
+            .get_or_init(|| verify(&self.runner))
+            .await
+            .as_ref()
+            .map_err(|e| {
+                EngineError::FailedPrecondition(format!("media decoding is unavailable: {e}"))
+            })
     }
 }
 
@@ -150,14 +219,6 @@ fn spec_of(source: &pb::Source) -> Result<SourceSpec, EngineError> {
         None => Err(EngineError::InvalidArgument(UserMessage(
             "the source has no location".into(),
         ))),
-    }
-}
-
-/// A decode that needed the child is the engine's missing capability, not the user's file.
-fn refusal(e: EngineError) -> EngineError {
-    match &e {
-        EngineError::InvalidArgument(m) if m.0 == text::UNSUPPORTED => unavailable(),
-        _ => e,
     }
 }
 
@@ -205,8 +266,9 @@ impl Ingest for AudioIngest {
                     spool_format: PcmFormat::F32,
                 },
             };
+            self.ensure_verified().await?;
             let fetched = self.fetch.run(ctx, input).await?;
-            let decoded = self.decode.run(ctx, fetched).await.map_err(refusal)?;
+            let decoded = self.decode.run(ctx, fetched).await?;
             let map = decoded
                 .spool
                 .map_f32()

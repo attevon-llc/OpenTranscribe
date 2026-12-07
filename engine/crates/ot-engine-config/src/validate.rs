@@ -4,7 +4,7 @@ use crate::error::Issue;
 use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
-    AsrRuntime, BatchingConfig, CpuBudgetConfig, EngineConfig, EngineRole, LidConfig,
+    AsrRuntime, BatchingConfig, CpuBudgetConfig, DecodeConfig, EngineConfig, EngineRole, LidConfig,
     ParakeetModelConfig, Residency, TextRole,
 };
 
@@ -99,24 +99,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     k.at_least_one("pipeline.edges.fetch_decode", e.fetch_decode.into());
     k.at_least_one("pipeline.edges.decode_diar", e.decode_diar.into());
     k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
-    let d = &c.decode;
-    k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
-    k.at_least_one("decode.read_ahead_mib", d.read_ahead_mib);
-    k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
-    k.range(
-        "decode.first_audio_timeout_s",
-        d.first_audio_timeout_s,
-        1,
-        600,
-    );
-    if d.min_rt_factor <= 0.0 || !d.min_rt_factor.is_finite() {
-        k.fail(
-            "decode.min_rt_factor",
-            d.min_rt_factor,
-            "must be a positive number",
-        );
-    }
-    k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
+    decode(k, &c.decode);
     k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
     let s = &c.server;
     k.bind("server.http_bind", &s.http_bind);
@@ -180,6 +163,33 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     parakeet(k, "parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3);
     parakeet(k, "parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2);
     lid(k, &c.lid);
+}
+
+/// The decode child: concurrency, read size, the first-audio and speed watchdogs, its
+/// address space and the input spool cap.
+fn decode(k: &mut Checker<'_>, d: &DecodeConfig) {
+    k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
+    k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
+    k.range(
+        "decode.first_audio_timeout_s",
+        d.first_audio_timeout_s,
+        1,
+        600,
+    );
+    if d.min_rt_factor <= 0.0 || !d.min_rt_factor.is_finite() {
+        k.fail(
+            "decode.min_rt_factor",
+            d.min_rt_factor,
+            "must be a positive number",
+        );
+    }
+    k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
+    k.range(
+        "decode.input_spool_max_mib",
+        d.input_spool_max_mib,
+        1,
+        1 << 30,
+    );
 }
 
 /// `lid.min_confidence` is a probability and the probe count is small.

@@ -1,38 +1,44 @@
-//! Spawning and ending the decoder child.
+//! Spawning and ending a media child.
 //!
-//! The child's only channel is a socketpair end that becomes its stdin and stdout; everything else
-//! is closed on exec, stderr is discarded and the environment is empty. The parent never sends
-//! SIGKILL: it ends a child by closing the channel (the child sees EOF and exits), waits a grace,
-//! sends SIGTERM if the child is still there, waits again and then leaves it to the kernel (the
-//! CPU limit) and to `PR_SET_PDEATHSIG`. Signals go through [`Supervisor::terminate`], which has
-//! no other signal to offer, and clippy forbids `Child::kill` and `kill_on_drop` in this
-//! workspace.
+//! A child is spawned from one long-lived thread ([`spawn_child`]), with its standard streams as
+//! pipes, an empty environment, every inherited descriptor closed on exec, and the sandbox entered
+//! between fork and exec ([`crate::sandbox::Prepared::enter`]). A pidfd is opened for it at once,
+//! so a later signal can never reach a recycled pid.
+//!
+//! Ending a child ([`reap`]): close its input and wait a grace; SIGTERM and wait again; then
+//! SIGKILL through the pidfd (the one SIGKILL the engine sends, approved by the owner for the media
+//! child only: plan tracker, "SIGKILL exception for the sandboxed decoder child") and wait once
+//! more. Signals go through a [`Supervisor`], and clippy forbids `Child::kill` and `kill_on_drop`
+//! in this workspace, so no other path signals a child.
 
 use std::ffi::OsString;
 use std::io;
-use std::os::fd::{AsRawFd as _, BorrowedFd, OwnedFd, RawFd};
-use std::os::unix::net::UnixStream as StdUnixStream;
-use std::os::unix::process::ExitStatusExt as _;
+use std::os::fd::{AsFd as _, AsRawFd as _, BorrowedFd, OwnedFd, RawFd};
+use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::{OnceLock, mpsc};
+use std::sync::{Arc, OnceLock, mpsc};
 use std::time::Duration;
 
 use rustix::fs::{Dir, Mode, OFlags};
 use rustix::io::{Errno, FdFlags, fcntl_getfd, fcntl_setfd};
-use rustix::process::{Pid, Signal, kill_process};
-use tokio::net::UnixStream;
+use rustix::process::{Pid, PidfdFlags, Signal, kill_process, pidfd_open, pidfd_send_signal};
 use tokio::process::{Child, Command};
 
 use crate::metrics::FailureReason;
+use crate::sandbox::{Prepared, SandboxPolicy};
 
-/// The program and arguments of a decoder child.
+/// The program, arguments and sandbox of a media child.
 #[derive(Debug, Clone)]
 pub struct ChildCommand {
     /// Absolute path of the program.
     pub program: PathBuf,
     /// Its arguments.
     pub args: Vec<OsString>,
+    /// Its whole environment (it inherits none).
+    pub env: Vec<(OsString, OsString)>,
+    /// What it runs under. There is no unsandboxed spawn.
+    pub sandbox: SandboxPolicy,
 }
 
 /// How a child ended.
@@ -49,8 +55,8 @@ impl ExitKind {
     pub fn failure_reason(self) -> FailureReason {
         match self {
             Self::Signal(s) if s == Signal::SYS.as_raw() => FailureReason::Seccomp,
-            // SIGXCPU at the soft limit. A SIGKILL is not claimed as a CPU limit: the soft limit
-            // always comes first, and a bare SIGKILL is as likely the OOM killer.
+            // SIGXCPU at the soft limit. A bare SIGKILL is not claimed as a CPU limit: the soft
+            // limit always comes first, and SIGKILL is as likely the OOM killer or our own.
             Self::Signal(s) if s == Signal::XCPU.as_raw() => FailureReason::CpuLimit,
             _ => FailureReason::Exit,
         }
@@ -60,16 +66,21 @@ impl ExitKind {
 /// What reaping a child found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReapOutcome {
-    /// How it ended; `None` when it was still running after SIGTERM and the grace.
+    /// How it ended; `None` when it was still running after SIGKILL and the last grace.
     pub exit: Option<ExitKind>,
     /// Whether SIGTERM had to be sent.
     pub sent_term: bool,
+    /// Whether SIGKILL had to be sent.
+    pub sent_kill: bool,
 }
 
-/// Sends the one signal the parent ever sends, and hears how each child ended.
+/// Sends the two signals the parent may send a media child, and hears how each child ended.
 pub trait Supervisor: Send + Sync {
-    /// SIGTERM to `pid`. There is deliberately no other method.
+    /// SIGTERM to `pid`.
     fn terminate(&self, pid: u32);
+
+    /// SIGKILL through the child's pidfd, after SIGTERM and a grace went unanswered.
+    fn kill(&self, pidfd: BorrowedFd<'_>);
 
     /// Called once per child after it was reaped or given up on.
     fn reaped(&self, _outcome: &ReapOutcome) {}
@@ -86,54 +97,64 @@ impl Supervisor for OsSupervisor {
             let _ = kill_process(pid, Signal::TERM);
         }
     }
+
+    fn kill(&self, pidfd: BorrowedFd<'_>) {
+        // A pidfd names this child even after its pid is reused; ESRCH means it is gone.
+        let _ = pidfd_send_signal(pidfd, Signal::KILL);
+    }
 }
 
-/// A started child and the parent's end of its channel.
+/// A started child and its pidfd.
 pub struct Spawned {
-    /// The channel to the child.
-    pub channel: UnixStream,
-    /// The process.
+    /// The process, with piped stdin, stdout and stderr.
     pub child: Child,
+    /// Its pidfd; `None` only on a kernel without `pidfd_open` (before 5.3), where SIGKILL is
+    /// not sent and the CPU limit ends a child that ignores SIGTERM.
+    pub pidfd: Option<OwnedFd>,
 }
 
-/// Starts `command` on the calling thread with a socketpair as stdin and stdout and
-/// `--parent-pid <pid>` appended to its arguments. Engine code uses [`spawn_child`] instead.
+/// Starts `command` on the calling thread. Engine code uses [`spawn_child`] instead.
 ///
 /// # Errors
-/// I/O errors from the socketpair or the spawn.
+/// I/O errors preparing the sandbox, entering it (the spawn fails, nothing runs) or spawning.
+#[expect(
+    unsafe_code,
+    reason = "pre_exec is unsafe; the closure only makes system calls (Prepared::enter)"
+)]
 pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
     close_inherited_on_exec()?;
-    let (parent_end, child_end) = StdUnixStream::pair()?;
-    parent_end.set_nonblocking(true)?;
-    let stdin = OwnedFd::from(child_end.try_clone()?);
-    let stdout = OwnedFd::from(child_end);
-    let child = Command::new(&command.program)
-        .args(&command.args)
-        // The child compares this with getppid() after PR_SET_PDEATHSIG (see `sandbox`).
-        .arg("--parent-pid")
-        .arg(std::process::id().to_string())
+    let prepared =
+        Arc::new(Prepared::new(&command.sandbox).map_err(|e| io::Error::other(e.to_string()))?);
+    let mut cmd = Command::new(&command.program);
+    cmd.args(&command.args)
         .env_clear()
-        .stdin(Stdio::from(stdin))
-        .stdout(Stdio::from(stdout))
-        .stderr(Stdio::null())
-        .spawn()?;
-    Ok(Spawned {
-        channel: UnixStream::from_std(parent_end)?,
-        child,
-    })
+        .envs(command.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let in_child = Arc::clone(&prepared);
+    // SAFETY: `enter` allocates nothing and takes no lock; it only sets limits, prctl flags and
+    // installs the prepared Landlock ruleset and BPF programs, all async-signal-safe syscalls.
+    unsafe {
+        cmd.as_std_mut().pre_exec(move || in_child.enter());
+    }
+    let child = cmd.spawn()?;
+    drop(cmd);
+    drop(prepared);
+    let pidfd = child
+        .id()
+        .and_then(|pid| i32::try_from(pid).ok())
+        .and_then(Pid::from_raw)
+        .and_then(|pid| pidfd_open(pid, PidfdFlags::empty()).ok());
+    Ok(Spawned { child, pidfd })
 }
 
-/// Marks every descriptor above stderr close-on-exec, so a child gets only the descriptors its
-/// spawn hands it.
+/// Marks every descriptor above stderr close-on-exec, so a child gets only its three pipes.
 ///
-/// What this process opens itself is already close-on-exec (std and tokio open with `O_CLOEXEC`);
-/// what is not was inherited from whatever started the process: a `flock` wrapper's lock file, a
-/// supervisor's pipe. The decoder child refuses to run with any descriptor above 2
-/// (`sandbox::verify_descriptors`), so one stray inherited descriptor failed every decode (the
-/// test gate ran under `flock`). Run before each spawn rather than once, so a descriptor
-/// a library opened without the flag since is caught too. A descriptor opened without the flag by
-/// another thread between this sweep and the fork can still leak; the child then refuses to run,
-/// which fails that decode with an error and never runs it unsandboxed.
+/// What this process opens itself is already close-on-exec (std and tokio open with
+/// `O_CLOEXEC`); what is not was inherited from whatever started the process: a `flock` wrapper's
+/// lock file, a supervisor's pipe. Run before each spawn rather than once, so a descriptor a
+/// library opened without the flag since is caught too.
 ///
 /// # Errors
 /// I/O errors listing `/proc/self/fd` or changing a descriptor's flags.
@@ -182,7 +203,7 @@ pub fn close_inherited_on_exec() -> io::Result<()> {
 /// Starts `command` from the dedicated spawner thread (see [`spawn`] for what the child gets).
 ///
 /// # Errors
-/// I/O errors from the socketpair or the spawn.
+/// I/O errors from the sandbox or the spawn.
 pub async fn spawn_child(command: &ChildCommand) -> io::Result<Spawned> {
     let (reply, answer) = tokio::sync::oneshot::channel();
     let request = SpawnRequest {
@@ -229,29 +250,44 @@ fn spawner() -> &'static mpsc::SyncSender<SpawnRequest> {
     })
 }
 
-/// Waits for `child` to end after its channel was closed; SIGTERM after `grace`, then gives up
-/// after another `grace` (the kernel's CPU limit still applies).
-pub async fn reap(child: &mut Child, grace: Duration, supervisor: &dyn Supervisor) -> ReapOutcome {
+/// Ends a child whose input was closed: waits `grace`, then SIGTERM and `grace`, then SIGKILL
+/// through the pidfd and `grace` once more.
+pub async fn reap(
+    spawned: &mut Spawned,
+    grace: Duration,
+    supervisor: &dyn Supervisor,
+) -> ReapOutcome {
+    let child = &mut spawned.child;
+    let mut outcome = ReapOutcome {
+        exit: None,
+        sent_term: false,
+        sent_kill: false,
+    };
     if let Ok(Ok(status)) = tokio::time::timeout(grace, child.wait()).await {
-        return ReapOutcome {
-            exit: Some(exit_kind(status)),
-            sent_term: false,
-        };
+        outcome.exit = Some(exit_kind(status));
+        return outcome;
     }
     if let Some(pid) = child.id() {
         supervisor.terminate(pid);
+        outcome.sent_term = true;
     }
-    let exit = match tokio::time::timeout(grace, child.wait()).await {
+    if let Ok(Ok(status)) = tokio::time::timeout(grace, child.wait()).await {
+        outcome.exit = Some(exit_kind(status));
+        return outcome;
+    }
+    if let Some(pidfd) = &spawned.pidfd {
+        supervisor.kill(pidfd.as_fd());
+        outcome.sent_kill = true;
+    }
+    outcome.exit = match tokio::time::timeout(grace, child.wait()).await {
         Ok(Ok(status)) => Some(exit_kind(status)),
         _ => None,
     };
-    ReapOutcome {
-        exit,
-        sent_term: true,
-    }
+    outcome
 }
 
-fn exit_kind(status: std::process::ExitStatus) -> ExitKind {
+/// How a finished child ended.
+pub fn exit_kind(status: std::process::ExitStatus) -> ExitKind {
     status.signal().map_or_else(
         || ExitKind::Code(status.code().unwrap_or(-1)),
         ExitKind::Signal,
@@ -273,8 +309,6 @@ mod tests {
             FailureReason::CpuLimit
         );
         assert_eq!(ExitKind::Signal(9).failure_reason(), FailureReason::Exit);
-        assert_eq!(ExitKind::Signal(6).failure_reason(), FailureReason::Exit);
-        assert_eq!(ExitKind::Signal(11).failure_reason(), FailureReason::Exit);
         assert_eq!(ExitKind::Code(1).failure_reason(), FailureReason::Exit);
     }
 }

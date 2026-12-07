@@ -14,6 +14,7 @@ pub mod auth;
 pub mod convert;
 pub mod embed;
 pub mod jobs;
+pub mod media;
 pub mod status;
 pub mod text;
 
@@ -53,7 +54,7 @@ pub struct GrpcParts {
     pub secret: Secret,
     /// `grpc.health.v1`, whose status follows readiness.
     pub health: tonic_health::pb::health_server::HealthServer<tonic_health::server::HealthService>,
-    /// Services other lanes register (`Embed`, later `Media`).
+    /// Services other lanes register (`EmbedService`, `MediaService`).
     pub extra: Routes,
     /// `server.max_message_bytes`.
     pub max_message_bytes: usize,

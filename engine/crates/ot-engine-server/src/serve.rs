@@ -146,6 +146,7 @@ pub async fn bind(
         embedding_models,
         oip,
         card: _,
+        media: _,
     } = components;
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if job_pipeline.is_some() {

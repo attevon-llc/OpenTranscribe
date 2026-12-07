@@ -2490,10 +2490,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ot-demux"
-version = "0.8.0"
-
-[[package]]
 name = "ot-encoder"
 version = "0.8.0"
 dependencies = [
@@ -2577,7 +2573,6 @@ dependencies = [
  "bytes",
  "cap-fs-ext",
  "cap-std",
- "futures-util",
  "hound",
  "landlock",
  "libc",

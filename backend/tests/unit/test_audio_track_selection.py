@@ -228,22 +228,6 @@ def test_audio_download_command_reads_the_chosen_track(two_track, tmp_path):
     assert _hz(np.frombuffer(decoded, dtype=np.float32)) == pytest.approx(880, abs=5)
 
 
-def test_playback_rendition_carries_the_chosen_track(two_track, tmp_path):
-    from app.services.playback_rendition import build_encode_command
-
-    out = str(tmp_path / "r.m4a")
-    subprocess.run(
-        build_encode_command(two_track, out, _PROBE, 1), check=True, capture_output=True, timeout=60
-    )
-    decoded = subprocess.run(
-        ["ffmpeg", "-v", "quiet", "-i", out, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
-        capture_output=True,
-        check=True,
-        timeout=60,
-    ).stdout
-    assert _hz(np.frombuffer(decoded, dtype=np.float32)) == pytest.approx(880, abs=8)
-
-
 def test_a_non_first_track_always_needs_a_rendition_a_browser_cannot_pick_it():
     playable_video = MediaProbe(
         formats=frozenset({"mp4"}), audio_codec="aac", video_codec="h264", channels=2

@@ -19,6 +19,7 @@ from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.playback_rendition import RENDITION_CONTENT_TYPE
+from app.services.playback_rendition import RENDITION_SOURCE_URL_EXPIRE_SECONDS
 from app.services.playback_rendition import PlaybackNeed
 from app.services.playback_rendition import classify_playback
 from app.services.playback_rendition import encode_audio_rendition
@@ -106,13 +107,13 @@ def create_playback_rendition_task(self: Any, file_uuid: str) -> dict:
         return {"status": "exists"}
 
     from app.services.minio_service import delete_file
-    from app.services.minio_service import download_file_to_path
+    from app.services.minio_service import get_file_url
     from app.services.minio_service import upload_file
 
     object_name = rendition_object_name(storage_path)
+    # The engine reads the original by range requests; nothing is downloaded here.
+    source = get_file_url(storage_path, expires=RENDITION_SOURCE_URL_EXPIRE_SECONDS)
     with tempfile.TemporaryDirectory(prefix="playback-") as work_dir:
-        source = os.path.join(work_dir, "original" + os.path.splitext(storage_path)[1])
-        download_file_to_path(storage_path, source)
         try:
             probe = probe_media(source)
             need = classify_playback(probe, audio_stream_index)

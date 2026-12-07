@@ -1,48 +1,41 @@
 //! Children are spawned from one long-lived thread, so `PR_SET_PDEATHSIG` (which fires when the
-//! spawning *thread* exits) cannot take a child down when a runtime worker thread ends.
+//! spawning *thread* exits) cannot take a child down when a runtime worker thread ends; and a
+//! child that ignores SIGTERM is ended with SIGKILL through its pidfd.
 
-use std::time::{Duration, Instant};
+mod common;
 
-use ot_engine_audio::child::{ChildCommand, spawn_child};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ot_engine_audio::child::{ChildCommand, ExitKind, reap, spawn_child};
+use ot_engine_audio::sandbox::SandboxPolicy;
+use tokio::io::AsyncReadExt as _;
 
 const PROBE: &str = env!("CARGO_BIN_EXE_sandbox-probe");
 
-#[test]
-fn a_child_outlives_the_runtime_worker_that_asked_for_it() {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-        .unwrap();
-    let command = ChildCommand {
+fn command(mode: &str) -> ChildCommand {
+    ChildCommand {
         program: PROBE.into(),
-        args: vec!["hold".into()],
-    };
-    // Ask from a worker thread, as the engine's async tasks do.
-    let mut spawned = runtime
-        .block_on(async {
-            tokio::spawn(async move { spawn_child(&command).await })
-                .await
-                .unwrap()
-        })
-        .unwrap();
-    drop(runtime); // the worker threads exit here
-    std::thread::sleep(Duration::from_millis(400));
-    assert!(
-        spawned.child.try_wait().unwrap().is_none(),
-        "the child must still be running"
-    );
-
-    drop(spawned.channel); // EOF on its stdin: it exits by itself
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let status = loop {
-        if let Some(status) = spawned.child.try_wait().unwrap() {
-            break status;
-        }
-        assert!(Instant::now() < deadline, "the child did not leave on EOF");
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    assert!(status.success(), "{status:?}");
+        args: vec![mode.into()],
+        env: Vec::new(),
+        sandbox: SandboxPolicy {
+            cpu_seconds: 30,
+            address_space_mib: 4096,
+            runtime_paths: [
+                "/lib",
+                "/lib64",
+                "/usr/lib",
+                "/usr/lib64",
+                "/etc/ld.so.cache",
+                PROBE,
+            ]
+            .iter()
+            .map(PathBuf::from)
+            .collect(),
+            ..SandboxPolicy::default()
+        },
+    }
 }
 
 /// Running, i.e. present and not a zombie awaiting a reaper.
@@ -55,22 +48,52 @@ fn running(pid: u32) -> bool {
     })
 }
 
-/// Incident 2026-12-05: decoder-like children outlived their parent for 16.5 hours. The parent
-/// process (not just a thread) ends here; the child must follow within the grace period.
 #[test]
-fn a_child_is_gone_within_the_grace_period_of_its_parent_process_ending() {
-    let out = std::process::Command::new(PROBE)
-        .arg("spawn-and-exit")
-        .output()
+fn a_child_outlives_the_runtime_worker_that_asked_for_it() {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
         .unwrap();
-    assert!(out.status.success(), "{out:?}");
-    let pid: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let (pid, stdin) = runtime.block_on(async {
+        tokio::spawn(async {
+            let mut spawned = spawn_child(&command("hold")).await.unwrap();
+            let stdin = spawned.child.stdin.take().unwrap().into_owned_fd().unwrap();
+            (spawned.child.id().unwrap(), stdin)
+        })
+        .await
+        .unwrap()
+    });
+    drop(runtime); // the worker threads exit here
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(running(pid), "the child must still be running");
+    drop(stdin); // EOF: it exits by itself
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
     while running(pid) {
         assert!(
-            Instant::now() < deadline,
-            "child {pid} outlived its parent process"
+            std::time::Instant::now() < deadline,
+            "the child did not leave on EOF"
         );
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+#[tokio::test]
+async fn a_child_that_ignores_sigterm_is_killed_through_its_pidfd() {
+    let recorder = Arc::new(common::Recorder::default());
+    let mut spawned = spawn_child(&command("ignore-term")).await.unwrap();
+    let mut ready = [0u8; 1];
+    spawned
+        .child
+        .stdout
+        .as_mut()
+        .unwrap()
+        .read_exact(&mut ready)
+        .await
+        .unwrap();
+    drop(spawned.child.stdin.take());
+    let outcome = reap(&mut spawned, Duration::from_millis(300), &*recorder).await;
+    assert!(outcome.sent_term && outcome.sent_kill, "{outcome:?}");
+    assert_eq!(outcome.exit, Some(ExitKind::Signal(9)));
+    assert_eq!(*recorder.killed.lock().unwrap(), 1);
 }

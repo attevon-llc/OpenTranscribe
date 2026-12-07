@@ -194,13 +194,15 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
                 components.card = card;
             }
             let recogniser = with_parakeet(recogniser, cfg, components);
-            let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_none() {
+            let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_some() {
+                None
+            } else if let Some(media) = &components.media {
+                Some(Arc::clone(media) as Arc<dyn Ingest>)
+            } else {
                 Some(Arc::new(AudioIngest::from_config(
                     cfg,
                     Arc::clone(ctx.metrics),
                 )?))
-            } else {
-                None
             };
             install(
                 components,

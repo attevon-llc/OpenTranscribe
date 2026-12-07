@@ -6,6 +6,10 @@ are WebP by default: every thumbnail failed with "Error selecting an encoder", a
 the test suite and the scans all passed because a missing thumbnail is logged, not raised. The
 demo seeder was what caught it. ``ffmpeg.sh verify`` now fails the image build when an entry of
 REQUIRED_ENCODERS is missing; this test keeps that list complete against the code.
+
+Thumbnails are drawn by the engine since v0.8.0 (DR-4): its startup check
+(``ot-engine-audio/src/ffmpeg/verify.rs``, ``REQUIRED_ENCODERS``) refuses an ffmpeg without
+libwebp, so this file no longer maps thumbnail formats.
 """
 
 from __future__ import annotations
@@ -16,9 +20,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 FFMPEG_SH = ROOT / "backend" / "docker" / "ffmpeg.sh"
 APP = ROOT / "backend" / "app"
-
-#: FFmpeg encoder for each thumbnail format ``app/services/thumbnail.py`` can write.
-THUMBNAIL_ENCODERS = {"webp": "libwebp", "jpeg": "mjpeg"}
 
 _CODEC_ARG = re.compile(
     r'"-(?:c|codec):[av]",\s*"(?P<flag>[^"]+)"|(?:acodec|vcodec)="(?P<kwarg>[^"]+)"'
@@ -48,13 +49,6 @@ def test_the_scan_finds_the_encoders_it_is_meant_to_find():
 def test_every_encoder_named_in_the_code_is_required_by_the_build():
     missing = _encoders_named_in_code() - _required_encoders()
     assert not missing, f"the image build does not require {sorted(missing)}"
-
-
-def test_every_thumbnail_format_has_its_encoder_required():
-    from app.core.constants import THUMBNAIL_FORMAT
-
-    assert THUMBNAIL_FORMAT in THUMBNAIL_ENCODERS, f"no encoder mapped for {THUMBNAIL_FORMAT}"
-    assert set(THUMBNAIL_ENCODERS.values()) <= _required_encoders()
 
 
 def test_verify_checks_the_required_encoders():

@@ -154,14 +154,6 @@ def test_waveform_generator_reads_first_track(two_track):
     assert _dominant_hz(raw, gen.WAVEFORM_SAMPLE_RATE) == pytest.approx(440, abs=5)
 
 
-def test_playback_rendition_reads_first_track(two_track, tmp_path):
-    from app.services.playback_rendition import build_encode_command
-
-    cmd = build_encode_command(two_track, str(tmp_path / "r.m4a"), _PROBE)
-    subprocess.run(cmd, check=True, capture_output=True, timeout=60)
-    assert _pcm_hz(str(tmp_path / "r.m4a")) == pytest.approx(440, abs=8)
-
-
 def test_audio_extraction_command_reads_first_track(two_track, tmp_path):
     from app.services.audio_extraction import _build_audio_extract_command
 

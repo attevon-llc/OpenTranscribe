@@ -18,6 +18,7 @@ pub mod jobs;
 mod live;
 pub mod live_asr;
 mod live_cap;
+mod live_diar;
 mod live_voiceprint;
 pub mod logging;
 pub mod models;

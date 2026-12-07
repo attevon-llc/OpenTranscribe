@@ -139,6 +139,7 @@ pub async fn bind(
             sources: &components.live_asr,
             jti: components.live_jti.take(),
             speaker_model: components.speaker_model.take(),
+            diar_runner: components.live_diar.take(),
         },
     );
     let Components {

@@ -538,3 +538,34 @@ fn the_live_redecode_and_endpoint_constants_are_checked() {
     // The shipped defaults are the references' constants and pass.
     check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
 }
+
+#[test]
+fn live_diar_settings_load_from_defaults_and_out_of_range_ones_are_rejected() {
+    let loaded = check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+    let d = loaded.config.live.diar;
+    assert_eq!((d.tick_ms, d.step_ms, d.latency_ms), (500, 500, 1_000));
+    assert_eq!(
+        (d.tau_active, d.rho_update, d.delta_new),
+        (0.507, 0.006, 1.057)
+    );
+    assert_eq!(d.max_speakers, 0, "no cap on speakers by default");
+    for (layer, key) in [
+        ("tick_ms = 5", "live.diar.tick_ms"),
+        ("step_ms = 50", "live.diar.step_ms"),
+        ("latency_ms = 250", "live.diar.latency_ms"),
+        ("latency_ms = 1250", "live.diar.latency_ms"),
+        ("latency_ms = 20000", "live.diar.latency_ms"),
+        ("tau_active = 0.0", "live.diar.tau_active"),
+        ("rho_update = 1.5", "live.diar.rho_update"),
+        ("delta_new = 2.5", "live.diar.delta_new"),
+        ("max_windows_per_tick = 0", "live.diar.max_windows_per_tick"),
+        ("call_deadline_ms = 10", "live.diar.call_deadline_ms"),
+    ] {
+        let f = operator(&format!("[live]\nmax_streams = 1\n[live.diar]\n{layer}\n"));
+        let err = check_file(f.path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+}

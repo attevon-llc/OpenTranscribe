@@ -23,7 +23,7 @@ use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
 use ot_engine_live::control::{
     CHECKPOINT_RETRY, Checkpoint, ControlError, LiveControl, SessionEnd,
 };
-use ot_engine_live::parts::{IdentityMatcher, LiveParts};
+use ot_engine_live::parts::{IdentityMatcher, LiveDiarizer, LiveParts};
 use ot_engine_live::persist::LiveArchive;
 use ot_engine_live::protocol::LiveEngineKind;
 use ot_engine_live::revoke::{self, Revocations};
@@ -54,20 +54,23 @@ const REDIS_TIMEOUT: Duration = Duration::from_secs(2);
 /// Bound on connecting to the API's `LiveControl`.
 const CONTROL_CONNECT: Duration = Duration::from_secs(2);
 
+/// The speaker parts: the online diarizer ([`crate::live_diar`]) and the voiceprint matcher.
+/// Both exist only while the diarization models are loaded.
+struct Speakers {
+    diar: Option<Arc<dyn LiveDiarizer>>,
+    ident: Option<Arc<dyn IdentityMatcher>>,
+}
+
 /// The parts this engine builds sessions from. Each Wave 4 lane adds its part here: the ASR
 /// engines (L4-B1, L4-B2 in [`crate::live_asr`]), the diarizer (L4-C), the matcher (L4-G). The
 /// archive is mounted only when `[live.archive]` names a store; without one, or when the store
 /// cannot be built, sessions run with no archive and `SessionEnded` says so.
-fn parts(
-    config: &EngineConfig,
-    asr: LiveAsrDeps<'_>,
-    ident: Option<Arc<dyn IdentityMatcher>>,
-) -> LiveParts {
+fn parts(config: &EngineConfig, asr: LiveAsrDeps<'_>, speakers: Speakers) -> LiveParts {
     LiveParts {
         asr: crate::live_asr::engines(config, asr),
-        ident,
+        diar: speakers.diar,
+        ident: speakers.ident,
         archive: archive(&config.live),
-        ..LiveParts::default()
     }
 }
 
@@ -121,6 +124,9 @@ pub(crate) struct LiveDeps<'a> {
     /// The embedding space the loaded diarization model embeds speakers in; `None` leaves live
     /// sessions without speaker identification.
     pub(crate) speaker_model: Option<ModelPin>,
+    /// The runner of the loaded diarization models; `None` leaves live sessions without
+    /// speakers (and so without speaker identification).
+    pub(crate) diar_runner: Option<ot_engine_diar::RunnerHandle>,
 }
 
 /// Builds the live service from `[live]`; `None` when no slot is configured or it cannot start.
@@ -154,6 +160,7 @@ fn build(
         sources,
         jti,
         speaker_model,
+        diar_runner,
     } = deps;
     let asr = LiveAsrDeps { admission, sources };
     let cfg = &config.live;
@@ -191,7 +198,12 @@ fn build(
         parts: parts(
             config,
             asr,
-            voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
+            Speakers {
+                diar: diar_runner.and_then(|runner| {
+                    crate::live_diar::diarizer(&cfg.diar, runner, admission, metrics)
+                }),
+                ident: voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
+            },
         ),
         control: control as Arc<dyn LiveControl>,
         revocations: Revocations::default(),

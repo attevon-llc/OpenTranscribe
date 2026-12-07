@@ -78,6 +78,9 @@ pub struct Components {
     /// The embedding space the loaded diarization model embeds speakers in, set when it is
     /// loaded. Live speaker identification needs it: it refuses voiceprints of another model.
     pub speaker_model: Option<ot_engine_live::voiceprint::source::ModelPin>,
+    /// The runner of the loaded diarization models, set with `speaker_model`: live sessions'
+    /// online diarization submits its segmentation and embedding calls to it.
+    pub live_diar: Option<ot_engine_diar::RunnerHandle>,
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: speakrs

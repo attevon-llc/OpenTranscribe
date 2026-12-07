@@ -27,11 +27,15 @@
 # fastapi install; it is two different user-site directories.
 #
 # The same split is what made `pip install -r requirements-dev.txt` fail building
-# meeteval's wheel: meeteval IS already installed in appuser's site-packages, but a
-# root-user pip cannot see it, tries to build it from sdist, and the runtime stage
-# deliberately ships no gcc/g++ (they live only in the builder stage). Both symptoms
-# have one cause, so both are fixed by installing as the SAME user the image already
-# uses, into the SAME site-packages, at build time.
+# meeteval's wheel: a root-user pip cannot see appuser's site-packages, tries to build
+# from sdist, and the runtime stage deliberately ships no gcc/g++ (they live only in the
+# builder stage). Both symptoms have one cause, so both are fixed by installing as the
+# SAME user the image already uses, into the SAME site-packages, at build time.
+#
+# Since v0.8.0 the base image no longer carries meeteval (the Python ML stack is gone and
+# the scorers are test tooling), and meeteval and kaldialign publish sdists only. The
+# `test-wheels` stage below compiles them with a toolchain that never reaches the image;
+# `test-base` installs from those wheels alone.
 #
 # Do not "fix" a future variant of this by adding PYTHONPATH=/home/appuser/.local/...
 # or by running as root: that papers over the split instead of removing it.
@@ -51,6 +55,15 @@
 # The ignore comment must sit directly above the instruction it covers — with the ARG in
 # between it attaches to the ARG and DL3006 still fires on the FROM.
 ARG BASE_IMAGE=opentranscribe-backend:latest
+
+# Same interpreter line and distribution as the prod image's builder (Dockerfile.prod), so a
+# wheel built here imports in the base image. Only the wheels leave this stage.
+FROM python:3.13-slim-trixie AS test-wheels
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
+COPY requirements-test.txt /tmp/requirements-test.txt
+RUN pip wheel --no-cache-dir --wheel-dir /wheels -r /tmp/requirements-test.txt
+
 # hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS test-base
 
@@ -59,21 +72,23 @@ FROM ${BASE_IMAGE} AS test-base
 USER appuser
 
 COPY --chown=appuser:appuser requirements-test.txt /tmp/requirements-test.txt
+COPY --from=test-wheels --chown=appuser:appuser /wheels /tmp/test-wheels
 
 # --user lands in /home/appuser/.local/lib/python3.13/site-packages, alongside (not
-# beside) the app dependencies, so pytest resolves `app.*`, fastapi, torch and
-# pyannote from one tree. Pure-Python wheels only — no compiler needed, which is why
-# the runtime stage can stay toolchain-free.
+# beside) the app dependencies, so pytest resolves `app.*` and fastapi from one tree.
+# --no-index: only the wheels the test-wheels stage built from the same pins, so this stage
+# needs no compiler and cannot drift from them.
 # The prod image deliberately ships no pip, so bootstrap one into appuser's user site
 # first (ensurepip is in the stdlib). This image is local-only and never published.
 RUN python -m ensurepip --user \
-    && python -m pip install --user --no-cache-dir --no-warn-script-location -r /tmp/requirements-test.txt \
-    && rm /tmp/requirements-test.txt
+    && python -m pip install --user --no-cache-dir --no-warn-script-location \
+        --no-index --find-links /tmp/test-wheels -r /tmp/requirements-test.txt \
+    && rm -r /tmp/requirements-test.txt /tmp/test-wheels
 
 # Marker other tooling (and a human reading `docker inspect`) can key off, so a test
 # image is never mistaken for something publishable.
 LABEL org.opencontainers.image.title="OpenTranscribe Backend (test)" \
-      org.opencontainers.image.description="Production backend image plus pytest — local GPU test runs only, never published"
+      org.opencontainers.image.description="Production backend image plus pytest — local test runs only, never published"
 ENV OPENTRANSCRIBE_TEST_IMAGE=1
 
 # Make CUDA ordinals match nvidia-smi, NVML and Docker's `device_ids` (issue #719).

@@ -2,8 +2,7 @@
 
 Thin handlers: check the token, open one database session, call a service, map the outcome to a
 gRPC status. The blocking SQLAlchemy work runs on a bounded thread pool so the event loop never
-waits on the database, and every call has a deadline. Methods this lane does not serve answer
-``UNIMPLEMENTED`` (the generated base class), which the engine treats as retryable.
+waits on the database, and every call has a deadline.
 
 Status mapping, one for every refusal so a caller learns nothing about which check failed:
 
@@ -11,7 +10,8 @@ Status mapping, one for every refusal so a caller learns nothing about which che
   the session may not go on. The engine ends the session ``revoked``.
 * ``DEADLINE_EXCEEDED``: the work outran the server's own bound.
 * ``UNAVAILABLE``: the speaker index cannot be read right now (retryable).
-* ``FAILED_PRECONDITION`` and ``INVALID_ARGUMENT``: see :mod:`app.internal_rpc.profile_control`.
+* ``FAILED_PRECONDITION`` and ``INVALID_ARGUMENT``: see :mod:`app.internal_rpc.profile_control`;
+  a checkpoint outside its bounds is also ``INVALID_ARGUMENT``.
 """
 
 from __future__ import annotations
@@ -32,9 +32,11 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client._gen import engine_pb2_grpc as pb_grpc
 from app.internal_rpc import auth
 from app.internal_rpc import profile_control
+from app.internal_rpc.live_control import checkpoint_from_proto
 from app.internal_rpc.live_control import handle_session_ended
 from app.models.live_session import CONTROL_STATES
 from app.services.live import bands
+from app.services.live import checkpoints
 from app.services.live import heartbeat as heartbeat_service
 from app.services.live import profile_scope
 from app.services.live import session_queries as q
@@ -53,6 +55,8 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 HEARTBEAT_TIMEOUT_S = 5.0
+#: One insert and one update of the session row.
+CHECKPOINT_TIMEOUT_S = 10.0
 #: Finalising writes the draft and hands the recording to the pipeline.
 SESSION_ENDED_TIMEOUT_S = 60.0
 #: Building a scope reads the owner's accessible profiles and their voiceprint rows.
@@ -134,6 +138,19 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         await self._guarded(work, SESSION_ENDED_TIMEOUT_S, context)
         return pb.SessionEndedResponse()
 
+    @override
+    async def Checkpoint(
+        self, request: pb.CheckpointRequest, context: aio.ServicerContext
+    ) -> pb.CheckpointResponse:
+        """Keep the segments and archive state the engine reports; a repeat of a ``seq`` is a no-op."""
+
+        def work(db: Session) -> None:
+            claims = auth.require_session(db, request.session_token, self._engine_id)
+            checkpoints.record_checkpoint(db, claims.sid, checkpoint_from_proto(request))
+
+        await self._guarded(work, CHECKPOINT_TIMEOUT_S, context)
+        return pb.CheckpointResponse()
+
     async def _guarded(
         self, work: Callable[[Session], T], timeout_s: float, context: aio.ServicerContext
     ) -> T:
@@ -147,6 +164,8 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
             return await pending
         except LiveTokenError:
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, auth.REFUSAL_DETAIL)
+        except checkpoints.InvalidCheckpointError as exc:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
         except TimeoutError:
             await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "the API took too long")
         except (OpenSearchUnavailableError, profile_scope.ProfileScopeUnavailableError):

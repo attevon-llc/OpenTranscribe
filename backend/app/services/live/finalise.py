@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.models.live_session import CONTROL_STATES
+from app.services.live import checkpoints
 from app.services.live import draft as draft_mod
 from app.services.live import session_queries as q
 
@@ -43,9 +44,11 @@ class SessionEnd:
     size_bytes: int
     sha256: str
     archive_complete: bool
+    #: Segments since the last stored checkpoint; the earlier ones are read from the checkpoints.
     tail: tuple[draft_mod.DraftSegment, ...]
     asr_provider: str
     asr_model: str
+    content_type: str = "audio/wav"
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,13 @@ class Ports:
     dispatch: Callable[[str], str]
 
 
-def finalise_session(db: Session, session: LiveSession, ended: SessionEnd, ports: Ports) -> bool:
+def finalise_session(
+    db: Session,
+    session: LiveSession,
+    ended: SessionEnd,
+    ports: Ports,
+    final_state: str = "ended",
+) -> bool:
     """Save the draft, record the end and dispatch the batch pass, once.
 
     Args:
@@ -70,6 +79,8 @@ def finalise_session(db: Session, session: LiveSession, ended: SessionEnd, ports
         session: The session named by the engine's token.
         ended: What the engine reported.
         ports: The transcript writer and the dispatcher.
+        final_state: ``ended`` when the engine reported the end, ``abandoned`` when the sweeper
+            closed a session the engine stopped talking about.
 
     Returns:
         ``True`` when this call ended the session, ``False`` when it was already over.
@@ -78,7 +89,7 @@ def finalise_session(db: Session, session: LiveSession, ended: SessionEnd, ports
     if locked is None or locked.state not in CONTROL_STATES:
         db.commit()  # nothing changed; ends the transaction and so releases the row lock
         return False
-    q.mark_ended(db, locked, ended.reason, datetime.now(UTC))
+    q.mark_ended(db, locked, ended.reason, datetime.now(UTC), final_state)
     session_uuid, session_id, file_id = locked.uuid, int(locked.id), int(locked.media_file_id)
     language = None if locked.language == "auto" else locked.language
     # The claim is committed first: the transcript writer commits too, which would release the
@@ -87,7 +98,8 @@ def finalise_session(db: Session, session: LiveSession, ended: SessionEnd, ports
     try:
         file_uuid = _store_recording(db, file_id, ended)
         q.store_archive(db, session_id, ended.object_key, ended.size_bytes, ended.sha256)
-        ports.save_draft(db, locked, draft_mod.build_draft(ended.tail, language=language), ended)
+        segments = (*checkpoints.stored_segments(db, session_id), *ended.tail)
+        ports.save_draft(db, locked, draft_mod.build_draft(segments, language=language), ended)
         q.delete_checkpoints(db, session_id)
         db.commit()
         if ended.object_key:
@@ -97,7 +109,7 @@ def finalise_session(db: Session, session: LiveSession, ended: SessionEnd, ports
     except Exception:
         # Boundary: undo the claim so the engine's retry of SessionEnded runs the end again.
         db.rollback()
-        q.reopen_for_retry(db, session_uuid)
+        q.reopen_for_retry(db, session_uuid, final_state)
         db.commit()
         raise
     return True
@@ -109,7 +121,7 @@ def _store_recording(db: Session, file_id: int, ended: SessionEnd) -> str:
     if ended.object_key:
         media_file.storage_path = ended.object_key
         media_file.file_size = ended.size_bytes
-        media_file.content_type = "audio/wav"
+        media_file.content_type = ended.content_type
     media_file.duration = ended.duration_s
     db.flush()
     return str(media_file.uuid)

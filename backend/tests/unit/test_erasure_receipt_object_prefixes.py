@@ -251,3 +251,60 @@ def test_unfinished_uploads_no_surviving_row_names_are_aborted_and_counted(
     assert sorted(aborted) == sorted(taken)
     assert bucket.uploads == [kept]
     assert stores_external._s3_multipart(scope, captured) == 0
+
+
+def test_the_live_engines_archive_of_an_erased_file_is_destroyed_aborted_and_counted(
+    db_session, recorded, monkeypatch
+):
+    db = db_session
+    org = make_org(db, "lv")
+    b = make_user(db, "lb")
+    live = _file(db, b, b, org.id)
+    held = _file(db, b, b, org.id, held=True)
+    bucket = recorded["bucket"]
+    mine, theirs = f"live/{live.uuid}/", f"live/{held.uuid}/"
+    bucket.versions = {f"{mine}audio.wav": 2, f"{theirs}audio.wav": 1, "live/other/audio.wav": 1}
+    bucket.uploads = [f"{mine}audio.wav", f"{theirs}audio.wav"]
+    aborted: list[str] = []
+
+    def abort(name: str, upload_id: str) -> bool:
+        aborted.append(name)
+        bucket.uploads.remove(name)
+        return True
+
+    monkeypatch.setattr("app.services.multipart_upload.abort_upload", abort)
+    scope = ErasureScope("user", user_id=b.id)
+    captured = capture(db, scope)
+
+    assert stores_external._s3_live(scope, captured) == 2
+    assert stores_external._s3_multipart(scope, captured) == 1
+    errors: list = []
+    destroy_extras.erase_live_archives(captured, errors)
+    destroy_extras.abort_multipart(scope, captured, errors)
+
+    assert errors == []
+    assert mine in recorded["removed"] and theirs not in recorded["removed"]
+    assert aborted == [f"{mine}audio.wav"]
+    assert set(bucket.versions) == {f"{theirs}audio.wav", "live/other/audio.wav"}
+    assert stores_external._s3_live(scope, captured) == 0
+    assert stores_external._s3_multipart(scope, captured) == 0
+
+
+def test_a_live_archive_that_cannot_be_removed_is_reported_so_the_receipt_is_not_complete(
+    db_session, recorded, monkeypatch
+):
+    db = db_session
+    org = make_org(db, "lf")
+    b = make_user(db, "lc")
+    _file(db, b, b, org.id)
+    scope = ErasureScope("user", user_id=b.id)
+    captured = capture(db, scope)
+
+    def refuse(client, bucket_name, *, names=None, prefix=None):
+        raise OSError("bucket unreachable")
+
+    monkeypatch.setattr("app.services.storage_versions.remove_completely", refuse)
+    errors: list = []
+    destroy_extras.erase_live_archives(captured, errors)
+
+    assert [e["stage"] for e in errors] == ["live_archive"]

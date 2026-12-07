@@ -17,6 +17,8 @@ the row that says whether the session is alive.
 | `voiceprint_changes` (Redis pub/sub, no vectors): `upsert` / `delete` / `scope_changed`, the HMACs that name an owner or org | `voiceprint_events.py` |
 | The match bands sent to the engine (raw cosine; batch thresholds + `LIVE_SPEAKER_BAND_*`) | `bands.py` |
 | Which voiceprints a session may match against: scope, `scope_version`, the rows; SQL in `profile_scope_queries.py`; vectors by `mget` in `opensearch_service/profile_reads.py` | `profile_scope.py` |
+| The engine's `Checkpoint` (segments since the last one, archive state; unique on `(session, seq)`) and the draft read from them | `checkpoints.py`, SQL in `checkpoint_queries.py` |
+| Closing sessions nobody talks about (minted > 5 min and never opened; open/ending with no sign of life for `live.abandon_after_s`): bounded keyset sweep, claim then act, no transaction across the object store; Celery beat `live.sweep_sessions` every 60 s (`tasks/live_sweeper.py`); SQL in `sweeper_queries.py`; the multipart archive is completed (longest part run from 1) or aborted by `archive_recovery.py` (minio-py through `multipart_upload`, not boto3: the repo has one storage client) | `sweeper.py` |
 | All SQL for `live_session` | `session_queries.py` |
 | Stuck-file recovery's exclusion of an open live file | `models/media.exclude_open_live_files` |
 
@@ -58,5 +60,14 @@ the row that says whether the session is alive.
   of `CollectionShare`.
 - The private key is read from `OT_LIVE_TOKEN_KEY_FILE` (API container only). Public halves sit in
   `live-keys/<kid>.pub.pem` for the engine; `scripts/lib/live_keys.sh` makes both.
+- **A sweeper-closed session ends `abandoned`** (the engine's late `SessionEnded` is refused, so it ends `revoked`); `finalise_session(final_state="abandoned")` is the same end as the engine's, with the draft read from the checkpoints and no tail. The archive's WAV header keeps the placeholder length (header re-upload is unproven). The writers `finalise` needs above the service layer (`save_draft`, dispatch) are `tasks/live_handoff.PORTS`.
+- **A name a person confirmed on the draft follows the VOICE, not the label** (`identity_carry.py`, hooked into
+  `storage.save_transcript_segments`): the batch pass reuses the draft's speaker rows by label
+  and its numbering differs, so the draft's confirmed identities (`is_person_verified`, a name or
+  a profile) are stashed before the draft is replaced and given to the batch speaker with most
+  overlap (at least half of its own speech inside the confirmed spans, one each). Suggestions are
+  never stashed; a draft row left with no speech is deleted; a deleted profile has no `profile_id` to carry.
+- **`POST /live/sessions/{uuid}/recover`** takes the browser's `MediaRecorder` backup of a session the engine could not finish (`recovery.py`: `prepare` -> the handler stores the bytes at `user_<uid>/file_<fid>/` -> `finish`). Allowed for `open`/`ending` (ended with `final_state=recovered`, draft from the checkpoints) and for `ended`/`abandoned` with no recording (the backup is attached and the batch pass starts); `minted`, a session with its own recording, and a stranger's session are 409/404. The engine's archive is aborted and deleted afterwards. A session someone else ended meanwhile is 409 and the stored backup is removed.
+- **Erasure** reaches the engine's archive through `archive_keys.py` (`live/<file uuid>/`, outside `user_<uid>/file_<fid>/`): `services/erasure_receipt` counts (`s3.media.live`), removes and aborts its unfinished uploads, and counts the checkpoint rows (`pg.live_session_checkpoint`); a failure is a `live_archive` error, so the receipt is not `verified`.
 - A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session
   ends (persistence lane); recovery selectors AND in `exclude_open_live_files()`.

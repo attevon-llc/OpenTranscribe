@@ -12,7 +12,9 @@ import uuid as uuid_pkg
 import pytest
 from sqlalchemy import text
 
+from app.services.live import checkpoint_queries as cq
 from app.services.live import session_queries as q
+from app.services.live import sweeper_queries as sq
 from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
@@ -103,3 +105,47 @@ def test_the_sweeper_page_reads_one_state_in_heartbeat_order_from_the_index(db_s
 def test_a_session_uuid_is_a_uuid_and_never_an_integer_key(db_session, seeded):
     assert q.get_owned_session(db_session, seeded.id, "12345") is None
     assert q.get_owned_session(db_session, seeded.id, uuid_pkg.uuid4()) is None
+
+
+@pytest.fixture
+def checkpointed(db_session, seeded):
+    """One session with many checkpoints among others', so the planner has a choice."""
+    db_session.execute(
+        text(
+            "INSERT INTO live_session_checkpoint (live_session_id, seq, payload) "
+            'SELECT s.id, n, \'{"duration_s": 1, "segments": []}\'::jsonb '
+            "FROM (SELECT id FROM live_session ORDER BY id LIMIT 200) s, generate_series(1, 20) n"
+        )
+    )
+    db_session.execute(text("ANALYZE live_session_checkpoint"))
+    return db_session.execute(text("SELECT id FROM live_session ORDER BY id LIMIT 1")).scalar_one()
+
+
+def test_the_next_page_of_checkpoints_reads_the_unique_index_in_seq_order(db_session, checkpointed):
+    # Twenty rows per session is below where the planner prefers an index scan over a bitmap
+    # scan and a small sort; priced out, the plan names the index only if it yields seq order.
+    db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
+    db_session.execute(text("SET LOCAL enable_sort = off"))
+    plan = plan_of(db_session, lambda: cq.checkpoints_after(db_session, checkpointed, 5, 10))
+
+    assert "uq_live_session_checkpoint_seq" in plan, plan
+    assert "Seq Scan" not in plan and "Sort" not in plan, plan
+
+
+def test_the_sweepers_page_is_read_from_the_state_heartbeat_index_without_a_sort(
+    db_session, seeded
+):
+    from datetime import UTC
+    from datetime import datetime
+
+    cutoff = datetime(2100, 1, 1, tzinfo=UTC)
+    after = (datetime(2000, 1, 1, tzinfo=UTC), 0)
+    # Priced out as in the shape test above: the plan names the index only if it yields the
+    # (last_heartbeat_at, id) order the keyset cursor needs.
+    db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
+    db_session.execute(text("SET LOCAL enable_sort = off"))
+
+    plan = plan_of(db_session, lambda: sq.stale_page(db_session, "open", cutoff, after, 25))
+
+    assert "ix_live_session_state_heartbeat" in plan, plan
+    assert "Seq Scan" not in plan and "Sort" not in plan, plan

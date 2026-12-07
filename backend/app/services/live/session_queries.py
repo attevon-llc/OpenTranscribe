@@ -209,6 +209,23 @@ def lock_session_by_uuid(db: Session, session_uuid: uuid_pkg.UUID) -> LiveSessio
     ).scalar_one_or_none()
 
 
+def get_file(db: Session, media_file_id: int) -> MediaFile:
+    """The session's file (by primary key)."""
+    return db.execute(select(MediaFile).where(MediaFile.id == media_file_id)).scalar_one()
+
+
+def revert_attached(db: Session, live_session_id: int, media_file_id: int, state: str) -> None:
+    """Undo giving an ended session a recording: the session back to ``state``, the file empty."""
+    db.execute(
+        update(LiveSession)
+        .where(LiveSession.id == live_session_id)
+        .values(state=state, end_reason=None)
+    )
+    db.execute(
+        update(MediaFile).where(MediaFile.id == media_file_id).values(storage_path="", file_size=0)
+    )
+
+
 def get_file_for_update(db: Session, media_file_id: int) -> MediaFile:
     """The session's file, locked for the writes that end the session."""
     return db.execute(
@@ -216,22 +233,24 @@ def get_file_for_update(db: Session, media_file_id: int) -> MediaFile:
     ).scalar_one()
 
 
-def mark_ended(db: Session, row: LiveSession, reason: str, now: datetime) -> None:
-    """``-> ended`` with the reason the engine reports."""
-    row.state = "ended"
+def mark_ended(
+    db: Session, row: LiveSession, reason: str, now: datetime, state: str = "ended"
+) -> None:
+    """``-> ended`` (or ``abandoned``, for the sweeper) with the reason of the end."""
+    row.state = state
     row.end_reason = reason
     row.ended_at = now
     db.flush()
 
 
-def reopen_for_retry(db: Session, session_uuid: uuid_pkg.UUID) -> None:
-    """``ended -> ending`` again, so the engine's retry of ``SessionEnded`` runs the end once more.
+def reopen_for_retry(db: Session, session_uuid: uuid_pkg.UUID, state: str = "ended") -> None:
+    """``ended`` (or ``abandoned``) ``-> ending`` again, so the engine's retry of ``SessionEnded`` runs the end once more.
 
     Used only when the hand-off to batch failed after the end was committed.
     """
     db.execute(
         update(LiveSession)
-        .where(LiveSession.uuid == session_uuid, LiveSession.state == "ended")
+        .where(LiveSession.uuid == session_uuid, LiveSession.state == state)
         .values(state="ending", ended_at=None)
     )
 

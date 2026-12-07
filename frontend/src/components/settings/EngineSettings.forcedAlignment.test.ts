@@ -14,8 +14,7 @@ const post = vi.mocked(axiosInstance.post);
 
 function settings(languages: string[] | undefined) {
   return {
-    diarizer_backend: { value: 'native', source: 'default' },
-    diarizer_require_sidecar: { value: false, source: 'default' },
+    engine_families: { value: ['external', 'parakeet', 'whisper'], source: 'default' },
     boundary_smoothing_enabled: { value: true, source: 'default' },
     boundary_acoustic_recheck_enabled: { value: false, source: 'default' },
     boundary_acoustic_cosine_margin: { value: 0.05, source: 'default' },
@@ -75,13 +74,17 @@ describe('EngineSettings — word timing (forced alignment)', () => {
   it('is hidden on lite and against a server without the setting', async () => {
     serve(['en'], liteCloudView());
     const lite = render(EngineSettings);
-    await waitFor(() => expect(lite.container.querySelector('#diarizer-backend')).toBeNull());
+    await waitFor(() =>
+      expect(lite.container.querySelector('[data-testid="engine-lite-note"]')).not.toBeNull()
+    );
     expect(lite.container.querySelector('#forced-alignment-en')).toBeNull();
     lite.unmount();
 
     serve(undefined);
     const old = render(EngineSettings);
-    await waitFor(() => expect(old.container.querySelector('#diarizer-backend')).not.toBeNull());
+    await waitFor(() =>
+      expect(old.container.querySelector('#engine-family-whisper')).not.toBeNull()
+    );
     expect(old.container.querySelector('#forced-alignment-en')).toBeNull();
   });
 });

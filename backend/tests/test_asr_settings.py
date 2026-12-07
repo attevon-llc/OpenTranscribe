@@ -914,7 +914,6 @@ class TestAdminLocalModelControl:
         assert "active_model" in data
         assert data["source"] in ("database", "environment")
         assert "available_models" in data
-        assert isinstance(data["loaded_models"], list)
 
     def test_set_local_model_requires_admin(self, client, user_token_headers):
         """Regular users cannot change the local model."""
@@ -1026,14 +1025,6 @@ class TestAdminLocalModelControl:
         data = resp.json()
         assert data["active_model"] == "medium"
         assert data["source"] == "database"
-
-    def test_restart_requires_admin(self, client, user_token_headers):
-        """Regular users cannot restart the GPU worker."""
-        resp = client.post(
-            "/api/asr-settings/local-model/restart",
-            headers=user_token_headers,
-        )
-        assert resp.status_code == 403
 
 
 class TestTranscriptionConfigResolvesModel:

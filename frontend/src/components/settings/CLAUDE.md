@@ -185,12 +185,13 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   with `●`. Panels mount on first visit and then stay mounted (`hidden`), so edits survive a tab switch.
   Any child form in a shell must dispatch `change`, never call `setDirty` itself.
 - **The Speaker Engine tab is progressive disclosure** (#1243 item 5): one line of purpose per control, the
-  decision up front, detail behind a disclosure. `EngineIntro` shows the sidecar chip and one sentence, with
-  the explanation and the admin env-var note under "How it works". `EngineSettingRow` is the one row chrome:
+  decision up front, detail behind a disclosure. `EngineIntro` shows one sentence, with
+  the explanation under "How it works". The one engine control is the `engine_families` kill switch (a
+  switch per family; all on by default). `EngineSettingRow` is the one row chrome:
   the source badge and Reset button render only for an overridden value (a "Default" chip on every row was
   noise). The re-check cosine margin and max word duration sit under "Advanced re-check tuning" and the
   local-GPU scope is stated once, on the re-check toggle, never per control. Do not re-add per-control
-  scope notes or a second explanation of Require Diarization Sidecar.
+  scope notes.
 - _Maintenance_ holds `SpeakerAttributeBulkPanel` plus a link card that dispatches `navigate` with
   `embedding-migration`, which now opens the Speaker Embedding System tab of Data & Storage (no second copy).
 - **E2E-guarded:** `.speaker-detection-settings` (its `.btn-primary` is the Save button, so
@@ -257,16 +258,13 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   credentials" opens `ASRConfigModal` with `presetProvider` and `presetShared` (create mode only) instead of a second key
   form. A 409 `own_asr_keys_disabled` or `asr_provider_not_allowed` renders through `pipelineFailureKey`
   (`POLICY_REFUSAL_KEYS` in `pipelineKeys.ts`), never the server sentence.
-- **Local models** (#1246) is `localModels/LocalModelLibrary.svelte` (+ `LocalModelRow`; its activate confirmation is the shared `createConfirmDialog`), mounted by
-  `ASRSettings` under the model card for admins; it replaced the old select / Save / Restart controls, so no second path
-  to set or restart the worker exists. Every route is super_admin: `locked` (an admin) renders the explanation and makes
+- **Local models** (#1246) is `localModels/LocalModelLibrary.svelte` (+ `LocalModelRow`), mounted by
+  `ASRSettings` under the model card for admins; it replaced the old select / Save / Restart controls. Every route is super_admin: `locked` (an admin) renders the explanation and makes
   NO request. Row rules and every error sentence live in `$lib/settings/localModelView` (errors are fixed i18n sentences
   chosen by `detail.code`, never server text; keys are literal maps, not built from variables). Progress arrives on the
   `local-model-download` window event (`$lib/websocket/frameRouting.ts`, `FRAME_ROUTES`); while a download runs and the socket has been quiet for 4 s
-  the catalog is re-read every 3 s (this also covers a reload mid-download). Activation (`$lib/settings/localModelActivation`)
-  is set -> restart -> poll `GET /asr-settings/local-model/active` until EVERY worker named in the restart reply reports the
-  new model with `ready_at` after `restart_requested_at`; the dialog states the worker restarts and requires confirmation, the
-  in-flight job count (`active_tasks`) is only known from the restart reply, so it is shown after confirming, not in the dialog.
+  the catalog is re-read every 3 s (this also covers a reload mid-download). Activation is one `POST /asr-settings/local-model/set`: the engine loads models per job, so there is
+  no restart, no confirmation dialog and no polling; the library says the model is used from the next file.
   `ASRSettings` refreshes only its model card on `activated` (a page-level `loadData` would unmount the library mid-message).
 - **Auto-Labeling** (`auto-labeling`) lives in the AI & Chat group; the panel and id are unchanged.
 

@@ -59,12 +59,11 @@ beforeEach(() => {
     data:
       url === '/admin/engine-settings'
         ? {
-            diarizer_backend: engineValue('native'),
-            diarizer_require_sidecar: engineValue(false),
             boundary_smoothing_enabled: engineValue(true),
             boundary_acoustic_recheck_enabled: engineValue(false),
             boundary_acoustic_cosine_margin: engineValue(0.05),
             boundary_acoustic_max_word_dur: engineValue(1.0),
+            engine_families: engineValue(['external', 'parakeet', 'whisper']),
           }
         : { pending_files: 0, total_files: 0, progress: null },
   }));
@@ -128,7 +127,7 @@ describe('SpeakerIdentificationSection tabs by role', () => {
       props: { isAdmin: true, isSuperAdmin: true, initialTab: 'spk-engine' },
     });
     expect(tab(container, 'spk-engine')?.getAttribute('aria-selected')).toBe('true');
-    await waitFor(() => expect(container.querySelector('#diarizer-backend')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('#engine-family-whisper')).not.toBeNull());
   });
 
   it('drops tabs whose capability the deployment lacks', () => {
@@ -174,10 +173,8 @@ describe('SpeakerIdentificationSection mounting and dirty state', () => {
     const { container } = render(SpeakerIdentificationSection, {
       props: { isAdmin: true, isSuperAdmin: true, initialTab: 'spk-engine' },
     });
-    await waitFor(() => expect(container.querySelector('#diarizer-backend')).not.toBeNull());
-    await fireEvent.change(container.querySelector('#diarizer-backend') as HTMLSelectElement, {
-      target: { value: 'pyannote' },
-    });
+    await waitFor(() => expect(container.querySelector('#engine-family-whisper')).not.toBeNull());
+    await fireEvent.click(container.querySelector('#engine-family-whisper') as HTMLInputElement);
     await waitFor(() =>
       expect(get(settingsModalStore).dirtyState['speaker-identification']).toBe(true)
     );

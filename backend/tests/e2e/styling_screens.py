@@ -586,7 +586,7 @@ _SETTINGS = (
 
 # --- settings I states (styling row 3.5) ----------------------------------------------------------
 # The seeded stack has no shared LLM config, shared prompt, media source, search-index probe or
-# diarization fallback, so the share / admin badges, the credential badges and the health dots never
+# diarization not-ready state, so the share / admin badges, the credential badges and the health dots never
 # render. Whole fixture files, shaped by the real serializers (frontend `UserLLMConfigurationsList`,
 # `SummaryPromptList`, `MediaSourcesResponse`, `SystemStats`, `SearchIndexStatus`,
 # `SearchHealthStatus`), answer the list endpoints. `reload:page` comes first so the modal opens
@@ -644,12 +644,12 @@ _SETTINGS_I_STATES = (
             "reload:page",
             "settings:system-statistics",
             "wait:.search-health-dot.error",
-            "wait:.model-fallback-badge",
+            "wait:.model-not-ready-badge",
         ),
         masks=(".count-chip", ".meta-line"),
         full_page=False,
         ready=GALLERY_READY,
-        notes="green and red index-health dots, pending-reindex warning, diarization fallback badge",
+        notes="green and red index-health dots, pending-reindex warning, diarization not-ready badge",
     ),
 )
 

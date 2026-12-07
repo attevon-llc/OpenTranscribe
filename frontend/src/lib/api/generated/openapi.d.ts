@@ -3361,36 +3361,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/asr-settings/local-model/restart": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restart Gpu Worker
-         * @description Gracefully restart the Whisper worker(s) to apply a new model (super_admin only).
-         *
-         *     Sends a warm shutdown, by name, to the workers in ``WHISPER_WORKER_PREFIXES``.  Each
-         *     finishes the jobs it is running before exiting (the remote control does not arm the
-         *     cooperative abort), Docker ``restart: always`` brings the container back, and the
-         *     ``worker_ready`` hook preloads the stored model and records it
-         *     (``services/local_models/worker_report``).  Clients confirm the switch by waiting for the
-         *     returned ``workers`` to report the new model after ``restart_requested_at`` via
-         *     ``GET /local-model/active``.  Lite runs no GPU worker: 409 ``local_asr_unavailable``
-         *     (#1228).  No worker answering is 409 ``gpu_worker_not_found`` and nothing is signalled;
-         *     it used to broadcast ``shutdown`` to every worker in the deployment.
-         */
-        post: operations["restart_gpu_worker_api_asr_settings_local_model_restart_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/asr-settings/local-model/set": {
         parameters: {
             query?: never;
@@ -3404,10 +3374,9 @@ export interface paths {
          * Set Active Local Model
          * @description Set the active local Whisper model (admin only).
          *
-         *     Stores the model name in SystemSettings so the GPU worker uses it on
-         *     next startup.  Does NOT restart the worker — call ``/local-model/restart``
-         *     separately to apply with graceful drain. Lite has no local Whisper: 409
-         *     ``local_asr_unavailable`` (#1228).
+         *     Stores the model name in SystemSettings. The engine loads the model for each job, so
+         *     the change applies from the next file and nothing is restarted. Lite has no local
+         *     Whisper: 409 ``local_asr_unavailable`` (#1228).
          */
         post: operations["set_active_local_model_api_asr_settings_local_model_set_post"];
         delete?: never;
@@ -30958,26 +30927,6 @@ export interface operations {
         };
     };
     get_active_local_model_api_asr_settings_local_model_active_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    restart_gpu_worker_api_asr_settings_local_model_restart_post: {
         parameters: {
             query?: never;
             header?: never;

@@ -172,10 +172,8 @@
                     name?: string;
                     description?: string;
                     purpose?: string;
-                    configured_backend?: string;
-                    configured_description?: string;
                     effective_backend?: string;
-                    using_fallback?: boolean;
+                    refusing?: boolean;
                   }}
                   <div class="detail-row model-detail-row">
                     <div class="model-detail-info">
@@ -184,26 +182,11 @@
                     </div>
                     <span class="detail-value model-name">{m.name || $t('common.notAvailable')}</span>
                   </div>
-                  {#if m.configured_backend && m.effective_backend}
-                    <div class="detail-row model-engine-row">
-                      <span class="detail-label">{$t('settings.statistics.diarizationConfigured')}</span>
-                      <span class="detail-value model-name">{diarEngineLabel($t, m.configured_backend, m.configured_description)}</span>
+                  {#if m.refusing}
+                    <div class="detail-row not-ready-row" role="alert">
+                      <span class="not-ready-icon" aria-hidden="true"><MenuIcon name="warning" size="md" /></span>
+                      <span class="not-ready-text">{$t('settings.statistics.diarizationNotReady')}</span>
                     </div>
-                    <div class="detail-row model-engine-row">
-                      <span class="detail-label">{$t('settings.statistics.diarizationEffective')}</span>
-                      <span class="detail-value model-name">{diarEngineLabel($t, m.effective_backend, m.description)}</span>
-                    </div>
-                    {#if m.using_fallback}
-                      <div class="detail-row fallback-warning-row" role="alert">
-                        <span class="fallback-warning-icon" aria-hidden="true"><MenuIcon name="warning" size="md" /></span>
-                        <span class="fallback-warning-text">
-                          {$t('settings.statistics.diarizationFallbackWarning', {
-                            configured: diarEngineLabel($t, m.configured_backend, m.configured_description),
-                            effective: diarEngineLabel($t, m.effective_backend, m.description)
-                          })}
-                        </span>
-                      </div>
-                    {/if}
                   {/if}
                 {/each}
               </div>
@@ -327,11 +310,7 @@
     font-size: var(--font-size-xs);
   }
 
-  .model-engine-row .detail-value {
-    font-size: var(--font-size-xs);
-  }
-
-  .fallback-warning-row {
+  .not-ready-row {
     display: flex;
     align-items: flex-start;
     gap: var(--space-2);
@@ -342,14 +321,14 @@
     margin: var(--space-1-5) 0;
   }
 
-  .fallback-warning-icon {
+  .not-ready-icon {
     display: inline-flex;
     margin-top: var(--space-0-5);
     color: var(--warning-text);
     flex-shrink: 0;
   }
 
-  .fallback-warning-text {
+  .not-ready-text {
     font-size: var(--font-size-xs);
     color: var(--text-color);
     font-weight: var(--font-weight-medium);

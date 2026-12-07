@@ -12,8 +12,6 @@
   import Spinner from '$components/ui/Spinner.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LocalModelRow from './LocalModelRow.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
   import {
     cancelLocalModelDownload,
     getLocalModelCatalog,
@@ -30,7 +28,6 @@
     formatModelBytes,
     isDownloadActive,
   } from '$lib/settings/localModelView';
-  import { activateLocalModel } from '$lib/settings/localModelActivation';
   import { toastStore } from '$stores/toast';
   import { locale, t } from '$stores/locale';
 
@@ -48,20 +45,8 @@
   let notice = '';
   let rowErrors: Record<string, string> = {};
 
-  const confirmDialog = createConfirmDialog();
-  const {
-    isOpen: confirmOpen,
-    title: confirmTitle,
-    message: confirmMessage,
-    confirmText: confirmLabel,
-    cancelText: confirmCancelLabel,
-    variant: confirmVariant,
-  } = confirmDialog;
   let switching = false;
-  let switchModel = '';
-  let switchPhase: 'restarting' | 'running' | 'pending' | null = null;
-  let jobsRunning = 0;
-  let abort: AbortController | null = null;
+  let activatedModel = '';
 
   let lastEventAt = 0;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -148,38 +133,17 @@
     }
   }
 
-  function askActivate(modelId: string) {
-    confirmDialog.request(
-      $t('settings.localModels.activateDialog.title'),
-      $t('settings.localModels.activateDialog.message', { model: nameOf(modelId) }),
-      () => activate(modelId),
-      { confirmText: $t('settings.localModels.activateDialog.confirm') }
-    );
-  }
-
+  // The engine loads the model for each job, so setting it is the whole switch: no restart.
   async function activate(modelId: string) {
     notice = '';
+    activatedModel = '';
     switching = true;
-    switchModel = modelId;
-    switchPhase = 'restarting';
-    jobsRunning = 0;
-    abort = new AbortController();
     try {
-      const outcome = await activateLocalModel(modelId, {
-        api: {
-          setLocalModel: (id) => ASRSettingsApi.setLocalModel(id),
-          restartGpuWorker: () => ASRSettingsApi.restartGpuWorker(),
-          getLoadedModels: async () => (await ASRSettingsApi.getActiveLocalModel()).loaded_models ?? [],
-        },
-        onRestarted: (jobs) => (jobsRunning = jobs),
-        signal: abort.signal,
-      });
-      if (outcome === 'aborted') return;
-      switchPhase = outcome === 'confirmed' ? 'running' : 'pending';
+      await ASRSettingsApi.setLocalModel(modelId);
+      activatedModel = modelId;
       await load(true);
       dispatch('activated');
     } catch (err) {
-      switchPhase = null;
       notice = sentenceFor(err);
       void load(true);
     } finally {
@@ -195,7 +159,6 @@
 
   onDestroy(() => {
     stopPolling();
-    abort?.abort();
     if (typeof window !== 'undefined') window.removeEventListener('local-model-download', onSocket);
   });
 </script>
@@ -240,39 +203,19 @@
             errorText={rowErrors[entry.id] ?? ''}
             on:download={(e) => startDownload(e.detail)}
             on:cancel={cancelDownload}
-            on:activate={(e) => askActivate(e.detail)}
+            on:activate={(e) => activate(e.detail)}
           />
         {/each}
       </ul>
 
       <div class="switch-status" role="status" aria-live="polite" data-testid="local-model-switch-status">
-        {#if switchPhase === 'restarting'}
-          <Spinner size="small" />
-          <span>{$t('settings.localModels.restarting')}</span>
-          {#if jobsRunning > 0}
-            <span>{$t('settings.localModels.jobsRunning', { count: jobsRunning })}</span>
-          {/if}
-        {:else if switchPhase === 'running'}
-          <span>{$t('settings.localModels.running', { model: nameOf(switchModel) })}</span>
-        {:else if switchPhase === 'pending'}
-          <span>{$t('settings.localModels.notReportedYet', { model: nameOf(switchModel) })}</span>
+        {#if activatedModel}
+          <span>{$t('settings.localModels.activated', { model: nameOf(activatedModel) })}</span>
         {/if}
       </div>
     {/if}
   </SettingsCard>
 </div>
-
-<ConfirmationModal
-  bind:isOpen={$confirmOpen}
-  title={$confirmTitle}
-  message={$confirmMessage}
-  confirmText={$confirmLabel}
-  cancelText={$confirmCancelLabel}
-  variant={$confirmVariant}
-  on:confirm={confirmDialog.confirm}
-  on:cancel={confirmDialog.cancel}
-  on:close={confirmDialog.cancel}
-/>
 
 <style>
   .library {

@@ -17,12 +17,10 @@ interface ModelStats {
   purpose?: string;
 }
 
-/** The diarization entry also reports which backend is configured vs. actually running. */
+/** The diarization entry also reports the serving engine and whether it is unable to serve. */
 export interface DiarizationModelStats extends ModelStats {
-  configured_backend?: string;
-  configured_description?: string;
   effective_backend?: string;
-  using_fallback?: boolean;
+  refusing?: boolean;
 }
 
 /** A recently finished or running task row in the stats payload. */

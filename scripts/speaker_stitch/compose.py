@@ -7,7 +7,6 @@ reads the resulting integer-sample placements, so a manifest alone reproduces a 
 from __future__ import annotations
 
 import random
-from collections import deque
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -21,7 +20,36 @@ PATTERNS = (
     'interjections',
     'long_monologue',
 )
-LEAD_S = 0.5
+LEAD_S = 1.0
+TRAIL_S = 1.0
+
+
+@dataclass(frozen=True)
+class ConversationModel:
+    """Empirical quantile tables measured from real meetings (see ``measure.py``)."""
+
+    fto_s: tuple[float, ...]
+    pause_s: tuple[float, ...]
+    run_s: tuple[float, ...]
+    snr_db: float
+
+    @classmethod
+    def from_stats(cls, stats: dict[str, Any]) -> ConversationModel:
+        """Build from the committed ``conversation_stats.json`` document."""
+        return cls(
+            tuple(stats['fto_s']['quantiles']),
+            tuple(stats['pause_s']['quantiles']),
+            tuple(stats['run_s']['quantiles']),
+            float(stats['snr_db']['median']),
+        )
+
+
+def sample_quantiles(table: tuple[float, ...], u: float) -> float:
+    """Inverse-CDF draw: linear interpolation in an evenly spaced quantile table."""
+    pos = u * (len(table) - 1)
+    lo = int(pos)
+    hi = min(lo + 1, len(table) - 1)
+    return table[lo] + (table[hi] - table[lo]) * (pos - lo)
 
 
 @dataclass(frozen=True)
@@ -32,14 +60,11 @@ class ComposeParams:
     n_speakers: int
     seed: int
     turns_per_speaker: int = 2
-    turn_min_s: float = 2.0
-    turn_max_s: float = 12.0
+    turn_min_s: float = 0.5
+    turn_max_s: float = 15.0
     min_clips: int = 4
-    gap_min_ms: int = 200
-    gap_max_ms: int = 800
     return_gap_s: float = 60.0
     interjection_max_s: float = 1.0
-    interjection_gap_ms: int = 100
     monologue_s: float = 120.0
     overlap_s: float = 0.0
     overlap_every: int = 0
@@ -47,14 +72,24 @@ class ComposeParams:
 
 @dataclass
 class Placement:
-    """One clip dropped on the timeline (all positions in samples)."""
+    """One clip on the timeline; ``offset`` is the core start, all positions in samples.
+
+    ``pre``/``post`` (the snapped roll before and after the core) and ``gain_db`` are filled
+    by :func:`speaker_stitch.finalize.finalize_placements`.
+    """
 
     label: str
     clip: Clip
-    src_start: int
-    n_samples: int
     offset: int
     overlap_prev: bool = False
+    pre: int = 0
+    post: int = 0
+    gain_db: float = 0.0
+
+    @property
+    def n_samples(self) -> int:
+        """Core length (the labelled speech)."""
+        return self.clip.n_samples
 
     def to_json(self) -> dict[str, Any]:
         """Manifest record of this placement."""
@@ -65,9 +100,12 @@ class Placement:
             'meeting': c.meeting,
             'audio_rel': c.audio_rel,
             'source_sha256': c.sha256,
-            'src_start': self.src_start,
-            'n_samples': self.n_samples,
+            'src_start': c.start,
+            'n_samples': c.n_samples,
             'offset': self.offset,
+            'pre': self.pre,
+            'post': self.post,
+            'gain_db': self.gain_db,
             'overlap_prev': self.overlap_prev,
         }
 
@@ -75,6 +113,7 @@ class Placement:
 @dataclass
 class _Builder:
     params: ComposeParams
+    model: ConversationModel
     rng: random.Random
     labels: list[str]
     keys: list[str]
@@ -82,56 +121,75 @@ class _Builder:
     placements: list[Placement] = field(default_factory=list)
     return_gaps: list[float] = field(default_factory=list)
     reuse: int = 0
-    _queues: dict[str, deque[Clip]] = field(default_factory=dict)
+    _used: dict[str, set[Clip]] = field(default_factory=dict)
     _cursor: int = int(LEAD_S * SAMPLE_RATE)
     last_end: dict[str, int] = field(default_factory=dict)
     last_speaker: int | None = None
 
-    def _next_clip(self, spk: str, lo_s: float, hi_s: float) -> Clip:
-        pool = [c for c in self.pools[spk] if lo_s <= c.duration_s <= hi_s] or self.pools[spk]
-        key = f'{spk}|{lo_s}|{hi_s}'
-        queue = self._queues.get(key)
-        if not queue:
-            if queue is not None:
-                self.reuse += 1
-            shuffled = list(pool)
-            self.rng.shuffle(shuffled)
-            queue = self._queues[key] = deque(shuffled)
-        return queue.popleft()
+    def _pick(self, spk: str, lo_s: float, hi_s: float, target_s: float) -> Clip:
+        used = self._used.setdefault(spk, set())
+        pool = [c for c in self.pools[spk] if lo_s <= c.duration_s <= hi_s]
+        fresh = [c for c in pool if c not in used]
+        if not fresh:
+            if not pool:
+                raise ValueError(f'{spk} has no clip with a core of {lo_s:.1f}-{hi_s:.1f} s')
+            self.reuse += 1
+            used.difference_update(pool)
+            fresh = pool
+        clip = min(fresh, key=lambda c: abs(c.duration_s - target_s))
+        used.add(clip)
+        return clip
+
+    def can_interject(self, idx: int) -> bool:
+        """True if speaker ``idx`` has a clip short enough for an interjection."""
+        return any(
+            c.duration_s <= self.params.interjection_max_s for c in self.pools[self.keys[idx]]
+        )
 
     def turn(self, idx: int, kind: str = 'normal', piece: Clip | None = None) -> None:
         """Append a turn by speaker ``idx``.
 
-        ``kind`` is ``normal`` (a clip of turn length), ``interjection`` (cut to at most
-        ``interjection_max_s``) or ``piece`` (the explicit ``piece`` clip of a monologue).
+        ``kind`` is ``normal`` (core length drawn from the measured run lengths),
+        ``interjection`` (a clip whose core is at most ``interjection_max_s``) or ``piece``
+        (the explicit ``piece`` clip of a monologue). The start is placed relative to the end
+        of the previous turn using the measured floor-transfer offsets (negative = overlap) or,
+        for the same speaker, the measured within-speaker pauses.
         """
-        p = self.params
+        p, m = self.params, self.model
         spk = self.keys[idx]
+        target = min(p.turn_max_s, max(p.turn_min_s, sample_quantiles(m.run_s, self.rng.random())))
         if kind == 'interjection':
-            clip = self._next_clip(spk, 0.0, p.interjection_max_s)
-            cap_ms = self.rng.randint(500, int(p.interjection_max_s * 1000))
-            n, gap_ms = min(clip.n_samples, cap_ms * SAMPLE_RATE // 1000), p.interjection_gap_ms
+            clip = self._pick(spk, 0.0, p.interjection_max_s, p.interjection_max_s)
         elif kind == 'piece' and piece is not None:
-            clip, n, gap_ms = piece, piece.n_samples, 150
+            clip = piece
         else:
-            clip = self._next_clip(spk, p.turn_min_s, p.turn_max_s)
-            n, gap_ms = clip.n_samples, self.rng.randint(p.gap_min_ms, p.gap_max_ms)
-        offset, overlap = self._cursor + gap_ms * SAMPLE_RATE // 1000, False
+            clip = self._pick(spk, p.turn_min_s, p.turn_max_s, target)
         prev = self.placements[-1] if self.placements else None
-        ov = int(p.overlap_s * SAMPLE_RATE)
-        if (
-            prev is not None
-            and kind == 'normal'
-            and ov > 0
-            and p.overlap_every > 0
-            and len(self.placements) % p.overlap_every == 0
-            and self.last_speaker != idx
-            and min(prev.n_samples, n) >= 2 * ov
-        ):
-            offset, overlap = prev.offset + prev.n_samples - ov, True
-        self.placements.append(Placement(self.labels[idx], clip, clip.start, n, offset, overlap))
-        self._cursor = max(self._cursor, offset + n)
-        self.last_end[self.labels[idx]] = offset + n
+        overlap = False
+        if prev is None:
+            offset = self._cursor
+        else:
+            prev_end = prev.offset + prev.n_samples
+            if self.last_speaker == idx:
+                gap = max(0.0, sample_quantiles(m.pause_s, self.rng.random()))
+            else:
+                gap = sample_quantiles(m.fto_s, self.rng.random())
+            ov = int(p.overlap_s * SAMPLE_RATE)
+            if (
+                ov > 0
+                and p.overlap_every > 0
+                and kind == 'normal'
+                and len(self.placements) % p.overlap_every == 0
+                and self.last_speaker != idx
+            ):
+                gap = -p.overlap_s
+            shift = int(round(gap * SAMPLE_RATE))
+            limit = min(prev.n_samples, clip.n_samples) // 2
+            offset = prev_end + max(shift, -limit)
+            overlap = offset < prev_end
+        self.placements.append(Placement(self.labels[idx], clip, offset, overlap))
+        self._cursor = max(self._cursor, offset + clip.n_samples)
+        self.last_end[self.labels[idx]] = offset + clip.n_samples
         self.last_speaker = idx
 
     @property
@@ -196,8 +254,10 @@ def _interjections(b: _Builder) -> None:
         for main in range(n):
             b.turn(main)
             for _ in range(b.rng.randint(1, 3)):
-                others = [i for i in range(n) if i != main]
-                b.turn(b.rng.choice(others) if others else main, 'interjection')
+                others = [i for i in range(n) if i != main and b.can_interject(i)]
+                if not others:
+                    raise ValueError('no other speaker has a clip short enough to interject')
+                b.turn(b.rng.choice(others), 'interjection')
             b.turn(main)
 
 
@@ -250,7 +310,7 @@ def eligible_speakers(catalogue: dict[str, list[Clip]], p: ComposeParams) -> lis
 
 
 def compose(
-    catalogue: dict[str, list[Clip]], p: ComposeParams
+    catalogue: dict[str, list[Clip]], p: ComposeParams, model: ConversationModel
 ) -> tuple[list[str], list[Placement], dict[str, Any]]:
     """Choose ``p.n_speakers`` distinct speakers and lay out their clips.
 
@@ -271,11 +331,12 @@ def compose(
     rng = random.Random(p.seed)
     keys = rng.sample(pool, p.n_speakers)
     labels = speaker_labels(p.n_speakers)
-    b = _Builder(p, rng, labels, keys, {k: catalogue[k] for k in keys})
+    b = _Builder(p, model, rng, labels, keys, {k: catalogue[k] for k in keys})
     _PATTERN_FUNCS[p.pattern](b)
     stats = {
         'n_placements': len(b.placements),
         'clip_pool_refills': b.reuse,
+        'total_samples': b._cursor + int(TRAIL_S * SAMPLE_RATE),
         'n_overlaps': sum(x.overlap_prev for x in b.placements),
         'return_gaps_s': b.return_gaps,
         'params': asdict(p),

@@ -11,15 +11,18 @@ used; nothing is ever written under ``<root>``.
 
 from __future__ import annotations
 
+import bisect
 import csv
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .audio import SAMPLE_RATE
+from .words import WordsLoader, load_words
 
 DEFAULT_ROOT = Path('/mnt/nas/datasets/speech')
 Interval = tuple[float, float]
+_EDGE_TOL_S = 0.02  # RTTM times are rounded to 1 ms; word times are not
 
 
 @dataclass(frozen=True)
@@ -42,7 +45,12 @@ class Source:
 
 @dataclass(frozen=True)
 class Clip:
-    """One verified single-speaker span of a source recording."""
+    """One speech run of a single speaker, cut at word boundaries (the "core").
+
+    ``start``/``n_samples`` delimit the core: first word start to last word end. ``pre_room``
+    and ``post_room`` are the samples before and after it that are free of every speaker's
+    words and of other speakers' annotated segments, so the cut point can move outward.
+    """
 
     dataset: str
     meeting: str
@@ -51,6 +59,8 @@ class Clip:
     sha256: str
     start: int
     n_samples: int
+    pre_room: int
+    post_room: int
 
     @property
     def speaker_key(self) -> str:
@@ -59,8 +69,27 @@ class Clip:
 
     @property
     def duration_s(self) -> float:
-        """Clip length in seconds."""
+        """Core length in seconds."""
         return self.n_samples / SAMPLE_RATE
+
+
+@dataclass(frozen=True)
+class QuietRegion:
+    """Spans of one meeting with no annotated speech (room tone), usable as a noise bed."""
+
+    dataset: str
+    meeting: str
+    audio_rel: str
+    sha256: str
+    intervals: tuple[tuple[int, int], ...]
+
+
+@dataclass
+class Catalogue:
+    """Clips per speaker key and quiet regions per ``(dataset, meeting)``."""
+
+    clips: dict[str, list[Clip]] = field(default_factory=dict)
+    quiet: dict[tuple[str, str], QuietRegion] = field(default_factory=dict)
 
 
 def read_reference(path: Path) -> list[tuple[float, float, str]]:
@@ -87,17 +116,17 @@ def merge_intervals(intervals: list[Interval], gap: float = 0.0) -> list[Interva
 
 def subtract_intervals(base: list[Interval], cut: list[Interval]) -> list[Interval]:
     """Parts of the sorted, disjoint ``base`` not covered by the sorted, disjoint ``cut``."""
+    ends = [c[1] for c in cut]
     out: list[Interval] = []
     for s, e in base:
         cur = s
-        for cs, ce in cut:
-            if ce <= cur:
-                continue
-            if cs >= e:
-                break
+        i = bisect.bisect_right(ends, cur)
+        while i < len(cut) and cut[i][0] < e:
+            cs, ce = cut[i]
             if cs > cur:
                 out.append((cur, cs))
             cur = max(cur, ce)
+            i += 1
         if cur < e:
             out.append((cur, e))
     return out
@@ -139,20 +168,65 @@ def single_speaker_intervals(
     return result
 
 
+def word_runs(words: list[Interval], free: list[Interval], bridge_s: float) -> list[Interval]:
+    """Runs of sorted ``words`` (bridged across pauses up to ``bridge_s``) lying inside ``free``."""
+    starts = [w[0] for w in words]
+    runs: list[Interval] = []
+    for fs, fe in free:
+        i = bisect.bisect_left(starts, fs - _EDGE_TOL_S)
+        inside = []
+        while i < len(words) and words[i][0] < fe:
+            if words[i][1] <= fe + _EDGE_TOL_S:
+                inside.append(words[i])
+            i += 1
+        runs.extend(merge_intervals(inside, bridge_s))
+    return runs
+
+
+def _room(
+    core: Interval, blockers: list[Interval], limit: Interval, cap: float
+) -> tuple[float, float]:
+    """Free seconds before and after ``core`` (each capped at ``cap``).
+
+    ``blockers`` is sorted and disjoint and may contain the core's own words (blockers lying inside
+    the core are expected); any other blocker touching the core leaves no room.
+    """
+    eps = 1e-6
+    starts = [b[0] for b in blockers]
+    ends = [b[1] for b in blockers]
+    j = bisect.bisect_right(ends, core[0] + eps)
+    k = bisect.bisect_left(starts, core[1] - eps)
+    if any(b[0] < core[0] - eps or b[1] > core[1] + eps for b in blockers[j:k]):
+        return 0.0, 0.0
+    lo = ends[j - 1] if j else limit[0]
+    hi = starts[k] if k < len(starts) else limit[1]
+    return min(cap, core[0] - lo), min(cap, hi - core[1])
+
+
 def load_catalogue(
     root: Path,
     sources: list[Source],
+    words_loader: WordsLoader = load_words,
     guard_s: float = 0.5,
     min_len_s: float = 0.4,
-    max_len_s: float = 15.0,
-) -> dict[str, list[Clip]]:
-    """Build ``{speaker_key: [Clip, ...]}`` for every meeting that matches ``sources``.
+    max_len_s: float = 30.0,
+    min_roll_s: float = 0.1,
+    max_roll_s: float = 0.3,
+    bridge_s: float = 0.25,
+    quiet_margin_s: float = 0.5,
+    quiet_min_s: float = 1.5,
+) -> Catalogue:
+    """Build the clip and room-tone catalogue for every meeting that matches ``sources``.
 
-    Clips are ordered by (meeting, start) so selection is deterministic.
+    A clip is a word-bounded run of one speaker kept at least ``guard_s`` from every other
+    speaker's annotated segments. It is dropped, never shortened, unless at least
+    ``min_roll_s`` of word-free, other-speaker-free audio exists on both sides (the cut point
+    is later snapped inside that room, at most ``max_roll_s`` away). Meetings with no word
+    timings are skipped. Clips are ordered by (meeting, start) so selection is deterministic.
     """
     with (root / 'MANIFEST.tsv').open(newline='') as f:
         rows = list(csv.DictReader(f, delimiter='\t'))
-    catalogue: dict[str, list[Clip]] = {}
+    cat = Catalogue()
     for row in sorted(rows, key=lambda r: (r['dataset'], r['meeting_id'])):
         if not any(
             row['dataset'] == s.dataset and (s.split is None or row['split'] == s.split)
@@ -160,16 +234,28 @@ def load_catalogue(
         ):
             continue
         turns = read_reference(root / row['reference_rttm'])
+        words = words_loader(row['dataset'], row['meeting_id'], turns)
+        if not words:
+            continue
         total = int(float(row['duration_s']) * SAMPLE_RATE)
-        for spk, intervals in single_speaker_intervals(
-            turns, guard_s, min_len_s, max_len_s
-        ).items():
-            for s, e in intervals:
-                start = math.ceil(s * SAMPLE_RATE)
-                n = min(math.floor(e * SAMPLE_RATE), total) - start
-                if n < min_len_s * SAMPLE_RATE:
+        horizon = (0.0, total / SAMPLE_RATE - 0.01)  # duration_s is rounded to ms
+        all_words = merge_intervals([iv for w in words.values() for iv in w])
+        segs: dict[str, list[Interval]] = {}
+        for s, e, spk in turns:
+            segs.setdefault(spk, []).append((s, e))
+        free_by = single_speaker_intervals(turns, guard_s, min_len_s, 1e9, bridge_s)
+        for spk, free in free_by.items():
+            others = merge_intervals([iv for o, v in segs.items() if o != spk for iv in v])
+            blockers = merge_intervals([*all_words, *others])
+            for core in word_runs(words.get(spk, []), free, bridge_s):
+                if not min_len_s <= core[1] - core[0] <= max_len_s:
                     continue
-                catalogue.setdefault(f'{row["dataset"]}:{spk}', []).append(
+                pre, post = _room(core, blockers, horizon, max_roll_s)
+                if min(pre, post) < min_roll_s:
+                    continue
+                start = math.ceil(core[0] * SAMPLE_RATE)
+                n = math.floor(core[1] * SAMPLE_RATE) - start
+                cat.clips.setdefault(f'{row["dataset"]}:{spk}', []).append(
                     Clip(
                         row['dataset'],
                         row['meeting_id'],
@@ -178,6 +264,23 @@ def load_catalogue(
                         row['sha256'],
                         start,
                         n,
+                        int(pre * SAMPLE_RATE),
+                        int(post * SAMPLE_RATE),
                     )
                 )
-    return catalogue
+        busy = merge_intervals(
+            [
+                (s - quiet_margin_s, e + quiet_margin_s)
+                for s, e in [*all_words, *[iv for v in segs.values() for iv in v]]
+            ]
+        )
+        quiet = [
+            (math.ceil(s * SAMPLE_RATE), math.floor(e * SAMPLE_RATE))
+            for s, e in subtract_intervals([horizon], busy)
+            if e - s >= quiet_min_s
+        ]
+        if quiet:
+            cat.quiet[(row['dataset'], row['meeting_id'])] = QuietRegion(
+                row['dataset'], row['meeting_id'], row['audio_path'], row['sha256'], tuple(quiet)
+            )
+    return cat

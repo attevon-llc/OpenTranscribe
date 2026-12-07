@@ -1,11 +1,13 @@
 #!/bin/bash
-# Gives a worktree's frontend the packages of another checkout's node_modules without `npm ci`.
+# Gives a worktree's frontend (or docs-site) the packages of another checkout's node_modules
+# without `npm ci`.
 #
-# Usage: scripts/link-shared-node-modules.sh SHARED_NODE_MODULES
+# Usage: scripts/link-shared-node-modules.sh [--package-dir frontend|docs-site] SHARED_NODE_MODULES
 #        scripts/link-shared-node-modules.sh -h | --help
 #
-# Creates frontend/node_modules in this checkout as a real directory holding one symlink per
-# installed package (and `.bin`) of SHARED_NODE_MODULES, then runs `svelte-kit sync`.
+# Creates <package-dir>/node_modules (default frontend) in this checkout as a real directory
+# holding one symlink per installed package (and `.bin`) of SHARED_NODE_MODULES, then, for the
+# frontend, runs `svelte-kit sync`.
 #
 # Why not one symlink for the whole directory: SvelteKit 3 writes its generated parent
 # tsconfig into node_modules (`node_modules/$app/tsconfig.json`, which the project's
@@ -19,6 +21,17 @@
 set -euo pipefail
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
+
+package_dir=frontend
+if [[ "${1:-}" == --package-dir ]]; then
+    package_dir="${2:-}"
+    case "$package_dir" in
+        frontend | docs-site) shift 2 ;;
+        *)
+            usage >&2; exit 2
+            ;;
+    esac
+fi
 
 case "${1:-}" in
     -h | --help)
@@ -34,7 +47,7 @@ esac
 
 shared="$(realpath -e "$1")"
 repo="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
-target="$repo/frontend/node_modules"
+target="$repo/$package_dir/node_modules"
 
 if [[ ! -L "$target" && "$shared" == "$(realpath -m "$target")" ]]; then
     echo "link-shared-node-modules: $shared is this checkout's own node_modules" >&2
@@ -57,5 +70,7 @@ for entry in "$shared"/*; do
     ln -s "$entry" "$target/$name"
 done
 
-(cd "$repo/frontend" && npx svelte-kit sync)
+if [[ "$package_dir" == frontend ]]; then
+    (cd "$repo/frontend" && npx svelte-kit sync)
+fi
 echo "link-shared-node-modules: $target links $(find "$target" -maxdepth 1 -type l | wc -l) entries of $shared"

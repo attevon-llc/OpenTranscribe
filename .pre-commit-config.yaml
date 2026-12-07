@@ -211,20 +211,18 @@ repos:
   # `pull_request` (see that file's `on:` block), so a PR exercises it too — it is not
   # gated behind a tag push.
   #
-  # `[ -d node_modules ] || npm ci` is required, not defensive: CI's pre-push setup-node step
-  # (.github/workflows/pre-commit.yml) caches on frontend/package-lock.json and never installs
-  # docs-site at all, so without this fallback the hook would pass locally (warm node_modules)
-  # and fail in CI (none installed) — the exact silent-coverage-loss shape this hook exists to
-  # close for the frontend build.
+  # The install fallback in scripts/docs-build.sh is required, not defensive: CI's pre-push
+  # setup-node step (.github/workflows/pre-commit.yml) caches on frontend/package-lock.json and
+  # never installs docs-site at all, so without it the hook would pass locally (warm
+  # node_modules) and fail in CI (none installed) — the exact silent-coverage-loss shape this
+  # hook exists to close for the frontend build.
   - repo: local
     hooks:
       - id: docs-build
         name: Docs Build Verification (docusaurus build)
-        # The braces and the second `&&` are load-bearing. `cd X && [ -d n_m ] || npm ci; build`
-        # parses as `((cd && test) || npm ci); build`: a failed `cd` runs `npm ci` in the WRONG
-        # directory, and a failed `npm ci` still falls through to the build, reporting a
-        # confusing build error instead of the install error that caused it.
-        entry: bash -c 'cd docs-site && { [ -d node_modules ] || npm ci --ignore-scripts; } && npm run build'
+        # scripts/docs-build.sh owns the install fallback: `npm ci` only in the main checkout or
+        # CI, a link to the shared node_modules in a linked worktree (never an install there).
+        entry: scripts/docs-build.sh
         language: system
         files: ^docs-site/(docs|blog|src|static)/|^docs-site/(docusaurus\.config\.ts|sidebars\.ts|package\.json)$
         pass_filenames: false

@@ -6,6 +6,17 @@ fmt|clippy|test|doc|deny`, run by the `engine-*` pre-commit hooks and by
 `.github/workflows/engine.yml`. Build output goes outside the tree, for example
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`, and `cargo clean` removes it.
 
+## The FFmpeg the tests run against
+
+The media tests make their fixtures with `-f lavfi`, which the image's FFmpeg (the `engine`
+profile of `backend/docker/ffmpeg.sh`) does not have. They run against its `test` profile: the
+same pinned release and configure flags plus the lavfi device and the few encoders, muxers and
+filters the fixtures name (never shipped). `scripts/engine-test-ffmpeg.sh` builds it through the
+image's own FFmpeg stage, once per version of `ffmpeg.sh`, and prints its path;
+`scripts/engine-cargo-hook.sh test` and CI export that as `OT_ENGINE_TEST_FFMPEG`. Running a
+single test by hand: `OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)" cargo test ...`.
+The host's own ffmpeg is never used.
+
 ## Which GPU the engine opens
 
 On this host CUDA's device order differs from nvidia-smi's: CUDA defaults to

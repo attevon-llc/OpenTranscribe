@@ -44705,6 +44705,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "The reader's policy masks the audio (code audio_masked)."
+          },
           "422": {
             "content": {
               "application/json": {

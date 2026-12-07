@@ -411,6 +411,9 @@ REVEAL_WIDENER_SITES: dict[str, str] = {
     "api/endpoints/files/media_delivery.py::prepare_download": (
         "owner-only reveal in multi mode, admin reveal only in single mode; masked audio download: same rule as the detail view through masked_media_delivery.masked_download_for, and export_locked removes every reveal"
     ),
+    "api/endpoints/files/playback.py::open_playback_session": (
+        "owner-only reveal in multi mode, admin reveal only in single mode; playback session: asks no reveal (reveal_requested=False) and refuses a reader whose policy masks the audio, before playback delivery"
+    ),
     "api/endpoints/files/single_file.py::get_media_file_stream_url": (
         "owner-only reveal in multi mode, admin reveal only in single mode; stream URL: same rule as the detail view through masked_media_delivery.masked_media_offer, decided before playback delivery"
     ),

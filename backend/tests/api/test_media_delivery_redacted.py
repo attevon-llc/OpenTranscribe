@@ -75,7 +75,7 @@ HLS_OF_THE_ORIGINAL = "https://engine.invalid/hls/original/main.m3u8"
 
 @pytest.fixture
 def delivery_spy(monkeypatch):
-    """Playback delivery as both routes import it: every call hands out the ORIGINAL over HLS.
+    """Playback delivery as every route imports it: every call hands out the ORIGINAL over HLS.
 
     The masked audio is decided before delivery; if a route ever asked delivery first, a masked
     reader would get this URL (an on-demand HLS session of the unmasked original).
@@ -93,7 +93,11 @@ def delivery_spy(monkeypatch):
             expires_in=kw["ttl_seconds"],
         )
 
-    for module in ("app.api.endpoints.files.single_file", "app.api.endpoints.speaker_clusters"):
+    for module in (
+        "app.api.endpoints.files.single_file",
+        "app.api.endpoints.speaker_clusters",
+        "app.api.endpoints.files.playback",
+    ):
         monkeypatch.setattr(f"{module}.resolve_delivery", _resolve)
     return calls
 
@@ -276,3 +280,40 @@ def test_a_masked_copy_still_rendering_never_falls_back_to_playback_delivery(
     preview = _preview(client, user_token_headers, db_session, media_file).json()
     assert preview["audio_redaction"] == "preparing" and preview["media_url"] is None
     assert delivery_spy == []
+
+
+def _open_session(client, headers, media_file):
+    return client.post(
+        f"/api/files/{media_file.uuid}/playback-session",
+        json={"reason": "client_codec"},
+        headers=headers,
+    )
+
+
+def test_a_reader_who_did_not_opt_in_can_open_a_playback_session(
+    client, user_token_headers, normal_user, db_session, delivery_spy
+):
+    """The control for the test below: an unmasked reader reaches playback delivery."""
+    media_file = _file(db_session, normal_user)
+    response = _open_session(client, user_token_headers, media_file)
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert response.json()["url"] == HLS_OF_THE_ORIGINAL
+    assert delivery_spy == [media_file.id]
+
+
+@pytest.mark.parametrize("cached", [True, False], ids=["copy ready", "copy rendering"])
+def test_a_masked_reader_cannot_open_a_playback_session_of_the_original(
+    client, user_token_headers, normal_user, db_session, delivery_spy, _storage, cached, request
+):
+    """POST /playback-session would hand out an HLS session of the UNMASKED original."""
+    if not cached:
+        request.getfixturevalue("dispatched")
+        request.getfixturevalue("no_redis_guard")
+    media_file = _file(db_session, normal_user)
+    _opt_in(db_session, normal_user)
+    _storage["cached"] = cached
+    response = _open_session(client, user_token_headers, media_file)
+    assert response.status_code == status.HTTP_409_CONFLICT, response.text
+    assert response.json()["detail"]["code"] == "audio_masked"
+    assert HLS_OF_THE_ORIGINAL not in response.text
+    assert delivery_spy == [], "a masked reader must never reach playback delivery"

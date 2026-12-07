@@ -35479,6 +35479,13 @@ export interface operations {
                     "application/json": components["schemas"]["PlaybackSessionResponse"];
                 };
             };
+            /** @description The reader's policy masks the audio (code audio_masked). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {

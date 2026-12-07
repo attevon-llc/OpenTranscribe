@@ -33,6 +33,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
+from app.api.masked_media_delivery import OfferKind
+from app.api.masked_media_delivery import masked_media_offer
 from app.auth.audit_events import AuditEventType
 from app.core.config import settings
 from app.db.base import get_db
@@ -59,6 +61,12 @@ RETRY_AFTER_SECONDS = "2"
 _PASSED_HEADERS = ("content-type", "content-length", "content-range", "accept-ranges")
 _RANGE = re.compile(r"^bytes=\d*-\d*$")
 _BUSY_DETAIL = {"code": "playback_busy", "message": "Playback is busy; retry shortly."}
+#: A reader whose redaction policy masks the audio plays the masked copy from ``/stream-url``; a
+#: session would stream the unmasked original.
+_MASKED_DETAIL = {
+    "code": "audio_masked",
+    "message": "The audio of this file is masked for you; play it from its stream URL.",
+}
 
 
 def _not_found() -> JSONResponse:
@@ -76,7 +84,10 @@ def _retry(code: str, message: str) -> JSONResponse:
 @router.post(
     "/{file_uuid}/playback-session",
     response_model=PlaybackSessionResponse,
-    responses={503: {"description": "The engine is at its session limit (code playback_busy)."}},
+    responses={
+        409: {"description": "The reader's policy masks the audio (code audio_masked)."},
+        503: {"description": "The engine is at its session limit (code playback_busy)."},
+    },
 )
 def open_playback_session(
     file_uuid: str,
@@ -92,6 +103,20 @@ def open_playback_session(
     )
     if not db_file.storage_path:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Video not found for this file")
+    # The audio mask is decided before playback delivery, as /stream-url and the speaker preview
+    # do: an HLS session of the original would carry the audio the policy masks.
+    offer = masked_media_offer(
+        db,
+        db_file,
+        current_user,
+        organization_id=ctx.org_id,
+        under_grant=ctx.bypass.under_grant,
+        admin_reveal_allowed=ctx.bypass.admin_reveal_allowed,
+        reveal_requested=False,
+        for_download=False,
+    )
+    if offer.kind is not OfferKind.ORIGINAL:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=_MASKED_DETAIL)
     record_file_event(
         db,
         request,

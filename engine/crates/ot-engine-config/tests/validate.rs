@@ -441,6 +441,17 @@ fn parakeet_scriptrs_defaults_are_scriptrs_own_and_rows_must_hold_max_batch() {
     assert!(err.contains("models.parakeet-tdt-0_6b-v3.slices"), "{err}");
 }
 
+/// GPUM, 2026-12-06: the default `/models` is the read-only models root, so every start logged
+/// "the tuned GEMM algorithms were not saved" and planned its products again. The tune belongs on
+/// the volume the engine writes and keeps: the spool's.
+#[test]
+fn the_gemm_tune_defaults_to_the_writable_spool_volume_not_the_models_root() {
+    let c = check_file(operator("").path()).unwrap().config;
+    let tune = &c.models.whisper_large_v3_turbo.native.tune_volume;
+    assert_ne!(tune, "/models");
+    assert_eq!(tune, &c.scratch.spool_dir);
+}
+
 /// A.3 moved the 5270 MB of the retired Python worker out of the gate card's profile: the engine
 /// takes what other processes hold from NVML, so a declared reservation would count it twice.
 #[test]

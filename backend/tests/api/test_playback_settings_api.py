@@ -24,6 +24,7 @@ def test_an_admin_reads_the_coded_defaults(client, admin_token_headers):
         "video_transcode": "auto",
         "max_height": 720,
         "video_encoder": "auto",
+        "storage_mode": "on_demand",
     }
 
 
@@ -33,8 +34,18 @@ def test_a_partial_update_changes_only_what_it_names_and_persists(
     first = client.put(_URL, json={"max_height": 480}, headers=admin_token_headers)
     second = client.put(_URL, json={"video_transcode": "off"}, headers=admin_token_headers)
 
-    assert first.json() == {"video_transcode": "auto", "max_height": 480, "video_encoder": "auto"}
-    assert second.json() == {"video_transcode": "off", "max_height": 480, "video_encoder": "auto"}
+    assert first.json() == {
+        "video_transcode": "auto",
+        "max_height": 480,
+        "video_encoder": "auto",
+        "storage_mode": "on_demand",
+    }
+    assert second.json() == {
+        "video_transcode": "off",
+        "max_height": 480,
+        "video_encoder": "auto",
+        "storage_mode": "on_demand",
+    }
     stored = playback_settings.get_settings(db_session)
     assert (stored.video_transcode, stored.max_height) == ("off", 480)
     assert client.get(_URL, headers=admin_token_headers).json() == second.json()
@@ -48,6 +59,7 @@ def test_a_partial_update_changes_only_what_it_names_and_persists(
         {"video_transcode": "always"},
         {"max_height": 0},
         {"video_encoder": "gpu"},
+        {"storage_mode": "forever"},
     ],
 )
 def test_a_value_outside_the_allowed_set_is_a_422_and_changes_nothing(
@@ -60,6 +72,7 @@ def test_a_value_outside_the_allowed_set_is_a_422_and_changes_nothing(
         "video_transcode": "auto",
         "max_height": 720,
         "video_encoder": "auto",
+        "storage_mode": "on_demand",
     }
 
 
@@ -94,3 +107,17 @@ def test_the_encoder_choice_persists_and_a_stored_junk_value_reads_as_auto(
     system_settings_service.set_setting(db_session, playback_settings.KEY_VIDEO_ENCODER, "nvidia")
     db_session.commit()
     assert playback_settings.get_settings(db_session).video_encoder == "auto"
+
+
+def test_the_storage_mode_persists_and_a_stored_junk_value_reads_as_on_demand(
+    client, admin_token_headers, db_session
+):
+    saved = client.put(_URL, json={"storage_mode": "pre_render"}, headers=admin_token_headers)
+    assert saved.json()["storage_mode"] == "pre_render"
+    assert playback_settings.get_settings(db_session).storage_mode == "pre_render"
+
+    system_settings_service.set_setting(db_session, playback_settings.KEY_STORAGE_MODE, "forever")
+    db_session.commit()
+    assert playback_settings.get_settings(db_session).storage_mode == "on_demand"
+    with pytest.raises(ValueError, match="storage_mode"):
+        playback_settings.update_settings(db_session, storage_mode="forever")

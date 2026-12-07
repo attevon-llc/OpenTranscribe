@@ -174,7 +174,7 @@ tasks should stay thin and call in here.
   on the engine (`engine_client/playback.py`); `api/endpoints/files/playback.py` proxies them behind an HMAC
   path token (`tokens.py`) and one indexed SELECT per request, with one uniform 404. No engine, or an old
   one, means `playback: "unavailable"` and the original. `playback_path` stays a third media object (the
-  `pre_render` playlist, follow-up): purge, takedown tag/untag and the quarantine backfill handle it. Delete,
+  `pre_render` playlist `<storage_path>.hls/main.m3u8`, deleted only by `pre_render_storage.delete_playback_artifact`, whole prefix): purge, takedown tag/untag and the quarantine backfill handle it. Delete,
   erasure, takedown and a track change queue `media.purge_playback_cache` (`purge_service.queue_purge`);
   `tasks/playback_migration.py` retires old `.playback.m4a` objects (once the engine serves playback).
 - **Hugging Face access token** — `huggingface_token.py` is the ONLY reader of the token and

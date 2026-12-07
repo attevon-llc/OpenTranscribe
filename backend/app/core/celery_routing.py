@@ -78,6 +78,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "media.purge_playback_cache": {"queue": CeleryQueues.CPU},
     "media.retire_legacy_playback_renditions": {"queue": CeleryQueues.CPU},
     "media.backfill_playback_profiles": {"queue": CeleryQueues.CPU},
+    "media.pre_render_playback": {"queue": CeleryQueues.CPU},
+    "media.backfill_pre_render_playback": {"queue": CeleryQueues.CPU},
     "analytics.analyze_transcript": {"queue": CeleryQueues.CPU},
     "detect_speaker_attributes": {"queue": CeleryQueues.CPU},
     "migrate_speaker_attributes": {"queue": CeleryQueues.CPU},

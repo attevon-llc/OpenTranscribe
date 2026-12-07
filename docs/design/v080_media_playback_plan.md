@@ -349,6 +349,21 @@ test, rather than hand-writing the whole playlist.
      silently.
   5. NVENC argv: `-c:v h264_nvenc -preset p4 -tune ll -rc vbr -cq 26 -g <seg·fps> -keyint_min <seg·fps> -strict_gop 1 -no-scenecut 1 -forced-idr 1` (Jellyfin sets GOP, not `force_key_frames`, for NVENC). The encoder goes into `rkey`.
 
+- **GPU first, CPU per session (PB-X2, PB-X3).** `ot-engine-playback/src/pipeline.rs` chooses the
+  pipeline once per session (module docs hold the table). Two refusals happen before the job starts:
+  a codec or pixel format NVDEC lacks, and a picture outside NVDEC's size range for its codec
+  (`Fallback::NvdecLimits`; NVIDIA's NVDEC Video Decoder API Programming Guide, "NVDEC Capabilities":
+  H.264 48x16 to 4096x4096, HEVC 144x144 to 8192x8192, VP9 and AV1 128x128 to 8192x8192; the probe now
+  reports the size, and an unknown size is not trusted to NVDEC). A job that fails after it started (an
+  NVDEC refusal the table missed, an NVENC session that dies) re-runs on the CPU pipeline:
+  `Playback::produce` and `render_status` call `fall_back`, which counts `Fallback::GpuJobFailed`,
+  deletes the failed rendition's directory (a pipeline is part of the cache key, so GPU output is never
+  served as CPU output), and marks the file so its next sessions go straight to the CPU. A child that
+  exits non-zero now ends its stdout with an I/O error (`ot-engine-playback/src/child.rs`), which is
+  what makes a child that dies at start visible at all. Known edge: a viewer who already holds the GPU
+  rendition's init segment gets CPU segments under a new init; the player's media-error path
+  (`reason=media_error`) opens a fresh session, which starts on the CPU.
+
 ---
 
 ## 6. Settings (DB-backed `SystemSettings`, admin UI)
@@ -373,6 +388,17 @@ to `<storage_path>.hls/`, and sets `playback_path = <storage_path>.hls/main.m3u8
 serves those objects from storage instead of the engine. There is one format, one argv and one player
 path, with no second encoder. File cleanup deletes the prefix. No per-object revocation tags are
 needed, because segments are never presigned to the browser.
+
+As built (PB-PRE): `playback.storage_mode` is in `services/playback/settings.py` with its coded default
+in `core/constants.py`; `media.pre_render_playback` (CPU queue, `CPUPriority.MAINTENANCE`) does one step
+of `pre_render_service.advance` per run and retries itself every 15 s while the engine renders (at most
+960 times), because asking `GET /v1/playback/renders/{sid}` is what drives the engine's job. The finished
+render is read back through the session routes and stored under `<storage_path>.hls/`, playlist last,
+and `playback_path` is set only then. `POST /api/admin/playback/pre-render` queues
+`media.backfill_pre_render_playback` (id-cursor pages, idempotent); a new file is queued when its
+profile is stored. Every deleter of `playback_path` goes through
+`pre_render_storage.delete_playback_artifact`, which removes the whole prefix. Serving the stored
+objects from the proxy instead of the engine is not built yet (the engine cache still serves).
 
 ---
 

@@ -336,6 +336,23 @@ def delete_file(object_name: str) -> RemovalResult:
         raise storage_failure("deleting a file", e) from e
 
 
+def delete_prefix(prefix: str) -> RemovalResult:
+    """Delete every object under ``prefix`` (a directory-like key ending in ``/``), all versions.
+
+    Same guarantees and errors as :func:`delete_file`.
+    """
+    from app.services.storage_versions import StorageDeleteIncompleteError
+    from app.services.storage_versions import remove_completely
+
+    try:
+        return remove_completely(minio_client, settings.MEDIA_BUCKET_NAME, prefix=prefix)
+    except StorageDeleteIncompleteError as e:
+        logger.error("Delete left object versions behind: %s", e)
+        raise StorageError("Error deleting files: some object versions remain") from e
+    except STORAGE_UNAVAILABLE_ERRORS as e:
+        raise storage_failure("deleting files", e) from e
+
+
 def set_object_legal_hold(object_name: str, hold: bool) -> bool:
     """Set (or clear) an S3/MinIO object legal-hold — best-effort.
 

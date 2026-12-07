@@ -23,6 +23,7 @@ from app.services.scheduled_job_settings import session_scope
 KEY_VIDEO_TRANSCODE = "playback.video_transcode"
 KEY_MAX_HEIGHT = "playback.max_height"
 KEY_VIDEO_ENCODER = "playback.video_encoder"
+KEY_STORAGE_MODE = "playback.storage_mode"
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class PlaybackSettings:
     video_transcode: VideoTranscode
     max_height: int
     video_encoder: str
+    storage_mode: str
 
 
 def _video_transcode(raw: str | None) -> VideoTranscode:
@@ -50,6 +52,15 @@ def _video_encoder(raw: str | None) -> str:
     )
 
 
+def _storage_mode(raw: str | None) -> str:
+    value = (raw or "").strip().lower()
+    return (
+        value
+        if value in constants.PLAYBACK_STORAGE_MODES
+        else constants.DEFAULT_PLAYBACK_STORAGE_MODE
+    )
+
+
 def _max_height(vals: dict[str, str | None]) -> int:
     height = int_value(vals, KEY_MAX_HEIGHT, constants.DEFAULT_PLAYBACK_MAX_HEIGHT)
     return (
@@ -63,12 +74,13 @@ def get_settings(db: Session | None = None) -> PlaybackSettings:
     """The playback settings (one SELECT); an unrecognised stored value reads as the default."""
     with session_scope(db) as s:
         vals = system_settings_service.get_settings_map(
-            s, [KEY_VIDEO_TRANSCODE, KEY_MAX_HEIGHT, KEY_VIDEO_ENCODER]
+            s, [KEY_VIDEO_TRANSCODE, KEY_MAX_HEIGHT, KEY_VIDEO_ENCODER, KEY_STORAGE_MODE]
         )
     return PlaybackSettings(
         video_transcode=_video_transcode(vals.get(KEY_VIDEO_TRANSCODE)),
         max_height=_max_height(vals),
         video_encoder=_video_encoder(vals.get(KEY_VIDEO_ENCODER)),
+        storage_mode=_storage_mode(vals.get(KEY_STORAGE_MODE)),
     )
 
 
@@ -78,12 +90,13 @@ def update_settings(
     video_transcode: str | None = None,
     max_height: int | None = None,
     video_encoder: str | None = None,
+    storage_mode: str | None = None,
 ) -> PlaybackSettings:
     """Persist the given settings and return the effective set.
 
     Raises:
         ValueError: A value is not one of ``PLAYBACK_VIDEO_TRANSCODE_MODES`` /
-            ``PLAYBACK_MAX_HEIGHTS`` / ``PLAYBACK_VIDEO_ENCODERS``.
+            ``PLAYBACK_MAX_HEIGHTS`` / ``PLAYBACK_VIDEO_ENCODERS`` / ``PLAYBACK_STORAGE_MODES``.
     """
     if video_transcode is not None:
         if video_transcode not in constants.PLAYBACK_VIDEO_TRANSCODE_MODES:
@@ -110,5 +123,14 @@ def update_settings(
             KEY_VIDEO_ENCODER,
             video_encoder,
             "Playback video encoder: auto (NVENC while a hardware session is free) or cpu",
+        )
+    if storage_mode is not None:
+        if storage_mode not in constants.PLAYBACK_STORAGE_MODES:
+            raise ValueError(f"storage_mode must be one of {constants.PLAYBACK_STORAGE_MODES}")
+        system_settings_service.set_setting(
+            db,
+            KEY_STORAGE_MODE,
+            storage_mode,
+            "Playback storage: on_demand (render when watched) or pre_render (render once, keep)",
         )
     return get_settings(db)

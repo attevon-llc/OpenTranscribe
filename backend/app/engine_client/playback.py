@@ -99,18 +99,10 @@ def playback_available() -> bool:
         return False
 
 
-def register_session(session_id: str, spec: SessionSpec) -> None:
-    """Register (or re-register: it is idempotent per ``session_id``) a playback session.
-
-    Raises:
-        PlaybackBusyError: The engine is at its session limit.
-        PlaybackUnavailableError: The engine is unreachable or refused the request.
-    """
+def _put(path: str, spec: SessionSpec) -> None:
     try:
         with _control_client() as client:
-            response = client.put(
-                _url(f"sessions/{session_id}"), json=spec.body(), headers=_headers()
-            )
+            response = client.put(_url(path), json=spec.body(), headers=_headers())
     except httpx.HTTPError as exc:
         raise PlaybackUnavailableError(
             f"engine playback unreachable: {type(exc).__name__}"
@@ -121,6 +113,91 @@ def register_session(session_id: str, spec: SessionSpec) -> None:
         raise PlaybackUnavailableError(
             f"engine refused a playback session ({response.status_code})"
         )
+
+
+def register_session(session_id: str, spec: SessionSpec) -> None:
+    """Register (or re-register: it is idempotent per ``session_id``) a playback session.
+
+    Raises:
+        PlaybackBusyError: The engine is at its session limit.
+        PlaybackUnavailableError: The engine is unreachable or refused the request.
+    """
+    _put(f"sessions/{session_id}", spec)
+
+
+def register_render(session_id: str, spec: SessionSpec) -> None:
+    """Register (idempotently) a pre-render: the same body, the whole rendition written unthrottled.
+
+    Raises:
+        PlaybackBusyError: The engine is at its session limit.
+        PlaybackUnavailableError: The engine is unreachable or refused the request.
+    """
+    _put(f"renders/{session_id}", spec)
+
+
+@dataclass(frozen=True)
+class RenderProgress:
+    """``GET /v1/playback/renders/{sid}``: ``state`` is preparing, waiting, rendering, done or failed."""
+
+    state: str
+    done: int = 0
+    total: int = 0
+
+
+def render_progress(session_id: str) -> RenderProgress:
+    """How far a pre-render is; asking is what drives the engine's job.
+
+    Raises:
+        PlaybackUnavailableError: The engine is unreachable, or forgot the render (it restarted).
+    """
+    try:
+        with _control_client() as client:
+            response = client.get(_url(f"renders/{session_id}"), headers=_headers())
+    except httpx.HTTPError as exc:
+        raise PlaybackUnavailableError(
+            f"engine playback unreachable: {type(exc).__name__}"
+        ) from exc
+    if response.status_code != httpx.codes.OK:
+        raise PlaybackUnavailableError(f"engine render status failed ({response.status_code})")
+    body = response.json()
+    return RenderProgress(
+        state=str(body.get("state", "failed")),
+        done=int(body.get("done", 0)),
+        total=int(body.get("total", 0)),
+    )
+
+
+def read_rendered(session_id: str, path: str) -> bytes:
+    """One finished render object (``main.m3u8``, ``init.mp4`` or ``seg/<n>.m4s``), whole.
+
+    A segment is bounded by the engine's ``max_segment_bytes``, so reading one into memory is
+    bounded too.
+
+    Raises:
+        PlaybackUnavailableError: The engine did not answer 200.
+    """
+    try:
+        with _control_client() as client:
+            response = client.get(_url(f"sessions/{session_id}/{path}"), headers=_headers())
+    except httpx.HTTPError as exc:
+        raise PlaybackUnavailableError(
+            f"engine playback unreachable: {type(exc).__name__}"
+        ) from exc
+    if response.status_code != httpx.codes.OK:
+        raise PlaybackUnavailableError(f"engine render object failed ({response.status_code})")
+    return response.content
+
+
+def close_session(session_id: str) -> None:
+    """End a session's job (``DELETE /v1/playback/sessions/{sid}``); the engine's cache stays.
+
+    Best effort: an unreachable engine already forgot it.
+    """
+    try:
+        with _control_client() as client:
+            client.delete(_url(f"sessions/{session_id}"), headers=_headers())
+    except (httpx.HTTPError, PlaybackUnavailableError):
+        logger.info("Could not close render session %s", session_id)
 
 
 def purge_file(file_uuid: str) -> None:

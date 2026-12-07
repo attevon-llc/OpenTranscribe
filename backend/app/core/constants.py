@@ -144,6 +144,20 @@ DEFAULT_PLAYBACK_MAX_HEIGHT = 720
 #: neither.
 PLAYBACK_VIDEO_ENCODERS = ("auto", "cpu")
 DEFAULT_PLAYBACK_VIDEO_ENCODER = "auto"
+#: ``playback.storage_mode``: ``on_demand`` renders segments when a viewer asks and keeps them in the
+#: engine's bounded cache; ``pre_render`` also renders every file that needs it once, in the
+#: background, and stores the HLS objects beside the original (``<storage_path>.hls/``).
+PLAYBACK_STORAGE_MODES = ("on_demand", "pre_render")
+DEFAULT_PLAYBACK_STORAGE_MODE = "on_demand"
+#: Object-key prefix of a stored pre-render and the playlist ``media_file.playback_path`` names.
+PLAYBACK_PRE_RENDER_SUFFIX = ".hls"
+PLAYBACK_PRE_RENDER_PLAYLIST = "main.m3u8"
+#: A pre-render waits on the engine in Celery retries, not in a sleeping worker: one poll every
+#: ``..._POLL_SECONDS``, at most ``..._MAX_POLLS`` times (4 hours) before the file is given up on.
+PLAYBACK_PRE_RENDER_POLL_SECONDS = 15
+PLAYBACK_PRE_RENDER_MAX_POLLS = 960
+#: Files the admin backfill visits per batch.
+PLAYBACK_PRE_RENDER_BACKFILL_BATCH = 100
 #: Segment length the engine cuts (``[playback] segment_seconds``, default 6). The backend only uses
 #: it to bound a ``seg/<n>`` request before forwarding; the engine's own count is exact.
 PLAYBACK_SEGMENT_SECONDS = 6

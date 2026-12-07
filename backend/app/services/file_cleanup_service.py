@@ -70,6 +70,7 @@ def delete_file_storage_artifacts(
         original was deleted" it used to. The per-artifact detail is logged.
     """
     from app.services.minio_service import delete_file
+    from app.services.playback.pre_render_storage import delete_playback_artifact
 
     all_deleted = True
     for path_key in ("storage_path", "thumbnail_path", "playback_path"):
@@ -77,7 +78,11 @@ def delete_file_storage_artifacts(
         if not path:
             continue
         try:
-            removed = delete_file(str(path))
+            removed = (
+                delete_playback_artifact(str(path))
+                if path_key == "playback_path"
+                else delete_file(str(path))
+            )
             logger.info(f"Deleted MinIO object {path}")
             if getattr(removed, "unverified", False) and unverified is not None:
                 unverified.append(path_key)

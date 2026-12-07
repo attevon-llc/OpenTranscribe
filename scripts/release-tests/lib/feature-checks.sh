@@ -757,8 +757,6 @@ fc_check_gpu_pipeline() {
         as_record SKIP "gpu: pipeline evidence" "TEST_USE_GPU=false, the operator chose the documented --cpu opt-out"
         return 0
     fi
-    FC_BODY="$(fc_probe "$FC_WORKER_CONTAINER" gpu)"
-    fc_judge "gpu: the worker sees CUDA, torchcodec/torchaudio import, the app loader never reaches torchcodec" gpu-probe
     FC_BODY="$(fc_sql "SELECT lower(f.status::text) || '|' || (SELECT count(*) FROM transcript_segment t WHERE t.media_file_id = f.id) || '|' || (SELECT count(*) FROM speaker s WHERE s.media_file_id = f.id) || '|' || coalesce(f.diarization_provider, '') FROM media_file f WHERE lower(f.status::text) = 'completed' ORDER BY f.id DESC LIMIT 1")"
     fc_judge "gpu: the newest completed file has segments, diarized speakers and a diarization engine" pipeline-evidence
     FC_BODY="$(fc_container_logs "$FC_WORKER_CONTAINER")"

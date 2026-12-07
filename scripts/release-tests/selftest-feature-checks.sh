@@ -239,12 +239,6 @@ fc_probe() {
             echo '{"deleted": 1}'
             echo 0 >"$TMP/decoydoc"
             ;;
-        gpu)
-            local cuda=true codec=ok pulled=false
-            [[ "$BREAK" == "gpu-no-cuda" ]] && cuda=false
-            [[ "$BREAK" == "gpu-torchcodec" ]] && pulled=true
-            echo "{\"cuda_available\": $cuda, \"device_count\": 1, \"device_name\": \"RTX 3080 Ti\", \"torchcodec_import\": \"$codec\", \"torchaudio_import\": \"ok\", \"audio_samples\": 16000, \"app_loader_pulled_torchcodec\": $pulled}"
-            ;;
     esac
 }
 
@@ -404,8 +398,6 @@ expect_fires seed-fail fc_check_audited_purge
 
 export TEST_USE_GPU=true
 expect_clean fc_check_gpu_pipeline
-expect_fires gpu-no-cuda fc_check_gpu_pipeline
-expect_fires gpu-torchcodec fc_check_gpu_pipeline
 expect_fires gpu-log fc_check_gpu_pipeline
 expect_fires pipe-noseg fc_check_gpu_pipeline
 

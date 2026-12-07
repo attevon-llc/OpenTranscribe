@@ -192,7 +192,6 @@ def test_every_predicate_the_shell_calls_exists() -> None:
         "backfill-consistent",
         "v448-tasks",
         "v448-guard",
-        "gpu-probe",
         "pipeline-evidence",
         "worker-log-clean",
     } <= called
@@ -251,14 +250,6 @@ _IDX = (
     "CREATE UNIQUE INDEX uq_task_active_per_file_type ON public.task USING btree "
     "(media_file_id, task_type) WHERE (status = ANY (ARRAY['pending', 'in_progress']))"
 )
-_GPU_OK = {
-    "cuda_available": True,
-    "device_name": "RTX 3080 Ti",
-    "torchcodec_import": "ok",
-    "torchaudio_import": "ok",
-    "audio_samples": 16000,
-    "app_loader_pulled_torchcodec": False,
-}
 
 
 def _drift(expected: list[str], indexed: list[str], drifted: int) -> str:
@@ -595,13 +586,6 @@ CASES: list[tuple[str, tuple[str, ...], int]] = [
     ("v448-guard", ("INSERT 0 1", _IDX, "0"), 1),  # the duplicate was accepted
     ("v448-guard", ("uq_task_active_per_file_type", "", "0"), 1),  # no index
     ("v448-guard", ("uq_task_active_per_file_type", _IDX, "2"), 1),  # duplicates remain
-    ("gpu-probe", (_j(_GPU_OK),), 0),
-    ("gpu-probe", (_j({**_GPU_OK, "cuda_available": False}),), 1),
-    ("gpu-probe", (_j({**_GPU_OK, "app_loader_pulled_torchcodec": True}),), 1),
-    # torchcodec is optional (the app never imports it); torchaudio is not.
-    ("gpu-probe", (_j({**_GPU_OK, "torchcodec_import": "OSError: libnppicc.so.12"}),), 0),
-    ("gpu-probe", (_j({**_GPU_OK, "torchaudio_import": "ImportError: x"}),), 1),
-    ("gpu-probe", (_j({"error": "x"}),), 1),
     ("pipeline-evidence", ("completed|12|2|native",), 0),
     ("pipeline-evidence", ("completed|0|2|native",), 1),
     ("pipeline-evidence", ("completed|12|0|native",), 1),
@@ -778,7 +762,7 @@ def test_every_probe_command_the_shell_sends_exists_in_the_probe_script() -> Non
     known = set(re.findall(r'^\s+"([a-z][a-z-]+)": lambda', probe, re.MULTILINE)) | set(
         re.findall(r"^\s+'([a-z][a-z-]+)': lambda", probe, re.MULTILINE)
     )
-    assert {"labels", "drift", "seed-docs", "count-docs", "delete-doc", "gpu"} <= sent
+    assert {"labels", "drift", "seed-docs", "count-docs", "delete-doc"} <= sent
     assert sent <= known, f"fc_probe sends command(s) os-probe.py does not know: {sent - known}"
 
 

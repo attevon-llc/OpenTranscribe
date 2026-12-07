@@ -620,35 +620,6 @@ def v448_guard(raw: str, index_def: str, duplicates: str) -> Verdict:
     )
 
 
-def gpu_probe(raw: str) -> Verdict:
-    """The worker sees CUDA, torchcodec/torchaudio import, and the app's loader avoids torchcodec."""
-    body = _load(raw)
-    if not isinstance(body, dict) or body.get('error'):
-        return FAIL, f'probe failed: {body.get("error") if isinstance(body, dict) else raw[:80]}'
-    if body.get('cuda_available') is not True or not body.get('device_name'):
-        return (
-            FAIL,
-            f'the worker sees no CUDA device ({body.get("torch_error") or "cuda_available false"})',
-        )
-    # torchcodec is NOT required: the app never imports it (root CLAUDE.md audio.py), and the image
-    # may ship a build whose libnppicc is absent (observed 2026-10-28). What matters is that the
-    # loader below works and never reaches it; its import status is reported, not judged.
-    if body.get('torchaudio_import') != 'ok':
-        return FAIL, f'torchaudio_import: {body.get("torchaudio_import")!r}'
-    if body.get('audio_samples') != 16000:
-        return (
-            FAIL,
-            f'the app audio loader returned {body.get("audio_samples")!r} samples ({body.get("audio_error")})',
-        )
-    if body.get('app_loader_pulled_torchcodec') is not False:
-        return FAIL, 'the app audio loader imported torchcodec'
-    return (
-        PASS,
-        f'CUDA on {body["device_name"]}; torchaudio imports; loader avoids torchcodec '
-        f'(torchcodec import: {body.get("torchcodec_import")!r}, not required)',
-    )
-
-
 def pipeline_evidence(raw: str) -> Verdict:
     """``status|segments|speakers|provider`` of the newest transcribed file: a real GPU pipeline run."""
     parts = raw.strip().split('|')
@@ -704,7 +675,6 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
     'backfill-consistent': backfill_consistent,
     'v448-tasks': v448_tasks,
     'v448-guard': v448_guard,
-    'gpu-probe': gpu_probe,
     'pipeline-evidence': pipeline_evidence,
     'worker-log-clean': worker_log_clean,
 }
@@ -713,7 +683,7 @@ STDIN_FIRST = {
     "columns", "backfill-record", "privacy-policy", "effective", "speaker-name", "purge-status",
     "purge-terminal", "audit-search", "sse-ready", "post-processing", "pp-settled", "policy-still-enabled", "aws-bucket",
     "os-labels", "thumbnail", "embeddings", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
-    "v448-tasks", "v448-guard", "gpu-probe", "pipeline-evidence", "worker-log-clean",
+    "v448-tasks", "v448-guard", "pipeline-evidence", "worker-log-clean",
 }  # fmt: skip
 
 

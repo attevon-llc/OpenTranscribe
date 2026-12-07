@@ -205,7 +205,7 @@ def test_watch_import_dedups_against_existing_media_only_in_tenant(
 
     with patch.object(processing, "_finalize_media_ingest", return_value=row) as finalize:
         result = processing.ingest_prepared_file(
-            w.db, source, str(audio), filename="rec.wav", row=row, size=audio.stat().st_size
+            w.db, source, str(audio), filename="rec.wav", row=row
         )
 
     if deduped:
@@ -237,7 +237,7 @@ def test_watch_import_dedups_against_other_sources_only_in_tenant(
 
     with patch.object(processing, "_finalize_media_ingest", return_value=row) as finalize:
         result = processing.ingest_prepared_file(
-            w.db, source, str(audio), filename="rec.wav", row=row, size=audio.stat().st_size
+            w.db, source, str(audio), filename="rec.wav", row=row
         )
 
     if deduped:
@@ -258,7 +258,7 @@ def test_watch_import_is_refused_and_source_disabled_after_owner_leaves_org(worl
 
     with patch.object(processing, "_finalize_media_ingest", return_value=row) as finalize:
         result = processing.ingest_prepared_file(
-            w.db, source, str(audio), filename="rec.wav", row=row, size=audio.stat().st_size
+            w.db, source, str(audio), filename="rec.wav", row=row
         )
 
     finalize.assert_not_called()

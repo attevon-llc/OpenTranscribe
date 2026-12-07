@@ -21,13 +21,15 @@ use ot_engine_config::{EngineConfig, LiveConfig};
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
 use ot_engine_live::control::{ControlError, LiveControl, SessionEnd};
-use ot_engine_live::parts::LiveParts;
+use ot_engine_live::parts::{IdentityMatcher, LiveParts};
 use ot_engine_live::persist::LiveArchive;
 use ot_engine_live::protocol::LiveEngineKind;
 use ot_engine_live::revoke::{self, Revocations};
 use ot_engine_live::segments::FinalSegment;
 use ot_engine_live::service::{LiveService, LiveSettings};
 use ot_engine_live::slots::SlotTable;
+use ot_engine_live::voiceprint::source::ModelPin;
+use ot_engine_live::voiceprint::sync::IndexSync;
 use ot_engine_proto::v1 as pb;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -54,9 +56,14 @@ const CONTROL_CONNECT: Duration = Duration::from_secs(2);
 /// engines (L4-B1, L4-B2 in [`crate::live_asr`]), the diarizer (L4-C), the matcher (L4-G). The
 /// archive is mounted only when `[live.archive]` names a store; without one, or when the store
 /// cannot be built, sessions run with no archive and `SessionEnded` says so.
-fn parts(config: &EngineConfig, asr: LiveAsrDeps<'_>) -> LiveParts {
+fn parts(
+    config: &EngineConfig,
+    asr: LiveAsrDeps<'_>,
+    ident: Option<Arc<dyn IdentityMatcher>>,
+) -> LiveParts {
     LiveParts {
         asr: crate::live_asr::engines(config, asr),
+        ident,
         archive: archive(&config.live),
         ..LiveParts::default()
     }
@@ -93,6 +100,9 @@ pub(crate) struct LiveMount {
     pub(crate) router: axum::Router,
     redis: redis::Client,
     cap: Option<Arc<CardCap>>,
+    /// Keeps the voiceprint indexes true to the API; `None` when no diarization model is loaded
+    /// (without its embedding space there is nothing to match against).
+    voiceprints: Option<Arc<IndexSync>>,
 }
 
 /// What a live mount reads from the rest of the server.
@@ -106,6 +116,9 @@ pub(crate) struct LiveDeps<'a> {
     /// The `jti` store a registration supplied ([`crate::routes::Components::live_jti`]); `None`
     /// is Redis at `live.redis_url`.
     pub(crate) jti: Option<Arc<dyn JtiStore>>,
+    /// The embedding space the loaded diarization model embeds speakers in; `None` leaves live
+    /// sessions without speaker identification.
+    pub(crate) speaker_model: Option<ModelPin>,
 }
 
 /// Builds the live service from `[live]`; `None` when no slot is configured or it cannot start.
@@ -138,12 +151,15 @@ fn build(
         admission,
         sources,
         jti,
+        speaker_model,
     } = deps;
     let asr = LiveAsrDeps { admission, sources };
     let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
-    let control = TonicLiveControl::new(&cfg.control_url, secret)?;
+    let control = Arc::new(TonicLiveControl::new(&cfg.control_url, secret)?);
+    let voiceprints =
+        speaker_model.and_then(|model| crate::live_voiceprint::mount(&control, model, metrics));
     let idle = Duration::from_millis(cfg.max_session_idle_ms);
     let slots = SlotTable::new(
         [
@@ -170,8 +186,12 @@ fn build(
         admission: cap
             .as_ref()
             .map(|c| Arc::clone(c) as Arc<dyn SessionAdmission>),
-        parts: parts(config, asr),
-        control: Arc::new(control),
+        parts: parts(
+            config,
+            asr,
+            voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
+        ),
+        control: control as Arc<dyn LiveControl>,
         revocations: Revocations::default(),
         metrics: Arc::clone(metrics),
         shutdown: CancellationToken::new(),
@@ -182,6 +202,7 @@ fn build(
         svc,
         redis,
         cap,
+        voiceprints: voiceprints.map(|(sync, _)| sync),
     })
 }
 
@@ -228,6 +249,9 @@ impl LiveMount {
             self.svc.revocations.clone(),
             stop.clone(),
         ));
+        if let Some(sync) = &self.voiceprints {
+            tasks.spawn(Arc::clone(sync).run(self.redis.clone(), stop.clone()));
+        }
         tasks.spawn(reload_keys(Arc::clone(&self.svc), stop.clone()));
         if let Some(cap) = &self.cap {
             cap.spawn_gate(tasks, stop);
@@ -275,13 +299,13 @@ async fn sweep(svc: Arc<LiveService>, stop: CancellationToken) {
 }
 
 /// `LiveControl` over gRPC to the API, with the internal secret on every call.
-struct TonicLiveControl {
+pub(crate) struct TonicLiveControl {
     client: pb::live_control_service_client::LiveControlServiceClient<Channel>,
     authorization: tonic::metadata::MetadataValue<tonic::metadata::Ascii>,
 }
 
 impl TonicLiveControl {
-    fn new(url: &str, secret: &Secret) -> Result<Self, String> {
+    pub(crate) fn new(url: &str, secret: &Secret) -> Result<Self, String> {
         let channel = Endpoint::from_shared(url.to_owned())
             .map_err(|e| format!("live.control_url: {e}"))?
             .connect_timeout(CONTROL_CONNECT)
@@ -294,7 +318,14 @@ impl TonicLiveControl {
         })
     }
 
-    fn request<T>(&self, body: T) -> tonic::Request<T> {
+    /// A handle to the shared channel.
+    pub(crate) fn client(
+        &self,
+    ) -> pb::live_control_service_client::LiveControlServiceClient<Channel> {
+        self.client.clone()
+    }
+
+    pub(crate) fn request<T>(&self, body: T) -> tonic::Request<T> {
         let mut req = tonic::Request::new(body);
         req.metadata_mut()
             .insert("authorization", self.authorization.clone());

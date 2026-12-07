@@ -35,7 +35,7 @@ pub(super) use real::load;
 
 #[cfg(feature = "parakeet")]
 mod real {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::sync::Arc;
 
     use ot_engine_asr::Descriptors;
@@ -68,8 +68,7 @@ mod real {
         let table = model_table(cfg, id)?;
         let version =
             Version::from_engine_id(id).ok_or_else(|| format!("{id} has no checkpoint"))?;
-        let stage: PathBuf = Path::new(&cfg.scratch.root).join("parakeet").join(id);
-        let config = parakeet_config(cfg, id, stage)?;
+        let config = parakeet_config(cfg, id)?;
         provisioned(&config.model_dir, &version.vocab_file())?;
         let descriptor = Descriptors::embedded()
             .and_then(|d| d.by_engine_id(id).cloned())

@@ -377,7 +377,8 @@ pub struct DecodeConfig {
 pub struct ScratchConfig {
     /// Read-only handoff directory shared with the Python workers.
     pub root: String,
-    /// Where decoded PCM spools to.
+    /// Where decoded PCM spools to; the engine's writable volume, which also holds the Parakeet
+    /// stage (`parakeet-stage/<id>`). Never under `root`.
     pub spool_dir: String,
     /// Upper bound on the spool, bytes.
     pub spool_max_bytes: u64,

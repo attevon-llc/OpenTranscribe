@@ -334,6 +334,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
     decode(k, &c.decode);
     k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
+    writable_outside_scratch_root(k, c);
     let s = &c.server;
     k.bind("server.http_bind", &s.http_bind);
     k.bind("server.grpc_bind", &s.grpc_bind);
@@ -412,6 +413,26 @@ fn decode(k: &mut Checker<'_>, d: &DecodeConfig) {
         1,
         1 << 30,
     );
+}
+
+/// Every directory the engine writes is outside `scratch.root`, which compose mounts read-only
+/// into the engine: a write there fails with EROFS at the first job, not at start (the
+/// Parakeet stage).
+fn writable_outside_scratch_root(k: &mut Checker<'_>, c: &EngineConfig) {
+    let root = std::path::Path::new(&c.scratch.root);
+    for (key, dir) in [
+        ("scratch.spool_dir", &c.scratch.spool_dir),
+        ("openai.upload_dir", &c.openai.upload_dir),
+        ("playback.cache_dir", &c.playback.cache_dir),
+        (
+            "models.whisper-large-v3-turbo.native.tune_volume",
+            &c.models.whisper_large_v3_turbo.native.tune_volume,
+        ),
+    ] {
+        if std::path::Path::new(dir).starts_with(root) {
+            k.fail(key, dir, "must be outside the read-only scratch.root");
+        }
+    }
 }
 
 /// The OpenAI-compatible upload limits.

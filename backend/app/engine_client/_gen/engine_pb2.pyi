@@ -1111,22 +1111,30 @@ class ValidateIndexVersionResponse(_message.Message):
     def __init__(self, current: _Optional[bool] = ..., voiceprints_allowed: _Optional[bool] = ...) -> None: ...
 
 class CheckpointRequest(_message.Message):
-    __slots__ = ("session_token", "seq", "duration_s", "segments", "archive")
+    __slots__ = ("session_token", "seq", "duration_s", "live_segments", "archive")
     SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
     SEQ_FIELD_NUMBER: _ClassVar[int]
     DURATION_S_FIELD_NUMBER: _ClassVar[int]
-    SEGMENTS_FIELD_NUMBER: _ClassVar[int]
+    LIVE_SEGMENTS_FIELD_NUMBER: _ClassVar[int]
     ARCHIVE_FIELD_NUMBER: _ClassVar[int]
     session_token: str
     seq: int
     duration_s: float
-    segments: _containers.RepeatedCompositeFieldContainer[Segment]
+    live_segments: _containers.RepeatedCompositeFieldContainer[LiveSegment]
     archive: LiveArchive
-    def __init__(self, session_token: _Optional[str] = ..., seq: _Optional[int] = ..., duration_s: _Optional[float] = ..., segments: _Optional[_Iterable[_Union[Segment, _Mapping]]] = ..., archive: _Optional[_Union[LiveArchive, _Mapping]] = ...) -> None: ...
+    def __init__(self, session_token: _Optional[str] = ..., seq: _Optional[int] = ..., duration_s: _Optional[float] = ..., live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., archive: _Optional[_Union[LiveArchive, _Mapping]] = ...) -> None: ...
 
 class CheckpointResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
+
+class LiveSegment(_message.Message):
+    __slots__ = ("segment", "speaker")
+    SEGMENT_FIELD_NUMBER: _ClassVar[int]
+    SPEAKER_FIELD_NUMBER: _ClassVar[int]
+    segment: Segment
+    speaker: int
+    def __init__(self, segment: _Optional[_Union[Segment, _Mapping]] = ..., speaker: _Optional[int] = ...) -> None: ...
 
 class LiveArchive(_message.Message):
     __slots__ = ("object_key", "upload_id", "parts")
@@ -1149,7 +1157,7 @@ class ArchivePart(_message.Message):
     def __init__(self, number: _Optional[int] = ..., etag: _Optional[str] = ..., bytes: _Optional[int] = ...) -> None: ...
 
 class SessionEndedRequest(_message.Message):
-    __slots__ = ("session_token", "reason", "duration_s", "object_key", "bytes", "sha256", "archive_complete", "tail_segments", "provenance", "pins")
+    __slots__ = ("session_token", "reason", "duration_s", "object_key", "bytes", "sha256", "archive_complete", "tail_live_segments", "provenance", "pins")
     SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     DURATION_S_FIELD_NUMBER: _ClassVar[int]
@@ -1157,7 +1165,7 @@ class SessionEndedRequest(_message.Message):
     BYTES_FIELD_NUMBER: _ClassVar[int]
     SHA256_FIELD_NUMBER: _ClassVar[int]
     ARCHIVE_COMPLETE_FIELD_NUMBER: _ClassVar[int]
-    TAIL_SEGMENTS_FIELD_NUMBER: _ClassVar[int]
+    TAIL_LIVE_SEGMENTS_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     PINS_FIELD_NUMBER: _ClassVar[int]
     session_token: str
@@ -1167,10 +1175,10 @@ class SessionEndedRequest(_message.Message):
     bytes: int
     sha256: str
     archive_complete: bool
-    tail_segments: _containers.RepeatedCompositeFieldContainer[Segment]
+    tail_live_segments: _containers.RepeatedCompositeFieldContainer[LiveSegment]
     provenance: Provenance
     pins: _containers.RepeatedCompositeFieldContainer[LivePin]
-    def __init__(self, session_token: _Optional[str] = ..., reason: _Optional[str] = ..., duration_s: _Optional[float] = ..., object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., archive_complete: _Optional[bool] = ..., tail_segments: _Optional[_Iterable[_Union[Segment, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[LivePin, _Mapping]]] = ...) -> None: ...
+    def __init__(self, session_token: _Optional[str] = ..., reason: _Optional[str] = ..., duration_s: _Optional[float] = ..., object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., archive_complete: _Optional[bool] = ..., tail_live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[LivePin, _Mapping]]] = ...) -> None: ...
 
 class SessionEndedResponse(_message.Message):
     __slots__ = ()

@@ -20,6 +20,7 @@ use tokio::sync::Notify;
 
 use crate::clock::SessionTime;
 use crate::protocol::{ServerEvent, ServerFrame};
+use crate::segments::{FinalSegment, SegmentLog};
 
 /// Events queued before a new one evicts the oldest partial.
 pub const CAPACITY: usize = 256;
@@ -34,6 +35,7 @@ struct Queue {
     partials_dropped: u64,
     final_words: u64,
     closed: bool,
+    log: SegmentLog,
 }
 
 /// The sending side, shared by every part of a session.
@@ -84,6 +86,7 @@ impl EventSink {
         if let ServerEvent::Final { words, .. } = &event {
             q.final_words += words.len() as u64;
         }
+        q.log.record(&event);
         let seq = q.next_seq;
         q.next_seq += 1;
         q.frames.push_back(ServerFrame {
@@ -118,6 +121,12 @@ impl EventSink {
     pub fn stalled(&self) -> (Option<Instant>, bool) {
         let q = self.lock();
         (q.over_since, q.frames.len() >= HARD_LIMIT)
+    }
+
+    /// The final segments emitted so far, with speaker relabels applied.
+    #[must_use]
+    pub fn final_segments(&self) -> Vec<FinalSegment> {
+        self.lock().log.segments()
     }
 
     /// Partials dropped so far.

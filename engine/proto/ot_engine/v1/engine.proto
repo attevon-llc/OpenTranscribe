@@ -1315,14 +1315,24 @@ message CheckpointRequest {
   uint64 seq = 2;
   // Session length so far, s.
   double duration_s = 3;
-  // New final segments since seq - 1, in JobResult.segments' shape, generic speaker numbers.
-  repeated Segment segments = 4;
+  reserved 4;
+  reserved "segments";
+  // New final segments since seq - 1, with their generic speaker numbers.
+  repeated LiveSegment live_segments = 6;
   // The archive so far.
   LiveArchive archive = 5;
 }
 
 // The API stored the checkpoint.
 message CheckpointResponse {}
+
+// A final segment of a live session: JobResult.segments' shape plus who spoke it.
+message LiveSegment {
+  // The segment.
+  Segment segment = 1;
+  // Generic speaker number (the protocol's `speaker`); absent when no speaker was known.
+  optional uint32 speaker = 2;
+}
 
 // A multipart upload in progress.
 message LiveArchive {
@@ -1360,8 +1370,10 @@ message SessionEndedRequest {
   string sha256 = 6;
   // Whether every sample is in the archive.
   bool archive_complete = 7;
-  // Final segments since the last checkpoint.
-  repeated Segment tail_segments = 8;
+  reserved 8;
+  reserved "tail_segments";
+  // Final segments since the last checkpoint, with their generic speaker numbers.
+  repeated LiveSegment tail_live_segments = 11;
   // What produced the segments.
   Provenance provenance = 9;
   // Identities the user confirmed during the session.

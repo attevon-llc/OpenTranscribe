@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from app.engine_client.align import AlignedWord
 from app.engine_client.align import align_span
 from app.engine_client.errors import EngineFeatureMissingError
+from app.engine_client.errors import EngineMediaError
+from app.engine_client.errors import EnginePreconditionError
 from app.services.redaction.spans import StaleWordTimingsError
 from app.services.redaction.spans import strict_word_offsets
 from app.services.transcript_realign.repository import Target
@@ -50,9 +52,11 @@ def realign(
 ) -> Outcome:
     """The words to store for ``target``.
 
-    Transient engine failures (``EngineError`` other than a missing feature) propagate so the
-    task can retry; everything that cannot succeed by retrying returns :data:`NOT_REALIGNED`
-    with the reason.
+    Transient engine failures propagate so the task can retry; everything that cannot succeed by
+    retrying returns :data:`NOT_REALIGNED` with the reason: a missing feature, a language the
+    engine has no alignment model for (``MODEL_NOT_SERVED``) and audio the engine cannot align
+    to this text (``INVALID_ARGUMENT``). Any other precondition failure (a model revision
+    mismatch) is the operator's and propagates.
     """
     language = target.language.lower()
     if not target.text.strip():
@@ -71,6 +75,12 @@ def realign(
         )
     except EngineFeatureMissingError:
         return Outcome(NOT_REALIGNED, "the engine does not serve span alignment (media.align)")
+    except EnginePreconditionError as exc:
+        if exc.reason != "MODEL_NOT_SERVED":
+            raise
+        return Outcome(NOT_REALIGNED, f"the engine has no alignment model for {language!r}")
+    except EngineMediaError as exc:
+        return Outcome(NOT_REALIGNED, f"the engine cannot align this audio to this text: {exc}")
     stored = [{"word": w.word, "start": w.start, "end": w.end, "probability": 0.0} for w in words]
     try:
         strict_word_offsets(target.text, stored)

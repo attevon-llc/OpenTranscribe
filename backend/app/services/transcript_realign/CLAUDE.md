@@ -9,5 +9,7 @@ A segment text edit clears `words` (they describe the old text). `files/crud.pub
   words that do not cover the text (`strict_word_offsets`) or fall outside the span, retries spent. Both read as "no timings"
   to `spans.strict_word_offsets`, so media redaction never mutes on a guess.
 - `repository.write_words` writes only while `text` is unchanged and `words IS NULL`: a late task never overwrites a newer edit.
-- The engine handler for `Media.Align` is not implemented yet: until it is, the engine does not advertise `media.align`
-  and every edited segment ends `[]`.
+- The engine serves `Media.Align` when an alignment model is loaded (`engine/crates/ot-engine-server/src/grpc/media.rs`): it
+  decodes only the span and re-times the text with the model the jobs share. A language with no model answers
+  `FAILED_PRECONDITION` / `MODEL_NOT_SERVED`, audio that cannot be aligned to the text `INVALID_ARGUMENT`: both end `[]` at once
+  (a retry cannot change them); any other precondition failure (revision) propagates to the operator.

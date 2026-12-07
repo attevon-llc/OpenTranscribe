@@ -153,6 +153,34 @@ def test_a_transient_engine_error_propagates_so_the_task_can_retry():
         realign_mod.realign(_target(), ("en",), aligner=busy)
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        errors.EnginePreconditionError(
+            "no model", status="FAILED_PRECONDITION", reason="MODEL_NOT_SERVED"
+        ),
+        errors.EngineMediaError("cannot align", status="INVALID_ARGUMENT"),
+    ],
+    ids=["no alignment model for the language", "the audio cannot be aligned to the text"],
+)
+def test_an_engine_refusal_that_a_retry_cannot_change_is_marked_not_realigned(error):
+    def refuses(**_: Any):
+        raise error
+
+    outcome = realign_mod.realign(_target(), ("en",), aligner=refuses)
+    assert outcome.words == [] and outcome.reason
+
+
+def test_an_engine_precondition_that_is_not_a_missing_model_still_reaches_the_operator():
+    def revision(**_: Any):
+        raise errors.EnginePreconditionError(
+            "wrong revision", status="FAILED_PRECONDITION", reason="MODEL_REVISION"
+        )
+
+    with pytest.raises(errors.EnginePreconditionError):
+        realign_mod.realign(_target(), ("en",), aligner=revision)
+
+
 def _run_task(monkeypatch, *, target, outcome=None, error=None, retries=0):
     written: list[Any] = []
     monkeypatch.setattr(task_mod, "session_scope", MagicMock())

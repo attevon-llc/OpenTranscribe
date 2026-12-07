@@ -41,7 +41,7 @@ function lastStartingAtOrBefore(turns: Turn[], time: number): number {
   let found = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (turns[mid][0] <= time) {
+    if ((turns[mid]?.[0] ?? Infinity) <= time) {
       found = mid;
       lo = mid + 1;
     } else {
@@ -56,8 +56,9 @@ export function turnIndexAt(turns: Turn[], time: number, ordinal?: number): numb
   const last = lastStartingAtOrBefore(turns, time);
   let fallback = -1;
   for (let i = last; i >= 0 && i > last - OVERLAP_LOOKBACK; i--) {
-    if (turns[i][1] <= time) continue;
-    if (ordinal === undefined || turns[i][2] === ordinal) return i;
+    const turn = turns[i];
+    if (!turn || turn[1] <= time) continue;
+    if (ordinal === undefined || turn[2] === ordinal) return i;
     if (fallback < 0) fallback = i;
   }
   return ordinal === undefined ? -1 : fallback;
@@ -87,9 +88,9 @@ export function jumpTarget(
   if (starts.length === 0) return null;
   switch (kind) {
     case 'first':
-      return starts[0];
+      return starts[0] ?? null;
     case 'last':
-      return starts[starts.length - 1];
+      return starts.at(-1) ?? null;
     case 'next':
       return starts.find((start) => start > time + NEXT_GRACE_S) ?? null;
     case 'prev':

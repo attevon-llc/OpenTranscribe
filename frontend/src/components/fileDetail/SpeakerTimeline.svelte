@@ -43,7 +43,7 @@
 
   $: turns = timeline.turns;
   $: layout = assignRows(turns);
-  $: duration = Math.max(timeline.duration_s, turns.length ? turns[turns.length - 1][1] : 0, 1);
+  $: duration = Math.max(timeline.duration_s, turns.at(-1)?.[1] ?? 0, 1);
   $: if (canvas && width) draw(turns, layout, duration, currentTime, width);
 
   function timeAtX(clientX: number): number {
@@ -81,7 +81,7 @@
       ctx.fillStyle = fill;
       const x = (start / total) * cssWidth;
       const w = Math.max(MIN_BAR_PX, ((end - start) / total) * cssWidth);
-      ctx.fillRect(x, rows.rows[i] * rowHeight, w, rows.count === 1 ? HEIGHT : rowHeight - 1);
+      ctx.fillRect(x, (rows.rows[i] ?? 0) * rowHeight, w, rows.count === 1 ? HEIGHT : rowHeight - 1);
     });
     canvas.style.color = '';
     ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('--text-primary') || 'currentColor';
@@ -94,16 +94,18 @@
 
   function onClick(event: MouseEvent) {
     const index = turnIndexAt(turns, timeAtX(event.clientX));
-    if (index >= 0) seekTo(turns[index][0]);
+    const turn = turns[index];
+    if (turn) seekTo(turn[0]);
   }
 
   function onMove(event: MouseEvent) {
     const index = turnIndexAt(turns, timeAtX(event.clientX));
-    if (index < 0) {
+    const turn = turns[index];
+    if (!turn) {
       tooltip = null;
       return;
     }
-    const [start, end, ordinal] = turns[index];
+    const [start, end, ordinal] = turn;
     const rect = canvas.getBoundingClientRect();
     tooltip = {
       x: event.clientX - rect.left,
@@ -122,16 +124,19 @@
     event.stopPropagation();
     const target = jumpTarget(turns, currentTime, kind);
     if (target === null) return;
-    const index = turnIndexAt(turns, target);
+    const turn = turns[turnIndexAt(turns, target)];
     seekTo(target);
+    if (!turn) return;
     announcement = $t('speakerTimeline.jumpAnnounce', {
-      speaker: labelFor(turns[index][2]),
+      speaker: labelFor(turn[2]),
       time: formatDuration(target),
     });
   }
 
   onMount(() => {
-    const observer = new ResizeObserver(([entry]) => (width = entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) width = entry.contentRect.width;
+    });
     observer.observe(canvas);
     return () => observer.disconnect();
   });

@@ -25,9 +25,10 @@ moves.
   first green wave; O-7 `nvidia-ml-py` as a dev dependency, yes; O-9 Parakeet as an optional fourth arm;
   O-10 word-derived DER references primary. O-4, O-5, O-8 open.
 - Built: PT-1 (`scripts/paper_benchmark.py`, `scripts/paper_bench/`), PT-2 (`bench_identity.py`
-  extended identity), PT-3 (sampler through `nvidia-smi`; `nvidia-ml-py` not added yet), PT-4 options
-  `--normalizer whisper` and `--ref-turns words` (no tcpWER), PT-5 for the compressed run only
-  (`paper_tonight_ami8`, `paper_tonight_icsi4`, `paper_timing_t3`; no `paper_timing_t8`), PT-6 draft,
+  extended identity), PT-3 (sampler through `nvidia-smi` plus the NVML energy counter; `nvidia-ml-py`
+  pinned in `requirements-dev.txt`), PT-4 options `--normalizer whisper` (pinned spelling map),
+  `--tcpwer-collar` and `--ref-turns words`, PT-5 (`paper_tonight_ami8`, `paper_tonight_icsi4`,
+  `paper_timing_t3`, `paper_timing_t8`), PT-6 draft,
   PT-7 skeleton and `build.sh` (no `references.bib`, no docs-site page).
 - Not started: no freeze tag (Wave 9 red), no leg run, no window booked.
 - The paper draft now describes v0.8.0 as built; the procedure, the blockers (B-1..B-7) and the gaps

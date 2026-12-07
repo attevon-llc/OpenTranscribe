@@ -4,11 +4,15 @@ How to run the Rust engine paper's benchmark the moment a quiet window opens. Th
 rationale are `docs/design/v080_research_benchmark_plan.md` (the plan); the hypotheses, margins and
 the rule on a failed bar are `docs/whitepaper/preregistration.md`. This file is only the procedure.
 
-Written 2026-12-07 against `integration/v080-w9` at `8314ed28f`. Every command below was checked to
-exist in that tree (flags read from `--help` or the source); `paper_benchmark.py ... --dry-run` was
-run for every leg it names. What does not exist yet is listed under **Gaps**, never invented.
+Written 2026-12-07 against `integration/v080-w9` at `8314ed28f`, updated the same day on branch
+`v080/paper` (lane PAPER-TOOLS). Every command below was proved with `--dry-run`, `--help` and unit tests
+(`backend/tests/unit/test_paper_bench_*.py`); **no leg has been run**: the first real run is the first
+test of the tools against a live stack. A unit test replays every leg and checks each flag the driver
+passes against the tool it goes to, so a removed flag fails in CI, not in a window.
+`paper_benchmark.py list` prints every leg id and the 13 windows with their sessions.
 
-**Not runnable yet.** Section 1 lists the blockers. Run nothing below until each is closed.
+**Not runnable yet.** Section 1 lists the blockers. Run nothing below until each one that names your
+window is closed.
 
 ## 0. Ground rules
 
@@ -27,27 +31,39 @@ run for every leg it names. What does not exist yet is listed under **Gaps**, ne
 - Python: the main checkout's venv, `/mnt/nvm/repos/transcribe-app/backend/venv/bin/python`
   (scipy 1.18.1, matplotlib 3.11.2, meeteval, pyannote.metrics present). Below, `PY` is that path.
 
-## 1. Blockers (close every one before the first leg)
+## 1. Blockers (close every one that names your window before its first leg)
 
 | # | Blocker | Where | Effect on the paper | Owner / fix |
 |---|---|---|---|---|
-| B-1 | **System C passes `--pipeline-backend engine` to `benchmark_parallel.py`, which no longer has that flag** (removed by `5b23fb827` "benchmarks run the engine only") | `scripts/paper_bench/systems.py:101-108`; `backend/tests/unit/test_paper_bench_plan.py:99-102` asserts it | every C leg (A-C, T-C in W1/W2) dies at its first `benchmark` step with argparse exit 2; the dry-run does not show it | paper-bench lane: drop the two list items and the test lines |
-| B-2 | **A and B-fp16 cannot be selected by the driver.** `start_env` (`ENGINE_DIARIZER_BACKEND=pyannote`, `WHISPER_COMPUTE_TYPE=float16`) only reaches `opentr.sh`; v0.7.0's containers read both from the worktree's `.env` through `env_file` (no `environment:` passthrough in any `docker-compose*.yml` or the generated `.fresh/<name>.yml` at `b4df535d1`) | `scripts/paper_bench/systems.py` `SYSTEMS['A']`, `['B-fp16']`; `git show b4df535d1:docker-compose.yml` | `verify-env` refuses A and B-fp16 (correctly), so window W1 stops at its third session and W2 at its first | paper-bench lane: one detached worktree per v0.7.0 system (`paper-v070-a`, `paper-v070`, `paper-v070-fp16`), each with its own `.env` line set by the owner, and `SystemSpec.worktree` per system |
-| B-3 | No engine freeze: Wave 9 is red, and the freeze is "the first green wave" (O-6) | coordinator | no tag `paper/v080-sut-<date>` to pin C | coordinator, after a green wave |
-| B-4 | Engine image ships `libcublasLt.so.13` but not `libcublas.so.13`: every device Text role (embeddings, rerank, toxicity, PII) fails to load | `engine/docker/Dockerfile` `cublas` stage (Wave 9 step 3) | uploads complete without search indexing; RQ7 "fully indexed" cannot be measured; the stack gate's role probe aborts | engine image lane |
-| B-5 | Parakeet stages its model under the read-only `pipeline_scratch` mount | `ot-engine-server/src/asr/load_parakeet.rs:71`, `docker-compose.yml` (`pipeline_scratch:/scratch/opentranscribe:ro` on `ot-engine`) | default English jobs (auto family) never finish; C pins Whisper so A-C is not blocked, but the C-pk arm is | ENG-default lane |
-| B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; any 8 GB-emulated leg (M-1, M-2) is invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor lane |
+| B-1 | closed: system C no longer passes the removed `--pipeline-backend` flag | `scripts/paper_bench/systems.py`; `test_paper_bench_flag_contract.py` | none | done (this branch) |
+| B-2 | closed: A, B and B-fp16 each run from their own worktree (`paper-v070-a`, `paper-v070`, `paper-v070-fp16`) with their own `.env`; the driver creates the worktree and the file and `verify-env` checks the container | `scripts/paper_bench/worktrees.py`, `systems.py` | none | done (this branch). The `.env` is a copy of the main checkout's file (or `--env-source`), mode 0600, git-ignored; the driver sets only the lines that separate the systems |
+| B-3 | No engine freeze: Wave 9 is red, and the freeze is "the first green wave" (O-6) | coordinator | no tag `paper/v080-sut-<date>` to pin C | coordinator, after a green wave. The freeze must contain `docker-compose.engine-gpu.yml` with the `OT_ENGINE__GPU__VRAM_BUDGET_MB` passthrough (commit `2512c56de` of this branch) or W12 and M-1 cannot cap the card |
+| B-4 | Engine image ships `libcublasLt.so.13` but not `libcublas.so.13`: every device Text role (embeddings, rerank, toxicity, PII) fails to load | `engine/docker/Dockerfile` `cublas` stage (Wave 9 step 3) | uploads complete without search indexing; RQ7 "fully indexed" cannot be measured; the stack gate's role probe aborts, so any window that starts the C stack may not start | engine image lane |
+| B-5 | Parakeet stages its model under the read-only `pipeline_scratch` mount | `ot-engine-server/src/asr/load_parakeet.rs:71`, `docker-compose.yml` | default English jobs (auto family) never finish: the C-pk arm (A-pk, T-C-pk) and the batch background of W4 (the g5 mix asks for `auto`) hang; C itself pins Whisper | ENG-default lane |
+| B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; the 8 GB legs (W12, M-1) are invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor lane |
 | B-7 | `preregistration.md` is still a draft and has open items | `docs/whitepaper/preregistration.md` "Open items before T-1" | its commit hash is what the paper quotes; it must be final before W1 | coordinator / owner |
+
+Finding, not a blocker (for the engine bench lane): `ot-live-sim` and `ot-engine-bench load` can mint
+tokens through the API (`--mint api --cookie-file`), but that sends only a `Cookie` header and the
+CSRF middleware (`backend/app/middleware/csrf.py`) requires `X-CSRF-Token` for any POST that carries
+the access cookie. By reading the code that route cannot work; the driver signs tokens with the
+stack's own live key (`--mint local`) instead. Not verified against a running stack.
 
 ## 2. Systems under test
 
-| ID | What | Worktree (under `/mnt/nvm/repos/transcribe-app/.claude/worktrees/`) | Fresh stack, port offset | Selected by |
+| ID | What | Worktree (under `/mnt/nvm/repos/transcribe-app/.claude/worktrees/`, created by the driver) | Fresh stack, port offset | What makes it that system |
 |---|---|---|---|---|
-| A | v0.7.0, faster-whisper `int8_float16` + in-process PyTorch pyannote | `paper-v070` (detached `b4df535d1`) | `ppa`, 710, `--no-diar-native` | `.env` `ENGINE_DIARIZER_BACKEND=pyannote` (B-2) |
-| B | v0.7.0 as shipped: faster-whisper + `diar-native` 0.3.3 sidecar | `paper-v070` | `ppb`, 711 | `.env` `ENGINE_DIARIZER_BACKEND=native` (the default) |
-| B-fp16 | B with Whisper FP16 | `paper-v070` | `ppf`, 712 | `.env` `WHISPER_COMPUTE_TYPE=float16` (B-2) |
+| A | v0.7.0, faster-whisper `int8_float16` + in-process PyTorch pyannote | `paper-v070-a` (detached `b4df535d1`) | `ppa`, 710, `--no-diar-native` | its `.env`: `ENGINE_DIARIZER_BACKEND=pyannote`, no `WHISPER_COMPUTE_TYPE` |
+| B | v0.7.0 as shipped: faster-whisper + `diar-native` 0.3.3 sidecar | `paper-v070` | `ppb`, 711 | its `.env`: `ENGINE_DIARIZER_BACKEND=native`, `ENGINE_DIARIZER_REQUIRE_SIDECAR=true`, no `WHISPER_COMPUTE_TYPE` |
+| B-fp16 | B with Whisper FP16 | `paper-v070-fp16` | `ppf`, 712 | its `.env`: as B plus `WHISPER_COMPUTE_TYPE=float16` |
 | C | v0.8.0 engine, native Whisper FP16 | `paper-v080` (detached at the freeze tag) | `ppc`, 720 | `benchmark_parallel.py --asr-family whisper --asr-runtime native` |
-| C-pk | optional, exploratory: v0.8.0 Parakeet TDT 0.6B v3 | `paper-v080` | not defined (gap G-1) | would be `--asr-family parakeet --asr-runtime scriptrs` |
+| C-pk | optional: v0.8.0 Parakeet TDT 0.6B v3 | `paper-v080` | `ppk`, 721 | `--asr-family parakeet --asr-runtime scriptrs` (B-5 first) |
+
+`verify-env` reads the variables from the running GPU worker (A, B, B-fp16) before any upload and
+refuses the system when one differs; an unset `WHISPER_COMPUTE_TYPE` must read empty, so a stray line
+copied from the owner's `.env` cannot turn B into B-fp16. For a capped C session (W12, M-1) it reads
+`OT_ENGINE__GPU__VRAM_BUDGET_MB` from the engine container and runs `./opentr.sh engine --fresh ppc
+config check`.
 
 Pins (owner decision O-1): A/B run the stack from `b4df535d1`, whose ML path equals revision
 `14b9d1aec` of the published `davidamacey/opentranscribe-backend:v0.7.0` (`fba117751168`,
@@ -56,11 +72,10 @@ worktree rather than running `fba117751168` (the existing baseline-3 v0.7.0 run 
 `opentranscribe-backend:otfresh-v070base`). The run file records the built image id; the
 pre-registration states which one is the pin (open item 2).
 
-The sidecar is `davidamacey/diar-native:0.3.3` (`0e347f75164d`, present locally). The v0.7.0 worker
-silently falls back to in-process pyannote when the sidecar is unreachable
-(`docker-compose.diar-native.yml` header at `b4df535d1`); the driver's `provenance-*` step voids a B
-run whose transcripts say `diarization_provider != native`. Setting
-`ENGINE_DIARIZER_REQUIRE_SIDECAR=true` in B's `.env` turns that fallback into a failed task instead.
+The sidecar is `davidamacey/diar-native:0.3.3` (`0e347f75164d`, present locally). With
+`ENGINE_DIARIZER_REQUIRE_SIDECAR=true` a missing sidecar fails the task instead of falling back to
+in-process pyannote; the driver's `provenance-*` step still voids a B run whose transcripts say
+`diarization_provider != native`.
 
 ## 3. Datasets (never copied; read in place)
 
@@ -84,7 +99,7 @@ The driver runs three scorers per set and dataset (`scripts/paper_bench/plan.py`
 
 | File (in `docs/benchmark-results/v080/paper/<leg>/`) | Scorer | Metrics |
 |---|---|---|
-| `scores_<sys>_<set>_<ds>_asr.json` | `scripts/score_asr_parity.py --hyp --ref [--normalizer whisper --whisper-spelling <english.json>]` | WER (repo normaliser), cpWER, WSER, word timing; `wer_whisper` only with a spelling map (gap G-6) |
+| `scores_<sys>_<set>_<ds>_asr.json` | `scripts/score_asr_parity.py --hyp --ref --normalizer whisper --tcpwer-collar 5` | WER (repo normaliser), `wer_whisper` (Whisper normaliser, pinned spelling map), cpWER, tcpWER (collar 5 s), WSER, word timing |
 | `scores_<sys>_<set>_<ds>_diar_words.json` | `scripts/score_diar_parity.py --hyp --ref --rttm-root --ref-turns words` | **primary** DER (collar 0 and 0.25), components, JER, against reference turns built from reference word times (BUT AMI-diarization-setup `only_words` construction, `scripts/parity/diar_metrics.py`; owner decision O-10) |
 | `scores_<sys>_<set>_<ds>_diar_rttm.json` | same without `--ref-turns` | secondary DER/JER against the segment-level NXT RTTMs (repo-gate continuity) |
 
@@ -97,19 +112,27 @@ recordings, BCa, 10,000 resamples, seed 20261206; TOST for H2; Holm.
 ```bash
 REPO=/mnt/nvm/repos/transcribe-app
 PY=$REPO/backend/venv/bin/python
+FT=paper/v080-sut-YYYYMMDD
 cd $REPO
 
-# v0.7.0 systems: detached worktree at the pinned commit (one per system once B-2 is fixed).
-git worktree add --detach .claude/worktrees/paper-v070 b4df535d1
-
 # v0.8.0: the freeze tag (coordinator, after a green wave; local only, never pushed without the owner).
-git tag -a paper/v080-sut-YYYYMMDD -m "paper system C freeze" <green merge commit>
-git worktree add --detach .claude/worktrees/paper-v080 paper/v080-sut-YYYYMMDD
+git tag -a $FT -m "paper system C freeze" <green merge commit>
 ```
 
-- Each worktree needs a `.env`; the owner provides it (secrets are never read or written by an agent).
+- The three v0.7.0 worktrees and system C's `paper-v080` are created by the driver on first use
+  (`git worktree add --detach .claude/worktrees/<name> b4df535d1` or `$FT`); a worktree that exists at
+  another commit is refused. A v0.7.0 worktree gets its own `.env`: a copy of the main checkout's
+  `.env` (never printed, mode 0600, refused unless git ignores it) with only the variables of section 2
+  set. `--env-source FILE` names another file to copy. Nothing from it is staged.
 - Engine models for the `ppc` stack: `./scripts/download-models.sh` from `paper-v080` (pull, convert,
   export-whisper, verify), then `./opentr.sh engine --fresh ppc models verify` once the stack exists.
+- Rust tools for W3, W4, W13 (CPU only, outside any window; a per-lane `CARGO_TARGET_DIR`): from
+  `paper-v080/engine`, `cargo build --release -p ot-engine-bench -p ot-whisper-bench`; from
+  `paper-v080/tools/engine-spikes`, `cargo build --release -p spike-diar`. Pass `--engine-bin-dir DIR` and
+  `--spike-bin-dir DIR` when the binaries are not under `<worktree>/engine/target/release` and
+  `<worktree>/tools/engine-spikes/target/release`.
+- The playback leg builds its video with the pinned ffmpeg (`backend/tests/fixtures/playback_matrix.py`
+  resolves it; `PLAYBACK_FFMPEG_DIR` or the extracted build under `.claude/tmp/`).
 - The driver runs from **the checkout whose `docs/benchmark-results/v080/paper/` should receive the
   committed results** (for example a `paper-results` worktree of this branch); `REPO` in
   `scripts/paper_bench/systems.py` is the tree the script lives in.
@@ -120,14 +143,11 @@ git worktree add --detach .claude/worktrees/paper-v080 paper/v080-sut-YYYYMMDD
 Check every leg on paper first (prints the steps, runs none, touches no stack or lock file):
 
 ```bash
-$PY scripts/paper_benchmark.py run --leg A-C --dry-run --freeze-tag paper/v080-sut-YYYYMMDD
-$PY scripts/paper_benchmark.py run --leg A-B --dry-run
-$PY scripts/paper_benchmark.py run --leg A-A --dry-run
-$PY scripts/paper_benchmark.py run --leg A-Bfp16 --dry-run
-$PY scripts/paper_benchmark.py window --window W1 --dry-run
-$PY scripts/paper_benchmark.py window --window W2 --dry-run
-$PY scripts/paper_benchmark.py schedule --window W1      # seeded pass orders, written into the schedule
-$PY scripts/paper_benchmark.py manifest --latex          # model table for the paper (engine/models/manifest.toml)
+$PY scripts/paper_benchmark.py list                       # every leg id, the 13 windows and their sessions
+for leg in A-C A-B A-A A-Bfp16 A-pk M-1; do $PY scripts/paper_benchmark.py run --leg $leg --dry-run; done
+for w in $(seq 1 13); do $PY scripts/paper_benchmark.py window --window W$w --dry-run; done
+$PY scripts/paper_benchmark.py schedule --window W1       # seeded pass orders and estimates of a window
+$PY scripts/paper_benchmark.py manifest --latex           # model table for the paper (engine/models/manifest.toml)
 ```
 
 ## 6. Host protocol (`~/host-coord/README.md`, plan section 5.1)
@@ -150,6 +170,8 @@ Order C, B, A, B-fp16 (C first so the paper's subject has a result if the night 
 cd $REPO   # the results checkout, see section 5
 SETS=paper_tonight_ami8,paper_tonight_icsi4,parity_karpathy          # pre-registered H2 family
 # SETS=parity_ami_test16,parity_icsi_s8,parity_karpathy             # O-2 full sets (open item 1)
+# a leg with CTC forced alignment on (results go to <leg>-align, never into the statistics):
+#   ... run --leg A-C --forced-alignment en --set $SETS --freeze-tag $FT
 flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-C --set $SETS \
     --freeze-tag paper/v080-sut-YYYYMMDD
 flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-B --set $SETS
@@ -158,8 +180,12 @@ flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py ru
     --set paper_tonight_ami8,parity_karpathy
 ```
 
-Without `--set` a leg runs its pre-registered default (`ACCURACY_LEGS` in `systems.py`). Add
-`--whisper-spelling <english.json>` to every leg once gap G-6 is closed.
+Optional Parakeet arm (after B-5): `... run --leg A-pk --freeze-tag $FT` with the same sets.
+
+Without `--set` a leg runs its pre-registered default (`ACCURACY_LEGS` in `systems.py`). The ASR scorer
+always writes the repo-normalised WER, the Whisper-normalised `wer_whisper` (the pinned spelling map,
+`scripts/parity/data/whisper_normalizer/`, openai/whisper at `ea1c266`, MIT) and `tcpwer` (collar 5 s,
+meeteval).
 
 Each leg: worktree check, preflight, stack up from the system's worktree, health check, (A/B/B-fp16)
 container environment check, then per set and dataset: write `corpus.json`, rebuild and verify
@@ -180,32 +206,63 @@ Outputs:
 
 ## 8. Phase B: exclusive windows (GPU 1)
 
-The 13 windows approved by O-3. W1 and W2 are the pre-registered timing design (H1, H3, H5, H7) and
-run with the driver today (after B-1 and B-2). W3-W13 produce the F3 slots and the full-programme
-legs; each row says whether its command exists.
+The 13 windows approved by O-3, each ONE command (`W` below is the window number):
 
-| Window | Runs | Command | Feeds | Status |
+```bash
+flock -o ~/host-coord/heavy.lock $PY scripts/paper_benchmark.py window --window W<n> --freeze-tag $FT
+```
+
+A window runs its sessions in order, each only if its estimate still fits in the 60 minutes
+(`--window-minutes`); it writes `~/host-coord/heavy.lock.owner` and clears it on exit. `--timed-passes N`
+changes the timed passes per level; `--systems A,B` runs those systems in the window's slots instead.
+Estimates are the plan's budget rates (`schedule.py`), replaced by the first measured run. "Dry-run"
+below means the whole window was listed with exit 0; **nothing was run for real**.
+
+| Window | Sessions (estimate) | Feeds | Needs, besides the blockers | Status |
 |---|---|---|---|---|
-| W1 | sessions C, B, A on T3: stack up, 1 warm-up, 2 timed passes in seeded order, 5 s cooldown, stack down (~46 min planned) | `flock -o ~/host-coord/heavy.lock $PY scripts/paper_benchmark.py window --window W1 --freeze-tag paper/v080-sut-YYYYMMDD` | H1, H3, H5, H7, F3-1, F3-2, F3-3 | ready after B-1..B-3, B-7 |
-| W2 | sessions B-fp16, B, C (reversed order, ~43 min) | `... window --window W2 --freeze-tag ...` | same, plus the precision ablation | ready after B-1..B-3, B-7 |
-| W3 | live first-word latency on C (F3-5): `ot-live-sim run` over AMI test meetings with API-minted tokens, scored by `scripts/score_live_latency.py` | `ot-live-sim run --corpus docs/benchmark-corpus/parity_ami_test16.json --audio-root /mnt/nas/datasets/speech --sessions N --mint api --api-url <ppc API> --cookie-file <file> --out live-run.jsonl`, then `$PY scripts/score_live_latency.py --run live-run.jsonl --out live-latency.json` | F3-5 (descriptive) | tools exist; binaries built from `paper-v080` with `cargo build --release -p ot-engine-bench` (CPU only, outside the window); not wired to the driver (G-2) |
-| W4 | concurrent live sessions on C (F3-6): stepped live load with a batch background | `ot-engine-bench load run --mix docs/benchmark-corpus/load_mix_g5.json --seconds 600 --grpc <engine host:port> --secret-file <file> --mint api ... --out load-report.json` | F3-6 (descriptive) | tool exists; the mix file names its own session counts; a step series needs one mix per step (G-2) |
-| W5 | playback transcode beside a transcription on C (F3-7) | `$PY scripts/playback-load-test.py --video <long file> --transcribe-file <file> --sessions N --max-sessions <engine playback.max_sessions> --json playback.json` (video from `$PY backend/tests/fixtures/playback_matrix.py --out DIR --rows load_long.avi`) | F3-7 (descriptive) | tool exists, runs against a running stack; not wired to the driver (G-2) |
-| W6 | alignment cost on C (F3-4): T3 with CTC re-timing on | set `engine.forced_alignment_languages = en` in the `ppc` stack's admin settings, then `flock -o ~/host-coord/heavy.lock $PY scripts/paper_benchmark.py run --leg T-C --window W1 --window-id W6-align --seed <new seed> --freeze-tag ...` | F3-4 (descriptive) | runnable, but the setting is a manual step (G-3) |
-| W7, W8 | timing set T8 (plan 3.1), ABBA | none | full-programme H1 | **gap G-4**: no `paper_timing_t8.json`; `TIMING_SET` is fixed to T3 |
-| W9-W11 | concurrency c = 4, 8 for A, B, C (legs C-A, C-B, C-C) | none in the driver (`benchmark_parallel.py --batches 4,8` exists) | RQ6 / H6 | **gap G-4** |
-| W12 | 12 GB vs 8 GB emulated on C (M-2), plus K cold start | none (`OT_ENGINE__GPU__VRAM_BUDGET_MB=7812`, `./opentr.sh engine --fresh ppc config check` exist) | RQ4, RQ8 | **gap G-4**, and B-6 first |
-| W13 | component benchmarks (U): `scripts/wn_oracle/run-pipeline-leg.sh --with-sweep --sets ami-test16`; `spike-speakrs-diarize` (`tools/engine-spikes/crates/spike-diar`) vs the sidecar | those two | U rows | tools exist; not wired to the driver |
-| opt. | C-pk on T3 | none | exploratory | **gap G-1**, and B-5 first |
+| W1 | T3: C, B, A: stack up, 1 warm-up, 2 timed passes in seeded order, 5 s cooldown, stack down (~46 min) | H1, H3, H5, H7, F3-1..F3-3 | `$FT`, owner `.env` to copy | dry-run ok; ready after B-3, B-4, B-7 |
+| W2 | T3: B-fp16, B, C, reversed (~43 min) | same, precision ablation | same | dry-run ok; ready after B-3, B-4, B-7 |
+| W3 | live first-word latency on C (F3-5): `ot-live-sim run` over 12 AMI sessions (nvidia_streaming, parakeet, whisper), 300 s each, then `score_live_latency.py` (~32 min) | F3-5 (descriptive) | `ot-live-sim` built | dry-run ok; blocked by B-3, B-4, B-5 (parakeet sessions) |
+| W4 | stepped live load on C (F3-6): `ot-engine-bench load run` over the g5 mix at 1/4, 1/2 and all of its live sessions with a closed-loop batch background, 300 s + 120 s grace per step (~42 min) | F3-6 (descriptive) | `ot-engine-bench` built | dry-run ok; blocked by B-3, B-4, B-5 (the mix's batch family is `auto`) |
+| W5 | playback beside a transcription on C (F3-7): `playback_matrix.py` builds `load_long.avi`, `playback-load-test.py --sessions 2 --max-sessions 2` against the stack (~32 min) | F3-7 (descriptive) | pinned ffmpeg for the video | dry-run ok; blocked by B-3, B-4. Exit 1 of the tool (a gate failed) is recorded as a result |
+| W6 | C on T3 with CTC forced alignment on (`T-C-align`: `--forced-alignment en`, 1 warm-up + 1 timed), then cold start of C (`K-C`: 5 warm and 5 emptied-kernel-cache rounds, each followed by an ES2004a upload; ~43 min) | F3-4 (descriptive), RQ8 | none | dry-run ok; ready after B-3, B-4 |
+| W7 | T8 ABBA first half: C, B (1 warm-up + 1 timed pass each; ~48 min) | full-programme H1 | none | dry-run ok; ready after B-3, B-4, B-7 |
+| W8 | T8 ABBA second half: B, C (~48 min) | same | none | dry-run ok; ready after B-3, B-4, B-7 |
+| W9 | T8 at concurrency 4 and 8 on A (leg `C-A`; 1 warm-up at 4, 1 timed pass per level; ~50 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-7 |
+| W10 | same on B (`C-B`; ~37 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-7 |
+| W11 | same on C (`C-C`; ~28 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-4, B-7 |
+| W12 | M-2: C on T8 solo and at 4, first with the profile budget (`M-2-12g`), then 7812 MiB emulated (`M-2-8g`: starts the engine with `OT_ENGINE__GPU__VRAM_BUDGET_MB`, `config check`, fails the leg if any file's VRAM exceeds the cap; ~56 min) | RQ4 | the compose passthrough in the freeze | dry-run ok; blocked by B-3, B-4, B-6 |
+| W13 | cold start of B (`K-B`: 5 GPU-worker restarts, each followed by an ES2004a upload; ~22 min), then components (`U`: `run-pipeline-leg.sh --with-sweep --sets ami-test16` and `spike-speakrs-diarize` on T3, no stack; ~32 min) | RQ8, U rows | `WN_MODELS_DIR`, `WN_FW_MODELS_DIR`, `WN_ORACLE_DIR` exported; `spike-speakrs-diarize` built (the sweep's own binaries: see the header of `run-pipeline-leg.sh`) | dry-run ok; ready after B-3 (U's sweep needs exported models and the oracle) |
+
+Shared-lock legs outside the 13 windows (`flock -o -s ~/host-coord/heavy.lock nice -n 19 ...`):
+
+| Leg | Command | Notes |
+|---|---|---|
+| M-1 | `$PY scripts/paper_benchmark.py run --leg M-1 --freeze-tag $FT` | 8 GB emulated, T8 solo and at 4, correctness and hashes only (compare `result_sha256` with the W7 and W11 runs); blocked by B-6 |
+| B-1 | `$PY scripts/paper_benchmark.py run --leg B-1 --det-model DIR --det-windows DIR --det-recording ID --engine-bin-dir DIR` | `ot-whisper-bench determinism --device cuda`, groups 1 and 8, beams 1 and 5; needs the exported model and the oracle's `windows/` directory |
+
+Not driven: the full programme asks for 7 timing windows of T8 (T-A, T-A, T-B, T-B, T-B-fp16, T-C,
+T-C: plan 11.3), W7 and W8 give C and B two half-sized halves each. More T8 sessions are one command
+each, `window --window W7 --systems A` (and `B-fp16`), but they need more windows than O-3 approved.
 
 A window command refuses to start a session whose estimate does not fit in the time left
 (`--window-minutes 60`). A pass with a throttle reason or a 1-minute load above 12 is kept and
 flagged, never dropped (pre-registration "Protocol").
 
-Timed outputs: `docs/benchmark-results/v080/paper/T-<sys>/<window-id>/run-<pass>.json` (per file:
+Timed outputs: `docs/benchmark-results/v080/paper/<leg>/<window-id>/run-<pass>.json` where `<leg>` is
+`T-<sys>`, `T-C-align`, `C-A`, `C-B`, `C-C`, `M-2-12g`, `M-2-8g` or `M-1` (per file:
 `wall_s`, `rtf`, `stage_s`, `pipeline_timing_s`, `peak_vram_process_mib`, energy from sampled power,
-throttle flags, `load1_max`, `result_sha256`), raw sampler CSVs under the main checkout's
-`benchmark/results/v080/paper/T-<sys>/<window-id>/`.
+throttle flags, `load1_max`, `result_sha256`; per pass: `concurrency` and `batch_wall_s`; per capped
+pass: `gpu.budget_cap_mb` and `emulated`; energy is the NVML counter difference, `energy_method` says
+which), raw sampler CSVs under the main checkout's `benchmark/results/v080/paper/<leg>/<window-id>/`.
+The statistics (`stats`) read only the legs of the pre-registration (`T-A`, `T-B`, `T-B-fp16`, `T-C`,
+`T-C-pk` and the `A-*` legs); every other leg is descriptive and is read from its files directly.
+
+Tool and programme legs (`L-live`, `L-load`, `L-playback`, `K-C`, `K-B`, `U`, `B-1`) write
+`docs/benchmark-results/v080/paper/<leg>/<window-id>/aux-0.json` (`ot-paper-aux/v1`: identity, preflight,
+the commands with exit codes, digests of every output, telemetry) beside the aggregate report of the tool
+(`live-latency.json`, `load-x*.json`, `playback.json`, `cold-start.json`, `determinism.json`). Raw logs
+(the live run log carries words) stay under the main checkout's `benchmark/results/`.
 
 ## 9. Analysis and build (CPU, no lock)
 
@@ -220,16 +277,23 @@ PAPER_PYTHON=$PY scripts/paper_bench/build.sh   # all three, then latexmk; refus
 the draft still has `\todo` slots it refuses by design; a layout check of the draft is
 `latexmk -pdf -interaction=nonstopmode opentranscribe_engine.tex` in a scratch copy.
 
-## 10. Gaps (missing scripts, data or wiring; none invented above)
+## 10. Gaps (what the driver still cannot do; none invented above)
+
+Closed on this branch: G-1 (system C-pk, legs A-pk and T-C-pk), G-2 (live, load and playback are window
+sessions with an `ot-paper-aux/v1` record, identity, preflight and sampler), G-3 (`--forced-alignment`,
+through the admin API), G-4 for what the tools allow (below), G-5 (`nvidia-ml-py==13.615.71` pinned in
+`backend/requirements-dev.txt`, installed once into the shared venv; the sampler reads the device energy
+counter through it), G-6 (the Whisper spelling map vendored at a pinned commit), G-7 (`cpu_services` is read:
+the sampler records cgroup CPU seconds and peak memory of the system's services, `ot-engine` named
+correctly), G-8 (tcpWER through meeteval).
 
 | # | Gap | Needed for |
 |---|---|---|
-| G-1 | No `C-pk` system or legs in `scripts/paper_bench/systems.py` (would be C with `--asr-family parakeet --asr-runtime scriptrs`) | optional Parakeet arm (O-9) |
-| G-2 | Live (`ot-live-sim`, `ot-engine-bench load`) and playback (`playback-load-test.py`) are not driven by `paper_benchmark.py`: no run file, identity, preflight or sampler for W3-W5 | F3-5, F3-6, F3-7 with the same provenance as F3-1 |
-| G-3 | No driver flag turns forced alignment on for a session (`engine.forced_alignment_languages` is a DB setting) | F3-4 |
-| G-4 | Full-programme legs: `docs/benchmark-corpus/paper_timing_t8.json` does not exist; the driver has only windows W1/W2 on T3 and no concurrency (C-*), memory-cap (M-1, M-2), cold-start (K), determinism (B-1) or component (U) legs | W7-W13, RQ4, RQ6, RQ8 |
-| G-5 | `nvidia-ml-py` (O-7, approved) is not in `backend/requirements-dev.txt` and not importable; VRAM, power and energy are sampled through `nvidia-smi` (`scripts/bench_parallel/gpu_telemetry.py`) at about 0.3 s, labelled as sampled | exact per-process VRAM and the energy counter |
-| G-6 | No pinned Whisper English spelling map in the tree (`--whisper-spelling` needs `english.json`); the pinned Whisper set's files (`engine/models/manifest.toml`) do not include `normalizer.json` | the Whisper-normalised WER column, needed for any comparison with published WER |
-| G-7 | `SystemSpec.cpu_services` is declared but never read, and C's value names `engine` while the compose service is `ot-engine` | per-container cgroup CPU seconds (plan 4.4) |
-| G-8 | tcpWER (plan 4.1, secondary) is not implemented in `scripts/parity/` | secondary ASR metric |
+| G-4a | Per-process VRAM is still read from `nvidia-smi --query-compute-apps` (about 0.3 s period); only the energy counter uses NVML | exact peak VRAM at 100 ms |
+| G-4b | No tool times the diar-native sidecar alone; U compares speakrs with the diarization time inside the T-B runs | the diarizer row of U |
+| G-4c | `engine_baseline3.py` solo versus concurrent identity (needs the engine pid and gRPC address) is not driven; B-1 drives only `ot-whisper-bench determinism` | RQ5 across concurrency (the C-C run files carry `result_sha256` per file and can be compared with the W7 passes) |
+| G-4d | K-C empties the CUDA kernel cache and the page cache of the models directory only (`posix_fadvise`, no root); the OS page cache is not dropped. K-B restarts the GPU worker and leaves the sidecar warm | RQ8 (the paper says so) |
+| G-4e | The full programme's seven T8 timing windows (plan 11.3) are not all in the 13: W7/W8 run C and B with one timed pass each; A and B-fp16 on T8 need `window --window W7 --systems A` and a window of their own | full-programme H1 |
+| G-4f | Concurrency passes are budgeted at the solo rate and use one timed pass per level (the plan's 3 timed passes do not fit 60 minutes with the plan's per-file overhead) | RQ6 power |
+| G-10 | Nothing has been run against a live stack: the live token flow, `docker inspect` addresses, `cold-start`, `engine config check` and the aux records are proved only by unit tests and dry-runs | the first real window is the pilot of these tools |
 | G-9 | `docs/whitepaper/references.bib`, the docs-site page `docs-site/docs/developer-guide/white-paper.md`, the frozen pre-review edition and the review file do not exist yet (plan 9, 10) | publication |

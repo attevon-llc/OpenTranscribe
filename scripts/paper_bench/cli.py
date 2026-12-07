@@ -157,12 +157,11 @@ def _cmd_schedule(args: argparse.Namespace) -> int:
 def _cmd_list(_: argparse.Namespace) -> int:
     """Every leg id and every window with its sessions: what ``run`` and ``window`` accept."""
     print('legs (run --leg ID [--window Wn]): ' + ' '.join(legs.dry_run_legs()))
-    for window, session in legs.window_sessions():
-        win = schedule.WINDOWS[window]
-        head = f'{window} {win.title} [{win.set_name}]' if session is win.sessions[0] else ''
-        print(
-            f'{head}\n    {session.kind:<9} {session.leg or "T-" + session.system} on {session.system}'
-        )
+    for window, win in schedule.WINDOWS.items():
+        print(f'{window} {win.title} [{win.set_name}]')
+        for session in win.sessions:
+            leg = (session.leg or f'T-{session.system}') + ('-align' if session.align else '')
+            print(f'    {session.kind:<9} {leg} on {session.system}')
     return 0
 
 

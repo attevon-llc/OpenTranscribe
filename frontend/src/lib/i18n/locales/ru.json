@@ -870,6 +870,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Другой провайдер",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "По умолчанию Groq не хранит ваши запросы и ответы, но может записывать их в журнал до 30 дней для расследования проблем с надёжностью или злоупотреблений. Чтобы этого избежать, включите Zero Data Retention в разделе Data Controls Groq.",
   "settings.statistics.title": "Статистика системы",
   "settings.fileStatus.title": "Статус файлов",
   "settings.fileStatus.description": "Что происходит с вашими файлами: ход обработки, всё, что требует внимания, и недавние загрузки. Откройте на весь экран, чтобы увидеть все задачи, фильтры и подробности.",

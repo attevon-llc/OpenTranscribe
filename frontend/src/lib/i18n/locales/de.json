@@ -912,6 +912,8 @@
   "llm.provider.claude": "Claude (Anthropic)",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Benutzerdefinierter Anbieter",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "Groq speichert Ihre Prompts und Antworten standardmäßig nicht, protokolliert sie aber unter Umständen bis zu 30 Tage lang, um Zuverlässigkeitsprobleme oder Missbrauch zu untersuchen. Aktivieren Sie „Zero Data Retention“ in den Data Controls von Groq, um das zu verhindern.",
   "llm.provider.ollama": "Ollama",
   "llm.provider.openai": "OpenAI",
   "llm.provider.openrouter": "OpenRouter",

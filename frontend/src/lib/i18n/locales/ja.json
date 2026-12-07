@@ -838,6 +838,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "カスタムプロバイダー",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "Groq は既定ではプロンプトや回答を保存しませんが、信頼性の問題や不正利用を調査するために最大 30 日間ログを記録することがあります。これを止めるには、Groq の Data Controls で Zero Data Retention を有効にしてください。",
   "settings.statistics.title": "システム統計",
   "settings.fileStatus.title": "ファイルのステータス",
   "settings.fileStatus.description": "ファイルの現在の状況：進行状況、対応が必要なもの、最近のアップロード。全画面で開くと、すべてのタスク、フィルター、詳細を確認できます。",

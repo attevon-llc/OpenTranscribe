@@ -235,14 +235,18 @@ class LLMPayloadMixin(LLMHost):
             - JSON replies on Claude: an assistant "{" prefill on models that accept one,
               ``output_config.format`` when a schema is given, else a system instruction
         """
-        dialect = spec(self.config.provider).stream_dialect
+        provider_spec = spec(self.config.provider)
+        dialect = provider_spec.stream_dialect
         if dialect is StreamDialect.ANTHROPIC_SSE:
             return self._prepare_claude_payload(messages, **kwargs)
 
         if dialect is StreamDialect.OLLAMA_NDJSON:
             return self._prepare_ollama_payload(messages, **kwargs)
 
-        return self._prepare_openai_payload(messages, **kwargs)
+        payload = self._prepare_openai_payload(messages, **kwargs)
+        for rejected in provider_spec.rejected_params:
+            payload.pop(rejected, None)
+        return payload
 
     def _extract_claude_response(self, data: dict) -> tuple[str, int | None, str | None]:
         """Extract content, usage tokens, and finish reason from Claude/Anthropic response."""

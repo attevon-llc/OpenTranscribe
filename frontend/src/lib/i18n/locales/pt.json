@@ -840,6 +840,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Provedor personalizado",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "A Groq não guarda os seus prompts nem as respostas por predefinição, mas pode registá-los até 30 dias para investigar problemas de fiabilidade ou abusos. Ative o Zero Data Retention nos Data Controls da Groq para evitar isso.",
   "settings.statistics.title": "Estatísticas do Sistema",
   "settings.fileStatus.title": "Status dos arquivos",
   "settings.fileStatus.description": "O que está acontecendo com seus arquivos: o andamento, o que precisa de atenção e os envios recentes. Abra em tela cheia para ver cada tarefa, os filtros e os detalhes.",

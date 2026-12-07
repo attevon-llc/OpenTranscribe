@@ -161,6 +161,8 @@ def test_catalog_behaviour_fields_come_from_the_spec() -> None:
         assert entry.credential_kind is provider_spec.credential
         assert entry.discovery is provider_spec.discovery
         assert entry.base_url_hint is provider_spec.catalog.base_url_hint
+        assert entry.rejected_params == sorted(provider_spec.rejected_params)
+        assert entry.note_keys == list(provider_spec.catalog.note_keys)
 
 
 @pytest.mark.parametrize("provider", sorted(set(LLMProvider) - SELF_HOSTABLE))
@@ -179,3 +181,36 @@ def test_the_self_hostable_set_is_what_llm_guard_may_call_local() -> None:
 
     local = SimpleNamespace(provider=LLMProvider.VLLM, base_url="http://127.0.0.1:8000/v1")
     assert is_local_provider(local) is True
+
+
+def test_every_catalog_string_exists_in_all_twelve_locales() -> None:
+    """A provider's display name and each note it names must be translated, not just present."""
+    import json
+    from pathlib import Path
+
+    locales = Path(__file__).resolve().parents[3] / "frontend" / "src" / "lib" / "i18n" / "locales"
+    files = sorted(locales.glob("*.json"))
+    assert [f.stem for f in files] == [
+        "ar",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "it",
+        "ja",
+        "ko",
+        "nl",
+        "pt",
+        "ru",
+        "zh",
+    ]
+    wanted = {
+        key
+        for entry in PROVIDERS.values()
+        if entry.catalog is not None
+        for key in (f"llm.provider.{entry.provider.value}", *entry.catalog.note_keys)
+    }
+    assert any(k.startswith("llm.note.") for k in wanted)
+    for path in files:
+        present = json.loads(path.read_text(encoding="utf-8"))
+        assert sorted(wanted - present.keys()) == [], path.name

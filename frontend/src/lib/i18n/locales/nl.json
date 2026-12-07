@@ -868,6 +868,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Aangepaste provider",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "Groq bewaart uw prompts en antwoorden standaard niet, maar kan ze tot 30 dagen loggen om betrouwbaarheidsproblemen of misbruik te onderzoeken. Zet Zero Data Retention aan in de Data Controls van Groq om dat te voorkomen.",
   "settings.statistics.title": "Systeemstatistieken",
   "settings.fileStatus.title": "Bestandsstatus",
   "settings.fileStatus.description": "Wat er met je bestanden gebeurt: de voortgang, alles wat aandacht nodig heeft en recente uploads. Open het volledige scherm voor elke taak, filters en details.",

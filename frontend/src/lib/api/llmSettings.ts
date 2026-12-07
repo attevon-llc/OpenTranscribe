@@ -11,6 +11,7 @@ export type LLMProvider =
   | 'anthropic'
   | 'openrouter'
   | 'bedrock'
+  | 'groq'
   | 'custom';
 
 type ConnectionStatus = 'success' | 'failed' | 'pending' | 'untested';
@@ -242,6 +243,7 @@ const LLM_PROVIDER_DISPLAY_KEYS: Record<string, string> = {
   anthropic: 'llm.provider.anthropic',
   openrouter: 'llm.provider.openrouter',
   bedrock: 'llm.provider.bedrock',
+  groq: 'llm.provider.groq',
   custom: 'llm.provider.custom',
 };
 

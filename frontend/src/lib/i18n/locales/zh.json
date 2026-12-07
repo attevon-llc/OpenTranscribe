@@ -838,6 +838,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "自定义提供商",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "Groq 默认不会保留您的提示词和回答，但可能为排查可靠性问题或滥用行为而将其记录最多 30 天。要避免这种情况，请在 Groq 的 Data Controls 中开启 Zero Data Retention。",
   "settings.statistics.title": "系统统计",
   "settings.fileStatus.title": "文件状态",
   "settings.fileStatus.description": "您的文件当前的处理情况：进度、需要关注的内容以及最近的上传。打开全屏可查看每个任务、筛选条件和详细信息。",

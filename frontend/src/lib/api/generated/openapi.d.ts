@@ -17802,7 +17802,7 @@ export interface components {
          * @description Supported LLM providers
          * @enum {string}
          */
-        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "custom" | "claude";
+        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "custom" | "claude";
         /**
          * LLMSettingsStatus
          * @description Status information about user's LLM settings
@@ -20719,6 +20719,11 @@ export interface components {
              */
             note_keys: string[];
             provider: components["schemas"]["LLMProvider"];
+            /**
+             * Rejected Params
+             * @default []
+             */
+            rejected_params: string[];
             /**
              * Requires Api Key
              * @default true

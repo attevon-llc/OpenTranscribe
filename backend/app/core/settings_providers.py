@@ -69,6 +69,12 @@ class ProviderSettings(BaseSettings):
         "OPENROUTER_HTTP_REFERER", "https://github.com/attevon-llc/OpenTranscribe"
     )
 
+    # Groq (OpenAI-compatible; https://console.groq.com/docs/openai). The model is Groq's
+    # production default, 131,072-token context (https://console.groq.com/docs/models).
+    GROQ_MODEL_NAME: str = os.getenv("GROQ_MODEL_NAME", "openai/gpt-oss-120b")
+    GROQ_BASE_URL: str = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
+    GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
+
     # ===== Amazon Bedrock =====
     # AWS-native LLM access via the Converse API. There is deliberately NO API-key
     # setting: boto3 resolves credentials through the standard chain (instance role,

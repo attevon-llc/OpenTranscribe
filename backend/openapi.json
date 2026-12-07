@@ -9066,6 +9066,7 @@
           "anthropic",
           "openrouter",
           "bedrock",
+          "groq",
           "custom",
           "claude"
         ],
@@ -16404,6 +16405,14 @@
           },
           "provider": {
             "$ref": "#/components/schemas/LLMProvider"
+          },
+          "rejected_params": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Rejected Params",
+            "type": "array"
           },
           "requires_api_key": {
             "default": true,

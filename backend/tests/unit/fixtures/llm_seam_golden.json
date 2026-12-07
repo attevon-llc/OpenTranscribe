@@ -90,6 +90,17 @@
     "supports_custom_url": false
    },
    {
+    "default_base_url": "https://api.groq.com/openai/v1",
+    "default_model": "openai/gpt-oss-120b",
+    "description": "Groq - fast hosted open-weight models over an OpenAI-compatible API",
+    "max_context_length": 131072,
+    "provider": "groq",
+    "requires_api_key": true,
+    "suggested_models": [],
+    "suggested_regions": [],
+    "supports_custom_url": true
+   },
+   {
     "default_base_url": null,
     "default_model": "",
     "description": "Any OpenAI-compatible endpoint not covered above \u2014 point it at a self-hosted or third-party server by base URL and model name.",
@@ -108,6 +119,7 @@
    "anthropic",
    "openrouter",
    "bedrock",
+   "groq",
    "custom"
   ]
  },
@@ -588,6 +600,108 @@
   "custom|v1|key|validate_dialled": [
    "https://llm.example.test/v1/models"
   ],
+  "groq|none|blank|health": false,
+  "groq|none|blank|health_dialled": [
+   "https://api.groq.com/openai/v1/models"
+  ],
+  "groq|none|blank|probe_url": "https://api.groq.com/openai/v1/models",
+  "groq|none|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "groq|none|blank|raw_dialled": [
+   "https://api.groq.com/openai/v1/chat/completions"
+  ],
+  "groq|none|blank|validate": [
+   false,
+   "An API key is required for groq. Add one in Settings before testing the connection."
+  ],
+  "groq|none|blank|validate_dialled": [],
+  "groq|none|key|health": false,
+  "groq|none|key|health_dialled": [
+   "https://api.groq.com/openai/v1/models"
+  ],
+  "groq|none|key|probe_url": "https://api.groq.com/openai/v1/models",
+  "groq|none|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "groq|none|key|raw_dialled": [
+   "https://api.groq.com/openai/v1/chat/completions"
+  ],
+  "groq|none|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "groq|none|key|validate_dialled": [
+   "https://api.groq.com/openai/v1/models"
+  ],
+  "groq|ollama_native|blank|health": false,
+  "groq|ollama_native|blank|health_dialled": [
+   "http://ollama.example.test:11434/v1/models"
+  ],
+  "groq|ollama_native|blank|probe_url": "http://ollama.example.test:11434/v1/models",
+  "groq|ollama_native|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "groq|ollama_native|blank|raw_dialled": [
+   "http://ollama.example.test:11434/v1/chat/completions"
+  ],
+  "groq|ollama_native|blank|validate": [
+   false,
+   "An API key is required for groq. Add one in Settings before testing the connection."
+  ],
+  "groq|ollama_native|blank|validate_dialled": [],
+  "groq|ollama_native|key|health": false,
+  "groq|ollama_native|key|health_dialled": [
+   "http://ollama.example.test:11434/v1/models"
+  ],
+  "groq|ollama_native|key|probe_url": "http://ollama.example.test:11434/v1/models",
+  "groq|ollama_native|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "groq|ollama_native|key|raw_dialled": [
+   "http://ollama.example.test:11434/v1/chat/completions"
+  ],
+  "groq|ollama_native|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "groq|ollama_native|key|validate_dialled": [
+   "http://ollama.example.test:11434/v1/models"
+  ],
+  "groq|v1|blank|health": false,
+  "groq|v1|blank|health_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
+  "groq|v1|blank|probe_url": "https://llm.example.test/v1/models",
+  "groq|v1|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "groq|v1|blank|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "groq|v1|blank|validate": [
+   false,
+   "An API key is required for groq. Add one in Settings before testing the connection."
+  ],
+  "groq|v1|blank|validate_dialled": [],
+  "groq|v1|key|health": false,
+  "groq|v1|key|health_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
+  "groq|v1|key|probe_url": "https://llm.example.test/v1/models",
+  "groq|v1|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "groq|v1|key|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "groq|v1|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "groq|v1|key|validate_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
   "ollama|none|blank|health": false,
   "ollama|none|blank|health_dialled": [
    "http://localhost:11434/api/tags"
@@ -1015,6 +1129,17 @@
   ],
   "complete|custom|provider_config": null,
   "complete|custom|system_provider": null,
+  "complete|groq|provider_config": [
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
+  "complete|groq|system_provider": [
+   "groq",
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
   "complete|ollama|provider_config": [
    "env-ollama-model",
    null,
@@ -1075,6 +1200,10 @@
    null,
    null
   ],
+  "credentials_from_row|groq|no_key": [
+   null,
+   null
+  ],
   "credentials_from_row|ollama|no_key": [
    null,
    null
@@ -1108,6 +1237,8 @@
   "no_keys|claude|system_provider": null,
   "no_keys|custom|provider_config": null,
   "no_keys|custom|system_provider": null,
+  "no_keys|groq|provider_config": null,
+  "no_keys|groq|system_provider": null,
   "no_keys|ollama|provider_config": [
    "env-ollama-model",
    null,
@@ -1151,6 +1282,8 @@
   "no_models|claude|system_provider": null,
   "no_models|custom|provider_config": null,
   "no_models|custom|system_provider": null,
+  "no_models|groq|provider_config": null,
+  "no_models|groq|system_provider": null,
   "no_models|ollama|provider_config": null,
   "no_models|ollama|system_provider": null,
   "no_models|openai|provider_config": null,
@@ -1194,6 +1327,17 @@
   ],
   "no_referer|custom|provider_config": null,
   "no_referer|custom|system_provider": null,
+  "no_referer|groq|provider_config": [
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
+  "no_referer|groq|system_provider": [
+   "groq",
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
   "no_referer|ollama|provider_config": [
    "env-ollama-model",
    null,
@@ -1264,6 +1408,17 @@
   ],
   "no_region|custom|provider_config": null,
   "no_region|custom|system_provider": null,
+  "no_region|groq|provider_config": [
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
+  "no_region|groq|system_provider": [
+   "groq",
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
   "no_region|ollama|provider_config": [
    "env-ollama-model",
    null,
@@ -1343,6 +1498,17 @@
   ],
   "placeholder_vllm_url|custom|provider_config": null,
   "placeholder_vllm_url|custom|system_provider": null,
+  "placeholder_vllm_url|groq|provider_config": [
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
+  "placeholder_vllm_url|groq|system_provider": [
+   "groq",
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
   "placeholder_vllm_url|ollama|provider_config": [
    "env-ollama-model",
    null,
@@ -1413,6 +1579,17 @@
   ],
   "placeholder_vllm|custom|provider_config": null,
   "placeholder_vllm|custom|system_provider": null,
+  "placeholder_vllm|groq|provider_config": [
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
+  "placeholder_vllm|groq|system_provider": [
+   "groq",
+   "env-groq-model",
+   "env-groq-key",
+   "https://groq.example.test/openai/v1"
+  ],
   "placeholder_vllm|ollama|provider_config": [
    "env-ollama-model",
    null,
@@ -1530,6 +1707,26 @@
    "Content-Type": "application/json"
   },
   "custom|none|referer=True": {
+   "Content-Type": "application/json"
+  },
+  "groq|blank|referer=False": {
+   "Content-Type": "application/json"
+  },
+  "groq|blank|referer=True": {
+   "Content-Type": "application/json"
+  },
+  "groq|key|referer=False": {
+   "Authorization": "Bearer <key>",
+   "Content-Type": "application/json"
+  },
+  "groq|key|referer=True": {
+   "Authorization": "Bearer <key>",
+   "Content-Type": "application/json"
+  },
+  "groq|none|referer=False": {
+   "Content-Type": "application/json"
+  },
+  "groq|none|referer=True": {
    "Content-Type": "application/json"
   },
   "ollama|blank|referer=False": {
@@ -4893,6 +5090,873 @@
   ],
   "custom|o3-mini|thinking_off|stream_options": null,
   "custom|parser": "OpenAISSEParser",
+  "groq|claude-3-5-sonnet|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-3-5-sonnet|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-3-5-sonnet|default|stream_options": null,
+  "groq|claude-3-5-sonnet|is_reasoning": false,
+  "groq|claude-3-5-sonnet|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-3-5-sonnet|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-3-5-sonnet|ollama_format|stream_options": null,
+  "groq|claude-3-5-sonnet|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-3-5-sonnet|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-3-5-sonnet|penalties|stream_options": null,
+  "groq|claude-3-5-sonnet|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-3-5-sonnet|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-3-5-sonnet|prefill_json|stream_options": null,
+  "groq|claude-3-5-sonnet|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "groq|claude-3-5-sonnet|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "groq|claude-3-5-sonnet|sampling|stream_options": null,
+  "groq|claude-3-5-sonnet|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-3-5-sonnet|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-3-5-sonnet|thinking_control|stream_options": null,
+  "groq|claude-3-5-sonnet|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-3-5-sonnet|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-3-5-sonnet|thinking_off|stream_options": null,
+  "groq|claude-haiku-4-5|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-haiku-4-5|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-haiku-4-5|default|stream_options": null,
+  "groq|claude-haiku-4-5|is_reasoning": false,
+  "groq|claude-haiku-4-5|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-haiku-4-5|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-haiku-4-5|ollama_format|stream_options": null,
+  "groq|claude-haiku-4-5|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-haiku-4-5|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-haiku-4-5|penalties|stream_options": null,
+  "groq|claude-haiku-4-5|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-haiku-4-5|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-haiku-4-5|prefill_json|stream_options": null,
+  "groq|claude-haiku-4-5|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "groq|claude-haiku-4-5|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "groq|claude-haiku-4-5|sampling|stream_options": null,
+  "groq|claude-haiku-4-5|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-haiku-4-5|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-haiku-4-5|thinking_control|stream_options": null,
+  "groq|claude-haiku-4-5|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|claude-haiku-4-5|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|claude-haiku-4-5|thinking_off|stream_options": null,
+  "groq|extract|claude_shape": {
+   "raised": "LLMResponseError"
+  },
+  "groq|extract|ollama_shape": {
+   "raised": "LLMResponseError"
+  },
+  "groq|extract|openai_shape": [
+   "oa",
+   7,
+   "stop"
+  ],
+  "groq|golden-model|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|golden-model|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|golden-model|default|stream_options": null,
+  "groq|golden-model|is_reasoning": false,
+  "groq|golden-model|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|golden-model|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|golden-model|ollama_format|stream_options": null,
+  "groq|golden-model|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|golden-model|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|golden-model|penalties|stream_options": null,
+  "groq|golden-model|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|golden-model|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|golden-model|prefill_json|stream_options": null,
+  "groq|golden-model|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "groq|golden-model|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "groq|golden-model|sampling|stream_options": null,
+  "groq|golden-model|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|golden-model|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|golden-model|thinking_control|stream_options": null,
+  "groq|golden-model|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|golden-model|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|golden-model|thinking_off|stream_options": null,
+  "groq|gpt-5-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|gpt-5-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|gpt-5-mini|default|stream_options": null,
+  "groq|gpt-5-mini|is_reasoning": false,
+  "groq|gpt-5-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|gpt-5-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|gpt-5-mini|ollama_format|stream_options": null,
+  "groq|gpt-5-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|gpt-5-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|gpt-5-mini|penalties|stream_options": null,
+  "groq|gpt-5-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|gpt-5-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|gpt-5-mini|prefill_json|stream_options": null,
+  "groq|gpt-5-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "groq|gpt-5-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "groq|gpt-5-mini|sampling|stream_options": null,
+  "groq|gpt-5-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|gpt-5-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|gpt-5-mini|thinking_control|stream_options": null,
+  "groq|gpt-5-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|gpt-5-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|gpt-5-mini|thinking_off|stream_options": null,
+  "groq|o3-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|o3-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|o3-mini|default|stream_options": null,
+  "groq|o3-mini|is_reasoning": false,
+  "groq|o3-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|o3-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|o3-mini|ollama_format|stream_options": null,
+  "groq|o3-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|o3-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|o3-mini|penalties|stream_options": null,
+  "groq|o3-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|o3-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|o3-mini|prefill_json|stream_options": null,
+  "groq|o3-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "groq|o3-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "groq|o3-mini|sampling|stream_options": null,
+  "groq|o3-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|o3-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|o3-mini|thinking_control|stream_options": null,
+  "groq|o3-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "groq|o3-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "groq|o3-mini|thinking_off|stream_options": null,
+  "groq|parser": "OpenAISSEParser",
   "ollama|claude-3-5-sonnet|default": {
    "messages": [
     {
@@ -9016,6 +10080,9 @@
   "custom|claude-haiku-4-5": null,
   "custom|claude-haiku-4-5-20251001": null,
   "custom|gpt-4o-mini": null,
+  "groq|claude-haiku-4-5": null,
+  "groq|claude-haiku-4-5-20251001": null,
+  "groq|gpt-4o-mini": null,
   "ollama|claude-haiku-4-5": null,
   "ollama|claude-haiku-4-5-20251001": null,
   "ollama|gpt-4o-mini": null,
@@ -9042,6 +10109,7 @@
   "anthropic",
   "openrouter",
   "bedrock",
+  "groq",
   "custom",
   "claude"
  ],
@@ -9067,6 +10135,12 @@
   "custom|False|has_api_key": false,
   "custom|True|has_api_key": true,
   "custom|aws_public": [
+   null,
+   false
+  ],
+  "groq|False|has_api_key": false,
+  "groq|True|has_api_key": true,
+  "groq|aws_public": [
    null,
    false
   ],
@@ -9136,6 +10210,19 @@
    ]
   },
   "custom": {
+   "count": 2,
+   "kwargs": [
+    [
+     "temperature",
+     0.1
+    ]
+   ],
+   "tail": [
+    "user",
+    "<documents>\n<documen"
+   ]
+  },
+  "groq": {
    "count": 2,
    "kwargs": [
     [
@@ -9231,6 +10318,13 @@
     "root": true,
     "v1": true
    },
+   "groq": {
+    "none": true,
+    "ollama_native": true,
+    "padded": true,
+    "root": true,
+    "v1": true
+   },
    "ollama": {
     "none": true,
     "ollama_native": true,
@@ -9266,6 +10360,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": null,
+    "groq": "https://api.groq.com/openai/v1/chat/completions",
     "ollama": "http://localhost:11434/api/chat",
     "openai": "https://api.openai.com/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
@@ -9276,6 +10371,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "http://ollama.example.test:11434/v1/chat/completions",
+    "groq": "http://ollama.example.test:11434/v1/chat/completions",
     "ollama": "http://ollama.example.test:11434/api/chat",
     "openai": "http://ollama.example.test:11434/v1/chat/completions",
     "openrouter": "http://ollama.example.test:11434/v1/chat/completions",
@@ -9286,6 +10382,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "https://llm.example.test/v1/chat/completions",
+    "groq": "https://llm.example.test/v1/chat/completions",
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
@@ -9296,6 +10393,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "https://llm.example.test/v1/chat/completions",
+    "groq": "https://llm.example.test/v1/chat/completions",
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",
@@ -9306,6 +10404,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "https://llm.example.test/v1/chat/completions",
+    "groq": "https://llm.example.test/v1/chat/completions",
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
     "openrouter": "https://llm.example.test/v1/chat/completions",

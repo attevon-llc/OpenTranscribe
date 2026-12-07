@@ -323,6 +323,9 @@ class ProviderDefaults(BaseModel):
     base_url_hint: LLMBaseUrlHint
     #: i18n keys of provider notes the settings UI renders.
     note_keys: list[str] = []
+    #: Request parameters the vendor answers with a 400 (informational; the server never sends
+    #: them).
+    rejected_params: list[str] = []
 
 
 class SupportedProvidersResponse(BaseModel):

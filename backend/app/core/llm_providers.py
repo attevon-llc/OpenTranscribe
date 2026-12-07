@@ -199,6 +199,9 @@ class ProviderSpec:
     #: Added beside the auth header when a key is presented.
     extra_headers: Callable[[], dict[str, str]] | None = None
     payload_quirks: frozenset[PayloadQuirk] = frozenset()
+    #: Top-level payload keys the vendor answers with a 400. The payload builder never sets
+    #: one, and ``_prepare_payload`` drops any a future shared change adds.
+    rejected_params: frozenset[str] = frozenset()
     #: ``None`` = not offered in the catalog (a legacy alias kept for stored rows).
     catalog: CatalogEntry | None = None
     #: Prices are looked up in the first-party Anthropic table (``chat/pricing.py``).
@@ -383,6 +386,35 @@ _SPECS: tuple[ProviderSpec, ...] = (
             base_url_hint=LLMBaseUrlHint.NONE,
             suggested_regions=tuple(BEDROCK_REGIONS),
             suggested_models=tuple(BEDROCK_SUGGESTED_MODELS),
+        ),
+    ),
+    ProviderSpec(
+        provider=LLMProvider.GROQ,
+        default_chat_url="https://api.groq.com/openai/v1/chat/completions",
+        url_builder=openai_chat_url,
+        auth=AuthScheme.BEARER,
+        credential=LLMCredentialKind.API_KEY,
+        requires_api_key=True,
+        stream_dialect=StreamDialect.OPENAI_SSE,
+        # Off until one live call confirms the usage chunk (plan section 8.1, 16.6); token
+        # counts are estimated meanwhile.
+        accepts_stream_usage_option=False,
+        discovery=LLMModelDiscovery.OPENAI_MODELS,
+        models_probe=ModelsProbe.LIST,
+        connection_test=ConnectionTest.MODELS_PROBE,
+        supports_custom_url=True,
+        env_prefix="GROQ",
+        # Groq's OpenAI compatibility page lists these as 400s (plus ``messages[].name``, which
+        # no builder here sets, and ``n`` != 1, which none sends).
+        rejected_params=frozenset({"logprobs", "logit_bias", "top_logprobs"}),
+        catalog=CatalogEntry(
+            # Groq production model, 131,072 context (https://console.groq.com/docs/models).
+            default_model="openai/gpt-oss-120b",
+            default_base_url="https://api.groq.com/openai/v1",
+            max_context_length=131072,
+            description="Groq - fast hosted open-weight models over an OpenAI-compatible API",
+            base_url_hint=LLMBaseUrlHint.CLOUD,
+            note_keys=("llm.note.groq.retention",),
         ),
     ),
     ProviderSpec(

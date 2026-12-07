@@ -944,6 +944,8 @@
   "llm.provider.claude": "Claude (Anthropic)",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Proveedor personalizado",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "Groq no conserva sus prompts ni sus respuestas de forma predeterminada, pero puede registrarlos hasta 30 días para investigar problemas de fiabilidad o abusos. Active Zero Data Retention en los Data Controls de Groq para evitarlo.",
   "llm.provider.ollama": "Ollama",
   "llm.provider.openai": "OpenAI",
   "llm.provider.openrouter": "OpenRouter",

@@ -326,6 +326,8 @@ class LLMProvider(enum.StrEnum):
     #: region and AWS credentials (write-only, stored encrypted); blank means the
     #: server's region and boto3 credential chain (``services/bedrock_settings.py``).
     BEDROCK = "bedrock"
+    #: Groq's OpenAI-compatible API (https://console.groq.com/docs/openai).
+    GROQ = "groq"
     CUSTOM = "custom"
     # Legacy - kept for backward compatibility with existing database records
     CLAUDE = "claude"  # Deprecated: use ANTHROPIC instead

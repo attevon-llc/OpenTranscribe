@@ -445,3 +445,33 @@ def test_pinned_address_classification(provider: str, address: str, expected: bo
     config = _Config(provider=provider, base_url="https://llm.example.org/v1")
     with patch("socket.getaddrinfo", side_effect=AssertionError("must not resolve")):
         assert is_local_provider_at(config, address) is expected
+
+
+# --------------------------------------------------------------------------- #
+# Providers added in v0.10.0: remote by name, whatever the endpoint looks like
+# --------------------------------------------------------------------------- #
+
+#: Added with the provider registry (plan section 6.1, R3): one entry per new provider. A
+#: vendor's confidential-computing or data-residency claim never makes it local; reachability
+#: does, and only for vllm, ollama and custom.
+V0100_HOSTED_PROVIDERS = ["groq"]
+
+
+@pytest.mark.parametrize("provider", V0100_HOSTED_PROVIDERS)
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        None,
+        "http://localhost:1/v1",
+        "http://127.0.0.1:8000/v1",
+        "http://10.0.0.5/v1",
+        "http://192.168.1.9/v1",
+        "http://mock-llm:5199/v1",
+        "https://api.example.com/v1",
+    ],
+)
+def test_a_provider_added_in_v0100_is_remote_for_every_base_url(
+    provider: str, endpoint: str | None
+) -> None:
+    assert is_local_provider(_Config(provider=provider, base_url=endpoint)) is False
+    assert is_local_provider_at(_Config(provider=provider, base_url=endpoint), "10.0.0.5") is False

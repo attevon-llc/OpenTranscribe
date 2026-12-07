@@ -872,6 +872,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "مزوّد مخصص",
+  "llm.provider.groq": "Groq",
+  "llm.note.groq.retention": "لا تحتفظ Groq بالطلبات والإجابات افتراضيًا، لكنها قد تسجّلها لمدة تصل إلى 30 يومًا للتحقيق في مشكلات الموثوقية أو إساءة الاستخدام. فعّل Zero Data Retention في Data Controls لدى Groq لمنع ذلك.",
   "settings.statistics.title": "إحصائيات النظام",
   "settings.fileStatus.title": "حالة الملفات",
   "settings.fileStatus.description": "ما يحدث لملفاتك: التقدّم، وكل ما يحتاج إلى انتباه، وآخر عمليات الرفع. افتح ملء الشاشة لعرض كل مهمة والمرشّحات والتفاصيل.",

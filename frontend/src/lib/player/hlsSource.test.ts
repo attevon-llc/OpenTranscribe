@@ -43,7 +43,7 @@ const fake = vi.hoisted(() => {
   return { state, FakeHls };
 });
 
-vi.mock('hls.js', () => ({ default: fake.FakeHls }));
+vi.mock('hls.js/light', () => ({ default: fake.FakeHls }));
 
 import { attachHls } from './hlsSource';
 

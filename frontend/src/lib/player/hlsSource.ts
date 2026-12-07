@@ -4,7 +4,9 @@
  * The only importer of hls.js (pinned `1.7.4`; API: github.com/video-dev/hls.js/blob/v1.7.4/docs/API.md).
  * hls.js is attached to the element the host already renders, so Video.js and the seam stay as
  * they are. The library loads on first use as its own chunk: only a view that plays an HLS
- * playback session (`media/playback-session`) pays for it.
+ * playback session (`media/playback-session`) pays for it. It is the `light` build (hls.js README,
+ * "Build tasks"): the engine's playlists are one muxed fMP4 rendition, with no alternate audio, subtitle
+ * tracks, DRM or interstitials, so the features the light build leaves out are never asked for.
  *
  * Which engine plays: `Hls.isSupported()` (Media Source Extensions, or ManagedMediaSource on iOS
  * 17.1+) uses hls.js; a browser without MSE that plays the playlist itself (iPhone Safari before
@@ -98,7 +100,7 @@ export function attachHls(
   void (async () => {
     let Hls: typeof import('hls.js').default;
     try {
-      Hls = (await import('hls.js')).default;
+      Hls = (await import('hls.js/light')).default;
     } catch (error) {
       console.error('The HLS player library failed to load:', error);
       if (!destroyed) options.onFatal('unsupported');

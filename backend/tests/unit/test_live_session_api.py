@@ -248,10 +248,20 @@ def test_an_unreachable_engine_answers_503(client, auth_headers, monkeypatch):
 # --- the privacy claims -------------------------------------------------------------------
 
 
-def test_vp_is_true_when_voiceprints_are_allowed(client, auth_headers, engine):
+def test_vp_is_true_and_a_match_is_a_suggestion_by_default(client, auth_headers, engine):
     claims = _claims(_start(client, auth_headers))
 
-    assert (claims.vp, claims.idp, claims.txt) == (True, "name_unconfirmed", "live")
+    assert (claims.vp, claims.idp, claims.txt) == (True, "suggestion_only", "live")
+
+
+def test_an_administrator_raises_the_display_to_the_unconfirmed_name(
+    client, auth_headers, db_session, engine
+):
+    _setting(db_session, constants.LIVE_IDENTITY_DISPLAY_KEY, "follow_batch")
+
+    claims = _claims(_start(client, auth_headers))
+
+    assert (claims.vp, claims.idp) == (True, "name_unconfirmed")
 
 
 def test_vp_is_false_when_the_instance_switched_voiceprints_off(
@@ -271,12 +281,15 @@ def test_vp_is_false_for_a_file_the_user_declined_voiceprints_on(client, auth_he
     assert claims.vp is False
 
 
-def test_the_identity_setting_can_only_weaken_the_display(client, auth_headers, db_session, engine):
-    _setting(db_session, constants.LIVE_IDENTITY_DISPLAY_KEY, "suggestion_only")
+def test_the_identity_setting_never_outranks_a_batch_that_forbids_voiceprints(
+    client, auth_headers, db_session, engine
+):
+    _setting(db_session, constants.LIVE_IDENTITY_DISPLAY_KEY, "follow_batch")
+    _setting(db_session, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
 
     claims = _claims(_start(client, auth_headers))
 
-    assert (claims.vp, claims.idp) == (True, "suggestion_only")
+    assert (claims.vp, claims.idp) == (False, "suggestion_only")
 
 
 def test_a_forced_redaction_withholds_the_live_captions(client, auth_headers, db_session, engine):

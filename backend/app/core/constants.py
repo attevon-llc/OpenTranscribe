@@ -947,8 +947,11 @@ DEFAULT_LIVE_MAX_SESSIONS_PER_USER = 1
 LIVE_DEFAULT_ENGINE_KEY = "live.default_engine"
 DEFAULT_LIVE_DEFAULT_ENGINE = "auto"
 #: ``follow_batch`` | ``suggestion_only``. Restrict-only: it can only weaken what batch allows.
+#: The default is ``suggestion_only`` (H-2 of ``docs/design/v080_live_prior_art_plan.md``): a name
+#: shown on a band nobody has measured on live windows is the failure D17 exists to prevent. An
+#: administrator raises it to ``follow_batch`` once HIGH-band precision >= 0.95 is measured (T11).
 LIVE_IDENTITY_DISPLAY_KEY = "live.identity_display"
-DEFAULT_LIVE_IDENTITY_DISPLAY = "follow_batch"
+DEFAULT_LIVE_IDENTITY_DISPLAY = "suggestion_only"
 #: Seconds without a heartbeat before the sweeper finalises an open session.
 LIVE_ABANDON_AFTER_S_KEY = "live.abandon_after_s"
 DEFAULT_LIVE_ABANDON_AFTER_S = 120

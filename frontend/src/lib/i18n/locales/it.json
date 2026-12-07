@@ -6728,5 +6728,7 @@
   "live.busy.modelLoadingHint": "Di solito richiede meno di un minuto. Riprova tra poco.",
   "live.identity.nameThis": "Assegna un nome a questo parlante",
   "live.identity.namePlaceholder": "Cerca profili dei parlanti…",
-  "live.identity.nameLabel": "Nome per {{speaker}}"
+  "live.identity.nameLabel": "Nome per {{speaker}}",
+  "live.identity.applied": "Nomi dei parlanti salvati nel file.",
+  "live.identity.applyFailed": "Non è stato possibile salvare alcuni nomi dei parlanti. Rinominali dalla pagina del file."
 }

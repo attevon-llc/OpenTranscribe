@@ -18,6 +18,9 @@ The browser side of `/v1/live` (plan `docs/design/v080_opt_wave4_plan.md` §3.4 
   teardown. State is in `$stores/liveSession` (pure reducer). `liveAvailability` (store) hides the entry points.
 - `refinement.ts` — `isRefinementComplete(notifications, fileUuid)`: the batch pass after Stop is done when the file's
   `transcription_status` notification says completed (the realtime socket the app already holds; nothing is polled).
+- `applyIdentities.ts` — `applyPendingIdentities(writer, fileUuid, pending, names)`: a confirmed `(speaker, profile)` pair
+  renames the file's `SPEAKER_NN` row (the draft's label, `backend/app/services/live/draft.py`); no row yet means
+  "still pending", a refused write means "failed". `refinement.fileStatusSignal` says when to try again.
 - `engineChoices.ts`, `failureCopy.ts`, `speakerDisplay.ts` — what the selector, the notices and the badges show.
 
 `$lib/api/live.ts` aliases the generated OpenAPI types (`LiveSessionCreated` and the rest), like every other client.

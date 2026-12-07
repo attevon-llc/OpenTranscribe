@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Notification } from '$stores/websocket';
-import { isRefinementComplete } from '$lib/live/refinement';
+import { fileStatusSignal, isRefinementComplete } from '$lib/live/refinement';
 
 const FILE = 'f-1';
 
@@ -60,5 +60,30 @@ describe('isRefinementComplete', () => {
       data: { file_id: FILE },
     });
     expect(isRefinementComplete([early, later], FILE)).toBe(false);
+  });
+});
+
+describe('fileStatusSignal', () => {
+  it('is empty when nothing arrived for the file', () => {
+    expect(fileStatusSignal([], FILE)).toBe('');
+    expect(fileStatusSignal([note({ data: { file_id: 'other' } })], FILE)).toBe('');
+  });
+
+  it('changes with the kind and status of the newest notification', () => {
+    const processing = note({ status: 'processing', data: { file_id: FILE, progress: 10 } });
+    const done = note({
+      id: 'b',
+      status: 'completed',
+      timestamp: new Date(5),
+      data: { file_id: FILE },
+    });
+    expect(fileStatusSignal([processing], FILE)).toBe('transcription_status:processing');
+    expect(fileStatusSignal([processing, done], FILE)).toBe('transcription_status:completed');
+  });
+
+  it('does not change with progress alone', () => {
+    const at = (progress: number) =>
+      note({ status: 'processing', data: { file_id: FILE, progress } });
+    expect(fileStatusSignal([at(10)], FILE)).toBe(fileStatusSignal([at(60)], FILE));
   });
 });

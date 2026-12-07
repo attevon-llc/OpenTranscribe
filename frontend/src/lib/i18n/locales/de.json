@@ -6637,5 +6637,7 @@
   "live.busy.modelLoadingHint": "Das dauert meist weniger als eine Minute. Versuche es gleich noch einmal.",
   "live.identity.nameThis": "Diesen Sprecher benennen",
   "live.identity.namePlaceholder": "Sprecherprofile durchsuchen…",
-  "live.identity.nameLabel": "Name für {{speaker}}"
+  "live.identity.nameLabel": "Name für {{speaker}}",
+  "live.identity.applied": "Sprechernamen in der Datei gespeichert.",
+  "live.identity.applyFailed": "Einige Sprechernamen konnten nicht gespeichert werden. Benenne sie auf der Dateiseite um."
 }

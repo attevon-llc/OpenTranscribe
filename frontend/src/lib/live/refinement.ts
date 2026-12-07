@@ -6,6 +6,7 @@
  * so no request is polled.
  */
 import { COMPLETED_STATUSES, statusOf } from '$lib/fileDetail/notificationHandler';
+import { latestNotificationForFile } from '$lib/fileDetail/notificationSelect';
 import type { Notification } from '$stores/websocket';
 
 /** True when the newest `transcription_status` notification of `fileUuid` says it completed. */
@@ -22,4 +23,13 @@ export function isRefinementComplete(
   }
   const status = newest ? statusOf(newest) : undefined;
   return status !== undefined && COMPLETED_STATUSES.has(status);
+}
+
+/**
+ * A short string that changes when the file's newest notification changes kind or status, and
+ * not on every progress tick: "something happened to this file" without a re-run per percent.
+ */
+export function fileStatusSignal(notifications: readonly Notification[], fileUuid: string): string {
+  const newest = latestNotificationForFile([...notifications], fileUuid);
+  return newest ? `${newest.type}:${statusOf(newest) ?? ''}` : '';
 }

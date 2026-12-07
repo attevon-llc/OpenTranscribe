@@ -6546,5 +6546,7 @@
   "live.busy.modelLoadingHint": "通常は1分もかかりません。しばらくしてからもう一度お試しください。",
   "live.identity.nameThis": "この話者に名前を付ける",
   "live.identity.namePlaceholder": "話者プロファイルを検索…",
-  "live.identity.nameLabel": "{{speaker}} の名前"
+  "live.identity.nameLabel": "{{speaker}} の名前",
+  "live.identity.applied": "話者名をファイルに保存しました。",
+  "live.identity.applyFailed": "一部の話者名を保存できませんでした。ファイルのページで名前を変更してください。"
 }

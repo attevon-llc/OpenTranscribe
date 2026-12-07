@@ -15,6 +15,10 @@ vi.mock('$lib/i18n', () => ({
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
 const startLive = vi.fn();
 const confirmSpeaker = vi.fn();
+const nameSpeaker = vi.fn(async () => undefined);
+const listSpeakers = vi.fn(async () => [] as { uuid: string; name: string }[]);
+const toastSuccess = vi.fn();
+const toastError = vi.fn();
 const stopLive = vi.fn(async () => undefined);
 const resetLive = vi.fn(async () => {
   dispatchLive({ type: 'reset' });
@@ -43,6 +47,18 @@ vi.mock('$lib/transcriptCore/announcer', () => ({
 }));
 vi.mock('$lib/api/speakerClusters', () => ({
   listProfiles: vi.fn(async () => [{ uuid: 'p-1', name: 'Ada Lovelace' }]),
+}));
+vi.mock('$lib/api/liveSpeakers', () => ({
+  liveIdentityWriter: {
+    listSpeakers: (...a: unknown[]) => listSpeakers(...(a as [])),
+    nameSpeaker: (...a: unknown[]) => nameSpeaker(...(a as [])),
+  },
+}));
+vi.mock('$stores/toast', () => ({
+  toastStore: {
+    success: (...a: unknown[]) => toastSuccess(...a),
+    error: (...a: unknown[]) => toastError(...a),
+  },
 }));
 vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
 
@@ -90,6 +106,11 @@ beforeEach(() => {
   Element.prototype.scrollTo = vi.fn();
   startLive.mockClear();
   confirmSpeaker.mockClear();
+  nameSpeaker.mockClear();
+  listSpeakers.mockReset();
+  listSpeakers.mockResolvedValue([]);
+  toastSuccess.mockClear();
+  toastError.mockClear();
   announce.mockClear();
 });
 
@@ -263,6 +284,89 @@ describe('caption stage', () => {
     liveSession.update((s) => ({ ...s, ready: { ...ready, captions: 'after_session' } }));
     await screen.findByTestId('live-after-session');
     expect(screen.queryByTestId('live-captions-open')).toBeNull();
+  });
+});
+
+describe('LiveSessionView hand-off of confirmed identities', () => {
+  const confirmAndEnd = () => {
+    toLive();
+    dispatchLive({
+      type: 'frame',
+      frame: { type: 'speaker', seq: 2, t: 2, speaker: 2, first_heard: 0 } as never,
+    });
+    dispatchLive({ type: 'identity_confirmed', speaker: 2, profileUuid: 'p-1' });
+    dispatchLive({ type: 'stop_requested' });
+    dispatchLive({
+      type: 'frame',
+      frame: {
+        type: 'ended',
+        seq: 9,
+        t: 5,
+        reason: 'client_stop',
+        duration_s: 5,
+        file_uuid: 'f-1',
+        final_words: 3,
+      } as never,
+    });
+  };
+
+  it('writes the confirmed name to the saved draft, tells the user, and forgets the choice', async () => {
+    listSpeakers.mockResolvedValue([{ uuid: 'u-2', name: 'SPEAKER_02' }]);
+    render(LiveSessionView);
+    confirmAndEnd();
+    await vi.waitFor(() => expect(nameSpeaker).toHaveBeenCalledWith('u-2', 'Ada Lovelace'));
+    expect(listSpeakers).toHaveBeenCalledWith('f-1');
+    await vi.waitFor(() => expect(get(liveSession).pendingIdentities).toEqual([]));
+    expect(toastSuccess).toHaveBeenCalledTimes(1);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('waits for the draft to exist and tries again when the file changes', async () => {
+    render(LiveSessionView);
+    confirmAndEnd();
+    await vi.waitFor(() => expect(listSpeakers).toHaveBeenCalledTimes(1));
+    expect(nameSpeaker).not.toHaveBeenCalled();
+    expect(get(liveSession).pendingIdentities).toHaveLength(1);
+
+    listSpeakers.mockResolvedValue([{ uuid: 'u-2', name: 'SPEAKER_02' }]);
+    websocketStore.addNotification({
+      type: 'transcript_ready',
+      title: 't',
+      message: 'm',
+      data: { file_id: 'f-1' },
+    });
+    await vi.waitFor(() => expect(nameSpeaker).toHaveBeenCalledWith('u-2', 'Ada Lovelace'));
+  });
+
+  it('says once that a name could not be saved, and keeps the choice', async () => {
+    listSpeakers.mockResolvedValue([{ uuid: 'u-2', name: 'SPEAKER_02' }]);
+    nameSpeaker.mockRejectedValue(new Error('403'));
+    render(LiveSessionView);
+    confirmAndEnd();
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    expect(get(liveSession).pendingIdentities).toHaveLength(1);
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when no one was named', async () => {
+    render(LiveSessionView);
+    toLive();
+    dispatchLive({ type: 'stop_requested' });
+    dispatchLive({
+      type: 'frame',
+      frame: {
+        type: 'ended',
+        seq: 9,
+        t: 5,
+        reason: 'client_stop',
+        duration_s: 5,
+        file_uuid: 'f-1',
+        final_words: 3,
+      } as never,
+    });
+    await screen.findByTestId('live-end-refining');
+    expect(listSpeakers).not.toHaveBeenCalled();
+    expect(nameSpeaker).not.toHaveBeenCalled();
   });
 });
 

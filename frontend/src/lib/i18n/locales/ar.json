@@ -7001,5 +7001,7 @@
   "live.busy.modelLoadingHint": "يستغرق هذا عادةً أقل من دقيقة. حاول مرة أخرى بعد قليل.",
   "live.identity.nameThis": "تسمية هذا المتحدث",
   "live.identity.namePlaceholder": "ابحث في ملفات المتحدثين…",
-  "live.identity.nameLabel": "اسم {{speaker}}"
+  "live.identity.nameLabel": "اسم {{speaker}}",
+  "live.identity.applied": "تم حفظ أسماء المتحدثين في الملف.",
+  "live.identity.applyFailed": "تعذر حفظ بعض أسماء المتحدثين. أعد تسميتهم من صفحة الملف."
 }

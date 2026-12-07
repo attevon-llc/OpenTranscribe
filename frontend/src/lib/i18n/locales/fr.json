@@ -6728,5 +6728,7 @@
   "live.busy.modelLoadingHint": "Cela prend généralement moins d'une minute. Réessayez dans un instant.",
   "live.identity.nameThis": "Nommer ce locuteur",
   "live.identity.namePlaceholder": "Rechercher des profils de locuteurs…",
-  "live.identity.nameLabel": "Nom pour {{speaker}}"
+  "live.identity.nameLabel": "Nom pour {{speaker}}",
+  "live.identity.applied": "Noms des locuteurs enregistrés dans le fichier.",
+  "live.identity.applyFailed": "Certains noms de locuteurs n'ont pas pu être enregistrés. Renommez-les sur la page du fichier."
 }

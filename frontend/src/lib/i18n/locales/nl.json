@@ -6637,5 +6637,7 @@
   "live.busy.modelLoadingHint": "Dit duurt meestal minder dan een minuut. Probeer het zo opnieuw.",
   "live.identity.nameThis": "Geef deze spreker een naam",
   "live.identity.namePlaceholder": "Sprekersprofielen zoeken…",
-  "live.identity.nameLabel": "Naam voor {{speaker}}"
+  "live.identity.nameLabel": "Naam voor {{speaker}}",
+  "live.identity.applied": "Sprekersnamen in het bestand opgeslagen.",
+  "live.identity.applyFailed": "Sommige sprekersnamen konden niet worden opgeslagen. Hernoem ze op de bestandspagina."
 }

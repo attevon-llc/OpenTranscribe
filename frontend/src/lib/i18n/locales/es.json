@@ -6728,5 +6728,7 @@
   "live.busy.modelLoadingHint": "Suele tardar menos de un minuto. Inténtalo de nuevo en un momento.",
   "live.identity.nameThis": "Nombrar a este hablante",
   "live.identity.namePlaceholder": "Buscar perfiles de hablantes…",
-  "live.identity.nameLabel": "Nombre para {{speaker}}"
+  "live.identity.nameLabel": "Nombre para {{speaker}}",
+  "live.identity.applied": "Nombres de hablantes guardados en el archivo.",
+  "live.identity.applyFailed": "No se pudieron guardar algunos nombres de hablantes. Cámbialos en la página del archivo."
 }

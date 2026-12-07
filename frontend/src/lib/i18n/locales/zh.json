@@ -6546,5 +6546,7 @@
   "live.busy.modelLoadingHint": "通常不到一分钟。请稍后重试。",
   "live.identity.nameThis": "为此说话人命名",
   "live.identity.namePlaceholder": "搜索说话人档案…",
-  "live.identity.nameLabel": "{{speaker}} 的名称"
+  "live.identity.nameLabel": "{{speaker}} 的名称",
+  "live.identity.applied": "说话人名称已保存到文件。",
+  "live.identity.applyFailed": "部分说话人名称未能保存。请在文件页面中重命名。"
 }

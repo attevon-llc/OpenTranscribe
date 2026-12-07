@@ -6819,5 +6819,7 @@
   "live.busy.modelLoadingHint": "Обычно это занимает меньше минуты. Повторите попытку чуть позже.",
   "live.identity.nameThis": "Назвать этого диктора",
   "live.identity.namePlaceholder": "Поиск профилей дикторов…",
-  "live.identity.nameLabel": "Имя для {{speaker}}"
+  "live.identity.nameLabel": "Имя для {{speaker}}",
+  "live.identity.applied": "Имена дикторов сохранены в файле.",
+  "live.identity.applyFailed": "Не удалось сохранить некоторые имена дикторов. Переименуйте их на странице файла."
 }

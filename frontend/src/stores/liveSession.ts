@@ -80,7 +80,7 @@ export interface LiveSessionState {
   backup: Blob | null;
   /** Peak level of the latest 40 ms frame, 0..1. */
   level: number;
-  /** Choices confirmed in the page, to be written through the API once the draft exists. */
+  /** Choices confirmed in the page, written through the API once the draft exists (`$lib/live/applyIdentities`). */
   pendingIdentities: readonly PendingIdentity[];
 }
 
@@ -97,6 +97,7 @@ export type LiveEvent =
   | { type: 'backup_ready'; backup: Blob }
   | { type: 'refined' }
   | { type: 'identity_confirmed'; speaker: number; profileUuid: string }
+  | { type: 'identities_applied'; applied: readonly PendingIdentity[] }
   | { type: 'suggestion_dismissed'; speaker: number; profileUuid: string }
   | { type: 'reset' };
 
@@ -262,6 +263,12 @@ const EVENT_HANDLERS: EventHandlers = {
       ...state.pendingIdentities.filter((p) => p.speaker !== event.speaker),
       { speaker: event.speaker, profileUuid: event.profileUuid },
     ],
+  }),
+  identities_applied: (state, event) => ({
+    ...state,
+    pendingIdentities: state.pendingIdentities.filter(
+      (p) => !event.applied.some((a) => a.speaker === p.speaker && a.profileUuid === p.profileUuid)
+    ),
   }),
   suggestion_dismissed: (state, event) => ({
     ...state,

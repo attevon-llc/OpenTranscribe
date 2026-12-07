@@ -8,6 +8,7 @@ call these functions, not `axios` directly.
 
 ## Key modules
 
+- `liveSpeakers.ts` — the `IdentityWriter` of the live hand-off (`GET /speakers?file_uuid=`, `PUT /speakers/{uuid}`).
 - `mediaUrl.ts` — presigned media stream URLs + caching/refresh (`getMediaStreamUrl`, `createUrlRefresher`).
 - `speakerClusters.ts` — clusters/profiles (server-paginated: `listClusters(page, perPage, …)`).
 - `reprocess.ts` — `reprocessFile` / `reprocessFiles` (re-run pipeline stages; the body is built by

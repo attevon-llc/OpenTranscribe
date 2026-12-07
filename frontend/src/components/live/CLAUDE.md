@@ -18,5 +18,7 @@ Route `/live` (`routes/live/+page.svelte`, route-scoped: nothing here is in the 
 - `LiveNotice` (busy countdown, refusals), `LiveEndCard` (no automatic navigation after Stop), `LiveRecoverDialog`
   (upload or download the browser's backup after a lost socket).
 
-Open: applying confirmed identities through `PUT /api/speakers/{uuid}` once the draft exists
-(`liveSession.pendingIdentities` holds them).
+After the session hands off (`refining`), the view writes the identities the user confirmed onto the saved draft
+(`$lib/live/applyIdentities` through `$lib/api/liveSpeakers`: `PUT /api/speakers/{uuid}`, `display_name` only). A
+choice with no draft row yet stays in `liveSession.pendingIdentities` and is tried again when the file's status
+changes, at most six times; one toast says it worked, one that something could not be saved.

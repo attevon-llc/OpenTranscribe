@@ -6637,5 +6637,7 @@
   "live.busy.modelLoadingHint": "This usually takes under a minute. Try again shortly.",
   "live.identity.nameThis": "Name this speaker",
   "live.identity.namePlaceholder": "Search speaker profiles…",
-  "live.identity.nameLabel": "Name for {{speaker}}"
+  "live.identity.nameLabel": "Name for {{speaker}}",
+  "live.identity.applied": "Speaker names saved to the file.",
+  "live.identity.applyFailed": "Some speaker names could not be saved. Rename them on the file page."
 }

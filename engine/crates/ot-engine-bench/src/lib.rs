@@ -13,6 +13,7 @@
 //! - [`mint_args`]: the flags that choose a token source, shared by the binaries.
 //! - [`report`]: the `ot-live-run/v1` log the scorer reads.
 //! - [`sim`]: plays a plan's sessions and hands every logged line to its sinks.
+//! - [`load`]: the load generator (`ot-engine-bench load`).
 //! - [`tune`]: the profile tuner (`ot-engine-bench tune`).
 //! - [`fake_engine`]: the scripted live server; [`fake_batch`]: the fake batch engine of the cell
 //!   runner's tests.
@@ -23,6 +24,7 @@
 
 pub mod client;
 pub mod fake_engine;
+pub mod load;
 pub mod mint;
 pub mod mint_args;
 pub mod pacer;

@@ -29,6 +29,7 @@ base64.workspace = true
 clap.workspace = true
 ed25519-dalek.workspace = true
 futures-util.workspace = true
+hdrhistogram.workspace = true
 hound.workspace = true
 ot-engine-config.workspace = true
 reqwest = { workspace = true, features = ["json"] }

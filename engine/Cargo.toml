@@ -86,6 +86,8 @@ tempfile = "=3.27.0"
 cudakit = { version = "=0.3.0", default-features = false }
 # NVML, loaded at run time (libnvidia-ml.so.1); builds without a driver.
 nvml-wrapper = "=0.13.0"
+# Latency histograms of the load generator: https://docs.rs/hdrhistogram/7.6.0/hdrhistogram/
+hdrhistogram = { version = "=7.6.0", default-features = false }
 tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
